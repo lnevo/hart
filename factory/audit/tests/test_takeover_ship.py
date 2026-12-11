@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -45,6 +48,9 @@ class Fake:
         self.shipped = ("", "")
         self.resynced: list[str] = []
         self.main_moved = False
+        self.main_name = "hart-43"
+        self.locked: list[str] = []
+        self.branches: list[str] = []
 
     def gh(self, args: list[str]) -> str:
         self.calls.append(args)
@@ -70,8 +76,32 @@ class Fake:
         self.resynced.append(f"{tree.name} {rel} {name} {at:%H:%M:%S}")
         return self.main_moved
 
+    @contextlib.contextmanager
+    def lock(self, slug: str) -> Iterator[None]:
+        self.locked.append(f"in {slug}")
+        try:
+            yield
+        finally:
+            self.locked.append(f"out {slug}")
+
+    def main_lead(self, rel: str, slug: str) -> str:
+        return self.main_name
+
+    def branch_tree(self, name: str) -> Path:
+        self.branches.append(name)
+        return self.worktree(name.removeprefix("agent/claude/"))
+
     def steps(self) -> ts.Steps:
-        return ts.Steps(gh=self.gh, worktree=self.worktree, ready=self.ready, land=self.land, resync=self.resync)
+        return ts.Steps(
+            gh=self.gh,
+            worktree=self.worktree,
+            ready=self.ready,
+            land=self.land,
+            resync=self.resync,
+            lock=self.lock,
+            main_lead=self.main_lead,
+            branch_tree=self.branch_tree,
+        )
 
     def closed(self) -> list[str]:
         return [c[2] for c in self.calls if c[:2] == ["pr", "close"]]
@@ -110,16 +140,13 @@ class Run(unittest.TestCase):
             ("process-reset", "Takeover-20261206220509"),
         )
 
-    def test_a_later_takeover_closes_the_earlier_open_pr_and_names_it_in_its_body(self) -> None:
+    def test_a_takeover_pr_another_machine_opened_mid_job_is_closed_by_the_later_one(self) -> None:
         old = pr(40, "20261206-210000", name="hart-b1")
         other = pr(41, "20261206-210000", "slim-down")
         gone = pr(38, "20261206-200000", state="CLOSED")
         mine = pr(50, "20261206-220509", name="hart-a7")
-        fake = Fake(
-            self.tmp, [old, other, gone, {"number": 9, "headRefName": "agent/claude/x"}], [old, other, gone, mine]
-        )
+        fake = Fake(self.tmp, [other, gone, {"number": 9, "headRefName": "agent/claude/x"}], [old, other, gone, mine])
         self.assertEqual(ts.run("process-reset", "hart-a7", AT, fake.steps()), 0)
-        self.assertIn("Supersedes #40: closed once this PR is open.", fake.bodies[0])
         self.assertEqual(fake.closed(), ["40"])
         self.assertEqual(
             fake.calls[-1][-1],
@@ -131,7 +158,7 @@ class Run(unittest.TestCase):
         old = pr(40, "20261206-210000")
         older = pr(39, "20261206-200000")
         mine = pr(50, "20261206-220509")
-        fake = Fake(self.tmp, [old, older], [older, old, mine])
+        fake = Fake(self.tmp, [], [older, old, mine])
         steps = fake.steps()
 
         def gh(args: list[str]) -> str:
@@ -163,10 +190,9 @@ class Run(unittest.TestCase):
         self.assertEqual((fake.landed, fake.resynced), ([], []))
 
     def test_an_earlier_takeover_merged_mid_job_is_merged_in_and_this_line_kept(self) -> None:
-        old = pr(40, "20261206-220000", name="hart-b1")
         mine = pr(50, "20261206-220509")
         merged = pr(40, "20261206-220000", state="MERGED", name="hart-b1")
-        fake = Fake(self.tmp, [old], [merged, mine], [merged, mine])
+        fake = Fake(self.tmp, [], [merged, mine], [merged, mine])
         fake.main_moved = True
         self.assertEqual(ts.run("process-reset", "hart-a7", AT, fake.steps()), 0)
         self.assertEqual(len(fake.resynced), 1)
@@ -184,7 +210,7 @@ class Run(unittest.TestCase):
     def test_a_failed_resync_leaves_the_earlier_takeover_open_and_lands_nothing(self) -> None:
         old = pr(40, "20261206-210000", name="hart-b1")
         mine = pr(50, "20261206-220509")
-        fake = Fake(self.tmp, [old], [old, mine])
+        fake = Fake(self.tmp, [], [old, mine])
         steps = fake.steps()
 
         def resync(tree: Path, rel: str, name: str, at: datetime) -> bool:
@@ -233,6 +259,127 @@ class Run(unittest.TestCase):
         self.assertEqual(ts.stamp_of(branch("20261206-220509"), "process-reset"), "20261206-220509")
         self.assertEqual(ts.stamp_of(branch("20261206-220509", "process-reset-2"), "process-reset"), "")
         self.assertEqual(ts.stamp_of("agent/claude/takeover-process-reset-today", "process-reset"), "")
+
+
+class Idempotent(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def run_job(self, fake: Fake, name: str = "hart-a7") -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = ts.run("process-reset", name, AT, fake.steps())
+        return code, out.getvalue()
+
+    def test_a_second_run_for_the_same_lead_names_the_open_pr_and_opens_none(self) -> None:
+        fake = Fake(self.tmp, [pr(40, "20261206-220449", name="hart-a7")])
+        code, out = self.run_job(fake)
+        self.assertEqual(code, 0)
+        self.assertIn("takeover PR #40 of wiki/projects/process-reset.md is already open and names hart-a7", out)
+        self.assertEqual((fake.trees, fake.bodies, fake.landed, fake.closed()), ([], [], [], []))
+        self.assertEqual(fake.locked, ["in process-reset", "out process-reset"])
+
+    def test_a_run_for_another_lead_updates_the_open_pr_instead_of_opening_one(self) -> None:
+        held = pr(40, "20261206-210000", name="hart-b1")
+        fake = Fake(self.tmp, [held], [held], number=40)
+        code, out = self.run_job(fake)
+        self.assertEqual(code, 0)
+        self.assertEqual(fake.branches, ["agent/claude/takeover-process-reset-20261206-210000"])
+        page = (self.tmp / "takeover-process-reset-20261206-210000/wiki/projects/process-reset.md").read_text()
+        self.assertIn("Lead: hart-a7, since 2026-12-06 22:05\n", page)
+        self.assertTrue(fake.bodies[0].startswith("Lane Takeover-20261206210000 of"), fake.bodies[0])
+        self.assertIn(["pr", "edit", "40", "--title", "process-reset: hart-a7 takes over as lead"], fake.calls)
+        self.assertEqual(
+            (fake.trees, fake.closed(), fake.landed), (["takeover-process-reset-20261206-210000"], [], [40])
+        )
+        self.assertIn("takeover PR #40 is open with lead hart-b1: updating it", out)
+
+    def test_make_ready_naming_another_pr_while_updating_stops_before_any_land(self) -> None:
+        fake = Fake(self.tmp, [pr(40, "20261206-210000", name="hart-b1")], number=51)
+        with self.assertRaisesRegex(ts.ShipError, "names PR #51, not the takeover PR #40"):
+            self.run_job(fake)
+        self.assertEqual((fake.landed, fake.closed()), ([], []))
+
+    def test_with_no_pr_open_and_the_same_lead_on_main_nothing_ships(self) -> None:
+        fake = Fake(self.tmp, [pr(40, "20261206-210000", state="MERGED", name="hart-a7")])
+        fake.main_name = "hart-a7"
+        code, out = self.run_job(fake)
+        self.assertEqual((code, fake.trees, fake.landed), (0, [], []))
+        self.assertIn("origin/main's wiki/projects/process-reset.md already names hart-a7 as lead", out)
+
+    def test_closed_or_merged_prs_do_not_count_and_another_lead_on_main_opens_a_pr(self) -> None:
+        done = [pr(40, "20261206-210000", state="MERGED", name="hart-a7"), pr(41, "20261206-210500", state="CLOSED")]
+        fake = Fake(self.tmp, done, [*done, pr(50, "20261206-220509", name="hart-a7")])
+        fake.main_name = "hart-b1"
+        self.assertEqual(self.run_job(fake)[0], 0)
+        self.assertEqual((fake.trees, fake.landed), (["takeover-process-reset-20261206-220509"], [50]))
+
+    def test_a_page_on_main_with_no_lead_line_opens_a_pr(self) -> None:
+        fake = Fake(self.tmp, [], [pr(50, "20261206-220509", name="hart-a7")])
+        fake.main_name = ""
+        self.assertEqual(self.run_job(fake)[0], 0)
+        self.assertEqual(fake.landed, [50])
+
+    def test_an_open_pr_older_than_a_merged_one_is_closed_not_updated(self) -> None:
+        stale = pr(39, "20261206-200000", name="hart-b1")
+        merged = pr(40, "20261206-210000", state="MERGED", name="hart-c2")
+        fake = Fake(self.tmp, [stale, merged], [stale, merged, pr(50, "20261206-220509", name="hart-a7")])
+        self.assertEqual(self.run_job(fake)[0], 0)
+        self.assertEqual(fake.branches, [])
+        self.assertIn("Supersedes #39: closed once this PR is open.", fake.bodies[0])
+        self.assertEqual((fake.closed(), fake.landed), (["39"], [50]))
+
+    def test_a_lock_that_fails_stops_the_job_before_any_gh_call(self) -> None:
+        fake = Fake(self.tmp, [])
+        steps = fake.steps()
+
+        def lock(slug: str) -> contextlib.AbstractContextManager[None]:
+            raise ts.ShipError(f"no lock for {slug}")
+
+        steps.lock = lock
+        with self.assertRaisesRegex(ts.ShipError, "no lock for process-reset"):
+            ts.run("process-reset", "hart-a7", AT, steps)
+        self.assertEqual(fake.calls, [])
+
+    @unittest.skipIf(sys.platform == "win32", "flock is POSIX only")
+    def test_the_lock_holds_a_second_job_of_the_project_until_the_first_ends(self) -> None:
+        import fcntl
+
+        with mock.patch.object(ts, "LOG_DIR", self.tmp / "jobs"):
+            with ts.default_lock("process-reset"):
+                with (self.tmp / "jobs/takeover-process-reset.lock").open("a") as f:
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with (self.tmp / "jobs/takeover-process-reset.lock").open("a") as f:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_main_lead_reads_the_lead_line_on_origin_main(self) -> None:
+        calls: list[tuple[str, ...]] = []
+
+        def git(*args: str) -> str:
+            calls.append(args)
+            return PAGE.replace("Coordinator: hart-43", "Lead: hart-b1") if args[0] == "show" else ""
+
+        with mock.patch.object(ts, "git_root", git):
+            self.assertEqual(ts.default_main_lead("wiki/projects/process-reset.md", "process-reset"), "hart-b1")
+        self.assertEqual(calls[-1], ("show", "origin/main:wiki/projects/process-reset.md"))
+        with mock.patch.object(ts, "git_root", lambda *a: "# P\n\nStatus: active\n"):
+            self.assertEqual(ts.default_main_lead("wiki/projects/process-reset.md", "process-reset"), "")
+
+    def test_a_git_failure_reading_main_is_a_ship_error(self) -> None:
+        done = subprocess.CompletedProcess([], 128, "", "fatal: invalid object name 'origin/main'")
+        with mock.patch.object(ts.subprocess, "run", return_value=done):
+            with self.assertRaisesRegex(ts.ShipError, "git show origin/main:x failed: fatal: invalid object name"):
+                ts.git_root("show", "origin/main:x")
+
+    def test_the_branch_tree_reuses_the_worktree_that_has_the_branch(self) -> None:
+        import worktrees
+
+        found = [worktrees.Worktree(str(self.tmp / "main"), "a", "main"), worktrees.Worktree(str(self.tmp), "b", "x/y")]
+        with mock.patch.object(worktrees, "worktrees", return_value=found):
+            self.assertEqual(ts.default_branch_tree("x/y"), self.tmp)
 
 
 def sh(*args: str, cwd: Path) -> str:

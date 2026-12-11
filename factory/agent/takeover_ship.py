@@ -4,17 +4,18 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ContextManager, Literal, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -57,12 +58,16 @@ def title(slug: str, name: str) -> str:
     return f"{slug}: {name} takes over as lead"
 
 
-def body(slug: str, name: str, at: datetime, earlier: list[int]) -> str:
+def body(slug: str, name: str, at: datetime, earlier: list[int], lane_at: datetime | None = None) -> str:
     lines = [
-        f"Lane Takeover-{at:%Y%m%d%H%M%S} of wiki/projects/{slug}.md: {name} takes over as lead.",
+        f"Lane Takeover-{lane_at or at:%Y%m%d%H%M%S} of wiki/projects/{slug}.md: {name} takes over as lead.",
         "",
         f"`make takeover PROJECT={slug}` ran in the main checkout at {at:%Y-%m-%d %H:%M}. Its background job "
         f"(factory/agent/takeover_ship.py) wrote the page's `Lead:` line here and arms auto-merge with land.py.",
+        "",
+        "Run again while this PR is open, the job opens no new PR: it updates this one when the new run names "
+        "another lead, and names it otherwise. With none open, it opens a PR only when origin/main's page names "
+        "another lead.",
         "",
         "Two takeovers that race: the later one wins. This job closes every open takeover PR of the project with an "
         "earlier stamp once this PR is open; a later one, open or merged, closes this PR instead. An earlier one that "
@@ -90,6 +95,66 @@ def default_worktree(name: str) -> Path:
         return worktrees.new(name, "claude")
     except Exception as err:  # why: WorktreeError or a git failure; either stops the job before any write
         raise ShipError(f"make wt's worktree {name} was not made: {err}") from err
+
+
+def git_root(*args: str) -> str:
+    try:
+        done = subprocess.run(["git", *args], capture_output=True, text=True, timeout=GH_TIMEOUT, cwd=ROOT)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise ShipError(f"git {' '.join(args[:2])} failed: {err}") from err
+    if done.returncode != 0:
+        raise ShipError(f"git {' '.join(args[:2])} failed: {(done.stderr or done.stdout).strip()}")
+    return done.stdout
+
+
+def default_branch_tree(branch: str) -> Path:
+    import worktree_mirrors
+    import worktrees
+
+    try:
+        trees = worktrees.worktrees(ROOT)
+    except Exception as err:  # why: GitCommandError; the job stops before any write
+        raise ShipError(f"git worktree list failed: {err}") from err
+    for t in trees:
+        if t.branch == branch:
+            return Path(t.path)
+    path = ROOT / ".claude/worktrees" / branch.removeprefix("agent/claude/")
+    if path.exists():
+        raise ShipError(f"{path} exists but is not on {branch}; remove it or check {branch} out there")
+    git_root("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+    git_root("worktree", "add", "-q", "-B", branch, str(path), f"origin/{branch}")
+    worktree_mirrors.link_mirrors(path, ROOT)
+    worktrees.init_check_submodules(path, ROOT)
+    return path
+
+
+def default_main_lead(rel: str, slug: str) -> str:
+    git_root("fetch", "-q", "origin", "main")
+    text = git_root("show", f"origin/main:{rel}")
+    try:
+        lead = lanes.page_coordinator(text, slug)
+    except ValueError as err:
+        raise ShipError(f"the Lead line of {rel} on origin/main does not read: {err}") from err
+    return lead.name if lead else ""
+
+
+@contextlib.contextmanager
+def default_lock(slug: str) -> Iterator[None]:
+    # why: #2182 and #2183 came from two runs 20 s apart; the second job waits here, then finds the first one's PR
+    import fcntl  # why: here, so the tests and Windows load the module without it
+
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    path = LOG_DIR / f"takeover-{slug}.lock"
+    with path.open("a", encoding="utf-8") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"another takeover job of {slug} runs ({path}); waiting for it to end", flush=True)
+            fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def default_ready(tree: Path, title: str, body_file: Path, files: str) -> str:
@@ -124,6 +189,9 @@ class Steps:
     ready: Callable[[Path, str, Path, str], str] = default_ready
     land: Callable[[int], int] = default_land
     resync: Callable[[Path, str, str, datetime], bool] = default_resync
+    lock: Callable[[str], ContextManager[None]] = default_lock
+    main_lead: Callable[[str, str], str] = default_main_lead
+    branch_tree: Callable[[str], Path] = default_branch_tree
 
 
 STATES: dict[str, Literal["OPEN", "MERGED", "CLOSED"]] = {"OPEN": "OPEN", "MERGED": "MERGED", "CLOSED": "CLOSED"}
@@ -165,24 +233,79 @@ def superseded(number: int, others: dict[int, TakeoverPr], slug: str, mine_stamp
 
 def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
     steps = steps or Steps()
-    mine_stamp = f"{at:{STAMP}}"
+    with steps.lock(slug):
+        return ship(slug, name, at, steps)
+
+
+def open_takeover(found: dict[int, TakeoverPr]) -> int | None:
+    # why: an open PR older than a merged one is stale; the new PR closes it rather than updating it
+    merged = max((p.stamp for p in found.values() if p.state == "MERGED"), default="")
+    live = sorted((p.stamp, n) for n, p in found.items() if p.state == "OPEN" and p.stamp > merged)
+    return live[-1][1] if live else None
+
+
+class Target(NamedTuple):
+    reuse: int | None
+    stamp: str
+    lane_at: datetime
+    tree: Path
+    earlier: list[int]
+
+
+def target(slug: str, name: str, at: datetime, found: dict[int, TakeoverPr], steps: Steps) -> Target | None:
     rel = f"{lanes.PROJECTS}/{slug}.md"
-    earlier = sorted(n for n, p in takeover_prs(slug, steps).items() if p.state == "OPEN" and p.stamp < mine_stamp)
-    tree = steps.worktree(topic(slug, at))
-    print(f"worktree {tree}", flush=True)
-    page = tree / rel
+    reuse = open_takeover(found)
+    if reuse is None:
+        if steps.main_lead(rel, slug) == name:
+            print(f"origin/main's {rel} already names {name} as lead and no takeover PR is open; no PR", flush=True)
+            return None
+        stamp = f"{at:{STAMP}}"
+        return Target(None, stamp, at, steps.worktree(topic(slug, at)), earlier_open(found, stamp))
+    stamp, held = found[reuse].stamp, found[reuse].name
+    if held == name:
+        print(f"takeover PR #{reuse} of {rel} is already open and names {name} as lead; no new PR", flush=True)
+        return None
+    print(f"takeover PR #{reuse} is open with lead {held or '(no name in its title)'}: updating it", flush=True)
+    lane_at = datetime.strptime(stamp, STAMP).astimezone()
+    tree = steps.branch_tree(f"{BRANCH_PREFIX}{slug}-{stamp}")
+    return Target(reuse, stamp, lane_at, tree, earlier_open(found, stamp))
+
+
+def earlier_open(found: dict[int, TakeoverPr], stamp: str) -> list[int]:
+    return sorted(n for n, p in found.items() if p.state == "OPEN" and p.stamp < stamp)
+
+
+def publish(slug: str, name: str, at: datetime, to: Target, steps: Steps) -> int:
+    rel = f"{lanes.PROJECTS}/{slug}.md"
+    print(f"worktree {to.tree}", flush=True)
+    page = to.tree / rel
     page.write_text(lanes.set_coordinator_line(page.read_text(encoding="utf-8"), name, at), encoding="utf-8")
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
-        f.write(body(slug, name, at, earlier))
+        f.write(body(slug, name, at, to.earlier, to.lane_at))
     try:
-        out = steps.ready(tree, title(slug, name), Path(f.name), rel)
+        out = steps.ready(to.tree, title(slug, name), Path(f.name), rel)
     finally:
         Path(f.name).unlink(missing_ok=True)
     m = PR_LINE.search(out)
     if not m:
         raise ShipError("make ready printed no PR number; see the lines above")
     number = int(m.group(1))
+    if to.reuse is not None:
+        if number != to.reuse:
+            raise ShipError(f"make ready in {to.tree} names PR #{number}, not the takeover PR #{to.reuse} it updates")
+        steps.gh(["pr", "edit", str(number), "--title", title(slug, name)])
     print(f"takeover PR #{number}", flush=True)
+    return number
+
+
+def ship(slug: str, name: str, at: datetime, steps: Steps) -> int:
+    rel = f"{lanes.PROJECTS}/{slug}.md"
+    found = takeover_prs(slug, steps)
+    to = target(slug, name, at, found, steps)
+    if to is None:
+        return 0
+    tree, mine_stamp = to.tree, to.stamp
+    number = publish(slug, name, at, to, steps)
     others = {n: p for n, p in takeover_prs(slug, steps).items() if n != number}
     if superseded(number, others, slug, mine_stamp, steps):
         return 0
