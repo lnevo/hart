@@ -102,10 +102,12 @@ def interpreter(suite: str, root: Path = ROOT) -> str | None:
     return None
 
 
-def coverage_rc(folder: Path, source: Path = ROOT, contexts: bool = False) -> Path:
+def coverage_rc(folder: Path, source: Path = ROOT, contexts: bool = False, branch: bool = False) -> Path:
     rc = folder / "coveragerc"
     # why: per-test contexts let factory/ci/mutant_sample.py and the redundant-test list name the tests behind a line
     per_test = "dynamic_context = test_function\n" if contexts else ""
+    # why: factory/ci/trim_coverage.py compares branch coverage too when both of its runs recorded it
+    per_test += "branch = true\n" if branch else ""
     rc.write_text(
         "[run]\n"
         f"data_file = {folder / '.coverage'}\n"
@@ -205,11 +207,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2, help="suites side by side")
     ap.add_argument("--coverage", type=Path, metavar="DIR", help="run under coverage.py, data in DIR")
     ap.add_argument("--contexts", action="store_true", help="with --coverage: record which test ran each line (slower)")
+    ap.add_argument("--branch", action="store_true", help="with --coverage: record branch coverage as well")
     ap.add_argument("--timeout", type=float, default=SUITE_TIMEOUT, help="seconds a suite may run")
     ap.add_argument("--one", metavar="SUITE", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     if args.contexts and not args.coverage:
         ap.error("--contexts needs --coverage DIR")
+    if args.branch and not args.coverage:
+        ap.error("--branch needs --coverage DIR")
     if args.one:
         return run_one(args.one, args.seed if args.seed is not None else 0)
     unknown = [s for s in args.suites if not (ROOT / s).is_dir()]
@@ -223,7 +228,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     rc = None
     if args.coverage:
         args.coverage.mkdir(parents=True, exist_ok=True)
-        rc = coverage_rc(args.coverage.resolve(), contexts=args.contexts)
+        rc = coverage_rc(args.coverage.resolve(), contexts=args.contexts, branch=args.branch)
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         outcomes = list(pool.map(lambda s: run_suite(s, seed, rc, timeout=args.timeout), suites))
     return report(outcomes, seed, os.environ.get("GITHUB_ACTIONS") == "true")
