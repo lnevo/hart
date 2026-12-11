@@ -17,13 +17,15 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
 | F1 | Windows by default: `make ready` runs its checks on Windows when the Mac's load is over the limit and a remote slot is free, and on the Mac when Windows cannot be reached ([detail](#f1)) | process-engineer, high review | RP-L1 (Makefile), PMR-L7 | | Waiting |
-| F2 | Remote results reach the shared cache: a `ux-measure` run on Windows writes where the rescore reads; the `rescore` workflow runs `make ux-measure` and records with `report_cards_v2.py record`, never `make remote` and a typed value ([detail](#f2)) | process-engineer | | | Running 2026-12-11 |
-| F3 | `make takeover` twice gives one PR: a second run finds the open takeover PR and updates or leaves it ([detail](#f3)) | process-engineer | | #2199 | Landing (4 findings, 2 plausible fixed) |
-| F4 | End a lane that has no PR: `make lane-end PROJECT= LANE=` closes its ETA in orient and on the portal ([detail](#f4)) | process-engineer | | #2206 | In review |
+| F2 | Remote results reach the shared cache: a `ux-measure` run on Windows writes where the rescore reads; the `rescore` workflow runs `make ux-measure` and records with `report_cards_v2.py record`, never `make remote` and a typed value ([detail](#f2)) | process-engineer | | #2213 | Done 2026-12-11 |
+| F3 | `make takeover` twice gives one PR: a second run finds the open takeover PR and updates or leaves it ([detail](#f3)) | process-engineer | | #2199 | Done 2026-12-11 (4 findings, 2 plausible fixed) |
+| F4 | End a lane that has no PR: `make lane-end PROJECT= LANE=` closes its ETA in orient and on the portal ([detail](#f4)) | process-engineer | | #2206 | Done 2026-12-11 |
 | F5 | Briefs carry the reproduction of a lead-only failure (`brief-reference.md`) | lead | | #2198 | Done 2026-12-11 |
-| F6 | Lane lines on page and takeover PRs, and a portal that files them ([detail](#f6)) | process-engineer | | | |
+| F6 | Lane lines on page and takeover PRs, and a portal that files them ([detail](#f6)) | process-engineer | | #2216 | Done 2026-12-11; 14 merged page PRs back-filled with P0 lines |
 | F7a | Design the daily Unowned (advisor) | advisor (Fable) | | | Done 2026-12-11 ([pick](#f7b)) |
-| F7b | Build the daily Unowned ([detail](#f7b)) | process-engineer, not the designer | F6 | | |
+| F7b | Build the daily Unowned ([detail](#f7b)) | process-engineer, not the designer | F6 | | Running 2026-12-11 |
+| F9 | Dispatch desk: standing go, what leads send, a state file | lead | | #2208 | Done 2026-12-11 |
+| F10 | Host-load chart in % of cores for Mac and Windows, raw load in the tooltip (owner, via Dispatch) | tool-fixer | | #2215 | Done 2026-12-11; cause of the two scales not found |
 | F8 | `make claim` for any tracked file, with claims that cannot go stale ([detail](#f8)) | process-engineer, low priority, last | | | |
 
 ## Lane detail
@@ -66,5 +68,8 @@ Files: `factory/status/unowned.py`, `factory/status/work.py`, the portal page un
 
 ## Next
 
-- Lead hand-off (2026-12-11, about 09:00): the next lead runs `make takeover PROJECT=process-followups`, lands #2199 (F3) and #2206 (F4) once their reviews are done, and lands F2's PR when its agent reports. Then F6, F7b, F1 (after RP-L1 and PMR-L7 land) and F8, each on Dispatch's go (R61). Message Dispatch only for owner questions, blockers, shared-file clashes and the project's close.
+- Lead since 08:45: Report card content and value scores. F7b runs; then F1 (after RP-L1 #2204 and PMR-L7 land) and F8, each under the standing go.
+- F2 left two doc items: the Makefile help for `ux-measure` and the dashboard report-card notes don't name `record --ux-file`.
 - F3 left two items: a takeover run inside a worktree does not check for an open takeover PR, and the Makefile help for takeover is unchanged.
+- F6: takeover PRs keep their own `Lane Takeover-<stamp>` line (read by `work.py` and `close_rules.py`), so they get no P0 line.
+- F10: if the owner still sees two scales, check the Windows core count (`win_cpus`) in the samples; the chart already used one shared scale.
