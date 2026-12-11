@@ -156,7 +156,9 @@ class CallerValues(Recipes):
     def test_a_shell_call_in_a_value_read_by_if_or_filter_is_not_expanded(self) -> None:
         for target, names in FLAGS:
             with self.subTest(target=target):
-                values = dict(n.partition("=")[::2] if "=" in n else (n, f"$(shell touch {self.tmp}/m6)") for n in names)
+                values = dict(
+                    n.partition("=")[::2] if "=" in n else (n, f"$(shell touch {self.tmp}/m6)") for n in names
+                )
                 self.make_n(target, values)
                 self.assert_nothing_ran()
 
