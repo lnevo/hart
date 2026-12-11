@@ -26,10 +26,26 @@ id = "{id}"
 date = "2026-12-04"
 kind = "owner"
 text = "{text}"
-scope = "all"
+scope = "session"
 enforcer = [{enforcer}]
 motive = "owner"
 {extra}
+"""
+
+
+DOMAINS = """no_domain = ["archive/**"]
+
+[[domain]]
+id = "wiring"
+label = "Documents: docs"
+paths = ["docs/**"]
+publishes = []
+
+[[domain]]
+id = "agents"
+label = "Factory: the rest"
+paths = ["factory/**", "tests/**", ".claude/**", "wiki/**", "jmri/**", "external/**"]
+publishes = []
 """
 
 
@@ -54,6 +70,7 @@ class Repo(unittest.TestCase):
         self.write(".claude/hooks/guard.py", 'RULES = (("x", "push to main"),)\nPUBLISH = 1\n')
         self.write("wiki/decisions/ADR-001-demo.md", "# ADR\n")
         self.write("docs/page.md", "plain\n")
+        self.write(CR.DOMAINS, DOMAINS)
         self.write(CR.REGISTRY, row())
         git(self.root, "add", ".")
         git(self.root, "commit", "-q", "-m", "base")
