@@ -13,6 +13,7 @@
 # environment so the steps of one run agree.
 DEPLOY_STEPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DEPLOY_STEPS_DIR/../../.." && pwd)"
+source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 source "$ROOT/tools/hosts/profile_tables_guard.sh"
 # Hosts: environment, then tools/env/hart.env, then defaults.env (load_env.sh; the order of hartlib/control/hosts.py).
 source "$ROOT/tools/env/load_env.sh"
@@ -74,9 +75,9 @@ HARTLIB_HOST_MODULES=(__init__.py core/__init__.py core/errors.py core/files.py 
 # host: they stay until removed by hand. Unparking a feature ships them again.
 # Sets PARKED_DIRS, PARKED_JYTHON and HART_JYTHON_SCRIPTS; exits 1 when the list cannot be read.
 load_parked() {
-  PARKED_DIRS="$(PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.layout.parked dirs)" \
+  PARKED_DIRS="$(PYTHONPATH="$ROOT/tools/hartlib/src" "$PY" -m hartlib.layout.parked dirs)" \
     || { echo "cannot read the parked features (tools/hartlib/src/hartlib/layout/parked.py)" >&2; exit 1; }
-  PARKED_JYTHON="$(PYTHONPATH="$ROOT/tools/hartlib/src" python3 -m hartlib.layout.parked jython)" \
+  PARKED_JYTHON="$(PYTHONPATH="$ROOT/tools/hartlib/src" "$PY" -m hartlib.layout.parked jython)" \
     || { echo "cannot read the parked features (tools/hartlib/src/hartlib/layout/parked.py)" >&2; exit 1; }
   HART_JYTHON_SCRIPTS=()
   local f

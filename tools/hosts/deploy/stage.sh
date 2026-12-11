@@ -71,7 +71,7 @@ stage_resources() {
   cp -f "$ROOT/jmri/resources/misc/"* "$stage/cats/resources/misc/"
 
   rsync -a "${LITTER_EXCLUDES[@]}" "$ROOT/jmri/resources/jmri-web/" "$stage/cats/resources/jmri-web/"
-  python3 "$ROOT/tools/mqtt-mimic/build_mimic_web.py" --out "$stage/cats/resources/jmri-web/mimic"
+  "$PY" "$ROOT/tools/mqtt-mimic/build_mimic_web.py" --out "$stage/cats/resources/jmri-web/mimic"
 }
 
 # stage_speedmatch STAGE: the speed-match live view for the Pi (/web/speedmatch/): the page, and the publisher with
@@ -79,7 +79,7 @@ stage_resources() {
 # block_lengths_measured.csv beside it, and the 2026-11-08 reference speeds).
 stage_speedmatch() {
   local stage="$1" sm="$ROOT/jmri/layouts/hart/scripts/speedmatch"
-  python3 "$sm/dashboard/publish_live.py" --build-page "$stage/cats/resources/speedmatch-web" >/dev/null
+  "$PY" "$sm/dashboard/publish_live.py" --build-page "$stage/cats/resources/speedmatch-web" >/dev/null
   mkdir -p "$stage/cats/speedmatch-live/scripts/speedmatch/dashboard" "$stage/cats/speedmatch-live/data"
   cp -f "$sm/analyze.py" "$sm/analyze_log.py" "$sm/analyze_records.py" "$sm/analyze_report.py" "$sm/liverule.py" \
     "$sm/routes.json" \
@@ -94,7 +94,7 @@ stage_speedmatch() {
 
 # fill_broker FILE: FILE's one @HART_MQTT_BROKER@ replaced by this machine's HART_MQTT_BROKER, bytes otherwise kept.
 fill_broker() {
-  python3 - "$1" "$HART_MQTT_BROKER" <<'PY' || exit 1
+  "$PY" - "$1" "$HART_MQTT_BROKER" <<'PY' || exit 1
 import pathlib, sys
 path, broker = pathlib.Path(sys.argv[1]), sys.argv[2].encode()
 data = path.read_bytes()
@@ -235,7 +235,7 @@ stage_package() {
 stage_host_finish() {
   local stage="$1" user_files="$2" target="$3" p
   for p in "${LIVE_PANELS[@]}"; do
-    python3 "$REWRITE" --panel "$ROOT/cats/panels/$p" \
+    "$PY" "$REWRITE" --panel "$ROOT/cats/panels/$p" \
       --user-files "$user_files" --out "$stage/cats/panels/$p"
   done
   # The host apply scripts install this last, so it only changes once a deploy has finished.

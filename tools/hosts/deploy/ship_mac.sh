@@ -48,18 +48,18 @@ install_jython_scripts() {
     fi
     local profxml="${HOME}/Library/Preferences/JMRI/My_JMRI_Railroad.jmri/profile/profile.xml"
     if [[ -f "$profxml" && -f "$patch_startup" ]]; then
-      python3 "$patch_startup" retarget-jython \
+      "$PY" "$patch_startup" retarget-jython \
         --profile "$profxml" \
         --script panel_status.py \
         --script signal_coordinator.py \
         --script jmri_cmd_watcher.py
       # STS sends car positions here (sts-plugins jmri_ops).
-      python3 "$patch_startup" insert \
+      "$PY" "$patch_startup" insert \
         --profile "$profxml" \
         --script preference:jython/sts_car_sync.py \
         --after panel_status.py
       # A Start Up entry for a retired script stays in an old profile.xml until it is stripped.
-      python3 "$patch_startup" remove \
+      "$PY" "$patch_startup" remove \
         --profile "$profxml" \
         --script prepare_nx_sml_paths.py || true
       echo "Start Up retargeted -> preference:jython ($profxml)"
@@ -95,7 +95,7 @@ install_cats_panels_local() {
   mkdir -p "$dest"
   local p
   for p in "${LIVE_PANELS[@]}"; do
-    python3 "$REWRITE" --panel "$ROOT/cats/panels/$p" \
+    "$PY" "$REWRITE" --panel "$ROOT/cats/panels/$p" \
       --user-files "${HOME}/JMRI_UserFiles" --out "$dest/$p"
   done
   echo "CATS panels -> $dest"
@@ -174,7 +174,7 @@ install_cats_panels_local
 install_ctc_icons_local
 install_jython_scripts
 # JMRI's MQTT startup race overlay for PanelPro.app and every other JMRI app on this Mac (ADR-034).
-python3 "$ROOT/jmri/scripts/mqtt_overlay/install_overlay.py" \
+"$PY" "$ROOT/jmri/scripts/mqtt_overlay/install_overlay.py" \
   --jar "$ROOT/jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar" \
   --settings-dir "${HOME}/Library/Preferences/JMRI" --jmri-home "${JMRI_HOME:-/Applications/JMRI}"
 write_deploy_stamp "${HOME}/JMRI_UserFiles/cats/deploy_stamp.txt" mac

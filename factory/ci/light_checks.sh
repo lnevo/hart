@@ -10,7 +10,8 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
-if ! jobs="$(python3 factory/ci/changed_kind.py --jobs "$@")" || [[ -z "${jobs//[[:space:]]/}" ]]; then
+source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
+if ! jobs="$("$PY" factory/ci/changed_kind.py --jobs "$@")" || [[ -z "${jobs//[[:space:]]/}" ]]; then
   echo "STOP: factory/ci/changed_kind.py --jobs $* listed no job (its error is above); no light check ran"
   exit 2
 fi

@@ -158,6 +158,7 @@ class Sandbox:
         for rel in [f"{wrapper_dir(w)}/{w}" for w in WRAPPERS] + [
             "tools/hosts/profile_tables_guard.sh",
             "tools/hosts/panelpro_session.sh",
+            "tools/env/repo_python.sh",
             "tools/hosts/pi/jmri_profile_match.sh",
             "tools/hosts/panelpro_profile.py",
             "cats/scripts/patch_jmri_startup.py",
@@ -244,6 +245,7 @@ class Sandbox:
             HART_PANELPRO_KILL_WAIT="3",
             HART_PANELPRO_POLL="0.1",
             HART_GUARD_JMRI_RUNNING="0",
+            PY="python3",  # why: panelpro_session.sh runs $PY; PATH holds only the fake bin's python3
         )
         for name, marker in (
             ("SMOKE", "HART_PANELPRO_SMOKE"),
@@ -508,7 +510,11 @@ class Deploy(WrapperCase):
             shutil.copy2(ROOT / rel, dest)
         shutil.copytree(ROOT / "tools/hosts/deploy", self.box.root / "tools/hosts/deploy")  # the entry point's steps
         (self.box.root / "tools/env").mkdir(parents=True, exist_ok=True)
-        for name in ("load_env.sh", "defaults.env"):  # the steps' shared file reads the host settings first
+        for name in (
+            "load_env.sh",
+            "defaults.env",
+            "repo_python.sh",
+        ):  # the steps' shared file reads the host settings first
             shutil.copy2(ROOT / "tools/env" / name, self.box.root / "tools/env" / name)
         self.box.profile.with_name("profile.xml.hart-run.bak").write_bytes(self.box.original)
         env = self.box.env(HART_PI_SSH="nobody@example.invalid", HART_WIN_SSH="nobody@example.invalid")
@@ -563,7 +569,7 @@ class OneSharedLifecycle(unittest.TestCase):
     def test_one_process_pattern(self) -> None:
         session = (ROOT / "tools/hosts/panelpro_session.sh").read_text(encoding="utf-8")
         self.assertNotIn("Crandic", session)
-        self.assertIn('python3 "$PP_PROFILE_PY" jmri-running', session)
+        self.assertIn('"$PY" "$PP_PROFILE_PY" jmri-running', session)
 
 
 class SmokeTestNames(unittest.TestCase):
