@@ -6,6 +6,7 @@ from typing import Literal
 
 import shell_parse
 from shell_parse import SimpleCommand, base
+from subagent_interp import expands
 
 BLOCKED_GIT = {
     "commit",
@@ -354,6 +355,21 @@ def gh_api_query_only(marked: list[str]) -> bool:
         return False
     others = marked[: at + found] + marked[at + found + 1 :]
     return not any(c in query for c in SPLIT_OR_UNSEEN) and not any(c in w for w in others for c in ANY_EXPANSION)
+
+
+GH_API_EXPANSION = (
+    "An expansion stands in a gh api argument; the guard never resolves $(...), a glob or a read. A loop over plain"
+    ' words passes: for f in a.py b.py; do gh api "r/o/contents/$f?ref=<sha>"; done. Without gh api:'
+    " a PR's files: git fetch -q origin pull/N/head, then git show FETCH_HEAD:<path> (a loop over paths passes);"
+    " CI logs: gh run view <run-id> --log-failed, or gh run view --job <id> --log (a loop over ids passes)."
+)
+
+
+def gh_expansion(args: list[str], plain_args: list[str]) -> tuple[str, str] | None:
+    if gh_words(plain_args, 1) == ["api"]:
+        unseen = any(map(expands, args)) and not gh_api_query_only(args)
+        return ("expansion-subcommand", GH_API_EXPANSION) if unseen else None
+    return ("expansion-subcommand", "") if any(expands(w) for w in gh_words(args)) else None
 
 
 def git_problem(args: list[str]) -> Problem:
