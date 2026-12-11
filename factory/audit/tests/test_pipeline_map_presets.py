@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -23,8 +24,8 @@ PSPEC = importlib.util.spec_from_file_location("pipeline_map_presets", ROOT / "f
 assert PSPEC is not None and PSPEC.loader is not None
 PRESETS = importlib.util.module_from_spec(PSPEC)
 PSPEC.loader.exec_module(PRESETS)
-OPEN = PRESETS.PAGES_NOT_YET_WRITTEN
-BARE = PRESETS.PAGES_WITHOUT_PRESET
+OPEN = ("wiki/pipelines/pending-one.md", "wiki/pipelines/pending-two.md")  # stand-ins: the real lists are empty
+BARE = ("wiki/pipelines/bare-one.md",)
 
 
 def preset(page: str, **more: object) -> dict:
@@ -37,6 +38,10 @@ class PageCheckTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         (self.root / "wiki/pipelines").mkdir(parents=True)
+        for name, rows in (("PAGES_NOT_YET_WRITTEN", OPEN), ("PAGES_WITHOUT_PRESET", BARE)):
+            patcher = mock.patch.object(PRESETS, name, rows)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def page(self, name: str) -> str:
         (self.root / "wiki/pipelines" / name).write_text("x")

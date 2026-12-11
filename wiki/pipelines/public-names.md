@@ -1,4 +1,4 @@
-# Pipeline 2 — Public names + comments
+# Public names + comments
 
 Apply the live naming grammar to JMRI beans and generated panels. Hardware MQTT `systemName`s stay frozen (`M2T*`, `M2S*`, `IH*`, `IS*:`, `ISNX:*`). LCC turnout aliases `MTT100`–`MTT119` are required twins (userName `DCC Switch N`, comment is MQTT minus `DCC: NNN`, same FB sensors). `audit_panel_contracts.py --strict` fails if any MQTT DCC turnout lacks its MTT twin. Do not delete MTT* as leftovers.
 
@@ -11,7 +11,7 @@ Apply the live naming grammar to JMRI beans and generated panels. Hardware MQTT 
 
 ## Outputs
 
-- `userName` on turnouts, sensors, blocks, heads, masts in `jmri/layouts/hart/output/tables.xml` and hart `output/`
+- `userName` on turnouts, sensors, blocks, heads, masts in `jmri/layouts/hart/output/tables.xml`
 - Occupancy comments `Block n-n`; wiring comments on hardware beans
 - Names baked into USS / CATS **after regenerate**, not by string-replace of generated XML
 
@@ -26,11 +26,11 @@ python3 jmri/layouts/hart/scripts/audit_panel_contracts.py --strict
 
 Beans **with a generator** (USS diagram, CATS Masters, signal heads): change the script or CSV, then regenerate those pipelines. Do not search-replace their output.
 
-Writable tables: `jmri/layouts/hart/output/tables.xml`.
+The one tables file: `jmri/layouts/hart/output/tables.xml` (ADR-008, ADR-014).
 
 ## Renaming
 
-A rename is an edit of the row's `user_name` in the device master: in `devices_field.csv` for a hand-kept row, in its builder's input for a row `devices_generated.csv` holds (and of the bean in `tables.xml` while PanelPro owns that file), then `python3 -m hartlib.layout.devices check` and the builds that bind the name. No old-name history is kept (ADR-029); `factory/audit/check_name_copies.py` finds hand-kept copies of Mast and OS names that are no longer current.
+A rename is an edit of the row's `user_name` in the device master: in `devices_field.csv` for a hand-kept row, in its builder's input for a row `devices_generated.csv` holds (and of the bean in `tables.xml`, by a PanelPro Store and `make tables-pull`), then `python3 -m hartlib.layout.devices check` and the builds that bind the name. No old-name history is kept (ADR-029); `factory/audit/check_name_copies.py` finds hand-kept copies of Mast and OS names that are no longer current.
 
 ## Do not
 

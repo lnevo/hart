@@ -53,7 +53,7 @@ line = [
 
 [[preset]]
 label = "Car photo to car card"
-page = "wiki/pipelines/car-cards.md"
+page = "wiki/pipelines/car-workflow.md"
 kind = "pipeline"
 group = "Showcases"
 focus = "ops/car-cards/print"
