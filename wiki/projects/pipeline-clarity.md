@@ -165,6 +165,31 @@ Watch-outs:
 - A lane review of a `domains.toml` or boundary change can come out "low" in the lane workflow. Run `/code-review high` on those.
 - Heavy test runs go to `make remote`.
 
+
+## Lessons so far (2026-12-11)
+
+What worked:
+- **Advisor replans.** The P-5 replan cut about 20 serial PRs to 4 by fixing crossings through ownership in `domains.toml` instead of moving files.
+- **One lane at a time on shared files.** A fixed order agreed in messages (`factory/pipeline/map/`: R2, P-6 map fixes, P-5A, W1, P-10) kept the shared map files clean.
+- **Package proof before a deploy change.** P-6b staged the base and the branch with no host and compared the two file lists (278 identical). The owner's move then needed no Pi change.
+- **A finding-verifier on every review finding.** Some findings came back wrong or half-wrong; only confirmed ones were fixed.
+
+What broke, and why:
+- **Lane workflow review depth.** It rated P-5A (`domains.toml` and boundary-check logic) "low", and its one reviewer returned nothing. A separate `/code-review high` found 3 real weaknesses. Path-based risk misses config that changes what a check enforces.
+- **`boundaries_baseline.csv` conflicts.** Every crossing PR edits this one shared file, so the second to land always conflicts. Fix it by regenerating with `check_boundaries.py --list`, never by hand-merging.
+- **Write rows come from map edges, not only code.** P-5B2 first changed producers only, and no rows moved. The row goes away only when the map edge changes too.
+- **Import direction.** Producers can't import `site_views.py` (site doesn't publish it). `site_views.py` imports the producers instead.
+- **Ownership moves reach the rulings.** Moving `sml_snapshot.py` to layout made 12 ruling scope globs span two domains, and CI failed on it.
+- **Heavy tests on the Mac.** One lane held the heavy slot for over 20 minutes at load 15. Run them with `make remote`.
+- **`make ready` blocked by the machine.** The `.venv` removal broke mypy and ruff lookups for every session for a while.
+- **A done agent can loop notifications.** It flooded the lead after its PR was pushed. Stop it with TaskStop.
+
+What I'd change:
+- Brief crossing lanes to edit code and map edges together, and to regenerate the baseline after `make sync-main`.
+- Run `/code-review high` by hand on any change to `domains.toml`, `check_boundaries.py` or `map_stale.py`, whatever the workflow rates it.
+- Check rulings scope (`test_check_rulings_scope.py`) locally before shipping an ownership change.
+- Keep one heavy test run per lane, on Windows.
+
 ## Lanes
 
 Plan change, 2026-12-11: P-5 replanned from about 20 serial PRs to 4 (advisor; the open questions were settled as process calls through Dispatch).
