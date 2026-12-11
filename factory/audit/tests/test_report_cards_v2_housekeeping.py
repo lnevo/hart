@@ -294,8 +294,8 @@ class Rubric(unittest.TestCase):
 
 
 class SlippageAcrossARubricChange(TempCase):
-    OLD = "[ax.Session]\norient_seconds = [[1, 10], [21, 0]]\n\n[ax.Housekeeping]\nworktrees = [[5, 10], [45, 6]]\n"
-    NEW = "[ax.Session]\norient_seconds = [[1, 10], [21, 0]]\n\n[ax.Housekeeping]\nworktree_leftovers = [[0, 10], [10, 0]]\n"
+    OLD = "[ax.Session]\norient_cpu_seconds = [[1, 10], [21, 0]]\n\n[ax.Housekeeping]\nworktrees = [[5, 10], [45, 6]]\n"
+    NEW = "[ax.Session]\norient_cpu_seconds = [[1, 10], [21, 0]]\n\n[ax.Housekeeping]\nworktree_leftovers = [[0, 10], [10, 0]]\n"
 
     def point(self, rubric: str, machine: dict, day: str, name: str) -> dict:
         path = self.tmp / f"{name}.toml"
@@ -307,8 +307,8 @@ class SlippageAcrossARubricChange(TempCase):
         return {"date": day, "value": value, "method": "v2", "provenance": prov}
 
     def lines(self, orient_now: float) -> list[str]:
-        before = self.point(self.OLD, {"orient_seconds": 1, "worktrees": 5}, "2026-12-09", "a")
-        now = self.point(self.NEW, {"orient_seconds": orient_now, "worktree_leftovers": 5}, "2026-12-10", "b")
+        before = self.point(self.OLD, {"orient_cpu_seconds": 1, "worktrees": 5}, "2026-12-09", "a")
+        now = self.point(self.NEW, {"orient_cpu_seconds": orient_now, "worktree_leftovers": 5}, "2026-12-10", "b")
         cat = {"id": "ax", "title": "AX", "scale": 10, "scores": [before, now]}
         return page.slippage({"categories": [cat]}, self.tmp)
 
