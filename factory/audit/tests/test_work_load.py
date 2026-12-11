@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -31,6 +32,17 @@ class Runner:
         if self.ssh_out is None:
             raise subprocess.TimeoutExpired(cmd, 30)
         return SimpleNamespace(stdout=self.ssh_out)
+
+
+class Cores(unittest.TestCase):
+    def test_mac_cores_follow_hart_cores_like_make_capacity(self) -> None:
+        with unittest.mock.patch.dict("os.environ", {"HART_CORES": "6"}):
+            self.assertEqual(work_load.sample(Path("/repo"), Runner(), minute=3)["mac_cpus"], 6)
+        with (
+            unittest.mock.patch.dict("os.environ", {"HART_CORES": ""}),
+            unittest.mock.patch("os.cpu_count", return_value=8),
+        ):
+            self.assertEqual(work_load.sample(Path("/repo"), Runner(), minute=3)["mac_cpus"], 8)
 
 
 class Sample(unittest.TestCase):
