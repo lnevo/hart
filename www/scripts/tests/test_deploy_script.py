@@ -320,7 +320,9 @@ exit 1
                 self.assertFalse(any(line.startswith("rsync") for line in self.network()))
 
     def test_portal_copies_nothing_when_the_passkey_start_is_on_another_site(self):
-        self.portal_stubs(status="'302 https://evil.test/oauth2/start?rd=x'", start="'302 https://evil.test/authorize?client_id=a'")
+        self.portal_stubs(
+            status="'302 https://evil.test/oauth2/start?rd=x'", start="'302 https://evil.test/authorize?client_id=a'"
+        )
         os.environ["HART_RSYNC"] = str(self.bin / "rsync")
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
         done = self.deploy("--portal")
