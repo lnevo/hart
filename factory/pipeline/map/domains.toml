@@ -36,7 +36,9 @@ paths = [
     "docs/wiring/lcos/lcos_signal_logic.*",
     "docs/wiring/lcos/lcos_signal_plan_notes.*",
     "docs/wiring/scripts/sml_snapshot.py",
-    "docs/jmri/TRACK_LENGTHS.md",
+    "docs/jmri/**",
+    "docs/ctc/*.md",  # why: not **, so the history folder stays Site's
+    "docs/parked/**",
 ]
 # the Operations Pro and roster folders are Operations' (their runtime paths stay)
 exclude = [
@@ -96,10 +98,7 @@ color = "#0d9488"
 paths = [
     "docs/ap/**",
     "docs/benchwork/**",
-    "docs/ctc/**",
     "docs/data/**",
-    "docs/jmri/**",
-    "docs/parked/**",
     "docs/wiring/**",
 ]
 # a reader that builds documents and owns no master: the LCOS signal masters are Layout's
@@ -107,8 +106,6 @@ exclude = [
     "docs/wiring/lcos/lcos_signal_logic.*",
     "docs/wiring/lcos/lcos_signal_plan_notes.*",
     "docs/wiring/scripts/sml_snapshot.py",  # Layout's: it writes sml_resolved.json
-    "docs/jmri/TRACK_LENGTHS.md",  # Layout's: export_track_lengths.py writes it
-    "docs/ctc/history/**",  # Site's: tools/ctc_history writes it
 ]
 publishes = [
     "docs/wiring/CHANGELOG.md",
@@ -127,7 +124,6 @@ publishes = [
     "docs/wiring/scripts/node_grid_svg.py",  # site_views.py builds the LCOS node grid (P-5B0)
     "docs/wiring/scripts/write_inventory.py",
     "docs/benchwork",
-    "docs/jmri/speedmatching",
 ]
 
 [[domain]]
