@@ -96,7 +96,7 @@ Edge = TypedDict(
 class Graph(TypedDict, total=False):
     updated: str
     domains: list[dict[str, str]]
-    presets: list[dict[str, object]]  # a preset's fields belong to the viewer; the build reads only "label"
+    presets: list[dict[str, object]]  # the viewer owns the fields; the build checks the page keys, derives status
     nodes: Required[list[Node]]
     edges: Required[list[Edge]]
 

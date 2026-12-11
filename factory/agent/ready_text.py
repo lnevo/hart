@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
@@ -17,6 +17,12 @@ TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 UPDATE_HEAD = re.compile(r"^## Update [^\n]*\(([0-9a-f]{12})\)[ \t]*$", re.M)
 SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"  # Claude Code's claude.ai session, inherited by subagents
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
+PAGE_LANE = "P0"  # why: a project's page lane; lanes.ID needs a capital and a digit or hyphen, so not "page"
+PROJECT_PAGE = re.compile(r"wiki/projects/([a-z0-9][\w-]*)\.md")
+# why: factory/agent/takeover_ship.py names its branch f"{BRANCH_PREFIX}{slug}-{at:{STAMP}}"
+TAKEOVER_BRANCH = re.compile(r"agent/claude/takeover-(?P<slug>[a-z0-9][\w-]*?)-\d{8}-\d{6}")
+# why: read as eta.LANE_START reads a first line; "Lane-based" or "Lane briefs" is prose
+LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+[A-Z][A-Za-z0-9]*[-\d])")
 DRAFT_NOTE = (
     "GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
     "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
@@ -44,6 +50,7 @@ class Request:
     new_pr: bool = False
     pr: int = 0
     eta: str = ""
+    lane_line: str = ""
 
 
 @dataclass(frozen=True)
@@ -136,11 +143,27 @@ FOOTER_LINE = re.compile(
 )
 
 
+def page_lane_line(touched: Collection[str], branch: str) -> str:
+    found = PROJECT_PAGE.fullmatch(next(iter(touched))) if len(touched) == 1 else None
+    slug = found.group(1) if found else ""
+    if not slug and (takeover := TAKEOVER_BRANCH.fullmatch(branch)):
+        slug = takeover.group("slug")
+    return f"Lane {PAGE_LANE} of wiki/projects/{slug}.md" if slug else ""
+
+
+def with_lane_line(body: str, line: str) -> str:
+    if not line or not body.strip() or LANE_FIRST.match(body):
+        return body
+    return f"{line}\n\n{body.lstrip()}"
+
+
 def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False, before: str = "") -> str:
     """The PR body as gh gets it: `before`, BODY or BODY_FILE, FOOTER_MARKER, the notes and the attribution."""
     if not req.body.strip():
         raise ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
-    body = before + req.body.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
+    # why: with `before` (an open PR's kept description) BODY goes under an Update heading, not first
+    text = req.body.rstrip() if before else with_lane_line(req.body.rstrip(), req.lane_line)
+    body = before + text + "\n\n" + FOOTER_MARKER + "\n"
     if kind.startswith("light"):
         body += f"\n{LIGHT_NOTE}\n"
     if draft:

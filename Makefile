@@ -126,6 +126,7 @@ whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the p
 	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
 	@$(PY) factory/repo/whois.py $(call whois_quote,$(value FILE)) $(if $(OFFLINE),--offline)
 
+rules: ; @python3 factory/agent/rules.py  ## The active rulings that apply (wiki/rulings.toml): make rules [FILE="<path> ..."] [DOMAIN=<id or name, e.g. layout, site>] [ALL=1 (dormant rows as ids)]; with neither, the global and session rows
 trim-score:  ## The repo-trim definition of done (wiki/projects/repo-trim.md): each criterion's value today and its target, from the repo and ~/.cache/hart/trim/t0/
 	@$(PY) factory/audit/trim_score.py
 
