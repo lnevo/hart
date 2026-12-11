@@ -22,6 +22,7 @@ from test_check_docs_only import Scratch, git  # noqa: E402
 
 
 class CheckSh(unittest.TestCase):
+    # why: make exports PY (the repo's venv), so a test that reads check.sh's HOPS_PY sets PY itself
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -29,7 +30,7 @@ class CheckSh(unittest.TestCase):
 
     def test_a_docs_only_branch_takes_the_quick_path_and_says_so_first(self) -> None:
         self.s.write("wiki/decisions/ADR-1.md", "# ADR\n")
-        done = self.s.check_sh(STUB_PIN="")
+        done = self.s.check_sh(PY="python3", STUB_PIN="")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         lines = done.stdout.splitlines()
         self.assertTrue(lines[0].startswith("Docs-only change (1 changed path, all Markdown docs)"), lines[0])
@@ -44,7 +45,7 @@ class CheckSh(unittest.TestCase):
             "factory/ci/light_checks.sh",
             'echo "STUB LIGHT $* HOPS_PY=$HOPS_PY"\necho "LIGHT CHECKS PASSED"\nexit "${STUB_LIGHT_RC:-0}"\n',
         )
-        done = self.s.check_sh(STUB_PIN="")
+        done = self.s.check_sh(PY="python3", STUB_PIN="")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         lines = done.stdout.splitlines()
         self.assertTrue(lines[0].startswith("Light change (1 changed path, a stand-in verdict)"), lines[0])
@@ -52,14 +53,14 @@ class CheckSh(unittest.TestCase):
         self.assertEqual("LIGHT CHECKS PASSED", lines[-1])
         self.assertNotIn("ALL PASSED", done.stdout.replace("LIGHT CHECKS PASSED", ""))
         self.assertNotIn("STUB DOCS CHECKS", done.stdout)
-        self.assertEqual(3, self.s.check_sh(STUB_PIN="", STUB_LIGHT_RC="3").returncode)
+        self.assertEqual(3, self.s.check_sh(PY="python3", STUB_PIN="", STUB_LIGHT_RC="3").returncode)
         stopped = self.s.check_sh()  # the plugin pin guard still stops it before any check
         self.assertEqual(2, stopped.returncode)
         self.assertNotIn("STUB LIGHT", stopped.stdout)
 
     def test_a_failed_docs_check_fails_the_run(self) -> None:
         self.s.write("wiki/a.md", "# A, edited\n")
-        done = self.s.check_sh(STUB_PIN="", STUB_DOCS_RC="1")
+        done = self.s.check_sh(PY="python3", STUB_PIN="", STUB_DOCS_RC="1")
         self.assertEqual(1, done.returncode)
         self.assertEqual("FAILED", done.stdout.splitlines()[-1])
 
@@ -129,6 +130,7 @@ class LightChecks(unittest.TestCase):
         self.root = Path(tmp.name)
         for rel, text in (
             ("factory/ci/light_checks.sh", (ROOT / "factory/ci/light_checks.sh").read_text()),
+            ("tools/env/repo_python.sh", (ROOT / "tools/env/repo_python.sh").read_text()),
             ("factory/ci/changed_kind.py", STUB_KIND),
             ("factory/check.sh", STUB_CHECK),
             ("factory/ci/docs_checks.sh", STUB_DOCS),
