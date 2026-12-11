@@ -1,4 +1,4 @@
-"""The lane workflow's finding rule and its Reviewed: line (lane AX-2 of wiki/projects/pipeline-clarity.md)."""
+"""The lane workflow's finding rule and its Reviewed: line (lanes AX-2 and AX-4 of wiki/projects/pipeline-clarity.md)."""
 
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ FINDING = {
     "scenario": "exits 0 on a failed push",
     "input": "make ready FILES=a, from Makefile:12",
     "checked": "ready.py:40 catches only OSError",
+    "quote": "except OSError:",
+    "intent": "read ready.py:38 comment, test_ready.py and the PR body; none says a failed push may exit 0",
 }
 
 
@@ -33,9 +35,10 @@ def verdict(v: str) -> dict:
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class LaneFindings(unittest.TestCase):
-    def run_lane(self, answers: dict, lane: dict) -> dict:
+    def run_lane(self, answers: dict, lane: dict, project: str | None = None) -> dict:
+        args = {"lanes": [lane], **({"project": project} if project else {})}
         done = subprocess.run(
-            ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps({"lanes": [lane]})],
+            ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps(args)],
             capture_output=True,
             text=True,
             timeout=60,
@@ -49,7 +52,7 @@ class LaneFindings(unittest.TestCase):
         )
         review = out["calls"][0]
         self.assertEqual(
-            ["file", "severity", "summary", "scenario", "input", "checked"],
+            ["file", "line", "quote", "severity", "summary", "scenario", "input", "checked", "intent"],
             review["schema"]["properties"]["findings"]["items"]["required"],
         )
         for words in (
@@ -72,6 +75,42 @@ class LaneFindings(unittest.TestCase):
         out = self.run_lane({"review": {"findings": [bare]}, "verify": verdict("WRONG")}, RISKY)
         verify = next(c for c in out["calls"] if c["label"].startswith("verify"))
         self.assertIn("Input: not given.", verify["prompt"])
+
+    def test_a_finding_quotes_its_head_line_and_says_where_it_looked_for_intent(self) -> None:
+        # why: AX-4: most WRONG verdicts were stated intent, an earlier commit's text or a later lane's work
+        page = "wiki/projects/pipeline-clarity.md"
+        out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY, page)
+        review = out["calls"][0]["prompt"]
+        for words in (
+            "copy the line at file:line into quote",
+            "not an earlier commit's diff",
+            "A line, branch or path the PR deletes is not a finding",
+            f"the PR body (gh pr view), {page} (its Lanes table and decisions)",
+            "the ADRs in wiki/decisions/",
+            "say none of them states the behaviour as intended",
+            f"when the PR body or the project page ({page}) gives the missing work to a later lane, leave the finding out",
+        ):
+            self.assertIn(words, review)
+        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
+        self.assertIn("Quoted at the head: except OSError:.", verify)
+        self.assertIn("Stated intent the reviewer looked for: read ready.py:38 comment,", verify)
+        self.assertIn(f"work the PR body or the project page ({page}) gives a later lane are WRONG", verify)
+
+    def test_a_one_off_lane_names_only_the_pr_body(self) -> None:
+        out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY)
+        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
+        for prompt in (out["calls"][0]["prompt"], verify):
+            self.assertNotIn("project page", prompt)
+        self.assertIn(
+            "when the PR body gives the missing work to a later lane, leave the finding out", out["calls"][0]["prompt"]
+        )
+        self.assertIn("work the PR body gives a later lane are WRONG", verify)
+
+    def test_a_finding_without_a_quote_still_reaches_the_verifier(self) -> None:
+        bare = {k: v for k, v in FINDING.items() if k not in ("quote", "intent")}
+        out = self.run_lane({"review": {"findings": [bare]}, "verify": verdict("WRONG")}, RISKY)
+        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
+        self.assertIn("Quoted at the head: not given. Stated intent the reviewer looked for: not given.", verify)
 
     def test_a_reviewer_full_stop_is_not_doubled_in_the_verify_prompt(self) -> None:
         dotted = {**FINDING, "scenario": "exits 0. ", "input": "make ready FILES=a (Makefile:12).", "checked": "."}
