@@ -16,7 +16,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
-    from test_deploy_preflight import PI, DeployHarness
+    from test_deploy_preflight import PI, REDEPLOY, ROOT, DeployHarness
 
 HELD = "Refusing to deploy: the deploy lock is held: site deploy by hart-99"
 
@@ -55,6 +55,22 @@ class LayoutDeployLockTest(DeployHarness):
         self.down(PI)
         done = self.deploy("--check-only", "--pi")
         self.assertNotIn(HELD, done.stderr)
+
+    def test_a_redeploy_refused_by_the_lock_leaves_no_temp_folder(self) -> None:
+        self.hold()
+        done = subprocess.run(
+            ["bash", str(REDEPLOY), "HEAD", "--allow-unmerged", "--pi"],
+            cwd=ROOT,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        self.assertEqual(done.returncode, 3, done.stderr)
+        self.assertIn(HELD, done.stderr)
+        self.assertEqual([], list(Path(self.env["TMPDIR"]).glob("hart-redeploy.*")))
+        self.assertTrue((self.holds / "deploy.json").exists())  # why: the other holder's lock stays
+        self.assertEqual(self.pi_calls(), [])
 
 
 if __name__ == "__main__":

@@ -130,6 +130,22 @@ class LockTest(HoldsCase):
         self.assertEqual(len(naps), 1)
         self.assertIn("Refusing to deploy: the deploy lock is held: site deploy by hart-99", err.getvalue())
         self.assertIn(holds.WAIT_ENV, err.getvalue())
+        self.assertIn(str(self.path()), err.getvalue())
+
+    def test_the_start_time_reads_the_same_under_any_locale_or_time_zone(self) -> None:
+        pid = self.live_pid()
+        with mock.patch.dict(os.environ, {"LC_ALL": "C", "TZ": "UTC0"}):
+            here = holds.process_start(pid)
+        with mock.patch.dict(os.environ, {"LC_ALL": "en_GB.UTF-8", "TZ": "Asia/Tokyo"}):
+            there = holds.process_start(pid)
+        self.assertTrue(here)
+        self.assertEqual(here, there)
+
+    def test_an_empty_wait_value_means_no_wait(self) -> None:
+        with mock.patch.dict(os.environ, {holds.WAIT_ENV: ""}), mock.patch.object(holds, "deploy_take") as take:
+            take.return_value = 0
+            self.assertEqual(holds.main(["deploy-take", "--pid", "1", "--what", "x"]), 0)
+        self.assertEqual(take.call_args.args[3], 0.0)
 
     def test_deploy_take_gets_it_once_the_holder_goes(self) -> None:
         holder = subprocess.Popen(["sleep", "60"])

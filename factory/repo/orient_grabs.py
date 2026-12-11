@@ -96,6 +96,15 @@ def unlanded(
     return out
 
 
+def main_green(runs: Callable[[], list[dict[str, Any]]] = owner_notify.check_runs) -> bool:
+    """True when the newest finished push or scheduled check run on main passed; a gh error keeps main red."""
+    try:
+        done = [r for r in runs() if r.get("status") == "completed" and r.get("event") in ("push", "schedule")]
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return bool(done) and done[0].get("conclusion") == "success"
+
+
 def kept_worktrees(entries: Iterable[Any]) -> list[str]:
     out = []
     for e in entries:
@@ -106,20 +115,31 @@ def kept_worktrees(entries: Iterable[Any]) -> list[str]:
     return out
 
 
-def grab_lines(prs: list[dict] | str, now: datetime | None = None, folder: Path | None = None) -> list[str]:
+def grab_lines(
+    prs: list[dict] | str,
+    now: datetime | None = None,
+    folder: Path | None = None,
+    green: Callable[[], bool] = main_green,
+) -> list[str]:
     now = now or datetime.now().astimezone()
     try:
         evs = list(events.read((now - EVENTS_BACK).date(), folder, kinds=("land", "notice")))
     except (OSError, ValueError):
         evs = []
+    try:
+        # why: the sweep raises a pr-unlanded notice once per 7 days, so a 2-day read drops an abandoned PR
+        notices = owner_notify.recent_events(now, folder)
+    except (OSError, ValueError):
+        notices = []
     items = []
     red = main_red(evs)
-    if red and isinstance(prs, list) and not fixing(prs):
+    # why: main can turn green with no land event (a re-run, a merge outside make land); gh is asked only then
+    if red and isinstance(prs, list) and not fixing(prs) and not green():
         items.append(
             f"  main is red ({short(red, 80)}) and no open PR says so: fix it in a PR whose body has Fixes main red: <run URL>"
         )
     if isinstance(prs, list):
-        items += unlanded(evs, prs, now)
+        items += unlanded(notices, prs, now)
     items += ["  " + line for line in drop_lines()]
     items += kept_worktrees(owner_notify.read_report(owner_notify.SWEEP_REPORT, now))
     if not items:

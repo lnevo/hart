@@ -63,7 +63,14 @@ def holds_dir() -> Path:
 def ps_field(pid: int, field: str) -> str:
     try:
         done = subprocess.run(
-            ["ps", "-o", f"{field}=", "-p", str(pid)], capture_output=True, text=True, timeout=PS_TIMEOUT, check=False
+            ["ps", "-o", f"{field}=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            timeout=PS_TIMEOUT,
+            check=False,
+            # why: lstart follows the caller's locale and time zone; a holder and a reader that differ would
+            # see a live holder as a reused pid and take its lock
+            env={**os.environ, "LC_ALL": "C", "TZ": "UTC0"},
         )
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -178,7 +185,8 @@ def deploy_take(pid: int, what: str, where: str, wait: float, sleep: Callable[[f
         if time.monotonic() >= end:
             print(
                 f"Refusing to deploy: the deploy lock is {lines[0]}. Wait for it, or run again with "
-                f"{WAIT_ENV}=<seconds> to wait (one deploy at a time, ML-L2).",
+                f"{WAIT_ENV}=<seconds> to wait (one deploy at a time, ML-L2). The lock is {path}; if its holder "
+                f"is gone, holds.py deploy-release --pid <its pid> gives it back.",
                 file=sys.stderr,
             )
             return HELD
@@ -253,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == "deploy-take":
-            wait = os.environ.get(WAIT_ENV, "0")
+            wait = os.environ.get(WAIT_ENV) or "0"  # why: an empty value means no wait, not a bad call
             if not wait.isdigit():
                 raise HoldError(f"{WAIT_ENV} must be a number of seconds, not {wait!r}")
             return deploy_take(a.pid, a.what, a.where, float(wait))

@@ -126,16 +126,48 @@ class GrabsTest(unittest.TestCase):
                 mock.patch.object(g, "drop_lines", return_value=["Report cards: x fell"]),
                 mock.patch.object(g.owner_notify, "read_report", return_value=[]),
             ):
-                out = g.grab_lines([], NOW, folder)
+                out = g.grab_lines([], NOW, folder, green=lambda: False)
                 self.assertTrue(out[0].startswith("Up for grabs (2; cross-project work nobody owns"))
                 self.assertIn("  main is red (land of #3", out[1])
                 self.assertEqual("  Report cards: x fell", out[2])
-                self.assertEqual(2, len(g.grab_lines("not read", NOW, folder)))
+                self.assertEqual(2, len(g.grab_lines("not read", NOW, folder, green=lambda: False)))
+                # why: a re-run or a merge outside make land turns main green with no land event
+                self.assertEqual(2, len(g.grab_lines([], NOW, folder, green=lambda: True)))
             with (
                 mock.patch.object(g, "drop_lines", return_value=[]),
                 mock.patch.object(g.owner_notify, "read_report", return_value=[]),
             ):
                 self.assertEqual(["Up for grabs: none"], g.grab_lines([], NOW, Path(tmp) / "none"))
+
+    def test_main_green_reads_the_newest_finished_push_or_scheduled_run(self) -> None:
+        run = {"status": "completed", "event": "push"}
+        ok, bad = {**run, "conclusion": "success"}, {**run, "conclusion": "failure"}
+        going = {"status": "in_progress", "event": "push", "conclusion": ""}
+        pr_run = {"status": "completed", "event": "pull_request", "conclusion": "success"}
+        self.assertTrue(g.main_green(lambda: [going, pr_run, ok, bad]))
+        self.assertFalse(g.main_green(lambda: [bad, ok]))
+        self.assertFalse(g.main_green(lambda: []))
+
+        def gh_fails() -> list:
+            raise RuntimeError("gh run list: 1")
+
+        self.assertFalse(g.main_green(gh_fails))
+
+    def test_an_unlanded_notice_older_than_two_days_still_lists_the_pr(self) -> None:
+        old = NOW - timedelta(days=3)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / f"{old.date().isoformat()}.jsonl").write_text(
+                '{"kind": "notice", "at": "%s", "trigger": "pr-unlanded", "key": "pr-unlanded:7"}\n' % old.isoformat()
+            )
+            with (
+                mock.patch.object(g, "drop_lines", return_value=[]),
+                mock.patch.object(g.owner_notify, "read_report", return_value=[]),
+                mock.patch.object(g.pr_owner, "landing", return_value=False),
+                mock.patch.object(g.pr_owner, "read", return_value=None),
+            ):
+                out = g.grab_lines([{"number": 7, "headRefName": "agent/claude/a"}], NOW, folder)
+        self.assertIn("  PR #7 agent/claude/a: no owner recorded: make land PR=7, or hand it off", out)
 
     def test_grab_lines_stay_local_and_quick(self) -> None:
         start = time.monotonic()

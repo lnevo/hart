@@ -133,11 +133,11 @@ cleanup() {
 }
 # The deploy lock (ML-L2), first-come and held for the whole redeploy; the older commit's deploy runs under it.
 DEPLOY_LOCK=0
+trap cleanup EXIT  # why: set before the lock, so a refused redeploy removes its BASE; DEPLOY_LOCK=0 releases nothing
 if [[ "$REAL" -eq 1 ]]; then
   python3 "$ROOT/factory/agent/holds.py" deploy-take --pid $$ --what "redeploy of $SHORT" --where "$ROOT" || exit $?
   DEPLOY_LOCK=1
 fi
-trap cleanup EXIT
 
 # A real Mac install replaces ~/JMRI_UserFiles/tables.xml. Stop here, before anything is
 # built, if it holds a Store that is not pulled (the test sync_hart_package.sh makes).
