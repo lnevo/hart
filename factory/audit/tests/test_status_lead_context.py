@@ -51,6 +51,16 @@ class ContextArgument(unittest.TestCase):
         with self.assertRaises(lanes.LaneError):
             lanes.post_note(lanes.Note(""))
 
+    def test_an_eta_only_or_blocked_only_note_is_accepted(self) -> None:
+        for fields in (("", "p", "", "14:00", "", "", ""), ("", "p", "", "", "waits on owner", "", "")):
+            with (
+                self.subTest(fields),
+                mock.patch.object(lanes.events, "append") as app,
+                mock.patch.object(lanes, "require_project", return_value="p"),
+            ):
+                lanes.post_note(lanes.Note(*fields))
+            app.assert_called_once()
+
 
 class EtaText(unittest.TestCase):
     def test_lanes_reads_eta_text_through_lane_eta(self) -> None:

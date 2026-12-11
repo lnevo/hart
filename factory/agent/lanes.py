@@ -718,8 +718,8 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
 def post_note(note: Note) -> list[str]:
     text, project, lane, eta, blocker, what, context_raw = note
     context = parse_context(context_raw)
-    if context is None and not text.strip():
-        raise LaneError('give TEXT="..." or CONTEXT=NN')
+    if context is None and not (text.strip() or eta.strip() or blocker.strip()):
+        raise LaneError('give TEXT="...", ETA=, BLOCKED= or CONTEXT=NN')
     lane = lane.strip()
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
