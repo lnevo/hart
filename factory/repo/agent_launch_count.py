@@ -119,6 +119,12 @@ def _local_date(stamp: object) -> dt.date | None:
 def launches(files: Iterable[Path], since: dt.date, until: dt.date) -> tuple[dict[str, str], int]:
     """tool call id -> agent type for the launches dated since..until; also how many launch lines could not be read.
     A call repeated in a resumed session keeps its earliest date."""
+    first, unreadable = dated_launches(files, since, until)
+    return {i: kind for i, (_day, kind) in first.items()}, unreadable
+
+
+def dated_launches(files: Iterable[Path], since: dt.date, until: dt.date) -> tuple[dict[str, tuple[dt.date, str]], int]:
+    # why: tool call id -> (earliest day, agent type) for the launches dated since..until, and the unreadable count
     if until < since:
         raise CountError(f"--until {until} is before --since {since}")
     first: dict[str, tuple[dt.date, str]] = {}
@@ -150,7 +156,7 @@ def launches(files: Iterable[Path], since: dt.date, until: dt.date) -> tuple[dic
                     seen = first.get(part["id"])
                     if seen is None or day < seen[0]:
                         first[part["id"]] = (day, kind)
-    return {i: kind for i, (day, kind) in first.items() if since <= day <= until}, unreadable
+    return {i: dk for i, dk in first.items() if since <= dk[0] <= until}, unreadable
 
 
 def every_launch(files: Iterable[Path], since: dt.date, until: dt.date) -> tuple[list[str], int]:
@@ -213,12 +219,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--until", type=_date, required=True, help="last day counted (YYYY-MM-DD, local)")
     ap.add_argument("--projects", type=Path, default=Path.home() / ".claude/projects")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--dated", action="store_true", help="with --json: also list each chosen launch as [day, type]")
     args = ap.parse_args(argv)
     try:
         dirs = repo_project_dirs(args.projects, main_checkout())
         files = [f for d in dirs for f in sorted(d.rglob("*.jsonl"))]
         metas = [f for d in dirs for f in sorted(d.rglob("*.meta.json")) if f.parent.name == "subagents"]
-        found, bad_lines = launches(files, args.since, args.until)
+        dated, bad_lines = dated_launches(files, args.since, args.until)
+        found = {i: kind for i, (_day, kind) in dated.items()}
         every, bad_metas = every_launch(metas, args.since, args.until)
     except CountError as e:
         print(f"agent_launch_count: {e}", file=sys.stderr)
@@ -235,6 +243,8 @@ def main(argv: list[str] | None = None) -> int:
         "unreadable_subagents": bad_metas,
         "baseline": {"window": "2026-10-31 to 2026-11-21", "general_purpose": 404, "general_purpose_pct": 68},
     }
+    if args.dated:
+        out["launches"] = sorted([str(day), kind] for day, kind in dated.values())
     if args.json:
         print(json.dumps(out, indent=2))
         return 0

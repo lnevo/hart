@@ -51,7 +51,7 @@ Rewrite for several leads, keeping each page's other rules: no merge queue and n
 
 ## Next
 
-- Each lead changes its page's `Coordinator:` line to `Lead:` (`make takeover PROJECT=<slug>` does it). Six pages still carry the old line on 2026-12-11.
-- Once no active page carries `Coordinator:`, a small lane removes the old form from the readers (orient_pages.py, check_coordinator_lines.py, factory/status).
-- The first real deploy after #2175 proves the deploy lock; check its log for the lock lines.
+- No page, active or archived, carries `Coordinator:` since 2026-12-11 08:55.
+- ML-1 (process-followups lead): the readers take only `Lead:`, and `check_coordinator_lines.py` refuses `Coordinator:`. Pushed as `agent/claude/ml-lead-line`; its PR opens once #2218 fixes main's stale-link check.
+- Deploy lock proven 2026-12-11 09:04: a website deploy of e448738a0 held it, a second one a second later stopped with exit 3 naming the holder, and the first finished and released it.
 - Then the retro and `make close-project PROJECT=multi-lead`.

@@ -1,5 +1,5 @@
-# Third-party Python packages used by this repo. Install: pip install -r requirements.txt
-# Tested together on Python 3.13. Car cards and publications have their own list,
+# Third-party Python packages used by this repo. Install: make venv (the repo's Python, at the version in
+# .python-version). Car cards and publications have their own list,
 # ops/hart-ops/requirements.txt (its .venv is ops/hart-ops/.venv).
 # Jython scripts run inside JMRI and need none of these.
 

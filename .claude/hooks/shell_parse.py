@@ -13,9 +13,9 @@ A `case` pattern's `)` splits the line as a subshell's does, so the pattern word
 ParseError; `rough_commands` is the fallback split, which ignores quotes. A guardrail, not a security boundary.
 
 With `marked=True` the words keep where a `$` or backtick came from: LITERAL_DOLLAR and LITERAL_TICK stand for one
-that is quoted or escaped (it expands nothing), QUOTED_DOLLAR for a `$` inside double quotes (it expands, but its
-value is not split into words), and ANSI_C for the `$` of a `$'...'` word; a bare `$` is an expansion whose value
-the shell splits. Without it the words hold plain `$` and backticks.
+that is quoted or escaped (it expands nothing), QUOTED_DOLLAR for a `$` or `$(` inside double quotes (it
+expands, but its value is not split into words), and ANSI_C for the `$` of a `$'...'` word; a bare `$` is an
+expansion whose value the shell splits. Without it the words hold plain `$` and backticks.
 """
 
 import itertools
@@ -354,11 +354,11 @@ class _Scanner:
             self.word = []
         self.word.append(chars)
 
-    def substitution(self, i: int, opener: int) -> int:
-        """Record the substitution whose `(` is at `opener`; the word keeps its text. Returns the index after it."""
+    def substitution(self, i: int, opener: int, dollar: str = "$") -> int:
+        """Record the substitution whose `(` is at `opener`; the word keeps it, `$` as `dollar`. Returns its end."""
         end = _match_paren(self.text, opener)
         self.subs.append((self.parts[-1], self.text[opener + 1 : end]))
-        self.add(self.text[i : end + 1])
+        self.add(dollar + self.text[i + 1 : end + 1] if self.text[i] == "$" else self.text[i : end + 1])
         return end + 1
 
     def double_quoted(self, i: int) -> int:
@@ -376,7 +376,8 @@ class _Scanner:
             elif self.text.startswith("$(", j):
                 self.add("".join(chars))
                 chars = []
-                j = self.substitution(j, j + 1)
+                # why: inside double quotes the output stays one word, as a quoted $NAME's value does
+                j = self.substitution(j, j + 1, QUOTED_DOLLAR)
             elif c == "`":
                 end = _skip_backtick(self.text, j)
                 self.subs.append((self.parts[-1], _unescape_backtick(self.text[j + 1 : end - 1])))

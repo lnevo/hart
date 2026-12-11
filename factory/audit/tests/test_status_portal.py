@@ -134,7 +134,7 @@ class WorktreeEventTest(unittest.TestCase):
         )
 
 
-PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nCoordinator: hart-ed, since 2026-11-30 12:00\n"
+PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nLead: hart-ed, since 2026-11-30 12:00\n"
 
 
 OLD_CODE_PATHS = ("factory/status", "factory/agent")  # why: build.py's CODE_PATHS before tools/ops and hartlib joined
@@ -190,7 +190,9 @@ class WorkTest(unittest.TestCase):
         ]
         prs = [pr(41, "agent/claude/sp-4", "MERGED", "2026-11-30T17:30:00Z"), pr(42, "agent/claude/other", "OPEN")]
         p, loose = work.build_projects(evs, prs, {"status-portal": PAGE})
-        self.assertEqual((loose.title, [ln.prs for ln in loose.lanes]), ("Unowned", [[42]]))  # why: no Lane line
+        self.assertEqual(
+            (loose.title, [ln.prs for ln in loose.lanes]), (f"Unowned {loose.day}", [[42]])
+        )  # why: no Lane line
         self.assertEqual(
             (p.title, p.status, p.coordinator),
             ("Status portal (2026-11-30)", "running", "hart-ed, since 2026-11-30 12:00"),

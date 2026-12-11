@@ -25,6 +25,7 @@ hartlib.root.use("factory/agent", "factory/audit")
 import report_cards as rc  # noqa: E402
 import report_cards_cadence as cadence  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
+import report_cards_recent as recent  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import report_cards_v2_table as tables  # noqa: E402
 import ux_measure  # noqa: E402
@@ -106,6 +107,8 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
         "commit": commit,
         "window": {"since": since.isoformat(), "until": date.today().isoformat()} if window else None,
         "measures": {"tree": tree, "window": window, "machine": {**machine, **answers}},
+        # why: shown beside the window figures; flat() and the score read "measures" only
+        **({"recent": recent.collect(ROOT)} if window else {}),
     }
 
 
@@ -155,7 +158,7 @@ def provenance(got: Mapping[str, Any], rubric_hash: str) -> dict[str, str]:
 
 def keep(got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT) -> None:
     (kept / "measures").mkdir(parents=True, exist_ok=True)
-    body = {k: got[k] for k in ("commit", "window", "measures")}
+    body = {k: got[k] for k in ("commit", "window", "measures", "recent") if k in got}
     (kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").write_text(
         json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -295,7 +298,28 @@ def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
             value = card["value"]
             if value is None or round(value, 3) != was:
                 problems.append(f"{where}: stored {was}, the kept measures and rubric give {value}")
+            if "rebaseline" in s:
+                problems += rebaselined_from(cat["id"], s, where, kept)
     return problems
+
+
+def rebaselined_from(card: str, s: Mapping[str, Any], where: str, kept: Path) -> list[str]:
+    # why: a rebaseline (a measure's method changed) keeps the value first recorded; its own kept files must give it
+    old = s["rebaseline"]
+    try:
+        prov = old["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        rubric, digest = load(kept / "rubrics" / f"{prov['rubric']}.toml")
+        value = score(flat(got), rubric)[card]["value"]
+    except (KeyError, OSError, TypeError, ValueError) as err:
+        return [f"{where}: rebaseline needs from and the provenance it was first scored with: {err}"]
+    if provenance(got, digest) != prov:
+        return [f"{where}: the rebaseline's kept measures or rubric do not match {prov}"]
+    if not old.get("method"):
+        return [f"{where}: rebaseline names no method"]
+    if value is None or round(value, 3) != old.get("from"):
+        return [f"{where}: rebaselined from {old.get('from')}, its first measures and rubric give {value}"]
+    return []
 
 
 def scored_for(card: str, kept: Path = KEPT) -> Any:
@@ -307,6 +331,15 @@ def scored_for(card: str, kept: Path = KEPT) -> Any:
         return measures, score(measures, rubric)[card]
 
     return scored
+
+
+def recent_for(kept: Path = KEPT) -> Any:
+    def recent_of(point: Mapping[str, Any]) -> Mapping[str, Any]:
+        prov = point["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        return got.get("recent") or {}
+
+    return recent_of
 
 
 def shared_areas(card: str, before: Mapping[str, Any], now: Mapping[str, Any], kept: Path = KEPT) -> dict[str, Any]:
@@ -408,7 +441,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(problems) or "v2 scores: each one matches its kept measures and rubric")
         return 1 if problems else 0
     if args.command == "tables":
-        done = tables.refresh(SCORES, scored_for)
+        done = tables.refresh(SCORES, scored_for, recent_for)
         print("area tables rebuilt: " + (", ".join(done) or "none changed"))
         return 0
     if args.command == "handcheck":
@@ -437,13 +470,13 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequence[str] = ()) -> None:
-    got = {k: rec[k] for k in ("commit", "window", "measures")}
+    got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
     # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
     cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
         keep(got, RUBRIC, rec["provenance"], KEPT)
-        tables.refresh(SCORES, scored_for)
+        tables.refresh(SCORES, scored_for, recent_for)
     print("recorded in scores.json: " + (", ".join(done.points) or "no point (none complete, or none higher)"))
     drops = [asdict(d) for d in done.drops]
     for d in drops:

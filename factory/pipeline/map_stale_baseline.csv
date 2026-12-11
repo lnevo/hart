@@ -17,7 +17,7 @@ factory/agent/report_cards_v2_measures.py,factory/agent/ux_content.toml
 factory/agent/triage.py,.claude/agents/finding-verifier.md
 factory/check.sh,docs/INDEX.md
 factory/check.sh,docs/wiring/lcos/lcos_signal_logic.csv
-jmri/layouts/hart/scripts/build_ctc_full_15col.py,jmri/layouts/hart/ctc
+jmri/layouts/hart/parked/build_ctc_full_15col.py,jmri/layouts/hart/ctc
 jmri/layouts/hart/scripts/discover_nx.py,jmri/layouts/hart/parked/tables_parked.xml
 jmri/layouts/hart/scripts/run_dispatcher_stage1.py,jmri/layouts/hart/dispatcher
 jmri/layouts/hart/scripts/run_panelpro_stage1.sh,media/pulled-stores
