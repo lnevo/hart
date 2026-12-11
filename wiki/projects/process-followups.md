@@ -22,6 +22,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F4 | End a lane that has no PR: `make lane-end PROJECT= LANE=` closes its ETA in orient and on the portal ([detail](#f4)) | process-engineer | | #2206 | Done 2026-12-11 |
 | F5 | Briefs carry the reproduction of a lead-only failure (`brief-reference.md`) | lead | | #2198 | Done 2026-12-11 |
 | F6 | Lane lines on page and takeover PRs, and a portal that files them ([detail](#f6)) | process-engineer | | #2216 | Done 2026-12-11; 14 merged page PRs back-filled with P0 lines |
+| F12 | `make ready` files every new PR under its project: first body line from the worktree's `make wt PROJECT=` event, a touched project page, or the branch's slug or initials; else Unowned ([detail](#f6)) | process-engineer, high review | F6 | #2231 | Running 2026-12-11 |
 | F7a | Design the daily Unowned (advisor) | advisor (Fable) | | | Done 2026-12-11 ([pick](#f7b)) |
 | F7b | Build the daily Unowned ([detail](#f7b)) | process-engineer, not the designer | F6 | | Running 2026-12-11 |
 | F9 | Dispatch desk: standing go, what leads send, a state file | lead | | #2208 | Done 2026-12-11 |
@@ -48,7 +49,7 @@ A lane with no PR (measure only, a decision, a host job) can be ended: `make lan
 
 ### F6
 
-`make ready` writes `Lane P0 of wiki/projects/<page>.md` as the first body line when a PR changes only `wiki/projects/<page>.md`, or is a takeover PR (a lane id must parse by `ID` in `factory/agent/lanes.py`: a capital and a digit or hyphen, so not `page`). Key `agent_outcomes.timeline()` by (project, lane), so P0 PRs of several projects are not counted as re-lands. Then the lead back-fills about 20 merged project PRs with `gh pr edit` (subagents cannot): repo-trim #2154 #2162 #2172 #2185 #2188; ux-content #2158 #2165 #2176; multi-lead #2157 #2179; platform-modularity #2131 #2136 #2141 #2143. That moves them only with F7b's rule 5. Merged one-offs stay in Unowned.
+`make ready` writes `Lane P0 of wiki/projects/<page>.md` as the first body line when a PR changes only `wiki/projects/<page>.md`, or is a takeover PR; lane F12 widens this to any new PR with a worktree event, a touched page or a branch prefix (a lane id must parse by `ID` in `factory/agent/lanes.py`: a capital and a digit or hyphen, so not `page`). Key `agent_outcomes.timeline()` by (project, lane), so P0 PRs of several projects are not counted as re-lands. Then the lead back-fills about 20 merged project PRs with `gh pr edit` (subagents cannot): repo-trim #2154 #2162 #2172 #2185 #2188; ux-content #2158 #2165 #2176; multi-lead #2157 #2179; platform-modularity #2131 #2136 #2141 #2143. That moves them only with F7b's rule 5. Merged one-offs stay in Unowned.
 
 ### F7b
 

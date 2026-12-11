@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -187,6 +188,21 @@ class CountTest(unittest.TestCase):
         with mock.patch.object(ALC, "_local_date", side_effect=lambda s: dt.date.fromisoformat(s[:10]) if s else None):
             rc, out = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")
         self.assertEqual(out["chosen"]["total"], 1)
+
+    def test_dated_lists_each_chosen_launch_with_its_day_and_type(self) -> None:
+        self.t.transcript(
+            self.t.key,
+            "a.jsonl",
+            call("t1", "site-builder", stamp="2026-11-23T12:00:00Z"),
+            call("t2", stamp="2026-11-25T12:00:00Z"),
+            call("t3", stamp="2026-12-09T12:00:00Z"),
+        )
+        with mock.patch.object(ALC, "_local_date", side_effect=lambda s: dt.date.fromisoformat(s[:10]) if s else None):
+            plain: Any = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")[1]
+            out: Any = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json", "--dated")[1]
+        self.assertNotIn("launches", plain)
+        self.assertEqual(out["launches"], [["2026-11-23", "site-builder"], ["2026-11-25", "general-purpose"]])
+        self.assertEqual(out["chosen"], plain["chosen"])
 
     def test_only_broken_launch_lines_count_as_unreadable(self) -> None:
         idless = json.dumps(

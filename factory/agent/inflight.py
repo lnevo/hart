@@ -197,8 +197,8 @@ def show_lines(data: dict, top: str | None, branch: str | None) -> list[str]:
 def claim_section(pid: int) -> list[str]:
     lines = holds.claim_lines(pid)
     if not lines:
-        return ["Shared-file claims by other sessions: none"]
-    return ["Shared-file claims by other sessions (edit those files after make unclaim, or ask the holder):", *lines]
+        return ["File claims by other sessions: none"]
+    return ["File claims by other sessions (edit those files after make unclaim, or ask the holder):", *lines]
 
 
 def path_lines(

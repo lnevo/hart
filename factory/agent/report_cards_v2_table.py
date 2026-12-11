@@ -56,14 +56,26 @@ def figure(key: str, x: float) -> str:
     return f"{x:.3g}" if abs(x) < 1 else f"{x:.1f}"
 
 
+def with_recent(key: str, x: float, recent: Mapping[str, Any]) -> str:
+    # why: a windowed measure reads "7.2% (window) · 9.7% recent"; a point with no recent block shows the window only
+    if key not in recent:
+        return f"{key} {figure(key, x)}"
+    got = recent[key]
+    return f"{key} {figure(key, x)} (window) · {figure(key, got['value']) + ' recent' if got else 'recent n/a'}"
+
+
 def table(
-    card: str, points: list[Mapping[str, Any]], scored: Callable[[Mapping[str, Any]], tuple[dict, dict]]
+    card: str,
+    points: list[Mapping[str, Any]],
+    scored: Callable[[Mapping[str, Any]], tuple[dict, dict]],
+    recent_of: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
 ) -> dict | None:
     shown = shown_points(points)
     if not shown:
         return None
     per = [scored(p) for p in shown]
     latest_measures, latest = per[-1]
+    recent = recent_of(shown[-1]) if recent_of else {}
     columns = ["Area", *(day(p["date"]) for p in shown), f"Measured at {shown[-1]['provenance']['commit'][:9]}"]
     rows = []
     for a in latest["areas"]:
@@ -71,7 +83,7 @@ def table(
         for _, c in per:
             match = next((x for x in c["areas"] if x["area"] == a["area"]), None)
             cells.append("" if match is None or match["score"] is None else round(match["score"], 2))
-        what = ", ".join(f"{k} {figure(k, latest_measures[k])} ({v:.1f})" for k, v in a["parts"].items())
+        what = ", ".join(f"{with_recent(k, latest_measures[k], recent)} ({v:.1f})" for k, v in a["parts"].items())
         if a["not_measured"]:
             what += "; not measured: " + ", ".join(a["not_measured"])
         rows.append([a["area"], *cells, what])
@@ -122,12 +134,16 @@ def put(text: str, card: str, t: Mapping[str, Any]) -> str:
     return text[:at] + render(t) + text[i + 1 :]
 
 
-def refresh(scores: Path, scored_for: Callable[[str], Callable[[Mapping[str, Any]], tuple[dict, dict]]]) -> list[str]:
+def refresh(
+    scores: Path,
+    scored_for: Callable[[str], Callable[[Mapping[str, Any]], tuple[dict, dict]]],
+    recent_for: Callable[[], Callable[[Mapping[str, Any]], Mapping[str, Any]]] | None = None,
+) -> list[str]:
     text = scores.read_text(encoding="utf-8")
     done = []
     for cat in json.loads(text)["categories"]:
         try:
-            t = table(cat["id"], cat["scores"], scored_for(cat["id"]))
+            t = table(cat["id"], cat["scores"], scored_for(cat["id"]), recent_for() if recent_for else None)
         except (OSError, KeyError, ValueError) as err:
             # why: a table that cannot be rebuilt keeps its old rows; `verify` reports the missing kept files
             print(f"{cat['id']}: area table not rebuilt: {err!r}", file=sys.stderr)
