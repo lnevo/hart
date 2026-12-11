@@ -365,6 +365,7 @@ class SubagentReviewForms(unittest.TestCase):
             "perl -CI lib $s",
             "perl -FI lib $s",
             "perl '-l x' lib $s",
+            "perl '-l\t-I' lib $s",
             "perl -I lib factory/a.pl $s",
             "ruby -XI lib $s",
             "ruby -iI lib $s",

@@ -246,8 +246,8 @@ CLUSTERS = {
     "perl": {
         **dict.fromkeys("eEVh", "code"),
         "I": "next",
-        **dict.fromkeys("iMmxCF-\t", "rest"),
-        **{"l": "0[0-7]{0,3}|[0-7]{0,3}", "0": "x.+|[0-7]{0,3}", "d": "[:=].*|", "D": r"\w*", " ": " *-|.*"},
+        **dict.fromkeys(["i", "M", "m", "x", "C", "F", "-", "tab"], "rest"),
+        **{"l": "0[0-7]{0,3}|[0-7]{0,3}", "0": "x.+|[0-7]{0,3}", "d": "[:=].*|", "D": r"\w*", "space": r"\x20*-|.*"},
     },
     "ruby": {
         **dict.fromkeys("eh", "code"),
@@ -507,7 +507,8 @@ def remote_part_problem(program: str, args: list[str]) -> str:
 def cluster(word: str, name: str) -> tuple[str, int]:
     spec, at = CLUSTERS.get(name, {}), 1
     while at < len(word) and not word.startswith("--"):
-        how = spec.get(word[at], "")
+        letter = word[at] if not word[at].isspace() else "space" if word[at] == " " else "tab"
+        how = spec.get(letter, "")
         if how == "code" or (how == "next" and at == len(word) - 1):
             return how, at
         if how in ("next", "rest"):
