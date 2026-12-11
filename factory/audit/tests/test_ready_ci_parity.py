@@ -136,6 +136,10 @@ def matches(check: str, skip: ready_tools.CiSkip) -> bool:
 
 
 class Parity(unittest.TestCase):
+    checks: set[str]
+    covered: set[str]
+    skips: list[ready_tools.CiSkip]
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.checks = ci_checks()
