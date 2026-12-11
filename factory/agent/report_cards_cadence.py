@@ -105,7 +105,7 @@ SCORES = "docs/report-cards/scores.json"
 
 
 def origin_scores(repo: Path) -> tuple[str, datetime]:
-    """The scores file on origin/main and the time of the commit that last changed it."""
+    # why: the scores file on origin/main and the time of the commit that last changed it
     ref = f"origin/main:{SCORES}"
     text = subprocess.run(["git", "show", ref], cwd=repo, capture_output=True, text=True, check=True).stdout
     when = subprocess.run(
@@ -119,7 +119,7 @@ def origin_scores(repo: Path) -> tuple[str, datetime]:
 
 
 def stored_point(text: str, card: str) -> float | None:
-    """The newest stored point of a card in scores.json text; None when the card has none."""
+    # why: the newest stored point of a card; None when it has none
     for cat in json.loads(text)["categories"]:
         if cat.get("id") == card:
             values = [s["value"] for s in cat.get("scores") or [] if isinstance(s.get("value"), (int, float))]
@@ -132,19 +132,16 @@ def drop_lines(
     read_scores: Callable[[Path], tuple[str, datetime]] = origin_scores,
     repo: Path | None = None,
 ) -> list[str]:
-    """The cached drop warnings, checked against scores.json on origin/main.
-
-    why: the cache is written once a day. When scores.json changed after it (a rebaseline or a new point), a drop
-    whose card now stands at or above the cached 'last' is dropped; the others are marked with the cache time.
-    If scores.json cannot be read, the warnings stay and one line says why.
-    """
+    # why: the cache is written once a day. When scores.json changed after it (a rebaseline or a new point), a drop
+    # whose card now stands at or above the cached 'last' is dropped; the others are marked with the cache time.
+    # If scores.json cannot be read, the warnings stay and one line says why.
     got = daily_cards(out) or {}
     drops = [d for d in got.get("drops") or [] if isinstance(d, dict)]
     if not drops:
         return []
     try:
         cached = datetime.fromisoformat(str(got["at"]))
-        text, changed = read_scores(repo or Path(__file__).resolve().parents[2])
+        text, changed = read_scores(repo or Path(__file__).parent)
         if cached.tzinfo is None:
             cached = cached.astimezone()
         stale = changed > cached
