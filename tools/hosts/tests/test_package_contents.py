@@ -122,6 +122,24 @@ def shipped_jython() -> list[str]:
     return done.stdout.splitlines()
 
 
+class ShippedScripts(unittest.TestCase):
+    """The deploy's Jython list names only files that exist, ships panel_status.py, and leaves the parked folder out."""
+
+    def test_every_shipped_script_exists(self) -> None:
+        for path in shipped_jython():
+            if path.endswith(".py") and "/" in path:
+                self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_panel_status_ships(self) -> None:
+        self.assertIn("jmri/layouts/hart/scripts/panel_status.py", shipped_jython())
+
+    def test_no_parked_script_ships(self) -> None:
+        shipped = shipped_jython()
+        for path in (ROOT / "jmri/layouts/hart/parked").glob("*.py"):
+            self.assertNotIn(path.relative_to(ROOT).as_posix(), shipped)
+            self.assertNotIn(path.name, [Path(p).name for p in shipped])
+
+
 class ParkedFeatures(unittest.TestCase):
     """While a feature is parked (hartlib.layout.parked) the deploy ships none of its files (StageOnly in
     test_deploy_stage.py), and no apply step removes the copies already installed on a host: they stay until
