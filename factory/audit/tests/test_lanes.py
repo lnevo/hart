@@ -38,7 +38,7 @@ NOW = datetime(2026, 12, 5, 20, 0).astimezone()
 PAGE = """# Process reset
 
 Status: active
-Coordinator: hart-43, since 2026-12-05 19:20
+Lead: hart-43, since 2026-12-05 19:20
 
 Goal: x.
 
@@ -471,7 +471,7 @@ class Warnings(unittest.TestCase):
         prs = [pr(n, f"Lane P-L{n} of process-reset", "MERGED", merged=old) for n in (1, 2)]
 
         def told(status: str) -> list[str]:
-            page = PAGE.replace("Status: active\nCoordinator: hart-43, since 2026-12-05 19:20\n", status + "\n")
+            page = PAGE.replace("Status: active\nLead: hart-43, since 2026-12-05 19:20\n", status + "\n")
             return [l for l in self.lines(page, prs, [], {"hart-43": 1}) if "warning" in l]
 
         want = (
@@ -747,14 +747,13 @@ class Takeover(Repo):
             "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n\nText\n",
         )
         self.assertEqual(
-            lanes.set_coordinator_line("# P\n\nStatus: active\nCoordinator: hart-0\n", "hart-1", when),
+            lanes.set_coordinator_line("# P\n\nStatus: active\nLead: hart-0\n", "hart-1", when),
             "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n",
         )
         for old in (
             "Lead: hart-0, since 2026-12-01 10:00",
-            "Coordinator: hart-0, since 2026-12-01 10:00",
-            "Coordinator: hart-0, since 2026-12-01 10:00\nLead: hart-2, since 2026-12-02 10:00",
-            "Lead: hart-2\nCoordinator: hart-0, since 2026-12-01 10:00\nClaimed: b, /x, since 2026-12-01 10:00",
+            "Lead: hart-0, since 2026-12-01 10:00\nLead: hart-2, since 2026-12-02 10:00",
+            "Lead: hart-2\nLead: hart-0, since 2026-12-01 10:00\nClaimed: b, /x, since 2026-12-01 10:00",
         ):
             if "Claimed" in old:
                 want = "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n"
@@ -766,7 +765,7 @@ class Takeover(Repo):
             self.assertEqual(
                 lanes.set_coordinator_line(f"# P\n\nStatus: active\n{old}\n\nText\n", "hart-1", when),
                 "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n\nText\n",
-                "a takeover writes Lead in place of the old line, either form",
+                "a takeover writes its Lead line in place of the old one",
             )
         with self.assertRaises(lanes.LaneError):
             lanes.set_coordinator_line("# P\n", "hart-1", when)

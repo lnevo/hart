@@ -27,7 +27,7 @@ import work  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 NOW = datetime(2026, 12, 6, 12, 0).astimezone()
-PAGE = "# Process reset\n\nStatus: active\nCoordinator: hart-43, since 2026-12-06 08:00\n"
+PAGE = "# Process reset\n\nStatus: active\nLead: hart-43, since 2026-12-06 08:00\n"
 MERGED_HINT = 'a lane whose PR merged needs no ETA: start that PR body "Lane <id> of wiki/projects/process-reset.md"'
 NO_CACHE = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(Path(tempfile.gettempdir()) / "hart-no-lane-prs.json")})
 

@@ -4,7 +4,7 @@ Detail for the `coordinate` skill. Not a skill: it loads when that section links
 
 ## Lead line
 
-The project's lead session writes `Lead: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints one `Leads:` line per project. The old `Coordinator:` line still reads until no active page carries it; write `Lead:`.
+The project's lead session writes `Lead: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints one `Leads:` line per project. Nothing reads the old `Coordinator:` line, and the `coordinator-lines` check refuses it.
 
 ## Split
 

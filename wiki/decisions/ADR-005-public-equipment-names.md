@@ -89,7 +89,7 @@ Cutover from `public_name_map.csv` via `apply_public_names.py` (text-safe, longe
 | `annotate_mqtt_sensors_and_dispatcher.py` | Section graph / transit comments (`Track East Lead`, `OS Switch 7b`). Removed 2026-11-14 (one-shot) |
 | `panelpro_smoke_test.py` | Station list `Track East Lead` |
 | `jmri/scripts/check_hart_phase02.py` | Requires `OS Switch 7b` |
-| `build_ctc_full_15col.py` | SIDI mast lists (unsafe to re-run until updated) |
+| `parked/build_ctc_full_15col.py` | SIDI mast lists (unsafe to re-run until updated) |
 | `wire_digicon.py` | Archived 2026-11-18 (`archive/code/cats-scripts/`); the desks are built by `jmri/build/schematic/build_cats_panel.py` |
 | `apply_sml_cats_pairs.py` | Removed 2026-11-14; wrote nothing at the end |
 | `validate_cats_panel.py` | Required `OS Switch 13` / `OS Switch 9` (was Track 13 / Track 9) |

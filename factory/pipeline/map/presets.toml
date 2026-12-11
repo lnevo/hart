@@ -287,7 +287,7 @@ label = "USS CTC machine"
 page = "wiki/pipelines/uss-ctc.md"
 kind = "pipeline"
 group = "Other pipelines"
-focus = "jmri/layouts/hart/scripts/build_ctc_full_15col.py"
+focus = "jmri/layouts/hart/parked/build_ctc_full_15col.py"
 up = 1
 down = 1
 

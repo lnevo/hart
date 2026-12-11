@@ -26,7 +26,7 @@ import lanes  # noqa: E402
 import project_close  # noqa: E402
 
 NOW = datetime(2026, 12, 7, 12, 0).astimezone()
-PAGE = "# Process reset\n\nStatus: active\nCoordinator: hart-26, since 2026-12-06 20:38\n\nGoal: x\n"
+PAGE = "# Process reset\n\nStatus: active\nLead: hart-26, since 2026-12-06 20:38\n\nGoal: x\n"
 RETRO = (
     "\n## Retro\n\nWhat worked:\n\n- Lanes through the workflow.\n\n"
     "What to fix, each a lane:\n\n- Stale ETAs: P-L45.\n- Dependabot stalls: #1900.\n- Nothing else: none.\n"
@@ -58,21 +58,20 @@ def note(eta_text: str, lane: str = "", minutes_ago: int = 200) -> dict[str, Any
 
 
 class ClosedText(unittest.TestCase):
-    def test_an_active_page_becomes_done_and_loses_its_lead_or_coordinator_line(self) -> None:
-        for page in (PAGE, PAGE.replace("Coordinator:", "Lead:")):
-            self.assertEqual(
-                "# Process reset\n\nStatus: done (2026-12-07)\n\nGoal: x\n", project_close.closed_text(page, NOW.date())
-            )
+    def test_an_active_page_becomes_done_and_loses_its_lead_line(self) -> None:
+        self.assertEqual(
+            "# Process reset\n\nStatus: done (2026-12-07)\n\nGoal: x\n", project_close.closed_text(PAGE, NOW.date())
+        )
 
     def test_a_done_line_is_kept_as_written(self) -> None:
-        page = "# P\n\nStatus: done (2026-12-06): release 1 live\nCoordinator: hart-26, since 2026-12-06 20:38\n"
+        page = "# P\n\nStatus: done (2026-12-06): release 1 live\nLead: hart-26, since 2026-12-06 20:38\n"
         self.assertEqual(
             "# P\n\nStatus: done (2026-12-06): release 1 live\n", project_close.closed_text(page, NOW.date())
         )
 
     def test_a_page_with_no_status_line_is_refused(self) -> None:
         with self.assertRaises(lanes.LaneError):
-            project_close.closed_text("# P\n\nCoordinator: hart-26, since 2026-12-06 20:38\n", NOW.date())
+            project_close.closed_text("# P\n\nLead: hart-26, since 2026-12-06 20:38\n", NOW.date())
 
 
 HOME = (
