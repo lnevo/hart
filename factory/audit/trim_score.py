@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""The repo-trim scoreboard: wiki/projects/repo-trim.md, "Definition of done"."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import subprocess
+import sys
+import tomllib
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("factory/pipeline")
+import domains
+import manifest_base
+
+CACHE = Path.home() / ".cache/hart/trim/t0"
+NOT = "not measured"
+# why: R2 of the project renames agents, hosts and website to the ADR-044 names; both spellings count until then
+FACTORY = ("agents", "factory")
+CONTROL = ("hosts", "control")
+ADR_IDS = {"layout", "wiring", "ops", "site", "control", "factory", "core"}
+NEW_AGENTS_MD = ("www/AGENTS.md", "tools/hosts/AGENTS.md", "docs/wiring/AGENTS.md")
+SEAM_FILES = tuple(
+    "factory/agent/lanes.py factory/status/work.py factory/repo/orient.py jmri/build/schematic/cats_panel.py"
+    " jmri/build/schematic/device_map_staging.py jmri/build/schematic/device_map_masts.py .claude/hooks/shell_parse.py".split()
+)
+LAYOUT_SCRIPTS = "jmri/layouts/hart/scripts/"
+ROOT_FILES = ("README", "Makefile", "requirements.txt", "LICENSE", "mypy.ini", "ruff.toml")
+# why: the code report card's score on 2026-12-11, the day T0 measured
+CODE_CARD_T0 = 9.54
+HELPERS = {
+    "git() wrappers": re.compile(r"^\s*def _?git\(", re.M),
+    "main_checkout() copies": re.compile(r"^\s*def _?main_checkout\(", re.M),
+    "PR-list readers": re.compile(r'"pr",\s*"list"'),
+}
+JYTHON = re.compile(r"^\s*(?:from|import)\s+(?:jmri|java|javax|apps)\b", re.M)
+
+
+@dataclass(frozen=True)
+class Item:
+    name: str
+    value: str
+    target: str
+
+
+@dataclass(frozen=True)
+class Criterion:
+    n: int
+    title: str
+    items: tuple[Item, ...]
+
+
+@dataclass
+class Facts:
+    root: Path
+    cache: Path
+    tracked: list[str]
+    man: domains.Manifest
+    lines: dict[str, int] = field(default_factory=dict)
+    owner: dict[str, str] = field(default_factory=dict)
+
+    def text(self, path: str) -> str:
+        try:
+            return (self.root / path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return ""
+
+
+def is_test(path: str) -> bool:
+    parts = path.split("/")
+    return "tests" in parts[:-1] or parts[-1].startswith("test_")
+
+
+def count_lines(text: str) -> int:
+    return text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+
+
+def load(root: Path, cache: Path) -> Facts:
+    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
+    f = Facts(root, cache, [p for p in out.splitlines() if p], domains.load(root / "factory/pipeline/map/domains.toml"))
+    for p in f.tracked:
+        if p.endswith(".py"):
+            f.lines[p] = count_lines(f.text(p))
+            f.owner[p] = f.man.owner(p) or domains.NO_DOMAIN
+    return f
+
+
+def sums(f: Facts) -> dict[str, list[int]]:
+    out: dict[str, list[int]] = {}
+    for p, n in f.lines.items():
+        if f.owner[p] != domains.NO_DOMAIN:
+            out.setdefault(f.owner[p], [0, 0])[1 if is_test(p) else 0] += n
+    return out
+
+
+def toml(f: Facts, path: str, key: str) -> list[dict]:
+    try:
+        rows = tomllib.loads(f.text(path)).get(key, [])
+    except tomllib.TOMLDecodeError:
+        return []
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def scopes(row: dict) -> list[str]:
+    s = row.get("scope", "all")
+    return [s] if isinstance(s, str) else list(s)
+
+
+def glob_domains(f: Facts, glob: str) -> set[str]:
+    rx = manifest_base.glob_regex(glob)
+    return {f.man.owner(p) or domains.NO_DOMAIN for p in f.tracked if rx.fullmatch(p)}
+
+
+def c1(f: Facts) -> Criterion:
+    active = [r for r in toml(f, "wiki/rulings.toml", "ruling") if r.get("state") != "dormant"]
+    glob_rows = [r for r in active if scopes(r) not in (["all"], ["session"])]
+    touched = {id(r): set().union(*(glob_domains(f, g) for g in scopes(r))) for r in glob_rows}
+    crossing = sum(len(glob_domains(f, g) - {domains.NO_DOMAIN}) > 1 for r in glob_rows for g in scopes(r))
+    glob_all = sum(scopes(r) == ["all"] for r in active)
+    per = {d.id: glob_all + sum(d.id in touched[id(r)] for r in glob_rows) for d in f.man.domains}
+    worst = max(per, key=lambda d: per[d], default="")
+    has_rules = re.search(r"^rules:", f.text("Makefile"), re.M) is not None
+    items = [
+        Item("active rows scoped all", str(glob_all), "<= 4 (from 30)"),
+        Item("scope globs that cross domains", str(crossing), "0"),
+        Item("make rules", "yes" if has_rules else "no", "yes, with a test, feeding lane briefs"),
+        Item("rows a one-domain task prints (most)", f"{per.get(worst, 0)} ({worst})", "<= 12"),
+    ]
+    return Criterion(1, "Rules", tuple(items))
+
+
+def c2(f: Facts) -> Criterion:
+    state = {r.get("id"): r.get("state", "active") for r in toml(f, "wiki/rulings.toml", "ruling")}
+    got = ", ".join(f"{i} {state.get(i, 'missing')}" for i in ("R31", "R48", "R49"))
+    return Criterion(2, "R31, R48, R49 dormant", (Item("state", got, "all three dormant, each behind a guard"),))
+
+
+def c3(f: Facts) -> Criterion:
+    docs = [p for p in f.tracked if p.endswith("AGENTS.md") and p != "AGENTS.md"]
+    owned = {f.man.owner(p) for p in docs} - {None}
+    biggest = max(docs, key=lambda p: len(f.text(p).split()), default="")
+    words = len(f.text("AGENTS.md").split()) + len(f.text(biggest).split())
+    steps = toml(f, "factory/pipeline/checks.toml", "step")
+    named = sum(s.get("domain") in ADR_IDS for s in steps)
+    items = [
+        Item("domains with an AGENTS.md", f"{len(owned)} of {len(f.man.domains)}", "all"),
+        Item("new files present", f"{sum((f.root / p).is_file() for p in NEW_AGENTS_MD)} of 3", "3 of 3"),
+        Item("root plus largest domain file, words", f"{words} ({biggest})", "under about 800"),
+        Item("check steps with an ADR domain id", f"{named} of {len(steps)}", f"{len(steps)} of {len(steps)}"),
+    ]
+    return Criterion(3, "Agent docs", tuple(items))
+
+
+def foreign_only_lines(f: Facts) -> int | None:
+    try:
+        hartlib.root.use("factory/audit")
+        import check_boundaries as cb
+
+        repo = cb.build(f.tracked, f.man)
+        total = 0
+        for p, n in f.lines.items():
+            if is_test(p) and f.owner[p] != domains.NO_DOMAIN:
+                reaches, _ = cb.scan(p, f.text(p), repo)
+                targets = {repo.owner.get(r.target) for r in reaches if r.kind == "import"} - {None}
+                total += n if targets and f.owner[p] not in targets else 0
+        return total
+    except (ImportError, AttributeError, SyntaxError, ValueError):
+        return None
+
+
+def c4(f: Facts) -> Criterion:
+    n = foreign_only_lines(f)
+    item = Item("lines of test files importing only other domains", NOT if n is None else f"{n:,}", "0 (38,727 at T0a)")
+    return Criterion(4, "Tests in place", (item,))
+
+
+def c5(f: Facts) -> Criterion:
+    with (f.root / "factory/audit/boundaries_baseline.csv").open(encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    reasons = sum(bool((r.get("reason") or "").strip()) for r in rows)
+    ctl_layout = sum(f.man.owner(r["from"]) in CONTROL and f.man.lane_of(r["to"], f.tracked) == "layout" for r in rows)
+    items = [
+        Item("baseline rows", str(len(rows)), "<= 40 (from 248)"),
+        Item("rows with a reason", f"{reasons} of {len(rows)}", "all"),
+        Item("rows starting in a test", str(sum(is_test(r["from"]) for r in rows)), "0"),
+        Item("rows from Control to Layout", str(ctl_layout), "0"),
+    ]
+    return Criterion(5, "Crossings", tuple(items))
+
+
+def c6(f: Facts) -> Criterion:
+    s = sums(f)
+    code, tests = sum(v[0] for v in s.values()), sum(v[1] for v in s.values())
+    ratios = {d: v[1] / v[0] for d, v in s.items() if v[0] and d not in CONTROL}
+    worst = max(ratios, key=lambda d: ratios[d], default="")
+    red = f.cache / "redundant.csv"
+    left = str(max(0, count_lines(red.read_text(encoding="utf-8")) - 1)) if red.is_file() else NOT
+    items = [
+        Item("test lines / code lines, repo-wide", f"{tests / max(code, 1):.3f} ({tests:,} / {code:,})", "<= 0.85"),
+        Item("worst domain ratio (Control excluded)", f"{ratios.get(worst, 0):.2f} ({worst})", "<= 1.0"),
+        Item("proven-redundant tests left (T0 cache)", left, "0, or the ratios above met"),
+    ]
+    return Criterion(6, "Tests trimmed", tuple(items))
+
+
+def t0_coverage(cache: Path) -> str:
+    md = cache / "coverage.md"
+    if not md.is_file():
+        return NOT
+    rows = re.findall(r"^\| (\w+) \| \d+ \| \d+ \| ([\d.]+) \|", md.read_text(encoding="utf-8"), re.M)
+    return ", ".join(f"{d} {pct}%" for d, pct in rows if d != domains.NO_DOMAIN) or NOT
+
+
+def kill_set(cache: Path) -> str:
+    runs = sorted(cache.glob("mutants-*.json"))
+    if not runs:
+        return NOT
+    mutants = json.loads(runs[-1].read_text(encoding="utf-8")).get("mutants", [])
+    return f"{sum(m.get('status') == 'killed' for m in mutants)} of {len(mutants)} killed ({runs[-1].name})"
+
+
+def c7(f: Facts) -> Criterion:
+    rows = toml(f, "wiki/rulings.toml", "ruling")
+    files = {e[5:].split("::")[0] for r in rows for e in r.get("enforcer", []) if e.startswith("test:")}
+    present = sum((f.root / p).is_file() for p in files)
+    fewer = "still counts tests" if "def fewer_tests" in f.text("factory/audit/tests_held.py") else "replaced"
+    items = [
+        Item("line coverage per domain (T0 run)", t0_coverage(f.cache), "no lower than T0"),
+        Item("branch coverage per domain", NOT, "no lower than T0"),
+        Item("seeded-mutant kill set", kill_set(f.cache), "not smaller than T0"),
+        Item("ruling enforcer test files present", f"{present} of {len(files)}", "all"),
+        Item("tests_held.py fewer_tests", fewer, "coverage not lower"),
+    ]
+    return Criterion(7, "Protection kept", tuple(items))
+
+
+def layout_modules(f: Facts) -> list[str]:
+    pub = next((d.publishes for d in f.man.domains if d.id == "layout"), ())
+    base = "tools/hartlib/src/hartlib/layout/"
+    mods = [p for p in f.lines if p.startswith(base) and not is_test(p) and not p.endswith("__init__.py")]
+    return [p for p in mods if any(p == x or p.startswith(x.rstrip("/") + "/") for x in pub)]
+
+
+def c8(f: Facts) -> Criterion:
+    code = sum(v[0] for v in sums(f).values())
+    stray = [p for p in f.tracked if p.startswith("tools/") and f.man.owner(p) not in ("core", *CONTROL)]
+    items = [
+        Item("non-test Python lines", f"{code:,}", "<= 155,000 (provisional until S1)"),
+        Item("hartlib.layout modules published", str(len(layout_modules(f))), "<= 12"),
+        Item("Site or data modules in Core", NOT, "0"),
+        Item("files under tools/ outside Core and Control", str(len(stray)), "0"),
+    ]
+    return Criterion(8, "Code", tuple(items))
+
+
+def code_card(f: Facts) -> str:
+    try:
+        cats = json.loads(f.text("docs/report-cards/scores.json"))["categories"]
+        last = next(c for c in cats if c["id"] == "code")["scores"][-1]
+    except (ValueError, KeyError, IndexError, StopIteration):
+        return NOT
+    return f"{last['value']} ({last['date']})"
+
+
+def c9(f: Facts) -> Criterion:
+    big = [p for p, n in f.lines.items() if n >= 700 and not is_test(p) and f.owner[p] != domains.NO_DOMAIN]
+    items = [
+        Item("non-test files of 700+ lines", str(len(big)), "<= 14 (from 28)"),
+        Item("code report card", code_card(f), f">= {CODE_CARD_T0} (T0)"),
+    ]
+    return Criterion(9, "Size", tuple(items))
+
+
+def c10(f: Facts) -> Criterion:
+    return Criterion(10, "Moves", (Item("W0 byte-identical in each move PR", NOT, "every move PR"),))
+
+
+def c11(f: Facts) -> Criterion:
+    return Criterion(11, "Scoreboard", (Item("criteria printed", f"{len(CRITERIA)} of 17", "17 of 17"),))
+
+
+def c12(f: Facts) -> Criterion:
+    lines = sum(v[0] for d, v in sums(f).items() if d in FACTORY)
+    items = [
+        Item("Factory non-test Python lines", f"{lines:,}", "<= 42,000 (from 47,578; provisional until F0)"),
+        Item("ceiling check", NOT, "fails a PR that raises it without a reason row"),
+    ]
+    return Criterion(12, "Factory size", tuple(items))
+
+
+def c13(f: Facts) -> Criterion:
+    items = []
+    for name, rx in HELPERS.items():
+        where = [p for p in f.lines if not is_test(p) and rx.search(f.text(p))]
+        counts = [sum(p.startswith(top) for p in where) for top in ("factory/", ".claude/hooks/")]
+        items.append(Item(f"{name} (factory/, .claude/hooks)", f"{counts[0]}, {counts[1]}", "1, 1"))
+    items.append(Item("orient, work and lanes read one work-state module", NOT, "yes"))
+    return Criterion(13, "Factory helpers", tuple(items))
+
+
+def change_days(f: Facts, days: int = 28) -> str:
+    since = (date.today() - timedelta(days=days)).isoformat()
+    cmd = ["git", "log", f"--since={since}", "--format=@%ad", "--date=short", "--name-only", "--", "factory"]
+    log = subprocess.run(cmd, cwd=f.root, capture_output=True, text=True, check=False).stdout
+    seen: dict[str, set[str]] = {}
+    day = ""
+    for row in log.splitlines():
+        if row.startswith("@"):
+            day = row[1:]
+        elif row.startswith("factory/") and row.count("/") >= 2:
+            seen.setdefault(row.split("/")[1], set()).add(day)
+    return ", ".join(f"{k} {len(v)}" for k, v in sorted(seen.items())) or NOT
+
+
+def c14(f: Facts) -> Criterion:
+    items = [
+        Item("check steps with a catch in 60 days or a ruling", NOT, "all; retired steps listed"),
+        Item("change days in 28, by Factory folder", change_days(f), "printed"),
+        Item("plugin candidates", NOT, "printed"),
+    ]
+    return Criterion(14, "Checks earn their place", tuple(items))
+
+
+def c15(f: Facts) -> Criterion:
+    over = [f"{Path(p).name} {f.lines.get(p, 0)}" for p in SEAM_FILES if f.lines.get(p, 0) > 600]
+    item = Item("seam-table files over 600 lines", f"{len(over)}: {', '.join(over)}".rstrip(": "), "0 of 7")
+    return Criterion(15, "Seams", (item,))
+
+
+def not_jython(f: Facts) -> list[str]:
+    out = []
+    for p in f.tracked:
+        name = p.rsplit("/", 1)[-1]
+        if not p.startswith(LAYOUT_SCRIPTS) or (name.startswith("run_") and name.endswith(".sh")):
+            continue
+        if not p.endswith(".py") or not JYTHON.search(f.text(p)):
+            out.append(p)
+    return out
+
+
+def c16(f: Facts) -> Criterion:
+    moved = "yes" if any(p.startswith("jmri/speedmatch/") for p in f.tracked) else "no"
+    items = [
+        Item(f"files in {LAYOUT_SCRIPTS} not Jython or run_*.sh", str(len(not_jython(f))), "0, kept by a test"),
+        Item("speedmatch at jmri/speedmatch", moved, "yes"),
+        Item("--stage-only package and W0 byte-identical", NOT, "yes"),
+    ]
+    return Criterion(16, "Layout scripts", tuple(items))
+
+
+def c17(f: Facts) -> Criterion:
+    data = sum(p.startswith("docs/data/") for p in f.tracked)
+    wiring = next((d.paths for d in f.man.domains if d.id == "wiring"), ())
+    extra = [g for g in wiring if not g.startswith(("docs/wiring", "docs/ap", "docs/benchwork"))]
+    named = sum(name in f.text("wiki/platform.md") for name in ROOT_FILES)
+    items = [
+        Item("tracked files in docs/data", str(data), "0"),
+        Item("Wiring paths outside docs/wiring, docs/ap, docs/benchwork", str(len(extra)), "0"),
+        Item("root files named in wiki/platform.md", f"{named} of {len(ROOT_FILES)}", f"{len(ROOT_FILES)}"),
+    ]
+    return Criterion(17, "Docs by subject", tuple(items))
+
+
+CRITERIA: tuple[Callable[[Facts], Criterion], ...] = (
+    c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17,
+)  # fmt: skip
+
+
+def render(criteria: Iterable[Criterion]) -> str:
+    out = []
+    for c in criteria:
+        out.append(f"{c.n:>2}. {c.title}")
+        out += [f"    {i.name}: {i.value}  (target: {i.target})" for i in c.items]
+    return "\n".join(out) + "\n"
+
+
+def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--cache", type=Path, default=CACHE, help=f"the T0 measurements (default {CACHE})")
+    args = ap.parse_args(argv)
+    facts = load(root, args.cache)
+    print(render(c(facts) for c in CRITERIA), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
