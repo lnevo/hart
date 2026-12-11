@@ -100,7 +100,7 @@
       <p><code>${esc(n.path || n.id)}</code>${githubUrl(n, DATA.codeLinks) ? ` · <a class="gh" href="${esc(githubUrl(n, DATA.codeLinks))}" target="_blank" rel="noopener" title="Open this file's code on GitHub">GitHub ↗</a>` : ""}</p><p>${esc(n.desc || "")}</p>
       ${effInfo(n)}
       ${isFocus ? "" : '<p><button id="fgo">Show only this file\'s chain</button></p>'}
-      ${bridging() ? '<div class="off">Links as drawn: the hidden boxes bridged over, and those where chains stop (hosts lane, hand work, caches) left out with their links.</div>' : ""}
+      ${bridging() ? '<div class="off">Links as drawn: the hidden boxes bridged over, and those where chains stop (control lane, hand work, caches) left out with their links.</div>' : ""}
       <b>Fed by</b>${boxList(((bridging() ? ins1 : insAll)[id] || []).map(e => ({ id: e.from, e })), it => link(it.id) + (it.e.label ? " — " + esc(it.e.label) : ""), "nothing (a source)")}
       <b>Feeds</b>${boxList(((bridging() ? outs1 : outsAll)[id] || []).map(e => ({ id: e.to, e })), it => link(it.id) + (it.e.label ? " — " + esc(it.e.label) : ""), "nothing (an end product)")}
       <div style="color:var(--pm-gray-500)">${fullUp} upstream, ${fullDown} downstream in the whole map.</div>`;

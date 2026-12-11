@@ -1482,3 +1482,11 @@ from = "www/scripts/site_views.py"
 to = "factory/pipeline/snapshot_outputs.py"
 label = "--list: the views to keep"
 
+
+[[node]]
+id = "docs/ctc/history"
+label = "docs/ctc/history"
+kind = "output"
+status = "live"
+path = "docs/ctc/history"
+desc = "CTC_Panel_Evolution.mp4/gif, CATS panel evolution video, poster, LE panel PNGs."
