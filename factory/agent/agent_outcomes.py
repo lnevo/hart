@@ -90,6 +90,27 @@ def lane_of(body: object) -> str | None:
     return found_line[1].split()[-1] if found_line else None
 
 
+def lane_key_of(body: object) -> tuple[str, str] | None:
+    # why: P0 is every project's page lane, so a lane is (project, lane); a line naming no page has project ""
+    if isinstance(body, str) and (found := lanes.pr_lane({"body": body})):
+        return lanes.lane_key(lanes.events.project_slug(found[0]), found[1])
+    lane = lane_of(body)
+    return ("", lane.casefold()) if lane else None
+
+
+def joined(lane_prs: list[tuple[Key, Mapping[str, Any]]]) -> list[tuple[Key, Mapping[str, Any]]]:
+    # why: "Lane: P-L18" names no page; it is the lane of the one project another PR names P-L18 in, if just one
+    projects: dict[str, set[str]] = {}
+    for (project, lane), _p in lane_prs:
+        if project:
+            projects.setdefault(lane, set()).add(project)
+    out = []
+    for (project, lane), p in lane_prs:
+        named = projects.get(lane, set())
+        out.append(((next(iter(named)), lane) if not project and len(named) == 1 else (project, lane), p))
+    return out
+
+
 class Reverts(NamedTuple):
     at: dict[int, str]
     by: set[int]
@@ -109,11 +130,14 @@ def reverts(prs: Iterable[Mapping[str, Any]]) -> Reverts:
     return out
 
 
+Key = tuple[str, str]
+
+
 def timeline(
-    lane_prs: Iterable[tuple[str, Mapping[str, Any]]], reverted: Reverts
-) -> dict[str, list[tuple[str, bool, int]]]:
+    lane_prs: Iterable[tuple[Key, Mapping[str, Any]]], reverted: Reverts
+) -> dict[Key, list[tuple[str, bool, int]]]:
     # why: each lane's merges (True) and failures (False: closed unmerged, or the time a revert of it merged)
-    out: dict[str, list[tuple[str, bool, int]]] = {}
+    out: dict[Key, list[tuple[str, bool, int]]] = {}
     for lane, p in lane_prs:
         number, events = p["number"], out.setdefault(lane, [])
         if not p.get("mergedAt"):
@@ -127,7 +151,7 @@ def timeline(
     return {lane: sorted(events) for lane, events in out.items()}
 
 
-def relanded_prs(lines: Mapping[str, list[tuple[str, bool, int]]]) -> list[int]:
+def relanded_prs(lines: Mapping[Key, list[tuple[str, bool, int]]]) -> list[int]:
     # why: a planned series merges several PRs on one lane; only the first merge after a failure is a re-land
     out = []
     for events in lines.values():
@@ -148,9 +172,9 @@ def page_record(pr: Mapping[str, Any]) -> bool:
 def land_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:
     prs = list(prs)
     closed_prs = [
-        (lane_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since) and not page_record(p)
+        (lane_key_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since) and not page_record(p)
     ]
-    lane_prs = [(lane, p) for lane, p in closed_prs if lane is not None]
+    lane_prs = joined([(lane, p) for lane, p in closed_prs if lane is not None])
     merged = sum(1 for _lane, p in lane_prs if p.get("mergedAt"))
     lines = timeline(lane_prs, reverts(prs))
     relanded = relanded_prs(lines)
