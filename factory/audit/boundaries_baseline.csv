@@ -12,7 +12,6 @@ jmri/build/anyrail/levels_page.py,www/build/track-plan.html,path
 jmri/build/schematic/evolution.py,www/assets/behind/panel-evolution,path
 jmri/build/schematic/evolution.py,www/behind/panel-evolution.html,path
 jmri/build/schematic/panel_stamps.py,external/model-railroad-skills,path
-jmri/build/schematic/publish_draft.py,docs/ops,path
 jmri/build/schematic/publish_draft.py,external/model-railroad-skills,path
 jmri/build/schematic/publish_draft.py,www/data/crew.json,path
 jmri/build/schematic/tests/test_build_panels.py,wiki/pipelines/schematic-panels.md,path
@@ -228,7 +227,6 @@ www/scripts/portal_search_index.py,ops/hart-ops/card_pipeline/private_name.py,im
 www/scripts/portal_sessions.py,external/crew-call,path
 www/scripts/portal_sessions.py,ops/crew-call,path
 www/scripts/prepare_github_pages.py,tools/hosts/remote/build_remote_profile.py,path
-www/scripts/repo_guide_page.py,jmri/layouts/hart,path
 www/scripts/repo_guide_page.py,jmri/layouts/hart/scripts,path
 www/scripts/share_card_recipes/composites.py,docs/ops/TT-23_Route23_NevilleQueen_RevisionB.pptx,path
 www/scripts/share_card_recipes/page_figures.py,factory/repo/build_pipeline_map.py,path

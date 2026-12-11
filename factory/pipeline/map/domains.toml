@@ -4,14 +4,16 @@
 #   id         the domain id; a map lane's boxes are declared in factory/pipeline/map/<id>.toml
 #   label      the lane's label on the map, led by the ADR-044 domain name
 #   color      the lane's color on the map
-#   lane       false for a domain the map draws no lane for (Core); default true
+#   lane       false for a domain the map draws no lane for; default true
 #   paths      globs of the tracked paths the domain owns (** crosses folders, * and ? stay within one); every
 #              tracked path matches exactly one domain's paths or no_domain
+#   exclude    optional globs taken out of the domain's paths: files of a folder it owns that another domain owns
 #   publishes  the tracked files and folders of the domain that other domains may read (ADR-044, decision 4)
 #   free_reads optional globs of the domain's own files that may name any repo path without it being a crossing
 #              (check_boundaries); imports are judged all the same. Each glob must match a file of the domain
 #
 # extras is a map lane only: its boxes stay on the map and its paths are owned by the ADR-044 domains.
+# archive/ is in no domain and the map draws no box for it.
 
 # Tracked paths that belong to no domain: nothing in them runs (ADR-044, decision 1).
 no_domain = ["archive/**"]
@@ -25,6 +27,15 @@ paths = [
     "cats/**",
     "tools/signal_twin/**",
     "tools/hartlib/src/hartlib/layout/**",
+    "docs/ops/schematic-system-draft.*",
+    "docs/ops/stations/**",
+    "docs/wiring/lcos/lcos_signal_logic.*",
+    "docs/wiring/lcos/lcos_signal_plan_notes.*",
+]
+# the Operations Pro and roster folders are Operations' (their runtime paths stay)
+exclude = [
+    "jmri/layouts/hart/operations/**",
+    "jmri/layouts/hart/roster/**",
 ]
 publishes = [
     "tools/hartlib/src/hartlib/layout",
@@ -32,8 +43,6 @@ publishes = [
     "jmri/scripts/pull_tables.sh",
     "jmri/scripts/pull_tables_pi.sh",
     "jmri/build/schematic/build_panels.sh",
-    "jmri/layouts/hart/operations",
-    "jmri/layouts/hart/roster",
     "jmri/layouts/hart/output/tables.xml",
     "jmri/layouts/hart/output/signal_head_plan.csv",
     "jmri/layouts/hart/data/devices.columns.csv",
@@ -57,11 +66,18 @@ publishes = [
     "cats/panels/HART_ABS.xml",
     "cats/panels/HART_CTC.xml",
     "cats/panels/HART_CTC.bindings.json",
+    "docs/ops/stations",
+    "docs/ops/schematic-system-draft.pdf",
+    "docs/ops/schematic-system-draft.svg",
+    "docs/wiring/lcos/lcos_signal_logic.columns.csv",
+    "docs/wiring/lcos/lcos_signal_logic.csv",
+    "docs/wiring/lcos/lcos_signal_plan_notes.columns.csv",
+    "docs/wiring/lcos/lcos_signal_plan_notes.csv",
 ]
 
 [[domain]]
 id = "wiring"
-label = "Wiring and docs: wiring, LCOS and MQTT"
+label = "Documents: wiring, LCOS and benchwork documents"
 color = "#0d9488"
 paths = [
     "docs/ap/**",
@@ -71,6 +87,11 @@ paths = [
     "docs/jmri/**",
     "docs/parked/**",
     "docs/wiring/**",
+]
+# a reader that builds documents and owns no master: the LCOS signal masters are Layout's
+exclude = [
+    "docs/wiring/lcos/lcos_signal_logic.*",
+    "docs/wiring/lcos/lcos_signal_plan_notes.*",
 ]
 publishes = [
     "docs/wiring/CHANGELOG.md",
@@ -104,9 +125,18 @@ paths = [
     "external/sts-*/**",
     "external/crew-call",
     "external/jmri-cs105-roster-sync",
+    "jmri/layouts/hart/operations/**",
+    "jmri/layouts/hart/roster/**",
+]
+# the station maps and the schematic system draft are Layout's
+exclude = [
+    "docs/ops/schematic-system-draft.*",
+    "docs/ops/stations/**",
 ]
 publishes = [
     "tools/hartlib/src/hartlib/ops",
+    "jmri/layouts/hart/operations",
+    "jmri/layouts/hart/roster",
     "ops/hart-ops/bin/check_roster.py",
     "ops/hart-ops/bin/cs105.sh",
     "ops/hart-ops/bin/loco_roster_import.sh",
@@ -128,9 +158,6 @@ publishes = [
     "ops/hart-ops/publications/assets",
     "ops/crew-call/config.json",
     "ops/station_maps/maps",
-    "docs/ops/stations",
-    "docs/ops/schematic-system-draft.pdf",
-    "docs/ops/schematic-system-draft.svg",
     "external/sts-docker-data",
 ]
 
@@ -221,7 +248,6 @@ free_reads = [
 id = "core"
 label = "Core: hartlib and the environment settings"
 color = "#475569"
-lane = false
 paths = [
     "tools/hartlib/*",
     "tools/hartlib/tests/**",
