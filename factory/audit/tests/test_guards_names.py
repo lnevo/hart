@@ -150,8 +150,8 @@ class PrivateNameAndTables(unittest.TestCase):
             got = after.manifest_checks(str(ROOT))
         self.assertEqual((got, len(got) >= 7), (want, True))
         self.assertEqual(after.quick_checks(str(ROOT))[-1], (after.UNIT_JMRI, after.UNIT_JMRI_ARGV))
-        # unit-jmri is a unit-test job, not a manifest step (ADR-037 point 4): check.sh runs it as the hook does,
-        # on the repo's Python ("$PY") where the hook names python3.
+        # unit-jmri is a unit-test job, not a manifest step (ADR-037 point 4): check.sh runs it as the hook does.
+        # why: check.sh runs it on the repo's Python ("$PY") where the hook names python3
         self.assertEqual(after.UNIT_JMRI_ARGV[0], "python3")
         self.assertIn(
             f'unit {after.UNIT_JMRI} "$PY" ' + " ".join(after.UNIT_JMRI_ARGV[1:]),
