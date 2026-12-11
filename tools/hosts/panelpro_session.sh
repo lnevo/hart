@@ -55,6 +55,7 @@
 #   python3 tools/hosts/panelpro_profile.py restore --profile <profile.xml>
 
 PP_LIVE_PROFILE_ID="My_JMRI_Railroad.3ef75bfd"
+source "$(dirname "${BASH_SOURCE[0]}")/../env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 PP_PATCH="$ROOT/cats/scripts/patch_jmri_startup.py"
 PP_PROFILE_PY="$ROOT/tools/hosts/panelpro_profile.py"
 # jmri_cmd_names_profile: whether a command line names PROFILE_ID as a whole word (My_JMRI_Railroad, not
@@ -89,7 +90,7 @@ pp_profile() {
     echo "PanelPro StartJMRI not found: $STARTJMRI" >&2
     exit 1
   fi
-  PP_USER_FILES="$(python3 "$PP_PROFILE_PY" check-profile --profile "$PROFILE_XML" --launch "$PROFILE_ID" \
+  PP_USER_FILES="$("$PY" "$PP_PROFILE_PY" check-profile --profile "$PROFILE_XML" --launch "$PROFILE_ID" \
     ${JMRI_USER_FILES:+--user-files "$JMRI_USER_FILES"})" || exit 1
   # PanelPro loads the tables of the checkout the wrapper lives in (main or a worktree), in place (load-tables names
   # this file in the profile; nothing is copied into JMRI_UserFiles). PP_TABLES_FILE is that file, for a wrapper
@@ -104,7 +105,7 @@ pp_profile() {
 # true while JMRI runs, and when the check cannot say (exit 2): a caller then refuses as if JMRI ran
 pp_jmri_running() {
   local rc=0
-  python3 "$PP_PROFILE_PY" jmri-running || rc=$?
+  "$PY" "$PP_PROFILE_PY" jmri-running || rc=$?
   if [[ $rc -eq 2 ]]; then
     echo "cannot tell whether PanelPro, DecoderPro or CATS is running (pgrep did not answer)" >&2
     return 0
@@ -121,15 +122,15 @@ pp_refuse_running() {
 
 pp_begin() {
   local script="$1"
-  python3 "$PP_PROFILE_PY" backup --profile "$PROFILE_XML" >/dev/null || exit 1
+  "$PY" "$PP_PROFILE_PY" backup --profile "$PROFILE_XML" >/dev/null || exit 1
   PP_BACKED_UP=1
   trap pp_cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
   trap 'exit 129' HUP
-  python3 "$PP_PATCH" load-tables --profile "$PROFILE_XML" --tables "$TABLES_URI"
-  python3 "$PP_PROFILE_PY" quiet-startup --profile "$PROFILE_XML" --run "$script"
-  python3 "$PP_PROFILE_PY" seal --profile "$PROFILE_XML" >/dev/null
+  "$PY" "$PP_PATCH" load-tables --profile "$PROFILE_XML" --tables "$TABLES_URI"
+  "$PY" "$PP_PROFILE_PY" quiet-startup --profile "$PROFILE_XML" --run "$script"
+  "$PY" "$PP_PROFILE_PY" seal --profile "$PROFILE_XML" >/dev/null
 }
 
 pp_guard_dir() {
@@ -364,7 +365,7 @@ pp_cleanup() {
   fi
   [[ -n "$PP_GUARD_SNAP" ]] && rm -rf "$PP_GUARD_SNAP"
   if [[ "$PP_BACKED_UP" == 1 ]]; then
-    if python3 "$PP_PROFILE_PY" restore --force --profile "$PROFILE_XML" >&2; then
+    if "$PY" "$PP_PROFILE_PY" restore --force --profile "$PROFILE_XML" >&2; then
       PP_BACKED_UP=0
     else
       echo "PROFILE NOT RESTORED. Run: python3 $PP_PROFILE_PY restore --profile $PROFILE_XML" >&2

@@ -48,8 +48,9 @@
   const PAGES = [['home', 'Home', ''], ['work', 'Projects', 'work/'], ['net', 'Network', 'net/']];
   const page = id => ROOT + (PAGES.find(p => p[0] === id) || ['', '', ''])[2];
   const SITE = 'https://www.hartrailroad.com/', REPO = 'https://github.com/lnevo/hart';
-  // Signs out of the site's passkey login, then of Pocket ID itself, so the next visit asks for the passkey again.
-  const SIGN_OUT = '/oauth2/sign_out?rd=' + encodeURIComponent('https://auth.hartrailroad.com/logout');
+  // Signs out of the site's passkey login and comes back here, which starts a new sign-in; the site's client asks
+  // for the passkey on every sign-in (ADR-045), so this lands on the portal only after the passkey.
+  const SIGN_OUT = '/oauth2/sign_out?rd=' + encodeURIComponent('/status/');
   /** target/rel for a link that leaves the page. */
   const out = h => (String(h).startsWith('http') && !String(h).startsWith(ROOT) ? ' target="_blank" rel="noopener"' : '');
 

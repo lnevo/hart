@@ -81,7 +81,18 @@ class AfterEditMatchingTests(unittest.TestCase):
         return [argv[6:] for argv in self.ran if "unittest" in argv]
 
     def every_check(self) -> list[list[str]]:
-        return [argv for name, argv in self.after.quick_checks(str(self.root))]
+        return [self.after.repo_python(argv) for name, argv in self.after.quick_checks(str(self.root))]
+
+    def test_a_check_named_python3_runs_on_the_hooks_python(self) -> None:
+        tool = self.after.repo_python
+        self.assertEqual(tool(["python3", "t/one.py"]), [sys.executable, "t/one.py"])
+        self.assertEqual(
+            tool(["env", "A=1", "B=2", "python3", "-m", "x"]), ["env", "A=1", "B=2", sys.executable, "-m", "x"]
+        )
+        for argv in (["bash", "x.sh"], ["env", "A=1", "bash"], ["python3.12", "x.py"], [], ["env", "A=1"]):
+            self.assertEqual(tool(argv), argv)
+        self.hook("jmri/layouts/hart/output/tables.xml")
+        self.assertEqual({argv[0] for argv in self.ran}, {sys.executable})
 
     def test_script_with_one_matching_test_file_runs_only_that_file(self) -> None:
         code, err = self.hook("jmri/scripts/one.py")
@@ -187,7 +198,7 @@ class AfterEditMatchingTests(unittest.TestCase):
         self.after.time = type("FakeTime", (), {"monotonic": staticmethod(lambda: next(clock, 16.0))})
         code, err, out = self.hook_out("jmri/layouts/hart/output/tables.xml")
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.ran, [["python3", "t/one.py"]])
+        self.assertEqual(self.ran, [[sys.executable, "t/one.py"]])
         for name in ("two", "unit-jmri"):
             self.assertIn(f"check_after_edit: {name}: not run in the edit hook (over the 20 s budget", err)
         self.assertIn("two: not run", json.loads(out)["hookSpecificOutput"]["additionalContext"])
@@ -443,7 +454,7 @@ class AfterEditRuffTests(unittest.TestCase):
         )
         code, err = self.hook(self.write("jmri/scripts/signal_coordinator.py", "x = latch.await(1)\n"))
         self.assertEqual(code, 0, err)  # excluded by ruff.toml: Jython that Python 3 cannot parse
-        self.assertEqual(self.ran, [["python3", "phase02.py"]])
+        self.assertEqual(self.ran, [[sys.executable, "phase02.py"]])
         code, err = self.hook(self.write("jmri/scripts/sml_beans.py", "import os\n"))
         self.assertEqual(code, 2, err)
         self.assertIn("F401", err)

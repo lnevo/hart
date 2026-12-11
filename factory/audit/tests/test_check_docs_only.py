@@ -281,6 +281,8 @@ class OneList(unittest.TestCase):
             repo = Path(d)
             (repo / "factory/ci").mkdir(parents=True)
             shutil.copy(ROOT / "factory/ci/docs_checks.sh", repo / "factory/ci/docs_checks.sh")
+            (repo / "tools/env").mkdir(parents=True)
+            shutil.copy(ROOT / "tools/env/repo_python.sh", repo / "tools/env/repo_python.sh")
             (repo / "lines").write_text("".join(manifest.shell_line(s) + "\n" for s in docs))
             units = docs_unit_tests.lines(docs_unit_tests.tests())
             (repo / "units").write_text("".join(line + "\n" for line in units))
@@ -296,7 +298,7 @@ class OneList(unittest.TestCase):
                 'echo "ran $1"\n[[ "$1" != *check_ai_speak.py ]]\n'
             )
             (bin_dir / "python3").chmod(0o755)
-            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "PY": "python3"}
             env.pop("HOPS_PY", None)
             done = subprocess.run(
                 ["bash", str(repo / "factory/ci/docs_checks.sh")], env=env, capture_output=True, text=True, timeout=30

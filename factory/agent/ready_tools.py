@@ -1,18 +1,26 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
+from typing import TYPE_CHECKING
 
 from ready_overlap import PR_LIST
 from ready_text import ReadyError
+
+if TYPE_CHECKING:
+    from capacity import HeavyProbes
 
 # why: make ready runs this under $(PY), the repo's venv; a bare python3 lacks the pinned mypy and ruff
 PY = sys.executable
@@ -21,6 +29,8 @@ LOG_DIR = Path("/tmp/hart-ready")
 BASE_KEY = "hart-ready-base"
 GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
 PRIVATE_GATE = ("factory/ci/changed_kind.py", "--git", "--private")
+REMOTE_CHECKS_TIMEOUT = 2700.0  # why: capacity.py's REMOTE_STALE; a remote slot held longer counts as stale
+TIMED_OUT = 124
 
 
 @dataclass(frozen=True)
@@ -80,6 +90,37 @@ def default_remote(repo: Path, log: Path) -> int:
         return proc.wait()
 
 
+def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: float = REMOTE_CHECKS_TIMEOUT) -> int:
+    # why: win_run.sh's ssh sets only ConnectTimeout; a hung remote run must not hold make ready forever
+    late: list[bool] = []
+
+    def stop(proc: subprocess.Popen[str]) -> None:
+        late.append(True)
+        with contextlib.suppress(OSError):
+            os.killpg(proc.pid, signal.SIGTERM)
+
+    with (
+        log.open("w", encoding="utf-8") as out,
+        subprocess.Popen(
+            list(argv), cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True
+        ) as proc,
+    ):
+        timer = threading.Timer(timeout, stop, (proc,))
+        timer.start()
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                sys.stdout.write(line)
+                out.write(line)
+            code = proc.wait()
+        finally:
+            timer.cancel()
+        if late:
+            out.write(f"make ready: the checks on Windows ran past {timeout:g} s and were stopped\n")
+            return TIMED_OUT
+        return code
+
+
 def default_gh(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True)
 
@@ -127,6 +168,9 @@ class Tools:
         Step("github parity", (PY, "factory/ci/github_parity.py", "--git")),
     )
     log_dir: Path = LOG_DIR
+    # why: None (the tests' default) runs the checks on the Mac; ship() sets the real ones
+    probes: HeavyProbes | None = None
+    remote_checks: Callable[[Path, Sequence[str], Path], int] = default_remote_checks
     say: Callable[[str], None] = field(default=say_line)
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
