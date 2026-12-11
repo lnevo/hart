@@ -4,8 +4,8 @@
     python3 jmri/build/anyrail/levels_page.py [--levels DIR] [--site HTML] [--artifact HTML [--panel PNG]] [--check]
 
 DIR (default `jmri/build/anyrail/levels/`) holds what levels_svg.py wrote from the plan: staging.svg, main.svg, upper.svg and
-levels_meta.json, which names the plan version printed on the page. HTML (default www/build/track-plan.html) is the
-Build section article; never edit it by hand, rerun this. Every number on the page comes from levels_meta.json, from
+levels_meta.json, which names the plan version printed on the page. The site copy is written by www/scripts/site_views.py --tracked, not here; --site HTML writes one elsewhere, and --check
+compares the site copy with what this builds. It is the Build section article; never edit it by hand. Every number on the page comes from levels_meta.json, from
 block_lengths.csv and block_lengths_measured.csv (plan and timed block lengths, hartlib.layout.block_lengths) or from the helix tracks (hartlib.layout.railroad.read_helix_tracks:
 plan_overrides.json, and preferences.json's track_labels for the names shown); nothing is typed here. A figure that
 disagrees with another source, or a source that is missing, raises LevelsPageError, which main() prints as the exit
@@ -43,7 +43,6 @@ import levels_svg  # noqa: E402
 from levels_svg import switch_key  # noqa: E402
 
 HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.layout.railroad.read_helix_tracks
-SITE_HTML = paths.REPO_ROOT / "www/build/track-plan.html"
 CM_PER_IN = 2.54
 FITTED = re.compile(r"AnyRail (\d+(?:\.\d+)*[a-z]?) loop")
 PASSES = re.compile(r"\(([^,()]+?), Switch 5 to Switch 15, steps (\d+) and (\d+)\)")
@@ -729,7 +728,7 @@ def panel_section(png: Path) -> str:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--levels", default=str(HERE / "levels"), help="folder levels_svg.py wrote")
-    ap.add_argument("--site", default=str(SITE_HTML), help="the Build article to write")
+    ap.add_argument("--site", help="the Build article to write, or to compare with under --check")
     ap.add_argument("--artifact", help="also write the standalone artifact copy here")
     ap.add_argument("--panel", help="a Layout Editor picture for the artifact copy only")
     ap.add_argument("--check", action="store_true", help="write nothing; fail if the site article differs")
@@ -743,11 +742,20 @@ def main(argv: list[str] | None = None) -> None:
     except LevelsPageError as exc:
         raise SystemExit(str(exc)) from exc
     if a.check:
+        if not a.site:
+            ap.error("--check needs --site: the article to compare")
         if not Path(a.site).is_file() or Path(a.site).read_text() != site:
-            sys.exit(f"{a.site} differs from what levels_page.py builds; rerun it without --check")
+            sys.exit(
+                f"{a.site} differs from what levels_page.py builds; run www/scripts/site_views.py --tracked --only build/track-plan.html"
+            )
         print("levels_page: the site article is current")
         return
-    Path(a.site).write_text(site)
+    if a.site:
+        Path(a.site).write_text(site)
+    elif not a.artifact:
+        print(
+            "levels_page: nothing written; the site copy is www/scripts/site_views.py --tracked --only build/track-plan.html"
+        )
     if a.artifact:
         # the panel picture goes into the artifact copy only, so a missing one leaves the site article written
         try:

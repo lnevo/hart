@@ -1,7 +1,6 @@
 # Multi-lead: one lead per project (2026-12-11)
 
-Status: active
-Lead: Coordinator agent model across projects, since 2026-12-11 01:30
+Status: done (2026-12-11)
 
 Goal: Several projects run at once, each led by its own session. No session holds a merge queue or approves another's merges. The shared parts (merge order, main red, deploys, shared files, capacity) are run by tools, not by a person.
 
@@ -55,3 +54,20 @@ Rewrite for several leads, keeping each page's other rules: no merge queue and n
 - ML-1 (process-followups lead): the readers take only `Lead:`, and `check_coordinator_lines.py` refuses `Coordinator:`. Pushed as `agent/claude/ml-lead-line`; its PR opens once #2218 fixes main's stale-link check.
 - Deploy lock proven 2026-12-11 09:04: a website deploy of e448738a0 held it, a second one a second later stopped with exit 3 naming the holder, and the first finished and released it.
 - Then the retro and `make close-project PROJECT=multi-lead`.
+
+## Retro
+
+Agent outcomes: ML-L1 #2160, ML-L2 #2175, ML-L3 #2170 and ML-1 #2229 merged; the project's lanes needed no re-land.
+
+What worked:
+
+- The dispatch desk's queue: leads asked the desk for a launch go and edit-slot order, so several leads shared the Mac and Windows without two heavy jobs at once.
+- Collisions between lanes came only from a second PR on a shared file (#2155, #2164, #2205, #2248); `make sync-main` before `make land` cleared each one.
+- The `Lead:` line with `check_coordinator_lines.py` (ML-1, #2229) gave orient one place to read who leads each project.
+
+What to fix, each a lane, a PR or none:
+
+- #2175: ML-L2 ran out of turns at 204 calls against 140 estimated; a lane with four stages is briefed as two lanes.
+- #2175: its deploy-lock change altered what the hosts tests saw (the HOME lock file), and only CI caught it; such a lane runs `tools/hosts/tests` before `make ready`.
+- A lead renamed in its own session showed as dead in orient, because the Lead line holds the old name; the desk queued process-followups' lead-liveness lane: none.
+

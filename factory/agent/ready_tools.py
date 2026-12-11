@@ -18,7 +18,7 @@ from types import ModuleType
 from typing import TYPE_CHECKING
 
 from ready_overlap import PR_LIST
-from ready_text import ReadyError
+from ready_text import SESSION_ID, SESSION_LIST_HEAD, SESSION_LIST_TAIL, ReadyError
 
 if TYPE_CHECKING:
     from capacity import HeavyProbes
@@ -267,7 +267,7 @@ class Tools:
         (self.detail or self.say)(text)
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
-        """gh `pr view`, `pr create`, `pr list` as PR_LIST and `pr edit <own PR number> --body-file <file>` only."""
+        """gh `pr view`, `pr create`, `pr list` as PR_LIST or session_list and `pr edit <own PR number> --body-file <file>` only."""
         if tuple(args[:2]) not in GH_ALLOWED:
             raise ReadyError(f"make ready does not run gh {shlex.join(args[:2])}")
         if tuple(args[:2]) == ("pr", "edit") and not (
@@ -276,9 +276,22 @@ class Tools:
             raise ReadyError(
                 f"make ready runs gh pr edit only as `pr edit <number> --body-file <file>`: {shlex.join(args)}"
             )
-        if tuple(args[:2]) == ("pr", "list") and tuple(args) != PR_LIST:
+        if tuple(args[:2]) == ("pr", "list") and tuple(args) != PR_LIST and not session_list(args):
             raise ReadyError(f"make ready runs gh pr list only as `{shlex.join(PR_LIST)}`: {shlex.join(args)}")
         return self.gh_run(repo, args)
+
+
+def session_list(args: Sequence[str]) -> bool:
+    # why: F13: one `session_<id> in:body` search between SESSION_LIST_HEAD and SESSION_LIST_TAIL
+    head, tail = len(SESSION_LIST_HEAD), tuple(args[len(SESSION_LIST_HEAD) + 1 :])
+    search = args[head] if len(args) > head else ""
+    found = SESSION_ID.fullmatch(search.removesuffix(" in:body"))
+    return (
+        tuple(args[:head]) == SESSION_LIST_HEAD
+        and bool(found)
+        and search.endswith(" in:body")
+        and tail == SESSION_LIST_TAIL
+    )
 
 
 def run(repo: Path, *argv: str, env: dict[str, str] | None = None) -> str:

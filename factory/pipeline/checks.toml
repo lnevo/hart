@@ -328,7 +328,7 @@ inputs = [
 name = "levels-page"
 runner = "check"
 group = "static"
-cmd = ["python3", "jmri/build/anyrail/levels_page.py", "--check"]
+cmd = ["python3", "jmri/build/anyrail/levels_page.py", "--check", "--site", "www/build/track-plan.html"]
 domain = "layout"
 label = "levels_page.py"
 desc = "Renders the Build track-plan article from level SVGs, block_lengths, the helix tracks (plan_overrides, track_labels) and speedmatch routes; --check in factory/check.sh first runs levels_svg.py --check (the drawings against the plan, SKIPPED where the plan is absent)."
@@ -339,9 +339,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/block_lengths_measured.csv", label = "measured lengths, via hartlib.layout.block_lengths" },
   { path = "jmri/layouts/hart/scripts/speedmatch/routes.json", label = "speedmatch routes" },
   { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "track_labels" },
-]
-outputs = [
-  "www/build/track-plan.html",
+  { path = "www/build/track-plan.html", label = "compared with what it builds" },
 ]
 # not a repo path, so not listed: ext:anyrail-plan (read by levels_svg.py --check, which this step runs first)
 # read through hartlib (the plan graphs: hartlib.layout.layer_files; the device master and its places, which give the block
