@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -115,6 +116,17 @@ class Command(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn("missing hart-no-such-package==1.0: run make venv", done.stderr)
         self.assertEqual(done.stderr.count("\n"), 1)
+
+
+class Makefile(unittest.TestCase):
+    def test_no_recipe_runs_a_bare_python3(self) -> None:
+        text = (repo_python.ROOT / "Makefile").read_text(encoding="utf-8")
+        bare = [
+            f"Makefile:{n}: {line.strip()[:80]}"
+            for n, line in enumerate(text.splitlines(), 1)
+            if re.search(r"(^|[\s@;(|&])python3\s", line) and not line.lstrip().startswith("#")
+        ]
+        self.assertEqual(bare, [], "use $(PY), the repo's Python (make venv)")
 
 
 class Venv(unittest.TestCase):

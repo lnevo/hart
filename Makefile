@@ -42,7 +42,7 @@ lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1
 	@$(PY) factory/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
 
 lane-end:  ## End a lane that has no PR (a measure, a decision, a host job), so its ETA leaves orient and the portal: make lane-end PROJECT=<slug> LANE=<id> [NOTE="..."]; PROJECT=unowned takes LANE=U-<worktree folder>
-	@python3 factory/agent/lane_end.py "$$PROJECT" "$$LANE" --note="$$NOTE"
+	@$(PY) factory/agent/lane_end.py "$$PROJECT" "$$LANE" --note="$$NOTE"
 
 ask:  ## Ask the owner a decision (the session the owner talks to asks it; the portal lists it): make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
 	@$(PY) factory/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
@@ -126,7 +126,7 @@ whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the p
 	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
 	@$(PY) factory/repo/whois.py $(call whois_quote,$(value FILE)) $(if $(OFFLINE),--offline)
 
-rules: ; @python3 factory/agent/rules.py  ## The active rulings that apply (wiki/rulings.toml): make rules [FILE="<path> ..."] [DOMAIN=<id or name, e.g. layout, site>] [ALL=1 (dormant rows as ids)]; with neither, the global and session rows
+rules: ; @$(PY) factory/agent/rules.py  ## The active rulings that apply (wiki/rulings.toml): make rules [FILE="<path> ..."] [DOMAIN=<id or name, e.g. layout, site>] [ALL=1 (dormant rows as ids)]; with neither, the global and session rows
 trim-score:  ## The repo-trim definition of done (wiki/projects/repo-trim.md): each criterion's value today and its target, from the repo and ~/.cache/hart/trim/t0/
 	@$(PY) factory/audit/trim_score.py
 
