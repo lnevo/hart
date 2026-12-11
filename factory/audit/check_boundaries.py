@@ -30,6 +30,7 @@ import boundary_writes  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 BASELINE = "factory/audit/boundaries_baseline.csv"
 MANIFEST = "factory/pipeline/map/domains.toml"
+WRITES_MODULE = "factory/audit/boundary_writes.py"
 FIELDS = ["from", "to", "kind"]
 KINDS = ("import", "path", "write")
 CORE = "core"
@@ -352,11 +353,17 @@ def write_list(keys: Iterable[Key]) -> str:
 def message(c: Crossing) -> str:
     r, src, dst = c.reach, c.source_domain, c.target_domain
     if r.kind == "write":
-        owner = f"in {dst}" if dst != boundary_writes.NONE else "in no domain's paths"
-        return (
-            f"{r.source}: writes {r.target}, which is {owner}, from {src}. A file has one owner and only its owner "
-            f"writes it: move {r.source} into {dst}, or give {r.target} to {src} in {MANIFEST}"
+        none = boundary_writes.NONE
+        fix = (
+            f"put {r.target} in a domain's paths in {MANIFEST}"
+            if dst == none
+            else f"put {r.source} in a domain's paths in {MANIFEST}"
+            if src == none
+            else f"move {r.source} into {dst}, or give {r.target} to {src} in {MANIFEST}"
         )
+        where = "in no domain's paths" if dst == none else f"owned by {dst}"
+        by = "a script in no domain's paths" if src == none else f"a script of {src}"
+        return f"{r.source}: {by} writes {r.target}, which is {where}. A file has one owner and only its owner writes it: {fix}"
     verb = "imports" if r.kind == "import" else "names"
     if dst == domains.NO_DOMAIN:
         return (
@@ -370,11 +377,13 @@ def message(c: Crossing) -> str:
 
 
 def compare(
-    found: list[Crossing], listed: list[Key], base: frozenset[Key] | None, allowance: Allowance | None = None
+    found: list[Crossing],
+    listed: list[Key],
+    base: frozenset[Key] | None,
+    allowance: Allowance | None = None,
+    seeding: bool = False,
 ) -> list[str]:
     allowance = allowance or Allowance()
-    # why: the commit that adds the writer-owns rule seeds its rows; once the base has write rows, the list only shrinks
-    seeding = base is not None and not any(k[2] == "write" for k in base)
     first: dict[Key, Crossing] = {}
     for c in sorted(found, key=lambda c: c.reach.line):
         first.setdefault(c.key, c)
@@ -476,8 +485,13 @@ def map_writes(tracked: Iterable[str], manifest: domains.Manifest) -> list[Cross
     spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "factory/repo/build_pipeline_map.py")
     assert spec is not None and spec.loader is not None
     build_map = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(build_map)
-    return write_crossings(build_map.graph(), tracked, manifest)
+    sys.modules["build_pipeline_map"] = build_map
+    try:
+        spec.loader.exec_module(build_map)
+        data = build_map.graph()
+    except (ImportError, SyntaxError, getattr(build_map, "GraphError", ImportError)) as err:
+        raise BoundariesError(f"pipeline map: {err}") from err
+    return write_crossings(data, tracked, manifest)
 
 
 def write_crossings(data: Mapping[str, object], tracked: Iterable[str], manifest: domains.Manifest) -> list[Crossing]:
@@ -507,16 +521,23 @@ def base_keys(listed: list[Key]) -> frozenset[Key] | None:
     return keys if keys.issuperset(listed) else renamed(listed, keys, ratchet_base.sources(ROOT, base))
 
 
+def seeding(base: frozenset[Key] | None) -> bool:
+    # why: only the commit that adds boundary_writes.py seeds the write rows; every later base holds the module
+    if base is None:
+        return False
+    return ratchet_base.texts(ROOT, ratchet_base.resolve(ROOT), [WRITES_MODULE])[WRITES_MODULE] is None
+
+
 def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int, frozenset[Key]]:
     manifest = domains.load()
     tracked = manifest_base.tracked_files()
     head = build(tracked, manifest)
     found, refused = crossings(head, sources(tracked))
     found += map_writes(tracked, manifest)
-    new = [k for k in listed if base is not None and k not in base]
+    new = [k for k in listed if base is not None and k not in base and k[2] != "write"]
     allowance = rule_changes(new, tracked, head, before(new)) if new else Allowance()
     owned = [f"domains: {p}" for p in domains.problems(tracked, manifest)]
-    bad = owned + refused + compare(found, listed, base, allowance)
+    bad = owned + refused + compare(found, listed, base, allowance, seeding(base))
     return bad, len({c.key for c in found}), allowance.passed
 
 

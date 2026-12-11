@@ -42,9 +42,10 @@ def judge(
     out = []
     for script, target in pairs:
         wrote, into = _domains(script, files, manifest), _domains(target, files, manifest)
-        if domains.NO_DOMAIN in wrote | into or len(wrote) != 1:
+        if domains.NO_DOMAIN in wrote | into:
             continue
-        foreign = sorted(into - wrote)
-        if foreign:
-            out.append((script, target, next(iter(wrote)), foreign[0]))
+        # why: a folder script can span domains; the first of its domains that does not own all of the target is named
+        hit = next(((w, sorted(into - {w})) for w in sorted(wrote) if into - {w}), None)
+        if hit:
+            out.append((script, target, hit[0], hit[1][0]))
     return out

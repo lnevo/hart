@@ -152,7 +152,7 @@ label = "boundaries_baseline.csv"
 kind = "structured"
 status = "live"
 path = "factory/audit/boundaries_baseline.csv"
-desc = "The domain crossings of ADR-044 found when the boundary check started (from file, to path, kind import or path); check_boundaries fails on a crossing not listed and on a row no longer seen, and the list may grow only by a renamed file's row or a row for a reach the file already made that a change to domains.toml's rules turned into a crossing."
+desc = "The domain crossings of ADR-044 found when the boundary check started (from file, to path, kind import, path or write: a script writing a file another domain owns); check_boundaries fails on a crossing not listed and on a row no longer seen, and the list may grow only by a renamed file's row or a row for a reach the file already made that a change to domains.toml's rules turned into a crossing."
 
 [[node]]
 id = "factory/repo/retired_keys.py"

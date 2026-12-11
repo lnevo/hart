@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -104,21 +108,72 @@ class MixedFolder(unittest.TestCase):
 class Seeding(unittest.TestCase):
     row = ("b/make.py", "a/out.json", "write")
     crossing = CB.Crossing(CB.Reach("b/make.py", 0, "a/out.json", "write"), "b", "a")
+    base = frozenset({("a", "b", "path")})
 
-    def test_a_listed_write_passes_when_the_base_has_no_write_rows(self) -> None:
-        self.assertEqual(CB.compare([self.crossing], [self.row], frozenset({("a", "b", "path")})), [])
-
-    def test_a_new_write_row_fails_once_the_base_has_write_rows(self) -> None:
-        base = frozenset({("c/run.py", "c/x", "write")})
-        out = CB.compare([self.crossing], [self.row], base)
+    def test_a_listed_write_passes_only_while_seeding(self) -> None:
+        self.assertEqual(CB.compare([self.crossing], [self.row], self.base, seeding=True), [])
+        out = CB.compare([self.crossing], [self.row], self.base)
         self.assertEqual(len(out), 1)
         self.assertIn("only shrinks", out[0])
+
+    def test_a_base_with_no_write_rows_does_not_seed_once_the_module_exists(self) -> None:
+        for text, expected in ((None, True), ("# module", False)):
+            with self.subTest(text=text), mock.patch.object(CB.ratchet_base, "resolve", return_value="abc"):
+                with mock.patch.object(CB.ratchet_base, "texts", return_value={CB.WRITES_MODULE: text}):
+                    self.assertIs(CB.seeding(self.base), expected)
+        self.assertIs(CB.seeding(None), False)
 
     def test_an_unlisted_write_names_the_fix_and_a_fixed_one_must_leave_the_list(self) -> None:
         out = CB.compare([self.crossing], [], None)
         self.assertIn("A file has one owner and only its owner writes it", out[0])
         out = CB.compare([], [self.row], None)
         self.assertIn("no longer occurs; remove the row", out[0])
+
+    def test_the_message_names_a_fix_per_side(self) -> None:
+        def text(src: str, dst: str) -> str:
+            return CB.message(CB.Crossing(CB.Reach("s.py", 0, "t.json", "write"), src, dst))
+
+        self.assertIn("move s.py into a, or give t.json to b", text("b", "a"))
+        self.assertIn("put t.json in a domain's paths", text("b", W.NONE))
+        self.assertIn("put s.py in a domain's paths", text(W.NONE, "a"))
+        self.assertNotIn("into none", text("b", W.NONE) + text(W.NONE, "a"))
+
+
+class Integration(unittest.TestCase):
+    def test_write_crossings_reads_a_graph_and_a_manifest(self) -> None:
+        data = {
+            "nodes": [node("b/make.py", "generator"), node("a/out.json", "output"), node("b/out.json", "output")],
+            "edges": [edge("b/make.py", "a/out.json"), edge("b/make.py", "b/out.json")],
+        }
+        got = CB.write_crossings(data, TRACKED, MANIFEST)
+        self.assertEqual([(c.key, c.source_domain, c.target_domain) for c in got], [(("b/make.py", "a/out.json", "write"), "b", "a")])
+
+    def test_a_script_folder_spanning_domains_is_judged_not_skipped(self) -> None:
+        files = {"x/a.py": "a", "x/b.py": "b", "a/out.json": "a", "b/out.json": "b"}
+        self.assertEqual(W.judge([("x", "a/out.json")], files, MANIFEST), [("x", "a/out.json", "b", "a")])
+
+    def test_a_write_row_survives_the_list_round_trip(self) -> None:
+        rows = [("b/make.py", "a/out.json", "write")]
+        self.assertEqual(CB.read_list(CB.write_list(rows)), rows)
+
+    def test_list_prints_write_rows_from_the_map(self) -> None:
+        crossing = CB.Crossing(CB.Reach("b/make.py", 0, "a/out.json", "write"), "b", "a")
+        out = io.StringIO()
+        with mock.patch.object(CB, "map_writes", return_value=[crossing]), mock.patch.object(
+            CB.manifest_base, "tracked_files", return_value=frozenset(TRACKED)
+        ), mock.patch.object(CB, "sources", return_value={}), mock.patch.object(CB.domains, "load", return_value=MANIFEST):
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(CB.main(["--list"]), 0)
+        self.assertIn("b/make.py,a/out.json,write", out.getvalue())
+
+    def test_a_map_that_does_not_load_is_a_boundaries_error(self) -> None:
+        for body in ("import no_such_module_here\n", "def (:\n", "class GraphError(Exception): pass\ndef graph():\n    raise GraphError('bad node')\n"):
+            with self.subTest(body=body), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "factory/repo").mkdir(parents=True)
+                (Path(tmp) / "factory/repo/build_pipeline_map.py").write_text(body, encoding="utf-8")
+                with mock.patch.object(CB, "ROOT", Path(tmp)), self.assertRaises(CB.BoundariesError) as ctx:
+                    CB.map_writes(TRACKED, MANIFEST)
+                self.assertIn("pipeline map:", str(ctx.exception))
 
 
 if __name__ == "__main__":
