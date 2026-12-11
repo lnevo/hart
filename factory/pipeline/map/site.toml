@@ -1182,6 +1182,7 @@ links = [
   { to = "www/data/lcos-sheets.json", label = "make site-data, local preview" },
   { to = "www/build/track-plan.html", label = "--tracked" },
   { to = "www/assets/behind/lcos-node-grid.svg", label = "--tracked" },
+  { to = "www/data/crew.json", label = "--tracked (make publications): build_crew_json.build" },
 ]
 
 [[node]]

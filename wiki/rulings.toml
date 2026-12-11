@@ -565,8 +565,8 @@ text = "Every device's values come from three layers, always in this order: gene
 scope = ["jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
 state = "dormant"
 enforcer = [
-  "test:tools/hartlib/tests/test_devices_pair.py::TheMerge::test_a_field_cell_overrides_the_generated_one",
-  "test:tools/hartlib/tests/test_devices_pair.py::TheMerge::test_an_empty_field_cell_means_no_override",
+  "test:tools/hartlib/src/hartlib/layout/tests/test_devices_pair.py::TheMerge::test_a_field_cell_overrides_the_generated_one",
+  "test:tools/hartlib/src/hartlib/layout/tests/test_devices_pair.py::TheMerge::test_an_empty_field_cell_means_no_override",
 ]
 motive = "owner"
 adr = "ADR-033"
@@ -616,7 +616,7 @@ text = "An LCOS node address is an octal radio route under the Beagle Bay addres
 scope = ["jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
 state = "dormant"
 enforcer = [
-  "test:tools/hartlib/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",
+  "test:tools/hartlib/src/hartlib/layout/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",
   "test:jmri/build/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
 ]
 motive = "owner"

@@ -291,6 +291,21 @@ class TheTrackedFilesAreByteIdentical(unittest.TestCase):
                     path = ROOT / "www" / rel / name if name else ROOT / "www" / rel
                     self.assertEqual(data, path.read_bytes())
 
+    def test_the_ops_files_are_registered(self) -> None:
+        self.assertTrue({"data/crew.json", "data/publications.json", "crew/maps"} <= set(site_views.TRACKED))
+
+    def test_the_map_files_are_what_map_revision_plans(self) -> None:
+        from hartlib.ops import map_revision
+
+        planned = {
+            p.relative_to(ROOT / "www").as_posix(): t.encode() for p, t in map_revision.planned(ROOT / "www").items()
+        }
+        self.assertEqual(map_revision.site_files(), planned)
+        self.assertEqual(
+            site_views.build_tracked("crew/maps"),
+            {k.removeprefix("crew/maps/"): v for k, v in planned.items() if k.startswith("crew/maps/")},
+        )
+
     def test_a_text_builder_is_written_as_utf8_bytes(self) -> None:
         with mock.patch.dict(site_views.TRACKED, {"a/t.txt": lambda: "café\n"}), tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(site_views.write_tracked(Path(tmp), ["a/t.txt"]), [])

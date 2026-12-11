@@ -79,8 +79,30 @@ VIEWS = {
 }
 
 
-# why: tracked files each producer builds; empty until a producer registers
-TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {}
+def _crew_json() -> str:
+    return _load_tool("ops/hart-ops/publications/build_crew_json.py").build()
+
+
+@functools.cache
+def _map_files() -> dict[str, bytes]:
+    from hartlib.ops import map_revision
+
+    return map_revision.site_files()
+
+
+def _map_file(rel: str) -> Callable[[], bytes]:
+    return lambda: _map_files()[rel]
+
+
+def _map_pages() -> dict[str, bytes]:
+    return {rel.removeprefix("crew/maps/"): data for rel, data in _map_files().items() if rel.startswith("crew/maps/")}
+
+
+TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
+    "data/crew.json": _crew_json,
+    "data/publications.json": _map_file("data/publications.json"),
+    "crew/maps": _map_pages,
+}
 
 
 # why: Layout and Documents entries (P-5B2); a producer loads on first use, so the build needs no openpyxl
