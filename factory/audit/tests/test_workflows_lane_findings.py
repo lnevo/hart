@@ -73,6 +73,14 @@ class LaneFindings(unittest.TestCase):
         verify = next(c for c in out["calls"] if c["label"].startswith("verify"))
         self.assertIn("Input: not given.", verify["prompt"])
 
+    def test_a_reviewer_full_stop_is_not_doubled_in_the_verify_prompt(self) -> None:
+        dotted = {**FINDING, "scenario": "exits 0. ", "input": "make ready FILES=a (Makefile:12).", "checked": "."}
+        out = self.run_lane({"review": {"findings": [dotted]}, "verify": verdict("WRONG")}, RISKY)
+        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
+        self.assertIn("Failure scenario: exits 0. Input: make ready FILES=a (Makefile:12). The reviewer", verify)
+        self.assertIn("The reviewer checked: not given.", verify)
+        self.assertNotIn("..", verify.replace("...", ""))
+
     def test_the_reviewed_line_counts_a_plausible_nit_as_verified(self) -> None:
         nit = {**FINDING, "severity": "nit"}
         out = self.run_lane(

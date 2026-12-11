@@ -126,8 +126,8 @@ const READ_PR = (pr) => `Read the PR with gh pr diff ${pr} and gh pr view ${pr};
 
 // What a finding must hold (lane AX-2). Of 103 findings finding-verifier called WRONG in make triage runs from
 // 2026-11-28 to 2026-12-10, 39 misread code that already handled the case, 32 described behaviour a test, comment or
-// doc says is intended, 21 needed an input no caller or data file gives, and 10 were style; so each finding names its
-// input and what was read that could have prevented it.
+// doc says is intended, 21 needed an input no caller or data file gives, 10 were style and 1 was outside the diff; so
+// each finding names its input and what was read that could have prevented it.
 const FINDING_RULE = `A finding is a defect you can show today, in lines this PR changes or in code whose behaviour they change. Before you report one, read the callers, the tests and the comments around it, and leave it out when:
 - a guard, a default or a caller already prevents the input;
 - a test, comment or doc says the behaviour is intended (report it only when it breaks something the repo promises elsewhere, and name where);
@@ -147,7 +147,9 @@ ${applies(l) && !again
   ? `Last, move the lane's ETA on: run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, apply round next')} (the lane's brief is applied next, with or without findings).`
   : `Last, move the lane's ETA on: with a finding to fix, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, fix round next')}; with none, run ${etaNote(l, CHECK_MIN, 'review done, waits on check')}.`}`
 
-const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${f.scenario}. Input: ${f.input || 'not given'}. The reviewer checked: ${f.checked || 'not given'}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
+// A reviewer's text that ends in a full stop would read ".." with the one the prompt adds.
+const bare = (s) => String(s || 'not given').replace(/[.\s]+$/, '') || 'not given'
+const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${bare(f.scenario)}. Input: ${bare(f.input)}. The reviewer checked: ${bare(f.checked)}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
 
 const findingList = (real) => real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')
 // An apply lane's agent gets the brief first, then the verified findings (none is a normal case: the brief is the job).
