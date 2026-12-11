@@ -1,6 +1,6 @@
 # Pipeline clarity (2026-12-11)
 
-Status: planning. Starts after the Windows build work is done and this plan is finished.
+Status: planning; owner's choices made 2026-12-11. Starts after the Windows build work is done and the lanes are written.
 
 The owner asked the advisor (Fable) for a first impression of what would make the architecture, and our view of it, simpler and clearer. Two further advisor passes followed: one on the architecture (domains, overlapping pipelines, dead code) and one on the map page and the pipeline pages, read as a first-time reader would. Their findings are added here before the lanes are written.
 
@@ -20,6 +20,22 @@ The map's lanes don't follow ownership. About 221 of 924 boxes sit in a lane oth
 - **Core and `archive/`:** a thin Core lane; archive boxes are not drawn.
 - **Hand-kept share:** script boxes and links generated from the code; hosts, people, outside systems and descriptions hand-kept.
 - **Parked scripts:** moved to `jmri/layouts/hart/parked/`.
+
+Answers to the passes' open questions (2026-12-11):
+
+- **Wiring:** re-scoped to a Documents domain that reads masters and builds documents; `sml_snapshot.py` moves to Layout.
+- **`archive/`:** kept as it is and left off the map (no archive boxes).
+- **Parked dispatcher and USS data:** moved under `jmri/layouts/hart/parked/`.
+- **Operations Pro and roster folders:** owned by Ops in `domains.toml`; runtime paths unchanged.
+- **Layout fact checks:** one Layout runner with one parse; Factory keeps repo-wide checks only.
+- **Retired pipeline pages** (`jmri-anyrail.md`): moved to `archive/history/wiki/pipelines/`.
+- **Tool and reference pages:** in the same index, with a `kind` column.
+- **Pipeline numbers:** dropped; pipelines are cited by name.
+- **Speed matching:** live, page rewritten, the two leftovers noted.
+- **Intake banner:** the owner isn't sure whether the plugin conversion happened; the lane checks and reports before changing the banner.
+- **Speed matching showcase:** ends at the roster (`write_profile.py` → DecoderPro roster → `pull_roster.sh` → `jmri/layouts/hart/roster`).
+- **Missing map edges:** the three are added before the presets.
+- **Showcases 7 and 8:** a short page each in `wiki/pipelines/`.
 
 ## Architecture pass (advisor, 2026-12-11)
 
@@ -114,4 +130,4 @@ Not checked by the advisor: the edges of lines 1 and 3 (today's presets), whethe
 
 ## Lanes
 
-To be written once the owner answers the ten open questions above.
+To be written from the choices above before work starts. Work starts after the Windows build work is done.
