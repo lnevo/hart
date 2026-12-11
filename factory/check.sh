@@ -14,7 +14,7 @@ fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 export JMRI_LAYOUT=hart
-# PY: the repo's Python, which make passes (the venv make venv builds, tools/AGENTS.md); python3 on PATH when unset
+# PY: the repo's Python, which make passes (the venv make venv builds, docs/agent/folder-rules-background.md); python3 on PATH when unset
 # (CI's setup-python, make remote). The manifest's steps name python3 and run on PY (run_check).
 PY="${PY:-python3}"
 export PY
