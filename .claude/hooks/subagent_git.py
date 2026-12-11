@@ -6,6 +6,7 @@ from typing import Literal
 
 import shell_parse
 from shell_parse import SimpleCommand, base
+from subagent_interp import expands
 
 BLOCKED_GIT = {
     "commit",
@@ -320,6 +321,11 @@ def gh_write_hint(args: list[str]) -> str:
 
 
 def gh_api_endpoint(args: list[str]) -> str:
+    at = gh_api_endpoint_at(args)
+    return args[at] if at >= 0 else ""
+
+
+def gh_api_endpoint_at(args: list[str]) -> int:
     i = 0
     while i < len(args):
         word = args[i]
@@ -327,9 +333,54 @@ def gh_api_endpoint(args: list[str]) -> str:
             i += 2
             continue
         if not word.startswith("-"):
-            return word
+            return i
         i += 1
-    return ""
+    return -1
+
+
+SPLIT_OR_UNSEEN = ("$", "`", shell_parse.ANSI_C)
+ANY_EXPANSION = (*SPLIT_OR_UNSEEN, shell_parse.QUOTED_DOLLAR)
+
+
+def gh_api_query_only(marked: list[str]) -> bool:
+    # why: a double-quoted value in the query string starts no option, and gh reads no method or field from it
+    plain = [w.translate(shell_parse.UNMARK) for w in marked]
+    at = gh_word_at(plain) + 1
+    found = gh_api_endpoint_at(plain[at:]) if at and plain[at - 1] == "api" else -1
+    endpoint = marked[at + found] if found >= 0 else ""
+    path, mark, query = endpoint.partition("?")
+    if not mark or any(c in path for c in ANY_EXPANSION):
+        return False
+    others = marked[: at + found] + marked[at + found + 1 :]
+    # why: a backtick blocks on purpose; shell_parse keeps no quoted mark for one inside double quotes
+    return not any(c in query for c in SPLIT_OR_UNSEEN) and not any(c in w for w in others for c in ANY_EXPANSION)
+
+
+def gh_word_at(args: list[str]) -> int:
+    i = 0
+    while i < len(args):
+        if args[i] in GH_VALUE_OPTIONS:
+            i += 2
+            continue
+        if not args[i].startswith("-"):
+            return i
+        i += 1
+    return -1
+
+
+GH_API_EXPANSION = (
+    "An expansion stands in a gh api argument; the guard never resolves $(...), a glob or a read. A loop over plain"
+    ' words passes: for f in a.py b.py; do gh api "r/o/contents/$f?ref=<sha>"; done. Without gh api:'
+    " a PR's files: git fetch -q origin pull/N/head, then git show FETCH_HEAD:<path> (a loop over paths passes);"
+    " CI logs: gh run view <run-id> --log-failed, or gh run view --job <id> --log (a loop over ids passes)."
+)
+
+
+def gh_expansion(args: list[str], plain_args: list[str]) -> tuple[str, str] | None:
+    if gh_words(plain_args, 1) == ["api"]:
+        unseen = any(map(expands, args)) and not gh_api_query_only(args)
+        return ("expansion-subcommand", GH_API_EXPANSION) if unseen else None
+    return ("expansion-subcommand", "") if any(expands(w) for w in gh_words(args)) else None
 
 
 def git_problem(args: list[str]) -> Problem:

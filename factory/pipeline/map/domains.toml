@@ -215,6 +215,7 @@ paths = [
     ".gitignore",
     ".gitmodules",
     ".ignore",
+    ".python-version",
     "AGENTS.md",
     "LICENSE",
     "Makefile",

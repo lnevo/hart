@@ -194,7 +194,7 @@ class Answer(Folders):
     def test_make_answer_passes_id_pick_and_note_to_the_cli(self) -> None:
         recipe = (ROOT / "Makefile").read_text().split("\nanswer:", 1)[1].splitlines()[1]
         self.assertEqual(
-            recipe.strip(), '@python3 factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"'
+            recipe.strip(), '@$(PY) factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"'
         )
 
     def test_the_block_names_the_decision_and_the_pick_and_parses_back(self) -> None:

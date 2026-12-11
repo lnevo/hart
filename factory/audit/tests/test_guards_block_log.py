@@ -290,7 +290,7 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
                 ("never resolves", "as its own command, then paste its literal value", "a literal id=123"),
             ),
             (
-                'H=$(gh pr view 5 --json headRefOid -q .headRefOid) && gh api "repos/o/r/contents/f?ref=$H"',
+                'D=$(gh pr view 5 --json files -q .files[0].path) && gh api "repos/o/r/contents/$D?ref=main"',
                 "expansion-subcommand",
                 ("never resolves", "as its own command, then paste its literal value"),
             ),
@@ -356,8 +356,8 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             ),
             ("python3 -m $mod", "expansion-program", ("the module python3 -m runs", "an expanded module is blocked")),
             (
-                "H=$(gh pr view 5 --json headRefOid -q .headRefOid); "
-                'for f in a b; do gh api "r/o/contents/$f?ref=$H"; done',
+                "D=$(gh pr view 5 --json files -q .files[0].path); "
+                'for f in a b; do gh api "r/o/contents/$D/$f?ref=main"; done',
                 "expansion-subcommand",
                 ("git fetch -q origin pull/N/head, then git show FETCH_HEAD:<path>", "gh run view <run-id>"),
             ),

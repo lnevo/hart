@@ -36,4 +36,3 @@ A rename is an edit of the row's `user_name` in the device master: in `devices_f
 
 - Change MQTT topics or `systemName`s
 - Put leftover Switch 100–119 in public names (DCC address stays in turnout **comments**)
-- Add one-off deletes to `cleanup_uss_ctc_leftovers.py` as a forever list
