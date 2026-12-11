@@ -29,6 +29,17 @@ from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
 SCRIPTS = "jmri/layouts/hart/scripts"
+PARKED = "jmri/layouts/hart/parked"
+# why: wrappers that serve a parked feature live in PARKED; the rest stay in SCRIPTS.
+PARKED_WRAPPERS = frozenset(
+    {"run_panelpro_stage1.sh", "run_panelpro_traininfo_repair.sh", "run_nx_discover.sh", "run_ctc_logic_smoke.sh"}
+)
+
+
+def wrapper_dir(wrapper: str) -> str:
+    return PARKED if wrapper in PARKED_WRAPPERS else SCRIPTS
+
+
 WRAPPERS = (
     "run_panelpro_smoke_test.sh",
     "run_panelpro_stage1.sh",
@@ -144,9 +155,10 @@ class Sandbox:
     def __init__(self, tmp: Path) -> None:
         self.tmp = tmp
         self.root = tmp / "checkout"
-        for rel in [f"{SCRIPTS}/{w}" for w in WRAPPERS] + [
+        for rel in [f"{wrapper_dir(w)}/{w}" for w in WRAPPERS] + [
             "tools/hosts/profile_tables_guard.sh",
             "tools/hosts/panelpro_session.sh",
+            "tools/env/repo_python.sh",
             "tools/hosts/pi/jmri_profile_match.sh",
             "tools/hosts/panelpro_profile.py",
             "cats/scripts/patch_jmri_startup.py",
@@ -233,6 +245,7 @@ class Sandbox:
             HART_PANELPRO_KILL_WAIT="3",
             HART_PANELPRO_POLL="0.1",
             HART_GUARD_JMRI_RUNNING="0",
+            PY="python3",  # why: panelpro_session.sh runs $PY; PATH holds only the fake bin's python3
         )
         for name, marker in (
             ("SMOKE", "HART_PANELPRO_SMOKE"),
@@ -248,7 +261,7 @@ class Sandbox:
         return env
 
     def cmd(self, wrapper: str) -> list[str]:
-        return ["/bin/bash", str(self.root / SCRIPTS / wrapper)]
+        return ["/bin/bash", str(self.root / wrapper_dir(wrapper) / wrapper)]
 
     def run(self, wrapper: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -327,7 +340,10 @@ class StartupScriptsOff(WrapperCase):
                     if 'type="ScriptFile"' in l and 'enabled="yes"' in l and "hide_cats" not in l
                 ]
                 self.assertEqual(1, len(runs), runs)
-                self.assertIn(f"{self.box.root}/{SCRIPTS}/", runs[0])
+                self.assertTrue(
+                    runs[0].count(f"{self.box.root}/{SCRIPTS}/") + runs[0].count(f"{self.box.root}/{PARKED}/") == 1,
+                    runs[0],
+                )
                 self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
                 self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
                 self.assert_restored()
@@ -494,7 +510,11 @@ class Deploy(WrapperCase):
             shutil.copy2(ROOT / rel, dest)
         shutil.copytree(ROOT / "tools/hosts/deploy", self.box.root / "tools/hosts/deploy")  # the entry point's steps
         (self.box.root / "tools/env").mkdir(parents=True, exist_ok=True)
-        for name in ("load_env.sh", "defaults.env"):  # the steps' shared file reads the host settings first
+        for name in (
+            "load_env.sh",
+            "defaults.env",
+            "repo_python.sh",
+        ):  # the steps' shared file reads the host settings first
             shutil.copy2(ROOT / "tools/env" / name, self.box.root / "tools/env" / name)
         self.box.profile.with_name("profile.xml.hart-run.bak").write_bytes(self.box.original)
         env = self.box.env(HART_PI_SSH="nobody@example.invalid", HART_WIN_SSH="nobody@example.invalid")
@@ -522,7 +542,7 @@ class OneSharedLifecycle(unittest.TestCase):
     def test_wrappers_use_the_shared_helper_and_no_live_paths(self) -> None:
         for wrapper in WRAPPERS:
             with self.subTest(wrapper=wrapper):
-                text = (ROOT / SCRIPTS / wrapper).read_text(encoding="utf-8")
+                text = (ROOT / wrapper_dir(wrapper) / wrapper).read_text(encoding="utf-8")
                 for needed in (
                     'source "$ROOT/tools/hosts/panelpro_session.sh"',
                     "pp_profile",
@@ -549,7 +569,7 @@ class OneSharedLifecycle(unittest.TestCase):
     def test_one_process_pattern(self) -> None:
         session = (ROOT / "tools/hosts/panelpro_session.sh").read_text(encoding="utf-8")
         self.assertNotIn("Crandic", session)
-        self.assertIn('python3 "$PP_PROFILE_PY" jmri-running', session)
+        self.assertIn('"$PY" "$PP_PROFILE_PY" jmri-running', session)
 
 
 class SmokeTestNames(unittest.TestCase):

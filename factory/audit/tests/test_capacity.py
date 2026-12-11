@@ -478,10 +478,10 @@ class Wait(unittest.TestCase):
             )
             return out.stdout.strip()
 
-        self.assertTrue(dry("CAN=edit", "WAIT=0").endswith("capacity.py --can edit"), dry("CAN=edit", "WAIT=0"))
-        self.assertIn("--can edit --wait --timeout '9m'", dry("CAN=edit", "WAIT=1", "TIMEOUT=9m"))
+        self.assertTrue(dry("CAN=edit", "WAIT=0").endswith("capacity.py --can 'edit'"), dry("CAN=edit", "WAIT=0"))
+        self.assertIn("--can 'edit' --wait --timeout '9m'", dry("CAN=edit", "WAIT=1", "TIMEOUT=9m"))
         self.assertIn("--timeout '5m; echo hi'", dry("CAN=edit", "WAIT=yes", "TIMEOUT=5m; echo hi"))
-        self.assertIn("--timeout 'it'\\''s'", dry("CAN=edit", "WAIT=true", "TIMEOUT=it's"))
+        self.assertIn("--timeout 'it'\"'\"'s'", dry("CAN=edit", "WAIT=true", "TIMEOUT=it's"))
 
 
 if __name__ == "__main__":

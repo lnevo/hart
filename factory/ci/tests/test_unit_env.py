@@ -107,7 +107,8 @@ class Launchers(unittest.TestCase):
             done = subprocess.run(
                 ["bash", "-c", script],
                 cwd=here,
-                env={**os.environ, **CI_VALUES, "HART_KEPT": "kept"},
+                # why: the block reads check.sh's PY, set above it; make exports one, a bare run (make remote) does not
+                env={**os.environ, **CI_VALUES, "HART_KEPT": "kept", "PY": sys.executable},
                 capture_output=True,
                 text=True,
                 check=False,

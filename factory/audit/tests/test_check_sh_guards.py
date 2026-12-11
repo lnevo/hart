@@ -82,6 +82,7 @@ class CheckShGuardsTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.s = scratch_check_sh(Path(cls.tmp.name))
         cls.s.write("factory/ci/guards.sh", GUARDS_SH.read_text(encoding="utf-8"))
+        cls.s.write("tools/env/repo_python.sh", (ROOT / "tools/env/repo_python.sh").read_text(encoding="utf-8"))
         cls.s.write("tools/g.py", G_PY)
         cls.s.commit("the real guards.sh")
 
@@ -119,6 +120,19 @@ class CheckShGuardsTest(unittest.TestCase):
         self.assertNotIn("ran ", done.stdout)
         self.assertTrue(done.stdout.splitlines()[-1].startswith("FAILED"))
         self.assertEqual(len(NAMES), done.stdout.count("\nguard "))
+
+    def test_a_guard_line_naming_python3_runs_on_py(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "py.log"
+            py = Path(d) / "py"
+            py.write_text(f'#!/bin/sh\necho "$*" >>"{log}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+            py.chmod(0o755)
+            done = self.run_check(PY=str(py), CHECK_ONLY="^(habits|ruff)$", FAIL_GUARDS="ruff")
+            self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+            self.assertIn("--- ruff FAILED (", done.stdout)
+            ran = log.read_text(encoding="utf-8").splitlines()
+            self.assertIn("tools/g.py habits", ran)
+            self.assertIn("tools/g.py ruff", ran)
 
     def test_go_on_runs_the_jobs_after_a_failed_guard(self) -> None:
         done = self.run_check(FAIL_GUARDS="ruff", CHECK_GUARDS="go-on")

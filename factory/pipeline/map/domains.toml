@@ -63,6 +63,7 @@ publishes = [
     "jmri/layouts/hart/data/schematic/preferences.json",
     "jmri/layouts/hart/data/schematic/sml_resolved.json",
     "jmri/layouts/hart/data/schematic/stations.csv",
+    "jmri/layouts/hart/parked",
     "cats/data/hart_trains.csv",
     "cats/panels/HART_ABS.xml",
     "cats/panels/HART_CTC.xml",
