@@ -154,7 +154,7 @@ class WritersTest(unittest.TestCase):
         w = {n["id"]: n["w"] for n in data["nodes"] if "w" in n}
         self.assertEqual(set(w), {n["id"] for n in data["nodes"] if n["kind"] == "output"})
         self.assertEqual(w["jmri/layouts/hart/data/schematic/plan_generated.json"]["ok"], "updates")
-        self.assertNotIn("ok", w["www/data/crew.json"])  # no shared output is listed now
+        self.assertNotIn("ok", w["www/data/crew.json"])
         self.assertNotIn("ok", w["jmri/layouts/hart/output/tables.xml"])
 
 
