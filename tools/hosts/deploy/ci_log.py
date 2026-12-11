@@ -1,5 +1,3 @@
-"""Plain text of a GitHub job log for tools/hosts/deploy/ci_pass.py: terminal escapes and control characters out."""
-
 from __future__ import annotations
 
 import re
@@ -11,12 +9,11 @@ OFF_WORDS = re.compile(r"SKIPPED|skipped|FAILED")
 
 
 class HiddenWord(ValueError):
-    """An escape sequence carries a word that makes a check log fail."""
+    pass
 
 
 def plain_log(text: str) -> str:
-    """`text` without CSI, OSC and other escape sequences and without C0 controls (newline and tab stay). An OSC
-    payload holding a refused word raises HiddenWord; a word split by an escape rejoins and is seen as one."""
+    # why: an OSC payload with a refused word raises, so no escape hides it; a split word rejoins once escapes go
     text = text.replace("\r\n", "\n")
 
     def osc(m: re.Match[str]) -> str:
