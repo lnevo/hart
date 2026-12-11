@@ -26,6 +26,7 @@ HARTLIB_SRC = "tools/hartlib/src"
 class MapImportsError(Exception):
     pass
 
+
 DRAWN = ROOT / "factory" / "pipeline" / "map_imports_drawn.csv"
 
 
@@ -96,4 +97,3 @@ def read_drawn(path: Path = DRAWN) -> set[tuple[str, str]]:
             return {(r["from"], r["to"]) for r in csv.DictReader(fh)}
     except (OSError, KeyError) as err:
         raise MapImportsError(f"cannot read {path.name}: {err}") from err
-
