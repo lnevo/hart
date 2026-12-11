@@ -176,15 +176,15 @@
         {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"},
         {"date": "2026-12-07", "value": 8.9, "label": "after the scores uplift (S-L1 to S-L17)"},
         {"date": "2026-12-08", "value": 9, "label": "after the AX uplift (AX-L1 to AX-L5)"},
-        {"date": "2026-12-08", "value": 9.381, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}},
-        {"date": "2026-12-09", "value": 9.254, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
-        {"date": "2026-12-10", "value": 9.498, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}},
-        {"date": "2026-12-10", "value": 9.554, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}}
+        {"date": "2026-12-08", "value": 9.143, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "5f8147a41bd7", "measures": "d6053fd0aa0c"}, "rebaseline": {"from": 9.381, "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}, "method": "agents_md_words: root AGENTS.md plus the longest chain (repo-trim R1, #2205)"}},
+        {"date": "2026-12-09", "value": 9.02, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "52d450d470fb", "measures": "0410acf2212a"}, "rebaseline": {"from": 9.254, "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}, "method": "agents_md_words: root AGENTS.md plus the longest chain (repo-trim R1, #2205)"}},
+        {"date": "2026-12-10", "value": 9.421, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "0855ac993b21", "measures": "11ffc6bcc843"}, "rebaseline": {"from": 9.498, "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}, "method": "agents_md_words: root AGENTS.md plus the longest chain (repo-trim R1, #2205)"}},
+        {"date": "2026-12-10", "value": 9.455, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "rubric": "3e08c0f69e60", "measures": "c9469e557437"}, "rebaseline": {"from": 9.554, "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}, "method": "agents_md_words: root AGENTS.md plus the longest chain (repo-trim R1, #2205)"}}
       ],
       "table": {
         "columns": ["Area", "8 Dec", "9 Dec", "10 Dec", "Measured at 21af5f287"],
         "rows": [
-          ["Instructions", 8.94, 8.92, 10.0, "agents_md_words 1285 (10.0)"],
+          ["Instructions", 7.52, 7.52, 9.41, "agents_md_words 889 (9.4)"],
           ["Skills and agents", 9.65, 9.42, 9.84, "largest_skill_words 988 (9.5), skills_over_1000_words 0 (10.0), agents_without_max_turns 0 (10.0)"],
           ["Memory", 9.11, 9.11, 9.11, "memory_dead_refs 2 (9.0), memory_words 4549 (9.2)"],
           ["Session start", 9.97, 9.65, 10.0, "orient_seconds 0.907 (10.0)"],
