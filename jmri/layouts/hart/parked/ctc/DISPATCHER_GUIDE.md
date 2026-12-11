@@ -2,8 +2,8 @@
 
 > **Parked since the helix-join release (November 2026).** The USS CTC machine is out of the active
 > `tables.xml` and this guide does not apply until it is unparked; see
-> [`../parked/README.md`](../parked/README.md). The CTC desk now is CATS:
-> [`docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md).
+> [`../parked/README.md`](../README.md). The CTC desk now is CATS:
+> [`docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md).
 
 **Publication:** DS-DISP · Rev A · Eff 2026-08-19
 **Railroad:** HART Railroad · Pittsburgh & Chartiers Valley Division · Neville Island Operations
@@ -176,7 +176,7 @@ The CTC-held masts go to Stop: that is the correct idle state. **Machine off:** 
 command — quit and relaunch PanelPro without starting the runtime; masts
 boot Unheld and the railroad runs as plain ABS. The **Reload CTC** button
 on the panel re-reads the machine configuration in place after edits.
-Panel file: `jmri/layouts/hart/ctc/GUIObjects.xml`; machine config lives
+Panel file: `jmri/layouts/hart/parked/ctc/GUIObjects.xml`; machine config lives
 in `tables.xml` (`<ctcdata>`).
 
 ---
@@ -185,5 +185,5 @@ in `tables.xml` (`<ctcdata>`).
 
 This guide covers the **USS lever machine** only. For the **CATS mouse panel**
 (quick routes, N/X, stacking, fleeting, call-on), see
-[`docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md)
+[`docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md)
 (DS-CATS-DISP). Do not run both panels as CTC authority at once.

@@ -4,7 +4,7 @@
 
 CreateTransits (Stage 1) in PanelPro builds sections, transits, and traininfo so auto-dispatch can run station to station.
 
-Printed SoR: [`jmri/layouts/hart/dispatcher/JMRI_Dispatcher_System.pdf`](../../jmri/layouts/hart/dispatcher/JMRI_Dispatcher_System.pdf) (same as [JMRI help Stage 1](https://www.jmri.org/help/en/html/scripthelp/DispatcherSystem/DispatcherSystem.shtml#_Toc194074958)).
+Printed SoR: [`jmri/layouts/hart/parked/dispatcher/JMRI_Dispatcher_System.pdf`](../../jmri/layouts/hart/parked/dispatcher/JMRI_Dispatcher_System.pdf) (same as [JMRI help Stage 1](https://www.jmri.org/help/en/html/scripthelp/DispatcherSystem/DispatcherSystem.shtml#_Toc194074958)).
 
 **Status:** 2026-11-12 — stock Stage 1, 12 stations. **49 / 107 / 187 / 374**. East Lead and K-1 rear masts 36L / 40RB on hidden throats. No CreateTransits overlay. EH exits are 12R/10RA/10RB (were 11L/9LA/9LB); Barn at Switch 13 is 14R (was 13R); Brick-Plane ends are 2R/6R.
 
@@ -42,7 +42,7 @@ python3 jmri/layouts/hart/parked/fix_traininfo_detection.py
 python3 jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py
 ```
 
-Operator: [`jmri/layouts/hart/dispatcher/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/dispatcher/DISPATCHER_GUIDE.md).
+Operator: [`jmri/layouts/hart/parked/dispatcher/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/parked/dispatcher/DISPATCHER_GUIDE.md).
 
 ## Do not
 
