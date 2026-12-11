@@ -174,7 +174,6 @@ jobs:
         continue-on-error: true
         run: python3 factory/ci/trim_coverage.py --fewer HEAD^1 >> "$GITHUB_OUTPUT"
   trim-measure:
-    name: "trim coverage at ${{ matrix.side }}"
     needs: trim
     if: needs.trim.outputs.fell == 'true'
     runs-on: ubuntu-latest

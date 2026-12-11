@@ -25,6 +25,16 @@ import trim_coverage as tc
 OWNER = {"core/a.py": "core", "core/n.py": "core", "layout/b.py": "layout"}
 SOURCES = {"core/a.py": "a = 1\nb = 2\nc = 3\nd = 4\n", "layout/b.py": "".join(f"x{i} = {i}\n" for i in range(10))}
 TESTS_BEFORE = "def test_one(): pass\ndef test_two(): pass\n"
+# why: runs one file from the checkout's root and one from a subfolder under coverage, as a unit suite's subprocess does
+RECORDING_RUNNER = """import pathlib, subprocess, sys
+data = pathlib.Path(sys.argv[sys.argv.index("--coverage") + 1])
+data.mkdir(parents=True, exist_ok=True)
+root = pathlib.Path(__file__).resolve().parents[2]
+rc = data / "coveragerc"
+rc.write_text(f"[run]\\ndata_file = {data / '.coverage'}\\nparallel = true\\nrelative_files = true\\nsource = {root}\\n")
+for cwd, script in ((root, "core/a.py"), (root / "sub", "inner.py")):
+    subprocess.run([sys.executable, "-m", "coverage", "run", f"--rcfile={rc}", script], cwd=cwd, check=True)
+"""
 
 
 def owner(path: str) -> str:
@@ -273,6 +283,23 @@ class Measure(unittest.TestCase):
             ):
                 tc.measure(repo.root, repo.base, (), repo.records)
             self.assertFalse(log.exists())
+
+    def test_a_file_recorded_from_a_subfolder_is_left_out_and_the_record_is_written(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            (repo.root / "sub").mkdir()
+            (repo.root / "sub/inner.py").write_text("y = 2\n", encoding="utf-8")
+            runner = repo.root / "factory/ci/random_order.py"
+            runner.parent.mkdir(parents=True)
+            runner.write_text(RECORDING_RUNNER, encoding="utf-8")
+            git(repo.root, "add", ".")
+            git(repo.root, "commit", "-qm", "runner")
+            sha = git(repo.root, "rev-parse", "HEAD")
+            with mock.patch.object(tc, "LINKS", ()):
+                path = tc.measure(repo.root, sha, (), repo.records)
+            files = tc.load_record(path).files
+            self.assertEqual(files["core/a.py"].lines, frozenset({1, 2, 3, 4}))
+            self.assertNotIn("inner.py", files)
 
     def test_a_skipped_suite_writes_no_record(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
