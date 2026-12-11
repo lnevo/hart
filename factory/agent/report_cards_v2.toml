@@ -89,7 +89,7 @@ content_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
 audience_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
 
 [ax.Instructions]
-agents_md_words = [[1500, 10], [2100, 9], [3000, 8], [5000, 6]]
+agents_md_words = [[800, 10], [950, 9], [1200, 8], [2000, 6]]
 
 [ax."Skills and agents"]
 largest_skill_words = [[800, 10], [1000, 9.5], [1300, 9], [2000, 6.5]]

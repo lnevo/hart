@@ -15,16 +15,23 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("factory/audit", "factory/pipeline")
 from ratchet_base import BaseError, resolve, texts  # noqa: E402
-from portal_inputs import ChangedFilesError, git_lines  # noqa: E402
+from portal_inputs import ChangedFilesError, git_lines, git_paths  # noqa: E402
+import domains  # noqa: E402
+import manifest_base  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 REGISTRY = "wiki/rulings.toml"
 CHECKS = "factory/pipeline/checks.toml"
 KINDS = ("safety", "owner")
 REQUIRED = ("id", "date", "kind", "text", "scope", "enforcer", "motive")
-OPTIONAL = ("why", "adr", "gap", "superseded_by")
+OPTIONAL = ("why", "adr", "gap", "superseded_by", "state", "carried_by")
+DOMAINS = "factory/pipeline/map/domains.toml"
+WIDE = ("all", "session")
+# why: R21, R42 and R54 bind every agent in every folder (repo-trim D1); other owner rows name the folders they rule
+ALL_OWNER = ("R21", "R42", "R54")
+DORMANT = "dormant"
 WITHDRAWN_KEYS = ("id", "date", "withdrawn", "text", "why")
 ID = re.compile(r"R[1-9]\d*")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -89,6 +96,90 @@ def schema(rows: list[dict], withdrawn: list[dict]) -> list[str]:
         out += [f"withdrawn {wid}: no {k}" for k in WITHDRAWN_KEYS if not w.get(k)]
         if not DATE.fullmatch(str(w.get("withdrawn", ""))):
             out.append(f"withdrawn {wid}: withdrawn is the date, YYYY-MM-DD")
+    return out
+
+
+def globs(row: dict) -> list[str]:
+    scope = row.get("scope")
+    return [str(g) for g in scope] if isinstance(scope, list) else []
+
+
+def active(row: dict) -> bool:
+    return row.get("state") != DORMANT
+
+
+def scope_shape(row: dict) -> list[str]:
+    rid, scope = row.get("id", "?"), row.get("scope")
+    if scope == "all":
+        wide = row.get("kind") == "safety" or rid in ALL_OWNER
+        return [] if wide else [f'{rid}: scope "all" is for safety rows and {", ".join(ALL_OWNER)}; list its globs']
+    if scope in WIDE:
+        return []
+    if isinstance(scope, list) and scope and all(isinstance(g, str) and g for g in scope):
+        return []
+    return [f'{rid}: scope is "all", "session" or a list of globs']
+
+
+def dormancy(root: Path, row: dict) -> list[str]:
+    rid, state, carried = row.get("id", "?"), row.get("state"), row.get("carried_by")
+    out = []
+    if state is not None and state != DORMANT:
+        out.append(f'{rid}: state is "{DORMANT}" or left out')
+    if carried is not None and not (isinstance(carried, list) and carried and all(isinstance(c, str) for c in carried)):
+        return [*out, f"{rid}: carried_by is a list of repo paths"]
+    if state == DORMANT and judged(row) and not carried:
+        out.append(f"{rid}: dormant needs an enforcer that stops the act or a carried_by file; it has neither")
+    for rel in carried or []:
+        text = _read(root, rel)
+        if text is None:
+            out.append(f"{rid}: carried_by {rel} is no file")
+        elif rid not in CITE.findall(text):
+            out.append(f"{rid}: carried_by {rel} does not name {rid}")
+    return out
+
+
+class Domains:
+    def __init__(self, root: Path) -> None:
+        try:
+            self.manifest = domains.load(root / DOMAINS)
+            self.tracked = sorted(git_paths(root, "ls-files"))
+        except (domains.DomainsError, ChangedFilesError) as err:
+            raise RulingsError(f"cannot read the domains: {err}") from err
+        self._owner: dict[str, str] = {}
+
+    def owner(self, path: str) -> str:
+        if path not in self._owner:
+            self._owner[path] = self.manifest.owner(path) or "?"
+        return self._owner[path]
+
+    def hits(self, glob: str) -> list[str]:
+        rx = manifest_base.glob_regex(glob)
+        return [p for p in self.tracked if rx.fullmatch(p)]
+
+    def of(self, glob: str) -> set[str]:
+        return {self.owner(p) for p in self.hits(glob)}
+
+    def ids(self) -> list[str]:
+        return [d.id for d in self.manifest.domains]
+
+    def named(self, name: str) -> str | None:
+        name = name.strip().lower()
+        for d in self.manifest.domains:
+            if name in (d.id.lower(), d.label.split(":")[0].strip().lower()):
+                return d.id
+        return None
+
+
+def scopes(rows: list[dict], where: Domains) -> list[str]:
+    out = []
+    for row in rows:
+        rid = row.get("id", "?")
+        for glob in globs(row):
+            owners = where.of(glob)
+            if not owners:
+                out.append(f"{rid}: scope glob {glob} matches no tracked file")
+            elif len(owners) > 1 or "?" in owners or domains.NO_DOMAIN in owners:
+                out.append(f"{rid}: scope glob {glob} spans {', '.join(sorted(owners))}; give one glob per domain")
     return out
 
 
@@ -288,6 +379,8 @@ def problems(root: Path, base: str) -> list[str]:
         raise RulingsError(str(err)) from err
     before = parse(old_text, f"{REGISTRY} at {base[:12]}") if old_text is not None else ([], [])
     out = schema(*now) + enforcers(root, now[0]) + history(before, now) + numbers(before[0], now[0])
+    out += [p for row in now[0] for p in scope_shape(row) + dormancy(root, row)]
+    out += scopes(now[0], Domains(root))
     return out + marks(added(root, base), root, now[0])
 
 

@@ -171,7 +171,10 @@ label = "rulings.toml"
 kind = "structured"
 status = "live"
 path = "wiki/rulings.toml"
-desc = "The registry of owner rulings and safety rules, one row each with what enforces it (a hook, check, test, tool or judgment); a row leaves only through [[withdrawn]]."
+desc = "The registry of owner rulings and safety rules, one row each with what enforces it (a hook, check, test, tool or judgment); a row leaves only through [[withdrawn]]; scope and state = \"dormant\" choose what make rules prints."
+links = [
+  { to = "factory/agent/rules.py", label = "make rules" },
+]
 
 [[node]]
 id = "factory/audit/retired_paths.csv"
@@ -1023,6 +1026,14 @@ links = [
   { to = "factory/repo/orient_overlap.py", label = "tree_changes, parse_prs" },
   { to = "factory/repo/orient.py", label = "open_prs" },
 ]
+
+[[node]]
+id = "factory/agent/rules.py"
+label = "rules.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/rules.py"
+desc = "make rules (repo-trim R1, D1): prints the active rows of wiki/rulings.toml that apply to FILE= paths or a DOMAIN= (id or label name): the scope \"all\" rows and the rows whose globs match, by check_rulings' domain lookup; with neither, the global and session rows. ALL=1 adds the dormant rows' ids. Lane briefs carry its output (lane.js)."
 
 [[node]]
 id = ".claude/hooks/progress_stop.py"
