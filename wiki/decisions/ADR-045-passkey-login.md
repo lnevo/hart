@@ -23,5 +23,5 @@ Options weighed on 2026-12-11: Authelia (built around a password per user), Auth
 
 - No passwords: passkeys sync through the owner's iCloud Keychain; a lost device is fixed with a new setup link, made in the admin page or on the server.
 - Two small services to keep up (pinned versions; back up Pocket ID's data and its encryption key before an upgrade).
-- The device login (`www/device-login/`) guards nothing now; removing it is the owner's call.
+- The device login (`www/device-login/`) guards nothing now; whether to remove it is still open ([project page](../projects/passkey-login.md)).
 - Server specifics (paths, files, rollback) are in the owner's private server notes, not here (R26).
