@@ -399,7 +399,7 @@ class Warnings(unittest.TestCase):
     def test_open_lanes_and_no_coordinator(self) -> None:
         out = self.lines("# P\n\nStatus: active\n", [pr(2, "Lane P-L2 of process-reset", draft=True)], [], {})
         self.assertIn(
-            "  warning: process-reset has 1 open lane(s) and no Coordinator line; make takeover PROJECT=process-reset",
+            "  warning: process-reset has 1 open lane(s) and no Lead line; make takeover PROJECT=process-reset",
             out,
         )
 
@@ -407,7 +407,7 @@ class Warnings(unittest.TestCase):
         prs = [pr(3, "Lane P-L3 of process-reset")]
         out = self.lines(PAGE, prs, [], {"hart-a7": 1})
         self.assertIn(
-            "  warning: process-reset's coordinator hart-43 is no longer running; make takeover PROJECT=process-reset",
+            "  warning: process-reset's lead hart-43 is no longer running; make takeover PROJECT=process-reset",
             out,
         )
         self.assertFalse([l for l in self.lines(PAGE, prs, [], {"hart-43": 1}) if "warning" in l])
@@ -590,7 +590,7 @@ class Orient(unittest.TestCase):
             [
                 "Lanes (from the PRs' Lane lines):",
                 "  p: X-1 open #9",
-                "  warning: p has 1 open lane(s) and no Coordinator line; make takeover PROJECT=p",
+                "  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p",
                 '  warning: p X-1 is open with no ETA; make lanes PROJECT=p LANES="X-1" ETA=HH:MM',
             ],
         )
@@ -664,8 +664,8 @@ class Takeover(Repo):
         prs = [pr(7, "Lane P-L7 of process-reset", draft=True), pr(8, "Lane P-L8 of slim-down")]
         out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.tree, prs)
         text = (self.tree / "wiki/projects/process-reset.md").read_text(encoding="utf-8")
-        self.assertIn("Status: active\nCoordinator: hart-a7, since 2026-12-05 20:00\n\nGoal", text)
-        self.assertEqual(out[0], "process-reset: coordinator hart-a7 since 2026-12-05 20:00 (was hart-43)")
+        self.assertIn("Status: active\nLead: hart-a7, since 2026-12-05 20:00\n\nGoal", text)
+        self.assertEqual(out[0], "process-reset: lead hart-a7 since 2026-12-05 20:00 (was hart-43)")
         self.assertIn("## Next (hand-off, 2026-12-05 18:00)", out)
         self.assertIn("1. Land P-L16.", out)
         self.assertNotIn("- not this one", out)
@@ -744,12 +744,30 @@ class Takeover(Repo):
         when = NOW
         self.assertEqual(
             lanes.set_coordinator_line("# P\n\nStatus: active\n\nText\n", "hart-1", when),
-            "# P\n\nStatus: active\nCoordinator: hart-1, since 2026-12-05 20:00\n\nText\n",
+            "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n\nText\n",
         )
         self.assertEqual(
             lanes.set_coordinator_line("# P\n\nStatus: active\nCoordinator: hart-0\n", "hart-1", when),
-            "# P\n\nStatus: active\nCoordinator: hart-1, since 2026-12-05 20:00\n",
+            "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n",
         )
+        for old in (
+            "Lead: hart-0, since 2026-12-01 10:00",
+            "Coordinator: hart-0, since 2026-12-01 10:00",
+            "Coordinator: hart-0, since 2026-12-01 10:00\nLead: hart-2, since 2026-12-02 10:00",
+            "Lead: hart-2\nCoordinator: hart-0, since 2026-12-01 10:00\nClaimed: b, /x, since 2026-12-01 10:00",
+        ):
+            if "Claimed" in old:
+                want = "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n"
+                want += "Claimed: b, /x, since 2026-12-01 10:00\n\nText\n"
+                self.assertEqual(
+                    lanes.set_coordinator_line(f"# P\n\nStatus: active\n{old}\n\nText\n", "hart-1", when), want
+                )
+                continue
+            self.assertEqual(
+                lanes.set_coordinator_line(f"# P\n\nStatus: active\n{old}\n\nText\n", "hart-1", when),
+                "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n\nText\n",
+                "a takeover writes Lead in place of the old line, either form",
+            )
         with self.assertRaises(lanes.LaneError):
             lanes.set_coordinator_line("# P\n", "hart-1", when)
 

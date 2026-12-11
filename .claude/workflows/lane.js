@@ -1,7 +1,7 @@
 export const meta = {
   name: 'lane',
   description: 'Run lanes: build in a worktree, review by risk, verify each finding, fix on the same PR; returns the PRs to land. Also the way to review, verify and fix any open PR, project or not',
-  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the coordinator runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved',
+  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved',
   phases: [
     { title: 'Build', detail: 'the named agent ships a PR with make ready' },
     { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches' },
@@ -22,7 +22,7 @@ export const meta = {
 // second review. Without `apply` a `pr` lane's brief is not work: the lane is a plain review, as before.
 // A `pr` lane that returns ready with the head it started from carries unchanged: true and says so in `left`.
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
-// Landing stays with the coordinator: the subagent guard refuses make land to every subagent (rule make-target).
+// Landing stays with the lead: the subagent guard refuses make land to every subagent (rule make-target).
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
 const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'factory/agent/', 'factory/ci/', 'tools/hosts/',
@@ -105,8 +105,8 @@ const SHIP_BRANCH = (topic, pr) => pr
   ? `make ready PR=${pr} keeps your branch as it is and pushes to PR #${pr}'s head branch; add no TOPIC= or BRANCH=.`
   : `make ready renames the worktree-wf_ branch to agent/claude/${topic}.`
 const WORKTREE = (topic, pr) => `- Your worktree is the folder you start in when it is under .claude/worktrees/ (the harness makes one such as .claude/worktrees/wf_<run>-<n> on branch worktree-wf_<run>-<n>): work in place there and do not run make wt (the harness refuses commands in any other folder, and a second worktree takes the agent/claude/${topic} branch). ${SHIP_BRANCH(topic, pr)} Only when you start in the main checkout, which is read-only, run make wt TOPIC=${topic} (no PROJECT) there, then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
-- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the coordinator wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
-- Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the coordinator updates the lane's row when it lands the PR.
+- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the main session wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
+- Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the lead updates the lane's row when it lands the PR.
 ${INFLIGHT}`
 
 const STANDING = (l) => `
@@ -235,7 +235,7 @@ ${real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'})`
 const checkApplied = ' This round also applied the lane\'s brief, which no review has seen: review those changes as closely as the rest.'
 
 // The lane's result. `left` on an apply lane that stopped before its head moved starts with the brief not applied; a
-// pr lane that is ready with the head it started from says nothing was pushed, so a coordinator sees no change.
+// pr lane that is ready with the head it started from says nothing was pushed, so the lead sees no change.
 const notApplied = (s) => applies(s.l) && !s.applied ? `The brief's work was not applied to PR #${s.l.pr} (${s.stop}).` : ''
 // The Reviewed: line gives finding-verifier's verdict counts beside what was fixed: a PLAUSIBLE nit is verified but
 // not fixed, and "N fixed" alone read it as a finding the verifier rejected (agent_outcomes counts confirmed plus

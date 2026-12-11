@@ -58,10 +58,11 @@ def note(eta_text: str, lane: str = "", minutes_ago: int = 200) -> dict[str, Any
 
 
 class ClosedText(unittest.TestCase):
-    def test_an_active_page_becomes_done_and_loses_its_coordinator_line(self) -> None:
-        self.assertEqual(
-            "# Process reset\n\nStatus: done (2026-12-07)\n\nGoal: x\n", project_close.closed_text(PAGE, NOW.date())
-        )
+    def test_an_active_page_becomes_done_and_loses_its_lead_or_coordinator_line(self) -> None:
+        for page in (PAGE, PAGE.replace("Coordinator:", "Lead:")):
+            self.assertEqual(
+                "# Process reset\n\nStatus: done (2026-12-07)\n\nGoal: x\n", project_close.closed_text(page, NOW.date())
+            )
 
     def test_a_done_line_is_kept_as_written(self) -> None:
         page = "# P\n\nStatus: done (2026-12-06): release 1 live\nCoordinator: hart-26, since 2026-12-06 20:38\n"

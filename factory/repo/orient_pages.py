@@ -1,5 +1,5 @@
-"""The Markdown half of factory/repo/orient.py: the Claimed and Coordinator lines' forms, and reading a project page's
-Status, Claimed and Coordinator lines outside code fences and HTML comments (parse_page). orient.py imports it from their shared folder;
+"""The Markdown half of factory/repo/orient.py: the Claimed and Lead lines' forms, and reading a project page's
+Status, Claimed and Lead lines (the old Coordinator form too) outside code fences and HTML comments (parse_page). orient.py imports it from their shared folder;
 it imports nothing of the repo."""
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ CLAIM_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Claimed\s*(?::|(?:\*\*|_
 BRANCH = re.compile(r"^(?!/)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]+(?<![/.])$")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 FORMAT = "Claimed: <branch>, <absolute worktree path>, since YYYY-MM-DD HH:MM"
-# The merge queue's holder (the coordinate skill): a Coordinator line in the run directly under an active Status line.
-COORDINATOR = re.compile(r"^Coordinator: (?P<name>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
-COORDINATOR_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Coordinator\s*(?::|(?:\*\*|__)\s*:)")
-COORDINATOR_FORMAT = "Coordinator: <session name>, since YYYY-MM-DD HH:MM"
+# why: one lead per project (multi-lead.md, ML-L1); the old Coordinator form reads the same, writers write Lead
+LEAD = re.compile(r"^(?:Lead|Coordinator): (?P<name>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
+LEAD_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?(?:Lead|Coordinator)\s*(?::|(?:\*\*|__)\s*:)")
+LEAD_FORMAT = "Lead: <session name>, since YYYY-MM-DD HH:MM"
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class Page:
     claims: list[Claim] = field(default_factory=list)
     problems: list[tuple[int, str]] = field(default_factory=list)
     coordinators: list[Coordinator] = field(default_factory=list)
-    queue_problems: list[tuple[int, str]] = field(default_factory=list)  # Coordinator lines that hold no queue
+    queue_problems: list[tuple[int, str]] = field(default_factory=list)  # Lead lines that name no lead
 
 
 # ---------------------------------------------------------------- Markdown
@@ -111,8 +111,8 @@ def comment_start(text: str) -> int:
 
 
 def parse_page(name: str, text: str) -> Page:
-    """The page's Status, its Claimed lines and its Coordinator lines, with a problem for each Claimed line that is
-    malformed or not directly under the Status line, and for claims on a page that is not active; Coordinator lines
+    """The page's Status, its Claimed lines and its Lead lines, with a problem for each Claimed line that is
+    malformed or not directly under the Status line, and for claims on a page that is not active; Lead lines
     get the same checks, in queue_problems."""
     lines = list(readable_lines(text))
     page = Page(None, None)
@@ -125,12 +125,12 @@ def parse_page(name: str, text: str) -> Page:
             while (
                 j < len(lines)
                 and lines[j][0] == lines[j - 1][0] + 1
-                and (CLAIM_LIKE.match(lines[j][1]) or COORDINATOR_LIKE.match(lines[j][1]))
+                and (CLAIM_LIKE.match(lines[j][1]) or LEAD_LIKE.match(lines[j][1]))
             ):
                 under.add(lines[j][0])
                 j += 1
     for no, line in lines:
-        if COORDINATOR_LIKE.match(line):
+        if LEAD_LIKE.match(line):
             coordinator_line(page, name, no, line, no in under)
             continue
         if not CLAIM_LIKE.match(line):
@@ -156,8 +156,8 @@ def parse_page(name: str, text: str) -> Page:
             page.queue_problems.append(
                 (
                     c.line,
-                    f"Coordinator {c.name} on a page whose Status is "
-                    f"{page.status or 'missing'}, not active: it holds no queue; remove it",
+                    f"Lead {c.name} on a page whose Status is "
+                    f"{page.status or 'missing'}, not active: it leads nothing; remove it",
                 )
             )
         page.coordinators = []
@@ -165,18 +165,18 @@ def parse_page(name: str, text: str) -> Page:
 
 
 def coordinator_line(page: Page, name: str, no: int, line: str, under_status: bool) -> None:
-    """Add a Coordinator line to the page, or its problem."""
+    """Add a Lead line (or an old Coordinator line) to the page, or its problem."""
     if not under_status:
-        page.queue_problems.append((no, "Coordinator line not directly under the Status line"))
+        page.queue_problems.append((no, "Lead line not directly under the Status line"))
         return
-    m = COORDINATOR.match(line)
+    m = LEAD.match(line)
     if not m:
-        page.queue_problems.append((no, f"malformed Coordinator line; the form is: {COORDINATOR_FORMAT}"))
+        page.queue_problems.append((no, f"malformed Lead line; the form is: {LEAD_FORMAT}"))
         return
     try:
         datetime.strptime(m.group("since"), "%Y-%m-%d %H:%M")
     except ValueError:
-        page.queue_problems.append((no, f"Coordinator's time {m.group('since')!r} is not a real date and time"))
+        page.queue_problems.append((no, f"Lead's time {m.group('since')!r} is not a real date and time"))
         return
     page.coordinators.append(Coordinator(name, no, m.group("name").strip(), m.group("since")))
 
@@ -222,15 +222,23 @@ def queue_holders(
             ]
     names = {c.page for i, c in held if i} | {name for i, name, _, _ in problems if i}
     shut, problem = closed(names, main_status) if names else (set(), "")
-    found: dict[tuple[str, str, str], Coordinator] = {}
+    found: dict[str, Coordinator] = {}
     for i, c in held:
-        if i == 0 or c.page not in shut:
-            found.setdefault((c.page, c.name, c.since), c)
+        # why: one lead per page; mid-takeover main keeps the old line and the takeover's copy the newer one
+        if (i == 0 or c.page not in shut) and (c.page not in found or c.since > found[c.page].since):
+            found[c.page] = c
     warnings: dict[tuple[str, int, str], str] = {}
     for i, name, key, text in problems:
         if i == 0 or name not in shut:
             warnings.setdefault(key, text)
-    return sorted(found.values(), key=lambda c: (c.since, c.page)), list(warnings.values()) + (
+    led = {c.page for c in found.values()}
+    # why: with one lead per project an active page with nobody on it is that page's warning, not a merge stop
+    lone = [
+        f"  warning: wiki/projects/{name} is active with no Lead line; make takeover PROJECT={name[:-3]}"
+        for name, status in sorted(main_status.items())
+        if status == "active" and name not in led
+    ]
+    return sorted(found.values(), key=lambda c: (c.page, c.since)), list(warnings.values()) + lone + (
         [problem] if problem else []
     )
 

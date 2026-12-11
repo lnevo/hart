@@ -137,7 +137,7 @@ class Lane(unittest.TestCase):
         self.assertNotIn("renames", fix)
         for prompt in (fix, out["calls"][0]["prompt"]):
             self.assertIn("Do not edit wiki/projects/*.md", prompt)
-            self.assertIn("the coordinator updates the lane's row when it lands the PR", prompt)
+            self.assertIn("the lead updates the lane's row when it lands the PR", prompt)
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(1, out["result"][0]["fixed"])
 

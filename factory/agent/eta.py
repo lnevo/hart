@@ -23,7 +23,7 @@ import events  # noqa: E402
 import lanes  # noqa: E402
 
 SUGGEST = "+30m"
-NUDGE_EVERY = timedelta(minutes=30)  # why: the owner's limit for the coordinator's reminder, per project
+NUDGE_EVERY = timedelta(minutes=30)  # why: the owner's limit for the lead's reminder, per project
 RULE = "the dashboard's ETAs are always current (R56)"
 SAME_DAY = timedelta(hours=12)  # why: a bare HH:MM further off than this is a passed time read as tomorrow
 LANE_START = re.compile(r"Lane(?::|[ \t]+" + lanes.ID + r"\b)")  # why: "Lane-based" or "Lane briefs" is prose

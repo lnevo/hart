@@ -30,6 +30,10 @@ EDIT_GUARD = load(HOOKS / "edit_guard.py", "hart_edit_guard_block_log_test")
 BLOCK_LOG = load(HOOKS / "block_log.py", "hart_block_log_test")
 UNSTAGE = "Nothing to unstage: make ready stages only the files you name in FILES; leave the index alone."
 PUT_BACK_FORM = "git show HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x > <path>"
+UNTRACK = "To stop tracking a file and keep it: add its line to .gitignore, mv <path> <scratchpad>/"
+OWN_BRANCH = "Your worktree stays on its own branch"
+CHECKOUT_PATH = "If the word after git checkout is a file path"
+TALK = "gh pr view N --json comments,reviews"
 
 
 def sh(*args: str, cwd: str) -> None:
@@ -291,9 +295,9 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
                 ("never resolves", "as its own command, then paste its literal value"),
             ),
             (
-                "for s in a b; do python3 factory/audit/$s.py; done",
+                "for s in $(ls factory/audit); do python3 factory/audit/$s; done",
                 "expansion-program",
-                ("one python3 factory/audit/<name>.py per line", "as its own command"),
+                ("or loop over plain words", "a list from $(ls) or *.py does not", "as its own command"),
             ),
             ("git stash", "git-write", ("cp <path> <scratchpad>/", PUT_BACK_FORM, "tracked in HEAD")),
             ("git checkout -- a.py", "git-write", ("git restore <path> also passes", "wiki/AGENTS_GIT.md")),
@@ -316,13 +320,34 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             ("git apply fix.diff", "git-write", ("A subagent does not apply patches", "Edit tool, then make ready")),
             ("git add -N a.py", "git-write", ("make ready stages its FILES by name, new and deleted files too",)),
             ("git rm -q a.py", "git-write", ("delete or move with plain rm or mv",)),
+            ("git rm --cached a.py", "git-write", (UNTRACK,)),
+            ("git rm -r --cached out", "git-write", (UNTRACK,)),
+            ("git switch main", "git-write", (OWN_BRANCH, "git diff HEAD <ref>")),
+            ("git checkout main", "git-write", (OWN_BRANCH, CHECKOUT_PATH, PUT_BACK_FORM)),
+            ("git checkout agent/claude/x", "git-write", (OWN_BRANCH,)),
+            ("git checkout -bfoo", "git-write", ("Your branch comes with your worktree (make wt)",)),
+            ("git checkout -qBfoo", "git-write", ("Your branch comes with your worktree (make wt)",)),
+            ("git switch -cfoo", "git-write", ("Your branch comes with your worktree (make wt)",)),
+            ("git switch --create=foo", "git-write", ("Your branch comes with your worktree (make wt)",)),
+            ("gh api repos/o/r/pulls/5/comments -f per_page=100", "gh-write", (TALK, "'...?per_page=100'")),
+            ("gh api repos/o/r/pulls/5/reviews -X GET", "gh-write", (TALK,)),
+            ("gh api repos/o/r/issues/5/comments -F per_page=100", "gh-write", (TALK,)),
+            ("gh api 'repos/o/r/pulls/5/comments?a=1=2' -X POST", "gh-write", (TALK,)),
+            ("gh issue comment 5 -b x", "gh-write", (TALK,)),
+            ("gh pr review 5 --approve", "gh-write", (TALK, "report it to the main session")),
+            ("python3 -m $mod", "expansion-program", ("Write the module out after -m",)),
+            (
+                "python3 -X dev -m $mod",
+                "expansion-program",
+                ("Write the module out after -m", "long options written with ="),
+            ),
             ("git commit -m x", "git-write", ("make ready commits the FILES you name and pushes the branch.",)),
             ("git push origin HEAD", "git-write", ("make ready commits the FILES you name",)),
             ("git merge -q origin/main", "git-write", ("make sync-main merges origin/main",)),
             ("git checkout -b x", "git-write", ("Your branch comes with your worktree (make wt)",)),
             ("git switch -c x", "git-write", ("Your branch comes with your worktree (make wt)",)),
             ("git branch -d x", "git-write", ("Your branch comes with your worktree (make wt)",)),
-            ("git tag -a v1", "git-write", ("Tags are the coordinator's",)),
+            ("git tag -a v1", "git-write", ("Tags are the lead's",)),
             ("git worktree add /tmp/x", "git-write", ("Worktrees are made with make wt",)),
             (
                 "git submodule update --init external/x",
@@ -337,7 +362,7 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
                 ("git fetch -q origin pull/N/head, then git show FETCH_HEAD:<path>", "gh run view <run-id>"),
             ),
             (
-                "for t in a b; do python3 factory/audit/tests/$t.py; done",
+                "for t in factory/audit/tests/*.py; do python3 $t; done",
                 "expansion-program",
                 ("python3 -m unittest -q $t passes",),
             ),
@@ -358,6 +383,21 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
                 for text in wanted:
                     self.assertIn(text, done.stderr)
 
+    def test_a_hint_that_does_not_fit_is_left_out(self) -> None:
+        for command, rule, unwanted in (
+            ("gh pr create --title review", "gh-write", TALK),
+            ("gh pr create --body comment", "gh-write", TALK),
+            ("gh api repos/o/r/pulls/5 -X POST -q comments", "gh-write", TALK),
+            ("git switch main", "git-write", CHECKOUT_PATH),
+            ("git switch -d main", "git-write", CHECKOUT_PATH),
+            ("python3 -X dev -m $mod", "expansion-program", "short or long"),
+        ):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as cwd:
+                done = run(HOOKS / "subagent_guard.py", command, cwd)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn(f"BLOCKED [{rule}]", done.stderr)
+                self.assertNotIn(unwanted, done.stderr)
+
     def test_the_named_replacements_pass(self) -> None:
         for command in (
             "id=123; gh api repos/o/r/actions/jobs/$id/logs",
@@ -376,9 +416,20 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             "gh run view 123 --log-failed",
             "for j in 1 2; do gh run view --job $j --log; done",
             "for t in a b; do python3 -m unittest -q factory/audit/tests/$t.py; done",
+            "for s in a b; do python3 factory/audit/$s.py; done",
+            'for f in a.py b.py; do gh api "r/o/contents/$f?ref=abc123"; done',
             "git diff > /tmp/x.patch",
             "git fetch origin",
             'make ready TITLE="t" BODY_FILE=/tmp/b.md',
+            "git log main",
+            "git diff HEAD main",
+            "mv out/a.txt /private/tmp/s/",
+            "gh pr view 5 --json comments,reviews",
+            "gh pr view 5 --comments",
+            "gh api 'repos/o/r/pulls/5/comments?per_page=100'",
+            "python3 -u -m unittest $t",
+            "python3 -X dev -m unittest -q $t",
+            "for t in a b; do pytest -q factory/audit/tests/$t.py; done",
         ):
             with self.subTest(command=command):
                 self.assertIsNone(SUBAGENT_GUARD.find(command))

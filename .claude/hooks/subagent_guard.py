@@ -56,6 +56,7 @@ from subagent_git import (  # noqa: E402
     gh_api_spelled,
     gh_problem,
     gh_words,
+    gh_write_hint,
     git_problem,
     git_runs,
     git_subcommand,
@@ -80,7 +81,7 @@ BLOCKED_PROGRAMS = {
     "rsync",
     "pull_ops.sh",
     "pull_roster.sh",
-    "land.py",  # factory/agent/land.py merges a PR: the coordinator's, never a subagent's
+    "land.py",  # factory/agent/land.py merges a PR: the lead's, never a subagent's
 }
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
@@ -242,13 +243,17 @@ INTERPRETER_CODE_LETTERS = {"python": "cmVh", "node": "ceph", "perl": "eEVh", "r
 INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
 READY = 'make ready TITLE="<title>" BODY_FILE=<file>'
 TO_MAIN = "report it to the main session, which runs it"
-UNRESOLVED = "A value from $(...), a loop or a read never resolves here; a literal NAME=value earlier in the line does."
+UNRESOLVED = (
+    "A value from $(...), a read, or a loop over a glob or an expansion never resolves here; a literal NAME=value"
+    " at the line's start does, and so does `for NAME in <plain words>` inside its own do ... done."
+)
 LOOKUP_FIRST = (
-    "run the lookup ($(...) or the loop) as its own command, then paste its literal value into the next one:"
-    " gh api repos/o/r/actions/jobs/123/logs; a literal id=123; ... $id passes"
+    "run the lookup ($(...), the glob or the read) as its own command, then paste its literal value into the next"
+    " one: gh api repos/o/r/actions/jobs/123/logs; a literal id=123; ... $id passes"
 )
 GH_API_EXPANSION = (
-    "An expansion stands in a gh api argument; the guard never resolves $(...), a loop or a read. Without gh api:"
+    "An expansion stands in a gh api argument; the guard never resolves $(...), a glob or a read. A loop over plain"
+    ' words passes: for f in a.py b.py; do gh api "r/o/contents/$f?ref=<sha>"; done. Without gh api:'
     " a PR's files: git fetch -q origin pull/N/head, then git show FETCH_HEAD:<path> (a loop over paths passes);"
     " CI logs: gh run view <run-id> --log-failed, or gh run view --job <id> --log (a loop over ids passes)."
 )
@@ -262,7 +267,7 @@ RULES = {
     "make-sync-main-options": Rule(
         "make sync-main takes CONTINUE=1 or ABORT=1 at most.",
         "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1); when it asks for KEEP=<path>, leave the merge"
-        " in progress and report the path to the coordinator, who runs it",
+        " in progress and report the path to the session that launched you, which runs it",
     ),
     "git-write": Rule(
         "A subagent commits, pushes and merges only through make ready and make sync-main; stash, worktree,"
@@ -308,11 +313,14 @@ RULES = {
     "hash-program": Rule("hash gives a program a name the guard cannot follow.", "call the program by its name"),
     "expansion-program": Rule(
         f"An expansion decides which program or script runs. {UNRESOLVED}",
-        "name the program and script on each line: one python3 factory/audit/<name>.py per line, not"
-        " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (the module, unittest,"
-        " is written out; an expanded module is blocked), or name every file in one python3 -m unittest call."
-        " Arguments to a written-out runner (python3 -m unittest $t, pytest $f) are not checked, by design;"
-        f" {LOOKUP_FIRST}",
+        "name the program and script on each line, or loop over plain words: for s in a b; do python3"
+        " factory/audit/$s.py; done passes, a list from $(ls) or *.py does not; tests in a loop: python3 -m"
+        " unittest -q $t passes (the module, unittest, is written out; an expanded module is blocked), or name"
+        " every file in one python3 -m unittest call."
+        " Short options, -X or -W with its value, and long options written with = before -m (python3 -u -m"
+        " unittest, python3 -X dev -m unittest) change nothing: the module word after -m is the one read. An"
+        " expansion among a written-out runner's arguments passes"
+        f" (python3 -m unittest $t, pytest $f): the runner's name decides what runs; {LOOKUP_FIRST}",
     ),
     "expansion-subcommand": Rule(
         f"An expansion decides the git, gh or make subcommand, or a gh api argument. {UNRESOLVED}",
@@ -567,7 +575,11 @@ def script_expansion(program: str, args: list[str]) -> Found | None:
         return "expansion-program", f"An expansion names the script {program} runs: {plain(ops[script])}."
     module = module_word(program, ops)
     if module and expands(module):
-        return "expansion-program", f"An expansion names the module {program} -m runs: {plain(module)}."
+        return (
+            "expansion-program",
+            f"An expansion names the module {program} -m runs: {plain(module)}. Write the module out after -m;"
+            " an expansion may stand in its arguments.",
+        )
     return None
 
 
@@ -624,7 +636,7 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if program == "hash" and any((a.startswith("-") and "p" in a) or "=" in a for a in args):
         return "hash-program", ""
     rule = blocked_local(program, args)
-    hint = git_write_hint(args) if rule == "git-write" else ""
+    hint = git_write_hint(args) if rule == "git-write" else gh_write_hint(args) if rule == "gh-write" else ""
     return (rule, f"{shlex.join(words)} is blocked for subagents. {hint}".rstrip()) if rule else None
 
 

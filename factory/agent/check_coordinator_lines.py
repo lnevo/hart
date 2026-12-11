@@ -27,13 +27,13 @@ STRAY = "not directly under the Status line"
 
 
 def fix_hint(page: orient_pages.Page, slug: str, msg: str) -> str:
-    if STRAY in msg:  # why: make close-project removes only the Coordinator line under the Status line
+    if STRAY in msg:  # why: make close-project removes only the Lead line under the Status line
         return "delete the line by hand"
     if page.status == "done":
         return f"run make close-project PROJECT={slug}"
     if page.status != "active":
-        return "remove the Coordinator line, or set the Status back to active"
-    return f"the form is: {orient_pages.COORDINATOR_FORMAT}"
+        return "remove the Lead line, or set the Status back to active"
+    return f"the form is: {orient_pages.LEAD_FORMAT}"
 
 
 def findings(projects: Path = PROJECTS) -> list[Finding]:

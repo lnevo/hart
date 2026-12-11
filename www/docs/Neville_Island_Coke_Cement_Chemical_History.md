@@ -286,7 +286,7 @@ The island industries crews switch are the surviving trade names of this east-en
 
 The island’s industrial railroad ancestor is American Steel & Wire’s **Pittsburgh & Ohio Valley**, interchanging with the **PC&Y** (later Pittsburgh Industrial / Ohio Central / **POHC**).
 
-HART operates in a freelanced December 2000–2016 setting. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line just before it; the layout opens with the Pittsburgh & Ohio Central (POHC), which took over in December 2000. Inside the span, Aristech can appear only until Sunoco bought it at the start of 2001, LTV Steel’s Cleveland Works as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
+HART operates in a freelanced December 2000–2016 setting. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line just before it; the layout opens with Ohio Central, which bought PIR in December 2000 and renamed it the Pittsburgh & Ohio Central (POHC) in February 2001. Inside the span, Aristech can appear only until Sunoco bought it at the start of 2001, LTV Steel’s Cleveland Works as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
 
 Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley_Railroads.md) · [`POHC_Line_Industries_McKees_Rocks_to_Washington.md`](POHC_Line_Industries_McKees_Rocks_to_Washington.md)
 
@@ -417,3 +417,12 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 
 29. Pennsylvania DEP, NPDES permit PA0091227 fact sheet (Calgon Carbon Neville Island Plant, 200 Neville Road).  
     https://files.dep.state.pa.us/water/Wastewater%20Management/eDMRPortalFiles/Permits/PA0091227_FACT_SHEET_20250303_DRAFT_V3.pdf
+
+30. U.S. EPA, RCRA facility page PAD004337465 (Shenango): "Shenango was founded in 1962 when Shenango Furnace purchased Pittsburgh Coke and Chemical Company."  
+    https://www.epa.gov/hwcorrectiveactioncleanups/epa-rcra-id-pad004337465
+
+31. AP, "Pittsburgh-area coke plant stops production amid shutdown," CBS Pittsburgh, 6 January 2016.  
+    https://www.cbsnews.com/pittsburgh/news/pittsburgh-area-coke-plant-stops-production-amid-shutdown
+
+32. *Pittsburgh Post-Gazette*, 17 December 2015, DTE Energy to close Shenango coke plant on Neville Island.  
+    https://www.post-gazette.com/powersource/companies/2015/12/17/dte-energy-close-shenango-coke-steel-plant-neville-island-pittsburgh/stories/201512170168/
