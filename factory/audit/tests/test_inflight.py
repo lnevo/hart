@@ -97,10 +97,10 @@ class Lines(unittest.TestCase):
         with mock.patch.object(inflight.holds, "claim_lines", return_value=held) as lines:
             out = inflight.claim_section(7)
         lines.assert_called_once_with(7)
-        self.assertIn("Shared-file claims by other sessions (edit those files after make unclaim", out[0])
+        self.assertIn("File claims by other sessions (edit those files after make unclaim", out[0])
         self.assertEqual(held, out[1:])
         with mock.patch.object(inflight.holds, "claim_lines", return_value=[]):
-            self.assertEqual(["Shared-file claims by other sessions: none"], inflight.claim_section(7))
+            self.assertEqual(["File claims by other sessions: none"], inflight.claim_section(7))
 
     def test_a_failed_pr_read_is_never_a_bare_all_clear(self) -> None:
         alone = {**self.DATA, "places": [self.DATA["places"][1]]}  # type: ignore[index]
