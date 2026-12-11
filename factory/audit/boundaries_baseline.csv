@@ -9,8 +9,6 @@ cats/scripts/tests/test_home_apps_host.py,tools/hosts/windows/apply_hart_package
 cats/scripts/tests/test_launch_cats.py,tools/hosts/pi/launch_cats.sh,path
 cats/scripts/tests/test_mast_cells.py,factory/audit/check_layout_facts.py,import
 docs/wiring/scripts/lcos_head_rules.py,www/data/lcos-sheets.json,write
-docs/wiring/scripts/lcos_sheets_data.py,www/data/lcos-sheets.json,write
-docs/wiring/scripts/node_grid_svg.py,www/assets/behind/lcos-node-grid.svg,write
 factory/agent/capacity.py,tools/hosts/win_run.sh,path
 factory/agent/decisions.py,archive/history/wiki/projects,path
 factory/agent/decisions.py,ops/hart-ops/card_pipeline/private_name.py,path
@@ -63,8 +61,6 @@ factory/repo/retired_keys.py,docs/data/retired_keys.csv,path
 factory/repo/screenshot.py,www/scripts/prepare_github_pages.py,path
 factory/status/layout.py,jmri/layouts/hart/scripts/cs105_ping.py,path
 factory/status/work.py,archive/history/wiki/projects,path
-jmri/build/anyrail/levels_page.py,www/build/track-plan.html,path
-jmri/build/anyrail/levels_page.py,www/build/track-plan.html,write
 jmri/build/schematic/evolution.py,www/assets/behind/panel-evolution,path
 jmri/build/schematic/evolution.py,www/assets/behind/panel-evolution,write
 jmri/build/schematic/evolution.py,www/behind,write

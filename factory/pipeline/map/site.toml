@@ -1171,7 +1171,7 @@ label = "site_views.py"
 kind = "generator"
 status = "live"
 path = "www/scripts/site_views.py"
-desc = "The files the site publishes that are built, not committed (ADR-036): the pipeline map page and the generated JSON, each with the builder that returns its checked text. The site build writes them into the build; make site-data and serve_portal.py write them into www/ for the local preview, removing one that cannot be built."
+desc = "The files the site publishes that are built, not committed (ADR-036): the pipeline map page and the generated JSON, each with the builder that returns its checked text. The site build writes them into the build; --tracked writes the committed files it builds (the track plan, the LCOS node grid); make site-data and serve_portal.py write them into www/ for the local preview, removing one that cannot be built."
 links = [
   { to = "www/scripts/prepare_github_pages.py", label = "VIEWS: built into the site (stage 1b)" },
   { to = "www/scripts/serve_portal.py", label = "built into www/ at start" },
@@ -1180,6 +1180,8 @@ links = [
   { to = "www/data/wiring-inventory.json", label = "make site-data, local preview" },
   { to = "www/data/layout-index-cats.json", label = "make site-data, local preview" },
   { to = "www/data/lcos-sheets.json", label = "make site-data, local preview" },
+  { to = "www/build/track-plan.html", label = "--tracked" },
+  { to = "www/assets/behind/lcos-node-grid.svg", label = "--tracked" },
   { to = "www/data/crew.json", label = "--tracked (make publications): build_crew_json.build" },
 ]
 

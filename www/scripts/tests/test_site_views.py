@@ -259,6 +259,25 @@ class TheTrackedFilesAreByteIdentical(unittest.TestCase):
                 ).stdout.split()
                 self.assertTrue(tracked, f"www/{rel} is not tracked")
 
+    def test_the_layout_and_documents_files_are_registered(self) -> None:
+        self.assertLessEqual({"build/track-plan.html", "assets/behind/lcos-node-grid.svg"}, set(site_views.TRACKED))
+
+    def test_only_writes_the_named_paths_and_refuses_others(self) -> None:
+        fake = {"a/one.txt": lambda: "1", "a/two.txt": lambda: "2"}
+        with mock.patch.dict(site_views.TRACKED, fake, clear=True), mock.patch.object(site_views, "PORTAL", Path("x")):
+            with mock.patch.object(site_views, "write_tracked", return_value=[]) as write:
+                self.assertEqual(site_views.main(["--tracked", "--only", "a/two.txt"]), 0)
+            write.assert_called_once_with(only=["a/two.txt"])
+            with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+                site_views.main(["--tracked", "--only", "a/none.txt"])
+            with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+                site_views.main(["--only", "a/one.txt"])
+
+    def test_a_missing_import_of_the_node_grid_is_a_view_error(self) -> None:
+        with mock.patch.object(site_views, "_load_tool", side_effect=ImportError("no openpyxl")):
+            with self.assertRaises(site_views.ViewError):
+                site_views.build_tracked("assets/behind/lcos-node-grid.svg")
+
     def test_each_builds_the_committed_bytes(self) -> None:
         for rel in site_views.TRACKED:
             with self.subTest(rel=rel):
