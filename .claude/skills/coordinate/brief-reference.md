@@ -47,10 +47,10 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - When code changes from SystemExit to a named error, update every test that asserts SystemExit (grep every test folder).
 - A `checks.toml` `quiet_inputs` list keeps the order `test_manifest_scans` expects.
 - The Windows box's venv does not follow `requirements.txt` by itself; a new package is installed there by hand.
-- A worktree-isolated subagent gets no submodules (the guard blocks init and copies), so a change that needs `external/model-railroad-skills` is made in the coordinator's own `make wt` worktree (which may need `git submodule update --init`), or the brief must not need the plugin.
+- A worktree-isolated subagent gets no submodules (the guard blocks init and copies), so a change that needs `external/model-railroad-skills` is made in the lead's own `make wt` worktree (which may need `git submodule update --init`), or the brief must not need the plugin.
 - A cleanup or fix lane checks its changed files against the grade habits in `AGENTS.md` (Scripts) before `make ready`; a lane that lowers the report card is not done. Parked code is not graded (`wiki/report-cards.md`, Code quality).
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
-- Review agents report to their coordinator, not to `main`.
+- Review agents report to the lead that launched them, not to `main`.
 
 ## Brief template
 
@@ -81,7 +81,7 @@ Gates and close: finish with, in your worktree,
     BODY_FILE=<scratchpad>/<topic>/body.md BRANCH=agent/claude/<topic>
   It runs the gates, pushes and opens the PR. If it stops, fix what it names and
   run it again. Nothing goes in front of make ready (no NAME=value, no env): the
-  subagent guard refuses it, and the attribution comes from the file the coordinator
+  subagent guard refuses it, and the attribution comes from the file the lead
   wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait (make panels
   BG=1, then make panels-wait, the same). Never a local full ./factory/check.sh. Do NOT merge.
   Each further PR from this worktree: make ready ... NEW_PR=1 TOPIC=<next topic>
