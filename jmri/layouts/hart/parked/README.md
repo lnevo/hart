@@ -57,7 +57,7 @@ runs them and the deploy never shipped them. Their tests stay in `jmri/layouts/h
 |---------|-----------------------------|
 | Dispatcher System | `run_dispatcher_stage1.py`, `run_panelpro_stage1.sh`, `run_panelpro_traininfo_repair.sh`, `repair_dispatcher_traininfo.py`, `parked/retarget_dispatcher_traininfo_transits.py`, `fix_traininfo_detection.py`, `parked/polish_hart_layout_editor.py` (run by `run_panelpro_stage1.sh`; puts the lamps and block contents labels back after Stage 1), `parked/occupancy_lamps_display_only.py` (the lamps' display-only check, test in `parked/tests/`) |
 | NX | `parked/apply_nx_layer.py` (imports `nx_contract.py` from the scripts folder), `discover_nx.py`, `run_nx_discover.sh`, `jmri/scripts/generate_nx_pairs.py` |
-| USS CTC | `build_ctc_full_15col.py` (unsafe to re-run, ADR-005) |
+| USS CTC | `parked/build_ctc_full_15col.py` (unsafe to re-run, ADR-005) |
 
 Still used by active tools, so they must keep working while parked:
 
@@ -65,9 +65,7 @@ Still used by active tools, so they must keep working while parked:
 - `nx_contract.py`: `audit_panel_contracts.py` (in `factory/check.sh`) and `hartlib.layout.parked` import it.
 - `gen_ctc_track_plan.py` and `uss_switch_only_columns.py`, which it imports: the layout facts and the CATS desk
   tests read the USS board grid through them.
-- `apply_dispatcher_roster_profiles.py`: the host apply step.
 - `ensure_dispatcher_roster_profiles.py`: `loco_roster_import.py` tells the operator to run it.
-- `cleanup_uss_ctc_leftovers.py`: it was run in a rename pass by `apply_public_names_tree.py`, retired 2026-11-20.
 
 The three scripts that edit the panel work on the generated panel only (`hartlib.layout.tables.require_generated_panel`: it
 holds the generated-panel marker, `hartlib.layout.tables.GENERATED_PANEL_MARKER`) and refuse any other: the hand-drawn

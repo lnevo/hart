@@ -20,6 +20,7 @@ Goal: Every make target, script and hook in the repo runs on the repo's own Pyth
 | RP-L2 | Trial on 3.15, a measurement only: a throwaway venv outside the repo, which packages fail to install, then the tests and `make check` in it, with failures sorted by cause. Commits nothing ([detail](#rp-l2)) | general-purpose, light slot | RP-L1's `make venv` merged; go from the lead | none | |
 | RP-L3 | Move to 3.15: `.python-version` to 3.15, plus the pin bumps RP-L2 found, with CI as the proof ([detail](#rp-l3)) | process-engineer | RP-L2 clean, or its blockers fixed | | |
 | RP-L4 | Scripts that start Python themselves: `subprocess` calls to `"python3"` become `sys.executable`; `.sh` scripts use `${PY:-python3.13}` ([detail](#rp-l4)) | tool-fixer | RP-L1 | | |
+| RP-L5 | Shebangs: one launcher `factory/bin/hart-python`; repo-side scripts' `#!/usr/bin/env python3` become `#!/usr/bin/env hart-python`, host-side scripts keep `python3`; a check against new bare `python3` shebangs ([detail](#rp-l5)) | process-engineer, high review | RP-L1 merged | | |
 
 ## Lane detail
 
@@ -46,6 +47,7 @@ Goal: Every make target, script and hook in the repo runs on the repo's own Pyth
 
 - `.python-version` becomes `3.15`. Pins move to the first versions RP-L2 found that install on 3.15. `make venv` rebuilds. CI must pass on 3.15.
 - If RP-L2 found code to change (a removed module, a deprecation now an error), that change goes in this PR or a lane before it.
+- The owner updates the 5 `venv-3.13` permission lines in `.claude/settings.json` to the new version.
 
 ### RP-L4
 
@@ -53,9 +55,17 @@ Goal: Every make target, script and hook in the repo runs on the repo's own Pyth
 - About 20 `.sh` scripts under `factory/` and `tools/` call `python3`: use `"${PY:-python3.13}"`, with the version read from `.python-version` where the script can.
 - No change in behaviour: the existing tests must pass, plus one test that fails if a bare `"python3"` reaches `subprocess` in `factory/agent/`.
 
+### RP-L5
+
+- **Launcher:** `factory/bin/hart-python`, a few lines of POSIX sh. It reads `.python-version` from the repo the script sits in, runs `~/.cache/hart/venv-<version>/bin/python` if present, else `python<version>`, and passes every argument through (`exec`). `make venv` links it into a folder on PATH (`~/.local/bin` if it is on PATH; otherwise it says which folder to add). RP-L1's guard reports a missing launcher.
+- **Shebangs:** the roughly 140 `#!/usr/bin/env python3` lines become `#!/usr/bin/env hart-python`, except scripts that run on the Pi or Windows hosts (`tools/hosts/`, anything `sync_hart_package.sh` ships, the Jython under `jmri/`). Those keep `python3`, since the hosts have no launcher. Find them with `python3 factory/repo/pipeline_query.py node <path>` or the deploy manifest, and list them in the PR.
+- **CI:** the workflows put `factory/bin` on PATH, so a script run by its shebang works there too.
+- **Check:** a check fails when a repo-side script gets a bare `python3` shebang, with the host-side folders exempt.
+- Many files: run `make inflight` first and land fast, or split by folder if anything overlaps.
+
 ## Next
 
 - Waiting in the queue behind T0b, UC-L5, PMR-L5 and PMR-L6, and after #2164 and ML-L2 land. RP-L1 starts on the lead's go.
-- RP-L2 on a light slot once RP-L1's `make venv` is merged, on the lead's go. RP-L3 only after RP-L2's report. RP-L4 any time after RP-L1.
+- RP-L2 on a light slot once RP-L1's `make venv` is merged, on the lead's go. RP-L3 only after RP-L2's report. RP-L4 any time after RP-L1. RP-L5 after RP-L1.
 
 - The old `.venv` in the main checkout is left alone; the owner can delete it once RP-L1 is merged.

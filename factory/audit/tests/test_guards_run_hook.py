@@ -21,6 +21,7 @@ import guards_case  # noqa: E402,F401  # why: points the hooks' block log at a t
 
 ROOT = hartlib.root.REPO_ROOT
 LAUNCHER = ROOT / ".claude/hooks/run_hook.sh"
+VERSION = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
 COMMAND = re.compile(r'"\$CLAUDE_PROJECT_DIR/\.claude/hooks/run_hook\.sh" [a-z_]+\.py')
 FAKE = """#!/bin/sh
 if [ "$1" = -c ]; then exit {code}; fi
@@ -41,8 +42,8 @@ class Launcher(unittest.TestCase):
         path.write_text(FAKE.format(code=0 if new_enough else 1, name=name), encoding="utf-8")
         path.chmod(0o755)
 
-    def launch(self, hook: str, payload: str = "{}") -> subprocess.CompletedProcess[str]:
-        env = {"PATH": str(self.bin), "HART_HOOK_BREW_PYTHON": str(self.brew)}
+    def launch(self, hook: str, payload: str = "{}", **extra: str) -> subprocess.CompletedProcess[str]:
+        env = {"PATH": str(self.bin), "HART_HOOK_BREW_PYTHON": str(self.brew), **extra}
         return subprocess.run(
             ["/bin/sh", str(LAUNCHER), hook], input=payload, capture_output=True, text=True, env=env, timeout=30
         )
@@ -66,6 +67,38 @@ class Launcher(unittest.TestCase):
         self.fake("python3.12", True)
         self.fake("python3.11", True)
         self.assertTrue(self.launch("worktree_sweep.py").stdout.startswith("python3.12 ran "))
+
+    def repo_venv(self, new_enough: bool = True, home: Path | None = None) -> Path:
+        venv = (home / ".cache/hart" if home else self.bin) / f"venv-{VERSION}"
+        (venv / "bin").mkdir(parents=True)
+        self.fake("venv", new_enough, venv / "bin/python")
+        return venv
+
+    def test_the_repo_venv_comes_first(self) -> None:
+        venv = self.repo_venv()
+        self.fake("python3", True)
+        self.fake(f"python{VERSION}", True)
+        self.fake("brew", True, self.brew)
+        done = self.launch("main_guard.py", '{"x": 1}', HART_VENV=str(venv))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout, f'venv ran {LAUNCHER.parent / "main_guard.py"}\n{{"x": 1}}\n')
+
+    def test_the_repo_venv_defaults_to_the_home_cache(self) -> None:
+        home = self.bin / "home"
+        self.repo_venv(home=home)
+        self.fake("python3", True)
+        self.assertTrue(self.launch("edit_guard.py", HOME=str(home)).stdout.startswith("venv ran "))
+
+    def test_the_repo_version_comes_before_python3(self) -> None:
+        self.fake("python3", True)
+        self.fake(f"python{VERSION}", True)
+        done = self.launch("subagent_guard.py", HART_VENV=str(self.bin / "no-venv"))
+        self.assertTrue(done.stdout.startswith(f"python{VERSION} ran "), done.stdout)
+
+    def test_an_old_repo_venv_is_passed_over(self) -> None:
+        venv = self.repo_venv(new_enough=False)
+        self.fake("python3", True)
+        self.assertTrue(self.launch("main_guard.py", HART_VENV=str(venv)).stdout.startswith("python3 ran "))
 
     def test_a_guard_blocks_when_no_python_qualifies(self) -> None:
         self.fake("python3", False)

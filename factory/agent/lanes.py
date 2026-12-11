@@ -233,13 +233,13 @@ def coordinator_events(folder: Path | None = None) -> list[dict[str, Any]]:
 
 def set_coordinator_line(text: str, name: str, when: datetime) -> str:
     lines = text.splitlines(keepends=True)
-    new = f"Lead: {name}, since {when:%Y-%m-%d %H:%M}\n"  # why: replaces an old Coordinator line in place
+    new = f"Lead: {name}, since {when:%Y-%m-%d %H:%M}\n"
     page = orient_pages.parse_page("page.md", text)
     if page.status_line is None:
         raise LaneError("the page has no Status line to put the Lead line under")
     bad = {no for no, why in page.queue_problems if why.startswith("malformed")}
     old = sorted({c.line for c in page.coordinators} | bad) or [page.status_line + 1]
-    for no in old[:0:-1]:  # why: a Coordinator and a Lead line on one page leave one line, the new lead's
+    for no in old[:0:-1]:  # why: two Lead lines on one page leave one line, the new lead's
         del lines[no - 1]
     lines[old[0] - 1 : old[0] - (0 if page.coordinators or bad else 1)] = [new]
     return "".join(lines)

@@ -62,7 +62,7 @@ def pr(number: int, branch: str, state: str = "OPEN", body: str = "", checks: st
 
 
 def page(status: str, coordinator: str = "", rest: str = "") -> str:
-    return f"# P\n\nStatus: {status}\n" + (f"Coordinator: {coordinator}\n" if coordinator else "") + rest
+    return f"# P\n\nStatus: {status}\n" + (f"Lead: {coordinator}\n" if coordinator else "") + rest
 
 
 class ItemOneDone(unittest.TestCase):
