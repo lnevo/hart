@@ -63,7 +63,6 @@ factory/audit/tests/test_sync_mqtt_turnouts.py,tools/mqtt/turnout_feedback.py,im
 factory/audit/tests/test_turnout_startup.py,jmri/build/schematic/build_device_map.py,import
 factory/audit/tests/test_turnout_startup.py,jmri/build/schematic/build_layout_le.py,import
 factory/ci/docs_unit_tests.py,jmri/build/schematic/panel_stamps.py,import
-factory/pipeline/manifest_panels.py,www/data/crew.json,path
 factory/pipeline/snapshot_outputs.py,ops/hart-ops/publications,path
 factory/pipeline/snapshot_outputs.py,tools/hosts/sync_hart_package.sh,path
 factory/pipeline/snapshot_outputs.py,www/scripts/site_views.py,path
@@ -114,7 +113,6 @@ ops/hart-ops/card_pipeline/car_live_sts.py,tools/hosts/operating.sh,path
 ops/hart-ops/card_pipeline/site_gallery.py,www/data/fleet-gallery.json,path
 ops/hart-ops/card_pipeline/site_gallery.py,www/data/fleet-gallery.json,write
 ops/hart-ops/publications,docs/ops,write
-ops/hart-ops/publications/build_crew_json.py,www/data/crew.json,write
 ops/hart-ops/publications/crew_master.py,www/data/crew.json,path
 ops/hart-ops/tests/test_crew_master.py,www/data/crew.json,path
 ops/hart-ops/tests/test_dispatch_yard_sheets.py,www/data/crew.json,path

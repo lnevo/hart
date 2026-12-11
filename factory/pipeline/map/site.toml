@@ -1180,6 +1180,7 @@ links = [
   { to = "www/data/wiring-inventory.json", label = "make site-data, local preview" },
   { to = "www/data/layout-index-cats.json", label = "make site-data, local preview" },
   { to = "www/data/lcos-sheets.json", label = "make site-data, local preview" },
+  { to = "www/data/crew.json", label = "--tracked (make publications): build_crew_json.build" },
 ]
 
 [[node]]
