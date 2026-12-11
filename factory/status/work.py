@@ -82,6 +82,7 @@ class Lane:
     blocker: str = ""
     started: str = ""
     updated: str = ""
+    carried: bool = False  # why: the Unowned day view's lane open since an earlier day (unowned.settle)
 
 
 @dataclass
@@ -101,6 +102,7 @@ class Project:
     eta_at: str = ""
     waits: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
+    day: str = ""  # why: the Unowned project's local date (unowned.settle); "" for every other project
     # host load over the project's span, at most SAMPLES_SHOWN
     samples: list[dict[str, Any]] = field(default_factory=list)
 
@@ -351,6 +353,8 @@ def lane_branches(
         branch = pr.get("headRefName", "")
         takeover = bool(named and close_rules.event_lane(named[1]))
         if named and (named[0] in pages or named[0] == unowned.ID) and not takeover:
+            if named[0] in pages and branch_lane.get(branch, ("",))[0] == unowned.ID:
+                branch_lane[branch] = named  # why: F7b rule 5: a body edited to a page lane leaves Unowned
             branch_lane.setdefault(branch, named)
         elif slug := (named[0] if named and takeover and named[0] in pages else ""):
             # why: a Takeover-<stamp> lane has no row of its own; its PR is the project's work
@@ -463,6 +467,8 @@ class ProjectBuilder:
     def owner(self, ev: dict[str, Any]) -> tuple[str, str] | None:
         branch = ev.get("branch") or self.pr_branch.get(ev.get("pr", -1), "")
         by_branch = self.branch_lane.get(branch)
+        if took := unowned.moved(ev, by_branch, self.pages, self.pr_branch, self.branch_lane):
+            return took
         if ev.get("project"):  # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
             lid = ev.get("lane") or branch_lane_id

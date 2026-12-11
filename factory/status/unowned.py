@@ -4,7 +4,7 @@ import os
 import subprocess
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -26,6 +26,7 @@ Run = Callable[..., Any]
 class Tree:
     folder: str
     branch: str
+    started: str = ""  # why: when the folder was made; a harness worktree logs no make wt event
 
 
 class LaneLike(Protocol):
@@ -36,6 +37,9 @@ class LaneLike(Protocol):
     branch: str
     prs: list[int]
     eta_cleared: bool
+    started: str
+    updated: str
+    carried: bool
 
 
 class ProjectLike(Protocol):
@@ -49,13 +53,26 @@ class ProjectLike(Protocol):
     questions: list[str]
     waits: str
     lanes: Any
+    started: str
+    ended: str
+    day: str
+    timeline: list[dict[str, Any]]
 
 
 def agent_branch(branch: str) -> bool:
     return branch.startswith(AGENT_BRANCHES)
 
 
-def parse_trees(porcelain: str) -> list[Tree]:
+def born(path: str) -> str:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return ""
+    at = getattr(st, "st_birthtime", st.st_ctime)  # why: macOS keeps the creation time; elsewhere the inode change
+    return datetime.fromtimestamp(at).astimezone().isoformat(timespec="seconds")
+
+
+def parse_trees(porcelain: str, stamp: Callable[[str], str] = lambda _path: "") -> list[Tree]:
     out = []
     for block in porcelain.strip().split("\n\n")[1:]:  # why: the first entry is the main checkout
         fields = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
@@ -63,7 +80,8 @@ def parse_trees(porcelain: str) -> list[Tree]:
             continue
         branch = fields.get("branch", "").removeprefix("refs/heads/")
         if branch:  # why: a detached worktree names no branch to match a PR or event against
-            out.append(Tree(os.path.basename(fields.get("worktree", "").rstrip("/")), branch))
+            path = fields.get("worktree", "").rstrip("/")
+            out.append(Tree(os.path.basename(path), branch, stamp(path)))
     return out
 
 
@@ -78,7 +96,7 @@ def live_trees(repo: Path, run: Run = subprocess.run) -> list[Tree] | None:
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    return parse_trees(out)
+    return parse_trees(out, born)
 
 
 def named_places(evs: Iterable[Mapping[str, Any]]) -> set[str]:
@@ -139,6 +157,7 @@ def finish(
         if ln.status == "queued":  # why: a live worktree with no open or merged PR is work under way
             ln.status = "running"
         ln.branch = ln.branch or tree.branch
+        ln.started = ln.started or tree.started
         ln.text = ln.text or f"worktree {tree.folder}, no PR yet"
     prs = list(prs)
     titles = {int(pr["number"]): str(pr.get("title", "")) for pr in prs if "number" in pr}
@@ -154,18 +173,71 @@ def finish(
 
 def settle(projects: list[Any], now: datetime) -> None:
     # why: decision 3: running while a lane is open; done with that episode's lanes until the local day ends
+    # why: a day view (F7b of wiki/projects/process-followups.md): only lanes open now or ended today show
     p = next((x for x in projects if x.id == ID), None)
     if p is None:
         return
-    if any(ln.status in OPEN for ln in p.lanes):
+    lanes = [ln for ln in p.lanes if shown(ln, now)]
+    if any(ln.status in OPEN for ln in lanes):
         p.status = "running"  # why: the next carrier reopens it (reconcile.py writes the project event too)
-    elif closed_today(p, now):
-        p.status, p.lanes = "done", episode_lanes(p)
+    elif closed_today(p, now) and (lanes := [ln for ln in episode_lanes(p) if shown(ln, now)]):
+        p.status = "done"
     else:
         projects.remove(p)  # why: decision 3 of wiki/projects/housekeeping-rest.md: hidden after the day it closed
         return
-    p.title, p.page, p.goal = TITLE, "", GOAL
+    today = now.date()
+    for ln in lanes:
+        start = local_day(ln.started, now)
+        ln.carried = start is not None and start < today
+    p.lanes, p.timeline = lanes, day_timeline(p.timeline, lanes, now)
+    p.started = min((ln.started for ln in lanes if ln.started), default="") or next(
+        (str(e["at"]) for e in p.timeline), p.started
+    )
+    p.day = today.isoformat()
+    p.title, p.page, p.goal = f"{TITLE} {p.day}", "", GOAL
     p.coordinator, p.claims, p.questions, p.waits = "", [], [], ""
+
+
+def local_day(ts: str, now: datetime) -> date | None:
+    # why: the Mac's local date, as closed_today; a lane's day is never the UTC date
+    at = when(ts) if ts else None
+    return at.astimezone(now.tzinfo).date() if at is not None else None
+
+
+def shown(ln: LaneLike, now: datetime) -> bool:
+    # why: an ended lane stays with its day: shown while its end (or, with none, its start) is today
+    return ln.status in OPEN or now.date() in (local_day(ln.updated, now), local_day(ln.started, now))
+
+
+def day_timeline(evs: list[dict[str, Any]], lanes: list[Any], now: datetime) -> list[dict[str, Any]]:
+    ids = {ln.id.casefold() for ln in lanes}
+    branches = {ln.branch for ln in lanes if ln.branch}
+    prs = {n for ln in lanes for n in ln.prs}
+    return [
+        e
+        for e in evs
+        if local_day(str(e.get("at", "")), now) == now.date()
+        or str(e.get("lane", "")).casefold() in ids
+        or e.get("branch") in branches
+        or e.get("pr") in prs
+    ]
+
+
+def moved(
+    ev: Mapping[str, Any],
+    by_branch: tuple[str, str] | None,
+    pages: Mapping[str, str],
+    pr_branch: Mapping[int, str],
+    branch_lane: Mapping[str, tuple[str, str]],
+) -> tuple[str, str] | None:
+    # why: rule 5 of F7b: a PR body Lane line naming a known page beats a stored project=unowned event
+    if ev.get("project") != ID:
+        return None
+    lane = str(ev.get("lane", ""))
+    number = lane[2:] if lane.upper().startswith("U-") else ""
+    if by_branch is None and number.isdigit():  # why: a review note names its lane U-<pr>, and no branch
+        by_branch = branch_lane.get(pr_branch.get(int(number), ""))
+    return by_branch if by_branch is not None and by_branch[0] in pages else None
 
 
 def when(ts: str) -> datetime | None:
