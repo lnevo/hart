@@ -1,59 +1,21 @@
-# The page's Start presets: a focus box, steps up and down, and the main line lit (each box linked to the
-# next). Only the map pages read them (factory/ci/changed_kind.py: a change here alone is light).
+# The page's Start presets, in menu order: the single record of a pipeline. Each has
+#   label   the button text
+#   page    the repo file that explains it (wiki/pipelines/<name>.md; build_pipeline_map.py --check needs one per
+#           preset and a preset per page)
+#   kind    pipeline, tool or reference
+#   group   the menu heading the button sits under
+#   focus, up, down   the box the view opens on and the steps drawn on each side
+#   line    the main line lit, box ids in order, each linked to the next (optional: the page finds one)
+# Status is not written here: the build works it out from the boxes (parked, part parked or live).
+# Only the map pages read this file (factory/ci/changed_kind.py: a change here alone is light).
+
+# ---- showcases: each runs from a person or outside system to a host or an output
 
 [[preset]]
-label = "Schematic"
-focus = "docs/ops/schematic-system-draft.svg"
-up = 3
-down = 1
-line = [
-  "human:owner-anyrail",
-  "ext:anyrail-plan",
-  "external/model-railroad-skills/plugins/schematic-maps",
-  "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/build/schematic/publish_draft.py",
-  "docs/ops/schematic-system-draft.svg",
-]
-
-[[preset]]
-label = "Layout Editor"
-focus = "jmri/build/schematic/build_layout_le.py"
-up = 1
-down = 2
-line = [
-  "human:owner-anyrail",
-  "ext:anyrail-plan",
-  "external/model-railroad-skills/plugins/schematic-maps",
-  "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/build/schematic/build_device_map.py",
-  "jmri/layouts/hart/data/devices_generated.csv",
-  "jmri/build/schematic/build_layout_le.py",
-  "jmri/build/schematic/build_tables.py",
-  "jmri/layouts/hart/output/tables.xml",
-  "host:panelpro",
-  "host:pi",
-]
-
-[[preset]]
-label = "tables.xml"
-focus = "jmri/layouts/hart/output/tables.xml"
-up = 2
-down = 1
-line = [
-  "human:owner-anyrail",
-  "ext:anyrail-plan",
-  "external/model-railroad-skills/plugins/schematic-maps",
-  "jmri/layouts/hart/data/schematic/inputs/main.json",
-  "jmri/build/schematic/build_device_map.py",
-  "jmri/layouts/hart/data/devices_generated.csv",
-  "jmri/build/schematic/build_tables.py",
-  "jmri/layouts/hart/output/tables.xml",
-  "host:panelpro",
-  "host:pi",
-]
-
-[[preset]]
-label = "CTC desk"
+label = "Track plan to dispatcher's desk"
+page = "wiki/pipelines/cats-panels.md"
+kind = "pipeline"
+group = "Showcases"
 focus = "cats/panels/HART_CTC.xml"
 up = 2
 down = 1
@@ -71,39 +33,10 @@ line = [
 ]
 
 [[preset]]
-label = "Device master"
-focus = "jmri/layouts/hart/data/devices_generated.csv"
-up = 1
-down = 1
-line = [
-  "human:owner-csv-edits",
-  "jmri/layouts/hart/data/devices_field.csv",
-  "jmri/build/schematic/build_device_map.py",
-  "jmri/layouts/hart/data/devices_generated.csv",
-  "jmri/build/schematic/build_tables.py",
-  "jmri/layouts/hart/output/tables.xml",
-  "host:panelpro",
-  "host:pi",
-]
-
-[[preset]]
-label = "Wiring"
-focus = "jmri/layouts/hart/data/wiring.csv"
-up = 1
-down = 1
-line = [
-  "human:owner",
-  "jmri/layouts/hart/data/wiring.csv",
-  "jmri/build/schematic/build_device_map.py",
-  "jmri/layouts/hart/data/devices_generated.csv",
-  "jmri/build/schematic/build_tables.py",
-  "jmri/layouts/hart/output/tables.xml",
-  "host:panelpro",
-  "host:pi",
-]
-
-[[preset]]
-label = "Operations"
+label = "An operating session, saved"
+page = "wiki/pipelines/sts.md"
+kind = "pipeline"
+group = "Showcases"
 focus = "jmri/layouts/hart/operations"
 up = 1
 down = 1
@@ -119,7 +52,10 @@ line = [
 ]
 
 [[preset]]
-label = "Car cards"
+label = "Car photo to car card"
+page = "wiki/pipelines/car-cards.md"
+kind = "pipeline"
+group = "Showcases"
 focus = "ops/car-cards/print"
 up = 2
 down = 0
@@ -134,21 +70,261 @@ line = [
 ]
 
 [[preset]]
-label = "Website build"
-focus = "ext:site-dist"
-up = 1
-down = 1
+label = "Speed matching"
+page = "wiki/pipelines/speed-matching.md"
+kind = "pipeline"
+group = "Showcases"
+focus = "jmri/layouts/hart/scripts/speedmatch/jython/write_profile.py"
+up = 5
+down = 3
 line = [
-  "human:www-authoring",
-  "www/data/articles.json",
+  "host:mac",
+  "jmri/layouts/hart/scripts/speedmatch/speedmatch.py",
+  "jmri/layouts/hart/scripts/speedmatch/make_job.py",
+  "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",
+  "jmri/layouts/hart/scripts/jmri_cmd_watcher.py",
+  "jmri/layouts/hart/scripts/speedmatch/jython/write_profile.py",
+  "ext:decoderpro-roster",
+  "ops/hart-ops/bin/pull_roster.sh",
+  "jmri/layouts/hart/roster",
+]
+
+[[preset]]
+label = "Signals proven in a twin"
+page = "wiki/pipelines/signal-twin.md"
+kind = "pipeline"
+group = "Showcases"
+focus = "jmri/layouts/hart/data/schematic/sml_resolved.json"
+up = 5
+down = 3
+line = [
+  "jmri/layouts/hart/output/tables.xml",
+  "tools/signal_twin/twin_tables.py",
+  "tools/signal_twin/run_twin.py",
+  "tools/signal_twin/scenarios.py",
+  "docs/wiring/scripts/sml_snapshot.py",
+  "jmri/layouts/hart/data/schematic/sml_resolved.json",
+  "docs/wiring/scripts/lcos_head_rules.py",
+  "www/data/lcos-sheets.json",
+  "www/library/lcos-sheets.html",
+]
+
+[[preset]]
+label = "Live signal bus"
+page = "wiki/pipelines/lcos-firmware.md"
+kind = "pipeline"
+group = "Showcases"
+focus = "external/lcos-bridge"
+up = 1
+down = 3
+line = [
+  "human:owner",
+  "external/lcos-bridge",
+  "host:windows",
+  "host:mosquitto",
+  "host:pi",
+]
+
+[[preset]]
+label = "Crew sheets to the website"
+page = "wiki/pipelines/crew-to-website.md"
+kind = "pipeline"
+group = "Showcases"
+focus = "www/data/crew.json"
+up = 3
+down = 5
+line = [
+  "human:owner-csv-edits",
+  "ops/hart-ops/data/crew.json",
+  "ops/hart-ops/publications/build_crew_json.py",
+  "www/data/crew.json",
   "www/scripts/prepare_github_pages.py",
   "ext:site-dist",
   "www/scripts/deploy_hartrailroad.sh",
   "host:web-server",
+  "ext:browser-visitors",
 ]
 
 [[preset]]
+label = "The factory watching itself"
+page = "wiki/pipelines/factory-status.md"
+kind = "pipeline"
+group = "Showcases"
+focus = "factory/status/build.py"
+up = 2
+down = 3
+line = [
+  "factory/agent/lanes.py",
+  "factory/status/work.py",
+  "factory/status/build.py",
+  "www/scripts/deploy_hartrailroad.sh",
+  "host:web-server",
+  "ext:browser-visitors",
+]
+
+# ---- the layout's own chains
+
+[[preset]]
+label = "Track plan to JMRI tables"
+page = "wiki/pipelines/schematic-panels.md"
+kind = "pipeline"
+group = "Layout"
+focus = "jmri/layouts/hart/output/tables.xml"
+up = 8
+down = 2
+line = [
+  "human:owner-anyrail",
+  "ext:anyrail-plan",
+  "external/model-railroad-skills/plugins/schematic-maps",
+  "jmri/layouts/hart/data/schematic/inputs/main.json",
+  "jmri/build/schematic/build_device_map.py",
+  "jmri/layouts/hart/data/devices_generated.csv",
+  "jmri/build/schematic/build_layout_le.py",
+  "jmri/build/schematic/build_tables.py",
+  "jmri/layouts/hart/output/tables.xml",
+  "host:panelpro",
+  "host:pi",
+]
+
+[[preset]]
+label = "Schematic"
+page = "wiki/pipelines/schematic-panels.md"
+kind = "pipeline"
+group = "Layout"
+focus = "docs/ops/schematic-system-draft.svg"
+up = 3
+down = 1
+line = [
+  "human:owner-anyrail",
+  "ext:anyrail-plan",
+  "external/model-railroad-skills/plugins/schematic-maps",
+  "jmri/layouts/hart/data/schematic/inputs/main.json",
+  "jmri/build/schematic/publish_draft.py",
+  "docs/ops/schematic-system-draft.svg",
+]
+
+[[preset]]
+label = "Wiring"
+page = "wiki/pipelines/wiring-docs.md"
+kind = "pipeline"
+group = "Layout"
+focus = "docs/wiring/scripts/write_inventory.py"
+up = 1
+down = 1
+line = [
+  "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
+  "docs/wiring/scripts/write_inventory.py",
+  "docs/wiring/LCOS_Layout_Inventory_v86.xlsx",
+]
+
+# ---- other pipelines (one box and its neighbours; the page finds the line)
+
+[[preset]]
+label = "Public names and comments"
+page = "wiki/pipelines/public-names.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "jmri/layouts/hart/data/devices_generated.csv"
+up = 1
+down = 1
+
+[[preset]]
+label = "Digicon signal beans"
+page = "wiki/pipelines/digicon-signal-beans.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "jmri/layouts/hart/output/signal_head_plan.csv"
+up = 1
+down = 1
+
+[[preset]]
+label = "Native SML"
+page = "wiki/pipelines/native-sml.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "jmri/layouts/hart/data/schematic/discovered_sml.xml"
+up = 1
+down = 1
+
+[[preset]]
+label = "Car workflow"
+page = "wiki/pipelines/car-workflow.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "ops/hart-ops/data/car_queue.csv"
+up = 1
+down = 1
+
+[[preset]]
+label = "Intake stages"
+page = "wiki/pipelines/intake-stages.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "ops/hart-ops/card_pipeline/intake_stages.py"
+up = 1
+down = 1
+
+[[preset]]
+label = "Waybills"
+page = "wiki/pipelines/waybills.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py"
+up = 1
+down = 1
+
+[[preset]]
+label = "Ops publications"
+page = "wiki/pipelines/ops-publications.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "ops/hart-ops/bin/rebuild_publications.sh"
+up = 1
+down = 1
+
+[[preset]]
+label = "USS CTC machine"
+page = "wiki/pipelines/uss-ctc.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "jmri/layouts/hart/scripts/build_ctc_full_15col.py"
+up = 1
+down = 1
+
+[[preset]]
+label = "Dispatcher System graph"
+page = "wiki/pipelines/dispatcher-system.md"
+kind = "pipeline"
+group = "Other pipelines"
+focus = "jmri/layouts/hart/dispatcher"
+up = 1
+down = 1
+
+# ---- tools and references
+
+[[preset]]
+label = "MQTT mimic"
+page = "wiki/pipelines/mqtt-mimic.md"
+kind = "tool"
+group = "Tools and references"
+focus = "tools/mqtt-mimic/lcos_mqtt_mimic.py"
+up = 1
+down = 1
+
+[[preset]]
+label = "Switch facts"
+page = "wiki/pipelines/switch-facts.md"
+kind = "reference"
+group = "Tools and references"
+focus = "jmri/layouts/hart/data/switches.csv"
+up = 1
+down = 1
+
+[[preset]]
 label = "Agent docs"
+page = "AGENTS.md"
+kind = "reference"
+group = "Tools and references"
 focus = "AGENTS.md"
 up = 0
 down = 1

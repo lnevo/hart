@@ -95,7 +95,7 @@
 
   /**
    * One time-series chart, drawn at the element's real pixel width (so labels stay legible on a phone) and redrawn
-   * on resize. opts: {rows, x0, x1, height, unit, series:[{key, color, label}], kind:'line'|'bars', step, top, loss, tip, empty}
+   * on resize. opts: {rows, x0, x1, height, unit, axis (a y axis title in place of unit), series:[{key, color, label}], kind:'line'|'bars', step, top, loss, tip, empty}
    *  - line: one series as an area + line, the y scale capped near the 98th percentile; capped hours get a ▲ mark.
    *    Two or more series: a line each in its own colour on one shared scale, with a key above; gap (ms) breaks a
    *    series' line where its samples are further apart than that.
@@ -121,7 +121,9 @@
       [0, top / 2, top].forEach(v => {
         g += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pad.l - 5}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
       });
-      g += `<text x="${pad.l - 5}" y="${pad.t - 4}" text-anchor="end" class="unit">${esc(opts.unit)}</text>`;
+      g += opts.axis  // a longer axis title starts at the axis and runs right, where there is room
+        ? `<text x="${pad.l}" y="${pad.t - 4}" text-anchor="start" class="unit">${esc(opts.axis)}</text>`
+        : `<text x="${pad.l - 5}" y="${pad.t - 4}" text-anchor="end" class="unit">${esc(opts.unit)}</text>`;
       const xAt = t => pad.l + (t - opts.x0) / span * (W - pad.l - pad.r);
       if (span <= 2 * 864e5) {  // a short span (a project page): hour ticks, every 1 to 12 hours to fit
         const hs = [1, 2, 3, 6, 12].find(h => span / (h * 3600e3) <= W / 70) || 12;

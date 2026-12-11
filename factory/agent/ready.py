@@ -78,6 +78,7 @@ from ready_text import (  # noqa: E402,F401
     without_unpushed_update,
     drop_body_file,
     kept_description,
+    page_lane_line,
     pr_body,
     pr_text,
     read_body_file,
@@ -482,6 +483,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     section = body_section(found)
     if section and req.body.strip() and not name_check(section):
         req = replace(req, body=f"{req.body.rstrip()}\n\n{section}")
+    # why: after the ETA gate, which reads BODY as given; the line files a page-only or takeover PR under its project
+    req = replace(req, lane_line=page_lane_line(touched, branch))
     text = PrText(req, kind, attribution, name_check)
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)

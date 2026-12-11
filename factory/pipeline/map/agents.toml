@@ -1031,6 +1031,17 @@ path = ".claude/hooks/subagent_git.py"
 desc = "subagent_guard.py's git and gh rules. Git: the writing subcommands block; `git stash list` and `git stash show` pass with git log's option checks (no --output, --ext-diff, --textconv, -O); `-c` keys outside GIT_SAFE_KEY block. gh api passes with no method, no --input and no field, or for `graphql` with one `query=` field that holds no mutation or subscription and no -F field read from a file. A double-quoted \"$NAME\" that is the whole --jq or --template value, or a field's `query=` value, is spelled out when NAME holds a single-quoted literal set at the line's start (shell_parse.lead_values with quoted=True); any other expansion in gh api blocks."
 
 [[node]]
+id = ".claude/hooks/subagent_interp.py"
+label = "subagent_interp.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_interp.py"
+desc = "subagent_guard.py's interpreter options (lane PMR-L8 moved them out of the guard). script_index finds the script word of python, node, perl or ruby past the options that take a value (INTERPRETER_VALUES) and the letter clusters (CLUSTERS: a letter starts code, takes the next word, or takes the rest of its word); reads_stdin is True when the arguments name no script, module or code, so the interpreter runs its stdin (python3 -u -, perl -I lib). script_expansion blocks an expansion in that script word, in source's file or in the module python -m runs; inline_code collects the code an interpreter runs from its arguments and stdin."
+links = [
+  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/subagent_allow.py"
 label = "subagent_allow.py"
 kind = "generator"
