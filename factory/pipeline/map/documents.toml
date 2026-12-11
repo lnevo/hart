@@ -5,27 +5,6 @@
 # these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
 
 [[node]]
-id = "docs/jmri/speedmatching"
-label = "speedmatch site_labels + logs"
-kind = "unstructured"
-status = "live"
-path = "docs/jmri/speedmatching"
-desc = "Speed-match logs (~/speedmatch-logs) and site_labels.json labels fed to export_site_runs."
-links = [
-  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/export_site_runs.py" },
-  { to = "jmri/layouts/hart/scripts/speedmatch", label = "logs, step speeds" },
-  { to = "jmri/layouts/hart/scripts/speedmatch/speed_table.py", label = "results.csv, manual_laps.csv" },
-]
-
-[[node]]
-id = "docs/jmri/TRACK_LENGTHS.md"
-label = "TRACK_LENGTHS.md"
-kind = "output"
-status = "live"
-path = "docs/jmri/TRACK_LENGTHS.md"
-desc = "Generated table of every block's length, from block_lengths.csv and tables.xml; export_track_lengths.py --check fails while it is stale."
-
-[[node]]
 id = "docs/wiring/LCOS_Layout_Inventory_v86.xlsx"
 label = "LCOS inventory v86"
 kind = "output"
@@ -138,17 +117,6 @@ desc = "Writes the LCOS Signal Manager reference, one page per node, from masts,
 links = [
   { to = "docs/wiring/lcos/nodes" },
   { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports (appearance table, heads)" },
-]
-
-[[node]]
-id = "docs/wiring/scripts/sml_snapshot.py"
-label = "sml_snapshot.py"
-kind = "generator"
-status = "live"
-path = "docs/wiring/scripts/sml_snapshot.py"
-desc = "Stores a signal twin run's resolved SML pairs (turnout needs, blocks in path order with their sensors' user names, clear-case aspect) as sml_resolved.json, dropping pairs whose masts masts.csv no longer has; --check fails on a mast added, removed or renamed since."
-links = [
-  { to = "jmri/layouts/hart/data/schematic/sml_resolved.json" },
 ]
 
 [[node]]
@@ -337,14 +305,6 @@ status = "live"
 path = "docs/benchwork/station_maps_3d/stl"
 local = true
 desc = "One STL per colour (barn white/black/teal/gold, sw13 body/ink)."
-
-[[node]]
-id = "docs/ctc/history"
-label = "docs/ctc/history"
-kind = "output"
-status = "live"
-path = "docs/ctc/history"
-desc = "CTC_Panel_Evolution.mp4/gif, CATS panel evolution video, poster, LE panel PNGs."
 
 [[node]]
 id = "docs/data/entities.csv"
