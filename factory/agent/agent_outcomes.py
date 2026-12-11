@@ -170,7 +170,7 @@ def page_record(pr: Mapping[str, Any]) -> bool:
 
 
 def lane_closed(prs: Iterable[Mapping[str, Any]], since: str) -> list[tuple[Key, Mapping[str, Any]]]:
-    """The lane PRs closed since `since`, each with its (project, lane) key."""
+    # why: the lane PRs closed since `since`, each with its (project, lane) key
     closed_prs = [
         (lane_key_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since) and not page_record(p)
     ]
@@ -229,7 +229,7 @@ def review_counts(line: str) -> tuple[int, int | None]:
 
 
 def review_lines(prs: Iterable[Mapping[str, Any]], since: str) -> list[tuple[Mapping[str, Any], int, int | None]]:
-    """Each Reviewed: line of a PR merged since `since`: the PR, its findings and those confirmed (None: unparsed)."""
+    # why: each Reviewed: line of a PR merged since `since`: the PR, its findings and those confirmed (None: unparsed)
     return [
         (p, *review_counts(line))
         for p in prs

@@ -126,7 +126,7 @@ def launches(files: Iterable[Path], since: dt.date, until: dt.date) -> tuple[dic
 def dated_launches(
     files: Iterable[Path], since: dt.date, until: dt.date
 ) -> tuple[dict[str, tuple[dt.date, str]], int]:
-    """tool call id -> (earliest day, agent type) for the launches dated since..until, and the unreadable count."""
+    # why: tool call id -> (earliest day, agent type) for the launches dated since..until, and the unreadable count
     if until < since:
         raise CountError(f"--until {until} is before --since {since}")
     first: dict[str, tuple[dt.date, str]] = {}
