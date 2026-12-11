@@ -42,7 +42,7 @@ Rewrite for several leads, keeping each page's other rules: no merge queue and n
 
 ## Owner rulings (2026-12-11)
 
-- R61 Dispatch desk: the desk decides which projects run and their priority when capacity is short, and the owner may override or change priorities (owner, in this session). The launch queue (no lane launches without Dispatch's go) reached the lead only through Dispatch while the owner slept: **the owner confirms it or takes it out.**
+- R61 Dispatch desk: the desk decides which projects run and their priority when capacity is short, and the owner may override or change priorities (owner, in this session). The launch queue (no lane launches without Dispatch's go) was confirmed by the owner to Dispatch: "Yes, the desk holds the queue." With no live desk, leads go first-come on make capacity.
 
 ## Learned
 
