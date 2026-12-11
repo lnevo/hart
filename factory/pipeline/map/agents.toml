@@ -1514,6 +1514,17 @@ path = "factory/agent/ready_text.py"
 desc = "make ready's request and attribution types and its texts: BODY_FILE reading, the session in the attribution lines, trailers dropped from MSG, and the PR body with its footer and the kept description of an open PR. After the PR step it removes BODY_FILE when it is untracked and inside the worktree."
 
 [[node]]
+id = "factory/agent/ready_lane.py"
+label = "ready_lane.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/ready_lane.py"
+desc = "The Lane line make ready puts first in a new PR's body (lane F12 of process-followups), first match wins: the worktree event make wt PROJECT= [LANE=] wrote for the branch or topic (Lane <id>, or P0 with no LANE); a wiki/projects page the PR touches (several: the one the branch prefix names, else the first sorted); a topic that starts with an active page's slug or its word initials (pf- for process-followups; initials two pages share are skipped); a takeover branch's page. With none, make ready prints one line and the PR is filed under Unowned. A body that starts with a Lane line and an update to an open PR keep theirs."
+links = [
+  { to = "factory/agent/ready.py", label = "Lane line" },
+]
+
+[[node]]
 id = "factory/agent/ready_overlap.py"
 label = "ready_overlap.py"
 kind = "generator"
