@@ -371,10 +371,13 @@ date = "2026-11-28"
 kind = "owner"
 text = "Operations Pro keeps mainMenu and closeOnSave true on every host."
 scope = ["ops/**", "jmri/layouts/hart/operations/**"]
-enforcer = ["judgment"]
-why = "no check reads Operations.xml for these flags"
+state = "dormant"
+enforcer = [
+  "check:operations-settings",
+  "test:factory/audit/tests/test_check_operations_settings.py::OperationsSettings",
+]
 motive = "owner"
-gap = "a check on Operations.xml settings would enforce it"
+gap = "the check reads the repo's Operations.xml, which a deploy installs; a host changed by hand is seen at the next make ops-pull"
 
 [[ruling]]
 id = "R32"
@@ -511,12 +514,16 @@ id = "R48"
 date = "2026-11-15"
 kind = "owner"
 text = "Occupancy lamps on a generated panel are display only: a click never sets a block occupied."
-scope = ["jmri/layouts/hart/scripts/**"]
+scope = ["jmri/layouts/hart/scripts/**", "jmri/build/schematic/**"]
+state = "dormant"
 enforcer = [
+  "check:occupancy-lamps",
+  "test:factory/audit/tests/test_check_occupancy_lamps.py::OccupancyLamps",
+  "test:jmri/layouts/hart/scripts/tests/test_occupancy_lamp_generators.py::OccupancyLampGenerators",
   "test:jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py::Golden::test_board_block_and_icons_match_the_golden_snapshot",
 ]
 motive = "owner"
-gap = "only the CTC board generator's golden snapshot pins forcecontroloff on its occupancy icons"
+gap = "the parked lamps (jmri/layouts/hart/parked/) are read by no live check until they are unparked"
 
 [[ruling]]
 id = "R49"
@@ -524,9 +531,13 @@ date = "2026-11-22"
 kind = "owner"
 text = "The submitted MRE Electrical SOQ is frozen: it is never rebuilt, refilled or tidied, and evaluator changes are one-off hand edits noted in SUBMITTED.md."
 scope = ["docs/ap/electrical/**"]
-enforcer = ["judgment"]
-why = "the build is archived and nothing runs it; wiki/not-pending.md and SUBMITTED.md say so to every agent"
+state = "dormant"
+enforcer = [
+  "check:soq-frozen",
+  "test:factory/audit/tests/test_check_soq_frozen.py::SoqFrozen",
+]
 motive = "owner"
+gap = "the check pins the files SUBMITTED.md names with a SHA-256 (the public PDF); the HTML, CSS and drawings it was built from are not pinned"
 
 [[ruling]]
 id = "R50"

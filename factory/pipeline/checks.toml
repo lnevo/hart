@@ -1272,3 +1272,42 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "jmri/layouts/hart/output/signal_head_plan.csv", "docs/wiring/README.md",
                 "jmri/layouts/hart/data/schematic/masts.csv", "jmri/layouts/hart/data/schematic/sml_resolved.json",
                 "docs/wiring/lcos-staging-plan.json"]
+
+# R31, R48 and R49's checks (wiki/projects/repo-trim.md, lane R3): each one lets its row of wiki/rulings.toml be dormant.
+[[step]]
+name = "operations-settings"
+runner = "check"
+group = "static"
+cmd = ["python3", "factory/audit/check_operations_settings.py"]
+domain = "ops"
+label = "check_operations_settings.py"
+desc = "Fails when Operations.xml's <settings> has mainMenu or closeOnSave other than true, or the file has no <settings> (R31)."
+inputs = [
+  { path = "jmri/layouts/hart/operations", label = "Operations.xml settings", side = "check" },
+]
+
+[[step]]
+name = "occupancy-lamps"
+runner = "check"
+group = "static"
+after_edit = true
+cmd = ["python3", "factory/audit/check_occupancy_lamps.py"]
+domain = "layout"
+label = "check_occupancy_lamps.py"
+desc = "Fails when an occupancy lamp (a block's occupancy sensor, a BS sensor or a circuit-* image) on a generated panel lacks forcecontroloff=\"true\", so a click could set a block occupied (R48)."
+inputs = [
+  { path = "jmri/layouts/hart/output/tables.xml", label = "panel lamps", side = "check" },
+  { path = "jmri/layouts/hart/ctc", label = "USS CTC jewels", side = "check" },
+  { path = "jmri/layouts/hart/data/schematic/panel_items.json", label = "panel items", side = "check" },
+]
+
+[[step]]
+name = "soq-frozen"
+runner = "check"
+group = "static"
+docs_only = true
+cmd = ["python3", "factory/audit/check_soq_frozen.py"]
+domain = "agents"
+label = "check_soq_frozen.py"
+desc = "Fails when a file docs/ap/electrical/SUBMITTED.md pins by SHA-256 has changed: the submitted SOQ is frozen, and an evaluator's hand edit records its new hash there (R49)."
+quiet_inputs = ["docs/ap/electrical/SUBMITTED.md", "docs/ap/electrical/MRE-Electrical-SOQ.pdf"]
