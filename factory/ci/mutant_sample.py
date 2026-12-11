@@ -174,7 +174,7 @@ def draw(
         pool += [(m, tests) for m in candidates(path, texts[path], ln)]
     rng = random.Random(seed)
     rng.shuffle(pool)
-    picked = []
+    picked: list[tuple[Mutation, list[str]]] = []
     for mutation, tests in pool:
         if len(picked) >= count:
             break

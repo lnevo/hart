@@ -107,9 +107,10 @@ def sums(f: Facts) -> dict[str, list[int]]:
 
 def toml(f: Facts, path: str, key: str) -> list[dict]:
     try:
-        return tomllib.loads(f.text(path)).get(key, [])
+        rows = tomllib.loads(f.text(path)).get(key, [])
     except tomllib.TOMLDecodeError:
         return []
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
 def scopes(row: dict) -> list[str]:
@@ -227,8 +228,7 @@ def kill_set(cache: Path) -> str:
     if not runs:
         return NOT
     mutants = json.loads(runs[-1].read_text(encoding="utf-8")).get("mutants", [])
-    killed = sum(m.get("status") == "killed" for m in mutants)
-    return f"{killed} of {len(mutants)} killed ({runs[-1].name})"
+    return f"{sum(m.get('status') == 'killed' for m in mutants)} of {len(mutants)} killed ({runs[-1].name})"
 
 
 def c7(f: Facts) -> Criterion:
