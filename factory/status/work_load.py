@@ -11,7 +11,6 @@ Run = Callable[..., Any]
 
 
 def mac_cores() -> int:
-    """The core count `make capacity` uses: HART_CORES when set, else os.cpu_count()."""
     raw = os.environ.get("HART_CORES", "").strip()
     try:
         return int(raw) if raw else (os.cpu_count() or 1)
