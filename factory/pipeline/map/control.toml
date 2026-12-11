@@ -1114,6 +1114,17 @@ path = "tools/hosts/mac/mumble/desk_logic.py"
 desc = "The desk radio bridge's decisions with no audio or network code: voice gate, one talker, transmit timer, mute, half duplex, lead-in tone; tested in tools/hosts/tests/test_mumble_desk_logic.py."
 
 [[node]]
+id = "tools/hosts/remote/setup_wsl_python.sh"
+label = "setup_wsl_python.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/remote/setup_wsl_python.sh"
+desc = "Run in the Windows box's WSL (through win_run.sh): installs the .python-version interpreter with uv when missing, then make venv builds ~/.cache/hart/venv-<version>. Idempotent, no sudo; tested in tools/hosts/tests/test_setup_wsl_python.py."
+links = [
+  { to = "host:windows", label = "runs in WSL" },
+]
+
+[[node]]
 id = "tools/hosts/remote/build_remote_profile.py"
 label = "build_remote_profile.py"
 kind = "generator"

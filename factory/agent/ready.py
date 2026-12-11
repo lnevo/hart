@@ -102,6 +102,7 @@ from ready_tools import (  # noqa: E402,F401
     GhRun,
     Step,
     Tools,
+    ci_skip_line,
     default_gh,
     default_pr_kind,
     default_private_gate,
@@ -489,6 +490,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     twin = subprocess.run(TWIN_NOTE, cwd=repo, input="\n".join(sorted(touched)), capture_output=True, text=True)
     gate += f"\n{twin.stdout.strip()}" if twin.returncode == 0 and twin.stdout.strip() else ""
     tools.note(gate)  # why: main prints it again as the "gate" result line
+    tools.say(ci_skip_line(gate.startswith("remote")))
     found, notes = overlap_lines(repo, touched, branch, lambda args: tools.gh(repo, args), main_checkout(repo))
     for line in [*notes, *found]:
         tools.say(line)
