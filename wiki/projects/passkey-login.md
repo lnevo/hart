@@ -12,5 +12,5 @@ Done on the server on 2026-12-11: Pocket ID at `https://auth.hartrailroad.com`, 
 |---|---|---|---|---|---|
 | PK-1 | ADR-045, this page, the status portal's Sign out link and its "Signed out: reload" notice | claude | | #2234 | Merged 2026-12-11 |
 | PK-2 | The `--portal` deploy guard accepts the passkey login, so the status portal copies again | claude | | #2232 | Merged 2026-12-11 |
-| PK-3 | Remove the device login (`www/device-login/`, its nginx blocks, test and data) now that it guards nothing; server side live 2026-12-11, retired files kept on the server until the passkey is confirmed on all three paths | claude | F1 started | | Server done; PR waits |
+| PK-3 | Remove the device login (`www/device-login/`, its nginx blocks, test and data) now that it guards nothing; server side live 2026-12-11, retired files kept on the server until the passkey is confirmed on all three paths | claude | | | Server done; PR open |
 | PK-4 | Crew Call: a trusted-header admin mode so the passkey login replaces its password (generic; the default stays the password), on `lnevo/crew-call` | claude | | | Not started |
