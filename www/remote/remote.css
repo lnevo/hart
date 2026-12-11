@@ -18,6 +18,12 @@
   margin-top: 0;
 }
 
+/* why: the passkey login's Sign out (ADR-045); it returns here, which asks for the passkey again */
+.remote-signout {
+  margin: -0.5rem 0 0;
+  font-size: 0.9rem;
+}
+
 .remote h2 {
   font-family: var(--font-display);
   margin-top: 2rem;
