@@ -14,6 +14,10 @@ fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 export JMRI_LAYOUT=hart
+# PY: the repo's Python, which make passes (the venv make venv builds, tools/AGENTS.md); python3 on PATH when unset
+# (CI's setup-python, make remote). The manifest's steps name python3 and run on PY (run_check).
+PY="${PY:-python3}"
+export PY
 # In GitHub Actions the outer check.sh (not one a job's test runs, which HART_CHECK_SH_CI tells) folds each job's log
 # in a ::group::, writes the run page's job table and annotates each failed job (collect, factory/ci/job_summary.py).
 # CI_STOP: this run's ::stop-commands:: token (job_log), fresh each run and never in a job's environment.
@@ -21,11 +25,11 @@ CI_REPORT=0 CI_STOP=
 if [[ "${GITHUB_ACTIONS:-}" == true && -z "${HART_CHECK_SH_CI:-}" ]]; then
   CI_REPORT=1
   export HART_CHECK_SH_CI=1
-  CI_STOP="$(python3 -c 'import secrets; print(secrets.token_hex(16))' 2>/dev/null)" || CI_STOP="hart$RANDOM$RANDOM$$"
+  CI_STOP="$("$PY" -c 'import secrets; print(secrets.token_hex(16))' 2>/dev/null)" || CI_STOP="hart$RANDOM$RANDOM$$"
   [[ -n "$CI_STOP" ]] || CI_STOP="hart$RANDOM$RANDOM$$"
 fi
 # ops/hart-ops/.venv's Python when there is one: it carries pypdf, for the public text check's PDF part.
-HOPS_PY=python3
+HOPS_PY=$PY
 [[ -x ops/hart-ops/.venv/bin/python ]] && HOPS_PY=ops/hart-ops/.venv/bin/python
 # Docs-only and light paths, the rule CI uses (factory/ci/changed_kind.py --git: the branch against its merge base with
 # origin/main, plus uncommitted and untracked files). Markdown docs only: the quick docs checks (factory/ci/docs_checks.sh).
@@ -37,7 +41,7 @@ HOPS_PY=python3
 DOCS_ONLY=0 LIGHT=0
 if [[ -z "${CI:-}" && "${FULL:-}" != 1 && -z "${CHECK_ONLY:-}" && -z "${HART_TABLES:-}" \
       && "${PORTAL_CHECK:-}" != 1 && -z "${CHECK_SHARD:-}" ]]; then
-  if verdict="$(python3 factory/ci/changed_kind.py --git 2>&1)"; then
+  if verdict="$("$PY" factory/ci/changed_kind.py --git 2>&1)"; then
     case "$verdict" in
       docs:*) DOCS_ONLY=1
               echo "Docs-only change (${verdict#docs: }): quick docs checks only, not a full pass (FULL=1 runs everything)" ;;
@@ -67,7 +71,7 @@ fi
 # import (CHECK_SUBMODULES in factory/agent/worktrees.py); check them out the way make wt does. Only in a worktree
 # (.git is a file there): the main checkout is not changed, and CI checks them out itself (.github/workflows/check.yml).
 if [[ -z "${CI:-}" && -f .git ]]; then
-  python3 factory/agent/worktrees.py submodules "$ROOT" || echo "checks that need a missing submodule will fail (SCHEMATIC_REQUIRED=0 lets the schematic ones skip)"
+  "$PY" factory/agent/worktrees.py submodules "$ROOT" || echo "checks that need a missing submodule will fail (SCHEMATIC_REQUIRED=0 lets the schematic ones skip)"
 fi
 # A plugin on another commit than the branch pins makes checks fail as if the code were wrong: stop before any job.
 source "$ROOT/tools/hosts/profile_tables_guard.sh"
@@ -101,7 +105,7 @@ MANIFEST_JOBS=" "      # the step-manifest jobs' names, each between spaces, for
 manifest_lines() {   # the lines of `manifest.py jobs check <args>` into MANIFEST_LINES; stops the run when there are none
   local out line
   MANIFEST_LINES=()
-  if ! out="$(python3 factory/pipeline/manifest.py jobs check "$@")"; then
+  if ! out="$("$PY" factory/pipeline/manifest.py jobs check "$@")"; then
     echo "STOP: factory/pipeline/manifest.py jobs check $* failed (its error is above); no check ran" >&2
     exit 2
   fi
@@ -263,14 +267,14 @@ collect() {
   if (( CI_REPORT )); then
     local rc=0
     printf '%s\n' ${results[@]+"${results[@]}"} >"$JOBS/ci-results.tsv"
-    python3 factory/ci/job_summary.py "$JOBS" "$JOBS/ci-results.tsv" --wall "$SECONDS" || rc=$?
+    "$PY" factory/ci/job_summary.py "$JOBS" "$JOBS/ci-results.tsv" --wall "$SECONDS" || rc=$?
     (( rc == 0 )) || echo "factory/ci/job_summary.py exited $rc: no job table or annotations on the run page" >&2
   fi
 }
 # A unit test never inherits the variables factory/ci/unit_env.py lists (GitHub's event variables,
 # HART_PR_BODY, HART_TABLES): it runs with the same values on the Mac, a pull request's run and main's push run.
 UNIT_UNSET=()
-if ! unit_cleared="$(python3 factory/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then
+if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then
   echo "STOP: factory/ci/unit_env.py listed no variable (its error is above); no check ran"
   exit 2
 fi
@@ -281,7 +285,8 @@ unit() {
   later "$name" env "${UNIT_UNSET[@]}" "$@"
 }
 # One step of the manifest as a job: run_line LINE [WORD...] evals the step's line (its name, then its command) inside
-# the job, and adds the words. A step runs python3 (env VAR=... python3) or bash; any other program is refused.
+# the job, and adds the words. A step runs python3 (env VAR=... python3), which runs on PY, or bash; any other program
+# is refused.
 run_line() {
   local line=$1
   shift
@@ -294,8 +299,11 @@ run_check() {
   if [[ "$prog" == env ]]; then
     for (( i = 2; i <= $#; i++ )); do [[ "${!i}" == *=* ]] || { prog="env ${!i}"; break; }; done
   fi
+  local words=("$@")
   case "$prog" in
-    python3|"env python3"|bash) "$@" ;;
+    python3) shift; "$PY" "$@" ;;
+    "env python3") words[i-1]=$PY; "${words[@]}" ;;
+    bash) "$@" ;;
     *) echo "$name: check.sh's run_check takes python3, env VAR=... python3 or bash, not $prog; not run"; return 1 ;;
   esac
 }
@@ -329,7 +337,7 @@ slow_first() {
 }
 # PYTHONPATH is extended inside the job (bash execs python: one process)
 # shellcheck disable=SC2016  # expanded by the inner bash
-unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m unittest -b -q '"$LE_TESTS"
+unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m unittest -b -q '"$LE_TESTS"
 for line in "${STATIC_LINES[@]}"; do
   [[ "${line%% *}" == panels-* ]] && continue
   later "${line%% *}" run_line "$line"
@@ -338,11 +346,11 @@ done
 # one job: its four cores are full for minutes, so a split would only add some 50 interpreter starts.
 JMRI_TESTS=jmri/layouts/hart/scripts/tests
 if [[ -n "${CI:-}" ]]; then
-  unit unit-jmri python3 -m unittest discover -b -q -s jmri/layouts/hart/scripts/tests
+  unit unit-jmri "$PY" -m unittest discover -b -q -s jmri/layouts/hart/scripts/tests
 else
   for t in $(slow_first "$JMRI_TESTS"/test*.py); do
     f="$(basename "$t")"
-    unit "unit-jmri ${f%.py}" python3 -m unittest discover -b -q -s "$JMRI_TESTS" -p "$f"
+    unit "unit-jmri ${f%.py}" "$PY" -m unittest discover -b -q -s "$JMRI_TESTS" -p "$f"
   done
 fi
 # The host, guard and schematic tests run one job per file, found as discover finds them, the files in SLOW first. A
@@ -368,28 +376,28 @@ for t in $(slow_first tools/hosts/tests/test*.py factory/audit/tests/test*.py jm
   [[ "$d" == tools/hosts/tests ]] && kind=unit-hosts
   [[ "$d" == jmri/build/schematic/tests ]] && kind=unit-schematic
   if [[ "$BY_CLASS" == *" $f "* ]]; then
-    classes="$(python3 factory/audit/test_classes.py "$t")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
+    classes="$("$PY" factory/audit/test_classes.py "$t")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
     for c in $classes; do
       if [[ "$BY_METHOD" == *" $c "* ]]; then
-        for m in $(python3 factory/audit/test_classes.py "$t" --methods "$c"); do
-          unit "$kind $m" python3 -m unittest discover -b -q -s "$d" -p "$f" -k "$m"
+        for m in $("$PY" factory/audit/test_classes.py "$t" --methods "$c"); do
+          unit "$kind $m" "$PY" -m unittest discover -b -q -s "$d" -p "$f" -k "$m"
         done
       else
-        unit "$kind $c" python3 -m unittest discover -b -q -s "$d" -p "$f" -k "$c."
+        unit "$kind $c" "$PY" -m unittest discover -b -q -s "$d" -p "$f" -k "$c."
       fi
     done
   else
-    unit "$kind ${f%.py}" python3 -m unittest discover -b -q -s "$d" -p "$f"
+    unit "$kind ${f%.py}" "$PY" -m unittest discover -b -q -s "$d" -p "$f"
   fi
 done
-unit unit-jmri-scripts python3 -m unittest discover -b -q -s jmri/scripts/tests
-unit unit-cats python3 -m unittest discover -b -q -s cats/scripts/tests
-unit unit-wiring python3 -m unittest discover -b -q -s docs/wiring/scripts/tests
-unit unit-mimic python3 -m unittest discover -b -q -s tools/mqtt-mimic/tests
-unit "unit-mimic signal_twin" python3 -m unittest discover -b -q -s tools/signal_twin/tests
-unit unit-hartlib python3 -m unittest discover -b -q -s tools/hartlib/tests
-unit unit-anyrail python3 -m unittest discover -b -q -s jmri/build/anyrail/tests
-unit unit-portal python3 -m unittest discover -b -q -s www/scripts/tests
+unit unit-jmri-scripts "$PY" -m unittest discover -b -q -s jmri/scripts/tests
+unit unit-cats "$PY" -m unittest discover -b -q -s cats/scripts/tests
+unit unit-wiring "$PY" -m unittest discover -b -q -s docs/wiring/scripts/tests
+unit unit-mimic "$PY" -m unittest discover -b -q -s tools/mqtt-mimic/tests
+unit "unit-mimic signal_twin" "$PY" -m unittest discover -b -q -s tools/signal_twin/tests
+unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
+unit unit-anyrail "$PY" -m unittest discover -b -q -s jmri/build/anyrail/tests
+unit unit-portal "$PY" -m unittest discover -b -q -s www/scripts/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
 # without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.
 if [[ -n "${CI:-}" ]] || "$HOPS_PY" -c "import numpy, scipy, docx, pytesseract" 2>/dev/null; then
@@ -402,7 +410,7 @@ fi
 # PORTAL_CHECK=1 runs it anyway. The website deploy always runs it, with its count comparison.
 portal_why=""
 if [[ -z "${CI:-}" && "${PORTAL_CHECK:-}" != 1 ]]; then
-  portal_why="$(python3 factory/audit/portal_inputs.py)"
+  portal_why="$("$PY" factory/audit/portal_inputs.py)"
   portal_rc=$?
 fi
 # The manifest's steps in no group (public-text, ruff, portal): each a job of its own. public-text runs on HOPS_PY
@@ -423,7 +431,7 @@ done
 # seconds; every job on exactly one shard). Unset, every queued job runs, as on the Mac, make remote and win_run.sh.
 if [[ -n "$SHARD" ]] && (( ${#names[@]} > 0 )); then
   printf '%s\n' "${names[@]}" >"$JOBS/all-names"
-  picked="$(python3 factory/ci/shards.py pick "$SHARD" "$JOBS/all-names" --count "${#names[@]}")" ||
+  picked="$("$PY" factory/ci/shards.py pick "$SHARD" "$JOBS/all-names" --count "${#names[@]}")" ||
     { echo "STOP: factory/ci/shards.py pick $SHARD failed (its error is above); no check ran" >&2; exit 2; }
   keep_names=() keep_cmds=()
   for i in $picked; do

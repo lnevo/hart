@@ -4,6 +4,7 @@ Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENT
 
 - A change to a script of about 500 lines or more adds a test for what it changed; a feature adds tests for what it depends on.
 - In a subagent, edit files with the Edit or Write tool, not a `python3 -` or `-c` script; the subagent guard refuses one. Git in a worktree: [`wiki/AGENTS_GIT.md`](../wiki/AGENTS_GIT.md), "Claude subagents".
+- The repo's Python is `~/.cache/hart/venv-<version>` from `make venv`, at the version in `.python-version`; make recipes use `$(PY)` and scripts `sys.executable`, never a bare `python3`.
 - Heavy checks run off the Mac with `make remote`; test folders with `make test TESTS="<folder or file>"`.
 - CPython tools import `hartlib`; Jython scripts inside JMRI never do. The repo is not installed: find the root with `hartlib.root.REPO_ROOT` and other folders with `hartlib.root.use("factory/audit")`, never `Path(__file__).parents[N]` or `sys.path.insert`.
 - `check_habits.py` ratchets comments; `# why:` marks one that gives a reason the code cannot show.

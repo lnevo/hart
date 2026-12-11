@@ -1743,6 +1743,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/repo_python.py"
+label = "repo_python.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/repo_python.py"
+desc = "The repo's Python (lane RP-L1). make venv: builds or updates ~/.cache/hart/venv-<version> (HART_VENV overrides) with python<version> -m venv, <version> from .python-version, and installs requirements.txt with the ruff and mypy pins; a venv of another version is rebuilt. `check`, the first step of make ready, make land and make check, run under the Makefile's $(PY): that Python is the .python-version version and every requirements.txt pin is installed at its version (importlib.metadata, no network); a failure is one line ending 'run make venv', exit 1."
+links = [
+  { to = "factory/check.sh", label = "checks the Python before make check" },
+]
+
+[[node]]
 id = "factory/agent/capacity.py"
 label = "capacity.py"
 kind = "generator"

@@ -1,0 +1,141 @@
+"""The repo-Python check and make venv: lane RP-L1 of wiki/projects/repo-python.md."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
+import repo_python  # noqa: E402
+
+SCRIPT = Path(repo_python.__file__)
+HERE = f"{sys.version_info[0]}.{sys.version_info[1]}"
+REQUIREMENTS = "# a comment\nPillow==13.0.0  # images\n\nruff==0.17.6\nmypy==2.4.1\n"
+
+
+class Problem(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / ".python-version").write_text("3.13\n", encoding="utf-8")
+        (self.root / "requirements.txt").write_text(REQUIREMENTS, encoding="utf-8")
+        self.have = {"Pillow": "13.0.0", "ruff": "0.17.6", "mypy": "2.4.1"}
+
+    def problem(self, version: tuple[int, ...] = (3, 13, 7)) -> str:
+        return repo_python.problem(self.root, "/venv/bin/python", version, self.have.get)
+
+    def test_a_good_env_passes(self) -> None:
+        self.assertEqual(self.problem(), "")
+
+    def test_a_wrong_version_names_both(self) -> None:
+        self.assertEqual(self.problem((3, 12, 4)), "repo python is /venv/bin/python 3.12.4, want 3.13: run make venv")
+
+    def test_a_missing_package_is_named(self) -> None:
+        del self.have["ruff"]
+        self.assertEqual(self.problem(), "repo python is /venv/bin/python 3.13.7, missing ruff==0.17.6: run make venv")
+
+    def test_a_wrong_pin_is_named_with_what_is_there(self) -> None:
+        self.have["Pillow"] = "12.0.0"
+        self.have["mypy"] = "2.0.0"
+        self.assertEqual(
+            self.problem(),
+            "repo python is /venv/bin/python 3.13.7, missing Pillow==13.0.0 (has 12.0.0) and 1 more: run make venv",
+        )
+
+    def test_a_missing_or_odd_version_file_fails(self) -> None:
+        for text in (None, "python3\n", "3.13; rm\n"):
+            with self.subTest(text):
+                path = self.root / ".python-version"
+                if text is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_text(text, encoding="utf-8")
+                line = self.problem()
+                self.assertTrue(line.startswith("repo python is /venv/bin/python 3.13.7, but "), line)
+                self.assertNotIn("\n", line)
+
+    def test_a_patch_version_in_the_file_is_matched_in_full(self) -> None:
+        (self.root / ".python-version").write_text("3.13.7\n", encoding="utf-8")
+        self.assertEqual(self.problem(), "")
+        self.assertIn("want 3.13.7", self.problem((3, 13, 1)))
+
+
+class Command(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "requirements.txt").write_text("", encoding="utf-8")
+
+    def check(self, version: str) -> subprocess.CompletedProcess[str]:
+        (self.root / ".python-version").write_text(version, encoding="utf-8")
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "check", "--root", str(self.root)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_good_env_exits_0_quietly(self) -> None:
+        done = self.check(HERE)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
+
+    def test_wrong_version_prints_one_line_and_exits_1(self) -> None:
+        done = self.check("3.99")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(
+            done.stderr, f"repo python is {sys.executable} {sys.version.split()[0]}, want 3.99: run make venv\n"
+        )
+
+    def test_missing_package_exits_1(self) -> None:
+        (self.root / "requirements.txt").write_text("hart-no-such-package==1.0\n", encoding="utf-8")
+        done = self.check(HERE)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("missing hart-no-such-package==1.0: run make venv", done.stderr)
+        self.assertEqual(done.stderr.count("\n"), 1)
+
+
+class Venv(unittest.TestCase):
+    def steps(self, venv_version: str | None) -> list[list[str]]:
+        return repo_python.venv_steps(repo_python.ROOT, Path("/v"), "/usr/bin/py", venv_version)
+
+    def test_a_new_venv_is_created_then_installed_then_checked(self) -> None:
+        create, install, check = self.steps(None)
+        self.assertEqual(create, ["/usr/bin/py", "-m", "venv", "/v"])
+        self.assertEqual(install[:3], ["/v/bin/python", "-m", "pip"])
+        self.assertIn(str(repo_python.ROOT / "requirements.txt"), install)
+        self.assertTrue(any(a.startswith("ruff==") for a in install), install)
+        self.assertTrue(any(a.startswith("mypy==") for a in install), install)
+        self.assertEqual(check[:3], ["/v/bin/python", str(SCRIPT.resolve()), "check"])
+
+    def test_a_venv_of_this_version_is_only_updated(self) -> None:
+        self.assertNotIn("venv", [step[2] for step in self.steps(HERE)])
+
+    def test_a_venv_of_another_version_is_cleared(self) -> None:
+        self.assertEqual(self.steps("3.9")[0], ["/usr/bin/py", "-m", "venv", "--clear", "/v"])
+
+    def test_make_venv_refuses_another_python(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name) / ".python-version").write_text("3.99\n", encoding="utf-8")
+        done = subprocess.run(
+            [sys.executable, str(SCRIPT), "venv", "--venv", tmp.name + "/v", "--root", tmp.name, "--dry-run"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("make venv: run under python3.99", done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
