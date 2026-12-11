@@ -95,9 +95,9 @@ def also_problems(also: object, line: object, ids: set[str], edges: set[tuple[st
 
 
 def preset_status(pr: dict, status: dict[str, str]) -> str:
-    if status.get(pr.get("focus"), "live") == "parked":
+    if status.get(str(pr.get("focus")), "live") == "parked":
         return "parked"
-    line = pr.get("line") if isinstance(pr.get("line"), list) else []
+    line: list[str] = pr["line"] if isinstance(pr.get("line"), list) else []
     return "part parked" if any(status.get(b, "live") == "parked" for b in line) else "live"
 
 
