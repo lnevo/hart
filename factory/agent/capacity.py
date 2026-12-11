@@ -413,8 +413,10 @@ class HeavyProbes(NamedTuple):
     sendable: Callable[[], str] = not_sendable
 
 
-def heavy_can(mac: Snapshot, box: Callable[[], Remote]) -> tuple[bool, str]:
+def heavy_can(mac: Snapshot, box: Callable[[], Remote], host: str | None = None) -> tuple[bool, str]:
     go, line = mac.can("heavy")
+    if host == "mac":
+        return go, f"{line}; for a job that only runs on the Mac (HOST=mac)"
     if not mac.busy:
         return go, f"{line}; runs on the Mac"
     remote = box()
@@ -477,11 +479,12 @@ def wait_for(
     snap: Callable[[], Snapshot] = snapshot,
     clock: Clock = Clock(),
     say: Callable[[str], None] = lambda line: print(line, file=sys.stderr, flush=True),
+    host: str | None = None,
 ) -> tuple[bool, str]:
     sleep, now = clock
     start, next_say = now(), 0.0
     while True:
-        go, line = heavy_can(snap(), remote_snapshot) if kind == "heavy" else snap().can(kind)
+        go, line = heavy_can(snap(), remote_snapshot, host) if kind == "heavy" else snap().can(kind)
         waited = now() - start
         if go or waited + WAIT_POLL > timeout:
             return go, line
@@ -507,13 +510,13 @@ def main_heavy(args: list[str]) -> int:
 
 def main_can(opts: argparse.Namespace, out: TextIO) -> int:
     if opts.wait:
-        go, line = wait_for(opts.can, WAIT_TIMEOUT if opts.timeout is None else opts.timeout)
+        go, line = wait_for(opts.can, WAIT_TIMEOUT if opts.timeout is None else opts.timeout, host=opts.host)
     elif opts.can == "heavy":
-        go, line = heavy_can(snapshot(), remote_snapshot)
+        go, line = heavy_can(snapshot(), remote_snapshot, opts.host)
     else:
         go, line = snapshot().can(opts.can)
     print(line, file=out)
-    if opts.can == "heavy":
+    if opts.can == "heavy" and opts.host != "mac":
         print(remote_snapshot().line(), file=out)
     return EXIT_GO if go else EXIT_HOLD
 
@@ -562,7 +565,10 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     parser.add_argument("--can", choices=("light", "edit", "heavy"))
     parser.add_argument("--wait", action="store_true", help="with --can: check every 30 s until it fits")
     parser.add_argument("--timeout", type=duration, help="with --wait: give up after this long (default 30m)")
+    parser.add_argument("--host", choices=("mac",), help="with --can heavy: the job only runs on the Mac; ignore Windows")
     opts = parser.parse_args(args)
+    if opts.host and opts.can != "heavy":
+        parser.error("--host needs --can heavy")
     if (opts.wait or opts.timeout is not None) and not opts.can:
         parser.error("--wait and --timeout need --can")
     if opts.timeout is not None and not opts.wait:

@@ -88,6 +88,8 @@ Gates and close: finish with, in your worktree,
   (a new branch, its PR stacked on the open one); if the first PR lands with SQUASH=1,
   the stacked lane runs make sync-main before its next make ready.
 Review fixes: ship them all in ONE make ready run.
+Full test run while the Mac heavy slot is busy: ship a checkpoint with make ready (it
+  commits and pushes), then run make remote; do not run make test on the Mac.
 Shell: write paths out; set variables at a line's start or after `;` (not `&&`, not `$(...)`),
   never in front of make ready, make sync-main, git or gh.
 Progress (required): append one line per milestone, blocker or failed check to
