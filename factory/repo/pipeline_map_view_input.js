@@ -274,9 +274,18 @@
   const stepsText = (n, what) => (n === "all" ? `everything ${what}` : n === 0 ? "" : `${WORDS[n] || n} step${n === 1 ? "" : "s"} of ${what}`);
   const presetTip = pr => (pr.line ? `Lights the line from ${byId[pr.line[0]].label} to ${byId[pr.line[pr.line.length - 1]].label} through ${byId[pr.focus].label}, among ` : `Draws ${byId[pr.focus].label} with `) +
     ([stepsText(pr.up, "what feeds it"), stepsText(pr.down, "what it feeds")].filter(Boolean).join(" and ") || "nothing else");
-  const presetBtns = DATA.presets.map((pr, i) =>
-    `<button data-preset="${i}" title="${esc(presetTip(pr))}">${esc(pr.label)}</button>`).join("");
+  /* the menu runs in the file's order, a heading each time the group changes; a parked or part parked chain says so, and
+     the last button shows every parked box (showParked, in pipeline_map_view_lanes.js) */
+  let lastGroup = "";
+  const presetBtns = DATA.presets.map((pr, i) => {
+    const head = pr.group && pr.group !== lastGroup ? `<div class="grp">${esc(pr.group)}</div>` : "";
+    lastGroup = pr.group || lastGroup;
+    const flag = pr.status && pr.status !== "live" ? ` (${pr.status})` : "";
+    const page = pr.page && !pr.pending && DATA.codeLinks[""] ? `<a class="pg" href="${esc(DATA.codeLinks[""] + pr.page)}" target="_blank" rel="noopener" title="Open this pipeline's page on GitHub">page ↗</a>` : "";
+    return `${head}<div class="prow"><button data-preset="${i}" title="${esc(presetTip(pr) + flag)}">${esc(pr.label)}${esc(flag)}</button>${page}</div>`;
+  }).join("") + `<div class="grp">Parked</div><button id="showparked" title="Draws only the boxes that are parked, in every lane">Parked boxes</button>`;
   document.getElementById("presets").innerHTML = presetBtns;
+  document.getElementById("showparked").onclick = showParked;
   document.getElementById("startmenu").hidden = !DATA.presets.length;
   function usePreset(e) {
     const b = e.target.closest("button[data-preset]");
