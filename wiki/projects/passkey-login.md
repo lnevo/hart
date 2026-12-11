@@ -1,6 +1,7 @@
 # Passkey login for the site's admin pages
 
 Status: active
+Lead: Static site framework or CMS, since 2026-12-11 12:03
 Goal: Replace basic auth and the device login on the site's admin pages with the self-hosted passkey login of [ADR-045](../decisions/ADR-045-passkey-login.md).
 
 ## Done (2026-12-11)
