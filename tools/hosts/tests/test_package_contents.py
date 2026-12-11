@@ -169,7 +169,9 @@ class ParkedFeatures(unittest.TestCase):
         win = WIN[WIN.index("$trainInfoSrc = ") :]
         self.assertLess(win.index("if (Test-Path $trainInfoSrc)"), win.index("/PURGE"))
         mac = MAC[MAC.index("install_jython_scripts() {") :]
-        self.assertLess(mac.index("if parked_dir jmri/layouts/hart/parked/dispatcher; then"), mac.index("rsync -a --delete"))
+        self.assertLess(
+            mac.index("if parked_dir jmri/layouts/hart/parked/dispatcher; then"), mac.index("rsync -a --delete")
+        )
 
 
 if __name__ == "__main__":
