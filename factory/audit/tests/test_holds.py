@@ -280,10 +280,53 @@ class ClaimTest(HoldsCase):
             with self.subTest(path), self.assertRaisesRegex(holds.HoldError, "not a file git tracks"):
                 holds.repo_key(path, top)
 
+    def test_a_file_in_a_submodule_is_refused(self) -> None:
+        top = self.repo()
+        sub = self.tmp / "sub"
+        sub.mkdir()
+        (sub / "README.md").write_text("", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(sub)], check=True)
+        subprocess.run(["git", "-C", str(sub), "add", "README.md"], check=True)
+        who = ["-c", "user.email=t@t", "-c", "user.name=t"]
+        subprocess.run(["git", "-C", str(sub), *who, "commit", "-qm", "s"], check=True)
+        add = ["git", "-C", str(top), "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(sub), "ext/sub"]
+        subprocess.run(add, check=True, capture_output=True)
+        with self.assertRaisesRegex(holds.HoldError, "is a submodule; claims are for files of the repo itself"):
+            holds.repo_key("ext/sub/README.md", str(top))
+
+    def test_an_unclaim_works_after_the_file_was_moved(self) -> None:
+        top = self.repo()
+        pid = self.live_pid()
+        holds.claim("README.md", pid, str(top))
+        subprocess.run(["git", "-C", str(top), "mv", "README.md", "READ.md"], check=True)
+        with mock.patch.object(os, "getcwd", return_value=str(top)), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(holds.main(["unclaim", "README.md", "--pid", str(pid)]), 0)
+            self.assertEqual(holds.main(["unclaim", "README.md", "--pid", str(pid)]), 0)
+        self.assertEqual(out.getvalue(), "README.md: claim removed\nREADME.md: no claim\n")
+        with redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(holds.main(["unclaim", "/", "--pid", str(pid)]), 2)
+        self.assertIn("not inside a git checkout", err.getvalue())
+
+    def test_renewing_an_own_ended_claim_takes_nothing_over(self) -> None:
+        pid = self.live_pid()
+        self.record("README.md", pid, since="2026-01-01T00:00:00+00:00", until="2026-01-01T01:00:00+00:00")
+        code, text = holds.claim("README.md", pid)
+        self.assertEqual(code, 0)
+        self.assertNotIn("took over", text)
+
+    def test_hours_out_of_range_is_a_bad_call(self) -> None:
+        top = self.repo()
+        pid = str(self.live_pid())
+        with mock.patch.object(os, "getcwd", return_value=str(top)), redirect_stderr(io.StringIO()) as err:
+            for hours in ("inf", "1e12", "nan", "-1", "169"):
+                with self.subTest(hours):
+                    self.assertEqual(holds.main(["claim", "README.md", "--pid", pid, "--hours", hours]), 2)
+        self.assertIn("--hours must be more than 0 and at most 168", err.getvalue())
+
     def test_a_git_that_cannot_run_is_a_named_error(self) -> None:
         top = str(self.repo())
         with mock.patch.object(holds.subprocess, "run", side_effect=OSError("no git")):
-            with self.assertRaisesRegex(holds.HoldError, "git ls-files in .* failed \\(no git\\)"):
+            with self.assertRaisesRegex(holds.HoldError, "git rev-parse in .* failed \\(no git\\)"):
                 holds.repo_key("README.md", top)
 
     def test_a_claim_needs_the_session_pid(self) -> None:

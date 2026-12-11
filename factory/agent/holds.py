@@ -25,6 +25,7 @@ hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
 
 CLAIM_HOURS = 8.0  # why: a claim ends after a working day at most, so it cannot go stale (F8); a new claim renews it
+MAX_HOURS = 168.0  # why: a week; a longer claim is a stale one, and a huge value overflows the date sum
 HOLDS_ENV = "HART_HOLDS_DIR"  # why: the tests point the records at a temporary folder
 SESSIONS_ENV = "HART_SESSIONS_DIR"  # why: the same variable lanes.py reads for ~/.claude/sessions
 WAIT_ENV = "HART_DEPLOY_WAIT"
@@ -188,7 +189,7 @@ def take(
         write(path, me)
     if isinstance(cur, str):
         return True, [f"replaced an unreadable record at {path} ({cur})"]
-    if isinstance(cur, Hold):
+    if isinstance(cur, Hold) and cur.pid != me.pid:  # why: renewing one's own ended claim takes nothing over
         return True, [f"took over from {cur.describe()}: it has ended"]
     return True, []
 
@@ -224,27 +225,45 @@ def deploy_take(pid: int, what: str, where: str, wait: float, sleep: Callable[[f
         sleep(min(POLL, max(end - time.monotonic(), 0.1)))
 
 
-def tracked(top: Path, rel: str) -> bool:
+def git(top: Path, *args: str) -> subprocess.CompletedProcess[str]:
     try:
-        done = subprocess.run(
-            ["git", "-C", str(top), "ls-files", "--error-unmatch", "--", rel],
-            capture_output=True,
-            text=True,
-            timeout=PS_TIMEOUT,
-            check=False,
+        return subprocess.run(
+            ["git", "-C", str(top), *args], capture_output=True, text=True, timeout=PS_TIMEOUT, check=False
         )
     except (OSError, subprocess.SubprocessError) as err:
-        raise HoldError(f"git ls-files in {top} failed ({err}), so {rel} cannot be checked as tracked") from err
-    return done.returncode == 0
+        raise HoldError(f"git {args[0]} in {top} failed ({err}), so the path cannot be checked") from err
+
+
+def tracked(top: Path, rel: str) -> bool:
+    if git(top, "rev-parse", "--show-superproject-working-tree").stdout.strip():
+        # why: the edit guard keys a file by its nearest checkout, so a submodule's file could share a repo file's claim
+        raise HoldError(f"{top} is a submodule; claims are for files of the repo itself")
+    return git(top, "ls-files", "--error-unmatch", "--", rel).returncode == 0
+
+
+def checkout_paths(file: str, cwd: str) -> list[tuple[str, Path]]:
+    raw = Path(os.path.normpath(Path(cwd) / file))
+    found = []
+    for p in (raw, raw.resolve()):  # why: through the symlinks a worktree mirrors from the main checkout
+        top = next((d for d in p.parents if (d / ".git").exists()), None)
+        if top is not None:
+            found.append((p.relative_to(top).as_posix(), top))
+    return found
 
 
 def repo_key(file: str, cwd: str) -> tuple[str, Path]:
-    raw = Path(os.path.normpath(Path(cwd) / file))
-    for p in (raw, raw.resolve()):
-        top = next((d for d in p.parents if (d / ".git").exists()), None)
-        if top is not None and p.is_file() and tracked(top, rel := p.relative_to(top).as_posix()):
+    for rel, top in checkout_paths(file, cwd):
+        if (top / rel).is_file() and tracked(top, rel):
             return rel, top
     raise HoldError(f"{file} is not a file git tracks; a claim names one tracked file")
+
+
+def claimed_key(file: str, cwd: str) -> str:
+    # why: an unclaim must work after the file was deleted or moved, so it needs a claim record, not a tracked file
+    found = checkout_paths(file, cwd)
+    if not found:
+        raise HoldError(f"{file} is not inside a git checkout")
+    return next((rel for rel, _ in found if claim_path(rel).exists()), found[0][0])
 
 
 def claim_path(key: str) -> Path:
@@ -325,13 +344,13 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "claims":
             print("\n".join(["File claims:", *lines]) if (lines := claim_lines()) else "File claims: none")
             return 0
-        key, top = repo_key(a.file, os.getcwd())
         if a.cmd == "unclaim":
-            code, text = unclaim(key, own_pid(a.pid))
-        elif a.hours > 0:
+            code, text = unclaim(claimed_key(a.file, os.getcwd()), own_pid(a.pid))
+        elif 0 < a.hours <= MAX_HOURS:
+            key, top = repo_key(a.file, os.getcwd())
             code, text = claim(key, own_pid(a.pid), str(top), a.hours)
         else:
-            raise HoldError(f"--hours must be more than 0, not {a.hours:g}")
+            raise HoldError(f"--hours must be more than 0 and at most {MAX_HOURS:g}, not {a.hours:g}")
         print(text, file=sys.stderr if code else sys.stdout)
         return code
     except (HoldError, OSError) as err:
