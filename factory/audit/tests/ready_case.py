@@ -141,6 +141,7 @@ class ReadyCase(unittest.TestCase):
             checks=(R.Step("ok", ("true",)),),
             data_tests=(),
             report_cards=None,
+            light=(),
             log_dir=self.tmp / "logs",
             say=lambda text: None,
         )

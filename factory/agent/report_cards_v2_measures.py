@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import resource
 import statistics
 import subprocess
 import sys
@@ -347,14 +348,28 @@ def outcome_shares(got: Mapping[str, Any]) -> dict[str, float]:
     return out
 
 
+def cpu_seconds(cmd: list[str], cwd: Path, timeout: int = 60) -> tuple[float, float]:
+    # why: user+sys of the command and the children it waited for, so time behind other jobs is not counted
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    t = time.monotonic()
+    run(cmd, cwd, timeout=timeout)
+    wall = time.monotonic() - t
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime), wall
+
+
+def orient_runs(root: Path) -> list[tuple[float, float]]:
+    cmd = [sys.executable, in_tree(root, "factory/repo/orient.py"), "--short"]
+    return [cpu_seconds(cmd, root) for _ in range(3)]
+
+
 def machine(root: Path) -> dict[str, float]:
-    times = []
-    for _ in range(3):
-        t = time.monotonic()
-        run([sys.executable, in_tree(root, "factory/repo/orient.py"), "--short"], root, timeout=60)
-        times.append(time.monotonic() - t)
+    runs = orient_runs(root)
     return {
-        "orient_seconds": statistics.median(times),
+        "orient_cpu_seconds": statistics.median(c for c, _ in runs),
+        # why: wall time follows the load of other jobs (the 12-11 daily ran while agents were busy), so it is not scored
+        "orient_wall_seconds": statistics.median(w for _, w in runs),
+        "orient_load_1min": os.getloadavg()[0],
         # why: recorded unscored (decision 2 of wiki/projects/housekeeping-rest.md); many live lanes are no leftover
         "worktrees_live": capacity.worktrees_live(lambda *a: (0, run(["git", *a], root))) or 0,
         **housekeeping(root, datetime.now(UTC)),

@@ -60,7 +60,7 @@ function app() {
   const isShown = id => id === view.focus || laneOn(nodeOf(id).domain);
   /* The graph after the status and kind filters: parked and retired boxes are left out unless ticked, and with Hide
      the rest boxes the filters do not match are bridged over, so the links run on through them, except where chains
-     stop (endsChain: the hosts lane, host, hand-work and cache boxes), which are left out with their links
+     stop (endsChain: the control lane, host, hand-work and cache boxes), which are left out with their links
      (hideBoxes). The picked file always stays. */
   let g1Key = null, g1 = null, ins1 = {}, outs1 = {};
   function filtered() {
