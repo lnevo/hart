@@ -55,8 +55,7 @@ def is_planned(ln: Mapping[str, Any]) -> bool:
 
 
 def planned_start(ln: Mapping[str, Any], lanes: Iterable[Mapping[str, Any]], cell: str, now: datetime) -> str:
-    # why: the latest ETA among the lanes its 'Starts after' cell names, else now; annotate sets this only on a planned
-    # lane and in its own field, so a real start is never replaced
+    # why: the latest ETA among the lanes its 'Starts after' cell names, else now; in its own field, never over `started`
     ends = []
     for other in lanes:
         oid = str(other.get("id", ""))
