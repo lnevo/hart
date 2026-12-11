@@ -55,9 +55,7 @@ CHECKS = (
 # why: R59; CI's report-cards job runs the same script with --ci
 REPORT_CARDS = Step("report cards gate", (PY, "factory/agent/report_cards_gate.py"), show_output=True)
 DATA_TESTS = Step("data tests", (PY, "factory/ci/data_tests.py", "--git"))  # unit tests, after the checks
-UX_CHANGED = Step(
-    "ux changed pages", (PY, "factory/agent/ux_changed.py"), only_if_changed="www/", show_output=True
-)
+UX_CHANGED = Step("ux changed pages", (PY, "factory/agent/ux_changed.py"), only_if_changed="www/", show_output=True)
 
 
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
