@@ -200,7 +200,7 @@ class Ship(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 1, "", "refused")
             if cmd[:3] == ["gh", "pr", "view"]:
                 return subprocess.CompletedProcess(cmd, 0, state + "\n", "")
-            if cmd[:2] == ["python3", "factory/agent/worktrees.py"]:
+            if cmd[:2] == [sys.executable, "factory/agent/worktrees.py"]:
                 (self.main / ".claude/worktrees" / cmd[3]).mkdir(parents=True)
             if "--result" in cmd:
                 rec = {"provenance": {"commit": "abc"}, "cards": {}, "points": points, "drops": []}
