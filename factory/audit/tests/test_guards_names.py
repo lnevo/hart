@@ -151,8 +151,10 @@ class PrivateNameAndTables(unittest.TestCase):
         self.assertEqual((got, len(got) >= 7), (want, True))
         self.assertEqual(after.quick_checks(str(ROOT))[-1], (after.UNIT_JMRI, after.UNIT_JMRI_ARGV))
         # unit-jmri is a unit-test job, not a manifest step (ADR-037 point 4): check.sh runs it as the hook does.
+        # why: check.sh runs it on the repo's Python ("$PY") where the hook names python3
+        self.assertEqual(after.UNIT_JMRI_ARGV[0], "python3")
         self.assertIn(
-            f"unit {after.UNIT_JMRI} " + " ".join(after.UNIT_JMRI_ARGV),
+            f'unit {after.UNIT_JMRI} "$PY" ' + " ".join(after.UNIT_JMRI_ARGV[1:]),
             (ROOT / "factory/check.sh").read_text(encoding="utf-8"),
         )
 
@@ -202,7 +204,7 @@ class PrivateNameAndTables(unittest.TestCase):
             )
         check_sh = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
         for folder in after.TEST_DIRS:  # each searched folder is a unit job of check.sh, so nothing only runs here
-            self.assertIn(f"python3 -m unittest discover -b -q -s {folder}\n", check_sh, folder)
+            self.assertIn(f'"$PY" -m unittest discover -b -q -s {folder}\n', check_sh, folder)
 
     def test_real_name_check_loads_and_passes_clean_text(self) -> None:
         guard = load(MAIN_GUARD, "hart_main_guard_real_name_test")
