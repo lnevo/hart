@@ -14,6 +14,11 @@ The project's lead session writes `Lead: <session name>, since YYYY-MM-DD HH:MM`
 - Layout-host deploys, live hosts, signal logic and LE geometry decisions stay with the owner and the main session; a website deploy takes the deploy lock itself (`make deploy-site`), and a held lock stops it and names the holder.
 - Check the Mac's load (`uptime`) first; keep about 2 heavy local jobs per session.
 
+## Lead and desk
+
+- A lead owns its project end to end: plan, lanes, reviews, landing and its own owner questions. The Dispatch desk owns only what projects share: slots, the order between projects, the order of PRs on the same files, and the owner's front door. Claims and the deploy lock are tools; the desk orders who waits, and never holds or grants one by hand.
+- With no live desk (`make orient` prints `Desk: none`), leads go first-come on `make capacity`, shared files go by `make claim` and deploys by the deploy lock.
+
 ## Shared files
 
 A lane edits its own steps in `factory/pipeline/checks.toml` (each step's label, tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks; `make map` and the three map checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` is claimed first with `make claim FILE=<path>` and given back with `make unclaim FILE=<path>` once it lands; the PR that carries it also carries the move and its declaration, so they land together.
