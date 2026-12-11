@@ -184,7 +184,7 @@ def lanes(
 
 def lane_table(data: Mapping[str, Any], lane_list: Sequence[Mapping[str, Any]], counts: str) -> str:
     # why: the no-script table names the four most linked outputs per lane, skipping cache folders
-    links: Counter[str] = Counter(end for e in data["edges"] for end in (e["from"], e["to"]))
+    links: Counter[str] = Counter(end for e in data["edges"] for end in (e["from"], e["to"]) if not e.get("quiet"))
     rows = []
     for d, lane in zip(data["domains"], lane_list, strict=True):
         outs = sorted(
@@ -229,11 +229,12 @@ def page_extras(
 ) -> dict[str, Any]:
     """Everything above for one graph: {"eff", "w", "lanes", "bundles", "timed"}. shared: the paths SHARED_OUTPUTS
     lists."""
+    shown = [e for e in data["edges"] if not e.get("quiet")]  # why: the links the page draws by default
     eff = node_eff(data["nodes"], steps, timings)
     return {
         "eff": eff,
-        "w": writers(data["nodes"], data["edges"], steps, shared),
+        "w": writers(data["nodes"], shown, steps, shared),
         "lanes": lanes(data["domains"], data["nodes"], eff),
-        "bundles": bundles(data["nodes"], data["edges"]),
+        "bundles": bundles(data["nodes"], shown),
         "timed": bool(timings),
     }

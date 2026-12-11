@@ -87,7 +87,9 @@ class Node(TypedDict, total=False):
 
 # One link, keyed by its two ends. "from" is a Python keyword, so the class syntax cannot name it.
 Edge = TypedDict(
-    "Edge", {"from": Required[str], "to": Required[str], "label": str, "side": Side, "gen": str}, total=False
+    "Edge",
+    {"from": Required[str], "to": Required[str], "label": str, "side": Side, "gen": str, "quiet": bool},
+    total=False,
 )
 
 
