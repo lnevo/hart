@@ -24,7 +24,7 @@ PSPEC = importlib.util.spec_from_file_location("pipeline_map_presets", ROOT / "f
 assert PSPEC is not None and PSPEC.loader is not None
 PRESETS = importlib.util.module_from_spec(PSPEC)
 PSPEC.loader.exec_module(PRESETS)
-OPEN = ("wiki/pipelines/pending-one.md", "wiki/pipelines/pending-two.md")  # stand-ins: the real lists are empty
+OPEN = ("wiki/pipelines/pending-one.md", "wiki/pipelines/pending-two.md")  # why: stand-ins, the real lists are empty
 BARE = ("wiki/pipelines/bare-one.md",)
 
 
