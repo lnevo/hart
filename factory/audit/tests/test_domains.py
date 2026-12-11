@@ -43,7 +43,6 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(m.no_domain, ("archive/**",))
         self.assertEqual([d.id for d in m.domains if d.free_reads], ["agents"])
 
-
     def test_ownership_follows_the_p_1_choices(self) -> None:
         m = D.load()
         owner = {
@@ -190,9 +189,7 @@ class LoadTest(unittest.TestCase):
         m = D.Manifest((a, b), ("archive/**",))
         self.assertEqual(m.owner("a/data/x.csv"), "b")
         self.assertEqual(m.owner("a/one.py"), "a")
-        self.assertEqual(
-            D.problems(TRACKED, m), ["a: exclude a/none/** takes out no path of a's paths; drop it"]
-        )
+        self.assertEqual(D.problems(TRACKED, m), ["a: exclude a/none/** takes out no path of a's paths; drop it"])
         text = 'no_domain = []\n\n[[domain]]\nid = "a"\nlabel = "A"\npaths = ["a/**"]\npublishes = []\n'
         self.assertEqual(D.parse(text + 'exclude = ["a/x/**"]\n', "d.toml").domains[0].exclude, ("a/x/**",))
         self.assertEqual(D.parse(text, "d.toml").domains[0].exclude, ())
