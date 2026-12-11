@@ -18,18 +18,19 @@
         {"date": "2026-12-08", "value": 9.305, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}},
         {"date": "2026-12-09", "value": 9.399, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
         {"date": "2026-12-10", "value": 9.487, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}},
-        {"date": "2026-12-10", "value": 9.509, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}}
+        {"date": "2026-12-10", "value": 9.509, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}},
+        {"date": "2026-12-11", "value": 9.665, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}}
       ],
       "table": {
-        "columns": ["Area", "8 Dec", "9 Dec", "10 Dec", "Measured at 21af5f287"],
+        "columns": ["Area", "9 Dec", "10 Dec", "11 Dec", "Measured at c8a9a0a4d"],
         "rows": [
           ["Knowledge and decisions", 10.0, 10.0, 10.0, "broken_md_links 0 (10.0), stale_project_pages 0 (10.0)"],
-          ["AI instructions", 9.34, 9.34, 9.41, "root_agents_words 487 (9.6), rulings_judgment_share 35.1% (9.2)"],
-          ["Workflow", 9.56, 9.79, 9.26, "ci_fail_share 7.3% (8.7), ci_median_green_minutes 4.7 (9.1), reverts_per_100_merges 0 (10.0)"],
-          ["Verification", 8.64, 8.66, 9.4, "tested_share 84.4% (9.0), test_functions_per_kloc 56.9 (9.8)"],
-          ["Organization", 9.62, 9.62, 9.66, "files_over_1000_lines 0 (10.0), c_and_d_share 3.0% (9.3)"],
-          ["Subagents", 8.67, 8.68, 9.13, "general_purpose_share 2.7% (10.0), stops_per_100_launches 2.5 (8.3)"],
-          ["Privacy and security", "", 9.7, 9.7, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"]
+          ["AI instructions", 9.34, 9.41, 9.41, "root_agents_words 487 (9.6), rulings_judgment_share 35.1% (9.2)"],
+          ["Workflow", 9.79, 9.26, 9.58, "ci_fail_share 2.2% (9.6), ci_median_green_minutes 4.6 (9.2), reverts_per_100_merges 0 (10.0)"],
+          ["Verification", 8.66, 9.4, 9.43, "tested_share 85.0% (9.0), test_functions_per_kloc 57.1 (9.9)"],
+          ["Organization", 9.62, 9.66, 9.66, "files_over_1000_lines 0 (10.0), c_and_d_share 3.1% (9.3)"],
+          ["Subagents", 8.68, 9.13, 9.89, "general_purpose_share 3.0% (10.0), stops_per_100_launches 0.23 (9.8)"],
+          ["Privacy and security", 9.7, 9.7, 9.7, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"]
         ]
       },
       "notes": [
@@ -60,23 +61,24 @@
         {"date": "2026-12-08", "value": 9.5, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)"},
         {"date": "2026-12-09", "value": 9.495, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
         {"date": "2026-12-10", "value": 9.533, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}},
-        {"date": "2026-12-10", "value": 9.537, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}}
+        {"date": "2026-12-10", "value": 9.537, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}},
+        {"date": "2026-12-11", "value": 9.54, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "10 Dec", "Measured at 21af5f287"],
+        "columns": ["Area", "9 Dec", "10 Dec", "11 Dec", "Measured at c8a9a0a4d"],
         "rows": [
-          ["Line-weighted grade", 9.5, 9.54, "code_grade_point 3.8 (9.5)"],
-          ["Size: files over their limit", "", 9.46, "code_cost_size 0.067 (9.5)"],
-          ["Habits", "", 9.36, "code_cost_habits 0.0797 (9.4)"],
-          ["Untested modules", "", 9.93, "code_cost_untested 0.0088 (9.9)"],
-          ["Long functions", "", 9.72, "code_cost_longest_def 0.0355 (9.7)"],
-          ["Missing type hints", "", 9.65, "code_cost_untyped 0.0442 (9.6)"],
-          ["Complexity", "", 9.35, "code_cost_complex 0.0818 (9.3)"],
-          ["Too many arguments", "", 9.02, "code_cost_args 0.123 (9.0)"],
-          ["Swallowed exceptions", "", 9.82, "code_cost_swallowed 0.022 (9.8)"],
-          ["C and D files", "", 24, "code_c_and_d_files 24"],
-          ["A-range files", "", 692, "code_a_range_files 692"],
-          ["Files graded", 735, 788, "code_files 788"]
+          ["Line-weighted grade", 9.5, 9.54, 9.54, "code_grade_point 3.8 (9.5)"],
+          ["Size: files over their limit", "", 9.46, 9.46, "code_cost_size 0.067 (9.5)"],
+          ["Habits", "", 9.36, 9.37, "code_cost_habits 0.0793 (9.4)"],
+          ["Untested modules", "", 9.93, 9.94, "code_cost_untested 0.0077 (9.9)"],
+          ["Long functions", "", 9.72, 9.72, "code_cost_longest_def 0.0355 (9.7)"],
+          ["Missing type hints", "", 9.65, 9.65, "code_cost_untyped 0.0442 (9.6)"],
+          ["Complexity", "", 9.35, 9.35, "code_cost_complex 0.0815 (9.3)"],
+          ["Too many arguments", "", 9.02, 9.02, "code_cost_args 0.123 (9.0)"],
+          ["Swallowed exceptions", "", 9.82, 9.82, "code_cost_swallowed 0.022 (9.8)"],
+          ["C and D files", "", 24, 24, "code_c_and_d_files 24"],
+          ["A-range files", "", 692, 682, "code_a_range_files 682"],
+          ["Files graded", 735, 788, 778, "code_files 778"]
         ]
       },
       "notes": [
