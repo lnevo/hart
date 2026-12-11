@@ -15,7 +15,9 @@ ROOT = hartlib.root.REPO_ROOT
 class PasskeySignOutTest(unittest.TestCase):
     def test_the_remote_admin_page_signs_out_and_returns_to_itself(self):
         html = (ROOT / "www/remote/admin/index.html").read_text()
-        self.assertIn('<a href="https://www.hartrailroad.com/oauth2/sign_out?rd=%2Fremote%2Fadmin%2F">Sign out</a>', html)
+        self.assertIn(
+            '<a href="https://www.hartrailroad.com/oauth2/sign_out?rd=%2Fremote%2Fadmin%2F">Sign out</a>', html
+        )
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_a_portal_data_fetch_sent_to_the_sign_in_says_signed_out(self):
