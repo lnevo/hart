@@ -16,6 +16,7 @@ function app() {
   DATA.kinds.folder ||= ["Folder", "#f8fafc", "#334155"];
   DATA.kinds.lane ||= ["Closed lane", "#f1f5f9", "#475569"];
   DATA.presets ||= [];
+  DATA.folds ||= [];
   // why: a quiet link (an import the page draws only beside a focused box) is in edgesAll; DATA.edges keeps the links drawn by default
   DATA.edgesAll = DATA.edges; DATA.edges = DATA.edges.filter(e => !e.quiet);
   const insAll = {}, outsAll = {};
@@ -120,6 +121,10 @@ function app() {
       ({ nodes, edges } = groups);
       nodes.forEach(n => { if (n.kind === "folder") gNodes[n.id] = n; });
       nodes.forEach(n => { if (n.kind === "folder" && !n.path && n.folder.startsWith("outside the repo: ")) n.label = "outside the repo: " + domainLabel[n.folder.slice(18)]; });
+    } else if (!view.focus && DATA.folds.length) {  // the whole map as it opens: Factory and library modules folded
+      groups = foldBoxes(nodes, edges, DATA.folds, view.open);
+      ({ nodes, edges } = groups);
+      nodes.forEach(n => { if (n.kind === "folder") gNodes[n.id] = n; });
     }
     if (view.compact) nodes = nodes.map(n => (gNodes[n.id] ? n : { ...n, desc: "", path: "" }));
     baseIds = new Set(nodes.map(n => n.id));  // what the filters draw before "highlighted only" trims it
