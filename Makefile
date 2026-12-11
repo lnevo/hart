@@ -104,6 +104,9 @@ whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the p
 	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
 	@python3 factory/repo/whois.py $(call whois_quote,$(value FILE)) $(if $(OFFLINE),--offline)
 
+trim-score:  ## The repo-trim definition of done (wiki/projects/repo-trim.md): each criterion's value today and its target, from the repo and ~/.cache/hart/trim/t0/
+	@python3 factory/repo/trim_score.py
+
 check:  ## Run every repo check
 	./factory/check.sh
 

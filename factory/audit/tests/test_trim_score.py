@@ -1,0 +1,196 @@
+"""factory/repo/trim_score.py, the repo-trim scoreboard: wiki/projects/repo-trim.md (T0)."""
+
+from __future__ import annotations
+
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/repo")
+import trim_score as ts  # noqa: E402
+
+DOMAINS = textwrap.dedent(
+    """\
+    no_domain = ["archive/**"]
+
+    [[domain]]
+    id = "layout"
+    label = "Layout"
+    paths = ["jmri/**", "tools/hartlib/src/hartlib/layout/**"]
+    publishes = ["tools/hartlib/src/hartlib/layout/a.py"]
+
+    [[domain]]
+    id = "agents"
+    label = "Factory"
+    paths = ["factory/**", "wiki/**", "AGENTS.md", "Makefile", ".claude/**"]
+    publishes = []
+
+    [[domain]]
+    id = "hosts"
+    label = "Control"
+    paths = ["tools/hosts/**", "tools/other/**"]
+    publishes = []
+
+    [[domain]]
+    id = "wiring"
+    label = "Wiring"
+    paths = ["docs/wiring/**", "docs/data/**"]
+    publishes = []
+    """
+)
+RULINGS = textwrap.dedent(
+    """\
+    [[ruling]]
+    id = "R2"
+    scope = "all"
+    enforcer = ["test:factory/audit/tests/test_x.py::A"]
+
+    [[ruling]]
+    id = "R9"
+    scope = "all"
+    state = "dormant"
+
+    [[ruling]]
+    id = "R31"
+    scope = ["jmri/**", "factory/**"]
+
+    [[ruling]]
+    id = "R48"
+    scope = "jmri/**"
+    state = "dormant"
+    enforcer = ["test:factory/audit/tests/test_gone.py::B"]
+    """
+)
+FILES = {
+    "factory/pipeline/map/domains.toml": DOMAINS,
+    "wiki/rulings.toml": RULINGS,
+    "AGENTS.md": "one two three\n",
+    "Makefile": "orient:\n\t@true\n",
+    "factory/audit/boundaries_baseline.csv": "from,to,kind\ntools/hosts/x.py,jmri/a.py,path\nfactory/tests/t.py,jmri,path\n",
+    "factory/audit/tests/test_x.py": "x = 1\nx = 2\nx = 3\n",
+    "factory/agent/lanes.py": "x = 1\n" * 601,
+    "factory/agent/work.py": "def git(x):\n    pass\n" + "y = 1\n" * 700,
+    ".claude/hooks/h.py": "def main_checkout():\n    pass\n",
+    "jmri/a.py": "z = 1\n",
+    "jmri/layouts/hart/scripts/live.py": "import jmri\n",
+    "jmri/layouts/hart/scripts/tool.py": "import json\n",
+    "jmri/layouts/hart/scripts/run_live.sh": "true\n",
+    "tools/hartlib/src/hartlib/layout/a.py": "a = 1\n",
+    "tools/hartlib/src/hartlib/layout/b.py": "b = 1\n",
+    "tools/hosts/x.py": "h = 1\n",
+    "tools/other/AGENTS.md": "four five\n",
+    "docs/wiring/AGENTS.md": "six\n",
+    "docs/data/entities.csv": "a\n",
+    "archive/old.py": "o = 1\n" * 900,
+}
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "repo"
+        self.cache = Path(tmp.name) / "cache"
+        self.cache.mkdir()
+        for rel, text in FILES.items():
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text(text, encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        self.f = ts.load(self.root, self.cache)
+
+    def values(self, c: ts.Criterion) -> dict[str, str]:
+        return {i.name: i.value for i in c.items}
+
+
+class Counts(Fixture):
+    def test_lines_count_by_domain_and_leave_out_archive(self) -> None:
+        self.assertEqual(ts.count_lines("a\nb"), 2)
+        sums = ts.sums(self.f)
+        self.assertEqual(sums["agents"], [601 + 702 + 2, 3])
+        self.assertNotIn("no_domain", sums)
+
+    def test_rules_count_active_global_rows_and_globs_that_cross_domains(self) -> None:
+        got = self.values(ts.c1(self.f))
+        self.assertEqual(got["active rows scoped all"], "1")
+        self.assertEqual(got["scope globs that cross domains"], "0")
+        self.assertEqual(got["make rules"], "no")
+        self.assertEqual(got["rows a one-domain task prints (most)"], "2 (layout)")
+        self.assertEqual(self.values(ts.c2(self.f))["state"], "R31 active, R48 dormant, R49 missing")
+
+    def test_a_glob_over_two_domains_is_a_crossing(self) -> None:
+        self.assertEqual(ts.glob_domains(self.f, "tools/**"), {"layout", "hosts"})
+
+    def test_agent_docs_words_and_new_files(self) -> None:
+        got = self.values(ts.c3(self.f))
+        self.assertEqual(got["new files present"], "1 of 3")
+        self.assertEqual(got["root plus largest domain file, words"], "5 (tools/other/AGENTS.md)")
+        self.assertEqual(got["domains with an AGENTS.md"], "2 of 4")
+
+    def test_crossings_from_tests_and_from_control_to_layout(self) -> None:
+        got = self.values(ts.c5(self.f))
+        self.assertEqual(got["baseline rows"], "2")
+        self.assertEqual(got["rows starting in a test"], "1")
+        self.assertEqual(got["rows from Control to Layout"], "1")
+        self.assertEqual(got["rows with a reason"], "0 of 2")
+
+    def test_size_helpers_seams_scripts_and_docs(self) -> None:
+        self.assertEqual(self.values(ts.c9(self.f))["non-test files of 700+ lines"], "1")
+        helpers = self.values(ts.c13(self.f))
+        self.assertEqual(helpers["git() wrappers (factory/, .claude/hooks)"], "1, 0")
+        self.assertEqual(helpers["main_checkout() copies (factory/, .claude/hooks)"], "0, 1")
+        self.assertEqual(self.values(ts.c15(self.f))["seam-table files over 600 lines"], "1: lanes.py 601")
+        self.assertEqual(ts.not_jython(self.f), ["jmri/layouts/hart/scripts/tool.py"])
+        self.assertEqual(ts.layout_modules(self.f), ["tools/hartlib/src/hartlib/layout/a.py"])
+        docs = self.values(ts.c17(self.f))
+        self.assertEqual(docs["tracked files in docs/data"], "1")
+        self.assertEqual(docs["Wiring paths outside docs/wiring, docs/ap, docs/benchwork"], "1")
+        self.assertEqual(self.values(ts.c8(self.f))["files under tools/ outside Core and Control"], "2")
+
+
+class Cache(Fixture):
+    def test_an_empty_cache_is_not_measured(self) -> None:
+        self.assertEqual(self.values(ts.c6(self.f))["proven-redundant tests left (T0 cache)"], ts.NOT)
+        got = self.values(ts.c7(self.f))
+        self.assertEqual(got["line coverage per domain (T0 run)"], ts.NOT)
+        self.assertEqual(got["seeded-mutant kill set"], ts.NOT)
+        self.assertEqual(got["ruling enforcer test files present"], "1 of 2")
+
+    def test_the_t0_files_are_read(self) -> None:
+        (self.cache / "redundant.csv").write_text("test_id,domain\na,layout\nb,layout\n", encoding="utf-8")
+        (self.cache / "coverage.md").write_text(
+            "| domain | s | c | % |\n|---|\n| layout | 10 | 7 | 70.0 | 1 |\n| no_domain | 5 | 0 | 0.0 | 0 |\n",
+            encoding="utf-8",
+        )
+        mutants = {"mutants": [{"status": "killed"}, {"status": "survived"}]}
+        (self.cache / "mutants-0.json").write_text(json.dumps(mutants), encoding="utf-8")
+        self.assertEqual(self.values(ts.c6(self.f))["proven-redundant tests left (T0 cache)"], "2")
+        got = self.values(ts.c7(self.f))
+        self.assertEqual(got["line coverage per domain (T0 run)"], "layout 70.0%")
+        self.assertEqual(got["seeded-mutant kill set"], "1 of 2 killed (mutants-0.json)")
+
+
+class Main(Fixture):
+    def test_it_prints_all_seventeen_criteria_each_with_a_target(self) -> None:
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(ts.main(["--cache", str(self.cache)], root=self.root), 0)
+        rows = out.getvalue().splitlines()
+        heads = [row for row in rows if not row.startswith("    ")]
+        self.assertEqual([int(h.split(".")[0]) for h in heads], list(range(1, 18)))
+        self.assertTrue(all("(target: " in row for row in rows if row.startswith("    ")))
+        self.assertIn("lines of test files importing only other domains: 0", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
