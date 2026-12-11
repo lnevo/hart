@@ -103,6 +103,7 @@
    *  - top: a fixed top for the y scale (100 for a percentage).
    *  - loss: row key whose value > 0 marks the hour with a red tick on the axis (100 % = solid).
    *  - tip(row): HTML for the hover box.
+ *  - values(v): one series only; the text drawn over each point (say v + '%').
    */
   function chart(el, opts) {
     const draw = () => {
@@ -165,6 +166,10 @@
           }
           g += `<path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
           pts.filter(r => r[k] > top).forEach(r => { g += `<text x="${X(r.t)}" y="${pad.t + 2}" text-anchor="middle" class="clip">▲</text>`; });
+          if (opts.values && !multi) pts.forEach(r => {  // the value over each point, e.g. a day's clean-merge %
+            const y = Y(Math.min(r[k], top)), up = y - pad.t > 14;
+            g += `<text x="${X(r.t)}" y="${up ? y - 8 : y + 16}" text-anchor="middle" class="val">${esc(opts.values(r[k]))}</text>`;
+          });
           const last = pts[pts.length - 1];
           g += `<circle cx="${X(last.t)}" cy="${Y(last[k])}" r="4" fill="${col}" stroke="var(--panel)" stroke-width="2"/>`;
         });
