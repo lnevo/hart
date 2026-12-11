@@ -20,8 +20,7 @@ CLAIM_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Claimed\s*(?::|(?:\*\*|_
 BRANCH = re.compile(r"^(?!/)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]+(?<![/.])$")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 FORMAT = "Claimed: <branch>, <absolute worktree path>, since YYYY-MM-DD HH:MM"
-# The project's lead (the coordinate skill): a Lead line in the run directly under an active Status line. The old
-# word Coordinator reads the same until no page carries it (wiki/projects/multi-lead.md, ML-L1); writers write Lead.
+# why: one lead per project (multi-lead.md, ML-L1); the old Coordinator form reads the same, writers write Lead
 LEAD = re.compile(r"^(?:Lead|Coordinator): (?P<name>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
 LEAD_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?(?:Lead|Coordinator)\s*(?::|(?:\*\*|__)\s*:)")
 LEAD_FORMAT = "Lead: <session name>, since YYYY-MM-DD HH:MM"
@@ -198,8 +197,6 @@ def claim_problem(branch: str, path: str, since: str) -> str | None:
 def queue_holders(
     folders: list[tuple[Path, str]], closed: Callable[[set[str], dict[str, str | None]], tuple[set[str], str]]
 ) -> tuple[list[Coordinator], list[str]]:
-    """The leads of the pages in folders (the main checkout's first), each once and none from a worktree copy of a
-    page main has closed, by page; then the warning lines, one for each active page on main with no lead."""
     held: list[tuple[int, Coordinator]] = []
     main_status: dict[str, str | None] = {}
     problems: list[tuple[int, str, tuple[str, int, str], str]] = []

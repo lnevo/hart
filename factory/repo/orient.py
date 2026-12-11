@@ -328,9 +328,8 @@ def closed_on_main(main: str, names: set[str], main_status: dict[str, str | None
         return set(), f"  warning: worktree Lead lines counted unchecked: {err}"
 
 
-def lead_lines(trees: list[Tree]) -> list[str]:
-    """ "Leads: <project> <name>, since <time>; ...", one entry per lead line, or LEADS_NONE; then the warnings,
-    an active page with no lead among them."""
+def queue_lines(trees: list[Tree]) -> list[str]:
+    """ "Leads: <project> <name>, since <time>; ...", or LEADS_NONE, then the warnings."""
     holders, warnings = read_queue(trees)
     if not holders:
         return [LEADS_NONE, *warnings]
@@ -624,7 +623,7 @@ def report(short: bool, here: str) -> list[str]:
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
-    out += eta_lines() + lead_lines(queue_trees(trees))
+    out += eta_lines() + queue_lines(queue_trees(trees))
     out += ([line] if (line := hand_check_line(ROOT)) else []) + drop_lines()
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
