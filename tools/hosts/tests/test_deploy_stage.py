@@ -176,6 +176,7 @@ def stage_env(tmp: Path) -> dict[str, str]:
         HART_OPERATING_FLAG=str(tmp / "no-operating-flag"),
         # the gate's origin/main check (check_on_main) against HEAD itself: passes on any branch, and no fetch
         HART_MAIN_REF="HEAD",
+        PY="python3",  # why: the deploy steps run $PY; python3 is the fake bin's stand-in (python_stub)
         # the stage's python3 calls import modules of the tree they run from: their bytecode goes under tmp, not
         # into __pycache__ folders of the live checkout
         PYTHONPYCACHEPREFIX=str(tmp / "pycache"),
@@ -479,7 +480,7 @@ def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
     repo = tmp / "repo"
     subprocess.run(["git", "clone", "-q", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
     shutil.copytree(ROOT / "tools/hosts", repo / "tools/hosts", dirs_exist_ok=True)
-    for name in ("load_env.sh", "defaults.env"):
+    for name in ("load_env.sh", "defaults.env", "repo_python.sh"):
         shutil.copy2(ROOT / "tools/env" / name, repo / "tools/env" / name)
     # the DecoderPro roster master the stage packs (stage.sh), as this checkout has it
     shutil.copytree(ROOT / "jmri/layouts/hart/roster", repo / "jmri/layouts/hart/roster", dirs_exist_ok=True)

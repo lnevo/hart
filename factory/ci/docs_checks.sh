@@ -13,22 +13,24 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 HOPS_PY="${HOPS_PY:-python3}"
+source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 failed=()
-check() {
+check() {   # check NAME WORD...: a line's python3 runs on PY, as check.sh's run_check does
   local name="$1"
   shift
+  [[ "$1" != python3 ]] || set -- "$PY" "${@:2}"
   echo "--- $name"
   "$@" || failed+=("$name")
 }
-if ! lines="$(python3 factory/pipeline/manifest.py jobs check --docs-only)"; then
+if ! lines="$("$PY" factory/pipeline/manifest.py jobs check --docs-only)"; then
   echo "STOP: factory/pipeline/manifest.py jobs check --docs-only failed (its error is above); no docs check ran"
   exit 2
 fi
-if ! units="$(python3 factory/ci/docs_unit_tests.py)"; then
+if ! units="$("$PY" factory/ci/docs_unit_tests.py)"; then
   echo "STOP: factory/ci/docs_unit_tests.py failed (its error is above); no docs check ran"
   exit 2
 fi
-if ! unit_cleared="$(python3 factory/ci/unit_env.py)" || [[ -z "${unit_cleared//[[:space:]]/}" ]]; then
+if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "${unit_cleared//[[:space:]]/}" ]]; then
   echo "STOP: factory/ci/unit_env.py listed no variable (its error is above); no docs check ran"
   exit 2
 fi

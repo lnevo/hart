@@ -64,7 +64,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
 
 ## Amendment 2026-12-09: Factory's free reads
 
-The owner chose that only Factory's checks and tests read any domain's files freely: they must look at everything to check it. Factory's other files, such as `tools/agent`, `tools/ops`, `tools/pipeline`, `tools/status` and the hooks, act on the repo and are judged like any domain's. `domains.toml` states this as the `free_reads` globs of the `agents` domain, and the boundary check reads them there. The crossings this added went into the starting list. The check lets a new row in when the base commit's copy of the file already made the reach and only the change to `domains.toml` made it a crossing.
+The owner chose that only Factory's checks and tests read any domain's files freely: they must look at everything to check it. Factory's other files, such as `tools/agent`, `tools/ops`, `tools/pipeline`, `tools/status` and the hooks, act on the repo and are judged like any domain's. `domains.toml` states this as the `free_reads` globs of the `factory` domain, and the boundary check reads them there. The crossings this added went into the starting list. The check lets a new row in when the base commit's copy of the file already made the reach and only the change to `domains.toml` made it a crossing.
 
 ## Amendment 2026-12-09: the package's `hartlib` copy
 

@@ -68,7 +68,7 @@ load_parked
 # A run that stages or deploys stops if the list names a path that is gone, so the list cannot drift from the
 # checkout; --help, --check-only and --dry-run only read and are not blocked.
 if [[ "$CHECK_ONLY" -eq 0 && "$DRY_RUN" -eq 0 || "$STAGE_ONLY" -eq 1 ]]; then
-  python3 "$ROOT/tools/hosts/live_paths.py" check || exit 1
+  "$PY" "$ROOT/tools/hosts/live_paths.py" check || exit 1
 fi
 deploy_facts
 # G0b: a real deploy to a host ships origin/main itself (check_on_main, common.sh); the Mac alone is not checked
@@ -82,7 +82,7 @@ fi
 # deploy or dry run to the Pi or Windows asks; a redeploy, --check-only, --stage-only and the Mac alone do not.
 main_not_red() {
   local line rc=0
-  line="$(python3 "$DEPLOY_STEPS_DIR/ci_pass.py" --main-red --commit "$DEPLOY_COMMIT")" || rc=$?
+  line="$("$PY" "$DEPLOY_STEPS_DIR/ci_pass.py" --main-red --commit "$DEPLOY_COMMIT")" || rc=$?
   if [[ "$rc" -eq 4 ]]; then echo "$line" >&2; return 1; fi
   [[ -z "$line" ]] || echo "$line"
   if [[ "$rc" -ne 0 || -z "$line" ]]; then
@@ -120,7 +120,7 @@ if [[ -n "$TABLES" && -f "$PANEL_AUDIT" ]]; then
     echo "the panel audit needs the schematic-maps plugin: run git submodule update --init external/model-railroad-skills, or set SCHEMATIC_PLUGIN" >&2
     exit 1
   fi
-  python3 "$PANEL_AUDIT" --strict
+  "$PY" "$PANEL_AUDIT" --strict
 fi
 
 # g4_covered_by_ci: 0 when CI's full check.sh pass covers the commit shipped (ci_pass.py), so G4's regeneration is
@@ -132,7 +132,7 @@ g4_covered_by_ci() {
     return 1
   fi
   local verdict ci_rc=0
-  verdict="$(python3 "$DEPLOY_STEPS_DIR/ci_pass.py" --commit "$DEPLOY_COMMIT")" || ci_rc=$?
+  verdict="$("$PY" "$DEPLOY_STEPS_DIR/ci_pass.py" --commit "$DEPLOY_COMMIT")" || ci_rc=$?
   case "$ci_rc" in
     0) echo "$verdict"; return 0 ;;
     1|3) echo "${verdict:-ran G4: the CI pass check said no and gave no reason (exit $ci_rc)}"; return 1 ;;
@@ -155,7 +155,7 @@ elif [[ -n "$TABLES" && -f "$TABLES_BUILD" ]]; then
   # when it covers the exact commit and clean checkout shipped. Any doubt runs G4.
   tables_rc=0
   if ! g4_covered_by_ci; then
-    SCHEMATIC_REQUIRED=1 python3 "$TABLES_BUILD" --check || tables_rc=$?
+    SCHEMATIC_REQUIRED=1 "$PY" "$TABLES_BUILD" --check || tables_rc=$?
   fi
   if (( tables_rc == 3 )); then
     echo "STOP: the tables check needs the schematic-maps plugin at its pin: run git submodule update --init external/model-railroad-skills, or set SCHEMATIC_PLUGIN. Nothing was sent to any host." >&2
@@ -169,13 +169,13 @@ elif [[ -n "$TABLES" && -f "$TABLES_BUILD" ]]; then
   fi
   # G4b: the panel and the CATS desks are the ones the owner approved (check_approved.py, as make panels and check.sh
   # check them)
-  if ! python3 "$ROOT/jmri/build/schematic/check_approved.py" --check; then
+  if ! "$PY" "$ROOT/jmri/build/schematic/check_approved.py" --check; then
     echo "STOP: the Layout Editor panel or a CATS desk is not the one the owner approved (check_approved.py names it above); get the owner's approval and record it (check_approved.py --approve <key>), then deploy. Nothing was sent to any host." >&2
     exit 1
   fi
 fi
 # ---- G5 ----
-if [[ -n "$TABLES" ]] && ! python3 "$ROOT/jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py" --check --panel "$TABLES"; then
+if [[ -n "$TABLES" ]] && ! "$PY" "$ROOT/jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py" --check --panel "$TABLES"; then
   echo "STOP: a Digicon mast's Signal Mast Logic is stored enabled in tables.xml; run python3 jmri/build/schematic/build_tables.py and commit, then deploy. Nothing was sent to any host." >&2
   exit 1
 fi
