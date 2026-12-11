@@ -31,6 +31,7 @@
 # keeps no history, so the commit before it comes from git log --first-parent origin/main.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 source "$ROOT/tools/hosts/profile_tables_guard.sh"
 refuse_hart_tables "deploy"
 refuse_unrestored_profile "deploy"
@@ -129,13 +130,13 @@ cleanup() {
   [[ -d "$WT" ]] && git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1
   git -C "$ROOT" worktree prune >/dev/null 2>&1 || true
   rm -rf "$BASE"
-  [[ "$DEPLOY_LOCK" -eq 0 ]] || python3 "$ROOT/factory/agent/holds.py" deploy-release --pid $$ || true
+  [[ "$DEPLOY_LOCK" -eq 0 ]] || "$PY" "$ROOT/factory/agent/holds.py" deploy-release --pid $$ || true
 }
 # The deploy lock (ML-L2), first-come and held for the whole redeploy; the older commit's deploy runs under it.
 DEPLOY_LOCK=0
 trap cleanup EXIT  # why: set before the lock, so a refused redeploy removes its BASE; DEPLOY_LOCK=0 releases nothing
 if [[ "$REAL" -eq 1 ]]; then
-  python3 "$ROOT/factory/agent/holds.py" deploy-take --pid $$ --what "redeploy of $SHORT" --where "$ROOT" || exit $?
+  "$PY" "$ROOT/factory/agent/holds.py" deploy-take --pid $$ --what "redeploy of $SHORT" --where "$ROOT" || exit $?
   DEPLOY_LOCK=1
 fi
 
