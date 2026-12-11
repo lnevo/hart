@@ -788,7 +788,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(unclaim(page, branch))
             return 0
         lines = report(args.short, cwd)
-        print("\n".join(lines if args.short or args.verbose else quiet_report(lines, log_path("orient", Path(cwd).name))))
+        quiet = not (args.short or args.verbose)
+        print("\n".join(quiet_report(lines, log_path("orient", Path(cwd).name)) if quiet else lines))
         return 0
     except OrientError as err:
         print(f"orient: {err}", file=sys.stderr)
