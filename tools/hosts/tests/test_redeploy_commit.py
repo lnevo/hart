@@ -278,7 +278,7 @@ class Source(unittest.TestCase):
 
     def test_make_target(self) -> None:
         text = (ROOT / "Makefile").read_text(encoding="utf-8")
-        self.assertIn("tools/hosts/redeploy_commit.sh $(COMMIT) $(HOSTS)", text)
+        self.assertIn("tools/hosts/redeploy_commit.sh $(call sh_arg,COMMIT) $(call sh_args,HOSTS)", text)
 
 
 if __name__ == "__main__":
