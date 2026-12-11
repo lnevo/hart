@@ -1,0 +1,130 @@
+# Rubric for factory/agent/report_cards_v2.py (wiki/projects/kpi-v2.md). Every area is the plain mean of its
+# measures; every measure maps to 0-10 by its table of [measure, score] points (straight lines between points,
+# held at 0 and 10). A 10 is a target the repo can reach, not today's state. An area with no measure is not
+# scored and stays out of the card's mean. A change here is a new rubric: its hash is recorded with every score.
+
+[project."Knowledge and decisions"]
+broken_md_links = [[0, 10], [10, 9], [50, 7], [200, 4]]
+stale_project_pages = [[0, 10], [2, 9], [5, 8], [15, 6]]
+
+[project."AI instructions"]
+root_agents_words = [[400, 10], [600, 9], [1000, 7.5], [2000, 5]]
+rulings_judgment_share = [[0.2, 10], [0.4, 9], [0.6, 8], [0.9, 6]]
+
+[project.Workflow]
+ci_fail_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
+ci_median_green_minutes = [[3, 10], [5, 9], [10, 7.5], [20, 5]]
+reverts_per_100_merges = [[0, 10], [1, 9], [3, 8], [10, 5]]
+
+[project.Verification]
+tested_share = [[0.95, 10], [0.85, 9], [0.7, 8], [0.5, 6]]
+test_functions_per_kloc = [[60, 10], [40, 9], [25, 8], [10, 6]]
+
+[project.Organization]
+files_over_1000_lines = [[0, 10], [2, 9], [5, 8], [15, 6]]
+c_and_d_share = [[0, 10], [0.02, 9.5], [0.05, 9], [0.1, 8], [0.2, 6]]
+
+[project.Subagents]
+general_purpose_share = [[0.1, 10], [0.2, 9], [0.35, 8], [0.5, 7]]
+stops_per_100_launches = [[0, 10], [1, 9], [3, 8], [10, 5]]
+
+[project."Privacy and security"]
+# why: security and supply chain is an area of this card (wiki/projects/process-reset.md, report cards after P-L30),
+# with privacy beside it; a secret or a private name in the public repo is never fine, so one finding costs most.
+dependabot_open_alerts = [[0, 10], [1, 9], [3, 8], [8, 6]]
+secret_scanning_open_alerts = [[0, 10], [1, 6]]
+actions_unpinned = [[0, 10], [1, 8], [3, 6]]
+private_text_fails = [[0, 10], [1, 4]]
+private_hosts_fails = [[0, 10], [1, 4]]
+codeql_high_alerts = [[0, 10], [1, 6], [2, 4], [4, 2]]
+codeql_other_alerts = [[0, 10], [3, 9], [10, 7]]
+passkey_checks_failed = [[0, 10], [1, 4]]
+passkey_repo_checks_failed = [[0, 10], [1, 4]]
+
+[code."Line-weighted grade"]
+code_grade_point = [[0, 0], [4, 10]]
+
+[data."1 Catalogue"]
+catalogue_master_exists_share = [[1, 10], [0.9, 8], [0.7, 5]]
+
+[data."2 Sidecars and schemas"]
+csv_masters_with_sidecar_share = [[1, 10], [0.9, 8], [0.7, 5]]
+json_masters_checked_share = [[1, 10], [0.9, 8], [0.7, 5]]
+sidecars_pass_share = [[1, 10], [0.95, 7], [0.8, 3]]
+
+[data."3 Stable keys"]
+kinds_with_key_share = [[1, 10], [0.9, 8], [0.7, 5]]
+retired_key_problems = [[0, 10], [1, 8], [5, 5]]
+
+[data."4 Drift"]
+drift_clean_share = [[1, 10], [0.9, 9], [0.75, 7.5], [0.5, 5]]
+
+[data."5 No spreadsheet as an input"]
+spreadsheet_readers = [[0, 10], [1, 9], [3, 7], [6, 5]]
+
+[ux."Navigation and wayfinding"]
+ux_navigation = [[0, 0], [10, 10]]
+
+[ux."Layout and readability"]
+ux_layout = [[0, 0], [10, 10]]
+
+[ux.Mobile]
+ux_mobile = [[0, 0], [10, 10]]
+
+[ux.Accessibility]
+ux_accessibility = [[0, 0], [10, 10]]
+
+[ux."Clarity for a first-time reader"]
+ux_clarity = [[0, 0], [10, 10]]
+
+[ux."Consistency across pages"]
+ux_consistency = [[0, 0], [10, 10]]
+
+[ux."Weight and speed"]
+ux_weight = [[0, 0], [10, 10]]
+
+[ux."Links and errors"]
+ux_links = [[0, 0], [10, 10]]
+
+[ux."Content and value"]
+content_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
+
+[ax.Instructions]
+agents_md_words = [[1500, 10], [2100, 9], [3000, 8], [5000, 6]]
+
+[ax."Skills and agents"]
+largest_skill_words = [[800, 10], [1000, 9.5], [1300, 9], [2000, 6.5]]
+skills_over_1000_words = [[0, 10], [2, 9], [5, 8]]
+agents_without_max_turns = [[0, 10], [1, 9], [3, 7]]
+
+[ax.Memory]
+memory_dead_refs = [[0, 10], [2, 9], [5, 8], [10, 6]]
+memory_words = [[3000, 10], [5000, 9], [8000, 8]]
+
+[ax."Session start"]
+orient_seconds = [[1, 10], [3, 9], [10, 7], [20, 5]]
+
+[ax."Shipping and merging"]
+lane_first_time_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
+refused_per_100_lands = [[0, 10], [2, 9], [5, 8], [15, 6]]
+main_red_days = [[0, 10], [1, 9], [3, 7]]
+false_block_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
+findings_confirmed_share = [[0.9, 10], [0.75, 9], [0.5, 7.5]]
+
+[ax.Housekeeping]
+# why: only leftovers score (decision 2 of wiki/projects/housekeeping-rest.md); the live worktree count is recorded
+# as worktrees_live with no table, since many running lanes are no mess
+worktree_leftovers = [[0, 10], [1, 9], [3, 7], [6, 5]]
+progress_leftovers = [[0, 10], [3, 9], [10, 7]]
+stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
+passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
+questions_unprompted = [[0, 10], [1, 8], [3, 5]]
+
+[options]
+window_days = 7
+# why: write_inventory.py reads back the workbook it writes, so it is no input (the 12-08 data card says the same);
+# report_cards_v2_measures.py holds the search pattern itself
+spreadsheet_readers_left_out = ["docs/wiring/scripts/write_inventory.py", "tools/wiring/write_inventory.py", "factory/agent/report_cards_v2_measures.py"]
+# why: the eight measured UX areas come from the newest make ux-measure run under this UX rubric (ux_measure.py
+# VERSIONS); the points scored before ux-2 are scaled to it (wiki/report-cards.md, Website UX)
+ux_rubric = "ux-2"

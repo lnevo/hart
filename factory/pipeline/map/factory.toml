@@ -1971,6 +1971,17 @@ path = "factory/agent/report_cards_v2_measures.py"
 desc = "The v2 report cards' measures (wiki/projects/kpi-v2.md), each a count or share a script takes. Its words() is the one skill word count: the ax card's skills_over_1000_words and check_agent_docs' skill limit both use it."
 
 [[node]]
+id = "factory/agent/report_cards_v2_passkey.py"
+label = "report_cards_v2_passkey.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/report_cards_v2_passkey.py"
+desc = "The passkey sign-in measures of the Privacy and security area (ADR-045, process-followups F23): passkey_checks_failed (five single GETs on the public site and the identity provider, no cookie, no redirect followed) and passkey_repo_checks_failed (greps of the crew-call config, tracked files and www/ops). A network failure leaves the measure out as could not measure."
+links = [
+  { to = "factory/agent/report_cards_v2_measures.py" },
+]
+
+[[node]]
 id = "factory/agent/report_cards_gate.py"
 label = "report_cards_gate.py"
 kind = "generator"
