@@ -27,6 +27,9 @@ assert SPEC is not None and SPEC.loader is not None
 MAP = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MAP)
 EFF = MAP.EFF
+hartlib.root.use("factory/repo")
+import pipeline_map_eff  # noqa: E402
+
 StepRef = EFF.StepRef
 NODE = shutil.which("node") or ""
 DOMAINS = [
@@ -89,8 +92,8 @@ class LanesTest(unittest.TestCase):
     def test_the_real_map_bundles_add_up_to_its_cross_lane_links(self) -> None:
         data = MAP.load(MAP.GRAPH)
         lane = {n["id"]: n["domain"] for n in data["nodes"]}
-        cross = [e for e in data["edges"] if lane[e["from"]] != lane[e["to"]]]
-        found = EFF.bundles(data["nodes"], data["edges"])
+        cross = [e for e in data["edges"] if lane[e["from"]] != lane[e["to"]] and not e.get("quiet")]
+        found = EFF.bundles(data["nodes"], [e for e in data["edges"] if not e.get("quiet")])
         self.assertEqual(sum(b["n"] for b in found), len(cross))
         layout_hosts = sum(1 for e in cross if (lane[e["from"]], lane[e["to"]]) == ("layout", "hosts"))
         self.assertIn(
@@ -263,6 +266,18 @@ class TimingsTest(unittest.TestCase):
                 MAP.build(data, public=False)
 
 
+class QuietLinksTest(unittest.TestCase):
+    # why: pipeline_map_eff.page_extras leaves quiet links out of the lane summaries
+    def test_page_extras_counts_only_the_links_drawn_by_default(self) -> None:
+        data = {
+            "domains": DOMAINS,
+            "nodes": [node("x", domain="a"), node("y", domain="b")],
+            "edges": [{"from": "x", "to": "y"}, {"from": "x", "to": "y", "quiet": True}],
+        }
+        out = pipeline_map_eff.page_extras(data, [], {})
+        self.assertEqual([b["n"] for b in out["bundles"]], [1])
+
+
 class PageTest(unittest.TestCase):
     def test_both_pages_keep_every_box_and_link_and_add_the_lane_summaries(self) -> None:
         data = MAP.load(MAP.GRAPH)
@@ -281,7 +296,8 @@ class PageTest(unittest.TestCase):
                     sum(
                         1
                         for e in shown["edges"]
-                        if {n["id"]: n["domain"] for n in shown["nodes"]}[e["from"]]
+                        if not e.get("quiet")
+                        and {n["id"]: n["domain"] for n in shown["nodes"]}[e["from"]]
                         != {n["id"]: n["domain"] for n in shown["nodes"]}[e["to"]]
                     ),
                 )
