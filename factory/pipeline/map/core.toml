@@ -56,6 +56,23 @@ links = [
 ]
 
 [[node]]
+id = "tools/env/repo_python.sh"
+label = "repo_python.sh"
+kind = "generator"
+status = "live"
+path = "tools/env/repo_python.sh"
+desc = "Sourced by the shell tools that start repo Python: PY from the environment, else the repo venv, python<.python-version>, python3."
+links = [
+  { to = "tools/hosts/deploy/common.sh", label = "sourced" },
+  { to = "tools/hosts/deploy_status.sh", label = "sourced" },
+  { to = "tools/hosts/redeploy_commit.sh", label = "sourced" },
+  { to = "tools/hosts/panelpro_session.sh", label = "sourced" },
+  { to = "factory/ci/docs_checks.sh", label = "sourced" },
+  { to = "factory/ci/guards.sh", label = "sourced" },
+  { to = "factory/ci/light_checks.sh", label = "sourced" },
+]
+
+[[node]]
 id = "tools/hartlib/src/hartlib/root.py"
 label = "hartlib/root.py"
 kind = "generator"

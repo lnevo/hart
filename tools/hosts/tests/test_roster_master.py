@@ -399,7 +399,12 @@ def private_clone(tmp: Path) -> Path:
     subprocess.run(["git", "clone", "-q", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
     for rel in ("tools/hosts", "jmri/layouts/hart/roster"):
         shutil.copytree(ROOT / rel, repo / rel, dirs_exist_ok=True)
-    for rel in ("ops/hart-ops/bin/pull_roster.sh", "ops/hart-ops/bin/check_roster.py", "ops/hart-ops/data/locos.csv"):
+    for rel in (
+        "ops/hart-ops/bin/pull_roster.sh",
+        "ops/hart-ops/bin/check_roster.py",
+        "ops/hart-ops/data/locos.csv",
+        "tools/env/repo_python.sh",
+    ):
         shutil.copy2(ROOT / rel, repo / rel)
     return repo
 
