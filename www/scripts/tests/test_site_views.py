@@ -250,5 +250,45 @@ class PngStamp(unittest.TestCase):
                 png_stamp.write_stamp(self.png, bad)
 
 
+class TheTrackedFilesAreByteIdentical(unittest.TestCase):
+    def test_every_tracked_path_is_committed(self) -> None:
+        for rel in site_views.TRACKED:
+            with self.subTest(rel=rel):
+                tracked = subprocess.run(
+                    ["git", "ls-files", "--", f"www/{rel}"], cwd=ROOT, capture_output=True, text=True, check=True
+                ).stdout.split()
+                self.assertTrue(tracked, f"www/{rel} is not tracked")
+
+    def test_each_builds_the_committed_bytes(self) -> None:
+        for rel in site_views.TRACKED:
+            with self.subTest(rel=rel):
+                try:
+                    built = site_views.build_tracked(rel)
+                except site_views.ViewError as err:
+                    if "local media" in str(err):
+                        self.skipTest("the owner's workbook is in the local media mirror only")
+                    raise
+                for name, data in built.items():
+                    path = ROOT / "www" / rel / name if name else ROOT / "www" / rel
+                    self.assertEqual(data, path.read_bytes())
+
+    def test_a_text_builder_is_written_as_utf8_bytes(self) -> None:
+        with mock.patch.dict(site_views.TRACKED, {"a/t.txt": lambda: "café\n"}), tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(site_views.write_tracked(Path(tmp), ["a/t.txt"]), [])
+            self.assertEqual((Path(tmp) / "a/t.txt").read_bytes(), "café\n".encode())
+
+    def test_a_folder_builder_writes_its_files_and_a_failure_is_reported(self) -> None:
+        def broken() -> str:
+            raise OSError("no source")
+
+        fake = {"a/folder": lambda: {"x.txt": b"1", "sub/y.txt": b"2"}, "a/gone.txt": broken}
+        with mock.patch.dict(site_views.TRACKED, fake), tempfile.TemporaryDirectory() as tmp:
+            failed = site_views.write_tracked(Path(tmp), list(fake))
+            self.assertEqual((Path(tmp) / "a/folder/sub/y.txt").read_bytes(), b"2")
+            self.assertFalse((Path(tmp) / "a/gone.txt").exists())
+        self.assertEqual(len(failed), 1)
+        self.assertIn("a/gone.txt", failed[0])
+
+
 if __name__ == "__main__":
     unittest.main()
