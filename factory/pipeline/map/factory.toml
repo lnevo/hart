@@ -238,6 +238,39 @@ links = [
 ]
 
 [[node]]
+id = "factory/repo/pipeline_map_fold.py"
+label = "pipeline_map_fold.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/pipeline_map_fold.py"
+desc = "Works out the boxes the map page folds into one dashed box each when it opens on the whole map: Factory in a few folds (checks, agents and skills, CI, status, repo and pipeline tools, wiki and docs), and each library module into the script that imports it. A click opens a fold."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "the page's folds" },
+]
+
+[[node]]
+id = "factory/repo/pipeline_map_folds.csv"
+label = "pipeline_map_folds.csv"
+kind = "structured"
+status = "live"
+path = "factory/repo/pipeline_map_folds.csv"
+desc = "The path prefixes of the Factory folds on the map page: checks, agents and skills, CI, status and reports, repo and pipeline tools, wiki and docs."
+links = [
+  { to = "factory/repo/pipeline_map_fold.py", label = "Factory folds" },
+]
+
+[[node]]
+id = "factory/repo/pipeline_map_site.py"
+label = "pipeline_map_site.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/pipeline_map_site.py"
+desc = "The head, header, main wrapper, script and style of the website copy of the map page."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "site copy's wrapper" },
+]
+
+[[node]]
 id = "factory/repo/pipeline_map_page.html"
 label = "pipeline_map_page.html"
 kind = "unstructured"
