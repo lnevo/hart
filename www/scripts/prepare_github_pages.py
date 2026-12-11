@@ -123,7 +123,7 @@ SKIP_DIRS = {Path("scripts"), Path("review"), Path("review-data"), Path("tools")
 # as do author notes and files no page links to.
 SKIP_FILES = {
     Path("README.md"),
-    Path("AGENTS.md"),  # agent rules for www/; they name local hosts and paths
+    Path("AGENTS.md"),
     Path("guides/digicon-system.html"),
     Path("data/invites.json"),  # invitation drafts; author reference only
     Path("assets/media/hart-logo.png"),  # favicon source; the built icons are in assets/icons/
