@@ -78,7 +78,6 @@ from ready_text import (  # noqa: E402,F401
     without_unpushed_update,
     drop_body_file,
     kept_description,
-    page_lane_line,
     pr_body,
     pr_text,
     read_body_file,
@@ -86,6 +85,8 @@ from ready_text import (  # noqa: E402,F401
     without_trailers,
 )
 from quiet_log import Tee, log_path  # noqa: E402
+from ready_lane import project_lane_line, unowned_note  # noqa: E402
+from ready_text import with_lane_line  # noqa: E402
 from ready_overlap import body_section, overlap_lines  # noqa: E402
 from ready_tools import (  # noqa: E402,F401
     BASE_KEY,
@@ -140,7 +141,7 @@ CREDENTIAL_LIKE = re.compile(
     r"|settings\.local\.json)$",
     re.I,
 )
-TWIN_NOTE = ("python3", "tools/signal_twin/twin_warning.py", "--stdin")  # a note on the gate line, never a gate
+TWIN_NOTE = (sys.executable, "tools/signal_twin/twin_warning.py", "--stdin")  # a note on the gate line, never a gate
 
 
 @dataclass(frozen=True)
@@ -422,7 +423,14 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
     view = None if req.new_pr else pr_view(repo, tools, str(req.pr or git(repo, "branch", "--show-current")))
     say = tools.say
-    tools.eta_gate(req, view, say)  # why: its refusal says nothing was done, so no branch is renamed or switched yet
+    # why: a new PR's inferred Lane line is not in BODY yet; the gate must see it, or ETA= is dropped
+    gate_req = req
+    if view is None:
+        inferred = project_lane_line((), git(repo, "branch", "--show-current"), repo)
+        gate_req = replace(req, body=with_lane_line(req.body, inferred))
+    tools.eta_gate(
+        gate_req, view, say
+    )  # why: its refusal says nothing was done, so no branch is renamed or switched yet
     branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
     try:
         continued = str(load("ready_pr.py").continued(repo, tools.gh, req.pr, BRANCH.fullmatch))
@@ -483,13 +491,15 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     section = body_section(found)
     if section and req.body.strip() and not name_check(section):
         req = replace(req, body=f"{req.body.rstrip()}\n\n{section}")
-    # why: after the ETA gate, which reads BODY as given; the line files a page-only or takeover PR under its project
-    req = replace(req, lane_line=page_lane_line(touched, branch))
+    # why: after the ETA gate, which reads BODY as given; the line files a new PR under its project
+    req = replace(req, lane_line=project_lane_line(touched, branch, repo))
     text = PrText(req, kind, attribution, name_check)
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
     log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
     number, url, _ = open_pr(repo, tools, text, branch, draft)
+    if not edited and (unowned := unowned_note(req.body, req.lane_line)):
+        tools.say(unowned)
     tools.say(tools.owner(number, branch, head, repo))
     tracked = lambda file: bool(git_paths(repo, "ls-files", "--", str(file)))  # noqa: E731
     if dropped := drop_body_file(repo, req.notes[0] if req.notes else "", tracked):

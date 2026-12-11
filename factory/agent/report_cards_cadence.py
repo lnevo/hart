@@ -10,6 +10,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
@@ -162,11 +163,11 @@ def measure_and_ship(main: Path, out: Path, flags: Sequence[str], run: Run = sub
     if landed is not None:
         return landed
     topic = f"cards-daily-{datetime.now():%Y%m%d-%H%M%S}"
-    sh(["python3", "factory/agent/worktrees.py", "new", topic, "--what", "daily report-card points"], main, run)
+    sh([sys.executable, "factory/agent/worktrees.py", "new", topic, "--what", "daily report-card points"], main, run)
     tree, result, pr = main / ".claude" / "worktrees" / topic, out / "daily-record.json", None
     try:
         record = [
-            "python3",
+            sys.executable,
             "factory/agent/report_cards_v2.py",
             "record",
             "--label",

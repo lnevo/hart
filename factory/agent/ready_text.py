@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
@@ -141,14 +141,6 @@ FOOTER_LINE = re.compile(
     + re.escape(DRAFT_NOTE)
     + "$"
 )
-
-
-def page_lane_line(touched: Collection[str], branch: str) -> str:
-    found = PROJECT_PAGE.fullmatch(next(iter(touched))) if len(touched) == 1 else None
-    slug = found.group(1) if found else ""
-    if not slug and (takeover := TAKEOVER_BRANCH.fullmatch(branch)):
-        slug = takeover.group("slug")
-    return f"Lane {PAGE_LANE} of wiki/projects/{slug}.md" if slug else ""
 
 
 def with_lane_line(body: str, line: str) -> str:
