@@ -334,6 +334,18 @@ class WorkTest(unittest.TestCase):
         self.assertIn('"/oauth2/sign_out?rd=%2Fstatus%2F" class="out">Sign out', html)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_a_data_fetch_sent_to_the_sign_in_says_signed_out(self):
+        js = (ROOT / "factory/status/site/shared/portal.js").read_text()
+        script = (
+            "global.window={};global.document={currentScript:{src:'https://h.invalid/status/shared/portal.js'}};"
+            "global.fetch=async()=>({type:'opaqueredirect',ok:false,status:0});"
+            + js
+            + ";window.Portal.data('work').then(()=>console.log('no error'),e=>console.log(e.message))"
+        )
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+        self.assertIn("Signed out", out)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_a_pr_link_renders_only_a_positive_integer_and_escapes(self):
         js = (ROOT / "factory/status/site/work/projects.js").read_text()
         esc = (ROOT / "factory/status/site/shared/portal.js").read_text().split("const esc = ", 1)[1].split(";\n", 1)[0]
