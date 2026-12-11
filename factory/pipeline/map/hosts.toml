@@ -704,6 +704,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/hosts/deploy/ci_log.py"
+label = "ci_log.py"
+kind = "generator"
+status = "live"
+path = "tools/hosts/deploy/ci_log.py"
+desc = "Strips terminal escape sequences and control characters from a GitHub job log before ci_pass.py reads it; an escape carrying SKIPPED or FAILED is refused."
+links = [
+  { to = "tools/hosts/deploy/ci_pass.py", label = "plain log text" },
+]
+
+[[node]]
 id = "tools/hosts/pi/apply_hart_package_local.sh"
 label = "apply_hart_package_local.sh"
 kind = "generator"
