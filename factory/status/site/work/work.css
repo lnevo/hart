@@ -121,3 +121,10 @@ button.more{margin-top:8px;font:inherit;font-size:.85rem;background:var(--panel2
 #v-cards,#v-activity,#v-runs{display:grid;gap:18px}
 .view[hidden]{display:none!important}
 #blocklist li{grid-template-columns:3.4rem 9.5rem 1fr}
+
+/* The lead's context gauge (F19b) */
+.ctx{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;font-size:.78rem;color:var(--mute)} .ctx.old{opacity:.45}
+.ctx svg{flex:none} .ctx .ctxbg{fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round}
+.ctx .ctxfill{fill:none;stroke-width:3;stroke-linecap:round} .ctx .ctxfill.good{stroke:var(--good)} .ctx .ctxfill.warn{stroke:var(--warn)} .ctx .ctxfill.bad{stroke:var(--bad)}
+.ctx .ctxtick{stroke:var(--fg);stroke-width:1.5}
+.prow .ctx{margin-left:10px} #meta .ctx{margin-left:6px}
