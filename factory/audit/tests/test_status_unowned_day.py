@@ -70,7 +70,7 @@ class DayView(unittest.TestCase):
         self.assertEqual((p["title"], p["day"], p["status"]), ("Unowned 2026-12-11", "2026-12-11", "done"))
         (ln,) = p["lanes"]
         self.assertEqual((ln["id"], ln["status"], ln["carried"]), ("U-5", "merged", True))
-        self.assertEqual(ln["started"][:10], "2026-12-10")
+        self.assertEqual(datetime.fromisoformat(ln["started"]), datetime.fromisoformat(at(10, "23:50")))
         self.assertEqual(p["started"], ln["started"])
 
     def test_a_lane_that_ends_at_2359_shows_until_midnight_and_hides_at_0000(self) -> None:
