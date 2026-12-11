@@ -7,7 +7,7 @@
 #
 # REF defaults to the current branch. The Windows clone (~/hart in WSL) fetches from GitHub; a commit origin lacks
 # goes along inside the run's script as a git bundle of what it adds to origin/main (the bundle block), so an
-# unpushed commit runs too, and refuses while this checkout has uncommitted changes. Each run gets its own worktree under
+# unpushed commit runs too, and refuses while this checkout has uncommitted or untracked files. Each run gets its own worktree under
 # ~/wt there, with the gitignored mirrors (media, ops/car-cards, ops/hart-ops/.venv) linked and
 # every submodule checked out, so runs from several agents do not collide.
 # Every run's whole output is saved on the Mac in <cache>/remote-logs (the newest WIN_RUN_KEEP_LOGS, default 20),
@@ -65,7 +65,8 @@ stamp_name() {
 # bundle_fetch GITDIR REF SHA prints the fetch lines the box runs for a commit origin lacks: a git bundle of what SHA
 # adds to origin/main, base64 in a here-document of the run's own script (one ssh, each run its own file $wt.bundle),
 # fetched into the shared clone under the clone's lock after origin/main, whose commits are the bundle's
-# prerequisites; a failed fetch removes the file and ends the setup with exit 3 (run it on the Mac). REF must be a local branch or this checkout's HEAD (a bundle names a ref); else exit 2.
+# prerequisites; an EXIT trap removes the file until the run's own cleanup trap takes over, and a failed fetch ends
+# the setup with exit 3 (run it on the Mac). A bundle over WIN_RUN_BUNDLE_MAX bytes (default 20000000) exits 3. REF must be a local branch or this checkout's HEAD (a bundle names a ref); else exit 2.
 bundle_fetch() {
   local name tmp data
   name="$(git -C "$1" rev-parse --symbolic-full-name "$2" 2>/dev/null || true)"
@@ -81,10 +82,18 @@ bundle_fetch() {
     echo "win_run.sh: could not bundle $2 ($3) against origin/main; push it, or run the command on the Mac" >&2
     return 3
   fi
+  local size max="${WIN_RUN_BUNDLE_MAX:-20000000}"
+  size="$(wc -c <"$tmp" | tr -d ' ')"
+  if [[ ! "$max" =~ ^[0-9]+$ ]] || (( size > max )); then
+    rm -f "$tmp"
+    echo "win_run.sh: the bundle of $2 is $size bytes, over WIN_RUN_BUNDLE_MAX ($max); push it, or run the command on the Mac" >&2
+    return 3
+  fi
   data="$(base64 <"$tmp" | tr -d '\n' | fold -w 76)"
   rm -f "$tmp"
   echo 'flock "$main/.git/win_run.lock" git -C "$main" fetch -q origin "+refs/heads/main:refs/remotes/origin/main"'
   echo 'bundle="$wt.bundle"'
+  echo "trap 'rm -f \"\$bundle\"' EXIT"
   printf "base64 -d >\"\$bundle\" <<'HART_BUNDLE_END'\n%s\nHART_BUNDLE_END\n" "$data"
   printf 'flock "$main/.git/win_run.lock" git -C "$main" fetch -q "$bundle" %q || { rm -f "$bundle"; false; }\n' "$name"
   echo 'rm -f "$bundle"'
@@ -110,16 +119,16 @@ if ! git -C "$ROOT" fetch -q origin; then
   echo "win_run.sh: could not fetch origin from the Mac; run the command on the Mac." >&2
   exit 3
 fi
-dirty="$(git -C "$ROOT" status --porcelain --untracked-files=no)"
+dirty="$(git -C "$ROOT" status --porcelain)"
 if ! git -C "$ROOT" branch -r --contains "$sha" | grep . >/dev/null; then
   if [[ -n "$dirty" ]]; then
-    echo "win_run.sh: $ref ($sha) is not on origin and this checkout has uncommitted changes, which would not be sent; commit them (or run the command on the Mac)." >&2
+    echo "win_run.sh: $ref ($sha) is not on origin and this checkout has uncommitted or untracked files, which would not be sent; commit them (or run the command on the Mac)." >&2
     exit 2
   fi
   bundle_lines="$(bundle_fetch "$ROOT" "$ref" "$sha")" || exit $?
   echo "win_run.sh: $ref ($sha) is not on origin; it goes to Windows as a git bundle." >&2
 elif [[ -n "$dirty" ]]; then
-  echo "win_run.sh: note: uncommitted changes here are not sent; the run uses $sha." >&2
+  echo "win_run.sh: note: uncommitted or untracked files here are not sent; the run uses $sha." >&2
 fi
 else
   sha="$(git -C "$ROOT" rev-parse HEAD)"

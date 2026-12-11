@@ -144,7 +144,7 @@ status-preview:  ## The status portal as it will look once branches merge: make 
 capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold; WAIT=1 [TIMEOUT=20m] checks every 30 s until go, default 30m); CAN=heavy says which host a job that may run remotely goes to: Windows when the Mac is busy and a Windows slot is free
 	@python3 factory/agent/capacity.py $(if $(CAN),--can $(CAN)) $(if $(filter 1 yes true,$(WAIT)),--wait $(if $(TIMEOUT),--timeout '$(subst ','\'',$(TIMEOUT))'))
 
-remote:  ## Run a command on the Windows box's WSL (this commit; one origin lacks goes as a git bundle and is refused while changes here are uncommitted): make remote CMD="./factory/check.sh"
+remote:  ## Run a command on the Windows box's WSL (this commit; one origin lacks goes as a git bundle and is refused while files here are uncommitted or untracked): make remote CMD="./factory/check.sh"
 	@test -n "$(CMD)" || { echo 'make remote: set CMD="..."' >&2; exit 2; }
 	@rc=0; ./tools/hosts/win_run.sh -- bash -c '$(subst ','"'"',$(CMD))' || rc=$$?; \
 	  python3 factory/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc

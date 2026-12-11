@@ -52,10 +52,28 @@ class WinRunBundle(unittest.TestCase):
         self.fn.write_text(f'set -euo pipefail\n{block_of(WIN_RUN.read_text(), "bundle")}\nbundle_fetch "$@"\n')
         (self.tmp / "wt").mkdir()
 
-    def lines(self, ref: str) -> subprocess.CompletedProcess:
+    def lines(self, ref: str, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(self.fn), str(self.mac), ref, self.sha], capture_output=True, text=True, timeout=60
+            ["bash", str(self.fn), str(self.mac), ref, self.sha],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=dict(os.environ, **env),
         )
+
+    def test_a_bundle_over_the_size_cap_exits_3_so_the_job_runs_on_the_mac(self) -> None:
+        made = self.lines("agent/x", WIN_RUN_BUNDLE_MAX="10")
+        self.assertEqual(3, made.returncode)
+        self.assertIn("over WIN_RUN_BUNDLE_MAX (10)", made.stderr)
+        self.assertEqual("", made.stdout)
+
+    def test_a_run_stopped_after_the_bundle_is_written_removes_it(self) -> None:
+        made = self.lines("agent/x")
+        cut = made.stdout.split("HART_BUNDLE_END\n")
+        stopped = cut[0] + "HART_BUNDLE_END\nexit 9\n"
+        done = self.run_on_box(stopped)
+        self.assertEqual(9, done.returncode, done.stderr)
+        self.assertEqual([], list((self.tmp / "wt").iterdir()))
 
     def run_on_box(self, lines: str) -> subprocess.CompletedProcess:
         script = self.tmp / "box.sh"
