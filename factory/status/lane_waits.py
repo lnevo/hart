@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+import re
 from datetime import datetime
 from typing import Any
 
@@ -46,12 +47,61 @@ def lane_order(lanes: Iterable[Lane]) -> list[Lane]:
     return [ln for ln in lanes if ln.get("status") in OPEN] + rest
 
 
-def annotate(projects: list[dict[str, Any]], prs: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+MERGED = ("merged", "done")
+
+
+def is_planned(ln: Mapping[str, Any]) -> bool:
+    return ln.get("status") == "queued" and not ln.get("started") and not ln.get("prs")
+
+
+def planned_start(ln: Mapping[str, Any], lanes: Iterable[Mapping[str, Any]], cell: str, now: datetime) -> str:
+    # why: the latest ETA among the lanes its 'Starts after' cell names, else now; in its own field, never over `started`
+    ends = []
+    for other in lanes:
+        oid = str(other.get("id", ""))
+        if oid and oid != ln.get("id") and re.search(rf"(?<![\w-]){re.escape(oid)}(?![\w-])", cell):
+            # why: a merged lane ended at its merge time; its eta_at is left over
+            merged = other.get("status") in MERGED
+            end = (other.get("updated") or other.get("eta_at")) if merged else other.get("eta_at")
+            if end:
+                ends.append(str(end))
+    return max(ends, key=lambda t: datetime.fromisoformat(t).timestamp()) if ends else now.isoformat(timespec="seconds")
+
+
+def cell_of(cells: Mapping[str, str], lid: str) -> str:
+    # why: a page's first cell can read "H0 Drift package" where the lane id is H0
+    if lid in cells:
+        return cells[lid]
+    return next((c for k, c in cells.items() if k.split(" ", 1)[0] == lid), "")
+
+
+def merged_span(lanes: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    # why: the page draws a project's merged lanes as one summary row: count, first start, last merge
+    done = [ln for ln in lanes if ln.get("status") in MERGED]
+    starts = [str(ln["started"]) for ln in done if ln.get("started")]
+    ends = [str(ln["updated"]) for ln in done if ln.get("updated")]
+    return {
+        "n": len(done),
+        "start": min(starts, key=lambda t: datetime.fromisoformat(t).timestamp()) if starts else "",
+        "end": max(ends, key=lambda t: datetime.fromisoformat(t).timestamp()) if ends else "",
+    }
+
+
+def annotate(
+    projects: list[dict[str, Any]],
+    prs: Iterable[Mapping[str, Any]],
+    starts_after: Mapping[str, Mapping[str, str]] | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
     checks = {
         int(pr["number"]): summary.checks_state(pr.get("statusCheckRollup")) for pr in prs if pr.get("state") == "OPEN"
     }
     for p in projects:
+        cells = (starts_after or {}).get(p["id"], {})
         for ln in p["lanes"]:
             ln["waits"] = waits_on(ln, checks)
+            if now is not None and is_planned(ln):
+                ln["planned_start"] = planned_start(ln, p["lanes"], cell_of(cells, ln["id"]), now)
+        p["merged_span"] = merged_span(p["lanes"])
         p["lanes"] = lane_order(p["lanes"])
     return projects
