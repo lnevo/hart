@@ -231,6 +231,10 @@ class Ln:
     id: str
     status: str = "merged"
     updated: str = ""
+    started: str = ""
+    branch: str = ""
+    prs: list[int] = field(default_factory=list)
+    carried: bool = False
 
 
 @dataclass
@@ -247,6 +251,8 @@ class Proj:
     waits: str = ""
     lanes: list[Ln] = field(default_factory=list)
     timeline: list[dict[str, Any]] = field(default_factory=list)
+    started: str = ""
+    day: str = ""
 
 
 def closed(ended: str = at("11:00"), opened: str = at("09:00")) -> Proj:
@@ -267,13 +273,14 @@ class Settle(unittest.TestCase):
     def test_closed_today_it_shows_done_with_the_episodes_lanes(self) -> None:
         (p,) = self.settle(closed())
         self.assertEqual((p.status, [ln.id for ln in p.lanes]), ("done", ["U-2", "U-3"]))
-        self.assertEqual((p.title, p.coordinator), (unowned.TITLE, ""))
+        self.assertEqual((p.title, p.day, p.coordinator), (f"{unowned.TITLE} 2026-12-09", "2026-12-09", ""))
 
     def test_closed_yesterday_it_is_hidden(self) -> None:
         self.assertEqual(self.settle(closed(at("23:00", 8), at("20:00", 8))), [])
 
     def test_the_local_day_decides_not_the_utc_day(self) -> None:
         late = closed(at("22:00"), at("21:00"))  # why: 03:00 UTC on the 10th, still the 9th here
+        late.lanes.append(Ln("U-4", updated=at("21:30")))  # why: a done day with no lane of its own has no entry
         (p,) = self.settle(late, datetime(2026, 12, 9, 23, 30, tzinfo=TZ))
         self.assertEqual(p.status, "done")
 
