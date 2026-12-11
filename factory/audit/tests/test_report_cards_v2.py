@@ -353,7 +353,7 @@ class Content(unittest.TestCase):
 
 
 class Checklist(unittest.TestCase):
-    ROOT = Path(__file__).resolve().parents[3]
+    ROOT = hartlib.root.REPO_ROOT
 
     def setUp(self) -> None:
         import tomllib
