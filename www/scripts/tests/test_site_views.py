@@ -278,7 +278,9 @@ class TheTrackedFilesAreByteIdentical(unittest.TestCase):
     def test_the_map_files_are_what_map_revision_plans(self) -> None:
         from hartlib.ops import map_revision
 
-        planned = {p.relative_to(ROOT / "www").as_posix(): t.encode() for p, t in map_revision.planned(ROOT / "www").items()}
+        planned = {
+            p.relative_to(ROOT / "www").as_posix(): t.encode() for p, t in map_revision.planned(ROOT / "www").items()
+        }
         self.assertEqual(map_revision.site_files(), planned)
         self.assertEqual(
             site_views.build_tracked("crew/maps"),
