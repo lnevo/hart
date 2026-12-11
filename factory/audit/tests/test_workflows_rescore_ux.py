@@ -1,4 +1,4 @@
-"""The rescore's UX step runs make ux-measure and records by script from its file: wiki/projects/process-followups.md (F2)."""
+"""The rescore UX step, make ux-measure then record by file: wiki/projects/process-followups.md."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""report_cards_v2.py record --ux-file and --card: the rescore scores UX from the run it measured (process-followups F2)."""
+"""report_cards_v2.py record --ux-file and --card: wiki/projects/process-followups.md."""
 
 from __future__ import annotations
 
