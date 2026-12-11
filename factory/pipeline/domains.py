@@ -58,6 +58,19 @@ class Manifest:
         found = self.owners(path)
         return found[0][0] if len(found) == 1 else None
 
+    def lane_of(self, path: str, tracked: Iterable[str]) -> str | None:
+        """The path's owner, else the one owner of the tracked files under it, else its nearest owned folder; or None."""
+        path = path.rstrip("/")
+        if (own := self.owner(path)) is not None:
+            return own
+        below = {self.owner(f) for f in tracked if f.startswith(path + "/")}
+        if below:
+            return below.pop() if len(below) == 1 else None
+        parts = path.split("/")
+        return next(
+            (o for k in range(len(parts) - 1, 0, -1) if (o := self.owner("/".join(parts[:k]))) is not None), None
+        )
+
 
 def _strings(entry: dict, key: str, where: str) -> tuple[str, ...]:
     value = entry.get(key)
@@ -154,6 +167,17 @@ def _unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
             ]
             if not any(inside):
                 out.append(f"{d.id}: exclude {glob} takes out no path of {d.id}'s paths; drop it")
+    return out
+
+
+def lane_problems(nodes: Iterable[dict], tracked: Iterable[str], manifest: Manifest) -> list[str]:
+    """One line per map box whose lane is not the domain that owns its path (a box with no owner is left to its file)."""
+    files = tuple(tracked)
+    out = []
+    for n in nodes:
+        owner = manifest.lane_of(n["path"], files) if n.get("path") else None
+        if owner is not None and owner != n.get("domain"):
+            out.append(f"node {n['id']!r}: path {n['path']} is owned by {owner}, not {n.get('domain')}; move the box to {owner}.toml")
     return out
 
 

@@ -1,2 +1,61 @@
 # Pipeline map declarations, lane 'core': Core: hartlib and the environment settings.
-# A thin lane: hartlib and tools/env keep their boxes in the lanes that use them until the lanes follow ownership.
+# Each box sits in the lane of the domain that owns its path (build_pipeline_map.py --check).
+[[node]]
+id = "tools/env/defaults.env"
+label = "defaults.env"
+kind = "structured"
+status = "live"
+path = "tools/env/defaults.env"
+desc = "Default host settings: broker address, JMRI JSON URL, Pi and Windows ssh and UserFiles paths."
+links = [
+  { to = "tools/hartlib/src/hartlib/control/hosts.py" },
+]
+
+[[node]]
+id = "tools/env/hart.env"
+label = "hart.env (local)"
+kind = "structured"
+status = "live"
+path = "tools/env/hart.env.example"
+desc = "Optional local override of defaults.env (from hart.env.example); environment beats it. Read by hartlib.control.hosts."
+links = [
+  { to = "tools/hartlib/src/hartlib/control/hosts.py", label = "override" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/film_pace.py"
+label = "film_pace.py"
+kind = "generator"
+status = "live"
+path = "tools/hartlib/src/hartlib/film_pace.py"
+desc = "The pace shared by the four panel films on behind/panel-evolution.html: 0.4 s a version, the last held 2 s (#858)."
+links = [
+  { to = "jmri/build/schematic/evolution.py", label = "pace" },
+  { to = "tools/ctc_history/films.py", label = "pace (ctc, cats, le)" },
+]
+
+[[node]]
+id = "tools/env/load_env.sh"
+label = "load_env.sh"
+kind = "generator"
+status = "live"
+path = "tools/env/load_env.sh"
+desc = "Sourced by the shell tools: repo paths and host settings from the environment, tools/env/hart.env and defaults."
+links = [
+  { to = "tools/hosts/deploy/common.sh", label = "sourced" },
+  { to = "tools/hosts/deploy_status.sh", label = "sourced" },
+  { to = "tools/hosts/pi_quit_panelpro.sh", label = "sourced" },
+  { to = "tools/hosts/pi_start_panelpro.sh", label = "sourced" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "host settings" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh", label = "sourced" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/root.py"
+label = "hartlib/root.py"
+kind = "generator"
+status = "live"
+path = "tools/hartlib/src/hartlib/root.py"
+desc = "The checkout a script runs from: REPO_ROOT, find_root(path) for a copy in another tree, and use() to put repo folders on sys.path (tools/AGENTS.md)."
+links = []
+

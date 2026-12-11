@@ -87,19 +87,6 @@ links = [
 ]
 
 [[node]]
-id = "docs/jmri/speedmatching"
-label = "speedmatch site_labels + logs"
-kind = "unstructured"
-status = "live"
-path = "docs/jmri/speedmatching"
-desc = "Speed-match logs (~/speedmatch-logs) and site_labels.json labels fed to export_site_runs."
-links = [
-  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/export_site_runs.py" },
-  { to = "jmri/layouts/hart/scripts/speedmatch", label = "logs, step speeds" },
-  { to = "jmri/layouts/hart/scripts/speedmatch/speed_table.py", label = "results.csv, manual_laps.csv" },
-]
-
-[[node]]
 id = "docs/ops/schematic-system-draft.pdf"
 label = "schematic-system-draft.pdf"
 kind = "output"
@@ -122,21 +109,11 @@ links = [
 ]
 
 [[node]]
-id = "docs/ops/stations"
-label = "docs/ops/stations/*.svg"
-kind = "output"
-status = "live"
-path = "docs/ops/stations"
-desc = "Per-area station map SVGs (barn, east-end, princess, main-level) published by jmri/build/schematic/publish_draft.py (schematic domain)."
-links = [
-  { to = "www/data/publications.json", label = "station maps" },
-]
-
-[[node]]
 id = "ext:anyrail-plan"
 label = "AnyRail plan 5.3c (.any)"
 kind = "unstructured"
 status = "live"
+domain = "layout"
 path = ""
 desc = "Owner's private binary AnyRail plan in ~/Documents/Layout, never committed; the source of track geometry for every level."
 links = [
@@ -165,43 +142,11 @@ links = [
 ]
 
 [[node]]
-id = "external/model-railroad-skills/plugins/operations-pro/examples/showcase/GUIDE.md"
-label = "Ops Pro showcase GUIDE.md"
-kind = "external"
-status = "live"
-path = "external/model-railroad-skills/plugins/operations-pro/examples/showcase/GUIDE.md"
-local = true
-desc = "Master walkthrough in the model-railroad-skills submodule; copied byte for byte into the site."
-links = [
-  { to = "www/scripts/build_opspro_guide.py" },
-]
-
-[[node]]
-id = "external/model-railroad-skills/plugins/schematic-maps"
-label = "schematic-maps plugin"
-kind = "external"
-status = "live"
-path = "external/model-railroad-skills/plugins/schematic-maps"
-local = true
-desc = "Submodule plugin that reads the AnyRail .any plan (schematic anyplan: parts list, helix cut stubs), solves and draws the schematic and builds CATS desks (cats module) and LE panels; cache in ~/.cache/hart/schematic."
-links = [
-  { to = "jmri/build/schematic/build_cats_panel.py", label = "cats module" },
-  { to = "jmri/build/schematic/build_device_map.py", label = "solves sheet" },
-  { to = "jmri/build/schematic/build_layout_le.py", label = "LE drawing" },
-  { to = "jmri/build/schematic/publish_draft.py", label = "draws" },
-  { to = "jmri/layouts/hart/data/schematic/inputs/main.json", label = "anyplan --cut stubs" },
-  { to = "jmri/layouts/hart/data/schematic/inputs/parts.json", label = "anyplan --parts" },
-  { to = "jmri/layouts/hart/data/schematic/inputs/staging.json", label = "anyplan --cut stubs" },
-  { to = "jmri/build/anyrail/levels_svg.py", label = "plan reader (anyplan)" },
-  { to = "jmri/build/schematic/plan_lengths.py", label = "plan reader (anyplan)" },
-  { to = "jmri/layouts/hart/scripts/plan_routes.py", label = "plan reader (anyplan)" },
-]
-
-[[node]]
 id = "human:owner-anyrail"
 label = "Owner AnyRail edits"
 kind = "human"
 status = "live"
+domain = "layout"
 path = ""
 desc = "Owner draws the layout plan (version 5.3c) in AnyRail; the source of track geometry for all levels."
 links = [
@@ -213,6 +158,7 @@ id = "human:owner-csv-edits"
 label = "Owner/agent data edits"
 kind = "human"
 status = "live"
+domain = "layout"
 path = ""
 desc = "Hand edits of the layer CSV/JSON files, plan_overrides.json and the owner's cells in devices_field.csv that author the layout facts."
 links = [
@@ -234,6 +180,7 @@ id = "human:owner-panelpro"
 label = "Owner PanelPro session / Store"
 kind = "human"
 status = "live"
+domain = "layout"
 path = ""
 desc = "Owner edits the layout in PanelPro on Pi or Mac and presses Store, rewriting host tables.xml."
 links = [
@@ -708,14 +655,6 @@ links = [
 ]
 
 [[node]]
-id = "docs/jmri/TRACK_LENGTHS.md"
-label = "TRACK_LENGTHS.md"
-kind = "output"
-status = "live"
-path = "docs/jmri/TRACK_LENGTHS.md"
-desc = "Generated table of every block's length, from block_lengths.csv and tables.xml; export_track_lengths.py --check fails while it is stale."
-
-[[node]]
 id = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py"
 label = "gen_ctc_track_plan.py"
 kind = "generator"
@@ -917,20 +856,6 @@ path = "jmri/build/anyrail/levels"
 desc = "staging.svg, main.svg, upper.svg and levels_meta.json (plan, levels, helix, ramps, grade) committed in the repo."
 
 [[node]]
-id = "tools/hartlib/src/hartlib/ops/map_revision.py"
-label = "hartlib map_revision.py"
-kind = "generator"
-status = "live"
-path = "tools/hartlib/src/hartlib/ops/map_revision.py"
-desc = "Computes and checks the map revision and date across the schematic, station sheets and www data; rebuilds www/data/crew.json through crew_master.build."
-links = [
-  { to = "www/data/crew.json", label = "rebuilds via crew_master.build" },
-  { to = "www/data/publications.json", label = "map revisions" },
-  { to = "www/crew", label = "publication line" },
-  { to = "ops/hart-ops/publications/crew_master.py", label = "crew_master.build (import)" },
-]
-
-[[node]]
 id = "tools/hartlib/src/hartlib/layout/store_split.py"
 label = "hartlib store_split.py"
 kind = "generator"
@@ -987,18 +912,6 @@ links = [
 ]
 
 [[node]]
-id = "ops/hart-ops/bin/rebuild_publications.sh"
-label = "rebuild_publications.sh (make publications)"
-kind = "generator"
-status = "live"
-path = "ops/hart-ops/bin/rebuild_publications.sh"
-desc = "Creates hart-ops venv and runs each rebuild_*.py and update_tt23_station_map.py to write docs/ops."
-links = [
-  { to = "docs/ops", label = "make publications" },
-  { to = "ops/hart-ops/publications/assets", label = "station_map_full.png" },
-]
-
-[[node]]
 id = "jmri/build/schematic/build_layout_le.py"
 label = "build_layout_le.py"
 kind = "generator"
@@ -1032,17 +945,6 @@ links = [
   { to = "jmri/layouts/hart/data/tables_template.xml", label = "kept items", side = "pull" },
   { to = "jmri/build/schematic/build_tables.py", label = "rebuilds tables.xml" },
   { to = "jmri/layouts/hart/data/devices_field.csv", label = "merged cells", side = "pull" },
-]
-
-[[node]]
-id = "www"
-label = "www site pages"
-kind = "output"
-status = "live"
-path = "www"
-desc = "Website pages (behind/wiring, ai/*) that promo screenshots capture."
-links = [
-  { to = "tools/promo/tiktok_promo.py", label = "page screenshots", side = "capture" },
 ]
 
 [[node]]
@@ -1141,6 +1043,7 @@ id = "ext:schematic-cache"
 label = "<main checkout>/.cache/hart/schematic"
 kind = "output"
 status = "live"
+domain = "layout"
 path = ""
 desc = "The schematic plugin's solved-sheet cache, shared by every worktree (SCHEMATIC_CACHE; check.sh sets it too); a run after a small change redoes only what that change reaches."
 links = [
@@ -1157,6 +1060,7 @@ id = "ext:panel-stamps"
 label = ".cache/panel-stamps (per checkout)"
 kind = "output"
 status = "live"
+domain = "layout"
 path = ""
 desc = "make panels step stamps (panel_stamps.py): a step whose inputs, code, plugin commit and outputs match its last good run is skipped; FULL=1 ignores them."
 links = [
@@ -2621,3 +2525,726 @@ links = [
 from = "jmri/layouts/hart/data/schematic/sml_resolved.json"
 to = "tools/hartlib/src/hartlib/layout/head_lamps.py"
 label = "reads"
+
+[[node]]
+id = "docs/wiring/lcos/lcos_signal_logic.csv"
+label = "lcos_signal_logic.csv"
+kind = "structured"
+status = "live"
+path = "docs/wiring/lcos/lcos_signal_logic.csv"
+desc = "Hand-edited Main/Diverged + OR signal logic table feeding the Signal Manager plan."
+links = [
+  { to = "factory/check.sh", label = "unchecked inputs", side = "check" },
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_signal_manager_plan.py" },
+]
+
+[[node]]
+id = "docs/wiring/lcos/lcos_signal_plan_notes.csv"
+label = "lcos_signal_plan_notes.csv"
+kind = "structured"
+status = "live"
+path = "docs/wiring/lcos/lcos_signal_plan_notes.csv"
+desc = "Notes rows merged into the signal manager plan."
+links = [
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/build_lcos_signal_manager_plan.py" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/output/signal_head_plan.csv"
+label = "signal_head_plan.csv"
+kind = "output"
+status = "live"
+path = "jmri/layouts/hart/output/signal_head_plan.csv"
+desc = "Planned signal heads and mast templates, written by make panels' head-plan step; read by hartlib.layout.cats and the CATS desk builder."
+links = [
+  { to = "tools/hosts/sync_hart_package.sh" },
+  { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/schematic/lcos_nodes.csv"
+label = "lcos_nodes.csv"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/schematic/lcos_nodes.csv"
+desc = "Every LCOS node: board and location data read by the inventory writer."
+links = [
+  { to = "jmri/build/schematic/device_map_inputs.py", label = "staging nodes" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/schematic/mast_nodes.csv"
+label = "mast_nodes.csv"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/schematic/mast_nodes.csv"
+desc = "Each main and upper mast's LCOS node, by mast ID, and the 12V mark for heads on a turnout board (lcos-standard-build rulings)."
+links = [
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads (read_mast_nodes)" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/schematic/switch_nodes.csv"
+label = "switch_nodes.csv"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/schematic/switch_nodes.csv"
+desc = "Each main and upper switch's LCOS node where ruling 19 moves it, by switch number: its turnout, feedback, OS detectors and masts go there."
+links = [
+  { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads (read_switch_nodes)" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/wiring.csv"
+label = "wiring.csv"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/wiring.csv"
+desc = "Physical wiring source of truth (hartlib.layout.wiring): staging as wired by hand; main and upper rows only through freeze_wiring.py (check_wiring_frozen.py audits it); nodes, boards, ports, heads."
+links = [
+  { to = "docs/wiring/scripts/build_lcos_node_pages.py" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "wired heads" },
+  { to = "jmri/layouts/hart/scripts/check_bean_comments.py", label = "wiring comments", side = "check" },
+  { to = "jmri/build/schematic/device_map_inputs.py", label = "pins, via hartlib.layout.wiring" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/mimic_relay.py"
+label = "mimic_relay.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/mimic_relay.py"
+desc = "Pi Start Up script publishing mimic clicks (memory IMHART_MIMIC) as retained track/sensor and track/turnout."
+links = [
+  { to = "host:mosquitto", label = "publishes clicks" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/resources/jmri-web/mimic"
+label = "JMRI web mimic page"
+kind = "structured"
+status = "live"
+path = "jmri/resources/jmri-web/mimic"
+desc = "index.html, mimic.css, mimic_view.js served by JMRI on the Pi; Staging, Main, Upper tabs over JMRI JSON WebSocket."
+links = [
+  { to = "host:panelpro", label = "web page" },
+]
+
+[[node]]
+id = "jmri/resources/jmri-web/mimic/mimic_layout.json"
+label = "mimic_layout.json"
+kind = "output"
+status = "live"
+path = "jmri/resources/jmri-web/mimic/mimic_layout.json"
+local = true
+desc = "Layout data for the JMRI-hosted mimic page, generated at deploy into staged web folder."
+links = [
+  { to = "jmri/resources/jmri-web/mimic" },
+]
+
+[[node]]
+id = "jmri/scripts/signal_coordinator.py"
+label = "signal_coordinator.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/signal_coordinator.py"
+desc = "Jython shipped to JMRI: Digicon MQTT to SML hand-off (publishes appearances, SML enabled toggle)."
+links = [
+  { to = "host:mosquitto", label = "publishes" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hartlib/src/hartlib/layout/coordinator.py", label = "reads" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/scripts/jython_siblings.py"
+label = "jython_siblings.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/jython_siblings.py"
+desc = "Jython loader shipped to JMRI: signal_coordinator.py and panel_status.py import and reload their sibling modules from preference:jython with it."
+links = [
+  { to = "jmri/scripts/signal_coordinator.py", label = "imports" },
+  { to = "jmri/layouts/hart/scripts/panel_status.py", label = "imports" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/scripts/sml_lcos.py"
+label = "sml_lcos.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/sml_lcos.py"
+desc = "Jython module of signal_coordinator.py: which head system names are LCOS heads. Imports only re, so the Layout Editor build imports it in CPython too (hartlib.layout.coordinator.lcos_rule)."
+links = [
+  { to = "jmri/scripts/sml_beans.py", label = "imports" },
+  { to = "jmri/build/schematic/le_names.py", label = "imports" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/scripts/sml_beans.py"
+label = "sml_beans.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/sml_beans.py"
+desc = "Jython module of signal_coordinator.py: its constants, bean and name helpers, the Digicon bean roster."
+links = [
+  { to = "jmri/scripts/signal_coordinator.py", label = "imports" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/scripts/sml_claims.py"
+label = "sml_claims.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/sml_claims.py"
+desc = "Jython module of signal_coordinator.py: claim parsing and ordering, the claim race between hosts, the abort."
+links = [
+  { to = "jmri/scripts/signal_coordinator.py", label = "imports" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/scripts/sml_handoff.py"
+label = "sml_handoff.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/sml_handoff.py"
+desc = "Jython module of signal_coordinator.py: the boot check, Enable / Disable, and each head's hand-off between SML and the field."
+links = [
+  { to = "jmri/scripts/signal_coordinator.py", label = "imports" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/scripts/sml_events.py"
+label = "sml_events.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/sml_events.py"
+desc = "Jython module of signal_coordinator.py: its MQTT subscriptions and publishes, the roster from track/signalmast and its reports painted on heads and masts, its sml_mode and sml_claim answers."
+links = [
+  { to = "jmri/scripts/signal_coordinator.py", label = "imports" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/scripts/sml_quit.py"
+label = "sml_quit.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/sml_quit.py"
+desc = "Jython module of signal_coordinator.py: the quit release (Hold, Unheld, sml_mode disabled, then the pairs off)."
+links = [
+  { to = "jmri/scripts/signal_coordinator.py", label = "imports" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/scripts/sml_ui.py"
+label = "sml_ui.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/sml_ui.py"
+desc = "Jython module of signal_coordinator.py: the main-window SML button and the stored-Enabled warning popup."
+links = [
+  { to = "jmri/scripts/signal_coordinator.py", label = "imports" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/layout/coordinator.py"
+label = "hartlib coordinator.py"
+kind = "generator"
+status = "live"
+path = "tools/hartlib/src/hartlib/layout/coordinator.py"
+desc = "Reads signal_coordinator.py's SIBLING_MODULES: the script's files for the checks that read its source and ship it."
+links = [
+  { to = "factory/audit/check_mqtt_no_static_lists.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/signal_twin/twin_tables.py"
+label = "twin_tables.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/twin_tables.py"
+desc = "Signal twin: writes a scratch copy of tables.xml with every MQTT and OpenLCB device moved to an internal one and every reference rewritten; check_twin_tables refuses a copy that still names hardware."
+links = [
+  { to = "tools/signal_twin/run_twin.py", label = "twin copy" },
+]
+
+[[node]]
+id = "tools/signal_twin/twin_profile.py"
+label = "twin_profile.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/twin_profile.py"
+desc = "Signal twin: writes a scratch JMRI profile with no connection, only the twin copy, the twin's own read-only Jython scripts and the JSON server at startup; check_profile refuses anything else."
+links = [
+  { to = "tools/signal_twin/run_twin.py", label = "twin profile" },
+]
+
+[[node]]
+id = "tools/signal_twin/run_twin.py"
+label = "run_twin.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/run_twin.py"
+desc = "Signal twin: checks the copy, the profile and the operating flag, runs JmriFaceless on them, occupies one block and reads one mast over JSON on loopback, stops JMRI by its process group; writes result.json to its scratch folder. Its TwinSession, DeviceSetter and await_aspect keep one JMRI up for many cases."
+links = [
+  { to = "tools/signal_twin/train.py", label = "twin start and JSON" },
+  { to = "tools/signal_twin/scenarios.py", label = "twin session" },
+]
+
+[[node]]
+id = "tools/signal_twin/train.py"
+label = "train.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/train.py"
+desc = "Signal twin: walks a virtual train block by block along hand-listed SML routes (checked against the panels first), checks each mast is clear ahead, drops to Stop and recovers; writes events.jsonl (the replay format) and result.json to its scratch folder."
+
+[[node]]
+id = "tools/signal_twin/jython/sml_dump.py"
+label = "sml_dump.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/jython/sml_dump.py"
+desc = "Signal twin (Jython in the twin JMRI): once layout-block routing settles, writes every Signal Mast Logic pair with the blocks, turnouts, sensors and masts JMRI resolved and their required states to sml_dump.json in the twin profile. Reads only."
+links = [
+  { to = "tools/signal_twin/scenarios.py", label = "SML dump" },
+]
+
+[[node]]
+id = "tools/signal_twin/jython/sml_probe.py"
+label = "sml_probe.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/jython/sml_probe.py"
+desc = "Signal twin (Jython in the twin JMRI, scenarios.py --probe only): answers request files in the twin profile's probe/ folder with one SML pair's flags, maximum speed, mast aspects, facing and protecting blocks and each required state against the state it has. Reads only."
+links = [
+  { to = "tools/signal_twin/probe.py", label = "SML probe replies" },
+]
+
+[[node]]
+id = "tools/signal_twin/probe.py"
+label = "probe.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/probe.py"
+desc = "Signal twin SML probe (scenarios.py --probe): writes a request per clear case for jython/sml_probe.py, reads its reply and writes probe.json and probe.txt to the run folder."
+links = [
+  { to = "tools/signal_twin/scenarios.py", label = "--probe" },
+]
+
+[[node]]
+id = "tools/signal_twin/scenarios.py"
+label = "scenarios.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/scenarios.py"
+desc = "Signal twin scenarios: with one twin JMRI, for every SML pair sets the route and clear blocks (expects a Basic aspect that is not Stop), occupies each occupancy sensor of the protected blocks and sets one turnout against the route (expects Stop); --smoke keeps one occupied case per sensor; the twin copy's SML logic delay is --logic-delay; writes scenarios.json and scenarios.txt to its scratch folder and exits 1 when a case fails."
+links = [
+  { to = "docs/wiring/scripts/sml_snapshot.py", label = "run folder: sml_dump.json, scenarios.json (make sml-snapshot)" },
+  { to = "tools/signal_twin/twin_warning.py", label = "what the run validates" },
+]
+
+[[node]]
+id = "tools/signal_twin/twin_warning.py"
+label = "twin_warning.py"
+kind = "generator"
+status = "live"
+path = "tools/signal_twin/twin_warning.py"
+desc = "Signal twin note: one line when the branch's changed paths touch signalling data the twin validates (tables, discovered SML, block, signal, mast and plan data); never fails and never runs the twin."
+links = [
+  { to = "factory/agent/ready.py", label = "twin note" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/schematic/sml_resolved.json"
+label = "sml_resolved.json"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/schematic/sml_resolved.json"
+desc = "Committed snapshot of JMRI's resolved Signal Mast Logic from a signal twin run, refreshed only by make twin then make sml-snapshot (LCOS mast sheets ruling 7)."
+links = [
+  { to = "docs/wiring/scripts/lcos_head_rules.py" },
+]
+
+[[node]]
+id = "jmri/build/schematic/freeze_wiring.py"
+label = "freeze_wiring.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/freeze_wiring.py"
+desc = "make wiring-freeze: copies a main/upper control point's rule-given wiring from the device master (devices_generated.csv) into wiring.csv as wired rows; the only writer of wiring.csv's main and upper rows (#900)."
+links = [
+  { to = "jmri/layouts/hart/data/wiring.csv", label = "frozen rows" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/new_locos.json"
+label = "new_locos.json"
+kind = "output"
+status = "live"
+path = "jmri/layouts/hart/data/new_locos.json"
+desc = "List of locos to create in DecoderPro, written by bin/cars locos publish."
+links = [
+  { to = "ops/hart-ops/bin/loco_roster_import.sh" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
+label = "sts_jmri_ops_settings.json"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
+desc = "HART copy of jmri_ops plugin settings: JMRI URL and map of STS locations/tracks to Operations Pro names."
+links = [
+  { to = "external/sts-plugins", label = "settings copy" },
+  { to = "www/library/repository-guide.html", label = "linked" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/dispatcher/traininfo"
+label = "dispatcher traininfo"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/dispatcher/traininfo"
+desc = "374 transit template files; no per-loco edit needed, loco picked in Dispatcher dialog."
+links = [
+  { to = "ext:decoderpro-roster", label = "templates, pick loco" },
+  { to = "jmri/layouts/hart/scripts/fix_traininfo_detection.py", label = "traininfo files" },
+  { to = "jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py", label = "traininfo files" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/operations"
+label = "hart/operations (Ops Pro files)"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/operations"
+desc = "Operations.xml and Car/Engine/Location/Route/Train rosters. Repo is master (ADR-015); backups subfolder."
+links = [
+  { to = "ops/hart-ops/card_pipeline/publish_gate.py", label = "Pi equals repo" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "repo master (ADR-015)" },
+  { to = "cats/scripts/install_ops_files.sh", label = "six files" },
+  { to = "ops/hart-ops/bin/cars", label = "compare, sync read" },
+  { to = "tools/hosts/deploy/stage.sh", label = "operations/*.xml" },
+  { to = "tools/hosts/deploy/ship_mac.sh", label = "install_ops_files.sh" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car, engine, train and location rosters (make drift)" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py"
+label = "ensure_dispatcher_roster_profiles.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py"
+desc = "Adds speed profile to roster files so Dispatcher can use the loco (JMRI closed)."
+links = [
+  { to = "ext:decoderpro-roster", label = "speed profile" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/loco_roster_import.py"
+label = "loco_roster_import.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/loco_roster_import.py"
+desc = "JMRI-side Jython creating roster entries with photo and icon; run via loco_roster_import.sh."
+links = [
+  { to = "ops/hart-ops/bin/loco_roster_import.sh" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/sts_car_sync.py"
+label = "sts_car_sync.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/sts_car_sync.py"
+desc = "JMRI Start Up script on Pi and Mac receiving STS car positions from jmri_ops and updating Operations Pro cars."
+links = [
+  { to = "ext:operations-pro", label = "refresh cars" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+]
+
+[[node]]
+id = "jmri/resources/roster"
+label = "jmri/resources/roster photos"
+kind = "output"
+status = "live"
+path = "jmri/resources/roster"
+desc = "Loco photos <number>.jpg installed on hosts for DecoderPro roster entries."
+links = [
+  { to = "tools/hosts/sync_hart_package.sh", label = "installs" },
+  { to = "tools/hosts/deploy/stage.sh", label = "roster photos" },
+  { to = "tools/hosts/deploy/ship_mac.sh", label = "roster photos" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py", label = "loco photos for the page" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/server.py", label = "ROSTER_PHOTOS" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/cs105_consist.py"
+label = "cs105_consist.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/cs105_consist.py"
+desc = "Jython on the Pi: query, attach or detach an LCC consist on the CS-105; dropped by ops/hart-ops/bin/cs105.sh consist, refused while operating."
+links = [
+  { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "packed for pom" },
+  { to = "ext:cs105", label = "LCC consist" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/cs105_reboot.py"
+label = "cs105_reboot.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/cs105_reboot.py"
+desc = "Jython on the Pi: restarts the CS-105 over LCC and lists the nodes that come back; dropped by ops/hart-ops/bin/cs105.sh reboot."
+links = [
+  { to = "ext:cs105", label = "LCC reboot" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
+label = "roster_rename_road_ids.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
+desc = "Jython on the Pi: renames each roster ID to road name and number; dropped through jmri_cmd_watcher."
+links = [
+  { to = "ext:decoderpro-roster", label = "renames roster IDs" },
+  { to = "jmri/layouts/hart/scripts/jmri_cmd_watcher.py", label = "dropped through" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
+label = "apply_dispatcher_roster_profiles.py"
+kind = "generator"
+status = "parked"
+path = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
+desc = "Jython: gives every roster entry without one the synthetic speed profile the Dispatcher System uses; parked with it."
+links = [
+  { to = "ext:decoderpro-roster", label = "speed profiles" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/roster"
+label = "hart/roster (DecoderPro roster)"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/roster"
+desc = "roster.xml and the 17 entry files it names; repo master (ADR-039 amendment 2026-11-26). The deploy installs it on every host; make roster-pull brings a Pi session back."
+links = [
+  { to = "tools/hosts/sync_hart_package.sh", label = "repo master (ADR-039)" },
+  { to = "tools/hosts/pi/install_roster.sh", label = "roster.xml and entries" },
+  { to = "ops/hart-ops/card_pipeline/drift.py", label = "DecoderPro roster (make drift)" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/cs105_ping.py"
+label = "cs105_ping.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/cs105_ping.py"
+desc = "Jython on the Pi: one LCC Verify Node ID, reports whether the CS-105 answered; dropped each minute by the status portal build (factory/status/layout.py). Read-only."
+links = [
+  { to = "ext:cs105", label = "LCC Verify Node ID" },
+  { to = "factory/status/layout.py", label = "CS light" },
+]
+
+[[node]]
+id = "media/screenshots"
+label = "media/screenshots"
+kind = "unstructured"
+status = "live"
+path = "media/screenshots"
+local = true
+desc = "Dated panel screenshots (gitignored) used as frames for the evolution videos."
+links = [
+  { to = "tools/ctc_history/films.py", label = "reads" },
+  { to = "tools/ctc_history/film_cats.py", label = "dated screenshots" },
+  { to = "tools/ctc_history/film_ctc.py", label = "history screenshots" },
+]
+
+[[node]]
+id = "jmri/build/schematic/evolution.py"
+label = "evolution.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/evolution.py"
+desc = "Renders every committed version of the published schematic SVG from git history into frames (media/schematic-evolution) and an animated GIF; --site also writes the site film and poster into www/assets/behind/panel-evolution and the version count and dates on behind/panel-evolution.html; --check compares them with history."
+links = [
+  { to = "media/schematic-evolution", label = "frames + GIF" },
+  { to = "www/assets/behind/panel-evolution", label = "--site: mp4 + poster" },
+  { to = "www/behind", label = "--site: version count and dates" },
+]
+
+[[node]]
+id = "media/schematic-evolution"
+label = "media/schematic-evolution"
+kind = "output"
+status = "live"
+path = "media/schematic-evolution"
+local = true
+desc = "Folder of schematic frames and the evolution GIF in the main checkout's gitignored media/ (a worktree links it)."
+
+[[node]]
+id = "cats/scripts/rewrite_button_icon_paths.py"
+label = "rewrite_button_icon_paths.py"
+kind = "generator"
+status = "live"
+path = "cats/scripts/rewrite_button_icon_paths.py"
+desc = "Path-rewrites the desk panels per user-files during deploy staging."
+links = [
+  { to = "tools/hosts/sync_hart_package.sh", label = "path rewrite" },
+  { to = "tools/hosts/deploy/stage.sh", label = "rewrites each panel" },
+]
+
+[[node]]
+id = "cats/scripts/install_ops_files.sh"
+label = "install_ops_files.sh"
+kind = "generator"
+status = "live"
+path = "cats/scripts/install_ops_files.sh"
+desc = "Installs the six Operations Pro files into a host's JMRI operations folder, keeping a backup; guards an unpulled session."
+links = [
+  { to = "ext:operations-pro", label = "installs" },
+  { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
+]
+
+[[node]]
+id = "cats/scripts/install_jmri_web_override.sh"
+label = "install_jmri_web_override.sh"
+kind = "generator"
+status = "live"
+path = "cats/scripts/install_jmri_web_override.sh"
+desc = "Installs the JMRI web home page (STS and mimic links) into the profile's web folder on each host."
+links = [
+  { to = "host:panelpro", label = "profile web/ home" },
+  { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
+]
+
+[[node]]
+id = "jmri/resources/jmri-web/servlet/home/Home.html"
+label = "JMRI web home (Home.html)"
+kind = "unstructured"
+status = "live"
+path = "jmri/resources/jmri-web/servlet/home/Home.html"
+desc = "Hand-written JMRI web server home page with the STS and mimic links; hosts get it from the deploy."
+links = [
+  { to = "cats/scripts/install_jmri_web_override.sh" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jmri-web" },
+]
+
+[[node]]
+id = "cats/scripts/patch_jmri_startup.py"
+label = "patch_jmri_startup.py"
+kind = "generator"
+status = "live"
+path = "cats/scripts/patch_jmri_startup.py"
+desc = "Adds or removes a Start Up script entry in a JMRI profile (hartlib.control.jmri_profile), used by the deploy to register the shipped jython."
+links = [
+  { to = "host:panelpro", label = "Start Up scripts" },
+  { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
+  { to = "tools/hosts/panelpro_session.sh", label = "load-tables" },
+]
+
+[[node]]
+id = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar"
+label = "hart-mqtt-race-fix.jar"
+kind = "output"
+status = "live"
+path = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar"
+desc = "JMRI 5.16's MqttAdapter with the JMRI/JMRI#16004 race fix, one class, built by build.sh (ADR-034)."
+links = [
+  { to = "jmri/scripts/mqtt_overlay/install_overlay.py", label = "copied" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jmri/mqtt_overlay" },
+  { to = "tools/hosts/remote/build_remote_profile.py", label = "zipped into mqtt-fix/" },
+]
+
+[[node]]
+id = "jmri/scripts/mqtt_overlay/install_overlay.py"
+label = "install_overlay.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/mqtt_overlay/install_overlay.py"
+desc = "Puts the MQTT race overlay in a host's jmri.conf (--cp:p), only over the JMRI build it was made from (ADR-034)."
+links = [
+  { to = "host:panelpro", label = "jmri.conf --cp:p" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jmri/mqtt_overlay" },
+]
+
+[[node]]
+id = "cats/scripts/sync_hart_package.sh"
+label = "sync_hart_package.sh"
+kind = "generator"
+status = "live"
+path = "cats/scripts/sync_hart_package.sh"
+desc = "Old command kept by ADR-007: runs tools/hosts/sync_hart_package.sh."
+links = [
+  { to = "tools/hosts/sync_hart_package.sh", label = "runs" },
+]
+
+[[node]]
+id = "jmri/scripts/mqtt_overlay/build.sh"
+label = "build.sh"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/mqtt_overlay/build.sh"
+desc = "Builds hart-mqtt-race-fix.jar from MqttAdapter.java against the Mac's JMRI 5.16 jars (ADR-034)."
+links = [
+  { to = "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar", label = "writes the jar" },
+]
+
+[[node]]
+id = "jmri/scripts/mqtt_race_repro/run.sh"
+label = "run.sh"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/mqtt_race_repro/run.sh"
+desc = "Reproduces the JMRI MQTT startup race on a bare profile and a private broker; touches no layout file."
+links = [
+  { to = "jmri/scripts/mqtt_overlay/build.sh", label = "race the overlay fixes", side = "pointer" },
+]
+
+[[node]]
+id = "jmri/scripts/mqtt_race_repro/gen_tables.py"
+label = "gen_tables.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/mqtt_race_repro/gen_tables.py"
+desc = "Writes a tables.xml of N MQTT sensors and turnouts for the race repro."
+links = [
+  { to = "jmri/scripts/mqtt_race_repro/run.sh", label = "repro tables.xml" },
+]
+
+[[node]]
+id = "jmri/scripts/mqtt_race_repro/retain.py"
+label = "retain.py"
+kind = "generator"
+status = "live"
+path = "jmri/scripts/mqtt_race_repro/retain.py"
+desc = "Sets the retained sensor and turnout messages on the repro's private broker."
+links = [
+  { to = "jmri/scripts/mqtt_race_repro/run.sh", label = "retained messages" },
+]
+

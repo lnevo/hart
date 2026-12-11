@@ -12,7 +12,8 @@
 #   free_reads optional globs of the domain's own files that may name any repo path without it being a crossing
 #              (check_boundaries); imports are judged all the same. Each glob must match a file of the domain
 #
-# extras is a map lane only: its boxes stay on the map and its paths are owned by the ADR-044 domains.
+# A map box sits in the lane of the domain that owns its path (build_pipeline_map.py --check); there is no lane that is
+# not a domain.
 # archive/ is in no domain and the map draws no box for it.
 
 # Tracked paths that belong to no domain: nothing in them runs (ADR-044, decision 1).
@@ -172,13 +173,6 @@ paths = [
     "tools/ctc_history/**",
 ]
 publishes = ["www/data/briefing.json", "www/assets/behind/lcos-node-grid.svg"]
-
-[[domain]]
-id = "extras"
-label = "Docs, checks, benchwork and media"
-color = "#64748b"
-paths = []
-publishes = []
 
 [[domain]]
 id = "hosts"

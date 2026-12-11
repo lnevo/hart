@@ -5,12 +5,15 @@
 # these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
 
 [[node]]
-id = "docs/data/prototype_tracks.csv"
-label = "prototype_tracks.csv"
-kind = "structured"
+id = "www"
+label = "www site pages"
+kind = "output"
 status = "live"
-path = "docs/data/prototype_tracks.csv"
-desc = "The Neville Island tracks as the railroad's diagram (archive item restored-img-5437) draws them, each with the layout track it became or unsure (ADR-039 master; sidecar prototype_tracks.columns.csv)."
+path = "www"
+desc = "Website pages (behind/wiring, ai/*) that promo screenshots capture."
+links = [
+  { to = "tools/promo/tiktok_promo.py", label = "page screenshots", side = "capture" },
+]
 
 [[node]]
 id = ".deploy-manifest.json"
@@ -26,6 +29,7 @@ id = "ext:site-dist"
 label = "built site tree"
 kind = "output"
 status = "live"
+domain = "website"
 path = ""
 desc = "Temporary built public tree with provenance JSON-LD, llms.txt, robots.txt, sitemap.xml, search-index.json, WebP, thumbs."
 links = [
@@ -38,6 +42,7 @@ id = "ext:web-jpeg-cache"
 label = "<main checkout>/.cache/hart/web-jpeg"
 kind = "output"
 status = "live"
+domain = "website"
 path = ""
 desc = "Cache of resized photos keyed on original bytes, size and JPEG settings, pruned after 60 days, plus the photo-group folder that holds the photo stages' outputs with a stamp of their inputs (#861). In the main checkout, shared by every worktree (#876)."
 links = [
@@ -49,6 +54,7 @@ id = "human:www-authoring"
 label = "Owner page/data edits"
 kind = "human"
 status = "live"
+domain = "website"
 path = ""
 desc = "Hand-written HTML pages, JS, CSS and hand-edited data JSON in www/."
 links = [
@@ -1248,16 +1254,6 @@ from = "www/scripts/build_wiring_json.py"
 to = "www/scripts/site_views.py"
 label = "view()"
 
-[[link]]
-from = "docs/wiring/scripts/lcos_head_rules.py"
-to = "www/scripts/site_views.py"
-label = "view()"
-
-[[link]]
-from = "ops/hart-ops/publications/build_crew_json.py"
-to = "ops/hart-ops/publications/crew_master.py"
-label = "crew_master.build (import)"
-
 [[node]]
 id = "www/remote/api.php"
 label = "remote invite API"
@@ -1321,12 +1317,184 @@ path = "www/scripts/repo_guide_submodules.csv"
 desc = "Repository guide submodules (ADR-039): one row per submodule folder under external/, with what it is and how it connects; repo_guide_page.py reads it and warns when it and .gitmodules differ. Column rules in repo_guide_submodules.columns.csv."
 
 [[node]]
-id = "tools/hosts/web/crew_call_backup.sh"
-label = "crew_call_backup.sh"
+id = "media"
+label = "media/ mirror"
+kind = "unstructured"
+status = "live"
+path = "media"
+local = true
+desc = "Gitignored photo mirrors: layout photos, archive f-root, archive-incoming, hart-research, promo; originals for gallery and archive."
+links = [
+  { to = "media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx", label = "mirror", side = "mirror" },
+  { to = "media/promo/voice/ref.wav", label = "mirror", side = "mirror" },
+  { to = "tools/promo/tiktok_promo.py", label = "clips" },
+  { to = "www/scripts/prepare_github_pages.py", label = "gallery/archive originals" },
+  { to = "tools/hosts/backup_win_push.sh", label = "copied" },
+]
+
+[[node]]
+id = "media/promo"
+label = "promo videos and shots"
+kind = "output"
+status = "live"
+path = "media/promo"
+local = true
+desc = "Promo mp4 variants, shots PNGs, transcript and srt in the media mirror; written by tools/promo, not read by any site file."
+
+[[node]]
+id = "media/promo/vo"
+label = "promo vo wavs"
+kind = "output"
+status = "live"
+path = "media/promo/vo"
+local = true
+desc = "Per-line voiceover WAVs by voice (owner, generic), gitignored media mirror."
+links = [
+  { to = "tools/promo/tiktok_promo.py" },
+]
+
+[[node]]
+id = "media/promo/voice/ref.wav"
+label = "promo voice reference"
+kind = "unstructured"
+status = "live"
+path = "media/promo/voice/ref.wav"
+local = true
+desc = "Owner's 5 to 10 second reference clip for voice cloning in the media mirror."
+links = [
+  { to = "tools/promo/voiceover.py" },
+]
+
+[[node]]
+id = "tools/ctc_history/films.py"
+label = "films.py {ctc,cats,le}"
 kind = "generator"
 status = "live"
-path = "tools/hosts/web/crew_call_backup.sh"
-desc = "Daily Crew Call backup on the web server (cron, as the site user): a consistent copy of the database (VACUUM INTO) and the password file, tar.gz in daily/ (keeps 7) and, on Sundays, weekly/ (keeps 4). Copied to the server by hand; paths live only in its crontab."
+path = "tools/ctc_history/films.py"
+desc = "Builds the stop-motion films of the CTC, CATS and Layout Editor panels from dated screenshots (film_ctc.py, film_cats.py, film_le.py)."
 links = [
-  { to = "host:web-server", label = "installed by hand; daily cron" },
+  { to = "docs/ctc/history", label = "mp4, gif, poster" },
+  { to = "tools/ctc_history/film_cats.py", label = "runs" },
+  { to = "tools/ctc_history/film_ctc.py", label = "runs" },
+  { to = "tools/ctc_history/film_le.py", label = "runs" },
 ]
+
+[[node]]
+id = "tools/promo/diverging_vo.json"
+label = "diverging_vo.json"
+kind = "structured"
+status = "live"
+path = "tools/promo/diverging_vo.json"
+desc = "Voiceover script lines for the Diverging Route promo, keyed per line."
+links = [
+  { to = "tools/promo/tiktok_promo.py" },
+  { to = "tools/promo/voiceover.py" },
+]
+
+[[node]]
+id = "tools/promo/soundtrack.py"
+label = "soundtrack.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/soundtrack.py"
+desc = "Generates the promo music bed."
+links = [
+  { to = "tools/promo/tiktok_promo.py", label = "music bed" },
+]
+
+[[node]]
+id = "tools/promo/promo_shots.py"
+label = "promo_shots.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/promo_shots.py"
+desc = "The promo cuts' tables: site pages captured, build-cut photos and site-cut page regions in capture pixels."
+links = [
+  { to = "tools/promo/tiktok_promo.py", label = "shot tables" },
+]
+
+[[node]]
+id = "tools/promo/promo_frames.py"
+label = "promo_frames.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/promo_frames.py"
+desc = "The promo videos' frame formats, fonts, captions and segments, and the frame makers for layout photos, the evolution films, page captures in a phone card and the end card."
+links = [
+  { to = "tools/promo/tiktok_promo.py", label = "imports" },
+]
+
+[[node]]
+id = "tools/promo/tiktok_promo.py"
+label = "tiktok_promo.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/tiktok_promo.py"
+desc = "Builds promo videos: screenshots site pages (behind, ai) into shots, mixes vo and music, writes mp4 and srt."
+links = [
+  { to = "media", label = "writes promo to media/promo" },
+  { to = "media/promo" },
+]
+
+[[node]]
+id = "tools/promo/voiceover.py"
+label = "voiceover.py"
+kind = "generator"
+status = "live"
+path = "tools/promo/voiceover.py"
+desc = "F5-TTS (MLX) speaks the promo lines, one WAV per line; runs in its own venv."
+links = [
+  { to = "media/promo/vo" },
+]
+
+[[node]]
+id = "tools/ctc_history/film_cats.py"
+label = "film_cats.py"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/film_cats.py"
+desc = "Builds the CATS Dispatcher Panel evolution video from dated screenshots (films.py cats)."
+links = [
+  { to = "docs/ctc/history", label = "video" },
+]
+
+[[node]]
+id = "tools/ctc_history/film_ctc.py"
+label = "film_ctc.py"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/film_ctc.py"
+desc = "Builds the USS CTC panel evolution video and GIF from history screenshots (films.py ctc)."
+links = [
+  { to = "docs/ctc/history", label = "video" },
+]
+
+[[node]]
+id = "tools/ctc_history/film_le.py"
+label = "film_le.py"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/film_le.py"
+desc = "Builds the Layout Editor panel evolution video from le_panel_*.png (films.py le)."
+links = [
+  { to = "docs/ctc/history", label = "video" },
+]
+
+[[node]]
+id = "tools/ctc_history/film_common.py"
+label = "film_common.py"
+kind = "generator"
+status = "live"
+path = "tools/ctc_history/film_common.py"
+desc = "The films' shared font loader, ffmpeg concat list and ffmpeg runner; FfmpegError carries ffmpeg's stderr."
+links = [
+  { to = "tools/ctc_history/film_ctc.py", label = "shared helpers" },
+  { to = "tools/ctc_history/film_cats.py", label = "shared helpers" },
+  { to = "tools/ctc_history/film_le.py", label = "shared helpers" },
+]
+
+[[link]]
+from = "www/scripts/site_views.py"
+to = "factory/pipeline/snapshot_outputs.py"
+label = "--list: the views to keep"
+

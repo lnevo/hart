@@ -28,18 +28,45 @@ def manifest(*domains: tuple[str, tuple[str, ...], tuple[str, ...]], no_domain: 
 GOOD = manifest(("a", ("a/**",), ("a/data/x.csv",)), ("b", ("b/**", "lib/**"), ("lib",)))
 
 
+def box(nid: str, path: str, domain: str) -> dict:
+    return {"id": nid, "path": path, "domain": domain}
+
+
+class LaneTest(unittest.TestCase):
+    def test_a_box_lane_is_the_owner_of_its_path(self) -> None:
+        self.assertEqual(GOOD.lane_of("a/one.py", TRACKED), "a")
+        self.assertEqual(GOOD.lane_of("a/new.py", TRACKED), "a")
+        self.assertEqual(GOOD.lane_of("b/", TRACKED), "b")
+        self.assertEqual(GOOD.lane_of("lib/", TRACKED), "b")
+
+    def test_a_path_no_single_domain_owns_has_no_lane(self) -> None:
+        self.assertIsNone(GOOD.lane_of("elsewhere/x.csv", TRACKED))
+        split = manifest(("a", ("top/a/**",), ()), ("b", ("top/b/**",), ()))
+        self.assertIsNone(split.lane_of("top", ("top/a/x.py", "top/b/y.py")))
+
+    def test_a_box_in_another_domains_lane_is_named_with_the_file_to_move_it_to(self) -> None:
+        nodes = [
+            box("ok", "a/one.py", "a"),
+            box("bad", "b/two.py", "a"),
+            box("free", "elsewhere/x", "b"),
+            {"id": "host:x"},
+        ]
+        found = D.lane_problems(nodes, TRACKED, GOOD)
+        self.assertEqual(len(found), 1)
+        self.assertIn("'bad'", found[0])
+        self.assertIn("owned by b, not a; move the box to b.toml", found[0])
+
+
 class RepoTest(unittest.TestCase):
     def test_every_tracked_path_is_in_one_domain_and_every_published_file_is_its_own(self) -> None:
         found = D.problems(D.manifest_base.tracked_files(), D.load())
         self.assertEqual(found, [], "\n".join(found))
 
-    def test_the_manifest_has_the_seven_adr_044_domains_and_the_extras_lane(self) -> None:
+    def test_the_manifest_has_the_seven_adr_044_domains_and_no_other_lane(self) -> None:
         m = D.load()
-        self.assertEqual(
-            [d.id for d in m.domains], ["layout", "wiring", "ops", "website", "extras", "hosts", "agents", "core"]
-        )
+        self.assertEqual([d.id for d in m.domains], ["layout", "wiring", "ops", "website", "hosts", "agents", "core"])
         self.assertEqual([d.id for d in m.domains if not d.lane], [])
-        self.assertEqual([d.paths for d in m.domains if d.id == "extras"], [()])
+        self.assertEqual([d.id for d in m.domains if not d.paths], [])
         self.assertEqual(m.no_domain, ("archive/**",))
         self.assertEqual([d.id for d in m.domains if d.free_reads], ["agents"])
 

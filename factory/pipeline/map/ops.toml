@@ -5,6 +5,43 @@
 # these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
 
 [[node]]
+id = "docs/ops/stations"
+label = "docs/ops/stations/*.svg"
+kind = "output"
+status = "live"
+path = "docs/ops/stations"
+desc = "Per-area station map SVGs (barn, east-end, princess, main-level) published by jmri/build/schematic/publish_draft.py (schematic domain)."
+links = [
+  { to = "www/data/publications.json", label = "station maps" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/ops/map_revision.py"
+label = "hartlib map_revision.py"
+kind = "generator"
+status = "live"
+path = "tools/hartlib/src/hartlib/ops/map_revision.py"
+desc = "Computes and checks the map revision and date across the schematic, station sheets and www data; rebuilds www/data/crew.json through crew_master.build."
+links = [
+  { to = "www/data/crew.json", label = "rebuilds via crew_master.build" },
+  { to = "www/data/publications.json", label = "map revisions" },
+  { to = "www/crew", label = "publication line" },
+  { to = "ops/hart-ops/publications/crew_master.py", label = "crew_master.build (import)" },
+]
+
+[[node]]
+id = "ops/hart-ops/bin/rebuild_publications.sh"
+label = "rebuild_publications.sh (make publications)"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/bin/rebuild_publications.sh"
+desc = "Creates hart-ops venv and runs each rebuild_*.py and update_tt23_station_map.py to write docs/ops."
+links = [
+  { to = "docs/ops", label = "make publications" },
+  { to = "ops/hart-ops/publications/assets", label = "station_map_full.png" },
+]
+
+[[node]]
 id = "docs/ops"
 label = "docs/ops publications"
 kind = "output"
@@ -169,6 +206,7 @@ id = "human:operating-session"
 label = "Operating sessions"
 kind = "human"
 status = "live"
+domain = "ops"
 path = ""
 desc = "Operators run sessions on STS and Operations Pro on the Pi, changing car positions, loads and train state."
 links = [
@@ -181,6 +219,7 @@ id = "human:owner-photos"
 label = "Owner photos and hand edits"
 kind = "human"
 status = "live"
+domain = "ops"
 path = ""
 desc = "Owner takes car and loco photos, answers bin/cars prompts, approves review sheets, edits data CSVs and hand-sets loco details."
 links = [
@@ -190,109 +229,6 @@ links = [
   { to = "ops/hart-ops/data/locos.csv", label = "locos set" },
   { to = "ops/hart-ops/industries", label = "edit" },
   { to = "ops/intake", label = "approve, edit sheet" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/data/new_locos.json"
-label = "new_locos.json"
-kind = "output"
-status = "live"
-path = "jmri/layouts/hart/data/new_locos.json"
-desc = "List of locos to create in DecoderPro, written by bin/cars locos publish."
-links = [
-  { to = "ops/hart-ops/bin/loco_roster_import.sh" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
-label = "sts_jmri_ops_settings.json"
-kind = "structured"
-status = "live"
-path = "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
-desc = "HART copy of jmri_ops plugin settings: JMRI URL and map of STS locations/tracks to Operations Pro names."
-links = [
-  { to = "external/sts-plugins", label = "settings copy" },
-  { to = "www/library/repository-guide.html", label = "linked" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/dispatcher/traininfo"
-label = "dispatcher traininfo"
-kind = "structured"
-status = "live"
-path = "jmri/layouts/hart/dispatcher/traininfo"
-desc = "374 transit template files; no per-loco edit needed, loco picked in Dispatcher dialog."
-links = [
-  { to = "ext:decoderpro-roster", label = "templates, pick loco" },
-  { to = "jmri/layouts/hart/scripts/fix_traininfo_detection.py", label = "traininfo files" },
-  { to = "jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py", label = "traininfo files" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/operations"
-label = "hart/operations (Ops Pro files)"
-kind = "structured"
-status = "live"
-path = "jmri/layouts/hart/operations"
-desc = "Operations.xml and Car/Engine/Location/Route/Train rosters. Repo is master (ADR-015); backups subfolder."
-links = [
-  { to = "ops/hart-ops/card_pipeline/publish_gate.py", label = "Pi equals repo" },
-  { to = "tools/hosts/sync_hart_package.sh", label = "repo master (ADR-015)" },
-  { to = "cats/scripts/install_ops_files.sh", label = "six files" },
-  { to = "ops/hart-ops/bin/cars", label = "compare, sync read" },
-  { to = "tools/hosts/deploy/stage.sh", label = "operations/*.xml" },
-  { to = "tools/hosts/deploy/ship_mac.sh", label = "install_ops_files.sh" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "car, engine, train and location rosters (make drift)" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py"
-label = "ensure_dispatcher_roster_profiles.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py"
-desc = "Adds speed profile to roster files so Dispatcher can use the loco (JMRI closed)."
-links = [
-  { to = "ext:decoderpro-roster", label = "speed profile" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/loco_roster_import.py"
-label = "loco_roster_import.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/loco_roster_import.py"
-desc = "JMRI-side Jython creating roster entries with photo and icon; run via loco_roster_import.sh."
-links = [
-  { to = "ops/hart-ops/bin/loco_roster_import.sh" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/sts_car_sync.py"
-label = "sts_car_sync.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/sts_car_sync.py"
-desc = "JMRI Start Up script on Pi and Mac receiving STS car positions from jmri_ops and updating Operations Pro cars."
-links = [
-  { to = "ext:operations-pro", label = "refresh cars" },
-  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
-  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
-]
-
-[[node]]
-id = "jmri/resources/roster"
-label = "jmri/resources/roster photos"
-kind = "output"
-status = "live"
-path = "jmri/resources/roster"
-desc = "Loco photos <number>.jpg installed on hosts for DecoderPro roster entries."
-links = [
-  { to = "tools/hosts/sync_hart_package.sh", label = "installs" },
-  { to = "tools/hosts/deploy/stage.sh", label = "roster photos" },
-  { to = "tools/hosts/deploy/ship_mac.sh", label = "roster photos" },
-  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py", label = "loco photos for the page" },
-  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/server.py", label = "ROSTER_PHOTOS" },
 ]
 
 [[node]]
@@ -883,30 +819,6 @@ links = [
 ]
 
 [[node]]
-id = "tools/hosts/pi_sts_pull_backups.sh"
-label = "pi_sts_pull_backups.sh (make sts-pull)"
-kind = "generator"
-status = "live"
-path = "tools/hosts/pi_sts_pull_backups.sh"
-desc = "Copies live STS backups and SQL dump off the Pi onto the Mac data folder after a session."
-links = [
-  { to = "external/sts-docker-data/pi", label = "backups + dump" },
-  { to = "tools/hosts/gitignored_data_status.py", label = "reads its dumps" },
-]
-
-[[node]]
-id = "tools/hosts/pi_sts_update.sh"
-label = "pi_sts_update.sh"
-kind = "generator"
-status = "live"
-path = "tools/hosts/pi_sts_update.sh"
-desc = "git pulls sts-docker and sts-plugins on the Pi and rebuilds the release stack; data volume untouched (ADR-020)."
-links = [
-  { to = "ext:sts-live", label = "git pull, rebuild" },
-  { to = "host:pi" },
-]
-
-[[node]]
 id = "ops/hart-ops/bin/cs105.sh"
 label = "cs105.sh {reboot,consist,roster-sync}"
 kind = "generator"
@@ -1004,109 +916,6 @@ path = "ops/hart-ops/publications/crew_master.py"
 desc = "The crew master's views; build() is the one writer of www/data/crew.json, called by build_crew_json.py and hartlib.ops.map_revision."
 
 [[node]]
-id = "tools/hosts/backup_launchagents.sh"
-label = "backup_launchagents.sh (make backup-status)"
-kind = "generator"
-status = "live"
-path = "tools/hosts/backup_launchagents.sh"
-desc = "Installs and checks the Mac LaunchAgents that run the daily Pi pull and the weekly Windows push (ADR-035)."
-links = [
-  { to = "tools/hosts/backup_pi_pull.sh", label = "daily" },
-  { to = "tools/hosts/backup_win_push.sh", label = "weekly" },
-]
-
-[[node]]
-id = "tools/hosts/gitignored_data_status.py"
-label = "gitignored_data_status.py (make data-backups)"
-kind = "generator"
-status = "live"
-path = "tools/hosts/gitignored_data_status.py"
-desc = "Read-only report of media/, ops/car-cards/, docs/wiring/bench/ and the STS data: size, newest file and the newest backup the Mac can see (the backup jobs' last-ok stamps, the Pi STS dumps, the Mac STS backups); flags a set changed since its backup (newer files or a file count other than at the Windows push), empty, or with none. Contacts no host."
-links = [
-]
-
-[[node]]
-id = "tools/hosts/backup_pi_pull.sh"
-label = "backup_pi_pull.sh"
-kind = "generator"
-status = "live"
-path = "tools/hosts/backup_pi_pull.sh"
-desc = "Daily: snapshots the Pi's ~/.jmri, JMRI user files, ~/speedmatch, ~/Desktop, ~/.java, app launchers and ~/jmrihelp into ~/Backups/hart/pi on the Mac, then runs the STS pull (ADR-035)."
-links = [
-  { to = "tools/hosts/pi_sts_pull_backups.sh", label = "runs" },
-]
-
-[[node]]
-id = "tools/hosts/backup_win_push.sh"
-label = "backup_win_push.sh"
-kind = "generator"
-status = "live"
-path = "tools/hosts/backup_win_push.sh"
-desc = "Weekly: mirrors the Mac's gitignored data, the Pi snapshots and the AnyRail plans into WSL on the Windows box (ADR-035)."
-links = [
-  { to = "tools/hosts/gitignored_data_status.py", label = "reads win-last-ok and win-last-counts" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/cs105_consist.py"
-label = "cs105_consist.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/cs105_consist.py"
-desc = "Jython on the Pi: query, attach or detach an LCC consist on the CS-105; dropped by ops/hart-ops/bin/cs105.sh consist, refused while operating."
-links = [
-  { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "packed for pom" },
-  { to = "ext:cs105", label = "LCC consist" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/cs105_reboot.py"
-label = "cs105_reboot.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/cs105_reboot.py"
-desc = "Jython on the Pi: restarts the CS-105 over LCC and lists the nodes that come back; dropped by ops/hart-ops/bin/cs105.sh reboot."
-links = [
-  { to = "ext:cs105", label = "LCC reboot" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
-label = "roster_rename_road_ids.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
-desc = "Jython on the Pi: renames each roster ID to road name and number; dropped through jmri_cmd_watcher."
-links = [
-  { to = "ext:decoderpro-roster", label = "renames roster IDs" },
-  { to = "jmri/layouts/hart/scripts/jmri_cmd_watcher.py", label = "dropped through" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
-label = "apply_dispatcher_roster_profiles.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
-desc = "Jython: gives every roster entry without one the synthetic speed profile the Dispatcher System uses; parked with it."
-links = [
-  { to = "ext:decoderpro-roster", label = "speed profiles" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/roster"
-label = "hart/roster (DecoderPro roster)"
-kind = "structured"
-status = "live"
-path = "jmri/layouts/hart/roster"
-desc = "roster.xml and the 17 entry files it names; repo master (ADR-039 amendment 2026-11-26). The deploy installs it on every host; make roster-pull brings a Pi session back."
-links = [
-  { to = "tools/hosts/sync_hart_package.sh", label = "repo master (ADR-039)" },
-  { to = "tools/hosts/pi/install_roster.sh", label = "roster.xml and entries" },
-  { to = "ops/hart-ops/card_pipeline/drift.py", label = "DecoderPro roster (make drift)" },
-]
-
-[[node]]
 id = "ops/hart-ops/bin/pull_roster.sh"
 label = "pull_roster.sh"
 kind = "generator"
@@ -1116,30 +925,6 @@ desc = "make roster-pull: copies the Pi's roster.xml and the files it names into
 links = [
   { to = "jmri/layouts/hart/roster", label = "overwrites repo copy" },
   { to = "ops/hart-ops/data/locos.csv", label = "dcc_address (check_roster.py --write)" },
-]
-
-[[node]]
-id = "tools/hosts/pi/roster_sha.sh"
-label = "roster_sha.sh"
-kind = "generator"
-status = "live"
-path = "tools/hosts/pi/roster_sha.sh"
-desc = "The one DecoderPro roster hash: roster.xml and the files it names. The gate, the Pi check, the install and the pull use it."
-links = [
-  { to = "tools/hosts/pi/unpulled_changes.sh", label = "roster hash" },
-  { to = "tools/hosts/pi/install_roster.sh", label = "roster hash" },
-  { to = "ops/hart-ops/bin/pull_roster.sh", label = "roster hash" },
-]
-
-[[node]]
-id = "tools/hosts/pi/install_roster.sh"
-label = "install_roster.sh"
-kind = "generator"
-status = "live"
-path = "tools/hosts/pi/install_roster.sh"
-desc = "Installs the roster master into JMRI_UserFiles on the Pi and the Mac, with a backup of what it replaces, and writes .roster_deployed.sha256."
-links = [
-  { to = "ext:decoderpro-roster", label = "installs" },
 ]
 
 [[node]]
@@ -1278,19 +1063,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/scripts/cs105_ping.py"
-label = "cs105_ping.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/cs105_ping.py"
-desc = "Jython on the Pi: one LCC Verify Node ID, reports whether the CS-105 answered; dropped each minute by the status portal build (factory/status/layout.py). Read-only."
-links = [
-  { to = "ext:cs105", label = "LCC Verify Node ID" },
-  { to = "factory/status/layout.py", label = "CS light" },
-]
-
-
-[[node]]
 id = "ops/crew-call/config.json"
 label = "Crew Call overlay"
 kind = "structured"
@@ -1312,3 +1084,9 @@ desc = "Submodule: Crew Call, the app that coordinates the people at an operatin
 links = [
   { to = "www/scripts/portal_sessions.py", label = "public/, lib/, bin/" },
 ]
+
+[[link]]
+from = "ops/hart-ops/publications/build_crew_json.py"
+to = "ops/hart-ops/publications/crew_master.py"
+label = "crew_master.build (import)"
+

@@ -64,6 +64,17 @@ class GraphChecksTest(unittest.TestCase):
             page = MAP.build(data, public, MAP.SITE_BACK if public else "")
             self.assertIn(f"{len(data['nodes'])} boxes, {len(data['edges'])} links", page)
 
+    def test_every_box_is_in_the_lane_of_the_domain_that_owns_its_path(self) -> None:
+        data = MAP.load(MAP.GRAPH)
+        self.assertEqual(MAP.lane_problems(data), [])
+        self.assertEqual([d["id"] for d in data["domains"]], [d.id for d in MAP.DOMAINS.load().domains if d.lane])
+        wrong = json.loads(MAP.graph_text(data))
+        box = next(n for n in wrong["nodes"] if n.get("path") == "tools/env/hart.env.example")
+        box["domain"] = "layout"
+        found = MAP.lane_problems(wrong)
+        self.assertEqual(len(found), 1)
+        self.assertIn("owned by core, not layout; move the box to core.toml", found[0])
+
     def test_presets_name_a_node_and_steps(self) -> None:
         g = {"domains": DOMAINS, "nodes": [node("x"), node("y")], "edges": [{"from": "x", "to": "y"}]}
         with tempfile.TemporaryDirectory() as tmp:
