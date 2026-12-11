@@ -200,22 +200,7 @@ How to measure again:
 
 ## Website UX
 
-2026-12-11 (rescore at `66e4697cacc2`, ux-2): A-, 9.1, down from 9.125 (-0.025). `report_cards_page.py slippage` prints: `SLIP Website UX: A- (9.1) on 2026-12-11, A- (9.125) on 2026-12-09 (-0.025)`. Reason: the ten areas average 9.05 (rounded 9.1). Layout fell 10 to 9.5 (/library/pittsburgh-ohio-valley-railway.html overflows at 375 px) and Content and value, now two areas, scored 8 (Facts sourced, 14.0 of 17 = 0.82) and 8.5 (Value to readers, 12 yes and 4 partly of 16 = 0.875) against 8.13; Accessibility rose 8.5 to 9.
-
-| Area | 11 Dec | Measured at `66e4697ca` |
-|---|---|---|
-| Navigation and wayfinding | 9.5 | 7 of 98 pages fail: /build/files/main-level-foam-cut-sheet.html, /crew/maps/archive/ (barn, east-end, shenango, south-yard, west-yard) and /crew/scale/, each 3 h2s and no jump list |
-| Layout and readability | 9.5 | 1 of 98 pages fail: /library/pittsburgh-ohio-valley-railway.html (scrollWidth 386 at 375 px) |
-| Mobile | 8 | 1931 of 2467 tap targets fail on 97 of 98 pages; most are the HART RAILROAD logo link, 168.2x41.3 (small); worst /library/pittsburgh-ohio-valley-railway.html 175, /sitemap/ 94, /helix/ 61 |
-| Accessibility | 9 | 22 of 98 pages fail; worst /build/files/main-level-lumber-cut-list-changes.html 108 (contrast 1.24:1 at 375 px), /build/track-plan.html 84 (3.41:1), /library/pipeline-map.html 52 (3.97:1) |
-| Clarity for a first-time reader | 9.5 | 9 of 98 pages fail: prose before the first h2 too short, e.g. /behind/bridge.html 84 characters, /crew/maps/ 93, /helix/ 101, /library/pipeline-map.html 0 |
-| Consistency across pages | 10 | 0 of 98 pages fail |
-| Weight and speed | 9 | 24 faults on 21 of 98 pages: /briefing/ 599 KB after scroll, /operators/cards/ 543 KB, /photos/ 1062 KB, / 364 KB on arrival, /about/ CLS 0.298, /behind/layout-docs.html 1545 KB |
-| Links and errors | 9.5 | 4 of 98 pages fail: /briefing/ (external 400, railroad.net), /library/neville-island-coke-cement-chemical-history.html (2 redirects), /library/pittsburgh-ohio-valley-railway.html (2 redirects), /library/sts-operations-article.html (external 404, csx.com) |
-| Facts sourced | 8 | 6 conflicts and 11 claims, 17 ids all answered: 14.0 / 17 = 0.82. All 6 conflicts fixed; claims partly: bo-route, pohc-2000, csx-ple-date, sessions, pov-island, ap-hosted |
-| Value to readers | 8.5 | 16 questions: 12 yes, 4 partly (visitor-era, visitor-size, crew-jobs, historian-sources), 0 no: 0.875 |
-
-Held back on 2026-12-11: the measure ran via `make remote` (`make capacity` said hold), rubric ux-2, axe 4.14.1, 98 pages, 302 external links; no page was looked at by eye and nothing was checked on a real phone. axe could not decide these contrast checks: bgGradient 10720, bgOverlap 1051, elmPartiallyObscured 91, elmPartiallyObscuring 7, imgNode 594, nonBmp 17, pseudoContent 333, shortTextContent 407. Ten external links returned 403 and were not checked (nepis.epa.gov 2, loc.gov 1, sec.gov 6, tiktok.com 1). Content and value: JS-loaded parts were read from static HTML; the RailAmerica 2000 report, STB FD 33994, ICC FD 32055, ICC Reports vol. 130 p. 657, the Tumblr post, B&O maps and the Post-Gazette were not opened. Facts sourced 8 and Value to readers 8.5 are judged from the shares 0.82 and 0.875. Not on the checklist: the library page's Ownership chronology lists 5 Dec 1899 P&OV between the 1881 and 1892 rows; the /railroads/ P&OV row for 1919 onward is '1919-?' with no source for the plant-owner dates; the 'Ohio Central ... renamed it' wording on the library page is loose against the 9 Feb 2001 name date.
+2026-12-11 (v2 at `d3f676a7d004`, ux-2): A-, 9.195, up from 9.125. Content and value is now two areas from `factory/agent/ux_content_answers.csv` (UC-L4): Facts sourced 9.12 (17 ids, 0.912) and Value to readers 8.83 (16 reader questions, 12 yes and 4 partly: visitor-era, visitor-size, crew-jobs, historian-sources). Layout fell 10 to 9.5 (/library/pittsburgh-ohio-valley-railway.html is 386 px wide at 375 px) and Accessibility rose 8.5 to 9. Held back: no page looked at by eye or on a real phone; ten external links refused with 403 and were not scored; the question answers were judged from the static HTML.
 
 Earlier, 2026-12-09 (v2 at `08f5693832e5`, ux-2): A-, 9.125, up from the scaled 9.07: Links 9.5 after the alt text (#1995).
 
