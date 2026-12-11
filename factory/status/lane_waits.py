@@ -60,7 +60,9 @@ def planned_start(ln: Mapping[str, Any], lanes: Iterable[Mapping[str, Any]], cel
     for other in lanes:
         oid = str(other.get("id", ""))
         if oid and oid != ln.get("id") and re.search(rf"(?<![\w-]){re.escape(oid)}(?![\w-])", cell):
-            end = other.get("eta_at") or (other.get("updated") if other.get("status") in MERGED else "")
+            # why: a merged lane ended at its merge time; its eta_at is left over
+            merged = other.get("status") in MERGED
+            end = (other.get("updated") or other.get("eta_at")) if merged else other.get("eta_at")
             if end:
                 ends.append(str(end))
     return max(ends, key=lambda t: datetime.fromisoformat(t).timestamp()) if ends else now.isoformat(timespec="seconds")

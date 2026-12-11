@@ -71,6 +71,11 @@ class PlannedStart(unittest.TestCase):
         p = run([lane("H1", "running", eta_at="2026-12-11T17:00:00-05:00"), lane("H2", "queued")])
         self.assertEqual({ln["id"]: ln for ln in p["lanes"]}["H2"]["planned_start"], "2026-12-11T17:00:00-05:00")
 
+    def test_merged_lane_ends_at_its_merge_time_not_its_old_eta(self) -> None:
+        done = lane("H1", "merged", updated="2026-12-11T14:00:00-05:00", eta_at="2026-12-11T17:00:00-05:00")
+        p = run([done, lane("H4", "queued")])
+        self.assertEqual({ln["id"]: ln for ln in p["lanes"]}["H4"]["planned_start"], "2026-12-11T14:00:00-05:00")
+
     def test_unknown_lane_falls_back_to_now(self) -> None:
         p = run([lane("H3", "queued")])
         self.assertEqual(p["lanes"][0]["planned_start"], NOW.isoformat(timespec="seconds"))
