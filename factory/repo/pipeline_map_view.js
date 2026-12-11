@@ -365,7 +365,7 @@ function app() {
       }
       ty += 2;
       for (const line of wrap(n.desc, lay.geo.descWrap || WRAP)) { ty += 13; p.push(`<text class="d" x="14" y="${ty}">${esc(line)}</text>`); }
-      p.push(effMarks(byId[n.id] || n, bw, bh), "</g>");
+      p.push(effMarks(byId[n.id] || {}, bw, bh), "</g>");
     }
     p.push("</g></svg>");
     return p.join("\n");
