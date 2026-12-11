@@ -64,7 +64,6 @@ factory/audit/tests/test_turnout_startup.py,jmri/build/schematic/build_device_ma
 factory/audit/tests/test_turnout_startup.py,jmri/build/schematic/build_layout_le.py,import
 factory/ci/docs_unit_tests.py,jmri/build/schematic/panel_stamps.py,import
 factory/pipeline/manifest_panels.py,www/data/crew.json,path
-factory/pipeline/snapshot_outputs.py,jmri/layouts/hart/ctc,path
 factory/pipeline/snapshot_outputs.py,ops/hart-ops/publications,path
 factory/pipeline/snapshot_outputs.py,tools/hosts/sync_hart_package.sh,path
 factory/pipeline/snapshot_outputs.py,www/scripts/site_views.py,path
@@ -156,7 +155,6 @@ tools/hartlib/tests/test_root.py,factory/audit,path
 tools/hartlib/tests/test_root.py,factory/ci,path
 tools/hosts/deploy/ci_pass.py,.github/workflows/check.yml,path
 tools/hosts/deploy/ci_pass.py,external/model-railroad-skills,path
-tools/hosts/live_paths.py,jmri/layouts/hart/scripts,path
 tools/hosts/pi_sts_pull_backups.sh,external/sts-docker-data/pi,write
 tools/hosts/run_panelpro_roundtrip.sh,media/pulled-stores,write
 tools/hosts/tests/ci_pass_fixtures.py,.github/workflows/check.yml,path
@@ -169,7 +167,6 @@ tools/hosts/tests/test_coordinator_shipping.py,jmri/layouts/hart/scripts,path
 tools/hosts/tests/test_coordinator_shipping.py,jmri/scripts,path
 tools/hosts/tests/test_cs105_cli.py,jmri/layouts/hart/scripts/cs105_consist.py,path
 tools/hosts/tests/test_cs105_cli.py,jmri/layouts/hart/scripts/cs105_reboot.py,path
-tools/hosts/tests/test_deploy_gates_ship.py,jmri/layouts/hart/dispatcher,path
 tools/hosts/tests/test_deploy_main_red.py,.github/workflows/check.yml,path
 tools/hosts/tests/test_deploy_preflight.py,docs/jmri,path
 tools/hosts/tests/test_deploy_preflight.py,www/index.html,path
@@ -177,9 +174,7 @@ tools/hosts/tests/test_deploy_stage.py,cats/panels,path
 tools/hosts/tests/test_deploy_stage.py,cats/scripts,path
 tools/hosts/tests/test_deploy_stage.py,cats/scripts/install_ops_files.sh,path
 tools/hosts/tests/test_deploy_stage.py,cats/scripts/sync_hart_package.sh,path
-tools/hosts/tests/test_deploy_stage.py,jmri/layouts/hart/dispatcher,path
 tools/hosts/tests/test_deploy_stage.py,jmri/layouts/hart/scripts/hide_cats_desk_windows.py,path
-tools/hosts/tests/test_deploy_stage.py,jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py,path
 tools/hosts/tests/test_hart_tables_refused.py,jmri/layouts/hart/scripts,path
 tools/hosts/tests/test_host_copies.py,ops/hart-ops/card_pipeline,path
 tools/hosts/tests/test_host_copies.py,ops/packages,path
@@ -193,8 +188,6 @@ tools/hosts/tests/test_live_paths.py,jmri/layouts/hart/scripts/speedmatch/dashbo
 tools/hosts/tests/test_live_paths.py,jmri/layouts/hart/scripts/speedmatch/dashboard/static/index.html,path
 tools/hosts/tests/test_live_paths.py,jmri/scripts/sml_beans.py,path
 tools/hosts/tests/test_operating.py,wiki/decisions/ADR-025-operating-flag.md,path
-tools/hosts/tests/test_package_contents.py,jmri/layouts/hart/ctc,path
-tools/hosts/tests/test_package_contents.py,jmri/layouts/hart/dispatcher,path
 tools/hosts/tests/test_panelpro_roundtrip.py,jmri/layouts/hart/scripts/panelpro_roundtrip.py,path
 tools/hosts/tests/test_panelpro_wrappers.py,cats/scripts/launch_cats.sh,path
 tools/hosts/tests/test_panelpro_wrappers.py,cats/scripts/patch_jmri_startup.py,path
@@ -203,7 +196,6 @@ tools/hosts/tests/test_panelpro_wrappers.py,jmri/build/schematic/check_approved.
 tools/hosts/tests/test_panelpro_wrappers.py,jmri/build/schematic/le_common.py,path
 tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/data/schematic,path
 tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/data/schematic/discovered_sml.stamp,path
-tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/dispatcher/traininfo,path
 tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/output,path
 tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/scripts,path
 tools/hosts/tests/test_pi_ssh_scripts.py,jmri/layouts/hart/scripts/speedmatch/drop_job.sh,path

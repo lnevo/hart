@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """After an edit to the tables or the signal files, run the quick checks from factory/check.sh.
 
 PostToolUse hook for Edit, Write and MultiEdit. A failing check exits 2 with its output on

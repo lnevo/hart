@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """
 Build block connectivity from mac_jmri_blocked.xml and list valid Entry/Exit (NX) pairs.
 Use this if JMRI Auto Generate doesn't find pairs: add these pairs manually in

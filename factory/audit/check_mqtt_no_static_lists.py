@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Fail if static MQTT head allow-lists reappear in live publisher/bridge/build.
 
 The HART files are always read; a missing one fails. The two LCOS bridge files are read when the bridge is

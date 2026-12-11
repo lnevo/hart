@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Read-only: the SML destination count of tables.xml, and no ISNX sensor in it while Entry/Exit (NX) is parked."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Traced stamps for the `step`s of build_panels.sh: a step whose recorded reads and outputs are unchanged is skipped.
 
     panel_stamps.py current NAME [CMD ...]               exit 0 when NAME's stamp still holds (the step may be skipped)

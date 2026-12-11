@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make orient's close-project warning by a project page's Status line (wiki/projects/housekeeping-rest.md)."""
 
 from __future__ import annotations

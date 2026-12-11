@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Per-line coverage records for a test trim, read by factory/audit/tests_held.py: wiki/projects/repo-trim.md (T1)."""
 
 from __future__ import annotations

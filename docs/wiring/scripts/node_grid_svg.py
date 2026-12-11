@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Draw the LCOS node grid for the website from the owner's workbook.
 
     python3 docs/wiring/scripts/node_grid_svg.py [GRID.xlsx]

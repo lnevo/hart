@@ -52,8 +52,8 @@ PARKED_XML = FOLDER / "tables_parked.xml"
 # Files outside tables.xml that stop shipping while a feature is parked (repo paths; the deploy skips them and
 # leaves installed copies on the hosts alone).
 SHIPPED_DIRS = {
-    "dispatcher": ("jmri/layouts/hart/dispatcher",),
-    "uss": ("jmri/layouts/hart/ctc",),
+    "dispatcher": ("jmri/layouts/hart/parked/dispatcher",),
+    "uss": ("jmri/layouts/hart/parked/ctc",),
 }
 SHIPPED_JYTHON = {
     "dispatcher": ("repair_dispatcher_traininfo.py",),

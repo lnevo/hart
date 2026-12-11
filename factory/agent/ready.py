@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Ship a lane's work from its worktree: commit, merge main when the rule says so, check, push, remote run, PR.
 
     make ready TITLE="fix(x): what changed" BODY_FILE=path  [FILES= MSG= MSG_FILE= BODY= BRANCH= TOPIC= REMOTE=1 PR=N]

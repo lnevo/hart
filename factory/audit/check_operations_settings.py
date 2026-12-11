@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """R31's check (Operations.xml mainMenu, closeOnSave): wiki/projects/repo-trim.md, lane R3."""
 
 from __future__ import annotations

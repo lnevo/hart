@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write docs/jmri/TRACK_LENGTHS.md from data/block_lengths.csv and block_lengths_measured.csv and check it
 against the block lengths in output/tables.xml.
 

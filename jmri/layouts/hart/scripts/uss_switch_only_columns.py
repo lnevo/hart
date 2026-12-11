@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Add switch-only CTC columns for USS plants that currently have only a Local lock.
 
 Eight Digicon yard plants (Switches 9, 11, 17, 19, 21, 25, 27, 29) already have

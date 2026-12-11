@@ -17,7 +17,7 @@ import fix_traininfo_detection as m  # noqa: E402
 class FixTraininfoDetectionTest(unittest.TestCase):
     def test_repo_default_is_the_dispatcher_folder_beside_the_scripts(self) -> None:
         here = Path(m.__file__).resolve().parent
-        self.assertEqual(m.DEFAULT_DIRS[1], here.parent / "dispatcher" / "traininfo")
+        self.assertEqual(m.DEFAULT_DIRS[1], here / "dispatcher" / "traininfo")
         self.assertEqual(m.DEFAULT_DIRS[0], Path("/home/pi/JMRI_UserFiles/dispatcher/traininfo"))
 
     def test_fix_dir_sets_head_and_tail(self) -> None:

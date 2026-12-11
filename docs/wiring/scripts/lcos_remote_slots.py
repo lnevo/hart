@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Remote block and turnout slots per LCOS node (ruling 16 of wiki/projects/lcos-standard-build.md), from the heads
 lcos_standard.py builds.
 

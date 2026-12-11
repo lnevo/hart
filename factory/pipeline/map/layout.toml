@@ -197,11 +197,11 @@ path = "jmri/layouts/hart/anyrail/hart.xml"
 desc = "AnyRail JMRI export snapshot; geometry source for the original bootstrap, kept for reference."
 
 [[node]]
-id = "jmri/layouts/hart/ctc"
+id = "jmri/layouts/hart/parked/ctc"
 label = "USS CTC icons and GUIObjects.xml"
 kind = "unstructured"
 status = "parked"
-path = "jmri/layouts/hart/ctc"
+path = "jmri/layouts/hart/parked/ctc"
 desc = "USS CTC machine GUI objects and icons; not shipped while uss is parked."
 links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "not shipped (parked)" },
@@ -532,11 +532,11 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/dispatcher"
+id = "jmri/layouts/hart/parked/dispatcher"
 label = "dispatcher (options, traininfo, guide)"
 kind = "structured"
 status = "parked"
-path = "jmri/layouts/hart/dispatcher"
+path = "jmri/layouts/hart/parked/dispatcher"
 desc = "JMRI Dispatcher System options and traininfo files plus guide PDF; not shipped while dispatcher is parked."
 links = [
   { to = "jmri/layouts/hart/scripts/run_dispatcher_stage1.py", label = "traininfo" },
@@ -659,7 +659,7 @@ status = "parked"
 path = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py"
 desc = "Generates the USS CTC track plan from mast_cells and uss_board data; USS CTC and parked/build_ctc_full_15col.py parked."
 links = [
-  { to = "jmri/layouts/hart/ctc", label = "USS CTC plan" },
+  { to = "jmri/layouts/hart/parked/ctc", label = "USS CTC plan" },
 ]
 
 [[node]]
@@ -1603,7 +1603,7 @@ status = "parked"
 path = "jmri/layouts/hart/parked/fix_traininfo_detection.py"
 desc = "Forces HEAD_AND_TAIL detection in the Dispatcher traininfo files; parked with the Dispatcher System."
 links = [
-  { to = "jmri/layouts/hart/dispatcher/traininfo", label = "HEAD_AND_TAIL" },
+  { to = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "HEAD_AND_TAIL" },
   { to = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh", label = "runs after Stage 1" },
 ]
 
@@ -1619,11 +1619,11 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py"
+id = "jmri/layouts/hart/parked/repair_dispatcher_traininfo.py"
 label = "repair_dispatcher_traininfo.py"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py"
+path = "jmri/layouts/hart/parked/repair_dispatcher_traininfo.py"
 desc = "Jython: validates and repairs generated TrainInfo transit bindings; parked with the Dispatcher System."
 links = [
   { to = "jmri/layouts/hart/scripts/run_panelpro_traininfo_repair.sh", label = "the Jython it runs" },
@@ -1667,7 +1667,7 @@ status = "parked"
 path = "jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py"
 desc = "Rewrites old transit via-hints in traininfo files to the public names; parked with the Dispatcher System."
 links = [
-  { to = "jmri/layouts/hart/dispatcher/traininfo", label = "via-hints" },
+  { to = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "via-hints" },
 ]
 
 [[node]]
@@ -1689,7 +1689,7 @@ status = "parked"
 path = "jmri/layouts/hart/parked/build_ctc_full_15col.py"
 desc = "Jython: rebuilds the 15-column JMRI USS CTC machine; parked with it."
 links = [
-  { to = "jmri/layouts/hart/ctc", label = "CTC machine" },
+  { to = "jmri/layouts/hart/parked/ctc", label = "CTC machine" },
 ]
 
 [[node]]
@@ -1730,7 +1730,7 @@ status = "parked"
 path = "jmri/layouts/hart/scripts/uss_switch_only_columns.py"
 desc = "Adds switch-only CTC columns for USS plants with only a Local lock; parked with the USS CTC machine."
 links = [
-  { to = "jmri/layouts/hart/ctc", label = "switch-only columns" },
+  { to = "jmri/layouts/hart/parked/ctc", label = "switch-only columns" },
 ]
 
 [[node]]
@@ -2733,11 +2733,11 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/dispatcher/traininfo"
+id = "jmri/layouts/hart/parked/dispatcher/traininfo"
 label = "dispatcher traininfo"
 kind = "structured"
 status = "live"
-path = "jmri/layouts/hart/dispatcher/traininfo"
+path = "jmri/layouts/hart/parked/dispatcher/traininfo"
 desc = "374 transit template files; no per-loco edit needed, loco picked in Dispatcher dialog."
 links = [
   { to = "ext:decoderpro-roster", label = "templates, pick loco" },

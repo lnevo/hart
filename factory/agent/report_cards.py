@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Report cards measured from code, with proposed scores for the rescore workflow: wiki/report-cards.md."""
 
 from __future__ import annotations

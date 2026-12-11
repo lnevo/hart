@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """One command for the speed-matching tools (docs/jmri/speedmatching/RUNBOOK.md).
 
     speedmatch.py job ARGS...         make_job.py: build a job file (nothing is sent)

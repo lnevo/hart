@@ -17,9 +17,9 @@ factory/agent/report_cards_v2_measures.py,factory/agent/ux_content.toml
 factory/agent/triage.py,.claude/agents/finding-verifier.md
 factory/check.sh,docs/INDEX.md
 factory/check.sh,docs/wiring/lcos/lcos_signal_logic.csv
-jmri/layouts/hart/parked/build_ctc_full_15col.py,jmri/layouts/hart/ctc
+jmri/layouts/hart/parked/build_ctc_full_15col.py,jmri/layouts/hart/parked/ctc
 jmri/layouts/hart/scripts/discover_nx.py,jmri/layouts/hart/parked/tables_parked.xml
-jmri/layouts/hart/scripts/run_dispatcher_stage1.py,jmri/layouts/hart/dispatcher
+jmri/layouts/hart/scripts/run_dispatcher_stage1.py,jmri/layouts/hart/parked/dispatcher
 jmri/layouts/hart/scripts/run_panelpro_stage1.sh,media/pulled-stores
 jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py,tools/hosts/pi/hart-speedmatch-live.service
 jmri/layouts/hart/scripts/speedmatch/speed_table.py,jmri/layouts/hart/data/speed_by_step_2026-11-08.csv
@@ -80,9 +80,9 @@ tools/hosts/remote/build_remote_profile.py,tools/hosts/remote/profile
 tools/hosts/sync_hart_package.sh,cats/panels/HART_ABS.xml
 tools/hosts/sync_hart_package.sh,cats/panels/HART_CTC.bindings.json
 tools/hosts/sync_hart_package.sh,cats/panels/HART_CTC.xml
-tools/hosts/sync_hart_package.sh,jmri/layouts/hart/ctc
+tools/hosts/sync_hart_package.sh,jmri/layouts/hart/parked/ctc
 tools/hosts/sync_hart_package.sh,jmri/layouts/hart/data/store_splits.csv
-tools/hosts/sync_hart_package.sh,jmri/layouts/hart/dispatcher
+tools/hosts/sync_hart_package.sh,jmri/layouts/hart/parked/dispatcher
 tools/hosts/sync_hart_package.sh,jmri/layouts/hart/operations
 tools/hosts/sync_hart_package.sh,jmri/layouts/hart/output/signal_head_plan.csv
 tools/hosts/sync_hart_package.sh,jmri/layouts/hart/roster

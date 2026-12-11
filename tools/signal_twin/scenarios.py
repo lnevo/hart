@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Signal twin scenarios from the Signal Mast Logic: every SML pair checked in one twin JMRI.
 
 The pairs use the Layout Editor, so their protected blocks and turnouts exist only inside JMRI once layout-block

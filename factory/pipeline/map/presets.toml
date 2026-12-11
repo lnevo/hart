@@ -296,7 +296,7 @@ label = "Dispatcher System graph"
 page = "wiki/pipelines/dispatcher-system.md"
 kind = "pipeline"
 group = "Other pipelines"
-focus = "jmri/layouts/hart/dispatcher"
+focus = "jmri/layouts/hart/parked/dispatcher"
 up = 1
 down = 1
 

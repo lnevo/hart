@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The domain manifest and its check against git: wiki/decisions/ADR-044-platform-domains.md."""
 
 from __future__ import annotations

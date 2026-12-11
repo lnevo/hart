@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """A takeover branch takes in origin/main, its own Lead line kept (wiki/projects/scores-uplift.md, S-L2)."""
 
 from __future__ import annotations

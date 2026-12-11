@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Watch _discard writes on the layout broker, read-only, one timestamped line each.
 
     python3 tools/mqtt/watch_discard.py            (or: make mqtt-watch; Ctrl-C stops)

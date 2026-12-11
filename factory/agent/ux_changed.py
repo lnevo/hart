@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make ready's UX ratchet on changed www/ pages, rules that need no Chrome (docs/pipeline-map/checks-and-remote.md)."""
 
 from __future__ import annotations

@@ -171,7 +171,7 @@ class Sandbox:
         )
         (self.root / "jmri/layouts/hart/output").mkdir(parents=True)
         (self.root / "jmri/layouts/hart/output/tables.xml").write_text(TABLES, encoding="utf-8")
-        traininfo = self.root / "jmri/layouts/hart/dispatcher/traininfo"
+        traininfo = self.root / "jmri/layouts/hart/parked/dispatcher/traininfo"
         traininfo.mkdir(parents=True)
         (traininfo / "train1.xml").write_text("<traininfo/>", encoding="utf-8")
         # build_tables.py stands in for the generator (run_sml_discover.sh): it logs its arguments

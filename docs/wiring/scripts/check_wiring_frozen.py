@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """wiring.csv changes only through freeze_wiring.py (make wiring-freeze): main and upper wiring is a proposal in the
 generated device rows until a control point is frozen, and the freeze is the one writer into wiring.csv.
 

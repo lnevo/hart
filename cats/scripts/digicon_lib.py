@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Desk helpers shared by build_cats_panel.py, cats_turnout_io.py and digicon_trace.py."""
 
 from __future__ import annotations

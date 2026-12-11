@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Edit what PanelPro owns in tables.xml, in the template (data/tables_template.xml), then rebuild tables.xml.
 
     python3 jmri/build/schematic/template_edit.py list [memory|sensor|clock|setting|logixng]

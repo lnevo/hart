@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Guard: the discovered Signal Mast Logic (data/schematic/discovered_sml.xml) was discovered from the tables the
 sources give now.
 

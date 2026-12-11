@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """map_sources.py
 
 The hand-kept part of the pipeline map, read from its declarations in factory/pipeline/map/ (ADR-037, 2026-11-29

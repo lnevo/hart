@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Merge driver by TOML [[table]] entry (wiki/projects/platform-modularity-retro.md, PMR-L2); see its map node."""
 
 from __future__ import annotations

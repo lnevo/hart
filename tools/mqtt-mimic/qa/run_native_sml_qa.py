@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Native-SML mimic QA: drive retained MQTT states, assert mast aspects via JMRI JSON.
 
 Covers the masts in LIVE_MASTS. Writes native_sml_qa_notes.md and the baseline here (gitignored run output).

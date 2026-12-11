@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Block subagent shell commands that publish, touch hosts, or act on the railroad.
 
 Runs as a PreToolUse hook from .claude/agents/*.md, so the main session is not affected. Matches programs by name

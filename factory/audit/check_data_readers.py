@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """No script outside hartlib reads a layout data file or a master itself (ADR-033): every read of
 jmri/layouts/hart/data/ (its schematic/ folder included) and of the masters of MASTER_DIRS (a tracked .csv with its
 .columns.csv beside it, ADR-039) goes through tools/hartlib, so a rename or a new key changes one reader.
