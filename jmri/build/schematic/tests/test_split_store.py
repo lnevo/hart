@@ -117,7 +117,7 @@ class ApplyWritesTheFieldFile(unittest.TestCase):
         """A DEVICE merge (here a Store's new device) is written to the field file, by key; the builders' file is
         never written by a split."""
         self.enterContext(mock.patch.object(sys, "path", list(sys.path)))
-        hartlib.root.use("tools/hartlib/tests")
+        hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
         from test_devices import unplaced
 
         tmp = Path(tempfile.mkdtemp())
