@@ -38,10 +38,41 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(
             [d.id for d in m.domains], ["layout", "wiring", "ops", "website", "extras", "hosts", "agents", "core"]
         )
-        self.assertEqual([d.id for d in m.domains if not d.lane], ["core"])
+        self.assertEqual([d.id for d in m.domains if not d.lane], [])
         self.assertEqual([d.paths for d in m.domains if d.id == "extras"], [()])
         self.assertEqual(m.no_domain, ("archive/**",))
         self.assertEqual([d.id for d in m.domains if d.free_reads], ["agents"])
+
+    def test_ownership_follows_the_p_1_choices(self) -> None:
+        m = D.load()
+        owner = {
+            "jmri/layouts/hart/operations/OperationsCarRoster.xml": "ops",
+            "jmri/layouts/hart/roster/x.xml": "ops",
+            "jmri/layouts/hart/data/wiring.csv": "layout",
+            "jmri/layouts/hart/data/schematic/lcos_nodes.csv": "layout",
+            "jmri/layouts/hart/output/signal_head_plan.csv": "layout",
+            "docs/ops/schematic-system-draft.md": "layout",
+            "docs/ops/schematic-system-draft.pdf": "layout",
+            "docs/ops/stations/x": "layout",
+            "docs/ops/README.md": "ops",
+            "docs/wiring/lcos/lcos_signal_logic.csv": "layout",
+            "docs/wiring/lcos/lcos_signal_plan_notes.csv": "layout",
+            "docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx": "wiring",
+            "docs/wiring/scripts/write_inventory.py": "wiring",
+        }
+        tracked = D.manifest_base.tracked_files()
+        for path, want in owner.items():
+            if "/x" not in path:
+                self.assertIn(path, tracked)
+            self.assertEqual(m.owner(path), want, path)
+        self.assertIn("Documents", next(d.label for d in m.domains if d.id == "wiring"))
+        self.assertTrue(next(d.lane for d in m.domains if d.id == "core"))
+
+    def test_no_map_box_is_an_archive_path(self) -> None:
+        graph = D.manifest_base.ROOT / "factory/pipeline/map"
+        for toml in sorted(graph.glob("*.toml")):
+            text = toml.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r'(?m)^(id|path) = "archive/|to = "archive/', toml.name)
 
 
 class ProblemTest(unittest.TestCase):
@@ -152,6 +183,17 @@ class LoadTest(unittest.TestCase):
                 self.assertRaisesRegex(D.DomainsError, r"domain 'a': free_reads must be a list"),
             ):
                 D.load(self.write(text + bad))
+
+    def test_an_exclude_takes_a_path_out_of_a_domain_and_must_take_out_one(self) -> None:
+        a = D.Domain("a", "A", ("a/**",), (), exclude=("a/data/**", "a/none/**"))
+        b = D.Domain("b", "B", ("b/**", "lib/**", "a/data/**"), ())
+        m = D.Manifest((a, b), ("archive/**",))
+        self.assertEqual(m.owner("a/data/x.csv"), "b")
+        self.assertEqual(m.owner("a/one.py"), "a")
+        self.assertEqual(D.problems(TRACKED, m), ["a: exclude a/none/** takes out no path of a's paths; drop it"])
+        text = 'no_domain = []\n\n[[domain]]\nid = "a"\nlabel = "A"\npaths = ["a/**"]\npublishes = []\n'
+        self.assertEqual(D.parse(text + 'exclude = ["a/x/**"]\n', "d.toml").domains[0].exclude, ("a/x/**",))
+        self.assertEqual(D.parse(text, "d.toml").domains[0].exclude, ())
 
     def test_a_domain_table_that_is_not_a_list_of_tables_is_an_error(self) -> None:
         for text in ('[domain]\nid = "a"\n', 'domain = "x"\n', 'domain = ["x"]\n'):

@@ -36,12 +36,22 @@ miss = [
 ["skill:coordinate"]
 pick = [
   { prompt = "Go on the hand-off: three independent items, split across parallel subagents.", keys = ["hand-off", "parallel subagents"] },
-  { prompt = "hart-b messaged \"ready #1770\" about the merge queue; what now?", keys = ["merge queue"] },
-  { prompt = "Another session runs on the repo; can I merge PR 1770 now?", keys = ["another session", "merge"] },
+  { prompt = "hart-b reports an overlap on a file my lane changes; what now?", keys = ["overlap"] },
+  { prompt = "Several sessions work on the repo; is landing PR 1770 safe now?", keys = ["several sessions", "landing"] },
 ]
 miss = [
   { prompt = "What is left on the process reset?", instead = "skill:whats-left" },
   { prompt = "Rescore the code report card.", instead = "skill:dashboard" },
+]
+
+["skill:dispatch-desk"]
+pick = [
+  { prompt = "Be the dispatch session: the owner's front desk for the project leads.", keys = ["dispatch", "front desk"] },
+  { prompt = "Act as the front desk and route my requests to the leads.", keys = ["front desk"] },
+]
+miss = [
+  { prompt = "Go on the hand-off: three independent items, split across parallel subagents.", instead = "skill:coordinate" },
+  { prompt = "What is the ETA on the lcos lane, and is it blocked?", instead = "skill:dashboard" },
 ]
 
 ["skill:dashboard"]

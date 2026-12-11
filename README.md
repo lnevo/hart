@@ -7,7 +7,7 @@ The Neville Island model railroad. This repo builds and runs it as seven domains
 | Layout | JMRI tables and panels, the CATS CTC overlay, the schematic and the device and switch masters |
 | Control | Deploy to the layout hosts, the MQTT tools and the LCOS bridge |
 | Operations | Cars, car cards, STS, Operations Pro, the roster and the publications |
-| Wiring and docs | Wiring, benchwork, CTC and JMRI documents |
+| Documents | Wiring, benchwork, CTC and JMRI documents |
 | Site | The public website |
 | Core | `hartlib`, the shared library, and the environment settings |
 | Factory | The checks, agent tooling, CI and the wiki |

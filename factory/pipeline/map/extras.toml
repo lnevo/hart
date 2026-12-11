@@ -56,7 +56,6 @@ path = "docs/benchwork/station_maps_3d/build.sh"
 desc = "Runs OpenSCAD per colour part then check_stl.py."
 links = [
   { to = "docs/benchwork/station_maps_3d/stl" },
-  { to = "archive/code/benchwork-tools/station_maps_3d/check_stl.py" },
 ]
 
 [[node]]
@@ -317,40 +316,6 @@ kind = "structured"
 status = "live"
 path = "factory/audit/skill_triggers.toml"
 desc = "Sample prompts for each skill and named agent: prompts that should pick it, with their key words, and near-misses that should not (Lane P-L17)."
-
-[[node]]
-id = "archive/code/benchwork-tools/helix"
-label = "helix fixture scripts"
-kind = "generator"
-status = "live"
-path = "archive/code/benchwork-tools/helix"
-desc = "make_* scripts for helix brackets, shims, templates, spacers and entry pages; output via stl_out.py."
-links = [
-  { to = "docs/benchwork/helix" },
-  { to = "www/scripts/published-files.json", label = "mapped sources" },
-]
-
-[[node]]
-id = "archive/code/benchwork-tools/main_level"
-label = "main level benchwork scripts"
-kind = "generator"
-status = "live"
-path = "archive/code/benchwork-tools/main_level"
-desc = "Geometry, plywood cut plan, lumber cut list, joist construction PDF and plywood page generators."
-links = [
-  { to = "docs/benchwork/main_level" },
-]
-
-[[node]]
-id = "archive/code/benchwork-tools/station_maps_3d/check_stl.py"
-label = "check_stl.py"
-kind = "generator"
-status = "live"
-path = "archive/code/benchwork-tools/station_maps_3d/check_stl.py"
-desc = "Validates the exported station map STLs."
-links = [
-  { to = "docs/benchwork/station_maps_3d/stl", label = "check", side = "check" },
-]
 
 [[node]]
 id = "factory/check.sh"

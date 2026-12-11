@@ -51,8 +51,9 @@ const FINDINGS = {
           file: { type: 'string' }, line: { type: 'integer' },
           severity: { type: 'string', enum: ['important', 'nit'] },
           summary: { type: 'string' }, scenario: { type: 'string' },
+          input: { type: 'string' }, checked: { type: 'string' },
         },
-        required: ['file', 'severity', 'summary', 'scenario'],
+        required: ['file', 'severity', 'summary', 'scenario', 'input', 'checked'],
       },
     },
   },
@@ -123,18 +124,32 @@ ${WORKTREE(l.id.toLowerCase())}
 // main-checkout): a checkout there once left it on a detached HEAD and stopped make land and a deploy.
 const READ_PR = (pr) => `Read the PR with gh pr diff ${pr} and gh pr view ${pr}; for a whole file at the PR's head, gh api "repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>" -H "Accept: application/vnd.github.raw". Never check out or switch in the main checkout (git checkout <ref>, git switch, gh pr checkout): it stays on main. To run the PR's code, make wt TOPIC=review-${pr}, then gh pr checkout ${pr} in that worktree.`
 
+// What a finding must hold (lane AX-2). Of 103 findings finding-verifier called WRONG in make triage runs from
+// 2026-11-28 to 2026-12-10, 39 misread code that already handled the case, 32 described behaviour a test, comment or
+// doc says is intended, 21 needed an input no caller or data file gives, 10 were style and 1 was outside the diff; so
+// each finding names its input and what was read that could have prevented it.
+const FINDING_RULE = `A finding is a defect you can show today, in lines this PR changes or in code whose behaviour they change. Before you report one, read the callers, the tests and the comments around it, and leave it out when:
+- a guard, a default or a caller already prevents the input;
+- a test, comment or doc says the behaviour is intended (report it only when it breaks something the repo promises elsewhere, and name where);
+- it needs an input that no caller, command or data file in the repo gives ("a future caller", "if someone passes"); for a guard or a parser, any command an agent could type is a real input;
+- it is style, naming, duplication, comment wording or a lint rule the repo does not turn on.
+Return each finding with file, line (a line that exists in the file at the PR's head), severity (important or nit), summary (the defect), scenario (the wrong result), input (the concrete input and the file:line of the caller, command or data row it comes from) and checked (the guards, tests and comments you read and why they do not prevent it).`
+
 // Each step moves the lane's ETA itself (lane U-L13): review start, each fix round, the CI wait and the land, so a
 // hand note is left for a real blocker.
 const reviewPrompt = (l, r, deep, again = false) => `First run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review started')}.
 Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${l.title}. ${deep
   ? 'It touches process or layout code: read the changed functions whole and their callers.'
-  : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'} Return each finding with file, line, severity (important or nit), the defect and a concrete failure scenario.
+  : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'}
+${FINDING_RULE}
 ${READ_PR(r.pr)}
 ${applies(l) && !again
   ? `Last, move the lane's ETA on: run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, apply round next')} (the lane's brief is applied next, with or without findings).`
   : `Last, move the lane's ETA on: with a finding to fix, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, fix round next')}; with none, run ${etaNote(l, CHECK_MIN, 'review done, waits on check')}.`}`
 
-const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${f.scenario}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
+// A reviewer's text that ends in a full stop would read ".." with the one the prompt adds.
+const bare = (s) => String(s || 'not given').replace(/[.\s]+$/, '') || 'not given'
+const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${bare(f.scenario)}. Input: ${bare(f.input)}. The reviewer checked: ${bare(f.checked)}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence.`
 
 const findingList = (real) => real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')
 // An apply lane's agent gets the brief first, then the verified findings (none is a normal case: the brief is the job).
@@ -222,6 +237,10 @@ const checkApplied = ' This round also applied the lane\'s brief, which no revie
 // The lane's result. `left` on an apply lane that stopped before its head moved starts with the brief not applied; a
 // pr lane that is ready with the head it started from says nothing was pushed, so the lead sees no change.
 const notApplied = (s) => applies(s.l) && !s.applied ? `The brief's work was not applied to PR #${s.l.pr} (${s.stop}).` : ''
+// The Reviewed: line gives finding-verifier's verdict counts beside what was fixed: a PLAUSIBLE nit is verified but
+// not fixed, and "N fixed" alone read it as a finding the verifier rejected (agent_outcomes counts confirmed plus
+// plausible, as it does for a make triage line).
+const verdictCounts = (v = {}) => `${v.CONFIRMED || 0} confirmed, ${v.PLAUSIBLE || 0} plausible, ${v.WRONG || 0} wrong by finding-verifier`
 // A start head that is not a SHA (a pr lane given no head is not read from GitHub) proves nothing, so it is not unchanged.
 const sameAsStart = (s) => !!s.l.pr && isSha(s.start) && isSha(s.r.head) && sameHead(s.r.head, s.start)
 const laneResult = (s) => {
@@ -235,7 +254,7 @@ const laneResult = (s) => {
     lane: s.l.id, pr: s.r.pr, head: s.r.head, ready: true, unchanged, review: s.deep ? 'high' : 'low',
     findings: s.findings.length, fixed: (s.real || []).length, dropped: s.dropped || 0,
     left: [said, s.r.left || ''].filter(Boolean).join(' '),
-    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.findings.length} finding(s), ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}`,
+    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.findings.length} finding(s): ${verdictCounts(s.verdicts)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}`,
   }
 }
 
@@ -266,7 +285,8 @@ const results = await pipeline(
     if (lost) return { ...s, stop: `${lost} finding(s) not verified (verifier returned nothing)`, open: s.findings }
     const real = judged.filter((x) => x.v.verdict === 'CONFIRMED' || (x.v.verdict === 'PLAUSIBLE' && x.f.severity === 'important'))
     log(`${s.l.id}: ${s.findings.length} findings, ${real.length} to fix, ${judged.length - real.length} dropped`)
-    return { ...s, real, dropped: judged.length - real.length }
+    const verdicts = Object.fromEntries(VERDICT.properties.verdict.enum.map((v) => [v, judged.filter((x) => x.v.verdict === v).length]))
+    return { ...s, real, dropped: judged.length - real.length, verdicts }
   },
   async (s) => {
     // An apply lane runs this round with no finding left too: the brief is the work (see the header).

@@ -38,7 +38,7 @@ A lane that runs `make panels` or SML discovery and also reviews its PR is two l
 
 ## Review (code only)
 
-After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, save the findings as a JSON list of `{file, line, summary, failure_scenario, severity}` and run `make triage PR=N FINDINGS=<file>` with `run_in_background` and wait for it to end (a few findings outlast a foreground call; lane agents cannot launch `finding-verifier` themselves; never dismiss a finding by your own reading), fix what `~/.cache/hart/triage/<N>/fix-brief.md` confirms with a test each, and ship every fix in one more `make ready` run; never push to a PR waiting in the queue, since every push restarts its check. List the findings and what you did with each in the report.
+After `make ready` opens the PR, run `/code-review medium` (high for the code `/done` step 3 names) on it, save the findings as a JSON list of `{file, line, summary, failure_scenario, severity}` and run `make triage PR=N FINDINGS=<file>` with `run_in_background`. The list holds correctness findings only: a point `/code-review` gives as a cleanup, style, naming or wording note goes in the report as a note, not in the list; a broken repo rule, quoted with its file, stays in the list. Write each `failure_scenario` with the concrete input from the review and the caller, command or data row it comes from (`file:line`); when the review gave none, write "no input given" and keep the finding, since the verifier decides. Wait for triage to end (a few findings outlast a foreground call; lane agents cannot launch `finding-verifier` themselves; never dismiss a finding by your own reading), fix what `~/.cache/hart/triage/<N>/fix-brief.md` confirms with a test each, and ship every fix in one more `make ready` run; never push to a PR waiting in the queue, since every push restarts its check. List the findings and what you did with each in the report.
 
 ## Traps every code brief names
 
@@ -47,10 +47,10 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - When code changes from SystemExit to a named error, update every test that asserts SystemExit (grep every test folder).
 - A `checks.toml` `quiet_inputs` list keeps the order `test_manifest_scans` expects.
 - The Windows box's venv does not follow `requirements.txt` by itself; a new package is installed there by hand.
-- A worktree-isolated subagent gets no submodules (the guard blocks init and copies), so a change that needs `external/model-railroad-skills` is made in the coordinator's own `make wt` worktree (which may need `git submodule update --init`), or the brief must not need the plugin.
+- A worktree-isolated subagent gets no submodules (the guard blocks init and copies), so a change that needs `external/model-railroad-skills` is made in the lead's own `make wt` worktree (which may need `git submodule update --init`), or the brief must not need the plugin.
 - A cleanup or fix lane checks its changed files against the grade habits in `AGENTS.md` (Scripts) before `make ready`; a lane that lowers the report card is not done. Parked code is not graded (`wiki/report-cards.md`, Code quality).
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
-- Review agents report to their coordinator, not to `main`.
+- Review agents report to the lead that launched them, not to `main`.
 
 ## Brief template
 
@@ -81,7 +81,7 @@ Gates and close: finish with, in your worktree,
     BODY_FILE=<scratchpad>/<topic>/body.md BRANCH=agent/claude/<topic>
   It runs the gates, pushes and opens the PR. If it stops, fix what it names and
   run it again. Nothing goes in front of make ready (no NAME=value, no env): the
-  subagent guard refuses it, and the attribution comes from the file the coordinator
+  subagent guard refuses it, and the attribution comes from the file the lead
   wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait (make panels
   BG=1, then make panels-wait, the same). Never a local full ./factory/check.sh. Do NOT merge.
   Each further PR from this worktree: make ready ... NEW_PR=1 TOPIC=<next topic>
