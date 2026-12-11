@@ -44,7 +44,7 @@ publishes = []
 [[domain]]
 id = "agents"
 label = "Factory: the rest"
-paths = ["factory/**", "tests/**", ".claude/**", "wiki/**", "jmri/**"]
+paths = ["factory/**", "tests/**", ".claude/**", "wiki/**", "jmri/**", "external/**"]
 publishes = []
 """
 

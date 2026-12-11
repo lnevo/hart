@@ -128,7 +128,7 @@ class MakeRules(Repo):
 
     def run_rules(self, *argv: str) -> tuple[int, list[str]]:
         out = io.StringIO()
-        code = rules.main(list(argv), out, self.root)
+        code = rules.main(list(argv), out, self.root, self.root)
         return code, out.getvalue().splitlines()
 
     def ids(self, lines: list[str]) -> list[str]:
@@ -136,21 +136,22 @@ class MakeRules(Repo):
 
     def test_a_domain_gets_the_active_global_rows_and_its_own(self) -> None:
         code, lines = self.run_rules("--domain", "wiring")
-        self.assertEqual((0, ["R1", "R4"]), (code, self.ids(lines)))
-        self.assertTrue(lines[0].startswith("Rulings for DOMAIN=wiring: 2 active"), lines[0])
+        self.assertEqual((0, ["R1", "R3", "R4"]), (code, self.ids(lines)))
+        self.assertTrue(lines[0].startswith("Rulings for DOMAIN=wiring: 3 active"), lines[0])
         self.assertFalse(any(line.startswith("Dormant") for line in lines))
 
     def test_a_domain_by_its_label_name(self) -> None:
-        self.assertEqual(["R1", "R6"], self.ids(self.run_rules("--domain", "Factory")[1]))
+        self.assertEqual(["R1", "R3", "R6"], self.ids(self.run_rules("--domain", "Factory")[1]))
 
     def test_all_adds_the_dormant_ids_that_apply(self) -> None:
         _, lines = self.run_rules("--domain", "wiring", "--all")
         self.assertEqual("Dormant (an enforcer or carried_by holds them): R2 R5", lines[-1])
 
     def test_a_file_or_a_folder_matches_the_globs(self) -> None:
-        self.assertEqual(["R1", "R4"], self.ids(self.run_rules("--file", "docs/page.md")[1]))
-        self.assertEqual(["R1", "R6"], self.ids(self.run_rules("--file", "factory/")[1]))
-        self.assertEqual(["R1", "R4", "R6"], self.ids(self.run_rules("--file", "docs", "--file", "factory/new.py")[1]))
+        self.assertEqual(["R1", "R3", "R4"], self.ids(self.run_rules("--file", "docs/page.md")[1]))
+        self.assertEqual(["R1", "R3", "R6"], self.ids(self.run_rules("--file", "factory/")[1]))
+        both = self.run_rules("--file", "docs", "--file", "factory/new.py")[1]
+        self.assertEqual(["R1", "R3", "R4", "R6"], self.ids(both))
 
     def test_neither_gives_the_global_and_session_rows(self) -> None:
         self.assertEqual(["R1", "R3"], self.ids(self.run_rules()[1]))
@@ -161,9 +162,9 @@ class MakeRules(Repo):
             mock.patch.dict(os.environ, {"FILE": "docs/page.md factory/a.py", "DOMAIN": "", "ALL": "1"}),
             mock.patch.object(sys, "argv", ["rules.py"]),
         ):
-            self.assertEqual(0, rules.main(None, out, self.root))
+            self.assertEqual(0, rules.main(None, out, self.root, self.root))
         lines = out.getvalue().splitlines()
-        self.assertEqual(["R1", "R4", "R6"], self.ids(lines))
+        self.assertEqual(["R1", "R3", "R4", "R6"], self.ids(lines))
         self.assertTrue(lines[-1].endswith("R2 R5"), lines[-1])
 
     def test_an_unknown_domain_stops_with_two_naming_the_ids(self) -> None:
@@ -171,6 +172,78 @@ class MakeRules(Repo):
         with mock.patch.object(sys, "stderr", err):
             self.assertEqual(2, self.run_rules("--domain", "nope")[0])
         self.assertIn("one of wiring, agents", err.getvalue())
+
+    def test_session_rows_print_with_a_file_or_a_domain_too(self) -> None:
+        for argv in (("--file", "docs/page.md"), ("--domain", "wiring"), ()):
+            with self.subTest(argv=argv):
+                self.assertIn("R3", self.ids(self.run_rules(*argv)[1]))
+
+    def test_file_paths_are_made_relative_to_the_repo(self) -> None:
+        for given in (str(self.root / "docs/page.md"), "./docs/page.md", "docs/x/../page.md", "docs/page.md/"):
+            with self.subTest(given=given):
+                lines = self.run_rules("--file", given)[1]
+                self.assertEqual(["R1", "R3", "R4"], self.ids(lines))
+                self.assertTrue(lines[0].startswith("Rulings for FILE=docs/page.md:"), lines[0])
+
+    def test_a_path_outside_or_untracked_is_named_on_stderr(self) -> None:
+        err = io.StringIO()
+        with mock.patch.object(sys, "stderr", err):
+            code, lines = self.run_rules("--file", "/elsewhere/x.md", "--file", "docs/new.md")
+        self.assertEqual((0, ["R1", "R3", "R4"]), (code, self.ids(lines)))
+        self.assertIn("FILE /elsewhere/x.md is outside the repo or is its root; skipped", err.getvalue())
+        self.assertIn("FILE docs/new.md matches no tracked path", err.getvalue())
+
+
+class Submodules(Repo):
+    def setUp(self) -> None:
+        super().setUp()
+        git(self.root, "update-index", "--add", "--cacheinfo", f"160000,{self.base},external/sub")
+
+    def test_a_glob_inside_a_gitlink_is_in_the_gitlinks_domain(self) -> None:
+        where = CR.Domains(self.root)
+        self.assertEqual(["external/sub"], where.gitlinks)
+        for glob in ("external/sub", "external/sub/**", "external/su*/**", "external/sub/lcos/**"):
+            with self.subTest(glob=glob):
+                self.assertEqual({"agents"}, where.of(glob))
+        self.assertEqual(set(), where.of("external/other/**"))
+        self.assertTrue(where.known("external/sub/lcos/a.c"))
+        self.assertFalse(where.known("external/subway"))
+
+    def test_make_rules_matches_a_file_inside_a_submodule(self) -> None:
+        self.write(CR.REGISTRY, ruling("R1", '["external/sub/**"]'))
+        out = io.StringIO()
+        self.assertEqual(0, rules.main(["--file", "external/sub/lcos/a.c"], out, self.root, self.root))
+        self.assertIn("- R1 (owner)", out.getvalue())
+
+
+class ScopeDrift(Repo):
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/only.md", "x\n")
+        self.write(CR.REGISTRY, ruling("R1", '["docs/only.md"]'))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "scoped")
+        self.base = git(self.root, "rev-parse", "HEAD")
+        git(self.root, "rm", "-q", "docs/only.md")
+
+    def test_a_deletion_that_empties_a_glob_warns_until_the_registry_changes(self) -> None:
+        found, warned = CR.report(self.root, self.base)
+        self.assertEqual([], found)
+        self.assertEqual(["R1: scope glob docs/only.md matches no tracked file"], warned)
+        self.write(CR.REGISTRY, ruling("R1", '["docs/only.md"]', extra='gap = "g"\n'))
+        found, warned = CR.report(self.root, self.base)
+        self.assertIn("R1: scope glob docs/only.md matches no tracked file", found)
+        self.assertEqual([], warned)
+
+    def test_main_prints_the_warning_and_passes(self) -> None:
+        out = io.StringIO()
+        with (
+            mock.patch.object(CR, "ROOT", self.root),
+            mock.patch.object(CR, "resolve", return_value=self.base),
+            mock.patch.object(sys, "stdout", out),
+        ):
+            self.assertEqual(0, CR.main())
+        self.assertIn("WARN R1: scope glob docs/only.md matches no tracked file", out.getvalue())
 
 
 class RealRegistry(unittest.TestCase):

@@ -143,8 +143,11 @@ class Domains:
         try:
             self.manifest = domains.load(root / DOMAINS)
             self.tracked = sorted(git_paths(root, "ls-files"))
+            staged = git_paths(root, "ls-files", "-s")
         except (domains.DomainsError, ChangedFilesError) as err:
             raise RulingsError(f"cannot read the domains: {err}") from err
+        # why: a submodule is one gitlink in git ls-files; a glob such as external/sts-*/** names files inside it
+        self.gitlinks = sorted(e.split("\t", 1)[1] for e in staged if e.startswith("160000 ") and "\t" in e)
         self._owner: dict[str, str] = {}
 
     def owner(self, path: str) -> str:
@@ -154,7 +157,14 @@ class Domains:
 
     def hits(self, glob: str) -> list[str]:
         rx = manifest_base.glob_regex(glob)
-        return [p for p in self.tracked if rx.fullmatch(p)]
+        literal = re.split(r"[*?]", glob, maxsplit=1)[0]
+        inside = [g for g in self.gitlinks if rx.fullmatch(f"{g}/x") or literal.startswith(f"{g}/")]
+        return sorted({*(p for p in self.tracked if rx.fullmatch(p)), *inside})
+
+    def known(self, path: str) -> bool:
+        if path in self.tracked or any(p.startswith(f"{path}/") for p in self.tracked):
+            return True
+        return any(path == g or path.startswith(f"{g}/") for g in self.gitlinks)
 
     def of(self, glob: str) -> set[str]:
         return {self.owner(p) for p in self.hits(glob)}
@@ -369,9 +379,13 @@ def added(root: Path, base: str) -> list[tuple[str, str, int, int, str]]:
 
 
 def problems(root: Path, base: str) -> list[str]:
+    return report(root, base)[0]
+
+
+def report(root: Path, base: str) -> tuple[list[str], list[str]]:
     text = _read(root, REGISTRY)
     if text is None:
-        return [f"{REGISTRY} is missing"]
+        return [f"{REGISTRY} is missing"], []
     now = parse(text, REGISTRY)
     try:
         old_text = texts(root, base, [REGISTRY])[REGISTRY]
@@ -380,8 +394,11 @@ def problems(root: Path, base: str) -> list[str]:
     before = parse(old_text, f"{REGISTRY} at {base[:12]}") if old_text is not None else ([], [])
     out = schema(*now) + enforcers(root, now[0]) + history(before, now) + numbers(before[0], now[0])
     out += [p for row in now[0] for p in scope_shape(row) + dormancy(root, row)]
-    out += scopes(now[0], Domains(root))
-    return out + marks(added(root, base), root, now[0])
+    # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
+    found = scopes(now[0], Domains(root))
+    warned = [] if old_text != text else found
+    out += found if old_text != text else []
+    return out + marks(added(root, base), root, now[0]), warned
 
 
 def main() -> int:
@@ -391,10 +408,12 @@ def main() -> int:
         print(f"FAIL {err}")
         return 2
     try:
-        found = problems(ROOT, base)
+        found, warned = report(ROOT, base)
     except RulingsError as err:
         print(f"FAIL {err}")
         return 1
+    for line in warned:
+        print(f"WARN {line} (fails once a PR edits {REGISTRY})")
     for line in found:
         print(f"FAIL {line}")
     if not found:
