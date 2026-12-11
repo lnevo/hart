@@ -16,8 +16,10 @@ function app() {
   DATA.kinds.folder ||= ["Folder", "#f8fafc", "#334155"];
   DATA.kinds.lane ||= ["Closed lane", "#f1f5f9", "#475569"];
   DATA.presets ||= [];
+  // why: a quiet link (an import the page draws only beside a focused box) is in edgesAll; DATA.edges keeps the links drawn by default
+  DATA.edgesAll = DATA.edges; DATA.edges = DATA.edges.filter(e => !e.quiet);
   const insAll = {}, outsAll = {};
-  DATA.edges.forEach(e => { (outsAll[e.from] ||= []).push(e); (insAll[e.to] ||= []).push(e); });
+  DATA.edgesAll.forEach(e => { (outsAll[e.from] ||= []).push(e); (insAll[e.to] ||= []).push(e); });
   const domainLabel = {};
   DATA.domains.forEach(d => (domainLabel[d.id] = d.label));
   const wrapEl = document.getElementById("wrap"), info = document.getElementById("info");
@@ -67,7 +69,7 @@ function app() {
     if (key === g1Key) return g1;
     const ok = n => n.id === view.focus || st.has(n.status || "live");
     const nodes = DATA.nodes.filter(ok), ids = new Set(nodes.map(n => n.id));
-    const edges = DATA.edges.filter(e => ids.has(e.from) && ids.has(e.to) && (!sides.size || sides.has(edgeSide(e))));
+    const edges = DATA.edgesAll.filter(e => ids.has(e.from) && ids.has(e.to) && (!sides.size || sides.has(edgeSide(e))) && (!e.quiet || e.from === view.focus || e.to === view.focus));
     g1 = !bridging() ? { nodes, edges }
       : hideBoxes(nodes, edges, id => id !== view.focus && !boxMatches(boxVals[id], view.f, BRIDGED), endsChain);
     g1.edges = g1.edges.map(e => !e.via ? e : { ...e, label: e.via.length === 1 ? "via " + byId[e.via[0]].label : `via ${e.via.length} steps` });

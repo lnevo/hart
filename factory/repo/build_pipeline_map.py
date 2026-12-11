@@ -14,21 +14,18 @@ used, not committed either (ADR-036).
     python3 factory/repo/build_pipeline_map.py --json     print the derived graph (domains, presets, nodes, edges)
     python3 factory/repo/build_pipeline_map.py --out FILE                 the repo page to FILE
     python3 factory/repo/build_pipeline_map.py --public --out FILE [--back HREF]   the website copy to FILE
+--graph takes another declarations folder, or a graph as one JSON file (the tests' fixtures); nothing is written back.
 
---graph takes another declarations folder, or a graph as one JSON file (the tests' fixtures); its lanes are rebuilt
-in memory and nothing is written back.
+The website build (www/scripts/prepare_github_pages.py) calls site_page(). Every page is checked after it is drawn
+(check_page) and read back after it is written. The website copy renames the gitignored mirrors (PUBLIC_NAMES), passes
+the site's leak check, and can link back.
 
-The website build (www/scripts/prepare_github_pages.py) calls site_page() and writes the website copy into its output.
-Every page is checked after it is drawn (check_page: no template placeholder left, the graph's every box and link in
-it, the viewer script inlined) and read back after it is written. The website copy renames the gitignored mirrors
-(PUBLIC_NAMES), whose real paths the site build treats as leaks, passes the site's leak check, and can link back.
-
-Two lanes are generated from the files (GENERATED): the agent-doc lane (domain "agents": boxes and links marked
-"gen": "agent-docs") by factory/repo/agent_docs_map.py, and the manifest lane (each check.sh step's script box and its
-links, "gen": "manifest") by factory/pipeline/map_lane.py from factory/pipeline/checks.toml and panels.toml. Everything
-else is declared by hand in factory/pipeline/map/<lane>.toml. The derived graph lists the boxes lane by lane in the
-declarations' order, then each generated lane's (map_sources.order): the layout breaks cycles in node order, so a
-sorted list draws a much wider map.
+Three lanes are generated from the files (GENERATED): the agent-doc lane ("gen": "agent-docs", factory/repo/agent_docs_map.py),
+the manifest lane (each check.sh step's script and its links, "gen": "manifest", factory/pipeline/map_lane.py) and the
+import links between scripts ("gen": "imports", factory/pipeline/map_imports.py). The rest is declared by hand in
+factory/pipeline/map/<lane>.toml; --check fails a hand link from a script to a file the script no longer names
+(factory/pipeline/map_stale.py). The derived graph lists boxes lane by lane in the declarations' order, then each
+generated lane's (map_sources.order): the layout breaks cycles in node order.
 
 The graph holds domains (the horizontal lanes), presets, nodes and edges. A node's `path` should exist in the checkout
 unless the node says `"local": true` (a gitignored mirror or a file made on a host); --check warns on one that does
@@ -37,14 +34,10 @@ not. A node marked `"runner": true` only runs other steps (factory/check.sh, bui
 it), "pointer" (a doc names another), "pull" (a Store pull back into the sources), "mirror" (a folder holds a copy),
 "capture" (a page screenshot), "history" (git history of a file). A hovered line's chain on the page stops at runners
 and does not walk side links; both are still drawn, and a click still traces the full reach. This script checks the
-graph and writes one self-contained page from factory/repo/pipeline_map_page.html; the layout
-(factory/repo/pipeline_map_layout.js, factory/repo/pipeline_map_helpers.js and factory/repo/pipeline_map_facets.js, the filters
-and search) and the viewer (factory/repo/pipeline_map_view.js, pipeline_map_view_frame.js, pipeline_map_view_lanes.js,
-pipeline_map_view_rail.js, pipeline_map_view_nav.js and pipeline_map_view_input.js: one function, app(), cut into six
-files that only work joined in that order) are inlined into it as one script, so the page can redraw any subset (some
-lanes, or the chain around one file) without build tools. The page opens on a lane overview drawn from summaries
-worked out here (factory/repo/pipeline_map_eff.py: how each step runs, writers per output, the links between lanes, step
-times from docs/pipeline-map/timings.json when it exists), so it needs no layout of the whole map to open.
+graph and writes one self-contained page from factory/repo/pipeline_map_page.html; the layout (pipeline_map_layout.js,
+pipeline_map_helpers.js, pipeline_map_facets.js) and the viewer (pipeline_map_view*.js: one function, app(), cut into six
+files that only work joined in that order) are inlined into it as one script. The page opens on a lane overview drawn
+from summaries worked out here (pipeline_map_eff.py), so it needs no layout of the whole map to open.
 """
 
 from __future__ import annotations
@@ -143,6 +136,8 @@ def _load(name: str, path: Path) -> ModuleType:
 
 AGENT_DOCS = _load("agent_docs_map", Path(__file__).resolve().with_name("agent_docs_map.py"))
 MANIFEST_LANE = _load("map_lane", ROOT / "factory" / "pipeline" / "map_lane.py")
+IMPORTS_LANE = _load("map_imports", ROOT / "factory" / "pipeline" / "map_imports.py")
+STALE = _load("map_stale", ROOT / "factory" / "pipeline" / "map_stale.py")
 DOMAINS = _load("domains", ROOT / "factory" / "pipeline" / "domains.py")
 SOURCES = _load("map_sources", ROOT / "factory" / "pipeline" / "map_sources.py")
 # what the page shows beside the graph: how each step runs, writers per output, lane summaries, step times
@@ -163,6 +158,7 @@ if tuple(KINDS) != MANIFEST_LANE.NODE_KINDS:
 GENERATED = {
     AGENT_DOCS.GEN: "factory/repo/agent_docs_map.py",
     MANIFEST_LANE.GEN: "factory/pipeline/map_lane.py, from factory/pipeline/checks.toml",
+    IMPORTS_LANE.GEN: "factory/pipeline/map_imports.py, from the scripts' import statements",
 }
 
 
@@ -254,6 +250,10 @@ def regenerate(data: Graph) -> Graph:
         fresh: Graph = MANIFEST_LANE.regenerate(data)
     except MANIFEST_LANE.MapLaneError as err:
         raise GraphError(f"manifest lane: {err}") from err
+    try:
+        fresh = IMPORTS_LANE.regenerate(fresh)
+    except IMPORTS_LANE.MapImportsError as err:
+        raise GraphError(f"import lane: {err}") from err
     # why: an agent doc box sits in the lane of the domain that owns its folder
     manifest, files, lanes = DOMAINS.load(), tracked_files(), {d["id"] for d in fresh["domains"]}
     for n in fresh["nodes"]:
@@ -538,7 +538,7 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
 
     page_data = {
         "nodes": [shown_node(n) for n in data["nodes"]],
-        "edges": [{k: e[k] for k in ("from", "to", "label", "side") if k in e} for e in data["edges"]],
+        "edges": [{k: e[k] for k in ("from", "to", "label", "side", "quiet") if k in e} for e in data["edges"]],
         "kinds": {k: list(v) for k, v in KINDS.items()},
         "presets": data.get("presets", []),
         "domains": [{"id": d["id"], "label": d["label"], "color": d["color"]} for d in data["domains"]],
@@ -755,7 +755,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         # a JSON graph (--graph FILE) gets its lanes rebuilt in memory, as a declarations folder does in read()
         data = load(args.graph) if args.graph.is_dir() else validate(regenerate(read(args.graph)))
-        if args.check and args.graph == GRAPH and (wrong := lane_problems(data)):
+        if (
+            args.check
+            and args.graph == GRAPH
+            and (wrong := lane_problems(data) + STALE.check(data, IMPORTS_LANE.imported_files))
+        ):
             raise GraphError("\n".join(wrong))
     except GraphError as err:
         print(f"{shown(args.graph)}: the graph has problems:\n{err}", file=sys.stderr)

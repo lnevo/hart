@@ -12,7 +12,6 @@ import sys
 import tomllib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
 from pathlib import Path
 
 sys.path[:0] = [
@@ -21,9 +20,10 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/pipeline")
+hartlib.root.use("factory/pipeline", "factory/audit")
 import domains
 import manifest_base
+import trim_factory
 
 CACHE = Path.home() / ".cache/hart/trim/t0"
 NOT = "not measured"
@@ -294,7 +294,7 @@ def c11(f: Facts) -> Criterion:
 def c12(f: Facts) -> Criterion:
     lines = sum(v[0] for d, v in sums(f).items() if d in FACTORY)
     items = [
-        Item("Factory non-test Python lines", f"{lines:,}", "<= 42,000 (from 47,578; provisional until F0)"),
+        Item("Factory non-test Python lines", f"{lines:,}", "<= 45,000 (F0: from 49,608; D9 said 42,000)"),
         Item("ceiling check", NOT, "fails a PR that raises it without a reason row"),
     ]
     return Criterion(12, "Factory size", tuple(items))
@@ -310,26 +310,20 @@ def c13(f: Facts) -> Criterion:
     return Criterion(13, "Factory helpers", tuple(items))
 
 
-def change_days(f: Facts, days: int = 28) -> str:
-    since = (date.today() - timedelta(days=days)).isoformat()
-    cmd = ["git", "log", f"--since={since}", "--format=@%ad", "--date=short", "--name-only", "--", "factory"]
-    log = subprocess.run(cmd, cwd=f.root, capture_output=True, text=True, check=False).stdout
-    seen: dict[str, set[str]] = {}
-    day = ""
-    for row in log.splitlines():
-        if row.startswith("@"):
-            day = row[1:]
-        elif row.startswith("factory/") and row.count("/") >= 2:
-            seen.setdefault(row.split("/")[1], set()).add(day)
-    return ", ".join(f"{k} {len(v)}" for k, v in sorted(seen.items())) or NOT
-
-
 def c14(f: Facts) -> Criterion:
+    steps = toml(f, "factory/pipeline/checks.toml", "step")
+    table = trim_factory.catch_table(f.cache.parent / "f0", steps, toml(f, "wiki/rulings.toml", "ruling"))
+    kept = NOT if table is None else f"{sum(n > 0 or bool(r) for _, n, r in table)} of {len(table)}"
+    retire = NOT if table is None else ", ".join(trim_factory.retire_candidates(table)) or "none"
+    days = trim_factory.change_days(f.root)
+    plugin = trim_factory.plugin_candidates(f.tracked, f.text, days, is_test)
     items = [
-        Item("check steps with a catch in 60 days or a ruling", NOT, "all; retired steps listed"),
-        Item("change days in 28, by Factory folder", change_days(f), "printed"),
-        Item("plugin candidates", NOT, "printed"),
-    ]
+        Item("check steps with a catch in 60 days or a ruling (F0 cache)", kept, "all; retired steps listed"),
+        Item("retire candidates (no catch, no ruling)", retire, "none left after F2"),
+        Item("change days in 28, by Factory folder", ", ".join(f"{k} {v}" for k, v in days.items()) or NOT, "printed"),
+        Item(f"plugin candidates (<= {trim_factory.QUIET_DAYS} days, only hartlib.root)", ", ".join(plugin) or "none",
+             "printed"),
+    ]  # fmt: skip
     return Criterion(14, "Checks earn their place", tuple(items))
 
 
