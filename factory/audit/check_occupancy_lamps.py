@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -12,11 +11,12 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.layout import hand_lists  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 # why: the tracked files outside parked/ that hold the panel icons the generators write (jmri/AGENTS.md leaves parked/ alone)
 PANEL_XML = ("jmri/layouts/hart/output/tables.xml", "jmri/layouts/hart/ctc/GUIObjects.xml")
-PANEL_JSON = ("jmri/layouts/hart/data/schematic/panel_items.json",)
+PANEL_JSON = (hand_lists.PANEL_ITEMS.relative_to(ROOT).as_posix(),)
 TABLES = ("jmri/layouts/hart/output/tables.xml",)
 
 
@@ -71,8 +71,8 @@ def problems(root: Path) -> tuple[int, list[str]]:
             total, bad = total + n, bad + found
     for rel in PANEL_JSON:
         try:
-            icons = [ET.fromstring(x) for x in json_icons(json.loads((root / rel).read_text(encoding="utf-8")))]
-        except (OSError, ValueError, ET.ParseError) as e:
+            icons = [ET.fromstring(x) for x in json_icons(hand_lists.read_panel_items(root / rel))]
+        except (hand_lists.HandListError, ET.ParseError) as e:
             bad.append(f"{rel}: cannot read it ({e})")
             continue
         n, found = lamp_problems(rel, [e for i in icons for e in i.iter("sensoricon")], occupancy)
