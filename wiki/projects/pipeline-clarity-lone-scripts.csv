@@ -1,0 +1,153 @@
+path,verdict,evidence,caller_or_run,owner_lane
+.claude/hooks/brief_check.py,map-missing-links,hook; commit 2026-12-09,.claude/settings.json; .claude/hooks/cursor_map.py:30,
+.claude/hooks/cd_places.py,keep,hook helper; commit 2026-12-08,.claude/hooks/main_guard.py:55,
+.claude/hooks/eta_nudge.py,map-missing-links,hook; commit 2026-12-11,.claude/settings.json; cursor_map.py:32,
+.claude/hooks/progress_stop.py,keep,stop hook; commit 2026-12-10,subagent_guard.py:744,
+.claude/hooks/shell_loops.py,keep,hook part; commit 2026-12-11,shell_parse.py:11,
+.claude/hooks/subagent_allow.py,keep,allow-list for guard,subagent_guard.py:51,
+.claude/hooks/subagent_git.py,map-missing-links,also imported by shell_parse.py:752,subagent_guard.py:53,
+cats/scripts/fetch_cats_3.2.sh,keep,hand-run installer; documented,cats/README.md:20; .gitignore:87,
+cats/scripts/fetch_cats_src.sh,merge,18 lines; sibling of fetch_cats_3.2.sh; also run by hand,cats/README.md:19; cats/AGENTS.md:3,
+cats/scripts/launch_designer.sh,keep,hand-run entry (optional polish); commit 2026-08-07; no other caller,cats/README.md:59,
+cats/scripts/render_cats_panel.py,map-missing-links,run by a check step,factory/pipeline/checks.toml:229; www/scripts/build_cats_layout_index.py:47,
+cats/scripts/sync_hart_package.sh,keep,deploy entry; 52 callers,.claude/commands/done.md:23; main_guard.py:71,
+docs/wiring/scripts/lcos_bumper_side.py,map-missing-links,imported by sibling lcos_route_rules.py:10 (and named in lcos_head_rules.py:39),lcos_route_rules.py:10,
+docs/wiring/scripts/lcos_compare.py,merge,37 lines; imported by lcos_head_rules.py:84 and lcos_route_rules.py:12; join lcos_setup.py,lcos_head_rules.py:84,
+docs/wiring/scripts/lcos_head_ports.py,merge,54 lines; one importer lcos_head_rules.py:85,lcos_head_rules.py:85,
+docs/wiring/scripts/lcos_route_rules.py,map-missing-links,imported by lcos_head_rules.py:95,lcos_head_rules.py:95,
+docs/wiring/scripts/lcos_setup.py,map-missing-links,imported by lcos_head_rules.py:86; lcos_remote_slots.py:39; lcos_sheets_data.py:20; lcos_route_rules.py:13,four importers,
+factory/agent/check_coordinator_lines.py,merge,74 lines; check step; sibling check_goal_lines.py (74 lines same shape),factory/pipeline/checks.toml:1182,F2
+factory/agent/land_main_red.py,keep,imported by land.py:11; also orient_grabs.py,land.py:11,F1
+factory/agent/land_queue.py,keep,imported by land.py:12 and land_wait.py,land.py:12,F1
+factory/agent/land_wait.py,keep,imported by land.py:58; pr_owner.py:30; check_agent_docs.py:80,land.py:58,F1
+factory/agent/lane_row.py,merge,58 lines; Makefile:11 entry; join lanes.py (work-state reader),Makefile:11,F1
+factory/agent/pr_mix.py,keep,imported by land.py:10; git/gh helper,land.py:10,F1
+factory/agent/progress_keep.py,merge,39 lines; callers worktree_git.py:10 worktrees.py:92 orient.py; join progress_prune.py,worktrees.py:92,F1
+factory/agent/ready_github.py,merge,175 lines; gh helper; one importer ready.py:115; join ready_tools.py,ready.py:115,F1
+factory/agent/ready_text.py,keep,3 importers ready.py:60; ready_github.py:12; ready_tools.py:15,ready.py:60,
+factory/agent/report_cards_gate.py,map-missing-links,run by CI,.github/workflows/check.yml:105; ready_tools.py,
+factory/agent/report_cards_measure.py,map-missing-links,imported by report_cards.py:29; report_cards_gate.py:30; v2_measures:137,report_cards.py:29,
+factory/agent/run_tests.py,map-missing-links,make target,Makefile:120,
+factory/agent/skill_usage.py,map-missing-links,make target,Makefile:77,
+factory/agent/style_merge.py,keep,one importer ready.py:310; 268 lines,ready.py:310,
+factory/agent/ux_cdp.py,map-missing-links,imported by ux_page.py; ux_page_cache.py; ux_measure.py:28,ux_measure.py:28,
+factory/agent/ux_page.py,map-missing-links,imported by ux_page_cache.py:19; ux_measure.py:33,ux_measure.py:33,
+factory/agent/ux_page_cache.py,keep,one importer ux_measure.py:29,ux_measure.py:29,
+factory/agent/ux_pages.py,map-missing-links,also report_cards_v2_measures.py:517,ux_measure.py:30,
+factory/agent/ux_probe.js,map-missing-links,loaded by ux_page.py:25; ux_changed.py:27; ux_contrast.py:171,ux_page.py:25,
+factory/agent/ux_timing.py,map-missing-links,44 lines; imported by ux_contrast.py:14; ux_page.py,ux_contrast.py:14,
+factory/agent/worktree_batch.py,keep,one importer worktrees.py:91,worktrees.py:91,F1
+factory/agent/worktree_closed.py,map-missing-links,also imported by worktree_rules.py:26,worktrees.py:35,F1
+factory/agent/worktree_git.py,map-missing-links,git helper; also worktree_remove.py:11,worktrees.py:73,F1
+factory/agent/worktree_remove.py,merge,91 lines; one importer worktrees.py:98; join worktrees.py,worktrees.py:98,F1
+factory/agent/worktree_rules.py,map-missing-links,imported by owner_notify.py:38; worktree_busy.py:30; worktree_closed.py,worktrees.py,F1
+factory/agent/worktree_submodule.py,merge,52 lines; one importer worktrees.py:96; join worktree_git.py,worktrees.py:96,F1
+factory/agent/wt_place.py,merge,51 lines; Makefile:11 entry; join worktrees.py,Makefile:11,F1
+factory/audit/check_action_pins.py,keep,check step,factory/pipeline/checks.toml:939,F2
+factory/audit/check_ai_speak.py,keep,run by 14 agents/skills/hooks,.claude/agents/data-lane.md:35,F2
+factory/audit/check_colour_literals.py,keep,check step,factory/pipeline/checks.toml:992,F2
+factory/audit/check_data_readers.py,map-missing-links,imported by check_devices_one_path.py:17; unit_decls.py:328; check_json.py,checks.toml,F2
+factory/audit/check_devices_one_path.py,map-missing-links,imported by check_data_readers.py:23; step in checks.toml:1053,checks.toml:1053,F2
+factory/audit/check_goal_lines.py,keep,Makefile:12; checks.toml:1172,Makefile:12,F2
+factory/audit/check_habits.py,keep,33 callers (check_after_edit.py:212; ready.py),check_after_edit.py:212,F2
+factory/audit/check_hartlib_not_installed.py,keep,check step,factory/pipeline/checks.toml:949,F2
+factory/audit/check_py_sizes.py,keep,17 callers incl. agents and ready.py,.claude/agents/tool-fixer.md:23,F2
+factory/audit/check_token_contrast.py,keep,check step; www/README.md,factory/pipeline/checks.toml:1008,F2
+factory/audit/check_tracked_policy.py,map-missing-links,pre-commit hook,.githooks/pre-commit:4; checks.toml,F2
+factory/audit/layout_facts_base.py,merge,84 lines; imported only by layout_facts_*.py and check_layout_facts.py; fold the six into one module (also xml 63 lines),check_layout_facts.py:53,
+factory/audit/layout_facts_desks.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
+factory/audit/layout_facts_levels.py,keep,check_layout_facts.py:53,check_layout_facts.py:53,
+factory/audit/layout_facts_tables.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
+factory/audit/layout_facts_uss.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
+factory/audit/layout_facts_xml.py,merge,63 lines; imported by desks levels tables and check_layout_facts.py:111; join layout_facts_base.py,check_layout_facts.py:111,
+factory/audit/noqa_hold.py,merge,70 lines; one importer check_ruff.py:32; join check_ruff.py,check_ruff.py:32,F2
+factory/audit/portal_inputs.py,map-missing-links,12 callers incl. check.sh:401; check_rulings.py:20,factory/check.sh:401,
+factory/audit/trace_hook/hook_chain.py,keep,30 lines; sitecustomize.py:3; traced.py,sitecustomize.py:3,
+factory/audit/traced_read.py,keep,one importer traced.py:421,traced.py:421,
+factory/audit/trim_score.py,map-missing-links,make target,Makefile:108,
+factory/ci/changed_coverage.py,map-missing-links,nightly workflow,.github/workflows/nightly.yml:123,
+factory/ci/changed_tests.py,map-missing-links,Makefile:115; github_parity.py:68,Makefile:115,
+factory/ci/job_summary.py,keep,factory/check.sh:18; 266,factory/check.sh:266,
+factory/ci/unit_env.py,keep,16 callers,factory/check.sh:270,
+factory/ci/watch_jmri_pr.sh,map-missing-links,workflow runs it,.github/workflows/watch-jmri-pr.yml:34,
+factory/pipeline/domains.py,keep,imported repo-wide (128 refs),factory/audit/check_boundaries.py,
+factory/repo/agent_launch_count.py,keep,imported by report_cards_v2_measures.py:308,report_cards_v2_measures.py:308,
+factory/repo/orient_claims.py,keep,imported by orient.py:78; work-state reader,orient.py:78,F1
+factory/repo/orient_deploy.py,merge,59 lines; one importer orient.py:69; join orient_claims.py,orient.py:69,F1
+factory/repo/orient_pages.py,map-missing-links,23 callers (lanes.py; progress_prune.py; project_close.py),factory/agent/lanes.py,F1
+factory/repo/pipeline_map_presets.py,merge,82 lines; one importer build_pipeline_map.py:150; join it,build_pipeline_map.py:150,
+factory/repo/screenshot.py,map-missing-links,Makefile:263; owner-preview skill; ux_contrast.py:143,Makefile:263,
+factory/status/github_prs.py,merge,103 lines; gh helper; importer work.py:38 only,factory/status/work.py:38,F1
+factory/status/history.py,keep,heavily used by done.md; hooks; agents,.claude/commands/done.md,
+factory/status/lane_truth.py,map-missing-links,imported by lanes.py:27; reconcile.py; work.py; work_check.py,lanes.py:27,F1
+factory/status/lane_waits.py,merge,57 lines; read by work.py and site js; join work_load.py,factory/status/site/work/projects.js:139,F1
+factory/status/merge_flow.py,map-missing-links,imported by land.py:173; work.py:41,land.py:173,F1
+factory/status/preview.py,keep,subagent_git.py:72; skills,.claude/hooks/subagent_git.py:72,
+factory/status/unowned.py,keep,Makefile; worktree_sweep.py:45; lane.js,.claude/hooks/worktree_sweep.py:45,F1
+factory/status/work_check.py,map-missing-links,imported by summary.py:11; work.py,factory/status/summary.py:11,F1
+factory/status/work_load.py,merge,69 lines; one importer work.py:44; join lane_waits.py or work.py,work.py:44,F1
+jmri/build/schematic/audit_reads.py,keep,test-only tool; no caller outside tests; run by tests/test_audit_reads.py and test_panel_stamps.py,jmri/build/schematic/tests/test_audit_reads.py:14,
+jmri/build/schematic/cats_panel_bound.py,merge,292 lines; one importer cats_panel.py:65; sibling cats_panel_shapes.py,cats_panel.py:65,
+jmri/build/schematic/cats_panel_shapes.py,map-missing-links,imported by cats_panel.py:49; cats_panel_bound.py:2,cats_panel.py:49,
+jmri/build/schematic/device_map_slots.py,map-missing-links,also panels.toml:364,check_device_master.py:64,
+jmri/build/schematic/le_checks.py,keep,one importer build_layout_le.py:131,build_layout_le.py:131,
+jmri/build/schematic/pi_dialog.py,keep,imported by panel_items.py:27,panel_items.py:27,
+jmri/layouts/hart/parked/polish_hart_layout_editor.py,keep,run by run_panelpro_stage1.sh; parked README names it,run_panelpro_stage1.sh,
+jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py,dead,retired Jython; no caller; test_package_contents.py:129 pins it OUT of the package; commit 2026-08-22; only README:68 mentions it; (a hand run inside PanelPro is possible but unlogged),none,J1
+jmri/layouts/hart/scripts/bean_comment_format.py,merge,177 lines; one importer check_bean_comments.py:35; join it,check_bean_comments.py:35,J1
+jmri/layouts/hart/scripts/build_ctc_full_15col.py,unknown,parked "unsafe to re-run" (ADR-005); callers only check_name_copies.py:134 and README; last commit 2026-11-19; no run stamp,parked/README.md:60,J1
+jmri/layouts/hart/scripts/cleanup_uss_ctc_leftovers.py,unknown,no live caller (README says its caller retired 2026-11-20); parked USS CTC list in docs/parked/UNPARK.md:128 keeps it; tests run it,parked/README.md:70,J1
+jmri/layouts/hart/scripts/ctc_default_reverse_levers.py,keep,operator step in DISPATCHER_GUIDE.md:170; called by build_ctc_full_15col.py:98,DISPATCHER_GUIDE.md:170,J1
+jmri/layouts/hart/scripts/ctc_logic_smoke.py,map-missing-links,run_ctc_logic_smoke.sh:12 runs it (drawn); also check_name_copies.py:130,run_ctc_logic_smoke.sh:12,J1
+jmri/layouts/hart/scripts/ctc_plan_icons.py,keep,imported by gen_ctc_track_plan.py:33 (parked list keeps that alive),gen_ctc_track_plan.py:33,J1
+jmri/layouts/hart/scripts/dump_sml_criteria.py,unknown,no caller (only a test allow-list); one-shot JMRI diagnostic; not in jython_scripts.txt; commit 2026-11-10 (31 days); cannot see hand runs,none,J1
+jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py,keep,operator step in intake-stages.md:61 and loco_roster_import.py:109,loco_roster_import.py:109,J1
+jmri/layouts/hart/scripts/loco_roster_import.py,keep,Python tool run by ops/hart-ops/bin/loco_roster_import.sh; locos.py,card_pipeline/locos.py,J1
+jmri/layouts/hart/scripts/panelpro_roundtrip.py,keep,Jython run by tools/hosts/run_panelpro_roundtrip.sh:24 (drawn),tools/hosts/run_panelpro_roundtrip.sh:24,J1
+jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py,keep,run_panelpro_traininfo_repair.sh:15; also parked.py and deploy/common.sh,run_panelpro_traininfo_repair.sh:15,J1
+jmri/layouts/hart/scripts/run_dispatcher_stage1.py,keep,run_panelpro_stage1.sh:16,run_panelpro_stage1.sh:16,J1
+jmri/layouts/hart/scripts/speedmatch/jython/jobkit.py,map-missing-links,imported by distance_runner.py:3; move_to.py; others in the folder,distance_runner.py:3,J1
+jmri/scripts/generate_nx_pairs.py,keep,parked NX; jmri/README.md:24; paths.py,jmri/README.md:24,
+jmri/scripts/mqtt_race_repro/gen_tables.py,merge,19 lines; only caller run.sh:59; join retain.py,run.sh:59,
+jmri/scripts/mqtt_race_repro/retain.py,keep,run.sh:69,run.sh:69,
+ops/hart-ops/card_pipeline/cars.py,keep,used by Makefile; skills; checks.toml,Makefile,
+ops/hart-ops/card_pipeline/crop_car_image.py,map-missing-links,imported by car_intake.py:111; crop_picker.py:126; crop_runs.py:3,car_intake.py:111,
+ops/hart-ops/card_pipeline/drift_kinds,map-missing-links,package imported by drift.py:12; report_cards_v2_measures.py:198,drift.py:12,
+tools/hartlib/src/hartlib/layout/store_split.py,map-missing-links,imported by split_store.py:10; check_json.py:363; store_items.py,split_store.py:10,
+tools/hartlib/src/hartlib/layout/tables_roundtrip.py,map-missing-links,imported by tables_build.py:5; tables_normal.py,tables_build.py:5,
+tools/hosts/deploy/ci_log.py,merge,25 lines; one importer ci_pass.py:60; join ci_pass.py,ci_pass.py:60,
+tools/hosts/mac/mumble/desk_logic.py,map-missing-links,imported by desk_bridge.py:27; dispatcher.py:29,desk_bridge.py:27,
+tools/hosts/pi-os,keep,folder (image build); sts-live skill; backup_win_push.sh:48,backup_win_push.sh:48,
+tools/hosts/pi/launch_trainstat_desktop.sh,keep,runs on the Pi from TrainStat.desktop:5 (installed by install_desktop_icons.sh:10); commit 2026-11-12,TrainStat.desktop:5,
+tools/hosts/sandbox/panel_snapshot.py,keep,run by panel_snapshot.sh:17,panel_snapshot.sh:17,
+tools/hosts/sandbox/sandbox_env.sh,merge,13 lines; sourced only by panel_snapshot.sh:11; join it,panel_snapshot.sh:11,
+tools/hosts/web/crew_call_backup.sh,keep,runs from the web server's cron (not checkable here); tested by test_crew_call_backup.py,server crontab,
+tools/mqtt-mimic/mimic_http.py,map-missing-links,imported by lcos_mqtt_mimic.py:19; live_paths.txt:38,lcos_mqtt_mimic.py:19,
+tools/mqtt-mimic/mimic_records.py,merge,53 lines; imported by mimic_bus.py; mimic_http.py; build_mimic_web.py:24; join mimic_http.py,build_mimic_web.py:24,
+tools/promo/promo_frames.py,keep,imported by tiktok_promo.py:53,tiktok_promo.py:53,
+tools/promo/promo_shots.py,keep,imported by tiktok_promo.py:50; promo_frames.py:13,tiktok_promo.py:50,
+tools/promo/soundtrack.py,keep,imported by tiktok_promo.py:21,tiktok_promo.py:21,
+tools/signal_twin/jython/sml_dump.py,map-missing-links,loaded by scenarios.py:5; twin_profile.py,scenarios.py:5,
+tools/signal_twin/jython/sml_probe.py,map-missing-links,loaded by probe.py:4; scenarios.py; twin_profile.py,probe.py:4,
+tools/signal_twin/train.py,keep,hand tool; check_train_symbols; build_hart_trains.py,cats/scripts/build_hart_trains.py,
+tools/signal_twin/twin_profile.py,map-missing-links,imported by run_twin.py:5; scenarios.py,run_twin.py:5,
+www/device-login/device.php,keep,deployed PHP on the web host; portal.md:38; tested,.claude/skills/dashboard/portal.md:38,
+www/scripts/add_build_photos.py,keep,hand-run entry in www/README.md:25,www/README.md:25,
+www/scripts/install_portal_launchagent.sh,keep,Mac LaunchAgent installer; www/README.md:63; commit 2026-10-31,www/README.md:63,
+www/scripts/portal_common.py,map-missing-links,22 importers incl. portal_head.py:14; portal_photos.py; check_json.py,portal_head.py:14,
+www/scripts/portal_head.py,map-missing-links,imported by prepare_github_pages.py:20; ux_changed.py:154,prepare_github_pages.py:20,
+www/scripts/portal_nojs_crew.py,map-missing-links,imported by portal_nojs.py; portal_nojs_library.py,portal_nojs.py,
+www/scripts/portal_nojs_pages.py,map-missing-links,imported by portal_nojs_wiring.py; photos; prepare_github_pages.py,portal_nojs_photos.py,
+www/scripts/portal_nojs_photos.py,merge,160 lines; one importer portal_nojs.py:27; fold with portal_nojs_shelf.py (91 lines),portal_nojs.py:27,
+www/scripts/portal_nojs_shelf.py,merge,91 lines; importers portal_nojs.py:28 and portal_nojs_crew.py; join portal_nojs_photos.py,portal_nojs.py:28,
+www/scripts/portal_photos.py,map-missing-links,checks.toml:1231; portal_webp.py,checks.toml:1231,
+www/scripts/portal_search_index.py,keep,imported by portal_head.py:18; prepare_github_pages.py:21,prepare_github_pages.py:21,
+www/scripts/resize_page_photos.py,keep,hand-run entry in www/README.md:21; commit 2026-12-05,www/README.md:21,
+www/scripts/share_card_recipes/__init__.py,keep,package init (12 lines),make_share_cards.py,
+www/scripts/share_card_recipes/composites.py,keep,imported by make_share_cards.py:5; 308 lines,make_share_cards.py:5,
+www/scripts/share_card_recipes/editor_view.py,keep,one importer make_share_cards.py:220,make_share_cards.py:220,
+www/scripts/share_card_recipes/forms.py,keep,imported by make_share_cards.py (name noisy in grep),make_share_cards.py,
+www/scripts/share_card_recipes/opspro.py,keep,imported by make_share_cards.py (name noisy in grep),make_share_cards.py,
+www/scripts/share_card_recipes/page_figures.py,map-missing-links,imported by composites.py:16 and make_share_cards.py:223,composites.py:16,
+www/scripts/share_card_recipes/panel_image.py,keep,one importer make_share_cards.py:235,make_share_cards.py:235,
+www/scripts/wiring_sheet.py,map-missing-links,also imported by wiring_inventory.py:19,build_wiring_json.py:18,
