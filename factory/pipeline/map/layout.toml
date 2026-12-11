@@ -631,7 +631,7 @@ id = "jmri/layouts/hart/scripts/discover_nx.py"
 label = "discover_nx.py / generate_nx_pairs.py"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/discover_nx.py"
+path = "jmri/layouts/hart/parked/discover_nx.py"
 desc = "Entry/Exit (NX) discovery and pair generation; parked."
 links = [
   { to = "jmri/layouts/hart/parked/tables_parked.xml", label = "NX pairs" },
@@ -797,7 +797,7 @@ id = "jmri/layouts/hart/scripts/run_dispatcher_stage1.py"
 label = "run_dispatcher_stage1.py"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/run_dispatcher_stage1.py"
+path = "jmri/layouts/hart/parked/run_dispatcher_stage1.py"
 desc = "Dispatcher System Stage 1 runner and traininfo repair/ensure scripts; parked with the Dispatcher System."
 
 [[node]]
@@ -1576,7 +1576,7 @@ id = "jmri/layouts/hart/scripts/run_nx_discover.sh"
 label = "run_nx_discover.sh"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/run_nx_discover.sh"
+path = "jmri/layouts/hart/parked/run_nx_discover.sh"
 desc = "One-shot PanelPro NX Discover and Store of tables.xml; parked with NX."
 
 [[node]]
@@ -1600,7 +1600,7 @@ id = "jmri/layouts/hart/scripts/fix_traininfo_detection.py"
 label = "fix_traininfo_detection.py"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/fix_traininfo_detection.py"
+path = "jmri/layouts/hart/parked/fix_traininfo_detection.py"
 desc = "Forces HEAD_AND_TAIL detection in the Dispatcher traininfo files; parked with the Dispatcher System."
 links = [
   { to = "jmri/layouts/hart/dispatcher/traininfo", label = "HEAD_AND_TAIL" },
@@ -1634,7 +1634,7 @@ id = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh"
 label = "run_panelpro_stage1.sh"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh"
+path = "jmri/layouts/hart/parked/run_panelpro_stage1.sh"
 desc = "Runs stock Dispatcher System Stage 1 in PanelPro and stores to the pulled folder, never over tables.xml; parked."
 links = [
   { to = "media/pulled-stores", label = "stage1-<date>.xml" },
@@ -1645,7 +1645,7 @@ id = "jmri/layouts/hart/scripts/run_panelpro_traininfo_repair.sh"
 label = "run_panelpro_traininfo_repair.sh"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/run_panelpro_traininfo_repair.sh"
+path = "jmri/layouts/hart/parked/run_panelpro_traininfo_repair.sh"
 desc = "Runs repair_dispatcher_traininfo.py in PanelPro, then exits; parked with the Dispatcher System."
 
 [[node]]
@@ -1697,7 +1697,7 @@ id = "jmri/layouts/hart/scripts/ctc_default_reverse_levers.py"
 label = "ctc_default_reverse_levers.py"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/ctc_default_reverse_levers.py"
+path = "jmri/layouts/hart/parked/ctc_default_reverse_levers.py"
 desc = "Jython: sets CTC levers Reverse for turnouts that rest Thrown; parked with the USS CTC machine."
 links = [
   { to = "host:panelpro", label = "runs in PanelPro after CTC Logic" },
@@ -1708,7 +1708,7 @@ id = "jmri/layouts/hart/scripts/ctc_logic_smoke.py"
 label = "ctc_logic_smoke.py"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/ctc_logic_smoke.py"
+path = "jmri/layouts/hart/parked/ctc_logic_smoke.py"
 desc = "Jython Start Up: starts CTC Logic and checks the machine loaded; parked with the USS CTC machine."
 links = [
   { to = "jmri/layouts/hart/scripts/run_ctc_logic_smoke.sh", label = "the Jython it runs" },
@@ -1719,7 +1719,7 @@ id = "jmri/layouts/hart/scripts/run_ctc_logic_smoke.sh"
 label = "run_ctc_logic_smoke.sh"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/run_ctc_logic_smoke.sh"
+path = "jmri/layouts/hart/parked/run_ctc_logic_smoke.sh"
 desc = "Loads the bundle in PanelPro and runs ctc_logic_smoke.py; parked with the USS CTC machine."
 
 [[node]]

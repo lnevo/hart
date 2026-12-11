@@ -207,7 +207,7 @@ class Gate(unittest.TestCase):
 
     def agree(self, measures: dict[str, float]) -> int:
         # why: make ready's step runs the gate with no arguments, check.yml's job with --ci; one change, one verdict
-        self.assertEqual(ready_tools.REPORT_CARDS.argv, ("python3", "factory/agent/report_cards_gate.py"))
+        self.assertEqual(ready_tools.REPORT_CARDS.argv, (ready_tools.PY, "factory/agent/report_cards_gate.py"))
         self.assertEqual(ready_tools.REPORT_CARDS, ready_tools.Tools().report_cards)
         self.head(measures)
         ready_code, ready_out = self.run_gate(*ready_tools.REPORT_CARDS.argv[2:])

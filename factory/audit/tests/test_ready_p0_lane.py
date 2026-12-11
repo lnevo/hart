@@ -141,7 +141,11 @@ class Unowned(LaneCase):
             self.body_of("Plain body.", ["factory/agent/ready.py"], "agent/claude/topic").startswith("Plain")
         )
         self.assertEqual(RL.unowned_note("Plain body.", line), RL.UNOWNED_NOTE)
-        self.assertEqual(RL.UNOWNED_NOTE, "filed under Unowned; pass PROJECT= if this is project work")
+        self.assertEqual(
+            RL.UNOWNED_NOTE,
+            "filed under Unowned; for project work, start the worktree with make wt PROJECT=<slug>, "
+            "or begin the body with 'Lane <id> of wiki/projects/<slug>.md'",
+        )
 
     def test_no_note_with_a_line_or_a_body_lane_line(self) -> None:
         self.assertEqual(RL.unowned_note("body", f"Lane P0 of {PAGE}"), "")

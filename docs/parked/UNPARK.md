@@ -89,8 +89,8 @@ way to rebuild it.
 | Script | What it reads or does today | Rebuild against |
 |--------|-----------------------------|-----------------|
 | `jmri/layouts/hart/parked/apply_nx_layer.py` | writes ISNX sensors and slot bindings into `tables.xml` by default (`paths.TABLES_XML`) | a step of the Layout Editor and tables build, from `masts.csv` and the device master; never an edit of `tables.xml` |
-| `jmri/layouts/hart/scripts/run_nx_discover.sh` | sets `blockrouting="yes"` in `tables.xml` by text replacement, then Stores NX Discover over `tables.xml` | Store to the pulled folder, as `run_panelpro_stage1.sh` does, and split it back with `split_store.py`; `blockrouting` from the template |
-| `jmri/layouts/hart/scripts/discover_nx.py` (Jython) | finds block sensors by the `BS ` name prefix | the prefix is allowed in Jython; pass the sensor list in from a CPython step if it needs roles |
+| `jmri/layouts/hart/parked/run_nx_discover.sh` | sets `blockrouting="yes"` in `tables.xml` by text replacement, then Stores NX Discover over `tables.xml` | Store to the pulled folder, as `run_panelpro_stage1.sh` does, and split it back with `split_store.py`; `blockrouting` from the template |
+| `jmri/layouts/hart/parked/discover_nx.py` (Jython) | finds block sensors by the `BS ` name prefix | the prefix is allowed in Jython; pass the sensor list in from a CPython step if it needs roles |
 | `jmri/scripts/generate_nx_pairs.py` | writes a pair list for adding by hand | the pairs from Discover, kept as source data like `discovered_sml.stamp` |
 | `jmri/layouts/hart/scripts/nx_contract.py` | names the ISNX system; still imported by `audit_panel_contracts.py` and `hartlib.layout.parked` | keep, then take its names from the builder |
 
@@ -98,7 +98,7 @@ way to rebuild it.
 
 | Script | What it reads or does today | Rebuild against |
 |--------|-----------------------------|-----------------|
-| `jmri/layouts/hart/scripts/run_panelpro_stage1.sh`, `run_dispatcher_stage1.py` | runs stock Stage 1 and Stores to the pulled folder; its header says to decide how Stage 1's output becomes source data before relying on it | sections, transits and traininfo as source data the tables build writes, refreshed by a sandbox Stage 1 run and split back |
+| `jmri/layouts/hart/parked/run_panelpro_stage1.sh`, `run_dispatcher_stage1.py` | runs stock Stage 1 and Stores to the pulled folder; its header says to decide how Stage 1's output becomes source data before relying on it | sections, transits and traininfo as source data the tables build writes, refreshed by a sandbox Stage 1 run and split back |
 | `jmri/layouts/hart/scripts/check_bean_comments.py` (a repair step of the Stage 1 wrapper) | now only checks the staging head comments in the device master; it no longer writes comments | drop the step: `build_tables.py` writes every comment from the device master |
 | `jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py` | the 12 stations as a hard-coded `STATIONS` list of block names, cluster icons placed from a reference panel | the stations from the block comments or a `stations.csv` column, the clusters from `staging_panel_lamps.json` through `panel_items.json` |
 | `jmri/layouts/hart/parked/polish_hart_layout_editor.py` | puts Stage 1's lamps and labels back after the Store; finds block sensors by the `BS ` prefix | gone once the lamps and labels are drawn by the build; any reader that stays takes the role from the device master |
@@ -127,7 +127,7 @@ checks taken out of `factory/check.sh` (`reconcile_dispatcher_stations.py --chec
 | `jmri/layouts/hart/scripts/gen_ctc_track_plan.py` | draws the board from `uss_board_cells.csv` and `uss_board_plants.csv` (frozen from the hand-wired CATS desk on 2026-11-15), `mast_cells.csv` (masts before ADR-024) and `switches.csv`; refuses to write the checkout's `tables.xml` while parked | a board drawn from the schematic and `masts.csv`, as the CATS desks are; the frozen grid files retired |
 | `jmri/layouts/hart/scripts/uss_switch_only_columns.py` | `--apply` refuses to write `tables.xml` (ADR-029); it prints SKIPPED while parked | lever columns and CTC sensors written by the tables build from `switches.csv` and `masts.csv` |
 | `jmri/layouts/hart/parked/build_ctc_full_15col.py` | built the machine that is parked; unsafe to re-run (ADR-005) | not rebuilt; the generator replaces it |
-| `jmri/layouts/hart/scripts/ctc_logic_smoke.py` | names the masts of 2026-11-17 | the masts from `masts.csv` |
+| `jmri/layouts/hart/parked/ctc_logic_smoke.py` | names the masts of 2026-11-17 | the masts from `masts.csv` |
 
 `gen_ctc_track_plan.py` and `uss_switch_only_columns.py` must keep working while parked: `check_layout_facts.py` and
 the CATS desk tests read the USS board grid through them.
@@ -169,7 +169,7 @@ Windows box). Normal runs print none of these as a warning.
 | 27 | `docs/ctc/TURNOUT_STATE_SOURCES.md:11`, `:12`, `:43`, `:44`, `:59` | the same Digicon-era OS names for switches 114 and 115 | USS | rename to OS Switch 37 and 39 |
 | 28 | `docs/ctc/SIGNAL_FACING.md:100` | "OS McKees Rocks/OS McKeesport" | USS | rename to OS Switch 37 and 39 |
 | 29 | `jmri/layouts/hart/parked/apply_nx_layer.py`, `run_nx_discover.sh` | write `tables.xml` directly | NX | rebuild (section 2) |
-| 30 | `jmri/layouts/hart/scripts/discover_nx.py`, `parked/polish_hart_layout_editor.py` | read block sensors by the `BS ` prefix | NX, Dispatcher | Jython may keep it; CPython takes the role from the device master (ADR-030) |
+| 30 | `jmri/layouts/hart/parked/discover_nx.py`, `parked/polish_hart_layout_editor.py` | read block sensors by the `BS ` prefix | NX, Dispatcher | Jython may keep it; CPython takes the role from the device master (ADR-030) |
 
 Checked and clean: `jmri/scripts/check_hart_phase02.py` prints nothing from a parked feature. `make panels CHECK=1`
 prints no parked line. The portal build prints no parked line; the tables page shows the parked features as a note

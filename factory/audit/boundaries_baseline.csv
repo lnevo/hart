@@ -252,7 +252,7 @@ jmri/build/schematic/evolution.py,media/schematic-evolution,write
 jmri/build/schematic/evolution.py,www/assets/behind/panel-evolution,write
 jmri/build/schematic/evolution.py,www/behind,write
 jmri/layouts/hart/scripts/export_track_lengths.py,docs/jmri/TRACK_LENGTHS.md,write
-jmri/layouts/hart/scripts/run_panelpro_stage1.sh,media/pulled-stores,write
+jmri/layouts/hart/parked/run_panelpro_stage1.sh,media/pulled-stores,write
 jmri/layouts/hart/scripts/speedmatch/dashboard/export_site_runs.py,www/data/speedmatch,write
 jmri/scripts/pull_tables.sh,media/pulled-stores,write
 jmri/scripts/pull_tables_pi.sh,media/pulled-stores,write
