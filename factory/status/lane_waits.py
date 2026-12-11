@@ -55,8 +55,8 @@ def is_planned(ln: Mapping[str, Any]) -> bool:
 
 
 def planned_start(ln: Mapping[str, Any], lanes: Iterable[Mapping[str, Any]], cell: str, now: datetime) -> str:
-    """When a planned lane can start: the latest ETA among the lanes its 'Starts after' cell names, else now. A real
-    start is never replaced (annotate sets this only on a planned lane, in its own field)."""
+    # why: the latest ETA among the lanes its 'Starts after' cell names, else now; annotate sets this only on a planned
+    # lane and in its own field, so a real start is never replaced
     ends = []
     for other in lanes:
         oid = str(other.get("id", ""))
@@ -68,14 +68,14 @@ def planned_start(ln: Mapping[str, Any], lanes: Iterable[Mapping[str, Any]], cel
 
 
 def cell_of(cells: Mapping[str, str], lid: str) -> str:
-    """The row for a lane id: its exact first cell, else the one that starts with the id ("H0 Drift package")."""
+    # why: a page's first cell can read "H0 Drift package" where the lane id is H0
     if lid in cells:
         return cells[lid]
     return next((c for k, c in cells.items() if k.split(" ", 1)[0] == lid), "")
 
 
 def merged_span(lanes: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
-    """The project's merged lanes as one summary row: their count, first start and last merge."""
+    # why: the page draws a project's merged lanes as one summary row: count, first start, last merge
     done = [ln for ln in lanes if ln.get("status") in MERGED]
     starts = [str(ln["started"]) for ln in done if ln.get("started")]
     ends = [str(ln["updated"]) for ln in done if ln.get("updated")]

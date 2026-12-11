@@ -149,7 +149,6 @@ def column_of(head: str, names: tuple[str, ...]) -> int:
 
 
 def lane_cells(text: str, names: tuple[str, ...]) -> dict[str, str]:
-    """The Lanes table's cell in the first column named in `names`, by the lane's first cell; {} when it has none."""
     out: dict[str, str] = {}
     col = 0
     for line in (raw.strip() for raw in text.splitlines()):
