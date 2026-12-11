@@ -1,7 +1,7 @@
 # Repo Python: one interpreter, not whatever Homebrew links (2026-12-11)
 
 Status: active
-Coordinator: hart-61, since 2026-12-11 02:29
+Lead: hart-61, since 2026-12-11 03:36
 
 Goal: Every make target, script and hook in the repo runs on the repo's own Python, at the version named in one file (`.python-version`), with the pinned packages. Whatever Homebrew links as `python3` makes no difference. If that Python is missing or out of date, the command stops with one line that says to run `make venv`. After that, the move to 3.15 is a one-line PR proved by CI.
 
