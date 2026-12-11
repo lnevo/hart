@@ -1,7 +1,7 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover close-project lanes ask answer wt-sweep wt-rm orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review drift shot deploy-layout deploy-all deploy-status backup-status data-backups redeploy deploy-site speedmatch
+.PHONY: help status-preview capacity mqtt-clean mqtt-watch wt note takeover close-project lanes ask answer wt-sweep wt-rm orient inflight whois skill-usage check static pr-kind ready sync-main remote portal-check panels desks panelpro-test timings docs-index map site-data publications waybills submodules tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review drift shot deploy-layout deploy-all deploy-status backup-status data-backups redeploy deploy-site speedmatch claim unclaim
 
 help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -91,6 +91,12 @@ orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR 
 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
 	@python3 factory/agent/inflight.py show $(if $(OFFLINE),--offline)
+
+claim:  ## Claim a file every lane shares (factory/pipeline/checks.toml, factory/check.sh, factory/ci/unit_decls.py) for this session: make claim FILE=<path> [PID=<session pid>]; a live claim by another session stops it and names the holder
+	@python3 factory/agent/holds.py claim "$$FILE" $(if $(PID),--pid $(PID))
+
+unclaim:  ## Give a shared-file claim back: make unclaim FILE=<path> [PID=<session pid>]; a dead session's claim goes too
+	@python3 factory/agent/holds.py unclaim "$$FILE" $(if $(PID),--pid $(PID))
 
 # whois_quote: $(1) single-quoted for the shell, each ' written as '"'"'.
 whois_quote = '$(subst ','"'"',$(1))'

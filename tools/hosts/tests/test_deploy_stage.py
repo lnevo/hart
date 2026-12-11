@@ -161,6 +161,7 @@ def stage_env(tmp: Path) -> dict[str, str]:
         PATH=f"{fake_bin(tmp)}{os.pathsep}{env.get('PATH', '')}",
         HART_ENV_FILE=str(tmp / "no-hart.env"),
         HOME=str(tmp / "home"),
+        HART_HOLDS_DIR=str(tmp / "holds"),  # why: the deploy lock is not a Mac install; keep it out of HOME
         HART_EVENTS_DIR="off",
         JMRI_HOME=str(tmp / "jmri"),
         HART_PI_SSH="pi.example.invalid",

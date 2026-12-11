@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "www/scripts/deploy_hartrailroad.sh"
 CI_PASS = hartlib.root.REPO_ROOT / "tools/hosts/deploy/ci_pass.py"
+HOLDS = hartlib.root.REPO_ROOT / "factory/agent/holds.py"
 URL = "https://github.com/owner/repo/actions/runs/999"
 hartlib.root.use("tools/hosts/deploy")
 from ci_pass import NOT_BLOCKING  # noqa: E402
@@ -47,6 +48,10 @@ class DeployScriptTest(unittest.TestCase):
         )
         (self.repo / "tools/hosts/deploy").mkdir(parents=True)
         shutil.copy(CI_PASS, self.repo / "tools/hosts/deploy/ci_pass.py")
+        link = self.repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
+        link.parent.mkdir(parents=True)
+        link.symlink_to(HOLDS)  # why: it finds hartlib through the link
+        self.holds = self.tmp / "holds"
         (self.repo / "ops" / "hart-ops" / "operator_logos").mkdir(parents=True)
         (self.repo / "www" / "index.html").write_text("a\n")
         _git(self.repo, "add", ".")
@@ -82,6 +87,7 @@ exit 1
             "HART_WEB_HOST": "nowhere.invalid",
             "HART_WEB_DOCROOT": "/nowhere/",  # skips the openrsync check; rsync is never reached
             "HART_CI_REPO": "owner/repo",
+            "HART_HOLDS_DIR": str(self.holds),
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
         }
         return subprocess.run(
@@ -149,6 +155,49 @@ exit 1
         self.assertEqual(done.returncode, 7, done.stderr)
         self.assertIn("Took over a stale deploy lock", done.stderr)
         self.assertFalse(self.lock.exists())
+
+    def hold(self, pid: int, started: str = "") -> None:
+        self.holds.mkdir(exist_ok=True)
+        record = dict(what="layout deploy", session="hart-99", pid=pid, started=started, since="2026-12-11T02:00")
+        (self.holds / "deploy.json").write_text(json.dumps(dict(record, where="/elsewhere")))
+
+    def test_the_deploy_lock_is_taken_and_given_back(self):
+        done = self.deploy()
+        self.assertEqual(done.returncode, 7, done.stderr)
+        self.assertTrue(self.holds.is_dir())
+        self.assertFalse((self.holds / "deploy.json").exists())
+
+    def other_deploy(self) -> int:
+        other = subprocess.Popen(["sleep", "60"])  # why: a live holder that is not the deploy's ancestor
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        return other.pid
+
+    def test_a_held_deploy_lock_stops_before_anything_and_names_the_holder(self):
+        self.hold(self.other_deploy())
+        done = self.deploy()
+        self.assertEqual(done.returncode, 3, done.stderr)
+        self.assertIn("Refusing to deploy: the deploy lock is held: layout deploy by hart-99", done.stderr)
+        self.assertFalse((self.tmp / "built").exists())
+        self.assertFalse(self.lock.exists())
+        self.assertTrue((self.holds / "deploy.json").exists())
+
+    def test_a_dead_holders_deploy_lock_is_taken_over_with_a_line(self):
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        self.hold(dead.pid)
+        done = self.deploy()
+        self.assertEqual(done.returncode, 7, done.stderr)
+        self.assertIn("deploy lock: took over from layout deploy by hart-99", done.stderr)
+        self.assertFalse((self.holds / "deploy.json").exists())
+
+    def test_the_portal_takes_no_deploy_lock(self):
+        self.portal_stubs()
+        self.hold(self.other_deploy())
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_status_prints_the_record(self):
         done = self.deploy("--status")

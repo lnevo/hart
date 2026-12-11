@@ -103,6 +103,19 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/holds.py"
+label = "holds.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/holds.py"
+desc = "The deploy lock and the shared-file claims (ML-L2 of wiki/projects/multi-lead.md), first-come, granted by nobody. Records are JSON under ~/.cache/hart/holds (HART_HOLDS_DIR in tests): the holder's session name (~/.claude/sessions/<CLAUDE_PID>.json), pid, the pid's ps start time (a reused pid counts as gone) and the time; every read and write runs under one flock on .guard, so two takers never both win and a release removes only its own record. deploy-take/deploy-release: the site deploy (not --portal), the layout deploy (not --check-only, --dry-run or --stage-only) and a real redeploy take deploy.json with the script's own pid and give it back from their EXIT trap; a dead holder's lock is taken over with a line; a held one stops the deploy with exit 3 naming the holder (HART_DEPLOY_WAIT=<seconds> waits first); a holder that is the taker's ancestor (redeploy running the older deploy) lets it pass. claim/unclaim (make claim FILE=, make unclaim FILE=): SHARED_FILES only, keyed by the path inside its checkout (through symlinks), held by the session's CLAUDE_PID; a second live claim stops and names the holder; make inflight and the edit guard's in-flight warning name the holder, without blocking."
+links = [
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "takes the deploy lock" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "takes the deploy lock" },
+  { to = "tools/hosts/redeploy_commit.sh", label = "takes the deploy lock" },
+]
+
+[[node]]
 id = "factory/agent/land_job.py"
 label = "land_job.py"
 kind = "generator"
@@ -728,6 +741,19 @@ desc = "orient.py's overlap half: files changed in two or more worktrees or open
 links = [
   { to = "factory/repo/orient.py", label = "overlap section" },
   { to = "factory/repo/whois.py", label = "worktrees changing it" },
+]
+
+[[node]]
+id = "factory/repo/orient_grabs.py"
+label = "orient_grabs.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/orient_grabs.py"
+desc = "orient.py's Desk line and Up-for-grabs list (ML-L2 of wiki/projects/multi-lead.md). Desk: the holder (a Holder: or Desk: line, else Dispatch) and the first 4 queue lines of ~/.cache/hart/desk-queue.md, which the Dispatch desk writes; a missing, empty or unreadable file, or one unchanged for 90 minutes, prints 'Desk: none (first-come on make capacity)'. Up for grabs (full view; --short leaves out the PR items): main red by the last land event (exit 0 or 4) or main-red notice of two days with no open PR body holding 'Fixes main red:', open PRs with a pr-unlanded notice whose owner is gone and no land job (pr_unlanded.owner_gone), the report-card drops (report_cards_cadence.drop_lines, moved here from orient's top), and worktrees the sweep kept for a look (owner_notify.read_report, live work left out), each with its command. It reads local files and orient's one gh pr list only."
+links = [
+  { to = "factory/repo/orient.py", label = "Desk and Up for grabs" },
+  { to = "factory/agent/pr_unlanded.py", label = "owner_gone" },
+  { to = "factory/agent/owner_notify.py", label = "sweep report" },
 ]
 
 [[node]]
