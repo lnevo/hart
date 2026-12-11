@@ -103,6 +103,30 @@ TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
     "data/publications.json": _map_file("data/publications.json"),
     "crew/maps": _map_pages,
 }
+
+
+# why: Layout and Documents entries (P-5B2); a producer loads on first use, so the build needs no openpyxl
+def _levels_page() -> str:
+    page = _load_tool("jmri/build/anyrail/levels_page.py")
+    try:
+        return page.render(page.HERE / "levels")[0]
+    except page.LevelsPageError as err:
+        raise ViewError(str(err)) from err
+
+
+def _node_grid() -> str:
+    try:
+        grid = _load_tool("docs/wiring/scripts/node_grid_svg.py")
+    except ImportError as err:
+        raise ViewError(f"Cannot build the node grid: {err}") from err
+    if not grid.GRID.is_file():
+        raise OSError(f"no grid workbook at {grid.GRID} (it lives in the local media mirror)")
+    return grid.svg(grid.GRID)
+
+
+TRACKED["build/track-plan.html"] = _levels_page
+TRACKED["assets/behind/lcos-node-grid.svg"] = _node_grid
+
 # what a builder raises when its sources are broken or what it built fails a check
 ERRORS = (
     pipeline_map.GraphError,
@@ -187,12 +211,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--list", action="store_true", help="print the views' paths under www/ and build nothing")
     ap.add_argument("--list-tracked", action="store_true", help="print the tracked paths under www/ it can write")
     ap.add_argument("--tracked", action="store_true", help="write the tracked files and folders into www/")
+    ap.add_argument(
+        "--only", action="append", metavar="PATH", help="with --tracked, only this path under www/ (repeatable)"
+    )
     args = ap.parse_args(argv)
     if args.list_tracked:
         print("\n".join(f"www/{rel}" for rel in TRACKED))
         return 0
+    if args.only and not args.tracked:
+        ap.error("--only goes with --tracked")
     if args.tracked:
-        failed = write_tracked()
+        unknown = [rel for rel in args.only or [] if rel not in TRACKED]
+        if unknown:
+            ap.error(f"not a tracked path: {', '.join(unknown)} (see --list-tracked)")
+        failed = write_tracked(only=args.only)
         print("\n".join(failed), file=sys.stderr)
         return 1 if failed else 0
     if args.list:

@@ -2,7 +2,7 @@
 """The LCOS Signal Manager settings of every signal head, from JMRI's resolved Signal Mast Logic: the data of the
 LCOS mast sheets (www/data/lcos-sheets.json).
 
-  python3 docs/wiring/scripts/lcos_head_rules.py            write www/data/lcos-sheets.json for the local preview
+  python3 docs/wiring/scripts/lcos_head_rules.py            build it in memory and say what it holds; make site-data writes the file
   python3 docs/wiring/scripts/lcos_head_rules.py --check    build it in memory; exit 1 when it cannot be built, fails a
                                                             check, or the SML snapshot is stale against masts.csv
 
@@ -60,7 +60,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
-from hartlib.core import paths  # noqa: E402
 from hartlib.layout import tables, tables_sml  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
@@ -123,9 +122,7 @@ from lcos_route_rules import (  # noqa: E402,F401
     unlit_checks,
 )
 
-PORTAL = paths.REPO_ROOT / "www"
-OUT = PORTAL / "data" / "lcos-sheets.json"
-OUT_REL = OUT.relative_to(PORTAL).as_posix()  # its path in the site (site_views.VIEWS)
+OUT_REL = "data/lcos-sheets.json"  # its path in the site (site_views.VIEWS writes it)
 LEVEL_NAME = {1: "Staging", 2: "Main", 3: "Upper"}
 NODE_RE = re.compile(r"^C(\d+)$")
 CONDITION = {"next_clear": "the next signal clear", "next_stop": "the next signal at Stop"}
@@ -670,9 +667,10 @@ def main(argv: list[str] | None = None) -> int:
             f"{sum(len(h['differences']) for h in doc['heads'])} differences; ok"
         )
         return 0
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(out, encoding="utf-8")
-    print(f"wrote {paths.rel(OUT)}: {len(doc['heads'])} heads on {len(doc['masts'])} masts")
+    print(
+        f"built www/{OUT_REL} in memory (make site-data writes it): "
+        f"{len(doc['heads'])} heads on {len(doc['masts'])} masts"
+    )
     return 0
 
 
