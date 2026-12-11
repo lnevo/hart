@@ -249,7 +249,8 @@ function cards(C){
   const num=(c,v)=>c.scale==4?(+v).toFixed(2):`${v} / ${c.scale}`;
   const spark=(c,W,H,r)=>{const s=c.scores, vs=s.map(x=>x.value), lo=Math.min(...vs), hi=Math.max(...vs);
     const X=i=>s.length<2?W/2:r+2+i*(W-2*r-4)/(s.length-1), Y=v=>hi===lo?H/2:H-r-2-(v-lo)/(hi-lo)*(H-2*r-4);
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(s[s.length-1].date)}"><path class="spark" d="${s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ')}"/>${s.map((x,i)=>`<circle class="dot" cx="${X(i)}" cy="${Y(x.value)}" r="${r}"><title>${esc(x.date)}: ${esc(letter(x.value,c.scale))} ${esc(num(c,x.value))} · ${esc(x.label||'')}</title></circle>`).join('')}</svg>`};
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(s[s.length-1].date)}"><path class="spark" d="${s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ')}"/>${s.map((x,i)=>`<circle class="dot${x.rebaseline?' rebased':''}" cx="${X(i)}" cy="${Y(x.value)}" r="${r}"><title>${esc(x.date)}: ${esc(letter(x.value,c.scale))} ${esc(num(c,x.value))} · ${esc(x.label||'')}${x.rebaseline?` · rebaselined from ${esc(x.rebaseline.from)}, not a change (${esc(x.rebaseline.method||'')})`:''}</title></circle>`).join('')}</svg>`};
+  // why: a rebaselined point was re-measured when a measure's method changed (repo-trim R1b); a hollow dot marks it
   // why: the owner, 2026-12-09: the day's v2 measure is the headline; a recorded score shows only when there is no complete measure
   const cur=c=>c.current||{...c.scores[c.scores.length-1],measured:false};  // why: build.py picks the headline, summary.card_now
   const delta=c=>{const l=cur(c),p=c.scores.filter(x=>x.date<l.date).pop();if(!p)return '<span class="d flat">first day</span>';const d=+(l.value-p.value).toFixed(3);
