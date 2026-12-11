@@ -1,7 +1,7 @@
 """tools/hosts/run_panelpro_roundtrip.sh against a fake StartJMRI (the Sandbox of test_panelpro_wrappers.py): it
 refuses while JMRI or CATS runs, hands the Jython script a Store path in the pulled folder, media/pulled-stores,
 in the main checkout (a copied tree here; never the repo's tables.xml), and fails clearly when PanelPro leaves no Store. The comparison itself is hartlib's
-(tools/hartlib/tests/test_tables_build.py, RoundTrip)."""
+(tools/hartlib/src/hartlib/layout/tests/test_tables_build.py, RoundTrip)."""
 
 from __future__ import annotations
 
