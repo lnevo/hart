@@ -24,7 +24,7 @@ from hartlib.root import REPO_ROOT  # noqa: E402
 
 DEFAULT_DIRS = [
     Path("/home/pi/JMRI_UserFiles/dispatcher/traininfo"),
-    REPO_ROOT / "jmri/layouts/hart/dispatcher/traininfo",
+    REPO_ROOT / "jmri/layouts/hart/parked/dispatcher/traininfo",
 ]
 
 

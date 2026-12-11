@@ -172,8 +172,8 @@ class ListFile(TempRepo):
 
     def test_parked_paths_left_out(self) -> None:
         self.write(
-            "live/tables.xml\njmri/layouts/hart/dispatcher\njmri/layouts/hart/dispatcher/x.xml\n"
-            "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py\njmri/layouts/hart/ctc\n"
+            "live/tables.xml\njmri/layouts/hart/parked/dispatcher\njmri/layouts/hart/parked/dispatcher/x.xml\n"
+            "jmri/layouts/hart/parked/repair_dispatcher_traininfo.py\njmri/layouts/hart/parked/ctc\n"
         )
         self.assertEqual(live_paths.shipped(self.list_file), ["live/tables.xml"])
 

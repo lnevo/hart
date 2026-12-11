@@ -135,7 +135,11 @@ stage_host_scripts() {
 stage_jython() {
   local stage="$1" f
   for f in "${HART_JYTHON_SCRIPTS[@]}"; do
-    [[ -f "$ROOT/$f" ]] && cp -f "$ROOT/$f" "$stage/$(dirname "$f")/"
+    # A script kept under parked/ is packaged at jmri/layouts/hart/scripts, where the hosts install it from.
+    local dest
+    dest="$(dirname "$f")"
+    [[ "$dest" == jmri/layouts/hart/parked ]] && dest=jmri/layouts/hart/scripts
+    [[ -f "$ROOT/$f" ]] && cp -f "$ROOT/$f" "$stage/$dest/"
   done
   cp -f "$ROOT/jmri/scripts/signal_coordinator.py" "${JYTHON_SIBLING_MODULES[@]}" "$stage/jmri/scripts/"
   cp -f "${JYTHON_PANEL_STATUS_PARTS[@]}" "$stage/jmri/layouts/hart/scripts/"
@@ -158,22 +162,22 @@ stage_jython() {
 # feature's folder is left out of the package; the host apply scripts install only what the package holds, so the
 # copies already on a host stay as they are.
 stage_unparked() {
-  local stage="$1" traininfo="$ROOT/jmri/layouts/hart/dispatcher/traininfo"
-  if ! parked_dir jmri/layouts/hart/dispatcher; then
+  local stage="$1" traininfo="$ROOT/jmri/layouts/hart/parked/dispatcher/traininfo"
+  if ! parked_dir jmri/layouts/hart/parked/dispatcher; then
     mkdir -p "$stage/jmri/layouts/hart/dispatcher"
     if [[ -d "$traininfo" ]]; then
       rsync -a "${LITTER_EXCLUDES[@]}" "$traininfo/" "$stage/jmri/layouts/hart/dispatcher/traininfo/"
     fi
-    if [[ -f "$ROOT/jmri/layouts/hart/dispatcher/dispatcheroptions.xml" ]]; then
-      cp -f "$ROOT/jmri/layouts/hart/dispatcher/dispatcheroptions.xml" \
+    if [[ -f "$ROOT/jmri/layouts/hart/parked/dispatcher/dispatcheroptions.xml" ]]; then
+      cp -f "$ROOT/jmri/layouts/hart/parked/dispatcher/dispatcheroptions.xml" \
         "$stage/jmri/layouts/hart/dispatcher/"
     fi
   fi
-  if ! parked_dir jmri/layouts/hart/ctc && [[ -d "$ROOT/jmri/layouts/hart/ctc/icons" ]]; then
+  if ! parked_dir jmri/layouts/hart/parked/ctc && [[ -d "$ROOT/jmri/layouts/hart/parked/ctc/icons" ]]; then
     mkdir -p "$stage/ctc/icons"
-    rsync -a "${LITTER_EXCLUDES[@]}" "$ROOT/jmri/layouts/hart/ctc/icons/" "$stage/ctc/icons/"
-    if [[ -f "$ROOT/jmri/layouts/hart/ctc/GUIObjects.xml" ]]; then
-      cp -f "$ROOT/jmri/layouts/hart/ctc/GUIObjects.xml" "$stage/ctc/"
+    rsync -a "${LITTER_EXCLUDES[@]}" "$ROOT/jmri/layouts/hart/parked/ctc/icons/" "$stage/ctc/icons/"
+    if [[ -f "$ROOT/jmri/layouts/hart/parked/ctc/GUIObjects.xml" ]]; then
+      cp -f "$ROOT/jmri/layouts/hart/parked/ctc/GUIObjects.xml" "$stage/ctc/"
     fi
   fi
 }

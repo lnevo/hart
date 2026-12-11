@@ -59,7 +59,7 @@ jmri/layouts/hart/scripts/panel_status_turnouts.py
 jmri/layouts/hart/scripts/discover_sml.py
 jmri/layouts/hart/scripts/hide_cats_desk_windows.py
 jmri/layouts/hart/scripts/hide_band_panels.py
-jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py
+jmri/layouts/hart/parked/repair_dispatcher_traininfo.py
 jmri/layouts/hart/scripts/jmri_cmd_watcher.py
 jmri/layouts/hart/scripts/sts_car_sync.py
 jmri/layouts/hart/scripts/mimic_relay.py
@@ -80,5 +80,5 @@ jmri/layouts/hart/scripts/speedmatch/dashboard/static
 jmri/layouts/hart/data/block_lengths.csv
 jmri/layouts/hart/data/block_lengths_measured.csv
 jmri/layouts/hart/data/speed_by_step_2026-11-08.csv
-jmri/layouts/hart/dispatcher
-jmri/layouts/hart/ctc
+jmri/layouts/hart/parked/dispatcher
+jmri/layouts/hart/parked/ctc
