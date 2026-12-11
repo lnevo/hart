@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -127,6 +128,23 @@ class Makefile(unittest.TestCase):
             if re.search(r"(^|[\s@;(|&])python3\s", line) and not line.lstrip().startswith("#")
         ]
         self.assertEqual(bare, [], "use $(PY), the repo's Python (make venv)")
+
+
+class AgentArgv(unittest.TestCase):
+    # why: ready_tools.py and run_tests.py are in open PRs (RP-L1b); ux_remote.py builds the command for the Windows box
+    LEFT = {"ready_tools.py", "run_tests.py", "ux_remote.py"}
+
+    def test_no_argv_in_factory_agent_starts_with_bare_python3(self) -> None:
+        bare = []
+        for path in sorted((repo_python.ROOT / "factory/agent").glob("*.py")):
+            if path.name in self.LEFT:
+                continue
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, (ast.List, ast.Tuple)) and len(node.elts) > 1:
+                    first = node.elts[0]
+                    if isinstance(first, ast.Constant) and first.value == "python3":
+                        bare.append(f"{path.name}:{node.lineno}")
+        self.assertEqual(bare, [], "start a repo script with sys.executable, the repo's Python")
 
 
 class Venv(unittest.TestCase):
