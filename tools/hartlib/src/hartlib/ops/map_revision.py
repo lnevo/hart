@@ -141,8 +141,7 @@ def planned(www: Path, prefs: layer_files.Section | None = None) -> dict[Path, s
 
 
 def site_files(prefs: layer_files.Section | None = None, www: Path = WWW) -> dict[str, bytes]:
-    """{path under www/: bytes} of every file planned() gives: data/crew.json, data/publications.json and
-    crew/maps/<id>/index.html. The site's tracked builders (www/scripts/site_views.py) call it."""
+    """{path under www/: bytes} of planned()."""
     return {p.relative_to(www).as_posix(): text.encode("utf-8") for p, text in planned(www, prefs).items()}
 
 

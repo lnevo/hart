@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""Build www/data/crew.json from the crew master ops/hart-ops/data/crew.json (ADR-039); the site writes it.
+"""Check www/data/crew.json against a build of the crew master (ADR-039); www/scripts/site_views.py writes it.
 
-    python3 ops/hart-ops/publications/build_crew_json.py --check   exit 1 when www/data/crew.json differs from a build
-    python3 www/scripts/site_views.py --tracked                    write it (make publications does)
-
-build() is what www/scripts/site_views.py registers for data/crew.json; this script writes nothing.
+    python3 ops/hart-ops/publications/build_crew_json.py --check   exit 1 when it differs from a build
 
 The text is crew_master.build(), the one writer of www/data/crew.json (hartlib.ops.map_revision calls it too, when a
 title block change reaches the station maps in make panels): the master less its docx-only fields, the spot sheet's industry names and
