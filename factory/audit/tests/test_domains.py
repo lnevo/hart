@@ -232,6 +232,21 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(D.parse(text + 'exclude = ["a/x/**"]\n', "d.toml").domains[0].exclude, ("a/x/**",))
         self.assertEqual(D.parse(text, "d.toml").domains[0].exclude, ())
 
+    def test_an_output_is_owned_by_its_domain_by_longest_prefix_and_is_never_tracked(self) -> None:
+        a = D.Domain("a", "A", ("a/**",), (), outputs=("out", "out/deep"))
+        b = D.Domain("b", "B", ("b/**", "lib/**"), (), outputs=("out/b",))
+        m = D.Manifest((a, b), ("archive/**",))
+        self.assertEqual(m.lane_of("out/x.mp4", TRACKED), "a")
+        self.assertEqual(m.lane_of("out/b/x", TRACKED), "b")
+        self.assertEqual(m.lane_of("out", TRACKED), "a")
+        self.assertIsNone(m.lane_of("outer/x", TRACKED))
+        self.assertEqual(D.problems(TRACKED, m), [])
+        clash = D.Domain("a", "A", ("a/**",), (), outputs=("a/data",))
+        self.assertIn("lists output a/data, which git tracks", D.problems(TRACKED, D.Manifest((clash,), ()))[-1])
+        text = 'no_domain = []\n\n[[domain]]\nid = "a"\nlabel = "A"\npaths = ["a/**"]\npublishes = []\n'
+        self.assertEqual(D.parse(text + 'outputs = ["m/x"]\n', "d.toml").domains[0].outputs, ("m/x",))
+        self.assertEqual(D.parse(text, "d.toml").domains[0].outputs, ())
+
     def test_a_domain_table_that_is_not_a_list_of_tables_is_an_error(self) -> None:
         for text in ('[domain]\nid = "a"\n', 'domain = "x"\n', 'domain = ["x"]\n'):
             with self.subTest(text=text), self.assertRaisesRegex(D.DomainsError, r"domain must be a list of tables"):

@@ -1087,3 +1087,13 @@ from = "ops/hart-ops/publications/build_crew_json.py"
 to = "ops/hart-ops/publications/crew_master.py"
 label = "crew_master.build (import)"
 
+[[node]]
+id = "jmri/layouts/hart/data/new_locos.json"
+label = "new_locos.json"
+kind = "output"
+status = "live"
+path = "jmri/layouts/hart/data/new_locos.json"
+desc = "List of locos to create in DecoderPro, written by bin/cars locos publish."
+links = [
+  { to = "ops/hart-ops/bin/loco_roster_import.sh" },
+]

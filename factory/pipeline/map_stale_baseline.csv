@@ -77,7 +77,6 @@ tools/hosts/deploy/stage.sh,cats/panels/HART_ABS.xml
 tools/hosts/deploy/stage.sh,cats/panels/HART_CTC.xml
 tools/hosts/deploy/stage.sh,jmri/resources/jmri-web/servlet/home/Home.html
 tools/hosts/remote/build_remote_profile.py,tools/hosts/remote/profile
-tools/hosts/remote/build_remote_profile.py,www/remote/index.html
 tools/hosts/sync_hart_package.sh,cats/panels/HART_ABS.xml
 tools/hosts/sync_hart_package.sh,cats/panels/HART_CTC.bindings.json
 tools/hosts/sync_hart_package.sh,cats/panels/HART_CTC.xml
