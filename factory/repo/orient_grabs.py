@@ -97,7 +97,6 @@ def unlanded(
 
 
 def main_green(runs: Callable[[], list[dict[str, Any]]] = owner_notify.check_runs) -> bool:
-    """True when the newest finished push or scheduled check run on main passed; a gh error keeps main red."""
     try:
         done = [r for r in runs() if r.get("status") == "completed" and r.get("event") in ("push", "schedule")]
     except (OSError, RuntimeError, ValueError):

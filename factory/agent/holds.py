@@ -68,8 +68,7 @@ def ps_field(pid: int, field: str) -> str:
             text=True,
             timeout=PS_TIMEOUT,
             check=False,
-            # why: lstart follows the caller's locale and time zone; a holder and a reader that differ would
-            # see a live holder as a reused pid and take its lock
+            # why: lstart follows locale and TZ; a reader that differs would take a live holder's lock
             env={**os.environ, "LC_ALL": "C", "TZ": "UTC0"},
         )
     except (OSError, subprocess.SubprocessError):
