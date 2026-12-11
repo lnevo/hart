@@ -46,7 +46,8 @@ def pr(number: int, body: str = LINE, state: str = "OPEN", oid: str = OID) -> di
 
 class Reader:
     def __init__(self, text: str = PAGE) -> None:
-        self.text, self.calls = text, []
+        self.text = text
+        self.calls: list[tuple[str, str]] = []
 
     def __call__(self, path: str, oid: str) -> str:
         self.calls.append((path, oid))
