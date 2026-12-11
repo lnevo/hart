@@ -165,6 +165,12 @@ class RunSuite(unittest.TestCase):
             self.assertEqual(cmd[-4:], ["--seed", "5", "--one", "x/tests"])
             self.assertIn(f"source = {tmp}", rc.read_text(encoding="utf-8"))
 
+    def test_branch_coverage_on_a_python_without_sysmon_branches_writes_no_warning_tests_could_read(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = random_order.coverage_rc(Path(tmp), Path(tmp), branch=True)
+            warnings = next(line for line in rc.read_text(encoding="utf-8").splitlines() if "disable_warnings" in line)
+            self.assertIn("no-sysmon", warnings.split("=", 1)[1].replace(",", " ").split())
+
 
 class Suites(unittest.TestCase):
     def test_every_tracked_test_folder_runs_or_says_why_not(self) -> None:

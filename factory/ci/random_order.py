@@ -116,7 +116,8 @@ def coverage_rc(folder: Path, source: Path = ROOT, contexts: bool = False, branc
         "patch = subprocess\n"
         "core = sysmon\n"
         f"{per_test}"
-        "disable_warnings = no-data-collected, module-not-imported, module-not-measured, couldnt-parse\n"
+        # why: with branch on Python 3.13 coverage warns no-sysmon on stderr in every run, and tests read stderr
+        "disable_warnings = no-data-collected, module-not-imported, module-not-measured, couldnt-parse, no-sysmon\n"
         f"source = {source}\n"
         "omit =\n    external/*\n    reference/*\n    archive/*\n",
         encoding="utf-8",

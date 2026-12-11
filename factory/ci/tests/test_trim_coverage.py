@@ -184,14 +184,84 @@ class EditedSource(unittest.TestCase):
 
 
 class Measure(unittest.TestCase):
-    def test_extract_copies_the_commit_not_the_working_tree(self) -> None:
+    def test_the_checkout_is_a_clean_git_checkout_of_the_commit_and_goes_away(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Repo(Path(tmp))
             into = Path(tmp) / "copy"
-            into.mkdir()
             with mock.patch.object(tc, "LINKS", ()):
-                tc._extract(repo.root, repo.base, into)
+                tc._checkout(repo.root, repo.base, into)
             self.assertIn("test_two", (into / "tests/test_a.py").read_text(encoding="utf-8"))
+            self.assertEqual(git(into, "rev-parse", "HEAD"), repo.base)
+            self.assertEqual(git(into, "status", "--porcelain", "-uall"), "")
+            tc._drop(repo.root, into)
+            self.assertFalse(into.exists())
+            self.assertNotIn(str(into), git(repo.root, "worktree", "list"))
+
+    def test_a_submodule_is_cloned_at_the_commits_pin_without_the_network(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sub = Path(tmp) / "sub"
+            sub.mkdir()
+            git(sub, "init", "-q")
+            (sub / "plugin.txt").write_text("one\n", encoding="utf-8")
+            git(sub, "add", ".")
+            git(sub, "commit", "-qm", "one")
+            pin = git(sub, "rev-parse", "HEAD")
+            repo = Repo(Path(tmp))
+            git(repo.root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(sub), "ext/sub")
+            git(repo.root, "commit", "-qm", "sub")
+            (sub / "plugin.txt").write_text("two\n", encoding="utf-8")
+            git(sub, "commit", "-qam", "two")
+            git(repo.root / "ext/sub", "pull", "-q")
+            into = Path(tmp) / "copy"
+            with mock.patch.object(tc, "LINKS", ()), mock.patch.object(tc, "SUBMODULES", ("ext/sub",)):
+                tc._checkout(repo.root, git(repo.root, "rev-parse", "HEAD"), into)
+            self.assertEqual(git(into / "ext/sub", "rev-parse", "HEAD"), pin)
+            self.assertEqual((into / "ext/sub/plugin.txt").read_text(encoding="utf-8"), "one\n")
+            self.assertEqual(git(into, "status", "--porcelain", "-uall"), "")
+            tc._drop(repo.root, into)
+
+    def test_an_ops_venv_without_coverage_gets_the_pin_in_a_folder_of_its_own(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "requirements.txt").write_text("numpy==1\ncoverage==7.18.0\n", encoding="utf-8")
+            calls: list[list[str]] = []
+
+            def fake(has: int) -> object:
+                def run(argv: list[str], **kw: object) -> subprocess.CompletedProcess:
+                    calls.append(argv)
+                    return subprocess.CompletedProcess(
+                        argv, has if argv[1:] == ["-c", "import coverage"] else 0, "", ""
+                    )
+
+                return run
+
+            with mock.patch.object(tc.subprocess, "run", fake(0)):
+                self.assertIsNone(tc._ops_coverage(root, root / "trim"))
+            self.assertEqual(calls, [])
+            (root / tc.OPS_PY).parent.mkdir(parents=True)
+            (root / tc.OPS_PY).write_text("", encoding="utf-8")
+            with mock.patch.object(tc.subprocess, "run", fake(0)):
+                self.assertIsNone(tc._ops_coverage(root, root / "trim"))
+            with mock.patch.object(tc.subprocess, "run", fake(1)):
+                into = tc._ops_coverage(root, root / "trim")
+            self.assertEqual(into, str(root / "trim/ops-coverage-7.18.0"))
+            self.assertEqual(calls[-1][1:4], ["-m", "pip", "install"])
+            self.assertEqual(calls[-1][-3:], ["--target", into, "coverage==7.18.0"])
+
+    def test_a_skipped_suite_writes_no_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            runner = repo.root / "factory/ci/random_order.py"
+            runner.parent.mkdir(parents=True)
+            runner.write_text("print('ops/hart-ops/tests skipped: no Python here')\n", encoding="utf-8")
+            git(repo.root, "add", ".")
+            git(repo.root, "commit", "-qm", "runner")
+            sha = git(repo.root, "rev-parse", "HEAD")
+            with mock.patch.object(tc, "LINKS", ()), self.assertRaises(tc.TrimError) as err:
+                tc.measure(repo.root, sha, (), repo.records)
+            self.assertIn("suites were skipped (ops/hart-ops/tests)", str(err.exception))
+            self.assertFalse(tc.record_path(sha, repo.records).exists())
+            self.assertIn("skipped", tc.record_path(sha, repo.records).with_name("failed.log").read_text())
 
     def test_report_keeps_source_lines_and_leaves_tests_out(self) -> None:
         tree = Path("/tmp/hart-trim-x")
@@ -234,6 +304,8 @@ class Measure(unittest.TestCase):
                 tc.measure(repo.root, sha, (), repo.records)
             self.assertIn("the unit suites failed", str(err.exception))
             self.assertFalse(tc.record_path(sha, repo.records).exists())
+            self.assertIn("1 failed", tc.record_path(sha, repo.records).with_name("failed.log").read_text())
+            self.assertNotIn("hart-trim-", git(repo.root, "worktree", "list"))
 
     def test_no_coverage_module_is_one_clear_error(self) -> None:
         def fake(argv: list[str], **kw: object) -> subprocess.CompletedProcess:

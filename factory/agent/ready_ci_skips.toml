@@ -32,5 +32,5 @@ remote = true
 
 [[skip]]
 check = "trim_coverage.py"
-why = "the guards job's test count against the base; neither make ready nor check.sh runs it"
+why = "the trim job's test count and coverage against the base; neither make ready nor check.sh runs it"
 remote = false
