@@ -1,7 +1,7 @@
 # Pipeline clarity (2026-12-11)
 
 Status: active (lanes written 2026-12-11). Lanes start as edit slots free up (Dispatch priority 3, after multi-lead and platform-modularity-retro).
-Coordinator: pipeline-clarity, since 2026-12-11 02:03
+Lead: hart-b1, since 2026-12-11 03:37
 
 The owner asked the advisor (Fable) for a first impression of what would make the architecture, and our view of it, simpler and clearer. Two further advisor passes followed: one on the architecture (domains, overlapping pipelines, dead code) and one on the map page and the pipeline pages, read as a first-time reader would. Their findings are added here before the lanes are written.
 
