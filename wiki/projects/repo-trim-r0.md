@@ -133,3 +133,8 @@ I found no skill that repeats R4, R6, R18, R19, R27, R41, R46, R47, R51, R53, R5
 ## Drafts
 
 The three drafts are `www/AGENTS.md`, `tools/hosts/AGENTS.md` and `docs/wiring/AGENTS.md`, each in its own folder. Word counts are in the PR body.
+
+## Follow-ups from the report-card gate (2026-12-11)
+
+- The ax measure `agents_md_words` sums every `AGENTS.md`, so the three new files lowered it (accepted in `docs/report-cards/drops.csv`, advisor verdict). After PR #2168 lands, the measure becomes root `AGENTS.md` plus the largest sum on one directory chain below it, with bands `[[800,10],[950,9],[1200,8],[2000,6]]` (advisor; a process call). This belongs to R1.
+- The schematic chain (root, `jmri/`, `jmri/build/schematic/`) loads 889 words, over DoD item 3's "about 800". A later repo-trim lane trims it; the Control chain is 829 after this PR's trim.
