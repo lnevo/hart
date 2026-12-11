@@ -68,7 +68,6 @@ def svg(path: Path) -> str:
 
 
 def main(argv: list[str]) -> int:
-    """Print the drawing of a workbook; the site copy is written by www/scripts/site_views.py --tracked."""
     src = Path(argv[1]) if len(argv) > 1 else GRID
     if not src.exists():
         print(f"no grid workbook at {src} (it lives in the local media mirror)", file=sys.stderr)
