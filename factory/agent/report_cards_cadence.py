@@ -109,12 +109,15 @@ def origin_scores(repo: Path) -> tuple[str, datetime]:
     ref = f"origin/main:{SCORES}"
     text = subprocess.run(["git", "show", ref], cwd=repo, capture_output=True, text=True, check=True).stdout
     when = subprocess.run(
-        ["git", "log", "-1", "--format=%cI", "origin/main", "--", SCORES],
+        # why: ":(top)" reads the path from the repo root; the default repo is factory/agent, where a bare path matched nothing
+        ["git", "log", "-1", "--format=%cI", "origin/main", "--", f":(top){SCORES}"],
         cwd=repo,
         capture_output=True,
         text=True,
         check=True,
     ).stdout.strip()
+    if not when:
+        raise ValueError(f"git log names no commit of {SCORES} on origin/main")
     return text, datetime.fromisoformat(when)
 
 

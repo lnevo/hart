@@ -325,7 +325,15 @@ scope = [
   "www/**/*.py",
   "tools/ctc_history/**/*.py",
   "tools/promo/**/*.py",
-  "docs/wiring/**/*.py",
+  "docs/wiring/scripts/build_*.py",
+  "docs/wiring/scripts/check_*.py",
+  "docs/wiring/scripts/create_*.py",
+  "docs/wiring/scripts/head_*.py",
+  "docs/wiring/scripts/lcos_*.py",
+  "docs/wiring/scripts/node_*.py",
+  "docs/wiring/scripts/write_*.py",
+  "docs/wiring/scripts/tests/**/*.py",
+  "docs/wiring/scripts/sml_snapshot.py",
 ]
 state = "dormant"
 enforcer = [
@@ -360,7 +368,7 @@ id = "R30"
 date = "2026-11-16"
 kind = "owner"
 text = "Signal Mast Logic comes from stock JMRI discovery; no SML prediction tool is built, and a disagreement is raised only when the owner finds one."
-scope = ["jmri/build/**", "jmri/layouts/hart/data/**"]
+scope = ["jmri/build/**", "jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
 enforcer = ["judgment"]
 why = "a design choice; jmri/AGENTS.md holds it"
 motive = "owner"
@@ -384,7 +392,7 @@ id = "R32"
 date = "2026-11-29"
 kind = "owner"
 text = "Masts keep their names; a rename is the owner's call."
-scope = ["jmri/layouts/hart/data/**"]
+scope = ["jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
 enforcer = ["judgment"]
 why = "a rename is a data edit that looks like any other"
 motive = "owner"
@@ -395,7 +403,7 @@ id = "R33"
 date = "2026-11-22"
 kind = "owner"
 text = "A parked feature that comes back takes every track, block and mast name from the device master."
-scope = ["jmri/layouts/hart/parked/**", "jmri/layouts/hart/data/**"]
+scope = ["jmri/layouts/hart/parked/**", "jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
 state = "dormant"
 enforcer = ["check:name-copies"]
 motive = "owner"
@@ -415,7 +423,7 @@ id = "R35"
 date = "2026-12-03"
 kind = "owner"
 text = "LCOS follows its own standard (ruling 15): the picking switch picks the head, Normal lights the top head and Reverse the bottom, and JMRI stays stock."
-scope = ["docs/wiring/scripts/**"]
+scope = ["docs/wiring/scripts/build_*.py", "docs/wiring/scripts/check_*.py", "docs/wiring/scripts/create_*.py", "docs/wiring/scripts/head_*.py", "docs/wiring/scripts/lcos_*.py", "docs/wiring/scripts/node_*.py", "docs/wiring/scripts/write_*.py", "docs/wiring/scripts/tests/**", "docs/wiring/scripts/sml_snapshot.py"]
 state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::SyntheticTest::test_picking_switch_splits_the_heads"]
 motive = "owner"
@@ -426,7 +434,7 @@ id = "R36"
 date = "2026-12-03"
 kind = "owner"
 text = "An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first (ruling 16)."
-scope = ["docs/wiring/scripts/**"]
+scope = ["docs/wiring/scripts/build_*.py", "docs/wiring/scripts/check_*.py", "docs/wiring/scripts/create_*.py", "docs/wiring/scripts/head_*.py", "docs/wiring/scripts/lcos_*.py", "docs/wiring/scripts/node_*.py", "docs/wiring/scripts/write_*.py", "docs/wiring/scripts/tests/**", "docs/wiring/scripts/sml_snapshot.py"]
 state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16"]
 motive = "owner"
@@ -436,7 +444,7 @@ id = "R37"
 date = "2026-12-03"
 kind = "owner"
 text = "Past 8 remote slots a node drops optional blocks, then next-signal Approach blocks, farthest first, and only a required block past 8 is an error (ruling 17)."
-scope = ["docs/wiring/scripts/**"]
+scope = ["docs/wiring/scripts/build_*.py", "docs/wiring/scripts/check_*.py", "docs/wiring/scripts/create_*.py", "docs/wiring/scripts/head_*.py", "docs/wiring/scripts/lcos_*.py", "docs/wiring/scripts/node_*.py", "docs/wiring/scripts/write_*.py", "docs/wiring/scripts/tests/**", "docs/wiring/scripts/sml_snapshot.py"]
 state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_over_eight_drops_optional_then_a_next_and_caps_the_head"]
 motive = "owner"
@@ -446,7 +454,7 @@ id = "R38"
 date = "2026-12-04"
 kind = "owner"
 text = "Signals stay on a node in their switch's zone, and when a node is full whole switches move within the zone (ruling 19)."
-scope = ["docs/wiring/scripts/**"]
+scope = ["docs/wiring/scripts/build_*.py", "docs/wiring/scripts/check_*.py", "docs/wiring/scripts/create_*.py", "docs/wiring/scripts/head_*.py", "docs/wiring/scripts/lcos_*.py", "docs/wiring/scripts/node_*.py", "docs/wiring/scripts/write_*.py", "docs/wiring/scripts/tests/**", "docs/wiring/scripts/sml_snapshot.py"]
 state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_moves_whole_masts_within_the_zone_fewest_first"]
 motive = "owner"
@@ -466,7 +474,7 @@ id = "R40"
 date = "2026-11-20"
 kind = "owner"
 text = "A switch is named by its switch number and never by its DCC address."
-scope = ["jmri/build/schematic/**", "jmri/layouts/hart/data/**", "docs/wiring/*", "docs/wiring/scripts/**"]
+scope = ["jmri/build/schematic/**", "jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json", "docs/wiring/*", "docs/wiring/scripts/build_*.py", "docs/wiring/scripts/check_*.py", "docs/wiring/scripts/create_*.py", "docs/wiring/scripts/head_*.py", "docs/wiring/scripts/lcos_*.py", "docs/wiring/scripts/node_*.py", "docs/wiring/scripts/write_*.py", "docs/wiring/scripts/tests/**", "docs/wiring/scripts/sml_snapshot.py"]
 enforcer = ["judgment"]
 why = "both are numbers in prose; jmri/build/schematic/AGENTS.md gives the form"
 motive = "owner"
@@ -554,7 +562,7 @@ id = "R51"
 date = "2026-11-24"
 kind = "owner"
 text = "Every device's values come from three layers, always in this order: generated, then the owner's, then frozen wiring, and a non-empty owner value always wins."
-scope = ["jmri/layouts/hart/data/**"]
+scope = ["jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
 state = "dormant"
 enforcer = [
   "test:tools/hartlib/src/hartlib/layout/tests/test_devices_pair.py::TheMerge::test_a_field_cell_overrides_the_generated_one",
@@ -605,7 +613,7 @@ id = "R46"
 date = "2026-12-04"
 kind = "owner"
 text = "An LCOS node address is an octal radio route under the Beagle Bay address doc and its digits do not set the area; a zone is an area on any level (ruling 19, amended)."
-scope = ["jmri/layouts/hart/data/**"]
+scope = ["jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
 state = "dormant"
 enforcer = [
   "test:tools/hartlib/src/hartlib/layout/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",

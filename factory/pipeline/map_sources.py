@@ -37,7 +37,7 @@ NODE_KEYS = ("id", "label", "kind", "status", "domain", "path", "local", "runner
 LINK_KEYS = ("to", "label", "side")
 EDGE_KEYS = ("from", "to", "label", "side")
 DOMAINS_FILE_KEYS = ("domain", "no_domain")
-DOMAIN_KEYS = ("id", "label", "color", "lane", "paths", "publishes", "free_reads", "exclude")
+DOMAIN_KEYS = ("id", "label", "color", "lane", "paths", "publishes", "free_reads", "exclude", "outputs")
 LANE_KEYS = ("id", "label", "color")
 # the generated lanes' marks, in the order their entries follow the hand-kept ones (order())
 LANE_RANK = {None: 0, "manifest": 1, "agent-docs": 2, "imports": 3}
