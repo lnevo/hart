@@ -2186,7 +2186,7 @@ label = "events.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/events.py"
-desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask, answer and owner notice in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer, owner_notify.py and the status build."
+desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask, answer and owner notice in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer, owner_notify.py and the status build. A coordinator event (make takeover) holds project, name, previous and, when the takeover named its own session, session: that session's id, by which orient finds a renamed lead."
 links = [
   { to = "factory/status/work.py", label = "~/.cache/hart/events" },
   { to = "factory/agent/decisions.py", label = "ask and answer events" },

@@ -651,6 +651,9 @@ class Takeover(Repo):
         self.assertEqual(out[0], "process-reset: lead hart-a7 since 2026-12-05 20:00 (was hart-43)")
         self.assertIn("## Next (hand-off, 2026-12-05 18:00)", out)
         self.assertIn("1. Land P-L16.", out)
+        self.assertIn(
+            "  no session id logged: orient finds the lead by the name hart-a7 only, so a /rename reads as gone", out
+        )
         self.assertNotIn("- not this one", out)
         self.assertEqual(out[-2:], ["Open lane PRs (1):", "  P-L7 open #7"])
         logged = self.logged()
@@ -662,7 +665,8 @@ class Takeover(Repo):
 
     def test_a_takeover_logs_the_session_id_and_the_lead_line_stays_plain(self) -> None:
         self.git_worktree()
-        lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW, "sid-a7"), self.tree, [])
+        out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW, "sid-a7"), self.tree, [])
+        self.assertFalse([line for line in out if "no session id" in line])
         self.assertEqual(self.logged()[0]["session"], "sid-a7")
         text = (self.tree / "wiki/projects/process-reset.md").read_text(encoding="utf-8")
         self.assertIn("\nLead: hart-a7, since 2026-12-05 20:00\n", text)

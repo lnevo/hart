@@ -1,4 +1,4 @@
-"""Session registry reads for lead liveness and make takeover: wiki/projects/multi-lead.md (ML-L4)."""
+"""Session registry reads for lead liveness and make takeover: wiki/projects/multi-lead.md, its retro."""
 
 from __future__ import annotations
 

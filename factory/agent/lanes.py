@@ -182,8 +182,12 @@ def own_name(folder: Path | None = None) -> str:
 
 
 def lead_running(coord: Coordinator, running: Mapping[str, int]) -> bool:
-    # why: the session id first, since /rename changes the name; the name for Lead lines and events with no id
-    return bool(coord.session and coord.session in running) or coord.name in running
+    # why: by the event's session id alone, since /rename changes a name and a later session may reuse it
+    return coord.session in running if coord.session else coord.name in running
+
+
+def is_lead(coord: Coordinator, name: str, session: str) -> bool:
+    return coord.session == session if coord.session else coord.name == name
 
 
 def page_coordinator(text: str, slug: str) -> Coordinator | None:
@@ -288,6 +292,8 @@ def takeover(
         except OSError as err:
             raise LaneError(f"the event is logged but {PROJECTS}/{slug}.md was not written: {err}") from err
         out.append(f"  wrote the Lead line in {PROJECTS}/{slug}.md; it ships with this worktree's PR")
+    if not session:
+        out.append(f"  no session id logged: orient finds the lead by the name {name} only, so a /rename reads as gone")
     out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]
     found = pull_requests() if prs is None else prs
     if prs is None:

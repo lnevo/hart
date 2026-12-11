@@ -1,4 +1,4 @@
-"""Lead liveness by session id or name, and the session registry reads: wiki/projects/multi-lead.md (ML-L4)."""
+"""Lead liveness by session id or name, and the session registry reads: wiki/projects/multi-lead.md, its retro."""
 
 from __future__ import annotations
 
@@ -103,6 +103,8 @@ class SessionIds(unittest.TestCase):
         self.assertFalse(lanes.lead_running(dead, running))
         self.assertTrue(lanes.lead_running(by_name, running))
         self.assertFalse(lanes.lead_running(lanes.Coordinator("hart-gone", when, "page"), running))
+        reused = lanes.Coordinator("passkey lead", when, "event", "sid-dead")
+        self.assertFalse(lanes.lead_running(reused, running), "a later session took the dead lead's name")
 
     def test_the_session_id_is_this_sessions_and_only_for_its_own_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
