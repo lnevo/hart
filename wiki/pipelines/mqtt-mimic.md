@@ -1,6 +1,6 @@
 # MQTT mimic QA (CATS + JMRI)
 
-Cross-cutting pipelines 3, 5 and 9: LCOS Digicon aspect QA without the physical layout.
+Cross-cutting Digicon signal beans, CATS Digicon panels and LCOS firmware: LCOS Digicon aspect QA without the physical layout.
 
 ## Live paths
 
@@ -59,6 +59,6 @@ The one-shot retain clear for stale `track/signalhead/*` and `track/signalmast/*
 
 ## Related pipelines
 
-- [Digicon signal beans](digicon-signal-beans.md) — pipeline 3
-- [CATS Masters](cats-panels.md) — pipeline 5
-- [LCOS firmware](lcos-firmware.md) — pipeline 9
+- [Digicon signal beans](digicon-signal-beans.md)
+- [CATS Masters](cats-panels.md)
+- [LCOS firmware](lcos-firmware.md)

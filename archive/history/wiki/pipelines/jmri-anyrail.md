@@ -2,7 +2,7 @@
 
 Turn an AnyRail export into a blocked JMRI panel (occupancy, NX list, Mac defaults).
 
-**Status:** Retired and replaced by [schematic-panels.md](schematic-panels.md) (2026-11-17). The panels are drawn from the schematic now (`make panels`), and hart's main and upper levels were built that way. The four scripts below moved to `archive/code/jmri-scripts/`. They would still run if called by hand and would write panel XML from a stale export, so do not run them. This page is history.
+**Status:** Retired and replaced by [schematic-panels.md](../../../../wiki/pipelines/schematic-panels.md) (2026-11-17). The panels are drawn from the schematic now (`make panels`), and hart's main and upper levels were built that way. The four scripts below moved to `archive/code/jmri-scripts/`. They would still run if called by hand and would write panel XML from a stale export, so do not run them. This page is history.
 
 ## Inputs
 
@@ -38,4 +38,4 @@ hart bootstrap (one-time, already done; the script is kept for history at `archi
 - `fit_panel_height`, `fit_panel_canvas`, `polish_layout_geometry` (archived in `archive/code/jmri-scripts/`) unless asked
 - New track: set **Mainline → Yes** (`mainline="yes"`)
 
-Detail: [`jmri/README.md`](../../jmri/README.md)
+Detail: [`jmri/README.md`](../../../../jmri/README.md)

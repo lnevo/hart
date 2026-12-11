@@ -1,4 +1,4 @@
-# Pipeline 7 — Dispatcher System graph
+# Dispatcher System graph
 
 **Parked.** Parked since the helix-join release (November 2026): not in the active panel; data kept in `jmri/layouts/hart/parked/`. Everything below describes the pipeline as it runs once unparked.
 
@@ -12,11 +12,11 @@ Printed SoR: [`jmri/layouts/hart/parked/dispatcher/JMRI_Dispatcher_System.pdf`](
 
 - Hidden virtual masts + throat blocks ([`DISPATCHER_LAYOUT_HOOPS.md`](../../jmri/layouts/hart/parked/DISPATCHER_LAYOUT_HOOPS.md))
 - Block comments with `stop` on station bodies (throats: “not a station”, never “not a stop”) (parked with the stations topic since 2026-11-22: no block carries `stop`; [`docs/parked/UNPARK.md`](../../docs/parked/UNPARK.md))
-- Roster speed profiles (synthetic today — pipeline 11)
+- Roster speed profiles (measured for 2121 and 2738, synthetic for the rest: [speed-matching.md](speed-matching.md))
 
 ## Outputs
 
-- Sections / transits / traininfo in the tables bundle
+- Sections / transits / traininfo in `jmri/layouts/hart/output/tables.xml`
 - Logix **Run Dispatcher** (`IX:DSLX:1C1`) runs stock `program:jython/DispatcherSystem/Startup.py`
 
 ## Repair stale TrainInfo

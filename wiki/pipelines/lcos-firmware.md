@@ -1,4 +1,4 @@
-# Pipeline 9 — LCOS Nano firmware
+# LCOS Nano firmware
 
 Flash the Arduino Nano that bridges LCOS radio (nRF24) to USB serial MQTT lines.
 

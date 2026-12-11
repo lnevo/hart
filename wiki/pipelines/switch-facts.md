@@ -64,7 +64,7 @@ Exceptions are made only on purpose, each with its reason beside it:
 
 ## Rename checklist (a track, block or mast)
 
-1. **PanelPro:** rename it, Store, then `make tables-pull`. JMRI owns `tables.xml`; nothing renames there by script.
+1. **PanelPro:** rename it, Store, then `make tables-pull`. `jmri/layouts/hart/output/tables.xml` is the one tables file (ADR-008, ADR-014); nothing renames there by script.
 2. **Device master:** apply the rename to the row's `user_name` in the device master (ADR-005, `wiki/pipelines/public-names.md`). The old name is no longer anything's. Do not add an identity row for a hidden throat block (Track S-R West and the others); `tables.xml` holding the block is what makes it current.
 3. **Data files** that key on the name: `mast_cells.csv` (`mast`), `switches.csv` (legs) and the wiring CSVs under `docs/wiring/`.
 4. **CATS:** the desks are generated, so nothing is renamed in them. After the data files above are changed, run `make desks` (writes and validates `HART_CTC.xml` and `HART_ABS.xml`) and `gen_ctc_track_plan.py` (USS plant cells: `uss_board_plants.csv`).

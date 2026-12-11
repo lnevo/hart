@@ -22,5 +22,5 @@ See [`wiki/home.md`](../../wiki/home.md).
 ## Starting a new layout
 
 There is no supported path for a layout other than hart. The AnyRail scripts that turned an export into a blocked
-panel are retired in `archive/code/jmri-scripts/` ([`wiki/pipelines/jmri-anyrail.md`](../../wiki/pipelines/jmri-anyrail.md)),
+panel are retired in `archive/code/jmri-scripts/` ([`archive/history/wiki/pipelines/jmri-anyrail.md`](../../archive/history/wiki/pipelines/jmri-anyrail.md)),
 and hart's new levels come from the schematic (`make panels`).
