@@ -45,7 +45,7 @@ Writes that cross domains today, for example:
 4. **Layout fact checks moved out of Factory and merged.** About ten checks parse the same masters (`tables.xml` and the device CSVs) from four folders: `phase02`, `panel-contracts`, `sml-invariants`, `wiring-crosswalk`, `layout-facts`, `railroad-facts`, `devices`, `devices-one-path`, `digicon-disabled`, `parked`. They become one Layout runner with one parse. The advisor compared their inputs, not their assertions. 2–3 days.
 5. **One writer for site data, the site build.** Ops, Layout and Wiring scripts write `www/data/*` and `www/behind` directly (15 edges). Each publishes in its own domain and `www/scripts/site_views.py` builds the site copy, as ADR-036 already does for `tables-browser.json`. About 2 days.
 6. **Parked features in one place.** 26 parked scripts are still in `jmri/layouts/hart/scripts`; `jmri/layouts/hart/dispatcher` holds 377 tracked files and the CTC folder 72. About a day.
-7. **Deletion, the owner's call: `archive/`.** 605 tracked files (code 182, data 286, history 136). Nothing runs them; git keeps their history. Live code cites `archive/history/` pages in comments, and CI only excludes the folder.
+7. **Deletion of `archive/` (the owner decides).** 605 tracked files (code 182, data 286, history 136). Nothing runs them; git keeps their history. Live code cites `archive/history/` pages in comments, and CI only excludes the folder.
 8. **Speed matching in one home.** 33 boxes under `jmri/layouts/hart/scripts/speedmatch` write into Wiring (`docs/jmri/speedmatching`) and Site (`www/data/speedmatch`); their outputs get one Layout folder. About a day.
 
 Deploy is fine as it is: one entry, `sync_hart_package.sh`, over ordered steps in `tools/hosts/deploy/`.
