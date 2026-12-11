@@ -30,7 +30,7 @@ from hartlib import root  # noqa: E402
 ROOT = root.REPO_ROOT
 SCRIPTS = "jmri/layouts/hart/scripts"
 PARKED = "jmri/layouts/hart/parked"
-# Wrappers that serve a parked feature live in PARKED; the rest stay in SCRIPTS.
+# why: wrappers that serve a parked feature live in PARKED; the rest stay in SCRIPTS.
 PARKED_WRAPPERS = frozenset(
     {"run_panelpro_stage1.sh", "run_panelpro_traininfo_repair.sh", "run_nx_discover.sh", "run_ctc_logic_smoke.sh"}
 )
@@ -38,6 +38,8 @@ PARKED_WRAPPERS = frozenset(
 
 def wrapper_dir(wrapper: str) -> str:
     return PARKED if wrapper in PARKED_WRAPPERS else SCRIPTS
+
+
 WRAPPERS = (
     "run_panelpro_smoke_test.sh",
     "run_panelpro_stage1.sh",
@@ -337,7 +339,8 @@ class StartupScriptsOff(WrapperCase):
                 ]
                 self.assertEqual(1, len(runs), runs)
                 self.assertTrue(
-                    runs[0].count(f"{self.box.root}/{SCRIPTS}/") + runs[0].count(f"{self.box.root}/{PARKED}/") == 1, runs[0]
+                    runs[0].count(f"{self.box.root}/{SCRIPTS}/") + runs[0].count(f"{self.box.root}/{PARKED}/") == 1,
+                    runs[0],
                 )
                 self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
                 self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
