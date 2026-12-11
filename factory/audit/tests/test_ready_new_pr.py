@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from collections.abc import Sequence
 from pathlib import Path
@@ -184,6 +185,13 @@ class Stacks(NewPrCase):
 
 
 class MakefileNewPr(unittest.TestCase):
+    def setUp(self) -> None:
+        logs = tempfile.TemporaryDirectory()
+        self.addCleanup(logs.cleanup)
+        env = mock.patch.dict("os.environ", {"HART_QUIET_LOGS": logs.name})
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_new_pr_reaches_the_request(self) -> None:
         if shutil.which("make") is None:
             self.skipTest("no make")
@@ -198,7 +206,7 @@ class MakefileNewPr(unittest.TestCase):
                 self.assertEqual(flag, "--new-pr" in dry)
         seen: list[Any] = []
 
-        def fake_ready(_repo: Path, request: Any) -> Any:
+        def fake_ready(_repo: Path, request: Any, *_: Any) -> Any:
             seen.append(request)
             raise R.ReadyError("stop here")
 

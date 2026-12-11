@@ -329,6 +329,13 @@ MULTI_LINE_MSG = "fix(x): a 'b' \\n kept, \\\\ two\nsecond line $(shell echo X) 
 class MakefileValues(unittest.TestCase):
     """The ready target passes MSG, BODY and the rest through one recipe line, newlines included."""
 
+    def setUp(self) -> None:
+        logs = tempfile.TemporaryDirectory()
+        self.addCleanup(logs.cleanup)
+        env = mock.patch.dict("os.environ", {"HART_QUIET_LOGS": logs.name})
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_unescape(self) -> None:
         self.assertEqual(R.unescape(r"a\nb \\n c\\\\ d\'"), "a\nb \\n c\\\\ d\\'")
         self.assertEqual(R.unescape(r"C:\temp\ end\\"), r"C:\temp\ end" + "\\")
@@ -377,7 +384,7 @@ class MakefileValues(unittest.TestCase):
                 self.assertEqual(flag, "--replace-body" in dry)
         seen: list[Any] = []
 
-        def fake_ready(_repo: Path, request: Any) -> Any:
+        def fake_ready(_repo: Path, request: Any, *_: Any) -> Any:
             seen.append(request)
             raise R.ReadyError("stop here")
 
@@ -389,7 +396,7 @@ class MakefileValues(unittest.TestCase):
     def test_main_reads_the_escaped_form(self) -> None:
         seen: list[Any] = []
 
-        def fake_ready(_repo: Path, request: Any) -> Any:
+        def fake_ready(_repo: Path, request: Any, *_: Any) -> Any:
             seen.append(request)
             raise R.ReadyError("stop here")
 

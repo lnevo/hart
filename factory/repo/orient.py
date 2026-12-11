@@ -70,6 +70,7 @@ from orient_deploy import first_line, summarize_deploy  # noqa: E402
 
 from decisions import orient_lines as answer_lines  # noqa: E402
 from housekeeping import main_state  # noqa: E402
+from quiet_log import log_path, quiet_report  # noqa: E402
 from eta import late_lines as eta_lines  # noqa: E402
 from report_cards_cadence import drop_lines, hand_check_line  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
@@ -753,6 +754,7 @@ def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--short", action="store_true", help="claims, worktrees in progress and overlap only, no network")
+    ap.add_argument("--verbose", action="store_true", help="the full report, every deploy and overlap line (VERBOSE=1)")
     sub = ap.add_subparsers(dest="cmd")
     c = sub.add_parser("claim", help="write this worktree's Claimed line under PAGE's Status line")
     c.add_argument("page")
@@ -780,7 +782,9 @@ def main(argv: list[str] | None = None) -> int:
                     raise OrientError(f"invalid branch {branch!r}")
                 print(unclaim(page, branch))
             return 0
-        print("\n".join(report(args.short, cwd)))
+        lines = report(args.short, cwd)
+        quiet = not (args.short or args.verbose)
+        print("\n".join(quiet_report(lines, log_path("orient", Path(cwd).name)) if quiet else lines))
         return 0
     except OrientError as err:
         print(f"orient: {err}", file=sys.stderr)
