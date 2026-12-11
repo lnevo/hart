@@ -95,7 +95,7 @@ FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
 if TYPE_CHECKING:
-    from tools.agent.worktrees import Worktree
+    from factory.agent.worktrees import Worktree
 
 
 @dataclass
