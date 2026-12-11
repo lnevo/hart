@@ -19,19 +19,21 @@ function kind(l){
   if(l.status==='queued'&&!l.started&&!(l.prs||[]).length) return 'planned';
   return 'waiting';
 }
-/** A lane's span in ms: {a,b,late}. `late` is true when the bar ends at now because the ETA passed or was cleared. */
+/** A lane's span in ms: {a,b,late}. `late` is true when the bar ends at now because the ETA passed or was cleared.
+    A planned lane with no ETA whose start is still ahead is a stub at that start. */
 function span(l,now){
   const k=kind(l), t=s=>s?ms(s):NaN;
   if(k==='merged'){const b=t(l.updated)||t(l.started)||now, a=t(l.started)||b; return {a:Math.min(a,b),b,late:false}}
   const a=t(l.started)||t(l.planned_start)||now, eta=t(l.eta_at);
   if(eta&&eta>=now) return {a:Math.min(a,eta),b:eta,late:false};
+  if(k==='planned'&&!eta&&a>now) return {a,b:a,late:false,noEta:true};
   return {a:Math.min(a,now),b:now,late:true,eta:eta||NaN};
 }
 const tip=(l,k,s,now)=>[`${l.id} · ${k}`,l.what,
   (l.prs||[]).length?'PRs '+l.prs.map(n=>'#'+n).join(', '):'',
   l.waits?'waits on: '+l.waits:'',
   k==='planned'?`planned start ${at(s.a)}`:l.started?`started ${at(ms(l.started))}`:'',
-  k==='merged'?`merged ${at(s.b)}`:s.late?(s.eta?'ETA passed':'no ETA'):`ETA ${at(s.b)}`].filter(Boolean).join('\n');
+  k==='merged'?`merged ${at(s.b)}`:s.late?(s.eta?'ETA passed':'no ETA'):s.noEta?'no ETA':`ETA ${at(s.b)}`].filter(Boolean).join('\n');
 
 /** The rows to draw: per running project a header, its merged summary (or its merged lanes when opened), its open lanes. */
 function rows(D,now){

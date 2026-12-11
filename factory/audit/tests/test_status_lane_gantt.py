@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import sys
 import unittest
+from subprocess import run as run_proc
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -31,6 +33,10 @@ PAGE = """## Lanes
 
 def lane(lid: str, status: str, **kw: Any) -> dict[str, Any]:
     return {"id": lid, "status": status, "prs": [], "started": "", "updated": "", "eta_at": "", **kw}
+
+
+def run_node(code: str) -> str:
+    return run_proc(["node", "-e", code], capture_output=True, text=True, check=True).stdout
 
 
 def run(lanes: list[dict[str, Any]]) -> dict[str, Any]:
@@ -89,6 +95,20 @@ class MergedSpan(unittest.TestCase):
 
     def test_no_merged_lanes(self) -> None:
         self.assertEqual(run([lane("H1", "running")])["merged_span"], {"n": 0, "start": "", "end": ""})
+
+    def test_planned_lane_without_eta_is_drawn_at_its_planned_start(self) -> None:
+        js = Path(__file__).resolve().parents[2] / "status/site/work/gantt.js"
+        probe = (
+            "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
+            f"require({str(js)!r});"
+            "const now=Date.parse('2026-12-11T15:00-05:00');"
+            "const l={status:'queued',prs:[],started:'',eta_at:'',planned_start:'2026-12-11T17:00-05:00'};"
+            "console.log(JSON.stringify(window.Gantt.span(l,now)));"
+        )
+        out = run_node(probe)
+        got = json.loads(out)
+        start = datetime(2026, 12, 11, 17, 0, tzinfo=TZ).timestamp() * 1000
+        self.assertEqual((got["a"], got["b"], got["late"]), (start, start, False))
 
 
 if __name__ == "__main__":
