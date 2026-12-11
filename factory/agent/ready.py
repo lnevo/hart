@@ -137,6 +137,9 @@ from ready_github import (  # noqa: E402,F401
 
 ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # Agent tool or workflow worktree
 MAKE_VARS = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES")
+# why: make puts its command-line values (the Makefile ready target's) in a recipe's environment
+MAKE_VARS += ("BG", "ETA", "NEW_PR", "PR", "REMOTE", "REPLACE_BODY", "VERBOSE", "BODY", "BODY_FILE", "BRANCH")
+MAKE_VARS += ("FILES", "MSG", "MSG_FILE", "TITLE", "TOPIC")
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
 ATTRIBUTION_FILE = ".claude/ready-attribution.json"
 WORKTREES = ".claude/worktrees"

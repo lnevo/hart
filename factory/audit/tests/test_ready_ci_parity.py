@@ -335,12 +335,11 @@ class LightSteps(ReadyCase):
 
     def test_a_step_gets_no_make_variables_of_the_make_ready_call(self) -> None:
         self.change()
-        seen = R.Step(
-            "env", ("python3", "-c", "import os; open('env.txt','w').write(os.environ.get('MAKEFLAGS', '-'))")
-        )
-        with mock.patch.dict(os.environ, {"MAKEFLAGS": " -- BG=1", "MAKELEVEL": "1"}):
+        code = "import os; open('env.txt','w').write(os.environ.get('MAKEFLAGS', '-') + os.environ.get('BG', '-'))"
+        seen = R.Step("env", ("python3", "-c", code))
+        with mock.patch.dict(os.environ, {"MAKEFLAGS": " -- BG=1", "MAKELEVEL": "1", "BG": "1"}):
             self.ship(light=(seen,))
-        self.assertEqual("-", (self.wt / "env.txt").read_text())
+        self.assertEqual("--", (self.wt / "env.txt").read_text())
 
     def test_a_failed_light_step_stops_the_run(self) -> None:
         self.change()
