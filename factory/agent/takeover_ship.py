@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make takeover from the main checkout ships the Coordinator line itself (wiki/projects/process-reset.md, P-L46)."""
+"""make takeover from the main checkout ships the Lead line itself (wiki/projects/process-reset.md, P-L46)."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ LOG_DIR = Path(os.environ.get("HART_JOB_LOGS") or Path.home() / ".cache/hart/job
 BRANCH_PREFIX = "agent/claude/takeover-"
 STAMP = "%Y%m%d-%H%M%S"
 PR_LINE = re.compile(r"^PR #(\d+) ", re.M)
-TITLE = re.compile(r"^\S+: (.+) takes over as coordinator$")
+TITLE = re.compile(r"^\S+: (.+) takes over as (?:lead|coordinator)$")  # why: a takeover PR opened before ML-L1
 GH_TIMEOUT = 60
 
 
@@ -54,15 +54,15 @@ class TakeoverPr:
 
 
 def title(slug: str, name: str) -> str:
-    return f"{slug}: {name} takes over as coordinator"
+    return f"{slug}: {name} takes over as lead"
 
 
 def body(slug: str, name: str, at: datetime, earlier: list[int]) -> str:
     lines = [
-        f"Lane Takeover-{at:%Y%m%d%H%M%S} of wiki/projects/{slug}.md: {name} takes over as coordinator.",
+        f"Lane Takeover-{at:%Y%m%d%H%M%S} of wiki/projects/{slug}.md: {name} takes over as lead.",
         "",
         f"`make takeover PROJECT={slug}` ran in the main checkout at {at:%Y-%m-%d %H:%M}. Its background job "
-        f"(factory/agent/takeover_ship.py) wrote the page's `Coordinator:` line here and arms auto-merge with land.py.",
+        f"(factory/agent/takeover_ship.py) wrote the page's `Lead:` line here and arms auto-merge with land.py.",
         "",
         "Two takeovers that race: the later one wins. This job closes every open takeover PR of the project with an "
         "earlier stamp once this PR is open; a later one, open or merged, closes this PR instead. An earlier one that "
@@ -233,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run", help="the background job (lanes.py takeover starts it)")
     r.add_argument("--project", required=True)
     r.add_argument("--name", required=True)
-    r.add_argument("--at", required=True, help="the coordinator event's time, ISO 8601")
+    r.add_argument("--at", required=True, help="the takeover event's time, ISO 8601")
     args = ap.parse_args(argv)
     try:
         at = datetime.fromisoformat(args.at).astimezone()

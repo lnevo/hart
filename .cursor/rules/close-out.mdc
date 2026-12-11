@@ -18,7 +18,7 @@ Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home
   - `brief_check.py` (PreToolUse): it reads a launch's `subagent_type` against the named agents of `.claude/agents/`; Cursor's subagents are not those agents.
   - `subagent_guard.py` (SubagentStop): it asks a named agent of `.claude/agents/` for its progress file, by Claude Code's `agent_type` and transcript; Cursor's subagents are not those agents.
   - `pr_owner_stop.py` (Stop): make ready records a PR's owner by Claude Code's session id and CLAUDE_PID; a Cursor chat has neither, so its PRs reach the session-start Unlanded PRs list instead.
-  - `eta_nudge.py` (UserPromptSubmit): it finds the session's name through Claude Code's CLAUDE_PID and ~/.claude/sessions, and a Coordinator line names a Claude Code session; a Cursor chat has neither.
+  - `eta_nudge.py` (UserPromptSubmit): it finds the session's name through Claude Code's CLAUDE_PID and ~/.claude/sessions, and a Lead line names a Claude Code session; a Cursor chat has neither.
   - `owner_questions.py` (UserPromptSubmit): it tells the session to ask with AskUserQuestion, a Claude Code tool; the owner's questions reach them in the Claude session (decision 4 of housekeeping-rest).
   - `advisor`, `archive-researcher`, `data-lane`, `docs-keeper`, `finding-verifier`, `panel-tracer`, `process-engineer`, `repo-auditor`, `schematic-builder`, `site-builder`, `site-reviewer`, `tool-fixer`, `voice-reviewer` frontmatter hooks: Cursor runs no hooks per subagent.
 - **MQTT:** never publish to MQTT from an agent, a script launch or a test, even as sample text piped to a tool. Field turnouts are the owner's, except speed-matching runs and the on-duty dispatcher through JMRI (ADR-025, 2026-11-28 amendment).

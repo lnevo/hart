@@ -81,7 +81,7 @@ BLOCKED_PROGRAMS = {
     "rsync",
     "pull_ops.sh",
     "pull_roster.sh",
-    "land.py",  # factory/agent/land.py merges a PR: the coordinator's, never a subagent's
+    "land.py",  # factory/agent/land.py merges a PR: the lead's, never a subagent's
 }
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
@@ -267,7 +267,7 @@ RULES = {
     "make-sync-main-options": Rule(
         "make sync-main takes CONTINUE=1 or ABORT=1 at most.",
         "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1); when it asks for KEEP=<path>, leave the merge"
-        " in progress and report the path to the coordinator, who runs it",
+        " in progress and report the path to the session that launched you, which runs it",
     ),
     "git-write": Rule(
         "A subagent commits, pushes and merges only through make ready and make sync-main; stash, worktree,"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A takeover branch takes in origin/main, its own Coordinator line kept (wiki/projects/scores-uplift.md, S-L2)."""
+"""A takeover branch takes in origin/main, its own Lead line kept (wiki/projects/scores-uplift.md, S-L2)."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def resync(tree: Path, rel: str, rewrite: Callable[[str], str]) -> bool:
                 f"merging origin/main conflicts outside the page ({' '.join(sorted(stuck))}); aborted"
             )
         (tree / rel).write_text(rewrite(ready.run(tree, "git", "show", f"origin/main:{rel}")), encoding="utf-8")
-        msg = f"Merge origin/main: keep this takeover's Coordinator line in {rel}"
+        msg = f"Merge origin/main: keep this takeover's Lead line in {rel}"
         ready.commit(tree, [rel], msg, ready.read_attribution(tree))
     except BaseException:
         # why: a merge left half done blocks the next make ready in this worktree
@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("tree", type=Path)
     ap.add_argument("page", help="the project page, relative to the tree")
     ap.add_argument("--name", required=True)
-    ap.add_argument("--at", required=True, help="the coordinator event's time, ISO 8601")
+    ap.add_argument("--at", required=True, help="the takeover event's time, ISO 8601")
     args = ap.parse_args(argv)
     try:
         at = datetime.fromisoformat(args.at).astimezone()
