@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
+import importlib.util
 import io
 import re
 import sys
@@ -24,12 +25,14 @@ hartlib.root.use("factory/pipeline", "factory/audit")
 import domains  # noqa: E402
 import manifest_base  # noqa: E402
 import ratchet_base  # noqa: E402
+import boundary_writes  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 BASELINE = "factory/audit/boundaries_baseline.csv"
 MANIFEST = "factory/pipeline/map/domains.toml"
+WRITES_MODULE = "factory/audit/boundary_writes.py"
 FIELDS = ["from", "to", "kind"]
-KINDS = ("import", "path")
+KINDS = ("import", "path", "write")
 CORE = "core"
 # why: a base domains.toml from before free_reads let all of Factory read freely, as the check's code then did
 FACTORY = "agents"
@@ -77,12 +80,14 @@ class Repo:
     owner: dict[str, str]
     publishes: dict[str, tuple[str, ...]]
     free: frozenset[str] = frozenset()
+    # why: a folder shared through an exclude in domains.toml has no one owner, so its files are judged; parents such as docs are not
+    mixed: Mapping[str, frozenset[str]] = dataclass_field(default_factory=dict)
 
     def path(self, text: str) -> str | None:
         cut = GLOB_CHARS.search(text)
         p = text[: cut.start()].rpartition("/")[0] if cut else text
         p = SLASHES.sub("/", p.strip()).removeprefix("./").strip("/")
-        return p if "/" in p and p in self.owner else None
+        return p if "/" in p and (p in self.owner or p in self.mixed) else None
 
     def module(self, dotted: str, bases: Iterable[str]) -> str | None:
         tail = dotted.replace(".", "/")
@@ -96,8 +101,18 @@ class Repo:
     def published(self, target: str, domain: str) -> bool:
         return any(target == e or target.startswith(e + "/") for e in self.publishes.get(domain, ()))
 
+    def judge_mixed(self, reach: Reach, src: str) -> Crossing | None:
+        # why: a reach of a shared folder names no file; it is foreign only when the source owns none of the folder
+        owners = self.mixed[reach.target]
+        if src in owners:
+            return None
+        dst = next((d for d in sorted(owners - {CORE}) if not self.published(reach.target, d)), None)
+        return Crossing(reach, src, dst) if dst else None
+
     def judge(self, reach: Reach) -> Crossing | None:
         src, dst = self.owner.get(reach.source), self.owner.get(reach.target)
+        if src not in (None, domains.NO_DOMAIN) and reach.target in self.mixed:
+            return None if reach.kind == "path" and reach.source in self.free else self.judge_mixed(reach, src)
         if src is None or dst is None or src == domains.NO_DOMAIN or dst in (src, CORE):
             return None
         if reach.kind == "path" and reach.source in self.free:
@@ -117,7 +132,11 @@ def build(tracked: Iterable[str], manifest: domains.Manifest) -> Repo:
             seen.setdefault(folder, set()).add(owner)
     owner = {p: o for p, o in files.items() if o}
     owner.update({f: next(iter(s)) for f, s in seen.items() if len(s) == 1 and "" not in s})
-    return Repo(owner, {d.id: d.publishes for d in manifest.domains}, domains.free_readers(files, manifest))
+    cut = [manifest_base.glob_regex(g) for d in manifest.domains for g in d.exclude]
+    shared = {p.rpartition("/")[0] for p in files if any(r.fullmatch(p) for r in cut)}
+    mixed = {f: frozenset(s) for f, s in seen.items() if f in shared and len(s) > 1 and "" not in s}
+    publishes = {d.id: d.publishes for d in manifest.domains}
+    return Repo(owner, publishes, domains.free_readers(files, manifest), mixed)
 
 
 def _dotted(node: ast.AST) -> str:
@@ -333,6 +352,18 @@ def write_list(keys: Iterable[Key]) -> str:
 
 def message(c: Crossing) -> str:
     r, src, dst = c.reach, c.source_domain, c.target_domain
+    if r.kind == "write":
+        none = boundary_writes.NONE
+        fix = (
+            f"put {r.target} in a domain's paths in {MANIFEST}"
+            if dst == none
+            else f"put {r.source} in a domain's paths in {MANIFEST}"
+            if src == none
+            else f"move {r.source} into {dst}, or give {r.target} to {src} in {MANIFEST}"
+        )
+        where = "in no domain's paths" if dst == none else f"owned by {dst}"
+        by = "a script in no domain's paths" if src == none else f"a script of {src}"
+        return f"{r.source}: {by} writes {r.target}, which is {where}. A file has one owner and only its owner writes it: {fix}"
     verb = "imports" if r.kind == "import" else "names"
     if dst == domains.NO_DOMAIN:
         return (
@@ -346,7 +377,11 @@ def message(c: Crossing) -> str:
 
 
 def compare(
-    found: list[Crossing], listed: list[Key], base: frozenset[Key] | None, allowance: Allowance | None = None
+    found: list[Crossing],
+    listed: list[Key],
+    base: frozenset[Key] | None,
+    allowance: Allowance | None = None,
+    seeding: bool = False,
 ) -> list[str]:
     allowance = allowance or Allowance()
     first: dict[Key, Crossing] = {}
@@ -364,7 +399,10 @@ def compare(
         f"{allowance.why.get((src, dst, kind), 'the domain rules were not compared')}. The list only shrinks: a new "
         "crossing goes through a published file"
         for src, dst, kind in listed
-        if base is not None and (src, dst, kind) not in base and (src, dst, kind) not in allowance.passed
+        if base is not None
+        and (src, dst, kind) not in base
+        and (src, dst, kind) not in allowance.passed
+        and not (seeding and kind == "write")
     ]
     return out
 
@@ -443,6 +481,25 @@ def allowed(ruled: frozenset[Key]) -> str:
     )
 
 
+def map_writes(tracked: Iterable[str], manifest: domains.Manifest) -> list[Crossing]:
+    spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "factory/repo/build_pipeline_map.py")
+    assert spec is not None and spec.loader is not None
+    build_map = importlib.util.module_from_spec(spec)
+    sys.modules["build_pipeline_map"] = build_map
+    try:
+        spec.loader.exec_module(build_map)
+        data = build_map.graph()
+    except (ImportError, SyntaxError, getattr(build_map, "GraphError", ImportError)) as err:
+        raise BoundariesError(f"pipeline map: {err}") from err
+    return write_crossings(data, tracked, manifest)
+
+
+def write_crossings(data: Mapping[str, object], tracked: Iterable[str], manifest: domains.Manifest) -> list[Crossing]:
+    files = {p: o for p in tracked if (o := manifest.owner(p))}
+    found = boundary_writes.judge(boundary_writes.writes(data), files, manifest)
+    return [Crossing(Reach(s, 0, t, "write"), w, f) for s, t, w, f in found]
+
+
 def sources(tracked: Iterable[str]) -> dict[str, str]:
     return {
         p: (ROOT / p).read_text(encoding="utf-8", errors="replace")
@@ -464,15 +521,23 @@ def base_keys(listed: list[Key]) -> frozenset[Key] | None:
     return keys if keys.issuperset(listed) else renamed(listed, keys, ratchet_base.sources(ROOT, base))
 
 
+def seeding(base: frozenset[Key] | None) -> bool:
+    # why: only the commit that adds boundary_writes.py seeds the write rows; every later base holds the module
+    if base is None:
+        return False
+    return ratchet_base.texts(ROOT, ratchet_base.resolve(ROOT), [WRITES_MODULE])[WRITES_MODULE] is None
+
+
 def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int, frozenset[Key]]:
     manifest = domains.load()
     tracked = manifest_base.tracked_files()
     head = build(tracked, manifest)
     found, refused = crossings(head, sources(tracked))
-    new = [k for k in listed if base is not None and k not in base]
+    found += map_writes(tracked, manifest)
+    new = [k for k in listed if base is not None and k not in base and k[2] != "write"]
     allowance = rule_changes(new, tracked, head, before(new)) if new else Allowance()
     owned = [f"domains: {p}" for p in domains.problems(tracked, manifest)]
-    bad = owned + refused + compare(found, listed, base, allowance)
+    bad = owned + refused + compare(found, listed, base, allowance, seeding(base))
     return bad, len({c.key for c in found}), allowance.passed
 
 
@@ -484,7 +549,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.list:
             tracked = manifest_base.tracked_files()
-            found, _ = crossings(build(tracked, domains.load()), sources(tracked))
+            manifest = domains.load()
+            found, _ = crossings(build(tracked, manifest), sources(tracked))
+            found += map_writes(tracked, manifest)
             print(write_list(c.key for c in found), end="")
             return 0
         listed = read_list((ROOT / BASELINE).read_text(encoding="utf-8"))
