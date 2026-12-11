@@ -136,20 +136,22 @@
         {"date": "2026-12-07", "value": 8.951, "scaled": {"factor": 0.9478, "from": 9.444}, "label": "after UX eight (U-L0 to U-L13)"},
         {"date": "2026-12-07", "value": 9.057, "scaled": {"factor": 0.9478, "from": 9.556}, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"},
         {"date": "2026-12-08", "value": 9.07, "scaled": {"factor": 0.9478, "from": 9.57}, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}},
-        {"date": "2026-12-09", "value": 9.125, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}}
+        {"date": "2026-12-09", "value": 9.125, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
+        {"date": "2026-12-11", "value": 9.1, "label": "rescore"}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "Measured at 08f569383"],
+        "columns": ["Area", "11 Dec", "Measured at 66e4697ca"],
         "rows": [
-          ["Navigation and wayfinding", 9.5, "ux_navigation 9.5 (9.5)"],
-          ["Layout and readability", 10.0, "ux_layout 10 (10.0)"],
-          ["Mobile", 8.0, "ux_mobile 8 (8.0)"],
-          ["Accessibility", 8.5, "ux_accessibility 8.5 (8.5)"],
-          ["Clarity for a first-time reader", 9.5, "ux_clarity 9.5 (9.5)"],
-          ["Consistency across pages", 10.0, "ux_consistency 10 (10.0)"],
-          ["Weight and speed", 9.0, "ux_weight 9 (9.0)"],
-          ["Links and errors", 9.5, "ux_links 9.5 (9.5)"],
-          ["Content and value", 8.13, "content_answered_share 76.9% (8.1)"]
+          ["Navigation and wayfinding", 9.5, "7 of 98 pages fail: /build/files/main-level-foam-cut-sheet.html, /crew/maps/archive/ (barn, east-end, shenango, south-yard, west-yard) and /crew/scale/, each 3 h2s and no jump list"],
+          ["Layout and readability", 9.5, "1 of 98 pages fail: /library/pittsburgh-ohio-valley-railway.html (scrollWidth 386 at 375 px)"],
+          ["Mobile", 8.0, "1931 of 2467 tap targets fail on 97 of 98 pages; most are the HART RAILROAD logo link, 168.2x41.3 (small); worst /library/pittsburgh-ohio-valley-railway.html 175, /sitemap/ 94, /helix/ 61"],
+          ["Accessibility", 9.0, "22 of 98 pages fail; worst /build/files/main-level-lumber-cut-list-changes.html 108 (contrast 1.24:1 at 375 px), /build/track-plan.html 84 (3.41:1), /library/pipeline-map.html 52 (3.97:1)"],
+          ["Clarity for a first-time reader", 9.5, "9 of 98 pages fail: prose before the first h2 too short, e.g. /behind/bridge.html 84 characters, /crew/maps/ 93, /helix/ 101, /library/pipeline-map.html 0"],
+          ["Consistency across pages", 10.0, "0 of 98 pages fail"],
+          ["Weight and speed", 9.0, "24 faults on 21 of 98 pages: /briefing/ 599 KB after scroll, /operators/cards/ 543 KB, /photos/ 1062 KB, / 364 KB on arrival, /about/ CLS 0.298, /behind/layout-docs.html 1545 KB"],
+          ["Links and errors", 9.5, "4 of 98 pages fail: /briefing/ (external 400, railroad.net), /library/neville-island-coke-cement-chemical-history.html (2 redirects), /library/pittsburgh-ohio-valley-railway.html (2 redirects), /library/sts-operations-article.html (external 404, csx.com)"],
+          ["Facts sourced", 8.0, "6 conflicts and 11 claims, 17 ids all answered: 14.0 / 17 = 0.82. All 6 conflicts fixed; claims partly: bo-route, pohc-2000, csx-ple-date, sessions, pov-island, ap-hosted"],
+          ["Value to readers", 8.5, "16 questions: 12 yes, 4 partly (visitor-era, visitor-size, crew-jobs, historian-sources), 0 no: 0.875"]
         ]
       },
       "notes": [
@@ -157,7 +159,9 @@
         "ux-measure printed 'pages from the cache; links checked again': page measurements were reused from its cache and only links were rechecked. axe could not decide these contrast checks (contrast_incomplete): bgGradient 10645, bgOverlap 1079, elmPartiallyObscured 92, elmPartiallyObscuring 7, imgNode 589, nonBmp 17, pseudoContent 333, shortTextContent 742. No page was looked at by hand; nothing on a real phone or with a screen reader.",
         "Content and value, not on the checklist: behind/signals.html says 69 source masts with 177 routes, while tables.xml holds 168 destinations and ai/control.html says 168 pairs (candidate checklist claim 'sml-pairs'); behind/jmri-additions says 68 sources and 167 destinations for the planned set, a different measure. The /railroads/ P&LE card is headed 1879-1992 and the library row says 1991-92, both the open csx-ple-date point. chartiers-valley-railroads.html shows '1892-93' for the PC&Y half purchase beside the 26 May 1892 row. ap/log's hosted total 18 is attendees, not hours.",
         "Content and value sources: Wikipedia raw text for P&LE, PIR and POHC only; the Shenango Coke Works and Neville Island Wikipedia pages returned an error or nothing; govinfo, STB, ICC, nycshs.org, the RailAmerica report, the DTE 8-K, the Beaver County Times, EPA and the Tumblr blog were not fetched. Only the checklist pages were read. The 'Pages that describe the repo' check, share_cards.py check, check_ai_speak.py and the full site-reviewer finding report were not run.",
-        "report_cards_page.py slippage on 2026-12-07: no SLIP line; Website UX A 9.6 against A 9.4 (+0.2)."
+        "report_cards_page.py slippage on 2026-12-07: no SLIP line; Website UX A 9.6 against A 9.4 (+0.2).",
+        "SLIP Website UX: A- (9.1) on 2026-12-11, A- (9.125) on 2026-12-09 (-0.025). Reason: the ten areas average 9.05 (rounded 9.1), against nine areas at the 9 Dec point. Layout fell 10 to 9.5 (/library/pittsburgh-ohio-valley-railway.html scrollWidth 386 at 375 px) and Content and value, now two areas, scored 8 (Facts sourced, 14.0/17) and 8.5 (Value to readers, 12 yes and 4 partly of 16) against 8.13; Accessibility rose 8.5 to 9 and Navigation, Clarity and Links are unchanged at 9.5.",
+        "Held back on 2026-12-11: ran via make remote (make capacity said hold), rubric ux-2, axe 4.14.1, 98 pages, 302 external links; no page looked at by eye, nothing on a real phone. axe could not decide these contrast checks: bgGradient 10720, bgOverlap 1051, elmPartiallyObscured 91, elmPartiallyObscuring 7, imgNode 594, nonBmp 17, pseudoContent 333, shortTextContent 407. Ten external links returned 403 and were not checked (nepis.epa.gov 2, loc.gov 1, sec.gov 6, tiktok.com 1). Content and value: JS-loaded parts were read from static HTML; sources not opened were the RailAmerica 2000 report, STB FD 33994, ICC FD 32055, ICC Reports vol. 130 p. 657, the Tumblr post, B&O maps and the Post-Gazette. Facts sourced and Value to readers are judged from the shares 0.82 and 0.875."
       ]
     },
     {
