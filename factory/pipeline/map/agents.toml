@@ -1716,7 +1716,7 @@ label = "pr_mix.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/pr_mix.py"
-desc = "make land's mixing rule: the PR's commits against every other open PR's, from gh pr list; a shared commit (not a merge from main, not Dependabot's) stops the land."
+desc = "make land's mixing rule: the PR's commits against every other open PR's, from gh pr list; a shared commit (not a merge from main, not Dependabot's, not already on origin/main after a fetch) stops the land."
 links = [
   { to = "factory/agent/land.py", label = "mixing rule" },
 ]
