@@ -34,7 +34,7 @@ WRITES_MODULE = "factory/audit/boundary_writes.py"
 FIELDS = ["from", "to", "kind"]
 KINDS = ("import", "path", "write")
 CORE = "core"
-# why: a base domains.toml from before free_reads (Factory's id was then "agents") let all of Factory read freely
+# why: a base domains.toml from before free_reads (Factory's id was then "agents") let all of Factory read freely; the constant must stay "agents", because it names an id in old base files
 FACTORY = "agents"
 HARTLIB_SRC = "tools/hartlib/src"
 JYTHON = frozenset({"jmri", "java"})
