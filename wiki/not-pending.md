@@ -45,7 +45,6 @@ The `whats-left` skill reads this page and drops everything it excludes. Add a r
 | Item | Rule | Recorded instead | Owner date |
 |------|------|------------------|------------|
 | Operations Pro build follow-up (R1-R8, plugin fixes P1-P19) | Side project. List only under future goals; do not raise R2 or the follow-up list in what's-next answers. | [`docs/ops/OPSPRO_FOLLOWUP.md`](../docs/ops/OPSPRO_FOLLOWUP.md); Open work in [`home.md`](home.md) | 2026-11-21 |
-| LCOS bridge move to the Pi | Future goal, not next. | Open work in [`home.md`](home.md) | 2026-11-21 |
 | Speed matching follow-ups (decoder read-back, loop 2 lap survey) | Future goal, not next. | Open work in [`home.md`](home.md); [`projects/speedmatching.md`](projects/speedmatching.md) | 2026-11-21 |
 
 ## Watch-only items
