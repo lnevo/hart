@@ -20,6 +20,7 @@ hartlib.root.use("jmri/layouts/hart/scripts")
 def load(name: str, folder: str):
     if name not in sys.modules:
         spec = importlib.util.spec_from_file_location(name, LAYOUT / folder / f"{name}.py")
+        assert spec is not None and spec.loader is not None, name
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
         spec.loader.exec_module(module)
