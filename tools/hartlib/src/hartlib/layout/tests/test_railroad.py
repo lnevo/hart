@@ -223,7 +223,7 @@ class Invariants(Copy):
 
     def test_device_map_nodes_dcc_and_names(self) -> None:
         """The DCC addresses, system names and LCC aliases of every level are check_device_master.py's
-        (factory/audit/tests/test_check_device_master.py)."""
+        (jmri/build/schematic/tests/test_check_device_master.py)."""
         change(self.src.devices, self.key("turnout", "Switch 101"), node="99")
         change(self.src.devices, self.key("head", "Head 108LA Top"), jmri_name="IH:HART:C3:108LX_Top")
         got = self.problems("device-map")
