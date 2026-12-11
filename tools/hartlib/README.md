@@ -8,8 +8,7 @@ only, Python 3.9 or newer.
 **Never import hartlib from a Jython script that runs inside JMRI** (JMRI runs Jython 2.7).
 That covers `jmri/scripts/signal_coordinator.py`, `jmri/layouts/hart/scripts/panel_status.py`
 and every other script that does `import jmri` or `import java` (about 20 of them sit among
-the CPython scripts in `jmri/layouts/hart/scripts/`). Leave `jmri/scripts/check_hart_phase02.py`
-alone too.
+the CPython scripts in `jmri/layouts/hart/scripts/`).
 
 ## How a script finds it
 
@@ -574,7 +573,7 @@ folder it runs in. `sibling_modules()` reads that tuple from the script's source
 and stops with `CoordinatorError` (a `ValueError`) when the tuple is missing, given twice, not literal, empty, holds a
 name that is not a module name or a module with no `.py` beside the script. `files()` is the script then each module,
 and `source()` their text joined in that order, for the checks that read the code as text
-(`check_mqtt_no_static_lists.py`, `le_names.lcos_rule`) and the test
+(`le_names.lcos_rule`) and the test
 that every deploy list ships each module (`tools/hosts/tests/test_coordinator_shipping.py`).
 `jmri/layouts/hart/scripts/panel_status.py` lists its parts the same way in `PARTS` (each imported as a module
 through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(PANEL_STATUS)`, or `panel_status_parts()`, reads that tuple, and

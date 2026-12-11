@@ -142,6 +142,13 @@ class ChangedPagesTest(unittest.TestCase):
         self.assertEqual(1, code, err)
         self.assertIn("FAIL wiki/projects/old.md:4: ", err)
 
+    def test_goal_line_warnings_print_and_never_fail(self):
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+            code = CHECK.main(self.root)
+        self.assertEqual(0, code)
+        self.assertIn("warning: new.md: no Goal line", out.getvalue())
+        self.assertIn("check_goal_lines: 1 warning(s); never fails", out.getvalue())
+
     def test_no_base_fails_closed(self):
         self.write("new.md", DONE)
         with mock.patch.dict(os.environ, {"CHECK_BASE": "no-such-ref"}):

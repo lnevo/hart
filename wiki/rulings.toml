@@ -296,6 +296,8 @@ text = "Web server logins, keys, hosts and paths and the LAN addresses stay out 
 scope = "all"
 enforcer = [
   "test:factory/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_lan_address_or_private_mdns_host_in_tracked_files",
+  "check:portal",
+  "check:wiring-json",
 ]
 motive = "owner"
 gap = "the test finds private IPv4 addresses and .local host names other than RPi-JMRI.local; web server logins, keys and paths stay judgment"
@@ -514,6 +516,8 @@ scope = ["tools/hosts/remote/**"]
 state = "dormant"
 enforcer = [
   "test:tools/hosts/tests/test_build_remote_profile.py::Built::test_lcc_simulator_is_m_and_mqtt_is_m2_on_the_pis_vpn_address",
+  "check:portal",
+  "check:wiring-json",
 ]
 motive = "owner"
 

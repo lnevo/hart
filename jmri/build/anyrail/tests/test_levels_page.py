@@ -125,6 +125,26 @@ class TheTablesComeFromTheData(unittest.TestCase):
             LP.main(["--check"])
         self.assertEqual(cm.exception.code, "levels_meta.json has no 'x'")
 
+    def test_check_fails_first_on_stale_drawings_from_levels_svg(self) -> None:
+        render = mock.Mock(side_effect=AssertionError("render ran after a failed drawing check"))
+        with (
+            mock.patch.object(LP.levels_svg, "main", return_value=1) as drawn,
+            mock.patch.object(LP, "render", render),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            LP.main(["--check"])
+        drawn.assert_called_once_with(["--check"])
+        self.assertEqual(cm.exception.code, 1)
+
+    def test_check_of_another_levels_folder_leaves_the_plan_alone(self) -> None:
+        with (
+            mock.patch.object(LP.levels_svg, "main") as drawn,
+            mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("stop")),
+            self.assertRaises(SystemExit),
+        ):
+            LP.main(["--check", "--levels", "/nowhere"])
+        drawn.assert_not_called()
+
     def test_a_panel_without_the_artifact_is_refused(self) -> None:
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
             LP.main(["--panel", "x.png"])

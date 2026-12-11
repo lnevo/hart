@@ -28,15 +28,6 @@ links = [
 ]
 
 [[node]]
-id = "external/lcos-bridge/serial_to_mqtt.py"
-label = "serial_to_mqtt.py"
-kind = "external"
-status = "live"
-path = "external/lcos-bridge/serial_to_mqtt.py"
-local = true
-desc = "The LCOS bridge's serial-to-MQTT program (submodule); check_mqtt_no_static_lists.py checks it holds no static head list."
-
-[[node]]
 id = "tools/hartlib/src/hartlib/control/hosts.py"
 label = "hartlib.control.hosts"
 kind = "generator"

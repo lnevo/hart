@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """The device master is reached through hartlib.layout.devices only, so a change to its files changes one module.
 
-    python3 factory/audit/check_devices_one_path.py      # factory/check.sh runs it (job devices-one-path)
+    python3 factory/audit/check_devices_one_path.py      # check_data_readers.py runs it (job data-readers)
 
 No tracked .py outside tools/hartlib names either file (devices_generated.csv, devices_field.csv; the one-file
 devices.csv before the split): no string constant (a name, a path, a glob, one part of an f-string) holds "devices"

@@ -118,6 +118,7 @@ path = ""
 desc = "Owner's private binary AnyRail plan in ~/Documents/Layout, never committed; the source of track geometry for every level."
 links = [
   { to = "jmri/build/anyrail/levels_svg.py", label = "reads" },
+  { to = "jmri/build/anyrail/levels_page.py", label = "--check reads it through levels_svg.py" },
   { to = "jmri/build/schematic/plan_lengths.py", label = "reads lengths" },
   { to = "external/model-railroad-skills/plugins/schematic-maps", label = "reads" },
   { to = "jmri/layouts/hart/anyrail/hart.xml", label = "JMRI export (snapshot)" },
@@ -831,6 +832,27 @@ kind = "output"
 status = "live"
 path = "jmri/build/anyrail/levels"
 desc = "staging.svg, main.svg, upper.svg and levels_meta.json (plan, levels, helix, ramps, grade) committed in the repo."
+
+[[node]]
+id = "jmri/build/anyrail/levels_svg.py"
+label = "levels_svg.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/anyrail/levels_svg.py"
+desc = "Reads the .any plan and writes per-level SVGs and levels_meta.json; its --check runs inside the levels-page check (levels_page.py --check); skipped where the plan is absent."
+links = [
+  { to = "jmri/build/anyrail/levels", label = "writes" },
+  { to = "jmri/build/anyrail/levels_page.py", label = "imports, --check" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py"
+label = "disable_digicon_sml_in_tables.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py"
+desc = "Deploy gate G5 (tools/hosts/deploy/gate.sh): --check that Digicon masts' logic is stored disabled in tables.xml."
+links = []
 
 [[node]]
 id = "tools/hartlib/src/hartlib/layout/store_split.py"
@@ -2609,7 +2631,8 @@ status = "live"
 path = "tools/hartlib/src/hartlib/layout/coordinator.py"
 desc = "Reads signal_coordinator.py's SIBLING_MODULES: the script's files for the checks that read its source and ship it."
 links = [
-  { to = "factory/audit/check_mqtt_no_static_lists.py", label = "imports" },
+  { to = "jmri/build/schematic/le_names.py", label = "imports" },
+  { to = "www/scripts/jmri_additions_page.py", label = "imports" },
 ]
 
 [[node]]

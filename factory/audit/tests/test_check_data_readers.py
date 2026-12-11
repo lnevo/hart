@@ -4,7 +4,9 @@ step 6)."""
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -185,7 +187,6 @@ class Problems(unittest.TestCase):
         for path in (
             "jmri/layouts/hart/scripts/layout_facts.py",
             "docs/wiring/scripts/write_inventory.py",
-            "jmri/scripts/check_hart_phase02.py",
             "jmri/build/schematic/mast_rule.py",
             # data review R7b moved these onto hartlib.ops.operations' readers and paths
             "factory/audit/check_train_symbols.py",
@@ -203,6 +204,41 @@ class Problems(unittest.TestCase):
 class Repo(unittest.TestCase):
     def test_the_repo_passes(self):
         self.assertEqual(CDR.problems(), [])
+
+
+class TheJobAlsoRunsDevicesOnePathOnTests(unittest.TestCase):
+    def run_main(self, one_path: list[str]) -> tuple[int, str]:
+        out = io.StringIO()
+        with (
+            mock.patch.object(CDR, "problems", return_value=[]),
+            mock.patch.object(CDR.check_devices_one_path, "problems", return_value=one_path),
+            contextlib.redirect_stdout(out),
+        ):
+            code = CDR.main([])
+        return code, out.getvalue()
+
+    def test_a_test_that_names_the_master_fails_the_job(self):
+        src = 'GEN = ROOT / "jmri/layouts/hart/data/devices_generated.csv"\nrows = open(devices.MASTER).read()\n'
+        rel = "jmri/build/schematic/tests/test_x.py"
+        self.assertTrue(CDR.is_test(rel))
+        found = CDR.check_devices_one_path.offences(rel, src)
+        self.assertEqual([f.split(":")[1] for f in found], ["1", "2"])
+        code, out = self.run_main(found)
+        self.assertEqual(code, 1)
+        self.assertIn(f"FAIL {found[0]}", out)
+        self.assertIn(CDR.check_devices_one_path.HINT, out)
+
+    def test_a_git_error_fails_the_job(self):
+        with mock.patch.object(CDR.check_devices_one_path, "problems", side_effect=CDR.GitError("no git")):
+            out = io.StringIO()
+            with mock.patch.object(CDR, "problems", return_value=[]), contextlib.redirect_stdout(out):
+                self.assertEqual(CDR.main([]), 1)
+        self.assertIn("FAIL no git", out.getvalue())
+
+    def test_a_clean_scan_passes(self):
+        code, out = self.run_main([])
+        self.assertEqual(code, 0)
+        self.assertIn("none names a devices file", out)
 
 
 if __name__ == "__main__":
