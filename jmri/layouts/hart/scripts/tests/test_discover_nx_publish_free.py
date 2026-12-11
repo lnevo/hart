@@ -23,7 +23,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/discover_nx.py"
+SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/parked/discover_nx.py"
 UNKNOWN, ACTIVE, INACTIVE = 1, 2, 4
 
 

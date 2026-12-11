@@ -13,7 +13,7 @@ source "$ROOT/tools/hosts/profile_tables_guard.sh"
 source "$ROOT/tools/hosts/panelpro_session.sh"
 refuse_hart_tables "run PanelPro on tables.xml"
 pp_profile
-SCRIPT="$ROOT/jmri/layouts/hart/scripts/run_dispatcher_stage1.py"
+SCRIPT="$ROOT/jmri/layouts/hart/parked/run_dispatcher_stage1.py"
 MARKER="${HART_STAGE1_MARKER:-/tmp/hart_stage1.done}"
 LOG="${HART_STAGE1_LOG:-/tmp/hart_stage1.log}"
 REPO_TABLES="$ROOT/jmri/layouts/hart/output/tables.xml"
@@ -74,7 +74,7 @@ repair() {
 # Safety first: Digicon SML stays stored disabled until the coordinator enables it.
 repair python3 "$SCRIPTS/disable_digicon_sml_in_tables.py" --panel "$REPO_OUTPUT"
 # Stage 1 writes Entire Train detection; HART cars detect head and tail only.
-repair python3 "$SCRIPTS/fix_traininfo_detection.py" "$REPO_TRAININFO"
+repair python3 "$ROOT/jmri/layouts/hart/parked/fix_traininfo_detection.py" "$REPO_TRAININFO"
 # --reference: Stage 1's deleted and re-added cluster icons, lamps and train-name labels go back
 # where they stood on the generated panel before it.
 repair python3 "$SCRIPTS/reconcile_dispatcher_stations.py" --panel "$REPO_OUTPUT" --no-sync \

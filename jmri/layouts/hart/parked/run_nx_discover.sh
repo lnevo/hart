@@ -17,7 +17,7 @@ source "$ROOT/tools/hosts/panelpro_session.sh"
 refuse_hart_tables "run PanelPro on tables.xml"
 pp_profile
 TABLES="$ROOT/jmri/layouts/hart/output/tables.xml"
-SCRIPT="$ROOT/jmri/layouts/hart/scripts/discover_nx.py"
+SCRIPT="$ROOT/jmri/layouts/hart/parked/discover_nx.py"
 MARKER="${HART_NX_DISCOVER_MARKER:-/tmp/hart_nx_discover.done}"
 LOG="${HART_NX_DISCOVER_LOG:-/tmp/hart_nx_discover_panelpro.log}"
 
