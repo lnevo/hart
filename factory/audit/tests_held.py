@@ -16,6 +16,7 @@ from hartlib.core.files import GitError, tracked_files
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test_", re.M)
 # why: only a whole quoted repo path or folder (ROOT / "www/device-login") names a file; pieces and f-strings do not
 PATH_LITERAL = re.compile(r"""(["'])([^"'\s{}\\]+)\1""")
+PATH_TOKEN = re.compile(r"[\w.-]+(?:/[\w.-]+)+")
 SHARED = "tools/hartlib/"
 Files = tuple[Set[str], Set[str]]
 
@@ -65,23 +66,39 @@ def named_files(root: Path, base: str) -> Files:
     return gone, present
 
 
+def literals(text: str) -> set[str]:
+    return {m.group(2).removeprefix("./").rstrip("/") for m in PATH_LITERAL.finditer(text)} - {"", "."}
+
+
 def named_paths(text: str, paths: Iterable[str]) -> set[str]:
-    lits = {m.group(2).removeprefix("./").rstrip("/") for m in PATH_LITERAL.finditer(text)} - {"", "."}
+    # why: a deleted subject counts only by a quoted path with a folder in it, so a bare word ("login") names nothing
+    lits = {lit for lit in literals(text) if "/" in lit}
     out = set()
     for p in paths:
         parts = p.split("/")
-        if any("/".join(parts[:n]) in lits for n in range(1, len(parts) + 1)):
+        if any("/".join(parts[:n]) in lits for n in range(2, len(parts) + 1)):
             out.add(p)
     return out
+
+
+def names_kept(text: str, present: Iterable[str]) -> bool:
+    # why: a kept file is matched loosely (a quoted folder or file name, or its path anywhere) so a doubt keeps the count
+    lits = literals(text)
+    tokens = set(PATH_TOKEN.findall(text))
+    for p in present:
+        parts = p.split("/")
+        if p in tokens or parts[-1] in lits or any("/".join(parts[:n]) in lits for n in range(1, len(parts) + 1)):
+            return True
+    return False
 
 
 def names_only_deleted(text: str, files: Files) -> bool:
     gone, present = files
     # why: every test's bootstrap names tools/hartlib/src to find the repo, which says nothing of its subject
-    named = {p for p in named_paths(text, set(gone) | set(present)) if not p.startswith(SHARED)}
+    kept = [p for p in present if not p.startswith(SHARED)]
     # why: a .py subject is held by the import rule, and a deleted fixture under tests/ is not the code under test
-    subject = {p for p in named - set(present) if not p.endswith(".py") and not check_habits.is_test(p)}
-    return bool(subject) and not named & set(present)
+    subject = {p for p in named_paths(text, gone) if not p.endswith(".py") and not check_habits.is_test(p)}
+    return bool(subject) and not names_kept(text, kept)
 
 
 def deleted_with_code(
@@ -95,6 +112,7 @@ def deleted_with_code(
     kept = {module_stem(p) for p in now if not check_habits.is_test(p)} | {module_stem(p) for p in moved}
     # why: every test imports hartlib to find the repo, so a kept hartlib module is not a kept subject
     shared = {module_stem(p) for p in was if p.startswith(SHARED)}
+    shared -= {module_stem(p) for p in now if not p.startswith(SHARED) and not check_habits.is_test(p)}
     known: list[Files] = []
     out = []
     for p in sorted(was):

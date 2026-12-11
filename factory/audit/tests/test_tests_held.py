@@ -177,6 +177,28 @@ class DeletedWithTheFileItNames(unittest.TestCase):
             len(self.held(self.BOOT.format(lit='f"{ROOT}/www/login/device.php"'), {"www/login/device.php"})), 1
         )
 
+    def test_a_kept_file_reached_by_pieces_or_an_f_string_still_blocks(self) -> None:
+        gone, present = {"www/login/device.php"}, self.PRESENT | {"tools/run.sh"}
+        deleted = self.BOOT.format(lit='"www/login/device.php"')
+        for kept in (
+            'RUN = ROOT / "tools" / "run.sh"\n',
+            'RUN = f"{ROOT}/tools/run.sh"\n',
+            "# runs run.sh\nX = 'run.sh'\n",
+        ):
+            with self.subTest(kept=kept):
+                self.assertEqual(len(self.held(deleted + kept, gone, present)), 1)
+
+    def test_a_bare_word_does_not_name_a_deleted_top_folder(self) -> None:
+        self.assertEqual(len(self.held(self.BOOT.format(lit='"login"'), {"login/x.html"})), 1)
+
+    def test_a_kept_module_sharing_a_hartlib_stem_is_still_the_subject(self) -> None:
+        text = "import files\n" + self.BOOT.format(lit='"a/p.php"') + TEST_A
+        was = {**self.WAS, "tools/hartlib/src/hartlib/core/files.py": "", "tools/other/files.py": "", self.TEST: text}
+        now = {k: v for k, v in was.items() if k != self.TEST}
+        self.assertEqual(len(th.fewer_tests(now, was, files=lambda: ({"a/p.php", self.TEST}, self.PRESENT))), 1)
+        del now["tools/other/files.py"], was["tools/other/files.py"]
+        self.assertEqual(th.fewer_tests(now, was, files=lambda: ({"a/p.php", self.TEST}, self.PRESENT)), [])
+
     def test_without_the_file_lists_the_count_rule_holds(self) -> None:
         was = {**self.WAS, self.TEST: self.BOOT.format(lit='"www/login/device.php"') + TEST_A}
         self.assertEqual(len(th.fewer_tests(dict(self.WAS), was)), 1)
