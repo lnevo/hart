@@ -19,7 +19,10 @@ SPEC = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "fact
 assert SPEC is not None and SPEC.loader is not None
 MAP = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MAP)
-PRESETS = MAP.PRESETS
+PSPEC = importlib.util.spec_from_file_location("pipeline_map_presets", ROOT / "factory/repo/pipeline_map_presets.py")
+assert PSPEC is not None and PSPEC.loader is not None
+PRESETS = importlib.util.module_from_spec(PSPEC)
+PSPEC.loader.exec_module(PRESETS)
 OPEN = PRESETS.PAGES_NOT_YET_WRITTEN
 BARE = PRESETS.PAGES_WITHOUT_PRESET
 
