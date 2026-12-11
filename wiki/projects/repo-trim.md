@@ -275,5 +275,5 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 - R0: PR #2174, landing. Its follow-ups (R27 and R60 scopes, `carried_by` ids, the `agents_md_words` measure per chain) go to R1.
 - T0b: waits on Dispatch's go (edit queue). Builds `make trim-score` and the mutant sample, and gets the Ops suite measured.
 - R2: pipeline-clarity's P-2 sets each check step's domain, so R2 keeps only the id and map-file renames, after P-2, P-3, P-6 and P-8.
-- Open, for the owner (on Dispatch's morning list): D10 says "Wiring and benchwork", but pipeline-clarity's P-1 (#2171, owner's choice) already labelled the domain "Documents". Only one stands; W1 waits for it.
+- Open, for the owner (on Dispatch's morning list): D10 says "Wiring and benchwork", but pipeline-clarity's P-1 (#2171) already labelled the domain "Documents". Only one stands; W1 waits for it.
 - R1 waits on PMR-L2. F0 follows T0b. The other lanes follow the Starts-after column.
