@@ -249,6 +249,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/repo/pipeline_map_folds.csv"
+label = "pipeline_map_folds.csv"
+kind = "structured"
+status = "live"
+path = "factory/repo/pipeline_map_folds.csv"
+desc = "The path prefixes of the Factory folds on the map page: checks, agents and skills, CI, status and reports, repo and pipeline tools, wiki and docs."
+links = [
+  { to = "factory/repo/pipeline_map_fold.py", label = "Factory folds" },
+]
+
+[[node]]
 id = "factory/repo/pipeline_map_site.py"
 label = "pipeline_map_site.py"
 kind = "generator"

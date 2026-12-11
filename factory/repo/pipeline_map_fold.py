@@ -6,34 +6,25 @@
 
 from __future__ import annotations
 
+import csv
 import posixpath
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
-# why: name, label and path prefixes of a Factory fold: a file by its whole path, a folder with a trailing "/"; a box with no path is matched by its id
-FACTORY: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("checks", "Checks", ("factory/audit/", "factory/check.sh")),
-    (
-        "agents",
-        "Agents and skills",
-        (
-            "factory/agent/",
-            ".claude/",
-            ".cursor",
-            "AGENTS.md",
-            "factory/AGENTS.md",
-            "tools/AGENTS.md",
-            "wiki/AGENTS_GIT.md",
-        ),
-    ),
-    ("ci", "CI", ("factory/ci/", "ext:github-ci")),
-    ("status", "Status and reports", ("factory/status/", "ext:step-timings", "docs/report-cards", "docs/pipeline-map")),
-    ("tools", "Repo and pipeline tools", ("factory/repo/", "factory/pipeline/", "factory/bin")),
-    ("docs", "Wiki and docs", ("wiki/", "docs/INDEX.md")),
-)
 IMPORTS = "imports"
 PREFIX = "folder:fold/"
+# why: pipeline_map_folds.csv rows are name,label,prefix: a file by its whole path, a folder with a trailing "/"; a box with no path is matched by its id
+FOLDS_CSV = Path(__file__).resolve().with_name("pipeline_map_folds.csv")
+
+
+def _factory() -> list[tuple[str, str, list[str]]]:
+    rows: dict[str, tuple[str, list[str]]] = {}
+    with FOLDS_CSV.open(encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            rows.setdefault(r["name"], (r["label"], []))[1].append(r["prefix"])
+    return [(name, label, prefixes) for name, (label, prefixes) in rows.items()]
 
 
 def _matches(key: str, prefix: str) -> bool:
@@ -43,7 +34,7 @@ def _matches(key: str, prefix: str) -> bool:
 def factory_folds(nodes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     out = []
     taken: set[str] = set()  # why: a box goes into the first fold that matches it
-    for name, label, prefixes in FACTORY:
+    for name, label, prefixes in _factory():
         ids = [
             n["id"]
             for n in nodes
