@@ -64,6 +64,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:.86rem}
 .card .spark{fill:none;stroke:var(--blue);stroke-width:2}
 .card .dot{fill:var(--blue);stroke:var(--panel2);stroke-width:2}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.charts .feed.upd{max-height:260px} .charts .feed.upd li{grid-template-columns:3.4rem 4.6rem 1fr}
 
 /* runs timeline, run cards, milestones */
 .tl .runbar{fill:var(--blue);stroke:var(--panel);stroke-width:2} .tl .runbar.live{fill:var(--accent)}
@@ -125,14 +126,17 @@ button.more{margin-top:8px;font:inherit;font-size:.85rem;background:var(--panel2
 /* Lane Gantt (lane F19a): rows of 14 px, one per lane, grouped by project */
 .tl .lbl.proj{font-family:var(--f-head);font-weight:700;font-size:12.5px}
 .tl .lbl.dim{fill:var(--mute)}
-.tl .gbar.merged{fill:var(--good)} .tl .gbar.running{fill:var(--blue)} .tl .gbar.landing{fill:var(--accent)}
+.tl .gbar.merged{fill:var(--good)} .tl .gbar.running{fill:var(--accent)} .tl .gbar.landing{fill:var(--blue)}
 .tl .gbar.waiting{fill:var(--mute)} .tl .gbar.planned{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:3 2}
 .tl .gbar.late{fill:url(#gh);stroke:var(--bad);stroke-width:1}
+.tl .ax.colh{font-weight:700;fill:var(--mute)}
+.tl g.hit.link{cursor:pointer} .tl g.hit.link:hover .lbl{fill:var(--accent);text-decoration:underline}
+.tl .lbl.st.running{fill:var(--accent)} .tl .lbl.st.landing{fill:var(--blue)} .tl .lbl.st.waiting,.tl .lbl.st.planned{fill:var(--mute)}
 .tl g.sum{cursor:pointer} .tl g.sum:hover .lbl{fill:var(--fg)} .tl g.sum:focus-visible{outline:2px solid var(--accent)}
 .tl g.hit:hover .gbar{stroke:var(--fg);stroke-width:1}
 .tl .now{stroke:var(--bad);stroke-width:1.5} .tl .nowt{fill:var(--bad);font-family:var(--f-mono);font-size:10px}
 .key i.gbar{width:14px;height:8px;border-radius:2px}
-.key i.gbar.merged{background:var(--good)} .key i.gbar.running{background:var(--blue)} .key i.gbar.landing{background:var(--accent)}
+.key i.gbar.merged{background:var(--good)} .key i.gbar.running{background:var(--accent)} .key i.gbar.landing{background:var(--blue)}
 .key i.gbar.waiting{background:var(--mute)} .key i.gbar.planned{border:1.5px dashed var(--mute);width:11px;height:6px}
 .key i.gbar.late{background:repeating-linear-gradient(45deg,var(--mute) 0 2px,transparent 2px 4px);border:1px solid var(--bad);width:12px;height:6px}
 .key .nowkey{color:var(--bad)}

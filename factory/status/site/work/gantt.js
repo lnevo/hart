@@ -7,9 +7,21 @@
 'use strict';
 const {esc,ms}=Portal;
 const at=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-const ROW=14, HEAD=16, PAD={l:190,r:16,t:22,b:8}, W=1100, MIN_W=4, HATCH=14;
+const ROW=14, HEAD=16, PAD={l:300,r:16,t:22,b:8}, COL={lane:8,state:112,eta:196}, W=1100, MIN_W=4, HATCH=14;
 const MERGED=['merged','done'], OPEN=['queued','running','remote','review','ci','blocked'];
 const expanded=new Set();
+/** The status column's words for a bar class (owner, F19a preview: statuses in their own column). */
+const STATE={merged:'merged',running:'running',landing:'in review',waiting:'waiting',planned:'planned'};
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+/** The ETA column: the merge time, the ETA, 'passed' or a dash. */
+/** Where a lane row goes on click (owner, 2026-12-11): its newest PR, else its section of the project's wiki page
+    (a lane's detail heading, e.g. '### F16', has the anchor #f16 on GitHub; a lane with none opens the page). */
+function laneHref(p,l){
+  const prs=(l.prs||[]).filter(Number.isFinite);
+  if(prs.length) return `${Portal.REPO}/pull/${Math.max(...prs)}`;
+  return p.page?`${Portal.REPO}/blob/main/${p.page}#${String(l.id).toLowerCase().replace(/[^a-z0-9-]/g,'')}`:'';
+}
+const etaCell=(k,s)=>k==='merged'?hm(s.b):s.late?(s.eta?'passed':'—'):s.noEta?'—':hm(s.b);
 
 /** The bar class of a lane: merged, running, landing (a PR in review or the merge queue), waiting or planned. */
 function kind(l){
@@ -64,6 +76,7 @@ function draw(el,keyEl,D){
   let g=`<defs><pattern id="gh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--panel)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--mute)" stroke-width="2"/></pattern></defs>`;
   for(let t=Math.ceil(x0/3600e3)*3600e3;t<=x1;t+=3600e3){const d=new Date(t);if(d.getHours()%step)continue;const mid=d.getHours()===0;
     g+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${PAD.t-6}" y2="${H-PAD.b}" ${mid?'':'stroke-dasharray="2 4"'}/><text class="ax" x="${X(t)}" y="12" text-anchor="middle">${mid?`${d.getDate()} ${d.toLocaleString('en-US',{month:'short'})}`:String(d.getHours()).padStart(2,'0')+':00'}</text>`}
+  g+=`<text class="ax colh" x="${COL.lane}" y="12">Lane</text><text class="ax colh" x="${COL.state}" y="12">Status</text><text class="ax colh" x="${COL.eta}" y="12">ETA</text>`;
   let y=PAD.t;
   for(const r of R){
     if(r.t==='head'){g+=`<text class="lbl proj" x="4" y="${y+HEAD-4}">${esc(r.p.title.length>30?r.p.title.slice(0,29)+'…':r.p.title)}</text>`;y+=HEAD;continue}
@@ -71,14 +84,18 @@ function draw(el,keyEl,D){
     if(r.t==='sum'){
       const a=X(ms(r.m.start||D.built)), b=Math.max(X(ms(r.m.end||r.m.start||D.built)),a+MIN_W);
       g+=`<g class="hit sum" data-p="${esc(r.p.id)}" role="button" tabindex="0" aria-expanded="${r.open}"><title>${r.m.n} merged lanes; click to ${r.open?'collapse':'show'} them</title>
-        <text class="lbl dim" x="${PAD.l-8}" y="${cy+3.5}" text-anchor="end">${r.open?'▾':'▸'} ${r.m.n} merged</text>
+        <text class="lbl dim" x="${COL.lane}" y="${cy+3.5}">${r.open?'▾':'▸'} ${r.m.n} merged</text>
+        <text class="lbl dim" x="${COL.state}" y="${cy+3.5}">merged</text>
         <rect class="gbar merged thin" x="${a}" y="${cy-1.5}" width="${b-a}" height="3" rx="1.5"/><rect x="0" y="${y}" width="${W}" height="${ROW}" fill="transparent"/></g>`;
     }else{
       const k=kind(r.l), s=r.s, a=X(s.a), b=Math.max(X(s.b),a+MIN_W), hx=s.late?Math.max(a,Math.min(isNaN(s.eta)?b-HATCH:X(s.eta),b-MIN_W)):b;
-      g+=`<g class="hit"><title>${esc(tip(r.l,k,s,now))}</title>
-        <text class="lbl${k==='merged'?' dim':''}" x="${PAD.l-8}" y="${cy+3.5}" text-anchor="end">${esc(r.l.id.length>26?r.l.id.slice(0,25)+'…':r.l.id)}</text>
+      const href=laneHref(r.p,r.l);
+      g+=`${href?`<a href="${esc(href)}" target="_blank" rel="noopener">`:''}<g class="hit${href?' link':''}"><title>${esc(tip(r.l,k,s,now))}${href?'\nClick: '+((r.l.prs||[]).length?'open the PR':'open its section of the project page'):''}</title>
+        <text class="lbl${k==='merged'?' dim':''}" x="${COL.lane}" y="${cy+3.5}">${esc(r.l.id.length>14?r.l.id.slice(0,13)+'…':r.l.id)}</text>
+        <text class="lbl st ${k}${k==='merged'?' dim':''}" x="${COL.state}" y="${cy+3.5}">${STATE[k]}</text>
+        <text class="lbl${k==='merged'?' dim':''}" x="${COL.eta}" y="${cy+3.5}">${etaCell(k,s)}</text>
         <rect class="gbar ${k}" x="${a}" y="${y+2}" width="${b-a}" height="${ROW-4}" rx="2"/>${s.late&&b>hx?`<rect class="gbar late" x="${hx}" y="${y+2}" width="${b-hx}" height="${ROW-4}" rx="2"/>`:''}
-        <rect x="0" y="${y}" width="${W}" height="${ROW}" fill="transparent"/></g>`;
+        <rect x="0" y="${y}" width="${W}" height="${ROW}" fill="transparent"/></g>${href?'</a>':''}`;
     }
     y+=ROW;
   }
@@ -92,5 +109,5 @@ function bind(el,redraw){
     e.preventDefault(); const id=g.dataset.p; expanded.has(id)?expanded.delete(id):expanded.add(id); redraw()};
   el.addEventListener('click',toggle); el.addEventListener('keydown',toggle);
 }
-window.Gantt={draw,bind,kind,span,rows};
+window.Gantt={draw,bind,kind,span,rows,etaCell,laneHref};
 })();

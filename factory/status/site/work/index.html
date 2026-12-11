@@ -15,18 +15,33 @@
 nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
 nav.tabs a{font-family:var(--f-head);font-weight:600;font-size:1rem;text-decoration:none;color:var(--mute);padding:6px 14px;border:1px solid var(--line);border-radius:4px}
 nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
-.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:4px 16px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
-.prow:first-child{border-top:0}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 6.2rem 5.6rem 7.6rem 6.4rem;gap:4px 16px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.prow.ph{padding:0 0 4px;border-top:0} .prow.ph span{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.prow>.pill{justify-self:start}
+.prow:first-child,.prow.ph+.prow{border-top:0}
 .prow a.t{font-weight:600;color:var(--fg);text-decoration:none} .prow a.t:hover{text-decoration:underline}
 .prow .m{font-family:var(--f-mono);font-size:.82rem;color:var(--mute);white-space:nowrap}
 .prow .m.warn-t{color:var(--warn)}
-@media (max-width:620px){.prow{grid-template-columns:1fr auto}.prow .m.x{display:none}}
+@media (max-width:620px){.prow{grid-template-columns:1fr 6.2rem 5.6rem}.prow .m.x,.prow.ph .x{display:none}}
 dl.exec{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:0;margin:0}
 dl.exec dt,dl.exec dd{padding:7px 0;border-top:1px solid var(--line);margin:0;min-width:0}
 dl.exec dt:first-of-type,dl.exec dt:first-of-type+dd{border-top:0}
 dl.exec dt{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding-top:9px}
 dl.exec dd{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
 dl.exec ul{list-style:none;margin:0;padding:0;display:grid;gap:3px;width:100%}
+/* owner, 2026-12-11: In progress, Report cards and Active projects use the whole row, in aligned columns */
+dl.exec .spread{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:4px 14px;width:100%}
+dl.exec .spread.cards{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:4px 0}
+/* owner, 2026-12-11: room between a card's title and its grade, and a separator between cards */
+dl.exec .spread.cards .grade{display:flex;align-items:baseline;gap:8px;padding:0 12px;border-left:1px solid var(--line)}
+dl.exec .spread.cards .grade:first-child{padding-left:0;border-left:0}
+dl.exec .spread.cards .grade b{margin-left:auto}
+dl.exec ul.cols li{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,4.4rem);gap:4px 6px;align-items:baseline}
+dl.exec ul.cols li .n{text-align:right} dl.exec ul.cols li.h span:not(:first-child){text-align:right}
+dl.exec ul.cols .n.run{color:var(--warn)} dl.exec ul.cols .n.rev{color:var(--blue)} dl.exec ul.cols .n.blk{color:var(--bad)} dl.exec ul.cols .n.mrg{color:var(--good)} dl.exec ul.cols .n.zero{color:var(--mute);opacity:.45}
+dl.exec ul.cols li.h span{font-family:var(--f-mono);font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+dl.exec ul.cols li .n{font-family:var(--f-mono);font-size:.86rem}
+@media (max-width:620px){dl.exec ul.cols li{grid-template-columns:minmax(0,1fr) repeat(2,4.4rem)} dl.exec ul.cols li .x{display:none}}
 .grade{font-family:var(--f-mono);font-size:.86rem;white-space:nowrap;color:var(--fg);text-decoration:none}
 .grade b{font-family:var(--f-head);font-size:1.05rem;margin-left:4px}
 .trend{margin-left:3px} .trend.up{color:var(--good)} .trend.down{color:var(--bad)} .trend.flat,.trend.first{color:var(--mute)}
@@ -55,18 +70,18 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
 
   <main>
     <div class="view" id="v-runs">
+      <section aria-label="Now"><div class="tiles" id="tiles"></div></section>
       <section class="panel" id="exec" aria-labelledby="exec-h">
         <div class="head"><h2 id="exec-h">Executive summary</h2><span class="note" id="exec-note"></span></div>
         <dl class="exec" id="execrows"><dd class="note">Loading…</dd></dl>
       </section>
-      <section aria-label="Now"><div class="tiles" id="tiles"></div></section>
-      <section class="panel">
+      <section class="panel" id="lanes">
         <div class="head"><h2>Lanes by project</h2><span class="note">Bar: start to ETA, or to the merge. Hover a lane for its job, PRs and what it waits on.</span></div>
         <div class="key" id="runkey"></div>
         <div class="tl" id="gantt"></div>
       </section>
-      <section class="panel">
-        <div class="head"><h2>Host load</h2><span class="note">Last 24 hours; load is % of cores.</span></div>
+      <section class="panel" id="hostload">
+        <div class="head"><h2>Host load and updates</h2><span class="note">Last 24 hours; load is % of cores. Updates: every project, newest first.</span></div>
         <div class="charts" id="loadcharts"></div>
       </section>
       <section class="panel">
@@ -94,11 +109,11 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
         <p class="note" id="stucknote" hidden></p>
       </section>
       <div class="grid2">
-        <section class="panel">
+        <section class="panel" id="prs">
           <div class="head"><h2>Pull requests</h2><span class="note" id="prnote"></span></div>
           <div class="tablewrap"><table id="prtable"></table></div>
         </section>
-        <section class="panel">
+        <section class="panel" id="deploys">
           <div class="head"><h2>Deploys</h2><span class="note">Newest first.</span></div>
           <div class="tablewrap"><table id="deptable"></table></div>
           <div id="blockwrap" hidden><h3 style="margin-top:14px">Hook blocks, last 24 hours</h3><ul class="feed" id="blocklist"></ul></div>
@@ -132,7 +147,7 @@ const {$,esc,short,hm,ms,when,dayLabel}=Portal;
 const {prLink,pill,dur,exitCls,runSummary,projectLink}=Work;
 const SCHEMA=1;  // the work.json schema this page reads (factory/status/work.py)
 const REPO=Portal.REPO;
-const PROJECTS_SHOWN=5, RECENT_DAYS=3, FEED_SHOWN=10, MERGED_SHOWN=5;  // owner and site-reviewer, 2026-11-30
+const PROJECTS_SHOWN=5, RECENT_DAYS=3, FEED_SHOWN=10, MERGED_SHOWN=5, UPDATES_SHOWN=40;  // owner and site-reviewer, 2026-11-30
 const S={work:null,hist:null,cards:null,summary:null};
 const ago=m=>m<60?`${Math.round(m)} min`:m<48*60?`${Math.round(m/60)} h`:`${Math.round(m/1440)} d`;
 
@@ -142,23 +157,27 @@ function route(){
   document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!=='v-'+view);
   document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.view===view?'page':'false'));
   if(location.hash.startsWith('#card-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  // why: a tile links to a panel as #<view>-<panel id> (owner, 2026-12-11), e.g. #runs-lanes, #activity-prs
+  else if(/^#(runs|activity)-/.test(location.hash)) document.getElementById(location.hash.split('-').slice(1).join('-'))?.scrollIntoView({block:'start'});
 }
 window.addEventListener('hashchange',route);
 
 // ---- Executive summary (factory/status/summary.py writes data/summary.json) ----
 const SUMMARY_SCHEMA=1, ARROW={up:'↑',down:'↓',flat:'→',first:'new'};
+/** A count in the Active projects table: coloured by kind, a dim dash for none (owner, 2026-12-11). */
+const num=(n,cls)=>`<span class="n ${n?cls:cls.replace(/^\S+/,'zero')}">${n||'–'}</span>`;
 function execSummary(X){
   const m=X.main, rows=[];
   const mainTxt=m.state==='unknown'?'<span class="pill">unknown</span> <span class="note">GitHub was not read</span>'
     :`<span class="pill ${m.state==='green'?'good':'bad'}">${esc(m.state)}</span><span class="mono">last check run ${m.url?`<a href="${esc(m.url)}"${Portal.out(m.url)}>${esc(when(m.at.slice(0,16)))}</a>`:esc(when(m.at.slice(0,16)))}</span>${m.running?'<span class="note">a newer run is going</span>':''}`;
   rows.push(['Main',mainTxt]);
-  rows.push(['Report cards',X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}">${esc(c.title)}<b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></a>`).join('')||'<span class="note">No scores.</span>']);
+  rows.push(['Report cards','<div class="spread cards">'+X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}">${esc(c.title)}<b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></a>`).join('')+'</div>'||'<span class="note">No scores.</span>']);
   const T=X.totals, parts=[`${X.projects.length} project${X.projects.length===1?'':'s'}`,`${T.running} lane${T.running===1?'':'s'} running`];
   if(T.review) parts.push(`${T.review} in review`);
   if(T.blocked) parts.push(`<span class="bad">${T.blocked} blocked</span>`);
   if(X.next_eta) parts.push(`next ETA ${esc(when(X.next_eta.slice(0,16)))}`);
-  rows.push(['In progress',`<span class="mono">${parts.join(' · ')}</span>`]);
-  rows.push(['Active projects',X.projects.length?'<ul>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a><span class="mute">:</span>&nbsp; <span class="mono">${p.running} running · ${p.review} in review${p.blocked?` · <span class="bad">${p.blocked} blocked</span>`:''} · ${p.merged_today.length} merged today</span></li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
+  rows.push(['In progress',`<div class="spread mono">${parts.map(x=>`<span>${x}</span>`).join('')}</div>`]);
+  rows.push(['Active projects',X.projects.length?'<ul class="cols"><li class="h"><span>Project</span><span>Running</span><span>Review</span><span class="x">Blocked</span><span class="x" title="Merged today">Merged</span></li>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a>${num(p.running,'run')}${num(p.review,'rev')}${num(p.blocked,'blk x')}${num(p.merged_today.length,'mrg x')}</li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
   // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06; decision 4 of
   // housekeeping-rest); problems agents work on (red main, failed checks, stopped lands, GitHub not read) are the
   // muted "Agents are handling" row.
@@ -197,14 +216,14 @@ function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
   const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0], fl=Work.flow(D);
   const T=[
-    {k:'Running',v:run.length,u:'projects',sub:`${lanes.length} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':''},
-    {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:''},
-    fl?{k:'Clean merges',v:fl.rate??'—',u:'%',sub:`${esc(fl.sub)} · ${D.merged.length} merges in 14 days`,cls:fl.cls,href:'#activity'}
+    {k:'Running',v:run.length,u:'projects',sub:`${lanes.length} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':'',href:'#runs-lanes',to:'the lanes'},
+    {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:'',href:'#activity-prs',to:'the pull requests'},
+    fl?{k:'Clean merges',v:fl.rate??'—',u:'%',sub:`${esc(fl.sub)} · ${D.merged.length} merges in 14 days`,cls:fl.cls,href:'#activity',to:'the activity page'}
       :{k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
-    {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):''},
-    {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}`,cls:''},
+    {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):'',href:'#activity-deploys',to:'the deploys'},
+    {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}`,cls:'',href:'#runs-hostload',to:'the host load'},
   ];
-  $('#tiles').innerHTML=T.map(t=>`<${t.href?`a href="${t.href}" title="Open the activity page"`:'div'} class="tile ${t.cls}${t.href?' link':''}"><span class="eyebrow">${t.k}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></${t.href?'a':'div'}>`).join('');
+  $('#tiles').innerHTML=T.map(t=>`<${t.href?`a href="${t.href}" title="Open ${t.to}"`:'div'} class="tile ${t.cls}${t.href?' link':''}"><span class="eyebrow">${t.k}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></${t.href?'a':'div'}>`).join('');
 }
 function allRuns(){
   const built=S.work?.built||new Date().toISOString();
@@ -221,7 +240,7 @@ function projects(D){
   const P=D.projects.map(p=>({...p,...runSummary(p,D.built)}))
     .filter(p=>allProjects||p.status==='running'||(p.timeline.length&&ms(p.z)>=recent));
   const shown=allProjects?P:P.slice(0,PROJECTS_SHOWN);
-  $('#plist').innerHTML=shown.map(p=>`<div class="prow"><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${pill(p.status)}
+  $('#plist').innerHTML=(shown.length?'<div class="prow ph"><span>Project</span><span>Status</span><span>Running</span><span class="x">Lanes</span><span class="x">ETA</span></div>':'')+shown.map(p=>`<div class="prow"><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${pill(p.status)}
     <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span>${etaCell(p,D.built)}</div>`).join('')||'<p class="note">Nothing running.</p>';
   $('#pmore').hidden=allProjects||D.projects.length<=shown.length;
 }
@@ -282,11 +301,17 @@ $('#more').onclick=()=>{days+=5;milestones()};
 function load(D){
   const R=Work.loadRows(D.samples);
   const x1=ms(D.built), x0=x1-864e5;
-  $('#loadcharts').innerHTML='<div><h3>Host load</h3><div class="chart" id="c-load"></div></div><div><h3>Claude</h3><div class="chart" id="c-claude"></div></div>';
+  $('#loadcharts').innerHTML='<div><h3>Host load</h3><div class="chart" id="c-load"></div></div><div><h3>Claude</h3><div class="chart" id="c-claude"></div></div><div><h3>Updates</h3><ul class="feed upd" id="upd"></ul></div>';
+  updates(D,x0);
   Portal.chart($('#c-load'),{rows:R.filter(r=>r.mac!=null||r.win!=null),x0,x1,unit:'%',axis:'% of cores',top:Work.LOAD_TOP,mark:{at:100,label:'full'},kind:'line',gap:15*60e3,label:'Mac and Windows load, last 24 hours',
     empty:'No samples yet.',series:[{key:'mac',color:'var(--s1)',label:'Mac'},{key:'win',color:'var(--s2)',label:'Windows'}],tip:r=>Work.loadTip(R,r)});
   Portal.chart($('#c-claude'),{rows:R,x0,x1,unit:'count',kind:'line',label:'Claude, last 24 hours',empty:'No samples yet.',
     series:[{key:'claude',color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r.claude}</b>`});
+}
+/** The Updates column beside the load charts (owner, 2026-12-11: as on project.html), across projects, last 24 hours. */
+function updates(D,x0){
+  const E=D.events.filter(e=>ms(e.at)>=x0&&(e.kind!=='worktree'||e.text)).slice(0,UPDATES_SHOWN);
+  $('#upd').innerHTML=E.map(e=>`<li><span class="t">${esc(hm(e.at))}</span><span class="k">${esc(e.kind)}</span><span>${e.project?`<span class="mute">${esc(e.project)}${e.lane?' '+esc(e.lane):''}</span> `:''}${esc(e.text||'')}${e.pr&&e.kind!=='merge'?' '+prLink(e.pr):''}</span></li>`).join('')||'<li class="note">No updates in 24 hours.</li>';
 }
 function prs(D){
   // Open PRs no lane lists (work.json unowned, lane U-L13) are a group of their own, after the others.
