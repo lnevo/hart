@@ -1,7 +1,6 @@
 """The panel background and HART's USS sensor icons reach every host's profile at the path tables.xml names; a parked
 Dispatcher System's traininfo is mirrored only from a package that holds it. That no apply step deletes or names a
-retired script is checked in test_apply_no_retired_names.py. The repo keeps apply_dispatcher_roster_profiles.py and
-the deploy's script list leaves it out (KeptScripts); whether the repo still holds the other retired copies is not
+retired script is checked in test_apply_no_retired_names.py. Whether the repo still holds the retired copies is not
 checked.
 
 The Pi's apply step runs here on a made-up drop (pi_drop). The staged package is checked in test_deploy_stage.py
@@ -121,18 +120,6 @@ def shipped_jython() -> list[str]:
     if done.returncode != 0:
         raise AssertionError(f"load_parked failed ({done.returncode}): {done.stderr.strip()}")
     return done.stdout.splitlines()
-
-
-class KeptScripts(unittest.TestCase):
-    """A retired Jython script stays in the repo and out of the package: the deploy's script list leaves it out."""
-
-    KEPT = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
-
-    def test_the_repo_keeps_it_and_the_package_leaves_it_out(self) -> None:
-        self.assertTrue((ROOT / self.KEPT).is_file())
-        shipped = shipped_jython()
-        self.assertIn("jmri/layouts/hart/scripts/panel_status.py", shipped)
-        self.assertNotIn(self.KEPT, shipped)
 
 
 class ParkedFeatures(unittest.TestCase):

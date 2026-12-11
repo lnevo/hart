@@ -162,8 +162,6 @@ tools/hosts/tests/test_live_paths.py,factory/audit/traced_read.py,path
 tools/hosts/tests/test_operating.py,wiki/decisions/ADR-025-operating-flag.md,path
 tools/hosts/tests/test_package_contents.py,jmri/layouts/hart/ctc,path
 tools/hosts/tests/test_package_contents.py,jmri/layouts/hart/dispatcher,path
-tools/hosts/tests/test_package_contents.py,jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py,path
-tools/hosts/tests/test_package_contents.py,jmri/layouts/hart/scripts/panel_status.py,path
 tools/hosts/tests/test_panelpro_roundtrip.py,jmri/layouts/hart/scripts/panelpro_roundtrip.py,path
 tools/hosts/tests/test_panelpro_wrappers.py,cats/scripts/launch_cats.sh,path
 tools/hosts/tests/test_panelpro_wrappers.py,cats/scripts/patch_jmri_startup.py,path
