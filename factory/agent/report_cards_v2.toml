@@ -101,7 +101,8 @@ memory_dead_refs = [[0, 10], [2, 9], [5, 8], [10, 6]]
 memory_words = [[3000, 10], [5000, 9], [8000, 8]]
 
 [ax."Session start"]
-orient_seconds = [[1, 10], [3, 9], [10, 7], [20, 5]]
+# why: CPU seconds of orient.py --short (F20); 12-11 readings at load 5 to 8 were 5.3 to 8.1, median of 3 about 6
+orient_cpu_seconds = [[8, 10], [12, 9], [25, 7], [50, 5]]
 
 [ax."Shipping and merging"]
 lane_first_time_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
