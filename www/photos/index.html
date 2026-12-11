@@ -195,7 +195,7 @@
 
     function fromHash() {
       var parts = location.hash.slice(1).split("/");
-      return { cat: CATS[parts[0]] ? parts[0] : "historical", sub: parts[1] || "" };
+      return { cat: Object.prototype.hasOwnProperty.call(CATS, parts[0]) ? parts[0] : "historical", sub: parts[1] || "" };
     }
 
     document.addEventListener("DOMContentLoaded", async function () {
