@@ -88,6 +88,106 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 
 R lanes and M lanes touch different files and can run together. Trims wait for the moves, because they edit the same files.
 
+## Lane detail
+
+### T0
+
+Measure; change no test and no code.
+
+**Coverage.** Run the whole CPython suite once under coverage with per-test contexts. `factory/ci/random_order.py --coverage DIR` already runs coverage; add `dynamic_context = test_function` to the rc it writes, or an equivalent. The run is heavy, so send it to the Windows box through `make remote` when `make capacity CAN=heavy` says the Mac is full. Write the results to `~/.cache/hart/trim/t0/`, not into the repo:
+- per-domain line and branch coverage, by `domains.toml` (`factory/pipeline/domains.py` maps a path to its domain)
+- per-test covered lines
+
+**Redundant-test list.** List the tests whose covered lines and branches are a subset of other tests' in the same domain. Exclude the test files named in a `test:` enforcer of `wiki/rulings.toml`.
+
+**Mutant sample.** Build a tool that applies a fixed, seeded sample of small mutations to chosen lines and records which tests kill each one. It is used later to prove a trim kept protection.
+- A small hand-rolled tool is fine; `mutmut` is also fine if it runs on the system Python.
+- Lines it may mutate: the ones covered by the redundant tests.
+- Sample size: big enough to finish in about 30 minutes on Windows.
+
+**`make trim-score`.** Prints each of the 11 definition-of-done criteria with today's value and its target, read from the repo and the T0 cache. A criterion with no data yet prints "not measured".
+
+**Files:**
+- new `factory/repo/trim_score.py` (the scoreboard; its tests in a `tests/` folder beside it)
+- new `factory/ci/mutant_sample.py`
+- small changes to `factory/ci/random_order.py`
+- one Makefile line
+
+**PR body:** each criterion's measured value. Correct D6's 0.85 and DoD 8's 155k if the measurements say otherwise.
+
+### R0
+
+Paper only, in the PR body; no file changes except the three new `AGENTS.md` drafts.
+- **Scope proposals.** For every active row in the table above, propose its new `scope`: `"all"`, `"session"` or a list of globs, each glob owned by one domain in `factory/pipeline/map/domains.toml`.
+- **Dormant rows.** For each dormant row, name the enforcer that stops the act, or the `carried_by` path.
+- **Three new `AGENTS.md` files:** `www/`, `tools/hosts/`, `docs/wiring/`. Each takes only rules that apply there and links rulings by id, and is at most about 300 words so root plus one stays under 800.
+- **Restatements.** Mark every place a dormant row's text is restated in `AGENTS.md` files or skills that can be cut to an id.
+
+### R1
+
+Starts after PMR-L2 lands; use its file layout for `rulings.toml`.
+- **`rulings.toml`:**
+  - the scopes from R0
+  - `state = "dormant"` on the 34 rows
+  - `carried_by` on R23, R24 and R55
+  - R11 and R20 to `[[withdrawn]]` dated 2026-12-11, `why` from D3
+  - R17 narrowed to the LCOS bridge and reference paths, R50 to `external/sts-*`
+- **`check_rulings.py`:**
+  - every scope glob matches tracked files in exactly one domain
+  - `"all"` only on safety rows or the owner rows R21, R42 and R54
+  - `dormant` refused on a judgment-only row without `carried_by`
+  - a dormant row's enforcer must still exist, and its `carried_by` file must name the ruling id
+- **`make rules FILE=<path>` or `DOMAIN=<id>`:** prints the active global rows plus the active rows whose scope matches; dormant rows print as ids only on `ALL=1`.
+- **Briefs:** `lane.js` puts the output in each brief.
+- **Root `AGENTS.md`:** drops "(R20)".
+- **Tests** for each check rule and for `make rules`. High review.
+
+### R2
+
+Starts after PMR-L2 lands.
+- In `factory/pipeline/map/domains.toml`, rename the domain ids to ADR-044's: `hosts` → `control`, `website` → `site`, `agents` → `factory`. Keep `extras` as a map-only lane, labelled so.
+- Rename the map files and every reader:
+  - `check_boundaries.py` and its baseline's domain column, if any
+  - `map_sources.py`, `domains.py`, `lane.js`, `changed_kind.py`, `eta.py`, the report-card measures
+  - the portal
+- Add the old file names to `factory/audit/retired_paths.csv`.
+- Every step in `factory/pipeline/checks.toml` gets an ADR domain id (28 say `extras` today, 2 `agents`).
+
+PR body: the pipeline map and portal render with the new labels. High review.
+
+### R3
+
+After R1. Three guards, each letting a row go dormant:
+- **R31:** a check that reads `mainMenu` and `closeOnSave` in `Operations.xml` (the row's own `gap`).
+- **R48:** a test over every panel generator, not only the CTC board snapshot.
+- **R49:** an `edit_guard` rule on `docs/ap/electrical/**`, like the vendor rule.
+
+Set each row dormant in the same PR.
+
+### M1
+
+After R2. One PR per domain, in this order: Layout, Ops, Site, Control, Factory. Each one:
+- `git mv` each test to a `tests/` folder in the domain of the code it imports. The hartlib layout and ops tests go to `tools/hartlib/src/hartlib/{layout,ops}/tests/` or a sibling folder, whichever the test runner and `check_after_edit` already find. Check `factory/ci/` first.
+- Split `factory/audit/tests` into `factory/{agent,status,repo,pipeline}/tests` and out to the other domains.
+- Shared fixtures move to the domain or are duplicated only if under 30 lines.
+- Shrink `factory/audit/boundaries_baseline.csv` by the rows that left.
+- Show the W0 compare and the full test count unchanged.
+
+### T1
+
+After T0. Change `fewer_tests` in `factory/audit/tests_held.py` (and its caller in `check_habits.py`):
+- **Now:** a PR may lower the test-function count only when per-domain line and branch coverage is not lower than the base. Coverage is computed for the domains the PR touches, by the T0 runner.
+- **Fallback:** when coverage cannot run (no Windows and the Mac is busy), the old rule holds.
+- **Tests:** a trim with equal coverage passes; a trim that loses a line fails.
+
+High review.
+
+### T2–T6 and S1
+
+After M1 and T1, briefs written when they start:
+- **T2–T6:** one domain each, by the cut criteria below and the T0 redundant list.
+- **S1:** D5's criteria, with the hosts sweep from W7 (Pi, Windows, the Mac's cron, LaunchAgents and desktop) for callers.
+
 ## Cut criteria for tests (D4)
 
 A test may be cut when one of these holds, in this order:
@@ -113,6 +213,5 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 
 ## Next
 
-- Land this page.
-- Start T0 and R0 now.
-- Start R1 and R2 when PMR-L2 lands.
+- Hold (Dispatch, 2026-12-11): repo-trim is fifth in priority. No edit lanes until multi-lead and platform-modularity-retro have landed; Dispatch sends the word.
+- Then T0 and R0 on the owner's go; R1 and R2 once PMR-L2 lands.
