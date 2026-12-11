@@ -167,7 +167,7 @@ Never fleet a route you may need to take back quickly.
 auto-start — until you run it, every lever and lamp shows "?" (sensors
 UNKNOWN). Once started, most switch levers initialize **N**. Switches **1, 33,
 37, and 39** rest Thrown in the field — run
-`jmri/layouts/hart/scripts/ctc_default_reverse_levers.py` after CTC
+`jmri/layouts/hart/parked/ctc_default_reverse_levers.py` after CTC
 starts (or add it as a PanelPro startup action after Run CTC Logic) so
 those selectors sit at **R**, and lock toggles for the **yard ladders**
 (Switches **9, 11, 13, 15, 17, 19, 21, 25, 27, 29, 31**)

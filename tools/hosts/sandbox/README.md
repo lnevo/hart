@@ -25,9 +25,9 @@ Pick a folder outside the repo (a session scratchpad is fine) and call it `HART_
 The PanelPro wrappers load the tables of the checkout they run from, so use a throwaway worktree whose
 `jmri/layouts/hart/output/tables.xml` is the candidate (never commit it).
 
-- Stage 1: `source tools/hosts/sandbox/sandbox_env.sh; jmri/layouts/hart/scripts/run_panelpro_stage1.sh`
+- Stage 1: `source tools/hosts/sandbox/sandbox_env.sh; jmri/layouts/hart/parked/run_panelpro_stage1.sh`
 - NX Discover: remove `<layoutPanel>` under `<entryexitpairs>` first (Discover only adds), then
-  `jmri/layouts/hart/scripts/run_nx_discover.sh`. Its "MQTT to the Pi broker" line is fixed text; the sandbox
+  `jmri/layouts/hart/parked/run_nx_discover.sh`. Its "MQTT to the Pi broker" line is fixed text; the sandbox
   profile talks to the local broker.
 - Panel picture: `tools/hosts/sandbox/panel_snapshot.sh <checkout> <out.png>`, which writes the whole panel as
   PanelPro paints it. Compare signal logic by the stored pairs (`signalmastlogic` source and destination) against

@@ -6,7 +6,7 @@
 [code]
 # scripts that serve only the parked features (hartlib.layout.parked.PARKED), left out like jmri/layouts/hart/parked/
 parked_files = [
-  "jmri/layouts/hart/scripts/ctc_logic_smoke.py",
+  "jmri/layouts/hart/parked/ctc_logic_smoke.py",
   "jmri/layouts/hart/scripts/ctc_plan_edit.py",
   "jmri/layouts/hart/scripts/ctc_plan_icons.py",
   "jmri/layouts/hart/scripts/ctc_plan_xml.py",
