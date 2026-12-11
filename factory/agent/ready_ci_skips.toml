@@ -1,0 +1,36 @@
+# The CI checks make ready does not run itself (lane F16 of wiki/projects/process-followups.md).
+#
+# CI's checks are the scripts the guards, report-cards, shard and check jobs of .github/workflows/check.yml run, with
+# factory/ci/guards.sh read as its guards and factory/check.sh as its jobs (the steps of factory/pipeline/checks.toml
+# and the unit job kinds of factory/ci/unit_folders.csv). make ready covers a check when one of its steps
+# (factory/agent/ready_tools.py) runs the same script, or `make static` queues the step.
+# factory/audit/tests/test_ready_ci_parity.py fails when a CI check is neither covered nor matched here, and when an
+# entry here matches no CI check or a covered one.
+# make ready prints one line naming these entries and why; after a make remote run it leaves out the remote ones.
+#
+# Fields:
+#   check   a CI check name, or a glob of names (fnmatch): a checks.toml step name, a unit job kind, or the file
+#           name of a script check.yml runs (trim_coverage.py)
+#   why     why make ready does not run it, as the line prints it
+#   remote  true when make remote's factory/check.sh runs it (the test checks it is a check.sh job)
+
+# The unit tests caught every one of the 11 CI failures of 2026-12-11 (#2204, #2195, #2196, #2175).
+[[skip]]
+check = "unit-*"
+why = "only the tests data_tests.py and github_parity.py pick run; the whole suites run on make remote and CI's shards"
+remote = true
+
+[[skip]]
+check = "panels-*"
+why = "make static leaves the panels jobs out (the schematic solve takes minutes)"
+remote = true
+
+[[skip]]
+check = "public-text"
+why = "reads every tracked file on ops/hart-ops/.venv's Python; no make ready step runs it"
+remote = true
+
+[[skip]]
+check = "trim_coverage.py"
+why = "the guards job's test count against the base; neither make ready nor check.sh runs it"
+remote = false
