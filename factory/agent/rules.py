@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make rules: the active rulings of wiki/rulings.toml that apply to files or a domain (wiki/projects/repo-trim.md, D1 and D2)."""
+"""make rules: the active rulings that apply to files or a domain (wiki/projects/repo-trim.md, D1 and D2)."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ class Ask:
 def report(root: Path, ask: Ask, out: TextIO) -> int:
     domain, show_all = ask.domain, ask.show_all
     try:
-        text = (root / CR.REGISTRY).read_text(encoding="utf-8")
+        text = (root / "wiki/rulings.toml").read_text(encoding="utf-8")
         rows, _ = CR.parse(text, CR.REGISTRY)
         where = CR.Domains(root)
     except (OSError, CR.RulingsError) as err:
