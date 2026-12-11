@@ -288,6 +288,7 @@ drift:  ## The masters (locos, cars, trains, industries, spots, STS masters) aga
 
 publications:  ## Regenerate docs/ops from hart-ops
 	./ops/hart-ops/bin/rebuild_publications.sh
+	$(PY) www/scripts/site_views.py --tracked
 
 waybills:  ## Waybills to print for the session: open STS car orders (Pi) less the pairs on hand, as HART-CCWB-001 labels (ARGS="--list-only", "--record", "--session N")
 	ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py --to-print $(call sh_args,ARGS)

@@ -137,6 +137,7 @@ line = [
   "human:owner-csv-edits",
   "ops/hart-ops/data/crew.json",
   "ops/hart-ops/publications/build_crew_json.py",
+  "www/scripts/site_views.py",
   "www/data/crew.json",
   "www/scripts/prepare_github_pages.py",
   "ext:site-dist",
