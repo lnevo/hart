@@ -259,6 +259,9 @@ class TheTrackedFilesAreByteIdentical(unittest.TestCase):
                 ).stdout.split()
                 self.assertTrue(tracked, f"www/{rel} is not tracked")
 
+    def test_the_layout_and_documents_files_are_registered(self) -> None:
+        self.assertLessEqual({"build/track-plan.html", "assets/behind/lcos-node-grid.svg"}, set(site_views.TRACKED))
+
     def test_each_builds_the_committed_bytes(self) -> None:
         for rel in site_views.TRACKED:
             with self.subTest(rel=rel):

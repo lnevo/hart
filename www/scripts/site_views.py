@@ -79,8 +79,29 @@ VIEWS = {
 }
 
 
-# why: empty until website can reach each producer (a publishes line in domains.toml); P-5B0 notes name three
+# why: tracked files each producer builds; empty until a producer registers
 TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {}
+
+
+# why: Layout and Documents entries (P-5B2); a producer loads on first use, so the build needs no openpyxl
+def _levels_page() -> str:
+    page = _load_tool("jmri/build/anyrail/levels_page.py")
+    try:
+        return page.render(page.HERE / "levels")[0]
+    except page.LevelsPageError as err:
+        raise ViewError(str(err)) from err
+
+
+def _node_grid() -> str:
+    grid = _load_tool("docs/wiring/scripts/node_grid_svg.py")
+    if not grid.GRID.is_file():
+        raise OSError(f"no grid workbook at {grid.GRID} (it lives in the local media mirror)")
+    return grid.svg(grid.GRID)
+
+
+TRACKED["build/track-plan.html"] = _levels_page
+TRACKED["assets/behind/lcos-node-grid.svg"] = _node_grid
+
 # what a builder raises when its sources are broken or what it built fails a check
 ERRORS = (
     pipeline_map.GraphError,
