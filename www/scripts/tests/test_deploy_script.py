@@ -207,7 +207,7 @@ exit 1
 
     # ---- --portal (ADR-040 amendment of 2026-11-30): the status portal, every minute from cron ----
 
-    def portal_stubs(self, status: str = "401", login: str = "401", start: str = "401") -> None:
+    def portal_stubs(self, status: str = "401", start: str = "401") -> None:
         """A build stub that writes one page, an rsync that logs and succeeds, and a curl that answers `status`."""
         (self.repo / "factory/status").mkdir(parents=True)
         (self.repo / "factory/status/build.py").write_text(
@@ -219,7 +219,7 @@ exit 1
         curl = self.bin / "curl"
         curl.write_text(
             f'#!/bin/sh\necho "curl $*" >>"{self.tmp}/network.log"\n'
-            f'case "$*" in *device-login*) printf {login} ;; *oauth2/start*) printf {start} ;; *) printf {status} ;; esac\n'
+            f'case "$*" in *oauth2/start*) printf {start} ;; *) printf {status} ;; esac\n'
         )
         curl.chmod(0o755)
 
@@ -266,31 +266,7 @@ exit 1
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
         done = self.deploy("--portal")
         self.assertEqual(done.returncode, 1)
-        self.assertIn("answered 200, not 401 or a redirect to the passkey or device login", done.stderr)
-        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_behind_the_device_login(self):
-        self.portal_stubs(status="'302 https://www.hartrailroad.com/device-login/?next=/status/'")
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_nothing_when_the_device_login_has_no_password(self):
-        self.portal_stubs(status="'302 https://www.hartrailroad.com/device-login/?next=/status/'", login="200")
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 1)
-        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_nothing_when_redirected_elsewhere(self):
-        self.portal_stubs(status="'302 https://evil.test/x/device-login/?next=/status/'")
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 1)
+        self.assertIn("answered 200, not 401 or a redirect to the passkey login", done.stderr)
         self.assertFalse(any(line.startswith("rsync") for line in self.network()))
 
     PASSKEY = "'302 https://www.hartrailroad.com/oauth2/start?rd=https://www.hartrailroad.com/status/'"

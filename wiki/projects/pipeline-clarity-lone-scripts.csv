@@ -131,7 +131,6 @@ tools/signal_twin/jython/sml_dump.py,map-missing-links,loaded by scenarios.py:5;
 tools/signal_twin/jython/sml_probe.py,map-missing-links,loaded by probe.py:4; scenarios.py; twin_profile.py,probe.py:4,
 tools/signal_twin/train.py,keep,hand tool; check_train_symbols; build_hart_trains.py,cats/scripts/build_hart_trains.py,
 tools/signal_twin/twin_profile.py,map-missing-links,imported by run_twin.py:5; scenarios.py,run_twin.py:5,
-www/device-login/device.php,keep,deployed PHP on the web host; portal.md:38; tested,.claude/skills/dashboard/portal.md:38,
 www/scripts/add_build_photos.py,keep,hand-run entry in www/README.md:25,www/README.md:25,
 www/scripts/install_portal_launchagent.sh,keep,Mac LaunchAgent installer; www/README.md:63; commit 2026-10-31,www/README.md:63,
 www/scripts/portal_common.py,map-missing-links,22 importers incl. portal_head.py:14; portal_photos.py; check_json.py,portal_head.py:14,
