@@ -103,7 +103,10 @@ def preset_status(pr: dict, status: dict[str, str]) -> str:
 
 def with_status(presets: list[dict], nodes: list[dict]) -> list[dict]:
     status = {n["id"]: n.get("status", "live") for n in nodes}
-    return [{**pr, "status": preset_status(pr, status)} for pr in presets]
+    return [
+        {**pr, "status": preset_status(pr, status), "pending": pr.get("page") in PAGES_NOT_YET_WRITTEN}
+        for pr in presets
+    ]
 
 
 def preset_page_problems(pr: dict, root: Path) -> list[str]:

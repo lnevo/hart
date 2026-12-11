@@ -281,7 +281,8 @@
     const head = pr.group && pr.group !== lastGroup ? `<div class="grp">${esc(pr.group)}</div>` : "";
     lastGroup = pr.group || lastGroup;
     const flag = pr.status && pr.status !== "live" ? ` (${pr.status})` : "";
-    return `${head}<button data-preset="${i}" title="${esc(presetTip(pr) + flag)}">${esc(pr.label)}${esc(flag)}</button>`;
+    const page = pr.page && !pr.pending && DATA.codeLinks[""] ? `<a class="pg" href="${esc(DATA.codeLinks[""] + pr.page)}" target="_blank" rel="noopener" title="Open this pipeline's page on GitHub">page ↗</a>` : "";
+    return `${head}<div class="prow"><button data-preset="${i}" title="${esc(presetTip(pr) + flag)}">${esc(pr.label)}${esc(flag)}</button>${page}</div>`;
   }).join("") + `<div class="grp">Parked</div><button id="showparked" title="Draws only the boxes that are parked, in every lane">Parked boxes</button>`;
   document.getElementById("presets").innerHTML = presetBtns;
   document.getElementById("showparked").onclick = showParked;

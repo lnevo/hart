@@ -124,6 +124,10 @@ class MainLineTest(unittest.TestCase):
         data = json.loads(MAP.graph_text(MAP.graph()))
         live = {n["id"] for n in data["nodes"] if n.get("status", "live") == "live"}
         edges = [e for e in data["edges"] if e["from"] in live and e["to"] in live and not e.get("side")]
+        for pr in data["presets"]:
+            if pr["group"] == "Showcases":
+                self.assertIn("line", pr, pr["label"])
+                self.assertIn(pr["focus"], live, pr["label"])
         shown = [
             pr for pr in data["presets"] if pr["focus"] in live and "line" in pr
         ]  # why: a parked focus has no live line
@@ -141,7 +145,7 @@ class MainLineTest(unittest.TestCase):
                 if pr["up"] and any(t == pr["focus"] for _, t in pairs):
                     self.assertGreater(at, 0, "a file with inputs drawn has an upstream run")
         self.assertEqual(
-            lines[[p["label"] for p in data["presets"]].index("Car photo to car card")][-1], "ops/car-cards/print"
+            lines[[p["label"] for p in shown].index("Car photo to car card")][-1], "ops/car-cards/print"
         )
 
 
