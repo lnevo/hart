@@ -295,7 +295,28 @@ def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
             value = card["value"]
             if value is None or round(value, 3) != was:
                 problems.append(f"{where}: stored {was}, the kept measures and rubric give {value}")
+            if "rebaseline" in s:
+                problems += rebaselined_from(cat["id"], s, where, kept)
     return problems
+
+
+def rebaselined_from(card: str, s: Mapping[str, Any], where: str, kept: Path) -> list[str]:
+    # why: a rebaseline (a measure's method changed) keeps the value first recorded; its own kept files must give it
+    old = s["rebaseline"]
+    try:
+        prov = old["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        rubric, digest = load(kept / "rubrics" / f"{prov['rubric']}.toml")
+        value = score(flat(got), rubric)[card]["value"]
+    except (KeyError, OSError, TypeError, ValueError) as err:
+        return [f"{where}: rebaseline needs from and the provenance it was first scored with: {err}"]
+    if provenance(got, digest) != prov:
+        return [f"{where}: the rebaseline's kept measures or rubric do not match {prov}"]
+    if not old.get("method"):
+        return [f"{where}: rebaseline names no method"]
+    if value is None or round(value, 3) != old.get("from"):
+        return [f"{where}: rebaselined from {old.get('from')}, its first measures and rubric give {value}"]
+    return []
 
 
 def scored_for(card: str, kept: Path = KEPT) -> Any:

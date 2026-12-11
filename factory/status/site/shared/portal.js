@@ -100,7 +100,9 @@
    *    Two or more series: a line each in its own colour on one shared scale, with a key above; gap (ms) breaks a
    *    series' line where its samples are further apart than that.
    *  - bars: series stacked per step (first at the bottom); step is the ms one bar covers, an hour by default.
-   *  - top: a fixed top for the y scale (100 for a percentage).
+   *  - top: a fixed top for the y scale (100 for a percentage). It replaces the 98th-percentile cap for every series;
+   *    a point above it is drawn at the top with a ▲ above it, so pass the cap in the tip text too.
+   *  - mark: {at, label}: a dashed horizontal line at that value, labelled at the right (e.g. 100 'full').
    *  - loss: row key whose value > 0 marks the hour with a red tick on the axis (100 % = solid).
    *  - tip(row): HTML for the hover box.
  *  - values(v): one series only; the text drawn over each point (say v + '%').
@@ -121,6 +123,10 @@
       [0, top / 2, top].forEach(v => {
         g += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pad.l - 5}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
       });
+      if (opts.mark && opts.mark.at <= top) {
+        const my = Y(opts.mark.at);
+        g += `<line class="mark" x1="${pad.l}" x2="${W - pad.r}" y1="${my}" y2="${my}"/><text x="${W - pad.r - 2}" y="${my - 3}" text-anchor="end" class="marklabel">${esc(opts.mark.label || opts.mark.at)}</text>`;
+      }
       g += opts.axis  // a longer axis title starts at the axis and runs right, where there is room
         ? `<text x="${pad.l}" y="${pad.t - 4}" text-anchor="start" class="unit">${esc(opts.axis)}</text>`
         : `<text x="${pad.l - 5}" y="${pad.t - 4}" text-anchor="end" class="unit">${esc(opts.unit)}</text>`;
