@@ -242,7 +242,7 @@ A wiring change is a row of `jmri/layouts/hart/data/wiring.csv` (`hartlib.layout
 The website's node grid (`www/assets/behind/lcos-node-grid.svg`, on `www/behind/bridge.html`) is drawn from the owner's grid workbook (`media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx`, local media, not in git). Rerun it after the grid changes:
 
 ```bash
-python3 docs/wiring/scripts/node_grid_svg.py
+python3 www/scripts/site_views.py --tracked
 ```
 
 ## History: what v85 changed vs Desktop v84 (frozen)

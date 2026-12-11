@@ -17,6 +17,9 @@ TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 UPDATE_HEAD = re.compile(r"^## Update [^\n]*\(([0-9a-f]{12})\)[ \t]*$", re.M)
 SESSION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID"  # Claude Code's claude.ai session, inherited by subagents
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
+# why: the scope trigger's one gh call (ready_lane.scope_gate); Tools.gh runs pr list only as this or PR_LIST
+SESSION_LIST_HEAD = ("pr", "list", "--state", "all", "--search")
+SESSION_LIST_TAIL = ("--limit", "100", "--json", "number,body,state,mergedAt,headRefName")
 PAGE_LANE = "P0"  # why: a project's page lane; lanes.ID needs a capital and a digit or hyphen, so not "page"
 PROJECT_PAGE = re.compile(r"wiki/projects/([a-z0-9][\w-]*)\.md")
 # why: factory/agent/takeover_ship.py names its branch f"{BRANCH_PREFIX}{slug}-{at:{STAMP}}"
@@ -51,6 +54,7 @@ class Request:
     pr: int = 0
     eta: str = ""
     lane_line: str = ""
+    oneoff: bool = False
 
 
 @dataclass(frozen=True)
@@ -143,6 +147,9 @@ FOOTER_LINE = re.compile(
 )
 
 
+BODY_NEEDED = 'BODY="..." or BODY_FILE=path is needed to open the PR'
+
+
 def with_lane_line(body: str, line: str) -> str:
     if not line or not body.strip() or LANE_FIRST.match(body):
         return body
@@ -152,7 +159,7 @@ def with_lane_line(body: str, line: str) -> str:
 def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False, before: str = "") -> str:
     """The PR body as gh gets it: `before`, BODY or BODY_FILE, FOOTER_MARKER, the notes and the attribution."""
     if not req.body.strip():
-        raise ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
+        raise ReadyError(BODY_NEEDED)
     # why: with `before` (an open PR's kept description) BODY goes under an Update heading, not first
     text = req.body.rstrip() if before else with_lane_line(req.body.rstrip(), req.lane_line)
     body = before + text + "\n\n" + FOOTER_MARKER + "\n"
