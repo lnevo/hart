@@ -169,12 +169,17 @@ def page_record(pr: Mapping[str, Any]) -> bool:
     return bool(paths) and all(isinstance(p, str) and p.startswith(PAGES) for p in paths)
 
 
-def land_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:
-    prs = list(prs)
+def lane_closed(prs: Iterable[Mapping[str, Any]], since: str) -> list[tuple[Key, Mapping[str, Any]]]:
+    """The lane PRs closed since `since`, each with its (project, lane) key."""
     closed_prs = [
         (lane_key_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since) and not page_record(p)
     ]
-    lane_prs = joined([(lane, p) for lane, p in closed_prs if lane is not None])
+    return joined([(lane, p) for lane, p in closed_prs if lane is not None])
+
+
+def land_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:
+    prs = list(prs)
+    lane_prs = lane_closed(prs, since)
     merged = sum(1 for _lane, p in lane_prs if p.get("mergedAt"))
     lines = timeline(lane_prs, reverts(prs))
     relanded = relanded_prs(lines)
@@ -223,20 +228,26 @@ def review_counts(line: str) -> tuple[int, int | None]:
     return findings, confirmed
 
 
+def review_lines(prs: Iterable[Mapping[str, Any]], since: str) -> list[tuple[Mapping[str, Any], int, int | None]]:
+    """Each Reviewed: line of a PR merged since `since`: the PR, its findings and those confirmed (None: unparsed)."""
+    return [
+        (p, *review_counts(line))
+        for p in prs
+        if in_window(p.get("mergedAt"), since) and isinstance(p.get("body"), str)
+        for line in REVIEWED.findall(p["body"])
+    ]
+
+
 def review_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:
     findings = confirmed = lines = 0
     unparsed = []
-    for p in prs:
-        if not in_window(p.get("mergedAt"), since) or not isinstance(p.get("body"), str):
+    for p, got, ok in review_lines(prs, since):
+        lines += 1
+        if ok is None:
+            unparsed.append(p["number"])
             continue
-        for line in REVIEWED.findall(p["body"]):
-            lines += 1
-            got, ok = review_counts(line)
-            if ok is None:
-                unparsed.append(p["number"])
-                continue
-            findings += got
-            confirmed += ok
+        findings += got
+        confirmed += ok
     return {
         "reviewed_lines": lines,
         "findings": findings,
