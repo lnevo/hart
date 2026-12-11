@@ -129,11 +129,14 @@ function laneWhat(l){
   return `${esc(l.what)}${extra?`<br><span class="mute">${esc(note)}</span>`:''}`;
 }
 
+/** The start date of a lane the Unowned day view carries from an earlier day (work.json `carried`, factory/status/unowned.py). */
+const fromDay=l=>l.carried&&l.started?`<br><span class="mute">from ${esc(l.started.slice(0,10))}</span>`:'';
+
 /** A project's lanes as a table: lane (with its name), state, what it is doing (with any blocker), PRs, ETA, last change. */
 function lanesTable(p){
   if(!p.lanes.length) return '';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
+    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** The lane states that are still open: factory/status/unowned.py OPEN, the set lane_waits.py writes `waits` for. */
@@ -147,7 +150,7 @@ function openTable(p, built){
   if(!L.length) return '<p class="note">Nothing open.</p>';
   const ago=l=>l.updated&&built?`${dur(Math.max(0,ms(built)-ms(l.updated))/60000)} ago`:'—';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>What</th><th>State</th><th>PRs</th><th>Waits on</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(l.status)}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
+    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(l.status)}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** One project's numbers, built once for every place that shows them: start and end times, duration (min),
@@ -196,6 +199,7 @@ function flow(D){
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
 // Mac load is sampled every minute and Windows every fifth, so the hover box takes each host's nearest sample within 6 minutes
 // Host load as % of cores, so the Mac and Windows share one scale; the raw load and core count ride along for the tooltip.
+const LOAD_TOP=200;  // the load charts' y cap in % of cores; a host above it is off scale
 function loadRows(samples){
   const pct=(l,c)=>c?Math.round(100*l/c):null;
   return samples.map(s=>({t:s.at.slice(0,19),mac:pct(s.mac_load1,s.mac_cpus),win:pct(s.win_load1,s.win_cpus),
@@ -205,8 +209,8 @@ function loadRows(samples){
 function loadTip(S,r){
   const t=Portal.ms(r.t), near=k=>{let b=null,d=6*60e3;S.forEach(x=>{const e=Math.abs(Portal.ms(x.t)-t);if(x[k]!=null&&e<=d){d=e;b=x}});return b};
   const v=(k,n,c)=>{const x=near(k),raw=x&&x[k+'Raw'];
-    return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}`};
+    return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={loadRows,loadTip,flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={LOAD_TOP,loadRows,loadTip,flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
