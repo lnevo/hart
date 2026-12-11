@@ -40,4 +40,3 @@ def eta_at(eta: str, given: str) -> str:
     elif t < start:
         t += timedelta(days=1)
     return t.astimezone().isoformat(timespec="seconds")
-

@@ -730,12 +730,21 @@ def post_note(note: Note) -> list[str]:
     where = events.lane_worktree() if lane else ""  # why: events.note_starts_lane reads it
     try:
         events.append(
-            "note", text, project=slug, lane=lane, eta=when, blocker=blocker, what=what.strip(), worktree=where,
+            "note",
+            text,
+            project=slug,
+            lane=lane,
+            eta=when,
+            blocker=blocker,
+            what=what.strip(),
+            worktree=where,
             context=context,
         )
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         return [f"note not written: {err}"]
-    tail = ", ".join(x for x in (f"ETA {when}" if when else "", f"context {context}%" if context is not None else "") if x)
+    tail = ", ".join(
+        x for x in (f"ETA {when}" if when else "", f"context {context}%" if context is not None else "") if x
+    )
     return [f"noted{f' {slug}' if slug else ''}{f' {lane}' if lane else ''}: {tail}"] if tail else []
 
 
