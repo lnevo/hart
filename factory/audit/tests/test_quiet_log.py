@@ -101,7 +101,6 @@ class Sweep(unittest.TestCase):
         self.assertTrue(quiet[-1].endswith(str(log)))
 
 
-
 class Report(unittest.TestCase):
     def test_orient_keeps_its_sections_and_drops_the_tail_detail(self) -> None:
         out = Q.brief_report(ORIENT)
