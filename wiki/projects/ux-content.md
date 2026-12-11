@@ -1,7 +1,7 @@
 # UX content (2026-12-11)
 
 Status: active (2026-12-11)
-Coordinator: Report card content and value scores, since 2026-12-11 01:19
+Lead: Report card content and value scores, since 2026-12-11 03:36
 
 Goal: The website UX card's content row measures what its name says. Every claim on the content checklist has a source or is reworded to what the sources support, the small mismatches the rescores found are fixed, and the card gives credit for what the site offers each reader, not only for its facts.
 
