@@ -1114,6 +1114,17 @@ path = "tools/hosts/mac/mumble/desk_logic.py"
 desc = "The desk radio bridge's decisions with no audio or network code: voice gate, one talker, transmit timer, mute, half duplex, lead-in tone; tested in tools/hosts/tests/test_mumble_desk_logic.py."
 
 [[node]]
+id = "tools/hosts/remote/setup_wsl_python.sh"
+label = "setup_wsl_python.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/remote/setup_wsl_python.sh"
+desc = "Run in the Windows box's WSL (through win_run.sh): installs the .python-version interpreter with uv when missing, then make venv builds ~/.cache/hart/venv-<version>. Idempotent, no sudo; tested in tools/hosts/tests/test_setup_wsl_python.py."
+links = [
+  { to = "host:windows", label = "runs in WSL" },
+]
+
+[[node]]
 id = "tools/hosts/remote/build_remote_profile.py"
 label = "build_remote_profile.py"
 kind = "generator"
@@ -1121,7 +1132,7 @@ status = "live"
 path = "tools/hosts/remote/build_remote_profile.py"
 desc = "Builds the remote dispatcher's JMRI profile zip (HART_Remote.jmri): the profile settings template (LCC simulator M, MQTT M2 on the Pi's VPN address, no last will), tables.xml, the Start Up scripts and every script tables.xml names with the modules they load (jython_scripts.txt), and the panel icons tables.xml names under preference:. User files are the profile folder; fixed entry dates, so the same repo builds the same bytes. --address swaps the MQTT address for a test in the house. The site build runs it for /remote/HART_Remote_JMRI.zip; tested in tools/hosts/tests/test_build_remote_profile.py."
 links = [
-  { to = "www/remote/index.html", label = "download linked from" },
+  { to = "www/remote/index.html", label = "download linked from", side = "pointer" },
 ]
 
 [[node]]
@@ -1135,3 +1146,26 @@ links = [
   { to = "tools/hosts/remote/build_remote_profile.py", label = "read by" },
 ]
 
+[[node]]
+id = "jmri/resources/jmri-web/mimic/mimic_layout.json"
+label = "mimic_layout.json"
+kind = "output"
+status = "live"
+path = "jmri/resources/jmri-web/mimic/mimic_layout.json"
+local = true
+desc = "Layout data for the JMRI-hosted mimic page, generated at deploy into staged web folder."
+links = [
+  { to = "jmri/resources/jmri-web/mimic" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
+label = "sts_jmri_ops_settings.json"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
+desc = "HART copy of jmri_ops plugin settings: JMRI URL and map of STS locations/tracks to Operations Pro names."
+links = [
+  { to = "external/sts-plugins", label = "settings copy" },
+  { to = "www/library/repository-guide.html", label = "linked" },
+]
