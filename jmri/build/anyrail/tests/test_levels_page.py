@@ -133,7 +133,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
             mock.patch.object(LP, "render", render),
             self.assertRaises(SystemExit) as cm,
         ):
-            LP.main(["--check"])
+            LP.main(["--check", "--site", "x.html"])
         drawn.assert_called_once_with(["--check"])
         self.assertEqual(cm.exception.code, 1)
 
@@ -143,7 +143,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
             mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("stop")),
             self.assertRaises(SystemExit),
         ):
-            LP.main(["--check", "--levels", "/nowhere"])
+            LP.main(["--check", "--levels", "/nowhere", "--site", "x.html"])
         drawn.assert_not_called()
 
     def test_main_with_no_output_points_to_site_views(self) -> None:
