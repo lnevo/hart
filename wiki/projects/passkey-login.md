@@ -1,7 +1,7 @@
 # Passkey login for the site's admin pages
 
 Status: active
-Lead: Telling the dispatcher, since 2026-12-11 13:57
+Lead: passkey-login lead., since 2026-12-11 17:06
 Goal: Puts the site's admin pages behind the self-hosted passkey login of [ADR-045](../decisions/ADR-045-passkey-login.md), in place of basic auth and the device login. All three pages are on it; the repo clean-up and Crew Call's header mode are left.
 
 Done on the server on 2026-12-11: Pocket ID at `https://auth.hartrailroad.com`, branded from the site, with oauth2-proxy behind nginx and PKCE required; `/status/`, `/remote/admin/` and `/sessions/admin/` on the passkey login.
