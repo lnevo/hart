@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,8 @@ import hartlib.root  # noqa: E402
 REPO = hartlib.root.find_root(__file__)
 WIKI = "wiki/report-cards.md"
 SCORES = "docs/report-cards/scores.json"
+RUBRIC = "factory/agent/report_cards_v2.toml"
+CHECKLIST = "factory/agent/ux_content.toml"
 UX = "ux"
 SLICE = re.compile(r"^\s+- Slice (\d+), (.+?) \((\d+) pages\): (.+?)\.?$")
 ALSO = re.compile(r"Slice (\d+) also takes (.+?)\.(?= Slice \d+ also takes|$)")
@@ -56,13 +59,6 @@ def bullets(lines: list[str]) -> list[str]:
     return [line[2:].strip() for line in lines if line.startswith("- ")]
 
 
-def areas(lines: list[str]) -> list[str]:
-    start = next((i for i, line in enumerate(lines) if line.startswith("|")), len(lines))
-    end = next((i for i in range(start, len(lines)) if not lines[i].startswith("|")), len(lines))
-    rows = lines[start:end]
-    return [row.split("|")[1].strip() for row in rows[2:]]
-
-
 def slices(lines: list[str]) -> list[dict[str, Any]]:
     found: dict[int, dict[str, Any]] = {}
     for line in lines:
@@ -82,7 +78,7 @@ def slices(lines: list[str]) -> list[dict[str, Any]]:
     return [found[n] for n in sorted(found)]
 
 
-def parse(wiki: str, cards: list[dict[str, Any]]) -> dict[str, Any]:
+def parse(wiki: str, cards: list[dict[str, Any]], areas: list[str], questions: list[str]) -> dict[str, Any]:
     secs = sections(wiki)
     out: dict[str, Any] = {"measures": {}}
     # why: a UX section fault goes in ux_error, so the other categories are still read and measured
@@ -95,7 +91,7 @@ def parse(wiki: str, cards: list[dict[str, Any]]) -> dict[str, Any]:
             try:
                 if lines is None:
                     raise CardError(missing)
-                out[UX] = ux(card["title"], lines)
+                out[UX] = ux(card["title"], lines, areas, questions)
             except CardError as e:
                 out[f"{UX}_error"] = str(e)
                 continue
@@ -107,20 +103,21 @@ def parse(wiki: str, cards: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
-def ux(title: str, lines: list[str]) -> dict[str, Any]:
+def ux(title: str, lines: list[str], names: list[str], questions: list[str]) -> dict[str, Any]:
     how = measure_lines(lines)
     found = slices(how)
     if not found:
         raise CardError(f'{WIKI}: "{title}" lists no "Slice N, <name> (K pages): ..." under How to measure again')
-    names = areas(lines)
     if not names:
-        raise CardError(f'{WIKI}: "{title}" has no area table')
+        raise CardError(f"{RUBRIC} has no [ux] areas")
+    if not questions or len(set(questions)) != len(questions):
+        raise CardError(f"{CHECKLIST} has no [[question]] ids, or an id twice")
     tops = bullets(how)
     first = next(i for i, line in enumerate(how) if SLICE.match(line))
     brief = bullets(how[:first])[-1:]
     site_wide = {name: b for name in names for b in tops if b.startswith(f"{name}: ")}
     per_slice = [b for b in tops if b not in brief and b not in site_wide.values()]
-    return {"slices": found, "areas": names, "site_wide": site_wide, "per_slice": per_slice}
+    return {"slices": found, "areas": names, "site_wide": site_wide, "per_slice": per_slice, "questions": questions}
 
 
 def read(commit: str | None, path: str) -> str:
@@ -134,13 +131,20 @@ def read(commit: str | None, path: str) -> str:
     return done.stdout
 
 
+def load(commit: str | None) -> dict[str, Any]:
+    # why: the UX areas are the v2 rubric's and the question ids the checklist's (UC-L4), so the rescore and the v2 card agree
+    cards = json.loads(read(commit, SCORES))["categories"]
+    areas = list(tomllib.loads(read(commit, RUBRIC)).get(UX, {}))
+    questions = [q["id"] for q in tomllib.loads(read(commit, CHECKLIST)).get("question", [])]
+    return parse(read(commit, WIKI), cards, areas, questions)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="report card measures and UX slices as JSON")
-    ap.add_argument("--commit", help="read both files from this commit")
+    ap.add_argument("--commit", help="read every file from this commit")
     a = ap.parse_args(argv)
     try:
-        cards = json.loads(read(a.commit, SCORES))["categories"]
-        print(json.dumps(parse(read(a.commit, WIKI), cards), indent=1))
+        print(json.dumps(load(a.commit), indent=1))
     except (CardError, OSError, ValueError, KeyError) as e:
         print(f"report_card_measures: {e}", file=sys.stderr)
         return 1

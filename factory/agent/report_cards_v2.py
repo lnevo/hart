@@ -32,6 +32,7 @@ import ux_measure  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 RUBRIC = ROOT / "factory/agent/report_cards_v2.toml"
 CONTENT = ROOT / "factory/agent/ux_content_answers.csv"
+CHECKLIST = ROOT / "factory/agent/ux_content.toml"
 SCORES = ROOT / "docs/report-cards/scores.json"
 OUT = Path.home() / ".cache/hart/report-cards"
 KEPT = ROOT / "docs/report-cards"
@@ -100,7 +101,7 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
     if not args.skip_machine:
         ux_rubric = rubric["options"]["ux_rubric"]
         machine = {**m2.machine(ROOT), **m2.ux(ux_measure.CACHE, ux_measure.PREFIX[ux_rubric], ux_rubric)}
-    answers = m2.content(Path(args.content)) if args.content else m2.content(CONTENT)
+    answers = m2.content(Path(args.content) if args.content else CONTENT, CHECKLIST)
     return {
         "commit": commit,
         "window": {"since": since.isoformat(), "until": date.today().isoformat()} if window else None,
