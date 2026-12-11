@@ -15,7 +15,9 @@ class ShardNameTest(GhRepoCase):
         read = [a[-1] for a in self.gh.calls if a[-1].endswith("/logs")]
         self.assertEqual([f"repos/{SLUG}/actions/jobs/{k}/logs" for k in SHARD_IDS.values()], read)
         logs = [a for a in self.gh.calls if a[-1].endswith("/logs")]
-        self.assertTrue(all("--allow-escape-sequences" in a for a in logs), "gh api refuses a log with escapes without it")
+        self.assertTrue(
+            all("--allow-escape-sequences" in a for a in logs), "gh api refuses a log with escapes without it"
+        )
 
     def test_a_name_that_only_starts_like_a_shard_does_not_count(self) -> None:
         for name in (
