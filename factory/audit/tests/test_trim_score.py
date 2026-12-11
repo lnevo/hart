@@ -1,4 +1,4 @@
-"""factory/repo/trim_score.py, the repo-trim scoreboard: wiki/projects/repo-trim.md (T0)."""
+"""factory/audit/trim_score.py, the repo-trim scoreboard: wiki/projects/repo-trim.md (T0)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/repo")
+hartlib.root.use("factory/audit")
 import trim_score as ts  # noqa: E402
 
 DOMAINS = textwrap.dedent(

@@ -586,7 +586,7 @@ status = "live"
 path = "factory/ci/mutant_sample.py"
 desc = "Run by hand for repo-trim (wiki/projects/repo-trim.md, T0), heavy runs on the Windows box: a fixed, seeded sample of small mutations (a swapped comparison, + and -, and/or, True/False, break/continue, an integer plus one) on lines from a coverage JSON with per-test contexts (optionally only lines the redundant tests cover) or a list of path:line test_id rows. Each mutant runs the tests that cover its line (at most 4, each passing unmutated first) and records which kill it, to ~/.cache/hart/trim/t0/mutants-<seed>.json; --replay runs the same mutants again after a trim. The default sample (150 mutants, no new one after 30 minutes) fits about 30 minutes. It writes the mutant over the tracked file and puts it back in a finally block, refuses a file with uncommitted changes and results inside the repo, and leaves a note that --restore reads when a run is killed."
 links = [
-  { to = "factory/repo/trim_score.py", label = "kill set" },
+  { to = "factory/audit/trim_score.py", label = "kill set" },
 ]
 
 [[node]]
@@ -1562,11 +1562,11 @@ path = "factory/repo/whois.py"
 desc = "make whois FILE=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the map boxes that write and read it (pipeline_query.py), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
 
 [[node]]
-id = "factory/repo/trim_score.py"
+id = "factory/audit/trim_score.py"
 label = "trim_score.py"
 kind = "generator"
 status = "live"
-path = "factory/repo/trim_score.py"
+path = "factory/audit/trim_score.py"
 desc = "make trim-score: the 17 definition-of-done criteria of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card and git log; and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv, mutants-*.json). A criterion with no data prints not measured; writes nothing."
 
 [[node]]
