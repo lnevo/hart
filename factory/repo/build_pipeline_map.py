@@ -267,7 +267,7 @@ def tracked_files() -> frozenset[str]:
 
 def lane_problems(data: Graph) -> list[str]:
     lanes = cast(list[str], DOMAINS.lane_problems(data["nodes"], tracked_files(), DOMAINS.load()))
-    return lanes + PRESETS.page_problems(data.get("presets", []), ROOT)  # why: the page check runs with the lane check
+    return lanes + cast(list[str], PRESETS.page_problems(data.get("presets", []), ROOT))
 
 
 def load(path: Path = GRAPH) -> Graph:
