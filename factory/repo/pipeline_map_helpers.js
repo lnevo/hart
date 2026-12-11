@@ -159,7 +159,7 @@ function chainOf(edges, id, stops) {
       k++;
       for (const v of frontier) {
         if (v !== id && stops(v)) continue;
-        for (const e of edges) if (e[other] === v && !seen.has(e[key])) { seen.set(e[key], k); next.push(e[key]); }
+        for (const e of edges) if (e[other] === v && !e.quiet && !seen.has(e[key])) { seen.set(e[key], k); next.push(e[key]); }
       }
       frontier = next;
     }
@@ -260,7 +260,7 @@ function linkChain(edges, from, to, stops) {
 function mainLine(edges, focus, { stops = () => false, up = null, down = null } = {}) {
   const ins = new Map(), outs = new Map();
   const add = (m, k, v) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(v); };
-  edges.forEach(e => { if (!e.side && e.from !== e.to) { add(outs, e.from, e.to); add(ins, e.to, e.from); } });
+  edges.forEach(e => { if (!e.side && !e.quiet && e.from !== e.to) { add(outs, e.from, e.to); add(ins, e.to, e.from); } });
   const longest = (adj, within, blocked) => {  // the longest run from focus along adj, focus first (depth first)
     // a run is memoised only when no loop was cut below it: a cut run depends on the path it was reached by
     const memo = new Map(), onPath = new Set();
