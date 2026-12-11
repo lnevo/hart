@@ -133,8 +133,8 @@ def drop_lines(
     repo: Path | None = None,
 ) -> list[str]:
     # why: the cache is written once a day. When scores.json changed after it (a rebaseline or a new point), a drop
-    # whose card now stands at or above the cached 'last' is dropped; the others are marked with the cache time.
-    # If scores.json cannot be read, the warnings stay and one line says why.
+    # why: a drop whose card now stands at or above the cached 'last' is dropped; the others get the cache time.
+    # why: if scores.json cannot be read, the warnings stay and one line says why.
     got = daily_cards(out) or {}
     drops = [d for d in got.get("drops") or [] if isinstance(d, dict)]
     if not drops:
