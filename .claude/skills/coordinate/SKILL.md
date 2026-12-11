@@ -30,7 +30,7 @@ On "go" for a hand-off, run its independent items as parallel agents without bei
 
 Set each brief's interval by the job's expected length: under about 10 minutes, start and end lines only; 10 to 30 minutes, a line at least every 3 minutes; longer, every 5. The main session keeps the same intervals and logs around each long command. Watch the progress folder (Monitor recipe and logging: [`handoff-notes.md`](handoff-notes.md), "While they run"). Tell the owner only blockers, decisions and merges. Never report a pending agent's result before it arrives.
 
-The lead names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells its lead its plan and each change.
+The lead names each lane once with `make wt PROJECT= LANE=` and types only ETAs, blockers and rulings with `make note` (a lead adds `CONTEXT=NN`, its own context percent, to its milestone notes) ([`dashboard`](../dashboard/SKILL.md) skill). A lane session tells its lead its plan and each change.
 
 ## Files other sessions own
 

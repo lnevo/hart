@@ -128,7 +128,7 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
 <script src="projects.js"></script>
 <script>
 const {$,esc,short,hm,ms,when,dayLabel}=Portal;
-const {prLink,pill,dur,exitCls,runSummary,projectLink}=Work;
+const {prLink,pill,dur,exitCls,runSummary,projectLink,contextGauge}=Work;
 const SCHEMA=1;  // the work.json schema this page reads (factory/status/work.py)
 const REPO=Portal.REPO;
 const RUNS_SHOWN=5, PROJECTS_SHOWN=5, RECENT_DAYS=3, FEED_SHOWN=10, MERGED_SHOWN=5;  // owner and site-reviewer, 2026-11-30
@@ -237,7 +237,7 @@ function projects(D){
   const P=D.projects.map(p=>({...p,...runSummary(p,D.built)}))
     .filter(p=>allProjects||p.status==='running'||(p.timeline.length&&ms(p.z)>=recent));
   const shown=allProjects?P:P.slice(0,PROJECTS_SHOWN);
-  $('#plist').innerHTML=shown.map(p=>`<div class="prow"><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${pill(p.status)}
+  $('#plist').innerHTML=shown.map(p=>`<div class="prow"><span><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${p.status==='running'?contextGauge(p,D.built):''}</span>${pill(p.status)}
     <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span>${etaCell(p,D.built)}</div>`).join('')||'<p class="note">Nothing running.</p>';
   $('#pmore').hidden=allProjects||D.projects.length<=shown.length;
 }

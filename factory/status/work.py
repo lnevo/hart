@@ -101,10 +101,19 @@ class Project:
     eta: str = ""  # the project's own ETA (a note with no lane); the page shows it while it is ahead
     eta_at: str = ""
     waits: str = ""
+    lead_context: int | None = None  # the lead's own context estimate in percent, from its newest note with CONTEXT=
+    lead_context_at: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
     day: str = ""  # why: the Unowned project's local date (unowned.settle); "" for every other project
     # host load over the project's span, at most SAMPLES_SHOWN
     samples: list[dict[str, Any]] = field(default_factory=list)
+
+
+def note_context(p: Project, ev: dict[str, Any]) -> None:
+    """Keep the newest context percent a note carries (make note CONTEXT=NN) and its time."""
+    pct = ev.get("context")
+    if ev["kind"] == "note" and type(pct) is int and 0 <= pct <= 100 and ev["at"] >= p.lead_context_at:
+        p.lead_context, p.lead_context_at = pct, ev["at"]
 
 
 # ---- wiki pages ----
@@ -481,6 +490,7 @@ class ProjectBuilder:
         p = self.project(own[0])
         p.timeline.append(ev)
         p.started = p.started or ev["at"]
+        note_context(p, ev)
         if ev["kind"] == "project":
             if ev.get("status") == "done":
                 p.ended = ev["at"]
