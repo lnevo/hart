@@ -25,6 +25,7 @@ Before you run it:
 
 Stops and what to do:
 
+- **`Refusing to deploy: the deploy lock is held: <what> by <session> ...` (exit 3):** another deploy runs (site, layout or redeploy share one lock, `factory/agent/holds.py`). Wait for it, or run again with `HART_DEPLOY_WAIT=<seconds>`. A holder whose process is gone is taken over with a `deploy lock: took over` line; nobody grants the lock by hand.
 - **Operating flag set:** a hook blocks every Pi and Windows action (`ship_pi.sh`, `ship_win.sh`, `gate.sh --pi/--win` too). See the `operating-flag` skill.
 - **G0b, HEAD is not on `origin/main` or is behind it:** merge first and deploy from the updated main. An older commit goes through `make redeploy`. `HART_ALLOW_UNMERGED=1` deploys another commit (a test on the hosts, a fix that cannot wait); say so in the report. `--dry-run`, `--check-only` and a Mac-only run are not held.
 - **G0c, `STOP: main is red: ... (<run URL>)`:** the commit's push run of `check.yml` on main failed, was cancelled or timed out. Fix forward or revert first. A run still going, no run yet or a GitHub error do not block (the `main red check:` line says which; checking without deploying: [`DEPLOY.md`](../../../docs/hosts/DEPLOY.md), "G0c").

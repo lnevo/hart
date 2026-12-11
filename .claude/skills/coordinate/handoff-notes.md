@@ -11,12 +11,12 @@ The project's lead session writes `Lead: <session name>, since YYYY-MM-DD HH:MM`
 - An item on a project page another branch has claimed (`make orient`), or in files a worktree in progress changes, waits or goes to that agent.
 - Up to 5 agents, launched in one message, one item each. Items that edit the same files go to one agent, or run one after another.
 - `isolation: "worktree"` branches from main, so an item that needs an unmerged branch waits for that merge.
-- Layout-host deploys, live hosts, signal logic and LE geometry decisions stay with the owner and the main session; website deploys are announced to every session before and after (claims and a lock coming in ML-L2).
+- Layout-host deploys, live hosts, signal logic and LE geometry decisions stay with the owner and the main session; a website deploy takes the deploy lock itself (`make deploy-site`), and a held lock stops it and names the holder.
 - Check the Mac's load (`uptime`) first; keep about 2 heavy local jobs per session.
 
 ## Shared files
 
-A lane edits its own steps in `factory/pipeline/checks.toml` (each step's label, tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks; `make map` and the three map checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` is announced to every session before and after (claims and a lock coming in ML-L2); the PR that carries it also carries the move and its declaration, so they land together.
+A lane edits its own steps in `factory/pipeline/checks.toml` (each step's label, tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks; `make map` and the three map checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` is claimed first with `make claim FILE=<path>` and given back with `make unclaim FILE=<path>` once it lands; the PR that carries it also carries the move and its declaration, so they land together.
 
 ## Model
 

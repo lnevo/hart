@@ -67,11 +67,11 @@ from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_repor
 from orient_overlap import short_line, statuses_cached, worktree_status  # noqa: E402
 from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders  # noqa: E402
 from orient_deploy import first_line, summarize_deploy  # noqa: E402
-
+from orient_grabs import desk_lines, grab_lines  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 from housekeeping import main_state  # noqa: E402
 from eta import late_lines as eta_lines  # noqa: E402
-from report_cards_cadence import drop_lines, hand_check_line  # noqa: E402
+from report_cards_cadence import hand_check_line  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
 
 from orient_claims import (  # noqa: E402,F401
@@ -396,7 +396,7 @@ def operating() -> str:
 
 
 PR_LIMIT = 200
-PR_FIELDS = "number,title,headRefName,isDraft,updatedAt,files"
+PR_FIELDS = "number,title,headRefName,isDraft,updatedAt,files,body"
 
 
 def open_prs() -> list[dict] | str:
@@ -632,8 +632,8 @@ def report(short: bool, here: str) -> list[str]:
     out += [note] if (note := main_job.result()) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
     leads = queue_lines(queue_trees(trees))
-    out += eta_lines() + leads
-    out += ([line] if (line := hand_check_line(ROOT)) else []) + drop_lines()
+    out += eta_lines() + leads + desk_lines()
+    out += [line] if (line := hand_check_line(ROOT)) else []
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
         out.append(f"Dashboards missing from the master page ({len(unlisted)}):")
@@ -643,9 +643,9 @@ def report(short: bool, here: str) -> list[str]:
     pr_files = parse_prs(prs)
     overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
     if short:
-        out += short_line(overlap)
+        out += short_line(overlap) + grab_lines("open PRs not read in --short")
         return out
-    out += open_pr_lines(prs)
+    out += open_pr_lines(prs) + grab_lines(prs)
     out += [ln for ln in net.lanes if not unled_twice(ln, leads)]
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")

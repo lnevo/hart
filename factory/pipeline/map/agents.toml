@@ -730,6 +730,19 @@ links = [
 ]
 
 [[node]]
+id = "factory/repo/orient_grabs.py"
+label = "orient_grabs.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/orient_grabs.py"
+desc = "orient.py's Desk line and Up-for-grabs list (ML-L2 of wiki/projects/multi-lead.md). Desk: the holder (a Holder: or Desk: line, else Dispatch) and the first 4 queue lines of ~/.cache/hart/desk-queue.md, which the Dispatch desk writes; a missing, empty or unreadable file, or one unchanged for 90 minutes, prints 'Desk: none (first-come on make capacity)'. Up for grabs (full view; --short leaves out the PR items): main red by the last land event (exit 0 or 4) or main-red notice of two days with no open PR body holding 'Fixes main red:', open PRs with a pr-unlanded notice whose owner is gone and no land job (pr_unlanded.owner_gone), the report-card drops (report_cards_cadence.drop_lines, moved here from orient's top), and worktrees the sweep kept for a look (owner_notify.read_report, live work left out), each with its command. It reads local files and orient's one gh pr list only."
+links = [
+  { to = "factory/repo/orient.py", label = "Desk and Up for grabs" },
+  { to = "factory/agent/pr_unlanded.py", label = "owner_gone" },
+  { to = "factory/agent/owner_notify.py", label = "sweep report" },
+]
+
+[[node]]
 id = "factory/repo/whois.py"
 label = "whois.py"
 kind = "generator"

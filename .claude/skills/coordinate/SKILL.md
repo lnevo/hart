@@ -35,7 +35,9 @@ The lead names each lane once with `make wt PROJECT= LANE=` and types only ETAs,
 ## Files other sessions own
 
 - The lead lists the files each of its open lanes owns, and `make inflight` shows other projects' files. A lane edits only its own; a file two lanes need goes to the earlier one, and the later lane waits or merges main in after it.
-- Some files are shared by every lane (`factory/pipeline/checks.toml`, `factory/check.sh`, `factory/ci/unit_decls.py`); today a change to one is announced to every session before and after (claims and a lock coming in ML-L2). Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
+- Some files are shared by every lane (`factory/pipeline/checks.toml`, `factory/check.sh`, `factory/ci/unit_decls.py`); claim one with `make claim FILE=<path>` before the edit and `make unclaim FILE=<path>` after it lands; a claim held by another live session stops yours and names it, and `make inflight` and the edit guard name the holder. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
+- A lead owns its project end to end: plan, lanes, reviews, landing and its own owner questions. The Dispatch desk owns only what projects share: slots, the order between projects, the order of PRs on the same files, and the owner's front door. Claims and the deploy lock are tools; the desk orders who waits, and never holds or grants one by hand.
+- With no live desk (`make orient` prints `Desk: none`), leads go first-come on `make capacity`, shared files go by `make claim` and deploys by the deploy lock.
 - A large diff to a file many branches touch (`checks.toml`, a lane file of `factory/pipeline/map/`) goes after the other open PRs that touch it, never between them.
 - Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
 
