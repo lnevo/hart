@@ -27,6 +27,9 @@ assert SPEC is not None and SPEC.loader is not None
 MAP = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MAP)
 EFF = MAP.EFF
+hartlib.root.use("factory/repo")
+import pipeline_map_eff  # noqa: E402
+
 StepRef = EFF.StepRef
 NODE = shutil.which("node") or ""
 DOMAINS = [
@@ -271,7 +274,7 @@ class QuietLinksTest(unittest.TestCase):
             "nodes": [node("x", domain="a"), node("y", domain="b")],
             "edges": [{"from": "x", "to": "y"}, {"from": "x", "to": "y", "quiet": True}],
         }
-        out = EFF.page_extras(data, [], {})
+        out = pipeline_map_eff.page_extras(data, [], {})
         self.assertEqual([b["n"] for b in out["bundles"]], [1])
 
 
