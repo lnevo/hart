@@ -73,7 +73,7 @@ The last column holds the enforcer that stops the act for a dormant row, and `ca
 | R48 | A-domain (Layout) | `["jmri/layouts/hart/scripts/**"]` | |
 | R49 | A-domain (Wiring) | `["docs/ap/electrical/**"]` | |
 | R50 | A-domain (Ops) | `["external/sts-*"]` (narrowed) | |
-| R51 | D-guarded | `["jmri/layouts/hart/data/**"]` | `test:tools/hartlib/tests/test_devices_pair.py::TheMerge` |
+| R51 | D-guarded | `["jmri/layouts/hart/data/**"]` | `test:tools/hartlib/src/hartlib/layout/tests/test_devices_pair.py::TheMerge` |
 | R52 | D-guarded | `["factory/agent/**"]` | `test:factory/audit/tests/test_land_up_to_date.py::UpToDate` (`make land` reads the setting) |
 | R53 | D-guarded | `[".cursor/**"]` | `check:cursor-mirror` |
 | R54 | A-global | `"all"` | |

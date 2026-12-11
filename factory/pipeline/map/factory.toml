@@ -2389,3 +2389,14 @@ status = "live"
 path = "factory/agent/worktree_sweep_types.py"
 desc = "The types the worktree sweep passes between its steps: the run's settings and time budget (Clock, SweepRun), which worktrees of one repository it judges (Scope), and the questions plan asks of each worktree (Rules)."
 
+
+[[node]]
+id = "factory/agent/lane_eta.py"
+label = "lane_eta.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/lane_eta.py"
+desc = "Reads a lane ETA written as HH:MM, a weekday and time, or a date and time, and gives the time it names; lanes.py imports it for make note and the lane warnings."
+links = [
+  { to = "factory/agent/lanes.py", label = "imported by" },
+]
