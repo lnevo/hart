@@ -31,7 +31,7 @@ Rules for a tool or check fix:
 - A change to `factory/pipeline/checks.toml` follows its owner's rules (`coordinate` skill, "Files other sessions own"); say so in the report so the main session can ask for a look.
 
 Always:
-- Never publish to MQTT, command field turnouts, run PanelPro, or touch a host. Not even a grep pattern holds an MQTT publish string. Test folders run with `make test TESTS="<folder or file> ..."` (the Windows box takes them when the Mac is full and the branch is pushed). Heavy checks (the full `./factory/check.sh`, `make panels`, `make remote`) run only if the brief says so; otherwise name the command for the main session.
+- Never publish to MQTT, command field turnouts, run PanelPro, or touch a host. Not even a grep pattern holds an MQTT publish string. Test folders run with `make test TESTS="<folder or file> ..."` (the Windows box takes them when the Mac is busy and a Windows slot is free (committed work, pushed or not)). Heavy checks (the full `./factory/check.sh`, `make panels`, `make remote`) run only if the brief says so; otherwise name the command for the main session.
 - Write comments and docs as plain facts. Run `python3 factory/audit/check_ai_speak.py` on text you add.
 - Edit files with the Edit or Write tool. The subagent guard reads a `python3 -` or `-c` script's whole text, so a word such as `subprocess`, `exec(` or a git write in a string the script writes refuses it.
 
