@@ -95,9 +95,9 @@ class LanesTest(unittest.TestCase):
         cross = [e for e in data["edges"] if lane[e["from"]] != lane[e["to"]] and not e.get("quiet")]
         found = EFF.bundles(data["nodes"], [e for e in data["edges"] if not e.get("quiet")])
         self.assertEqual(sum(b["n"] for b in found), len(cross))
-        layout_hosts = sum(1 for e in cross if (lane[e["from"]], lane[e["to"]]) == ("layout", "hosts"))
+        layout_control = sum(1 for e in cross if (lane[e["from"]], lane[e["to"]]) == ("layout", "control"))
         self.assertIn(
-            {"from": "layout", "to": "hosts", "n": layout_hosts},
+            {"from": "layout", "to": "control", "n": layout_control},
             [{k: b[k] for k in ("from", "to", "n")} for b in found],
         )
 

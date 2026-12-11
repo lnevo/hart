@@ -48,7 +48,7 @@ _spec.loader.exec_module(DOCS_CHECK)
 
 GEN = "agent-docs"
 SIDE = {"points to": "pointer", "check": "check"}  # the "side" each kind of link gets
-DOMAIN = "agents"
+DOMAIN = "factory"
 CHECKER = "factory/audit/check_agent_docs.py"
 START = "AGENTS.md"  # where every agent starts reading; the links are drawn in reading order from here
 DOCS = {
