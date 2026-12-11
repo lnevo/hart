@@ -16,10 +16,15 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| F1 | Windows by default: `make ready` runs its checks on Windows when the Mac's load is over the limit and a remote slot is free, and on the Mac when Windows cannot be reached ([detail](#f1)) | process-engineer, high review | RP-L1 (Makefile), PMR-L7 | | |
-| F2 | Remote results reach the shared cache: a `ux-measure` run on Windows writes where the rescore reads ([detail](#f2)) | process-engineer | | | |
-| F3 | `make takeover` twice gives one PR: a second run finds the open takeover PR and updates or leaves it ([detail](#f3)) | process-engineer | | | |
-| F4 | End a lane that has no PR: `make lane-end PROJECT= LANE=` closes its ETA in orient and on the portal ([detail](#f4)) | process-engineer | | | |
+| F1 | Windows by default: `make ready` runs its checks on Windows when the Mac's load is over the limit and a remote slot is free, and on the Mac when Windows cannot be reached ([detail](#f1)) | process-engineer, high review | RP-L1 (Makefile), PMR-L7 | | Waiting |
+| F2 | Remote results reach the shared cache: a `ux-measure` run on Windows writes where the rescore reads; the `rescore` workflow runs `make ux-measure` and records with `report_cards_v2.py record`, never `make remote` and a typed value ([detail](#f2)) | process-engineer | | | Running 2026-12-11 |
+| F3 | `make takeover` twice gives one PR: a second run finds the open takeover PR and updates or leaves it ([detail](#f3)) | process-engineer | | #2199 | Landing (4 findings, 2 plausible fixed) |
+| F4 | End a lane that has no PR: `make lane-end PROJECT= LANE=` closes its ETA in orient and on the portal ([detail](#f4)) | process-engineer | | #2206 | In review |
+| F5 | Briefs carry the reproduction of a lead-only failure (`brief-reference.md`) | lead | | #2198 | Done 2026-12-11 |
+| F6 | Lane lines on page and takeover PRs, and a portal that files them ([detail](#f6)) | process-engineer | | | |
+| F7a | Design the daily Unowned (advisor) | advisor (Fable) | | | Done 2026-12-11 ([pick](#f7b)) |
+| F7b | Build the daily Unowned ([detail](#f7b)) | process-engineer, not the designer | F6 | | |
+| F8 | `make claim` for any tracked file, with claims that cannot go stale ([detail](#f8)) | process-engineer, low priority, last | | | |
 
 ## Lane detail
 
@@ -39,6 +44,27 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 
 A lane with no PR (measure only, a decision, a host job) can be ended: `make lane-end PROJECT=<slug> LANE=<id> [NOTE=...]` writes the end event `make land` writes after a merge, so `make orient` and the status portal stop showing its ETA. Tests: an ended lane's ETA is gone; ending an unknown lane fails and names the lanes it knows.
 
+### F6
+
+`make ready` writes `Lane P0 of wiki/projects/<page>.md` as the first body line when a PR changes only `wiki/projects/<page>.md`, or is a takeover PR (a lane id must parse by `ID` in `factory/agent/lanes.py`: a capital and a digit or hyphen, so not `page`). Key `agent_outcomes.timeline()` by (project, lane), so P0 PRs of several projects are not counted as re-lands. Then the lead back-fills about 20 merged project PRs with `gh pr edit` (subagents cannot): repo-trim #2154 #2162 #2172 #2185 #2188; ux-content #2158 #2165 #2176; multi-lead #2157 #2179; platform-modularity #2131 #2136 #2141 #2143. That moves them only with F7b's rule 5. Merged one-offs stay in Unowned.
+
+### F7b
+
+Built by a process-engineer, not the advisor that designed it. Keep project id `unowned` and the `U-<N>` lanes; the portal entry becomes a day view titled `Unowned YYYY-MM-DD`. No rollover ever existed: `unowned.settle()` filters lanes only in its done branch, so while any lane is open all 14 days show (91 lanes on 12-11; 28 with the fix).
+
+1. `shown(lane, now)`: open, or its end (or start) falls on today's local date (Mac zone, as `closed_today`). Apply it in both branches of `settle()`.
+2. Timeline: events dated today or of a shown lane. Title `Unowned <date>`, a `day` field, `started` = the earliest shown lane.
+3. A lane open from an earlier day shows with `carried: true` and its start date (from the worktree event when blank). An ended lane stays with its day.
+4. Close unchanged (housekeeping-rest decision 3): done when nothing is open, shown done until local midnight, then hidden. Owner, 2026-12-11: past days hidden; ended lanes hide at local midnight.
+5. A PR body Lane line naming a known page beats a stored `project: unowned` event (`work.py`: `lane_branches`, `ProjectBuilder.owner()`).
+
+Files: `factory/status/unowned.py`, `factory/status/work.py`, the portal page under `factory/status/site/work/`, `factory/agent/agent_outcomes.py` if F6 did not key it. Tests: opened 23:50 and merged 00:10; ends 23:59 and hides at 00:00; reopened shows carried; body edited to a page lane leaves Unowned; a day with no PRs has no entry; a harness worktree with no PR carries; a non-UTC offset; two projects' P0 PRs are not a re-land; orient's Up for grabs still lists a PR opened yesterday.
+
+### F8
+
+`make claim FILE=` accepts any tracked file, not only the three shared ones (`factory/agent/holds.py`). A claim ends with its claimer's worktree or pid, or after an expiry, so it cannot go stale. Example: PMR could not hold `.claude/hooks/subagent_guard.py` between #2178 and PMR-L8.
+
 ## Next
 
-- F2, F3 and F4 start on Dispatch's go; F1 after RP-L1 and PMR-L7 land.
+- Lead hand-off (2026-12-11, about 09:00): the next lead runs `make takeover PROJECT=process-followups`, lands #2199 (F3) and #2206 (F4) once their reviews are done, and lands F2's PR when its agent reports. Then F6, F7b, F1 (after RP-L1 and PMR-L7 land) and F8, each on Dispatch's go (R61). Message Dispatch only for owner questions, blockers, shared-file clashes and the project's close.
+- F3 left two items: a takeover run inside a worktree does not check for an open takeover PR, and the Makefile help for takeover is unchanged.
