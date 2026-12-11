@@ -1347,6 +1347,29 @@
       "max_px": 3718
     },
     {
+      "id": "pov-property-plan-1961-enhanced",
+      "src": "../media/hart-research/raques-2026-11-22/pov-property-plan-1961-nf3737h-enhanced-2x.jpg",
+      "bucket": "curated",
+      "kind": "map",
+      "title": "P&OV property plan, 1961 (enhanced copy)",
+      "caption": "An altered copy of the 1961 P&OV property plan, drawing NF 3737-H, made easier to read: the yellowed paper whitened, the water stain evened out, the ink darkened and the red Record Print stamps kept, at twice the size of the scan. The enhancement also shows an older red note under the \"Record Print thru 1962\" mark. The original scan is the item before this one.",
+      "date": "1961-05",
+      "tags": [
+        "pittsburgh-ohio-valley",
+        "neville-island",
+        "coke",
+        "map"
+      ],
+      "credit": "Via Steve Raques",
+      "source_url": "",
+      "credit_confidence": "likely",
+      "rights": "Public domain, per Steve Raques.",
+      "reason": "",
+      "origin": "Made here, 2026-12-10, from the 150 dpi scan (pov-property-plan-1961): paper flattened by dividing out a blurred background, levels and colour raised, 2x Lanczos upscale with light sharpening. No lines or text were redrawn.",
+      "max_px": 6000,
+      "pdf": ""
+    },
+    {
       "id": "pcy-track-chart-neville-island",
       "src": "../media/hart-research/raques-2026-11-22/pcy-track-chart-west-end.jpg",
       "bucket": "curated",
