@@ -279,9 +279,10 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check. After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries in the shared git config (DRIVER, the driver .gitattributes names for the rulings and map TOML; one line when it set it). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
+  { to = "factory/agent/toml_entry_merge.py", label = "sets it as the merge.toml-entries driver" },
   { to = "factory/agent/worktree_mirrors.py", label = "links mirrors" },
   { to = "factory/agent/progress_prune.py", label = "runs prune" },
   { to = "factory/agent/lanes.py", label = "runs status --short" },
@@ -748,6 +749,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/toml_entry_merge.py"
+label = "toml_entry_merge.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/toml_entry_merge.py"
+desc = "Git merge driver merge.toml-entries, named in .gitattributes for wiki/rulings.toml and factory/pipeline/map/*.toml and set in the shared git config by the session-start hook; called as toml_entry_merge.py %O %A %B %L %P. It runs git merge-file first and keeps a clean line merge as it is. Only when that conflicts does it merge by entry: the file splits at each line that opens a [[table]], an entry is known by its table and its unindented id line (from and to for a [[link]]); an entry changed on one side takes that side, an entry added on one side goes after the entry it follows there (the map's file order is kept). The same entry changed on both sides, the header text changed on both sides, an entry with no key or a key twice, or a result tomllib cannot read leaves git merge-file's conflict and exit 1. Git without the setting (GitHub's update-branch, a fresh clone) merges by line as before; make land's conflict STOP then finds the local merge clean."
+links = [
+  { to = "factory/agent/sync_main.py", label = "merge driver in make sync-main" },
+  { to = "factory/agent/land_conflict.py", label = "merge driver in git merge-tree" },
+]
+
+[[node]]
 id = "factory/agent/land_main_red.py"
 label = "land_main_red.py"
 kind = "generator"
@@ -819,7 +832,7 @@ label = "agent_outcomes.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/agent_outcomes.py"
-desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs with a Lane: line closed in the window: merged, closed unmerged, re-landed as a lane's second or later merge); guard blocks per hook and rule from the block log, each sorted real or false by what the agent did next (friction.py, from the transcripts), else by its command's shape (block_split.py), else not sorted, or from a test, with false blocks per day; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
+desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs whose Lane line names a lane, read as lanes.py reads it, closed in the window: merged, closed unmerged, re-landed as the first merge on a lane after one of its PRs closed unmerged or a merged revert PR named it, and lanes in a series with more than one merge); guard blocks per hook and rule from the block log, each sorted real or false by what the agent did next (friction.py, from the transcripts), else by its command's shape (block_split.py), else not sorted, or from a test, with false blocks per day; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. make report-cards puts the result under cards.ax.outcomes with a row for the ax table."
 links = [
   { to = "factory/agent/report_cards.py", label = "cards.ax.outcomes" },
 ]

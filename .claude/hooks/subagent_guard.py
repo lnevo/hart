@@ -56,6 +56,7 @@ from subagent_git import (  # noqa: E402
     gh_api_spelled,
     gh_problem,
     gh_words,
+    gh_write_hint,
     git_problem,
     git_runs,
     git_subcommand,
@@ -311,8 +312,10 @@ RULES = {
         "name the program and script on each line: one python3 factory/audit/<name>.py per line, not"
         " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (the module, unittest,"
         " is written out; an expanded module is blocked), or name every file in one python3 -m unittest call."
-        " Arguments to a written-out runner (python3 -m unittest $t, pytest $f) are not checked, by design;"
-        f" {LOOKUP_FIRST}",
+        " Short options, -X or -W with its value, and long options written with = before -m (python3 -u -m"
+        " unittest, python3 -X dev -m unittest) change nothing: the module word after -m is the one read. An"
+        " expansion among a written-out runner's arguments passes"
+        f" (python3 -m unittest $t, pytest $f): the runner's name decides what runs; {LOOKUP_FIRST}",
     ),
     "expansion-subcommand": Rule(
         f"An expansion decides the git, gh or make subcommand, or a gh api argument. {UNRESOLVED}",
@@ -567,7 +570,11 @@ def script_expansion(program: str, args: list[str]) -> Found | None:
         return "expansion-program", f"An expansion names the script {program} runs: {plain(ops[script])}."
     module = module_word(program, ops)
     if module and expands(module):
-        return "expansion-program", f"An expansion names the module {program} -m runs: {plain(module)}."
+        return (
+            "expansion-program",
+            f"An expansion names the module {program} -m runs: {plain(module)}. Write the module out after -m;"
+            " an expansion may stand in its arguments.",
+        )
     return None
 
 
@@ -624,7 +631,7 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if program == "hash" and any((a.startswith("-") and "p" in a) or "=" in a for a in args):
         return "hash-program", ""
     rule = blocked_local(program, args)
-    hint = git_write_hint(args) if rule == "git-write" else ""
+    hint = git_write_hint(args) if rule == "git-write" else gh_write_hint(args) if rule == "gh-write" else ""
     return (rule, f"{shlex.join(words)} is blocked for subagents. {hint}".rstrip()) if rule else None
 
 

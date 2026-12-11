@@ -86,7 +86,7 @@ Incorporated **5 December 1899**, owned by American Steel & Wire. Built February
 - about **16.0 miles from PC&Y** (including McKees Rocks–Neville Island)
 - incidental CSX trackage rights on Neville Island to connect those pieces
 
-RailAmerica bought RailTex in February 2000 and sold PIR in **December 2000**. Ohio Central renamed it **Pittsburgh & Ohio Central Railroad (POHC, also styled P&OHC)**. Genesee & Wyoming announced purchase of the Ohio Central system on 4 August 2008; STB approved **30 December 2008**. POHC continues as a G&W short line: office at McKees Rocks, track from Neville Island south toward Arden. Commodities include chemicals, plastics, metals, minerals, and petroleum products.
+RailAmerica bought RailTex in February 2000 and sold PIR in **December 2000**. Ohio Central renamed it **Pittsburgh & Ohio Central Railroad (POHC, also styled P&OHC)** on 9 February 2001. Genesee & Wyoming announced purchase of the Ohio Central system on 4 August 2008; STB approved **30 December 2008**. POHC continues as a G&W short line: office at McKees Rocks, track from Neville Island south toward Arden. Commodities include chemicals, plastics, metals, minerals, and petroleum products.
 
 On **11 November 2026** G&W announced that it will split into three regional holding companies, all still owned by Brookfield and GIC. POHC goes to **Atlantic & Great Lakes Transportation Inc.**, based in Rochester, with G&W's other New York, Ohio, Pennsylvania and most New England lines, including Buffalo & Pittsburgh, Aliquippa & Ohio River, Ohio Central and Providence and Worcester. The split takes effect **1 January 2027**, subject to regulatory approval.
 
@@ -145,14 +145,14 @@ The **Pittsburgh, Allegheny & McKees Rocks Railroad (PAM)** is the switching roa
 | 8 Dec 1871 | Leased to PC&StL as Chartiers Branch |
 | 26 Oct 1881 | PC&Y incorporated |
 | 5 Dec 1899 | Pittsburgh & Ohio Valley Railway (Neville Island) |
-| 1892–93 | P&LE and PCC&StL each 50% of PC&Y |
+| 1892 (some sources 1893) | P&LE and PCC&StL each 50% of PC&Y |
 | 1907 | Chartiers Railway consolidated into PCC&StL |
 | 1934 | B&O trackage rights on P&LE McKeesport–New Castle |
 | Jul 1952 | Last Chartiers Branch passenger train |
 | 1968 / 1976 | Penn Central, then Conrail |
 | 1991–92 | CSX acquires P&LE: part of the system in 1991, the rest through CSX’s Three Rivers Railway in September 1992 |
 | Dec 1996 | PIR (RailTex) buys Conrail Chartiers track + PC&Y mileage |
-| Feb–Dec 2000 | RailAmerica buys RailTex, sells PIR to Ohio Central as POHC |
+| Feb–Dec 2000 | RailAmerica buys RailTex, sells PIR to Ohio Central; POHC from February 2001 |
 | 30 Dec 2008 | G&W control of Ohio Central / POHC approved |
 | 1 Jan 2027 | POHC to Atlantic & Great Lakes Transportation in the G&W split (announced 11 Nov 2026) |
 
@@ -195,3 +195,8 @@ The **Pittsburgh, Allegheny & McKees Rocks Railroad (PAM)** is the switching roa
     https://en.wikipedia.org/wiki/Chartiers_Branch
 19. Coal Camp USA, “Palanka, PA (Midland)”, after Daniel Giosta, 1970.  
     https://coalcampusa.com/westpa/pittsburgh/palanka/palanka.htm
+
+20. Railroad Retirement Board B.C.D. 01-47 (PIR merged into Pittsburgh & Ohio Central, 9 February 2001).  
+    https://webarchive.library.unt.edu/eot2008/20090511165453mp_/http://www.rrb.gov/blaw/bcd/bcd01-47.html
+
+21. ICC Finance Docket 32055, Three Rivers Railway acquisition of the P&LE (decided 24 September 1992).

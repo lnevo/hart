@@ -244,7 +244,7 @@ By the late 1970s the P&OV ran green diesel switchers numbered 3 to 6, with SW9s
 ## Sources
 
 - [@pittsburghohiovalleyrailroad Tumblr blog](https://www.tumblr.com/pittsburghohiovalleyrailroad) by Mark Connolly, exported to PDF (142 pages); page numbers in this article refer to that PDF and link to the original posts.
-- Decisions of the Interstate Commerce Commission, Vol. 130, pp. 659–661: P&OV valuation as of Jun 30, 1919 (quoted on [p.136](https://www.tumblr.com/pittsburghohiovalleyrailroad/44867144403))
+- Decisions of the Interstate Commerce Commission, Vol. 130, pp. 657–661: P&OV valuation as of Jun 30, 1919 ([scan](https://books.google.com/books?id=pQ1YIZz-eosC&pg=PA657); quoted on [p.136](https://www.tumblr.com/pittsburghohiovalleyrailroad/44867144403))
 - "Railroad History, Pittsburgh Plan," 1923: P&OV entry (quoted on [p.120](https://www.tumblr.com/pittsburghohiovalleyrailroad/45264764116) and [p.142](https://www.tumblr.com/pittsburghohiovalleyrailroad/45264764116))
 - Pittsburgh Coke & Chemical company history (quoted on [p.116](https://www.tumblr.com/pittsburghohiovalleyrailroad/45275639824))
 - Hugh Gorman, "Manufacturing Brownfields: The Case of Neville Island, Pennsylvania," *Technology and Culture* 38, no. 3 (Jul 1997): 539–574 (cited on [p.21](https://www.tumblr.com/pittsburghohiovalleyrailroad/135257663985))
