@@ -166,7 +166,7 @@ class Domains:
         name = name.strip().lower()
         for d in self.manifest.domains:
             if name in (d.id.lower(), d.label.split(":")[0].strip().lower()):
-                return d.id
+                return str(d.id)
         return None
 
 
