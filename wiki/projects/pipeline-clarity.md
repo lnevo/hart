@@ -83,6 +83,35 @@ Open questions for the owner, recommended first:
 
 Not checked by the advisor: the viewer clicked through past the opening view, page-by-page comparison with `checks.toml`, all of `intake-stages.md` and `schematic-panels.md`.
 
+## Showcase pipelines for the next map (advisor, 2026-12-11)
+
+The owner noted that the first presets under Start (Schematic, Layout Editor, tables.xml, CTC desk) are nearly the same chain; they share three to five boxes each. Proposal: eight showcases that share at most two boxes with each other (the site ship tail aside), each running from a person or outside system to a host or output, every box on them live.
+
+| # | Showcase | Why it is interesting | Main line |
+|---|---|---|---|
+| 1 | Track plan to dispatcher's desk | One drawing becomes the CATS desk | today's CTC desk preset |
+| 2 | An operating session, saved | Live state comes back from the Pi into git | today's Operations preset |
+| 3 | Car photo to car card | A photo becomes a printed card | today's Car cards preset |
+| 4 | Speed matching | A loco timed on the real layout becomes a public page | `step_runner.py` → Pi speed logs → `dashsources.py` → `export_site_runs.py` → `www/data/speedmatch` |
+| 5 | Signals proven in a twin | A second JMRI checks every signal route and feeds the mast sheets | `tables.xml` → `tools/signal_twin/` → `sml_snapshot.py` → `sml_resolved.json` → `lcos_head_rules.py` → `www/data/lcos-sheets.json` |
+| 6 | Live signal bus | Firmware, radio, the Windows box and the broker | owner → `external/lcos-bridge` → Windows → broker → Pi |
+| 7 | Crew sheets to the website | Ops data reaches visitors | crew master → `build_crew_json.py` → `www/data/crew.json` → site build and ship → visitors |
+| 8 | The factory watching itself | Agent lanes and report cards become the status page | `factory/agent/lanes.py` → `factory/status/` → site ship → visitors |
+
+Today's presets: Layout Editor, tables.xml and Device master merge into one "Track plan to JMRI tables"; CTC desk, Operations and Car cards become showcases 1–3; Website build restarts at the crew master as 7; Schematic stays, below the showcases; Wiring is repointed at `lcos_nodes.csv` → `write_inventory.py` → the inventory workbook (today it repeats the device chain); Agent docs becomes a reference. Menu: showcases 1–8, a divider, then Track plan to JMRI tables, Schematic, Wiring, the tools (mimic, Crew Call) and Agent docs.
+
+Not showcases: waybills (no edge from the live STS to `cc_waybill_api.py`), the CTC film (`docs/ctc/history` has no reader), the mimic (starts at the device master again), Crew Call (shares 7's tail), the LCOS wiring master (`docs/wiring/lcos/nodes` has no reader).
+
+Map gaps to fix first: no edge from `jmri_cmd_watcher.py` to the speed runners or logs, so 4 can't start at the Mac; `www/library/lcos-sheets.html` → `lcos-sheets.json` points backwards, so 5 can't end on the page; no edge from `factory/agent/ready.py` to GitHub CI.
+
+Open questions for the owner, recommended first:
+
+1. Speed matching ends at: (a) the site page; (b) the roster (`write_profile.py` → DecoderPro roster → `pull_roster.sh` → `jmri/layouts/hart/roster`).
+2. The three missing edges: (a) added before the presets; (b) ship shorter lines now.
+3. Showcases 7 and 8 have no pipeline page: (a) short pages written; (b) point at `www/README.md` and the dashboard skill.
+
+Not checked by the advisor: the edges of lines 1 and 3 (today's presets), whether each flow ran recently (taken from box status).
+
 ## Lanes
 
 To be written once the owner answers the ten open questions above.
