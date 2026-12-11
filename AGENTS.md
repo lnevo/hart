@@ -36,6 +36,7 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 
 - Pick the named agent whose description fits; editing agents run in a worktree. Launch on `make capacity CAN=light|edit` (R23).
 - A `/code-review` finding goes through `finding-verifier` before it is fixed.
+- Each project has one lead session (`Lead:` on its page): it launches its own lanes and lands its own PRs with `make land`; no merge queue, GitHub orders merges (R52). Overlaps: `make orient`, `make inflight`; the earlier work goes first. Owner requests may come through the Dispatch session (the owner's front desk, R61): it holds the launch queue, so no lane launches without its go. Skills: `coordinate`, `dispatch-desk`.
 - Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).
 
 ## Where things are

@@ -5,7 +5,7 @@ description: Use when the owner asks this session's name or address, says to han
 
 # A session's own start, hand-off and end
 
-The owner should never have to chase a session's leftovers. This covers one session; a coordinator that hands over the merge queue also follows "Hand-over" in the coordinate skill's [`handoff-notes.md`](../coordinate/handoff-notes.md).
+The owner should never have to chase a session's leftovers. This covers one session; a lead that hands over its project also follows "Hand-over" in the coordinate skill's [`handoff-notes.md`](../coordinate/handoff-notes.md).
 
 ## Name and address
 
@@ -21,9 +21,9 @@ On "hand off to hart-xx":
 
 1. Put what only a person can write on the project page: decisions, owner allows, what was learned and the Next list (what is left, with the agent or owner part of each). Lane status needs nothing: `make orient` and the session-start hook compute it from the PRs whose body starts `Lane P-Lx of <slug>`. There is no separate hand-off file.
 2. A standing ruling the owner gave goes in `wiki/rulings.toml` with its enforcer first; corrections are already in the work.
-3. `SendMessage` the target: one line with the project slug, `make takeover PROJECT=<slug>`, and any running job with its log. Wait for its reply before you stand down.
+3. `SendMessage` the target: one line with the project slug, `make takeover PROJECT=<slug>`, and any running job with its log. Tell Dispatch the new lead's name when a Dispatch session runs. Wait for its reply before you stand down.
 
-A session told "take the hand-off" (also after /clear) runs `make takeover PROJECT=<slug>`: it sets the page's `Coordinator:` line to this session (in a worktree; from the main checkout only the portal event), logs the change, and prints the page's Next list and the lane PRs still open. Then it posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM`. Then start the lanes that are ready (their Starts after is met) without asking for a go, unless the owner said to wait (R58). `make wt PROJECT=` and `make note PROJECT=` take only a slug that has a page in `wiki/projects/`.
+A session told "take the hand-off" (also after /clear) runs `make takeover PROJECT=<slug>`: it sets the page's `Lead:` line to this session (in a worktree; from the main checkout only the portal event), logs the change, and prints the page's Next list and the lane PRs still open. Then it posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM`. Then start the lanes that are ready (their Starts after is met) without asking the owner for a go, unless the owner said to wait (R58); with a Dispatch session running, wait for its go first (R61). `make wt PROJECT=` and `make note PROJECT=` take only a slug that has a page in `wiki/projects/`.
 
 ## Ready to clear or exit
 
@@ -40,3 +40,5 @@ Then answer in one line: "Ready to clear: nothing running, handed off to hart-xx
 ## Context
 
 On "how is your context": when the session has run several hours or many long jobs, say so and offer a hand-off (above) before the next big step, rather than starting it.
+
+A lead tells Dispatch when its context passes about 70%. From then it launches no new lanes and keeps its project page's handoff current, so a fresh session can run `make takeover`. Asked its context, a lead answers with the percentage. Dispatch itself is a foreground session and hands off the same way; its launch queue goes in its message to the next Dispatch.
