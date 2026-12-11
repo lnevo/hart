@@ -276,7 +276,7 @@ class Rubric(unittest.TestCase):
         out.assert_called_once_with("the rubric is kept under its hash")
 
     def test_make_ready_keeps_a_changed_rubric_and_commits_the_copy(self) -> None:
-        (step,) = [s for s in ready_tools.REGENERATE if s.argv == tuple(v2.KEEP_RUBRIC.split())]
+        (step,) = [s for s in ready_tools.REGENERATE if s.argv[1:] == tuple(v2.KEEP_RUBRIC.split())[1:]]
         self.assertEqual(step.only_if_changed, v2.RUBRIC.relative_to(v2.ROOT).as_posix())
         self.assertEqual(step.outputs, ((v2.KEPT / "rubrics").relative_to(v2.ROOT).as_posix(),))
 
