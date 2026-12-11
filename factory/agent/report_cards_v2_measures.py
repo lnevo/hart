@@ -518,14 +518,12 @@ def ux(cache: Path, prefix: str, version: str) -> dict[str, float]:
     return out
 
 
-CONTENT_WORTH = {"fixed": 1.0, "confirmed": 1.0, "partly": 0.5, "not found": 0.0, "contradicted": -1.0}
-QUESTION_WORTH = {"yes": 1.0, "partly": 0.5, "no": 0.0}
-
-
 def content(path: Path, checklist: Path) -> dict[str, float]:
     # why: the checklist's ids are the denominators (UC-L4); an id with no row leaves its share absent
     if not path.is_file():
         return {}
+    worth = {"fixed": 1.0, "confirmed": 1.0, "partly": 0.5, "not found": 0.0, "contradicted": -1.0}
+    heard = {"yes": 1.0, "partly": 0.5, "no": 0.0}
     listed = tomllib.loads(checklist.read_text(encoding="utf-8"))
     facts = [e["id"] for kind in ("conflict", "claim") for e in listed.get(kind, [])]
     questions = [e["id"] for e in listed.get("question", [])]
@@ -533,9 +531,9 @@ def content(path: Path, checklist: Path) -> dict[str, float]:
     answer = {r["id"]: r["answer"] for r in rows}
     got = {"content_items": float(len(facts)), "audience_items": float(len(questions))}
     if facts and all(i in answer for i in facts):
-        got["content_answered_share"] = sum(CONTENT_WORTH.get(answer[i], 0.0) for i in facts) / len(facts)
+        got["content_answered_share"] = sum(worth.get(answer[i], 0.0) for i in facts) / len(facts)
     if questions and all(i in answer for i in questions):
-        got["audience_answered_share"] = sum(QUESTION_WORTH.get(answer[i], 0.0) for i in questions) / len(questions)
+        got["audience_answered_share"] = sum(heard.get(answer[i], 0.0) for i in questions) / len(questions)
     return got
 
 
