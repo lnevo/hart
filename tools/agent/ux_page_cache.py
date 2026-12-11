@@ -32,7 +32,7 @@ class Entry(TypedDict):
 
 
 def measure_version(rubric: Mapping[str, Any]) -> str:
-    digest = hashlib.sha1()
+    digest = hashlib.sha1(usedforsecurity=False)
     for path in (Path(ux_page.__file__), Path(ux_cdp.__file__), Path(ux_contrast.__file__), ux_page.PROBE):
         digest.update(path.read_bytes())
     digest.update(json.dumps({"run": rubric["run"], "axe": rubric["axe"]}, sort_keys=True).encode())
@@ -55,7 +55,7 @@ def body_digest(url: str) -> str | None:
     got = _open(url, "GET")
     if got is None or not 200 <= got[0] < 300:
         return None
-    return hashlib.sha1(got[1]).hexdigest()
+    return hashlib.sha1(got[1], usedforsecurity=False).hexdigest()
 
 
 def token(url: str, kind: str) -> str | None:
@@ -68,7 +68,7 @@ def token(url: str, kind: str) -> str | None:
     got = _open(url, "GET")
     if got is None:
         return None
-    return f"{got[0]} {hashlib.sha1(got[1]).hexdigest()}"
+    return f"{got[0]} {hashlib.sha1(got[1], usedforsecurity=False).hexdigest()}"
 
 
 def tokens(wanted: Mapping[str, str], workers: int) -> dict[str, str | None]:
@@ -86,7 +86,7 @@ def html_digests(base: str, paths: Iterable[str], workers: int) -> dict[str, str
 def site_key(html: Mapping[str, str | None], deps: Mapping[str, Mapping[str, str]]) -> str | None:
     if any(v is None for v in html.values()):
         return None
-    digest = hashlib.sha1()
+    digest = hashlib.sha1(usedforsecurity=False)
     for path in sorted(html):
         got = deps.get(path, {})
         digest.update(json.dumps([path, html[path], sorted(got.items())]).encode())
@@ -99,7 +99,9 @@ class Store:
         self.base = base.rstrip("/")
 
     def file(self, path: str) -> Path:
-        return self.folder / (hashlib.sha1((self.base + path).encode()).hexdigest()[:20] + ".json")
+        return self.folder / (
+            hashlib.sha1((self.base + path).encode(), usedforsecurity=False).hexdigest()[:20] + ".json"
+        )
 
     def load(self, path: str) -> Entry | None:
         try:

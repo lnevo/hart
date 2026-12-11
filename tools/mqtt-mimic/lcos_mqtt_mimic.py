@@ -489,7 +489,7 @@ def main() -> int:
     httpd = ThreadingHTTPServer((args.bind, args.http_port), make_handler(layout, bus, html, SHARED_WEB, SHARED_FILES))
     url = (
         f"http://127.0.0.1:{args.http_port}/"
-        if args.bind in ("127.0.0.1", "0.0.0.0")
+        if args.bind in ("127.0.0.1", "0.0.0.0")  # noqa: S104  # why: picks the URL to print, binds nothing
         else f"http://{args.bind}:{args.http_port}/"
     )
     print(f"LCOS mimic UI  {url}", flush=True)

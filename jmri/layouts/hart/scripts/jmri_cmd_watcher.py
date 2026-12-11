@@ -54,7 +54,7 @@ def _run_one():
     os.rename(CMD, LAST)
     env = {"jmri": jmri, "java": java, "RESULT": None}
     try:
-        exec(src, env)
+        exec(src, env)  # noqa: S102  # why: running command files dropped in the watched folder is this script's job
         text = "ok\n%s" % (env.get("RESULT"),)
     except (Exception, SystemExit, java.lang.Throwable) as e:
         # A Java exception is not a Python Exception in Jython, and a java.lang.Error is not a

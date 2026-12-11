@@ -1,6 +1,6 @@
-# CPython code is formatted with ruff format and linted for bugs: pyflakes (F) now, and the B, SIM, UP, PERF, RUF,
-# PLW, C4, RET and PIE families as each folder is cleared of them (factory/audit/check_ruff.py CLEARED lists the folders
-# and the families it checks them for). Jython that runs inside JMRI is linted but never
+# CPython code is formatted with ruff format and linted for bugs: pyflakes (F) and flake8-bandit (S) now, and the
+# B, SIM, UP, PERF, RUF, PLW, C4, RET and PIE families as each folder is cleared of them (factory/audit/check_ruff.py
+# CLEARED lists the folders and the families it checks them for). Jython that runs inside JMRI is linted but never
 # formatted or fixed (factory/audit/python_scope.py). factory/audit/check_ruff.py runs both in factory/check.sh, and
 # .claude/hooks/check_after_edit.py on each edited .py file; ruff is pinned in requirements.txt.
 
@@ -76,9 +76,18 @@ target-version = "py313"
 "jmri/scripts/mqtt_overlay/install_overlay.py" = "py312"
 
 [lint]
-select = ["F"]
+# F everywhere, and flake8-bandit (S) for security, without the rules that only flag normal tooling here:
+# S101 asserts (tests), S603/S607 subprocess without a shell and by command name, S314 ElementTree on the repo's
+# own XML, S108 /tmp paths, S311 random for non-crypto use; S110/S112 (except: pass/continue) are counted by
+# factory/audit/lint_ratchet.py instead. S105/S106 flag any constant named like a token or password: GitHub secret
+# scanning with push protection catches real secrets. S310 flags every urlopen: the URLs here are built in code,
+# and CodeQL's request-forgery query covers the real risk.
+select = ["F", "S"]
+ignore = ["S101", "S603", "S607", "S314", "S108", "S311", "S110", "S112", "S105", "S106", "S310"]
 
 [lint.per-file-ignores]
+# Tests run code under test with exec/eval (Jython scripts loaded into a fake JMRI) and chmod temp files.
+"**/tests/**" = ["S102", "S307", "S103"]
 # Jython scripts that run inside JMRI: F821 (undefined name) misfires on them. JMRI's interpreter supplies
 # sensors, turnouts, ACTIVE and the like; Python 2 builtins (unicode, execfile) are real there; cs105_consist.py
 # gets ACTION, LOGF and the rest prepended by jmri_cmd_watcher.py, and its `except Exception, e:` (Python 2) parses

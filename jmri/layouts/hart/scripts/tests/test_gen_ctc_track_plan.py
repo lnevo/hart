@@ -103,7 +103,7 @@ def fixture_board():
 
 
 def sha(data: bytes) -> str:
-    return hashlib.sha1(data).hexdigest()[:12]
+    return hashlib.sha1(data, usedforsecurity=False).hexdigest()[:12]
 
 
 def icon_digest(folder: Path) -> dict:
