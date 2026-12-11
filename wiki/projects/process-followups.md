@@ -108,6 +108,18 @@ From the desk (2026-12-11; hart-f1 missed its window). A process-engineer weighs
 
 From the advisor's verdict on F19a's `drops.csv` row (2026-12-11). `tested_share` (`factory/agent/report_cards_v2_measures.py`; `report_cards.py` `stems_seen`/`is_tested`; `report_cards_measure.py`) counts a `.js` as tested only when a Python stem happens to match (3 of 63 today). Add a `JS_NAME` rule beside `SH_NAME`: a `.js` counts when a test names it as a quoted path. `portal.js` and `projects.js` then count at once; add an assertion naming `gantt.js` to `factory/audit/tests/test_status_lane_gantt.py`. Record a rebaseline if the code card moves.
 
+## Lessons so far
+
+Notes for the closing retro (second lead, 2026-12-11 14:14 to 17:00).
+
+- Worked: the lane workflow (build, high review, finding-verifier, fix) returned every PR ready; 0 to 2 findings each, all confirmed and fixed. Owner previews on the real page (LAN link, scratch build) let the owner iterate F19a eight times in an hour before anything landed.
+- Broke: 11 CI breaks on 2026-12-11 came from check.sh unit jobs `make ready` never ran (F16 stage 1 found it; stage 2 closes it). Why: make ready grew its own step list and nothing compared it with CI. Change: the parity test now fails on drift.
+- Broke: orient showed a stale "ax fell" warning from the 00:10 cache after scores.json was rebaselined (F14), then a ValueError because `git log -- <path>` ran from `factory/agent/`, where the pathspec matched nothing (#2266). Change: pathspecs that start at the repo root (`:(top)`), and a test run from a subfolder.
+- Broke: the AX card counted wall-clock orient time, so a busy Mac lowered a repo score (F20 switched to CPU time).
+- Broke: the lead's clock times in messages ran about 50 minutes ahead of the real clock; the portal ETAs from `make lanes` were right. Change: take times from `date` or the tools, never from memory.
+- Broke: a lead's guess of its own context % is only an estimate; F19b makes it visible (`make note CONTEXT=`) so the desk can plan hand-offs.
+- Friction: new `.js` files lower `tested_share` though their Python side is tested (F22); a CI runner failing to start Chrome stopped a land once (rerun fixed it).
+
 ## Next
 
 - Hand-off (2026-12-11, about 16:55): the lead (process-followups lead) is near 70% context; hart-f1 takes over with `make takeover PROJECT=process-followups`. The old lead lands F19a #2264, F19b #2270, F16 stage 2 #2275 and F16c #2276 before it stops; check `make orient` for any still open. Desk: "New dispatch desk"; launch on its slot order and `make capacity CAN=edit`.
