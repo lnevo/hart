@@ -36,7 +36,7 @@ The lead names each lane once with `make wt PROJECT= LANE=` and types only ETAs,
 
 - The lead lists the files each of its open lanes owns, and `make inflight` shows other projects' files. A lane edits only its own; a file two lanes need goes to the earlier one, and the later lane waits or merges main in after it.
 - For a file every lane shares (`checks.toml`, `check.sh`, `unit_decls.py`): `make claim FILE=<path>` before the edit, `make unclaim FILE=<path>` after it lands. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
-- Lead versus desk, and `Desk: none`: [`handoff-notes.md`](handoff-notes.md), "Lead and desk".
+- Lead versus desk: [`handoff-notes.md`](handoff-notes.md), "Lead and desk".
 - A large diff to a file many branches touch (`checks.toml`, a lane file of `factory/pipeline/map/`) goes after the other open PRs that touch it, never between them.
 - Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
 
