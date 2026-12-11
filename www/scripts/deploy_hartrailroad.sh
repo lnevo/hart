@@ -117,23 +117,19 @@ if [[ -n "$PORTAL" ]]; then
   python3 "$REPO/factory/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
   # The portal shows LAN addresses and device names: copy nothing unless the server asks for the login there.
-  # The passkey login (since 2026-12-11) sends a visitor without its cookie to /oauth2/start, which must hand over to
-  # the identity provider's /authorize; the older remembered-device login sends one to /device-login/, which must ask
-  # for the password.
+  # The passkey login (ADR-045) sends a visitor without its cookie to /oauth2/start, which must hand over to the
+  # identity provider's /authorize.
   portal="${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}"
   site="${portal%/status/}"
-  login="$site/device-login/"
   answer="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "$portal" || true)"
   code="${answer%% *}"
-  if [[ "$code" == 302 && "$answer" == "302 $login?next=/status/"* ]]; then
-    code="$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$login" || true)"
-  elif [[ "$code" == 302 && "$answer" == "302 $site/oauth2/start?"* ]]; then
+  if [[ "$code" == 302 && "$answer" == "302 $site/oauth2/start?"* ]]; then
     start="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "${answer#302 }" || true)"
     # why: 401 stands for "a login is asked for", so the copy below goes on only when the hand-over is real
     if [[ "$start" == "302 https://auth.hartrailroad.com/authorize?"*"client_id="* ]]; then code=401; else code="${start%% *}"; fi
   fi
   if [[ "$code" != 401 ]]; then
-    echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 or a redirect to the passkey or device login (its login is missing)." >&2
+    echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 or a redirect to the passkey login (its login is missing)." >&2
     exit 1
   fi
   "$RSYNC" -az --delete "$WORK/status/" "${DEST}status/"

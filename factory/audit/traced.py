@@ -196,8 +196,8 @@ def _opened_as_code(frame: FrameType | None = None) -> bool:
     """Whether the open being traced loads code, by the first frame above the hook (`frame`, for tests): none at all
     (the interpreter opening the main script), zipimport (asking whether the script is a zip of code), importlib's
     get_data called by its get_code (an import: the source or its .pyc), runpy reading a script it runs, or
-    tokenize.open called by linecache (the source of a frame in a traceback or a warning). Every other open reads the
-    file as data: pkgutil.get_data and importlib.resources included."""
+    tokenize.open called by linecache, frozen or not (a traceback's or a warning's source). Every other open reads
+    the file as data: pkgutil.get_data and importlib.resources included."""
     f: FrameType | None = frame if frame is not None else sys._getframe(1)
     while frame is None and f is not None and f.f_code.co_filename == __file__:
         f = f.f_back
@@ -214,7 +214,7 @@ def _opened_as_code(frame: FrameType | None = None) -> bool:
         name == "open"
         and os.path.basename(file) == "tokenize.py"
         and up is not None
-        and os.path.basename(up.f_code.co_filename) == "linecache.py"
+        and (up.f_code.co_filename == "<frozen linecache>" or os.path.basename(up.f_code.co_filename) == "linecache.py")
     )
 
 
