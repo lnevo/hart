@@ -143,7 +143,6 @@ class Launchers(unittest.TestCase):
         self.assertEqual(seen.get("HART_KEPT"), "kept")
 
 
-
 class OuterRunSelection(unittest.TestCase):
     def test_check_only_of_the_outer_run_never_reaches_a_unit_job(self) -> None:
         # why: F16c: a unit test that runs check.sh must see its own CHECK_ONLY, not the outer run's
