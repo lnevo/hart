@@ -19,7 +19,7 @@
         {"date": "2026-12-09", "value": 9.399, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
         {"date": "2026-12-10", "value": 9.487, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}},
         {"date": "2026-12-10", "value": 9.509, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}},
-        {"date": "2026-12-11", "value": 9.665, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}}
+        {"date": "2026-12-11", "value": 9.589, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "db488889ce54", "measures": "4a1c82e7791e"}, "rebaseline": {"from": 9.665, "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}, "method": "codeql_high_alerts, codeql_other_alerts, passkey_checks_failed and passkey_repo_checks_failed added to Privacy and security (F23), taken on 2026-12-11 and added to this point with their bands"}}
       ],
       "table": {
         "columns": ["Area", "9 Dec", "10 Dec", "11 Dec", "Measured at c8a9a0a4d"],
@@ -30,7 +30,7 @@
           ["Verification", 8.66, 9.4, 9.43, "tested_share 85.0% (9.0), test_functions_per_kloc 57.1 (9.9)"],
           ["Organization", 9.62, 9.66, 9.66, "files_over_1000_lines 0 (10.0), c_and_d_share 3.1% (9.3)"],
           ["Subagents", 8.68, 9.13, 9.89, "general_purpose_share 3.0% (10.0), stops_per_100_launches 0.23 (9.8)"],
-          ["Privacy and security", 9.7, 9.7, 9.7, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"]
+          ["Privacy and security", 9.7, 9.7, 9.17, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0), codeql_high_alerts 2 (4.0), codeql_other_alerts 0 (10.0), passkey_checks_failed 0 (10.0), passkey_repo_checks_failed 0 (10.0)"]
         ]
       },
       "notes": [

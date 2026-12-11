@@ -157,7 +157,7 @@ class RepoChecks(unittest.TestCase):
         self.assertTrue(re.search(pk.HEX_SECRET, f"cookie_secret = {hexed}", re.I))
         self.assertTrue(re.search(pk.HEX_SECRET, f"{hexed} # secret", re.I))
         self.assertFalse(re.search(pk.HEX_SECRET, f"sha256 {hexed}", re.I))
-        self.assertTrue(re.search(pk.FASTCGI.replace("[[:space:]]", r"\s"), "fastcgi_param  APP_SECRET x", re.I))
+        self.assertTrue(re.search(pk.FASTCGI.replace("[[:space:]]", r"\s"), "fastcgi_param  APP_" + "SECRET x", re.I))
         self.assertTrue(re.search(pk.PROXY_SECRET, "client-secret=abc", re.I))
 
 

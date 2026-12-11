@@ -23,6 +23,7 @@ hartlib.root.use("factory/agent", "factory/audit")
 
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
+import report_cards_v2_passkey as passkey  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -92,6 +93,39 @@ def rebaseline(point: Mapping[str, Any], taken: float, change: Change, kept: Pat
     part[change.measure] = taken
     old_rubric = (kept / "rubrics" / f"{prov['rubric']}.toml").read_text("utf-8")
     text = old_rubric.replace(band_line(old_rubric, was), band_line(change.new_rubric, change.measure))
+    return keep_rescored(point, got, text, change, kept)
+
+
+# why: measures added to a card (F23) have no old value to re-take: each is taken now, into the part its run keeps it in
+ADDED: dict[str, str] = {
+    "codeql_high_alerts": "window",
+    "codeql_other_alerts": "window",
+    "passkey_checks_failed": "window",
+    "passkey_repo_checks_failed": "tree",
+}
+ADDED_AFTER = "private_hosts_fails"
+ADDED_WHY = (
+    "codeql_high_alerts, codeql_other_alerts, passkey_checks_failed and passkey_repo_checks_failed added to Privacy and "
+    "security (F23), taken on 2026-12-11 and added to this point with their bands"
+)
+
+
+def add_measures(point: Mapping[str, Any], taken: Mapping[str, float], change: Change, kept: Path) -> dict[str, Any]:
+    # why: the added measures and their bands join the point; every measure it already has stays as recorded
+    prov = point["provenance"]
+    got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+    for name, value in taken.items():
+        got["measures"].setdefault(ADDED[name], {})[name] = value
+    old_rubric = (kept / "rubrics" / f"{prov['rubric']}.toml").read_text("utf-8")
+    new_lines = "\n".join(band_line(change.new_rubric, name) for name in taken)
+    anchor = band_line(old_rubric, ADDED_AFTER)
+    return keep_rescored(point, got, old_rubric.replace(anchor, f"{anchor}\n{new_lines}"), change, kept)
+
+
+def keep_rescored(
+    point: Mapping[str, Any], got: dict[str, Any], text: str, change: Change, kept: Path
+) -> dict[str, Any]:
+    prov = point["provenance"]
     tmp = kept / "rubrics" / "rebaseline.toml.tmp"
     tmp.write_text(text, encoding="utf-8")
     rubric, digest = v2.load(tmp)
@@ -142,13 +176,48 @@ def replace_point(text: str, old: Mapping[str, Any], new: Mapping[str, Any]) -> 
     return text.replace(line, json.dumps(new, ensure_ascii=False))
 
 
+def measured_now() -> dict[str, float]:
+    return {**m2.codeql_alerts(ROOT), **passkey.http_checks(), **passkey.repo_checks(ROOT)}
+
+
+def add_to_point(card: str, day: str, write: bool, taken: Mapping[str, float] | None = None) -> int:
+    text = v2.SCORES.read_text(encoding="utf-8")
+    taken = measured_now() if taken is None else taken
+    if sorted(taken) != sorted(ADDED):
+        print(f"report_cards_rebaseline: not measured now: {sorted(set(ADDED) - set(taken))}", file=sys.stderr)
+        return 1
+    change = Change(card, "", v2.RUBRIC.read_text(encoding="utf-8"), ADDED_WHY)
+    cat = next(c for c in json.loads(text)["categories"] if c["id"] == card)
+    points = [p for p in cat["scores"] if p["date"] == day and p.get("method") == "v2" and "scaled" not in p]
+    if not points:
+        print(f"report_cards_rebaseline: {card} has no v2 point on {day}", file=sys.stderr)
+        return 1
+    old = points[-1]
+    new = add_measures(old, taken, change, v2.KEPT) if write else None
+    print(
+        f"{card} {day} {old['provenance']['commit']}: adds {dict(taken)}"
+        + (f"; {old['value']} -> {new['value']}" if new else "")
+    )
+    if new:
+        v2.SCORES.write_text(replace_point(text, old, new), encoding="utf-8")
+        v2.tables.refresh(v2.SCORES, v2.scored_for)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--card", required=True, choices=v2.CARDS)
-    ap.add_argument("--measure", required=True, choices=sorted(METHODS))
-    ap.add_argument("--change", required=True, help="the commit that changed the method; points before it are re-taken")
+    ap.add_argument("--measure", choices=sorted(METHODS))
+    ap.add_argument("--change", help="the commit that changed the method; points before it are re-taken")
+    ap.add_argument(
+        "--added-on", metavar="DATE", help="add the F23 measures, taken now, to the card's point of that date"
+    )
     ap.add_argument("--write", action="store_true", help="write scores.json, the measures and the rubrics")
     args = ap.parse_args(argv)
+    if args.added_on:
+        return add_to_point(args.card, args.added_on, args.write)
+    if not (args.measure and args.change):
+        ap.error("--measure and --change are needed unless --added-on is given")
     text = v2.SCORES.read_text(encoding="utf-8")
     change = Change(args.card, args.measure, v2.RUBRIC.read_text(encoding="utf-8"), METHODS[args.measure][1])
     try:
