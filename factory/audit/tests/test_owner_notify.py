@@ -20,7 +20,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import events  # noqa: E402
 import owner_notify as N  # noqa: E402
 

@@ -13,7 +13,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/pipeline", "tools/agent")
+hartlib.root.use("factory/pipeline", "factory/agent")
 import manifest_base  # noqa: E402
 import ready_overlap  # noqa: E402
 import takeover_resync  # noqa: E402
@@ -45,7 +45,7 @@ class ReadyOverlap(unittest.TestCase):
 
 class TakeoverResync(unittest.TestCase):
     def test_it_loads_lanes_and_lanes_reads_orient_pages_from_factory_repo(self) -> None:
-        self.assertEqual(loaded_from(takeover_resync.lanes), ROOT / "tools/agent/lanes.py")
+        self.assertEqual(loaded_from(takeover_resync.lanes), ROOT / "factory/agent/lanes.py")
         self.assertEqual(loaded_from(sys.modules["orient_pages"]), ROOT / "factory/repo/orient_pages.py")
 
 

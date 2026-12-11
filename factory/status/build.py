@@ -35,7 +35,7 @@ from typing import Any
 CODE = Path(__file__).resolve().parents[2]
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 sys.path.insert(0, str(CODE / "factory" / "status"))
-sys.path.insert(0, str(CODE / "tools" / "agent"))
+sys.path.insert(0, str(CODE / "factory" / "agent"))
 import history
 import layout
 import report_cards_cadence
@@ -51,7 +51,7 @@ SCORES = "docs/report-cards/scores.json"
 DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "hart" / "report-cards")
 CODE_PATHS = (
     "factory/status",
-    "tools/agent",
+    "factory/agent",
     "factory/repo",
     "tools/hartlib/src",
 )  # why: work.py imports lanes, which needs hartlib and orient_pages

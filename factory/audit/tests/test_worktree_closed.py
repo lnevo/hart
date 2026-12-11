@@ -1,4 +1,4 @@
-"""The sweep's rule for a worktree whose PR closed unmerged (tools/agent/worktree_closed.py); wiki/AGENTS_GIT.md."""
+"""The sweep's rule for a worktree whose PR closed unmerged (factory/agent/worktree_closed.py); wiki/AGENTS_GIT.md."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def _load(name: str, path: Path) -> ModuleType:
     return mod
 
 
-WT = _load("hart_worktrees_closed_test", ROOT / "tools/agent/worktrees.py")
+WT = _load("hart_worktrees_closed_test", ROOT / "factory/agent/worktrees.py")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 HOOK = _load("hart_worktree_sweep_closed_test", ROOT / ".claude/hooks/worktree_sweep.py")
 

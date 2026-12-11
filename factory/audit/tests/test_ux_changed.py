@@ -16,7 +16,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import ready  # noqa: E402
 import ux_changed  # noqa: E402
 
@@ -162,7 +162,7 @@ class Skip(unittest.TestCase):
             mock.patch.object(ux_changed, "git_lines", side_effect=AssertionError("no git with paths given")),
             contextlib.redirect_stdout(out),
         ):
-            self.assertEqual(0, ux_changed.main(["--base", "x", "tools/agent/ready.py", "wiki/home.md"]))
+            self.assertEqual(0, ux_changed.main(["--base", "x", "factory/agent/ready.py", "wiki/home.md"]))
         self.assertLess(time.perf_counter() - start, 0.05)
         self.assertIn("skipped", out.getvalue())
 
@@ -170,7 +170,7 @@ class Skip(unittest.TestCase):
         step = ready.UX_CHANGED
         self.assertEqual("www/", step.only_if_changed)
         with mock.patch.object(ready.subprocess, "run", side_effect=AssertionError("ran")):
-            self.assertEqual([], ready.run_steps(Path("."), [step], {"tools/agent/ready.py"}, lambda _: None))
+            self.assertEqual([], ready.run_steps(Path("."), [step], {"factory/agent/ready.py"}, lambda _: None))
 
 
 if __name__ == "__main__":

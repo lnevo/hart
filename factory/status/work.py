@@ -2,7 +2,7 @@
 """The work page's data (ADR-040 amendment of 2026-11-30): projects, lanes, PRs, merges, deploys, host load and hook blocks, from logs.
 
 Nothing here is typed by a coordinator. Sources:
-  the event log         tools/agent/events.py (~/.cache/hart/events/*.jsonl)
+  the event log         factory/agent/events.py (~/.cache/hart/events/*.jsonl)
   GitHub                one `gh pr list` call: open and recent PRs, their branches and merges
   wiki/projects/*.md    on origin/main: each project's title, Status line and Coordinator line
   hook blocks           ~/.cache/hart/hooks/blocks.jsonl
@@ -31,7 +31,7 @@ from collections.abc import Callable
 CODE = Path(__file__).resolve().parents[2]
 # the checkout git runs in; build.py sets it when it runs origin/main's code
 REPO = Path(os.environ.get("HART_REPO") or CODE)
-sys.path.insert(0, str(CODE / "tools" / "agent"))
+sys.path.insert(0, str(CODE / "factory" / "agent"))
 import close_rules
 import decisions
 import events
@@ -61,7 +61,7 @@ def lanes_module() -> ModuleType | None:
         try:
             import lanes
         except (ImportError, SystemExit) as err:  # why: lanes.py exits when tools/hartlib/src is not above it
-            print(f"work.py: lane status not read, tools/agent/lanes.py did not load: {err}", file=sys.stderr)
+            print(f"work.py: lane status not read, factory/agent/lanes.py did not load: {err}", file=sys.stderr)
             _LANES.append(None)
         else:
             _LANES.append(lanes)

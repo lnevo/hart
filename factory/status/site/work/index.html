@@ -121,7 +121,7 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
     </div>
   </main>
 
-  <footer>Data from the HART event log (<span class="mono">tools/agent/events.py</span>), GitHub, <span class="mono">wiki/projects/</span> and <span class="mono">docs/report-cards/scores.json</span>; built every minute by <span class="mono">factory/status/</span> on the Mac. Read-only.</footer>
+  <footer>Data from the HART event log (<span class="mono">factory/agent/events.py</span>), GitHub, <span class="mono">wiki/projects/</span> and <span class="mono">docs/report-cards/scores.json</span>; built every minute by <span class="mono">factory/status/</span> on the Mac. Read-only.</footer>
 </div>
 
 <script src="../shared/portal.js"></script>
@@ -169,7 +169,7 @@ function execSummary(X){
   $('#exec-note').textContent=X.github?'Generated from the event log, GitHub, wiki/projects and the report card scores.':'GitHub was not read this time: PR and check states may be behind.';
 }
 
-// ---- Decisions waiting (make ask; tools/agent/decisions.py). A pick copies the answer block the owner pastes into
+// ---- Decisions waiting (make ask; factory/agent/decisions.py). A pick copies the answer block the owner pastes into
 // any session; answerBlock must match decisions.block. The claude-cli link opens Claude Code on this computer with the
 // block typed in, not sent (code.claude.com/docs/en/deep-links). ----
 const LETTERS='ABCDEF', PICKED={};

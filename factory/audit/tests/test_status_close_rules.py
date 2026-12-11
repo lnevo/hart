@@ -21,7 +21,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/status", "tools/agent", "factory/audit/tests")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import build  # noqa: E402
 import close_rules  # noqa: E402
 import dependabot_batch  # noqa: E402
@@ -275,8 +275,8 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class ItemFiveLaneEtaSteps(unittest.TestCase):
     def test_review_start_and_each_fix_round_post_the_lane_eta(self) -> None:
-        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
-        built = {"pr": 5, "head": "abc", "files": ["tools/agent/x.py"], "summary": "s", "left": ""}
+        finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        built = {"pr": 5, "head": "abc", "files": ["factory/agent/x.py"], "summary": "s", "left": ""}
         answers = {"build": built, "review": {"findings": [finding]}, "verify": {"verdict": "CONFIRMED", "evidence": "e"},
                    "fix": built, "re-review": {"findings": []}}  # fmt: skip
         lane = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}

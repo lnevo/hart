@@ -27,7 +27,7 @@ def load(name: str, rel: str) -> Any:
 
 
 UE = load("hart_unit_env_test", "factory/ci/unit_env.py")
-RT = load("hart_run_tests_unit_env_test", "tools/agent/run_tests.py")
+RT = load("hart_run_tests_unit_env_test", "factory/agent/run_tests.py")
 DT = load("hart_data_tests_unit_env_test", "factory/ci/data_tests.py")
 GP = load("hart_github_parity_unit_env_test", "factory/ci/github_parity.py")
 

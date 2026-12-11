@@ -1,4 +1,4 @@
-"""tools/agent/report_cards_page.py: the scores master's rules, dashboard times and the page build."""
+"""factory/agent/report_cards_page.py: the scores master's rules, dashboard times and the page build."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 
 import report_cards_page as rc  # noqa: E402
 

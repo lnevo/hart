@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The guard hooks' refusal message and block log, for tools/agent/friction.py.
+"""The guard hooks' refusal message and block log, for factory/agent/friction.py.
 
 main_guard.py, edit_guard.py and subagent_guard.py refuse through `refuse`: each hook's RULES table maps a rule id to
 a Rule (why it blocks, the command to run instead). The message is `BLOCKED [id] <command>`, the why, `Do instead:

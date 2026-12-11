@@ -1,4 +1,4 @@
-"""Tests for tools/agent/lanes.py; the design is in wiki/projects/process-reset.md (P-L28)."""
+"""Tests for factory/agent/lanes.py; the design is in wiki/projects/process-reset.md (P-L28)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "factory/repo")
+hartlib.root.use("factory/agent", "factory/repo")
 import events  # noqa: E402
 import lanes  # noqa: E402
 import project_idle  # noqa: E402
@@ -570,7 +570,7 @@ class Orient(unittest.TestCase):
 
         with mock.patch.object(orient, "run", side_effect=fake):
             out = orient.lane_lines()
-        self.assertEqual(calls, [[sys.executable, str(ROOT / "tools/agent/lanes.py"), "status"]])
+        self.assertEqual(calls, [[sys.executable, str(ROOT / "factory/agent/lanes.py"), "status"]])
         self.assertEqual(out, ["Lanes (from the PRs' Lane lines):", "  p: X-1 open #9"])
 
     def test_a_failure_is_one_line(self) -> None:

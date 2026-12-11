@@ -22,7 +22,7 @@ class ContinuePr(unittest.TestCase):
     def test_pr_forms_pass(self) -> None:
         for command in (
             "make sync-main PR=1712",
-            "python3 tools/agent/sync_main.py --pr 1712",
+            "python3 factory/agent/sync_main.py --pr 1712",
             "make ready PR=1712 TITLE=t BODY_FILE=/tmp/b.md",
         ):
             with self.subTest(command=command):
@@ -35,8 +35,8 @@ class ContinuePr(unittest.TestCase):
             "make sync-main PR=1 PR=2",
             "make sync-main PR=1 CONTINUE=1",
             "make sync-main PR=1 deploy-layout",
-            "python3 tools/agent/sync_main.py --pr",
-            "python3 tools/agent/sync_main.py --pr 1 --continue",
+            "python3 factory/agent/sync_main.py --pr",
+            "python3 factory/agent/sync_main.py --pr 1 --continue",
             "make ready PR=$(echo 1)",
         ):
             with self.subTest(command=command):

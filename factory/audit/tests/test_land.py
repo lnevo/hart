@@ -1,4 +1,4 @@
-"""make land (tools/agent/land.py) against a fake GitHub (FakeGitHub; one test puts a fake gh on PATH): refusals,
+"""make land (factory/agent/land.py) against a fake GitHub (FakeGitHub; one test puts a fake gh on PATH): refusals,
 auto-merge, the merge wait, main's push run, the result line. Nothing reaches the network or merges a real PR."""
 
 from __future__ import annotations
@@ -324,7 +324,7 @@ class Ends(unittest.TestCase):
         self.assertEqual((code, called), (1, []))
 
     def test_the_real_after_land_loads(self) -> None:
-        module = LAND.load_tool(ROOT / "tools/agent/housekeeping.py", "housekeeping")
+        module = LAND.load_tool(ROOT / "factory/agent/housekeeping.py", "housekeeping")
         self.assertTrue(callable(getattr(module, "after_land", None)))
 
 

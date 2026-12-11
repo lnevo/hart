@@ -21,7 +21,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "factory/audit")
+hartlib.root.use("factory/agent", "factory/audit")
 
 import ready_tools  # noqa: E402
 import report_cards_gate as gate  # noqa: E402
@@ -207,7 +207,7 @@ class Gate(unittest.TestCase):
 
     def agree(self, measures: dict[str, float]) -> int:
         # why: make ready's step runs the gate with no arguments, check.yml's job with --ci; one change, one verdict
-        self.assertEqual(ready_tools.REPORT_CARDS.argv, ("python3", "tools/agent/report_cards_gate.py"))
+        self.assertEqual(ready_tools.REPORT_CARDS.argv, ("python3", "factory/agent/report_cards_gate.py"))
         self.assertEqual(ready_tools.REPORT_CARDS, ready_tools.Tools().report_cards)
         self.head(measures)
         ready_code, ready_out = self.run_gate(*ready_tools.REPORT_CARDS.argv[2:])

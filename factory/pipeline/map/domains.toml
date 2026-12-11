@@ -187,7 +187,6 @@ label = "Factory: instructions, skills, agents, indexes"
 color = "#be185d"
 paths = [
     "factory/**",
-    "tools/agent/**",
     "tools/check.sh",
     "tools/AGENTS.md",
     ".claude/**",
@@ -219,7 +218,7 @@ publishes = [
     "factory/pipeline/step_timings.sh",  # build_panels.sh sources it to log each step's time
     "factory/repo/screenshot.py",  # the schematic draft and the panel stamps' code list use it
 ]
-# Factory's checks and tests read freely; its acting tools (tools/agent, factory/repo, factory/pipeline, hooks, ...) do not.
+# Factory's checks and tests read freely; its acting tools (factory/agent, factory/repo, factory/pipeline, hooks, ...) do not.
 free_reads = [
     "factory/audit/**",
     "factory/ci/**",

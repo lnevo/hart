@@ -29,8 +29,8 @@ class ProgressFiles(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.main = os.path.join(os.path.realpath(tmp.name), "main")
-        os.makedirs(os.path.join(self.main, "tools/agent"))
-        Path(self.main, "tools/agent/worktrees.py").write_text("", encoding="utf-8")
+        os.makedirs(os.path.join(self.main, "factory/agent"))
+        Path(self.main, "factory/agent/worktrees.py").write_text("", encoding="utf-8")
         Path(self.main, ".gitignore").write_text(".claude/worktrees/\n/.claude/progress/\n", encoding="utf-8")
         sh("git", "init", "-q", "-b", "main", self.main, cwd=tmp.name)
         sh(
@@ -74,7 +74,7 @@ class ProgressFiles(unittest.TestCase):
 
     def test_a_symlink_in_the_progress_folder_to_a_tracked_path_is_blocked(self) -> None:
         link = os.path.join(self.main, ".claude/progress/link.md")
-        os.symlink(os.path.join(self.main, "tools/agent/worktrees.py"), link)
+        os.symlink(os.path.join(self.main, "factory/agent/worktrees.py"), link)
         self.assertEqual(self.edit(link), 2)
         os.symlink(os.path.join(self.main, "tools"), os.path.join(self.main, ".claude/progress/dir"))
         self.assertEqual(self.edit(os.path.join(self.main, ".claude/progress/dir/x.py")), 2)

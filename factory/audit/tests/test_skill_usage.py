@@ -1,4 +1,4 @@
-"""tools/agent/skill_usage.py: skill loads counted from transcript lines, and the report."""
+"""factory/agent/skill_usage.py: skill loads counted from transcript lines, and the report."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import skill_usage  # noqa: E402
 
 

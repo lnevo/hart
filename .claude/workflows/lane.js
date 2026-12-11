@@ -25,7 +25,7 @@ export const meta = {
 // Landing stays with the coordinator: the subagent guard refuses make land to every subagent (rule make-target).
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
-const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'tools/agent/', 'factory/ci/', 'tools/hosts/',
+const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'factory/agent/', 'factory/ci/', 'tools/hosts/',
   'tools/hartlib/', 'jmri/build/schematic/', 'tools/schematic/build_panels.sh', 'www/scripts/deploy', 'jmri/', 'cats/', '.claude/settings.json',
   '.claude/workflows/', 'wiki/rulings.toml', 'factory/audit/check_', 'factory/status/']
 
@@ -92,7 +92,7 @@ const applies = (l) => !!(l && l.pr && l.apply === true)
 const risky = (files) => !(files && files.length) || files.some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
 
 // In flight elsewhere (rule R54, lane P-L41): a workflow script cannot run commands, so the brief names the one that
-// prints the list (tools/agent/inflight.py, from the same cache the edit guard reads).
+// prints the list (factory/agent/inflight.py, from the same cache the edit guard reads).
 const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight in your worktree. It lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in "left". The edit guard also warns once per file.`
 
 // isolation: 'worktree' gives the agent a harness worktree (.claude/worktrees/wf_<run>-<n>, branch worktree-wf_<run>-<n>)

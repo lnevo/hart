@@ -1,4 +1,4 @@
-"""tools/agent/worktree_batch.py and the sweep that uses it (the sweep in wiki/AGENTS_GIT.md)."""
+"""factory/agent/worktree_batch.py and the sweep that uses it (the sweep in wiki/AGENTS_GIT.md)."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def load(path: Path, name: str):
     return module
 
 
-WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_batch_test")
+WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_batch_test")
 import worktree_batch as BATCH  # noqa: E402  (worktrees.py put its folder on sys.path)
 
 

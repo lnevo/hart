@@ -58,10 +58,10 @@ class Jobs(Scratch):
 
     def test_python_the_hooks_may_load_or_ruff_toml_adds_the_hooks_py39_test(self) -> None:
         hook = GP.Job("factory/audit/tests/test_check_ruff.py", "test_what_the_hooks_run_or_load", "")
-        for path in ("tools/agent/eta.py", ".claude/hooks/x.py", "tools/hartlib/src/hartlib/a.py", "ruff.toml"):
+        for path in ("factory/agent/eta.py", ".claude/hooks/x.py", "tools/hartlib/src/hartlib/a.py", "ruff.toml"):
             with self.subTest(path=path):
                 self.assertEqual(GP.jobs([path], self.root), [hook])
-        for path in ("tools/agent/risky_paths.csv", "www/scripts/a.py", "factory/ci/a.py", "jmri/build/schematic/a.py"):
+        for path in ("factory/agent/risky_paths.csv", "www/scripts/a.py", "factory/ci/a.py", "jmri/build/schematic/a.py"):
             with self.subTest(path=path):
                 self.assertEqual(GP.jobs([path], self.root), [])
 
@@ -227,7 +227,7 @@ class Runs(Scratch):
 
 class ReadyStep(unittest.TestCase):
     def test_make_ready_runs_this_script_after_the_data_tests_on_every_change(self) -> None:
-        ready_spec = importlib.util.spec_from_file_location("hart_ready_parity_test", ROOT / "tools/agent/ready.py")
+        ready_spec = importlib.util.spec_from_file_location("hart_ready_parity_test", ROOT / "factory/agent/ready.py")
         assert ready_spec is not None and ready_spec.loader is not None
         ready: Any = importlib.util.module_from_spec(ready_spec)
         sys.modules[ready_spec.name] = ready  # why: ready.py's dataclasses look their module up there

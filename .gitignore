@@ -142,7 +142,7 @@ docs/ap/operations.log
 
 # agent status lines (coordinate skill); never committed
 /.claude/progress/
-# make ready's attribution lines, written by the coordinator (tools/agent/ready.py)
+# make ready's attribution lines, written by the coordinator (factory/agent/ready.py)
 /.claude/ready-attribution.json
 
 # the session-start worktree sweep's last full report (.claude/hooks/worktree_sweep.py)

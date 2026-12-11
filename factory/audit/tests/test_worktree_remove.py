@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests", "tools/agent")
+hartlib.root.use("factory/audit/tests", "factory/agent")
 from worktrees_case import WT, sh  # noqa: E402
 import worktree_remove  # noqa: E402
 

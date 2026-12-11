@@ -32,8 +32,8 @@ def _load(name: str, path: Path) -> ModuleType:
     return mod
 
 
-MIR = _load("hart_worktree_mirrors_test", ROOT / "tools/agent/worktree_mirrors.py")
-WT = _load("hart_worktrees_mirrors_test", ROOT / "tools/agent/worktrees.py")
+MIR = _load("hart_worktree_mirrors_test", ROOT / "factory/agent/worktree_mirrors.py")
+WT = _load("hart_worktrees_mirrors_test", ROOT / "factory/agent/worktrees.py")
 HOOK = _load("worktree_sweep_hook_mirrors_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
@@ -141,8 +141,8 @@ class Submodules(Checkout):
 class Hook(Checkout):
     def setUp(self) -> None:
         super().setUp()
-        (self.main / "tools/agent").mkdir(parents=True)
-        shutil.copy(ROOT / "tools/agent/worktree_mirrors.py", self.main / "tools/agent/worktree_mirrors.py")
+        (self.main / "factory/agent").mkdir(parents=True)
+        shutil.copy(ROOT / "factory/agent/worktree_mirrors.py", self.main / "factory/agent/worktree_mirrors.py")
         self.enterContext(mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": str(self.main)}))
 
     def call(self, payload: dict) -> str:
@@ -164,13 +164,13 @@ class Hook(Checkout):
         self.assertFalse((self.main / "media/media").exists())
 
     def test_a_failed_link_is_one_line_and_never_blocks(self) -> None:
-        (self.main / "tools/agent/worktree_mirrors.py").write_text("def link_for(cwd):\n    raise OSError('denied')\n")
+        (self.main / "factory/agent/worktree_mirrors.py").write_text("def link_for(cwd):\n    raise OSError('denied')\n")
         lines = HOOK.mirror_lines(str(self.main), str(self.tree))
         self.assertEqual(len(lines), 1)
         self.assertIn("denied", lines[0])
 
     def test_a_checkout_without_the_module_links_nothing(self) -> None:
-        (self.main / "tools/agent/worktree_mirrors.py").unlink()
+        (self.main / "factory/agent/worktree_mirrors.py").unlink()
         self.assertEqual(HOOK.mirror_lines(str(self.main), str(self.tree)), [])
 
 

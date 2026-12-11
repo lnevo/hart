@@ -11,7 +11,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import ready_text as RT  # noqa: E402
 
 LINES = RT.Attribution(("Co-Authored-By: X <x@example.com>",), ("made by a tool",))

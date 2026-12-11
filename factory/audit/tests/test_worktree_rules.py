@@ -1,4 +1,4 @@
-"""tools/agent/worktree_rules.py through the sweep: a worktree that holds nothing beyond origin/main goes once it is
+"""factory/agent/worktree_rules.py through the sweep: a worktree that holds nothing beyond origin/main goes once it is
 clean and idle, PR or not; one with work of its own, a stopped merge, an open PR or a live session's lock stays.
 
 Temporary repos stand in for hart; GitHub is replaced (no merged PRs, a canned set of open PR branches), so nothing
@@ -38,7 +38,7 @@ def load(path: Path, name: str):
     return module
 
 
-WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_rules_test")
+WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_rules_test")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 import worktree_rules as RULES  # noqa: E402  (worktrees.py put its folder on sys.path)
 import worktree_closed  # noqa: E402

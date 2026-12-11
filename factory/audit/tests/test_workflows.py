@@ -105,14 +105,14 @@ class Lane(unittest.TestCase):
         self.assertNotIn("close-project", logs)
 
     def test_a_risky_lane_fixes_on_the_same_pr_and_is_reviewed_again(self) -> None:
-        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         out = self.run_flow(
             "lane",
             {
-                "build": self.built(["tools/agent/x.py"]),
+                "build": self.built(["factory/agent/x.py"]),
                 "review": {"findings": [finding]},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
-                "fix": self.built(["tools/agent/x.py"]),
+                "fix": self.built(["factory/agent/x.py"]),
                 "re-review": {"findings": []},
             },
             {"lanes": [self.LANE]},
@@ -184,14 +184,14 @@ class Lane(unittest.TestCase):
         self.assertIn("Do not copy it yourself.", build)
 
     def test_each_round_posts_the_lane_eta_as_minutes_from_now(self) -> None:
-        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         out = self.run_flow(
             "lane",
             {
-                "build": self.built(["tools/agent/x.py"]),
+                "build": self.built(["factory/agent/x.py"]),
                 "review": {"findings": [finding]},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
-                "fix": self.built(["tools/agent/x.py"]),
+                "fix": self.built(["factory/agent/x.py"]),
                 "re-review": {"findings": []},
             },
             {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
@@ -263,7 +263,7 @@ class Lane(unittest.TestCase):
     NEW = "b" * 40
 
     def fix_round(
-        self, read: dict | None, files: tuple[str, ...] = ("tools/agent/x.py",), again: dict | None = None
+        self, read: dict | None, files: tuple[str, ...] = ("factory/agent/x.py",), again: dict | None = None
     ) -> dict:
         finding = {"file": files[0], "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         return self.run_flow(
@@ -279,14 +279,14 @@ class Lane(unittest.TestCase):
         )
 
     def test_a_fix_with_no_result_reads_the_new_head_and_is_reviewed_again(self) -> None:
-        out = self.fix_round({**self.built(["tools/agent/x.py"]), "head": self.NEW})
+        out = self.fix_round({**self.built(["factory/agent/x.py"]), "head": self.NEW})
         labels = [c["label"] for c in out["calls"]]
         steps = ["build", "review", "verify", "fix", "read PR", "re-review"]
         self.assertEqual([f"{s} P-L99" for s in steps], labels)
         self.assertIn("gh pr view 5", out["calls"][4]["prompt"])
         self.assertEqual("", out["calls"][4]["isolation"])
         self.assertIn("Check that each of these verified findings is fixed", out["calls"][5]["prompt"])
-        self.assertIn("1. bad (tools/agent/x.py:3)", out["calls"][5]["prompt"])
+        self.assertIn("1. bad (factory/agent/x.py:3)", out["calls"][5]["prompt"])
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(self.NEW, out["result"][0]["head"])
         self.assertIn("fix agent returned no result", out["result"][0]["left"])
@@ -320,11 +320,11 @@ class Lane(unittest.TestCase):
 
     def test_a_fix_with_no_result_and_no_new_head_stops(self) -> None:
         for read, words in (
-            ({**self.built(["tools/agent/x.py"]), "head": self.OLD}, "head did not move"),
-            ({**self.built(["tools/agent/x.py"]), "head": self.OLD.upper()}, "head did not move"),
-            ({**self.built(["tools/agent/x.py"]), "head": self.OLD[:7]}, "head did not move"),
-            ({**self.built(["tools/agent/x.py"]), "head": "not-a-sha"}, "head did not move"),
-            ({**self.built(["tools/agent/x.py"]), "pr": 6, "head": self.NEW}, "could not be read"),
+            ({**self.built(["factory/agent/x.py"]), "head": self.OLD}, "head did not move"),
+            ({**self.built(["factory/agent/x.py"]), "head": self.OLD.upper()}, "head did not move"),
+            ({**self.built(["factory/agent/x.py"]), "head": self.OLD[:7]}, "head did not move"),
+            ({**self.built(["factory/agent/x.py"]), "head": "not-a-sha"}, "head did not move"),
+            ({**self.built(["factory/agent/x.py"]), "pr": 6, "head": self.NEW}, "could not be read"),
             (None, "could not be read"),
         ):
             with self.subTest(read=read and read["head"], words=words):
@@ -334,8 +334,8 @@ class Lane(unittest.TestCase):
                 self.assertFalse(any(c["label"].startswith("re-review") for c in out["calls"]))
 
     def test_a_short_or_missing_build_head_never_counts_as_a_fix(self) -> None:
-        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
-        prebuilt = {**self.LANE, "pr": 5, "files": ["tools/agent/x.py"]}
+        finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        prebuilt = {**self.LANE, "pr": 5, "files": ["factory/agent/x.py"]}
         cases = (
             (self.OLD[:7], self.LANE, self.OLD),
             (self.OLD[:12].upper(), self.LANE, self.OLD),
@@ -346,10 +346,10 @@ class Lane(unittest.TestCase):
                 out = self.run_flow(
                     "lane",
                     {
-                        "build": {**self.built(["tools/agent/x.py"]), "head": built},
+                        "build": {**self.built(["factory/agent/x.py"]), "head": built},
                         "review": {"findings": [finding]},
                         "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
-                        "read PR": {**self.built(["tools/agent/x.py"]), "head": now},
+                        "read PR": {**self.built(["factory/agent/x.py"]), "head": now},
                     },
                     {"lanes": [lane]},
                 )
@@ -383,7 +383,7 @@ class Lane(unittest.TestCase):
     )
 
     def test_a_review_with_no_findings_list_stops_the_lane(self) -> None:
-        for files in (["wiki/x.md"], ["tools/agent/x.py"]):
+        for files in (["wiki/x.md"], ["factory/agent/x.py"]):
             for empty in self.EMPTY_REVIEWS:
                 with self.subTest(files=files, review=empty):
                     out = self.run_flow("lane", {"build": self.built(files), "review": empty}, {"lanes": [self.LANE]})
@@ -395,14 +395,14 @@ class Lane(unittest.TestCase):
                     self.assertEqual([], out["logs"])
 
     def test_a_second_review_with_no_findings_list_stops_the_lane(self) -> None:
-        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         for empty in self.EMPTY_REVIEWS:
             with self.subTest(again=empty):
                 answers: dict[str, object] = {
-                    "build": self.built(["tools/agent/x.py"]),
+                    "build": self.built(["factory/agent/x.py"]),
                     "review": {"findings": [finding]},
                     "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
-                    "fix": {**self.built(["tools/agent/x.py"]), "head": self.NEW},
+                    "fix": {**self.built(["factory/agent/x.py"]), "head": self.NEW},
                 }
                 if empty is not None:
                     answers["re-review"] = empty
@@ -537,7 +537,7 @@ class Lane(unittest.TestCase):
         self.assertIn('its "errors" names any page, or its "unreached" names any link, put m1 in not_run', script)
         content = prompts["measure ux Content"]
         self.assertIn("- m1: Content: one site-reviewer, site-wide.", content)
-        self.assertIn("the fixed checklist tools/agent/ux_content.toml", content)
+        self.assertIn("the fixed checklist factory/agent/ux_content.toml", content)
         write = json.loads(prompts["write scores"].split("\n", 2)[2].rsplit("\nReturn", 1)[0])
         self.assertEqual(1, len(write))
         self.assertEqual({"Nav": 7.5, "Mobile": 6.5, "Content": 9}, {a["area"]: a["score"] for a in write[0]["areas"]})

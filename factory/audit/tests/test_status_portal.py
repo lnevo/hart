@@ -1,4 +1,4 @@
-"""The status portal (ADR-040 amendment of 2026-11-30): the event log (tools/agent/events.py), the work data (factory/status/work.py) and the
+"""The status portal (ADR-040 amendment of 2026-11-30): the event log (factory/agent/events.py), the work data (factory/status/work.py) and the
 cards data (factory/status/build.py). Every event goes to a temporary folder; nothing reads GitHub or a host."""
 
 import io
@@ -21,7 +21,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/status", "tools/agent")
+hartlib.root.use("factory/status", "factory/agent")
 import build  # noqa: E402
 import history  # noqa: E402
 import layout  # noqa: E402
@@ -83,7 +83,7 @@ class EventsTest(unittest.TestCase):
         subprocess.run(
             [
                 sys.executable,
-                str(ROOT / "tools/agent/events.py"),
+                str(ROOT / "factory/agent/events.py"),
                 "note",
                 "eta moved",
                 "pr=12",
@@ -110,7 +110,7 @@ class EventsTest(unittest.TestCase):
         for field in ("pr=7 onclick=1", "exit=", "pr=1.5"):
             with self.subTest(field=field):
                 cli = subprocess.run(
-                    [sys.executable, str(ROOT / "tools/agent/events.py"), "note", "x", field],
+                    [sys.executable, str(ROOT / "factory/agent/events.py"), "note", "x", field],
                     capture_output=True,
                     text=True,
                     env=env,
@@ -137,7 +137,7 @@ class WorktreeEventTest(unittest.TestCase):
 PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nCoordinator: hart-ed, since 2026-11-30 12:00\n"
 
 
-OLD_CODE_PATHS = ("factory/status", "tools/agent")  # why: build.py's CODE_PATHS before tools/ops and hartlib joined
+OLD_CODE_PATHS = ("factory/status", "factory/agent")  # why: build.py's CODE_PATHS before tools/ops and hartlib joined
 
 
 def copy_tracked(paths, dest: Path) -> None:
@@ -401,7 +401,7 @@ class WorkTest(unittest.TestCase):
                 "print(lanes.__file__); print(lanes.orient_pages.__file__); print(lanes.events.__file__)"
             )
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
-            want = ("tools/agent/lanes.py", "factory/repo/orient_pages.py", "tools/agent/events.py")
+            want = ("factory/agent/lanes.py", "factory/repo/orient_pages.py", "factory/agent/events.py")
             self.assertEqual(done.stdout.split(), [str(copy / f) for f in want], done.stderr)
 
     def test_a_tree_extracted_without_lanes_helpers_gives_no_lane_status(self):

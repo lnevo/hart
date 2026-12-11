@@ -1,4 +1,4 @@
-"""tools/agent/worktrees.py: a merged worktree with commits after the merged head goes only when each of those
+"""factory/agent/worktrees.py: a merged worktree with commits after the merged head goes only when each of those
 commits is already on origin/main, and kept lines say "kept" (needs a look) or "waiting" (clears by itself).
 
 Temporary repos stand in for hart, origin/main is a local ref, and GitHub is a dict of merged PR heads."""
@@ -38,7 +38,7 @@ def _load(name: str, path: Path) -> ModuleType:
     return mod
 
 
-WT = _load("hart_worktrees_extras_test", ROOT / "tools/agent/worktrees.py")
+WT = _load("hart_worktrees_extras_test", ROOT / "factory/agent/worktrees.py")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 MERGED_AT = "2026-01-01T12:00:00Z"
 

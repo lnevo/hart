@@ -10,7 +10,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
 import run_tests  # noqa: E402
 
@@ -56,7 +56,7 @@ class Route(unittest.TestCase):
     def test_no_mac_room_and_a_free_windows_slot_runs_them_on_the_box(self) -> None:
         self.assertEqual(self.route(7.5, box()), 4)
         self.assertEqual(self.remote, [capacity.make_remote_argv(run_tests.slot_command(PATHS))])
-        self.assertEqual(self.remote[0][-1], "python3 tools/agent/run_tests.py --here " + " ".join(PATHS))
+        self.assertEqual(self.remote[0][-1], "python3 factory/agent/run_tests.py --here " + " ".join(PATHS))
         self.assertEqual(self.local, [])
 
     def test_no_mac_room_and_no_windows_slot_waits_on_the_mac(self) -> None:

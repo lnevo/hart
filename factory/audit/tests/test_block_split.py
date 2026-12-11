@@ -1,4 +1,4 @@
-"""Guard blocks sorted real or false (tools/agent/block_split.py): wiki/report-cards.md."""
+"""Guard blocks sorted real or false (factory/agent/block_split.py): wiki/report-cards.md."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "factory/audit/tests")
+hartlib.root.use("factory/agent", "factory/audit/tests")
 import block_split as bs  # noqa: E402
 from guards_case import ROOT, load  # noqa: E402
 

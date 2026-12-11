@@ -25,10 +25,10 @@ class SubagentGuard(unittest.TestCase):
             'make ready FILES="a.py b.md" MSG="fix(x): git commit wording"',
             "make ready FILES=a.py MSG=m TITLE=t BODY_FILE=/tmp/body.md",
             "make ready MSG='fix: deploy-layout docs' 2>&1",
-            "python3 tools/agent/ready.py --files a.py --msg 'fix: git push text'",
-            "python3 ./tools/agent/ready.py --help",
+            "python3 factory/agent/ready.py --files a.py --msg 'fix: git push text'",
+            "python3 ./factory/agent/ready.py --help",
             "make ready TITLE=t TOPIC=second NEW_PR=1 BODY_FILE=/tmp/b.md",
-            "python3 tools/agent/ready.py --topic second --new-pr --body b",
+            "python3 factory/agent/ready.py --topic second --new-pr --body b",
             "make ready TITLE='fix: x' BODY_FILE=/tmp/b.md",
             "make ready TITLE='fix: x' TOPIC=x BODY_FILE=/tmp/b.md > /tmp/ready.log 2>&1",
             "make ready FILES=a.py MSG='fix: x\n\nWhy.\n\nCo-Authored-By: C <c@example.invalid>' "
@@ -58,7 +58,7 @@ class SubagentGuard(unittest.TestCase):
             "make ready ready",
             "make ready TITLE=t > /tmp/r.log && git push origin HEAD",
             "make ready < /tmp/x deploy-layout",
-            "python3 tools/agent/ready.py --force",
+            "python3 factory/agent/ready.py --force",
             "make ready TITLE=t > .claude/hooks/edit_guard.py",
             "make ready TITLE=t >> ~/.zshrc",
             "make ready TITLE=t 2> x",
@@ -74,9 +74,9 @@ class SubagentGuard(unittest.TestCase):
             "make sync-main",
             "make sync-main CONTINUE=1",
             "make sync-main ABORT=1",
-            "python3 tools/agent/sync_main.py",
-            "python3 tools/agent/sync_main.py --continue",
-            "python3 ./tools/agent/sync_main.py --abort",
+            "python3 factory/agent/sync_main.py",
+            "python3 factory/agent/sync_main.py --continue",
+            "python3 ./factory/agent/sync_main.py --abort",
             "make sync-main 2>&1",
             "make sync-main && make ready FILES=a.py MSG=m",
         ):
@@ -95,10 +95,27 @@ class SubagentGuard(unittest.TestCase):
             "make sync-main ready",
             "GIT_DIR=/tmp/x make sync-main",
             "env A=1 make sync-main",
-            "python3 tools/agent/sync_main.py --continue --abort",
-            "python3 tools/agent/sync_main.py -X theirs",
-            "python3 tools/agent/sync_main.py origin/x",
+            "python3 factory/agent/sync_main.py --continue --abort",
+            "python3 factory/agent/sync_main.py -X theirs",
+            "python3 factory/agent/sync_main.py origin/x",
             "make sync-main; git push origin HEAD",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+
+    def test_a_worktree_from_before_the_factory_move_runs_the_same_forms_from_tools_agent(self) -> None:
+        # why: W5 moved ready.py, bgjob.py and sync_main.py to factory/agent; an older worktree runs them from tools/
+        for command in (
+            "python3 tools/agent/ready.py --files a.py --msg m",
+            "python3 tools/agent/bgjob.py start ready --title t",
+            "python3 tools/agent/sync_main.py --continue",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+        for command in (
+            "python3 tools/agent/ready.py --force",
+            "python3 tools/agent/bgjob.py start deploy",
+            "python3 tools/agent/sync_main.py -X theirs",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
@@ -125,8 +142,8 @@ class SubagentGuard(unittest.TestCase):
             "make ready FILES=a.py MSG_FILE=/tmp/msg.md BODY_FILE=/tmp/body.md",
             "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REMOTE=1",
             "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REPLACE_BODY=1",
-            "python3 tools/agent/ready.py --files a.py --msg-file /tmp/msg.md --body-file /tmp/body.md",
-            "python3 tools/agent/ready.py --files a.py --msg m --remote --replace-body",
+            "python3 factory/agent/ready.py --files a.py --msg-file /tmp/msg.md --body-file /tmp/body.md",
+            "python3 factory/agent/ready.py --files a.py --msg m --remote --replace-body",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
@@ -137,7 +154,7 @@ class SubagentGuard(unittest.TestCase):
             "make ready BODY_FILE=/tmp/b.md && gh pr edit 7 --body-file b.md",
             "make ready FILES=x MSG_FILE='$(shell gh pr edit 7)'",
             "make ready FILES=x TRAILERS=/tmp/t.json",
-            "python3 tools/agent/ready.py --msg-file m.md --gh-args edit",
+            "python3 factory/agent/ready.py --msg-file m.md --gh-args edit",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
@@ -176,34 +193,38 @@ class SubagentGuard(unittest.TestCase):
         self.assertEqual(run(SUBAGENT_GUARD, "grep -n land Makefile", str(ROOT)).returncode, 0)
 
     def test_removing_a_named_worktree_is_the_main_sessions(self) -> None:
-        for command in ("make wt-rm WT=x", "make wt-rm WT=x FORCE_LOCK=1", "python3 tools/agent/worktrees.py remove x"):
+        for command in (
+            "make wt-rm WT=x",
+            "make wt-rm WT=x FORCE_LOCK=1",
+            "python3 factory/agent/worktrees.py remove x",
+        ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("make wt-sweep", "python3 tools/agent/worktrees.py sweep --dry-run", "make wt TOPIC=x"):
+        for command in ("make wt-sweep", "python3 factory/agent/worktrees.py sweep --dry-run", "make wt TOPIC=x"):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 
     def test_land_py_run_directly_is_blocked(self) -> None:  # make land's script, called without make
         for command in (
-            "python3 tools/agent/land.py 12",
-            "tools/agent/land.py 12",
-            "./tools/agent/land.py --pr 12",
-            "python3 -u tools/agent/land.py 12",
+            "python3 factory/agent/land.py 12",
+            "factory/agent/land.py 12",
+            "./factory/agent/land.py --pr 12",
+            "python3 -u factory/agent/land.py 12",
             "bash tools/hosts/pi_quit_panelpro.sh",
-            "env python3 tools/agent/land.py 12",
-            "cd tools/agent && python3 land.py 12",
+            "env python3 factory/agent/land.py 12",
+            "cd factory/agent && python3 land.py 12",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
         for command in (
-            "grep -n merge tools/agent/land.py",
+            "grep -n merge factory/agent/land.py",
             "python3 -m unittest factory/audit/tests/test_land.py",
-            "python3 -m mypy tools/agent/land.py",
-            "ruff check tools/agent/land.py",
-            "python3 -m py_compile tools/agent/land.py",
-            "python3 -m ruff check tools/agent/land.py",
-            "python3 -c 'import ast' tools/agent/land.py",
-            "python3 factory/audit/check_x.py tools/agent/land.py",
+            "python3 -m mypy factory/agent/land.py",
+            "ruff check factory/agent/land.py",
+            "python3 -m py_compile factory/agent/land.py",
+            "python3 -m ruff check factory/agent/land.py",
+            "python3 -c 'import ast' factory/agent/land.py",
+            "python3 factory/audit/check_x.py factory/agent/land.py",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
@@ -212,9 +233,9 @@ class SubagentGuard(unittest.TestCase):
         for command in (
             "make triage PR=12 FINDINGS=/tmp/f.json",
             "make -s triage PR=12",
-            "tools/agent/triage.py 12",
-            "python3 tools/agent/triage.py 12 --findings f.json",
-            "cd tools/agent && python3 triage.py 1",
+            "factory/agent/triage.py 12",
+            "python3 factory/agent/triage.py 12 --findings f.json",
+            "cd factory/agent && python3 triage.py 1",
             "grep -n triage Makefile",
         ):
             with self.subTest(command=command):
@@ -496,7 +517,7 @@ class SubagentGuard(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertEqual(guard.problem(command), "")
-        for command in ("make ready TITLE=t >> ~/.zshrc", "python3 tools/agent/ready.py --help > x"):
+        for command in ("make ready TITLE=t >> ~/.zshrc", "python3 factory/agent/ready.py --help > x"):
             with self.subTest(command=command):
                 self.assertTrue(guard.problem(command).startswith("[make-ready-options]"))
 
@@ -570,7 +591,7 @@ class SubagentGuard(unittest.TestCase):
             "GIT_SSH_COMMAND=x make ready FILES=a MSG=m",
             "export GIT_SSH_COMMAND=x; make ready FILES=a MSG=m",
             "HOME=/tmp gh pr view 5",
-            "export PATH=./bin; python3 tools/agent/ready.py --help",
+            "export PATH=./bin; python3 factory/agent/ready.py --help",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)

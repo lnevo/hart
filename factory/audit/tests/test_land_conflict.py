@@ -30,7 +30,7 @@ def load(path: Path, name: str) -> ModuleType:
     return module
 
 
-CONFLICT = load(ROOT / "tools/agent/land_conflict.py", "hart_land_conflict_test")
+CONFLICT = load(ROOT / "factory/agent/land_conflict.py", "hart_land_conflict_test")
 BASE = load(ROOT / "factory/audit/tests/land_case.py", "hart_land_conflict_base")
 LAND = BASE.LAND
 BRANCH = "agent/claude/topic"

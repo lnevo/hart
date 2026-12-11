@@ -557,7 +557,7 @@ status = "live"
 path = "tools/signal_twin/twin_warning.py"
 desc = "Signal twin note: one line when the branch's changed paths touch signalling data the twin validates (tables, discovered SML, block, signal, mast and plan data); never fails and never runs the twin."
 links = [
-  { to = "tools/agent/ready.py", label = "twin note" },
+  { to = "factory/agent/ready.py", label = "twin note" },
 ]
 
 [[node]]

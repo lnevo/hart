@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "factory/audit")
+hartlib.root.use("factory/agent", "factory/audit")
 
 import capacity  # noqa: E402
 import ready_tools  # noqa: E402
@@ -255,9 +255,9 @@ class Rubric(unittest.TestCase):
 
     def test_the_failure_names_the_rubric_and_the_command_that_keeps_it(self) -> None:
         text = v2.unkept_rubric(v2.KEPT / "rubrics/0123456789ab.toml")
-        self.assertIn("tools/agent/report_cards_v2.toml changed", text)
+        self.assertIn("factory/agent/report_cards_v2.toml changed", text)
         self.assertIn("docs/report-cards/rubrics/0123456789ab.toml", text)
-        self.assertIn("python3 tools/agent/report_cards_v2.py rubric", text)
+        self.assertIn("python3 factory/agent/report_cards_v2.py rubric", text)
 
     def test_keep_rubric_copies_the_rubric_under_its_hash_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,4 +1,4 @@
-"""tools/agent/land.py keeps a PR up to date with main before it merges (wiki/projects/code-sweep.md)."""
+"""factory/agent/land.py keeps a PR up to date with main before it merges (wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 

@@ -218,7 +218,7 @@ class NarrowedDeclarations(unittest.TestCase):
             with self.subTest(path):
                 line = changed_kind.private_line([path], load=lambda _root: self.d)
                 self.assertEqual(f"remote: {path} reads ext:anyrail-plan (check {job})", line)
-        line = changed_kind.private_line(["tools/agent/ready.py", "wiki/home.md"], load=lambda _root: self.d)
+        line = changed_kind.private_line(["factory/agent/ready.py", "wiki/home.md"], load=lambda _root: self.d)
         self.assertTrue(line.startswith("github: "), line)
         self.assertIn("ext:anyrail-plan", line)
 

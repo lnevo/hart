@@ -1,4 +1,4 @@
-"""make ready (tools/agent/ready.py): commit by name, merge main only when needed, check, push, remote, PR.
+"""make ready (factory/agent/ready.py): commit by name, merge main only when needed, check, push, remote, PR.
 
 Each test builds a bare origin, a main checkout and an agent worktree under its .claude/worktrees/ in a temp
 folder. GitHub, make remote and pr-kind are stand-ins passed in Tools, so nothing here reaches GitHub or a host;
@@ -483,7 +483,7 @@ class Gates(ReadyCase):
         self.kind = "light: map presets"
         self.gate = "github: nothing private"
         for n, path in enumerate(
-            ("factory/repo/x.py", "tools/agent/x.py", "factory/audit/tests/test_x.py", ".claude/hooks/x.py")
+            ("factory/repo/x.py", "factory/agent/x.py", "factory/audit/tests/test_x.py", ".claude/hooks/x.py")
         ):
             with self.subTest(path):
                 self.fresh_branch()

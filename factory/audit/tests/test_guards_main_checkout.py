@@ -24,11 +24,11 @@ class MainCheckoutHead(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         base = os.path.realpath(tmp.name)
         self.main = base + "/repo"
-        os.makedirs(self.main + "/tools/agent")
+        os.makedirs(self.main + "/factory/agent")
         sh("git", "init", "-q", "-b", "main", self.main, cwd=base)
         sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
         sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, "tools/agent/worktrees.py").write_text("# marker\n")
+        Path(self.main, "factory/agent/worktrees.py").write_text("# marker\n")
         Path(self.main, "f.txt").write_text("one\n")
         sh("git", "add", "tools", "f.txt", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)

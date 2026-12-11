@@ -1,4 +1,4 @@
-"""tools/agent/progress_prune.py: a lane's progress file moves to .claude/progress/archive/<date>/ once it is a
+"""factory/agent/progress_prune.py: a lane's progress file moves to .claude/progress/archive/<date>/ once it is a
 day old and no worktree, open PR or active project page uses its topic.
 
 A temporary repo stands in for hart and gh is replaced by a canned list of open PR branches."""
@@ -24,7 +24,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/agent")  # progress_prune imports worktrees from its own folder
+hartlib.root.use("factory/agent")  # progress_prune imports worktrees from its own folder
 
 
 def _load(name: str, path: Path) -> ModuleType:
@@ -37,7 +37,7 @@ def _load(name: str, path: Path) -> ModuleType:
     return mod
 
 
-PP = _load("hart_progress_prune_test", ROOT / "tools/agent/progress_prune.py")
+PP = _load("hart_progress_prune_test", ROOT / "factory/agent/progress_prune.py")
 OLD = time.time() - 3 * 86400
 HOURS_AGO = time.time() - 2 * 3600  # why: older than TOUCHED, newer than STALE
 

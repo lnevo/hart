@@ -1,0 +1,223 @@
+# Rubric for factory/agent/report_cards.py: measurements to proposed scores (wiki/report-cards.md).
+# A penalty table starts at 0 and falls at every point, and an area table moves with its measure, so a better measured
+# state always scores higher (report_cards.py check). Calibrated on the commits of the last hand scores
+# ([[calibration]] below; python3 factory/agent/report_cards.py calibrate prints hand against computed).
+
+[code]
+# scripts that serve only the parked features (hartlib.layout.parked.PARKED), left out like jmri/layouts/hart/parked/
+parked_files = [
+  "jmri/layouts/hart/scripts/ctc_logic_smoke.py",
+  "jmri/layouts/hart/scripts/ctc_plan_edit.py",
+  "jmri/layouts/hart/scripts/ctc_plan_icons.py",
+  "jmri/layouts/hart/scripts/ctc_plan_xml.py",
+  "jmri/layouts/hart/scripts/gen_ctc_track_plan.py",
+  "jmri/layouts/hart/scripts/nx_contract.py",
+  "jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py",
+  "jmri/layouts/hart/scripts/uss_switch_only_columns.py",
+]
+
+[code.file.weights]
+habit = 0.5
+habit_cap = 1.0
+untested = 0.1
+untyped_share = 0.2
+complex = 0.15
+args = 0.45
+swallowed = 0.1
+lint_cap = 1.2
+
+[code.file.penalty_tables]
+# lines over the size limit of the kind (check_py_sizes.LIMITS)
+size_share = [[0.6, 0.0], [1.0, -0.15], [1.5, -0.5]]
+# the longest def in lines
+longest_def = [[40, 0.0], [100, -0.15], [250, -0.5]]
+
+# 10-point areas: points are [measure, score]; better says which way the measure improves
+[areas.project."Knowledge and decisions"]
+measure = "adr_count"
+better = "higher"
+points = [[31, 9.0], [40, 9.5]]
+
+[areas.project."AI instructions"]
+measure = "root_agents_lines"
+better = "lower"
+points = [[111, 9.0], [65, 9.5]]
+
+[areas.project.Verification]
+measure = "test_functions"
+better = "higher"
+points = [[4206, 8.5], [6974, 9.0]]
+
+[areas.project.Organization]
+measure = "files_over_1000_lines"
+better = "lower"
+points = [[14, 8.0], [2, 8.5]]
+
+[areas.ax.Instructions]
+measure = "root_agents_words"
+better = "lower"
+points = [[2013, 6.5], [916, 8.5]]
+
+[areas.ax."Skills and agents"]
+measure = "largest_skill_words"
+better = "lower"
+points = [[2012, 6.5], [1198, 9.0]]
+
+[judgment]
+project = "Workflow (commits, merges, CI runs) and Subagents (launch counts) come from gh and the session logs; the rescore workflow measures them."
+ax = "Memory, Session start, Shipping and merging and Housekeeping read the session logs, the hooks' block log and the machine's worktrees; the rescore workflow measures them. cards.ax.outcomes holds the last 7 days' agent outcomes (factory/agent/agent_outcomes.py: land success, guard blocks by rule, review findings confirmed by finding-verifier, turn-limit stops); copy its row into the ax table unscored and weigh it in Shipping and merging."
+data = "Each of the seven priorities is a state judged against ADR-039; measurements (entity_kinds, column_sidecars) are given, the score stays with the rescore workflow."
+ux = "Judged by site-reviewer slices on the built site; nothing here measures it."
+
+# hand scores of the 10-point areas (the 11-22 commit is main's last of that day; the rescore did not name one)
+[[calibration]]
+commit = "679d8e319"
+category = "project"
+area = "Knowledge and decisions"
+hand = 9.0
+label = "rescore 11-22"
+
+[[calibration]]
+commit = "679d8e319"
+category = "project"
+area = "AI instructions"
+hand = 9.0
+label = "rescore 11-22"
+
+[[calibration]]
+commit = "679d8e319"
+category = "project"
+area = "Verification"
+hand = 8.5
+label = "rescore 11-22"
+
+[[calibration]]
+commit = "679d8e319"
+category = "project"
+area = "Organization"
+hand = 8.0
+label = "rescore 11-22"
+
+[[calibration]]
+commit = "3028ad90b"
+category = "project"
+area = "Knowledge and decisions"
+hand = 9.5
+label = "after the code-quality waves 11-27"
+
+[[calibration]]
+commit = "3028ad90b"
+category = "project"
+area = "AI instructions"
+hand = 9.5
+label = "after the code-quality waves 11-27"
+
+[[calibration]]
+commit = "3028ad90b"
+category = "project"
+area = "Verification"
+hand = 9.0
+label = "after the code-quality waves 11-27"
+
+[[calibration]]
+commit = "3028ad90b"
+category = "project"
+area = "Organization"
+hand = 8.5
+label = "after the code-quality waves 11-27"
+
+[[calibration]]
+commit = "21ed847c0"
+category = "ax"
+area = "Instructions"
+hand = 6.5
+label = "before the AX round, inferred"
+
+[[calibration]]
+commit = "21ed847c0"
+category = "ax"
+area = "Skills and agents"
+hand = 6.5
+label = "before the AX round, inferred"
+
+[[calibration]]
+commit = "a7273fd81"
+category = "ax"
+area = "Instructions"
+hand = 7.0
+label = "after the AX round, inferred"
+
+[[calibration]]
+commit = "a7273fd81"
+category = "ax"
+area = "Skills and agents"
+hand = 6.5
+label = "after the AX round, inferred"
+
+[[calibration]]
+commit = "64f76a2d"
+category = "ax"
+area = "Instructions"
+hand = 8.5
+label = "after the process-budget round 11-28"
+
+[[calibration]]
+commit = "64f76a2d"
+category = "ax"
+area = "Skills and agents"
+hand = 9.0
+label = "after the process-budget round 11-28"
+
+[[calibration]]
+commit = "eadd3c123"
+category = "code"
+hand = 2.868
+label = "start (11-26)"
+
+[[calibration]]
+commit = "cc67cbf43"
+category = "code"
+hand = 3.039
+label = "after wave 1 (#1236)"
+
+[[calibration]]
+commit = "aabf6a8bf"
+category = "code"
+hand = 3.130
+label = "after wave 2 (#1259)"
+
+[[calibration]]
+commit = "fae4179fe"
+category = "code"
+hand = 3.197
+label = "after wave 3 (#1278)"
+
+[[calibration]]
+commit = "0921d3bb2"
+category = "code"
+hand = 3.224
+label = "after wave 4 (#1299)"
+
+[[calibration]]
+commit = "33b4c171c"
+category = "code"
+hand = 3.260
+label = "after wave 5 (#1313)"
+
+[[calibration]]
+commit = "3028ad90b"
+category = "code"
+hand = 3.301
+label = "after wave 6 (#1333)"
+
+[[calibration]]
+commit = "c50fd6b82"
+category = "code"
+hand = 3.297
+label = "after the loose ends (#1362)"
+
+[[calibration]]
+commit = "75d10992a"
+category = "code"
+hand = 3.298
+label = "after the leftovers (#1365)"

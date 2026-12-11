@@ -17,7 +17,7 @@ def main() -> int:
     try:
         payload = json.loads(sys.stdin.read() or "{}")
         project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
-        hartlib.root.use("tools/agent", root=project)
+        hartlib.root.use("factory/agent", root=project)
         import pr_owner
 
         why = pr_owner.stop_reason(payload) if isinstance(payload, dict) else ""

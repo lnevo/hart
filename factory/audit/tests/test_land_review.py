@@ -179,14 +179,14 @@ class Warned(unittest.TestCase):
         return out
 
     def test_risky_paths_without_a_review_line_land_with_a_warning_naming_them(self) -> None:
-        gh = fake(["tools/agent/land.py", "www/index.html", "Makefile", ".claude/hooks/guard.py"], body="Lane x")
-        out = self.assert_warned(gh, "PR #12 changes .claude/hooks/guard.py, Makefile, tools/agent/land.py and")
+        gh = fake(["factory/agent/land.py", "www/index.html", "Makefile", ".claude/hooks/guard.py"], body="Lane x")
+        out = self.assert_warned(gh, "PR #12 changes .claude/hooks/guard.py, Makefile, factory/agent/land.py and")
         self.assertIn(f"'{LAND.REVIEWED_EXAMPLE}'", out)
         self.assertNotIn("www/index.html", out.split("changes", 1)[1].split("and its")[0])
 
     def test_the_warning_is_a_note_event_for_the_portal(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            gh = fake(["tools/agent/land.py"], body="Lane x")
+            gh = fake(["factory/agent/land.py"], body="Lane x")
             with contextlib.redirect_stdout(io.StringIO()):
                 BASE.lander(gh, events=True, events_folder=Path(tmp)).land(12, watch_main=False)
             notes = [
@@ -197,7 +197,7 @@ class Warned(unittest.TestCase):
             ]
         self.assertEqual(len(notes), 1, notes)
         self.assertEqual(notes[0]["pr"], 12)
-        self.assertIn("changes tools/agent/land.py and its description has no review line", notes[0]["text"])
+        self.assertIn("changes factory/agent/land.py and its description has no review line", notes[0]["text"])
 
     def test_each_risky_prefix_warns(self) -> None:
         for path in (
@@ -220,10 +220,10 @@ class Warned(unittest.TestCase):
     def test_a_reviewed_line_without_a_count_of_findings_warns(self) -> None:
         for line in ("Reviewed: yes", "Reviewed: none", "Reviewed: no findings", "Reviewed: findings fixed"):
             with self.subTest(line=line):
-                self.assert_warned(fake(["tools/agent/land.py"], body=f"Lane x\n{line}"), "no review line")
+                self.assert_warned(fake(["factory/agent/land.py"], body=f"Lane x\n{line}"), "no review line")
 
     def test_the_example_line_land_prints_does_not_count(self) -> None:
-        self.assert_warned(fake(["tools/agent/land.py"], body=f"Lane x\n{LAND.REVIEWED_EXAMPLE}\n"), "no review line")
+        self.assert_warned(fake(["factory/agent/land.py"], body=f"Lane x\n{LAND.REVIEWED_EXAMPLE}\n"), "no review line")
 
     def test_reviewed_mid_line_does_not_count(self) -> None:
         self.assert_warned(fake(["factory/ci/x.py"], body="Not Reviewed: 0 findings"), "no review line")
@@ -233,8 +233,8 @@ class Warned(unittest.TestCase):
         self.assert_warned(fake(paths), "changes factory/ci/late.py and")
 
     def test_a_rename_out_of_a_risky_folder_counts_its_old_path(self) -> None:
-        gh = fake([{"path": "www/moved.py", "previous_filename": "tools/agent/moved.py"}])
-        self.assert_warned(gh, "changes tools/agent/moved.py and")
+        gh = fake([{"path": "www/moved.py", "previous_filename": "factory/agent/moved.py"}])
+        self.assert_warned(gh, "changes factory/agent/moved.py and")
 
     def test_dependabot_under_github_warns(self) -> None:
         for login in LAND.DEPENDABOT:
@@ -244,17 +244,17 @@ class Warned(unittest.TestCase):
 
 class AfterArming(unittest.TestCase):
     def test_a_push_of_a_risky_path_after_arming_warns_once_and_lands(self) -> None:
-        moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "tools/agent/land.py"}]}
+        moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "factory/agent/land.py"}]}
         gh = fake(["www/index.html"], body="Lane x")
         gh.polls = [moved, CLEAN, MERGED]
         code, out = land(gh)
         self.assertEqual(code, 0, out)
-        self.assertEqual(out.count("WARNING: PR #12 changes tools/agent/land.py"), 1, out)
+        self.assertEqual(out.count("WARNING: PR #12 changes factory/agent/land.py"), 1, out)
         self.assertNotIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
         self.assertIn("Merged #12", out)
 
     def test_a_reviewed_push_after_arming_lands(self) -> None:
-        moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "tools/agent/land.py"}]}
+        moved = {**BASE.new_head(BASE.NEW_HEAD), "files": [{"path": "factory/agent/land.py"}]}
         gh = fake(["www/index.html"], body=REVIEWED)
         gh.polls = [moved, MERGED]
         code, out = land(gh)
@@ -282,14 +282,14 @@ class Lands(unittest.TestCase):
         self.assertIsNotNone(gh.merge_call())
 
     def test_a_reviewed_line_lets_a_risky_pr_land(self) -> None:
-        self.assert_lands(fake(["tools/agent/land.py"], body=f"Lane x\n\n## Update\n\n{REVIEWED}\n"))
+        self.assert_lands(fake(["factory/agent/land.py"], body=f"Lane x\n\n## Update\n\n{REVIEWED}\n"))
 
     def test_the_lane_workflow_line_counts(self) -> None:
         line = "Reviewed: high review in the lane workflow, 0 finding(s), 0 fixed after finding-verifier"
         self.assert_lands(fake(["tools/hosts/x.sh"], body=line))
 
     def test_docs_under_a_risky_folder_need_no_review(self) -> None:
-        self.assert_lands(fake(["tools/agent/AGENTS.md", ".github/pull_request_template.md", "wiki/home.md"]))
+        self.assert_lands(fake(["factory/agent/AGENTS.md", ".github/pull_request_template.md", "wiki/home.md"]))
 
     def test_dependabot_outside_github_needs_no_review(self) -> None:
         for login in LAND.DEPENDABOT:

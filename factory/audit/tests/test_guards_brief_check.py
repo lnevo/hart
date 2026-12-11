@@ -42,7 +42,7 @@ class Slips(unittest.TestCase):
             "Do not stop at make ready, run make land PR=5.",
             "Then run make -C . land PR=3.",
             "Then run make\nland PR=3.",
-            "Then run python3 tools/agent/land.py 3.",
+            "Then run python3 factory/agent/land.py 3.",
         ):
             with self.subTest(prompt=prompt):
                 text = CHECK.warning(launch("docs-keeper", prompt))
@@ -97,7 +97,7 @@ class Silent(unittest.TestCase):
             "Stop at make ready and don’t run make land.",
             "Subagents mustn't run make land-wait.",
             "Never edit tables.xml or run make land.",
-            "Fix the retry loop in tools/agent/land.py and its tests.",
+            "Fix the retry loop in factory/agent/land.py and its tests.",
             "Read wiki/AGENTS_GIT.md: the main session runs make land.",
         ):
             with self.subTest(prompt=prompt):

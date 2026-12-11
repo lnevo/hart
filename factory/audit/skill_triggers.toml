@@ -225,7 +225,7 @@ pick = [
   { prompt = "Check this claimed bug against the code before I fix it.", keys = ["claimed bug"] },
 ]
 miss = [
-  { prompt = "Fix the bug in tools/agent/land.py.", instead = "agent:process-engineer" },
+  { prompt = "Fix the bug in factory/agent/land.py.", instead = "agent:process-engineer" },
   { prompt = "Look over the whole repo for dead code.", instead = "agent:repo-auditor" },
 ]
 

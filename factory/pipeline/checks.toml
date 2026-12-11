@@ -1076,7 +1076,7 @@ inputs = [
   { path = "ops/hart-ops/AGENTS.md", label = "check", side = "check" },
   { path = "wiki/AGENTS_GIT.md", label = "check", side = "check" },
   { path = "wiki/home.md", label = "check", side = "check" },
-  { path = "tools/agent/report_cards_v2_measures.py", label = "words()", side = "check" },
+  { path = "factory/agent/report_cards_v2_measures.py", label = "words()", side = "check" },
 ]
 # the agent docs and the wiki pages the cell rule covers (check_agent_docs.SCAN_GLOBS, less wiki/home.md and
 # wiki/AGENTS_GIT.md, drawn above with the boxes of the other agent docs). The script drops external/ (submodules,
@@ -1105,7 +1105,7 @@ quiet_inputs = ["**/.claude/skills/*/SKILL.md", ".claude/agents/*.md"]
 name = "cursor-mirror"
 runner = "check"
 group = "static"
-cmd = ["python3", "tools/agent/cursor_mirror.py", "--check"]
+cmd = ["python3", "factory/agent/cursor_mirror.py", "--check"]
 domain = "agents"
 label = "cursor_mirror.py"
 desc = "Writes .cursor/ (hooks.json, the close-out rule, the commands) from .claude/settings.json, .claude/commands, the whats-left skill and .claude/agents; --check fails when .cursor/ differs and names the command to regenerate (ADR-043)."
@@ -1163,7 +1163,7 @@ quiet_inputs = ["wiki/projects/*.md"]
 name = "coordinator-lines"
 runner = "check"
 group = "static"
-cmd = ["python3", "tools/agent/check_coordinator_lines.py"]
+cmd = ["python3", "factory/agent/check_coordinator_lines.py"]
 domain = "agents"
 label = "check_coordinator_lines"
 desc = "Fails when a wiki/projects page the branch changes (against CHECK_BASE, else the merge base with origin/main) holds a Coordinator line that names no merge queue: on a page whose Status is not active (done: make close-project PROJECT=<slug>), malformed, or not directly under the Status line; the same on a page the branch leaves alone is a warning. It reads the lines with orient_pages.parse_page, the parser make orient warns from."

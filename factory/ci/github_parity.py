@@ -35,7 +35,7 @@ TOKEN = re.compile(r"[\w./-]+")
 # why: test_check_ruff's hook test follows the imports of the hooks through these folders (#1762, #1767)
 HOOK_LOADED = (
     ".claude/hooks/",
-    "tools/agent/",
+    "factory/agent/",
     "factory/audit/",
     "tools/hartlib/src/",
     "factory/repo/",

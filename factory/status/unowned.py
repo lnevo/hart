@@ -16,7 +16,7 @@ GOAL = (
     "Agent work no project page takes: one-off requests, audits, reviews and fixes. "
     "Shown while any of it is open; review one with the lane workflow (lane U-<pr>)."
 )
-# why: the sweep's rule (tools/agent/worktrees.py): only agent/* is agent work; harness worktrees add their own two
+# why: the sweep's rule (factory/agent/worktrees.py): only agent/* is agent work; harness worktrees add their own two
 AGENT_BRANCHES = ("agent/", "worktree-agent-", "worktree-wf_")
 OPEN = ("queued", "running", "remote", "review", "ci", "blocked")
 Run = Callable[..., Any]

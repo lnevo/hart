@@ -1,4 +1,4 @@
-"""tools/agent/worktrees.py: the sweep and plan for worktrees of a submodule (wiki/projects/code-sweep.md)."""
+"""factory/agent/worktrees.py: the sweep and plan for worktrees of a submodule (wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 

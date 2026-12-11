@@ -63,8 +63,8 @@ class Selection(unittest.TestCase):
         )
 
     def test_a_bare_import_by_stem_counts_as_naming_it(self) -> None:
-        self.assertTrue(CT.names("tools/agent/capacity.py").search("sys.path.insert(0, d)\nimport capacity\n"))
-        self.assertFalse(CT.names("tools/agent/capacity.py").search("free capacity left"))
+        self.assertTrue(CT.names("factory/agent/capacity.py").search("sys.path.insert(0, d)\nimport capacity\n"))
+        self.assertFalse(CT.names("factory/agent/capacity.py").search("free capacity left"))
 
     def test_select_reads_the_tracked_tests_and_keeps_deleted_paths(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)

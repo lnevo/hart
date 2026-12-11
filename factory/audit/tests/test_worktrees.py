@@ -29,17 +29,17 @@ from worktrees_case import ROOT, WT, sh  # noqa: E402
 
 
 class Repo(unittest.TestCase):
-    """A repo that uses agent worktrees (it holds tools/agent/worktrees.py) plus one worktree."""
+    """A repo that uses agent worktrees (it holds factory/agent/worktrees.py) plus one worktree."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.main = os.path.realpath(tmp.name) + "/repo"
-        os.makedirs(self.main + "/tools/agent")
+        os.makedirs(self.main + "/factory/agent")
         sh("git", "init", "-q", "-b", "main", self.main, cwd=tmp.name)
         sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
         sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, "tools/agent/worktrees.py").write_text("# marker\n")
+        Path(self.main, "factory/agent/worktrees.py").write_text("# marker\n")
         Path(self.main, ".gitignore").write_text("local.txt\n")
         sh("git", "add", ".", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)

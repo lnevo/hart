@@ -21,7 +21,7 @@ hartlib.root.use("factory/audit/tests")
 import land_case  # noqa: E402
 from land_case import HEAD, MAIN, MERGE, SLUG, FakeGitHub, land, lander  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import land_main_red  # noqa: E402
 
 setUpModule, tearDownModule = land_case.setUpModule, land_case.tearDownModule

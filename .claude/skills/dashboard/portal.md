@@ -26,12 +26,12 @@ A break is the process failing so that someone had to do unexpected work; routin
 
 A merge is clean when no break names its PR, or its branch before it merged. Stuck and tooling breaks with no PR count in the day's breaks but mark no merge. Merges and check runs come from GitHub one day per call (its search returns at most 1000) through `~/.cache/hart/status/github-cache.json`: the first build reads 14 days, later builds today and yesterday. The merge counts (Merged today, in 14 days) come from the same reads, so they are no longer capped at the newest 100 PRs.
 
-`tools/agent/friction.py` is the older command-line report of guard blocks, land results and subagent turn limits; it counts every block, where the gauge counts only breaks.
+`factory/agent/friction.py` is the older command-line report of guard blocks, land results and subagent turn limits; it counts every block, where the gauge counts only breaks.
 
 ## How it is built and deployed
 
-- `tools/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 tools/agent/events.py KIND "TEXT" key=value ...`.
-- `build.py` runs its data code (`factory/status`, `tools/agent`) from origin/main, extracted to `~/.cache/hart/status-code/<sha>`, so the pages and their data are always from one commit; cron's main checkout need not be pulled. A failure there builds with the checkout's code and says so on stderr.
+- `factory/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 factory/agent/events.py KIND "TEXT" key=value ...`.
+- `build.py` runs its data code (`factory/status`, `factory/agent`) from origin/main, extracted to `~/.cache/hart/status-code/<sha>`, so the pages and their data are always from one commit; cron's main checkout need not be pulled. A failure there builds with the checkout's code and says so on stderr.
 - `factory/status/work.py` writes `data/work.json`; `factory/status/build.py OUT` builds the folder (pages from origin/main's `factory/status/site/`, `work.json`, `cards.json`, `history.json`, `layout.json` from `factory/status/layout.py`, the network project's `netdata.json`, `shelf.json`).
 - `www/scripts/deploy_hartrailroad.sh --portal` builds and copies only `status/` to the web server; cron runs it every minute from the main checkout, under its own lock, and copies nothing unless `/status/` asks for a login (401, or a redirect to `/device-login/`). A site deploy never deletes `status/`.
 - Cron reads GitHub with `gh`'s file login (`~/.config/gh/hosts.yml`), not the keychain, which cron cannot open (owner, 2026-11-30). With the login back in the keychain, PRs vanish from the portal: `gh auth token | gh auth login --with-token --insecure-storage`, run by the owner.
@@ -49,15 +49,15 @@ The project timeline cuts out any gap of more than 90 minutes with no lane on it
 
 ## Closing a project
 
-`make close-project PROJECT=<page>` (`tools/agent/project_close.py`) closes a page that is not yet done only when it has a `## Retro` section with two parts:
+`make close-project PROJECT=<page>` (`factory/agent/project_close.py`) closes a page that is not yet done only when it has a `## Retro` section with two parts:
 
 - "What worked:" with at least one bullet.
 - "What to fix" with bullets that each name a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule (R42).
 
-Without them it changes nothing. It prints the agent outcomes from `tools/agent/agent_outcomes.py` (land success, guard blocks by rule, review findings confirmed by finding-verifier, turn-limit stops) for the project's span, from the day git added the page to today, or the last 7 days when git cannot say. The tool counts by time, not by project. It then prints a template to paste at the end of the page. A page already done is left as it is. The retros in `wiki/projects/process-reset.md` and `ux-eight.md` show the form.
+Without them it changes nothing. It prints the agent outcomes from `factory/agent/agent_outcomes.py` (land success, guard blocks by rule, review findings confirmed by finding-verifier, turn-limit stops) for the project's span, from the day git added the page to today, or the last 7 days when git cannot say. The tool counts by time, not by project. It then prints a template to paste at the end of the page. A page already done is left as it is. The retros in `wiki/projects/process-reset.md` and `ux-eight.md` show the form.
 
 ## When the page is wrong or stale
 
 - "Old data" on a page: the Mac is asleep, or a cron line stopped. Check `crontab -l` for the `--portal` line and the network project's netmon line, and the cron log.
-- A lane missing: its worktree was made without `PROJECT` and `LANE`. Add a lane event for it, naming its branch: `python3 tools/agent/events.py lane "..." project=<page> lane=<id> branch=<branch> status=running`.
+- A lane missing: its worktree was made without `PROJECT` and `LANE`. Add a lane event for it, naming its branch: `python3 factory/agent/events.py lane "..." project=<page> lane=<id> branch=<branch> status=running`.
 - A wrong state: find the event in the day's file, then fix the tool that wrote it. Never edit or delete lines in the log by hand, except lines a test wrote by mistake.

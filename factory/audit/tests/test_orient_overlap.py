@@ -38,7 +38,7 @@ def load(path: Path, name: str):
 
 
 OR = load(ROOT / "factory/repo/orient.py", "hart_orient_for_overlap_test")
-WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_for_overlap_test")
+WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_for_overlap_test")
 
 
 def sh(*args: str, cwd) -> str:

@@ -53,7 +53,7 @@ class TwinWarningTest(unittest.TestCase):
             "wiki/home.md",
             "www/index.html",
             "jmri/layouts/hart/data/schematic/README.md",
-            "tools/agent/ready.py",
+            "factory/agent/ready.py",
             "jmri/layouts/hart/output/signal_head_plan.csv",
             "jmri/layouts/hart/data/" + devices.FIELD_FILE,
             "jmri/layouts/hart/data/" + devices.MASTER_FILE,

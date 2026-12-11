@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "tools/agent")
+hartlib.root.use("factory/status", "factory/agent")
 import summary  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402

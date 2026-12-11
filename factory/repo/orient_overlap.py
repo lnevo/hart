@@ -15,7 +15,7 @@ see lane) is listed apart too, one line per prefix: a session's own lanes merge 
 
 git runs with GIT_OPTIONAL_LOCKS=0, so `git status` in another session's worktree never rewrites its index. A
 worktree that cannot be read is a note, never a stop. It imports nothing of the repo at load time; overlaps_for
-loads tools/agent/worktrees.py through orient.py to list the worktrees.
+loads factory/agent/worktrees.py through orient.py to list the worktrees.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ class OverlapError(Exception):
 
 
 class TreeLike(Protocol):
-    """What overlap reads of a worktree: orient's Tree and tools/agent/worktrees.py's Worktree both fit."""
+    """What overlap reads of a worktree: orient's Tree and factory/agent/worktrees.py's Worktree both fit."""
 
     path: str
     branch: str | None

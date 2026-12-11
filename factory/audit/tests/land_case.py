@@ -46,7 +46,7 @@ def load(path: Path, name: str) -> ModuleType:
     return module
 
 
-LAND = load(ROOT / "tools/agent/land.py", "hart_land_test")
+LAND = load(ROOT / "factory/agent/land.py", "hart_land_test")
 
 
 def check(status: str, conclusion: str = "") -> list[dict[str, str]]:
