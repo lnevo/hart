@@ -205,12 +205,17 @@ def _owned_matches(tracked: Iterable[str], manifest: Manifest, d: Domain, globs:
 
 
 def _outputs(tracked: frozenset[str], manifest: Manifest) -> list[str]:
-    return [
-        f"domain {d.id!r} lists output {entry}, which git tracks; own tracked paths through paths"
-        for d in manifest.domains
-        for entry in d.outputs
-        if entry in tracked or any(p.startswith(entry + "/") for p in tracked)
-    ]
+    out = []
+    listed = Counter(o for d in manifest.domains for o in d.outputs)
+    for d in manifest.domains:
+        for entry in d.outputs:
+            if entry.endswith("/") or entry.startswith("./") or any(c in entry for c in "*?["):
+                out.append(f"domain {d.id!r} lists output {entry}; write a plain path with no trailing /, leading ./ or glob")
+            elif listed[entry] > 1:
+                out.append(f"output {entry} is listed by more than one domain; keep it in one")
+            elif entry in tracked or any(p.startswith(entry + "/") for p in tracked):
+                out.append(f"domain {d.id!r} lists output {entry}, which git tracks; own tracked paths through paths")
+    return sorted(set(out))
 
 
 def _free_unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:

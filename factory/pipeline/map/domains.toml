@@ -85,7 +85,8 @@ publishes = [
     "docs/wiring/lcos/lcos_signal_plan_notes.csv",
     "docs/wiring/scripts/sml_snapshot.py",
     "docs/jmri/TRACK_LENGTHS.md",
-    "jmri/build/anyrail",  # site_views.py reads its page builders (P-5B0)
+    "jmri/build/anyrail/levels_page.py",  # site_views.py reads its page builders (P-5B0)
+    "jmri/build/anyrail/levels_svg.py",  # levels_page.py imports it
 ]
 
 [[domain]]
@@ -123,7 +124,7 @@ publishes = [
     "docs/wiring/scripts/lcos_remote_slots.py",
     "docs/wiring/scripts/lcos_route_rules.py",
     "docs/wiring/scripts/lcos_standard.py",
-    "docs/wiring/scripts",  # site_views.py reads its page builders (P-5B0)
+    "docs/wiring/scripts/node_grid_svg.py",  # site_views.py builds the LCOS node grid (P-5B0)
     "docs/wiring/scripts/write_inventory.py",
     "docs/benchwork",
     "docs/jmri/speedmatching",
@@ -157,7 +158,9 @@ publishes = [
     "jmri/layouts/hart/roster",
     "jmri/resources/roster",
     "jmri/layouts/hart/data/new_locos.json",
-    "ops/hart-ops/publications",  # site_views.py reads its page builders (P-5B0)
+    "ops/hart-ops/publications/build_crew_json.py",  # site_views.py reads its page builders (P-5B0)
+    "ops/hart-ops/publications/crew_master.py",
+    "ops/hart-ops/publications/industry_facts.py",  # crew_master.py imports it
     "ops/hart-ops/bin/check_roster.py",
     "ops/hart-ops/bin/cs105.sh",
     "ops/hart-ops/bin/loco_roster_import.sh",

@@ -65,6 +65,7 @@ factory/audit/tests/test_turnout_startup.py,jmri/build/schematic/build_layout_le
 factory/ci/docs_unit_tests.py,jmri/build/schematic/panel_stamps.py,import
 factory/pipeline/manifest_panels.py,www/data/crew.json,path
 factory/pipeline/snapshot_outputs.py,jmri/layouts/hart/ctc,path
+factory/pipeline/snapshot_outputs.py,ops/hart-ops/publications,path
 factory/pipeline/snapshot_outputs.py,tools/hosts/sync_hart_package.sh,path
 factory/pipeline/snapshot_outputs.py,www/scripts/site_views.py,path
 factory/repo/build_pipeline_map.py,www/library/pipeline-map.html,write

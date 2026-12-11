@@ -247,6 +247,21 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(D.parse(text + 'outputs = ["m/x"]\n', "d.toml").domains[0].outputs, ("m/x",))
         self.assertEqual(D.parse(text, "d.toml").domains[0].outputs, ())
 
+    def test_a_malformed_or_repeated_output_is_a_problem(self) -> None:
+        for bad in ("out/", "./out", "out/*", "o?t", "o[a]"):
+            with self.subTest(bad=bad):
+                m = D.Manifest((D.Domain("a", "A", ("a/**",), (), outputs=(bad,)),), ())
+                found = [p for p in D.problems(TRACKED, m) if "output" in p]
+                self.assertEqual(len(found), 1)
+                self.assertIn("write a plain path", found[0])
+        twice = D.Manifest(
+            (D.Domain("a", "A", ("a/**",), (), outputs=("out",)), D.Domain("b", "B", ("b/**",), (), outputs=("out",))), ()
+        )
+        self.assertEqual(
+            [p for p in D.problems(TRACKED, twice) if "more than one domain" in p],
+            ["output out is listed by more than one domain; keep it in one"],
+        )
+
     def test_a_domain_table_that_is_not_a_list_of_tables_is_an_error(self) -> None:
         for text in ('[domain]\nid = "a"\n', 'domain = "x"\n', 'domain = ["x"]\n'):
             with self.subTest(text=text), self.assertRaisesRegex(D.DomainsError, r"domain must be a list of tables"):
