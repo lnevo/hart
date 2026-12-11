@@ -121,7 +121,7 @@ class HostMac(unittest.TestCase):
             self.assertNotIn("windows", out.getvalue())
             slept: list[float] = []
             clock = capacity.Clock(slept.append, lambda: 0.0 + len(slept) * 30)
-            go, _ = capacity.wait_for("heavy", 60, snap=lambda: snap(7.0), clock=clock, host="mac")
+            go, _ = capacity.wait_for("mac-heavy", 60, snap=lambda: snap(7.0), clock=clock)
             self.assertFalse(go)
 
     def test_a_bad_host_errors(self) -> None:

@@ -474,13 +474,15 @@ class Clock(NamedTuple):
 
 
 def wait_for(
-    kind: Kind,
+    kind: Kind | Literal["mac-heavy"],
     timeout: float,
     snap: Callable[[], Snapshot] = snapshot,
     clock: Clock = Clock(),
     say: Callable[[str], None] = lambda line: print(line, file=sys.stderr, flush=True),
-    host: str | None = None,
 ) -> tuple[bool, str]:
+    """kind "mac-heavy" waits for the Mac heavy slot only (HOST=mac); "heavy" also takes a free Windows slot."""
+    host = "mac" if kind == "mac-heavy" else None
+    kind = "heavy" if host else kind  # type: ignore[assignment]
     sleep, now = clock
     start, next_say = now(), 0.0
     while True:
@@ -510,7 +512,8 @@ def main_heavy(args: list[str]) -> int:
 
 def main_can(opts: argparse.Namespace, out: TextIO) -> int:
     if opts.wait:
-        go, line = wait_for(opts.can, WAIT_TIMEOUT if opts.timeout is None else opts.timeout, host=opts.host)
+        kind = "mac-heavy" if opts.host == "mac" else opts.can
+        go, line = wait_for(kind, WAIT_TIMEOUT if opts.timeout is None else opts.timeout)
     elif opts.can == "heavy":
         go, line = heavy_can(snapshot(), remote_snapshot, opts.host)
     else:
@@ -565,7 +568,9 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     parser.add_argument("--can", choices=("light", "edit", "heavy"))
     parser.add_argument("--wait", action="store_true", help="with --can: check every 30 s until it fits")
     parser.add_argument("--timeout", type=duration, help="with --wait: give up after this long (default 30m)")
-    parser.add_argument("--host", choices=("mac",), help="with --can heavy: the job only runs on the Mac; ignore Windows")
+    parser.add_argument(
+        "--host", choices=("mac",), help="with --can heavy: the job only runs on the Mac; ignore Windows"
+    )
     opts = parser.parse_args(args)
     if opts.host and opts.can != "heavy":
         parser.error("--host needs --can heavy")
