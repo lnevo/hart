@@ -78,7 +78,7 @@ def held_gone(changes: Changes, field: Iterable[Mapping[str, str]]) -> list[str]
 
 
 def _quoted(name: str) -> re.Pattern[str]:
-    """The name as a whole name, as tools/audit/check_name_copies.py matches it: not inside a longer word, and not the
+    """The name as a whole name, as factory/audit/check_name_copies.py matches it: not inside a longer word, and not the
     tail of a longer name ("Switch 3" in "DCC Switch 3": a word and a space before it)."""
     return re.compile(r"(?<![\w-])(?<!\w )" + re.escape(name) + r"(?![\w-])")
 

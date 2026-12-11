@@ -30,7 +30,7 @@ Writable tables: `jmri/layouts/hart/output/tables.xml`.
 
 ## Renaming
 
-A rename is an edit of the row's `user_name` in the device master: in `devices_field.csv` for a hand-kept row, in its builder's input for a row `devices_generated.csv` holds (and of the bean in `tables.xml` while PanelPro owns that file), then `python3 -m hartlib.layout.devices check` and the builds that bind the name. No old-name history is kept (ADR-029); `tools/audit/check_name_copies.py` finds hand-kept copies of Mast and OS names that are no longer current.
+A rename is an edit of the row's `user_name` in the device master: in `devices_field.csv` for a hand-kept row, in its builder's input for a row `devices_generated.csv` holds (and of the bean in `tables.xml` while PanelPro owns that file), then `python3 -m hartlib.layout.devices check` and the builds that bind the name. No old-name history is kept (ADR-029); `factory/audit/check_name_copies.py` finds hand-kept copies of Mast and OS names that are no longer current.
 
 ## Do not
 

@@ -1,4 +1,4 @@
-# Owner rulings and safety rules, one row each, with what enforces them (tools/audit/check_rulings.py).
+# Owner rulings and safety rules, one row each, with what enforces them (factory/audit/check_rulings.py).
 # Process rules are not rows: agents own process and may change it. A correction fixes the work, not the rules;
 # only a ruling the owner says stands ("always", "from now on", "never") gets a row.
 #
@@ -30,7 +30,7 @@ text = "No agent, script launch or test commands field turnouts or publishes to 
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:PUBLISH",
-  "test:tools/audit/tests/test_guards.py::MainGuard::test_publish_asks",
+  "test:factory/audit/tests/test_guards.py::MainGuard::test_publish_asks",
 ]
 motive = "owner"
 adr = "ADR-025"
@@ -44,7 +44,7 @@ text = "While the operating flag is set, nothing reaches the layout hosts: no de
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
-  "test:tools/audit/tests/test_guards.py::OperatingFlag::test_only_what_reaches_the_layout_hosts_waits",
+  "test:factory/audit/tests/test_guards.py::OperatingFlag::test_only_what_reaches_the_layout_hosts_waits",
   "tool:tools/hosts/operating.sh",
 ]
 motive = "owner"
@@ -58,7 +58,7 @@ text = "No file, commit, PR or page spells out what HART stands for: the repo an
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:private-name",
-  "test:tools/audit/tests/test_guards_names.py::PrivateNameAndTables::test_private_name_blocked_in_publishing_text",
+  "test:factory/audit/tests/test_guards_names.py::PrivateNameAndTables::test_private_name_blocked_in_publishing_text",
   "check:public-text",
 ]
 motive = "owner"
@@ -72,8 +72,8 @@ scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:main-checkout",
   "hook:.claude/hooks/edit_guard.py:edit-main-checkout",
-  "test:tools/audit/tests/test_worktrees.py::MainCheckoutRules::test_main_checkout_blocks_commits_and_branch_moves",
-  "test:tools/audit/tests/test_worktrees.py::MainCheckoutRules::test_edits_blocked_in_main_checkout_only",
+  "test:factory/audit/tests/test_worktrees.py::MainCheckoutRules::test_main_checkout_blocks_commits_and_branch_moves",
+  "test:factory/audit/tests/test_worktrees.py::MainCheckoutRules::test_edits_blocked_in_main_checkout_only",
 ]
 motive = "owner"
 
@@ -86,8 +86,8 @@ scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:push-to-main",
   "hook:.claude/hooks/main_guard.py:commit-on-main",
-  "test:tools/audit/tests/test_guards.py::MainGuard::test_push_to_main_is_blocked",
-  "test:tools/audit/tests/test_guards.py::MainGuard::test_commit_on_main_is_blocked",
+  "test:factory/audit/tests/test_guards.py::MainGuard::test_push_to_main_is_blocked",
+  "test:factory/audit/tests/test_guards.py::MainGuard::test_commit_on_main_is_blocked",
 ]
 motive = "owner"
 gap = "GitHub branch protection is the server-side lock"
@@ -100,7 +100,7 @@ text = "No force-push from this repo, on any branch."
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:force-push",
-  "test:tools/audit/tests/test_guards.py::MainGuard::test_force_push_is_blocked_on_any_branch",
+  "test:factory/audit/tests/test_guards.py::MainGuard::test_force_push_is_blocked_on_any_branch",
 ]
 motive = "owner"
 
@@ -112,7 +112,7 @@ text = "No admin merge, which would skip the required check."
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:admin-merge",
-  "test:tools/audit/tests/test_guards.py::MainGuard::test_admin_merge_is_blocked",
+  "test:factory/audit/tests/test_guards.py::MainGuard::test_admin_merge_is_blocked",
 ]
 motive = "owner"
 
@@ -217,7 +217,7 @@ text = "Secrets (.env.local, credentials) and tools/cats/src-repo/ are never com
 scope = "all"
 enforcer = [
   "check:tracked-policy",
-  "test:tools/audit/tests/test_tracked_policy.py::PolicyTest::test_each_kind_of_problem_is_reported",
+  "test:factory/audit/tests/test_tracked_policy.py::PolicyTest::test_each_kind_of_problem_is_reported",
 ]
 motive = "owner"
 
@@ -297,7 +297,7 @@ kind = "safety"
 text = "Web server logins, keys, hosts and paths and the LAN addresses stay out of tracked files: server details in the gitignored private/web-server/, host addresses and the Windows login in the gitignored tools/env/hart.env."
 scope = "all"
 enforcer = [
-  "test:tools/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_lan_address_or_private_mdns_host_in_tracked_files",
+  "test:factory/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_lan_address_or_private_mdns_host_in_tracked_files",
 ]
 motive = "owner"
 gap = "the test finds private IPv4 addresses and .local host names other than RPi-JMRI.local; web server logins, keys and paths stay judgment"
@@ -311,7 +311,7 @@ scope = "**/*.py"
 enforcer = [
   "check:habits",
   "hook:.claude/hooks/check_after_edit.py:comment_problem",
-  "test:tools/audit/tests/test_check_habits.py::CommentGrowth::test_a_new_file_with_a_comment_fails",
+  "test:factory/audit/tests/test_check_habits.py::CommentGrowth::test_a_new_file_with_a_comment_fails",
 ]
 motive = "owner"
 
@@ -390,7 +390,7 @@ date = "2026-12-03"
 kind = "owner"
 text = "LCOS follows its own standard (ruling 15): the picking switch picks the head, Normal lights the top head and Reverse the bottom, and JMRI stays stock."
 scope = "docs/wiring/scripts/**"
-enforcer = ["test:tools/audit/tests/test_lcos_standard.py::SyntheticTest::test_picking_switch_splits_the_heads"]
+enforcer = ["test:factory/audit/tests/test_lcos_standard.py::SyntheticTest::test_picking_switch_splits_the_heads"]
 motive = "owner"
 gap = "wiki/projects/lcos-standard-build.md holds the full text until it moves to an ADR"
 
@@ -400,7 +400,7 @@ date = "2026-12-03"
 kind = "owner"
 text = "An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first (ruling 16)."
 scope = "docs/wiring/scripts/**"
-enforcer = ["test:tools/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16"]
+enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16"]
 motive = "owner"
 
 [[ruling]]
@@ -409,7 +409,7 @@ date = "2026-12-03"
 kind = "owner"
 text = "Past 8 remote slots a node drops optional blocks, then next-signal Approach blocks, farthest first, and only a required block past 8 is an error (ruling 17)."
 scope = "docs/wiring/scripts/**"
-enforcer = ["test:tools/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_over_eight_drops_optional_then_a_next_and_caps_the_head"]
+enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_over_eight_drops_optional_then_a_next_and_caps_the_head"]
 motive = "owner"
 
 [[ruling]]
@@ -418,7 +418,7 @@ date = "2026-12-04"
 kind = "owner"
 text = "Signals stay on a node in their switch's zone, and when a node is full whole switches move within the zone (ruling 19)."
 scope = "docs/wiring/scripts/**"
-enforcer = ["test:tools/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_moves_whole_masts_within_the_zone_fewest_first"]
+enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_moves_whole_masts_within_the_zone_fewest_first"]
 motive = "owner"
 
 [[ruling]]
@@ -448,7 +448,7 @@ text = "Each skill and agent description is at most 60 words, and only the PR th
 scope = ".claude/**"
 enforcer = [
   "check:agent-docs",
-  "test:tools/audit/tests/test_agent_docs_descriptions.py::DescriptionLimit::test_a_changed_long_description_fails",
+  "test:factory/audit/tests/test_agent_docs_descriptions.py::DescriptionLimit::test_a_changed_long_description_fails",
 ]
 motive = "owner: new skills without budgeting (process reset)"
 
@@ -460,7 +460,7 @@ text = "A correction fixes the work, not the rules: a new owner mark in the repo
 scope = "all"
 enforcer = [
   "check:rulings",
-  "test:tools/audit/tests/test_check_rulings.py::OwnerMarks::test_a_new_mark_without_a_ruling_fails",
+  "test:factory/audit/tests/test_check_rulings.py::OwnerMarks::test_a_new_mark_without_a_ruling_fails",
 ]
 motive = "owner: corrections were becoming rules (process reset)"
 
@@ -527,9 +527,9 @@ kind = "owner"
 text = "A PR merges into main only when its branch is up to date with main and its check passed on that head, enforced by the strict setting on main's branch protection (re-confirmed 2026-12-05)."
 scope = "tools/agent/**"
 enforcer = [
-  "test:tools/audit/tests/test_land_up_to_date.py::UpToDate::test_behind_is_updated_and_merged_only_once_up_to_date_and_passed",
-  "test:tools/audit/tests/test_land_up_to_date.py::UpToDate::test_a_failing_conclusion_stops",
-  "test:tools/audit/tests/test_land_up_to_date.py::UpToDate::test_strict_off_is_a_warning_and_the_land_goes_on",
+  "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_behind_is_updated_and_merged_only_once_up_to_date_and_passed",
+  "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_a_failing_conclusion_stops",
+  "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_strict_off_is_a_warning_and_the_land_goes_on",
 ]
 motive = "owner"
 adr = "ADR-042"
@@ -577,7 +577,7 @@ text = ".cursor/ mirrors the Claude Code hooks and commands and is generated fro
 scope = ".cursor/**"
 enforcer = [
   "check:cursor-mirror",
-  "test:tools/audit/tests/test_cursor_mirror.py::Generator::test_check_fails_on_a_hand_edit_and_names_the_command",
+  "test:factory/audit/tests/test_cursor_mirror.py::Generator::test_check_fails_on_a_hand_edit_and_names_the_command",
 ]
 motive = "owner"
 adr = "ADR-043"
@@ -590,13 +590,13 @@ kind = "owner"
 text = "An agent never edits a file that another live task (a worktree in progress or an open PR) is changing without saying so: it learns what is in flight before and while it works, and leaves that file and names its owner, or goes on and says why in its report. The owner multitasks, so a fresh agent must not need telling."
 scope = "all"
 enforcer = [
-  "tool:tools/ops/orient_overlap.py",
-  "test:tools/audit/tests/test_orient_overlap.py::OrientWiringTest::test_short_report_ends_with_the_overlap_line_and_runs_no_network",
+  "tool:factory/repo/orient_overlap.py",
+  "test:factory/audit/tests/test_orient_overlap.py::OrientWiringTest::test_short_report_ends_with_the_overlap_line_and_runs_no_network",
   "hook:.claude/hooks/inflight_warn.py:warning",
-  "test:tools/audit/tests/test_guards_inflight.py::Warns",
+  "test:factory/audit/tests/test_guards_inflight.py::Warns",
   "tool:tools/agent/inflight.py",
-  "test:tools/audit/tests/test_inflight.py::MakeTargets::test_wt_with_paths_prints_the_live_work_first_and_without_none",
-  "test:tools/audit/tests/test_inflight.py::Briefs::test_build_and_fix_briefs_carry_the_in_flight_line",
+  "test:factory/audit/tests/test_inflight.py::MakeTargets::test_wt_with_paths_prints_the_live_work_first_and_without_none",
+  "test:factory/audit/tests/test_inflight.py::Briefs::test_build_and_fix_briefs_carry_the_in_flight_line",
 ]
 motive = "owner"
 gap = "the edit guard warns and does not block, and its list is as new as the last refresh (session start, make orient, make inflight, make wt PATHS=, or the guard's background refresh after 15 minutes); a hand-written brief carries the in-flight line only when its coordinator follows the coordinate skill; keeping agents in their own worktree is P-L35"
@@ -619,9 +619,9 @@ text = "The dashboard's ETAs are always current: make ready and make land refuse
 scope = "all"
 enforcer = [
   "tool:tools/agent/eta.py",
-  "test:tools/audit/tests/test_eta_ship.py::Ready::test_a_passed_lane_eta_stops_before_anything_is_committed",
-  "test:tools/audit/tests/test_eta_ship.py::Land::test_a_passed_lane_eta_refuses_the_land_and_prints_the_command_again",
-  "test:tools/audit/tests/test_eta.py::Gate::test_eta_on_the_same_command_posts_it_and_clears_the_refusal",
+  "test:factory/audit/tests/test_eta_ship.py::Ready::test_a_passed_lane_eta_stops_before_anything_is_committed",
+  "test:factory/audit/tests/test_eta_ship.py::Land::test_a_passed_lane_eta_refuses_the_land_and_prints_the_command_again",
+  "test:factory/audit/tests/test_eta.py::Gate::test_eta_on_the_same_command_posts_it_and_clears_the_refusal",
 ]
 motive = "owner"
 gap = "a PR with no Lane line is not checked; a lane merged outside make land counts as open until a \"merged #N\" note; ETAs older than a day are not read"
@@ -634,7 +634,7 @@ text = "A code quality score is the automatic grader's grade point as measured, 
 scope = "docs/report-cards/**"
 enforcer = [
   "tool:tools/agent/report_cards.py",
-  "test:tools/audit/tests/test_report_cards.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
+  "test:factory/audit/tests/test_report_cards.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
 ]
 motive = "owner"
 gap = "the test holds the grader's output; no check compares a score in scores.json with the grader at its commit"
@@ -658,10 +658,10 @@ text = "A report card gets a new point only when it is higher than its last reco
 scope = "docs/report-cards/**"
 enforcer = [
   "tool:tools/agent/report_cards_gate.py",
-  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_a_drop_is_refused_naming_card_area_measures_and_the_way_on",
-  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_an_accept_row_the_pr_adds_lets_the_drop_pass",
-  "test:tools/audit/tests/test_report_cards_gate.py::Gate::test_ci_and_make_ready_refuse_the_same_drop",
-  "test:tools/audit/tests/test_report_cards_ratchet.py::Record::test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell",
+  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_drop_is_refused_naming_card_area_measures_and_the_way_on",
+  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_an_accept_row_the_pr_adds_lets_the_drop_pass",
+  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_ci_and_make_ready_refuse_the_same_drop",
+  "test:factory/audit/tests/test_report_cards_ratchet.py::Record::test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell",
 ]
 why = "make ready (its report cards gate step) and check.yml's report-cards job run tools/agent/report_cards_gate.py, which refuses a PR that lowers a card at three decimals unless the PR adds an accept row to docs/report-cards/drops.csv; the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
 motive = "owner"
@@ -674,9 +674,9 @@ text = "hartlib is never installed in a Python virtual environment (no dependenc
 scope = "all"
 enforcer = [
   "check:hartlib-not-installed",
-  "test:tools/audit/tests/test_check_hartlib_not_installed.py::PyprojectTest::test_uv_workspace_source_and_member_fail",
-  "test:tools/audit/tests/test_check_hartlib_not_installed.py::MainTest::test_an_editable_install_fails_naming_file_and_ruling",
-  "test:tools/audit/tests/test_check_hartlib_not_installed.py::MainTest::test_third_party_pins_pass",
+  "test:factory/audit/tests/test_check_hartlib_not_installed.py::PyprojectTest::test_uv_workspace_source_and_member_fail",
+  "test:factory/audit/tests/test_check_hartlib_not_installed.py::MainTest::test_an_editable_install_fails_naming_file_and_ruling",
+  "test:factory/audit/tests/test_check_hartlib_not_installed.py::MainTest::test_third_party_pins_pass",
 ]
 motive = "owner"
 adr = "ADR-044"

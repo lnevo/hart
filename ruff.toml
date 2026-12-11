@@ -1,7 +1,7 @@
 # CPython code is formatted with ruff format and linted for bugs: pyflakes (F) and flake8-bandit (S) now, and the
-# B, SIM, UP, PERF, RUF, PLW, C4, RET and PIE families as each folder is cleared of them (tools/audit/check_ruff.py
+# B, SIM, UP, PERF, RUF, PLW, C4, RET and PIE families as each folder is cleared of them (factory/audit/check_ruff.py
 # CLEARED lists the folders and the families it checks them for). Jython that runs inside JMRI is linted but never
-# formatted or fixed (tools/audit/python_scope.py). tools/audit/check_ruff.py runs both in tools/check.sh, and
+# formatted or fixed (factory/audit/python_scope.py). factory/audit/check_ruff.py runs both in factory/check.sh, and
 # .claude/hooks/check_after_edit.py on each edited .py file; ruff is pinned in requirements.txt.
 
 # Not checked at all:
@@ -57,19 +57,19 @@ target-version = "py313"
 "tools/agent/worktree_submodule.py" = "py39"
 "tools/agent/worktree_sweep_types.py" = "py39"
 "tools/agent/worktrees.py" = "py39"
-"tools/audit/check_habits.py" = "py39"
-"tools/audit/tests_held.py" = "py39"
-"tools/audit/check_ruff.py" = "py39"
-"tools/audit/lint_ratchet.py" = "py39"
-"tools/audit/noqa_hold.py" = "py39"
-"tools/audit/python_scope.py" = "py39"
-"tools/audit/ratchet_base.py" = "py39"
-"tools/ops/orient.py" = "py39"
-"tools/ops/orient_claims.py" = "py39"
-"tools/ops/orient_deploy.py" = "py39"
-"tools/ops/orient_overlap.py" = "py39"
-"tools/ops/orient_pages.py" = "py39"
-"tools/pipeline/manifest*.py" = "py39"
+"factory/audit/check_habits.py" = "py39"
+"factory/audit/tests_held.py" = "py39"
+"factory/audit/check_ruff.py" = "py39"
+"factory/audit/lint_ratchet.py" = "py39"
+"factory/audit/noqa_hold.py" = "py39"
+"factory/audit/python_scope.py" = "py39"
+"factory/audit/ratchet_base.py" = "py39"
+"factory/repo/orient.py" = "py39"
+"factory/repo/orient_claims.py" = "py39"
+"factory/repo/orient_deploy.py" = "py39"
+"factory/repo/orient_overlap.py" = "py39"
+"factory/repo/orient_pages.py" = "py39"
+"factory/pipeline/manifest*.py" = "py39"
 "ops/hart-ops/card_pipeline/private_name.py" = "py39"
 "cats/scripts/patch_jmri_startup.py" = "py312"
 "tools/hosts/panel_window_sizes.py" = "py312"
@@ -79,7 +79,7 @@ target-version = "py313"
 # F everywhere, and flake8-bandit (S) for security, without the rules that only flag normal tooling here:
 # S101 asserts (tests), S603/S607 subprocess without a shell and by command name, S314 ElementTree on the repo's
 # own XML, S108 /tmp paths, S311 random for non-crypto use; S110/S112 (except: pass/continue) are counted by
-# tools/audit/lint_ratchet.py instead. S105/S106 flag any constant named like a token or password: GitHub secret
+# factory/audit/lint_ratchet.py instead. S105/S106 flag any constant named like a token or password: GitHub secret
 # scanning with push protection catches real secrets. S310 flags every urlopen: the URLs here are built in code,
 # and CodeQL's request-forgery query covers the real risk.
 select = ["F", "S"]

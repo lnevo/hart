@@ -1,5 +1,5 @@
 # Watches JMRI/JMRI pull request #16004 (the MQTT startup race fix) and issue #16003 without a Claude session:
-# tools/ci/watch_jmri_pr.sh comments on a tracking issue here only when something changed; it mentions the owner
+# factory/ci/watch_jmri_pr.sh comments on a tracking issue here only when something changed; it mentions the owner
 # only when the pull request is merged or closed.
 # Replaced the cloud scheduled task of 2026-11-24. Delete this file when the topic closes
 # (archive/history/wiki/projects/mqtt-race-upstream-handoff.md).
@@ -26,9 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: tools/ci
+          sparse-checkout: factory/ci
       - name: Check JMRI/JMRI#16004
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
-        run: ./tools/ci/watch_jmri_pr.sh
+        run: ./factory/ci/watch_jmri_pr.sh

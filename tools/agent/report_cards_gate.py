@@ -24,7 +24,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "tools/audit")
+hartlib.root.use("tools/agent", "factory/audit")
 
 import report_cards as rc  # noqa: E402
 import report_cards_measure as rm  # noqa: E402

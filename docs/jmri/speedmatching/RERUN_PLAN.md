@@ -29,7 +29,7 @@ for station stops, and a 2738 that matches 2121 in the consist as it runs.
 ## Part A: block lengths as a source of record (separate exercise)
 
 Output: `jmri/layouts/hart/data/block_lengths.csv`, which is already the record for block
-lengths (`docs/jmri/TRACK_LENGTHS.md`, `export_track_lengths.py`, checked by `./tools/check.sh`).
+lengths (`docs/jmri/TRACK_LENGTHS.md`, `export_track_lengths.py`, checked by `./factory/check.sh`).
 New `basis` values record where each length came from:
 
 | basis | Meaning |
@@ -85,7 +85,7 @@ New `basis` values record where each length came from:
    BS McKees Rocks" as BS Switch 37 and BS Switch 39.
 6. **Write the record.** Update the CSV with basis and a note per row, add the method to
    `docs/jmri/TRACK_LENGTHS.md`, regenerate, and bring the lengths into `tables.xml`. That
-   changes tables, so it needs `./tools/check.sh`, `make panelpro-test` and a deploy. Dispatcher
+   changes tables, so it needs `./factory/check.sh`, `make panelpro-test` and a deploy. Dispatcher
    reads these lengths for stopping distances and shortest paths, so also say so in
    the PR.
 

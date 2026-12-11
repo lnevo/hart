@@ -3,7 +3,7 @@
 # to spare the Mac's CPU (8 cores, often busy). Output streams back; the exit code is the command's.
 #
 #   tools/hosts/win_run.sh [--ref REF] [--keep] [--] COMMAND...
-#   make remote CMD="./tools/check.sh"
+#   make remote CMD="./factory/check.sh"
 #
 # REF defaults to the current branch; its commit must already be on origin (push first), since
 # the Windows clone (~/hart in WSL) fetches from GitHub. Each run gets its own worktree under
@@ -114,7 +114,7 @@ main="\$HOME/hart" wt="\$HOME/wt/$run_id"
 mkdir -p "\$HOME/wt"
 # --- fetch (tests run this block alone)
 # One fetch at a time into the shared clone: parallel runs would fight over its ref locks. origin/main comes too:
-# check.sh's changed paths (tools/ci/changed_kind.py --git) are the diff from the merge base with it, and a stale
+# check.sh's changed paths (factory/ci/changed_kind.py --git) are the diff from the merge base with it, and a stale
 # copy lists every file main changed since.
 flock "\$main/.git/win_run.lock" git -C "\$main" fetch -q origin $sha "+refs/heads/main:refs/remotes/origin/main"
 # --- end fetch
@@ -144,7 +144,7 @@ EOF
 remote_ruff() {   # the ruff the commit pins, first on PATH
   cat <<EOF
 # --- ruff (tests run this block alone)
-# The ruff this commit pins (requirements.txt, read by tools/audit/check_ruff.py --pin), installed once per version in
+# The ruff this commit pins (requirements.txt, read by factory/audit/check_ruff.py --pin), installed once per version in
 # ~/.cache/hart/ruff/<version> with uv and put first on PATH: runs of commits that pin other versions never share an
 # install. A commit from before the pin installs nothing. A failed install is a warning, not a setup failure: check.sh's
 # ruff job then says which ruff it lacks, and any other command runs as before.
@@ -153,8 +153,8 @@ install_ruff() {   # <folder> <ruff==X>: into a temp folder, then moved into pla
   rm -rf "\$1.tmp"
   uv pip install -q --target "\$1.tmp" "\$2" && mv "\$1.tmp" "\$1"
 }
-if [[ -f tools/audit/check_ruff.py ]]; then
-  if want="\$(python3 tools/audit/check_ruff.py --pin 2>&1)"; then
+if [[ -f factory/audit/check_ruff.py ]]; then
+  if want="\$(python3 factory/audit/check_ruff.py --pin 2>&1)"; then
     rdir="\$HOME/.cache/hart/ruff/\${want#ruff==}"
     mkdir -p "\$HOME/.cache/hart/ruff"
     if ( flock 8 && install_ruff "\$rdir" "\$want" ) 8>"\$HOME/.cache/hart/ruff/.lock" >&2; then

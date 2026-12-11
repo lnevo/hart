@@ -220,7 +220,7 @@ The nodes, boards and pins of the main and upper levels are the device map's dra
 
 What stands between the main and upper levels' draft wiring and their being in service (owner, 2026-11-21; moved here from the Owed entry of the status page, which links to this section):
 
-- **Place every head.** Done in the draft: every main and upper head has a node, board and pins in its zone, each with the pins it lights (32 5V boards on main and upper, from 34). A control point with an unplaced head cannot be frozen; `test_the_committed_map_places_every_main_and_upper_head` in `tools/audit/tests/test_build_device_map.py` fails if one is left out again.
+- **Place every head.** Done in the draft: every main and upper head has a node, board and pins in its zone, each with the pins it lights (32 5V boards on main and upper, from 34). A control point with an unplaced head cannot be frozen; `test_the_committed_map_places_every_main_and_upper_head` in `factory/audit/tests/test_build_device_map.py` fails if one is left out again.
 - **Map the power districts.** None is recorded on any level (owner, 2026-11-21).
 - **Before the first swap:** a turnout, detector or head swap is one owner-row edit (its `jmri_name`, the LCOS address; the assignment follows the name, a turnout's alias and feedback and a head's mast follow it); it changes the SML discovery base and the desks' approval fingerprints. The PanelPro smoke test takes a swapped detector's field sensor; a detector and a head swapped by their field rows passed `make panelpro-test` in a sandbox (#1113) ([Left after the plan](../../wiki/projects/naming-layers-handoff.md#left-after-the-plan), 2026-11-25).
 - **Wire, freeze and swap, control point by control point** (the 35 main-line detectors with them): wire it as the device map has it, `make wiring-freeze CP="CP 123"`, then swap its virtual devices for the physical ones through the device map (`jmri_name`), with stock SML discovery and the owner's approval of the panel and desks. CP 123, 211, 217 and 223 can be frozen now. Wiring flows one way (rules, proposal in the generated rows, `make wiring-freeze`, `wiring.csv`, device map), and `check_wiring_frozen.py` fails when `wiring.csv` changes any other way.
@@ -229,7 +229,7 @@ What stands between the main and upper levels' draft wiring and their being in s
 
 ```bash
 make panels    # runs build_device_map.py (device-map step): the device master's wiring cells, staging's from wiring.csv
-python3 docs/wiring/scripts/write_inventory.py        # v86 (tools/check.sh fails while it is stale)
+python3 docs/wiring/scripts/write_inventory.py        # v86 (factory/check.sh fails while it is stale)
 make site-data                                 # the website's wiring viewer data, for the local preview (not committed, ADR-036)
 # needs python-pptx:
 python3 docs/wiring/scripts/create_wiring_schematic_ppt.py

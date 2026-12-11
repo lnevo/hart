@@ -95,17 +95,21 @@ class UseTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_puts_repo_folders_first_in_order(self):
-        root.use("tools/audit", "tools/ci")
-        self.assertEqual(sys.path, [str(root.REPO_ROOT / "tools/audit"), str(root.REPO_ROOT / "tools/ci"), "/a", "/b"])
+        root.use("factory/audit", "factory/ci")
+        self.assertEqual(
+            sys.path, [str(root.REPO_ROOT / "factory/audit"), str(root.REPO_ROOT / "factory/ci"), "/a", "/b"]
+        )
 
     def test_a_second_call_moves_rather_than_repeats(self):
-        root.use("tools/audit")
-        root.use("tools/ci", "tools/audit")
-        self.assertEqual(sys.path, [str(root.REPO_ROOT / "tools/ci"), str(root.REPO_ROOT / "tools/audit"), "/a", "/b"])
+        root.use("factory/audit")
+        root.use("factory/ci", "factory/audit")
+        self.assertEqual(
+            sys.path, [str(root.REPO_ROOT / "factory/ci"), str(root.REPO_ROOT / "factory/audit"), "/a", "/b"]
+        )
 
     def test_a_missing_folder_stops_before_any_change(self):
         with self.assertRaisesRegex(FileNotFoundError, "no folder"):
-            root.use("tools/audit", "tools/no_such_folder")
+            root.use("factory/audit", "tools/no_such_folder")
         self.assertEqual(sys.path, ["/a", "/b"])
 
     def test_another_root(self):

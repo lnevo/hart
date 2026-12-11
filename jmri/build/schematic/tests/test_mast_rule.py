@@ -1,6 +1,6 @@
 """mast_rule.py's home mast rule on small hand-written inputs: where a leg gets a mast (leg_mast), how it is named and
 numbered (home_mast, letter_masts), which masts stay (signalled) and the error paths. masts() over the committed plan
-is tested in tools/audit/tests/test_build_device_map.py."""
+is tested in factory/audit/tests/test_build_device_map.py."""
 
 from __future__ import annotations
 

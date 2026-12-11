@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/audit")
+hartlib.root.use("factory/audit")
 import check_ruff  # noqa: E402
 
 USAGE = "merge origin/main into this worktree's branch across style(ruff) commits, run in the worktree"

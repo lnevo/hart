@@ -69,7 +69,7 @@ def repo_guide() -> Image.Image:
 def pipeline_map() -> Image.Image:
     """library-pipeline-map: the map's own filtered view of run_sml_discover.sh, one step each side (#focus=jmri/layouts/hart/scripts/run_sml_discover.sh&up=1&down=1&compact=0, full boxes), drawn by the page with its toolbar and panels hidden."""
     # the page as the site build draws it now (it is not committed, ADR-036), so the card shows the current chain
-    source = REPO / "tools/ops/build_pipeline_map.py"
+    source = REPO / "factory/repo/build_pipeline_map.py"
     spec = importlib.util.spec_from_file_location("build_pipeline_map", source)
     if spec is None or spec.loader is None:
         raise CardError(f"library-pipeline-map: {source.relative_to(REPO)} cannot be loaded as a module")

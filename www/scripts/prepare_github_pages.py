@@ -111,7 +111,7 @@ from portal_search_index import (  # noqa: E402,F401
 )
 
 
-pipeline_map = site_views.pipeline_map  # loaded once, by site_views ("tools/ops/build_pipeline_map.py")
+pipeline_map = site_views.pipeline_map  # loaded once, by site_views ("factory/repo/build_pipeline_map.py")
 # Files the site publishes that are built here from their sources instead of committed (ADR-036): the pipeline map
 # page and the generated JSON (site_views.VIEWS), each site path with the builder that returns its checked text or
 # raises one of site_views.ERRORS.
@@ -259,7 +259,7 @@ def _refresh_tables_page(dest_root: Path) -> None:
             raise PortalBuildError(str(exc)) from exc
     if (dest_root / repo_guide_page.PAGE_REL).is_file():
         # A repo change the guide does not describe yet must not stop a website deploy: keep the committed page and
-        # say why. tools/check.sh (repo-guide) fails on the same thing, so it is fixed before the next merge.
+        # say why. factory/check.sh (repo-guide) fails on the same thing, so it is fixed before the next merge.
         try:
             repo_guide_page.write(dest_root)
         except (repo_guide_page.PageError, subprocess.CalledProcessError, OSError) as e:

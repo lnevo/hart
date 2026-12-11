@@ -6,7 +6,7 @@ The rules and the table of rejected examples are in the Writing section of [`www
 
 The filter covers all writing for the owner: site pages, slides, speaker notes, handouts and chat drafts (owner, 2026-11-15, on a clinic deck: "the AI speak we're supposed to avoid"; apply it to everything written). Slogan lines, pull-quote slides, morals, metaphor as explanation, colon reveals ("None of the parts is a model of anything: they're tools"), punchy imperatives ("It suggests; you decide") and "what stayed mine" framing were all flagged. Write what the job was, what AI did, what came out, and the numbers.
 
-`tools/audit/check_ai_speak.py` catches set phrases only. Read the slogan and moral kinds by hand.
+`factory/audit/check_ai_speak.py` catches set phrases only. Read the slogan and moral kinds by hand.
 
 ## Intros
 

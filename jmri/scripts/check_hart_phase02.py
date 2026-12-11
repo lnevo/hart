@@ -17,7 +17,7 @@ from hartlib.layout import railroad  # noqa: E402
 JMRI_ROOT = hartlib.root.REPO_ROOT / "jmri"
 HART = JMRI_ROOT / "layouts" / "hart"
 
-# HART_TABLES names another tables file for the checks (tools/check.sh, hartlib.layout.paths).
+# HART_TABLES names another tables file for the checks (factory/check.sh, hartlib.layout.paths).
 PANEL = Path(os.environ["HART_TABLES"]) if os.environ.get("HART_TABLES") else HART / "output" / "tables.xml"
 DEVICES = devices.MASTER
 SWITCHES = railroad.Sources.under().switches

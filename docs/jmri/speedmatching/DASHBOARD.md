@@ -93,7 +93,7 @@ Each line is `<epoch seconds> <message>`. It reads `RUN`, `CFG`, `LENGTHS`, `WAR
 `PASS`, `PASSDONE`, `STOP`, `END`, `ERROR`, `ABORTED` and `NO GUARD`. Lines it does not know are
 skipped. Logs from before distance mode (`READ`, `median=`, `WARMUP ... laps=`) still show.
 
-Tests: `jmri/layouts/hart/scripts/tests/test_speedmatch_dashboard.py`, run by `./tools/check.sh`.
+Tests: `jmri/layouts/hart/scripts/tests/test_speedmatch_dashboard.py`, run by `./factory/check.sh`.
 
 ## Recorded runs on the website
 

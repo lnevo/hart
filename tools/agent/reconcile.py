@@ -20,7 +20,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "tools/status")
+hartlib.root.use("tools/agent", "factory/status")
 import close_rules  # noqa: E402
 import events  # noqa: E402
 import lane_truth  # noqa: E402
@@ -30,7 +30,7 @@ import worktrees  # noqa: E402
 import worktree_busy  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-DAYS = 14  # why: the portal's work page looks this far back (tools/status/work.py DAYS)
+DAYS = 14  # why: the portal's work page looks this far back (factory/status/work.py DAYS)
 GH_TIMEOUT = 30
 GIT_TIMEOUT = 10
 PR_FIELDS = "number,state,headRefName,body"

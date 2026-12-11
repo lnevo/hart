@@ -78,7 +78,7 @@ class SecondaryOsBlocksTest(unittest.TestCase):
 
 
 class HartTablesTest(unittest.TestCase):
-    """HART_TABLES (tools/check.sh, hartlib.layout.paths) names the tables file the checks read."""
+    """HART_TABLES (factory/check.sh, hartlib.layout.paths) names the tables file the checks read."""
 
     def run_with(self, value):
         import os

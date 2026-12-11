@@ -26,7 +26,7 @@ hartlib.root.use("jmri/build/schematic")
 import panel_stamps as ps  # noqa: E402
 
 REPO = ps.ROOT
-# (mode, name, cmd) of each step build_panels.sh runs, from the panels manifest (tools/pipeline/panels.toml)
+# (mode, name, cmd) of each step build_panels.sh runs, from the panels manifest (factory/pipeline/panels.toml)
 LINES = [(s.mode, s.name, list(s.cmd)) for s in ps._load_manifest().panel_steps()]
 # why: coverage.py's subprocess measurement (random_order.py --coverage) lists the whole repo at a child's exit
 COVERAGE_ENV = ("COVERAGE_PROCESS_CONFIG", "COVERAGE_PROCESS_START")
@@ -317,8 +317,8 @@ class ShellTest(unittest.TestCase):
         (self.root / "jmri/build/schematic").mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / "jmri/build/schematic/build_panels.sh", self.root / "jmri/build/schematic/build_panels.sh")
         shutil.copy(REPO / "jmri/build/schematic/panel_stamps.py", self.root / "jmri/build/schematic/panel_stamps.py")
-        (self.root / "tools/pipeline").mkdir(parents=True, exist_ok=True)
-        for f in (*ps._load_manifest().FILES, "tools/pipeline/panels.toml"):  # the step list: loader and parts
+        (self.root / "factory/pipeline").mkdir(parents=True, exist_ok=True)
+        for f in (*ps._load_manifest().FILES, "factory/pipeline/panels.toml"):  # the step list: loader and parts
             shutil.copy(REPO / f, self.root / f)
         for f in ps.traced.HOOK_FILES:
             (self.root / f).parent.mkdir(parents=True, exist_ok=True)

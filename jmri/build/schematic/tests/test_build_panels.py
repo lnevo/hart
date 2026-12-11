@@ -1,4 +1,4 @@
-"""build_panels.sh and its step list, the panels manifest (tools/pipeline/panels.toml, ADR-037): what the loader
+"""build_panels.sh and its step list, the panels manifest (factory/pipeline/panels.toml, ADR-037): what the loader
 refuses (the order, two writers, bad fields), the steps it runs, and what it says when one stops the run.
 
 The script is run with a stand-in python3 on PATH that only records its arguments (and runs the real manifest.py), so
@@ -32,7 +32,7 @@ SCRIPT = HERE / "build_panels.sh"
 WIKI = REPO / "wiki/pipelines/schematic-panels.md"
 hartlib.root.use("jmri/build/schematic")
 if "pipeline_manifest" not in sys.modules:  # the name panel_stamps.py and changed_kind.py load it by
-    _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "tools/pipeline/manifest.py")
+    _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "factory/pipeline/manifest.py")
     sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)  # its dataclasses look it up there
     _spec.loader.exec_module(sys.modules["pipeline_manifest"])
 M = sys.modules["pipeline_manifest"]
@@ -364,7 +364,7 @@ class DryRun(unittest.TestCase):
                     code, out, ran = self.run_script(*args, manifest=stub)
                     self.assertEqual((code, ran), (2, []), out)
                     self.assertIn(
-                        f"stopped: {'tools/pipeline/manifest.py ' if stub in ('fail', 'empty') else ''}"
+                        f"stopped: {'factory/pipeline/manifest.py ' if stub in ('fail', 'empty') else ''}"
                         f"{'' if stub in ('fail', 'empty') else 'manifest.py '}{said}",
                         out,
                     )

@@ -11,7 +11,7 @@ part_of), else level_devices.occupancy_user (a helix block, whose sensor is the 
 values.
 
 Readers: cats/scripts/digicon_lib.py (the CATS desk builders), jmri/layouts/hart/scripts/audit_panel_contracts.py,
-tools/audit/check_layout_facts.py and tools/mqtt-mimic/lcos_mqtt_mimic.py.
+factory/audit/check_layout_facts.py and tools/mqtt-mimic/lcos_mqtt_mimic.py.
 
 Every failure is a railroad_facts.FactsError (devices.DevicesError for the master).
 """

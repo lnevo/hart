@@ -25,7 +25,7 @@ MASTER = waybill.spot_waybills.PATH
 
 
 def load_check_data():
-    spec = importlib.util.spec_from_file_location("check_data", REPO_ROOT / "tools/ops/check_data.py")
+    spec = importlib.util.spec_from_file_location("check_data", REPO_ROOT / "factory/repo/check_data.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

@@ -4,7 +4,7 @@
 
 ## Columns of `entities.csv`
 
-The sidecar [`entities.columns.csv`](entities.columns.csv) describes the six columns (`kind`, `key`, `master`, `copies`, `outside_tools`, `wins_in_session`) and gives their rules, which `tools/ops/check_data.py` checks ([sidecars.md](sidecars.md)). A change to a record is made in its master first.
+The sidecar [`entities.columns.csv`](entities.columns.csv) describes the six columns (`kind`, `key`, `master`, `copies`, `outside_tools`, `wins_in_session`) and gives their rules, which `factory/repo/check_data.py` checks ([sidecars.md](sidecars.md)). A change to a record is made in its master first.
 
 Items inside a cell are separated by `;`. A cell that holds a comma is in double quotes, so every row keeps its six columns; a row with another number of fields fails the check.
 
@@ -25,18 +25,18 @@ A spreadsheet, a slide deck or a JSON file for the site is never a master. It is
 
 ## Retiring a key
 
-A key is given once and never reused. To rename, merge, split or remove a record, add a row to `retired_keys.csv` in the same change: the `kind` as this catalogue names it, the `old_key`, the `new_key` it became (empty when it was removed or split with no one successor), the `date`, the `commit` (empty until the change is committed) and a `note` saying why. A key of several columns is written with `/` between its values (`2/switch:35`). The `data-schemas` step (`tools/ops/retired_keys.py`, run by `check_data.py`) fails when a master holds a key listed as retired for its kind, and when a key a master held at the merge base of `origin/main` is gone with no row. Only the masters of a kind here are checked; a master that went from one file to a pair, or back, is read at the base in its old shape. Rows are kept: the step fails when a row of the base is gone or its `new_key` changed. To bring a renamed key back to the same record, rename the record back, delete the old row and add a row retiring the `new_key`; the step checks that the master holds the old key again and no longer holds the `new_key`. A row whose `new_key` is empty stays.
+A key is given once and never reused. To rename, merge, split or remove a record, add a row to `retired_keys.csv` in the same change: the `kind` as this catalogue names it, the `old_key`, the `new_key` it became (empty when it was removed or split with no one successor), the `date`, the `commit` (empty until the change is committed) and a `note` saying why. A key of several columns is written with `/` between its values (`2/switch:35`). The `data-schemas` step (`factory/repo/retired_keys.py`, run by `check_data.py`) fails when a master holds a key listed as retired for its kind, and when a key a master held at the merge base of `origin/main` is gone with no row. Only the masters of a kind here are checked; a master that went from one file to a pair, or back, is read at the base in its old shape. Rows are kept: the step fails when a row of the base is gone or its `new_key` changed. To bring a renamed key back to the same record, rename the record back, delete the old row and add a row retiring the `new_key`; the step checks that the master holds the old key again and no longer holds the `new_key`. A row whose `new_key` is empty stays.
 
 ## Railroad data in code
 
 A table typed into a script that holds the railroad's own names is a copy of a master or a fact with no master.
-`tools/audit/check_hand_tables.py` (job `hand-tables`) fails on a new one: it takes the names from the key and name
+`factory/audit/check_hand_tables.py` (job `hand-tables`) fails on a new one: it takes the names from the key and name
 columns of every CSV master in `entities.csv` (`hartlib.hand_tables`), so a new master here widens the check. It
 measures against the base commit: a railroad table may not be added, and when the entries of the counted tables rise in
 total, each one that grew fails. Code settings and tables of sentences (a guard's rules) are not counted; a table that
 was railroad at the base is counted as railroad after its names are dropped. Entries moved from one file to another
 pass, and one table may grow while another shrinks by as much: the rule is on the total by design.
-`python3 tools/audit/check_hand_tables.py --list` prints every table it finds, with its class and why.
+`python3 factory/audit/check_hand_tables.py --list` prints every table it finds, with its class and why.
 
 The owner's review set the rule for the rest: a table stays in code unless its values are re-used by another table, a
 master or a copy elsewhere, so moving does not make a data file for one script. A table other scripts already import
@@ -49,4 +49,4 @@ text and the tables the owner kept because no other file re-uses them. Tables th
 Chartiers stations of `www/play/road-engine.js` ST, `pir.js` POINTS and `warrant.js`' form choices
 (`www/scripts/tests/play_through_test.js`).
 
-Which script writes or reads a given file is in the pipeline map: `python3 tools/ops/pipeline_query.py node <path>`. The rule is in [ADR-039](../../wiki/decisions/ADR-039-data-masters-in-git.md).
+Which script writes or reads a given file is in the pipeline map: `python3 factory/repo/pipeline_query.py node <path>`. The rule is in [ADR-039](../../wiki/decisions/ADR-039-data-masters-in-git.md).

@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "tools/ci")
+hartlib.root.use("tools/agent", "factory/ci")
 import capacity  # noqa: E402
 from unit_env import unit_env  # noqa: E402
 

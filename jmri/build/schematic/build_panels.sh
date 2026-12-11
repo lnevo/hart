@@ -4,8 +4,8 @@
 #
 # usage: build_panels.sh [--check] [--full]
 #
-# The steps, their order, commands and outputs are the panels manifest's, tools/pipeline/panels.toml (ADR-037): one
-# [[step]] each, read through `python3 tools/pipeline/manifest.py jobs panels`, which checks the order (each writer
+# The steps, their order, commands and outputs are the panels manifest's, factory/pipeline/panels.toml (ADR-037): one
+# [[step]] each, read through `python3 factory/pipeline/manifest.py jobs panels`, which checks the order (each writer
 # before the steps that read its file). A step ("step") writes its outputs, or checks them with --check (its
 # check_args); a guard ("guard") only checks, in both modes. The approved-* guards stop a write that drifts from the
 # owner-approved fingerprints, before anything else reads it. A manifest that does not load, or lists no step, stops
@@ -16,7 +16,7 @@
 # reaches. A write stops at the first failure, since what follows reads that step's output (step) or the files it
 # checks (guard); --check runs every step and names each stale one.
 #
-# Each step also has a traced stamp (jmri/build/schematic/panel_stamps.py, tools/audit/traced.py): a step runs under a hook
+# Each step also has a traced stamp (jmri/build/schematic/panel_stamps.py, factory/audit/traced.py): a step runs under a hook
 # that logs the repo files its Python processes read, probe and list; while all of those, its outputs, its code and the
 # plugin's commit are what its last successful run left, it prints "<name>: current, skipped" and does not run, so an
 # edit re-runs only the steps that read the file. A step that ran a program the hook cannot see records nothing and
@@ -45,14 +45,14 @@ for arg in "$@"; do
   esac
 done
 # A write logs each step it runs (ok, failed, or skipped while its stamp holds) to the local timings log
-# (tools/pipeline/step_timings.sh; make timings summarizes it); a step that printed SKIPPED is logged skipped. mode is
+# (factory/pipeline/step_timings.sh; make timings summarizes it); a step that printed SKIPPED is logged skipped. mode is
 # cold when the schematic cache is off or empty at the start (--full ignores the stamps, not the cache).
 step_timing() { :; }
 timing_mode=""
 if [ ${#check[@]} -eq 0 ] && source tools/hosts/profile_tables_guard.sh 2>/dev/null &&
-    ! source tools/pipeline/step_timings.sh 2>/dev/null; then
+    ! source factory/pipeline/step_timings.sh 2>/dev/null; then
   step_timing() { :; }      # a helper that broke while it was read: its .err line, then nothing
-  { mkdir -p "$(hart_cache_dir "$PWD" "")" && printf '%s\tpanels\tsource tools/pipeline/step_timings.sh failed\n' \
+  { mkdir -p "$(hart_cache_dir "$PWD" "")" && printf '%s\tpanels\tsource factory/pipeline/step_timings.sh failed\n' \
       "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$(hart_cache_dir "$PWD" step-timings.err)"; } 2>/dev/null
 elif [ ${#check[@]} -eq 0 ] && type step_timings_open >/dev/null 2>&1; then
   step_timings_open "$PWD" panels
@@ -61,13 +61,13 @@ fi
 # The step lines (manifest.py panel_lines): mode, name, how many check_args, the check_args, then the command; plain
 # words, split on spaces. All are read and checked before the first step runs, so no step reads them on its stdin.
 manifest_stop() { echo "stopped: $1; no step ran" >&2; exit 2; }
-lines=$(python3 tools/pipeline/manifest.py jobs panels) ||
-  manifest_stop "tools/pipeline/manifest.py jobs panels failed (its error is above)"
+lines=$(python3 factory/pipeline/manifest.py jobs panels) ||
+  manifest_stop "factory/pipeline/manifest.py jobs panels failed (its error is above)"
 STEP_LINES=()
 while IFS= read -r line; do
   [ -n "$line" ] && STEP_LINES+=("$line")
 done <<<"$lines"
-[ ${#STEP_LINES[@]} -gt 0 ] || manifest_stop "tools/pipeline/manifest.py jobs panels listed no step"
+[ ${#STEP_LINES[@]} -gt 0 ] || manifest_stop "factory/pipeline/manifest.py jobs panels listed no step"
 for line in "${STEP_LINES[@]}"; do
   read -r -a w <<<"$line"
   case "${w[0]:-}" in step|guard) ;; *) manifest_stop "manifest.py printed \"$line\", not a step line" ;; esac
@@ -86,13 +86,13 @@ else
 fi
 
 failed=()
-# traced LOG CMD...: run CMD with the trace hook logging into LOG (tools/audit/traced.py), or plainly when LOG is empty.
+# traced LOG CMD...: run CMD with the trace hook logging into LOG (factory/audit/traced.py), or plainly when LOG is empty.
 traced() {
   local log=$1
   shift
   if [ -z "$log" ]; then "$@"; return; fi
   env -u HART_TRACE_SPAWN HART_TRACE_LOG="$log" HART_TRACE_ROOT="$PWD" \
-    PYTHONPATH="$PWD/tools/audit/trace_hook${PYTHONPATH:+:$PYTHONPATH}" "$@"
+    PYTHONPATH="$PWD/factory/audit/trace_hook${PYTHONPATH:+:$PYTHONPATH}" "$@"
 }
 # run_step STOP KIND NAME CMD...: KIND is "stamped" for a step (skipped while its stamp is the last successful run's,
 # jmri/build/schematic/panel_stamps.py; --full ignores the stamps) and "guard" for a check that always runs.

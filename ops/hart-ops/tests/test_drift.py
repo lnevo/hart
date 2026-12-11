@@ -140,7 +140,7 @@ class LocoDriftTests(unittest.TestCase):
         self.assertFalse((drift.operations.HART_OPS_DATA / "OperationsEngineRoster.xml").exists())
 
     def test_the_writer_each_snapshot_note_names_matches_the_pipeline_map(self) -> None:
-        maps = "".join(p.read_text(encoding="utf-8") for p in (drift.HART_ROOT / "tools/pipeline/map").glob("*.toml"))
+        maps = "".join(p.read_text(encoding="utf-8") for p in (drift.HART_ROOT / "factory/pipeline/map").glob("*.toml"))
         for path, note in drift.COPY_NOTES.items():
             written = f'to = "{path}"' in maps
             self.assertEqual(written, "no step writes" not in note, f"update the COPY_NOTES entry of {path}")

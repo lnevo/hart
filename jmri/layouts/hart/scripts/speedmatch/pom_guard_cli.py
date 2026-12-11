@@ -1,7 +1,7 @@
 """pom_guard_cli.py - the command line of pom_guard.py: the Mac dry run and the ledger upkeep.
 
 Split out of pom_guard.py on 2026-11-25 with no change in behaviour, so the guard that pom_write.py loads into the
-Pi's JMRI stays under the size limit (tools/audit/check_py_sizes.py). `python3 pom_guard.py ...` runs _main() here,
+Pi's JMRI stays under the size limit (factory/audit/check_py_sizes.py). `python3 pom_guard.py ...` runs _main() here,
 so every command below works under that name too; copy both files together. Same style as the guard (no f-strings,
 no print function): the two are read as one.
 

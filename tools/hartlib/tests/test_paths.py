@@ -49,7 +49,7 @@ class CheckoutTest(unittest.TestCase):
 
 
 class CarImagesTest(unittest.TestCase):
-    """Moved from tools/audit/tests/test_hart_paths.py: no retired ~/Desktop/HART (ADR-007)."""
+    """Moved from factory/audit/tests/test_hart_paths.py: no retired ~/Desktop/HART (ADR-007)."""
 
     def test_defaults_to_repo_copy(self):
         with mock.patch.dict(os.environ, {"HART_CAR_IMAGES_FINAL": ""}):

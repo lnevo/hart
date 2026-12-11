@@ -3,7 +3,7 @@ or ignores TERM, signals to the wrapper, a dead launcher, SIGKILL and the restor
 StartJMRI.
 
 Split out of test_panelpro_wrappers.py on 2026-11-26 with no change in the tests, so each file stays under the size
-limit (tools/audit/check_py_sizes.py). The sandbox (a temporary checkout, HOME and PATH with no MQTT client) and the
+limit (factory/audit/check_py_sizes.py). The sandbox (a temporary checkout, HOME and PATH with no MQTT client) and the
 test base class come from that file, whose docstring says what the sandbox keeps away from the live profile.
 """
 

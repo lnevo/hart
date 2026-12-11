@@ -25,9 +25,9 @@ export const meta = {
 // Landing stays with the coordinator: the subagent guard refuses make land to every subagent (rule make-target).
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
-const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'tools/agent/', 'tools/ci/', 'tools/hosts/',
+const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'tools/agent/', 'factory/ci/', 'tools/hosts/',
   'tools/hartlib/', 'jmri/build/schematic/', 'tools/schematic/build_panels.sh', 'www/scripts/deploy', 'jmri/', 'cats/', '.claude/settings.json',
-  '.claude/workflows/', 'wiki/rulings.toml', 'tools/audit/check_', 'tools/status/']
+  '.claude/workflows/', 'wiki/rulings.toml', 'factory/audit/check_', 'factory/status/']
 
 const PR_SCHEMA = {
   type: 'object',

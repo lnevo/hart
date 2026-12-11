@@ -46,7 +46,7 @@ from hartlib.layout import tables as tables_mod  # noqa: E402
 from hartlib.control import sml_qa  # noqa: E402
 from hartlib.control.hosts import jmri_json_url, mqtt_broker  # noqa: E402
 
-hartlib.root.use("tools/audit")
+hartlib.root.use("factory/audit")
 from check_wiring_crosswalk import read_tables  # noqa: E402
 
 HOST = mqtt_broker()

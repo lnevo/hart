@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from lane_truth import FRESH  # why: the reconciler's fresh-worktree age (tools/status/lane_truth.py), reused here
+from lane_truth import FRESH  # why: the reconciler's fresh-worktree age (factory/status/lane_truth.py), reused here
 from worktree_closed import Verdict
 
 IDLE_AGENT = timedelta(hours=1)  # a SHORT_LIVED worktree: a subagent's or a workflow's; a live lock keeps it longer

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<title>HART Portal</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="shared/portal.css">
+<link rel="stylesheet" href="work/work.css">
+<style>
+/* Home (owner, 2026-11-30): an instrument panel. Railroad: running projects as progress rings with a timeline strip, merges and
+   Claude as big numbers over small charts, deploy lights, the five report-card chips. Network: internet, usage and Train Pi
+   tiles, the alerts bell with its drop-down, and the whole network as a simple map. Then Latest and the archive. */
+header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding-block:22px 12px;border-bottom:1px solid var(--line)}
+.fresh{font-size:.8rem;color:var(--mute);text-align:right}
+main{display:grid;gap:18px;margin-top:18px}
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px}
+.area{display:grid;gap:12px;align-content:start}
+#rail{display:flex;flex-direction:column} #rail #deploys{margin-top:auto;padding-top:6px}  /* the lights sit on the panel's bottom edge */
+.area .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{font-family:var(--f-head);font-weight:600;text-decoration:none;color:var(--bg);background:var(--accent);padding:6px 14px;border-radius:4px}
+.net .btn{background:var(--blue)}
+.gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#netg{grid-template-columns:repeat(2,minmax(0,1fr))}
+.actions{display:flex;align-items:center;gap:22px}
+.bellwrap{position:relative}
+.bell{position:relative;background:none;border:0;padding:4px;display:grid;place-items:center;color:var(--mute);cursor:pointer}
+.bell svg{width:24px;height:24px}
+.bell.warn{color:var(--warn)} .bell.bad{color:var(--bad)}
+.badge{position:absolute;top:-6px;right:-8px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--warn);color:var(--bg);font:600 .7rem/18px var(--f-mono);text-align:center}
+.bell.bad .badge{background:var(--bad)}
+.drop{position:absolute;right:0;top:44px;z-index:5;width:min(360px,86vw);background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgb(0 0 0 / .45);padding:6px 0;max-height:320px;overflow-y:auto}
+.drop .a{display:grid;grid-template-columns:3.4rem 3.6rem 1fr;gap:8px;padding:5px 12px;font-size:.82rem}
+.drop .a .t{font-family:var(--f-mono);font-size:.74rem;color:var(--mute)} .drop .a .l{font-family:var(--f-mono);font-size:.7rem} .drop .a .l.WARN{color:var(--warn)} .drop .a .l.ERROR,.drop .a .l.CRIT{color:var(--bad)} .drop .a .l.CLEARED{color:var(--good)}
+.drop .a.new{box-shadow:inset 3px 0 0 var(--warn)}
+.drop .all{display:block;padding:6px 12px;font-size:.8rem;border-top:1px solid var(--line);margin-top:4px}
+.ub{fill:var(--blue)} .ub.up{fill:var(--accent)}
+.lamps{display:flex;gap:14px;flex-wrap:wrap}
+.jl{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-mono);font-size:.74rem;color:var(--mute)} .jl i{width:9px;height:9px;border-radius:50%;background:var(--line)} .jl.good i{background:var(--good);box-shadow:0 0 6px var(--good)} .jl.bad i{background:var(--bad)}
+.g{display:grid;gap:2px;background:var(--panel2);border-radius:6px;padding:10px 12px;text-decoration:none;color:var(--fg);position:relative;overflow:hidden;border-left:3px solid var(--line)}
+.g:hover{outline:1px solid var(--accent)}
+.g.good{border-left-color:var(--good)} .g.warn{border-left-color:var(--warn)} .g.bad{border-left-color:var(--bad)} .g.run{border-left-color:var(--blue)}
+.g .k{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.g .v{font-family:var(--f-head);font-size:2.1rem;font-weight:700;line-height:1}
+.g .v small{font-size:.9rem;color:var(--mute);font-weight:500;margin-left:3px}
+.g .s{font-size:.74rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g svg{width:100%;height:34px;display:block}
+.g .ax{font-family:var(--f-mono);font-size:10.5px;fill:var(--mute)}
+.sp{fill:none;stroke:var(--blue);stroke-width:1.8} .spa{fill:var(--blue);opacity:.15}
+.lossbar{fill:var(--bad)} .bar{fill:var(--blue);opacity:.8} .bar.today{fill:var(--accent);opacity:1} .abar{fill:var(--warn)}
+.wide{grid-column:1/-1}
+.mesh svg{height:auto}
+.mesh .ln{stroke-width:2.5} .mesh .nd{stroke:var(--panel2);stroke-width:2} .mesh text{font-family:var(--f-mono);font-size:10px;fill:var(--fg)} .mesh .cnt{font-family:var(--f-head);font-size:13px;font-weight:700;fill:var(--bg)}
+.lights{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.light{display:flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:.78rem;color:var(--mute)}
+.light i{width:14px;height:14px;border-radius:50%;background:var(--line);box-shadow:inset 0 0 0 2px rgb(0 0 0 / .25)}
+.light.run i{background:var(--blue);box-shadow:0 0 8px var(--blue)} a.light{text-decoration:none}
+.light.good i{background:var(--good);box-shadow:0 0 8px var(--good)} .light.bad i{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.light b{color:var(--fg);font-weight:500}
+.proj{display:grid;grid-template-columns:54px minmax(0,1fr);gap:4px 12px;align-items:center;background:var(--panel2);border-radius:6px;padding:10px 12px;text-decoration:none;color:var(--fg);border-left:3px solid var(--blue)}
+.proj:hover{outline:1px solid var(--accent)}
+.proj .ring{grid-row:1/3}
+.proj .n{font-weight:600} .proj{overflow:hidden} .proj .s{font-size:.76rem;color:var(--mute)}
+.ring .bg{fill:none;stroke:var(--line);stroke-width:6} .ring .fg{fill:none;stroke:var(--blue);stroke-width:6;stroke-linecap:round} .ring text{font-family:var(--f-head);font-weight:700;font-size:15px;fill:var(--fg)}
+.strip{grid-column:1/-1} .strip svg{width:100%;height:16px;display:block}
+.chips5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.gchip{display:grid;justify-items:center;background:var(--panel2);border-radius:4px;padding:6px 4px;text-decoration:none;color:var(--fg);border-bottom:3px solid var(--line)}
+.gchip b{font-family:var(--f-head);font-size:1.3rem} .gchip span{font-size:.66rem;color:var(--mute);text-align:center}
+.gchip.up{border-bottom-color:var(--good)} .gchip.down{border-bottom-color:var(--warn)}
+.lbl{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.latest .row{display:grid;grid-template-columns:6.4rem 5.2rem minmax(0,1fr);gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:.86rem;align-items:baseline}
+.latest .row:first-of-type{border-top:0}
+.latest .t{font-family:var(--f-mono);font-size:.76rem;color:var(--mute)} .latest a{color:var(--fg);text-decoration:none}
+details.archive summary{cursor:pointer;font-family:var(--f-head);font-weight:600}
+footer a{margin-right:12px}
+.meshwrap svg{min-width:0}
+.chankey{display:flex;gap:12px;flex-wrap:wrap;font-size:.76rem;color:var(--mute)}
+</style>
+<div class="wrap">
+  <nav class="portal" aria-label="Portal" id="portal"></nav>
+  <header class="top"><h1>HART Portal</h1><div class="fresh"><div id="fw"></div><div id="fn"></div></div></header>
+  <main>
+    <div class="areas">
+      <section class="panel area" id="rail">
+        <div class="top"><h2>Railroad</h2><a class="btn" href="work/">Projects</a></div>
+        <div id="projs" style="display:grid;gap:8px"></div>
+        <a class="g wide" href="work/" id="nextup"></a>
+        <div class="gauges" id="railg"></div>
+        <div class="lbl">Report cards</div><div class="chips5" id="grades"></div>
+        <div class="lights" id="deploys"></div>
+      </section>
+      <section class="panel area net" id="netp">
+        <div class="top"><h2>Network</h2><span class="actions"><span class="bellwrap"><button type="button" class="bell" id="bell" aria-haspopup="true" aria-expanded="false" title="Alerts"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z" fill="currentColor"/></svg><span class="badge" id="badge" hidden></span></button><div class="drop" id="drop" hidden></div></span><a class="btn" href="net/">Network</a></span></div>
+        <div class="gauges" id="netg"></div>
+        <a class="g mesh wide" href="net/#mesh" id="mesh"></a>
+      </section>
+    </div>
+    <section class="panel latest"><div class="head"><h2>Latest</h2><span class="note"><a href="work/#activity">Work</a> · <a href="net/#milestones">Network</a></span></div><div id="latest"></div></section>
+    <details class="panel archive"><summary>Archive: the claude.ai pages</summary><div id="shelf"></div></details>
+  </main>
+  <footer><a href="https://www.hartrailroad.com/">HART site</a><a href="http://RPi-JMRI.local:12080/">JMRI</a><a href="https://github.com/lnevo/hart">Repo</a><a href="/device-login/devices">Devices</a></footer>
+</div>
+<script src="shared/portal.js"></script>
+<script src="work/projects.js"></script>
+<script>
+const {$,esc,short,hm,ms,when,f1}=Portal;
+const JMRI_URL='http://RPi-JMRI.local:12080/';  // JMRI web on the train Pi; LAN only, and only while JMRI runs
+const SEEN_KEY='hart-status-alerts-seen';  // the newest alert time this browser has seen in the list
+let NEWEST='';
+let W=null,N=null,C=null, ST=()=> 'idle', WAN='Internet';
+const satName=n=>n.replace('Orbi ','');
+function spark(vals, bad){ const W=200,H=34, v=vals.map(x=>x==null?null:+x), ok=v.filter(x=>x!=null); if(!ok.length) return '<svg></svg>';
+  const max=Math.max(...ok)*1.1||1, X=i=>i*(W/(Math.max(1,v.length-1))), Y=x=>H-2-(x/max)*(H-6);
+  let d='',a='',first=null; v.forEach((x,i)=>{if(x==null)return; d+=(d?'L':'M')+X(i)+','+Y(x); if(first==null)first=i;});
+  a=d+`L${X(v.length-1)},${H}L${X(first)},${H}Z`;
+  const marks=(bad||[]).map((b,i)=>b?`<rect class="lossbar" x="${X(i)-2}" y="${H-4}" width="4" height="4"/>`:'').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="spa" d="${a}"/><path class="sp" d="${d}"/>${marks}</svg>`;}
+function bars(vals, cls, lastCls){ const W=200,H=34, max=Math.max(1,...vals), bw=W/vals.length;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${vals.map((x,i)=>`<rect class="${i===vals.length-1&&lastCls?lastCls:cls}" x="${i*bw+1}" y="${H-(x/max)*(H-2)}" width="${bw-2}" height="${(x/max)*(H-2)}"/>`).join('')}</svg>`;}
+const g=(cls,k,v,u,s,chart,href)=>`<a class="g ${cls}" href="${href}"><span class="k">${k}</span><span class="v">${v}<small>${u}</small></span>${chart||''}<span class="s">${s}</span></a>`;
+function ring(done,total){const r=21,c=2*Math.PI*r,f=total?done/total:0;
+  return `<svg class="ring" viewBox="0 0 54 54" width="54" height="54"><circle class="bg" cx="27" cy="27" r="${r}"/><circle class="fg" cx="27" cy="27" r="${r}" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 27 27)"/><text x="27" y="32" text-anchor="middle">${done}/${total}</text></svg>`;}
+function strip(p,nowMs){ const pts=p.lanes.map(l=>({done:['done','merged'].includes(l.status),t:l.updated?ms(l.updated):null})).filter(q=>q.t);
+  if(!pts.length) return ''; const a=ms(p.timeline[0].at), z=Math.max(nowMs,...pts.map(q=>q.t)), X=t=>4+(t-a)/(z-a||1)*192;
+  return `<div class="strip"><svg viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true"><line x1="4" x2="196" y1="8" y2="8" stroke="var(--line)"/><line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="1" y2="15" stroke="var(--fg)" stroke-dasharray="2 2" opacity=".6"/>${pts.map(q=>`<circle cx="${X(q.t)}" cy="8" r="3.2" fill="${q.done?'var(--blue)':'var(--panel)'}" stroke="var(--blue)" stroke-width="1.5"/>`).join('')}</svg></div>`;}
+function rail(){ if(!W) return; Portal.freshness($('#fw'),W.built,'Work');
+  const nowMs=ms(W.built), run=W.projects.filter(p=>p.status==='running'&&p.lanes.length);
+  $('#projs').innerHTML=run.slice(0,3).map(p=>{const s=Work.runSummary(p,W.built);return `<a class="proj" href="work/${Work.projectLink(p)}">${ring(s.done,s.lanes)}<span class="n">${esc(p.title.replace(/\s*\(\d{4}-\d\d-\d\d\)$/,''))}</span><span class="s">running ${Work.dur(s.min)} · ${s.merges} merges</span>${strip(p,nowMs)}</a>`}).join('')||'<p class="note">Nothing running.</p>';
+  // merges per day, last 14 days
+  const days=[...Array(14)].map((_,i)=>{const d=new Date(nowMs-(13-i)*864e5);return d.toISOString().slice(0,10)});
+  const per=days.map(d=>W.merged.filter(m=>m.at.slice(0,10)===d).length);
+  const S=W.samples, cl=S.map(s=>(s.sessions||0)+(s.subagents||0)), last=S[S.length-1]||{};
+  const blocked=W.projects.flatMap(p=>p.lanes.filter(l=>l.status==='blocked'));
+  const fl=Work.flow(W);
+  $('#railg').innerHTML=(fl?g(fl.cls,'Clean merges',fl.rate??'—','%',esc(fl.short),spark(fl.rates),'work/#activity')
+    :g('good','Merged today',W.merged_today,'PRs',`${W.merged.length} in 14 days`,bars(per,'bar','bar today'),'work/#activity'))
+    +g(blocked.length||W.open_prs.length?'warn':'run','Claude now',last.sessions??'—','sessions',`${last.subagents??0} subagents · ${W.open_prs.length} open PRs${blocked.length?` · ${blocked.length} blocked`:''}`,spark(cl),'work/#activity');
+  const dep=h=>{const d=W.last_deploy[h];return `<span class="light ${d?(+d.exit===0?'good':'bad'):''}" title="${d?esc(d.text):'no deploy recorded yet'}"><i></i><b>${h==='website'?'site':h}</b> ${d?Portal.ageText((nowMs-ms(d.at))/60000):'—'}</span>`};
+  // main's last push run of check.yml as one more light (owner, 2026-11-30: small lights, no tile)
+  const M=W.main, mcls=!M?'':M.status!=='completed'?'run':M.conclusion==='success'?'good':'bad';
+  const main=`<a class="light ${mcls}" href="${M?esc(M.url):Portal.REPO+'/actions'}"${Portal.out(Portal.REPO)} title="${M?`main ${M.status==='completed'?M.conclusion:'running'} · ${M.commits_today} commits today · last run ${hm(M.at)} ${M.sha.slice(0,7)}`:'GitHub not read'}"><i></i><b>main</b> ${M&&M.median_min!=null?Math.round(M.median_min)+'m CI':'—'}</a>`;
+  $('#deploys').innerHTML='<span class="lbl">Deploys</span>'+['pi','win','website'].map(dep).join('')+'<span class="lbl" style="margin-left:8px">CI</span>'+main;
+  nextUp(W,nowMs);
+}
+// Next up: every planned lane (not done, with an ETA) across running projects, on a short now-to-later axis; overdue left of now.
+function nextUp(W,nowMs){
+  const P=[]; W.projects.filter(p=>p.status==='running').forEach(p=>p.lanes.filter(l=>!['done','merged'].includes(l.status)&&l.eta).forEach(l=>{
+    const m=/^(\d{1,2}):(\d{2})$/.exec(l.eta); if(!m) return; const d=new Date(nowMs); d.setHours(+m[1],+m[2],0,0); let t=d.getTime(); if(t<nowMs-12*3600e3) t+=864e5;
+    P.push({t,p,l})}));
+  P.sort((a,b)=>a.t-b.t);
+  const el=$('#nextup');
+  if(!P.length){el.innerHTML='<span class="k">Next up</span><span class="s">No ETAs logged. A lane gets one with make note ETA=HH:MM.</span>';return}
+  const W2=440,H2=64, lo=Math.min(nowMs-30*60e3,P[0].t-15*60e3), hi=Math.max(nowMs+3*3600e3,P[P.length-1].t+30*60e3), X=t=>14+(t-lo)/(hi-lo)*(W2-28), ay=H2-18;
+  let g=`<line x1="14" x2="${W2-14}" y1="${ay}" y2="${ay}" stroke="var(--mute)"/><line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="6" y2="${ay+4}" stroke="var(--fg)" stroke-dasharray="3 3" opacity=".7"/><text x="${X(nowMs)+4}" y="${ay+13}" class="ax">now</text>`;
+  const used=[];
+  P.forEach(q=>{const x=X(q.t), late=q.t<nowMs, lab=`${q.l.short||q.l.id} ${String(new Date(q.t).getHours()).padStart(2,'0')}:${String(new Date(q.t).getMinutes()).padStart(2,'0')}`, w=lab.length*6.4;
+    let lv=0; while(used.some(([a,b,l])=>l===lv&&!(x+w<a||x>b))&&lv<2) lv++; used.push([x,x+w,lv]);
+    g+=`<g><title>${esc(q.p.title)} · ${esc(q.l.id)} · ${late?'overdue, ETA':'ETA'} ${esc(q.l.eta)} · ${esc(q.l.what||q.l.text||'')}</title><line x1="${x}" x2="${x}" y1="${ay-24+lv*10}" y2="${ay}" stroke="var(--line)"/><circle cx="${x}" cy="${ay}" r="5" fill="var(--panel2)" stroke="${late?'var(--warn)':'var(--blue)'}" stroke-width="2"/><text x="${x+3}" y="${ay-26+lv*10}" class="ax" style="fill:${late?'var(--warn)':'var(--fg)'}">${esc(lab)}</text></g>`});
+  el.innerHTML=`<span class="k">Next up · ${P.length} planned${P.some(q=>q.t<nowMs)?` · ${P.filter(q=>q.t<nowMs).length} overdue`:''}</span><svg viewBox="0 0 ${W2} ${H2}" style="height:auto" role="img" aria-label="${P.length} planned lanes by ETA">${g}</svg>`;
+  el.className='g wide '+(P.some(q=>q.t<nowMs)?'warn':'run');
+}
+function grades(){ if(!C) return; const G=C.grades, letter=(v,sc)=>{const c=G.cutoffs[sc];if(!c)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
+  const cats=C.categories.map(c=>{const s=c.scores,l=c.current||s[s.length-1],p=s.filter(x=>x.date<l.date).pop();return {c,l,d:p?l.value-p.value:0}}).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
+  $('#grades').innerHTML=cats.map(({c,l,d})=>`<a class="gchip ${d>0?'up':d<0?'down':''}" href="work/#card-${esc(c.id)}" title="${esc(c.title)}: ${esc(l.value)} on ${esc(l.date)}"><b>${esc(letter(l.value,c.scale))}</b><span>${esc(c.title)}</span></a>`).join('');}
+function net(){ if(!N) return; const n=N.now, st=k=>Portal.live(n.status[k],n.ts); Portal.freshness($('#fn'),n.ts,'Network');
+  const day=ms(n.ts)-864e5, H=N.hourly.filter(h=>ms(h.t)>=day), a24=N.alerts.filter(a=>ms(a.t)>=day);
+  const perHour=[...Array(24)].map((_,i)=>{const t0=day+i*3600e3;return a24.filter(a=>ms(a.t)>=t0&&ms(a.t)<t0+3600e3).length});
+  const piWorst=Math.max(0,...H.map(h=>h.pi_loss||0));
+  const tc=N.train_clients||{label:''};
+  const U=(N.usage||[]).filter(u=>ms(u.t)>=day), uMax=Math.max(1,...U.map(u=>(u.down||0)+(u.up||0)));
+  const ubars=`<svg viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true">${U.map((u,i)=>{const bw=200/24, x=i*bw+1, hd=(u.down||0)/uMax*32, hu=(u.up||0)/uMax*32;return `<rect class="ub" x="${x}" y="${34-hd-hu}" width="${bw-2}" height="${hd}"/><rect class="ub up" x="${x}" y="${34-hu}" width="${bw-2}" height="${hu}"/>`}).join('')}</svg>`;
+  $('#netg').innerHTML=g(st('inet'),'Internet',f1(n.inet_ms),'ms',n.wan_ok?'WAN up':'WAN down',spark(H.map(h=>h.inet),H.map(h=>h.inet_loss>0)),'net/#latency')
+    +g('run','Usage today',Portal.mb(n.today_down_mb).replace(' ','<small>')+'</small>','',`${Portal.mb(n.today_down_mb)} down · ${Portal.mb(n.today_up_mb)} up`,ubars,'net/#latency')
+    +g(piWorst>=50?'warn':st('pi'),'Train Pi',f1(n.pi_ms),'ms',`worst hour ${piWorst}% loss`,spark(H.map(h=>h.pi),H.map(h=>h.pi_loss>0)),'net/#status')
+    +g(n.jmri_up?'good':'bad','JMRI',n.jmri_up?'up':'down','',lampRow(),'',JMRI_URL).replace('<span class="s">','<span class="s" style="flex:1"></span><span class="s">')
+    .replace('</a>',`<span class="s">${tc.label==='live'?`${tc.clients.length} on RPi-JMRI`:'RPi-JMRI not read'}</span></a>`);
+  // the bell: a badge with the alerts of the last 24 hours not yet seen, amber or red; opening the list marks them seen
+  // (owner, 2026-11-30). Seen is kept in this browser only.
+  const seen=localStorage.getItem(SEEN_KEY)||'', fresh=a24.filter(a=>a.t>seen);
+  const lvl=fresh.some(a=>a.level==='ERROR'||a.level==='CRIT')?'bad':fresh.length?'warn':'';
+  $('#bell').className='bell '+lvl; $('#badge').hidden=!fresh.length; $('#badge').textContent=fresh.length;
+  $('#bell').title=fresh.length?`${fresh.length} new alerts (${a24.length} in 24 hours)`:`No new alerts (${a24.length} in 24 hours)`;
+  NEWEST=N.alerts[0]?.t||'';
+  $('#drop').innerHTML=(N.alerts.slice(0,12).map(a=>`<div class="a${a.t>seen?' new':''}"><span class="t">${esc(hm(a.t))}</span><span class="l ${esc(a.level)}">${esc(a.level)}</span><span>${esc(a.text)}</span></div>`).join('')||'<p class="note" style="padding:6px 12px">No alerts.</p>')+'<a class="all" href="net/#alerts">All alerts on the Network page</a>';
+  miniMesh(N);
+}
+// The whole network, abstract: internet, router, satellites by hop, key devices as small dots on their node, and the
+// train AP with its clients and the Pi. Links colored by backhaul and ping, nodes sized by clients. No legend; hover for detail.
+function miniMesh(N){
+  const n=N.now, st=k=>Portal.live(n.status[k],n.ts), nodes=N.mesh.nodes, root=nodes.find(x=>x.parent==null)||nodes[0];
+  const W=460,H=205, colX=[24,105,215,325], C={good:'var(--good)',warn:'var(--warn)',bad:'var(--bad)',idle:'var(--mute)'};
+  const linkCls=x=>Portal.live(x.loss>=100||(x.backhaul&&x.backhaul!=='Good'&&x.backhaul!=='—')?'bad':x.loss>0?'warn':'good',n.ts);
+  const rad=x=>7+Math.sqrt(x.clients||0)*2.6, pos=new Map(); pos.set(root.name,[colX[1],62]);
+  const hop1=nodes.filter(x=>x.hops===1); hop1.forEach((x,i)=>pos.set(x.name,[colX[2],30+i*(95/Math.max(1,hop1.length-1||1))]));
+  nodes.filter(x=>x.hops>=2).forEach(x=>{const p=pos.get(x.parent)||pos.get(root.name);pos.set(x.name,[colX[Math.min(3,x.hops+1)],p[1]])});
+  const lab=x=>x.name.replace('Orbi ','').replace('Satellite-','Sat-');
+  let L='',G='';
+  const [rx,ry]=pos.get(root.name);
+  L+=`<line x1="${colX[0]}" y1="${ry}" x2="${rx}" y2="${ry}" stroke="${C[st('inet')]}" stroke-width="3"/>`;
+  G+=`<g><title>Internet: ${f1(n.inet_ms)} ms</title><circle cx="${colX[0]}" cy="${ry}" r="7" fill="var(--panel)" stroke="${C[st('inet')]}" stroke-width="2.5"/><text x="${colX[0]}" y="${ry+20}" text-anchor="middle">net</text></g>`;
+  nodes.filter(x=>x!==root).forEach(x=>{const [x1,y1]=pos.get(pos.has(x.parent)?x.parent:root.name),[x2,y2]=pos.get(x.name);
+    L+=`<path d="M${x1},${y1} C${(x1+x2)/2},${y1} ${(x1+x2)/2},${y2} ${x2},${y2}" fill="none" stroke="${C[linkCls(x)]}" stroke-width="3"/>`});
+  nodes.forEach(x=>{const [cx,cy]=pos.get(x.name),r=rad(x);
+    G+=`<g><title>${esc(x.name)}: ${x.clients} clients${x===root?'':`, backhaul ${esc(x.backhaul)}${x.ms!=null?`, ${f1(x.ms)} ms`:''}`}</title><circle cx="${cx}" cy="${cy}" r="${r}" fill="${x===root?'var(--accent)':'var(--blue)'}" stroke="var(--panel2)" stroke-width="2"/><text class="cnt" x="${cx}" y="${cy+4}" text-anchor="middle">${x.clients}</text><text x="${cx}" y="${cy-r-4}" text-anchor="middle">${esc(lab(x))}</text></g>`;
+    // key devices: small dots under the node (the train AP is drawn on its own below)
+    (x.keys||[]).filter(k=>k.key!=='mt300n').forEach((k,i)=>{const dx=cx+r+14, dy=cy+(i+1)*15;
+      L+=`<line x1="${cx+r*0.7}" y1="${cy+r*0.7}" x2="${dx}" y2="${dy}" stroke="var(--line)" stroke-width="1.5"${k.how==='wired'?'':' stroke-dasharray="3 2"'}/>`;
+      G+=`<g><title>${esc(k.label)} (${esc(k.how)})</title><circle cx="${dx}" cy="${dy}" r="4" fill="var(--fg)"/><text x="${dx+7}" y="${dy+4}">${esc(k.label)}</text></g>`});
+  });
+  // the train network: MT3000 under the node that carries it, then RPi-JMRI with its clients, then the Pi
+  const mtNode=nodes.find(x=>(x.keys||[]).some(k=>k.key==='mt300n'));
+  if(mtNode&&N.train_ap){const [mx,my]=pos.get(mtNode.name), ay=H-16, tc=N.train_clients||{}, cnt=tc.label==='live'?tc.clients.length:'?', piIn=String(n.pi_ap||'').includes('RPi-JMRI');
+    L+=`<line x1="${mx}" y1="${my+rad(mtNode)}" x2="${mx}" y2="${ay}" stroke="${C[st('mt300n')]}" stroke-width="3"/>`;
+    G+=`<g><title>${esc(N.train_ap.ssid)} (${esc(N.train_ap.radio)}): ${cnt} clients</title><rect x="${mx-9}" y="${ay-9}" width="18" height="18" rx="4" fill="var(--accent)" stroke="var(--panel2)" stroke-width="2"/><text class="cnt" x="${mx}" y="${ay+4}" text-anchor="middle">${cnt}</text><text x="${mx+14}" y="${ay-8}">${esc(N.train_ap.ssid)}</text></g>`;
+    if(piIn){const px=mx+90;L+=`<line x1="${mx+9}" y1="${ay}" x2="${px}" y2="${ay}" stroke="${C[st('pi')]}" stroke-width="3" stroke-dasharray="4 3"/>`;
+      G+=`<g><title>Train Pi: ${f1(n.pi_ms)} ms${n.jmri_up?', JMRI running':''}</title><circle cx="${px}" cy="${ay}" r="7" fill="var(--panel)" stroke="${C[st('pi')]}" stroke-width="2.5"/><text x="${px+12}" y="${ay+4}">Pi</text></g>`;}}
+  const total=nodes.reduce((a,x)=>a+(x.clients||0),0)+(N.mesh.unplaced||0), bad=nodes.some(x=>x!==root&&linkCls(x)==='bad');
+  $('#mesh').className='g mesh wide '+(bad?'bad':'good');
+  $('#mesh').innerHTML=`<span class="k">Network · ${total} clients</span><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The house network: internet, router, ${nodes.length-1} satellites, the train network">${L}${G}</svg>`;
+}
+// The layout's lights in the owner's order: MQTT, Bridge, LCOS, CS (data/layout.json, factory/status/layout.py).
+let LAY=null;
+function lampRow(){const L=(LAY&&LAY.lamps)||{}, c=v=>v==='on'?'good':v==='off'?'bad':'';
+  const one=(k,t)=>`<span class="jl ${c(L[k])}" title="${t}: ${L[k]||'unknown'}"><i></i>${t}</span>`;
+  return `<span class="lamps">${one('mqtt','MQTT')}${one('bridge','Bridge')}${one('lcos','LCOS')}${one('cs','CS')}</span>`;}
+function latest(){ const E=[];
+  if(W) W.projects.forEach(p=>p.timeline.filter(e=>e.kind==='merge'||e.kind==='deploy').forEach(e=>E.push({t:e.at,k:e.kind,text:e.kind==='merge'?`${e.pr?'#'+e.pr+' ':''}${p.title.replace(/\s*\(\d{4}-\d\d-\d\d\)$/,'')}`:e.text,h:'work/'+Work.projectLink(p)})));
+  if(N) N.milestones.forEach(m=>E.push({t:m.date,k:'network',text:m.title,h:'net/#milestones'}));
+  E.sort((a,b)=>a.t<b.t?1:-1);
+  $('#latest').innerHTML=E.slice(0,5).map(e=>`<div class="row"><span class="t">${esc(short(e.t.slice(0,10)))} ${e.t.length>10?esc(hm(e.t)):''}</span><span class="lbl">${esc(e.k)}</span><a href="${esc(e.h)}">${esc(e.text)}</a></div>`).join('');}
+Portal.bar($('#portal'),'home');
+$('#bell').onclick=e=>{e.stopPropagation();const d=$('#drop');d.hidden=!d.hidden;$('#bell').setAttribute('aria-expanded',String(!d.hidden));
+  if(!d.hidden&&NEWEST){localStorage.setItem(SEEN_KEY,NEWEST);$('#badge').hidden=true;$('#bell').className='bell'}};
+document.addEventListener('click',e=>{if(!e.target.closest('.bellwrap')){$('#drop').hidden=true;$('#bell').setAttribute('aria-expanded','false')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#drop').hidden=true;$('#bell').setAttribute('aria-expanded','false')}});
+
+Portal.every(async()=>{W=await Portal.data('work');rail();latest()},e=>Portal.fail($('#projs'),'The work data',e));
+Portal.every(async()=>{LAY=await Portal.data('layout').catch(()=>null);N=await Portal.data('netdata');net();latest()},e=>Portal.fail($('#netg'),'The network data',e));
+Portal.every(async()=>{C=await Portal.data('cards');grades()},e=>Portal.fail($('#grades'),'The report cards',e),10);
+document.querySelector('details.archive').addEventListener('toggle',async ev=>{if(!ev.target.open||$('#shelf').dataset.done)return;const S=await Portal.data('shelf');$('#shelf').dataset.done=1;
+  $('#shelf').innerHTML=S.groups.map(g=>`<p class="lbl">${esc(g.group)}</p>`+g.items.map(([t,id])=>`<div><a href="https://claude.ai/artifact/${esc(id)}">${esc(t)}</a></div>`).join('')).join('')});
+</script>

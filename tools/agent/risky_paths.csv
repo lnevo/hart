@@ -4,7 +4,7 @@ prefix,why
 .github/,CI workflows and the merge gate
 Makefile,the make targets every session runs
 tools/agent/,make ready and make land
-tools/ci/,the checks CI runs
+factory/ci/,the checks CI runs
 tools/hosts/,layout host deploy and live paths
 tools/hartlib/,the shared library every tool imports
 jmri/build/schematic/,panel and schematic builders
@@ -15,5 +15,5 @@ www/scripts/deploy,the site deploy scripts
 wiki/rulings.toml,the owner's standing rulings and their enforcers
 jmri/,JMRI panels and tables the layout runs
 cats/,CATS panels the dispatcher runs
-tools/audit/check_,the checks that gate every PR
-tools/status/,the status portal build and pages the owner watches
+factory/audit/check_,the checks that gate every PR
+factory/status/,the status portal build and pages the owner watches

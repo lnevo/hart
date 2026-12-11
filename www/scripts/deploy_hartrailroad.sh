@@ -9,7 +9,7 @@
 # (make orient shows them; --status prints them). It stops before the build when main's push run of check.yml for
 # HEAD ended red (tools/hosts/deploy/ci_pass.py --main-red).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
-# --portal builds the status portal (tools/status/build.py, ADR-040 amendment of 2026-11-30) and copies only status/; cron runs it every
+# --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies only status/; cron runs it every
 # minute, under its own lock (a run still going skips the minute). It copies nothing unless status/ asks for a login,
 # and the site deploy never deletes status/.
 set -euo pipefail
@@ -100,9 +100,12 @@ if [[ -n "$PORTAL" ]]; then
   if [[ -f "$REPO/tools/agent/report_cards_v2.py" ]]; then
     mkdir -p "$HOME/.cache/hart/report-cards"
     nohup python3 "$REPO/tools/agent/report_cards_v2.py" daily >>"$HOME/.cache/hart/report-cards/daily.log" 2>&1 </dev/null &
+  else
+    # why: a moved script would otherwise stop the daily run with no line in the cron log
+    echo "warning: no $REPO/tools/agent/report_cards_v2.py; the report cards' daily run did not start" >&2
   fi
   WORK="$(mktemp -d)"
-  python3 "$REPO/tools/status/build.py" "$WORK/status"
+  python3 "$REPO/factory/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
   # The portal shows LAN addresses and device names: copy nothing unless the server asks for the login there.
   # A remembered-device login sends a visitor without its cookie to /device-login/, which must ask for the password.

@@ -61,8 +61,8 @@ runs them and the deploy never shipped them. Their tests stay in `jmri/layouts/h
 
 Still used by active tools, so they must keep working while parked:
 
-- `reconcile_dispatcher_stations.py`: `audit_panel_contracts.py` (in `tools/check.sh`) reads the stations through it.
-- `nx_contract.py`: `audit_panel_contracts.py` (in `tools/check.sh`) and `hartlib.layout.parked` import it.
+- `reconcile_dispatcher_stations.py`: `audit_panel_contracts.py` (in `factory/check.sh`) reads the stations through it.
+- `nx_contract.py`: `audit_panel_contracts.py` (in `factory/check.sh`) and `hartlib.layout.parked` import it.
 - `gen_ctc_track_plan.py` and `uss_switch_only_columns.py`, which it imports: the layout facts and the CATS desk
   tests read the USS board grid through them.
 - `apply_dispatcher_roster_profiles.py`: the host apply step.
@@ -111,7 +111,7 @@ drawn centre, at the offset the approved staging candidate gave it; each lamp's 
 and so on). Since 2026-11-21 (owner) the lamps are parked on every level with all their code and checks: the South
 Yard lamp column (`lamp_columns` in the `le_labels` of `preferences.json`'s `staging` section, which only kept room
 for them) is gone, the display-only check `occupancy_lamps_display_only.py` and its test are in this folder
-(`parked/tests/`), out of `tools/check.sh`, and the lamp-offset check of `test_le_cutover.py` is retired. Their
+(`parked/tests/`), out of `factory/check.sh`, and the lamp-offset check of `test_le_cutover.py` is retired. Their
 sensors stay in tables.xml: only the panel icons are parked. Bringing them back means giving `lamp_columns` back too.
 
 Put back on a copy of the device-map candidate on 2026-11-17, all 79 landed within 1 px of where the last
@@ -127,7 +127,7 @@ that is missing once the feature is back.
 
 ## Checks
 
-- `python3 -m hartlib.layout.parked check` (in `tools/check.sh`, with `PYTHONPATH=tools/hartlib/src`): tables.xml holds no
+- `python3 -m hartlib.layout.parked check` (in `factory/check.sh`, with `PYTHONPATH=tools/hartlib/src`): tables.xml holds no
   element a split would still move and no reference to a parked name, and this file holds each parked feature's parts.
 - That check also needs the file to record its source commit.
 - The checks of a parked feature's data (layout facts, the USS CTC tests, the Dispatcher stations) read it put back
@@ -147,7 +147,7 @@ that is missing once the feature is back.
    stations) or NX Discover (`run_nx_discover.sh`), in a sandbox first (`tools/hosts/sandbox/README.md`).
 4. Put the expected counts back (`audit_panel_contracts.py` EXPECTED_GRAPH, `panelpro_smoke_test.py`), and deploy:
    the folders above ship again.
-5. Dispatcher System only: put its two checks back in `tools/check.sh`,
+5. Dispatcher System only: put its two checks back in `factory/check.sh`,
    `reconcile_dispatcher_stations.py --check --no-sync` and `parked/polish_hart_layout_editor.py --check`. Both print SKIPPED
    while the feature is parked, so they were taken out; the approved panel fingerprint
    (`jmri/build/schematic/check_approved.py le-panel`) covers the panel meanwhile.

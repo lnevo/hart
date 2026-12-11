@@ -50,7 +50,7 @@ JMRI drives the field heads and its signal mast logic is the reference. Each hea
 
 ### Tools
 
-- `docs/wiring/scripts/lcos_head_rules.py` builds the sheets data from the stored SML snapshot; tests in `tools/audit/tests/test_lcos_head_rules.py`. The page is `www/library/lcos-sheets.html`.
+- `docs/wiring/scripts/lcos_head_rules.py` builds the sheets data from the stored SML snapshot; tests in `factory/audit/tests/test_lcos_head_rules.py`. The page is `www/library/lcos-sheets.html`.
 - The JMRI side is `jmri/layouts/hart/data/schematic/sml_resolved.json`, refreshed only after a signal change: `make twin` (about 10 minutes, by hand), then `make sml-snapshot RUN=<run>`.
 - Node pages and the workbook: `docs/wiring/scripts/build_lcos_node_pages.py`. Wiring flows one way (`make wiring-freeze`); never edit `wiring.csv` by hand.
 

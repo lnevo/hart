@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""After an edit to the tables or the signal files, run the quick checks from tools/check.sh.
+"""After an edit to the tables or the signal files, run the quick checks from factory/check.sh.
 
 PostToolUse hook for Edit, Write and MultiEdit. A failing check exits 2 with its output on
 stderr, which Claude sees. The table checks are the steps marked after_edit in the step
-manifest, tools/pipeline/checks.toml (ADR-037), read from the edited file's checkout without
+manifest, factory/pipeline/checks.toml (ADR-037), read from the edited file's checkout without
 git or the map check; a manifest that does not load stops the hook with exit 2 and the reason,
 as it stops check.sh (a worktree from before the marks takes them from this hook's checkout). They take about a second together. The unit-jmri job
 (about 14 s) runs after an edit to a data file (tables.xml, the signal CSVs). After an edit
@@ -12,10 +12,10 @@ well under a second; for a script no test file names the hook says so and leaves
 check.sh. The checks share a 20 s budget: a check it leaves too little time for, or one that runs
 past it (unit-jmri under load), is not a failure; the hook says "not run in the edit hook (over
 the 20 s budget; check.sh runs it)" on a line of its own, on stderr and in Claude's context. The slow parts of check.sh (portal build, the other unit suites) stay in
-./tools/check.sh and CI. Edits made by Bash scripts (sed, a table generator) do not pass
+./factory/check.sh and CI. Edits made by Bash scripts (sed, a table generator) do not pass
 through this hook and are not caught.
 
-Every edited .py file of the checkout also gets tools/audit/check_ruff.py, check.sh's ruff job: its lint findings
+Every edited .py file of the checkout also gets factory/audit/check_ruff.py, check.sh's ruff job: its lint findings
 block like a failed check, and a CPython file is rewritten with ruff format (Claude is told to read it again); when
 ruff cannot run (not installed, another version than requirements.txt pins) the
 hook says so on one line and does not block."""
@@ -41,22 +41,27 @@ WATCHED = re.compile(
     r"|jmri/layouts/hart/output/signal_head_plan\.csv"
     r"|jmri/scripts/(signal_coordinator|sml_[a-z_]+)\.py)$"  # the script and the sibling modules it loads
 )
-MANIFEST_PY = "tools/pipeline/manifest.py"
+# why: W5 of ADR-044 moved both from tools/ to factory/; an edited checkout from before the move has the old place
+MANIFEST_PYS = ("factory/pipeline/manifest.py", "tools/pipeline/manifest.py")
+RUFF_CHECKS = ("factory/audit/check_ruff.py", "tools/audit/check_ruff.py")
 HOME = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the checkout holding this hook
-# A unit-test job of tools/check.sh, so not a manifest step (ADR-037 point 4); test_guards checks check.sh has it.
+# A unit-test job of factory/check.sh, so not a manifest step (ADR-037 point 4); test_guards checks check.sh has it.
 UNIT_JMRI = "unit-jmri"
 UNIT_JMRI_ARGV = ["python3", "-m", "unittest", "discover", "-b", "-q", "-s", "jmri/layouts/hart/scripts/tests"]
 SIBLING = re.compile(r"(?<=jmri/scripts/)sml_[a-z_]+\.py$")
-# Folders whose test files are searched for the edited script's name; each is a unit job in tools/check.sh.
+# Folders whose test files are searched for the edited script's name; each is a unit job in factory/check.sh.
 TEST_DIRS = ["jmri/layouts/hart/scripts/tests", "jmri/scripts/tests", "cats/scripts/tests"]
-RUFF_CHECK = "tools/audit/check_ruff.py"
-REMOTE = 'make remote CMD="./tools/check.sh"'
+REMOTE = 'make remote CMD="./factory/check.sh"'
 BUDGET = 20.0
 MIN_LEFT = 5.0
 # A check the budget leaves no time for, or one that runs past it, is not run here: never a failure, never silent
 OVER_BUDGET = "check_after_edit: {name}: not run in the edit hook (over the {budget:.0f} s budget; check.sh runs it)"
 NOTES: list[str] = []
 Check = tuple[str, list[str]]
+
+
+def in_checkout(root: str, places: tuple[str, ...]) -> str:
+    return next((rel for rel in places if os.path.isfile(os.path.join(root, rel))), places[0])
 
 
 class MatchError(Exception):
@@ -74,15 +79,16 @@ class NotMarked(ManifestLoadError):
 def manifest_checks(root: str, manifest_file: str | None = None) -> list[Check]:
     """(name, argv) of each step of root's checks.toml marked after_edit, in file order.
 
-    Loads root's tools/pipeline/manifest.py by path (in sys.modules before it runs, for its dataclasses) and reads
+    Loads root's factory/pipeline/manifest.py by path (in sys.modules before it runs, for its dataclasses) and reads
     the file with its read(): TOML only, no git and no map, so the hook stays quick. The full check of every field
     is `manifest.py check`, which check.sh runs first. ManifestLoadError when it cannot load, a marked step has no
     usable name or command, or no step is marked: never a hook that quietly checks nothing.
     """
-    script = os.path.join(root, MANIFEST_PY)
+    rel = in_checkout(root, MANIFEST_PYS)
+    script = os.path.join(root, rel)
     name = "hart_after_edit_manifest"
     if not os.path.isfile(script):
-        raise NotMarked(f"{root} has no {MANIFEST_PY}")
+        raise NotMarked(f"{root} has no {' or '.join(MANIFEST_PYS)}")
     here = os.path.realpath(os.path.dirname(script))
     for part in [
         k
@@ -101,7 +107,7 @@ def manifest_checks(root: str, manifest_file: str | None = None) -> list[Check]:
         data, shown = module.read(module.MANIFEST if manifest_file is None else Path(manifest_file))
     except (Exception, SystemExit) as err:  # a broken manifest is a failure to see, not a reason to pass
         sys.modules.pop(name, None)
-        raise ManifestLoadError(f"{MANIFEST_PY} did not load the step manifest: {err}") from err
+        raise ManifestLoadError(f"{rel} did not load the step manifest: {err}") from err
     steps = data.get("step")
     if not isinstance(steps, list) or not all(isinstance(s, dict) for s in steps):
         raise ManifestLoadError(f"{shown}: no [[step]] tables")
@@ -202,7 +208,7 @@ def checks_for(root: str, path: str) -> tuple[list[Check], str]:
 def comment_problem(root: str, path: str) -> str:
     full = os.path.realpath(path)
     rel = os.path.relpath(full, os.path.realpath(root))
-    hartlib.root.use("tools/audit")
+    hartlib.root.use("factory/audit")
     import check_habits
 
     if rel.startswith("..") or not check_habits.in_scope(rel.replace(os.sep, "/")) or not os.path.isfile(full):
@@ -231,11 +237,11 @@ def ruff_problem(root: str, path: str) -> str:
     root, full = os.path.realpath(root), os.path.realpath(path)
     if os.path.commonpath([root, full]) != root:
         return ""
-    script = os.path.join(root, RUFF_CHECK)
+    rel = in_checkout(root, RUFF_CHECKS)
+    script = os.path.join(root, rel)
     if not os.path.isfile(script):
-        print(
-            f"check_after_edit: ruff not run on {os.path.basename(path)}: {root} has no {RUFF_CHECK}", file=sys.stderr
-        )
+        missing = " or ".join(RUFF_CHECKS)
+        print(f"check_after_edit: ruff not run on {os.path.basename(path)}: {root} has no {missing}", file=sys.stderr)
         return ""
     try:
         spec = importlib.util.spec_from_file_location("hart_check_ruff", script)
@@ -244,7 +250,7 @@ def ruff_problem(root: str, path: str) -> str:
         ruff = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(ruff)
     except (Exception, SystemExit) as err:  # a broken check script is a failure to see, not a reason to pass
-        return f"--- ruff FAILED\n{RUFF_CHECK} did not load: {err!r}"
+        return f"--- ruff FAILED\n{rel} did not load: {err!r}"
     format_failed, format_skipped = ruff_format(ruff, root, full, os.path.basename(path))
     try:
         count, out = ruff.run(root, [full])
@@ -292,7 +298,7 @@ def main() -> int:
         checks, note = checks_for(root, path)
     except (MatchError, ManifestLoadError) as err:
         print(
-            f"Quick checks not run after editing {os.path.basename(path)}: {err}. Run ./tools/check.sh.",
+            f"Quick checks not run after editing {os.path.basename(path)}: {err}. Run ./factory/check.sh.",
             file=sys.stderr,
         )
         if failed:

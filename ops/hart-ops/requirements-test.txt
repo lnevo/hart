@@ -1,4 +1,4 @@
-# What the hart-ops unit tests and the public-text PDF check import; CI installs this (tools/check.sh runs both).
+# What the hart-ops unit tests and the public-text PDF check import; CI installs this (factory/check.sh runs both).
 # The full working set, with OCR and image tools, is requirements.txt.
 numpy==2.5.5
 pillow==13.0.0

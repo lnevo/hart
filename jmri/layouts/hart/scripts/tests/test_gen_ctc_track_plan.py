@@ -1,7 +1,7 @@
 """gen_ctc_track_plan (the USS CTC board generator): golden outputs and unit tests on its pieces and error paths.
 
 Who uses it: the USS CTC machine is parked (hartlib.layout.parked), so nothing live runs it as a build step. The one live
-caller is tools/audit/check_layout_facts.py (in tools/check.sh), which imports it for build_geometry() and CREAM.
+caller is factory/audit/check_layout_facts.py (in factory/check.sh), which imports it for build_geometry() and CREAM.
 The other callers are tests: test_uss_switch_levers.py (rebuild of the committed files, byte-identical),
 test_ctc_signal_heads.py, test_uss_board_cells.py, parked/tests/test_occupancy_lamps_display_only.py, and
 cats/scripts/tests/test_generated_desk_from_scratch.py (runs it with --xml-only and expects the files unchanged).

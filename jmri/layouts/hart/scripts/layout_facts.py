@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Railroad facts about each switch, read from jmri/layouts/hart/data/ through hartlib (hartlib.layout.railroad for
 switches.csv, the device master, stations.csv and interlockings.csv; hartlib.layout.hand_lists for mast_cells.csv and the
-USS board's grid): this module opens no data file itself (tools/audit/check_data_readers.py).
+USS board's grid): this module opens no data file itself (factory/audit/check_data_readers.py).
 
     switches.csv     every level's switches, one row per OS block (staging)
                      or half (main and upper); a staging switch's rows give

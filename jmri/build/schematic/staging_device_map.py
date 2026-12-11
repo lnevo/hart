@@ -9,7 +9,7 @@ blocks there are and what each holds; it writes the mast and head rows too (devi
 rows), and build_masts.py writes masts.csv from them. Edit these files, not a panel. This module reads them (load;
 masts.csv's rows through staging_mast_rows: load_masts, load_signal_masts, mast_facts, re-exported here) and stops
 on a file not in its shape; check_device_master.py --check
-(`make panels`, tools/check.sh) holds them, and every device row, to tables.xml and the schematic.
+(`make panels`, factory/check.sh) holds them, and every device row, to tables.xml and the schematic.
 
 Staging's objects are field devices: every system name, user name and binding here is the railroad's own.
 

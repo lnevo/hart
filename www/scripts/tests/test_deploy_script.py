@@ -159,8 +159,8 @@ exit 1
 
     def portal_stubs(self, status: str = "401", login: str = "401") -> None:
         """A build stub that writes one page, an rsync that logs and succeeds, and a curl that answers `status`."""
-        (self.repo / "tools/status").mkdir(parents=True)
-        (self.repo / "tools/status/build.py").write_text(
+        (self.repo / "factory/status").mkdir(parents=True)
+        (self.repo / "factory/status/build.py").write_text(
             "import pathlib, sys\nout = pathlib.Path(sys.argv[1]); out.mkdir(parents=True); (out / 'index.html').write_text('x')\n"
         )
         rsync = self.bin / "rsync"
@@ -187,6 +187,8 @@ exit 1
         )
         self.assertFalse((self.tmp / "built").exists())  # the site build never ran
         self.assertFalse(self.lock.exists())
+        # why: this stand-in repo has no report_cards_v2.py, so the daily run's skip is a line in the cron log
+        self.assertIn("the report cards' daily run did not start", done.stderr)
 
     def test_portal_skips_quietly_while_the_last_portal_run_goes_on(self):
         self.portal_stubs()

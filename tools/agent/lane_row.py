@@ -13,7 +13,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/status")
+hartlib.root.use("factory/status")
 import work  # noqa: E402
 
 FIX = 'add the row to the page on main first, or give the lane one line: make wt ... LANE={lane} WHAT="<what it does>"'

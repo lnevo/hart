@@ -9,7 +9,7 @@ help:  ## List the commands
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(PATHS),python3 tools/agent/inflight.py paths "$$PATHS";)
 	@python3 tools/agent/wt_place.py && $(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
-	@$(if $(PROJECT),python3 tools/audit/check_goal_lines.py --form $(PROJECT))
+	@$(if $(PROJECT),python3 factory/audit/check_goal_lines.py --form $(PROJECT))
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>"]
 	@python3 tools/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT"  # values reach the shell through the environment, never re-parsed
@@ -76,8 +76,8 @@ land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merg
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}
 
-skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agent each sample prompt in tools/audit/skill_triggers.toml picks: make skill-evals [ONLY="skill:deploy agent:tool-fixer"] [MODEL=sonnet] [DRY=1 (print the calls)]
-	@python3 tools/audit/check_skill_triggers.py --live $(if $(ONLY),--only $(ONLY)) $(if $(MODEL),--model $(MODEL)) $(if $(DRY),--dry-run)
+skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agent each sample prompt in factory/audit/skill_triggers.toml picks: make skill-evals [ONLY="skill:deploy agent:tool-fixer"] [MODEL=sonnet] [DRY=1 (print the calls)]
+	@python3 factory/audit/check_skill_triggers.py --live $(if $(ONLY),--only $(ONLY)) $(if $(MODEL),--model $(MODEL)) $(if $(DRY),--dry-run)
 
 report-cards:  ## The report cards measured from code with proposed scores (tools/agent/report_cards_rubric.toml), written to ~/.cache/hart/report-cards/proposed-<commit>.json (the run's last line names it) for the rescore workflow; never writes scores.json: make report-cards [COMMIT=origin/main] [CALIBRATE=1]
 	@python3 tools/agent/report_cards.py $(if $(CALIBRATE),calibrate,--commit $(if $(COMMIT),$(COMMIT),HEAD))
@@ -86,7 +86,7 @@ ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-2, tools/agent
 	@python3 tools/agent/ux_remote.py $(if $(filter 1 yes true,$(LOCAL)),--local) -- --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json) $(if $(RUBRIC),--rubric '$(RUBRIC)')
 
 orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
-	@python3 tools/ops/orient.py
+	@python3 factory/repo/orient.py
 	@python3 tools/agent/inflight.py refresh --quiet || true
 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
@@ -96,22 +96,22 @@ inflight:  ## What other open PRs and live worktrees change, with their owners (
 whois_quote = '$(subst ','"'"',$(1))'
 whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the pipeline steps that read or write it, its AGENTS.md and agent, where a new check on it goes: make whois FILE=<path> [OFFLINE=1]
 	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
-	@python3 tools/ops/whois.py $(call whois_quote,$(value FILE)) $(if $(OFFLINE),--offline)
+	@python3 factory/repo/whois.py $(call whois_quote,$(value FILE)) $(if $(OFFLINE),--offline)
 
 check:  ## Run every repo check
-	./tools/check.sh
+	./factory/check.sh
 
 static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm); TESTS=changed adds the unit tests that import or name a changed file
-	CHECK_ONLY="^($$(python3 tools/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" ./tools/check.sh
-	$(if $(filter changed,$(TESTS)),python3 tools/ci/changed_tests.py)
+	CHECK_ONLY="^($$(python3 factory/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" ./factory/check.sh
+	$(if $(filter changed,$(TESTS)),python3 factory/ci/changed_tests.py)
 
 .PHONY: test
-test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests tools/audit/tests/test_x.py" [LOCAL=1]; when the Mac has no heavy room, a pushed branch with no uncommitted or untracked files runs them on the Windows box (make remote's path), else they wait for the Mac; LOCAL=1 keeps them on the Mac
+test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests factory/audit/tests/test_x.py" [LOCAL=1]; when the Mac has no heavy room, a pushed branch with no uncommitted or untracked files runs them on the Windows box (make remote's path), else they wait for the Mac; LOCAL=1 keeps them on the Mac
 	@test -n "$(TESTS)" || { echo 'make test: set TESTS="<tests folder or file> ..."' >&2; exit 2; }
 	@python3 tools/agent/run_tests.py $(if $(filter 1 yes true,$(LOCAL)),--local) $(TESTS)
 
 pr-kind:  ## Does this branch need make remote? Prints docs, light (make static and the light checks, no make remote) or full, with the reason
-	@python3 tools/ci/changed_kind.py --git
+	@python3 factory/ci/changed_kind.py --git
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
 ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)] [PR=N (push to open PR N's branch, after make sync-main PR=N)] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it); BG=1 runs it in the background (make ready-wait for the result) (never merges)
@@ -139,12 +139,12 @@ sync-main:  ## Merge origin/main into this agent worktree's branch (never main):
 
 status-preview:  ## The status portal as it will look once branches merge: make status-preview BRANCHES="topic-or-branch-or-PR ..." [OUT=dir]; origin/main with each merged, built to a temp folder (printed); nothing pushed
 	@test -n "$(BRANCHES)" || { echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2; }
-	@python3 tools/status/preview.py $(foreach b,$(BRANCHES),'$(subst ','\'',$(b))') $(if $(OUT),--out '$(subst ','\'',$(OUT))')
+	@python3 factory/status/preview.py $(foreach b,$(BRANCHES),'$(subst ','\'',$(b))') $(if $(OUT),--out '$(subst ','\'',$(OUT))')
 
 capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold; WAIT=1 [TIMEOUT=20m] checks every 30 s until go, default 30m)
 	@python3 tools/agent/capacity.py $(if $(CAN),--can $(CAN)) $(if $(filter 1 yes true,$(WAIT)),--wait $(if $(TIMEOUT),--timeout '$(subst ','\'',$(TIMEOUT))'))
 
-remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote CMD="./tools/check.sh"
+remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote CMD="./factory/check.sh"
 	@test -n "$(CMD)" || { echo 'make remote: set CMD="..."' >&2; exit 2; }
 	@rc=0; ./tools/hosts/win_run.sh -- bash -c '$(subst ','"'"',$(CMD))' || rc=$$?; \
 	  python3 tools/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc
@@ -160,7 +160,7 @@ panels-wait:  ## Wait for this checkout's make panels BG=1 job; prints its log's
 	@python3 tools/agent/bgjob.py wait panels
 
 timings:  ## Summarize the local step-timings log (make panels, check.sh) into docs/pipeline-map/timings.json
-	python3 tools/pipeline/timings.py summarize
+	python3 factory/pipeline/timings.py summarize
 
 wiring-freeze:  ## Freeze a main or upper control point's wiring into wiring.csv once it is wired: make wiring-freeze CP="CP 107"
 	python3 jmri/build/schematic/freeze_wiring.py --cp "$(CP)"
@@ -175,11 +175,11 @@ panelpro-test:  ## Load tables.xml in real PanelPro on this Mac; holds a heavy s
 .PHONY: snapshot snapshot-compare
 snapshot:  ## Every generated output of a commit, rebuilt in a temporary clone, into a folder: make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
 	@test -n "$(DIR)" || { echo "make snapshot needs DIR=<empty folder>"; exit 2; }
-	python3 tools/agent/capacity.py heavy -- python3 tools/pipeline/snapshot_outputs.py snapshot "$(DIR)" $(if $(REV),--rev "$(REV)") $(if $(PACKAGE),--package)
+	python3 tools/agent/capacity.py heavy -- python3 factory/pipeline/snapshot_outputs.py snapshot "$(DIR)" $(if $(REV),--rev "$(REV)") $(if $(PACKAGE),--package)
 
 snapshot-compare:  ## Compare two snapshots: make snapshot-compare A=<folder> B=<folder>; exit 0 only when every file, step and deletion matches (Office files by their zip contents)
 	@test -n "$(A)" -a -n "$(B)" || { echo "make snapshot-compare needs A=<folder> B=<folder>"; exit 2; }
-	python3 tools/pipeline/snapshot_outputs.py compare "$(A)" "$(B)"
+	python3 factory/pipeline/snapshot_outputs.py compare "$(A)" "$(B)"
 
 .PHONY: twin twin-smoke
 twin:  ## The signal twin's full scenario run, by hand only (about 10 minutes, a twin PanelPro window on the Mac; never in CI or make ready); refuses while operating or while any JMRI or CATS runs; exits 1 when a case fails; report in .cache/hart/twin/<date-time>/ (wiki/pipelines/signal-twin.md)
@@ -200,10 +200,10 @@ sml-snapshot:  ## Store a twin run's resolved SML in jmri/layouts/hart/data/sche
 	@python3 docs/wiring/scripts/sml_snapshot.py extract "$(RUN)"
 
 docs-index:  ## Rebuild docs/INDEX.md
-	python3 tools/ops/build_docs_index.py
+	python3 factory/repo/build_docs_index.py
 
 map:  ## Build the pipeline map pages to view locally (not committed, ADR-036): docs/pipeline-map/index.html and www/library/pipeline-map.html
-	python3 tools/ops/build_pipeline_map.py
+	python3 factory/repo/build_pipeline_map.py
 
 site-data:  ## Build every file the site build makes instead of committing (ADR-036) into www/ for the local preview: the map page and the generated JSON (serve_portal.py does this at start)
 	python3 www/scripts/site_views.py
@@ -248,7 +248,7 @@ speedmatch:  ## Speed-matching tools in one command: make speedmatch ARGS="pom p
 	python3 jmri/layouts/hart/scripts/speedmatch/speedmatch.py $(ARGS)
 
 shot:  ## Screenshot a page: make shot PAGE=www/index.html
-	python3 tools/ops/screenshot.py $(PAGE)
+	python3 factory/repo/screenshot.py $(PAGE)
 
 mqtt-clean:  ## Clear the retained MQTT junk topics clear_mqtt_cmd_sensor_retain.py lists (_discard included) on the layout broker
 	python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py

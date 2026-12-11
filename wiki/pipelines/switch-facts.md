@@ -55,7 +55,7 @@ Exceptions are made only on purpose, each with its reason beside it:
 2. The staging rows of the device master (`trial_name`) and `block_overrides.csv` name tracks by their switches and legs, so a new export needs no rebinding (2026-11-20). The virtual masts are placed by rule (ADR-024), so nothing needs rebinding when edge ids move (`n1`...).
 3. Run `make panels`. A mast the rule can no longer place in one slot stops the build (`le_checks.check_masts`); the deploy audit holds the stored panel to `masts.csv` (`audit_panel_contracts.py`).
 4. Install the built `tables.xml` in `~/JMRI_UserFiles`, relaunch PanelPro and get the owner's approval; then record it (`check_approved.py --approve le-panel`) and take Signal Mast Logic from stock discovery in a sandbox (`tools/hosts/sandbox/README.md`).
-5. Run `./tools/check.sh`. Each failure names the switch or track and the two sources that disagree.
+5. Run `./factory/check.sh`. Each failure names the switch or track and the two sources that disagree.
 
 ## Changing a mast
 
@@ -71,7 +71,7 @@ Exceptions are made only on purpose, each with its reason beside it:
 5. **Dispatcher:** traininfo files carry block names; regenerate them in PanelPro (Dispatcher System) if a station block was renamed.
 6. **Derived files:** run `www/scripts/build_tables_browser.py`, `build_layout_index.py` and `build_cats_layout_index.py`.
 7. **Speed-match logs:** if a block on a test route, or its sensor, was renamed, run `python3 jmri/layouts/hart/scripts/speedmatch/build_routes.py` (its `--check` in `check.sh` fails until then). Then convert the speed-match logs and data recorded before the rename, as `speedmatch/rename_extension_tracks.py` does for the 2026-11-13 extension tracks. The analysis stops on a log with a sensor that is not on its route, and names that sensor.
-8. **Check:** `./tools/check.sh`. `tools/audit/check_name_copies.py` lists every hand-kept copy of the old name (file and line) in code, data and site pages. Change each one to the new name, or better, look it up from the data. Markdown is prose and is not read. A dated record that must keep the old name goes in its `ALLOW`, with the reason.
+8. **Check:** `./factory/check.sh`. `factory/audit/check_name_copies.py` lists every hand-kept copy of the old name (file and line) in code, data and site pages. Change each one to the new name, or better, look it up from the data. Markdown is prose and is not read. A dated record that must keep the old name goes in its `ALLOW`, with the reason.
 
 The speed-match routes (`speedmatch/analyze.py`) hold only the running order of blocks, by staging device ID (naming-layers step 6). `build_routes.py` writes each block's name from the name store and its occupancy sensor from `tables.xml` into `speedmatch/routes.json`, with the IDs, which `analyze.py` reads with the standard library only, since the Pi's speed-match live publisher has neither hartlib nor `tables.xml`.
 
@@ -88,7 +88,7 @@ The speed-match routes (`speedmatch/analyze.py`) hold only the running order of 
 
 ## What the check covers
 
-`tools/audit/check_layout_facts.py`, in `tools/check.sh`:
+`factory/audit/check_layout_facts.py`, in `factory/check.sh`:
 
 - **Layout Editor:** turnout hardware and DCC address, layout turnout name and OS block, the leg the continuing sense closes to, and the stored block paths for both legs.
 - **CATS desks** (`HART_CTC.xml`, `HART_ABS.xml`): the turnout on each plant, where the close and throw legs lead, which leg is Normal, that every desk block is a Layout Editor block, and that each named lamp is the `mast_cells.csv` mast for that cell and edge.
@@ -98,4 +98,4 @@ The speed-match routes (`speedmatch/analyze.py`) hold only the running order of 
 
 `KNOWN` in the check lists differences already reported to the owner, each by its exact message. They print without failing. Any other message fails, even on the same switch or track, and an entry that stops happening fails until someone removes it.
 
-Derived files with a `--check` in `check.sh`: `www/data/tables-browser.json`, `www/data/layout-index.json` and `www/data/layout-index-cats.json` (the three JSON files are not committed since 2026-11-25, [ADR-036](../decisions/ADR-036-generated-views-not-committed.md): `--check` builds each in memory and runs its checks). The two committed layout PNGs carry a `render-inputs-sha256` stamp (`www/scripts/png_stamp.py`), a hash of what each is drawn from (panel geometry or desk track plan, and the renderer), so a PNG that needs re-rendering fails too; pixels are not compared because the renderers' fonts differ by machine; the CATS desks by `jmri/build/schematic/build_cats_panel.py --check`. Also `jmri/layouts/hart/data/schematic/signals.json` (both sections), by `jmri/build/schematic/build_signals.py --check` (from the `schematic/masts.csv`, each run checked against the plan graph in `schematic/inputs/`; skipped with a notice when the plugin submodule is absent, CI checks it out). The hand-kept device JSON and the two stale Designer CSVs are gone (2026-11-14); the layout index reads its devices from `tables.xml`. Hand-kept copies of track, block and mast names are held by `tools/audit/check_name_copies.py` (see the rename checklist).
+Derived files with a `--check` in `check.sh`: `www/data/tables-browser.json`, `www/data/layout-index.json` and `www/data/layout-index-cats.json` (the three JSON files are not committed since 2026-11-25, [ADR-036](../decisions/ADR-036-generated-views-not-committed.md): `--check` builds each in memory and runs its checks). The two committed layout PNGs carry a `render-inputs-sha256` stamp (`www/scripts/png_stamp.py`), a hash of what each is drawn from (panel geometry or desk track plan, and the renderer), so a PNG that needs re-rendering fails too; pixels are not compared because the renderers' fonts differ by machine; the CATS desks by `jmri/build/schematic/build_cats_panel.py --check`. Also `jmri/layouts/hart/data/schematic/signals.json` (both sections), by `jmri/build/schematic/build_signals.py --check` (from the `schematic/masts.csv`, each run checked against the plan graph in `schematic/inputs/`; skipped with a notice when the plugin submodule is absent, CI checks it out). The hand-kept device JSON and the two stale Designer CSVs are gone (2026-11-14); the layout index reads its devices from `tables.xml`. Hand-kept copies of track, block and mast names are held by `factory/audit/check_name_copies.py` (see the rename checklist).

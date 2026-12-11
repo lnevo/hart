@@ -7,7 +7,7 @@
     rr.device_map.occupancy["OS Switch 101"].jmri_name   # "IS:HART:C3:B:OS101"
     problems = rr.check()                         # [Problem(invariant, message)], [] when the files agree
 
-    python3 -m hartlib.layout.railroad check [--upto LAYER]    # tools/check.sh runs it
+    python3 -m hartlib.layout.railroad check [--upto LAYER]    # factory/check.sh runs it
 
 Some of these files are written by the panel builders (jmri/build/schematic/build_panels.sh runs them in order), so the
 facts come in layers, in the order the pipeline makes them. A Railroad built `upto` a layer refuses (LayerError) to
@@ -248,7 +248,7 @@ def run_check(rr: Railroad, known: dict[str, str] = KNOWN) -> tuple[list[str], l
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python3 -m hartlib.layout.railroad", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("check", help="hold the fact files to every invariant (tools/check.sh)")
+    c = sub.add_parser("check", help="hold the fact files to every invariant (factory/check.sh)")
     c.add_argument("--upto", choices=LAYERS, default=LAYERS[-1], help="the last layer to read (default: all)")
     sub.add_parser("invariants", help="list the invariants and the layer each reads")
     args = ap.parse_args(argv)

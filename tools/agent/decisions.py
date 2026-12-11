@@ -315,7 +315,7 @@ def page_items(repo: Path) -> list[PageItem]:
 
     import hartlib.root
 
-    hartlib.root.use("tools/status", root=hartlib.root.find_root(__file__))
+    hartlib.root.use("factory/status", root=hartlib.root.find_root(__file__))
     import summary  # why: summary.owner_questions reads the section the portal shows
 
     out = []

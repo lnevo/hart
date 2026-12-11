@@ -2,7 +2,7 @@
 edits, the BRICK SIDI block, apply(), the parked target, the lever columns and what the live importer reads.
 
 Split out of test_gen_ctc_track_plan.py on 2026-11-26 with no change in the tests, so each file stays under the size
-limit (tools/audit/check_py_sizes.py). The fixture board and the module under test come from that file, which says
+limit (factory/audit/check_py_sizes.py). The fixture board and the module under test come from that file, which says
 who uses the generator, and keeps the golden snapshot, the icon and the main() tests.
 """
 

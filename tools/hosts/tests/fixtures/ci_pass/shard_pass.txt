@@ -1,8 +1,8 @@
 ﻿2026-12-05T02:45:04.2454242Z Current runner version: '2.338.2'
 2026-12-05T02:45:04.2480075Z ##[group]Runner Image Provisioner
 2026-12-05T02:45:04.2481120Z Hosted Compute Agent
-2026-12-05T02:45:29.0806388Z ##[group]Run ./tools/check.sh
-2026-12-05T02:45:29.0806827Z [36;1m./tools/check.sh[0m
+2026-12-05T02:45:29.0806388Z ##[group]Run ./factory/check.sh
+2026-12-05T02:45:29.0806827Z [36;1m./factory/check.sh[0m
 2026-12-05T02:45:29.0828624Z shell: /usr/bin/bash -e {0}
 2026-12-05T02:45:29.0829099Z env:
 2026-12-05T02:45:29.0829485Z   pythonLocation: /opt/hostedtoolcache/Python/3.13.18/x64

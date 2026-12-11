@@ -6,7 +6,7 @@ Detail for the `dashboard` skill. Not a skill: it loads when the skill links her
 
 A lane's description on the portal is the first sentence of its What or Work cell in the project page's Lanes table (any table whose first column is Lane; a column named "Work and files" counts as Work); a part such as `P-L23b` uses `P-L23`'s row when it has none. The first `what` logged for a lane is used only when the page has no row for it (an Unowned lane, a page with no Lanes table), so a side branch's `WHAT=` does not replace a lane's row. The lane workflow logs each lane's title (else its `what`, else its brief's first sentence) with the build's first `make note ... WHAT="..."`, and does not build a lane that has none of them. `make wt PROJECT= LANE=` stops, making no worktree, when the page on origin/main has no row for the lane and no `WHAT="<one line>"` is given; `WHAT=` is logged on the worktree event.
 
-The minute portal build counts the lanes missing data (`tools/status/work_check.py`: no description, running with no ETA, an unknown status; projects running with every lane merged) and shows "lanes missing data: N" under "Agents are handling". `python3 tools/status/work_check.py <scratchpad>/st/data/work.json --list` names them.
+The minute portal build counts the lanes missing data (`factory/status/work_check.py`: no description, running with no ETA, an unknown status; projects running with every lane merged) and shows "lanes missing data: N" under "Agents are handling". `python3 factory/status/work_check.py <scratchpad>/st/data/work.json --list` names them.
 
 ## ETAs
 
@@ -14,7 +14,7 @@ An `ETA` is placed from the note that gives it: `HH:MM` is the first such time f
 
 ## Clean merges
 
-How easily the work merges, not how much. Home's first Railroad gauge and a Work tile show the clean-merge rate: the share of today's merged PRs that no process break touched, with the 7-day rate and the daily rates as a line; the Activity tab lists the breaks. `tools/status/merge_flow.py` builds it into work.json's `friction`.
+How easily the work merges, not how much. Home's first Railroad gauge and a Work tile show the clean-merge rate: the share of today's merged PRs that no process break touched, with the 7-day rate and the daily rates as a line; the Activity tab lists the breaks. `factory/status/merge_flow.py` builds it into work.json's `friction`.
 
 A break is the process failing so that someone had to do unexpected work; routine is not one (a guard that redirects once, a lint fix, a missing review line, a passed ETA). Kinds:
 
@@ -31,13 +31,13 @@ A merge is clean when no break names its PR, or its branch before it merged. Stu
 ## How it is built and deployed
 
 - `tools/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 tools/agent/events.py KIND "TEXT" key=value ...`.
-- `build.py` runs its data code (`tools/status`, `tools/agent`) from origin/main, extracted to `~/.cache/hart/status-code/<sha>`, so the pages and their data are always from one commit; cron's main checkout need not be pulled. A failure there builds with the checkout's code and says so on stderr.
-- `tools/status/work.py` writes `data/work.json`; `tools/status/build.py OUT` builds the folder (pages from origin/main's `tools/status/site/`, `work.json`, `cards.json`, `history.json`, `layout.json` from `tools/status/layout.py`, the network project's `netdata.json`, `shelf.json`).
+- `build.py` runs its data code (`factory/status`, `tools/agent`) from origin/main, extracted to `~/.cache/hart/status-code/<sha>`, so the pages and their data are always from one commit; cron's main checkout need not be pulled. A failure there builds with the checkout's code and says so on stderr.
+- `factory/status/work.py` writes `data/work.json`; `factory/status/build.py OUT` builds the folder (pages from origin/main's `factory/status/site/`, `work.json`, `cards.json`, `history.json`, `layout.json` from `factory/status/layout.py`, the network project's `netdata.json`, `shelf.json`).
 - `www/scripts/deploy_hartrailroad.sh --portal` builds and copies only `status/` to the web server; cron runs it every minute from the main checkout, under its own lock, and copies nothing unless `/status/` asks for a login (401, or a redirect to `/device-login/`). A site deploy never deletes `status/`.
 - Cron reads GitHub with `gh`'s file login (`~/.config/gh/hosts.yml`), not the keychain, which cron cannot open (owner, 2026-11-30). With the login back in the keychain, PRs vanish from the portal: `gh auth token | gh auth login --with-token --insecure-storage`, run by the owner.
 - `/status/` is behind the status login and `noindex`: the network page shows LAN addresses and device names. Its data is never committed. The login remembers a device for 90 days of disuse (`www/device-login/device.php`): nginx asks for the password only at `/device-login/` and checks the cookie on `/status/`, `/remote/admin/` and `/sessions/admin/`; `/device-login/devices` signs out this device or all of them.
 - The network data is the network project's (`~/dev/net`, `out/netdata.json`, `schema` 1). Its field names are a contract with `site/net/index.html`; that project raises `schema` for a rename and says which fields changed. HART never edits that project's files, and it never builds pages.
-- Change a page: edit `tools/status/site/`, preview with `python3 tools/status/build.py <scratchpad>/st/out --from-checkout --no-sample` served on 127.0.0.1, and show the owner on the real page after the merge.
+- Change a page: edit `factory/status/site/`, preview with `python3 factory/status/build.py <scratchpad>/st/out --from-checkout --no-sample` served on 127.0.0.1, and show the owner on the real page after the merge.
 
 ## Unowned
 

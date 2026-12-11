@@ -6,7 +6,7 @@ does not run ABS until signal_coordinator.py takes Digicon control. Non-Digicon 
 
 Since R9c (ADR-029) the generator applies the rule: jmri/build/schematic/build_tables.py writes tables.xml with these
 destinations disabled (hartlib.layout.tables_sml.disable_digicon), and the deploy ships the committed bytes. This script
-checks a tables file (--check, tools/check.sh), reports (--dry-run), or, with --panel, applies the rule to another
+checks a tables file (--check, factory/check.sh), reports (--dry-run), or, with --panel, applies the rule to another
 tables file in place (the parked Stage 1 repair, run_panelpro_stage1.sh). It never rewrites the generated tables.xml:
 run jmri/build/schematic/build_tables.py instead.
 
