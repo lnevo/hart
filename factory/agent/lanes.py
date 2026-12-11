@@ -79,7 +79,7 @@ class Coordinator:
     name: str
     since: datetime
     source: Literal["page", "event"]
-    session: str = ""  # the lead's session id, from its takeover event; "" for a page line or an older event
+    session: str = ""
 
 
 class Takeover(NamedTuple):

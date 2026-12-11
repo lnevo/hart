@@ -19,6 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import lanes  # noqa: E402
+import session_registry  # noqa: E402
 
 NOW = datetime(2026, 12, 5, 20, 0).astimezone()
 PAGE = "# Process reset\n\nStatus: active\nLead: hart-43, since 2026-12-05 19:20\n\nGoal: x.\n"
@@ -119,6 +120,25 @@ class SessionIds(unittest.TestCase):
                 lanes.main(["takeover", "process-reset", "--name", "hart-other"])
         self.assertEqual([c.args[0].session for c in took.call_args_list], ["sid-live", ""])
         self.assertEqual(took.call_args_list[0].args[0].name, "passkey lead")
+
+
+class Registry(unittest.TestCase):
+    def test_an_entry_that_is_not_an_object_or_has_no_name_is_a_registry_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with mock.patch.dict(os.environ, {"CLAUDE_PID": "4242"}):
+                (folder / "4242.json").write_text("[1]")
+                with self.assertRaisesRegex(session_registry.RegistryError, "not a JSON object"):
+                    session_registry.own_entry(folder)
+                (folder / "4242.json").write_text(json.dumps({"pid": 4242, "sessionId": "sid-x"}))
+                with self.assertRaisesRegex(session_registry.RegistryError, "has no name"):
+                    session_registry.own_name(folder)
+                self.assertEqual(session_registry.session_of("", folder), "")
+
+    def test_no_registry_folder_is_none_not_an_empty_list(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(session_registry.running_sessions(Path(tmp) / "missing"))
+            self.assertEqual(session_registry.running_sessions(Path(tmp)), {})
 
 
 if __name__ == "__main__":
