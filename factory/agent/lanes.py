@@ -27,6 +27,8 @@ import events  # noqa: E402
 import lane_truth  # noqa: E402
 import orient_pages  # noqa: E402
 import project_idle  # noqa: E402
+import session_registry  # noqa: E402
+from session_registry import alive, running_sessions, session_of, sessions_dir  # noqa: E402,F401
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
@@ -78,12 +80,14 @@ class Coordinator:
     name: str
     since: datetime
     source: Literal["page", "event"]
+    session: str = ""  # the lead's session id, from its takeover event; "" for a page line or an older event
 
 
 class Takeover(NamedTuple):
     slug: str
     name: str
     now: datetime | None = None
+    session: str = ""
 
 
 class Snapshot(NamedTuple):
@@ -161,47 +165,16 @@ def page_lane_ids(text: str) -> set[str]:
     return out
 
 
-def sessions_dir() -> Path:
-    return Path(os.environ.get("HART_SESSIONS_DIR") or Path.home() / ".claude" / "sessions")
-
-
-def alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except PermissionError:  # why: before OSError; ProcessLookupError, an OSError, means no such process
-        return True
-    except (OSError, OverflowError, ValueError):
-        return False
-    return True
-
-
-def running_sessions(folder: Path | None = None) -> dict[str, int] | None:
-    folder = folder or sessions_dir()
-    if not folder.is_dir():
-        return None
-    found = {}
-    for f in folder.glob("*.json"):
-        try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-            pid, name = int(data["pid"]), str(data.get("name") or "")
-        except (OSError, ValueError, KeyError, TypeError):
-            continue
-        if name and alive(pid):
-            found[name] = pid
-    return found
-
-
 def own_name(folder: Path | None = None) -> str:
-    pid = os.environ.get("CLAUDE_PID", "")
-    if not pid.isdigit():
-        raise LaneError("CLAUDE_PID is not set, so the session's name is unknown; give NAME=<session name>")
     try:
-        name = json.loads(((folder or sessions_dir()) / f"{pid}.json").read_text(encoding="utf-8")).get("name")
-    except (OSError, ValueError, AttributeError) as err:
-        raise LaneError(f"session {pid} not in the registry ({err}); give NAME=<session name>") from err
-    if not isinstance(name, str) or not name.strip():
-        raise LaneError(f"session {pid} has no name in the registry; give NAME=<session name>")
-    return name.strip()
+        return session_registry.own_name(folder)
+    except session_registry.RegistryError as err:
+        raise LaneError(str(err)) from err
+
+
+def lead_running(coord: Coordinator, running: Mapping[str, int]) -> bool:
+    # why: the session id first, since /rename changes the name; the name for Lead lines and events with no id
+    return bool(coord.session and coord.session in running) or coord.name in running
 
 
 def page_coordinator(text: str, slug: str) -> Coordinator | None:
@@ -222,7 +195,7 @@ def coordinator(slug: str, text: str, evs: Iterable[dict[str, Any]]) -> Coordina
         except (TypeError, ValueError):
             continue
         if best is None or at >= best.since:
-            best = Coordinator(str(ev["name"]), at, "event")
+            best = Coordinator(str(ev["name"]), at, "event", str(ev.get("session") or ""))
     return best
 
 
@@ -271,7 +244,7 @@ def takeover(
     prs: list[dict[str, Any]] | str | None = None,
     ship: Callable[[str, str, datetime], str] = ship_from_main,
 ) -> list[str]:
-    slug, name, now = change
+    slug, name, now, session = change
     if not name.strip() or BAD_NAME.search(name):
         raise LaneError(f"session name {name!r} is empty or holds a comma or a control character")
     now = now or events.now()
@@ -291,6 +264,7 @@ def takeover(
             project=slug,
             name=name,
             previous=before.name if before else "",
+            session=session,
         )
     except OSError as err:
         raise LaneError(f"the lead's takeover event was not logged, so nothing changed: {err}") from err
@@ -559,7 +533,7 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         held = project_idle.kind(text) != "active"  # why: takeover and make lanes take active pages only
         if live and coord is None and not held:
             warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Lead line; {fix}")
-        elif live and coord is not None and not held and running is not None and coord.name not in running:
+        elif live and coord is not None and not held and running is not None and not lead_running(coord, running):
             warnings.append(f"  warning: {slug}'s lead {coord.name} is no longer running; {fix}")
         unstarted = page_lane_ids(text) - {lane_key(slug, ln.id)[1] for ln in lanes}
         merged = len(lanes) if lanes and not live and not unstarted else 0
@@ -782,7 +756,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.cmd == "takeover":
             slug = require_project(args.project)
-            lines = takeover(Takeover(slug, args.name.strip() or own_name()))
+            name = args.name.strip() or own_name()
+            lines = takeover(Takeover(slug, name, session=session_of(name)))
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project, unowned=True), args.lanes.split(), args.eta)
         elif args.cmd == "note":
