@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import os
+import subprocess
 import sys
 from collections.abc import Iterable
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -87,8 +89,39 @@ def already_ended(slug: str, lane: str, evs: Iterable[dict[str, Any]]) -> bool:
     return ended
 
 
-def end_lane(project: str, lane: str, note: str = "", root: Path | None = None, folder: Path | None = None) -> str:
-    root = root or lanes.ROOT
+def open_prs() -> list[dict[str, Any]]:
+    done = subprocess.run(
+        lanes.gh_list("open", lanes.OPEN_LIMIT),
+        cwd=lanes.ROOT,
+        capture_output=True,
+        text=True,
+        timeout=lanes.GH_TIMEOUT,
+    )
+    prs = lanes.read_prs(done.returncode, done.stdout, done.stderr)
+    if isinstance(prs, str):
+        raise LaneEndError(f"{prs}; the lane's open PRs were not checked, nothing written")
+    return prs
+
+
+def refuse_open_pr(slug: str, lane: str, prs: list[dict[str, Any]]) -> None:
+    # why: lanes.apply_lane_event ignores an end for a lane with a PR, so the lane would stay listed (#2206 review)
+    found = lanes.pr_lanes(prs).get(lanes.lane_key(slug, lane))
+    if found is not None and found.state in ("open", "in review"):
+        numbers = ", ".join(f"#{n}" for n in found.prs)
+        raise LaneEndError(f"{slug} {lane} has an open PR ({numbers}); make land ends it, or close the PR first")
+
+
+class Sources(NamedTuple):
+    # why: tests give a page root, an events folder and a PR list; None reads this checkout, events.py's folder, gh
+    root: Path | None = None
+    folder: Path | None = None
+    prs: list[dict[str, Any]] | None = None
+
+
+def end_lane(project: str, lane: str, note: str = "", src: Sources = Sources()) -> str:
+    root, folder, prs = src.root or lanes.ROOT, src.folder, src.prs
+    if folder is None and os.environ.get("HART_EVENTS_DIR") == "off":
+        raise LaneEndError("HART_EVENTS_DIR=off turns the event log off; nothing written")
     lane = lane.strip()
     if not lane or not events.plain_lane(lane):
         raise LaneEndError(f"LANE={lane!r} is not a lane id: one word such as P-L16, F4 or U-<folder>")
@@ -105,6 +138,7 @@ def end_lane(project: str, lane: str, note: str = "", root: Path | None = None, 
     lane = known[lane.casefold()]
     if already_ended(slug, lane, evs):
         return f"{slug} {lane} has already ended; nothing written"
+    refuse_open_pr(slug, lane, open_prs() if prs is None else prs)
     text = f"lane ended with no PR: {note.strip()}" if note.strip() else "lane ended with no PR"
     events.append("lane", text, project=slug, lane=lane, status=lane_truth.DONE, folder=folder)
     return f"ended {slug} {lane}: its ETA leaves make orient and the status portal"
@@ -121,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     except LaneEndError as err:
         print(f"lane-end: {err}", file=sys.stderr)
         return 2
-    except OSError as err:
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as err:
         print(f"lane-end: nothing written: {err}", file=sys.stderr)
         return 1
     return 0

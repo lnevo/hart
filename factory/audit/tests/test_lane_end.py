@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 import unittest
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
-
-import sys
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -40,8 +39,8 @@ class LaneEndTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def end(self, project: str, lane: str, note: str = "") -> str:
-        return lane_end.end_lane(project, lane, note, root=self.root, folder=self.folder)
+    def end(self, project: str, lane: str, note: str = "", prs: list[dict[str, Any]] | None = None) -> str:
+        return lane_end.end_lane(project, lane, note, lane_end.Sources(self.root, self.folder, prs or []))
 
     def logged(self) -> list[dict[str, Any]]:
         return list(events.read(events.now().date() - timedelta(days=1), self.folder))
@@ -99,6 +98,40 @@ class LaneEndTest(unittest.TestCase):
         with self.assertRaises(lane_end.LaneEndError) as err:
             self.end("unowned", "U-gone")
         self.assertIn("U-agent-abc", str(err.exception))
+
+    def test_lane_with_open_pr_refused(self) -> None:
+        pr = {"number": 7, "state": "OPEN", "isDraft": True, "body": "Lane T0a of demo\n", "title": "t"}
+        with self.assertRaises(lane_end.LaneEndError) as err:
+            self.end("demo", "T0a", prs=[pr])
+        self.assertIn("#7", str(err.exception))
+        self.assertEqual(self.logged(), [])
+
+    def test_lane_with_merged_pr_ends(self) -> None:
+        pr = {"number": 8, "state": "MERGED", "body": "Lane T0a of demo\n", "title": "t", "mergedAt": "2026-12-01"}
+        self.assertIn("ended demo T0a", self.end("demo", "T0a", prs=[pr]))
+
+    def test_gh_failure_writes_nothing(self) -> None:
+        failed = mock.Mock(returncode=1, stdout="", stderr="gh: not logged in")
+        with mock.patch.object(lane_end.subprocess, "run", return_value=failed):
+            with self.assertRaises(lane_end.LaneEndError) as err:
+                lane_end.end_lane("demo", "T0a", "", lane_end.Sources(self.root, self.folder))
+        self.assertIn("not logged in", str(err.exception))
+        self.assertEqual(self.logged(), [])
+
+    def test_events_off_refused(self) -> None:
+        with mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}):
+            with self.assertRaises(lane_end.LaneEndError) as err:
+                lane_end.end_lane("demo", "T0a", "", lane_end.Sources(self.root, None, []))
+        self.assertIn("nothing written", str(err.exception))
+
+    def test_unreadable_page_is_one_line(self) -> None:
+        (self.root / "wiki/projects/demo.md").write_bytes(b"\xff\xfe bad")
+        with (
+            mock.patch.object(lane_end.lanes, "ROOT", self.root),
+            mock.patch("sys.stderr") as err,
+        ):
+            self.assertEqual(lane_end.main(["demo", "T0a"]), 1)
+        self.assertIn("nothing written", "".join(c.args[0] for c in err.write.call_args_list))
 
     def test_main_checkout_of_a_worktree(self) -> None:
         main = Path("/x/hart")
