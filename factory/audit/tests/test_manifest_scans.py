@@ -53,6 +53,7 @@ SCANS = {
     "data-schemas": lambda: load("check_data", "factory/repo/check_data.py").SCAN_GLOBS,
     "py-sizes": lambda: load("check_py_sizes", "factory/audit/check_py_sizes.py").SCAN_GLOBS,
     "colour-literals": lambda: load("check_colour_literals", "factory/audit/check_colour_literals.py").SCAN_GLOBS,
+    "retired-paths": lambda: load("check_retired_paths", "factory/audit/check_retired_paths.py").SCAN_GLOBS,
     "action-pins": lambda: load("check_action_pins", "factory/audit/check_action_pins.py").SCAN_GLOBS,
     "hartlib-not-installed": lambda: (
         load("check_hartlib_not_installed", "factory/audit/check_hartlib_not_installed.py").SCAN_GLOBS
@@ -116,10 +117,11 @@ class ScanListsTest(unittest.TestCase):
                 )
                 self.assertTrue(live, job)
 
-    def test_only_public_text_reads_the_whole_repo(self) -> None:
+    def test_only_public_text_and_retired_paths_read_the_whole_repo(self) -> None:
         whole = {name for name, s in STEPS.items() if set(s.quiet_inputs) & set(M.WHOLE_REPO)}
-        self.assertEqual(whole, {"public-text"})
-        self.assertTrue(STEPS["public-text"].reads_all)
+        self.assertEqual(whole, {"public-text", "retired-paths"})
+        for name in whole:
+            self.assertTrue(STEPS[name].reads_all, name)
 
     def test_the_scripts_list_what_their_globs_match(self) -> None:
         """The scripts list with git's :(glob) pathspecs; the manifest's globs must match the same files, or the

@@ -23,12 +23,8 @@ color = "#2563eb"
 paths = [
     "jmri/**",
     "cats/**",
-    "tools/schematic/build_panels.sh",
     "tools/signal_twin/**",
-    "tools/cats/**",
     "tools/hartlib/src/hartlib/layout/**",
-    "tools/ops/pull_tables.sh",
-    "tools/ops/pull_tables_pi.sh",
 ]
 publishes = [
     "tools/hartlib/src/hartlib/layout",
@@ -108,12 +104,6 @@ paths = [
     "external/sts-*/**",
     "external/crew-call",
     "external/jmri-cs105-roster-sync",
-    "tools/ops/cs105.sh",
-    "tools/ops/loco_roster_import.sh",
-    "tools/ops/pull_ops.sh",
-    "tools/ops/pull_roster.sh",
-    "tools/ops/rebuild_publications.sh",
-    "tools/ops/setup_car_cards_workspace.sh",
 ]
 publishes = [
     "tools/hartlib/src/hartlib/ops",
@@ -187,7 +177,6 @@ label = "Factory: instructions, skills, agents, indexes"
 color = "#be185d"
 paths = [
     "factory/**",
-    "tools/check.sh",
     "tools/AGENTS.md",
     ".claude/**",
     ".cursor/**",

@@ -20,7 +20,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit/tests")
 import land_case as T  # noqa: E402
 
-LQ = sys.modules["land_queue"]
+import land_queue as LQ  # noqa: E402
+
 ME = 4242
 
 

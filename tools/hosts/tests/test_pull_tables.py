@@ -281,5 +281,13 @@ class PiPull(PullCase):
         self.assertFalse([c for c in calls if c.startswith("scp ")], calls)
 
 
+class Runnable(unittest.TestCase):
+    def test_both_scripts_are_executable(self) -> None:
+        # why: make tables-pull and tables-pull-pi run them by path, not through bash
+        for rel in SCRIPTS.values():
+            with self.subTest(rel=rel):
+                self.assertTrue(os.access(ROOT / rel, os.X_OK))
+
+
 if __name__ == "__main__":
     unittest.main()

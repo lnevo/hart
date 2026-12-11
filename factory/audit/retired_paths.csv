@@ -1,0 +1,14 @@
+old,new,retired
+tools/cats/fetch_cats_3.2.sh,cats/scripts/fetch_cats_3.2.sh,W7 2026-12-10
+tools/cats/fetch_cats_src.sh,cats/scripts/fetch_cats_src.sh,W7 2026-12-10
+tools/cats/install_into_jmri.sh,cats/scripts/install_into_jmri.sh,W7 2026-12-10
+tools/ops/pull_tables.sh,jmri/scripts/pull_tables.sh,W7 2026-12-10
+tools/ops/pull_tables_pi.sh,jmri/scripts/pull_tables_pi.sh,W7 2026-12-10
+tools/ops/cs105.sh,ops/hart-ops/bin/cs105.sh,W7 2026-12-10
+tools/ops/loco_roster_import.sh,ops/hart-ops/bin/loco_roster_import.sh,W7 2026-12-10
+tools/ops/pull_ops.sh,ops/hart-ops/bin/pull_ops.sh,W7 2026-12-10
+tools/ops/pull_roster.sh,ops/hart-ops/bin/pull_roster.sh,W7 2026-12-10
+tools/ops/rebuild_publications.sh,ops/hart-ops/bin/rebuild_publications.sh,W7 2026-12-10
+tools/ops/setup_car_cards_workspace.sh,ops/hart-ops/bin/setup_car_cards_workspace.sh,W7 2026-12-10
+tools/schematic/build_panels.sh,jmri/build/schematic/build_panels.sh,W7 2026-12-10
+tools/check.sh,factory/check.sh,W7 2026-12-10

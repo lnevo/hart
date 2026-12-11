@@ -694,6 +694,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/block_lengths_measured.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/lcos_nodes.csv", label = "rules; refs (switches.csv area, wiring.csv node)", side = "check" },
   { path = "ops/hart-ops/data/industries.csv", label = "rules", side = "check" },
+  { path = "factory/audit/retired_paths.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/spot_assignments.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/locos.csv", label = "rules; trains.csv engine and loco_queue.csv refer to it", side = "check" },
@@ -915,6 +916,21 @@ cmd = ["python3", "factory/audit/check_tracked_policy.py"]
 domain = "extras"
 label = "check_tracked_policy"
 desc = "Audit that tracked files obey the tracking policy."
+
+[[step]]
+name = "retired-paths"
+runner = "check"
+group = "static"
+cmd = ["python3", "factory/audit/check_retired_paths.py"]
+domain = "extras"
+label = "check_retired_paths"
+desc = "Fails when a tracked file names a retired path (a moved script's old path or a deleted wrapper) from retired_paths.csv, written out in full (a path built from parts or run after a cd is not seen), or git tracks one again; wiki/decisions/, wiki/projects/, archive/ and .git-blame-ignore-revs keep the old names. A later move appends its old paths to the list."
+docs_only = true
+inputs = [
+  { path = "factory/audit/retired_paths.csv", label = "retired paths", side = "check" },
+]
+reads_all = "it reads every tracked file for the retired paths (check_retired_paths.SCAN_GLOBS)"
+quiet_inputs = ["**/*"]
 
 [[step]]
 name = "action-pins"
