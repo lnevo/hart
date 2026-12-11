@@ -1,0 +1,2 @@
+# Pipeline map declarations, lane 'core': Core: hartlib and the environment settings.
+# A thin lane: hartlib and tools/env keep their boxes in the lanes that use them until the lanes follow ownership.
