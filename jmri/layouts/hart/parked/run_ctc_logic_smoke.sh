@@ -9,7 +9,7 @@ source "$ROOT/tools/hosts/profile_tables_guard.sh"
 source "$ROOT/tools/hosts/panelpro_session.sh"
 refuse_hart_tables "run PanelPro on tables.xml"
 pp_profile
-SCRIPT="$ROOT/jmri/layouts/hart/scripts/ctc_logic_smoke.py"
+SCRIPT="$ROOT/jmri/layouts/hart/parked/ctc_logic_smoke.py"
 MARKER="${HART_CTC_LOGIC_SMOKE_MARKER:-/tmp/hart_ctc_logic_smoke.done}"
 LOG="${HART_CTC_LOGIC_SMOKE_LOG:-/tmp/hart_ctc_logic_smoke.log}"
 

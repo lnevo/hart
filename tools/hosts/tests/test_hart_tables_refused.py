@@ -15,6 +15,11 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
+PARKED_WRAPPERS = ("run_panelpro_stage1.sh", "run_nx_discover.sh", "run_panelpro_traininfo_repair.sh")
+
+
+def _wrapper_dir(name: str) -> str:
+    return "jmri/layouts/hart/parked" if name in PARKED_WRAPPERS else "jmri/layouts/hart/scripts"
 
 
 class HartTablesRefused(unittest.TestCase):
@@ -50,7 +55,7 @@ class HartTablesRefused(unittest.TestCase):
         ):
             with self.subTest(script=name):
                 done = subprocess.run(
-                    ["bash", str(ROOT / "jmri/layouts/hart/scripts" / name)],
+                    ["bash", str(ROOT / _wrapper_dir(name) / name)],
                     env=env,
                     capture_output=True,
                     text=True,
@@ -67,7 +72,7 @@ class HartTablesRefused(unittest.TestCase):
             "tools/hosts/redeploy_commit.sh",
             "tools/hosts/run_panelpro_roundtrip.sh",
         ] + [
-            f"jmri/layouts/hart/scripts/{n}"
+            f"{_wrapper_dir(n)}/{n}"
             for n in (
                 "run_panelpro_stage1.sh",
                 "run_nx_discover.sh",
