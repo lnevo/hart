@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import importlib
 import json
 import os
@@ -492,8 +493,14 @@ def detach(a: argparse.Namespace, log_dir: Path = LOG_DIR, spawn: Callable[..., 
     log_dir.mkdir(parents=True, exist_ok=True)
     result.unlink(missing_ok=True)
     args = (
-        [str(a.pr), "--watch", "--poll", str(a.poll)] + ["--squash"] * a.squash + ["--no-watch-main"] * a.no_watch_main
-    ) + (["--eta", a.eta] if a.eta else [])
+        (
+            [str(a.pr), "--watch", "--poll", str(a.poll)]
+            + ["--squash"] * a.squash
+            + ["--no-watch-main"] * a.no_watch_main
+        )
+        + (["--eta", a.eta] if a.eta else [])
+        + ["--verbose"] * a.verbose
+    )
     with log.open("a", encoding="utf-8") as out:
         out.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} make land PR={a.pr}\n")
         out.flush()
@@ -539,6 +546,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--watch", action="store_true", help="run in the foreground to the end")
     ap.add_argument("--wait", action="store_true", help="wait for the background job's exit code (make land-wait)")
     ap.add_argument("--eta", default="", help="HH:MM or +Nm: the lane's new ETA, posted before the land (ETA=)")
+    ap.add_argument("--verbose", action="store_true", help="every sweep line in the land log (VERBOSE=1)")
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
@@ -560,10 +568,13 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(sig, on_signal)
     housekeeping = load_tool(ROOT / "factory/agent/housekeeping.py", "housekeeping")
+    after_land = getattr(housekeeping, "after_land", None)
+    if after_land is not None and not a.verbose:
+        after_land = functools.partial(after_land, quiet=LOG_DIR / f"{a.pr}.sweep.log")
     lander = Lander(
         poll=a.poll,
         events=True,
-        housekeeping=getattr(housekeeping, "after_land", None),
+        housekeeping=after_land,
         eta=a.eta,
         queue=land_queue.Queue(LOG_DIR / "queue"),
         diagnose=land_conflict.diagnose(ROOT),

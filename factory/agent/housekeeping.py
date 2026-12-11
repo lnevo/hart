@@ -58,6 +58,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
 from worktree_busy import at_or_under, is_agent_lock  # noqa: E402
+from quiet_log import log_path, quiet_sweep  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 GIT_FAILED = (
@@ -187,7 +188,9 @@ def save_report(entries: Sequence[dict], path: Path) -> list[str]:
     return []
 
 
-def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed: str = "") -> list[str]:
+def after_land(
+    root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed: str = "", quiet: Path | None = None
+) -> list[str]:
     """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises.
     `landed` is the merged branch once main's push run is green: its worktree goes without the grace wait."""
     ff = fast_forward_main(root, run=run)[1]
@@ -195,7 +198,9 @@ def after_land(root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed:
         with held(lock) as got:
             if not got:
                 return [*ff, "housekeeping: another run holds the lock; the hourly run takes the rest"]
-            return [*ff, "housekeeping after the merge:", *tidy(root, False, run, landed)[1]]
+            lines = tidy(root, False, run, landed)[1]
+            lines = lines if quiet is None else quiet_sweep(lines, quiet)
+            return [*ff, "housekeeping after the merge:", *lines]
     except Exception as err:  # the merge stands whatever happens here
         return [f"housekeeping after the merge not run ({type(err).__name__}: {err})"]
 
@@ -478,14 +483,17 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_parser(name).add_argument("--dry-run", action="store_true", help="name what would go, change nothing")
     for name in ("plist", "install", "uninstall"):
         sub.add_parser(name)
-    sub.add_parser("landed", help="the sweep once make land-wait saw PR N merged").add_argument("pr", type=int)
+    landed = sub.add_parser("landed", help="the sweep once make land-wait saw PR N merged")
+    landed.add_argument("pr", type=int)
+    landed.add_argument("--verbose", action="store_true", help="print every waiting and kept line (VERBOSE=1)")
     a = ap.parse_args(argv)
     root = ROOT
     if a.cmd == "run":
         return run_all(root, a.dry_run)
     if a.cmd == "landed":
         here = [os.getcwd()] + [os.environ["PWD"]] * bool(os.environ.get("PWD"))
-        print("\n".join(after_wait(a.pr, here, root)))
+        lines = after_wait(a.pr, here, root)
+        print("\n".join(lines if a.verbose else quiet_sweep(lines, log_path("landed-sweep", str(a.pr)))))
         return 0
     if a.cmd == "branches":
         ok, lines = prune_branches(main_checkout(root), a.dry_run)

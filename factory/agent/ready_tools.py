@@ -128,11 +128,15 @@ class Tools:
     )
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
+    detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
     eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))
     owner: Callable[[int, str, str, Path], str] = field(
         default=lambda *a: importlib.import_module("pr_owner").record(*a)
     )
+
+    def note(self, text: str) -> None:
+        (self.detail or self.say)(text)
 
     def gh(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
         """gh `pr view`, `pr create`, `pr list` as PR_LIST and `pr edit <own PR number> --body-file <file>` only."""
