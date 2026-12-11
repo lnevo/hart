@@ -25,9 +25,9 @@ of the conflicted paths, commit and merge --abort; it never pushes. An edit payl
 An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the heredoc bodies it reads on stdin.
 
 Variables are not resolved. An expansion (`$NAME`, `${...}`, `$(...)`, a backtick, `$'...'` with an escape) blocks
-only where it decides what runs: the program word (an interpreter's or `source`'s script counts), git's subcommand
-(and any word of a git subcommand in GIT_WRITING), gh's first two words and make's targets; in make an unquoted one
-blocks anywhere, since its value may split into another target. Elsewhere it passes: `git log $REF`.
+where it decides what runs: the program or script word, git's subcommand (any word of a GIT_WRITING one), gh's
+first two words, make's targets, and in make any unquoted one or a quoted `$(...)`. A gh api endpoint takes a quoted
+one after its `?`, as gh reads no method or field from the query string. Elsewhere it passes: `git log $REF`.
 
 `git -c key=value` and `--config-env` pass only with a key in GIT_SAFE_KEY; any other key may name a program to
 run or a file to read. A line that sets one of GIT_RUNNING_ENV (in front of a command, by export or as a `for`
@@ -54,8 +54,8 @@ from subagent_git import (  # noqa: E402
     BLOCKED_GIT,
     GIT_WRITING,
     gh_api_spelled,
+    gh_expansion,
     gh_problem,
-    gh_words,
     gh_write_hint,
     git_problem,
     git_runs,
@@ -166,7 +166,8 @@ SHELLS = shell_parse.SHELLS
 INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|python[\d.]*|node|perl|ruby")
 HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
-SPLITS = re.compile(r"\$[A-Za-z_{(0-9@*#?!$=~^+-]|`")
+# why: a quoted $(...) too: the Makefile pastes values such as $(TESTS) unquoted into its recipes' shell lines
+SPLITS = re.compile(r"\$[A-Za-z_{(0-9@*#?!$=~^+-]|`|" + shell_parse.QUOTED_DOLLAR + r"\(")
 UNSEEN = re.compile("[$`()" + shell_parse.QUOTED_DOLLAR + shell_parse.ANSI_C + "]")
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
@@ -249,12 +250,6 @@ UNRESOLVED = (
 LOOKUP_FIRST = (
     "run the lookup ($(...), the glob or the read) as its own command, then paste its literal value into the next"
     " one: gh api repos/o/r/actions/jobs/123/logs; a literal id=123; ... $id passes"
-)
-GH_API_EXPANSION = (
-    "An expansion stands in a gh api argument; the guard never resolves $(...), a glob or a read. A loop over plain"
-    ' words passes: for f in a.py b.py; do gh api "r/o/contents/$f?ref=<sha>"; done. Without gh api:'
-    " a PR's files: git fetch -q origin pull/N/head, then git show FETCH_HEAD:<path> (a loop over paths passes);"
-    " CI logs: gh run view <run-id> --log-failed, or gh run view --job <id> --log (a loop over ids passes)."
 )
 RULES = {
     "make-ready-options": Rule(
@@ -492,10 +487,8 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     args, plain_args = marked[1:], [plain(w) for w in marked[1:]]
     if program == "git" and git_expands(args, plain_args):
         return "expansion-subcommand", ""
-    if program == "gh" and gh_words(plain_args, 1) == ["api"] and any(map(expands, args)):
-        return "expansion-subcommand", GH_API_EXPANSION
-    if program == "gh" and any(expands(w) for w in gh_words(args)):
-        return "expansion-subcommand", ""
+    if program == "gh":
+        return gh_expansion(args, plain_args)
     if program == "ssh" and any(expands(w) for w in args[: ssh_target_index(plain_args) + 1]):
         return "expansion-program", "An expansion stands in ssh's options or host."
     if program == "make":
@@ -515,6 +508,16 @@ def git_expands(args: list[str], plain_args: list[str]) -> bool:
     )
 
 
+def interpreter_acts(program: str, args: list[str], stdin: str) -> Found | None:
+    code = inline_code(args, stdin) if INTERPRETER.fullmatch(program) and program not in SHELLS else ""
+    # why: the agent sees which word matched and where, so the next try fixes that word instead of guessing
+    hit = INLINE_ACTS.search(code)
+    if hit is None:
+        return None
+    where = f"It matched {' '.join(hit[0].split())!r} on line {code.count(chr(10), 0, hit.start()) + 1} of the code."
+    return "interpreter-code", f"{RULES['interpreter-code'].why} {where}"
+
+
 def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if not marked_cmd.words:
         return None
@@ -531,8 +534,8 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if allowed is not None:
         return None if allowed and not marked_cmd.assigned else ("make-sync-main-options", "")
     stdin = marked_cmd.stdin.translate(shell_parse.UNMARK)
-    if INTERPRETER.fullmatch(program) and program not in SHELLS and INLINE_ACTS.search(inline_code(args, stdin)):
-        return "interpreter-code", ""
+    if acts := interpreter_acts(program, args, stdin):
+        return acts
     if program == "ssh":
         remote, wrong = remote_command(args)
         wrong = wrong or read_only_problem(remote)
