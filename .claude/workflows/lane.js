@@ -26,7 +26,7 @@ export const meta = {
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
 const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'factory/agent/', 'factory/ci/', 'tools/hosts/',
-  'tools/hartlib/', 'jmri/build/schematic/', 'tools/schematic/build_panels.sh', 'www/scripts/deploy', 'jmri/', 'cats/', '.claude/settings.json',
+  'tools/hartlib/', 'jmri/build/schematic/', 'www/scripts/deploy', 'jmri/', 'cats/', '.claude/settings.json',
   '.claude/workflows/', 'wiki/rulings.toml', 'factory/audit/check_', 'factory/status/']
 
 const PR_SCHEMA = {

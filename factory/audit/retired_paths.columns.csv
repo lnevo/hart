@@ -1,0 +1,4 @@
+column,description,type,required,key
+old,A path that no longer exists: a moved script's old path or a deleted wrapper. No tracked file outside the history folders may name it (factory/audit/check_retired_paths.py).,str,yes,yes
+new,Where the file is now; the check's message names it.,str,yes,
+retired,The wave or PR and the date the path went away.,str,yes,

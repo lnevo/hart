@@ -8,7 +8,6 @@ factory/ci/,the checks CI runs
 tools/hosts/,layout host deploy and live paths
 tools/hartlib/,the shared library every tool imports
 jmri/build/schematic/,panel and schematic builders
-tools/schematic/build_panels.sh,the wrapper that runs the panel builders from their old path
 www/scripts/deploy,the site deploy scripts
 .claude/settings.json,hook wiring and permissions every session runs with
 .claude/workflows/,the workflows that run and review lanes

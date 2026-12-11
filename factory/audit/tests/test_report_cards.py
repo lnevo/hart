@@ -136,7 +136,7 @@ class BetterScoresHigher(unittest.TestCase):
         self.assertTrue(rc.is_tested("jmri/scripts/pull_tables.sh", seen))
         self.assertTrue(rc.is_tested("cats/scripts/fetch_cats_3.2.sh", seen))
         self.assertFalse(rc.is_tested("tools/x/pull_tables.py", seen))
-        self.assertFalse(rc.is_tested("tools/ops/pull_tables.sh", seen))
+        self.assertFalse(rc.is_tested("tools/demo/run_thing.sh", seen))
 
     def test_a_shell_name_in_prose_does_not_count(self) -> None:
         text = '# runs like tools/x/a.sh does\n"""The b.sh script."""\nc = "see d.sh later"\n'

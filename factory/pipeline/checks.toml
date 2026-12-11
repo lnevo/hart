@@ -917,6 +917,21 @@ label = "check_tracked_policy"
 desc = "Audit that tracked files obey the tracking policy."
 
 [[step]]
+name = "retired-paths"
+runner = "check"
+group = "static"
+cmd = ["python3", "factory/audit/check_retired_paths.py"]
+domain = "extras"
+label = "check_retired_paths"
+desc = "Fails when a tracked file names a retired path (a moved script's old path or a deleted wrapper) from retired_paths.csv, or git tracks one again; wiki/decisions/, wiki/projects/, archive/ and .git-blame-ignore-revs keep the old names. A later move appends its old paths to the list."
+docs_only = true
+inputs = [
+  { path = "factory/audit/retired_paths.csv", label = "retired paths", side = "check" },
+]
+reads_all = "it reads every tracked file for the retired paths (check_retired_paths.SCAN_GLOBS)"
+quiet_inputs = ["**/*"]
+
+[[step]]
 name = "action-pins"
 runner = "check"
 group = "static"
