@@ -1,7 +1,7 @@
 # Multi-lead: one lead per project (2026-12-11)
 
 Status: active
-Coordinator: Coordinator agent model across projects, since 2026-12-11 01:30
+Lead: Coordinator agent model across projects, since 2026-12-11 01:30
 
 Goal: Several projects run at once, each led by its own session. No session holds a merge queue or approves another's merges. The shared parts (merge order, main red, deploys, shared files, capacity) are run by tools, not by a person.
 
@@ -15,9 +15,9 @@ Goal: Several projects run at once, each led by its own session. No session hold
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| ML-L1 | `Lead:` line instead of `Coordinator:`: orient prints `Leads:` per project (old lines still read), takeover writes `Lead:`, `check_coordinator_lines.py` follows; "the coordinator" reworded in hooks, `ready.py`, `land.py`, `lane.js` and the Makefile help ([detail](#ml-l1)) | process-engineer, high review | | | |
-| ML-L2 | Locks instead of a person: one deploy lock for the website and layout deploys, shared-file claims, and an "Up for grabs" list in orient for cross-project work nobody owns ([detail](#ml-l2)) | process-engineer, high review | ML-L1 | | |
-| ML-L3 | Docs: coordinate skill, `handoff-notes.md`, `merging.md`, session-lifecycle, `wiki/AGENTS_GIT.md`, `AGENTS.md` for several leads ([detail](#ml-l3)) | docs-keeper | ML-L1 | | |
+| ML-L1 | `Lead:` line instead of `Coordinator:`: orient prints `Leads:` per project (old lines still read), takeover writes `Lead:`, `check_coordinator_lines.py` follows; "the coordinator" reworded in hooks, `ready.py`, `land.py`, `lane.js` and the Makefile help ([detail](#ml-l1)) | process-engineer, high review | | #2160 | Done 2026-12-11 (7 findings, 6 fixed) |
+| ML-L2 | Locks instead of a person: one deploy lock for the website and layout deploys, shared-file claims, and an "Up for grabs" list in orient for cross-project work nobody owns ([detail](#ml-l2)) | process-engineer, then a general-purpose finisher; high review | ML-L1 | #2175 | Done 2026-12-11 (7 findings, 6 fixed; 3 CI failures fixed by the lead) |
+| ML-L3 | Docs: coordinate skill, `handoff-notes.md`, `merging.md`, session-lifecycle, `wiki/AGENTS_GIT.md`, `AGENTS.md` for several leads ([detail](#ml-l3)) | docs-keeper | ML-L1 | #2170 | Done 2026-12-11; also R61 Dispatch desk and the dispatch-desk skill |
 
 ## Lane detail
 
@@ -40,7 +40,18 @@ Goal: Several projects run at once, each led by its own session. No session hold
 
 Rewrite for several leads, keeping each page's other rules: no merge queue and no `ready`/`go`; a lead lands its own PRs; overlaps go through `make orient` and `make inflight` and the earlier work goes first; shared files and deploys through ML-L2's claims and lock; owner decisions asked by each lead with the project's name first; the Up-for-grabs list. Files: `.claude/skills/coordinate/SKILL.md` and its `handoff-notes.md`, `merging.md`, `brief-reference.md`; `.claude/skills/session-lifecycle/SKILL.md`; `.claude/skills/dashboard/SKILL.md` where it names the coordinator; `wiki/AGENTS_GIT.md`; `AGENTS.md` (still one screen). Skill descriptions keep their triggers.
 
+## Owner rulings (2026-12-11)
+
+- R61 Dispatch desk: the desk decides which projects run and their priority when capacity is short, and the owner may override or change priorities (owner, in this session). The launch queue (no lane launches without Dispatch's go) reached the lead only through Dispatch while the owner slept: **the owner confirms it or takes it out.**
+
+## Learned
+
+- A lane that changes the deploy scripts also changes what their tests see: the lock file under HOME read as "the Mac install ran" in three deploy tests. Only CI caught it, because make ready runs no hosts tests. A deploy-script lane runs `tools/hosts/tests` before make ready.
+- ML-L2 at 140 estimated calls ran out of turns at 204. Lanes with four stages are two lanes.
+
 ## Next
 
-- ML-L1, then ML-L2 and ML-L3 (one edit slot was free at the start).
-- Before closing: every active page carries `Lead:`, and the readers of the old line go.
+- Each lead changes its page's `Coordinator:` line to `Lead:` (`make takeover PROJECT=<slug>` does it). Six pages still carry the old line on 2026-12-11.
+- Once no active page carries `Coordinator:`, a small lane removes the old form from the readers (orient_pages.py, check_coordinator_lines.py, factory/status).
+- The first real deploy after #2175 proves the deploy lock; check its log for the lock lines.
+- Then the retro and `make close-project PROJECT=multi-lead`.
