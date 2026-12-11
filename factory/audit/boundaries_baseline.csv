@@ -105,7 +105,6 @@ jmri/layouts/hart/scripts/tests/test_disable_digicon_sml.py,tools/hosts/deploy/g
 jmri/layouts/hart/scripts/tests/test_jython_no_print_function.py,tools/hosts/deploy,path
 jmri/layouts/hart/scripts/tests/test_jython_no_print_function.py,tools/hosts/pi/jython_scripts.txt,path
 jmri/layouts/hart/scripts/tests/test_panelpro_smoke_blocks.py,tools/hosts/panelpro_session.sh,path
-jmri/layouts/hart/scripts/tests/test_reconcile_dispatcher_stations.py,docs/parked/UNPARK.md,path
 jmri/layouts/hart/scripts/tests/test_speedmatch_site_export.py,www/ai/speed-runs.html,path
 jmri/layouts/hart/scripts/tests/test_speedmatch_speed_table.py,tools/hosts/deploy/stage.sh,path
 ops/hart-ops/bin/rebuild_publications.sh,docs/ops,write
@@ -120,7 +119,6 @@ ops/hart-ops/tests/test_drift.py,factory/pipeline/map,path
 ops/hart-ops/tests/test_drift_opspro.py,cats/scripts/build_hart_trains.py,import
 ops/hart-ops/tests/test_drift_waybills.py,factory/repo/check_data.py,path
 tools/hartlib/src/hartlib/hand_tables.py,docs/data/entities.csv,path
-tools/hartlib/src/hartlib/layout/level_masts.py,docs/jmri/MAST_NAMES.md,path
 tools/hartlib/src/hartlib/ops/map_revision.py,www/crew,write
 tools/hartlib/src/hartlib/ops/map_revision.py,www/data/crew.json,write
 tools/hartlib/src/hartlib/ops/map_revision.py,www/data/publications.json,write

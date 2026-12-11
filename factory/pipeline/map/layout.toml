@@ -3067,3 +3067,16 @@ desc = "Stores a signal twin run's resolved SML pairs (turnout needs, blocks in 
 links = [
   { to = "jmri/layouts/hart/data/schematic/sml_resolved.json" },
 ]
+
+[[node]]
+id = "docs/jmri/speedmatching"
+label = "speedmatch site_labels + logs"
+kind = "unstructured"
+status = "live"
+path = "docs/jmri/speedmatching"
+desc = "Speed-match logs (~/speedmatch-logs) and site_labels.json labels fed to export_site_runs."
+links = [
+  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/export_site_runs.py" },
+  { to = "jmri/layouts/hart/scripts/speedmatch", label = "logs, step speeds" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/speed_table.py", label = "results.csv, manual_laps.csv" },
+]
