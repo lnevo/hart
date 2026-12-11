@@ -119,10 +119,10 @@ class WriterProblems(unittest.TestCase):
 
 class RepoManifests(unittest.TestCase):
     def test_the_repo_manifests_have_one_writer_per_file(self) -> None:
-        """The current checks.toml and panels.toml pass; crew.json is their one listed shared output."""
+        """The current checks.toml and panels.toml pass; no file is listed as a shared output."""
         steps, panels = M.load_both()
         self.assertTrue(steps and panels)
-        self.assertEqual(set(M.SHARED_OUTPUTS), {"www/data/crew.json"})
+        self.assertEqual(M.SHARED_OUTPUTS, {})
 
 
 if __name__ == "__main__":

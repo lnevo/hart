@@ -23,7 +23,7 @@ their content in their own dicts.
 | `hart_pub_helpers.py` | Shared masthead / table helpers; diagram + narrow TT-23 page |
 | `crew_master.py` | Reads the crew master and builds the site and docx views of it (standard library only) |
 | `crew_schema.py` | Schema check of the crew master: keys, required fields, references, `docx` fields |
-| `build_crew_json.py` | Writes `www/data/crew.json` from the crew master; `--check` (the `crew-json` step of `check.sh`) |
+| `build_crew_json.py` | `build()` is the text of `www/data/crew.json`, which `www/scripts/site_views.py --tracked` writes; `--check` (the `crew-json` step of `check.sh`) |
 
 ```bash
 .venv/bin/python publications/rebuild_scale_operating_instructions.py
@@ -34,7 +34,7 @@ their content in their own dicts.
 .venv/bin/python publications/rebuild_local_station_maps.py
 .venv/bin/python publications/rebuild_operator_primer.py
 .venv/bin/python publications/update_tt23_station_map.py
-python3 publications/build_crew_json.py
+python3 ../../www/scripts/site_views.py --tracked   # writes www/data/crew.json
 ```
 
 **TT-23 station map archives** (under `publications/assets/`):
