@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="work/work.css">
 <style>
 /* Home (owner, 2026-11-30): an instrument panel. Railroad: running projects as progress rings with a timeline strip, merges and
-   Claude as big numbers over small charts, deploy lights, the five report-card chips. Network: internet, usage and Train Pi
+   host load as big numbers over small charts, deploy lights, the five report-card chips. Network: internet, usage and Train Pi
    tiles, the alerts bell with its drop-down, and the whole network as a simple map. Then Latest and the archive. */
 header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding-block:22px 12px;border-bottom:1px solid var(--line)}
 .fresh{font-size:.8rem;color:var(--mute);text-align:right}
@@ -115,6 +115,17 @@ function spark(vals, bad){ const W=200,H=34, v=vals.map(x=>x==null?null:+x), ok=
   a=d+`L${X(v.length-1)},${H}L${X(first)},${H}Z`;
   const marks=(bad||[]).map((b,i)=>b?`<rect class="lossbar" x="${X(i)-2}" y="${H-4}" width="4" height="4"/>`:'').join('');
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="spa" d="${a}"/><path class="sp" d="${d}"/>${marks}</svg>`;}
+/** The two hosts' load in % of cores, last hour (owner, 2026-12-11): Mac, Windows and their average, one scale. */
+const avg2=r=>r.mac!=null&&r.win!=null?Math.round((r.mac+r.win)/2):(r.mac??r.win??null);
+/** Windows is sampled every few minutes: a reading stands until the next one, at most 10 minutes, so the average does not drop to the Mac's alone. */
+function carry(rows){ let last=null; return rows.map(r=>{ if(r.win!=null){last={v:r.win,t:ms(r.t)};return r}
+  return last&&ms(r.t)-last.t<=600e3?{...r,win:last.v}:r }); }
+function loadSpark(rows){ const W=200,H=34, all=rows.flatMap(r=>[r.mac,r.win]).filter(x=>x!=null).map(x=>Math.min(x,Work.LOAD_TOP)); if(!all.length) return '<svg></svg>';
+  const max=Math.max(100,...all)*1.05, X=i=>i*(W/Math.max(1,rows.length-1)), Y=x=>H-2-(Math.min(x,Work.LOAD_TOP)/max)*(H-6);
+  const line=f=>{let d='';rows.forEach((r,i)=>{const x=f(r);if(x==null){return}d+=(d?'L':'M')+X(i).toFixed(1)+','+Y(x).toFixed(1)});return d};
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--line)" stroke-dasharray="3 3"/>`
+    +`<path d="${line(r=>r.mac)}" fill="none" stroke="var(--s1)" stroke-width="1.2" opacity=".8"/><path d="${line(r=>r.win)}" fill="none" stroke="var(--s2)" stroke-width="1.2" opacity=".8"/>`
+    +`<path d="${line(avg2)}" fill="none" stroke="var(--fg)" stroke-width="2"/></svg>`;}
 function bars(vals, cls, lastCls){ const W=200,H=34, max=Math.max(1,...vals), bw=W/vals.length;
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${vals.map((x,i)=>`<rect class="${i===vals.length-1&&lastCls?lastCls:cls}" x="${i*bw+1}" y="${H-(x/max)*(H-2)}" width="${bw-2}" height="${(x/max)*(H-2)}"/>`).join('')}</svg>`;}
 const g=(cls,k,v,u,s,chart,href)=>`<a class="g ${cls}" href="${href}"><span class="k">${k}</span><span class="v">${v}<small>${u}</small></span>${chart||''}<span class="s">${s}</span></a>`;
@@ -129,12 +140,12 @@ function rail(){ if(!W) return; Portal.freshness($('#fw'),W.built,'Work');
   // merges per day, last 14 days
   const days=[...Array(14)].map((_,i)=>{const d=new Date(nowMs-(13-i)*864e5);return d.toISOString().slice(0,10)});
   const per=days.map(d=>W.merged.filter(m=>m.at.slice(0,10)===d).length);
-  const S=W.samples, cl=S.map(s=>(s.sessions||0)+(s.subagents||0)), last=S[S.length-1]||{};
-  const blocked=W.projects.flatMap(p=>p.lanes.filter(l=>l.status==='blocked'));
+  const S=W.samples, LR=carry(Work.loadRows(S).filter(r=>ms(r.t)>=nowMs-3600e3)), lastOf=k=>{for(let i=LR.length-1;i>=0;i--) if(LR[i][k]!=null) return LR[i][k]; return null}, lr={mac:lastOf('mac'),win:lastOf('win')}, la=avg2(lr);
   const fl=Work.flow(W);
   $('#railg').innerHTML=(fl?g(fl.cls,'Clean merges',fl.rate??'—','%',esc(fl.short),spark(fl.rates),'work/#activity')
     :g('good','Merged today',W.merged_today,'PRs',`${W.merged.length} in 14 days`,bars(per,'bar','bar today'),'work/#activity'))
-    +g(blocked.length||W.open_prs.length?'warn':'run','Claude now',last.sessions??'—','sessions',`${last.subagents??0} subagents · ${W.open_prs.length} open PRs${blocked.length?` · ${blocked.length} blocked`:''}`,spark(cl),'work/#activity');
+    // owner, 2026-12-11: the host load chart replaces the Claude sessions tile (the full chart is on the Projects page)
+    +g(la>100?'warn':'run','Host load',la??'—','% avg',`<span style="color:var(--s1)">Mac ${lr.mac??'—'}%</span> · <span style="color:var(--s2)">Windows ${lr.win??'—'}%</span> · last hour`,loadSpark(LR),'work/#runs');
   const dep=h=>{const d=W.last_deploy[h];return `<span class="light ${d?(+d.exit===0?'good':'bad'):''}" title="${d?esc(d.text):'no deploy recorded yet'}"><i></i><b>${h==='website'?'site':h}</b> ${d?Portal.ageText((nowMs-ms(d.at))/60000):'—'}</span>`};
   // main's last push run of check.yml as one more light (owner, 2026-11-30: small lights, no tile)
   const M=W.main, mcls=!M?'':M.status!=='completed'?'run':M.conclusion==='success'?'good':'bad';

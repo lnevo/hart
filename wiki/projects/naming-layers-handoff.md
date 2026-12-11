@@ -171,7 +171,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
   `block_overrides.csv` row keeps its half's generated name (OS Switch 7b): that row names the half. `mast_cells.csv`
   stays as it is: parked with the USS machine, and two of its masts (2035, 2036) no longer exist; key it by mast ID
   on unpark.
-- **The rename proof.** `tools/hartlib/tests/test_rename_by_id.py` renames Track East Lead and OS Switch 19 in a copy's
+- **The rename proof.** `tools/hartlib/src/hartlib/layout/tests/test_rename_by_id.py` renames Track East Lead and OS Switch 19 in a copy's
   field file and checks every rekeyed reader. A scratch copy of the repo with the same two renames in
   `devices_field.csv` alone ran `make panels`: every step to `schematic` passed; `sml-current` stopped, as a block's
   name is in the discovery base (on the Mac `make panels` discovers itself); `tables`, the desks, `sync_signals` and
@@ -319,7 +319,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
 - **My call (decided 2026-11-25):** the blocks are numbered over the generated names, not the owner's, so an
   owner's rename keeps every number. Before, the build sorted the merged names, and a main or upper rename with no
   `numbered_as` row would have shifted every block after it.
-- **Tests:** `tools/hartlib/tests/test_block_numbering.py` (the rule; the committed rows hold the file's numbers);
+- **Tests:** `tools/hartlib/src/hartlib/layout/tests/test_block_numbering.py` (the rule; the committed rows hold the file's numbers);
   `test_one_row_path` (a row's names come from the file: a copy that appends Track 227-241 1 moves it last and the
   blocks after it up one; an owner's rename keeps the numbers); `test_le_tables` (the build follows a row's changed
   number); `test_check_device_master`, `test_build_device_map` follow.
@@ -492,7 +492,7 @@ Each PR leaves `tables.xml`, the desks, the Layout Editor panel and the approved
   `hand_lists.read_panel_items`, `read_retired_masts` and `read_sheet_rows` serve `panel_items.py`,
   `mast_plan.read_retired` and `build_staging_sets.read_sheets`. `infer_block_lengths.py` stays allowed as the file's
   writer (`WRITES`); `LATER` is gone; the Jython list is unchanged.
-- **Tests:** `tools/hartlib/tests/test_drawing_keys.py`, `test_railroad` (the rule by ID),
+- **Tests:** `tools/hartlib/src/hartlib/layout/tests/test_drawing_keys.py`, `test_railroad` (the rule by ID),
   `test_cats_panel.LoopHalvesByID` (an owner's name reaches a loop half), `test_staging_device_map` and
   `test_build_layout_le` (the reader's messages), plus the helper's tests for each moved reader.
 - **Outputs byte-identical:** `make panels CHECK=1 FULL=1` all current (the discovery stamp matches its base),

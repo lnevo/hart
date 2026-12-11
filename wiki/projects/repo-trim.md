@@ -1,7 +1,7 @@
 # Repo trim (2026-12-11)
 
 Status: active
-Lead: Hartlib platform architecture, since 2026-12-11 03:36
+Lead: repo-trim, since 2026-12-11 17:46
 
 Goal: A slimmer, cleaner repo after platform-modularity: rules printed by domain, tests in their domain and cut on proof, Factory consolidated under a ceiling, files split at seams, and docs and Layout scripts sorted by subject. Planned; T0a measuring.
 
@@ -279,10 +279,14 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 
 ## Next
 
-Hand-off notes (2026-12-11, about 17:00): the lead (this session) hands over to the desk's standby session. Run `make takeover PROJECT=repo-trim`.
+Hand-off notes (2026-12-11, about 17:30): the lead (this session) hands over to the desk's standby session. Run `make takeover PROJECT=repo-trim`.
 
-- **Done:** R0 (#2174), R1 (#2205), R1b (#2227: ax history recomputed with the new `agents_md_words` method, marked as a rebaseline), R2 (#2251), R3 (#2233, which also carries the `make ready` fix after #2204), R4 (#2224: chain 883 to 799 words), T0 (#2191), T0c (the first mutant run), T1 (#2202), T1b (#2240), F0 (#2209), D10 (#2188).
-- **Running:** M1 (Layout, PR 1 of 5; tool-fixer).
+- **Done:** R0 (#2174), R1 (#2205), R1b (#2227: ax history recomputed with the new `agents_md_words` method, marked as a rebaseline), R2 (#2251), R3 (#2233, which also carries the `make ready` fix after #2204), R4 (#2224: chain 883 to 799 words), T0 (#2191), T0c (the first mutant run), T1 (#2202), T1b (#2240), F0 (#2209), D10 (#2188), W1 (#2271).
+- **At hand-off:**
+  - M1 Layout #2279: 70 test files moved into Layout, test count unchanged, boundary baseline down to 199.
+  - T1c #2273: the high review's fixes are being applied, and it lands after them.
+  - Check each with `gh pr view`. The worktrees `agent-aa1719400d08dc7f8` (M1) and `agent-abbbb15dd6df78dbb` (T1c) hold the branches.
+  - Release `factory/check.sh` (M1's claim) once #2279 merges: `make unclaim FILE=factory/check.sh`.
 - **Measured, in `~/.cache/hart/trim/`:**
   - **`t0/`:** `coverage.md`, `redundant.csv` (3,984 of 7,832 tests line-redundant), `mutants-0.json` (150 mutants: 100 killed, 48 survived) and `redundant_killers.txt` (137 redundant tests that kill a mutant and must stay).
   - **`f0/`:** `catches.json` and `advisor-f2-verdicts.md`.
@@ -294,9 +298,33 @@ Hand-off notes (2026-12-11, about 17:00): the lead (this session) hands over to 
   - claim `checks.toml`, `check.sh` and `unit_decls.py` before editing them;
   - message the desk only for owner questions, blockers, shared-file collisions, and project start or close.
 - **Next, in order:**
-  - T1c, the desk's slot 5;
-  - then one at a time: M1's remaining PRs (Ops, Site, Control, Factory), X3, then F2, which waits for F16 to finish with `checks.toml`;
-  - W1 after P-5A (#2256, hart-b1). Tell hart-b1 when W1 opens and which files it changes.
+  - F2: `checks.toml` is free; claim it, and see the F2 plan above;
+  - then one at a time: M1's remaining PRs (Ops, Site, Control, Factory) and X3;
   - After M1: M2, M3, S1 (take P-11's dead rows from `wiki/projects/pipeline-clarity-lone-scripts.csv`, and sweep the hosts' crontabs before deleting), F1, then T2–T6 (each with T1c working, plus the mutant replay), X1, X2, J1 (skip the four scripts P-11b (#2217) handled), J2 (also `export_site_runs.py`), W2, F3, S2.
 - **Criterion 12:** F2 frees only about 270 Factory lines, so reset the 45,000 target to what F1 and F2 actually leave (advisor).
+- **T1c follow-ups (review nits left out):** the guards and trim jobs both compute the fall decision, so make guards read the trim job's output; `no-sysmon` hides coverage's slower-core warning on every run.
+- **Sessions to coordinate with:** hart-b1 (pipeline-clarity): its P-10 follows W1 on the map page view. When the `sml_snapshot.py` move leaves `docs/wiring/scripts`, put the scopes of R27, R30, R32, R33, R35–R38, R40, R46 and R51 back to `docs/wiring/scripts/**`. hart-61 (repo-python).
 - **Rule of thumb:** a high review on every guard, hook, `checks.toml` or `check.yml` change, and each finding goes through finding-verifier before it is fixed.
+
+## Lessons so far (2026-12-11)
+
+What worked:
+
+- **Measure before cutting.** T0 and F0 changed the plan. 137 tests on the "redundant" list kill a mutant, and most zero-catch checks were too young to judge, so F2 retires 3 checks, not 39.
+- **An advisor (Fable) for process calls.** R0's ruling classes, F2's verdicts and D10 came back fast and reasoned, so the owner got only the real choices.
+- **Verifying review findings before fixing them.** About half of the high-review findings were nits or wrong; the verified ones (T1's test-file counting, R1's scope edge cases, R3's zero-lamp pass) were real bugs.
+
+What broke, and why:
+
+- **T1 and T1b passed review but were never run on real data.** Another session found that 9 of the 14 suites fail under coverage, and that Ops' venv has no coverage module. That cost a lane, T1c. A tool that gates other people's PRs needs one real end-to-end run in its own PR.
+- **One wide PR held twelve lanes.** RP-L5 (#2248, 231 files) blocked M1, T2–T6, S1, J1–J2 and X1–X3 for hours. Waiting was right, but that idle time should have gone to the plan and briefs.
+- **A stale claim.** R2's claim on `checks.toml` stayed after #2251 merged, and the desk saw it as held. Release a claim in the same step as `make land`.
+- **`boundaries_baseline.csv` conflicts on nearly every move.** M1 conflicted twice: with main and then with W1. Rebuild it from `check_boundaries.py --list` and keep only the rows that still cross; never merge it by hand.
+- **Moved test helpers.** M1 moved `master_edit.py` and its siblings, and three tests in other domains still loaded them through `hartlib.root.use("tools/hartlib/tests")`. `move_path.py` doesn't rewrite that string. Before moving a tests folder, grep for its path.
+- **Shared scratch files.** Two lane agents wrote their PR body to the same scratchpad `body.md`. Give each lane its own file name.
+
+What I'd change:
+
+- In each lane brief, say "prove it on real data in this PR" for any tool that judges other PRs.
+- Plan lanes so they touch the boundary baseline one at a time, or have a lane rebuild it as its last step.
+- Hand off at about 60% context rather than 70%. Any lane still running at hand-off reports to the old session.

@@ -1,7 +1,7 @@
 # Process follow-ups (2026-12-11)
 
 Status: active
-Lead: process-followups lead, since 2026-12-11 14:14
+Lead: hart-f1, since 2026-12-11 17:33
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -30,14 +30,17 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F8 | `make claim` for any tracked file, with claims that cannot go stale ([detail](#f8)) | process-engineer, low priority, last | | #2225 | Done 2026-12-11 (high review: 5 confirmed, fixed); help text left (Next) |
 | F10b | Load chart capped at 200% of cores, dashed 100% "full" line, off-scale points marked (owner) | tool-fixer | F10 | #2222 | Done 2026-12-11 |
 | F11 | A "recent" value (24 h or last 20 samples) beside each windowed report-card measure; scores unchanged (owner) | tool-fixer, lander review | | #2230 | Done 2026-12-11 (5 findings, all wrong) |
-| F16 | `make ready` runs CI's checks or names those it skips; a parity test fails on drift ([detail](#f16)) | process-engineer, high review | F1 | #2257 | Stage 1 (parity test, skip line) landing 2026-12-11; stage 2 closes the gaps |
+| F16 | `make ready` runs CI's checks or names those it skips; a parity test fails on drift ([detail](#f16)) | process-engineer, high review | F1 | #2257, #2275, #2276 | Stage 1 done (#2257); stage 2 (#2275: changed-file unit tests, public-text and trim_coverage on the Mac; unit and panels suites on Windows when a slot is free, else named as skipped) and F16c (#2276: unit jobs never inherit CHECK_ONLY) landing 2026-12-11 |
 | F13 | Multi-PR work becomes a project up front ([detail](#f13)) | process-engineer, high review | F16 (both gate make ready) | | Waiting |
-| F14 | orient drops or marks a cached report-card drop warning once scores.json changed ([detail](#f14)) | tool-fixer | | #2258 | Landing 2026-12-11 (high review: 1 confirmed, fixed) |
+| F14 | orient drops or marks a cached report-card drop warning once scores.json changed ([detail](#f14)) | tool-fixer | | #2258, #2266 | Done 2026-12-11; #2266 fixed its ValueError (git pathspec read from factory/agent) |
 | F15 | `make capacity CAN=heavy WAIT=1 HOST=mac` waits for the Mac slot; one brief-template line on remote test runs ([detail](#f15)) | tool-fixer | F1 | | Waiting |
 | F17 | A full `check.sh` that cannot reach Windows through `make remote` falls back to the Mac with one line saying so (F1 leftover) | process-engineer | F16 | | Waiting |
 | F18 | `make remote` output stops printing `win_run`'s long command line (F1 leftover) | tool-fixer | | | Waiting |
-| F19a | Status portal: a lane Gantt by project replaces "Last 5 runs"; merged lanes collapse; the clean-merges box opens the activity page (owner) ([detail](#f19)) | tool-fixer, high review | F14 | | Waiting; owner approves the preview before it lands |
-| F19b | Lead context: `make note CONTEXT=NN` and a fuel gauge beside each project's Lead (owner's pick, option 1) ([detail](#f19)) | tool-fixer, high review | F19a | | Waiting; owner approves the preview before it lands |
+| F19a | Status portal: a lane Gantt by project replaces "Last 5 runs"; merged lanes collapse; the clean-merges box opens the activity page (owner) ([detail](#f19)) | tool-fixer, high review | F14 | #2264 | Owner approved the preview 2026-12-11; landing |
+| F19b | Lead context: `make note CONTEXT=NN` and a fuel gauge beside each project's Lead (owner's pick, option 1) ([detail](#f19)) | tool-fixer, high review | F19a | #2270 | Owner approved the preview 2026-12-11; landing after its build and review |
+| F20 | AX card: orient's CPU time (`orient_cpu_seconds`, user+sys with children, median of 3) replaces wall-clock `orient_seconds`; wall time kept unscored; AX rebaselined (owner) | tool-fixer | | #2267 | Landing 2026-12-11 (high review: 0 findings) |
+| F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | | Next |
+| F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | | Next |
 
 ## Lane detail
 
@@ -97,9 +100,34 @@ On 2026-12-11, 9 of 14 merge breaks were "make ready passed, CI failed" (#2204 x
 
 Owner, through the desk, 2026-12-11. F19a: the work page's "Last 5 runs" panel (`factory/status/site/work/index.html`) becomes a Gantt of lanes grouped by project: a bar from each lane's start to its ETA (merge time once merged), coloured merged, running, landing, waiting or planned, a red now line, and a tooltip with the PRs and what the lane waits on (`factory/status/lane_waits.py`). More compact than the desk's mock: merged lanes collapse to one thin row per project. A planned lane starts after the ETA of the lane in its page's "Starts after" column. The clean-merges box links to the activity page. F19b: `make note CONTEXT=NN` (`factory/agent/lanes.py note`) records the lead's context estimate; the Projects list shows a small arc gauge beside the Lead with a 70% tick, the % and its age, faded after 45 min and hidden after 3 h. Both are new looks: the owner sees a preview of the real page and approves before the PR lands (the portal builds from origin/main).
 
+### F21
+
+From the desk (2026-12-11; hart-f1 missed its window). A process-engineer weighs (a) a one-message hello from each new session to the desk holder against (b) zero startup cost: a line in the dispatch-desk skill to check `ListAgents` for idle sessions before asking the owner for a new one, perhaps plus the SessionStart `Desk:` line telling an idle session to message the holder only when it has no task. Keep startup cost flat; a hook change takes a test; the recommendation goes in the PR body.
+
+### F22
+
+From the advisor's verdict on F19a's `drops.csv` row (2026-12-11). `tested_share` (`factory/agent/report_cards_v2_measures.py`; `report_cards.py` `stems_seen`/`is_tested`; `report_cards_measure.py`) counts a `.js` as tested only when a Python stem happens to match (3 of 63 today). Add a `JS_NAME` rule beside `SH_NAME`: a `.js` counts when a test names it as a quoted path. `portal.js` and `projects.js` then count at once; add an assertion naming `gantt.js` to `factory/audit/tests/test_status_lane_gantt.py`. Record a rebaseline if the code card moves.
+
+## Lessons so far
+
+Notes for the closing retro (second lead, 2026-12-11 14:14 to 17:00).
+
+- Worked: the lane workflow (build, high review, finding-verifier, fix) returned every PR ready; 0 to 2 findings each, all confirmed and fixed. Owner previews on the real page (LAN link, scratch build) let the owner iterate F19a eight times in an hour before anything landed.
+- Broke: 11 CI breaks on 2026-12-11 came from check.sh unit jobs `make ready` never ran (F16 stage 1 found it; stage 2 closes it). Why: make ready grew its own step list and nothing compared it with CI. Change: the parity test now fails on drift.
+- Broke: orient showed a stale "ax fell" warning from the 00:10 cache after scores.json was rebaselined (F14), then a ValueError because `git log -- <path>` ran from `factory/agent/`, where the pathspec matched nothing (#2266). Change: pathspecs that start at the repo root (`:(top)`), and a test run from a subfolder.
+- Broke: the AX card counted wall-clock orient time, so a busy Mac lowered a repo score (F20 switched to CPU time).
+- Broke: the lead's clock times in messages ran about 50 minutes ahead of the real clock; the portal ETAs from `make lanes` were right. Change: take times from `date` or the tools, never from memory.
+- Broke: a lead's guess of its own context % is only an estimate; F19b makes it visible (`make note CONTEXT=`) so the desk can plan hand-offs.
+- Friction: new `.js` files lower `tested_share` though their Python side is tested (F22); a CI runner failing to start Chrome stopped a land once (rerun fixed it).
+
 ## Next
 
-- Taken over 2026-12-11 14:14 after F1 (#2244) merged. Order: F16 (stage 2 next), then F13 (both change make ready); F15 and F18 as slots free; F17 after F16; F19a then F19b (owner request, preview first). Also the ax report-card drop (9.554 to 9.358) and the three worktrees the sweep kept. Desk: "New dispatch desk".
+- Hand-off (2026-12-11, about 16:55): the lead (process-followups lead) is near 70% context; hart-f1 takes over with `make takeover PROJECT=process-followups`. The old lead lands F19a #2264, F19b #2270, F16 stage 2 #2275 and F16c #2276 before it stops; check `make orient` for any still open. Desk: "New dispatch desk"; launch on its slot order and `make capacity CAN=edit`.
+- Order for the new lead: F13 first (it changes `make ready` and waited for F16), then F15, F17, F18, F21 and F22 as slots free. F17 builds on F16 stage 2's remote path (`factory/agent/ready.py`, `ready_tools.py`). Briefs follow `.claude/skills/coordinate/brief-reference.md`.
+- F16 owes one full `make remote CMD="./factory/check.sh"` on the final command once #2275 and #2276 are on main: stage 2's only remote run used `CHECK_ONLY`, which #2276 fixes. Run it before F17.
+- F19b brought `make note PROJECT=<slug> CONTEXT=NN`: leads add their context % to milestone notes; the work page shows it as a fuel gauge, the Lead context row (defrag grid) and the Claude now average.
+- Owner looks on the status portal (F19a/F19b) were approved in previews on 2026-12-11; a new look still needs a preview first (owner-preview skill).
+
 - F8 left: the Makefile help for claim/unclaim and the holds.py description in `factory/pipeline/map/agents.toml` still say "three shared files".
 - F2 left: the Makefile help for `ux-measure` and the dashboard report-card notes don't name `record --ux-file`.
 - F3 left: a takeover run inside a worktree does not check for an open takeover PR, and the Makefile help for takeover is unchanged.

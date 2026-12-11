@@ -38,6 +38,7 @@ import events
 import github_prs
 import lane_truth
 import lane_waits
+import lead_context
 import merge_flow
 import summary
 import unowned
@@ -101,6 +102,8 @@ class Project:
     eta: str = ""  # the project's own ETA (a note with no lane); the page shows it while it is ahead
     eta_at: str = ""
     waits: str = ""
+    lead_context: int | None = None
+    lead_context_at: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
     day: str = ""  # why: the Unowned project's local date (unowned.settle); "" for every other project
     # host load over the project's span, at most SAMPLES_SHOWN
@@ -123,6 +126,7 @@ def wiki_status(text: str) -> tuple[str, str, str]:
 LANES_HEAD = re.compile(r"\|\s*Lane\s*\|")
 # why: scores-uplift's Lanes table names the column Work, platform-modularity's "Work and files"
 WHAT_COLUMNS = ("what", "work", "work and files")
+STARTS_COLUMNS = ("starts after",)
 CELL = re.compile(r"(?<!\\)\|")
 WHAT_CHARS = 140
 LANE_SUFFIX = re.compile(r"\A(.*?\d+)[a-z][\w-]*\Z")  # why: P-L3b-docs, a part with a name, has no row
@@ -142,17 +146,17 @@ def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
     return cut.rstrip(",;:-( ") + "…"
 
 
-def what_column(head: str) -> int:
-    names = [plain(c).lower().strip() for c in CELL.split(head.strip("|"))]
-    return next((names.index(n) for n in WHAT_COLUMNS if n in names), 0)
+def column_of(head: str, names: tuple[str, ...]) -> int:
+    cols = [plain(c).lower().strip() for c in CELL.split(head.strip("|"))]
+    return next((cols.index(n) for n in names if n in cols), 0)
 
 
-def lane_whats(text: str) -> dict[str, str]:
+def lane_cells(text: str, names: tuple[str, ...]) -> dict[str, str]:
     out: dict[str, str] = {}
     col = 0
     for line in (raw.strip() for raw in text.splitlines()):
         if LANES_HEAD.match(line):
-            col = what_column(line)
+            col = column_of(line, names)
             continue
         if not col:
             continue
@@ -164,8 +168,12 @@ def lane_whats(text: str) -> dict[str, str]:
             continue
         lid = plain(cells[0])
         if lid and lid not in out:
-            out[lid] = first_sentence(plain(cells[col]))
+            out[lid] = plain(cells[col])
     return out
+
+
+def lane_whats(text: str) -> dict[str, str]:
+    return {lid: first_sentence(cell) for lid, cell in lane_cells(text, WHAT_COLUMNS).items()}
 
 
 def lane_what(whats: dict[str, str], lid: str) -> str:
@@ -481,6 +489,7 @@ class ProjectBuilder:
         p = self.project(own[0])
         p.timeline.append(ev)
         p.started = p.started or ev["at"]
+        lead_context.note_context(p, ev)
         if ev["kind"] == "project":
             if ev.get("status") == "done":
                 p.ended = ev["at"]
@@ -699,6 +708,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
     unsampled = [e for e in evs if e["kind"] != "sample"]
+    # why: the 'Starts after' cells place a planned lane (lane_waits.planned_start); a closed project's page is archived
+    starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
     projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees)
     batch_lane(projects, prs, now)
     for p in projects:
@@ -715,7 +726,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
-        "projects": lane_waits.annotate([asdict(p) for p in projects], prs),
+        "projects": lane_waits.annotate([asdict(p) for p in projects], prs, starts, now),
         "open_prs": [
             {
                 "number": p["number"],
