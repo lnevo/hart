@@ -59,6 +59,7 @@ summary{cursor:pointer;padding:6px 0}
 .chart svg text{fill:var(--mute);font-family:var(--f-mono);font-size:11px}
 .chart svg .unit{font-size:10px}
 .chart svg .clip{fill:var(--fg);font-size:9px}
+.chart svg .val{fill:var(--fg);font-size:10px;font-weight:600}
 .chart svg .grid{stroke:var(--line);stroke-width:1}
 .chart .ckey{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--fg);margin:0 0 4px}
 .chart .ckey i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}

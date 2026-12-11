@@ -326,7 +326,7 @@ function flowCharts(D){
   const total=r=>K.reduce((a,k)=>a+(r[k]||0),0);
   $('#flownote').textContent=`Today ${F.rate_today??'—'}% · 7-day ${F.rate_week??'—'}% · last ${F.days.length} days. A break is the process failing; a single guard redirect and a PR's first failed check are routine.`;
   Portal.chart($('#c-clean'),{rows:F.days.map(d=>({t:iso(d.day,12),day:d.day,v:d.merges?Math.round(100*d.clean/d.merges):null,m:d.merges,c:d.clean})),
-    x0,x1,height:170,unit:'%',top:100,kind:'line',label:'Clean-merge rate per day',empty:'No merges yet.',series:[{key:'v',color:'var(--good)'}],
+    x0,x1,height:170,unit:'%',top:100,kind:'line',label:'Clean-merge rate per day',empty:'No merges yet.',series:[{key:'v',color:'var(--good)'}],values:v=>v+'%',
     tip:r=>`${esc(dayLabel(r.day))} · <b>${r.v}%</b> clean<br>${r.c} of ${r.m} merges`});
   const SR=F.stuck_rules||[]; $('#stucknote').hidden=!SR.length;
   $('#stucknote').innerHTML=`<b>Stuck on guard, by rule</b> (14 days): `+SR.map(x=>`${esc(x.rule)} ${x.n}`).join(' · ');
