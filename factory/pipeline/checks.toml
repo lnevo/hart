@@ -924,7 +924,7 @@ group = "static"
 cmd = ["python3", "factory/audit/check_retired_paths.py"]
 domain = "extras"
 label = "check_retired_paths"
-desc = "Fails when a tracked file names a retired path (a moved script's old path or a deleted wrapper) from retired_paths.csv, or git tracks one again; wiki/decisions/, wiki/projects/, archive/ and .git-blame-ignore-revs keep the old names. A later move appends its old paths to the list."
+desc = "Fails when a tracked file names a retired path (a moved script's old path or a deleted wrapper) from retired_paths.csv, written out in full (a path built from parts or run after a cd is not seen), or git tracks one again; wiki/decisions/, wiki/projects/, archive/ and .git-blame-ignore-revs keep the old names. A later move appends its old paths to the list."
 docs_only = true
 inputs = [
   { path = "factory/audit/retired_paths.csv", label = "retired paths", side = "check" },
