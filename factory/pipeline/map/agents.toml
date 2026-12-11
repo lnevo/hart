@@ -237,6 +237,17 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/shell_loops.py"
+label = "shell_loops.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/shell_loops.py"
+desc = "The values a `for NAME in a b c` loop gives NAME inside its own do ... done, for shell_parse.spelled_commands: subagent_guard then checks the body once per word, as if each command were typed out. It resolves only a list of plain words (no $, glob, brace or blank) and a NAME the line sets nowhere else (no assignment, read, unset, printf -v, ${NAME:=x}, same-name inner loop), in a line with no eval, source or `.`; a use before `for` or after `done` keeps $NAME, and a body with more than MAX_CHOICES (64) combinations stays unresolved. Tests: factory/audit/tests/test_guards_loops.py."
+links = [
+  { to = ".claude/hooks/shell_parse.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/block_log.py"
 label = "block_log.py"
 kind = "generator"
