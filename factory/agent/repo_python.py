@@ -28,14 +28,20 @@ def wanted_version(root: Path) -> str:
         text = (root / VERSION_FILE).read_text(encoding="utf-8").strip()
     except OSError as err:
         raise ValueError(f"cannot read {root / VERSION_FILE}: {err.strerror}") from err
-    if not re.fullmatch(r"3\.\d+(\.\d+)?", text):
+    if not re.fullmatch(r"3\.\d+", text):
         raise ValueError(f"{root / VERSION_FILE} holds {text!r}, not a version such as 3.13")
     return text
 
 
 def pins(root: Path) -> list[tuple[str, str]]:
-    lines = (root / REQUIREMENTS).read_text(encoding="utf-8").splitlines()
-    return [(m.group(1), m.group(2)) for line in lines if (m := PIN.fullmatch(line.split("#", 1)[0].strip()))]
+    out = []
+    for line in (root / REQUIREMENTS).read_text(encoding="utf-8").splitlines():
+        if not (text := line.split("#", 1)[0].strip()):
+            continue
+        if not (m := PIN.fullmatch(text)):
+            raise ValueError(f"{REQUIREMENTS} line {text!r} is not name==version, which the check reads")
+        out.append((m.group(1), m.group(2)))
+    return out
 
 
 def installed(name: str) -> str | None:
@@ -60,13 +66,23 @@ def problem(
     parts = [int(n) for n in want.split(".")]
     if list(version[: len(parts)]) != parts:
         return f"repo python is {executable} {running}, want {want}: {FIX}"
-    wrong = [(name, pin, got) for name, pin in wanted if (got := have(name)) != pin]
-    if not wrong:
+    missing = [f"{name}=={pin}" for name, pin in wanted if have(name) is None]
+    if not missing:
         return ""
-    name, pin, got = wrong[0]
-    what = f"missing {name}=={pin}" + (f" (has {got})" if got else "")
-    more = f" and {len(wrong) - 1} more" if len(wrong) > 1 else ""
-    return f"repo python is {executable} {running}, {what}{more}: {FIX}"
+    more = f" and {len(missing) - 1} more" if len(missing) > 1 else ""
+    return f"repo python is {executable} {running}, missing {missing[0]}{more}: {FIX}"
+
+
+def drift(root: Path, have: Callable[[str], str | None] = installed) -> str:
+    # why: the venv is shared by every worktree, so a pin one branch bumps must not stop the others (review of #2204)
+    try:
+        wanted = pins(root)
+    except (OSError, ValueError):
+        return ""
+    off = [f"{name} {got} (pin {pin})" for name, pin in wanted if (got := have(name)) not in (None, pin)]
+    if not off:
+        return ""
+    return f"note: the venv has {', '.join(off)}; make venv brings it to this checkout's pins"
 
 
 def tool_pins(root: Path) -> list[str]:
@@ -142,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     if line:
         print(line, file=sys.stderr)
         return 1
+    if note := drift(args.root):
+        print(note, file=sys.stderr)
     return 0
 
 

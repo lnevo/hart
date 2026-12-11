@@ -43,13 +43,27 @@ class Problem(unittest.TestCase):
         del self.have["ruff"]
         self.assertEqual(self.problem(), "repo python is /venv/bin/python 3.13.7, missing ruff==0.17.6: run make venv")
 
-    def test_a_wrong_pin_is_named_with_what_is_there(self) -> None:
+    def test_another_pin_installed_only_notes_it(self) -> None:
         self.have["Pillow"] = "12.0.0"
         self.have["mypy"] = "2.0.0"
+        self.assertEqual(self.problem(), "")
         self.assertEqual(
-            self.problem(),
-            "repo python is /venv/bin/python 3.13.7, missing Pillow==13.0.0 (has 12.0.0) and 1 more: run make venv",
+            repo_python.drift(self.root, self.have.get),
+            "note: the venv has Pillow 12.0.0 (pin 13.0.0), mypy 2.0.0 (pin 2.4.1); "
+            "make venv brings it to this checkout's pins",
         )
+
+    def test_two_missing_packages_are_counted(self) -> None:
+        del self.have["ruff"], self.have["mypy"]
+        self.assertEqual(
+            self.problem(), "repo python is /venv/bin/python 3.13.7, missing ruff==0.17.6 and 1 more: run make venv"
+        )
+
+    def test_a_requirement_line_the_check_cannot_read_fails(self) -> None:
+        for line in ("trimesh[easy]==5.2.2", "pywin32==310 ; sys_platform == 'win32'", "numpy>=2"):
+            with self.subTest(line):
+                (self.root / "requirements.txt").write_text(REQUIREMENTS + line + "\n", encoding="utf-8")
+                self.assertIn("is not name==version", self.problem())
 
     def test_a_missing_or_odd_version_file_fails(self) -> None:
         for text in (None, "python3\n", "3.13; rm\n"):
@@ -63,10 +77,9 @@ class Problem(unittest.TestCase):
                 self.assertTrue(line.startswith("repo python is /venv/bin/python 3.13.7, but "), line)
                 self.assertNotIn("\n", line)
 
-    def test_a_patch_version_in_the_file_is_matched_in_full(self) -> None:
+    def test_a_patch_version_in_the_file_is_refused(self) -> None:
         (self.root / ".python-version").write_text("3.13.7\n", encoding="utf-8")
-        self.assertEqual(self.problem(), "")
-        self.assertIn("want 3.13.7", self.problem((3, 13, 1)))
+        self.assertIn("not a version such as 3.13", self.problem())
 
 
 class Command(unittest.TestCase):
