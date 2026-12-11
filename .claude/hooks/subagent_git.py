@@ -320,6 +320,11 @@ def gh_write_hint(args: list[str]) -> str:
 
 
 def gh_api_endpoint(args: list[str]) -> str:
+    at = gh_api_endpoint_at(args)
+    return args[at] if at >= 0 else ""
+
+
+def gh_api_endpoint_at(args: list[str]) -> int:
     i = 0
     while i < len(args):
         word = args[i]
@@ -327,9 +332,28 @@ def gh_api_endpoint(args: list[str]) -> str:
             i += 2
             continue
         if not word.startswith("-"):
-            return word
+            return i
         i += 1
-    return ""
+    return -1
+
+
+SPLIT_OR_UNSEEN = ("$", "`", shell_parse.ANSI_C)
+ANY_EXPANSION = (*SPLIT_OR_UNSEEN, shell_parse.QUOTED_DOLLAR)
+
+
+def gh_api_query_only(marked: list[str]) -> bool:
+    # why: a double-quoted value in the query string starts no option, and gh reads no method or field from it
+    plain = [w.translate(shell_parse.UNMARK) for w in marked]
+    if "api" not in plain:
+        return False
+    at = plain.index("api") + 1
+    found = gh_api_endpoint_at(plain[at:])
+    endpoint = marked[at + found] if found >= 0 else ""
+    path, mark, query = endpoint.partition("?")
+    if not mark or path.startswith("-") or any(c in path for c in ANY_EXPANSION):
+        return False
+    others = marked[: at + found] + marked[at + found + 1 :]
+    return not any(c in query for c in SPLIT_OR_UNSEEN) and not any(c in w for w in others for c in ANY_EXPANSION)
 
 
 def git_problem(args: list[str]) -> Problem:

@@ -53,6 +53,7 @@ import subagent_edit  # noqa: E402
 from subagent_git import (  # noqa: E402
     BLOCKED_GIT,
     GIT_WRITING,
+    gh_api_query_only,
     gh_api_spelled,
     gh_problem,
     gh_words,
@@ -492,10 +493,8 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     args, plain_args = marked[1:], [plain(w) for w in marked[1:]]
     if program == "git" and git_expands(args, plain_args):
         return "expansion-subcommand", ""
-    if program == "gh" and gh_words(plain_args, 1) == ["api"] and any(map(expands, args)):
-        return "expansion-subcommand", GH_API_EXPANSION
-    if program == "gh" and any(expands(w) for w in gh_words(args)):
-        return "expansion-subcommand", ""
+    if program == "gh":
+        return gh_expansion(args, plain_args)
     if program == "ssh" and any(expands(w) for w in args[: ssh_target_index(plain_args) + 1]):
         return "expansion-program", "An expansion stands in ssh's options or host."
     if program == "make":
@@ -508,10 +507,32 @@ def expansion_problem(marked: list[str], program: str) -> Found | None:
     return None
 
 
+def gh_expansion(args: list[str], plain_args: list[str]) -> Found | None:
+    if gh_words(plain_args, 1) == ["api"]:
+        unseen = any(map(expands, args)) and not gh_api_query_only(args)
+        return ("expansion-subcommand", GH_API_EXPANSION) if unseen else None
+    return ("expansion-subcommand", "") if any(expands(w) for w in gh_words(args)) else None
+
+
 def git_expands(args: list[str], plain_args: list[str]) -> bool:
     sub, at = git_subcommand(plain_args), git_subcommand_at(plain_args)
     return bool(args[at : at + 1] and expands(args[at])) or (
         (sub in GIT_WRITING or sub == "stash") and any(map(expands, args[at:]))
+    )
+
+
+def interpreter_acts(program: str, args: list[str], stdin: str) -> Found | None:
+    if not INTERPRETER.fullmatch(program) or program in SHELLS:
+        return None
+    code = inline_code(args, stdin)
+    hit = INLINE_ACTS.search(code)
+    if hit is None:
+        return None
+    # why: the agent sees which word matched and where, so the next try fixes that word instead of guessing
+    line = code.count("\n", 0, hit.start()) + 1
+    return (
+        "interpreter-code",
+        f"{RULES['interpreter-code'].why} It matched {' '.join(hit[0].split())!r} on line {line}.",
     )
 
 
@@ -531,8 +552,9 @@ def check_command(marked_cmd: SimpleCommand) -> Found | None:
     if allowed is not None:
         return None if allowed and not marked_cmd.assigned else ("make-sync-main-options", "")
     stdin = marked_cmd.stdin.translate(shell_parse.UNMARK)
-    if INTERPRETER.fullmatch(program) and program not in SHELLS and INLINE_ACTS.search(inline_code(args, stdin)):
-        return "interpreter-code", ""
+    acts = interpreter_acts(program, args, stdin)
+    if acts:
+        return acts
     if program == "ssh":
         remote, wrong = remote_command(args)
         wrong = wrong or read_only_problem(remote)
