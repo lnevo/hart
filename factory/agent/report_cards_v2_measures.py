@@ -521,9 +521,16 @@ def content(path: Path) -> dict[str, float]:
     if not path.is_file():
         return {}
     rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
+    # why: Facts sourced counts conflicts and claims; Value to readers counts the audience questions (UC-L4)
+    facts = [r for r in rows if r["kind"] in ("conflict", "claim")]
     worth = {"fixed": 1.0, "confirmed": 1.0, "partly": 0.5, "not found": 0.0, "contradicted": -1.0}
-    share = sum(worth.get(r["answer"], 0.0) for r in rows) / max(len(rows), 1)
-    return {"content_answered_share": share, "content_items": len(rows)}
+    share = sum(worth.get(r["answer"], 0.0) for r in facts) / max(len(facts), 1)
+    questions = [r for r in rows if r["kind"] == "question"]
+    got = {"content_answered_share": share, "content_items": len(facts), "audience_items": len(questions)}
+    if questions:
+        heard = {"yes": 1.0, "partly": 0.5, "no": 0.0}
+        got["audience_answered_share"] = sum(heard.get(r["answer"], 0.0) for r in questions) / len(questions)
+    return got
 
 
 Collector = Callable[..., Any]
