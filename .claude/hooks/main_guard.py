@@ -503,8 +503,8 @@ def main_checkout(target: str) -> bool:
         # why: a repo holding this guard uses worktrees; the error is a refusal, so a moved tool leaves nothing open
         raise WorktreeToolMissing(
             f"{top} holds {OWN_HOOK} but none of {', '.join(WORKTREE_TOOLS)}, so the guard cannot tell its main "
-            "checkout; everything there is refused until WORKTREE_TOOLS in .claude/hooks/main_guard.py names "
-            "where worktrees.py is"
+            "checkout; commits, checkouts and edits there are refused until WORKTREE_TOOLS in "
+            ".claude/hooks/main_guard.py names where worktrees.py is"
         )
     return False
 

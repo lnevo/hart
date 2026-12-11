@@ -201,6 +201,8 @@ class WorktreeToolPlace(unittest.TestCase):
         for done in (run(HOOK, "git commit -qm x", top), run(HOOK, "git checkout other", top), self.edit(top)):
             self.assertEqual(done.returncode, 2, done.stderr)
             self.assertIn("none of factory/agent/worktrees.py, tools/agent/worktrees.py", done.stderr)
+            self.assertIn("commits, checkouts and edits there are refused", done.stderr)
+        self.assertEqual(run(HOOK, "git status", top).returncode, 0)
 
     def test_a_repo_with_neither_is_no_agent_repo(self) -> None:
         top = self.repo()
