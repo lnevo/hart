@@ -498,6 +498,7 @@ class Lane(unittest.TestCase):
         },
     }
     QUESTIONS = [{"id": "q1", "answer": "partly", "why": "w"}, {"id": "q2", "answer": "yes", "why": "w"}]
+    UX_FILE = "/Users/u/.cache/hart/ux-measure/ux2-0123456789ab-0123456789.json"
 
     def ux_answers(self, nav: float = 7.5) -> dict:
         def got(scores: dict) -> dict:
@@ -506,7 +507,12 @@ class Lane(unittest.TestCase):
 
         return {
             "read cards": self.CARDS,
-            "measure ux script": {**got({"Nav": nav, "Mobile": 6.5}), "errors": {}, "unreached": []},
+            "measure ux script": {
+                **got({"Nav": nav, "Mobile": 6.5}),
+                "errors": {},
+                "unreached": [],
+                "path": self.UX_FILE,
+            },
             "measure ux content": {**got({"Facts": 9, "Value": 8}), "questions": self.QUESTIONS},
         }
 

@@ -4,6 +4,7 @@ import base64
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+import report_cards_v2_measures as m2  # noqa: E402
 import ux_remote  # noqa: E402
 
 ARGS = ["--commit", "HEAD", "--pages", "/", "/about/"]
@@ -132,6 +134,41 @@ class Route(unittest.TestCase):
             self.assertEqual(self.route(7.5), 1)
             self.assertIn("could not be written", self.said[-1])
         self.assertFalse((self.cache / NAME).exists())
+
+    def test_a_copy_back_that_cannot_write_the_cache_is_an_error_with_exit_1(self) -> None:
+        self.cache.parent.mkdir(parents=True, exist_ok=True)
+        self.cache.write_text("a file where the cache folder goes", encoding="utf-8")
+        self.box_lines.append(self.result({"commit": "abc", "areas": []}))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.route(7.5), 1)
+        self.assertIn("the Windows result could not be written", self.said[-1])
+        self.assertNotIn(f"wrote {self.cache}", out.getvalue())
+
+    def test_a_box_result_is_what_the_rescore_reads_over_an_older_mac_run(self) -> None:
+        # why: lane F2: the 2026-12-11 rescore scored the 9 December run because the new result never reached the Mac
+        older: dict[str, object] = {
+            "rubric": "ux-2",
+            "areas": [{"key": "links", "score": 7.0}],
+            "pages": {},
+            "slices": {"1": []},
+        }
+        self.cache.mkdir(parents=True)
+        mac_run = self.cache / "ux2-aaaaaaaaaaaa-aaaaaaaaaa.json"
+        mac_run.write_text(json.dumps(older), encoding="utf-8")
+        os.utime(mac_run, (1, 1))
+        new = {**older, "areas": [{"key": "links", "score": 9.5}], "pages": {"/": {}}}
+        self.box_lines.append(self.result(new))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.route(7.5), 0)
+        wrote = [ln for ln in out.getvalue().splitlines() if ln.startswith("wrote ")]
+        self.assertEqual(wrote, [f"wrote {self.cache / NAME}"], "only the Mac copy's path is a wrote line")
+        self.assertIn("ux_remote: on the box, wrote /home/u/", out.getvalue())
+        self.assertEqual(m2.ux(self.cache, "ux2", "ux-2"), {"ux_links": 9.5, "ux_pages": 1})
+        path = ux_remote.wrote_path(out.getvalue().splitlines())
+        assert path is not None
+        self.assertEqual(m2.ux_file(path, "ux-2"), {"ux_links": 9.5, "ux_pages": 1})
 
     def test_a_box_that_cannot_take_it_falls_back_to_the_mac(self) -> None:
         self.box_code = capacity.EXIT_BOX_DOWN

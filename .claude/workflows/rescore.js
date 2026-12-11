@@ -33,6 +33,9 @@ const NOT_RUN = (measures) => ({
 // why: the UX script's "errors" names each page it could not measure; the script agent copies it, so an empty not_run
 // with pages unmeasured is caught in code and not on the agent's word; "unreached" is the same for link targets
 const ERRORS = { type: 'object', additionalProperties: { type: 'string' }, description: 'the script\'s "errors" exactly as printed: each page not measured, with why; {} when every page was measured' }
+// why: record scores UX from this file (--ux-file); the newest file in the cache can be an older run (lane F2)
+const UX_PATH = { type: 'string', description: 'the path the script\'s last line names ("wrote <path>"), a file in this Mac\'s ~/.cache/hart/ux-measure' }
+const UX_FILE = /^\/\S*\/\.cache\/hart\/ux-measure\/ux2?-[0-9a-f]{12}-[0-9a-f]{10}\.json$/
 const UNREACHED = { type: 'array', items: { type: 'string' }, description: 'the script\'s "unreached" exactly as printed: each link target not reached after its retry; [] when every one was reached' }
 // why: the content reviewer's answers to the checklist's [[question]] entries become the question rows of
 // factory/agent/ux_content_answers.csv, which audience_answered_share (Value to readers) reads (lane UC-L4)
@@ -48,7 +51,7 @@ const QUESTIONS = {
 const areasSchema = (measures, script = false, questions = false) => ({
   type: 'object',
   properties: {
-    ...(script ? { errors: ERRORS, unreached: UNREACHED } : {}),
+    ...(script ? { errors: ERRORS, unreached: UNREACHED, path: UX_PATH } : {}),
     ...(questions ? { questions: QUESTIONS } : {}),
     commit: { type: 'string', description: 'the origin/main commit measured' },
     areas: {
@@ -63,7 +66,7 @@ const areasSchema = (measures, script = false, questions = false) => ({
     not_run: NOT_RUN(measures),
     held_back: { type: 'string', description: 'everything else: what was only sampled, a caveat on a measure that ran, a check outside the list, a page that refused a request' },
   },
-  required: ['commit', 'areas', 'value', 'not_run', 'held_back', ...(script ? ['errors', 'unreached'] : []), ...(questions ? ['questions'] : [])],
+  required: ['commit', 'areas', 'value', 'not_run', 'held_back', ...(script ? ['errors', 'unreached', 'path'] : []), ...(questions ? ['questions'] : [])],
 })
 const UX_CHECKLIST = 'factory/agent/ux_content.toml'
 const CARDS = {
@@ -235,9 +238,9 @@ Score Memory from the memory reads and Skills and agents from the skill reads as
 // fixed checklist of claims, conflicts and reader questions.
 const UX_SCRIPT = `make ux-measure COMMIT=${commit} JSON=1`
 const scriptPrompt = (areas) => `Measure the report card category "ux" for a rescore by script, against the live site. Fetch origin first.
-Run ${UX_SCRIPT} in the main checkout (headless Chrome; when make capacity CAN=light says hold, run make remote CMD="${UX_SCRIPT}" instead). It scores the slices' pages listed in wiki/report-cards.md (Website UX, How to measure again) by the fixed rules in factory/agent/ux_rubric.toml and prints JSON, then "wrote <path>".
-Return its "commit" as commit, its "errors" as errors, its "unreached" as unreached, and each entry of its "areas" as {area, score, measured}, copied exactly: never change a score or a measurement, and never score an area yourself. These ${areas.length} areas: ${areas.join(', ')}. The value is their mean.
-If the script exits non-zero, its "errors" names any page, or its "unreached" names any link, put m1 in not_run with the message: a page not measured or a link not reached leaves the card not measured.
+Run ${UX_SCRIPT} in the main checkout (headless Chrome). Never run it through make remote or ssh: the result stays on the Windows box and the record reads an older run. make ux-measure itself sends the run to the Windows box when the Mac is busy and writes the result into this Mac's cache. It scores the slices' pages listed in wiki/report-cards.md (Website UX, How to measure again) by the fixed rules in factory/agent/ux_rubric.toml and prints JSON, then "wrote <path>" as its last line.
+Return that path as path, after ls shows the file is there (a line starting "ux_remote: on the box" names the box's copy, not this one). Return its "commit" as commit, its "errors" as errors, its "unreached" as unreached, and each entry of its "areas" as {area, score, measured}, copied exactly: never change a score or a measurement, and never score an area yourself. These ${areas.length} areas: ${areas.join(', ')}. The value is their mean.
+If the script exits non-zero, its last line is not "wrote <path>" (it says "not cached", or the copy from the Windows box failed), its "errors" names any page, or its "unreached" names any link, put m1 in not_run with the message: a page not measured or a link not reached leaves the card not measured.
 held_back takes only what the numbers miss: the script's contrast_incomplete counts (axe could not decide them), anything you saw on the pages that no rule measures, and the path it wrote.
 The measure, with its id:
 ${idList([UX_SCRIPT])}
@@ -292,6 +295,8 @@ async function measureUx() {
   const gone = results[0].unreached
   if (!Array.isArray(gone)) return { why: 'script: the agent did not return the script\'s "unreached"' }
   if (gone.length) return { why: `script: links not reached: ${gone.join(', ')}` }
+  const uxFile = results[0].path
+  if (typeof uxFile !== 'string' || !UX_FILE.test(uxFile)) return { why: `script: no result file in this Mac's ux-measure cache (path ${JSON.stringify(uxFile)}); the record needs the run it scores` }
   const offHalf = results[0].areas.filter((a) => !onHalf(a.score))
   if (offHalf.length) return { why: `script: ${offHalf.map((a) => `${a.area} ${a.score}`).join(', ')} is not a score the script gives` }
   const commits = [...new Set(results.map((m) => m.commit))]
@@ -302,7 +307,7 @@ async function measureUx() {
   const held = results.map((m, i) => (m.held_back ? `${jobs[i].key}: ${m.held_back}` : '')).filter(Boolean).join(' ')
   const asked = results.filter((m, i) => jobs[i].questions)
   const questions = asked.flatMap((m) => m.questions.map((q) => ({ id: q.id, answer: q.answer })))
-  return { m: { commit: commits[0], areas, value, not_run: [], held_back: held, ...(asked.length ? { questions } : {}) } }
+  return { m: { commit: commits[0], areas, value, not_run: [], held_back: held, ux_file: uxFile, ...(asked.length ? { questions } : {}) } }
 }
 
 phase('Measure')
@@ -344,7 +349,7 @@ const topic = `rescore-${date}-${got.map((m) => m.id).join('-')}-${shortSha}`.re
 const skipped = missing.length ? `
 Not measured, so not scored: ${missing.map((id) => `${id} (${notMeasured[id]})`).join('; ')}. Leave each one's scores, table and section in docs/report-cards/scores.json and wiki/report-cards.md as they are; never add a score for it, guessed or carried forward. Name each in the PR body as not measured, with the reason.` : ''
 const writePrompt = `Write this rescore into the repo and open one PR. Date ${date}, label "${label}".
-For each category below, and no other: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). For ax, its memory, skills and guard_split reads stay out of scores.json; its wiki section gets a line for each: the memory verdict counts with the files by name only, the three skills' verdicts with one example each, and the real, false, unsorted and test guard blocks. For ux, write each of its questions into factory/agent/ux_content_answers.csv as the row id,question,<answer>,${date}, replacing the row with the same id and leaving every other row as it is. Then run python3 factory/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}. Never merge. If make ready refuses because branch agent/claude/${topic} already exists (a rerun at the same commit), run it again with TOPIC=${topic}-2, then -3; never shorten TOPIC or name the branch by hand.${skipped}
+For each category below, and no other: except for ux, append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), and replace its table with these areas; update its section of wiki/report-cards.md (score, date, table, what was held back). For ax, its memory, skills and guard_split reads stay out of scores.json; its wiki section gets a line for each: the memory verdict counts with the files by name only, the three skills' verdicts with one example each, and the real, false, unsorted and test guard blocks. For ux, write each of its questions into factory/agent/ux_content_answers.csv as the row id,question,<answer>,${date}, replacing the row with the same id and leaving every other row as it is; then record its point by script, from the worktree: python3 factory/agent/report_cards_v2.py record --label "${label}" --ux-file <its ux_file>. Never append, edit or type a ux value in scores.json yourself, and never run make remote or make ux-measure again: record writes the ux point (only when complete and higher) and its table, and its output gives the score for the wiki. If record exits non-zero, add no ux point and say why in left. Then run python3 factory/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}. Never merge. If make ready refuses because branch agent/claude/${topic} already exists (a rerun at the same commit), run it again with TOPIC=${topic}-2, then -3; never shorten TOPIC or name the branch by hand.${skipped}
 ${JSON.stringify(got, null, 1)}
 Return the PR number, the SLIP lines and what is left.`
 const answer = await agent(writePrompt, { label: 'write scores', phase: 'Write', agentType: 'tool-fixer', isolation: 'worktree', schema: WRITTEN })

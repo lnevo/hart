@@ -100,13 +100,21 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
     machine: dict[str, float] = {}
     if not args.skip_machine:
         ux_rubric = rubric["options"]["ux_rubric"]
-        machine = {**m2.machine(ROOT), **m2.ux(ux_measure.CACHE, ux_measure.PREFIX[ux_rubric], ux_rubric)}
+        machine = {**m2.machine(ROOT), **ux_measures(args, ux_rubric)}
     answers = m2.content(Path(args.content) if args.content else CONTENT, CHECKLIST)
     return {
         "commit": commit,
         "window": {"since": since.isoformat(), "until": date.today().isoformat()} if window else None,
         "measures": {"tree": tree, "window": window, "machine": {**machine, **answers}},
     }
+
+
+def ux_measures(args: argparse.Namespace, version: str) -> dict[str, float]:
+    if not getattr(args, "ux_file", None):
+        return m2.ux(ux_measure.CACHE, ux_measure.PREFIX[version], version)
+    got = m2.ux_file(Path(args.ux_file), version)
+    print(f"ux: read {args.ux_file}", file=sys.stderr)
+    return got
 
 
 def flat(got: Mapping[str, Any]) -> dict[str, float]:
@@ -354,6 +362,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-machine", action="store_true")
     ap.add_argument("--content")
     ap.add_argument("--result", help="record: write the cards, the points recorded and the drops here as JSON")
+    ap.add_argument(
+        "--ux-file",
+        help="score UX from this make ux-measure result (the path its last line names), not the newest in the cache; "
+        "a missing file, a --pages run or another rubric's run stops the command",
+    )
     args = ap.parse_args(argv)
     if args.command == "verify":
         problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
@@ -376,7 +389,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "record" and not args.label:
         ap.error("record needs --label")
-    rec = measured(args)
+    if args.ux_file and args.skip_machine:
+        ap.error("--ux-file is a machine measure; drop --skip-machine")
+    try:
+        rec = measured(args)
+    except m2.UxFileError as err:
+        print(f"report_cards_v2: --ux-file {err}", file=sys.stderr)
+        return 2
     if args.command == "record":
         record(rec, args.label, Path(args.result) if args.result else None)
     return 0
