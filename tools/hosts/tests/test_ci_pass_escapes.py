@@ -10,15 +10,12 @@ STAMP = re.compile(r"(?m)^(\d{4}-\d\d-\d\dT[\d:.]+Z )")
 
 
 def coloured(log: str) -> str:
-    """The log as a terminal-fed job prints it: colour codes, cursor and erase codes, a title OSC, a bell and a
-    carriage return on each line, one before the timestamp too."""
     return STAMP.sub(lambda m: f"{ESC}[K{ESC}]0;title\x07{m.group(1)}", log).replace(
         "\n", f"{ESC}[0m{ESC}[?25h\x07\r\n"
     )
 
 
 def check_one(log: str, paint: bool = False) -> None:
-    """ci_pass's log checks on `log` as shard 1/3, the only shard, painted with escapes after the shard line is set."""
     log = sharded(log, "1/3")
     ci_pass.check_logs([ci_pass.check_log(coloured(log) if paint else log, "1/3")], PIN)
 

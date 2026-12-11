@@ -96,8 +96,6 @@ GITHUB_URL = re.compile(
     r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+)/([\w.-]+?)(?:\.git)?/?"
 )
 LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
-# Terminal escapes a job log can hold: OSC (ESC ] ... BEL or ESC \), CSI (ESC [ params final byte), any other ESC
-# sequence; then the C0 controls and DEL that no sequence took, newline and tab excepted.
 OSC = re.compile(r"\x1b\](?P<payload>[^\x07\x1b]*)(?:\x07|\x1b\\)")
 ESCAPES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]")
 CONTROLS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -487,9 +485,7 @@ def check_log(text: str, shard: str) -> list[str]:
 
 
 def plain_log(text: str) -> str:
-    """`text` without terminal escape sequences and control characters (newline and tab stay), so a coloured or
-    cursor-moving log reads as its words. An OSC sequence is dropped whole, but one carrying a word check_log
-    refuses (SKIPPED, FAILED) is NoPass: no escape may hide it. Words split by an escape rejoin and are checked."""
+    # why: an OSC payload with a refused word is NoPass; split words rejoin once the escapes go
     text = text.replace("\r\n", "\n")
 
     def osc(m: re.Match[str]) -> str:
