@@ -60,7 +60,7 @@ hart-61 hands this project to a fresh session (Dispatch's overnight plan). Take 
 - PMR-L1 #2149, PMR-L3 #2151 and PMR-L2 #2153 were reviewed, verified and returned ready by lane run wf_a31ba166-198, and are in `make land`'s queue. If one stops on the mixing rule naming commits already on main, run `gh pr update-branch N`, then `make land PR=N` again (PMR-L5).
 - When #2151 merges, message hart-b1: it is holding #2156 (AX-1, pipeline-clarity) until then, since both edit `subagent_guard.py`.
 - PMR-L4 #2164 is in lane run wf_999dad31-5f1 (review and verify). Land it when the run returns it ready.
-- PMR-L5 and PMR-L6 are queued. Launch each only with Dispatch's go (owner's ruling, 2026-12-11).
+- PMR-L5 and PMR-L6 are queued. Launch each only after Dispatch, which holds the lane queue, gives a go.
 - After the merges, update the rows above. When every lane is merged, write the Retro and run `make close-project PROJECT=platform-modularity-retro`.
 - Expected: PMR-L1 raises the ax card's lane first-time share on the next daily run. That is the corrected count, not a real jump.
 - Untried live: since #2140, `win_run.sh` sends an unpushed commit to the Windows box as a bundle. That has only been tested against scratch repos, so watch the first real run.
