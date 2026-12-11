@@ -123,9 +123,7 @@ def launches(files: Iterable[Path], since: dt.date, until: dt.date) -> tuple[dic
     return {i: kind for i, (_day, kind) in first.items()}, unreadable
 
 
-def dated_launches(
-    files: Iterable[Path], since: dt.date, until: dt.date
-) -> tuple[dict[str, tuple[dt.date, str]], int]:
+def dated_launches(files: Iterable[Path], since: dt.date, until: dt.date) -> tuple[dict[str, tuple[dt.date, str]], int]:
     # why: tool call id -> (earliest day, agent type) for the launches dated since..until, and the unreadable count
     if until < since:
         raise CountError(f"--until {until} is before --since {since}")
