@@ -146,7 +146,9 @@ class Integration(unittest.TestCase):
             "edges": [edge("b/make.py", "a/out.json"), edge("b/make.py", "b/out.json")],
         }
         got = CB.write_crossings(data, TRACKED, MANIFEST)
-        self.assertEqual([(c.key, c.source_domain, c.target_domain) for c in got], [(("b/make.py", "a/out.json", "write"), "b", "a")])
+        self.assertEqual(
+            [(c.key, c.source_domain, c.target_domain) for c in got], [(("b/make.py", "a/out.json", "write"), "b", "a")]
+        )
 
     def test_a_script_folder_spanning_domains_is_judged_not_skipped(self) -> None:
         files = {"x/a.py": "a", "x/b.py": "b", "a/out.json": "a", "b/out.json": "b"}
@@ -159,15 +161,22 @@ class Integration(unittest.TestCase):
     def test_list_prints_write_rows_from_the_map(self) -> None:
         crossing = CB.Crossing(CB.Reach("b/make.py", 0, "a/out.json", "write"), "b", "a")
         out = io.StringIO()
-        with mock.patch.object(CB, "map_writes", return_value=[crossing]), mock.patch.object(
-            CB.manifest_base, "tracked_files", return_value=frozenset(TRACKED)
-        ), mock.patch.object(CB, "sources", return_value={}), mock.patch.object(CB.domains, "load", return_value=MANIFEST):
-            with contextlib.redirect_stdout(out):
-                self.assertEqual(CB.main(["--list"]), 0)
+        with (
+            mock.patch.object(CB, "map_writes", return_value=[crossing]),
+            mock.patch.object(CB.manifest_base, "tracked_files", return_value=frozenset(TRACKED)),
+            mock.patch.object(CB, "sources", return_value={}),
+            mock.patch.object(CB.domains, "load", return_value=MANIFEST),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(CB.main(["--list"]), 0)
         self.assertIn("b/make.py,a/out.json,write", out.getvalue())
 
     def test_a_map_that_does_not_load_is_a_boundaries_error(self) -> None:
-        for body in ("import no_such_module_here\n", "def (:\n", "class GraphError(Exception): pass\ndef graph():\n    raise GraphError('bad node')\n"):
+        for body in (
+            "import no_such_module_here\n",
+            "def (:\n",
+            "class GraphError(Exception): pass\ndef graph():\n    raise GraphError('bad node')\n",
+        ):
             with self.subTest(body=body), tempfile.TemporaryDirectory() as tmp:
                 (Path(tmp) / "factory/repo").mkdir(parents=True)
                 (Path(tmp) / "factory/repo/build_pipeline_map.py").write_text(body, encoding="utf-8")
