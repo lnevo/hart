@@ -38,6 +38,7 @@ import events
 import github_prs
 import lane_truth
 import lane_waits
+import lead_context
 import merge_flow
 import summary
 import unowned
@@ -107,13 +108,6 @@ class Project:
     day: str = ""  # why: the Unowned project's local date (unowned.settle); "" for every other project
     # host load over the project's span, at most SAMPLES_SHOWN
     samples: list[dict[str, Any]] = field(default_factory=list)
-
-
-def note_context(p: Project, ev: dict[str, Any]) -> None:
-    pct = ev.get("context")  # why: a takeover clears the reading; it belongs to the Lead who posted it
-    ok = ev["kind"] == "note" and type(pct) is int and 0 <= pct <= 100
-    if (ok or ev["kind"] == "coordinator") and ev["at"] >= p.lead_context_at:
-        p.lead_context, p.lead_context_at = (pct if ok else None), ev["at"]
 
 
 # ---- wiki pages ----
@@ -495,7 +489,7 @@ class ProjectBuilder:
         p = self.project(own[0])
         p.timeline.append(ev)
         p.started = p.started or ev["at"]
-        note_context(p, ev)
+        lead_context.note_context(p, ev)
         if ev["kind"] == "project":
             if ev.get("status") == "done":
                 p.ended = ev["at"]
