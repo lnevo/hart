@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Stop or question the shell commands AGENTS.md rules out, in every session.
 
 Blocks a commit on main, a push to main, any force-push from this repo, an admin merge,

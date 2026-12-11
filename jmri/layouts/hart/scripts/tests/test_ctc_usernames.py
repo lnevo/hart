@@ -121,7 +121,7 @@ class CtcInternalNamesTest(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_gui_has_a_lever_icon_per_switch(self) -> None:
-        gui = (SCRIPTS.parent / "ctc" / "GUIObjects.xml").read_text(encoding="utf-8")
+        gui = (SCRIPTS.parent / "parked" / "ctc" / "GUIObjects.xml").read_text(encoding="utf-8")
         found = set()
         for match in __import__("re").findall(r'sensor="(IS\d+:LEVER)"', gui):
             found.add(match)

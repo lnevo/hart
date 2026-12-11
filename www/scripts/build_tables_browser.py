@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write the tables file page and its browser data from the JMRI tables file.
 
     python3 www/scripts/build_tables_browser.py          # write both

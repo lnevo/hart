@@ -88,6 +88,8 @@ jobs:
           python-version-file: .python-version
           cache: pip
           cache-dependency-path: ops/hart-ops/requirements-test.txt
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - run: |
           set -euo pipefail
@@ -137,6 +139,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - run: pip install "$(python3 factory/audit/check_ruff.py --pin)"
       - name: Tree measures and scores
         run: |

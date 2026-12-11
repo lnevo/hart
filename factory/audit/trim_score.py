@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The repo-trim scoreboard: wiki/projects/repo-trim.md, "Definition of done"."""
 
 from __future__ import annotations

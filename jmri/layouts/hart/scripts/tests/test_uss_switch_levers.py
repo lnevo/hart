@@ -176,7 +176,7 @@ class RebuildMatchesStoreTest(unittest.TestCase):
         import subprocess
         import tempfile
 
-        gui = SCRIPTS.parent / "ctc" / "GUIObjects.xml"
+        gui = SCRIPTS.parent / "parked" / "ctc" / "GUIObjects.xml"
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             t, g = tmp / "tables.xml", tmp / "GUIObjects.xml"

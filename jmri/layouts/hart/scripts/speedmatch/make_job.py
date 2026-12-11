@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build a job file for the Pi's jmri_cmd_watcher: settings, then the shared logic, then the runner.
 
     make_job.py steps     --loco "CSX 2738" --direction reverse --out /tmp/job_steps.py

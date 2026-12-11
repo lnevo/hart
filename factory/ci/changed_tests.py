@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Changed-only unit tests for make static TESTS=changed: docs/pipeline-map/checks-and-remote.md."""
 
 from __future__ import annotations

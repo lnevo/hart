@@ -33,7 +33,7 @@ LAUNCHED = [
     "jmri/layouts/hart/scripts/discover_sml.py",
     "jmri/layouts/hart/scripts/panelpro_roundtrip.py",
     "jmri/layouts/hart/parked/discover_nx.py",
-    "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py",
+    "jmri/layouts/hart/parked/repair_dispatcher_traininfo.py",
 ]
 
 

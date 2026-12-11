@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per thing that happened, read by the status portal.
 
 Every tool that starts, ends or changes work appends here through `append` (Python) or this script (shell);

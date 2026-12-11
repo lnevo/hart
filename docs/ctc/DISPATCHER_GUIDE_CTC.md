@@ -16,10 +16,10 @@ software manual (menus, install, Designer, MQTT). For that, see the CATS PDF in
 **Do not duplicate the USS machine guide.** HART also has a stock JMRI CTC lever panel
 (code buttons, N/L/R levers, 15 columns). It is parked; its guide is kept:
 
-→ [`jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md) (DS-DISP)
+→ [`jmri/layouts/hart/parked/ctc/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/parked/ctc/DISPATCHER_GUIDE.md) (DS-DISP)
 
 The automatic Dispatcher System is parked too; its guide is kept:
-[`../../jmri/layouts/hart/dispatcher/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/dispatcher/DISPATCHER_GUIDE.md)
+[`../../jmri/layouts/hart/dispatcher/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/parked/dispatcher/DISPATCHER_GUIDE.md)
 (DS-AUTO).
 
 The JMRI USS lever panel is parked since the helix-join release (November 2026), so CATS

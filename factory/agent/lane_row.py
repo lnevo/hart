@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Lane U-L12 of wiki/projects/ux-eight.md: make wt stops when a lane has neither a Lanes table row nor WHAT=."""
 
 from __future__ import annotations

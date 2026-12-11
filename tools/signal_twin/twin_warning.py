@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Print one line when a change touches what the signal twin validates; never fails, never runs the twin.
 
 The signal twin (``make twin``) is a manual validation tool: a full run takes about 10 minutes in a GUI PanelPro on

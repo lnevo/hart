@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Status portal PRs by date: wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md"""
 
 from __future__ import annotations

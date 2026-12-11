@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Check the report-card scores master and print slippage.
 
     report_cards_page.py check

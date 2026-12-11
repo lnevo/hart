@@ -91,6 +91,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - run: |
           set -euo pipefail
           pin="$(python3 factory/audit/check_ruff.py --pin)"
@@ -150,6 +152,8 @@ jobs:
           python-version-file: .python-version
           cache: pip
           cache-dependency-path: ops/hart-ops/requirements-test.txt
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for the code card's per-file measures, at the version requirements.txt pins
       - id: ruff
@@ -190,6 +194,8 @@ jobs:
           python-version-file: .python-version
           cache: pip
           cache-dependency-path: ops/hart-ops/requirements-test.txt
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for check.sh's pyflakes job, at the version requirements.txt pins (check_ruff.py --pin reads it the way
       # the check does, and fails the step when there is no pin)
@@ -342,6 +348,8 @@ jobs:
           python-version-file: .python-version
           cache: pip
           cache-dependency-path: ops/hart-ops/requirements-test.txt
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - if: env.KIND == 'docs' || env.KIND == 'light'
         run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Quick docs checks

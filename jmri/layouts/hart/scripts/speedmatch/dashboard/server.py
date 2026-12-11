@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Live dashboard for speed-matching runs. Python 3 standard library only.
 
     python3 server.py                       watch the Pi (ssh host from HART_PI_SSH, default "pi")

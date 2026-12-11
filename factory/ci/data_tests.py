@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Run the unit tests that read the data files a change touches, so a count a test pins fails before a push.
 
     data_tests.py --git [--base origin/main] [--list]

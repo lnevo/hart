@@ -19,7 +19,7 @@ LOG="${HART_STAGE1_LOG:-/tmp/hart_stage1.log}"
 REPO_TABLES="$ROOT/jmri/layouts/hart/output/tables.xml"
 PULLED="$(hart_pulled_dir)" || exit 1
 REPO_OUTPUT="$PULLED/stage1-$(date +%Y%m%d-%H%M%S).xml"   # the Store, in the pulled folder
-REPO_TRAININFO="$ROOT/jmri/layouts/hart/dispatcher/traininfo"
+REPO_TRAININFO="$ROOT/jmri/layouts/hart/parked/dispatcher/traininfo"
 
 pp_refuse_running "Quit local CATS/PanelPro before Stage 1"
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Shenango station map (SM-05), normal and rotated.
 
 Princess switches 35 / 37 / 39, Track Helix Outer / Track Helix Inner (mainline up the

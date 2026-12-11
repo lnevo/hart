@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """map_lane.py
 
 The manifest lane of the pipeline map (ADR-037 stages 3 and 5): a box for each script check.sh or make panels runs and

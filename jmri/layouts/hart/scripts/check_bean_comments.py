@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Check the staging signal heads' wiring comments in the device master against wiring.csv; writes nothing.
 
 main exits 1 naming each head whose device-master wiring (build_device_map.py writes it) is not wiring.csv's.

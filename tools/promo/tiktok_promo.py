@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Render a promo video: vertical for TikTok, Reels and Shorts, or 16:9 for YouTube.
 
     .venv/bin/python tools/promo/tiktok_promo.py                          # TikTok / Shorts

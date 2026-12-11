@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """A PR that lowers a report card at three decimals is refused (R59): wiki/projects/report-card-ratchet.md."""
 
 from __future__ import annotations

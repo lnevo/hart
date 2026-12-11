@@ -70,7 +70,7 @@ HARTLIB_HOST_MODULES=(__init__.py core/__init__.py core/errors.py core/files.py 
 
 # load_parked: the features parked out of the active tables (hartlib.layout.parked.PARKED: Entry/Exit, the Dispatcher System,
 # the USS CTC machine). Their files outside tables.xml stay in the repo but are not shipped: the Dispatcher traininfo
-# and options (jmri/layouts/hart/dispatcher) and the USS CTC icons and GUIObjects.xml (jmri/layouts/hart/ctc), and
+# and options (jmri/layouts/hart/parked/dispatcher) and the USS CTC icons and GUIObjects.xml (jmri/layouts/hart/parked/ctc), and
 # the jython that only serves them. Nothing here or in the host apply scripts removes copies already installed on a
 # host: they stay until removed by hand. Unparking a feature ships them again.
 # Sets PARKED_DIRS, PARKED_JYTHON and HART_JYTHON_SCRIPTS; exits 1 when the list cannot be read.
@@ -86,7 +86,7 @@ load_parked() {
     jmri/layouts/hart/scripts/discover_sml.py \
     jmri/layouts/hart/scripts/hide_cats_desk_windows.py \
     jmri/layouts/hart/scripts/hide_band_panels.py \
-    jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py \
+    jmri/layouts/hart/parked/repair_dispatcher_traininfo.py \
     jmri/layouts/hart/scripts/jmri_cmd_watcher.py \
     jmri/layouts/hart/scripts/sts_car_sync.py \
     jmri/layouts/hart/scripts/mimic_relay.py; do
@@ -94,7 +94,7 @@ load_parked() {
     grep -qxF "$(basename "$f")" <<<"$PARKED_JYTHON" || HART_JYTHON_SCRIPTS+=("$f")
   done
 }
-# parked_dir REL: whether the repo folder REL (jmri/layouts/hart/dispatcher, jmri/layouts/hart/ctc) is parked
+# parked_dir REL: whether the repo folder REL (jmri/layouts/hart/parked/dispatcher, jmri/layouts/hart/parked/ctc) is parked
 parked_dir() { grep -qxF "$1" <<<"$PARKED_DIRS"; }
 
 # ---- the stamp: what is being shipped, recorded in cats/deploy_stamp.txt on every host a run installs ----
