@@ -27,6 +27,8 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/audit")
 import check_habits
 import domains
+import ratchet_base
+import tests_held
 
 TRIM_ENV = "HART_TRIM_DIR"
 RECORD = "coverage.json"
@@ -234,6 +236,21 @@ def held(root: Path, base: str, folder: Path | None = None, owner: Callable[[str
     return Verdict("held", [f"every {kinds} a test ran at {base[:12]} still runs, in every domain"])
 
 
+def fewer(root: Path, base: str) -> bool:
+    texts = check_habits.head_texts(root)
+    was, changed = check_habits.base_texts(root, base, texts)
+    source = ratchet_base.sources(root, base) if changed else {}
+    asked: list[str] = []
+
+    def probe() -> tuple[str, list[str]]:
+        asked.append(base)
+        return "held", []
+
+    # why: check_habits.py asks for a coverage verdict exactly when this call does, so CI measures only then
+    tests_held.fewer_tests(texts, was, source.values(), probe)
+    return bool(asked)
+
+
 def _extract(root: Path, sha: str, into: Path) -> None:
     done = _git(root, "archive", "--format=tar", sha)
     if done.returncode != 0:
@@ -314,9 +331,22 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
     ap.add_argument("--suites", nargs="+", default=[], metavar="S", help="only these suite folders (default: all)")
     ap.add_argument("--force", action="store_true", help="measure again when a record exists")
     ap.add_argument("--table", nargs=2, metavar=("BASE", "HEAD"), help="print two records' per-domain coverage")
+    ap.add_argument(
+        "--fewer",
+        metavar="BASE",
+        help="print fell=true when check_habits.py would ask for coverage against BASE, else fell=false (CI's gate)",
+    )
     args = ap.parse_args(argv)
-    if not args.revs and not args.table:
-        ap.error("name a REV to measure, or --table BASE HEAD")
+    if not args.revs and not args.table and not args.fewer:
+        ap.error("name a REV to measure, --table BASE HEAD or --fewer BASE")
+    if args.fewer:
+        try:
+            fell = fewer(root, _sha(root, args.fewer))
+        except (TrimError, check_habits.HabitsError, ratchet_base.BaseError) as err:
+            print(f"trim_coverage: no test count against {args.fewer}: {err}; check_habits.py reports it", file=sys.stderr)
+            fell = False
+        print(f"fell={'true' if fell else 'false'}")
+        return 0
     try:
         if args.table:
             base, head = (load_record(record_path(_sha(root, r))) for r in args.table)
