@@ -424,8 +424,7 @@ def deploy_summary() -> list[str]:
     code, out, err = run([str(ROOT / "tools/hosts/deploy_status.sh"), "--pi", "--win"], NET_TIMEOUT)
     if code is None:
         return [f"deploy status unavailable ({err})"]
-    lines: list[str] = summarize_deploy(out, code, err)
-    return lines
+    return summarize_deploy(out, code, err)
 
 
 def site_deploy_lines() -> list[str]:
@@ -765,8 +764,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--short", action="store_true", help="claims, worktrees in progress and overlap only, no network")
     ap.add_argument("--verbose", action="store_true", help="the full report, every deploy and overlap line (VERBOSE=1)")
     sub = ap.add_subparsers(dest="cmd")
-    c = sub.add_parser("claim", help="write this worktree's Claimed line under PAGE's Status line")
-    c.add_argument("page")
+    sub.add_parser("claim", help="write this worktree's Claimed line under PAGE's Status line").add_argument("page")
     u = sub.add_parser("unclaim", help="remove a Claimed line from PAGE")
     u.add_argument("page")
     u.add_argument("--branch", help="whose claim to remove (default: this worktree's branch)")
@@ -781,8 +779,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd in ("claim", "unclaim"):
             if args.short:
                 raise OrientError("--short is for the report, not for claim or unclaim")
-            top = toplevel(cwd)
-            page = resolve_page(args.page, top, cwd)
+            page = resolve_page(args.page, top := toplevel(cwd), cwd)
             if args.cmd == "claim":
                 print(claim(page, current_branch(top), top, datetime.now()))
             else:
@@ -792,8 +789,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(unclaim(page, branch))
             return 0
         lines = report(args.short, cwd)
-        quiet = not (args.short or args.verbose)
-        print("\n".join(quiet_report(lines, log_path("orient", Path(cwd).name)) if quiet else lines))
+        print("\n".join(lines if args.short or args.verbose else quiet_report(lines, log_path("orient", Path(cwd).name))))
         return 0
     except OrientError as err:
         print(f"orient: {err}", file=sys.stderr)
