@@ -87,7 +87,7 @@ def _lanes(data: dict[str, Any], where: Path) -> list[dict[str, Any]]:
     return domains
 
 
-def _own_lane(n: dict[str, Any], dom: str, where: Path) -> None:
+def _own_lane(n: dict[str, Any], dom: str | None, where: Path) -> None:
     named = n.get("domain")
     if named is not None and named != dom:
         raise SourcesError(f"{_shown(where)}: node {n.get('id')!r} names the domain {named!r}; move it to {named}.toml")
