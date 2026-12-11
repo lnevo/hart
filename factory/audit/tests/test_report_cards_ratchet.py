@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -276,9 +276,122 @@ class Ship(unittest.TestCase):
                 "baseline": "a/b/c", "seen": "2026-12-09", "verdict": ""}  # fmt: skip
         rec = {"provenance": {"commit": "abc"}, "cards": {}, "points": [], "drops": [drop]}
         cadence.daily(self.out, lambda: rec, TODAY)
-        lines = cadence.drop_lines(self.out)
+        lines = cadence.drop_lines(self.out, self.scores_at(None))
         self.assertEqual(1, len(lines))
         self.assertIn("code fell 9.5 -> 9.495 against a/b/c (measures fell: tested_share; code", lines[0])
+
+    @staticmethod
+    def scores_at(when: datetime | None, ax: float = 9.455):
+        text = json.dumps({"categories": [{"id": "ax", "scores": [{"value": 9.0}, {"value": ax}]}]})
+
+        def read(_repo: Path) -> tuple[str, datetime]:
+            if when is None:
+                return text, datetime(2000, 1, 1).astimezone()
+            return text, when
+
+        return read
+
+    def write_cache(self, last: float = 9.554) -> datetime:
+        at = datetime(2026, 12, 11, 0, 10).astimezone()
+        drop = {"card": "ax", "value": 9.358, "last": last, "measures_fell": [], "code": False,
+                "baseline": "a/b/c", "seen": "2026-12-11", "verdict": ""}  # fmt: skip
+        (self.out / "daily.json").write_text(json.dumps({"at": at.isoformat(), "cards": {}, "drops": [drop]}))
+        return at
+
+    def test_scores_unchanged_since_the_cache_keeps_the_warning_as_is(self) -> None:
+        self.write_cache()
+        lines = cadence.drop_lines(self.out, self.scores_at(None))
+        self.assertEqual(1, len(lines))
+        self.assertNotIn("scores changed since", lines[0])
+
+    def test_a_rebaseline_after_the_cache_drops_a_warning_when_the_stored_point_is_at_or_below_the_value(self) -> None:
+        at = self.write_cache()
+        later = at.replace(hour=12)
+        self.assertEqual([], cadence.drop_lines(self.out, self.scores_at(later, ax=9.358)))
+        self.assertEqual([], cadence.drop_lines(self.out, self.scores_at(later, ax=9.3)))
+
+    def test_a_rebaseline_after_the_cache_marks_a_warning_when_the_stored_point_is_unchanged(self) -> None:
+        at = self.write_cache(last=9.554)
+        lines = cadence.drop_lines(self.out, self.scores_at(at.replace(hour=12), ax=9.554))
+        self.assertEqual(1, len(lines))
+        self.assertIn("scores changed since", lines[0])
+
+    def test_a_rebaseline_after_the_cache_marks_a_warning_when_the_stored_point_rose_but_stays_above_the_value(
+        self,
+    ) -> None:
+        at = self.write_cache(last=9.4)
+        lines = cadence.drop_lines(self.out, self.scores_at(at.replace(hour=12), ax=9.455))
+        self.assertEqual(1, len(lines))
+
+    def test_a_rebaseline_after_the_cache_marks_a_warning_still_below(self) -> None:
+        at = self.write_cache(last=9.554)
+        lines = cadence.drop_lines(self.out, self.scores_at(at.replace(hour=12), ax=9.455))
+        self.assertEqual(1, len(lines))
+        self.assertTrue(lines[0].endswith("(cached 00:10, scores changed since)"))
+
+    def test_unreadable_scores_keep_the_warning_with_one_line(self) -> None:
+        self.write_cache()
+
+        def broken(_repo: Path) -> tuple[str, datetime]:
+            raise OSError("no origin/main")
+
+        lines = cadence.drop_lines(self.out, broken)
+        self.assertEqual(2, len(lines))
+        self.assertIn("ax fell 9.554 -> 9.358", lines[0])
+        self.assertIn("could not check the cached drops", lines[1])
+
+
+class OriginScores(unittest.TestCase):
+    def test_reads_the_scores_commit_time_from_a_subfolder_of_the_repo(self) -> None:
+        # why: make orient's default repo is factory/agent; a bare pathspec there matched nothing (ValueError on '')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {
+                **os.environ,
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@example.com",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@example.com",
+                "GIT_COMMITTER_DATE": "2026-12-11T12:18:57-05:00",
+            }
+            scores = root / cadence.SCORES
+            scores.parent.mkdir(parents=True)
+            scores.write_text(
+                json.dumps({"categories": [{"id": "ax", "scores": [{"value": 9.508}]}]}), encoding="utf-8"
+            )
+            sub = root / "factory" / "agent"
+            sub.mkdir(parents=True)
+            for cmd in (
+                ["init", "-q"],
+                ["add", "-A"],
+                ["commit", "-q", "-m", "s"],
+                ["update-ref", "refs/remotes/origin/main", "HEAD"],
+            ):
+                subprocess.run(["git", *cmd], cwd=root, env=env, check=True, capture_output=True)
+            text, when = cadence.origin_scores(sub)
+        self.assertEqual(9.508, cadence.stored_point(text, "ax"))
+        self.assertEqual(datetime.fromisoformat("2026-12-11T12:18:57-05:00"), when)
+
+    def test_no_commit_of_the_scores_file_is_a_named_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {
+                **os.environ,
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@example.com",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@example.com",
+            }
+            (root / "x").write_text("x", encoding="utf-8")
+            for cmd in (
+                ["init", "-q"],
+                ["add", "-A"],
+                ["commit", "-q", "-m", "s"],
+                ["update-ref", "refs/remotes/origin/main", "HEAD"],
+            ):
+                subprocess.run(["git", *cmd], cwd=root, env=env, check=True, capture_output=True)
+            with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                cadence.origin_scores(root)
 
 
 if __name__ == "__main__":
