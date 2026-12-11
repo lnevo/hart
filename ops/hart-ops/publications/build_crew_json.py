@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Write www/data/crew.json from the crew master ops/hart-ops/data/crew.json (ADR-039).
+"""Check www/data/crew.json against a build of the crew master (ADR-039); www/scripts/site_views.py writes it.
 
-    python3 ops/hart-ops/publications/build_crew_json.py           write www/data/crew.json
-    python3 ops/hart-ops/publications/build_crew_json.py --check   write nothing; exit 1 when it differs from a build
+    python3 ops/hart-ops/publications/build_crew_json.py --check   exit 1 when it differs from a build
 
 The text is crew_master.build(), the one writer of www/data/crew.json (hartlib.ops.map_revision calls it too, when a
 title block change reaches the station maps in make panels): the master less its docx-only fields, the spot sheet's industry names and
@@ -38,22 +37,15 @@ def build() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    ap.add_argument("--check", action="store_true", help="write nothing; exit 1 when www/data/crew.json is stale")
-    args = ap.parse_args(argv)
+    ap.add_argument("--check", action="store_true", help="exit 1 when www/data/crew.json is stale (the only mode)")
+    ap.parse_args(argv)
     text = build()
     rel = OUT.relative_to(crew_master.REPO)
-    if args.check:
-        current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
-        if current != text:
-            print(
-                f"build_crew_json: {rel} differs from a build of the crew master; "
-                "run python3 ops/hart-ops/publications/build_crew_json.py"
-            )
-            return 1
-        print(f"build_crew_json: {rel} is current")
-        return 0
-    OUT.write_text(text, encoding="utf-8")
-    print(f"build_crew_json: wrote {rel}")
+    current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
+    if current != text:
+        print(f"build_crew_json: {rel} differs from a build of the crew master; run make publications")
+        return 1
+    print(f"build_crew_json: {rel} is current")
     return 0
 
 

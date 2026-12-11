@@ -31,7 +31,7 @@ class RealMaster(unittest.TestCase):
         self.assertEqual(
             (REPO / "www/data/crew.json").read_text(encoding="utf-8"),
             build_crew_json.build(),
-            "run python3 ops/hart-ops/publications/build_crew_json.py",
+            "run make publications",
         )
 
 
