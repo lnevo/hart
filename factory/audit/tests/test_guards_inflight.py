@@ -46,7 +46,9 @@ class Repo(unittest.TestCase):
         data = {"version": WARN.VERSION, "written": written, "places": places, "notes": []}
         Path(self.common, WARN.CACHE).write_text(json.dumps(data), encoding="utf-8")
 
-    def edit(self, rel: str, session: str = "s1", agent_id: str = "") -> subprocess.CompletedProcess[str]:
+    def edit(
+        self, rel: str, session: str = "s1", agent_id: str = "", env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
         payload = {
             "tool_name": "Edit",
             "tool_input": {"file_path": os.path.join(self.tree, rel)},
@@ -60,10 +62,48 @@ class Repo(unittest.TestCase):
             input=json.dumps(payload),
             capture_output=True,
             text=True,
-            env=dict(os.environ, PATH=GIT_ONLY_PATH),
+            env=dict(os.environ, PATH=GIT_ONLY_PATH, **(env or {})),
         )
 
     OTHER_PR = {"branch": "agent/claude/other", "pr": 7, "what": "Other work", "worktree": None, "files": ["a.py"]}
+
+
+class ClaimWarns(Repo):
+    def setUp(self) -> None:
+        super().setUp()
+        self.holds = os.path.join(self.main, "holds")
+        os.makedirs(os.path.join(self.holds, "claims"))
+
+    def claim(self, pid: int) -> None:
+        record = dict(what="factory/check.sh", session="hart-99", pid=pid, started="", since="2026-12-11T02:00")
+        Path(self.holds, "claims", "factory%check.sh.json").write_text(json.dumps(record), encoding="utf-8")
+
+    def live(self) -> int:
+        p = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        return p.pid
+
+    def edit_as(self, pid: str) -> subprocess.CompletedProcess[str]:
+        return self.edit("factory/check.sh", env={"HART_HOLDS_DIR": self.holds, "CLAUDE_PID": pid})
+
+    def test_an_edit_of_a_file_another_session_claimed_names_it_once_and_passes(self) -> None:
+        self.claim(self.live())
+        done = self.edit_as("1")
+        self.assertEqual(0, done.returncode, done.stderr)
+        text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Claimed (ML-L2): factory/check.sh by hart-99 (process", text)
+        self.assertNotIn("permissionDecision", done.stdout)
+        self.assertEqual("", self.edit_as("1").stdout)
+
+    def test_the_claiming_session_and_a_dead_claim_get_no_warning(self) -> None:
+        pid = self.live()
+        self.claim(pid)
+        self.assertEqual("", self.edit_as(str(pid)).stdout)
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        self.claim(dead.pid)
+        self.assertEqual("", self.edit("factory/check.sh", session="s2", env={"HART_HOLDS_DIR": self.holds}).stdout)
 
 
 class Warns(Repo):

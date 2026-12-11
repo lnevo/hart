@@ -92,6 +92,16 @@ class Lines(unittest.TestCase):
         self.assertEqual("  PR #4 (agent/claude/b): Elsewhere: tools/x/y.py", out[1])
         self.assertEqual("  NOTE: open PRs not read: offline", out[2])
 
+    def test_show_names_the_holders_of_shared_file_claims(self) -> None:
+        held = ["  factory/check.sh by hart-99 (process 5, since 02:00) (make claim)"]
+        with mock.patch.object(inflight.holds, "claim_lines", return_value=held) as lines:
+            out = inflight.claim_section(7)
+        lines.assert_called_once_with(7)
+        self.assertIn("Shared-file claims by other sessions (edit those files after make unclaim", out[0])
+        self.assertEqual(held, out[1:])
+        with mock.patch.object(inflight.holds, "claim_lines", return_value=[]):
+            self.assertEqual(["Shared-file claims by other sessions: none"], inflight.claim_section(7))
+
     def test_a_failed_pr_read_is_never_a_bare_all_clear(self) -> None:
         alone = {**self.DATA, "places": [self.DATA["places"][1]]}  # type: ignore[index]
         self.assertEqual(

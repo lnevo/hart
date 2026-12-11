@@ -210,7 +210,7 @@ def claim(key: str, pid: int) -> tuple[int, str]:
     me = Hold(key, session_name(), pid, process_start(pid), datetime.now().astimezone().isoformat())
     got, lines = take(claim_path(key), me, {pid})
     if not got:
-        return HELD, f"claim refused: {key} is {lines[0]}; wait for make unclaim, or ask that session"
+        return HELD, f"claim refused, {lines[0]}; wait for its make unclaim, or ask that session"
     return 0, "; ".join([f"claimed {key} for {me.session} (process {pid}); make unclaim FILE={key} when done", *lines])
 
 

@@ -164,7 +164,7 @@ class ClaimTest(HoldsCase):
         self.assertEqual(holds.claim("factory/check.sh", first)[0], 0)
         code, text = holds.claim("factory/check.sh", self.live_pid())
         self.assertEqual(code, holds.HELD)
-        self.assertIn("factory/check.sh is held: factory/check.sh by", text)
+        self.assertIn("claim refused, held: factory/check.sh by", text)
         self.assertIn(f"process {first}", text)
 
     def test_the_same_session_may_claim_again(self) -> None:

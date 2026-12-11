@@ -207,6 +207,7 @@ publishes = [
     "factory/pipeline/manifest.py",  # make panels' steps: build_panels.sh and panel_stamps.py read the panels manifest
     "factory/pipeline/step_timings.sh",  # build_panels.sh sources it to log each step's time
     "factory/repo/screenshot.py",  # the schematic draft and the panel stamps' code list use it
+    "factory/agent/holds.py",  # the site deploy and its test take the deploy lock (ML-L2)
 ]
 # Factory's checks and tests read freely; its acting tools (factory/agent, factory/repo, factory/pipeline, hooks, ...) do not.
 free_reads = [

@@ -92,6 +92,12 @@ orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
 	@python3 factory/agent/inflight.py show $(if $(OFFLINE),--offline)
 
+claim:  ## Claim a file every lane shares (factory/pipeline/checks.toml, factory/check.sh, factory/ci/unit_decls.py) for this session: make claim FILE=<path> [PID=<session pid>]; a live claim by another session stops it and names the holder
+	@python3 factory/agent/holds.py claim "$$FILE" $(if $(PID),--pid $(PID))
+
+unclaim:  ## Give a shared-file claim back: make unclaim FILE=<path> [PID=<session pid>]; a dead session's claim goes too
+	@python3 factory/agent/holds.py unclaim "$$FILE" $(if $(PID),--pid $(PID))
+
 # whois_quote: $(1) single-quoted for the shell, each ' written as '"'"'.
 whois_quote = '$(subst ','"'"',$(1))'
 whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the pipeline steps that read or write it, its AGENTS.md and agent, where a new check on it goes: make whois FILE=<path> [OFFLINE=1]

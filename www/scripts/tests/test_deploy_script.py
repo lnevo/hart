@@ -48,8 +48,9 @@ class DeployScriptTest(unittest.TestCase):
         )
         (self.repo / "tools/hosts/deploy").mkdir(parents=True)
         shutil.copy(CI_PASS, self.repo / "tools/hosts/deploy/ci_pass.py")
-        (self.repo / "factory/agent").mkdir(parents=True)
-        (self.repo / "factory/agent/holds.py").symlink_to(HOLDS)  # why: it finds hartlib through the link
+        link = self.repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
+        link.parent.mkdir(parents=True)
+        link.symlink_to(HOLDS)  # why: it finds hartlib through the link
         self.holds = self.tmp / "holds"
         (self.repo / "ops" / "hart-ops" / "operator_logos").mkdir(parents=True)
         (self.repo / "www" / "index.html").write_text("a\n")
