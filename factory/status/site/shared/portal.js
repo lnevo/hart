@@ -103,11 +103,12 @@
    *  - top: a fixed top for the y scale (100 for a percentage).
    *  - loss: row key whose value > 0 marks the hour with a red tick on the axis (100 % = solid).
    *  - tip(row): HTML for the hover box.
+ *  - values(v): one series only; the text drawn over each point (say v + '%').
    */
   function chart(el, opts) {
     const draw = () => {
       const W = Math.max(280, el.clientWidth || 600), H = opts.height || 150, narrow = W < 560;
-      const pad = { l: narrow ? 34 : 44, r: 8, t: 14, b: 22 };
+      const pad = { l: narrow ? 34 : 44, r: 8, t: opts.values ? 30 : 14, b: 22 };  // why: values need room above a 100 % point
       const rows = opts.rows.filter(r => ms(r.t) >= opts.x0 && ms(r.t) <= opts.x1);
       const span = Math.max(3600e3, opts.x1 - opts.x0), X = t => pad.l + (ms(t) - opts.x0) / span * (W - pad.l - pad.r);
       const keys = opts.series.map(s => s.key);
@@ -165,6 +166,15 @@
           }
           g += `<path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
           pts.filter(r => r[k] > top).forEach(r => { g += `<text x="${X(r.t)}" y="${pad.t + 2}" text-anchor="middle" class="clip">▲</text>`; });
+          if (opts.values && !multi) {  // the value over each point, e.g. a day's clean-merge %; thinned when points crowd (a phone)
+            let lastX = -1e9;
+            pts.forEach((r, i) => {
+              const x = X(r.t), y = Y(Math.min(r[k], top));
+              g += `<circle cx="${x}" cy="${y}" r="2.5" fill="${col}"/>`;
+              if (x - lastX < 34 && i < pts.length - 1) return;
+              g += `<text x="${x}" y="${y - 9}" text-anchor="middle" class="val">${esc(opts.values(r[k]))}</text>`; lastX = x;
+            });
+          }
           const last = pts[pts.length - 1];
           g += `<circle cx="${X(last.t)}" cy="${Y(last[k])}" r="4" fill="${col}" stroke="var(--panel)" stroke-width="2"/>`;
         });
