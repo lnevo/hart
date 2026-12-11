@@ -575,6 +575,8 @@ class Chrome(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         for name, html in FIXTURES.items():
             (Path(cls.tmp.name) / name).write_text(html, encoding="utf-8")
+        # why: Chrome asks for /favicon.ico on its own; on a slow run (under coverage) its 404 landed in bad_requests
+        (Path(cls.tmp.name) / "favicon.ico").write_bytes(b"")
         handler = functools.partial(Quiet, directory=cls.tmp.name)
         cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()

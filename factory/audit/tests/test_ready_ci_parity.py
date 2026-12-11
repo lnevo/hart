@@ -25,7 +25,7 @@ import ready_tools  # noqa: E402
 from ready_case import R, ReadyCase  # noqa: E402
 
 WORKFLOW = ROOT / ".github/workflows/check.yml"
-CI_JOBS = ("guards", "report-cards", "shard", "check")
+CI_JOBS = ("guards", "report-cards", "trim", "trim-measure", "habits", "shard", "check")
 JOB = re.compile(r"^  ([\w-]+):\s*$")
 SCRIPT = re.compile(r"(?<![\w/.-])(?:\./)?((?:factory|tools|jmri|www|ops|cats)/[\w./-]+\.(?:py|sh))")
 COMMENT = re.compile(r"(^|\s)#\s.*$")
