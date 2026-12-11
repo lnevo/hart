@@ -232,6 +232,24 @@ def name_lane(
     branch_lane.setdefault(branch, named)
 
 
+def pr_pages(
+    prs: Iterable[Mapping[str, Any]],
+    known: Mapping[str, str],
+    lane_of: Callable[[dict[str, Any]], tuple[str, str] | None],
+    read: Callable[[str, str], str],
+) -> dict[str, str]:
+    # why: lane F13: an open PR's Lane line naming a page only that PR adds files its lanes there, not under Unowned
+    out: dict[str, str] = {}
+    for pr in prs:
+        named = lane_of(dict(pr)) if pr.get("state") == "OPEN" else None
+        slug = named[0] if named else ""
+        if not slug or slug == ID or slug in known or slug in out:
+            continue
+        if text := read(f"wiki/projects/{slug}.md", str(pr.get("headRefOid") or "")):
+            out[slug] = text
+    return out
+
+
 def moved(
     ev: Mapping[str, Any],
     by_branch: tuple[str, str] | None,
