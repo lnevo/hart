@@ -350,6 +350,51 @@ links = [
 ]
 
 [[node]]
+id = "factory/pipeline/map_imports.py"
+label = "map_imports.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/map_imports.py"
+desc = "The map's import lane: a link from each Python file a script imports to the script, read with ast (gen: imports); build_pipeline_map.py draws it after the manifest lane. Imports by importlib, Jython sources and child-process calls stay hand-kept."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "import links" },
+  { to = "factory/pipeline/map_stale.py", label = "imported_files" },
+]
+
+[[node]]
+id = "factory/pipeline/map_imports_drawn.csv"
+label = "map_imports_drawn.csv"
+kind = "structured"
+status = "live"
+path = "factory/pipeline/map_imports_drawn.csv"
+desc = "The import links the page always draws (they replaced hand links); every other generated import link is quiet and shows beside a focused box."
+links = [
+  { to = "factory/pipeline/map_imports.py", label = "read" },
+]
+
+[[node]]
+id = "factory/pipeline/map_stale_baseline.csv"
+label = "map_stale_baseline.csv"
+kind = "structured"
+status = "live"
+path = "factory/pipeline/map_stale_baseline.csv"
+desc = "Hand-kept links between a script and a file that the script's source no longer names; may only shrink."
+links = [
+  { to = "factory/pipeline/map_stale.py", label = "read", side = "check" },
+]
+
+[[node]]
+id = "factory/pipeline/map_stale.py"
+label = "map_stale.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/map_stale.py"
+desc = "Fails a hand-kept link between a script and a file box when the script and the files it imports no longer name the file; known cases are in map_stale_baseline.csv."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "stale links (--check)", side = "check" },
+]
+
+[[node]]
 id = "docs/pipeline-map/index.html"
 label = "docs/pipeline-map/index.html"
 kind = "output"
@@ -647,9 +692,6 @@ path = "factory/pipeline/manifest_base.py"
 desc = "What both step manifests are read and checked with: ManifestError, Edge, Repo, the glob and path rules."
 links = [
   { to = "factory/pipeline/manifest.py", label = "re-exported" },
-  { to = "factory/pipeline/manifest_checks.py", label = "imports" },
-  { to = "factory/pipeline/manifest_panels.py", label = "imports" },
-  { to = "factory/pipeline/manifest_jobs.py", label = "imports" },
 ]
 
 [[node]]
@@ -984,9 +1026,6 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_git.py"
 desc = "subagent_guard.py's git and gh rules. Git: the writing subcommands block; `git stash list` and `git stash show` pass with git log's option checks (no --output, --ext-diff, --textconv, -O); `-c` keys outside GIT_SAFE_KEY block. gh api passes with no method, no --input and no field, or for `graphql` with one `query=` field that holds no mutation or subscription and no -F field read from a file. A double-quoted \"$NAME\" that is the whole --jq or --template value, or a field's `query=` value, is spelled out when NAME holds a single-quoted literal set at the line's start (shell_parse.lead_values with quoted=True); any other expansion in gh api blocks."
-links = [
-  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
-]
 
 [[node]]
 id = ".claude/hooks/subagent_allow.py"
@@ -995,9 +1034,6 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_allow.py"
 desc = "What subagent_guard.py lets through that its plain rules refuse. `git restore <paths>` and `git submodule update` (no --remote, --merge, --rebase, --force or --reference) pass in the subagent's own linked worktree when every path lies inside it and nothing in the line changes directory (cd, pushd, -C); in the main checkout both stay refused."
-links = [
-  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
-]
 
 [[node]]
 id = ".claude/hooks/subagent_edit.py"
@@ -1006,10 +1042,6 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_edit.py"
 desc = "The subagent guard's edit rule (lane P-L43): a subagent's Edit or Write of wiki/projects/*.md is refused (rule project-page); the lane agent puts what it built in the PR body and the coordinator updates the lane's row on landing. edit_guard.py calls it when the payload carries agent_id, so the main session is not affected; subagent_guard.py calls it for an edit payload."
-links = [
-  { to = ".claude/hooks/edit_guard.py", label = "imports" },
-  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
-]
 
 [[node]]
 id = ".claude/hooks/inflight_warn.py"
@@ -1018,9 +1050,6 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/inflight_warn.py"
 desc = "Rule R54 (lane P-L41): the edit guard's in-flight warning. Reads the in-flight list (hart-inflight.json in the repo's git common dir) with file reads only, leaves out the agent's own worktree and branch, and names the other open PRs and live worktrees that change the edited file (PR title, or the worktree's topic). Once per file per session and per subagent (hart-inflight-seen/); never blocks. A list older than 15 minutes starts one background refresh, at most every 15 minutes."
-links = [
-  { to = ".claude/hooks/edit_guard.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/agent/inflight.py"
@@ -1042,9 +1071,6 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/progress_stop.py"
 desc = "SubagentStop check, called by subagent_guard.py: a named agent (.claude/agents/<name>.md) that ran more than MIN_TURNS turns and has no .claude/progress/<name>-*.md in its own worktree or in the main checkout written since its transcript began is asked once (decision block) to write its report in its worktree, where the worktree sweep keeps it (progress_keep.py). stop_hook_active, any other agent or any error lets the stop go."
-links = [
-  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
-]
 
 [[node]]
 id = ".claude/hooks/shell_parse.py"
@@ -1053,10 +1079,6 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/shell_parse.py"
 desc = "Shared shell-command parser of main_guard and subagent_guard: splits a command line into the programs it runs, through $(…), pipes, xargs and wrappers; refuses a line it cannot split."
-links = [
-  { to = ".claude/hooks/main_guard.py", label = "imports" },
-  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
-]
 
 [[node]]
 id = ".claude/hooks/shell_loops.py"
@@ -1065,9 +1087,6 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/shell_loops.py"
 desc = "The values a `for NAME in a b c` loop gives NAME inside its own do ... done, for shell_parse.spelled_commands: subagent_guard then checks the body once per word, as if each command were typed out. It resolves only a list of plain words (no $, glob, brace or blank) and a NAME the line sets nowhere else (no assignment, read, unset, printf -v, ${NAME:=x}, same-name inner loop), in a line with no eval, source or `.`; a use before `for` or after `done` keeps $NAME, and a body with more than MAX_CHOICES (64) combinations stays unresolved. Tests: factory/audit/tests/test_guards_loops.py."
-links = [
-  { to = ".claude/hooks/shell_parse.py", label = "imports" },
-]
 
 [[node]]
 id = ".claude/hooks/block_log.py"
@@ -1077,9 +1096,6 @@ status = "live"
 path = ".claude/hooks/block_log.py"
 desc = "Shared by main_guard, edit_guard and subagent_guard: the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
 links = [
-  { to = ".claude/hooks/main_guard.py", label = "imports" },
-  { to = ".claude/hooks/edit_guard.py", label = "imports" },
-  { to = ".claude/hooks/subagent_guard.py", label = "imports" },
   { to = "factory/agent/friction.py", label = "block log" },
 ]
 
@@ -1091,7 +1107,6 @@ status = "live"
 path = ".claude/hooks/push_gate.py"
 desc = "The push gate main_guard imports: a git push or gh pr create whose commit has no recorded pass runs factory/ci/docs_checks.sh itself (about 30 s) and blocks only when it fails; a commit earlier in the same line has the checks read the working tree. Passes on HEAD are recorded in ~/.cache/hart/docs-checks-passed; run as a script it records one by hand."
 links = [
-  { to = ".claude/hooks/main_guard.py", label = "imports" },
   { to = "factory/ci/docs_checks.sh", label = "runs" },
 ]
 
@@ -1270,9 +1285,6 @@ kind = "generator"
 status = "live"
 path = "factory/agent/progress_prune.py"
 desc = "Session-start hook, land job and hourly housekeeping: moves done lanes' .claude/progress files (1+ day old, topic unused, or the lane merged) to archive/."
-links = [
-  { to = "factory/agent/worktrees.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/agent/lane_row.py"
@@ -1304,17 +1316,6 @@ status = "live"
 path = "factory/agent/worktrees.py"
 desc = "make wt: makes an agent worktree per task and sweeps merged ones; remove <path or folder> [--force-lock] (make wt-rm) removes one named worktree (worktree_remove.py); no pipeline file. sweep --json prints {lines, entries}: one entry per worktree judged (action removed, would remove, kept or waiting; path, branch, reason code such as locked, grace, dirty, busy, ignored (gitignored files removal would delete: worktree_git.ignored_why, asked again just before removal), rescue, rescue-failed, refused, stray; since, when that reason began, the merge or the last use; text), submodule entries with their repo."
 links = [
-  { to = "factory/agent/worktree_rules.py", label = "imports" },
-  { to = "factory/agent/worktree_git.py", label = "imports" },
-  { to = "factory/agent/worktree_busy.py", label = "imports" },
-  { to = "factory/agent/worktree_closed.py", label = "imports" },
-  { to = "factory/agent/worktree_batch.py", label = "imports" },
-  { to = "factory/agent/progress_keep.py", label = "imports" },
-  { to = "factory/agent/worktree_events.py", label = "imports" },
-  { to = "factory/agent/worktree_submodule.py", label = "imports" },
-  { to = "factory/agent/worktree_sweep_types.py", label = "imports" },
-  { to = "factory/agent/worktree_mirrors.py", label = "imports" },
-  { to = "factory/agent/worktree_remove.py", label = "imports" },
   { to = "factory/repo/orient.py", label = "worktrees in progress" },
 ]
 
@@ -1341,9 +1342,6 @@ kind = "generator"
 status = "live"
 path = "factory/agent/worktree_events.py"
 desc = "The worktree events worktrees.py appends to the event log: make wt's maps a branch to its project and lane; the sweep's, with status done, ends the lane that branch started, so lanes.py and the status portal stop showing a lane with no PR as running once its worktree is gone."
-links = [
-  { to = "factory/agent/events.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/agent/worktree_submodule.py"
@@ -1492,9 +1490,6 @@ kind = "generator"
 status = "live"
 path = "factory/agent/ready_text.py"
 desc = "make ready's request and attribution types and its texts: BODY_FILE reading, the session in the attribution lines, trailers dropped from MSG, and the PR body with its footer and the kept description of an open PR. After the PR step it removes BODY_FILE when it is untracked and inside the worktree."
-links = [
-  { to = "factory/agent/ready.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/agent/ready_overlap.py"
@@ -1504,7 +1499,6 @@ status = "live"
 path = "factory/agent/ready_overlap.py"
 desc = "make ready's overlap warning, which never stops a run: one gh pr list --state open --json number,headRefName,files (the branch's own PR left out) and orient_overlap.overlaps_for over the live worktrees give one line per changed path that another PR or worktree also changes. ready.py prints the lines and, when it creates the PR or BODY has text, puts them under an Overlap heading in the body. A gh failure or any error is one printed note."
 links = [
-  { to = "factory/agent/ready.py", label = "imports" },
   { to = "factory/repo/orient_overlap.py", label = "overlaps_for, parse_prs" },
 ]
 
@@ -1515,9 +1509,6 @@ kind = "generator"
 status = "live"
 path = "factory/agent/ready_tools.py"
 desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59), the PR owner record (owner: pr_owner.record) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them."
-links = [
-  { to = "factory/agent/ready.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/agent/quiet_log.py"
@@ -1527,8 +1518,6 @@ status = "live"
 path = "factory/agent/quiet_log.py"
 desc = "Quiet command output (PMR-L4): Tee sends make ready's step lines to ~/.cache/hart/logs/ready-<worktree>.log and its result lines to the terminal too (--verbose, VERBOSE=1, prints every line); quiet_sweep keeps the sweep's removed lines and its merged or refused waiting and kept lines, writes the whole sweep to a log and counts the rest (the land job: ~/.cache/hart/land/N.sweep.log; make land-wait: landed-sweep-N.log); quiet_report shortens make orient's tail (the hosts' routine comparison lines; WARNING, NOTE and cannot lines stay; overlap past five files, the nothing-waiting hosts on one line) and writes the full report to orient-<folder>.log. HART_QUIET_LOGS moves the log folder."
 links = [
-  { to = "factory/agent/ready.py", label = "imports" },
-  { to = "factory/agent/housekeeping.py", label = "imports" },
   { to = "factory/repo/orient.py", label = "imports" },
 ]
 
@@ -1539,9 +1528,6 @@ kind = "generator"
 status = "live"
 path = "factory/agent/ready_github.py"
 desc = "make ready's PR and gate steps: the branch's open PR (gh pr view; a PR whose head is another branch stops the run), the PR's base (main, or a kept base still on origin and not in main), the PR opened or its description edited through a temp body file (a new PR whose body does not open with a Lane line gets `Lane: U-<N> of unowned` through one gh pr edit), the title and body checked for the private name before any commit, the gate line (REMOTE=1, a docs or light change, process code as a draft gated on GitHub's check, else changed_kind.py's verdict) and make remote run to ALL PASSED with its failed jobs named. ready.py imports and re-exports them."
-links = [
-  { to = "factory/agent/ready.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/agent/sync_main.py"
@@ -1591,6 +1577,28 @@ kind = "generator"
 status = "live"
 path = "factory/audit/trim_score.py"
 desc = "make trim-score: the 17 definition-of-done criteria of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card and git log; and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv, mutants-*.json). A criterion with no data prints not measured; writes nothing."
+
+[[node]]
+id = "factory/audit/trim_factory.py"
+label = "trim_factory.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/trim_factory.py"
+desc = "Criterion 14 of make trim-score (repo-trim F0): each checks.toml step with its catch count from ~/.cache/hart/trim/f0/catches.json and the rulings that name it (check:<step> or tool:<its script>), the retire candidates (no catch, no ruling, D9), each factory/ folder's change days in 28 (paths renamed since read under today's name) and the plugin candidates (at most 4 change days and no import of HART beyond hartlib.root)."
+links = [
+  { to = "factory/audit/trim_score.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/trim_catches.py"
+label = "trim_catches.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/trim_catches.py"
+desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
+links = [
+  { to = "factory/audit/trim_factory.py", label = "catches.json" },
+]
 
 [[node]]
 id = "factory/agent/bgjob.py"
@@ -1668,9 +1676,6 @@ kind = "generator"
 status = "live"
 path = "factory/agent/land_wait.py"
 desc = "make land's waits, the Waits half of land.py's Lander: its turn in land_queue.py (a line when the PRs ahead change or every HEARTBEAT s), auto-merge armed on the head read (a moved head re-armed, MERGE_TRIES at most), the poll until GitHub merges (update-branch when BEHIND, a STOPPING check or a conflict refuses, READ_FAILS failed reads or STALL s with no change leave it unwatched, a PR clean with check passed for STUCK_GRACE s merged directly) and main's push run of check.yml watched to the end. It also holds make land's errors, exit codes and gh error patterns; land.py imports and re-exports them."
-links = [
-  { to = "factory/agent/land.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/agent/risky_paths.csv"
@@ -2154,7 +2159,6 @@ status = "live"
 path = "factory/status/close_rules.py"
 desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs form the dependabot project's weekly lane, its ETA the next Monday 09:00; the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
 links = [
-  { to = "factory/status/work.py", label = "imports" },
   { to = "factory/agent/dependabot_batch.py", label = "imports" },
 ]
 
@@ -2165,9 +2169,6 @@ kind = "generator"
 status = "live"
 path = "factory/status/lane_waits.py"
 desc = "What each open lane waits on, for the project page's Open now panel, so the page says on landing what is running and what each lane waits for, and the lanes' order, applied by work.py to the projects in work.json. An open lane is one of unowned.OPEN; its waits text comes only from data work.json already holds: blocked gives the blocker; running 'agent working' with the lane's latest note; queued 'not started'; remote 'remote run'; ci 'CI check'; review by its open PRs' required check (summary.checks_state): pending 'CI check', failed 'CI check failed', all passed 'landing / merge queue', no open PR 'review'. Each project's lanes are ordered open first, then the rest with the most recently updated first, the order the page's Lanes table shows."
-links = [
-  { to = "factory/status/work.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/status/unowned.py"
@@ -2176,9 +2177,6 @@ kind = "generator"
 status = "live"
 path = "factory/status/unowned.py"
 desc = "The work page's Unowned project, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an open agent PR with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. The project shows only while a lane is open and is left out of work.json otherwise, never shown as done; it has no wiki page. work_check.py asks its lanes for no ETA."
-links = [
-  { to = "factory/status/work.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/status/lane_truth.py"
@@ -2222,9 +2220,6 @@ kind = "generator"
 status = "live"
 path = "factory/status/work_check.py"
 desc = "The data check over work.json (ux-eight lanes U-L12 and U-L13): counts the lanes with no description (a closed, merged, done or failed lane of a done project needs none), running with no ETA, in review or CI with no ETA, running in a paused project, made from a coordinator or project event, or with an unknown status; the projects done but showing a coordinator, ETA or running lane, running with every lane merged, or running with no lanes and nothing they wait on; open PRs in no lane and not in the unowned group; and GitHub not read with no portal notice raised today (work.json's github_notice, which work.py sets from every event since DAYS and build.py sets again after the notice is raised); one Check entry per count. summary.py puts 'lanes missing data: N' under 'Agents are handling' in the minute portal build; factory/audit/tests/test_work_check.py runs it on work.json built from a fixture, so work.py dropping a field fails CI. CLI: python3 factory/status/work_check.py work.json [--list], exit 1 on a gap, 2 when unreadable."
-links = [
-  { to = "factory/status/summary.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/status/history.py"
@@ -2277,9 +2272,6 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/cd_places.py"
 desc = "main_guard.py's word helpers for where a line's commands run: a command's words without redirections or a trailing comment, the directory a cd, pushd or popd moves to (None when the text does not show it), and the places a later command may run from, by the subshell and substitution scopes shell_parse.py gives each command."
-links = [
-  { to = ".claude/hooks/main_guard.py", label = "imports" },
-]
 
 [[node]]
 id = "factory/agent/worktree_sweep_types.py"
@@ -2288,7 +2280,4 @@ kind = "generator"
 status = "live"
 path = "factory/agent/worktree_sweep_types.py"
 desc = "The types the worktree sweep passes between its steps: the run's settings and time budget (Clock, SweepRun), which worktrees of one repository it judges (Scope), and the questions plan asks of each worktree (Rules)."
-links = [
-  { to = "factory/agent/worktree_busy.py", label = "imports" },
-]
 
