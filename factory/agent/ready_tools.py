@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,6 +67,42 @@ CHECKS = (
 REPORT_CARDS = Step("report cards gate", (PY, "factory/agent/report_cards_gate.py"), show_output=True)
 DATA_TESTS = Step("data tests", (PY, "factory/ci/data_tests.py", "--git"))  # unit tests, after the checks
 UX_CHANGED = Step("ux changed pages", (PY, "factory/agent/ux_changed.py"), only_if_changed="www/", show_output=True)
+
+
+# why: lane F16; the CI checks make ready does not run, each with why (test_ready_ci_parity.py keeps it whole)
+CI_SKIPS = Path(__file__).with_name("ready_ci_skips.toml")
+
+
+@dataclass(frozen=True)
+class CiSkip:
+    check: str
+    why: str
+    remote: bool
+
+
+def ci_skips(path: Path = CI_SKIPS) -> list[CiSkip]:
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    if set(data) - {"skip"}:
+        raise ValueError(f"{path.name}: keys other than [[skip]]: {sorted(set(data) - {'skip'})}")
+    out = []
+    for i, row in enumerate(data.get("skip", [])):
+        if set(row) != {"check", "why", "remote"} or not isinstance(row["remote"], bool):
+            raise ValueError(f"{path.name}: skip {i + 1} needs check, why and remote (true or false) only: {row}")
+        if not str(row["check"]).strip() or not str(row["why"]).strip():
+            raise ValueError(f"{path.name}: skip {i + 1} has an empty check or why")
+        out.append(CiSkip(str(row["check"]), str(row["why"]), row["remote"]))
+    return out
+
+
+def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS) -> str:
+    try:
+        skips = ci_skips(path)
+    except (OSError, ValueError) as exc:
+        return f"CI checks make ready skipped: unknown, {path.name} did not load ({exc})"
+    left = [s for s in skips if not (remote_ran and s.remote)]
+    if not left:
+        return "CI checks make ready skipped: none (make remote ran the rest)"
+    return "CI checks make ready skipped (GitHub runs them): " + "; ".join(f"{s.check}: {s.why}" for s in left)
 
 
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
