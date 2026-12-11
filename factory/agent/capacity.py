@@ -482,11 +482,11 @@ def wait_for(
 ) -> tuple[bool, str]:
     """kind "mac-heavy" waits for the Mac heavy slot only (HOST=mac); "heavy" also takes a free Windows slot."""
     host = "mac" if kind == "mac-heavy" else None
-    kind = "heavy" if host else kind  # type: ignore[assignment]
+    slot: Kind = "heavy" if kind == "mac-heavy" else kind
     sleep, now = clock
     start, next_say = now(), 0.0
     while True:
-        go, line = heavy_can(snap(), remote_snapshot, host) if kind == "heavy" else snap().can(kind)
+        go, line = heavy_can(snap(), remote_snapshot, host) if slot == "heavy" else snap().can(slot)
         waited = now() - start
         if go or waited + WAIT_POLL > timeout:
             return go, line
@@ -512,8 +512,8 @@ def main_heavy(args: list[str]) -> int:
 
 def main_can(opts: argparse.Namespace, out: TextIO) -> int:
     if opts.wait:
-        kind = "mac-heavy" if opts.host == "mac" else opts.can
-        go, line = wait_for(kind, WAIT_TIMEOUT if opts.timeout is None else opts.timeout)
+        want: Kind | Literal["mac-heavy"] = "mac-heavy" if opts.host == "mac" else opts.can
+        go, line = wait_for(want, WAIT_TIMEOUT if opts.timeout is None else opts.timeout)
     elif opts.can == "heavy":
         go, line = heavy_can(snapshot(), remote_snapshot, opts.host)
     else:
