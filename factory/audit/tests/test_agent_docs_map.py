@@ -179,7 +179,7 @@ HAND = [
 
 def regen(nodes=None, edges=None, domains=None, files=FILES):
     data = {
-        "domains": domains or [{"id": "extras"}, {"id": "agents"}],
+        "domains": domains or [{"id": "extras"}, {"id": "factory"}],
         "nodes": nodes or list(HAND),
         "edges": edges or [],
     }
@@ -226,7 +226,7 @@ class RegenerateTest(unittest.TestCase):
         self.assertEqual(again["edges"][0], hand_edge)
 
     def test_errors_are_named(self) -> None:
-        with self.assertRaisesRegex(GEN.AgentDocsMapError, "no 'agents' domain"):
+        with self.assertRaisesRegex(GEN.AgentDocsMapError, "no 'factory' domain"):
             regen(domains=[{"id": "extras"}])
         clash = [
             *HAND,

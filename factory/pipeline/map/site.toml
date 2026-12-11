@@ -1,4 +1,4 @@
-# Pipeline map declarations, lane 'website': Site: www.hartrailroad.com.
+# Pipeline map declarations, lane 'site': Site: www.hartrailroad.com.
 # Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
 # is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
 # Keep the file order: the layout breaks cycles in it. factory/repo/build_pipeline_map.py derives the graph from
@@ -29,7 +29,7 @@ id = "ext:site-dist"
 label = "built site tree"
 kind = "output"
 status = "live"
-domain = "website"
+domain = "site"
 path = ""
 desc = "Temporary built public tree with provenance JSON-LD, llms.txt, robots.txt, sitemap.xml, search-index.json, WebP, thumbs."
 links = [
@@ -42,7 +42,7 @@ id = "ext:web-jpeg-cache"
 label = "<main checkout>/.cache/hart/web-jpeg"
 kind = "output"
 status = "live"
-domain = "website"
+domain = "site"
 path = ""
 desc = "Cache of resized photos keyed on original bytes, size and JPEG settings, pruned after 60 days, plus the photo-group folder that holds the photo stages' outputs with a stamp of their inputs (#861). In the main checkout, shared by every worktree (#876)."
 links = [
@@ -54,7 +54,7 @@ id = "human:www-authoring"
 label = "Owner page/data edits"
 kind = "human"
 status = "live"
-domain = "website"
+domain = "site"
 path = ""
 desc = "Hand-written HTML pages, JS, CSS and hand-edited data JSON in www/."
 links = [
