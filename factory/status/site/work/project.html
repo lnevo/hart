@@ -87,7 +87,7 @@ function header(p,D){
   const a=p.timeline[0]?.at||p.started, z=p.status==='running'?D.built:(p.ended||p.timeline[p.timeline.length-1]?.at);
   const page=p.page?`${Portal.REPO}/blob/main/${p.page}`:'';
   $('#meta').innerHTML=(a?`${esc(when(a.slice(0,16)))} → ${p.status==='running'?'now':esc(when((z||'').slice(0,16)))} · ${dur((ms(z||a)-ms(a))/60000)}`:'no events logged')+
-    (p.coordinator?` · Lead: ${esc(p.coordinator)}`:'')+
+    (p.coordinator?` · Lead: ${esc(p.coordinator)}`:'')+(p.status==='running'?Work.contextGauge(p,D.built):'')+
     (page?`<a href="${esc(page)}"${Portal.out(page)}>wiki page</a>`:'')+(p.link?`<a href="${esc(p.link)}"${Portal.out(p.link)}>claude.ai original</a>`:'');
   $('#state').innerHTML=pill(p.status);
   if(HIST) $('#fresh').textContent=`Rebuilt from the dashboard's saved data${p.copied?'':' (no saved copy: only its link is kept)'}.${p.summary?' '+p.summary:''}`;
