@@ -49,9 +49,9 @@ class Cluster(unittest.TestCase):
 
 class Expansion(unittest.TestCase):
     def test_script_and_module_expansions_block(self) -> None:
-        self.assertEqual(interp.script_expansion("python3", ["$s"])[0], "expansion-program")
-        self.assertEqual(interp.script_expansion("source", ["$f"])[0], "expansion-program")
-        self.assertEqual(interp.script_expansion("python3", ["-X", "dev", "-m", "$m"])[0], "expansion-program")
+        for program, args in (("python3", ["$s"]), ("source", ["$f"]), ("python3", ["-X", "dev", "-m", "$m"])):
+            found = interp.script_expansion(program, args)
+            self.assertEqual(found[0] if found else "", "expansion-program", args)
 
     def test_written_out_module_passes(self) -> None:
         self.assertIsNone(interp.script_expansion("python3", ["-m", "unittest", "$t"]))
