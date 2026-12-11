@@ -179,6 +179,8 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
 
 
 CHECKS_PASSED = "READY CHECKS PASSED"
+# why: the Windows box's python3 is ~/hart/.venv's (win_run.sh puts it first on PATH); this Mac's path means nothing there
+WINDOWS_PY = "python3"
 
 
 def check_probes(repo: Path) -> capacity.HeavyProbes:
@@ -196,7 +198,7 @@ def check_probes(repo: Path) -> capacity.HeavyProbes:
 def portable(argv: Sequence[str]) -> list[str]:
     # why: a step may name this Mac's interpreter (sys.executable); on Windows python3 is ~/hart/.venv's (win_run.sh)
     head = argv[0]
-    return ["python3", *argv[1:]] if head == sys.executable or Path(head).name.startswith("python") else list(argv)
+    return [WINDOWS_PY, *argv[1:]] if head == sys.executable or Path(head).name.startswith("python") else list(argv)
 
 
 def remote_script(steps: Sequence[Step]) -> str:
