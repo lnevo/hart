@@ -45,43 +45,43 @@ class PageCheckTest(unittest.TestCase):
     def test_a_page_and_a_preset_that_match_pass(self) -> None:
         self.page("README.md")
         a = self.page("a.md")
-        problems = MAP.preset_page_problems([preset(a)], self.root)
+        problems = PRESETS.page_problems([preset(a)], self.root)
         self.assertEqual([p for p in problems if "PAGES_" not in p], [])
 
     def test_a_page_with_no_preset_fails(self) -> None:
         self.page("lonely.md")
-        problems = MAP.preset_page_problems([], self.root)
+        problems = PRESETS.page_problems([], self.root)
         self.assertIn("wiki/pipelines/lonely.md has no preset in factory/pipeline/map/presets.toml", problems)
 
     def test_a_preset_whose_page_is_missing_fails(self) -> None:
-        problems = MAP.preset_page_problems([preset("wiki/pipelines/gone.md")], self.root)
+        problems = PRESETS.page_problems([preset("wiki/pipelines/gone.md")], self.root)
         self.assertIn("preset 'wiki/pipelines/gone.md': page wiki/pipelines/gone.md does not exist", problems)
 
     def test_a_kind_outside_the_three_and_a_missing_group_fail(self) -> None:
         a = self.page("a.md")
-        problems = MAP.preset_page_problems([preset(a, kind="idea", group="")], self.root)
+        problems = PRESETS.page_problems([preset(a, kind="idea", group="")], self.root)
         self.assertTrue(any("kind 'idea' is not one of pipeline, tool, reference" in p for p in problems))
         self.assertTrue(any("needs a group" in p for p in problems))
 
     def test_a_pending_page_passes_until_it_is_written_and_then_fails(self) -> None:
         pending = OPEN[0]
         everything = [preset(p) for p in OPEN]
-        shown = [p for p in MAP.preset_page_problems(everything, self.root) if "does not exist" in p]
+        shown = [p for p in PRESETS.page_problems(everything, self.root) if "does not exist" in p]
         self.assertEqual(shown, [])
         (self.root / pending).write_text("x")
         self.assertIn(
             f"{pending} exists now: remove it from PAGES_NOT_YET_WRITTEN in pipeline_map_presets.py",
-            MAP.preset_page_problems(everything, self.root),
+            PRESETS.page_problems(everything, self.root),
         )
 
     def test_a_bare_page_passes_until_it_gets_a_preset(self) -> None:
         (self.root / BARE[0]).write_text("x")
-        self.assertFalse([p for p in MAP.preset_page_problems([], self.root) if BARE[0] in p and "not a page" in p])
-        got = MAP.preset_page_problems([preset(BARE[0])], self.root)
+        self.assertFalse([p for p in PRESETS.page_problems([], self.root) if BARE[0] in p and "not a page" in p])
+        got = PRESETS.page_problems([preset(BARE[0])], self.root)
         self.assertTrue(any(f"{BARE[0]} has a preset now" in p for p in got))
 
     def test_an_allowed_page_that_is_gone_fails(self) -> None:
-        got = MAP.preset_page_problems([], self.root)
+        got = PRESETS.page_problems([], self.root)
         self.assertTrue(any(f"{BARE[0]} is not a page" in p for p in got))
         self.assertTrue(any(f"{OPEN[0]} is in PAGES_NOT_YET_WRITTEN but no preset names it" in p for p in got))
 
@@ -106,7 +106,7 @@ class StatusTest(unittest.TestCase):
 class RealPresetsTest(unittest.TestCase):
     def test_the_real_presets_match_the_real_pages(self) -> None:
         data = json.loads(MAP.graph_text(MAP.graph()))
-        self.assertEqual(MAP.preset_page_problems(data["presets"], ROOT), [])
+        self.assertEqual(PRESETS.page_problems(data["presets"], ROOT), [])
 
     def test_the_menu_opens_on_the_eight_showcases(self) -> None:
         data = json.loads(MAP.graph_text(MAP.graph()))
