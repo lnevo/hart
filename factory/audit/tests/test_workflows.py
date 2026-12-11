@@ -542,7 +542,9 @@ class Lane(unittest.TestCase):
         write = json.loads(prompts["write scores"].split("\n", 2)[2].rsplit("\nReturn", 1)[0])
         self.assertEqual(1, len(write))
         self.assertEqual([{"id": "q1", "answer": "partly"}], write[0]["questions"])
-        self.assertIn("factory/agent/ux_content_answers.csv as the row id,question,<answer>,2026-12-06", prompts["write scores"])
+        self.assertIn(
+            "factory/agent/ux_content_answers.csv as the row id,question,<answer>,2026-12-06", prompts["write scores"]
+        )
         self.assertEqual({"Nav": 7.5, "Mobile": 6.5, "Content": 9}, {a["area"]: a["score"] for a in write[0]["areas"]})
         # why: the card is the mean of the script's Nav 7.5 and Mobile 6.5 and the judged Content 9
         self.assertEqual(7.7, write[0]["value"])
