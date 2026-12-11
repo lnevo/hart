@@ -42,7 +42,7 @@ def turn_line(task: str, agent: str, at: str) -> str:
 class Land(unittest.TestCase):
     def test_merged_unmerged_and_relanded_lane_prs(self) -> None:
         prs = [
-            pr(1, "Lane: process-reset P-L18\nbody", merged="2026-12-02T10:00:00Z"),
+            pr(1, "Lane: process-reset P-L18\nbody", merged=None, closed="2026-12-02T10:00:00Z"),
             pr(2, "Lane: P-L18", merged="2026-12-04T10:00:00Z"),
             pr(3, "Lane: P-L19", merged=None, closed="2026-12-05T10:00:00Z"),
             pr(4, "no lane line"),
@@ -53,13 +53,62 @@ class Land(unittest.TestCase):
             got,
             {
                 "lane_prs_closed": 3,
-                "merged": 2,
-                "closed_unmerged": 1,
+                "merged": 1,
+                "closed_unmerged": 2,
                 "relanded": 1,
                 "relanded_prs": [2],
-                "first_time_share": 0.33,
+                "series": 0,
+                "first_time_share": 0.0,
             },
         )
+
+    def test_a_planned_series_is_not_relanded(self) -> None:
+        prs = [
+            pr(n, "Lane W3 of wiki/projects/platform-modularity.md", merged=f"2026-12-0{n}T10:00:00Z")
+            for n in (1, 2, 3)
+        ]
+        prs.append(pr(4, "Lane: platform-modularity W4", merged="2026-12-04T10:00:00Z"))
+        got = ao.land_outcomes(prs, SINCE)
+        self.assertEqual((got["merged"], got["relanded_prs"], got["series"]), (4, [], 1))
+        self.assertEqual(got["first_time_share"], 1.0)
+
+    def test_a_redo_after_a_pr_closed_unmerged_is_relanded_once(self) -> None:
+        prs = [
+            pr(1, "Lane W3 of wiki/projects/platform-modularity.md", merged="2026-12-01T10:00:00Z"),
+            pr(2, "Lane W3 of wiki/projects/platform-modularity.md", merged=None, closed="2026-12-02T10:00:00Z"),
+            pr(3, "Lane W3 of wiki/projects/platform-modularity.md", merged="2026-12-03T10:00:00Z"),
+            pr(4, "Lane W3 of wiki/projects/platform-modularity.md", merged="2026-12-04T10:00:00Z"),
+        ]
+        got = ao.land_outcomes(prs, SINCE)
+        self.assertEqual((got["closed_unmerged"], got["relanded_prs"], got["series"]), (1, [3], 1))
+        self.assertEqual(got["first_time_share"], 0.5)
+
+    def test_a_redo_after_a_revert_is_relanded(self) -> None:
+        lane = "Lane: U-10 of unowned"
+        prs = [
+            pr(10, lane, merged="2026-12-01T10:00:00Z"),
+            pr(11, "Reverts lnevo/hart#10\n\nLane: U-10 of unowned", merged="2026-12-02T10:00:00Z"),
+            pr(12, lane, merged="2026-12-03T10:00:00Z"),
+            pr(20, "Lane: U-20 of unowned", merged="2026-12-03T10:00:00Z"),
+        ]
+        got = ao.land_outcomes(prs, SINCE)
+        self.assertEqual((got["merged"], got["relanded_prs"], got["series"]), (4, [12], 1))
+        self.assertEqual(ao.reverts(prs), ao.Reverts({10: "2026-12-02T10:00:00Z"}, {11}))
+
+    def test_only_a_revert_line_names_a_reverted_pr(self) -> None:
+        prs = [
+            {"number": 5, "title": "Revert #3", "body": "", "mergedAt": "2026-12-02T10:00:00Z"},
+            pr(6, "Bump x\n> Reverts other/repo#4\nthe revert of #2 is in"),
+            pr(7, "Reverts lnevo/hart#1", merged=None, closed="2026-12-02T10:00:00Z"),
+        ]
+        self.assertEqual(ao.reverts(prs), ao.Reverts({3: "2026-12-02T10:00:00Z"}, {5}))
+
+    def test_one_off_lanes_of_unowned_are_lanes_of_their_own(self) -> None:
+        self.assertEqual(ao.lane_of("Lane: U-2078 of unowned\n\nbody"), "U-2078")
+        self.assertEqual(ao.lane_of("Lane W3 of wiki/projects/platform-modularity.md"), "W3")
+        self.assertEqual(ao.lane_of("x\nLane: process-reset P-L18"), "P-L18")
+        prs = [pr(n, f"Lane: U-{n} of unowned", merged=f"2026-12-0{n}T10:00:00Z") for n in (1, 2)]
+        self.assertEqual(ao.land_outcomes(prs, SINCE)["relanded"], 0)
 
     def test_a_pr_that_changes_only_project_pages_is_not_a_lane_pr(self) -> None:
         page = [{"path": "wiki/projects/process-reset.md"}]
@@ -72,8 +121,16 @@ class Land(unittest.TestCase):
             {**pr(6, "Lane: P-L52", merged="2026-12-05T10:00:00Z"), "files": []},
         ]
         got = ao.land_outcomes(prs, SINCE)
-        self.assertEqual((4, [5], 0.75), (got["merged"], got["relanded_prs"], got["first_time_share"]))
-        self.assertIn("files", ao.PR_FIELDS.split(","))
+        self.assertEqual((4, [], 1.0, 1), (got["merged"], got["relanded_prs"], got["first_time_share"], got["series"]))
+        self.assertTrue({"files", "title"} <= set(ao.PR_FIELDS.split(",")))
+
+    def test_the_row_names_lanes_in_a_series(self) -> None:
+        prs = [pr(n, "Lane: W3 of platform-modularity", merged=f"2026-12-0{n}T10:00:00Z") for n in (1, 2)]
+        text = ao.measured_text({"land": ao.land_outcomes(prs, SINCE), "days": 7})
+        self.assertEqual(
+            text,
+            "2 lane PRs closed: 2 merged (0 re-landed, 1 lanes in a series), 0 closed unmerged; first-time share 1.0.",
+        )
 
     def test_no_lane_prs_has_no_share(self) -> None:
         self.assertIsNone(ao.land_outcomes([pr(1, "")], SINCE)["first_time_share"])
