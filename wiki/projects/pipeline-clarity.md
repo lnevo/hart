@@ -22,7 +22,7 @@ The map's lanes don't follow ownership. About 221 of 924 boxes sit in a lane oth
 - **Hand-kept share:** script boxes and links generated from the code; hosts, people, outside systems and descriptions hand-kept.
 - **Parked scripts:** moved to `jmri/layouts/hart/parked/`.
 
-Owner, 2026-12-11: 594 script boxes is too many; fold Factory by default with dive-in, audit the lone scripts, merge small Factory scripts (P-10 to P-12). P-3 scope: import links from code, file links hand-kept with a staleness check.
+Plan change, 2026-12-11: the map has 594 script boxes; we fold Factory by default with dive-in, audit the lone scripts, merge small Factory scripts (P-10 to P-12). P-3 scope: import links from code, file links hand-kept with a staleness check.
 
 Answers to the passes' open questions (2026-12-11):
 
