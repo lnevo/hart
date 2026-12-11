@@ -373,7 +373,7 @@ class FullBuild(_Repo):
                 "<h1>Doc</h1><p>A document published from the docs folder for the public site to show.</p>",
             ),
         )
-        for rel in ("README.md", "docs/note.md", "scripts/tool.py", "review/a.html", "data/invites.json"):
+        for rel in ("README.md", "AGENTS.md", "docs/note.md", "scripts/tool.py", "review/a.html", "data/invites.json"):
             self.track(rel, f"skip me {PLANTED}")
         self.track_json(
             "data/site.json",
@@ -464,7 +464,7 @@ class FullBuild(_Repo):
         about = (self.out / "about/index.html").read_text()
         self.assertIn("https://example.invalid/assets/share/about.jpg", about)
         self.assertIn("Test Railroad", about)
-        for skipped in ("README.md", "docs/note.md", "scripts/tool.py", "review/a.html"):
+        for skipped in ("README.md", "AGENTS.md", "docs/note.md", "scripts/tool.py", "review/a.html"):
             self.assertFalse((self.out / skipped).exists(), skipped)
 
     def test_search_index_holds_the_pages_and_the_archive_item(self):
