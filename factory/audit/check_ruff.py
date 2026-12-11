@@ -71,7 +71,7 @@ def pinned_version(root: Path) -> str:
 
 def candidates(root: Path) -> list[Path]:
     """Where ruff is looked for, in order: the main checkout's .venv (a worktree has none of its own), then PATH."""
-    found = [paths.main_checkout(root) / ".venv" / "bin" / "ruff"]
+    found = [paths.main_checkout(root) / ".venv" / "bin" / "ruff", Path(sys.executable).parent / "ruff"]
     on_path = shutil.which("ruff")
     if on_path:
         found.append(Path(on_path))

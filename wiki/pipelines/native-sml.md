@@ -26,7 +26,7 @@ NX is **SML mode** (`nxType="signalmastlogic"`). JMRI computes auto-turnouts at 
 ./jmri/layouts/hart/scripts/run_sml_discover.sh
 # the wrapper Stores to a temporary file, then: python3 jmri/build/schematic/build_tables.py --discovered-from <Store>
 # (the generator stores the Digicon destinations disabled)
-./jmri/layouts/hart/scripts/run_nx_discover.sh   # if NX needs a refresh
+./jmri/layouts/hart/parked/run_nx_discover.sh   # if NX needs a refresh
 ```
 
 Signal logic is checked by running stock Discover / Stage 1 in the sandbox rehearsal and comparing the stored pairs with the previous tables; the home-made prediction script was retired on 2026-11-16. Every SML dest comes from Discover; there are no manual pairs. The two Princess pairs `Mast 36RA→Mast 40LA` and `Mast 36RB→Mast 38LA` were retired on 2026-11-15: Discover refuses them ("Signal mast in the wrong direction") because 40LA and 38LA are westbound homes and 36RA/36RB govern eastbound, and no section, NX pair or route used them ([`DISPATCHER_LAYOUT_HOOPS.md`](../../jmri/layouts/hart/parked/DISPATCHER_LAYOUT_HOOPS.md)). Digicon source dests must stay **Enabled=no** in stored tables until the MQTT publisher enables them.

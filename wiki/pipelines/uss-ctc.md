@@ -21,7 +21,7 @@ Generate the USS track diagram and CTC table data from a Python plan (Quaker Val
 ```bash
 python3 jmri/layouts/hart/scripts/gen_ctc_track_plan.py
 python3 jmri/layouts/hart/scripts/gen_ctc_track_plan.py --preview media/screenshots/master4/uss_ctc_preview.png
-python3 jmri/layouts/hart/scripts/ctc_logic_smoke.py
+python3 jmri/layouts/hart/parked/ctc_logic_smoke.py
 ```
 
 Operator: [`jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md). Schematic notes: [`DIGICON_SCHEMATIC.md`](../../archive/history/docs/ctc/DIGICON_SCHEMATIC.md).

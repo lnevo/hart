@@ -97,7 +97,37 @@ jobs:
           set -euo pipefail
           pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
+      # why: habits lets a pull request lower the test count only when coverage holds (wiki/projects/repo-trim.md,
+      # T1b); the gate takes about 2 s, and only a fall pays for the measuring
+      - id: trim
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: python3 factory/ci/trim_coverage.py --fewer HEAD^1 >> "$GITHUB_OUTPUT"
+      - if: steps.trim.outputs.fell == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hart/schematic
+          key: schematic-trim-${{ github.sha }}
+          restore-keys: schematic-
+      # why: one full unit run under coverage takes 12-14 min on a runner (nightly.yml), so two take about 30
+      - name: Coverage at the base and the head (the test count fell)
+        if: steps.trim.outputs.fell == 'true'
+        timeout-minutes: 50
+        continue-on-error: true
+        env:
+          HART_TRIM_DIR: ${{ runner.temp }}/trim
+          SCHEMATIC_REQUIRED: "1"
+          SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic
+          HART_CHECK_SH_CI: "1"
+        run: |
+          set -euo pipefail
+          pip install -r ops/hart-ops/requirements-test.txt $(grep -E '^(coverage|mypy)==' requirements.txt)
+          python3 factory/ci/trim_coverage.py HEAD^1 HEAD ||
+            { echo "::warning title=trim coverage::not measured (the log above says why); habits holds the test-count rule"; exit 1; }
+          python3 factory/ci/trim_coverage.py --table HEAD^1 HEAD
       - id: guards
+        env:
+          HART_TRIM_DIR: ${{ runner.temp }}/trim
         run: bash factory/ci/guards.sh
       - name: Cancel the run (a guard failed)
         if: failure() && steps.guards.conclusion == 'failure' && github.event_name == 'pull_request'
