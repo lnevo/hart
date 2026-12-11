@@ -2,7 +2,7 @@
 
 A model railroad run by JMRI and CATS, with its panels, data and public site built from this repo. **Layout:** `hart` (`export JMRI_LAYOUT=hart`); `jmri/layouts/hart/output/tables.xml` is the one tables file (ADR-008, ADR-014).
 
-Rules live where the work is. A hook or check enforces most of them and its message says what to do instead. Folders with rules of their own have an `AGENTS.md`: `jmri/`, `cats/`, `tools/`, `jmri/build/schematic/`, `ops/hart-ops/`. Skills load when their description matches the job. Standing owner and safety rulings are in [`wiki/rulings.toml`](wiki/rulings.toml), each with what enforces it.
+Hooks and checks enforce most rules and say what to do instead. Folders with rules of their own have an `AGENTS.md`: `jmri/`, `cats/`, `tools/`, `jmri/build/schematic/`, `ops/hart-ops/`. Standing owner and safety rulings are in [`wiki/rulings.toml`](wiki/rulings.toml), each with what enforces it.
 
 ## Work
 
@@ -29,14 +29,13 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 ## Working with the owner
 
 - The owner decides safety, live writes, new looks and deletions; agents decide process and carry out reviewed plans without asking (R21). Several decisions at once, as multiple choice with the recommended option first.
-- A correction fixes the work, not the rules. Only a ruling the owner says stands ("always", "from now on", "never") becomes a row in `wiki/rulings.toml`, with its enforcer (R42). Memory keeps only private facts the repo cannot hold.
+- A correction fixes the work, not the rules. Only a ruling the owner says stands ("always", "from now on", "never") becomes a row in `wiki/rulings.toml`, with its enforcer (R42). Memory holds private facts only.
 - Show visible changes on the real host or page (R22). Say the plan and an ETA at the start, a line per milestone, and in the final report what was skipped, failed or not checked.
 
 ## Agents
 
-- Pick the named agent whose description fits; editing agents run in a worktree. Launch on `make capacity CAN=light|edit` (R23).
+- Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity` (R23) and a go from Dispatch when one runs (R61), and lands its PRs with `make land` (R52).
 - A `/code-review` finding goes through `finding-verifier` before it is fixed.
-- Each project has one lead session (`Lead:` on its page): it launches its own lanes and lands its own PRs with `make land`; no merge queue, GitHub orders merges (R52). Overlaps: `make orient`, `make inflight`; the earlier work goes first. Owner requests may come through the Dispatch session (the owner's front desk, R61): it holds the launch queue, so no lane launches without its go. Skills: `coordinate`, `dispatch-desk`.
 - Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).
 
 ## Where things are
