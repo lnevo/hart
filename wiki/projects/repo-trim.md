@@ -73,7 +73,7 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 9. **Size.** Files of 700 lines or more number at most 14 (from 28), and the code report card score is not lower.
 10. **Moves.** Every move PR shows the W0 snapshot byte-identical.
 11. **Scoreboard.** `make trim-score` prints each criterion above with its value and target.
-12. **Factory size.** Factory non-test Python is at most 42,000 lines (from 47,578; provisional until F0), and a ceiling check fails a PR that raises it without a row giving the reason.
+12. **Factory size.** Factory non-test Python is at most 45,000 lines (49,608 at F0; F0 found 42,000 out of reach, since F1 and F2 remove about 4,700), and a ceiling check fails a PR that raises it without a row giving the reason.
 13. **Factory helpers.** One `git()` wrapper, one `main_checkout()` and one PR-list reader in `factory/`, and one each in `.claude/hooks` (from 17, 10 and 16). `orient.py`, `work.py` and `lanes.py` read one work-state module.
 14. **Checks earn their place.** Every `checks.toml` step has a catch in the last 60 days or names a ruling it enforces; each retired step is listed with its count. `make trim-score` prints each Factory folder's change days in 28 and the plugin candidates.
 15. **Seams.** The seven files of the seam table are each at most 600 lines. Each PR names its seam and shows W0 byte-identical, or tests unedited and passing with the golden or replay compare.
@@ -270,10 +270,12 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 
 ## Next
 
-- Done: the page (#2154), lane briefs (#2162), the rest of the review (#2172), T0a (measure only: results in `~/.cache/hart/trim/t0/`, `coverage.md` and `redundant.csv`).
-- T0a found: line coverage 63–85% per domain; 3,984 of 7,832 tests are redundant by line subset, candidates until the mutant check; Ops' own suite unmeasured (its venv has no coverage); 26 tests fail only on the Windows box (17 failures and 2 errors in Factory, 6 in Control, 1 in Layout).
-- R0: PR #2174, landing. Its follow-ups (R27 and R60 scopes, `carried_by` ids, the `agents_md_words` measure per chain) go to R1.
-- T0b: waits on Dispatch's go (edit queue). Builds `make trim-score` and the mutant sample, and gets the Ops suite measured.
-- R2: pipeline-clarity's P-2 sets each check step's domain, so R2 keeps only the id and map-file renames, after P-2, P-3, P-6 and P-8.
-- D10 settled: the domain is "Documents", P-1's label. R2 and W1 use it.
-- R1 waits on PMR-L2. F0 follows T0b. The other lanes follow the Starts-after column.
+- Done: the page (#2154), lane briefs (#2162), the rest of the review (#2172), R0 (#2174), D10 (#2188), T0 (#2191: `make trim-score`, the mutant sample, per-test contexts), T1 (#2202: a PR may cut tests only when every covered source line stays covered, in every domain), F0 (#2209).
+- T0a found: line coverage 63–85% per domain; 3,984 of 7,832 tests are redundant by line subset, candidates until the mutant check; Ops' own suite unmeasured (its venv has no coverage); 26 tests fail only on the Windows box.
+- F0 found: 39 of 60 check steps have no catch in the 41 days GitHub keeps and enforce no ruling (F2's candidates); 22 `git()` wrappers, 10 `main_checkout()`, 19 `gh pr list` callers, 7 worktree-list parsers (F1); report cards v1 is still used; no plugin candidate.
+- R1: #2205, reviewed and fixed; lands after #2204 (RP-L1, Makefile), with main merged in first.
+- T1b: GitHub measures coverage on a PR that cuts tests (`.github/workflows/check.yml`); until then such a PR keeps the old count rule on GitHub. Starts after #2204.
+- Mutant sample: the first run on the Windows box is still to do, before T2–T6.
+- P-11 (pipeline-clarity, #2210) wrote `wiki/projects/pipeline-clarity-lone-scripts.csv`: S1 takes its dead rows, J1 its `jmri/layouts/hart/scripts` rows, F1 and F2 their tagged rows. Its dates come from git only, so S1 sweeps the host crontabs before it deletes.
+- R2: only the id and map-file renames (`wiring` becomes `documents`), after pipeline-clarity's P-2, P-3, P-6 and P-8.
+- The other lanes follow the Starts-after column.
