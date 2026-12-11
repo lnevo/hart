@@ -340,8 +340,8 @@ LANES_NO_LEAD = re.compile(r"^  warning: (\S+) has \d+ open lane\(s\) and no Lea
 
 
 def unled_twice(line: str, leads: list[str]) -> bool:
-    m = LANES_NO_LEAD.match(line)
-    return bool(m) and any(f"wiki/projects/{m.group(1)}.md is active with no Lead line" in x for x in leads)
+    slug = m.group(1) if (m := LANES_NO_LEAD.match(line)) else ""
+    return bool(slug) and any(f"wiki/projects/{slug}.md is active with no Lead line" in x for x in leads)
 
 
 def claim_state(c: Claim, trees: list[Tree], found_in: list[str]) -> str:
