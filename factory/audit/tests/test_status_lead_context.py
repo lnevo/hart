@@ -17,6 +17,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/status", "factory/agent")
 import lane_eta  # noqa: E402
 import lanes  # noqa: E402
+import lead_context  # noqa: E402
 import work  # noqa: E402
 
 
@@ -91,6 +92,15 @@ class NewestPerProject(unittest.TestCase):
         got = self.projects([note(10, text="x"), note(11, context="oops")])["p"]
         self.assertEqual((got.lead_context, got.lead_context_at), (None, ""))
         self.assertIsNone(self.projects([])["q"].lead_context)
+
+
+class NoteContext(unittest.TestCase):
+    def test_out_of_range_and_older_events_leave_the_reading(self) -> None:
+        p = work.Project(id="p", title="P", status="running", page="wiki/projects/p.md")
+        lead_context.note_context(p, note(30, context=40))
+        for ev in (note(40, context=101), note(41, context=True), note(20, context=10)):
+            lead_context.note_context(p, ev)
+        self.assertEqual((p.lead_context, p.lead_context_at), (40, "2026-12-11T12:30:00-05:00"))
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
