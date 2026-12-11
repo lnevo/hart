@@ -193,7 +193,7 @@ class MakeTargets(unittest.TestCase):
     def test_wt_with_paths_prints_the_live_work_first_and_without_none(self) -> None:
         out = self.dry("wt", "TOPIC=x", "PATHS=a b").splitlines()
         self.assertEqual('python3 factory/agent/inflight.py paths "$PATHS";', out[0])
-        self.assertIn("worktrees.py new x", out[1])
+        self.assertIn("worktrees.py new 'x'", out[1])
         self.assertNotIn("inflight", self.dry("wt", "TOPIC=x"))
 
     def test_orient_refreshes_the_list_and_inflight_prints_it(self) -> None:

@@ -331,7 +331,7 @@ class WorkTest(unittest.TestCase):
         self.assertIn('<a href="https://h.invalid/status/work/" aria-current="page">Projects</a>', html)
         self.assertIn('<a href="https://h.invalid/status/">Home</a>', html)
         self.assertNotIn('href="#"', html)
-        self.assertIn('"/oauth2/sign_out?rd=https%3A%2F%2Fauth.hartrailroad.com%2Flogout" class="out">Sign out', html)
+        self.assertIn('"/oauth2/sign_out?rd=%2Fstatus%2F" class="out">Sign out', html)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_a_pr_link_renders_only_a_positive_integer_and_escapes(self):
