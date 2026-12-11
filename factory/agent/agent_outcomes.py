@@ -22,12 +22,15 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 import block_split  # noqa: E402
 import friction  # noqa: E402
+import lanes  # noqa: E402
 
 DAYS = 7
 LIMIT = 500
-PR_FIELDS = "number,state,mergedAt,closedAt,body,files"
+PR_FIELDS = "number,state,mergedAt,closedAt,title,body,files"
 PAGES = "wiki/projects/"
 LANE = re.compile(r"(?m)^Lane:\s*(.+?)\s*$")
+# why: GitHub's revert PR body starts "Reverts owner/repo#N"; a line start keeps out a bump's quoted "> Reverts"
+REVERTS = re.compile(r"(?im)^[ \t]*reverts?[ \t:]+(?:[\w.-]+/[\w.-]+)?#(\d+)\b")
 REVIEWED = re.compile(r"(?m)^Reviewed:.*$")
 FINDINGS = re.compile(r"(\d+) findings?\b")
 FIXED_AFTER = re.compile(r"(\d+) fixed after finding-verifier")
@@ -77,9 +80,63 @@ def in_window(stamp: object, since: str) -> bool:
 
 
 def lane_of(body: object) -> str | None:
+    if not isinstance(body, str):
+        return None
+    # why: "Lane: U-2078 of unowned" and "Lane W3 of wiki/projects/x.md" name lanes U-2078 and W3, read as lanes.py does
+    if found := lanes.pr_lane({"body": body}):
+        return found[1]
     # why: "process-reset P-L18" and "P-L18" name one lane, so the lane is the last word
-    found = LANE.search(body) if isinstance(body, str) else None
-    return found[1].split()[-1] if found else None
+    found_line = LANE.search(body)
+    return found_line[1].split()[-1] if found_line else None
+
+
+class Reverts(NamedTuple):
+    at: dict[int, str]
+    by: set[int]
+
+
+def reverts(prs: Iterable[Mapping[str, Any]]) -> Reverts:
+    # why: at maps each reverted PR to when the first merged revert naming it merged; by holds those revert PRs
+    out = Reverts({}, set())
+    for p in prs:
+        at = p.get("mergedAt")
+        if not isinstance(at, str) or not at:
+            continue
+        for found in REVERTS.finditer(f"{p.get('title') or ''}\n{p.get('body') or ''}"):
+            if (number := int(found[1])) != p.get("number"):
+                out.at[number] = min(out.at.get(number, at), at)
+                out.by.add(p["number"])
+    return out
+
+
+def timeline(
+    lane_prs: Iterable[tuple[str, Mapping[str, Any]]], reverted: Reverts
+) -> dict[str, list[tuple[str, bool, int]]]:
+    # why: each lane's merges (True) and failures (False: closed unmerged, or the time a revert of it merged)
+    out: dict[str, list[tuple[str, bool, int]]] = {}
+    for lane, p in lane_prs:
+        number, events = p["number"], out.setdefault(lane, [])
+        if not p.get("mergedAt"):
+            events.append((p["closedAt"], False, number))
+            continue
+        if number in reverted.at:
+            events.append((reverted.at[number], False, number))
+        # why: a revert PR on the lane undoes a merge; it does not land the lane's work again
+        if number not in reverted.by:
+            events.append((p["mergedAt"], True, number))
+    return {lane: sorted(events) for lane, events in out.items()}
+
+
+def relanded_prs(lines: Mapping[str, list[tuple[str, bool, int]]]) -> list[int]:
+    # why: a planned series merges several PRs on one lane; only the first merge after a failure is a re-land
+    out = []
+    for events in lines.values():
+        failed = False
+        for _at, merge, number in events:
+            if merge and failed:
+                out.append(number)
+            failed = not merge
+    return sorted(out)
 
 
 def page_record(pr: Mapping[str, Any]) -> bool:
@@ -89,25 +146,23 @@ def page_record(pr: Mapping[str, Any]) -> bool:
 
 
 def land_outcomes(prs: Iterable[Mapping[str, Any]], since: str) -> dict[str, Any]:
+    prs = list(prs)
     closed_prs = [
         (lane_of(p.get("body")), p) for p in prs if in_window(p.get("closedAt"), since) and not page_record(p)
     ]
     lane_prs = [(lane, p) for lane, p in closed_prs if lane is not None]
-    merged = sorted(((p["mergedAt"], lane, p["number"]) for lane, p in lane_prs if p.get("mergedAt")))
-    seen: set[str] = set()
-    relanded = []
-    for _at, lane, number in merged:
-        if lane in seen:
-            relanded.append(number)
-        seen.add(lane)
+    merged = sum(1 for _lane, p in lane_prs if p.get("mergedAt"))
+    lines = timeline(lane_prs, reverts(prs))
+    relanded = relanded_prs(lines)
     closed = len(lane_prs)
     return {
         "lane_prs_closed": closed,
-        "merged": len(merged),
-        "closed_unmerged": closed - len(merged),
+        "merged": merged,
+        "closed_unmerged": closed - merged,
         "relanded": len(relanded),
-        "relanded_prs": sorted(relanded),
-        "first_time_share": round((len(merged) - len(relanded)) / closed, 2) if closed else None,
+        "relanded_prs": relanded,
+        "series": sum(1 for events in lines.values() if sum(merge for _at, merge, _n in events) > 1),
+        "first_time_share": round((merged - len(relanded)) / closed, 2) if closed else None,
     }
 
 
@@ -255,8 +310,9 @@ def measured_text(out: Mapping[str, Any]) -> str:
     parts = []
     if land := out.get("land"):
         share = land["first_time_share"]
+        series = f", {land['series']} lanes in a series" if land.get("series") else ""
         parts.append(
-            f"{land['lane_prs_closed']} lane PRs closed: {land['merged']} merged ({land['relanded']} re-landed), "
+            f"{land['lane_prs_closed']} lane PRs closed: {land['merged']} merged ({land['relanded']} re-landed{series}), "
             f"{land['closed_unmerged']} closed unmerged; first-time share {'none' if share is None else share}"
         )
     if blocks := out.get("blocks"):

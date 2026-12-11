@@ -128,6 +128,16 @@ Open questions for the owner, recommended first:
 
 Not checked by the advisor: the edges of lines 1 and 3 (today's presets), whether each flow ran recently (taken from box status).
 
+## AX side lanes (2026-12-11)
+
+The agent-experience card fell from 9.554 to 9.358, mostly on `lane_first_time_share` (56% to 47%) after a hard merge cycle. That measure recovers as new lanes land first time, and the ratchet doesn't record a drop not caused by code until it has gone unfixed for 7 days, so no `drops.csv` row is written. Meanwhile the owner chose three other improvements:
+
+| Lane | What | Who | State |
+|------|------|-----|-------|
+| AX-0 | Memory: 3 dead path references fixed (`memory_dead_refs` 3 to 0), some install detail trimmed | this session | done (private files) |
+| AX-1 | Fewer false guard blocks (`false_block_share` 6.5%, score 8.7): the 2–3 guards that block legitimate work most, each with a test | process-engineer | running |
+| AX-2 | Sharper review findings (`findings_confirmed_share` 65%, score 8.4): reviews show the failing input so more findings survive `finding-verifier` | process-engineer | after AX-1 (one edit slot free) |
+
 ## Lanes
 
 To be written from the choices above before work starts. Work starts after the Windows build work is done.
