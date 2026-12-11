@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -247,6 +248,31 @@ class Measure(unittest.TestCase):
             self.assertEqual(into, str(root / "trim/ops-coverage-7.18.0"))
             self.assertEqual(calls[-1][1:6], ["-m", "pip", "--python", str(root / tc.OPS_PY), "install"])
             self.assertEqual(calls[-1][-3:], ["--target", into, "coverage==7.18.0"])
+
+    def test_a_checkout_whose_folder_was_lost_is_pruned_before_the_next(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            into = Path(tmp) / "copy"
+            with mock.patch.object(tc, "LINKS", ()):
+                tc._checkout(repo.root, repo.base, into)
+                shutil.rmtree(into)
+                tc._checkout(repo.root, repo.head, into)
+            self.assertEqual(git(into, "rev-parse", "HEAD"), repo.head)
+            self.assertNotIn("prunable", git(repo.root, "worktree", "list", "--porcelain"))
+            tc._drop(repo.root, into)
+
+    def test_an_old_failure_log_goes_when_a_new_measure_starts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            log = tc.record_path(repo.base, repo.records).with_name("failed.log")
+            log.parent.mkdir(parents=True)
+            log.write_text("old\n", encoding="utf-8")
+            with (
+                mock.patch.object(tc, "_ops_coverage", side_effect=tc.TrimError("no pip")),
+                self.assertRaises(tc.TrimError),
+            ):
+                tc.measure(repo.root, repo.base, (), repo.records)
+            self.assertFalse(log.exists())
 
     def test_a_skipped_suite_writes_no_record(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

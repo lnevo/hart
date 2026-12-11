@@ -272,6 +272,8 @@ def _submodule_source(root: Path, rel: str) -> Path | None:
 
 def _checkout(root: Path, sha: str, into: Path) -> None:
     # why: many suites run git on the checkout (status, show, worktree list, clone); a plain copy has no repository
+    # why: a run killed before _drop leaves a worktree entry whose folder is gone; prune clears such entries
+    _git(root, "worktree", "prune")
     _must(_git(root, "worktree", "add", "-q", "--detach", str(into), sha), f"git worktree add {sha[:12]}")
     for rel in SUBMODULES:
         pin = _git(into, "rev-parse", "--verify", "--quiet", f"HEAD:{rel}").stdout.decode().strip()
@@ -342,6 +344,7 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
     tree, data, report = work / "tree", work / "coverage", work / "coverage.json"
     env = dict(os.environ)
     out = record_path(sha, folder)
+    out.with_name("failed.log").unlink(missing_ok=True)
     try:
         extra = _ops_coverage(root, folder)
         if extra:
