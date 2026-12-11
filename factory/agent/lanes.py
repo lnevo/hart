@@ -100,11 +100,10 @@ class Note(NamedTuple):
     eta: str = ""
     blocker: str = ""
     what: str = ""
-    context: str = ""  # the lead's own context estimate, a percent (0-100)
+    context: str = ""
 
 
 def parse_context(raw: str) -> int | None:
-    """CONTEXT=NN as an integer percent; None when empty; a LaneError for anything else."""
     text = raw.strip()
     if not text:
         return None

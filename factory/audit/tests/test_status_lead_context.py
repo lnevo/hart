@@ -1,4 +1,3 @@
-"""The lead's context estimate: make note CONTEXT=NN and its newest value per project (wiki/projects/process-followups.md, F19b)."""
 
 from __future__ import annotations
 
@@ -17,6 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
+import lane_eta  # noqa: E402
 import lanes  # noqa: E402
 import work  # noqa: E402
 
@@ -47,6 +47,14 @@ class ContextArgument(unittest.TestCase):
     def test_a_note_with_no_text_and_no_context_is_refused(self) -> None:
         with self.assertRaises(lanes.LaneError):
             lanes.post_note(lanes.Note(""))
+
+
+class EtaText(unittest.TestCase):
+    def test_lanes_reads_eta_text_through_lane_eta(self) -> None:
+        self.assertIs(lanes.eta_ok, lane_eta.eta_ok)
+        self.assertTrue(lane_eta.eta_ok("Thu 14:00"))
+        self.assertFalse(lane_eta.eta_ok("25:00"))
+        self.assertEqual(lane_eta.eta_at("bad", "2026-12-11T12:00:00-05:00"), "")
 
 
 class NewestPerProject(unittest.TestCase):
