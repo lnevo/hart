@@ -69,7 +69,9 @@ class ImportLane(Tree):
             "edges": [{"from": "d/a.py", "to": "d/c.py", "label": "runs"}],
         }
         out = IMPORTS.regenerate(data, self.root)["edges"]
-        self.assertEqual(out[1:], [{"from": "d/b.py", "to": "d/a.py", "label": "imports", "gen": "imports", "quiet": True}])
+        self.assertEqual(
+            out[1:], [{"from": "d/b.py", "to": "d/a.py", "label": "imports", "gen": "imports", "quiet": True}]
+        )
 
     def test_only_the_listed_pairs_are_drawn_always(self):
         self.put("d/a.py", "import b\nimport c\n")

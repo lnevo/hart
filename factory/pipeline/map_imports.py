@@ -80,7 +80,9 @@ def regenerate(data: dict[str, Any], root: Path = ROOT) -> dict[str, Any]:
             if pair not in drawn:
                 drawn.add(pair)
                 quiet = pair not in loud
-                new.append({"from": pair[0], "to": pair[1], "label": LABEL, "gen": GEN, **({"quiet": True} if quiet else {})})
+                new.append(
+                    {"from": pair[0], "to": pair[1], "label": LABEL, "gen": GEN, **({"quiet": True} if quiet else {})}
+                )
     return {**data, "edges": [*data["edges"], *new]}
 
 
