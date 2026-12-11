@@ -170,6 +170,10 @@ class ReadSetTest(unittest.TestCase):
         self.assertTrue(
             traced._opened_as_code(frame("open", "/py/tokenize.py", frame("updatecache", "/py/linecache.py")))
         )
+        self.assertTrue(
+            traced._opened_as_code(frame("open", "/py/tokenize.py", frame("updatecache", "<frozen linecache>")))
+        )
+        self.assertFalse(traced._opened_as_code(frame("open", "/py/tokenize.py", frame("f", "<frozen runpy>"))))
         self.assertFalse(traced._opened_as_code(frame("open", "/py/tokenize.py", frame("main", "/repo/job.py"))))
         self.assertFalse(traced._opened_as_code(frame("<module>", "/repo/job.py")))
 
