@@ -77,6 +77,10 @@ def merge_entries(base: str, ours: str, theirs: str) -> str | None:
     if any(side is None for side in sides):
         return None
     (b_head, b), (o_head, o), (t_head, t) = (side for side in sides if side is not None)
+    shared = {key for key, _ in o} & {key for key, _ in t}
+    # why: order() keeps ours' order, so a move made on one side alone would be lost; domains.toml order matters
+    if [k for k, _ in o if k in shared] != [k for k, _ in t if k in shared]:
+        return None
     head = pick(b_head, o_head, t_head)
     if not isinstance(head, str):
         return None

@@ -107,6 +107,20 @@ class MergeEntries(unittest.TestCase):
         broken = HEAD + ruling(1) + '\n[[ruling]]\nid = "R2"\ntext = "x\n'
         self.assertIsNone(MERGE.merge_entries(base, broken, HEAD + ruling(1) + "\n" + ruling(3)))
 
+    def test_entries_moved_on_one_side_only_is_no_entry_merge(self) -> None:
+        base = HEAD + "\n".join([node("a"), node("b"), node("c"), node("d")])
+        theirs = HEAD + "\n".join([node("d"), node("a"), node("b"), node("c")])
+        ours = HEAD + "\n".join([node("a"), node("b"), node("c", "x=2"), node("d"), node("e")])
+        self.assertIsNone(MERGE.merge_entries(base, ours, theirs))
+        self.assertIsNone(MERGE.merge_entries(base, theirs, ours))
+
+    def test_the_same_move_on_both_sides_merges(self) -> None:
+        base = HEAD + "\n".join([node("a"), node("b"), node("c")])
+        ours = HEAD + "\n".join([node("c"), node("a", "one"), node("b")])
+        theirs = HEAD + "\n".join([node("c"), node("a"), node("b", "two")])
+        merged = MERGE.merge_entries(base, ours, theirs)
+        self.assertEqual(merged, HEAD + "\n".join([node("c"), node("a", "one"), node("b", "two")]))
+
     def test_an_indented_inline_to_is_not_a_key(self) -> None:
         split = MERGE.split(HEAD + node("a"))
         assert split is not None
@@ -187,6 +201,22 @@ class TwoBranchesChangingNeighbouringEntries(unittest.TestCase):
         self.assertIn("<<<<<<<", (self.tmp / "wiki/rulings.toml").read_text())
         unmerged = self.run_git("diff", "--name-only", "--diff-filter=U").stdout.split()
         self.assertEqual(unmerged, ["wiki/rulings.toml"])
+
+    def test_with_the_driver_a_move_on_one_side_beside_an_edit_still_conflicts(self) -> None:
+        self.set_driver()
+        self.write(rulings(ruling(1), ruling(2), ruling(4)), HEAD + "\n".join([node("c"), node("a"), node("b2")]))
+        self.commit("main moves c first")
+        self.run_git("switch", "-q", "one")
+        self.write(
+            rulings(ruling(1), ruling(2, "edited"), ruling(3)),
+            HEAD + "\n".join([node("a"), node("b1"), node("c", "x=2")]),
+        )
+        self.commit("one edits c")
+        done = self.run_git("merge", "-q", "--no-edit", "main")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("<<<<<<<", (self.tmp / "factory/pipeline/map/agents.toml").read_text())
+        unmerged = self.run_git("diff", "--name-only", "--diff-filter=U").stdout.split()
+        self.assertEqual(unmerged, ["factory/pipeline/map/agents.toml"])
 
     def test_a_branch_without_the_script_merges_by_line(self) -> None:
         self.set_driver()
