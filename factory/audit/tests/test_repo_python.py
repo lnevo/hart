@@ -132,6 +132,17 @@ class Makefile(unittest.TestCase):
         ]
         self.assertEqual(bare, [], "use $(PY), the repo's Python (make venv)")
 
+    def test_make_venv_looks_in_homebrew_opt_and_names_the_fix(self) -> None:
+        done = subprocess.run(
+            ["make", "-s", "venv", "PY_VERSION=3.99"],
+            cwd=repo_python.ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("not on PATH or in /opt/homebrew/opt/python@3.99/bin: brew install python@3.99", done.stderr)
+
 
 class AgentArgv(unittest.TestCase):
     # why: ready_tools.py and run_tests.py are in open PRs (RP-L1b); ux_remote.py builds the command for the Windows box
@@ -155,13 +166,27 @@ class Venv(unittest.TestCase):
         return repo_python.venv_steps(repo_python.ROOT, Path("/v"), "/usr/bin/py", venv_version)
 
     def test_a_new_venv_is_created_then_installed_then_checked(self) -> None:
-        create, install, check = self.steps(None)
+        create, install, no_deps, check = self.steps(None)
         self.assertEqual(create, ["/usr/bin/py", "-m", "venv", "/v"])
         self.assertEqual(install[:3], ["/v/bin/python", "-m", "pip"])
-        self.assertIn(str(repo_python.ROOT / "requirements.txt"), install)
+        self.assertIn("Pillow==13.0.0", install)
         self.assertTrue(any(a.startswith("ruff==") for a in install), install)
         self.assertTrue(any(a.startswith("mypy==") for a in install), install)
+        self.assertEqual(no_deps[:3], ["/v/bin/python", "-m", "pip"])
         self.assertEqual(check[:3], ["/v/bin/python", str(SCRIPT.resolve()), "check"])
+
+    def test_pymupdf_is_installed_alone_without_its_dependencies(self) -> None:
+        _, install, no_deps, _ = self.steps(None)
+        self.assertFalse(any(a.lower().startswith("pymupdf") for a in install), install)
+        pin = dict(repo_python.pins(repo_python.ROOT))["PyMuPDF"]
+        self.assertEqual(no_deps[-2:], ["--no-deps", f"PyMuPDF=={pin}"])
+
+    def test_every_pin_is_installed_once(self) -> None:
+        argv = [a for step in self.steps(None) for a in step if "==" in a]
+        names = [a.split("==")[0] for a in argv]
+        wanted = {name for name, _ in repo_python.pins(repo_python.ROOT)}
+        self.assertEqual(sorted(names), sorted(set(names)))
+        self.assertLessEqual(wanted, set(names))
 
     def test_a_venv_of_this_version_is_only_updated(self) -> None:
         self.assertNotIn("venv", [step[2] for step in self.steps(HERE)])

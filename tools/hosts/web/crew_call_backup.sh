@@ -17,7 +17,8 @@ php -r '$db = new PDO("sqlite:" . $argv[1]); $db->exec("VACUUM INTO " . $db->quo
   "$data/crewcall.sqlite" "$work/crewcall.sqlite"
 files=(crewcall.sqlite)
 if [[ -f "$data/config.php" ]]; then cp "$data/config.php" "$work/" && files+=(config.php); fi
-tar -czf "$out/daily/$day.tar.gz" -C "$work" "${files[@]}"
+# why: macOS tar stores a file's extended attributes as ._ entries; GNU tar on the server ignores the variable
+COPYFILE_DISABLE=1 tar -czf "$out/daily/$day.tar.gz" -C "$work" "${files[@]}"
 if [[ "$(date -d "$day" +%u 2>/dev/null || date -j -f %F "$day" +%u)" == 7 ]]; then
   cp "$out/daily/$day.tar.gz" "$out/weekly/$day.tar.gz"
 fi
