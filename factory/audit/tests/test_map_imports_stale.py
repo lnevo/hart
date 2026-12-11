@@ -23,7 +23,9 @@ def _load(name: str, path: str = "") -> Any:
     return mod
 
 
-IMPORTS, STALE = _load("map_imports"), _load("map_stale")
+hartlib.root.use("factory/pipeline")
+import map_imports as IMPORTS  # noqa: E402
+import map_stale as STALE  # noqa: E402
 
 
 def node(path: str, kind: str = "generator") -> dict:
