@@ -15,9 +15,21 @@ Goal: The two open items left by [platform-modularity](platform-modularity.md)'s
 
 | Lane | Work | Agent | PR | State |
 |---|---|---|---|---|
-| PMR-L1 | Re-land count: in `factory/agent/agent_outcomes.py` `land_outcomes`, count a lane PR as re-landed only when an earlier PR on the same lane closed unmerged or was reverted (a revert PR naming it), not every later PR on the lane. Keep the report line's wording and fields; add `series` (lanes with more than one merged PR) if it helps the reader. Recompute platform-modularity's line and put before and after in the PR body. Tests in `factory/audit/tests/` for a planned series, a closed-unmerged redo and a revert | process-engineer | | |
-| PMR-L2 | Clean merges for the shared hand-written files: `wiki/rulings.toml` and `factory/pipeline/map/*.toml`. Measure first: which lines conflicted in the land logs (`~/.cache/hart/land/*.log`, `factory/agent/land_conflict.py`) and PRs #1978–#1982. Then pick the smallest change that stops neighbouring-entry conflicts: one file per entry, a `.gitattributes` merge driver that is safe for appended TOML tables, or a sorted layout with blank-line separators. Argue the choice in the PR body. Every reader keeps working (`check_rulings.py`, `check_agent_docs.py`, `eta.py`, `report_cards_v2_measures.py`, `lane.js`, `check_boundaries.py`, `changed_kind.py`, the map loaders and their tests); if a path changes, update `AGENTS.md`, rulings' own references and the retired-paths list (`factory/audit/retired_paths.csv`). A test that two branches adding neighbouring entries merge cleanly | process-engineer, high review | | |
+| PMR-L1 | Re-land count in `factory/agent/agent_outcomes.py`: a lane PR counts as re-landed only when an earlier PR on the lane closed unmerged or was reverted ([detail](#pmr-l1)) | process-engineer | | |
+| PMR-L2 | Clean merges for `wiki/rulings.toml` and `factory/pipeline/map/*.toml`: measure the conflicts, then the smallest change that stops neighbouring-entry conflicts, every reader still working ([detail](#pmr-l2)) | process-engineer, high review | | |
 | PMR-L3 | Guard hint nits from the #1979 reviews in `.claude/hooks/subagent_guard.py`: the hints for `switch` and `checkout <branch>`, `rm --cached`, an attached `-bfoo`, `gh api` comment and review reads (point to `gh pr view --json`), and runner arguments and long options before `python3 -m`. Hint text only; no rule allows or refuses anything new. Tests in `factory/audit/tests/test_guards*.py` | process-engineer | | |
+
+## Lane detail
+
+### PMR-L1
+
+In `land_outcomes`, count a lane PR as re-landed only when an earlier PR on the same lane closed unmerged or was reverted (a revert PR naming it), not every later PR on the lane. Keep the report line's wording and fields; add `series` (lanes with more than one merged PR) if it helps the reader. Recompute platform-modularity's line and put before and after in the PR body. Tests in `factory/audit/tests/` for a planned series, a closed-unmerged redo and a revert.
+
+### PMR-L2
+
+Measure first: which lines conflicted in the land logs (`~/.cache/hart/land/*.log`, `factory/agent/land_conflict.py`) and PRs #1978–#1982. Then pick the smallest change that stops neighbouring-entry conflicts: one file per entry, a `.gitattributes` merge driver that is safe for appended TOML tables, or a sorted layout with blank-line separators. Argue the choice in the PR body.
+
+Every reader keeps working: `check_rulings.py`, `check_agent_docs.py`, `eta.py`, `report_cards_v2_measures.py`, `lane.js`, `check_boundaries.py`, `changed_kind.py`, the map loaders and their tests. If a path changes, update `AGENTS.md`, the rulings' own references and the retired-paths list (`factory/audit/retired_paths.csv`). Add a test that two branches adding neighbouring entries merge cleanly.
 
 ## Rules for the lanes
 
