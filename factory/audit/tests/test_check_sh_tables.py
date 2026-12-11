@@ -242,7 +242,8 @@ class StaticPanelChecks(unittest.TestCase):
         start = text.index("\nrun_check() {\n") + 1
         body = text[start : text.index("\n}\n", start) + 3]
         shim = 'run() { run_check "$@" || static_rc=1; }\n'
-        script = f'ROOT="{ROOT}"\nstatic_rc=0\n{body}{shim}' + "\n".join(calls) + '\necho "static_rc=$static_rc"\n'
+        # why: run_check runs a python3 check on check.sh's PY, set above the copied body; a bare run has none
+        script = f'ROOT="{ROOT}"\nPY="{sys.executable}"\nstatic_rc=0\n{body}{shim}' + "\n".join(calls) + '\necho "static_rc=$static_rc"\n'
         return subprocess.run(["bash", "-c", script], cwd=ROOT, capture_output=True, text=True, timeout=60)
 
     def test_a_bash_and_a_python_check_run(self) -> None:
