@@ -21,12 +21,12 @@ Printed SoR: [`jmri/layouts/hart/dispatcher/JMRI_Dispatcher_System.pdf`](../../j
 
 ## Repair stale TrainInfo
 
-`jmri/layouts/hart/scripts/run_panelpro_traininfo_repair.sh` loads HART in PanelPro on the Mac, repairs stale generated TrainInfo bindings, then exits. Do not run it with PanelPro or CATS open.
+`jmri/layouts/hart/parked/run_panelpro_traininfo_repair.sh` loads HART in PanelPro on the Mac, repairs stale generated TrainInfo bindings, then exits. Do not run it with PanelPro or CATS open.
 
 ## Run
 
 1. **PanelPro only** (not CATS). Load hart tables.
-2. Prefer the Mac generator: `jmri/layouts/hart/scripts/run_panelpro_stage1.sh` (auto-Yes shared-sensor). Do not click Stage 1 on the Pi.
+2. Prefer the Mac generator: `jmri/layouts/hart/parked/run_panelpro_stage1.sh` (auto-Yes shared-sensor). Do not click Stage 1 on the Pi.
 3. If Dispatcher asks to rebuild because traininfo names are stale, try
    `python3 jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py`
    first.
@@ -38,7 +38,7 @@ Printed SoR: [`jmri/layouts/hart/dispatcher/JMRI_Dispatcher_System.pdf`](../../j
 
 ```bash
 python3 jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py
-python3 jmri/layouts/hart/scripts/fix_traininfo_detection.py
+python3 jmri/layouts/hart/parked/fix_traininfo_detection.py
 python3 jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py
 ```
 
