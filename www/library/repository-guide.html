@@ -205,7 +205,7 @@
                 <tr><td><code>sts-plugins/</code></td><td>Addons for STS: the track scale, coke orders, the JMRI refresh and HART's own settings</td><td>Built into the STS image</td></tr>
                 <tr><td><code>sts-helpers/</code></td><td>Seeding, warm starts and switch lists for STS</td><td>Run on the Mac, fed from the car repository</td></tr>
                 <tr><td><code>model-railroad-skills/</code></td><td>Skills and plugins for AI coding agents: JMRI panels, signals, MQTT, CATS, STS, Operations Pro, car cards and the schematic drawing</td><td>Installed into the AI tools; the schematic plugin draws the panels and desks</td></tr>
-                <tr><td><code>jmri-cs105-roster-sync/</code></td><td>Copies the JMRI roster into the TCS CS-105 command station</td><td>Run from <code>tools/ops/</code> after a roster change</td></tr>
+                <tr><td><code>jmri-cs105-roster-sync/</code></td><td>Copies the JMRI roster into the TCS CS-105 command station</td><td>Run from <code>ops/hart-ops/bin/</code> after a roster change</td></tr>
                 <tr><td><code>crew-call/</code></td><td>Coordinates the people at an operating session: sessions, answers by link, roster, contacts and sign-up</td><td>Served at <code>/sessions/</code> with HART's overlay from <code>ops/crew-call/</code></td></tr>
               <!--/rg--></tbody>
             </table>
@@ -221,7 +221,7 @@
           <ul>
             <li><b>Photos and video</b> in <code>media/</code>, and the car photos in their own folder under <code>ops/</code>. The website build resizes them into the published site.</li>
             <li><b>The STS database and backups</b> in the STS data folder under <code>external/</code>, with copies of the live Pi data pulled there after each session.</li>
-            <li><b>CATS itself</b>: the release and its source are downloaded by scripts in <code>tools/cats/</code>.</li>
+            <li><b>CATS itself</b>: the release and its source are downloaded by scripts in <code>cats/scripts/</code>.</li>
             <li><b>Local settings</b> such as <code>tools/env/hart.env</code>, and any credentials.</li>
           </ul>
           <p>A check, also run as a git hook before each commit, stops a private or ignored file from being added by mistake. Another reads every tracked file, Office documents included, for text that must not be published.</p>
