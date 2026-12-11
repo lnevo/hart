@@ -92,10 +92,20 @@ def quiet_report(lines: Sequence[str], path: Path) -> list[str]:
 
 
 OVERLAP_SHOWN = 5
+DEPLOY_ROUTINE = (  # why: deploy_status.sh compare's routine lines; WARNING, NOTE, cannot lines stay in view
+    "Same commit as this checkout.",
+    "This checkout is ",
+    "None of the commits ahead changes a live artifact",
+    "Of them, ",
+)
+
+
+def routine_deploy_line(line: str) -> bool:
+    return line.startswith("    ") and line.strip().startswith(DEPLOY_ROUTINE)
 
 
 def brief_report(lines: Sequence[str]) -> list[str]:
-    # why: make orient's tail; the hosts' detail lines, each "nothing waiting" host and overlap past OVERLAP_SHOWN
+    # why: make orient's tail; the hosts' routine comparison lines, each "nothing waiting" host and overlap past OVERLAP_SHOWN
     out: list[str] = []
     section, overlap, idle, idle_at, more_at = "", 0, list[str](), -1, -1
     for line in lines:
@@ -103,7 +113,7 @@ def brief_report(lines: Sequence[str]) -> list[str]:
             continue
         if not line.startswith(" "):
             section = line
-        if section.startswith("Last deploys") and line.startswith("    "):
+        if section.startswith("Last deploys") and routine_deploy_line(line):
             continue
         if section.startswith("Waiting to ingest") and ": nothing waiting" in line:
             idle_at = len(out) if idle_at < 0 else idle_at

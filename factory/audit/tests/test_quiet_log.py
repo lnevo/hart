@@ -129,6 +129,52 @@ class Report(unittest.TestCase):
             ["  nothing waiting: JMRI tables, Pi; DecoderPro roster, Pi", "  STS, Pi: not checked (make sts-pull)"],
         )
 
+    def deploys(self, details: list[str]) -> list[str]:
+        lines = ["Last deploys (compared with this checkout):", "  pi: 60642a3f at 2026-12-08 (deploy)"]
+        lines += ["    " + text for text in details]
+        return Q.brief_report([*lines, "  website: 2ea6f49c at 2026-12-11", "Waiting to ingest (x):"])
+
+    def test_deploy_warnings_notes_and_failures_stay_in_view(self) -> None:
+        kept = [
+            "WARNING: the host has 2 live-touching commit(s) this checkout lacks; a deploy from here would roll back: "
+            "3 paths (make deploy-status lists them)",
+            "WARNING: 1 live-touching commit(s) on the host are not in this checkout (their changes cancel out).",
+            "WARNING: shipped from a checkout with uncommitted changes.",
+            "WARNING: the tables.xml shipped is not the committed one (uncommitted, or rewritten by the deploy gates).",
+            "NOTE: a redeploy of an older commit (tools/hosts/redeploy_commit.sh); deploy from main to go forward.",
+            "NOTE: shipped from a detached checkout (a redeploy of a commit older than source=, or by hand).",
+            "NOTE: the deployed commit is not on origin/main",
+            "origin/main has 4 commit(s) under www/ that the site lacks",
+            "cannot compare the deployed commit with origin/main (bad object)",
+            "cannot tell whether the deployed commit is on origin/main (bad object)",
+            "The deployed commit is not in this checkout (fetch, or it was never pushed).",
+            "The stamp names no commit.",
+            "No deploy stamp (host unreachable, or no deploy since stamps began).",
+            "Windows host not set on this machine; not read.",
+        ]
+        out = self.deploys(kept)
+        for text in kept:
+            with self.subTest(text=text):
+                self.assertIn("    " + text, out)
+
+    def test_the_routine_comparison_lines_go_to_the_full_report(self) -> None:
+        routine = [
+            "Same commit as this checkout.",
+            "This checkout is 736 commit(s) ahead and 0 behind the deployed one.",
+            "None of the commits ahead changes a live artifact: nothing to deploy.",
+            "Of them, 3 touch live artifacts; a deploy would ship: 5 paths (make deploy-status lists them)",
+            "Of them, 2 touch live artifacts, but the changes cancel out: a deploy would ship nothing new.",
+        ]
+        self.assertEqual(
+            self.deploys(routine),
+            [
+                "Last deploys (compared with this checkout):",
+                "  pi: 60642a3f at 2026-12-08 (deploy)",
+                "  website: 2ea6f49c at 2026-12-11",
+                "Waiting to ingest (x):",
+            ],
+        )
+
     def test_quiet_report_names_the_full_report(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             log = Q.log_path("orient", "wt/one", Path(tmp))
