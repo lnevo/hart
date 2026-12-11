@@ -29,7 +29,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit")
 import check_name_copies as check  # noqa: E402
 
-hartlib.root.use("tools/hartlib/tests")
+hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
 from master_edit import drop  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 

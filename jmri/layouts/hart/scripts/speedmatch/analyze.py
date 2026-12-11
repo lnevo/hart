@@ -273,7 +273,7 @@ def load_lengths(
     `path` and source `plan`. Stops on a file without the id and length columns. A block is found by its ID, which
     routes.json gives each block of the loop (BLOCK_IDS). Read here with the standard library, not through hartlib:
     the Pi's live publisher runs this with copies of both files and no hartlib (tools/hosts/deploy/stage.sh), so
-    factory/audit/check_data_readers.py lists this script by name; tools/hartlib/tests/test_block_lengths.py holds its
+    factory/audit/check_data_readers.py lists this script by name; tools/hartlib/src/hartlib/layout/tests/test_block_lengths.py holds its
     answer to hartlib's."""
     trusted = tuple(trusted)
     plan = _id_rows(path, ("id", "plan_in"))

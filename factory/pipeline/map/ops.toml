@@ -1087,6 +1087,11 @@ from = "ops/hart-ops/publications/build_crew_json.py"
 to = "ops/hart-ops/publications/crew_master.py"
 label = "crew_master.build (import)"
 
+[[link]]
+from = "ops/hart-ops/publications/build_crew_json.py"
+to = "www/scripts/site_views.py"
+label = "build() for data/crew.json (loaded by path)"
+
 [[node]]
 id = "jmri/layouts/hart/data/new_locos.json"
 label = "new_locos.json"
