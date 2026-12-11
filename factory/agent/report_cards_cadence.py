@@ -133,7 +133,7 @@ def drop_lines(
     repo: Path | None = None,
 ) -> list[str]:
     # why: the cache is written once a day. When scores.json changed after it (a rebaseline or a new point), a drop
-    # why: a drop whose card now stands at or above the cached 'last' is dropped; the others get the cache time.
+    # why: a drop stays while the stored point is above the cached 'value' (ratchet.decide); it is dropped only when the stored point is at or below 'value'. The others get the cache time.
     # why: if scores.json cannot be read, the warnings stay and one line says why.
     got = daily_cards(out) or {}
     drops = [d for d in got.get("drops") or [] if isinstance(d, dict)]
@@ -152,7 +152,7 @@ def drop_lines(
     lines = []
     for d in drops:
         now = points.get(d["card"])
-        if stale and now is not None and isinstance(d.get("last"), (int, float)) and now >= d["last"]:
+        if stale and now is not None and isinstance(d.get("value"), (int, float)) and now <= d["value"]:
             continue
         mark = f" (cached {cached:%H:%M}, scores changed since)" if stale else ""
         lines.append(ratchet.drop_line(d) + mark)

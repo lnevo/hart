@@ -304,10 +304,22 @@ class Ship(unittest.TestCase):
         self.assertEqual(1, len(lines))
         self.assertNotIn("scores changed since", lines[0])
 
-    def test_a_rebaseline_after_the_cache_drops_a_warning_the_stored_point_clears(self) -> None:
-        at = self.write_cache(last=9.4)
+    def test_a_rebaseline_after_the_cache_drops_a_warning_when_the_stored_point_is_at_or_below_the_value(self) -> None:
+        at = self.write_cache()
         later = at.replace(hour=12)
-        self.assertEqual([], cadence.drop_lines(self.out, self.scores_at(later, ax=9.455)))
+        self.assertEqual([], cadence.drop_lines(self.out, self.scores_at(later, ax=9.358)))
+        self.assertEqual([], cadence.drop_lines(self.out, self.scores_at(later, ax=9.3)))
+
+    def test_a_rebaseline_after_the_cache_marks_a_warning_when_the_stored_point_is_unchanged(self) -> None:
+        at = self.write_cache(last=9.554)
+        lines = cadence.drop_lines(self.out, self.scores_at(at.replace(hour=12), ax=9.554))
+        self.assertEqual(1, len(lines))
+        self.assertIn("scores changed since", lines[0])
+
+    def test_a_rebaseline_after_the_cache_marks_a_warning_when_the_stored_point_rose_but_stays_above_the_value(self) -> None:
+        at = self.write_cache(last=9.4)
+        lines = cadence.drop_lines(self.out, self.scores_at(at.replace(hour=12), ax=9.455))
+        self.assertEqual(1, len(lines))
 
     def test_a_rebaseline_after_the_cache_marks_a_warning_still_below(self) -> None:
         at = self.write_cache(last=9.554)
