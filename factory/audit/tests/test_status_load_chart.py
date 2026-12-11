@@ -32,6 +32,52 @@ class LoadChartTest(unittest.TestCase):
         self.assertIn("Mac <b>50%</b> (load 4.0 of 8)", got["tip"])
         self.assertIn("Windows <b>50%</b> (load 2.0 of 4)", got["tip"])
 
+    def _run(self, body):
+        js = (ROOT / "factory/status/site/work/projects.js").read_text()
+        pj = (ROOT / "factory/status/site/shared/portal.js").read_text()
+        script = (
+            "global.window={location:{pathname:'/work/',href:'http://x/work/'}};global.document={querySelector:()=>null,currentScript:{src:'http://x/shared/portal.js'}};"
+            + pj
+            + ";global.Portal=window.Portal;"
+            + js
+            + ";"
+            + body
+        )
+        res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+        return json.loads(res.stdout)
+
+    SAMPLES = (
+        "[{at:'2026-12-11T10:00:00-05:00',mac_load1:48,mac_cpus:8,win_load1:4.16,win_cpus:4},"
+        "{at:'2026-12-11T10:30:00-05:00',mac_load1:4,mac_cpus:8,win_load1:2,win_cpus:4}]"
+    )
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_tip_says_off_scale_only_above_the_cap(self):
+        got = self._run(
+            f"const R=window.Work.loadRows({self.SAMPLES});"
+            "console.log(JSON.stringify({a:window.Work.loadTip(R,R[0]),b:window.Work.loadTip(R,R[1])}))"
+        )
+        self.assertIn("Mac <b>600%</b> (load 48.0 of 8), off scale", got["a"])
+        self.assertIn("Windows <b>104%</b> (load 4.2 of 4)", got["a"])
+        self.assertNotIn("(load 4.2 of 4), off scale", got["a"])
+        self.assertNotIn("off scale", got["b"])
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_chart_caps_at_200_with_a_dashed_full_line_and_a_clip_mark(self):
+        got = self._run(
+            f"const R=window.Work.loadRows({self.SAMPLES});"
+            "const el={clientWidth:600,innerHTML:'',querySelector:()=>({addEventListener(){},querySelector:()=>({addEventListener(){}})})};"
+            "const x0=Date.parse('2026-12-11T09:00'),x1=Date.parse('2026-12-11T11:00');"
+            "Portal.chart(el,{rows:R,x0,x1,unit:'%',top:window.Work.LOAD_TOP,mark:{at:100,label:'full'},kind:'line',"
+            "series:[{key:'mac',color:'red',label:'Mac'},{key:'win',color:'blue',label:'Windows'}],tip:()=>''});"
+            "console.log(JSON.stringify({svg:el.innerHTML}))"
+        )["svg"]
+        self.assertIn(">200</text>", got)
+        self.assertNotIn(">600</text>", got)
+        self.assertIn('class="mark"', got)
+        self.assertIn(">full</text>", got)
+        self.assertIn('class="clip"', got, "the 600% Mac point is marked as above the cap")
+
 
 if __name__ == "__main__":
     unittest.main()
