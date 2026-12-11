@@ -233,13 +233,29 @@ INLINE_ACTS = re.compile(
     + ")"
 )
 INTERPRETER_VALUES = {
-    "python": frozenset({"-W", "-X"}),
+    "python": frozenset({"-W", "-X", "--check-hash-based-pycs"}),
     "node": frozenset({"-r", "--require", "--import"}),
     "perl": frozenset({"-I"}),
     "ruby": frozenset({"-I", "-r", "-E", "-C"}),
 }
-INTERPRETER_ATTACHED = {"python": "WX", "node": "r", "perl": "IMmilx0CdD", "ruby": "IrECxi0TWKF"}
-INTERPRETER_CODE_LETTERS = {"python": "cmVh", "node": "ceph", "perl": "eEVh", "ruby": "eh"}
+PYTHON_LONG_FLAGS = frozenset({"--", "--help", "--help-all", "--help-env", "--help-xoptions", "--version"})
+# why: perl -lI lib $s runs $s (-l takes digits only, then -I takes lib); a regex is what a letter takes before its cluster goes on
+CLUSTERS = {
+    "python": {**dict.fromkeys("cmVh", "code"), **dict.fromkeys("WX", "next")},
+    "node": {**dict.fromkeys("ceph", "code"), "r": "next"},
+    "perl": {
+        **dict.fromkeys("eEVh", "code"),
+        "I": "next",
+        **dict.fromkeys(["i", "M", "m", "x", "C", "F", "-", "tab"], "rest"),
+        **{"l": "0[0-7]{0,3}|[0-7]{0,3}", "0": "x.+|[0-7]{0,3}", "d": "[:=].*|", "D": r"\w*", "space": r"\x20*-|.*"},
+    },
+    "ruby": {
+        **dict.fromkeys("eh", "code"),
+        **dict.fromkeys("IrECX", "next"),
+        **dict.fromkeys("xiF-", "rest"),
+        **{"0": "[0-7]{0,3}", "T": "[0-7]{0,2}", "W": ":.*|[0-7]?", "K": "."},
+    },
+}
 INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
 READY = 'make ready TITLE="<title>" BODY_FILE=<file>'
 TO_MAIN = "report it to the main session, which runs it"
@@ -488,20 +504,23 @@ def remote_part_problem(program: str, args: list[str]) -> str:
     return ""
 
 
-def gives_code(word: str, letters: str, attached: str) -> bool:
-    """True when the short-option cluster `word` holds a code letter before any letter whose value follows it."""
-    for letter in word[1:]:
-        if letter in letters:
-            return True
-        if letter in attached:
-            return False
-    return False
+def cluster(word: str, name: str) -> tuple[str, int]:
+    spec, at = CLUSTERS.get(name, {}), 1
+    while at < len(word) and not word.startswith("--"):
+        letter = word[at] if not word[at].isspace() else "space" if word[at] == " " else "tab"
+        how = spec.get(letter, "")
+        if how == "code" or (how == "next" and at == len(word) - 1):
+            return how, at
+        if how in ("next", "rest"):
+            break
+        match = re.match(how, word[at + 1 :]) if how else None
+        at += 1 + (len(match.group()) if match else 0)
+    return "", 0
 
 
 def script_index(program: str, args: list[str]) -> int | None:
     name = program.rstrip("0123456789.")
     values = INTERPRETER_VALUES.get(name, frozenset())
-    letters, attached = INTERPRETER_CODE_LETTERS.get(name, ""), INTERPRETER_ATTACHED.get(name, "")
     i = 0
     while i < len(args):
         word = args[i]
@@ -509,9 +528,10 @@ def script_index(program: str, args: list[str]) -> int | None:
             return None
         if not word.startswith("-"):
             return i
-        if word in INTERPRETER_CODE or (not word.startswith("--") and gives_code(word, letters, attached)):
+        kind = cluster(word, name)[0]
+        if word in INTERPRETER_CODE or kind == "code":
             return -1
-        i += 2 if word in values else 1
+        i += 2 if word in values or kind == "next" else 1
     return None
 
 
@@ -586,18 +606,30 @@ def script_expansion(program: str, args: list[str]) -> Found | None:
 def module_word(program: str, ops: list[str]) -> str:
     if program.rstrip("0123456789.") != "python":
         return ""
-    i = 0
-    while i < len(ops) and plain(ops[i]).startswith("-"):
+    found = module_words(ops)
+    return next((w for w in found if expands(w)), found[0] if found else "")
+
+
+def module_words(ops: list[str]) -> list[str]:
+    values, found, todo, seen = INTERPRETER_VALUES["python"], [], [0], set()
+    while todo:
+        i = todo.pop()
+        if i in seen or i >= len(ops) or not plain(ops[i]).startswith("-"):
+            continue
+        seen.add(i)
         word = plain(ops[i])
-        letters = "" if word.startswith("--") else word[1:]
-        at = next((n for n, c in enumerate(letters, 1) if c in "cmVh" + INTERPRETER_ATTACHED["python"]), 0)
-        if at and word[at] == "m":
+        if word.startswith("--"):
+            # why: an unlisted long option may or may not take the next word as its value, so both are scanned
+            known = word in values or "=" in word or word in PYTHON_LONG_FLAGS
+            todo += [i + 2] if word in values else [i + 1] if known else [i + 1, i + 2]
+            continue
+        kind, at = cluster(word, "python")
+        if kind == "code" and word[at] == "m":
             # why: an attached module (-m$x) is in the same word; the whole word is checked for an expansion
-            return ops[i] if len(word) > at + 1 else (ops[i + 1] if i + 1 < len(ops) else "")
-        if at and word[at] in "cVh":
-            return ""
-        i += 2 if word in INTERPRETER_VALUES["python"] else 1
-    return ""
+            found += [ops[i]] if len(word) > at + 1 else ops[i + 1 : i + 2]
+        elif kind != "code":
+            todo.append(i + (2 if kind == "next" else 1))
+    return found
 
 
 def check_command(marked_cmd: SimpleCommand) -> Found | None:
