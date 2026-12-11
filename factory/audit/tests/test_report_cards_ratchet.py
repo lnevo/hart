@@ -341,5 +341,58 @@ class Ship(unittest.TestCase):
         self.assertIn("could not check the cached drops", lines[1])
 
 
+class OriginScores(unittest.TestCase):
+    def test_reads_the_scores_commit_time_from_a_subfolder_of_the_repo(self) -> None:
+        # why: make orient's default repo is factory/agent; a bare pathspec there matched nothing (ValueError on '')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {
+                **os.environ,
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@example.com",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@example.com",
+                "GIT_COMMITTER_DATE": "2026-12-11T12:18:57-05:00",
+            }
+            scores = root / cadence.SCORES
+            scores.parent.mkdir(parents=True)
+            scores.write_text(
+                json.dumps({"categories": [{"id": "ax", "scores": [{"value": 9.508}]}]}), encoding="utf-8"
+            )
+            sub = root / "factory" / "agent"
+            sub.mkdir(parents=True)
+            for cmd in (
+                ["init", "-q"],
+                ["add", "-A"],
+                ["commit", "-q", "-m", "s"],
+                ["update-ref", "refs/remotes/origin/main", "HEAD"],
+            ):
+                subprocess.run(["git", *cmd], cwd=root, env=env, check=True, capture_output=True)
+            text, when = cadence.origin_scores(sub)
+        self.assertEqual(9.508, cadence.stored_point(text, "ax"))
+        self.assertEqual(datetime.fromisoformat("2026-12-11T12:18:57-05:00"), when)
+
+    def test_no_commit_of_the_scores_file_is_a_named_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {
+                **os.environ,
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@example.com",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@example.com",
+            }
+            (root / "x").write_text("x", encoding="utf-8")
+            for cmd in (
+                ["init", "-q"],
+                ["add", "-A"],
+                ["commit", "-q", "-m", "s"],
+                ["update-ref", "refs/remotes/origin/main", "HEAD"],
+            ):
+                subprocess.run(["git", *cmd], cwd=root, env=env, check=True, capture_output=True)
+            with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                cadence.origin_scores(root)
+
+
 if __name__ == "__main__":
     unittest.main()

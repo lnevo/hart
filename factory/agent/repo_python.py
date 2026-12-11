@@ -24,6 +24,8 @@ VERSION_FILE = ".python-version"
 REQUIREMENTS = "requirements.txt"
 PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)")
 FIX = "run make venv"
+# why: PyMuPDF depends on onnxruntime, which has no wheel for 3.15; PyMuPDF itself runs without it (lane RP-L2)
+NO_DEPS = frozenset({"PyMuPDF"})
 LAUNCHER = "factory/bin/hart-python"
 LINK_DIR = Path("~/.local/bin").expanduser()
 LAUNCHER_NOTE = (
@@ -113,7 +115,10 @@ def venv_steps(root: Path, venv: Path, python: str, venv_version: str | None) ->
         # why: a venv of another version (or one that no longer runs) is rebuilt, not upgraded in place
         steps.append([python, "-m", "venv", *(["--clear"] if venv_version else []), str(venv)])
     pip = [str(venv_python(venv)), "-m", "pip", "install", "--quiet", "--disable-pip-version-check"]
-    steps.append([*pip, "-r", str(root / REQUIREMENTS), *tool_pins(root)])
+    wanted = [(name, pin) for name, pin in pins(root) if name not in NO_DEPS]
+    steps.append([*pip, *dict.fromkeys([*(f"{name}=={pin}" for name, pin in wanted), *tool_pins(root)])])
+    if rest := [f"{name}=={pin}" for name, pin in pins(root) if name in NO_DEPS]:
+        steps.append([*pip, "--no-deps", *rest])
     steps.append([str(venv_python(venv)), str(Path(__file__).resolve()), "check", "--root", str(root)])
     return steps
 
