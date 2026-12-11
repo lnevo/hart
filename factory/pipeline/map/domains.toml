@@ -190,6 +190,7 @@ paths = [
     "external/README.md",
     "external/model-railroad-skills",
     ".git-blame-ignore-revs",
+    ".gitattributes",
     ".gitignore",
     ".gitmodules",
     ".ignore",
