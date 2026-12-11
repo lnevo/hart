@@ -13,8 +13,8 @@ Done on the server on 2026-12-11: Pocket ID at `https://auth.hartrailroad.com`, 
 | PK-1 | ADR-045, this page, the status portal's Sign out link and its "Signed out: reload" notice | claude | | #2234 | Merged 2026-12-11 |
 | PK-2 | The `--portal` deploy guard accepts the passkey login, so the status portal copies again | claude | | #2232 | Merged 2026-12-11 |
 | PK-3 | Remove the device login (`www/device-login/`, its nginx blocks, test and data) now that it guards nothing; server side live, repo PR blocked (see Handoff) | claude | | | Blocked |
-| PK-6 | Sign out links on `/remote/admin/` (`www/remote/admin/`) and `/sessions/admin/` (Crew Call's admin page, from `lnevo/crew-call`), the same `/oauth2/sign_out?rd=` pattern as PK-5, each returning to its own page or to `/status/` (the lead picks); ahead of PK-4 | | | | Next |
-| PK-4 | Crew Call: a trusted-header admin mode so the passkey login replaces its password (generic; the default stays the password), on `lnevo/crew-call` | claude | | | Not started |
+| PK-6 | Sign out on `/remote/admin/` (`www/remote/admin/`), the same `/oauth2/sign_out?rd=` pattern as PK-5, returning to `/remote/admin/`; the `/sessions/admin/` link needs Crew Call's configurable sign-out URL, so it goes with PK-4. With it, the code review of #2232, #2234, #2243 and the PK-3 branch (4 findings verified; the portal guard now pins `auth.hartrailroad.com`) | claude | | | In review |
+| PK-4 | Crew Call: a trusted-header admin mode so the passkey login replaces its password (generic; the default stays the password), on `lnevo/crew-call`; with it, the passkey Sign out on `/sessions/admin/` (from PK-6) | claude | | | Not started |
 | PK-5 | The portal's Sign out returns to `/status/` (a new sign-in, passkey every time) instead of ending on Pocket ID's own sign-out page | claude | | #2243 | Merged 2026-12-11; owner checked it on the live site |
 
 ## Handoff (2026-12-11)
