@@ -16,13 +16,13 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` when main changed a file
    the branch touches, or any file while the branch moves one (merging.md). A conflict aborts and stops.
 4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
-5. Ratchets against the base (mypy, habits, py sizes, ruff), `make static`, data_tests.py and github_parity.py: on
-   Windows (win_run.sh) when the Mac is busy and a slot is free (capacity.py, as make test), else here with a line.
+5. Ratchets (mypy, habits, py sizes, ruff), `make static`, changed_tests.py, github_parity.py: on Windows when the
+   Mac is busy and a slot is free (capacity.py, as make test), else here; public text and trim_coverage.py here only.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
-   --private`: the AnyRail plan) or with REMOTE=1; it waits for a slot (win_run.sh), logs to LOG_DIR by branch and head
-   and must end ALL PASSED, else it names the failed jobs and both logs and no PR opens. Else the PR opens as a draft.
+   --private`) or with REMOTE=1, logged to LOG_DIR; it must end ALL PASSED, else no PR opens. Else a full change's unit
+   and panels jobs run on a free Windows slot (heavy_run), the PR opens as a draft and a line names CI's skipped checks.
 8. Open the PR with TITLE (default: MSG's first line), BODY or BODY_FILE, the Overlap lines (ready_overlap.py) and the
    footer. With the PR open, the body goes under `## Update <date time>` at the end of its description (or replaces it,
    REPLACE_BODY=1); the title stays. An untracked BODY_FILE in the worktree is then removed. Print number, head, log.
@@ -106,13 +106,16 @@ from ready_tools import (  # noqa: E402,F401
     default_gh,
     default_pr_kind,
     default_private_gate,
+    default_heavy_place,
     default_remote,
     git,
+    heavy_run,
     git_paths,
     is_ancestor,
     lines,
     load,
     run,
+    runnable,
     say_line,
 )
 from ready_github import (  # noqa: E402,F401
@@ -464,6 +467,10 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
         run_steps(repo, [tools.ux_changed], touched, tools.say, tools.note)
     if tools.report_cards:
         run_steps(repo, [tools.report_cards], touched, tools.say, tools.note)
+    light, missing = runnable(repo, tools.light)
+    for line in missing:
+        tools.say(line)
+    run_steps(repo, light, touched, tools.say, tools.note)
     run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
     if dirty:
@@ -490,7 +497,6 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     twin = subprocess.run(TWIN_NOTE, cwd=repo, input="\n".join(sorted(touched)), capture_output=True, text=True)
     gate += f"\n{twin.stdout.strip()}" if twin.returncode == 0 and twin.stdout.strip() else ""
     tools.note(gate)  # why: main prints it again as the "gate" result line
-    tools.say(ci_skip_line(gate.startswith("remote")))
     found, notes = overlap_lines(repo, touched, branch, lambda args: tools.gh(repo, args), main_checkout(repo))
     for line in [*notes, *found]:
         tools.say(line)
@@ -502,7 +508,12 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     text = PrText(req, kind, attribution, name_check)
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
-    log = remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
+    if gate.startswith("remote"):
+        log, not_sent = remote_run(repo, tools, branch, head), ""
+    else:
+        log, not_sent = heavy_run(repo, tools, kind, branch, head)
+    # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)
+    tools.say(ci_skip_line(log is not None and kind.startswith("full"), not_sent=not_sent))
     number, url, _ = open_pr(repo, tools, text, branch, draft)
     if not edited and (unowned := unowned_note(req.body, req.lane_line)):
         tools.say(unowned)
@@ -570,6 +581,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         tools = Tools()
         tools.say, tools.detail = tee.say, tee.detail
         tools.probes = check_probes(Path.cwd())
+        tools.heavy_place = default_heavy_place
         shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
         tee.write(f"make ready: {exc}")

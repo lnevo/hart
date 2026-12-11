@@ -65,7 +65,15 @@ CHECKS = (
 )
 # why: R59; CI's report-cards job runs the same script with --ci
 REPORT_CARDS = Step("report cards gate", (PY, "factory/agent/report_cards_gate.py"), show_output=True)
-DATA_TESTS = Step("data tests", (PY, "factory/ci/data_tests.py", "--git"))  # unit tests, after the checks
+# why: lane F16; make static TESTS=changed's tests; past its limit the whole suites run on Windows or CI
+DATA_TESTS = Step("changed tests", (PY, "factory/ci/changed_tests.py", "--quiet", "--over-limit-ok"), show_output=True)
+# why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
+HOPS_PY = "ops/hart-ops/.venv/bin/python"
+# why: lane F16; light CI checks run on the Mac only: public-text and the guards job's test-count gate
+LIGHT = (
+    Step("public text", (HOPS_PY, "factory/audit/check_public_text.py")),
+    Step("trim coverage gate", (PY, "factory/ci/trim_coverage.py", "--fewer", "origin/main"), show_output=True),
+)
 UX_CHANGED = Step("ux changed pages", (PY, "factory/agent/ux_changed.py"), only_if_changed="www/", show_output=True)
 
 
@@ -94,7 +102,7 @@ def ci_skips(path: Path = CI_SKIPS) -> list[CiSkip]:
     return out
 
 
-def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS) -> str:
+def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, not_sent: str = "") -> str:
     try:
         skips = ci_skips(path)
     except (OSError, ValueError) as exc:
@@ -102,7 +110,43 @@ def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS) -> str:
     left = [s for s in skips if not (remote_ran and s.remote)]
     if not left:
         return "CI checks make ready skipped: none (make remote ran the rest)"
-    return "CI checks make ready skipped (GitHub runs them): " + "; ".join(f"{s.check}: {s.why}" for s in left)
+    where = f"GitHub runs them; not run on Windows: {not_sent}" if not_sent else "GitHub runs them"
+    return f"CI checks make ready skipped ({where}): " + "; ".join(f"{s.check}: {s.why}" for s in left)
+
+
+# why: lane F16; the whole unit suites and the panels jobs are heavy: Windows runs them, the Mac never does
+HEAVY_CMD = "CHECK_ONLY='^(unit-|panels-)' ./factory/check.sh"
+HEAVY_PASS = "ALL PASSED"
+EXIT_BOX_DOWN = 3  # why: capacity.EXIT_BOX_DOWN, win_run.sh's exit when the box does not answer
+
+
+def default_heavy_place(repo: Path) -> str:
+    import capacity
+
+    box = capacity.remote_snapshot()
+    if box.free == 0:
+        return f"no Windows slot ({box.line()})"
+
+    def git_here(*args: str) -> tuple[int, str]:
+        try:
+            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as err:
+            return 1, str(err)
+        return done.returncode, done.stdout.strip()
+
+    problem = capacity.not_sendable(git_here)
+    return f"this checkout cannot go to Windows ({problem})" if problem else ""
+
+
+def runnable(repo: Path, steps: Sequence[Step]) -> tuple[list[Step], list[str]]:
+    kept, notes = [], []
+    for step in steps:
+        head = step.argv[0]
+        if "/" in head and not Path(head).is_absolute() and not (repo / head).exists():
+            notes.append(f"{step.name}: skipped, {head} is missing here (GitHub runs it)")
+        else:
+            kept.append(step)
+    return kept, notes
 
 
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
@@ -200,6 +244,7 @@ class Tools:
     checks: Sequence[Step] = CHECKS
     ux_changed: Step | None = UX_CHANGED
     report_cards: Step | None = REPORT_CARDS
+    light: Sequence[Step] = LIGHT  # why: on the Mac only, after the report cards gate
     data_tests: Sequence[Step] = (
         DATA_TESTS,
         Step("github parity", (PY, "factory/ci/github_parity.py", "--git")),
@@ -207,6 +252,8 @@ class Tools:
     log_dir: Path = LOG_DIR
     # why: None (the tests' default) runs the checks on the Mac; ship() sets the real ones
     probes: HeavyProbes | None = None
+    # why: None (the tests' default) sends no heavy run to Windows; ship() sets default_heavy_place
+    heavy_place: Callable[[Path], str] | None = None
     remote_checks: Callable[[Path, Sequence[str], Path], int] = default_remote_checks
     say: Callable[[str], None] = field(default=say_line)
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
@@ -261,3 +308,27 @@ def is_ancestor(repo: Path, older: str, newer: str) -> bool:
         subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=repo, capture_output=True).returncode
         == 0
     )
+
+
+def heavy_run(repo: Path, tools: Tools, kind: str, branch: str, head: str) -> tuple[Path | None, str]:
+    # why: lane F16; (log, "") after ALL PASSED, (None, why) when it did not run; a failed run stops make ready
+    if not kind.startswith("full"):
+        return None, f"a {kind.partition(':')[0] or 'unknown'} change (make pr-kind)"
+    if tools.heavy_place is None:
+        return None, "no capacity probe in this run"
+    if why := tools.heavy_place(repo):
+        return None, why
+    tools.log_dir.mkdir(parents=True, exist_ok=True)
+    log = tools.log_dir / f"heavy-{branch.replace('/', '-')}-{head[:12]}.log"
+    tools.say(f'{time.strftime("%H:%M")} unit and panels jobs on Windows: make remote CMD="{HEAVY_CMD}" (log: {log})')
+    code = tools.remote_checks(repo, ["make", "remote", f"CMD={HEAVY_CMD}"], log)
+    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    failed = dict.fromkeys(m[1] for m in re.finditer(r"^--- (.+?) FAILED", text, re.M))
+    if code == EXIT_BOX_DOWN and not failed:
+        return None, "the Windows box did not take it (exit 3)"
+    if code != 0 or HEAVY_PASS not in (line.strip() for line in text.splitlines()):
+        raise ReadyError(
+            f"the unit and panels jobs on Windows did not end {HEAVY_PASS} (exit {code}); failed jobs: "
+            f"{', '.join(failed) or 'none named'}; log: {log}"
+        )
+    return log, ""

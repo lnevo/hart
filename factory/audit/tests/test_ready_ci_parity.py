@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -113,8 +114,9 @@ def ci_checks() -> set[str]:
 
 def ready_scripts() -> set[str]:
     tools = ready_tools.Tools()
-    steps = [*tools.checks, *tools.data_tests, tools.report_cards, tools.ux_changed]
-    return {s.argv[1] for s in steps if s and len(s.argv) > 1 and s.argv[0] == ready_tools.PY}
+    steps = [*tools.checks, *tools.data_tests, *tools.light, tools.report_cards, tools.ux_changed]
+    pythons = (ready_tools.PY, ready_tools.HOPS_PY)
+    return {s.argv[1] for s in steps if s and len(s.argv) > 1 and s.argv[0] in pythons}
 
 
 def ready_covers() -> set[str]:
@@ -235,7 +237,7 @@ class ReadyPrintsTheLine(ReadyCase):
         self.gate = "github: nothing private"
         self.change()
         self.ship(say=said.append)
-        self.assertIn(ready_tools.ci_skip_line(False), said)
+        self.assertIn(ready_tools.ci_skip_line(False, not_sent="no capacity probe in this run"), said)
 
     def test_a_remote_gate_prints_only_what_make_remote_did_not_run(self) -> None:
         said: list[str] = []
@@ -243,6 +245,96 @@ class ReadyPrintsTheLine(ReadyCase):
         self.ship(say=said.append)
         self.assertIn(R.ci_skip_line(True), said)
         self.assertNotIn(R.ci_skip_line(False), said)
+
+    def test_a_remote_run_of_a_light_change_still_names_the_unit_suites(self) -> None:
+        said: list[str] = []
+        self.kind = "light: data only"
+        self.change()
+        self.ship(say=said.append, remote=True)
+        self.assertIn(R.ci_skip_line(False), said)
+
+
+class HeavyOnWindows(ReadyCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.gate = "github: nothing private"
+        self.sent: list[list[str]] = []
+        self.said: list[str] = []
+        self.text, self.code = "--- unit-guards (3s)\nALL PASSED\n", 0
+
+    def remote_checks(self, repo: Path, argv: list[str], log: Path) -> int:
+        self.sent.append(list(argv))
+        log.write_text(self.text)
+        return self.code
+
+    def run_ship(self, place: str = "") -> Any:
+        self.change()
+        return self.ship(say=self.said.append, heavy_place=lambda repo: place, remote_checks=self.remote_checks)
+
+    def test_a_free_windows_slot_runs_the_unit_and_panels_jobs_there(self) -> None:
+        shipped = self.run_ship()
+        self.assertEqual([["make", "remote", f"CMD={ready_tools.HEAVY_CMD}"]], self.sent)
+        self.assertIn("CHECK_ONLY='^(unit-|panels-)'", ready_tools.HEAVY_CMD)
+        self.assertIn(R.ci_skip_line(True), self.said)
+        self.assertNotIn("unit-*", R.ci_skip_line(True))
+        self.assertTrue(shipped.log.name.startswith("heavy-"))
+
+    def test_no_windows_slot_names_the_skips_and_why_and_does_not_fail(self) -> None:
+        shipped = self.run_ship("no Windows slot (2 of 2 busy)")
+        self.assertEqual([], self.sent)
+        line = next(s for s in self.said if s.startswith("CI checks make ready skipped"))
+        self.assertIn("not run on Windows: no Windows slot (2 of 2 busy)", line)
+        self.assertIn("unit-*", line)
+        self.assertIsNone(shipped.log)
+
+    def test_a_failed_run_names_the_jobs_and_opens_no_pr(self) -> None:
+        self.text, self.code = "--- unit-portal test_x FAILED (2s)\n", 1
+        with self.assertRaisesRegex(R.ReadyError, "failed jobs: unit-portal test_x;"):
+            self.run_ship()
+        self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
+
+    def test_an_exit_zero_without_all_passed_fails(self) -> None:
+        self.text = "--- unit-guards (3s)\n"
+        with self.assertRaisesRegex(R.ReadyError, "did not end ALL PASSED"):
+            self.run_ship()
+
+    def test_a_box_that_does_not_answer_is_a_skip_with_why(self) -> None:
+        self.text, self.code = "win_run.sh: setup on Windows failed\n", 3
+        self.run_ship()
+        self.assertTrue(any("the Windows box did not take it (exit 3)" in s for s in self.said))
+
+    def test_exit_three_with_a_failed_job_still_fails(self) -> None:
+        self.text, self.code = "--- unit-a FAILED (1s)\n", 3
+        with self.assertRaises(R.ReadyError):
+            self.run_ship()
+
+    def test_a_docs_change_sends_nothing(self) -> None:
+        self.kind = "docs: markdown only"
+        self.run_ship()
+        self.assertEqual([], self.sent)
+        self.assertTrue(any("not run on Windows: a docs change (make pr-kind)" in s for s in self.said))
+
+
+class LightSteps(ReadyCase):
+    def test_public_text_and_the_trim_gate_are_make_ready_steps(self) -> None:
+        light = {s.argv[:2] for s in ready_tools.Tools().light}
+        self.assertIn((ready_tools.HOPS_PY, "factory/audit/check_public_text.py"), light)
+        self.assertIn((ready_tools.PY, "factory/ci/trim_coverage.py"), light)
+        self.assertIn("--over-limit-ok", ready_tools.DATA_TESTS.argv)
+
+    def test_a_light_step_runs_and_a_missing_program_is_said_and_left_out(self) -> None:
+        said: list[str] = []
+        self.change()
+        ran = R.Step("ran", ("python3", "-c", "open('light.txt','w').write('x')"))
+        gone = R.Step("public text", ("no/such/.venv/bin/python", "x.py"))
+        self.ship(say=said.append, light=(gone, ran))
+        self.assertTrue((self.wt / "light.txt").is_file())
+        self.assertIn("public text: skipped, no/such/.venv/bin/python is missing here (GitHub runs it)", said)
+
+    def test_a_failed_light_step_stops_the_run(self) -> None:
+        self.change()
+        with self.assertRaisesRegex(R.ReadyError, "broken failed"):
+            self.ship(light=(R.Step("broken", ("false",)),))
 
 
 if __name__ == "__main__":

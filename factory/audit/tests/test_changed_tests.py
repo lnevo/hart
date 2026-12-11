@@ -137,6 +137,18 @@ class Run(unittest.TestCase):
         self.assertEqual((code, ran), (CT.EXIT_TOO_MANY, []))
         self.assertIn('make remote CMD="./factory/check.sh"', out)
 
+    def test_over_limit_ok_runs_none_and_passes_with_the_line(self) -> None:
+        code, out, ran = self.main([f"t/tests/test_{i}.py" for i in range(5)], "--limit", "4", "--over-limit-ok")
+        self.assertEqual((code, ran), (0, []))
+        self.assertIn("over the local limit of 4", out)
+
+    def test_quiet_prints_the_failures_and_the_last_line_only(self) -> None:
+        code, out, _ = self.main(["t/tests/test_a.py", "t/tests/test_b.py"], "--quiet")
+        self.assertEqual((code, out.strip()), (0, "changed tests: 2 passed"))
+        code, out, _ = self.main(["t/tests/test_a.py"], "--quiet", ok=False)
+        self.assertEqual(code, 1)
+        self.assertIn("FAILED t/tests/test_a.py", out)
+
     def test_no_matching_test_is_a_pass_that_says_so(self) -> None:
         code, out, ran = self.main([])
         self.assertEqual((code, ran), (0, []))
