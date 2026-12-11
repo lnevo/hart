@@ -71,6 +71,17 @@ class Contexts(unittest.TestCase):
         self.assertEqual(stop.exception.code, 2)
         self.assertIn("--contexts needs --coverage", err.getvalue())
 
+    def test_branch_adds_the_branch_line_and_needs_coverage(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            text = random_order.coverage_rc(Path(tmp), Path(tmp), branch=True).read_text(encoding="utf-8")
+            plain = random_order.coverage_rc(Path(tmp), Path(tmp)).read_text(encoding="utf-8")
+        self.assertIn("branch = true\n", text.split("[run]\n", 1)[1])
+        self.assertNotIn("branch", plain)
+        err = io.StringIO()
+        with redirect_stderr(err), self.assertRaises(SystemExit):
+            random_order.main(["--branch", "factory/ci/tests"])
+        self.assertIn("--branch needs --coverage", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -609,6 +609,17 @@ path = "factory/ci/changed_coverage.py"
 desc = "In GitHub Actions (nightly.yml): main's CPython lines changed in the last 24 hours that the unit tests ran, from random_order.py's coverage data, as a table on the run page and a notice. Information, never a gate."
 
 [[node]]
+id = "factory/ci/trim_coverage.py"
+label = "trim_coverage.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/trim_coverage.py"
+desc = "Run by hand for a test trim (wiki/projects/repo-trim.md, T1), heavy: `trim_coverage.py BASE HEAD` copies each commit with git archive, runs its own random_order.py --coverage (--branch where it has it) over every unit suite and writes each file's statement and branch counts to ~/.cache/hart/trim/<sha>/coverage.json (HART_TRIM_DIR moves it); a failed suite writes no record. `--table BASE HEAD` prints the per-domain coverage for the PR body. check_habits.py, through tests_held.py, reads the base and head records when a change lowers the test-function count: it passes when line and branch coverage of each domain the change touches is not lower, and holds the count rule when a record is missing."
+links = [
+  { to = "factory/ci/random_order.py", label = "runs, under coverage" },
+]
+
+[[node]]
 id = "factory/ci/shard_weights.tsv"
 label = "shard_weights.tsv"
 kind = "structured"
