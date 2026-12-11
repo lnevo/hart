@@ -159,7 +159,7 @@ name = "wiring-json"
 runner = "check"
 cmd = ["python3", "www/scripts/build_wiring_json.py", "--check"]
 git = ["head", "base"]
-domain = "website"
+domain = "site"
 label = "build_wiring_json.py"
 desc = "Builds the website wiring viewer JSON (not committed, ADR-036) from the wiring model (write_inventory.workbook(), in memory, never the v86 file; ADR-039); --check builds it in memory and runs its checks."
 inputs = [
@@ -179,7 +179,7 @@ The non-Python case (today `check_stamps.py:84`):
 name = "ruff"
 runner = "check"
 cmd = ["python3", "factory/audit/check_ruff.py"]
-domain = "agents"
+domain = "factory"
 desc = "Pyflakes (ruff F rules) over every .py file at the requirements.txt pin."
 programs = { ruff = ["**/*.py", "ruff.toml", "requirements.txt", ".gitignore", "**/.gitignore"] }
 ```

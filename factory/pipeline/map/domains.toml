@@ -78,7 +78,7 @@ publishes = [
 ]
 
 [[domain]]
-id = "wiring"
+id = "documents"
 label = "Documents: wiring, LCOS and benchwork documents"
 color = "#0d9488"
 paths = [
@@ -164,7 +164,7 @@ publishes = [
 ]
 
 [[domain]]
-id = "website"
+id = "site"
 label = "Site: www.hartrailroad.com"
 color = "#7c3aed"
 paths = [
@@ -176,7 +176,7 @@ paths = [
 publishes = ["www/data/briefing.json", "www/assets/behind/lcos-node-grid.svg"]
 
 [[domain]]
-id = "hosts"
+id = "control"
 label = "Control: deploy, hosts and runtime"
 color = "#dc2626"
 paths = [
@@ -194,7 +194,7 @@ publishes = [
 ]
 
 [[domain]]
-id = "agents"
+id = "factory"
 label = "Factory: instructions, skills, agents, indexes"
 color = "#be185d"
 paths = [

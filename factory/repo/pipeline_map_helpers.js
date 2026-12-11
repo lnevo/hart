@@ -176,10 +176,10 @@ function isCache(n) {
   return !!n && [n.label, n.path].some(t => /(^|[\/\s])\.cache\//.test(t || ""));
 }
 
-/* Whether a chain stops at box n: the hosts lane (deploy, hosts, runtime apps), host and hand-work boxes, and caches.
+/* Whether a chain stops at box n: the control lane (deploy, hosts, runtime apps), host and hand-work boxes, and caches.
    Runner boxes ("runner": true, such as check.sh) stop only a hovered line's chain (hoverStop). */
 function stopsChain(n) {
-  return !!n && (n.domain === "hosts" || n.kind === "host" || n.kind === "human" || isCache(n));
+  return !!n && (n.domain === "control" || n.kind === "host" || n.kind === "human" || isCache(n));
 }
 
 /* The hub boxes of a map: those at least min links go out of and at least one comes into, such as tables.xml or
@@ -216,7 +216,7 @@ function stopKind(n, hubSet) {
   if (n.runner) return "runner";
   if (isCache(n)) return "cache";
   if (n.kind === "human") return "hand work";
-  if (n.domain === "hosts" || n.kind === "host") return "host";
+  if (n.domain === "control" || n.kind === "host") return "host";
   return hubSet.has(n.id) ? "hub" : null;
 }
 

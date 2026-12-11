@@ -37,7 +37,7 @@ function app() {
   let nodeEl = {}, edgeEls = [], sub = { nodes: [], edges: [] }, visible = new Set(), baseIds = new Set();
 
   /* ---- which boxes are shown */
-  /* A chain is drawn through boxes but stops at deploy, hosts and runtime apps (the "hosts" lane) and at hand work:
+  /* A chain is drawn through boxes but stops at deploy, hosts and runtime apps (the "control" lane) and at hand work:
      they are shown, not walked through, because everything deploys and the Pi's saved state comes back, so walking
      through them would reach most of the map. A chain also stops at a cache (isCache): it only saves time, so what
      reads it does not depend on what wrote it. */
