@@ -501,7 +501,7 @@ class Lane(unittest.TestCase):
         return {
             "read cards": self.CARDS,
             "measure ux script": {**got({"Nav": nav, "Mobile": 6.5}), "errors": {}, "unreached": []},
-            "measure ux Content": got({"Content": 9}),
+            "measure ux Content": {**got({"Content": 9}), "questions": [{"id": "q1", "answer": "partly", "why": "w"}]},
         }
 
     def test_rescore_measures_each_category_then_writes_once(self) -> None:
@@ -538,8 +538,13 @@ class Lane(unittest.TestCase):
         content = prompts["measure ux Content"]
         self.assertIn("- m1: Content: one site-reviewer, site-wide.", content)
         self.assertIn("the fixed checklist factory/agent/ux_content.toml", content)
+        self.assertIn("Answer every [[question]] of the checklist too, by its id: yes, partly or no", content)
         write = json.loads(prompts["write scores"].split("\n", 2)[2].rsplit("\nReturn", 1)[0])
         self.assertEqual(1, len(write))
+        self.assertEqual([{"id": "q1", "answer": "partly"}], write[0]["questions"])
+        self.assertIn(
+            "factory/agent/ux_content_answers.csv as the row id,question,<answer>,2026-12-06", prompts["write scores"]
+        )
         self.assertEqual({"Nav": 7.5, "Mobile": 6.5, "Content": 9}, {a["area"]: a["score"] for a in write[0]["areas"]})
         # why: the card is the mean of the script's Nav 7.5 and Mobile 6.5 and the judged Content 9
         self.assertEqual(7.7, write[0]["value"])
@@ -572,6 +577,10 @@ class Lane(unittest.TestCase):
             ("measure ux script", {**script, "unreached": ["https://www.hartrailroad.com/crew/"]}),
             ("measure ux script", {k: v for k, v in script.items() if k != "unreached"}),
             ("measure ux Content", {**two["measure ux Content"], "commit": "d"}),
+            # why: Value to readers is read from the question rows, so a content pass without them is not measured
+            ("measure ux Content", {k: v for k, v in two["measure ux Content"].items() if k != "questions"}),
+            ("measure ux Content", {**two["measure ux Content"], "questions": []}),
+            ("measure ux Content", {**two["measure ux Content"], "questions": [{"id": "q1", "answer": "maybe"}]}),
         ):
             with self.subTest(label=label, answer=answer):
                 out = self.run_flow("rescore", {**two, label: answer}, args)

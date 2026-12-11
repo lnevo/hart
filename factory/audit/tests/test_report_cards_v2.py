@@ -318,5 +318,71 @@ class AreaTables(unittest.TestCase):
         self.assertEqual((1, 2), (d["categories"][0]["after"], d["categories"][1]["z"]))
 
 
+class Content(unittest.TestCase):
+    def answers(self, rows: list[str]) -> dict[str, float]:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.csv"
+            path.write_text("id,kind,answer,checked\n" + "".join(f"{r}\n" for r in rows), encoding="utf-8")
+            return m2.content(path)
+
+    def test_facts_sourced_counts_conflicts_and_claims_only(self) -> None:
+        got = self.answers(
+            ["a,conflict,fixed,d", "b,claim,partly,d", "c,claim,contradicted,d", "q1,question,no,d", "x,note,fixed,d"]
+        )
+        self.assertEqual(got["content_answered_share"], 0.5 / 3)
+        self.assertEqual(got["content_items"], 3)
+
+    def test_value_to_readers_is_yes_1_partly_half_no_0_over_the_questions(self) -> None:
+        got = self.answers(["a,claim,confirmed,d", "q1,question,yes,d", "q2,question,partly,d", "q3,question,no,d"])
+        self.assertEqual(got["audience_answered_share"], 0.5)
+        self.assertEqual(got["audience_items"], 3)
+        self.assertEqual(got["content_answered_share"], 1.0)
+
+    def test_no_question_rows_leave_value_to_readers_not_measured(self) -> None:
+        got = self.answers(["a,claim,confirmed,d"])
+        self.assertNotIn("audience_answered_share", got)
+        self.assertEqual(got["audience_items"], 0)
+        card = v2.score(got, {"ux": v2.load()[0]["ux"]})["ux"]
+        self.assertIn("audience_answered_share", card["incomplete"])
+
+    def test_the_rubric_scores_each_area_by_its_own_measure(self) -> None:
+        ux = v2.load()[0]["ux"]
+        self.assertEqual(list(ux["Facts sourced"]), ["content_answered_share"])
+        self.assertEqual(list(ux["Value to readers"]), ["audience_answered_share"])
+        self.assertNotIn("Content and value", ux)
+
+
+class Checklist(unittest.TestCase):
+    ROOT = hartlib.root.REPO_ROOT
+
+    def setUp(self) -> None:
+        import tomllib
+
+        self.toml = tomllib.loads((self.ROOT / "factory/agent/ux_content.toml").read_text(encoding="utf-8"))
+
+    def test_ids_are_unique_across_every_kind(self) -> None:
+        ids = [e["id"] for kind in ("conflict", "claim", "question") for e in self.toml[kind]]
+        self.assertEqual(len(ids), len(set(ids)), sorted(i for i in ids if ids.count(i) > 1))
+
+    def test_every_question_names_its_audience_and_a_page_on_the_site(self) -> None:
+        audiences = self.toml["audiences"]
+        for q in self.toml["question"]:
+            with self.subTest(q=q["id"]):
+                self.assertTrue(q["question"].strip())
+                self.assertIn(q["audience"], audiences)
+                page = q["page"].lstrip("/")
+                path = self.ROOT / "www" / (page + "index.html" if not page or page.endswith("/") else page)
+                self.assertTrue(path.is_file(), f"{q['page']} is not under www/")
+
+    def test_each_audience_has_three_or_four_questions(self) -> None:
+        for audience in self.toml["audiences"]:
+            with self.subTest(audience=audience):
+                n = sum(q["audience"] == audience for q in self.toml["question"])
+                self.assertIn(n, (3, 4))
+
+    def test_question_answers_are_the_ones_the_measure_reads(self) -> None:
+        self.assertEqual(self.toml["question_answers"], ["yes", "partly", "no"])
+
+
 if __name__ == "__main__":
     unittest.main()
