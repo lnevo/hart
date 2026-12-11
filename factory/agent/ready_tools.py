@@ -80,6 +80,11 @@ def default_remote(repo: Path, log: Path) -> int:
         return proc.wait()
 
 
+def default_remote_checks(repo: Path, argv: Sequence[str], log: Path) -> int:
+    with log.open("w", encoding="utf-8") as out:
+        return subprocess.run(list(argv), cwd=repo, stdout=out, stderr=subprocess.STDOUT).returncode
+
+
 def default_gh(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True)
 
@@ -127,6 +132,9 @@ class Tools:
         Step("github parity", ("python3", "factory/ci/github_parity.py", "--git")),
     )
     log_dir: Path = LOG_DIR
+    # why: capacity.py's HeavyProbes; None (the tests' default) runs the checks on the Mac; ship() sets the real ones
+    probes: object | None = None
+    remote_checks: Callable[[Path, Sequence[str], Path], int] = default_remote_checks
     say: Callable[[str], None] = field(default=say_line)
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))

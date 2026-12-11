@@ -3,12 +3,15 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+import capacity
 from ready_text import (
     PrText,
     PrView,
@@ -19,7 +22,7 @@ from ready_text import (
     pr_text,
     without_unpushed_update,
 )
-from ready_tools import BASE_KEY, BRANCH, Tools, git, is_ancestor, load
+from ready_tools import BASE_KEY, BRANCH, Step, Tools, git, is_ancestor, load
 
 PASS_LINE = "ALL PASSED"
 PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
@@ -173,3 +176,72 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
     if not line.startswith("remote:"):
         line = f"remote: the private-reads check printed no verdict ({line!r})"
     return line, False
+
+
+CHECKS_PASSED = "READY CHECKS PASSED"
+
+
+def check_probes(repo: Path) -> capacity.HeavyProbes:
+    # why: make test's probes (capacity.py heavy --remote-ok), with the uncommitted-files test run in this worktree
+    def git_here(*args: str) -> tuple[int, str]:
+        try:
+            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as err:
+            return 1, str(err)
+        return done.returncode, done.stdout.strip()
+
+    return capacity.HeavyProbes(sendable=lambda: capacity.not_sendable(git_here))
+
+
+def portable(argv: Sequence[str]) -> list[str]:
+    # why: a step may name this Mac's interpreter (sys.executable); on Windows python3 is ~/hart/.venv's (win_run.sh)
+    head = argv[0]
+    return ["python3", *argv[1:]] if head == sys.executable or Path(head).name.startswith("python") else list(argv)
+
+
+def remote_script(steps: Sequence[Step]) -> str:
+    parts = [
+        f"echo {shlex.quote('--- ' + s.name)}; {shlex.join(portable(s.argv))} "
+        f"|| {{ echo {shlex.quote('--- ' + s.name + ' FAILED')}; exit 1; }}"
+        for s in steps
+    ]
+    return "; ".join([*parts, f"echo {shlex.quote(CHECKS_PASSED)}"])
+
+
+def run_checks(
+    repo: Path, tools: Tools, steps: Sequence[Step], touched: set[str], local: Callable[[Sequence[Step]], object]
+) -> None:
+    # why: F1 of process-followups.md, make test's choice (run_heavy_or_remote); a step's outputs must land here
+    due = [s for s in steps if not s.only_if_changed or any(p.startswith(s.only_if_changed) for p in touched)]
+    if not due:
+        return
+    if tools.probes is None or any(s.outputs for s in due):
+        local(due)
+        return
+    log = tools.log_dir / f"checks-{repo.name}.log"
+
+    def on_mac(_cmd: list[str]) -> int:
+        local(due)
+        return 0
+
+    def on_box(argv: list[str]) -> int:
+        tools.log_dir.mkdir(parents=True, exist_ok=True)
+        tools.say(f"{time.strftime('%H:%M')} the checks run on Windows (log: {log})")
+        code = tools.remote_checks(repo, argv, log)
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        if code == 0 and CHECKS_PASSED not in (line.strip() for line in text.splitlines()):
+            return 1  # why: fail closed; a run that exits 0 without the pass line did not run every step
+        return code
+
+    def say(line: str) -> None:
+        tools.say(line if len(line) <= 300 else line[:300] + " ...")  # why: the win_run.sh line holds every step
+
+    probes: capacity.HeavyProbes = tools.probes  # type: ignore[assignment]
+    code = capacity.run_heavy_or_remote(["bash", "-c", remote_script(due)], say, probes, on_box, on_mac)
+    if code != 0:
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        failed = [m[1] for m in re.finditer(r"^--- (.+?) FAILED$", text, re.M)]
+        raise ReadyError(
+            f"the checks on Windows failed (exit {code}); failed: {', '.join(failed) or 'none named'}; log: {log}\n"
+            + text.strip()[-4000:]
+        )
