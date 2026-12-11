@@ -40,7 +40,7 @@ DOMAINS_FILE_KEYS = ("domain", "no_domain")
 DOMAIN_KEYS = ("id", "label", "color", "lane", "paths", "publishes", "free_reads", "exclude")
 LANE_KEYS = ("id", "label", "color")
 # the generated lanes' marks, in the order their entries follow the hand-kept ones (order())
-LANE_RANK = {None: 0, "manifest": 1, "agent-docs": 2}
+LANE_RANK = {None: 0, "manifest": 1, "agent-docs": 2, "imports": 3}
 
 
 class SourcesError(Exception):
