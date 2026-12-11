@@ -1,4 +1,4 @@
-"""UserPromptSubmit: factory/agent/eta.py reminds a coordinator of a passed ETA (wiki/projects/process-reset.md)."""
+"""UserPromptSubmit: factory/agent/eta.py reminds a project's lead of a passed ETA (wiki/projects/process-reset.md)."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make close-project: a done project drops its Coordinator line, ETAs and home link (wiki/projects/ux-eight.md, U-L7)."""
+"""make close-project: a done project drops its Lead line, ETAs and home link (wiki/projects/ux-eight.md, U-L7)."""
 
 from __future__ import annotations
 
@@ -124,14 +124,14 @@ def closed_text(text: str, day: date) -> str:
     if page.status != "done":
         end = "\n" if lines[page.status_line - 1].endswith("\n") else ""
         lines[page.status_line - 1] = f"Status: done ({day:%Y-%m-%d}){end}"
-    # why: a done page's Coordinator line is no queue (orient_pages); the lines directly under Status hold it
+    # why: a done page has no lead (orient_pages); the lines directly under Status hold its Lead or Coordinator line
     under = page.status_line
     while under < len(lines) and (
-        orient_pages.CLAIM_LIKE.match(lines[under]) or orient_pages.COORDINATOR_LIKE.match(lines[under])
+        orient_pages.CLAIM_LIKE.match(lines[under]) or orient_pages.LEAD_LIKE.match(lines[under])
     ):
         under += 1
     keep = lines[: page.status_line] + [
-        ln for ln in lines[page.status_line : under] if not orient_pages.COORDINATOR_LIKE.match(ln)
+        ln for ln in lines[page.status_line : under] if not orient_pages.LEAD_LIKE.match(ln)
     ]
     return "".join(keep + lines[under:])
 
@@ -195,9 +195,9 @@ def close(
         f"{slug}: done; its ETAs ended",
         f"  {lanes.PROJECTS}/{slug}.md: "
         + (
-            "Status done, no Coordinator line; it ships with this worktree's PR"
+            "Status done, no Lead line; it ships with this worktree's PR"
             if new != text
-            else "already done with no Coordinator line"
+            else "already done with no Lead line"
         ),
         f"  {HOME}: "
         + ("link removed from Active projects" if home_new != home_old else "no Active projects link to remove"),

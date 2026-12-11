@@ -168,6 +168,8 @@ class WorkTest(unittest.TestCase):
             work.wiki_status(PAGE), ("Status portal (2026-11-30)", "running", "hart-ed, since 2026-11-30 12:00")
         )
         self.assertEqual(work.wiki_status("# X\n\nStatus: done (2026-11-29)\n")[1], "done")
+        lead = "# X\n\nStatus: active\nLead: hart-61, since 2026-12-11 00:19\n"
+        self.assertEqual(work.wiki_status(lead)[2], "hart-61, since 2026-12-11 00:19", "the Lead form reads too")
 
     def test_a_coordinator_event_older_than_the_window_still_names_the_coordinator(self):
         old = {"at": "2026-12-01T09:00:00+00:00", "kind": "coordinator", "project": "status-portal", "name": "hart-a7"}

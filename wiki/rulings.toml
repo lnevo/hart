@@ -681,3 +681,17 @@ enforcer = [
 motive = "owner"
 adr = "ADR-044"
 gap = "only tracked packaging files are read: an install typed by hand, a script or Makefile line that runs pip or uv on tools/hartlib, and the files inside an existing .venv are not checked; of a pyproject.toml's tool tables only uv, Poetry and PDM are read"
+
+[[ruling]]
+id = "R61"
+date = "2026-12-11"
+kind = "owner"
+text = "Dispatch desk: one foreground session named Dispatch, never a subagent, is the owner's front desk; it routes the owner's requests to project leads, answers the owner and pushes back, decides which projects run and their priority when capacity is short, and holds the launch queue (no lead launches a lane without its go, even when a slot is free; running lanes go on), runs no project work and approves no merges. Desk decides and holds the launch queue; owner may override or change priorities. The owner still decides safety, live writes, new looks and deletions, as before."
+scope = "all"
+enforcer = [
+  "tool:.claude/skills/dispatch-desk/SKILL.md",
+  "tool:.claude/skills/coordinate/SKILL.md",
+  "tool:.claude/skills/session-lifecycle/SKILL.md",
+]
+motive = "owner"
+gap = "skills only: no hook or check refuses a lane launched without a go from Dispatch; orient's Desk: line, which lane ML-L2 of wiki/projects/multi-lead.md adds, is coming"
