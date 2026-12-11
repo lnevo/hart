@@ -55,7 +55,9 @@ class Scope(Repo):
 
     def test_a_glob_across_two_domains_fails_naming_them(self) -> None:
         found = self.found(ruling("R1", '["**/*.md"]'))
-        self.assertTrue(any("R1: scope glob **/*.md spans" in p and "agents" in p and "wiring" in p for p in found), found)
+        self.assertTrue(
+            any("R1: scope glob **/*.md spans" in p and "agents" in p and "wiring" in p for p in found), found
+        )
 
     def test_a_glob_on_files_in_no_domain_fails(self) -> None:
         found = self.found(ruling("R1", '["archive/**"]'))
@@ -155,8 +157,9 @@ class MakeRules(Repo):
 
     def test_make_variables_come_through_the_environment(self) -> None:
         out = io.StringIO()
-        with mock.patch.dict(os.environ, {"FILE": "docs/page.md factory/a.py", "DOMAIN": "", "ALL": "1"}), mock.patch.object(
-            sys, "argv", ["rules.py"]
+        with (
+            mock.patch.dict(os.environ, {"FILE": "docs/page.md factory/a.py", "DOMAIN": "", "ALL": "1"}),
+            mock.patch.object(sys, "argv", ["rules.py"]),
         ):
             self.assertEqual(0, rules.main(None, out, self.root))
         lines = out.getvalue().splitlines()

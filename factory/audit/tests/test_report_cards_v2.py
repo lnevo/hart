@@ -420,7 +420,6 @@ class Checklist(unittest.TestCase):
         self.assertEqual(self.toml["question_answers"], ["yes", "partly", "no"])
 
 
-
 class AgentsMdWords(unittest.TestCase):
     def test_root_plus_the_largest_chain_not_the_sum(self) -> None:
         sizes = {"AGENTS.md": 500, "jmri/AGENTS.md": 200, "jmri/build/x/AGENTS.md": 150, "www/AGENTS.md": 300}
