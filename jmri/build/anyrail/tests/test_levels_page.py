@@ -119,6 +119,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
 
     def test_main_exits_with_the_render_error(self) -> None:
         with (
+            mock.patch.object(LP.levels_svg, "main", return_value=0),
             mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("levels_meta.json has no 'x'")),
             self.assertRaises(SystemExit) as cm,
         ):

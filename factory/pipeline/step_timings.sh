@@ -1,12 +1,14 @@
 # shellcheck shell=bash
-# Sourced by factory/check.sh and jmri/build/schematic/build_panels.sh: one line per step run into the local timings log,
+# Sourced by factory/check.sh, factory/ci/guards.sh, factory/ci/docs_checks.sh and jmri/build/schematic/build_panels.sh:
+# one line per step run into the local timings log,
 # step-timings.tsv in the shared cache (hart_cache_dir: <main checkout>/.cache/hart, gitignored, so every worktree
 # appends to one log). factory/pipeline/timings.py summarize (make timings) turns it into docs/pipeline-map/timings.json.
 # Each line, tab-separated:
-#   iso_time  runner  step  seconds  result  mode
+#   iso_time  runner  step  seconds  result  mode  worktree
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
 # result ok, failed or skipped (a make panels step whose stamp said current, or a step that printed SKIPPED), mode cold (the schematic cache off or
-# empty), warm or empty. HART_STEP_TIMINGS_LOG names another log (spaces trimmed, a leading ~ expanded); set and
+# empty), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
+# HART_STEP_TIMINGS_LOG names another log (spaces trimmed, a leading ~ expanded); set and
 # empty or spaces, nothing is written (tests that run a runner on stubs).
 # Nothing here can fail a run or change its output: a log that cannot be made or written is left alone, and the
 # failure goes as one line (iso_time  runner  what failed) into step-timings.err beside the default log in the shared
@@ -33,6 +35,7 @@ step_timings_err() {
 # folder cannot be made (an .err line says which).
 step_timings_open() {
   STEP_TIMINGS_ROOT=$1 STEP_TIMINGS_RUNNER=$2
+  STEP_TIMINGS_WORKTREE="$(basename "$(cd "$1" 2>/dev/null && pwd)" 2>/dev/null)"
   if [[ -n "${HART_STEP_TIMINGS_LOG+set}" ]]; then
     STEP_TIMINGS_LOG="${HART_STEP_TIMINGS_LOG#"${HART_STEP_TIMINGS_LOG%%[![:space:]]*}"}"
     STEP_TIMINGS_LOG="${STEP_TIMINGS_LOG%"${STEP_TIMINGS_LOG##*[![:space:]]}"}"
@@ -66,7 +69,8 @@ step_timing() {
   [[ -n "${STEP_TIMINGS_LOG:-}" ]] || return 0
   local now="${STEP_TIMINGS_NOW:-}"
   [[ -n "$now" ]] || now="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" || return 0
-  { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$1" "$2" "$3" "$4" "$5" >>"$STEP_TIMINGS_LOG"; } 2>/dev/null ||
+  { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$1" "$2" "$3" "$4" "$5" "${STEP_TIMINGS_WORKTREE:-}" \
+      >>"$STEP_TIMINGS_LOG"; } 2>/dev/null ||
     step_timings_err "cannot append to $STEP_TIMINGS_LOG"
   return 0
 }

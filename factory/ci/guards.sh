@@ -117,6 +117,18 @@ for i in "${!picked[@]}"; do
   [[ -z "$stop" ]] || echo "::$stop::"
   [[ -z "$stop" || "$rc" == 0 ]] || echo "::error title=guard $name failed::its log is under \"--- $name FAILED\""
 done
+# Off CI each guard's run goes to the local timings log (factory/pipeline/step_timings.sh), as check.sh's jobs do: ok,
+# failed, or skipped when its stamp held. Nothing here changes the run.
+if [[ -z "${CI:-}" ]] && source factory/pipeline/step_timings.sh 2>/dev/null; then
+  step_timings_open "$ROOT" check
+  mode="$(step_timings_mode "${SCHEMATIC_CACHE:-}")"
+  for i in "${!picked[@]}"; do
+    res=failed
+    [[ "$(cat "$OUT/$i.rc" 2>/dev/null)" == 0 ]] && res=ok
+    [[ "$res" == ok ]] && grep -q "^${GUARDS[$i]}: current, skipped" "$OUT/$i.log" 2>/dev/null && res=skipped
+    step_timing check "${GUARDS[$i]}" "$(cat "$OUT/$i.time" 2>/dev/null)" "$res" "$mode"
+  done
+fi
 if (( ${#failed[@]} > 0 )); then
   echo "guards FAILED: ${failed[*]}"
   exit 1

@@ -12,12 +12,13 @@ step_timings.sh): step-timings.tsv in the shared cache (hartlib.core.paths.cache
 file HART_STEP_TIMINGS_LOG names (spaces trimmed, ~ expanded; set and empty or spaces: no log). Each line is
 tab-separated:
 
-    iso_time  runner  step  seconds  result  mode
+    iso_time  runner  step  seconds  result  mode  [worktree]
 
 runner is panels or check; step is the panels.toml step name (runner panels) or check.sh's job name (runner check:
 a checks.toml step's name, panels-<step> for the jobs the panels step expands into); result ok, failed or skipped
 (its stamp held, or it printed SKIPPED); mode cold (the schematic cache off or empty; make panels FULL=1 ignores only
-the stamps, so it can be warm), warm or empty. A line that does not read so is left out and counted.
+the stamps, so it can be warm), warm or empty; worktree, the checkout's folder name, is absent before 2026-12-11.
+A line that does not read so is left out and counted.
 
 The summary holds step names, counts, seconds and dates only, so it is safe to publish:
 
@@ -111,6 +112,8 @@ def parse_line(line: str) -> Run | None:
     cols = line.rstrip("\r\n").split("\t")
     if len(cols) == 5:
         cols.append("")  # an empty mode at the end of a line some editor trimmed
+    if len(cols) == 7:
+        cols.pop()  # why: the worktree column (2026-12-11); a line from before it has six
     if len(cols) != 6:
         return None
     when, runner, step, secs, result, mode = cols

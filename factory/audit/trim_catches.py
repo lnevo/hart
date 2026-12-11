@@ -84,17 +84,25 @@ def slim(r: dict) -> dict:
     }  # fmt: skip
 
 
+# why: a red run on main is a catch too when the next push to main fixes a file the step reads (F2)
+QUERIES = ("event=pull_request", "event=push&branch=main")
+
+
 def fetch_runs(root: Path, days: int) -> list[dict]:
     seen: dict[int, dict] = {}
-    for a, b in windows(date.today(), days):
-        for page in range(1, PAGES + 1):
-            q = f"repos/{{owner}}/{{repo}}/actions/runs?event=pull_request&created={a}..{b}&per_page=100&page={page}"
-            body = gh(q, root)
-            rows = json.loads(body).get("workflow_runs", []) if body else []
-            seen.update((r["id"], slim(r)) for r in rows)
-            if len(rows) < 100:
-                break
+    for query in QUERIES:
+        for a, b in windows(date.today(), days):
+            fetch_window(root, f"{query}&created={a}..{b}", seen)
     return sorted(seen.values(), key=lambda r: r["created"])
+
+
+def fetch_window(root: Path, query: str, seen: dict[int, dict]) -> None:
+    for page in range(1, PAGES + 1):
+        body = gh(f"repos/{{owner}}/{{repo}}/actions/runs?{query}&per_page=100&page={page}", root)
+        rows = json.loads(body).get("workflow_runs", []) if body else []
+        seen.update((r["id"], slim(r)) for r in rows)
+        if len(rows) < 100:
+            break
 
 
 def collect(root: Path, cache: Path, days: int) -> None:
@@ -173,7 +181,9 @@ def run_failures(cache: Path, run_id: int) -> set[str] | None:
 # why: checks.toml leaves out the code a script imports, so the files beside the script stand for it
 def step_reads(step: dict) -> list[str]:
     cmd = [w for w in step.get("cmd", []) if isinstance(w, str) and "/" in w and w.endswith((".py", ".sh"))]
-    inputs = [i if isinstance(i, str) else i.get("path", "") for i in step.get("inputs", [])]
+    inputs = [
+        i if isinstance(i, str) else i.get("path", "") for i in (*step.get("inputs", []), *step.get("outputs", []))
+    ]
     programs = [g for v in (step.get("programs") or {}).values() for g in v]
     near = [w.rsplit("/", 1)[0] + "/*" for w in cmd]
     return [p for p in (*cmd, *near, *inputs, *step.get("quiet_inputs", []), *programs) if p]
