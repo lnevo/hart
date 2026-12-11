@@ -29,6 +29,8 @@ SPEC.loader.exec_module(MAP)
 EFF = MAP.EFF
 hartlib.root.use("factory/repo")
 import pipeline_map_eff  # noqa: E402
+import pipeline_map_fold  # noqa: E402
+import pipeline_map_site  # noqa: E402
 
 StepRef = EFF.StepRef
 NODE = shutil.which("node") or ""
@@ -295,9 +297,7 @@ class FoldTest(unittest.TestCase):
         got = {f["id"]: f for f in MAP.FOLD.factory_folds(nodes)}
         self.assertEqual(got["folder:fold/checks"]["ids"], ["factory/audit/a.py", "factory/check.sh"])
         self.assertEqual(got["folder:fold/ci"]["ids"], ["factory/ci/c.py", "ext:github-ci"])
-        self.assertEqual(
-            sorted(got), ["folder:fold/checks", "folder:fold/ci"]
-        )
+        self.assertEqual(sorted(got), ["folder:fold/checks", "folder:fold/ci"])
 
     def test_a_library_module_folds_into_the_importer_nearest_it(self) -> None:
         nodes = [
@@ -336,13 +336,17 @@ class FoldTest(unittest.TestCase):
     def test_the_page_draws_the_whole_map_in_about_a_third_fewer_boxes(self) -> None:
         data = MAP.load(MAP.GRAPH)
         folds = page_data(MAP.render(data))["folds"]
+        self.assertEqual(
+            folds, pipeline_map_fold.folds(data["nodes"], data["edges"], frozenset(MAP.page_extras(data)["eff"]))
+        )
+        site = MAP.render(data, site=True)
+        self.assertIn(pipeline_map_site.SITE_HEADER, site)
+        self.assertNotIn(pipeline_map_site.SITE_HEADER, MAP.render(data))
         live = {n["id"] for n in data["nodes"] if n.get("status", "live") == "live"}
         folded = [[i for i in f["ids"] if i in live] for f in folds]
         shown = len(live) - sum(len(m) for m in folded if len(m) > 1) + sum(len(m) > 1 for m in folded)
         self.assertLess(shown, 0.7 * len(live))
-        self.assertEqual(
-            len({i for f in folds for i in f["ids"]}), sum(len(f["ids"]) for f in folds)
-        )
+        self.assertEqual(len({i for f in folds for i in f["ids"]}), sum(len(f["ids"]) for f in folds))
         factory = {n["id"] for n in data["nodes"] if n["domain"] == "factory" and n["id"] in live}
         loose = factory - {i for f in folds for i in f["ids"]}
         self.assertLess(len(loose), 10)
