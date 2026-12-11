@@ -422,9 +422,7 @@ def lane_lines() -> list[str]:
 def deploy_summary() -> list[str]:
     """One line per host from tools/hosts/deploy_status.sh --pi --win, plus its NOTE, WARNING and comparison lines."""
     code, out, err = run([str(ROOT / "tools/hosts/deploy_status.sh"), "--pi", "--win"], NET_TIMEOUT)
-    if code is None:
-        return [f"deploy status unavailable ({err})"]
-    return summarize_deploy(out, code, err)
+    return [f"deploy status unavailable ({err})"] if code is None else summarize_deploy(out, code, err)
 
 
 def site_deploy_lines() -> list[str]:
@@ -779,7 +777,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd in ("claim", "unclaim"):
             if args.short:
                 raise OrientError("--short is for the report, not for claim or unclaim")
-            page = resolve_page(args.page, top := toplevel(cwd), cwd)
+            top = toplevel(cwd)
+            page = resolve_page(args.page, top, cwd)
             if args.cmd == "claim":
                 print(claim(page, current_branch(top), top, datetime.now()))
             else:
