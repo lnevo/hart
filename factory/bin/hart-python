@@ -1,0 +1,34 @@
+#!/bin/sh
+# hart-python [SCRIPT] [ARG...]: the repo's Python (lane RP-L5 of wiki/projects/repo-python.md), for shebangs
+# `#!/usr/bin/env hart-python`. It reads .python-version in the repo SCRIPT sits in (else the one above the working
+# folder), then runs HART_VENV, else ~/.cache/hart/venv-<version>, else python<version> on PATH, with every argument.
+# make venv links it into ~/.local/bin.
+start=$PWD
+if [ -f "${1-}" ]; then
+  start=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || start=$PWD
+fi
+dir=$start
+while [ ! -f "$dir/.python-version" ]; do
+  if [ "$dir" = / ] || [ -z "$dir" ]; then
+    echo "hart-python: no .python-version in $start or above it" >&2
+    exit 2
+  fi
+  dir=$(dirname "$dir")
+done
+version=$(tr -d ' \t\r\n' <"$dir/.python-version")
+case $version in
+  3.[0-9] | 3.[0-9][0-9]) ;;
+  *)
+    echo "hart-python: $dir/.python-version holds '$version', not a version such as 3.13" >&2
+    exit 2
+    ;;
+esac
+venv=${HART_VENV:-$HOME/.cache/hart/venv-$version}
+if [ -x "$venv/bin/python" ]; then
+  exec "$venv/bin/python" "$@"
+fi
+if command -v "python$version" >/dev/null 2>&1; then
+  exec "python$version" "$@"
+fi
+echo "hart-python: no $venv/bin/python and no python$version on PATH: run make venv" >&2
+exit 127

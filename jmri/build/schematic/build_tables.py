@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write jmri/layouts/hart/output/tables.xml, the file PanelPro and CATS load, from its sources (ADR-029).
 
     python3 jmri/build/schematic/build_tables.py                          # write tables.xml

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Count the friction agents met, per day, from the logs the tools already write. Read-only.
 
     friction.py [--since YYYY-MM-DD] [--json] [--agents] [--blocks FILE] [--land DIR] [--transcripts DIR ...]

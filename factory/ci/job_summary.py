@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The run page's view of a factory/check.sh run in GitHub Actions: a table of its jobs and an annotation per failure.
 
     job_summary.py JOBS RESULTS --wall SECONDS

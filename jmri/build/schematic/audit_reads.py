@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Run a script as __main__ under a Python audit hook and print the repo files it opens: "R path" for a read, "W path" for a write, "M path" for a read of a missing file, "D path" for a folder listed or
 globbed, sorted.
 

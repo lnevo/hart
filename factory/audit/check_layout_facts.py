@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The Layout Editor, the CATS desks and the USS CTC must agree with the switch facts.
 
     python3 factory/audit/check_layout_facts.py
@@ -36,7 +36,7 @@ Levels (stations.csv desk areas, switches.csv, staging's rows of the device mast
   - each control point's switches are on its level, and every cp of a staging row has a desk area;
   - every mast and block has one level: its switch's, its control point's, or, for a
     main between control points, the one level of the blocks it joins (its stored paths, else the panel's track).
-USS CTC (CTC code buttons in tables.xml, ctc/GUIObjects.xml and the copy in tables.xml)
+USS CTC (CTC code buttons in tables.xml, parked/ctc/GUIObjects.xml and the copy in tables.xml)
   - the code button's turnout, OS sensors, lever and signal levers;
   - the lever, the points dot and its polarity in the switch's column;
   - the track jewels and labels are the ones the board's grid gives (uss_board_cells.csv,

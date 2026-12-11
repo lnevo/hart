@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Generate the USS CTC track diagram on the CATS Digicon grid (v77), frozen in uss_board_cells.csv.
 
 20 packed columns. Occupancy jewels bind to BS userNames. Brick column 1 is N/R,
@@ -77,10 +77,10 @@ ROOT = paths.REPO_ROOT
 # jmri/layouts/hart/data/uss_board_cells.csv and uss_board_plants.csv (CATS cut-over),
 # so the board reads no desk.
 PLANT_CELLS = facts.load_uss_plants()
-GUI_XML = ROOT / "jmri/layouts/hart/ctc/GUIObjects.xml"
+GUI_XML = ROOT / "jmri/layouts/hart/parked/ctc/GUIObjects.xml"
 OUTPUT_TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
 SOURCE_TABLES = ROOT / "tables/tables.xml"
-THIN_DIR = ROOT / "jmri/layouts/hart/ctc/icons"
+THIN_DIR = ROOT / "jmri/layouts/hart/parked/ctc/icons"
 JMRI_RES = Path("/Applications/JMRI/resources")
 
 

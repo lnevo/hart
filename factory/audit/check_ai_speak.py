@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Fail if site prose uses AI-speak: filler and stock phrases that add tone but no facts.
 
 Covers the article pages (``DEFAULT_GLOBS``): the AI topics, library, behind-the-scenes,

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Rewrite the old extension-track names in speed-match logs and data to the new ones.
 
 On 2026-11-13 "East Main Ext" and "West Main Ext" became "East Ext" and "West Ext".

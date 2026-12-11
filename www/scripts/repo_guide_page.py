@@ -98,13 +98,9 @@ LAYOUT_TREE = {
         "roster",
     ): "The DecoderPro roster: roster.xml and one entry file per loco, which the deploy installs on every host",
     ("scripts",): "{scripts} scripts: most build, repair and check the tables on the Mac, and some run inside JMRI",
-    (
-        "ctc",
-        "dispatcher",
-    ): "The USS CTC machine's icons and guide, and the Dispatcher System's options and train files. "
-    "Parked since the helix-join release (November 2026)",
     ("parked",): "The Entry/Exit, Dispatcher System and USS CTC data kept out of the active tables while those "
-    "features are parked",
+    "features are parked, with the USS CTC icons and guide and the Dispatcher System's options and train files "
+    "(parked since the helix-join release, November 2026)",
     ("anyrail",): "The AnyRail export the first panels were built from, kept for reference. The schematic now reads "
     'the plan itself (see <a href="#owners">Where each fact lives</a>)',
 }

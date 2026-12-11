@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write the CATS train list cats/data/hart_trains.csv from the train master ops/hart-ops/data/trains.csv (ADR-039).
 
     python3 cats/scripts/build_hart_trains.py           write cats/data/hart_trains.csv

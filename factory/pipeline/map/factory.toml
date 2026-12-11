@@ -1541,7 +1541,18 @@ label = "ready_tools.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ready_tools.py"
-desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59), the PR owner record (owner: pr_owner.record) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them."
+desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59), the PR owner record (owner: pr_owner.record) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them. ci_skip_line reads ready_ci_skips.toml for the line naming the CI checks make ready skipped."
+
+[[node]]
+id = "factory/agent/ready_ci_skips.toml"
+label = "make ready's CI skips"
+kind = "structured"
+status = "live"
+path = "factory/agent/ready_ci_skips.toml"
+desc = "Hand-kept list of the CI checks make ready does not run itself (lane F16 of wiki/projects/process-followups.md): each a check name or glob, why, and whether make remote's check.sh runs it. make ready prints them in one line, leaving out the remote ones after a make remote run; factory/audit/tests/test_ready_ci_parity.py fails when a check of .github/workflows/check.yml is neither run by make ready nor listed here, or an entry matches no skipped check."
+links = [
+  { to = "factory/agent/ready_tools.py", label = "ci_skip_line" },
+]
 
 [[node]]
 id = "factory/agent/quiet_log.py"
@@ -1829,10 +1840,19 @@ label = "repo_python.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/repo_python.py"
-desc = "The repo's Python (lane RP-L1). make venv: builds or updates ~/.cache/hart/venv-<version> (HART_VENV overrides) with python<version> -m venv, <version> from .python-version, and installs requirements.txt with the ruff and mypy pins; a venv of another version is rebuilt. `check`, the first step of make ready, make land and make check, run under the Makefile's $(PY): that Python is the .python-version version and every requirements.txt pin is installed at its version (importlib.metadata, no network); a failure is one line ending 'run make venv', exit 1."
+desc = "The repo's Python (lane RP-L1). make venv: builds or updates ~/.cache/hart/venv-<version> (HART_VENV overrides) with python<version> -m venv, <version> from .python-version, and installs requirements.txt with the ruff and mypy pins; a venv of another version is rebuilt. `check`, the first step of make ready, make land and make check, run under the Makefile's $(PY): that Python is the .python-version version and every requirements.txt pin is installed at its version (importlib.metadata, no network); a failure is one line ending 'run make venv', exit 1. make venv also links factory/bin/hart-python into ~/.local/bin when that folder is on PATH (otherwise it names the folder to add), and `check` notes a hart-python missing from PATH without failing (lane RP-L5)."
 links = [
   { to = "factory/check.sh", label = "checks the Python before make check" },
+  { to = "factory/bin/hart-python", label = "links into ~/.local/bin" },
 ]
+
+[[node]]
+id = "factory/bin/hart-python"
+label = "hart-python"
+kind = "generator"
+status = "live"
+path = "factory/bin/hart-python"
+desc = "POSIX sh launcher for the repo-side scripts' `#!/usr/bin/env hart-python` line (lane RP-L5): reads .python-version in the repo the script sits in (else above the working folder), then runs HART_VENV, else ~/.cache/hart/venv-<version>, else python<version> on PATH, with every argument. Host-side scripts (tools/hosts/, what stage.sh ships) keep python3. The check.yml and nightly.yml jobs put factory/bin on PATH; factory/audit/tests/test_repo_python.py fails on a repo-side script with a bare python shebang."
 
 [[node]]
 id = "factory/agent/capacity.py"

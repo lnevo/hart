@@ -11,8 +11,8 @@ refuse_hart_tables "run PanelPro on tables.xml"
 pp_profile
 # The profile's own user files folder unless set (a rehearsal profile has its own).
 PROFILE_TRAININFO="${HART_PROFILE_TRAININFO:-$PP_USER_FILES/dispatcher/traininfo}"
-REPO_TRAININFO="$ROOT/jmri/layouts/hart/dispatcher/traininfo"
-SCRIPT="$ROOT/jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py"
+REPO_TRAININFO="$ROOT/jmri/layouts/hart/parked/dispatcher/traininfo"
+SCRIPT="$ROOT/jmri/layouts/hart/parked/repair_dispatcher_traininfo.py"
 MARKER="${HART_TRAININFO_MARKER:-/tmp/hart_traininfo_repair.done}"
 LOG="${HART_TRAININFO_LOG:-/tmp/hart_traininfo_repair.log}"
 

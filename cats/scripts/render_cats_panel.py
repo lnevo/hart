@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Render a CATS panel TRACKPLAN to a PNG for remote review.
 
 This is a schematic render of the panel *data* (SECTION grid: track kinds,

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Each unit suite in one process, in a random order: docs/pipeline-map/checks-and-remote.md."""
 
 from __future__ import annotations

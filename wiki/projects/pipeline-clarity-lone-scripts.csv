@@ -104,7 +104,7 @@ jmri/layouts/hart/scripts/dump_sml_criteria.py,deleted,deleted in P-11b (#2217);
 jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py,keep,operator step in intake-stages.md:61 and loco_roster_import.py:109,loco_roster_import.py:109,J1
 jmri/layouts/hart/scripts/loco_roster_import.py,keep,Python tool run by ops/hart-ops/bin/loco_roster_import.sh; locos.py,card_pipeline/locos.py,J1
 jmri/layouts/hart/scripts/panelpro_roundtrip.py,keep,Jython run by tools/hosts/run_panelpro_roundtrip.sh:24 (drawn),tools/hosts/run_panelpro_roundtrip.sh:24,J1
-jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py,keep,run_panelpro_traininfo_repair.sh:15; also parked.py and deploy/common.sh,run_panelpro_traininfo_repair.sh:15,J1
+jmri/layouts/hart/parked/repair_dispatcher_traininfo.py,keep,run_panelpro_traininfo_repair.sh:15; also parked.py and deploy/common.sh,run_panelpro_traininfo_repair.sh:15,J1
 jmri/layouts/hart/parked/run_dispatcher_stage1.py,keep,run_panelpro_stage1.sh:16,run_panelpro_stage1.sh:16,J1
 jmri/layouts/hart/scripts/speedmatch/jython/jobkit.py,map-missing-links,imported by distance_runner.py:3; move_to.py; others in the folder,distance_runner.py:3,J1
 jmri/scripts/generate_nx_pairs.py,keep,parked NX; jmri/README.md:24; paths.py,jmri/README.md:24,

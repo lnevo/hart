@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Copy the Operations Pro showcase walkthrough into the site.
 
     python3 www/scripts/build_opspro_guide.py          # write

@@ -3,7 +3,7 @@
 Index of the dated screenshots kept to show how the USS CTC, CATS and Layout Editor panels grew, used for the evolution videos.
 
 Chronological screenshots captured while building the **Panel** USS machine
-(`jmri/layouts/hart/ctc/GUIObjects.xml`, 15 columns). Used for the stop-motion
+(`jmri/layouts/hart/parked/ctc/GUIObjects.xml`, 15 columns). Used for the stop-motion
 evolution video and [`HOW_WE_BUILT_CTC.md`](../../../archive/history/docs/ctc/HOW_WE_BUILT_CTC.md).
 
 | Order | File | Stage |

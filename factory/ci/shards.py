@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Split factory/check.sh's jobs across GitHub runners, and merge what the shards leave for the `check` job.
 
     shards.py pick I/N NAMES [--count N] the 0-based places in NAMES (one queued job name per line, in queue order)

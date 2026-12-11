@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Lane F4 of wiki/projects/process-followups.md: make lane-end ends a lane that has no PR to merge."""
 
 from __future__ import annotations

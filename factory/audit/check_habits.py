@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Seven code habits in the tracked Python files, and comments, may not grow against the base commit.
 
     python3 factory/audit/check_habits.py      exit 1 when a count rose, 2 when there is no base commit
@@ -589,7 +589,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     hartlib.root.use("factory/ci")
     import trim_coverage
 
-    held = tests_held.problems(texts, was_texts, changed, source, lambda: trim_coverage.held(root, base))
+    probes = tests_held.Probes(lambda: trim_coverage.held(root, base), lambda: tests_held.named_files(root, base))
+    held = tests_held.problems(texts, was_texts, changed, source, probes)
     print("".join(f"FAIL {line}\n" for line in held), end="")
     if rises or grown or held:
         return 1

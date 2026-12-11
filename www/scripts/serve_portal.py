@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Serve the website tree + archive and gallery edit APIs, local only.
 
 The files the site build makes instead of committing (site_views.VIEWS, ADR-036: the pipeline map page and the

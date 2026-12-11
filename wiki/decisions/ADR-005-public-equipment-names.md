@@ -110,7 +110,7 @@ Cutover from `public_name_map.csv` via `apply_public_names.py` (text-safe, longe
 | `jmri/layouts/hart/data/block_lengths.csv` |
 | `jmri/layouts/hart/README.md` |
 
-**Guides after convert:** `jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md`, `docs/ctc/DISPATCHER_GUIDE_CTC.md`, `jmri/layouts/hart/dispatcher/DISPATCHER_GUIDE.md`. Other `docs/ctc/*` as needed.
+**Guides after convert:** `jmri/layouts/hart/parked/ctc/DISPATCHER_GUIDE.md`, `docs/ctc/DISPATCHER_GUIDE_CTC.md`, `jmri/layouts/hart/parked/dispatcher/DISPATCHER_GUIDE.md`. Other `docs/ctc/*` as needed.
 
 **One-shot — do not re-run; leave or comment-only**
 

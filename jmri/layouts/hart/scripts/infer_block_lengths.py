@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Infer the lengths of the test-loop blocks from timed laps and the AnyRail plan.
 
 Part A of docs/jmri/speedmatching/RERUN_PLAN.md. The AnyRail plan 5.3c (ADR-026, staging

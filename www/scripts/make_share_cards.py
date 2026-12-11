@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Rebuild the share thumbnails that are drawn or composed, not plain photo crops.
 
 Plain crops are made with `share_cards.py make`. The cards here are drawings, page

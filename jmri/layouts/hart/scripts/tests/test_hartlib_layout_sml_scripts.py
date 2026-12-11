@@ -80,7 +80,7 @@ class PathsTest(unittest.TestCase):
 
     def test_retarget_default_dirs_and_tables(self):
         mod = load("retarget_dispatcher_traininfo_transits")
-        self.assertEqual(SCRIPTS.parent / "dispatcher/traininfo", mod.DEFAULT_DIRS[1])
+        self.assertEqual(SCRIPTS.parent / "parked/dispatcher/traininfo", mod.DEFAULT_DIRS[1])
         self.assertEqual(TABLES, mod.DEFAULT_TABLES[1])
 
 

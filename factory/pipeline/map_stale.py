@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 # why: a hand-kept link between a script and a file box is stale when neither the script nor a file it imports names the file (ADR-037)
 # why: a stale link not in map_stale_baseline.csv fails; a baseline row that is no longer stale fails too, so the baseline only shrinks
 
@@ -37,7 +37,7 @@ def stale_links(data: dict[str, Any], imported: Any, root: Path = ROOT) -> list[
     cache: dict[str, str] = {}
     out: set[tuple[str, str]] = set()
     for e in data["edges"]:
-        if e.get("gen"):
+        if e.get("gen") or e.get("side") == "pointer":
             continue
         a, b = nodes.get(e["from"]), nodes.get(e["to"])
         if not a or not b:

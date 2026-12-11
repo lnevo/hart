@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Clear MQTT junk that must never be on this broker.
 
 1) track/cmd/sensor/#          — sensors are status-only (never commanded)

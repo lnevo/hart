@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Agent worktrees: one per task under .claude/worktrees/, removed once its PR is merged.
 
 Every agent works in its own worktree, never in the main checkout, so sessions cannot

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write the LCOS Signal Manager reference: one Markdown page per LCOS node, under docs/wiring/lcos/nodes/.
 
   python3 docs/wiring/scripts/build_lcos_node_pages.py           write every node's page and the index page

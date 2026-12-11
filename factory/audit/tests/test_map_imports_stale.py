@@ -108,6 +108,14 @@ class StaleLinks(Tree):
         data = self.graph(("data/x.csv", "s.py"), ("h.py", "data/x.csv"))
         self.assertEqual(STALE.stale_links(data, IMPORTS.imported_files, self.root), [("h.py", "data/x.csv")])
 
+    def test_a_pointer_link_is_not_judged_because_it_carries_no_content(self):
+        self.put("h.py", "pass\n")
+        data = self.graph(("h.py", "data/x.csv"))
+        data["edges"][0]["side"] = "pointer"
+        self.assertEqual(STALE.stale_links(data, IMPORTS.imported_files, self.root), [])
+        data["edges"][0]["side"] = "check"
+        self.assertEqual(STALE.stale_links(data, IMPORTS.imported_files, self.root), [("h.py", "data/x.csv")])
+
     def test_a_script_in_a_submodule_is_not_judged_whether_or_not_it_is_checked_out(self):
         self.put("external/sub/s.py", "pass\n")
         data = {

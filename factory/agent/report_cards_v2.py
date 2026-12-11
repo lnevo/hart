@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Report cards scored by script alone, with how each score was made: wiki/projects/kpi-v2.md."""
 
 from __future__ import annotations
