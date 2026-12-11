@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build the public wiring viewer data (behind/wiring.html) from the wiring model.
 
 Reads the LCOS inventory's sheets as docs/wiring/scripts/write_inventory.py builds them in memory from the wiring model

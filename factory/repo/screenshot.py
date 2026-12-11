@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Screenshot a page at desktop and phone width, so visual work can be checked.
 
     python3 factory/repo/screenshot.py www/index.html

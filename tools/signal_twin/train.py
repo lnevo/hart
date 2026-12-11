@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Walk a virtual train through the signal twin, block by block, and check each mast it passes.
 
 A route is a hand list taken from one Signal Mast Logic pair or a chain of them: the turnouts to line, the blocks in

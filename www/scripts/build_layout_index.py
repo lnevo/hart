@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build the www layout index from live repo data.
 
     python3 www/scripts/build_layout_index.py          # render the PNG, stamp it, write the local JSON

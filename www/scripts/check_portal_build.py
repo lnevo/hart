@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Smoke-test the public portal build: every internal link and asset resolves to a file.
 
 Builds with prepare_github_pages.py into a temp folder (or checks an existing

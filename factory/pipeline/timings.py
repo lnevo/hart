@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """timings.py
 
 Summarize the local step-timings log into docs/pipeline-map/timings.json, the committed figures the pipeline map

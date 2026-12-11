@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write mimic_layout.json for the JMRI-hosted mimic page (jmri/resources/jmri-web/mimic/).
 
 Same layout the Mac mimic serves at /api/layout, built from tables.xml and the repo

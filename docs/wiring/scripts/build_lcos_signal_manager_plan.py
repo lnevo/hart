@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build the LCOS Signal Manager plan workbook from live data.
 
 Every sheet is generated, so nothing depends on an earlier workbook:

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build HART Digicon→JMRI virtual signal heads (LCOS packed MQTT numbers).
 
 MQTT packed node == RF24 radio Address. Enclosure ID is C{Address} (D{Address}

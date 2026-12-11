@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Fails when a tracked file names a path in factory/audit/retired_paths.csv: wiki/projects/platform-modularity.md W7."""
 
 from __future__ import annotations

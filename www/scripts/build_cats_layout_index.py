@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build Digicon/CATS device-map hotspots for the operator portal.
 
 Uses the live Digicon panel (same default as cats/scripts/launch_cats.sh):

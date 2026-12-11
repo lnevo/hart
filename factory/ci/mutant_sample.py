@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Seeded mutants on chosen lines and the tests that kill each: wiki/projects/repo-trim.md (T0)."""
 
 from __future__ import annotations

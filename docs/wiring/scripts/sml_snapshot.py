@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The stored snapshot of JMRI's resolved Signal Mast Logic: jmri/layouts/hart/data/schematic/sml_resolved.json.
 
   python3 docs/wiring/scripts/sml_snapshot.py extract RUN_DIR   write the snapshot from a signal twin run folder

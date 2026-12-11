@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make ready BG=1, make panels BG=1 and their -wait commands (wiki/projects/process-reset.md, P-L23b)."""
 
 from __future__ import annotations

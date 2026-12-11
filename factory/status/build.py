@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Build the status portal (ADR-040 amendment of 2026-11-30) into one folder, ready for `deploy_hartrailroad.sh --portal` to copy to status/.
 
   OUT/index.html, work/, net/, shared/   the pages, from origin/main's factory/status/site/ (--from-checkout: this checkout)

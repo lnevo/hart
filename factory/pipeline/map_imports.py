@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 # why: the import links of the pipeline map (ADR-037): from each Python file a script imports to the script, "gen": "imports"
 # why: modules are looked up under the repo root, tools/hartlib/src, the script folder and each folder above it
 # why: "quiet": true marks an import link the page draws only beside a focused box; map_imports_drawn.csv lists the ones drawn always (they replaced hand links)

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The device master's rules on every level, and its rows against tables.xml and the schematic.
 
     python3 jmri/build/schematic/check_device_master.py --check   # exit 1 unless the device master holds its rules

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The Layout Editor, the CATS desks and the USS CTC must agree with the switch facts.
 
     python3 factory/audit/check_layout_facts.py

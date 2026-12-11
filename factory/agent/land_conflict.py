@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make land's conflict STOP text (wiki/decisions/ADR-042-strict-off-main-push-run-watched.md)."""
 
 from __future__ import annotations

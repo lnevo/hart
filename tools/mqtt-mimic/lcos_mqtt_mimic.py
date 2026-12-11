@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Local LCOS-style MQTT mimic for HART (occupancy + turnout status).
 
 Serves a web UI on this Mac. Publishes to the same broker JMRI/LCOS use:

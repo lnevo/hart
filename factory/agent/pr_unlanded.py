@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The session-start list of open PRs nobody lands, with one owner alarm each: wiki/AGENTS_GIT.md."""
 
 from __future__ import annotations

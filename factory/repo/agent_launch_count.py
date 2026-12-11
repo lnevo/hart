@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """agent_launch_count.py
 
 Count the subagents Claude Code sessions launched for this repo, by agent type, from the session transcripts.

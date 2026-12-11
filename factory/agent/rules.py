@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make rules: the active rulings that apply to files or a domain (wiki/projects/repo-trim.md, D1 and D2)."""
 
 from __future__ import annotations
