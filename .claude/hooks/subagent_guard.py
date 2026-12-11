@@ -312,8 +312,9 @@ RULES = {
         "name the program and script on each line: one python3 factory/audit/<name>.py per line, not"
         " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (the module, unittest,"
         " is written out; an expanded module is blocked), or name every file in one python3 -m unittest call."
-        " Options before -m, short or long (python3 -u -m unittest, python3 -X dev -m unittest), change nothing:"
-        " the module word after -m is the one read. An expansion among a written-out runner's arguments passes"
+        " Short options, -X or -W with its value, and long options written with = before -m (python3 -u -m"
+        " unittest, python3 -X dev -m unittest) change nothing: the module word after -m is the one read. An"
+        " expansion among a written-out runner's arguments passes"
         f" (python3 -m unittest $t, pytest $f): the runner's name decides what runs; {LOOKUP_FIRST}",
     ),
     "expansion-subcommand": Rule(

@@ -32,6 +32,7 @@ UNSTAGE = "Nothing to unstage: make ready stages only the files you name in FILE
 PUT_BACK_FORM = "git show HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x > <path>"
 UNTRACK = "To stop tracking a file and keep it: add its line to .gitignore, mv <path> <scratchpad>/"
 OWN_BRANCH = "Your worktree stays on its own branch"
+CHECKOUT_PATH = "If the word after git checkout is a file path"
 TALK = "gh pr view N --json comments,reviews"
 
 
@@ -322,7 +323,7 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             ("git rm --cached a.py", "git-write", (UNTRACK,)),
             ("git rm -r --cached out", "git-write", (UNTRACK,)),
             ("git switch main", "git-write", (OWN_BRANCH, "git diff HEAD <ref>")),
-            ("git checkout main", "git-write", (OWN_BRANCH, PUT_BACK_FORM)),
+            ("git checkout main", "git-write", (OWN_BRANCH, CHECKOUT_PATH, PUT_BACK_FORM)),
             ("git checkout agent/claude/x", "git-write", (OWN_BRANCH,)),
             ("git checkout -bfoo", "git-write", ("Your branch comes with your worktree (make wt)",)),
             ("git checkout -qBfoo", "git-write", ("Your branch comes with your worktree (make wt)",)),
@@ -331,9 +332,15 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             ("gh api repos/o/r/pulls/5/comments -f per_page=100", "gh-write", (TALK, "'...?per_page=100'")),
             ("gh api repos/o/r/pulls/5/reviews -X GET", "gh-write", (TALK,)),
             ("gh api repos/o/r/issues/5/comments -F per_page=100", "gh-write", (TALK,)),
+            ("gh api 'repos/o/r/pulls/5/comments?a=1=2' -X POST", "gh-write", (TALK,)),
+            ("gh issue comment 5 -b x", "gh-write", (TALK,)),
             ("gh pr review 5 --approve", "gh-write", (TALK, "report it to the main session")),
             ("python3 -m $mod", "expansion-program", ("Write the module out after -m",)),
-            ("python3 -X dev -m $mod", "expansion-program", ("Write the module out after -m", "short or long")),
+            (
+                "python3 -X dev -m $mod",
+                "expansion-program",
+                ("Write the module out after -m", "long options written with ="),
+            ),
             ("git commit -m x", "git-write", ("make ready commits the FILES you name and pushes the branch.",)),
             ("git push origin HEAD", "git-write", ("make ready commits the FILES you name",)),
             ("git merge -q origin/main", "git-write", ("make sync-main merges origin/main",)),
@@ -375,6 +382,21 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
                 self.assertIn(f"BLOCKED [{rule}]", done.stderr)
                 for text in wanted:
                     self.assertIn(text, done.stderr)
+
+    def test_a_hint_that_does_not_fit_is_left_out(self) -> None:
+        for command, rule, unwanted in (
+            ("gh pr create --title review", "gh-write", TALK),
+            ("gh pr create --body comment", "gh-write", TALK),
+            ("gh api repos/o/r/pulls/5 -X POST -q comments", "gh-write", TALK),
+            ("git switch main", "git-write", CHECKOUT_PATH),
+            ("git switch -d main", "git-write", CHECKOUT_PATH),
+            ("python3 -X dev -m $mod", "expansion-program", "short or long"),
+        ):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as cwd:
+                done = run(HOOKS / "subagent_guard.py", command, cwd)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn(f"BLOCKED [{rule}]", done.stderr)
+                self.assertNotIn(unwanted, done.stderr)
 
     def test_the_named_replacements_pass(self) -> None:
         for command in (

@@ -91,8 +91,7 @@ GIT_WRITE_HINTS = {
     " git show <ref>:<path>, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>.",
     "switch": "Your worktree stays on its own branch (make wt made it; make ready names it). To read another branch"
     " or commit: git show <ref>:<path>, git log <ref> or git diff HEAD <ref>; a PR: git fetch -q origin pull/N/head"
-    " then git show FETCH_HEAD:<path>; to take in origin/main: make sync-main. A file path after checkout puts the"
-    " file back: git show HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x > <path>.",
+    " then git show FETCH_HEAD:<path>; to take in origin/main: make sync-main.",
     "untrack": "To stop tracking a file and keep it: add its line to .gitignore, mv <path> <scratchpad>/, run make"
     " ready with FILES naming <path> and .gitignore (it commits the deletion), then mv the file back.",
     "branch": "Your branch comes with your worktree (make wt) and make ready names it; report any other branch"
@@ -104,6 +103,11 @@ GIT_WRITE_HINTS = {
     "worktree": "Worktrees are made with make wt and removed by the sweep; report the need to the main session.",
     "other": "Report it to the main session.",
 }
+# why: without `--`, git checkout <word> may name a file, so the checkout hint also gives the put-back form
+CHECKOUT_PATH = (
+    " If the word after git checkout is a file path, put the file back with: git show HEAD:./<path> >"
+    " <scratchpad>/x && cat <scratchpad>/x > <path>."
+)
 GIT_WRITE_GROUP = {
     "checkout": "put-back",
     "restore": "put-back",
@@ -307,10 +311,25 @@ GH_TALK_HINT = (
 
 
 def gh_write_hint(args: list[str]) -> str:
-    if gh_words(args, 1) == ["api"]:
-        talk = any(GH_TALK.search(w) for w in args if not w.startswith("-") and "=" not in w)
-        return GH_TALK_HINT if talk else ""
-    return GH_TALK_HINT if {"comment", "review"} & set(gh_words(args, 3)) else ""
+    words = gh_words(args, 2)
+    if words[:1] == ["api"]:
+        endpoint = gh_api_endpoint(args[args.index("api") + 1 :])
+        return GH_TALK_HINT if GH_TALK.search(endpoint.split("?", 1)[0]) else ""
+    # why: only the subcommand word counts; a --title or --body value is not a subcommand
+    return GH_TALK_HINT if words[1:] and words[1] in ("comment", "review") else ""
+
+
+def gh_api_endpoint(args: list[str]) -> str:
+    i = 0
+    while i < len(args):
+        word = args[i]
+        if word in GH_API_VALUES or word in GH_API_FIELDS or word in GH_API_SENDS:
+            i += 2
+            continue
+        if not word.startswith("-"):
+            return word
+        i += 1
+    return ""
 
 
 def git_problem(args: list[str]) -> Problem:
@@ -340,7 +359,7 @@ def git_write_hint(args: list[str]) -> str:
     if sub in ("checkout", "switch") and new_branch(rest):
         group = "branch"
     elif sub == "checkout" and names_branch(rest):
-        group = "switch"
+        return GIT_WRITE_HINTS["switch"] + CHECKOUT_PATH
     elif sub == "rm" and "--cached" in rest:
         group = "untrack"
     elif sub == "apply":
