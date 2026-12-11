@@ -742,11 +742,17 @@ def main(argv: list[str] | None = None) -> None:
         if not a.site:
             ap.error("--check needs --site: the article to compare")
         if not Path(a.site).is_file() or Path(a.site).read_text() != site:
-            sys.exit(f"{a.site} differs from what levels_page.py builds; run www/scripts/site_views.py --tracked")
+            sys.exit(
+                f"{a.site} differs from what levels_page.py builds; run www/scripts/site_views.py --tracked --only build/track-plan.html"
+            )
         print("levels_page: the site article is current")
         return
     if a.site:
         Path(a.site).write_text(site)
+    elif not a.artifact:
+        print(
+            "levels_page: nothing written; the site copy is www/scripts/site_views.py --tracked --only build/track-plan.html"
+        )
     if a.artifact:
         # the panel picture goes into the artifact copy only, so a missing one leaves the site article written
         try:

@@ -125,6 +125,11 @@ class TheTablesComeFromTheData(unittest.TestCase):
             LP.main(["--check", "--site", "x.html"])
         self.assertEqual(cm.exception.code, "levels_meta.json has no 'x'")
 
+    def test_main_with_no_output_points_to_site_views(self) -> None:
+        with mock.patch("builtins.print") as shown:
+            LP.main([])
+        self.assertIn("site_views.py --tracked --only build/track-plan.html", shown.call_args.args[0])
+
     def test_a_panel_without_the_artifact_is_refused(self) -> None:
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
             LP.main(["--panel", "x.png"])

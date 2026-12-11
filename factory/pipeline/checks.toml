@@ -391,9 +391,6 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "track_labels" },
   { path = "www/build/track-plan.html", label = "compared with what it builds" },
 ]
-outputs = [
-  { path = "www/scripts/site_views.py", label = "imports its page builder" },
-]
 # read through hartlib (the plan graphs: hartlib.layout.layer_files; the device master and its places, which give the block
 # lengths their names: hartlib.layout.block_lengths, ADR-039 lane L8), seen in the 2026-11-25 traced full runs (ADR-037
 # stages 4a, 4c)
