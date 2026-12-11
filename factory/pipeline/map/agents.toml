@@ -1907,6 +1907,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/report_cards_rebaseline.py"
+label = "report_cards_rebaseline.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/report_cards_rebaseline.py"
+desc = "Run by hand when a v2 measure's method changes (repo-trim R1b: agents_md_words to root AGENTS.md plus the longest chain). Each v2 point of the card from before the change commit gets the measure re-taken from its commit's tree (git show) and the new rubric's band for it; every other measure and band stays. The new measures and rubric are kept under their hashes in docs/report-cards/, and the point in scores.json keeps its date and label, takes the new value and provenance, and gets rebaseline {from, provenance, method}. report_cards_v2.py verify checks both sides; the status portal draws the point hollow. A point at or after the change that disagrees with the new method stops the run. Without --write it lists the points."
+links = [
+  { to = "factory/agent/report_cards_page.py", label = "scores.json points" },
+]
+
+[[node]]
 id = "factory/agent/report_cards_rubric.toml"
 label = "report card rubric"
 kind = "structured"
