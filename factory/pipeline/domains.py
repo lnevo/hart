@@ -35,6 +35,13 @@ class Domain:
     publishes: tuple[str, ...]
     lane: bool = True
     free_reads: tuple[str, ...] | None = None
+    exclude: tuple[str, ...] = ()
+
+    def owns(self, path: str) -> str | None:
+        # why: an exclude glob takes a file of a shared folder out of this domain's paths
+        if any(manifest_base.glob_regex(g).fullmatch(path) for g in self.exclude):
+            return None
+        return next((g for g in self.paths if manifest_base.glob_regex(g).fullmatch(path)), None)
 
 
 @dataclass(frozen=True)
@@ -43,12 +50,9 @@ class Manifest:
     no_domain: tuple[str, ...]
 
     def owners(self, path: str) -> list[tuple[str, str]]:
-        out = []
-        for owner, globs in [(d.id, d.paths) for d in self.domains] + [(NO_DOMAIN, self.no_domain)]:
-            hit = next((g for g in globs if manifest_base.glob_regex(g).fullmatch(path)), None)
-            if hit is not None:
-                out.append((owner, hit))
-        return out
+        out = [(d.id, hit) for d in self.domains if (hit := d.owns(path)) is not None]
+        hit = next((g for g in self.no_domain if manifest_base.glob_regex(g).fullmatch(path)), None)
+        return [*out, (NO_DOMAIN, hit)] if hit is not None else out
 
     def owner(self, path: str) -> str | None:
         found = self.owners(path)
@@ -90,7 +94,8 @@ def _domain(d: dict, name: str) -> Domain:
     if not isinstance(lane, bool):
         raise DomainsError(f"{where}: lane must be true or false")
     free = _strings(d, "free_reads", where) if "free_reads" in d else None
-    return Domain(did, d["label"], _strings(d, "paths", where), _strings(d, "publishes", where), lane, free)
+    exclude = _strings(d, "exclude", where) if "exclude" in d else ()
+    return Domain(did, d["label"], _strings(d, "paths", where), _strings(d, "publishes", where), lane, free, exclude)
 
 
 def problems(tracked: frozenset[str], manifest: Manifest) -> list[str]:
@@ -141,6 +146,14 @@ def _unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
             rx = manifest_base.glob_regex(glob)
             if not any(rx.fullmatch(p) for p in tracked):
                 out.append(f"{owner}: {glob} matches no tracked path; drop it")
+    for d in manifest.domains:
+        for glob in d.exclude:
+            rx = manifest_base.glob_regex(glob)
+            inside = [
+                rx.fullmatch(p) and any(manifest_base.glob_regex(g).fullmatch(p) for g in d.paths) for p in tracked
+            ]
+            if not any(inside):
+                out.append(f"{d.id}: exclude {glob} takes out no path of {d.id}'s paths; drop it")
     return out
 
 

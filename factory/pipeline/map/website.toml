@@ -536,6 +536,10 @@ status = "live"
 path = "www/data/lcos-sheets.json"
 local = true
 desc = "Generated LCOS mast sheet data: per head its routes, blocks, LCOS settings and differences from JMRI, per mast an All view, a node picker; not committed (ADR-036): the site build writes its own copy and the local preview builds this one (www/scripts/site_views.py, make site-data)."
+links = [
+  { to = "www/library/lcos-sheets.html", label = "fetched" },
+  { to = "www/library/lcos-differences.html", label = "fetched" },
+]
 
 [[node]]
 id = "www/data/wiring-inventory.json"
@@ -682,7 +686,6 @@ status = "live"
 path = "www/library/lcos-sheets.html"
 desc = "LCOS mast sheets page: node picker, a tab per mast, the head's LCOS settings beside JMRI's logic; reads data/lcos-sheets.json."
 links = [
-  { to = "www/data/lcos-sheets.json", label = "fetches" },
   { to = "ext:site-dist", label = "served" },
 ]
 
@@ -694,7 +697,6 @@ status = "live"
 path = "www/library/lcos-differences.html"
 desc = "LCOS lamps that differ from JMRI: every head's cases where the LCOS lamp is not JMRI's, linked to each mast's sheet; reads data/lcos-sheets.json."
 links = [
-  { to = "www/data/lcos-sheets.json", label = "fetches" },
   { to = "ext:site-dist", label = "served" },
 ]
 

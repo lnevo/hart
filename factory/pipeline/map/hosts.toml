@@ -339,7 +339,6 @@ status = "live"
 path = "tools/hosts/panel_window_sizes.py"
 desc = "Sets each Layout Editor panel window size a JMRI profile remembers (user-interface.xml) to the size tables.xml gives it (hartlib.control.jmri_profile); every Pi and Windows deploy runs it after installing tables.xml, with JMRI closed."
 links = [
-  { to = "jmri/layouts/hart/output/tables.xml", label = "reads" },
   { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
   { to = "host:panelpro", label = "saved panel window sizes" },
 ]

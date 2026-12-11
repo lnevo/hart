@@ -616,6 +616,7 @@ desc = "make ready: a lane ships its worktree: commits the named files, merges m
 links = [
   { to = "tools/hosts/win_run.sh", label = "make remote" },
   { to = "factory/agent/ux_changed.py", label = "UX on changed www/ pages" },
+  { to = "ext:github-ci", label = "push and PR; the gate for process code" },
 ]
 
 [[node]]
@@ -947,6 +948,8 @@ desc = "Every report card score by category, the unscored cards and the earlier 
 links = [
   { to = "factory/agent/report_cards_page.py" },
   { to = "factory/status/build.py", label = "cards.json" },
+  { to = "factory/agent/report_cards.py", label = "reads the last hand tables" },
+  { to = "factory/agent/report_card_measures.py", label = "reads the card titles" },
 ]
 
 [[node]]
@@ -965,7 +968,6 @@ status = "live"
 path = "factory/agent/report_cards.py"
 desc = "make report-cards (process-reset lane P-L30): measures a commit's tree (default HEAD; the rescore workflow passes origin/main) without a checkout and proposes the code card's line-weighted grade point and the 10-point areas that code can measure (project: Knowledge and decisions, AI instructions, Verification, Organization; ax: Instructions, Skills and agents), by the rubric. Judgment areas keep their last hand score beside the proposal; the ax card also carries agent_outcomes.py's last 7 days (cards.ax.outcomes). Writes ~/.cache/hart/report-cards/proposed-<commit>.json (atomically, one per commit) for the rescore workflow; never writes scores.json. `calibrate` prints hand against computed at the rubric's calibration commits; `check` holds the rubric monotone, so a better measured state scores higher."
 links = [
-  { to = "docs/report-cards/scores.json", label = "reads the last hand tables" },
   { to = "factory/agent/report_cards_page.py", label = "letter" },
 ]
 
@@ -1018,7 +1020,6 @@ status = "live"
 path = "factory/agent/report_card_measures.py"
 desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas, the areas scored once site-wide and the measures each slice runs. ux_measure.py measures the slices' pages (.claude/workflows/rescore.js runs it); exits 1 when the UX card has no slices or area table, so the workflow reports UX as not measured."
 links = [
-  { to = "docs/report-cards/scores.json", label = "reads the card titles" },
   { to = "factory/agent/ux_measure.py", label = "UX slice pages" },
 ]
 
