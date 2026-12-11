@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Runs a Claude Code hook for Cursor: wiki/decisions/ADR-043-cursor-mirror.md."""
 
 from __future__ import annotations

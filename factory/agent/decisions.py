@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Lane P-L27 of wiki/projects/process-reset.md: owner decisions waiting, asked and answered from any session."""
 
 from __future__ import annotations

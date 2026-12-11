@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Follow a CATS points leg along the drawn track to the block it leads to.
 
     trace_leg(cells, (24, 8), "BOTTOM")  ->  "Track EH-2"

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Every track, OS block and mast name typed in a hand-kept file must be a current name.
 
     python3 factory/audit/check_name_copies.py          # the checkout's tracked files

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Publish MQTT turnout retain from JMRI FB N/R sensors (field SoR).
 
 TWOSENSOR convention in tables.xml:

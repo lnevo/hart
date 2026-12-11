@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """manifest.py
 
 Load and check the step manifest, factory/pipeline/checks.toml (ADR-037; docs/pipeline-map/build-graph-design.md), and

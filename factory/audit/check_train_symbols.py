@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Every train named outside the train master is one of its trains (ADR-039, key train_symbol).
 
     python3 factory/audit/check_train_symbols.py     factory/check.sh runs it (job train-symbols)

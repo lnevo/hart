@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Diagnose Digicon turnout MQTT vs FB (read-only).
 
 Rules (SoR):

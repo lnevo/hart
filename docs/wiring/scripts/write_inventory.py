@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write LCOS_Layout_Inventory_v86.xlsx, the wiring inventory of every level, from the repo's own sources.
 
     python3 docs/wiring/scripts/write_inventory.py           # write v86

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Check that the Digicon masts' Signal Mast Logic is stored disabled in a tables file.
 
 Digicon field masts (their heads wired in jmri/layouts/hart/data/wiring.csv, on wired LCOS heads) boot with SML Enabled=no so JMRI

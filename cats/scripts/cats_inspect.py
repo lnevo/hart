@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Read-only inspectors of a CATS panel XML. Nothing here writes a file.
 
     python3 cats/scripts/cats_inspect.py edges PANEL...        how each SEC_EDGE joint is typed, with a total for 2+

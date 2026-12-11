@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Generate the USS CTC track diagram on the CATS Digicon grid (v77), frozen in uss_board_cells.csv.
 
 20 packed columns. Occupancy jewels bind to BS userNames. Brick column 1 is N/R,

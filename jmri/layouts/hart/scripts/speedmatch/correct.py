@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Measured correction of a 28-entry speed table (CV67-CV94). Proposes; never writes.
 
 Table entry k (1..28) acts at throttle step 126*k/28 (126-step mode, interpolated), as in the

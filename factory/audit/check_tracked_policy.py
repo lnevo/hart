@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Fail if git tracks something that should stay out of it.
 
 A move can carry a file past a path-based ignore rule, so this checks both the

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Fail when a .py, .js or .sh file over its line limit is longer than at the base commit.
 
 LIMITS gives each kind its limit: .py and .js 800 lines, .sh 500. A file f passes when lines(f) <= max(limit, lines

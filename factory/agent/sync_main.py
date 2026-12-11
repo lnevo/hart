@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Merge origin/main into the current branch of an agent worktree, leaving any conflict for the agent to resolve.
 
     make sync-main                  fetch origin and merge origin/main; a clean merge commits

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The render stamp a layout index builder writes into its committed PNG, and the PNG's size.
 
 The layout index JSON files are built where they are used, not committed (ADR-036), so the hash of what each PNG is

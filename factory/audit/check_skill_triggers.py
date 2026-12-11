@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Skill trigger prompts against the descriptions: docs/pipeline-map/checks-and-remote.md."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Warn-only check of the Goal line on active project pages (P-L33, wiki/projects/process-reset.md)."""
 
 from __future__ import annotations

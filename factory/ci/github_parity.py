@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make ready's runs of what only GitHub caught (lane P-L43 of wiki/projects/process-reset.md): see the map desc."""
 
 from __future__ import annotations

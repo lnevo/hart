@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The LCOS Signal Manager settings of every signal head, from JMRI's resolved Signal Mast Logic: the data of the
 LCOS mast sheets (www/data/lcos-sheets.json).
 

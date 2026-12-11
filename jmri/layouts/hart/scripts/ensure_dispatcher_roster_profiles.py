@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Give every live DecoderPro roster entry a Dispatcher-usable speed profile.
 
 Dispatcher System registration (`get_all_roster_entries_with_speed_profile`)

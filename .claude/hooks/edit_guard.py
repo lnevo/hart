@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Block Edit/Write in the main checkout: agents edit in their own worktree (AGENTS.md).
 
 The main checkout stays on main for pulls and deploys; another session's half-done edit

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Housekeeping between session starts: worktree sweep, progress prune, branch prune, then owner_notify.py check.
 
   housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the launchd agent runs it hourly)

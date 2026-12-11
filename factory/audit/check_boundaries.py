@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Domain boundaries of imports and repo path strings: wiki/decisions/ADR-044-platform-domains.md."""
 
 from __future__ import annotations

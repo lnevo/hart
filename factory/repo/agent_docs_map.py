@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """agent_docs_map.py
 
 The agent-doc lane of the pipeline map, read from the files at build time so it cannot drift: a box for each

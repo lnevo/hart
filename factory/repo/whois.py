@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make whois FILE=<path>, lane P-L26 of wiki/projects/process-reset.md; the map desc says what it prints."""
 
 from __future__ import annotations

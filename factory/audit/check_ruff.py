@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Ruff over the repo's Python: the lint rules ruff.toml selects, and `ruff format --check` on the CPython files.
 
     python3 factory/audit/check_ruff.py               every .py file ruff.toml does not exclude, and lint_ratchet.py

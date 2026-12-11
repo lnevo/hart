@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The files the website publishes that are built from their sources, not committed (ADR-036).
 
     python3 www/scripts/site_views.py           # (make site-data) build every view into www/, for the local preview

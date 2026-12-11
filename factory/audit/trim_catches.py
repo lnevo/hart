@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Catches per check step for repo-trim F0: wiki/projects/repo-trim.md, "F0 to F3"."""
 
 from __future__ import annotations
