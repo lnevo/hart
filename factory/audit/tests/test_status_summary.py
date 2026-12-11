@@ -327,7 +327,7 @@ class PrLaneTest(unittest.TestCase):
 
 class CoordinatorTest(NewYorkClock):
     def test_a_takeover_event_newer_than_the_page_line_names_the_coordinator(self):
-        page = PAGE.replace("Status: active\n", "Status: active\nCoordinator: hart-43, since 2026-12-05 08:00\n")
+        page = PAGE.replace("Status: active\n", "Status: active\nLead: hart-43, since 2026-12-05 08:00\n")
         evs = [{"at": at("09:00"), "kind": "coordinator", "project": "process-reset", "name": "hart-a7"}]
         (p,) = work.build_projects(evs, [], {"process-reset": page})
         self.assertEqual(p.coordinator, "hart-a7, since 2026-12-05 09:00")
