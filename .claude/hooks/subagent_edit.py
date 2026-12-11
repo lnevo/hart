@@ -12,8 +12,8 @@ PROJECT_PAGE = re.compile(r"(^|/)wiki/projects/[^/]+\.md$", re.I)
 PAGE_WRITERS = {"docs-keeper"}  # why: its brief (.claude/agents/docs-keeper.md) is editing project pages
 RULES = {
     "project-page": Rule(
-        "A lane agent does not edit wiki/projects/*.md: the coordinator updates the lane's row when it lands the PR.",
-        "put what was built in the PR body (it starts with the Lane line); the coordinator updates the row on landing",
+        "A lane agent does not edit wiki/projects/*.md: the lead updates the lane's row when it lands the PR.",
+        "put what was built in the PR body (it starts with the Lane line); the lead updates the row on landing",
     ),
 }
 

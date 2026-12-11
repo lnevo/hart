@@ -30,7 +30,7 @@ UNMAPPED = {
     ("PreToolUse", "brief_check.py"): "it reads a launch's `subagent_type` against the named agents of "
     "`.claude/agents/`; Cursor's subagents are not those agents",
     ("UserPromptSubmit", "eta_nudge.py"): "it finds the session's name through Claude Code's CLAUDE_PID and "
-    "~/.claude/sessions, and a Coordinator line names a Claude Code session; a Cursor chat has neither",
+    "~/.claude/sessions, and a Lead line names a Claude Code session; a Cursor chat has neither",
     ("UserPromptSubmit", "owner_questions.py"): "it tells the session to ask with AskUserQuestion, a Claude Code "
     "tool; the owner's questions reach them in the Claude session (decision 4 of housekeeping-rest)",
     ("Stop", "pr_owner_stop.py"): "make ready records a PR's owner by Claude Code's session id and CLAUDE_PID; a "
