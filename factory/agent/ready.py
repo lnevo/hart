@@ -141,7 +141,7 @@ CREDENTIAL_LIKE = re.compile(
     r"|settings\.local\.json)$",
     re.I,
 )
-TWIN_NOTE = ("python3", "tools/signal_twin/twin_warning.py", "--stdin")  # a note on the gate line, never a gate
+TWIN_NOTE = (sys.executable, "tools/signal_twin/twin_warning.py", "--stdin")  # a note on the gate line, never a gate
 
 
 @dataclass(frozen=True)
