@@ -750,7 +750,19 @@ class Takeover(Repo):
             lanes.set_coordinator_line("# P\n\nStatus: active\nCoordinator: hart-0\n", "hart-1", when),
             "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n",
         )
-        for old in ("Lead: hart-0, since 2026-12-01 10:00", "Coordinator: hart-0, since 2026-12-01 10:00"):
+        for old in (
+            "Lead: hart-0, since 2026-12-01 10:00",
+            "Coordinator: hart-0, since 2026-12-01 10:00",
+            "Coordinator: hart-0, since 2026-12-01 10:00\nLead: hart-2, since 2026-12-02 10:00",
+            "Lead: hart-2\nCoordinator: hart-0, since 2026-12-01 10:00\nClaimed: b, /x, since 2026-12-01 10:00",
+        ):
+            if "Claimed" in old:
+                want = "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n"
+                want += "Claimed: b, /x, since 2026-12-01 10:00\n\nText\n"
+                self.assertEqual(
+                    lanes.set_coordinator_line(f"# P\n\nStatus: active\n{old}\n\nText\n", "hart-1", when), want
+                )
+                continue
             self.assertEqual(
                 lanes.set_coordinator_line(f"# P\n\nStatus: active\n{old}\n\nText\n", "hart-1", when),
                 "# P\n\nStatus: active\nLead: hart-1, since 2026-12-05 20:00\n\nText\n",

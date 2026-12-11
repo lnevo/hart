@@ -237,11 +237,11 @@ def set_coordinator_line(text: str, name: str, when: datetime) -> str:
     page = orient_pages.parse_page("page.md", text)
     if page.status_line is None:
         raise LaneError("the page has no Status line to put the Lead line under")
-    malformed = [no for no, why in page.queue_problems if why.startswith("malformed")]
-    if page.coordinators or malformed:
-        lines[(page.coordinators[0].line if page.coordinators else malformed[0]) - 1] = new
-    else:
-        lines.insert(page.status_line, new)
+    bad = {no for no, why in page.queue_problems if why.startswith("malformed")}
+    old = sorted({c.line for c in page.coordinators} | bad) or [page.status_line + 1]
+    for no in old[:0:-1]:  # why: a Coordinator and a Lead line on one page leave one line, the new lead's
+        del lines[no - 1]
+    lines[old[0] - 1 : old[0] - (0 if page.coordinators or bad else 1)] = [new]
     return "".join(lines)
 
 

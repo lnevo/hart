@@ -14,7 +14,7 @@ wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wi
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>"]
 	@python3 factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT"  # values reach the shell through the environment, never re-parsed
 
-takeover:  ## Become a project's lead: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Lead line (in place of a Coordinator line) (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
+takeover:  ## Become a project's lead: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Lead line (replacing an old Coordinator line); in a worktree it edits the page directly; from the main checkout a background job ships it in its own PR and lands it (log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
 	@python3 factory/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
 
 close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug>; needs the page's ## Retro (What worked; What to fix, each naming a lane, a PR or none) and prints the agent outcomes and a template without one; sets the page's Status to done, removes its Lead or Coordinator line and its link on wiki/home.md's Active projects line (ships with the worktree's PR) and ends its ETAs on the portal and in orient

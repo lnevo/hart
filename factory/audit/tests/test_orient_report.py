@@ -261,6 +261,25 @@ class ReportTest(Repo):
         with mock.patch.object(OR, "ROOT_MAIN", self.base / "elsewhere"), self.assertRaises(OR.OrientError):
             OR.read_queue(trees)
 
+    def test_mid_takeover_the_newer_lead_of_a_page_is_the_one_shown(self):
+        (self.main / "wiki/projects/work.md").write_text(
+            "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n"
+        )
+        kept = self.worktree("kept", commits=1)
+        (kept / "wiki/projects/work.md").write_text("Status: active\nLead: hart-9a, since 2026-12-11 08:00\n")
+        trees = [OR.Tree(str(self.main), "main", "", ""), OR.Tree(str(kept), "agent/claude/kept", "", "")]
+        self.assertEqual(OR.queue_lines(trees), ["Leads: work hart-9a, since 2026-12-11 08:00"])
+
+    def test_a_page_with_no_lead_is_said_once_not_again_in_the_lanes_section(self):
+        leads = [
+            "Leads: none named",
+            "  warning: wiki/projects/p.md is active with no Lead line; make takeover PROJECT=p",
+        ]
+        lanes_warning = "  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p"
+        self.assertTrue(OR.unled_twice(lanes_warning, leads))
+        self.assertFalse(OR.unled_twice(lanes_warning.replace(" p ", " q "), leads))
+        self.assertFalse(OR.unled_twice("  p: X-1 open #9", leads))
+
     def test_a_git_failure_counts_worktree_coordinator_lines_with_a_warning(self):
         kept = self.worktree("kept", commits=1)
         (kept / "wiki/projects/closed.md").write_text(

@@ -222,10 +222,11 @@ def queue_holders(
             ]
     names = {c.page for i, c in held if i} | {name for i, name, _, _ in problems if i}
     shut, problem = closed(names, main_status) if names else (set(), "")
-    found: dict[tuple[str, str, str], Coordinator] = {}
+    found: dict[str, Coordinator] = {}
     for i, c in held:
-        if i == 0 or c.page not in shut:
-            found.setdefault((c.page, c.name, c.since), c)
+        # why: one lead per page; mid-takeover main keeps the old line and the takeover's copy the newer one
+        if (i == 0 or c.page not in shut) and (c.page not in found or c.since > found[c.page].since):
+            found[c.page] = c
     warnings: dict[tuple[str, int, str], str] = {}
     for i, name, key, text in problems:
         if i == 0 or name not in shut:

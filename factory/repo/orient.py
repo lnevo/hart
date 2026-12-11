@@ -336,6 +336,14 @@ def queue_lines(trees: list[Tree]) -> list[str]:
     return ["Leads: " + "; ".join(f"{Path(c.page).stem} {c.name}, since {c.since}" for c in holders), *warnings]
 
 
+LANES_NO_LEAD = re.compile(r"^  warning: (\S+) has \d+ open lane\(s\) and no Lead line;")
+
+
+def unled_twice(line: str, leads: list[str]) -> bool:
+    m = LANES_NO_LEAD.match(line)
+    return bool(m) and any(f"wiki/projects/{m.group(1)}.md is active with no Lead line" in x for x in leads)
+
+
 def claim_state(c: Claim, trees: list[Tree], found_in: list[str]) -> str:
     """The claim's worktree lock state, or STALE with why and the worktree copies that hold the line."""
     tree = next((t for t in trees if same_path(t.path, c.path)), None)
@@ -623,7 +631,8 @@ def report(short: bool, here: str) -> list[str]:
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
-    out += eta_lines() + queue_lines(queue_trees(trees))
+    leads = queue_lines(queue_trees(trees))
+    out += eta_lines() + leads
     out += ([line] if (line := hand_check_line(ROOT)) else []) + drop_lines()
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
@@ -637,7 +646,7 @@ def report(short: bool, here: str) -> list[str]:
         out += short_line(overlap)
         return out
     out += open_pr_lines(prs)
-    out += net.lanes
+    out += [ln for ln in net.lanes if not unled_twice(ln, leads)]
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")
     out += ["  " + line for line in net.deploys]
