@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from pipeline_map_fixtures import DOMAINS, NODE, LayoutCase, js_layout
+from pipeline_map_fixtures import DOMAINS, NODE, LayoutCase, js_layout, node
 
 
 @unittest.skipUnless(NODE, "node is not installed")
@@ -311,6 +311,40 @@ class LayoutTest(LayoutCase):
         )
         self.assertEqual(opened["members"], {})
         self.assertEqual(len(opened["edges"]), 4)
+
+    def test_folds_close_to_one_box_where_the_first_member_was(self) -> None:
+        # why: foldBoxes makes two or more drawn boxes of a fold one folder box in the first one's place; an opened fold or a lone box stays
+        nodes = [node(i) for i in ("a", "f1", "z", "f2", "lone")]
+        edges = [
+            {"from": "a", "to": "f1"},
+            {"from": "f1", "to": "f2"},
+            {"from": "f2", "to": "z"},
+            {"from": "a", "to": "f2"},
+        ]
+        folds = [
+            {"id": "folder:fold/x", "label": "X", "ids": ["f1", "f2", "gone"]},
+            {"id": "folder:fold/y", "label": "Y", "ids": ["lone", "gone"]},
+        ]
+        shut, opened = self.run_js(
+            "[m.foldBoxes(a.nodes, a.edges, a.folds, new Set()), m.foldBoxes(a.nodes, a.edges, a.folds, new Set(['folder:fold/x']))]",
+            {"nodes": nodes, "edges": edges, "folds": folds},
+        )
+        self.assertEqual([n["id"] for n in shut["nodes"]], ["a", "folder:fold/x", "z", "lone"])
+        box = shut["nodes"][1]
+        self.assertEqual(
+            (box["kind"], box["label"], box["folder"], box["desc"]), ("folder", "X", "folder:fold/x", "2 boxes")
+        )
+        self.assertEqual(shut["members"], {"folder:fold/x": ["f1", "f2"]})
+        self.assertEqual(shut["groupOf"], {"f1": "folder:fold/x", "f2": "folder:fold/x"})
+        self.assertEqual(
+            shut["edges"],
+            [
+                {"from": "a", "to": "folder:fold/x", "label": "2 links"},
+                {"from": "folder:fold/x", "to": "z"},
+            ],
+        )
+        self.assertEqual(opened["members"], {})
+        self.assertEqual([n["id"] for n in opened["nodes"]], ["a", "f1", "z", "f2", "lone"])
 
     def test_fit_keeps_a_margin(self) -> None:
         """fitView with pad: the drawing sits pad px inside the free area on the limiting sides, centred the other way,

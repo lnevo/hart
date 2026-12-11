@@ -133,7 +133,7 @@
   function goTo(id) {
     const into = groups.groupOf[id];
     if (into && gNodes[into].lane) { openLane(gNodes[into].lane, id); return; }  // a box inside a closed lane
-    if (into) { openFolder(folderOf(byId[id]), id); return; }  // a box inside a closed folder
+    if (into) { openFolder(gNodes[into].folder, id); return; }  // a box inside a closed folder
     if (pickable(id)) { pick(id, "pan"); return; }
     if (view.hide) view.f.lane.clear();  // every lane drawn, so the chain is not cut off
     view.f.status = withStatus(view.f, view.hide, byId[id].status || "live");

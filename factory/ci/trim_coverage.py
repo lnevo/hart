@@ -5,14 +5,12 @@ from __future__ import annotations
 
 import argparse
 import difflib
-import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
@@ -32,8 +30,13 @@ import tests_held
 
 TRIM_ENV = "HART_TRIM_DIR"
 RECORD = "coverage.json"
-# why: gitignored or submodule trees some suites need; git archive leaves them out, so the copy links the checkout's
-LINKS = ("ops/hart-ops/.venv", "external/model-railroad-skills")
+# why: a gitignored tree the ops suite runs on; the measured checkout links the checkout's
+LINKS = ("ops/hart-ops/.venv",)
+# why: the submodules some suites read; the measured checkout clones each from this checkout's copy
+SUBMODULES = ("external/model-railroad-skills",)
+OPS_PY = "ops/hart-ops/.venv/bin/python"
+# why: branch coverage on Python 3.13 uses coverage's slower core: factory/audit/tests ran past random_order.py's 1200 s
+SUITE_TIMEOUT = 3600
 SKIPPED = re.compile(r"^(\S+) skipped: ", re.M)
 SHOWN = 8
 State = Literal["held", "fell", "unknown"]
@@ -247,25 +250,71 @@ def fewer(root: Path, base: str) -> bool:
         return "held", []
 
     # why: check_habits.py asks for a coverage verdict exactly when this call does, so CI measures only then
-    tests_held.fewer_tests(texts, was, source.values(), probe)
+    tests_held.fewer_tests(texts, was, source.values(), probe, lambda: tests_held.named_files(root, base))
     return bool(asked)
 
 
-def _extract(root: Path, sha: str, into: Path) -> None:
-    done = _git(root, "archive", "--format=tar", sha)
+def _must(done: subprocess.CompletedProcess[bytes], what: str) -> str:
     if done.returncode != 0:
-        raise TrimError(f"git archive {sha[:12]} failed: {done.stderr.decode(errors='replace').strip()}")
-    with tarfile.open(fileobj=io.BytesIO(done.stdout)) as tar:
-        tar.extractall(into, filter="data")
+        raise TrimError(f"{what} failed: {done.stderr.decode(errors='replace').strip()}")
+    return done.stdout.decode(errors="replace").strip()
+
+
+def _submodule_source(root: Path, rel: str) -> Path | None:
+    own = root / rel
+    top = _git(own, "rev-parse", "--show-toplevel") if own.is_dir() else None
+    if top and top.returncode == 0 and Path(top.stdout.decode().strip()).resolve() == own.resolve():
+        return own
+    common = _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.decode().strip()
+    kept = Path(common) / "modules" / rel if common else None
+    return kept if kept and kept.is_dir() else None
+
+
+def _checkout(root: Path, sha: str, into: Path) -> None:
+    # why: many suites run git on the checkout (status, show, worktree list, clone); a plain copy has no repository
+    # why: a run killed before _drop leaves a worktree entry whose folder is gone; prune clears such entries
+    _git(root, "worktree", "prune")
+    _must(_git(root, "worktree", "add", "-q", "--detach", str(into), sha), f"git worktree add {sha[:12]}")
+    for rel in SUBMODULES:
+        pin = _git(into, "rev-parse", "--verify", "--quiet", f"HEAD:{rel}").stdout.decode().strip()
+        src = _submodule_source(root, rel)
+        if not pin or src is None:
+            continue
+        # why: a local clone at the commit's pin needs no network; git status reads it as the checked-out submodule
+        _must(_git(into, "clone", "-q", "--shared", "--no-checkout", str(src), rel), f"git clone {rel}")
+        _must(_git(into / rel, "checkout", "-q", "--detach", pin), f"git checkout {rel} {pin[:12]}")
     for rel in LINKS:
         src, dst = root / rel, into / rel
-        if not src.exists():
-            continue
-        if dst.is_dir() and not any(dst.iterdir()):
-            dst.rmdir()
-        if not dst.exists():
+        if src.exists() and not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.symlink_to(src.resolve(), target_is_directory=True)
+
+
+def _drop(root: Path, tree: Path) -> None:
+    _git(root, "worktree", "remove", "--force", str(tree))
+    shutil.rmtree(tree, ignore_errors=True)
+
+
+def _ops_coverage(root: Path, folder: Path | None) -> str | None:
+    # why: ops/hart-ops/.venv runs its suite and may lack coverage; pip adds the pin to a folder of its own, not the venv
+    ops = root / OPS_PY
+    has = (
+        subprocess.run([str(ops), "-c", "import coverage"], capture_output=True, check=False) if ops.is_file() else None
+    )
+    if has is None or has.returncode == 0:
+        return None
+    pin = re.search(r"^coverage==(\S+)", (root / "requirements.txt").read_text(encoding="utf-8"), re.M)
+    if pin is None:
+        raise TrimError("requirements.txt pins no coverage version")
+    into = (folder or trim_dir()) / f"ops-coverage-{pin[1]}"
+    if not (into / "coverage").is_dir():
+        # why: the venv may have no pip of its own; --python picks the wheel built for the venv's Python version
+        argv = [sys.executable, "-m", "pip", "--python", str(ops), "install", "-q", "--no-deps", "--target", str(into)]
+        argv.append(f"coverage=={pin[1]}")
+        done = subprocess.run(argv, capture_output=True, text=True, check=False)
+        if done.returncode != 0:
+            raise TrimError(f"{OPS_PY} has no coverage and pip could not add it to {into}: {done.stderr.strip()}")
+    return str(into)
 
 
 def _files(report: dict, tree: Path) -> dict[str, dict]:
@@ -290,32 +339,45 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
         raise TrimError(f"{sha} is not a commit in this clone")
     if subprocess.run([py, "-c", "import coverage"], capture_output=True, check=False).returncode != 0:
         raise TrimError(f"no coverage module for {py}; install the coverage line of requirements.txt")
-    tree = Path(tempfile.mkdtemp(prefix="hart-trim-"))
+    work = Path(tempfile.mkdtemp(prefix="hart-trim-"))
+    # why: the coverage data stays outside the checkout, where an untracked folder would change git status for tests
+    tree, data, report = work / "tree", work / "coverage", work / "coverage.json"
+    env = dict(os.environ)
+    out = record_path(sha, folder)
+    out.with_name("failed.log").unlink(missing_ok=True)
     try:
-        _extract(root, sha, tree)
+        extra = _ops_coverage(root, folder)
+        if extra:
+            env["PYTHONPATH"] = os.pathsep.join(p for p in (extra, env.get("PYTHONPATH", "")) if p)
+        _checkout(root, sha, tree)
         runner = tree / "factory/ci/random_order.py"
-        branch = "--branch" in runner.read_text(encoding="utf-8")
-        data = tree / ".trim-coverage"
-        argv = [py, str(runner), "--seed", "0", "--coverage", str(data), *(["--branch"] if branch else []), *suites]
-        done = subprocess.run(argv, cwd=tree, capture_output=True, text=True, check=False)
-        if done.returncode != 0:
+        text = runner.read_text(encoding="utf-8")
+        branch = "--branch" in text
+        argv = [py, str(runner), "--seed", "0", "--coverage", str(data), *(["--branch"] if branch else [])]
+        argv += [*(["--timeout", str(SUITE_TIMEOUT)] if "--timeout" in text else []), *suites]
+        done = subprocess.run(argv, cwd=tree, env=env, capture_output=True, text=True, check=False)
+        skipped = sorted(SKIPPED.findall(done.stdout))
+        if done.returncode != 0 or skipped:
+            log = out.with_name("failed.log")
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text(done.stdout + done.stderr, encoding="utf-8")
             tail = "\n".join(done.stdout.splitlines()[-15:])
-            raise TrimError(f"the unit suites failed at {sha[:12]}, so no record:\n{tail}\n{done.stderr[-2000:]}")
+            why = "the unit suites failed" if done.returncode != 0 else f"suites were skipped ({', '.join(skipped)})"
+            raise TrimError(f"{why} at {sha[:12]}, so no record (the whole log: {log}):\n{tail}")
         rc = f"--rcfile={data / 'coveragerc'}"
-        report = tree / "coverage.json"
-        for step in (["combine", rc], ["json", rc, "-o", str(report)]):
+        # why: a subprocess run from a subfolder records paths relative to it (relative_files); json finds no source
+        for step in (["combine", rc], ["json", rc, "--ignore-errors", "-o", str(report)]):
             ran = subprocess.run([py, "-m", "coverage", *step], cwd=tree, capture_output=True, text=True, check=False)
             if ran.returncode != 0:
                 raise TrimError(f"coverage {step[0]} failed at {sha[:12]}: {ran.stderr.strip() or ran.stdout.strip()}")
         files = _files(json.loads(report.read_text(encoding="utf-8")), tree)
-        out = record_path(sha, folder)
         out.parent.mkdir(parents=True, exist_ok=True)
-        skipped = sorted(SKIPPED.findall(done.stdout))
         record = {"sha": sha, "suites": list(suites), "skipped": skipped, "branch": branch, "files": files}
         out.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
         return out
     finally:
-        shutil.rmtree(tree, ignore_errors=True)
+        _drop(root, tree)
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def _sha(root: Path, rev: str) -> str:

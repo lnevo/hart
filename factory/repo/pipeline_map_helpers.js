@@ -464,6 +464,30 @@ function groupByFolder(nodes, edges, open) {
   return { nodes: out, edges: mergeLinks(edges, groupOf, isGroup), members, groupOf };
 }
 
+/* The page's folds (DATA.folds: {id, label, ids}, built by pipeline_map_fold.py) as folder boxes, except the folds named in
+   open: each fold with two or more of its boxes in nodes becomes one box where its first box was, links merged and
+   counted as groupByFolder does. members and groupOf as groupByFolder's. */
+function foldBoxes(nodes, edges, folds, open) {
+  const present = new Set(nodes.map(n => n.id)), byId = new Map(nodes.map(n => [n.id, n]));
+  const groupOf = {}, members = {}, made = {};
+  for (const f of folds) {
+    const list = f.ids.filter(id => present.has(id));
+    if (list.length < 2 || open.has(f.id)) continue;
+    const tally = {};
+    list.forEach(id => { groupOf[id] = f.id; tally[byId.get(id).domain] = (tally[byId.get(id).domain] || 0) + 1; });
+    members[f.id] = list;
+    made[f.id] = { id: f.id, folder: f.id, label: f.label, kind: "folder", status: "live",
+                   domain: Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0], desc: `${list.length} boxes`, path: "" };
+  }
+  const out = [], done = new Set();
+  for (const n of nodes) {
+    const g = groupOf[n.id];
+    if (!g) out.push(n);
+    else if (!done.has(g)) { done.add(g); out.push(made[g]); }
+  }
+  return { nodes: out, edges: mergeLinks(edges, groupOf, id => id.startsWith("folder:")), members, groupOf };
+}
+
 /* The lanes not in open, each closed to one box ("lane:<domain>", kind "lane") where its first box was, so the lane is
    a thin strip that keeps its links to the open lanes, merged and counted (mergeLinks; a single one reads "1 link").
    label(domain, count) gives the closed box its name. members and groupOf as groupByFolder's. */
@@ -532,5 +556,5 @@ function githubUrl(n, links) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { stopKind, stopsNote, fitPad, clearOf, pointerPick, boxAt, hoverStop, hoverWalks, fadeOf, growRank, mainLine, presetLine, presetAlso, withLine, sourceClick, sourceKey, isCache, stopsChain, hubs, liveHubs, HUB_OUT, lineEnd, lighten, stripRoom, pathSegments, clickTarget, growRect, placeTags, edgeTip, linkChain, laneTagTops, chainOf, showsAll, fitView, clampView, contract, hideBoxes, folderOf, mergeLinks, groupByFolder, collapseLanes, laneOverview, githubUrl };
+  module.exports = { stopKind, stopsNote, fitPad, clearOf, pointerPick, boxAt, hoverStop, hoverWalks, fadeOf, growRank, mainLine, presetLine, presetAlso, withLine, sourceClick, sourceKey, isCache, stopsChain, hubs, liveHubs, HUB_OUT, lineEnd, lighten, stripRoom, pathSegments, clickTarget, growRect, placeTags, edgeTip, linkChain, laneTagTops, chainOf, showsAll, fitView, clampView, contract, hideBoxes, folderOf, mergeLinks, groupByFolder, foldBoxes, collapseLanes, laneOverview, githubUrl };
 }
