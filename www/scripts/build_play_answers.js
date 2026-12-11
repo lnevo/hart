@@ -29,7 +29,7 @@ const { esc } = ENGINE;
 const GROUPS = { island: ["On the island", "Pittsburgh & Ohio Valley · 1979 to 1990"], chartiers: ["Up the Chartiers", "Chartiers Valley · 1949 to 1997"] };
 const DRAWS = 400; // runs per shift; enough to see every branch of today's draws
 
-const text = (h) => String(h).replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
+const text = (h) => String(h).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 
 function seeded(n) {
   let a = n >>> 0;
