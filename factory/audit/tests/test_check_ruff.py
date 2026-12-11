@@ -75,6 +75,13 @@ class PinTests(Scratch):
             cr.pinned_version(self.root)
 
 
+class CandidateTests(unittest.TestCase):
+    def test_the_running_pythons_venv_is_searched_after_the_main_checkouts(self) -> None:
+        found = cr.candidates(ROOT)
+        self.assertEqual(found[1], Path(sys.executable).parent / "ruff")
+        self.assertEqual(found[0].parts[-3:], (".venv", "bin", "ruff"))
+
+
 class FindTests(Scratch):
     def test_the_first_place_with_the_pinned_version_wins(self) -> None:
         other = self.fake("ruff-other")
