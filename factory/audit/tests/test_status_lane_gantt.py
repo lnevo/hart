@@ -97,7 +97,7 @@ class MergedSpan(unittest.TestCase):
         self.assertEqual(run([lane("H1", "running")])["merged_span"], {"n": 0, "start": "", "end": ""})
 
     def test_planned_lane_without_eta_is_drawn_at_its_planned_start(self) -> None:
-        js = Path(__file__).resolve().parents[2] / "status/site/work/gantt.js"
+        js = hartlib.root.REPO_ROOT / "factory/status/site/work/gantt.js"
         probe = (
             "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
             f"require({str(js)!r});"
