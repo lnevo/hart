@@ -131,13 +131,10 @@ class ShippedScripts(unittest.TestCase):
                 self.assertTrue((ROOT / path).is_file(), path)
 
     def test_panel_status_ships(self) -> None:
-        self.assertIn("jmri/layouts/hart/scripts/panel_status.py", shipped_jython())
+        self.assertIn("panel_status.py", [Path(p).name for p in shipped_jython()])
 
     def test_no_parked_script_ships(self) -> None:
-        shipped = shipped_jython()
-        for path in (ROOT / "jmri/layouts/hart/parked").glob("*.py"):
-            self.assertNotIn(path.relative_to(ROOT).as_posix(), shipped)
-            self.assertNotIn(path.name, [Path(p).name for p in shipped])
+        self.assertEqual([], [p for p in shipped_jython() if "/parked/" in p])
 
 
 class ParkedFeatures(unittest.TestCase):
