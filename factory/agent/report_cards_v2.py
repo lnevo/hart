@@ -9,7 +9,7 @@ import json
 import sys
 import tomllib
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -100,13 +100,48 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
     machine: dict[str, float] = {}
     if not args.skip_machine:
         ux_rubric = rubric["options"]["ux_rubric"]
-        machine = {**m2.machine(ROOT), **m2.ux(ux_measure.CACHE, ux_measure.PREFIX[ux_rubric], ux_rubric)}
+        machine = {**m2.machine(ROOT), **ux_measures(args, ux_rubric)}
     answers = m2.content(Path(args.content) if args.content else CONTENT, CHECKLIST)
     return {
         "commit": commit,
         "window": {"since": since.isoformat(), "until": date.today().isoformat()} if window else None,
         "measures": {"tree": tree, "window": window, "machine": {**machine, **answers}},
     }
+
+
+class UxFileError(ValueError):
+    pass
+
+
+def ux_file(path: Path, version: str) -> dict[str, float]:
+    # why: the rescore names the run it measured; the newest file in the cache may be an older run (UC-L5, lane F2)
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        raise UxFileError(f"{path}: no ux-measure result on this machine ({err})") from err
+    if not isinstance(got, dict) or not isinstance(got.get("areas"), list) or not isinstance(got.get("pages"), dict):
+        raise UxFileError(f"{path}: not a ux-measure result (no areas or pages)")
+    if not all(isinstance(a, dict) and isinstance(a.get("key"), str) and _number(a.get("score")) for a in got["areas"]):
+        raise UxFileError(f"{path}: an area with no key or no numeric score")
+    if not isinstance(got.get("slices"), dict):
+        raise UxFileError(f"{path}: not a ux-measure result (no slices table)")
+    if "0" in got["slices"]:
+        raise UxFileError(f"{path}: a run of named pages (--pages), not the slices; no score for the card")
+    if got.get("rubric", "ux-1") != version:
+        raise UxFileError(f"{path}: scored under {got.get('rubric', 'ux-1')}, the card reads {version}")
+    return m2.ux_areas(got)
+
+
+def _number(x: object) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def ux_measures(args: argparse.Namespace, version: str) -> dict[str, float]:
+    if not getattr(args, "ux_file", None):
+        return m2.ux(ux_measure.CACHE, ux_measure.PREFIX[version], version)
+    got = ux_file(Path(args.ux_file), version)
+    print(f"ux: read {args.ux_file}", file=sys.stderr)
+    return got
 
 
 def flat(got: Mapping[str, Any]) -> dict[str, float]:
@@ -343,7 +378,7 @@ def measured(args: argparse.Namespace) -> dict[str, Any]:
     return rec
 
 
-def main(argv: list[str] | None = None) -> int:
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
         "command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric")
@@ -354,6 +389,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-machine", action="store_true")
     ap.add_argument("--content")
     ap.add_argument("--result", help="record: write the cards, the points recorded and the drops here as JSON")
+    ap.add_argument(
+        "--ux-file",
+        help="score UX from this make ux-measure result (the path its last line names), not the newest in the cache; "
+        "a missing file, a --pages run or another rubric's run stops the command",
+    )
+    ap.add_argument(
+        "--card", action="append", choices=CARDS, help="record: add points to this card only (repeat for more)"
+    )
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = parser()
     args = ap.parse_args(argv)
     if args.command == "verify":
         problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
@@ -376,14 +424,22 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "record" and not args.label:
         ap.error("record needs --label")
-    rec = measured(args)
+    if args.ux_file and args.skip_machine:
+        ap.error("--ux-file is a machine measure; drop --skip-machine")
+    try:
+        rec = measured(args)
+    except UxFileError as err:
+        print(f"report_cards_v2: --ux-file {err}", file=sys.stderr)
+        return 2
     if args.command == "record":
-        record(rec, args.label, Path(args.result) if args.result else None)
+        record(rec, args.label, Path(args.result) if args.result else None, args.card or ())
     return 0
 
 
-def record(rec: Mapping[str, Any], label: str, result: Path | None) -> None:
-    got, cards = {k: rec[k] for k in ("commit", "window", "measures")}, rec["cards"]
+def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequence[str] = ()) -> None:
+    got = {k: rec[k] for k in ("commit", "window", "measures")}
+    # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
+    cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
         keep(got, RUBRIC, rec["provenance"], KEPT)

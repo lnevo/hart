@@ -2,9 +2,13 @@
 # Process rules are not rows: agents own process and may change it. A correction fixes the work, not the rules;
 # only a ruling the owner says stands ("always", "from now on", "never") gets a row.
 #
-# Row: id, date, kind (safety | owner), text (one sentence), scope ("all" or a path glob), enforcer (a list of
+# Row: id, date, kind (safety | owner), text (one sentence), scope ("all" on safety rows and R21, R42, R54; "session"
+# for the session's own work; or a list of globs, each matching tracked files of one domain in
+# factory/pipeline/map/domains.toml), enforcer (a list of
 # "hook:<file>:<rule>", "check:<checks.toml step>", "test:<path>::<class or test>[::<test>]", "tool:<path>", or
-# "judgment" with `why`), motive (a PR, an incident or "owner"), and optionally adr, gap and superseded_by.
+# "judgment" with `why`), motive (a PR, an incident or "owner"), and optionally adr, gap, superseded_by,
+# state = "dormant" (an enforcer stops the act, or the carried_by files that name the id carry it; make rules
+# prints only active rows) and carried_by.
 # A row leaves only by moving to [[withdrawn]] with the date; a row whose text holds a number needs a check or test.
 
 [[ruling]]
@@ -12,7 +16,7 @@ id = "R1"
 date = "2026-11-18"
 kind = "safety"
 text = "A deploy saves what the Pi wrote live (Operations Pro files, a Store) before it replaces them, and only the owner discards them with HART_DISCARD_PI_CHANGES=1."
-scope = "tools/hosts/**"
+scope = ["tools/hosts/**"]
 enforcer = [
   "tool:tools/hosts/deploy/gate.sh",
   "test:tools/hosts/tests/test_deploy_gates.py::PiChangedSinceLastDeploy::test_the_store_changed",
@@ -42,6 +46,7 @@ date = "2026-11-18"
 kind = "safety"
 text = "While the operating flag is set, nothing reaches the layout hosts: no deploy, PanelPro start or stop, STS update or host shell."
 scope = "all"
+state = "dormant"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
   "test:factory/audit/tests/test_guards.py::OperatingFlag::test_only_what_reaches_the_layout_hosts_waits",
@@ -56,6 +61,7 @@ date = "2026-10-31"
 kind = "safety"
 text = "No file, commit, PR or page spells out what HART stands for: the repo and site are public."
 scope = "all"
+state = "dormant"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:private-name",
   "test:factory/audit/tests/test_guards_names.py::PrivateNameAndTables::test_private_name_blocked_in_publishing_text",
@@ -69,6 +75,7 @@ date = "2026-11-10"
 kind = "safety"
 text = "Nobody commits, edits or switches branches in the main checkout; work happens in a worktree under .claude/worktrees/."
 scope = "all"
+state = "dormant"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:main-checkout",
   "hook:.claude/hooks/edit_guard.py:edit-main-checkout",
@@ -83,6 +90,7 @@ date = "2026-10-31"
 kind = "safety"
 text = "Nothing is pushed or committed straight to main; changes reach it through a pull request whose required check passed."
 scope = "all"
+state = "dormant"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:push-to-main",
   "hook:.claude/hooks/main_guard.py:commit-on-main",
@@ -98,6 +106,7 @@ date = "2026-10-31"
 kind = "safety"
 text = "No force-push from this repo, on any branch."
 scope = "all"
+state = "dormant"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:force-push",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_force_push_is_blocked_on_any_branch",
@@ -110,6 +119,7 @@ date = "2026-10-31"
 kind = "safety"
 text = "No admin merge, which would skip the required check."
 scope = "all"
+state = "dormant"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:admin-merge",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_admin_merge_is_blocked",
@@ -121,7 +131,7 @@ id = "R9"
 date = "2026-12-06"
 kind = "owner"
 text = "The Layout Editor panel and the CATS desks ship only as the owner approved them. The owner gives the approval; an agent records the fingerprint."
-scope = "jmri/build/schematic/**"
+scope = ["jmri/build/schematic/**"]
 enforcer = [
   "tool:jmri/build/schematic/check_approved.py",
   "tool:tools/hosts/deploy/gate.sh",
@@ -134,28 +144,18 @@ id = "R10"
 date = "2026-11-18"
 kind = "owner"
 text = "JMRI and CATS stay stock: fix the source data or the template, never patch or wrap them, with the one exception the ADR names."
-scope = "all"
+scope = ["jmri/build/**", "jmri/scripts/**", "jmri/layouts/hart/scripts/**", "cats/**"]
 enforcer = ["judgment"]
 why = "a patch can take many forms; reviews and the ADR hold the line"
 motive = "owner"
 adr = "ADR-034"
 
 [[ruling]]
-id = "R11"
-date = "2026-12-06"
-kind = "owner"
-text = "JMRI and CATS are open source and do not need to be decompiled."
-scope = "all"
-enforcer = ["judgment"]
-why = "the upstream source is public and easier to read than an unpacked jar; first ruled 2026-08-21 as a ban on unpacking cats.jar; .gitignore keeps class files out of commits"
-motive = "owner"
-
-[[ruling]]
 id = "R12"
 date = "2026-08-21"
 kind = "safety"
 text = "PanelPro owns tables.xml: no JMRI tables are stored from a CATS session."
-scope = "all"
+scope = ["jmri/layouts/hart/output/**", "jmri/scripts/**", "cats/**"]
 enforcer = ["judgment"]
 why = "a Store happens in the JMRI window on a host, outside the repo"
 motive = "owner"
@@ -166,7 +166,7 @@ id = "R13"
 date = "2026-11-17"
 kind = "owner"
 text = "The parked features (Entry/Exit, the Dispatcher System, the USS CTC machine) stay parked: never listed as pending or fixed, and unparking is the owner's call."
-scope = "all"
+scope = ["jmri/layouts/hart/parked/**", "docs/parked/**"]
 enforcer = ["check:parked"]
 motive = "owner"
 gap = "listing them as pending is judgment; wiki/not-pending.md holds the rule"
@@ -177,6 +177,7 @@ date = "2026-11-21"
 kind = "safety"
 text = "A run is stopped by its PID or worktree path, never by pkill -f on a shared script name or killall."
 scope = "all"
+state = "dormant"
 enforcer = ["hook:.claude/hooks/main_guard.py:kill-shared-name"]
 motive = "incident: another session's run was killed"
 
@@ -185,7 +186,7 @@ id = "R15"
 date = "2026-10-31"
 kind = "owner"
 text = "P&CV and P&OV are different names on purpose and are never normalized to each other."
-scope = "all"
+scope = ["ops/**", "www/**", "docs/website/**"]
 enforcer = ["judgment"]
 why = "both names are correct in their own places, so no pattern can tell a wrong swap"
 motive = "owner"
@@ -195,7 +196,7 @@ id = "R16"
 date = "2026-10-31"
 kind = "safety"
 text = "Exactly one LCOS bridge (serial_to_mqtt) runs: it is never left stopped and never started twice."
-scope = "all"
+scope = ["tools/hosts/**", "external/lcos-bridge", "external/lcos-bridge/**", "jmri/AGENTS.md"]
 enforcer = ["judgment"]
 why = "the bridge runs as a host service; jmri/AGENTS.md gives its service and the lab-test rule"
 motive = "owner"
@@ -205,7 +206,8 @@ id = "R17"
 date = "2026-10-31"
 kind = "safety"
 text = "Vendor source (external/lcos-bridge/lcos/ and reference/) is not edited without the owner's explicit instruction."
-scope = "external/**"
+scope = ["external/lcos-bridge", "external/lcos-bridge/lcos/**", "external/lcos-bridge/reference/**"]
+state = "dormant"
 enforcer = ["hook:.claude/hooks/edit_guard.py:edit-vendor"]
 motive = "owner"
 
@@ -215,6 +217,7 @@ date = "2026-08-07"
 kind = "safety"
 text = "Secrets (.env.local, credentials) and tools/cats/src-repo/ are never committed."
 scope = "all"
+state = "dormant"
 enforcer = [
   "check:tracked-policy",
   "test:factory/audit/tests/test_tracked_policy.py::PolicyTest::test_each_kind_of_problem_is_reported",
@@ -227,17 +230,8 @@ date = "2026-10-31"
 kind = "safety"
 text = "Files are staged by name, never with git add -A."
 scope = "all"
+state = "dormant"
 enforcer = ["hook:.claude/hooks/main_guard.py:stage-everything"]
-motive = "owner"
-
-[[ruling]]
-id = "R20"
-date = "2026-08-07"
-kind = "safety"
-text = "A push to Google Sheets with the .env.local credentials is done by the owner only."
-scope = "all"
-enforcer = ["judgment"]
-why = "the credentials live outside git and the push runs by hand"
 motive = "owner"
 
 [[ruling]]
@@ -255,7 +249,7 @@ id = "R22"
 date = "2026-11-21"
 kind = "owner"
 text = "A visible change is shown to the owner on the real host or page, not as a picture of it."
-scope = "all"
+scope = "session"
 enforcer = ["judgment"]
 why = "the owner-preview skill gives the steps; no check sees how a change was shown"
 motive = "owner"
@@ -265,7 +259,9 @@ id = "R23"
 date = "2026-12-01"
 kind = "owner"
 text = "The number of Claude sessions on the Mac is a guide that follows its measured load, not a hard cap."
-scope = "all"
+scope = "session"
+state = "dormant"
+carried_by = ["factory/agent/capacity.py"]
 enforcer = ["judgment"]
 why = "load changes minute to minute; AGENTS.md gives the guide"
 motive = "owner"
@@ -275,7 +271,9 @@ id = "R24"
 date = "2026-11-21"
 kind = "owner"
 text = "An item the owner said never to list as pending has a row in wiki/not-pending.md, and no pending list names it."
-scope = "all"
+scope = "session"
+state = "dormant"
+carried_by = [".claude/skills/whats-left/SKILL.md"]
 enforcer = ["judgment"]
 why = "the whats-left skill reads the page; a list written by hand is not checked"
 motive = "owner"
@@ -285,7 +283,7 @@ id = "R25"
 date = "2026-11-18"
 kind = "owner"
 text = "The public premise is that HART and its P&CV Division are a proto-freelanced successor to the real P&OV, and the premise is fictional."
-scope = "www/**"
+scope = ["www/**", "docs/website/**"]
 enforcer = ["judgment"]
 why = "docs/website/real-vs-invented.md holds it; the voice-reviewer agent reads it"
 motive = "owner"
@@ -307,7 +305,29 @@ id = "R27"
 date = "2026-12-03"
 kind = "owner"
 text = "A change adds no comment lines to Python and grows no docstring; the why goes in a test named for the rule, the ruling page or ADR, or the commit."
-scope = "**/*.py"
+scope = [
+  ".claude/**/*.py",
+  "factory/**/*.py",
+  "tools/hartlib/src/hartlib/*.py",
+  "tools/hartlib/src/hartlib/core/**/*.py",
+  "tools/hartlib/tests/**/*.py",
+  "tools/hartlib/src/hartlib/control/**/*.py",
+  "tools/hosts/**/*.py",
+  "tools/mqtt/**/*.py",
+  "tools/mqtt-mimic/**/*.py",
+  "jmri/**/*.py",
+  "cats/**/*.py",
+  "tools/signal_twin/**/*.py",
+  "tools/hartlib/src/hartlib/layout/**/*.py",
+  "ops/**/*.py",
+  "docs/ops/**/*.py",
+  "tools/hartlib/src/hartlib/ops/**/*.py",
+  "www/**/*.py",
+  "tools/ctc_history/**/*.py",
+  "tools/promo/**/*.py",
+  "docs/wiring/**/*.py",
+]
+state = "dormant"
 enforcer = [
   "check:habits",
   "hook:.claude/hooks/check_after_edit.py:comment_problem",
@@ -320,7 +340,8 @@ id = "R28"
 date = "2026-11-28"
 kind = "owner"
 text = "The make land steps live only in .claude/skills/coordinate/merging.md; other docs link there in one line."
-scope = "all"
+scope = [".claude/skills/coordinate/**"]
+state = "dormant"
 enforcer = ["check:agent-docs"]
 motive = "owner"
 
@@ -329,7 +350,7 @@ id = "R29"
 date = "2026-11-13"
 kind = "safety"
 text = "From an AnyRail file only the track is read; object and building records are stripped or never read."
-scope = "jmri/build/anyrail/**"
+scope = ["jmri/build/anyrail/**"]
 enforcer = ["judgment"]
 why = "copyright: the readers take track records by design, and no check lists record kinds"
 motive = "owner"
@@ -339,7 +360,7 @@ id = "R30"
 date = "2026-11-16"
 kind = "owner"
 text = "Signal Mast Logic comes from stock JMRI discovery; no SML prediction tool is built, and a disagreement is raised only when the owner finds one."
-scope = "jmri/**"
+scope = ["jmri/build/**", "jmri/layouts/hart/data/**"]
 enforcer = ["judgment"]
 why = "a design choice; jmri/AGENTS.md holds it"
 motive = "owner"
@@ -349,7 +370,7 @@ id = "R31"
 date = "2026-11-28"
 kind = "owner"
 text = "Operations Pro keeps mainMenu and closeOnSave true on every host."
-scope = "ops/**"
+scope = ["ops/**", "jmri/layouts/hart/operations/**"]
 enforcer = ["judgment"]
 why = "no check reads Operations.xml for these flags"
 motive = "owner"
@@ -360,7 +381,7 @@ id = "R32"
 date = "2026-11-29"
 kind = "owner"
 text = "Masts keep their names; a rename is the owner's call."
-scope = "jmri/layouts/hart/data/**"
+scope = ["jmri/layouts/hart/data/**"]
 enforcer = ["judgment"]
 why = "a rename is a data edit that looks like any other"
 motive = "owner"
@@ -371,7 +392,8 @@ id = "R33"
 date = "2026-11-22"
 kind = "owner"
 text = "A parked feature that comes back takes every track, block and mast name from the device master."
-scope = "jmri/**"
+scope = ["jmri/layouts/hart/parked/**", "jmri/layouts/hart/data/**"]
+state = "dormant"
 enforcer = ["check:name-copies"]
 motive = "owner"
 
@@ -380,7 +402,8 @@ id = "R34"
 date = "2026-11-29"
 kind = "owner"
 text = "Industries carry their accurate corporate names, which STS prints."
-scope = "www/**"
+scope = ["www/**"]
+state = "dormant"
 enforcer = ["test:www/scripts/tests/test_industry_ids.py::IndustryCopies::test_site_lists_each_industry_once_under_its_public_name_and_slug"]
 motive = "owner"
 
@@ -389,7 +412,8 @@ id = "R35"
 date = "2026-12-03"
 kind = "owner"
 text = "LCOS follows its own standard (ruling 15): the picking switch picks the head, Normal lights the top head and Reverse the bottom, and JMRI stays stock."
-scope = "docs/wiring/scripts/**"
+scope = ["docs/wiring/scripts/**"]
+state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::SyntheticTest::test_picking_switch_splits_the_heads"]
 motive = "owner"
 gap = "wiki/projects/lcos-standard-build.md holds the full text until it moves to an ADR"
@@ -399,7 +423,8 @@ id = "R36"
 date = "2026-12-03"
 kind = "owner"
 text = "An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first (ruling 16)."
-scope = "docs/wiring/scripts/**"
+scope = ["docs/wiring/scripts/**"]
+state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16"]
 motive = "owner"
 
@@ -408,7 +433,8 @@ id = "R37"
 date = "2026-12-03"
 kind = "owner"
 text = "Past 8 remote slots a node drops optional blocks, then next-signal Approach blocks, farthest first, and only a required block past 8 is an error (ruling 17)."
-scope = "docs/wiring/scripts/**"
+scope = ["docs/wiring/scripts/**"]
+state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_over_eight_drops_optional_then_a_next_and_caps_the_head"]
 motive = "owner"
 
@@ -417,7 +443,8 @@ id = "R38"
 date = "2026-12-04"
 kind = "owner"
 text = "Signals stay on a node in their switch's zone, and when a node is full whole switches move within the zone (ruling 19)."
-scope = "docs/wiring/scripts/**"
+scope = ["docs/wiring/scripts/**"]
+state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_moves_whole_masts_within_the_zone_fewest_first"]
 motive = "owner"
 
@@ -426,7 +453,8 @@ id = "R39"
 date = "2026-11-16"
 kind = "owner"
 text = "Approved panel geometry stays as approved; an observation in a hand-off is not turned into a layout change unasked."
-scope = "jmri/build/schematic/**"
+scope = ["jmri/build/schematic/**"]
+state = "dormant"
 enforcer = ["tool:jmri/build/schematic/check_approved.py"]
 motive = "incident: a staging panel was spread to fit readouts"
 
@@ -435,7 +463,7 @@ id = "R40"
 date = "2026-11-20"
 kind = "owner"
 text = "A switch is named by its switch number and never by its DCC address."
-scope = "all"
+scope = ["jmri/build/schematic/**", "jmri/layouts/hart/data/**", "docs/wiring/*", "docs/wiring/scripts/**"]
 enforcer = ["judgment"]
 why = "both are numbers in prose; jmri/build/schematic/AGENTS.md gives the form"
 motive = "owner"
@@ -445,7 +473,8 @@ id = "R41"
 date = "2026-12-04"
 kind = "owner"
 text = "Each skill and agent description is at most 60 words, and only the PR that changes a description is held to it."
-scope = ".claude/**"
+scope = [".claude/**"]
+state = "dormant"
 enforcer = [
   "check:agent-docs",
   "test:factory/audit/tests/test_agent_docs_descriptions.py::DescriptionLimit::test_a_changed_long_description_fails",
@@ -458,6 +487,7 @@ date = "2026-12-04"
 kind = "owner"
 text = "A correction fixes the work, not the rules: a new owner mark in the repo cites a row here, and a row leaves only through [[withdrawn]]."
 scope = "all"
+state = "dormant"
 enforcer = [
   "check:rulings",
   "test:factory/audit/tests/test_check_rulings.py::OwnerMarks::test_a_new_mark_without_a_ruling_fails",
@@ -469,7 +499,8 @@ id = "R47"
 date = "2026-12-04"
 kind = "owner"
 text = "The remote dispatcher's JMRI profile, published with the site, carries the Pi's VPN address 10.99.0.150 for its MQTT connection; other LAN and VPN addresses stay out of published files."
-scope = "tools/hosts/remote/**"
+scope = ["tools/hosts/remote/**"]
+state = "dormant"
 enforcer = [
   "test:tools/hosts/tests/test_build_remote_profile.py::Built::test_lcc_simulator_is_m_and_mqtt_is_m2_on_the_pis_vpn_address",
 ]
@@ -480,7 +511,7 @@ id = "R48"
 date = "2026-11-15"
 kind = "owner"
 text = "Occupancy lamps on a generated panel are display only: a click never sets a block occupied."
-scope = "jmri/layouts/hart/scripts/**"
+scope = ["jmri/layouts/hart/scripts/**"]
 enforcer = [
   "test:jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py::Golden::test_board_block_and_icons_match_the_golden_snapshot",
 ]
@@ -492,7 +523,7 @@ id = "R49"
 date = "2026-11-22"
 kind = "owner"
 text = "The submitted MRE Electrical SOQ is frozen: it is never rebuilt, refilled or tidied, and evaluator changes are one-off hand edits noted in SUBMITTED.md."
-scope = "docs/ap/electrical/**"
+scope = ["docs/ap/electrical/**"]
 enforcer = ["judgment"]
 why = "the build is archived and nothing runs it; wiki/not-pending.md and SUBMITTED.md say so to every agent"
 motive = "owner"
@@ -502,7 +533,7 @@ id = "R50"
 date = "2026-11-18"
 kind = "owner"
 text = "The STS repos keep their layout: master stays sts-docker's default branch, sts-helpers stays its own repo, and the STS remote branches are never deleted as cleanup."
-scope = "external/**"
+scope = ["external/sts-*", "external/sts-*/**"]
 enforcer = ["judgment"]
 why = "the repos and branches live on GitHub outside this repo's checks; wiki/REPOS.md says so to every agent"
 motive = "owner"
@@ -512,7 +543,8 @@ id = "R51"
 date = "2026-11-24"
 kind = "owner"
 text = "Every device's values come from three layers, always in this order: generated, then the owner's, then frozen wiring, and a non-empty owner value always wins."
-scope = "jmri/layouts/hart/data/**"
+scope = ["jmri/layouts/hart/data/**"]
+state = "dormant"
 enforcer = [
   "test:tools/hartlib/tests/test_devices_pair.py::TheMerge::test_a_field_cell_overrides_the_generated_one",
   "test:tools/hartlib/tests/test_devices_pair.py::TheMerge::test_an_empty_field_cell_means_no_override",
@@ -525,7 +557,8 @@ id = "R52"
 date = "2026-11-25"
 kind = "owner"
 text = "A PR merges into main only when its branch is up to date with main and its check passed on that head, enforced by the strict setting on main's branch protection (re-confirmed 2026-12-05)."
-scope = "factory/agent/**"
+scope = ["factory/agent/**"]
+state = "dormant"
 enforcer = [
   "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_behind_is_updated_and_merged_only_once_up_to_date_and_passed",
   "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_a_failing_conclusion_stops",
@@ -561,7 +594,8 @@ id = "R46"
 date = "2026-12-04"
 kind = "owner"
 text = "An LCOS node address is an octal radio route under the Beagle Bay address doc and its digits do not set the area; a zone is an area on any level (ruling 19, amended)."
-scope = "jmri/layouts/hart/data/**"
+scope = ["jmri/layouts/hart/data/**"]
+state = "dormant"
 enforcer = [
   "test:tools/hartlib/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",
   "test:jmri/build/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
@@ -574,7 +608,8 @@ id = "R53"
 date = "2026-12-05"
 kind = "owner"
 text = ".cursor/ mirrors the Claude Code hooks and commands and is generated from them, so Cursor follows the same guards and close-out; there is no Cursor-only tooling (first ruled 2026-11-10)."
-scope = ".cursor/**"
+scope = [".cursor/**"]
+state = "dormant"
 enforcer = [
   "check:cursor-mirror",
   "test:factory/audit/tests/test_cursor_mirror.py::Generator::test_check_fails_on_a_hand_edit_and_names_the_command",
@@ -606,7 +641,9 @@ id = "R55"
 date = "2026-12-06"
 kind = "owner"
 text = "A preview for the owner is served on the Mac's default LAN address, which works from the phone at home and over the VPN; no separate VPN address is used."
-scope = "all"
+scope = "session"
+state = "dormant"
+carried_by = [".claude/skills/owner-preview/SKILL.md"]
 enforcer = ["judgment"]
 why = "the owner's phone VPN routes to the house LAN, so one address serves both; the owner-preview skill has the steps, and the address stays out of tracked files (R26)"
 motive = "owner"
@@ -616,7 +653,8 @@ id = "R56"
 date = "2026-12-06"
 kind = "owner"
 text = "The dashboard's ETAs are always current: make ready and make land refuse a PR whose lane or project ETA has passed until the same command is run again with ETA=."
-scope = "all"
+scope = ["factory/agent/**"]
+state = "dormant"
 enforcer = [
   "tool:factory/agent/eta.py",
   "test:factory/audit/tests/test_eta_ship.py::Ready::test_a_passed_lane_eta_stops_before_anything_is_committed",
@@ -631,7 +669,7 @@ id = "R57"
 date = "2026-12-08"
 kind = "owner"
 text = "A code quality score is the automatic grader's grade point as measured, put on the 10-point scale and nothing else: no bias correction or other adjustment is added to it or taken off it."
-scope = "docs/report-cards/**"
+scope = ["docs/report-cards/**"]
 enforcer = [
   "tool:factory/agent/report_cards.py",
   "test:factory/audit/tests/test_report_cards.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
@@ -644,7 +682,7 @@ id = "R58"
 date = "2026-12-08"
 kind = "owner"
 text = "A session that takes a hand-off starts the project's lanes that are ready without waiting for a go, unless the owner says to wait."
-scope = "all"
+scope = "session"
 enforcer = ["judgment"]
 why = "the hand-off, or the owner's heads-up before it, is the go; waiting for a second go after make takeover only stalls the project. The session-lifecycle skill's take-the-hand-off step says so"
 motive = "owner"
@@ -655,7 +693,8 @@ id = "R59"
 date = "2026-12-09"
 kind = "owner"
 text = "A report card gets a new point only when it is higher than its last recorded point, and a lower tree score is fixed, or accepted or rejected with the advisor, never left."
-scope = "docs/report-cards/**"
+scope = ["docs/report-cards/**"]
+state = "dormant"
 enforcer = [
   "tool:factory/agent/report_cards_gate.py",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_drop_is_refused_naming_card_area_measures_and_the_way_on",
@@ -671,7 +710,8 @@ id = "R60"
 date = "2026-12-09"
 kind = "owner"
 text = "hartlib is never installed in a Python virtual environment (no dependency, uv workspace member or source, editable or path install, or .pth file), so every script loads the copy next to it through its bootstrap lines or stops with ModuleNotFoundError."
-scope = "all"
+scope = ["tools/hartlib/*", "tools/env/**"]
+state = "dormant"
 enforcer = [
   "check:hartlib-not-installed",
   "test:factory/audit/tests/test_check_hartlib_not_installed.py::PyprojectTest::test_uv_workspace_source_and_member_fail",
@@ -687,7 +727,7 @@ id = "R61"
 date = "2026-12-11"
 kind = "owner"
 text = "Dispatch desk: one foreground session named Dispatch, never a subagent, is the owner's front desk; it routes the owner's requests to project leads, answers the owner and pushes back, decides which projects run and their priority when capacity is short, and holds the launch queue (no lead launches a lane without its go, even when a slot is free; running lanes go on), runs no project work and approves no merges. Desk decides and holds the launch queue; owner may override or change priorities. Every lane launch needs the desk's go, which may be a standing go (launch when make capacity passes and make inflight shows no overlap); with no live desk (make orient shows Desk: none), leads go first-come on make capacity, shared files go by claim and deploys by lock. The owner still decides safety, live writes, new looks and deletions, as before."
-scope = "all"
+scope = "session"
 enforcer = [
   "tool:.claude/skills/dispatch-desk/SKILL.md",
   "tool:.claude/skills/coordinate/SKILL.md",
@@ -696,3 +736,17 @@ enforcer = [
 ]
 motive = "owner"
 gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old"
+
+[[withdrawn]]
+id = "R11"
+date = "2026-12-06"
+withdrawn = "2026-12-11"
+text = "JMRI and CATS are open source and do not need to be decompiled."
+why = "a fact, not a ruling: cats/AGENTS.md keeps it (repo-trim D3)"
+
+[[withdrawn]]
+id = "R20"
+date = "2026-08-07"
+withdrawn = "2026-12-11"
+text = "A push to Google Sheets with the .env.local credentials is done by the owner only."
+why = "the Sheets pipeline is abandoned (repo-trim D3)"

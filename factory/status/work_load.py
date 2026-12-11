@@ -10,13 +10,21 @@ from typing import Any
 Run = Callable[..., Any]
 
 
+def mac_cores() -> int:
+    raw = os.environ.get("HART_CORES", "").strip()
+    try:
+        return int(raw) if raw else (os.cpu_count() or 1)
+    except ValueError:
+        return os.cpu_count() or 1
+
+
 def sample(repo: Path, run: Run = subprocess.run, minute: int | None = None) -> dict[str, Any]:
     """This Mac's load and Claude counts, and every 5 minutes the Windows box's (an ssh round trip)."""
     load = os.getloadavg()[0]
     ps = run(["ps", "-axo", "comm"], capture_output=True, text=True, timeout=10).stdout.split("\n")
     out: dict[str, Any] = {
         "mac_load1": round(load, 2),
-        "mac_cpus": os.cpu_count(),
+        "mac_cpus": mac_cores(),
         "sessions": sum(1 for c in ps if c.strip() == "claude"),
     }
     tasks = Path(os.environ.get("CLAUDE_TASKS_ROOT") or f"/private/tmp/claude-{os.getuid()}")

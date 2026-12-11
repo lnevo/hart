@@ -97,14 +97,23 @@ def rulings(root: Path) -> dict[str, float]:
     return {"rulings": len(rows), "rulings_judgment_share": judged / len(rows) if rows else 0.0}
 
 
+def agents_md_chain(sizes: dict[str, int]) -> int:
+    # why: a task loads root AGENTS.md and those on its folder's path, not every one (repo-trim R0, advisor)
+    def chain(rel: str) -> int:
+        parts = rel.split("/")[:-1]
+        return sum(sizes.get("/".join([*parts[:k], "AGENTS.md"]), 0) for k in range(1, len(parts) + 1))
+
+    return sizes.get("AGENTS.md", 0) + max((chain(rel) for rel in sizes if rel != "AGENTS.md"), default=0)
+
+
 def instructions(root: Path) -> dict[str, float]:
-    agents = [root / p for p in tracked(root, "AGENTS.md", "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md")]
+    found = tracked(root, "AGENTS.md", "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md")
     skills = [root / p for p in tracked(root, ".claude/skills/*/SKILL.md")]
     sizes = [words(p) for p in skills]
     named = [root / p for p in tracked(root, ".claude/agents/*.md")]
     no_turns = sum(1 for p in named if "maxTurns" not in p.read_text(encoding="utf-8"))
     return {
-        "agents_md_words": sum(words(p) for p in agents),
+        "agents_md_words": agents_md_chain({rel: words(root / rel) for rel in found}),
         "root_agents_words": words(root / "AGENTS.md"),
         "largest_skill_words": max(sizes, default=0),
         "skills_over_1000_words": sum(1 for s in sizes if s > 1000),
@@ -513,6 +522,10 @@ def ux(cache: Path, prefix: str, version: str) -> dict[str, float]:
     # why: a run scored under another UX rubric is no measure for this card; ux-1 runs from before the field have none
     if got.get("rubric", "ux-1") != version:
         return {}
+    return ux_areas(got)
+
+
+def ux_areas(got: Mapping[str, Any]) -> dict[str, float]:
     out = {f"ux_{a['key']}": float(a["score"]) for a in got["areas"]}
     out["ux_pages"] = len(got["pages"])
     return out

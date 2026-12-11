@@ -147,6 +147,13 @@
     syncControls(); render(false); writeHash();
   }
   document.getElementById("showall").onclick = showWholeMap;
+  function showParked() {  // the whole map with only the parked boxes drawn (the status filter, hide on)
+    navStep();
+    document.getElementById("startmenu").open = false;
+    view.overview = false; view.focus = null; selected = null; view.laneOpen.clear(); fileIn.value = "";
+    view.f = emptyFacets(); view.f.status = new Set(["parked"]); view.hide = true;
+    syncControls(); render(false); writeHash();
+  }
   const closedLaneName = d => `${domainLabel[d]} (closed)`;
 
   /* ---- efficiency overlay (E, or the Efficiency button): badges drawn with every box (effMarks), shown while the page

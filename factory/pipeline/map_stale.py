@@ -18,6 +18,8 @@ import hartlib.root
 ROOT = hartlib.root.REPO_ROOT
 BASELINE = ROOT / "factory" / "pipeline" / "map_stale_baseline.csv"
 FILE_KINDS = {"structured", "unstructured", "output"}
+# why: external/ holds git submodules; CI leaves them out and the Windows remote checks them in, so a link from a script there would judge differently by checkout
+SUBMODULES = ("external/",)
 
 
 def _text(path: str, root: Path, cache: dict[str, str]) -> str:
@@ -44,7 +46,7 @@ def stale_links(data: dict[str, Any], imported: Any, root: Path = ROOT) -> list[
             if script.get("kind") != "generator" or target.get("kind") not in FILE_KINDS or not target.get("path"):
                 continue
             sp = script.get("path", "")
-            if not sp or not (root / sp).is_file():
+            if not sp or sp.startswith(SUBMODULES) or not (root / sp).is_file():
                 continue
             tp = target["path"].rstrip("/")
             pat = _pattern(tp)
