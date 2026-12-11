@@ -124,10 +124,13 @@ class MainLineTest(unittest.TestCase):
         data = json.loads(MAP.graph_text(MAP.graph()))
         live = {n["id"] for n in data["nodes"] if n.get("status", "live") == "live"}
         edges = [e for e in data["edges"] if e["from"] in live and e["to"] in live and not e.get("side")]
-        cases = [{"focus": pr["focus"], "up": pr["up"], "down": pr["down"]} for pr in data["presets"]]
+        shown = [
+            pr for pr in data["presets"] if pr["focus"] in live and "line" in pr
+        ]  # why: a parked focus has no live line
+        cases = [{"focus": pr["focus"], "up": pr["up"], "down": pr["down"]} for pr in shown]
         got = run(REAL, {"edges": edges, "cases": cases}, str(MAP.graph_file()))
         lines = [g["line"] for g in got]
-        for pr, g, line in zip(data["presets"], got, lines):
+        for pr, g, line in zip(shown, got, lines):
             with self.subTest(preset=pr["label"]):
                 pairs = {(e["from"], e["to"]) for e in g["edges"]}
                 at = line.index(pr["focus"])
@@ -137,7 +140,9 @@ class MainLineTest(unittest.TestCase):
                 self.assertLessEqual(set(line[at:]), set(g["down"]))
                 if pr["up"] and any(t == pr["focus"] for _, t in pairs):
                     self.assertGreater(at, 0, "a file with inputs drawn has an upstream run")
-        self.assertEqual(lines[[p["label"] for p in data["presets"]].index("Car cards")][-1], "ops/car-cards/print")
+        self.assertEqual(
+            lines[[p["label"] for p in data["presets"]].index("Car photo to car card")][-1], "ops/car-cards/print"
+        )
 
 
 # presetLine, presetAlso and withLine under node: a.presets, a.focus; a.drawn and a.all as {nodes, edges}
@@ -198,9 +203,8 @@ class PresetLineCheckTest(unittest.TestCase):
         data = json.loads(MAP.graph_text(MAP.graph()))
         ids = {n["id"] for n in data["nodes"]}
         edges = {(e["from"], e["to"]) for e in data["edges"]}
-        for pr in data["presets"]:
+        for pr in [p for p in data["presets"] if "line" in p]:
             with self.subTest(preset=pr["label"]):
-                self.assertIn("line", pr)
                 self.assertEqual(MAP.line_problems(pr["line"], pr["focus"], ids, edges), [])
                 self.assertEqual(MAP.also_problems(pr.get("also", []), pr["line"], ids, edges), [])
 

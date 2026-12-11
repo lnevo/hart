@@ -149,6 +149,7 @@ SOURCES = _load("map_sources", ROOT / "factory" / "pipeline" / "map_sources.py")
 EFF = _load("pipeline_map_eff", Path(__file__).resolve().with_name("pipeline_map_eff.py"))
 PRESETS = _load("pipeline_map_presets", Path(__file__).resolve().with_name("pipeline_map_presets.py"))
 presets_problems, line_problems, also_problems = PRESETS.presets_problems, PRESETS.line_problems, PRESETS.also_problems
+preset_page_problems, presets_with_status = PRESETS.page_problems, PRESETS.with_status
 # the graph's record types and fixed sets live in map_lane.py
 if TYPE_CHECKING:
     from factory.repo.pipeline_map_eff import StepRef
@@ -540,7 +541,7 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
         "nodes": [shown_node(n) for n in data["nodes"]],
         "edges": [{k: e[k] for k in ("from", "to", "label", "side") if k in e} for e in data["edges"]],
         "kinds": {k: list(v) for k, v in KINDS.items()},
-        "presets": data.get("presets", []),
+        "presets": presets_with_status(data.get("presets", []), data["nodes"]),
         "domains": [{"id": d["id"], "label": d["label"], "color": d["color"]} for d in data["domains"]],
         "domainColor": {d["id"]: d["color"] for d in data["domains"]},
         "codeLinks": code_links(),
@@ -756,6 +757,8 @@ def main(argv: list[str] | None = None) -> int:
         # a JSON graph (--graph FILE) gets its lanes rebuilt in memory, as a declarations folder does in read()
         data = load(args.graph) if args.graph.is_dir() else validate(regenerate(read(args.graph)))
         if args.check and args.graph == GRAPH and (wrong := lane_problems(data)):
+            raise GraphError("\n".join(wrong))
+        if args.check and args.graph == GRAPH and (wrong := preset_page_problems(data.get("presets", []), ROOT)):
             raise GraphError("\n".join(wrong))
     except GraphError as err:
         print(f"{shown(args.graph)}: the graph has problems:\n{err}", file=sys.stderr)

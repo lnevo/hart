@@ -1,5 +1,17 @@
 from __future__ import annotations
 
+from pathlib import Path
+
+PRESET_KINDS = ("pipeline", "tool", "reference")
+PAGES = "wiki/pipelines"
+
+# why: these two lists are the open gaps and only shrink; page_problems fails an entry that no longer applies
+PAGES_NOT_YET_WRITTEN = (
+    "wiki/pipelines/crew-to-website.md",
+    "wiki/pipelines/factory-status.md",
+)
+PAGES_WITHOUT_PRESET = ("wiki/pipelines/jmri-anyrail.md",)
+
 
 def presets_problems(presets: object, ids: set[str], seen_edges: set[tuple[str, str]]) -> list[str]:
     if not isinstance(presets, list):
@@ -79,4 +91,53 @@ def also_problems(also: object, line: object, ids: set[str], edges: set[tuple[st
         for v in also
         if v in ids and v not in on and not any((v, w) in edges or (w, v) in edges for w in on)
     )
+    return problems
+
+
+def preset_status(pr: dict, status: dict[str, str]) -> str:
+    if status.get(pr.get("focus"), "live") == "parked":
+        return "parked"
+    line = pr.get("line") if isinstance(pr.get("line"), list) else []
+    return "part parked" if any(status.get(b, "live") == "parked" for b in line) else "live"
+
+
+def with_status(presets: list[dict], nodes: list[dict]) -> list[dict]:
+    status = {n["id"]: n.get("status", "live") for n in nodes}
+    return [{**pr, "status": preset_status(pr, status)} for pr in presets]
+
+
+def preset_page_problems(pr: dict, root: Path) -> list[str]:
+    label, page = pr.get("label"), pr.get("page")
+    problems = []
+    if pr.get("kind") not in PRESET_KINDS:
+        problems.append(f"preset {label!r}: kind {pr.get('kind')!r} is not one of {', '.join(PRESET_KINDS)}")
+    if not isinstance(pr.get("group"), str) or not pr["group"]:
+        problems.append(f"preset {label!r} needs a group (its menu heading)")
+    if not isinstance(page, str) or not page:
+        return problems + [f"preset {label!r} needs a page"]
+    there = (root / page).is_file()
+    if there and page in PAGES_NOT_YET_WRITTEN:
+        problems.append(f"{page} exists now: remove it from PAGES_NOT_YET_WRITTEN in pipeline_map_presets.py")
+    elif not there and page not in PAGES_NOT_YET_WRITTEN:
+        problems.append(f"preset {label!r}: page {page} does not exist")
+    return problems
+
+
+def page_problems(presets: list[dict], root: Path) -> list[str]:
+    problems = [p for pr in presets for p in preset_page_problems(pr, root)]
+    named = {pr.get("page") for pr in presets}
+    pages = {f"{PAGES}/{p.name}" for p in (root / PAGES).glob("*.md") if p.name != "README.md"}
+    bare = sorted(pages - named - set(PAGES_WITHOUT_PRESET))
+    problems += [f"{rel} has no preset in factory/pipeline/map/presets.toml" for rel in bare]
+    fix = "remove it from PAGES_WITHOUT_PRESET in pipeline_map_presets.py"
+    for rel in PAGES_WITHOUT_PRESET:
+        if rel in named:
+            problems.append(f"{rel} has a preset now: {fix}")
+        elif rel not in pages:
+            problems.append(f"{rel} is not a page: {fix}")
+    problems += [
+        f"{rel} is in PAGES_NOT_YET_WRITTEN but no preset names it: remove it from pipeline_map_presets.py"
+        for rel in PAGES_NOT_YET_WRITTEN
+        if rel not in named
+    ]
     return problems
