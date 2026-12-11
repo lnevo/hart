@@ -160,23 +160,47 @@ def warning(payload: dict, path: str, top: str | None) -> str | None:
     if dirs is None:
         return None
     own, common = dirs
+    rel = os.path.relpath(path, top).replace(os.sep, "/")
+    claim = claim_note(common, payload, rel)
     data = load(common)
     try:
         refresh_if_old(top, common, data)
     except OSError:
         pass  # why: a refresh that cannot start leaves the list as it is; the warning below still reads it
     if data is None:
-        return None
-    rel = os.path.relpath(path, top).replace(os.sep, "/")
+        return claim
     holders = [p for p in others(data, top, branch_of(own)) if rel in p["files"]]
     if not holders:
-        return None
+        return claim
     seen = seen_file(common, payload)
     if already_named(seen, rel):
-        return None
+        return claim
     remember(seen, rel)
     names = "; ".join(label(p) for p in holders)
-    return (
+    text = (
         f"In flight elsewhere (R54): {rel} is also changed by {names}. Leave the file and name its owner, or go on "
         f"and say why in your report. List from {when(data)}; make inflight shows it all. Said once per file."
+    )
+    return f"{claim} {text}" if claim else text
+
+
+def claim_note(common: str, payload: dict, rel: str) -> str | None:
+    # why: a warning, never a block (ML-L2): a claim that cannot be read says nothing
+    try:
+        import hartlib.root
+
+        hartlib.root.use("factory/agent")
+        import holds
+
+        pid = os.environ.get("CLAUDE_PID", "")
+        held = holds.holder(rel, int(pid) if pid.isdigit() else 0)
+    except (ImportError, OSError, ValueError, TypeError, AttributeError):
+        return None
+    seen = seen_file(common, payload)
+    if held is None or already_named(seen, f"claim:{rel}"):
+        return None
+    remember(seen, f"claim:{rel}")
+    return (
+        f"Claimed (ML-L2): {held.describe()}. Ask that session or wait for its make unclaim; "
+        f"make claim FILE={rel} once it is free. Said once per file."
     )

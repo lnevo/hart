@@ -13,7 +13,7 @@ Two separate deploys. Pick by what changed (`/done` step 5). How the scripts wor
 | Website (`www/`) | `./www/scripts/deploy_hartrailroad.sh` |
 | Docs, AGENTS, wiki only | No deploy. Say so in the report. |
 
-Windows is kept matching the Pi, so both get every layout deploy (`make deploy-layout` runs the same; `--all` and `make deploy-all` are the same as `--pi --win`). Deploy one host alone only to test something there or while the other is down; say so in the report and bring the other host up to date next. `make deploy-site` runs the website deploy.
+Windows is kept matching the Pi, so both get every layout deploy (`make deploy-layout`, `--all` and `make deploy-all` all run `--pi --win`). Deploy one host alone only to test something there or while the other is down; say so in the report and bring the other host up to date next. `make deploy-site` runs the website deploy.
 
 ## Layout hosts
 
@@ -25,6 +25,7 @@ Before you run it:
 
 Stops and what to do:
 
+- **`the deploy lock is held` (exit 3):** wait, or set `HART_DEPLOY_WAIT=<seconds>`.
 - **Operating flag set:** a hook blocks every Pi and Windows action (`ship_pi.sh`, `ship_win.sh`, `gate.sh --pi/--win` too). See the `operating-flag` skill.
 - **G0b, HEAD is not on `origin/main` or is behind it:** merge first and deploy from the updated main. An older commit goes through `make redeploy`. `HART_ALLOW_UNMERGED=1` deploys another commit (a test on the hosts, a fix that cannot wait); say so in the report. `--dry-run`, `--check-only` and a Mac-only run are not held.
 - **G0c, `STOP: main is red: ... (<run URL>)`:** the commit's push run of `check.yml` on main failed, was cancelled or timed out. Fix forward or revert first. A run still going, no run yet or a GitHub error do not block (the `main red check:` line says which; checking without deploying: [`DEPLOY.md`](../../../docs/hosts/DEPLOY.md), "G0c").
@@ -36,7 +37,7 @@ Stops and what to do:
 - **`STOP: cannot reach ... over ssh`:** a named host did not answer; nothing was sent or installed (a PanelPro quit for the deploy is started again). If the Pi step fails, run `--win` alone, then `--pi` once the Pi accepts ssh on port 22. If Windows fails after the Pi finished, the run names the commit the Pi got: once Windows answers, `make redeploy COMMIT=<sha> HOSTS=--win`. Windows has had hard power-offs.
 - **Dirty checkout:** uncommitted or untracked files print a WARNING and the deploy goes on (the stamp records `dirty=yes`). Commit first unless the owner wants a work-in-progress deploy.
 
-The gate checks everything before sending, so a failed check leaves all hosts as they were. G4 (`tables.xml` regeneration) is skipped when CI's full pass covers the commit; the gate prints `skipped G4` or `ran G4: <why>`. Operations files are overwritten on every host once the Pi check passes.
+The gate checks everything before sending; a failed check leaves every host unchanged. G4 (`tables.xml` regeneration) is skipped when CI's full pass covers the commit; the gate prints `skipped G4` or `ran G4: <why>`. Operations files are overwritten on every host once the Pi check passes.
 
 After it runs: `make deploy-status HOSTS="--pi --win"` (or `tools/hosts/deploy_status.sh`) reads each host's stamp (`JMRI_UserFiles/cats/deploy_stamp.txt`) back, compares its commit with this checkout and checks the `tables.xml` sha256.
 

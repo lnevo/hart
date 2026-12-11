@@ -258,7 +258,9 @@ class OrientWiringTest(Repo):
 
         with mock.patch.object(OR, "run", side_effect=fake):
             text = "\n".join(OR.report(short=False, here="/"))
-        self.assertEqual([c for c in calls if c[0] == "gh"][0][-1], "number,title,headRefName,isDraft,updatedAt,files")
+        self.assertEqual(
+            [c for c in calls if c[0] == "gh"][0][-1], "number,title,headRefName,isDraft,updatedAt,files,body"
+        )
         self.assertEqual(sum(c[0] == "gh" for c in calls), 1)
         self.assertIn("Overlap (files changed in two or more places; local worktrees, 1 open PRs):", text)
         self.assertIn(f"  new.py: PR #9 (agent/remote), agent/e, {self.cl}", text)

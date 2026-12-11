@@ -27,6 +27,9 @@ hartlib.root.use("factory/repo", root=ROOT)
 import orient  # noqa: E402
 import orient_overlap  # noqa: E402
 
+hartlib.root.use("factory/agent", root=ROOT)
+import holds  # noqa: E402
+
 SEEN_KEEP = 2 * 24 * 3600  # why: a session's once-per-file record outlives no session by more than two days
 FILES_SHOWN = 8
 
@@ -191,6 +194,13 @@ def show_lines(data: dict, top: str | None, branch: str | None) -> list[str]:
     return out + notes
 
 
+def claim_section(pid: int) -> list[str]:
+    lines = holds.claim_lines(pid)
+    if not lines:
+        return ["Shared-file claims by other sessions: none"]
+    return ["Shared-file claims by other sessions (edit those files after make unclaim, or ask the holder):", *lines]
+
+
 def path_lines(
     data: dict, wanted: Iterable[str], top: str | None, branch: str | None, cwd: str | None = None
 ) -> list[str]:
@@ -237,6 +247,9 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.quiet:
                     print("\n".join([f"in-flight list: {count} place(s) written to {target}"] + notes))
                 return 0
+    if args.cmd == "show":
+        pid = os.environ.get("CLAUDE_PID", "")
+        print("\n".join(claim_section(int(pid) if pid.isdigit() else 0)))
     top, branch, common = own(os.getcwd())
     data = WARN.load(common) if common else None
     if data is None:

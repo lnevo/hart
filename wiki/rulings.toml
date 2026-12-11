@@ -692,6 +692,7 @@ enforcer = [
   "tool:.claude/skills/dispatch-desk/SKILL.md",
   "tool:.claude/skills/coordinate/SKILL.md",
   "tool:.claude/skills/session-lifecycle/SKILL.md",
+  "test:factory/audit/tests/test_orient_grabs.py::DeskTest",
 ]
 motive = "owner"
-gap = "skills only: no hook or check refuses a lane launched without a go from Dispatch; orient's Desk: line, which lane ML-L2 of wiki/projects/multi-lead.md adds, is coming"
+gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old"

@@ -60,6 +60,14 @@ done
 # --portal has a lock of its own: it copies only status/, which the site deploy never touches, so the two may overlap.
 LOCK="$COMMON/hart-site-deploy.lock"
 [[ -z "$PORTAL" ]] || LOCK="$COMMON/hart-portal-deploy.lock"
+# The deploy lock every deploy shares, the layout's included (ML-L2), first-come; a held lock stops here and names
+# its holder. The portal's cron run copies only status/ and keeps its own lock alone.
+DEPLOY_LOCK=0
+if [[ -z "$PORTAL" ]]; then
+  python3 "$REPO/factory/agent/holds.py" deploy-take --pid $$ --what "site deploy" --where "$ROOT" || exit $?
+  DEPLOY_LOCK=1
+  trap 'python3 "$REPO/factory/agent/holds.py" deploy-release --pid $$ || true' EXIT  # until cleanup's trap below
+fi
 rename() { python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$1" "$2" 2>/dev/null; }
 take_lock() {
   local mine="$LOCK.new.$$"
@@ -88,6 +96,7 @@ SHIPPING=0   # 1 once the copy to the server starts: only then is there a deploy
 cleanup() {
   local code=$?
   [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"
+  [[ "$DEPLOY_LOCK" -eq 0 ]] || python3 "$REPO/factory/agent/holds.py" deploy-release --pid $$ || true
   # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
   [[ "$SHIPPING" -eq 0 ]] || python3 "$REPO/factory/agent/events.py" deploy "website deploy exit $code" \
     host=website "exit=$code" "commit=${COMMIT:-}" "branch=${BRANCH:-}" 2>/dev/null || true
