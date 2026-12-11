@@ -104,6 +104,12 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
     parser.add_argument("--base", default="origin/main", help="the branch to diff against")
     parser.add_argument("--list", action="store_true", help="print the test files, run none")
     parser.add_argument("--limit", type=int, default=int(os.environ.get("HART_LOCAL_TESTS_MAX") or LIMIT))
+    parser.add_argument(
+        "--over-limit-ok",
+        action="store_true",
+        help="more tests than --limit exit 0 with the line (make ready: its heavy run or CI runs the suites)",
+    )
+    parser.add_argument("--quiet", action="store_true", help="print the failures and the last line only")
     args = parser.parse_args(argv)
     try:
         paths = args.paths or changed_files(root, args.base)
@@ -122,12 +128,13 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
             f"changed tests: {len(tests)} test files over the local limit of {args.limit}; not run on the Mac. "
             f"Run the suites on Windows: {REMOTE} (or --limit N)"
         )
-        return EXIT_TOO_MANY
+        return 0 if args.over_limit_ok else EXIT_TOO_MANY
     main_root = data_tests.main_checkout(root) if any(t.startswith(data_tests.OPS) for t in tests) else None
     with ThreadPoolExecutor(workers()) as pool:
         results = list(pool.map(lambda t: run(t, root, main=main_root), tests))
     for rel, (ok, output) in zip(tests, results, strict=True):
-        print(f"{'ok' if ok else 'FAILED'} {rel}")
+        if not ok or not args.quiet:
+            print(f"{'ok' if ok else 'FAILED'} {rel}")
         if not ok:
             print("\n".join(f"    {line}" for line in output.strip().splitlines()[-data_tests.TAIL :]))
     failed = [t for t, (ok, _) in zip(tests, results, strict=True) if not ok]
