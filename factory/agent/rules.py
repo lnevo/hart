@@ -7,6 +7,7 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
@@ -75,9 +76,16 @@ def files_in(raw: Sequence[str], root: Path, cwd: Path, where: CR.Domains) -> li
     return out
 
 
-def report(
-    root: Path, files: Sequence[str], domain: str | None, show_all: bool, out: TextIO, cwd: Path | None = None
-) -> int:
+@dataclass(frozen=True)
+class Ask:
+    files: Sequence[str]
+    domain: str | None
+    show_all: bool
+    cwd: Path
+
+
+def report(root: Path, ask: Ask, out: TextIO) -> int:
+    domain, show_all = ask.domain, ask.show_all
     try:
         text = (root / CR.REGISTRY).read_text(encoding="utf-8")
         rows, _ = CR.parse(text, CR.REGISTRY)
@@ -91,7 +99,7 @@ def report(
         if did is None:
             print(f"make rules: no domain {domain!r}; one of {', '.join(where.ids())}", file=sys.stderr)
             return 2
-    files = files_in(files, root, cwd or root, where)
+    files = files_in(ask.files, root, ask.cwd, where)
     picked = [r for r in rows if applies(r, files, did, where)]
     live = [r for r in picked if CR.active(r)]
     what = " ".join([*(f"FILE={f}" for f in files), *([f"DOMAIN={did}"] if did else [])]) or "the session"
@@ -117,7 +125,7 @@ def main(
     files = args.file or env.get("FILE", "").split()
     domain = args.domain or env.get("DOMAIN") or None
     show_all = args.all or env.get("ALL", "") not in ("", "0")
-    return report(root, files, domain, show_all, out, cwd or Path.cwd())
+    return report(root, Ask(files, domain, show_all, cwd or Path.cwd()), out)
 
 
 if __name__ == "__main__":
