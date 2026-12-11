@@ -372,7 +372,11 @@ class AfterEditRuffTests(unittest.TestCase):
 
     def test_missing_ruff_says_so_on_one_line_and_does_not_block(self) -> None:
         (self.root / ".venv/bin/ruff").unlink()
-        with mock.patch.dict(os.environ, {"PATH": str(self.root / "no-bin")}):
+        # why: check_ruff also looks beside the running Python, which in the repo's venv has ruff
+        with (
+            mock.patch.dict(os.environ, {"PATH": str(self.root / "no-bin")}),
+            mock.patch.object(sys, "executable", str(self.root / "no-bin" / "python3")),
+        ):
             code, err = self.hook(self.write("tools/x.py", "import os\n"))
         self.assertEqual(code, 0)
         self.assertEqual(len(err.strip().splitlines()), 1, err)
