@@ -1,7 +1,7 @@
 # Repo trim (2026-12-11)
 
 Status: active
-Coordinator: Hartlib platform architecture, since 2026-12-11 01:05
+Lead: Hartlib platform architecture, since 2026-12-11 03:36
 
 Goal: A slimmer, cleaner repo after platform-modularity: rules printed by domain, tests in their domain and cut on proof, Factory consolidated under a ceiling, files split at seams, and docs and Layout scripts sorted by subject. Planned; T0a measuring.
 
@@ -38,7 +38,7 @@ The advisor (Fable) designed the rules and test parts; its full report is in thi
 | D7 | The 800-line cap | Unchanged, no new gate. Files of 700+ lines are an indicator, split at seams inside move PRs (advisor) |
 | D8 | Out of scope | The Factory plugin extraction (deferred, D9) and R60's bootstrap blocks. Amended 2026-12-11: the owner put the review's other items in scope (D9 to D13) |
 | D9 | How Factory shrinks | Consolidate and set a ceiling (owner): one shared git and GitHub helper; one reader of PR, lane and ETA state for `orient.py`, `work.py` and `lanes.py`; checks with no catch in 60 days that guard no ruling are retired (criteria once, each listed with its catch count); a ceiling on Factory's non-test lines that only moves down. The plugin stays deferred; its trigger is in [F0 to F3](#f0-to-f3) |
-| D10 | The Wiring domain | Renamed "Wiring and benchwork" (owner); it owns `docs/wiring`, `docs/ap` and `docs/benchwork`. Seven domains stay. The other `docs/` folders go to their subject's domain (ADR-044 decision 1: the manifest wins) |
+| D10 | The Wiring domain | Renamed "Wiring and benchwork" (owner); open: P-1 (#2171) labelled it "Documents", see Next; it owns `docs/wiring`, `docs/ap` and `docs/benchwork`. Seven domains stay. The other `docs/` folders go to their subject's domain (ADR-044 decision 1: the manifest wins) |
 | D11 | Files near the cap | Redesigned at a real seam, not trimmed: the seven files of the seam table below, each to at most 600 lines (advisor) |
 | D12 | `jmri/layouts/hart/scripts` | Holds only Jython that runs inside JMRI and its `run_*.sh` launchers. CPython tools go to `jmri/build/<area>/`, speedmatch whole to `jmri/speedmatch/`. The nine host-shipped Jython files stay, so host paths do not change (ADR-044 decision 8) (advisor) |
 | D13 | `docs/` by subject | A `docs/` folder belongs to its subject's domain; a file a check reads as a master lives with that check. `docs/data` leaves `docs/`: `entities.csv` and `retired_keys.csv` to `factory/data/`, `prototype_tracks.csv` to Layout's data folder (W2 confirms by its readers). The root files (README, Makefile, `requirements.txt`, LICENSE, `mypy.ini`, `ruff.toml`) stay Factory's, named in `wiki/platform.md` (advisor) |
@@ -270,7 +270,10 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 
 ## Next
 
-- Hold (Dispatch, 2026-12-11): repo-trim is fifth in priority. No edit lanes until multi-lead and platform-modularity-retro have landed; Dispatch sends the word.
-- T0a (measure only) is running under Dispatch's earlier go: static counts done (`~/.cache/hart/trim/t0/static.md`), coverage runs on Windows.
-- Owner's go for T0b and R0 (2026-12-11); each launches on Dispatch's go. R1 and R2 also wait on PMR-L2.
-- F0 follows T0. The other added lanes follow the Starts-after column.
+- Done: the page (#2154), lane briefs (#2162), the rest of the review (#2172), T0a (measure only: results in `~/.cache/hart/trim/t0/`, `coverage.md` and `redundant.csv`).
+- T0a found: line coverage 63–85% per domain; 3,984 of 7,832 tests are redundant by line subset, candidates until the mutant check; Ops' own suite unmeasured (its venv has no coverage); 26 tests fail only on the Windows box (17 failures and 2 errors in Factory, 6 in Control, 1 in Layout).
+- R0: PR #2174, landing. Its follow-ups (R27 and R60 scopes, `carried_by` ids, the `agents_md_words` measure per chain) go to R1.
+- T0b: waits on Dispatch's go (edit queue). Builds `make trim-score` and the mutant sample, and gets the Ops suite measured.
+- R2: pipeline-clarity's P-2 sets each check step's domain, so R2 keeps only the id and map-file renames, after P-2, P-3, P-6 and P-8.
+- Open, for the owner (on Dispatch's morning list): D10 says "Wiring and benchwork", but pipeline-clarity's P-1 (#2171, owner's choice) already labelled the domain "Documents". Only one stands; W1 waits for it.
+- R1 waits on PMR-L2. F0 follows T0b. The other lanes follow the Starts-after column.
