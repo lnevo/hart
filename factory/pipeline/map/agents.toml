@@ -1156,6 +1156,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/lane_end.py"
+label = "lane_end.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/lane_end.py"
+desc = "make lane-end PROJECT=<slug> LANE=<id> [NOTE=...]: ends a lane that has no PR to merge (a measure, a decision, a host job) with the lane event, status done, that lane_truth.ends reads, so make orient and the status portal drop the lane and its ETA. Refuses a project with no page and a lane the page's Lanes table and the last 14 days of events do not name, listing the lanes it knows; PROJECT=unowned takes LANE=U-<folder> for a folder in .claude/worktrees or a logged U- lane. A lane whose last event is an end is left as it is, with a message. Refuses a lane with an open PR (gh pr list; make land ends that one), and writes nothing when gh fails or the event log is off."
+links = [
+  { to = "factory/agent/events.py", label = "lane done event" },
+  { to = "factory/agent/lanes.py", label = "project check, Lanes table" },
+]
+
+[[node]]
 id = "factory/agent/project_idle.py"
 label = "project_idle.py"
 kind = "generator"
