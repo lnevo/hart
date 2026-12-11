@@ -204,7 +204,7 @@ class PrivateNameAndTables(unittest.TestCase):
             )
         check_sh = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
         for folder in after.TEST_DIRS:  # each searched folder is a unit job of check.sh, so nothing only runs here
-            self.assertIn(f"\"$PY\" -m unittest discover -b -q -s {folder}\n", check_sh, folder)
+            self.assertIn(f'"$PY" -m unittest discover -b -q -s {folder}\n', check_sh, folder)
 
     def test_real_name_check_loads_and_passes_clean_text(self) -> None:
         guard = load(MAIN_GUARD, "hart_main_guard_real_name_test")
