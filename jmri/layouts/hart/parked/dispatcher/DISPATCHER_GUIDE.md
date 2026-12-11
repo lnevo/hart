@@ -2,8 +2,8 @@
 
 > **Parked since the helix-join release (November 2026).** The Dispatcher System is out of the active
 > `tables.xml` and this guide does not apply until it is unparked; see
-> [`../parked/README.md`](../parked/README.md). The CTC desk now is CATS:
-> [`docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md).
+> [`../parked/README.md`](../README.md). The CTC desk now is CATS:
+> [`docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md).
 
 **Publication:** DS-AUTO · Rev A · Eff 2026-08-20
 **Railroad:** HART Railroad · Pittsburgh & Chartiers Valley Division · Neville Island Operations
@@ -18,7 +18,7 @@ or the USS panel. Run **either** CATS CTC **or** the USS machine — never both 
 and do not start Dispatcher System from inside CATS. Use PanelPro.
 
 CTC desks: [`../ctc/DISPATCHER_GUIDE.md`](../ctc/DISPATCHER_GUIDE.md) (USS) ·
-[`../../../docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md)
+[`../../../docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md)
 (Digicon).
 
 ---

@@ -44,8 +44,8 @@ PUBLICATION_WRITERS = (
     "ops/hart-ops/publications",
     "ops/hart-ops/publications/build_crew_json.py",
 )
-# why: kept as committed: no step builds it while the USS CTC machine is parked (map box jmri/layouts/hart/ctc)
-PARKED = ("jmri/layouts/hart/ctc",)
+# why: kept as committed: no step builds it while the USS CTC machine is parked (map box jmri/layouts/hart/parked/ctc)
+PARKED = ("jmri/layouts/hart/parked/ctc",)
 MAP_BUILDER = "factory/repo/build_pipeline_map.py"
 DESCRIPTION = "Snapshot every generated output of a commit into a folder, or compare two snapshots byte for byte."
 # why: never kept or compared: Python's caches, Finder's files, and a git folder a glob's walk would enter

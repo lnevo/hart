@@ -24,7 +24,7 @@ from hartlib.layout import parked  # noqa: E402
 
 LIST = Path(__file__).resolve().with_name("live_paths.txt")
 ROOT = hartlib.root.find_root(__file__)
-JYTHON_DIR = "jmri/layouts/hart/scripts/"
+JYTHON_DIR = "jmri/layouts/hart/parked/"
 
 
 class LivePathsError(Exception):

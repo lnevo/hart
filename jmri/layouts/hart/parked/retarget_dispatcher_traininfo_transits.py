@@ -27,7 +27,7 @@ from hartlib.layout import tables as hart_tables  # noqa: E402
 
 DEFAULT_DIRS = [
     Path("/home/pi/JMRI_UserFiles/dispatcher/traininfo"),
-    paths.LAYOUT_DIR / "dispatcher" / "traininfo",
+    paths.LAYOUT_DIR / "parked" / "dispatcher" / "traininfo",
 ]
 DEFAULT_TABLES = [
     Path("/home/pi/JMRI_UserFiles/tables.xml"),

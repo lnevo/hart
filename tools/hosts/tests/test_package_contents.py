@@ -147,7 +147,7 @@ class ParkedFeatures(unittest.TestCase):
     def test_the_parked_setting_names_the_folders_left_out(self) -> None:
         self.assertEqual(
             parked.shipped_dirs(frozenset({"dispatcher", "uss"})),
-            ["jmri/layouts/hart/dispatcher", "jmri/layouts/hart/ctc"],
+            ["jmri/layouts/hart/parked/dispatcher", "jmri/layouts/hart/parked/ctc"],
         )
         self.assertEqual(parked.shipped_jython(frozenset({"dispatcher"})), ["repair_dispatcher_traininfo.py"])
         self.assertEqual(parked.shipped_dirs(frozenset()), [])
@@ -169,7 +169,7 @@ class ParkedFeatures(unittest.TestCase):
         win = WIN[WIN.index("$trainInfoSrc = ") :]
         self.assertLess(win.index("if (Test-Path $trainInfoSrc)"), win.index("/PURGE"))
         mac = MAC[MAC.index("install_jython_scripts() {") :]
-        self.assertLess(mac.index("if parked_dir jmri/layouts/hart/dispatcher; then"), mac.index("rsync -a --delete"))
+        self.assertLess(mac.index("if parked_dir jmri/layouts/hart/parked/dispatcher; then"), mac.index("rsync -a --delete"))
 
 
 if __name__ == "__main__":

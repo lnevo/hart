@@ -307,7 +307,7 @@ domain = "layout"
 label = "audit_panel_contracts.py"
 desc = "Audits tables.xml panel contracts; also run at deploy."
 inputs = [
-  { path = "jmri/layouts/hart/dispatcher/traininfo", label = "audit", side = "check" },
+  { path = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "audit", side = "check" },
   { path = "jmri/layouts/hart/scripts/panel_counts.json", label = "expected counts", side = "check" },
   { path = "jmri/layouts/hart/output/tables.xml", label = "audit", side = "check" },
 ]
@@ -621,7 +621,7 @@ inputs = [
 ]
 # the parked USS CTC machine's GUI file and board plants (no map box), and what hartlib reads beside them (the
 # interlockings, block overrides and the parked snapshot), seen in the 2026-11-25 traced run (ADR-037 stage 4c)
-quiet_inputs = ["jmri/layouts/hart/ctc/GUIObjects.xml", "jmri/layouts/hart/data/uss_board_plants.csv",
+quiet_inputs = ["jmri/layouts/hart/parked/ctc/GUIObjects.xml", "jmri/layouts/hart/data/uss_board_plants.csv",
                 "jmri/layouts/hart/data/schematic/block_overrides.csv",
                 "jmri/layouts/hart/data/schematic/interlockings.csv", "jmri/layouts/hart/parked/tables_parked.xml"]
 
@@ -1297,7 +1297,7 @@ label = "check_occupancy_lamps.py"
 desc = "Fails when an occupancy lamp (a block's occupancy sensor, a BS sensor or a circuit-* image) on a generated panel lacks forcecontroloff=\"true\", so a click could set a block occupied (R48)."
 inputs = [
   { path = "jmri/layouts/hart/output/tables.xml", label = "panel lamps", side = "check" },
-  { path = "jmri/layouts/hart/ctc", label = "USS CTC jewels", side = "check" },
+  { path = "jmri/layouts/hart/parked/ctc", label = "USS CTC jewels", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/panel_items.json", label = "panel items", side = "check" },
 ]
 
