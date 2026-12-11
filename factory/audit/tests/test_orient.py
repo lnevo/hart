@@ -200,29 +200,32 @@ class UnlistedDashboardTest(unittest.TestCase):
 
 
 class CoordinatorLineTest(unittest.TestCase):
-    """The merge queue's holder: a Coordinator line in the run directly under an active Status line."""
+    """The project's lead: a Lead line (or the old Coordinator line) in the run directly under an active Status line."""
 
-    def test_a_coordinator_under_an_active_status_with_a_claim(self):
-        got = OR.parse_page(
-            "p.md",
-            page(f"""
-            Status: active
-            Coordinator: hart-4e, since 2026-11-27 22:20
-            {CLAIM}
-            """),
-        )
-        self.assertEqual([PAGES.Coordinator("p.md", 2, "hart-4e", "2026-11-27 22:20")], got.coordinators)
-        self.assertEqual(1, len(got.claims))
-        self.assertEqual(([], []), (got.problems, got.queue_problems))
+    def test_a_lead_or_an_old_coordinator_line_under_an_active_status_with_a_claim(self):
+        for word in ("Lead", "Coordinator"):
+            with self.subTest(word):
+                got = OR.parse_page(
+                    "p.md",
+                    page(f"""
+                    Status: active
+                    {word}: hart-4e, since 2026-11-27 22:20
+                    {CLAIM}
+                    """),
+                )
+                self.assertEqual([PAGES.Coordinator("p.md", 2, "hart-4e", "2026-11-27 22:20")], got.coordinators)
+                self.assertEqual(1, len(got.claims))
+                self.assertEqual(([], []), (got.problems, got.queue_problems))
 
-    def test_each_line_that_holds_no_queue_is_a_warning(self):
+    def test_each_line_that_names_no_lead_is_a_warning(self):
         for text, words in (
             (
                 "Status: done (2026-11-27)\nCoordinator: hart-6d, since 2026-11-27 18:13\n",
-                "Coordinator hart-6d on a page whose Status is done, not active",
+                "Lead hart-6d on a page whose Status is done, not active",
             ),
-            ("Status: active\nCoordinator: hart-4e\n", "malformed Coordinator line"),
-            ("Status: active\n\nCoordinator: hart-4e, since 2026-11-27 22:20\n", "not directly under the Status"),
+            ("Status: active\nCoordinator: hart-4e\n", "malformed Lead line"),
+            ("Status: active\nLead: hart-4e\n", "the form is: Lead: <session name>"),
+            ("Status: active\n\nLead: hart-4e, since 2026-11-27 22:20\n", "not directly under the Status"),
             ("Status: active\nCoordinator: hart-4e, since 2026-13-40 22:20\n", "not a real date and time"),
         ):
             with self.subTest(text):
