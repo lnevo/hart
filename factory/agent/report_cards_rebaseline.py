@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
+import statistics
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -32,11 +34,24 @@ def agents_md_chain_at(root: Path, commit: str) -> int:
     return m2.agents_md_chain({p: len(m2.run(["git", "show", f"{commit}:{p}"], root).split()) for p in found})
 
 
+@functools.cache
+def orient_cpu_at(root: Path, commit: str) -> float:
+    # why: an old commit's orient cannot be re-run on this tree, so every point takes the current orient's CPU time
+    return statistics.median(c for c, _ in m2.orient_runs(root))
+
+
+# why: a measure renamed with its method keeps the old value under a new unscored name: new -> (old, kept as)
+RENAMED = {"orient_cpu_seconds": ("orient_seconds", "orient_wall_seconds")}
+
 # why: each measure whose method changed, with how to take it at a commit and the method named in the point
 METHODS: dict[str, tuple[Callable[[Path, str], int], str]] = {
     "agents_md_words": (
         agents_md_chain_at,
         "agents_md_words: root AGENTS.md plus the longest chain (repo-trim R1, #2205)",
+    ),
+    "orient_cpu_seconds": (
+        orient_cpu_at,
+        "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds",
     ),
 }
 
@@ -68,12 +83,15 @@ def rebaseline(point: Mapping[str, Any], taken: float, change: Change, kept: Pat
     # why: only the changed measure and its band move; every other measure and band stays as the point recorded it
     prov = point["provenance"]
     got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
-    part = next((p for p in got["measures"].values() if change.measure in (p or {})), None)
+    was, wall = RENAMED.get(change.measure, (change.measure, None))
+    part = next((p for p in got["measures"].values() if was in (p or {})), None)
     if part is None:
-        raise RebaselineError(f"{change.card} {point['date']}: its kept measures have no {change.measure}")
+        raise RebaselineError(f"{change.card} {point['date']}: its kept measures have no {was}")
+    if wall:
+        part[wall] = part.pop(was)
     part[change.measure] = taken
     old_rubric = (kept / "rubrics" / f"{prov['rubric']}.toml").read_text("utf-8")
-    text = old_rubric.replace(band_line(old_rubric, change.measure), band_line(change.new_rubric, change.measure))
+    text = old_rubric.replace(band_line(old_rubric, was), band_line(change.new_rubric, change.measure))
     tmp = kept / "rubrics" / "rebaseline.toml.tmp"
     tmp.write_text(text, encoding="utf-8")
     rubric, digest = v2.load(tmp)
