@@ -25,9 +25,9 @@ of the conflicted paths, commit and merge --abort; it never pushes. An edit payl
 An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the heredoc bodies it reads on stdin.
 
 Variables are not resolved. An expansion (`$NAME`, `${...}`, `$(...)`, a backtick, `$'...'` with an escape) blocks
-only where it decides what runs: the program word (an interpreter's or `source`'s script counts), git's subcommand
-(and any word of a git subcommand in GIT_WRITING), gh's first two words and make's targets; in make an unquoted one
-blocks anywhere, since its value may split into another target. Elsewhere it passes: `git log $REF`.
+where it decides what runs: the program or script word, git's subcommand (any word of a GIT_WRITING one), gh's
+first two words, make's targets, and in make any unquoted one or a quoted `$(...)`. A gh api endpoint takes a quoted
+one after its `?`, as gh reads no method or field from the query string. Elsewhere it passes: `git log $REF`.
 
 `git -c key=value` and `--config-env` pass only with a key in GIT_SAFE_KEY; any other key may name a program to
 run or a file to read. A line that sets one of GIT_RUNNING_ENV (in front of a command, by export or as a `for`
@@ -166,7 +166,8 @@ SHELLS = shell_parse.SHELLS
 INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|python[\d.]*|node|perl|ruby")
 HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
-SPLITS = re.compile(r"\$[A-Za-z_{(0-9@*#?!$=~^+-]|`")
+# why: a quoted $(...) too: the Makefile pastes values such as $(TESTS) unquoted into its recipes' shell lines
+SPLITS = re.compile(r"\$[A-Za-z_{(0-9@*#?!$=~^+-]|`|" + shell_parse.QUOTED_DOLLAR + r"\(")
 UNSEEN = re.compile("[$`()" + shell_parse.QUOTED_DOLLAR + shell_parse.ANSI_C + "]")
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
@@ -513,7 +514,7 @@ def interpreter_acts(program: str, args: list[str], stdin: str) -> Found | None:
     hit = INLINE_ACTS.search(code)
     if hit is None:
         return None
-    where = f"It matched {' '.join(hit[0].split())!r} on line {code.count(chr(10), 0, hit.start()) + 1}."
+    where = f"It matched {' '.join(hit[0].split())!r} on line {code.count(chr(10), 0, hit.start()) + 1} of the code."
     return "interpreter-code", f"{RULES['interpreter-code'].why} {where}"
 
 

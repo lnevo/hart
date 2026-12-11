@@ -26,8 +26,8 @@ FALSE_BLOCKS_FROM_THE_LOG = (
     " | sed -n '185,195p'",
     'gh api "repos/o/r/contents/a.py?ref=$(gh pr view 1 --json headRefOid -q .headRefOid)"',
     'gh api --paginate "repos/o/r/pulls?per_page=100&head=o:$B" --jq ".[].number"',
-    "make test TESTS=\"$(ls factory/audit/tests/test_guards*.py | tr '\\n' ' ')\" 2>&1 | tail -15",
-    'make test TESTS="$(git ls-files factory/audit/tests/test_a*.py) factory/audit/tests/test_b.py" LOCAL=1',
+    'gh -R o/r api "repos/o/r/contents/a.py?ref=$H"',
+    'gh -R api api "x?ref=$H"',
 )
 
 STILL_BLOCKED = (
@@ -38,6 +38,9 @@ STILL_BLOCKED = (
     ('gh api "repos/o/r/contents/a?ref=$H" -H "$F"', "expansion-subcommand"),
     ('gh api "repos/o/r/contents/a?ref=`cat f`"', "expansion-subcommand"),
     ('gh -R "$X" api "repos/o/r/contents/a?ref=$H"', "expansion-subcommand"),
+    ('gh -R api "x?ref=$H" api', "expansion-subcommand"),
+    ('make test TESTS="$(cat f)"', "make-split"),
+    ("make test TESTS=\"$(ls factory/audit/tests/test_guards*.py | tr '\\n' ' ')\"", "make-split"),
     ("gh api \"repos/o/r/contents/a?ref=\"$'\\x41'", "expansion-subcommand"),
     ('gh api "repos/o/r/pulls/1/merge?x=$H" -X PUT', "gh-write"),
     ('gh api "repos/o/r/issues?x=$H" -f title=t', "gh-write"),
@@ -46,8 +49,8 @@ STILL_BLOCKED = (
     ('make test TESTS="$(git pu""sh)"', "git-write"),
     ("make test TESTS=$(ls)", "make-split"),
     ("make test TESTS=`ls`", "make-split"),
-    ('make "$(echo deploy)"', "expansion-subcommand"),
-    ('make ready FILES="$(cat f)"', "make-ready-options"),
+    ('make "$(echo deploy)"', "make-split"),
+    ('make ready FILES="$(cat f)"', "make-split"),
     ('"$(which ruff)" check a.py', "expansion-program"),
     ('git "$(echo status)"', "expansion-subcommand"),
 )
@@ -79,13 +82,13 @@ class InterpreterCodeNamesTheMatch(unittest.TestCase):
         script = "python3 - <<'EOF'\np = 'a.py'\ns = open(p).read()\ns = s.replace('x', 'import subprocess')\nEOF"
         why = GUARD.problem(script)
         self.assertTrue(why.startswith("[interpreter-code]"), why)
-        self.assertIn("It matched 'subprocess' on line 3.", why)
+        self.assertIn("It matched 'subprocess' on line 3 of the code.", why)
         why = GUARD.problem("python3 -c \"import os; os.system('ls')\"")
-        self.assertIn("It matched 'os.system' on line 1.", why)
+        self.assertIn("It matched 'os.system' on line 1 of the code.", why)
 
     def test_a_match_across_lines_shows_on_one(self) -> None:
         why = GUARD.problem("python3 - <<'EOF'\nprint('git\n  pu' 'sh')\nEOF".replace("' 'sh", "sh"))
-        self.assertIn("It matched 'git pu" + "sh' on line 1.", why)
+        self.assertIn("It matched 'git pu" + "sh' on line 1 of the code.", why)
 
     def test_plain_code_still_passes(self) -> None:
         self.assertEqual(GUARD.problem("python3 - <<'EOF'\nprint(open('a.py').read())\nEOF"), "")
