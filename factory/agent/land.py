@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The coordinator's half of shipping a PR: `make land PR=N` (the lane's half is `make ready`). GitHub does the merge.
+"""The lead's half of shipping a PR: `make land PR=N` (the lane's half is `make ready`). GitHub does the merge.
 
     land.py N [--squash] [--poll S] [--no-watch-main] [--watch | --wait]
 
@@ -422,7 +422,7 @@ class Lander(Waits):
                     events.append("land", reason, pr=number, exit=code, head=self.stop_head, folder=self.events_folder)
             except (OSError, ValueError, ImportError) as e:
                 self.say(f"status event not written: {e}")
-        if self.merged_sha and self.lane:  # why: lane agents leave project pages to the coordinator (P-L43)
+        if self.merged_sha and self.lane:  # why: lane agents leave project pages to the lead (P-L43)
             self.say(f"Lane {self.lane[1]} merged: update its row in wiki/projects/{self.lane[0]}.md")
         self.say(f"land of #{number} ended with exit {code}: {reason}")
 
@@ -540,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
         "main's push run. A background job unless --watch. Never deploys.",
     )
     ap.add_argument("pr", type=int, help="the PR number")
-    ap.add_argument("--squash", action="store_true", help="squash-merge (the coordinator's choice only)")
+    ap.add_argument("--squash", action="store_true", help="squash-merge (the lead's choice only)")
     ap.add_argument("--poll", type=float, default=POLL, help=f"seconds between polls (default {POLL})")
     ap.add_argument("--no-watch-main", action="store_true", help="tests only: skip watching main's push run")
     ap.add_argument("--watch", action="store_true", help="run in the foreground to the end")

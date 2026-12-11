@@ -19,8 +19,8 @@ An agent writes it in its own worktree when it starts work on that project and r
 the work, so main never carries one. Claims are read from every worktree's copy of wiki/projects/ (committed or
 not), so another session sees one as soon as it is written. A claim whose worktree is gone, or holds another branch,
 is shown as stale; a malformed or misplaced Claimed line, or a claim on a page that is not active, is shown as a
-problem. Code fences and HTML comments are not read. The merge queue's Coordinator lines and the Overlap list read
-fewer places: the queue the main checkout's pages and those of live worktrees only (queue_trees), and both leave out
+problem. Code fences and HTML comments are not read. The projects' Lead lines and the Overlap list read
+fewer places: the leads the main checkout's pages and those of live worktrees only (queue_trees), and both leave out
 a worktree outside .claude/worktrees/ unless a running session holds it (at_home), so a stale copy in an old or
 another session's worktree gives no warning.
 
@@ -267,11 +267,11 @@ def read_claim_page(page_path: Path, tree: str, found: ClaimsFound) -> None:
         )
 
 
-QUEUE_NOBODY = "Queue: nobody named; ask every session before merging (coordinate skill)"
+LEADS_NONE = "Leads: none named"
 
 
 def at_home(t: Tree) -> bool:
-    """Whether a worktree counts for the queue and the overlap list: any under the main checkout's WORKTREES; one
+    """Whether a worktree counts for the leads and the overlap list: any under the main checkout's WORKTREES; one
     elsewhere only with a running session's lock, commits not on origin/main (or an unknown count) or changes."""
     home = os.path.realpath(ROOT_MAIN / WORKTREES)
     if os.path.realpath(t.path).startswith(home + os.sep) or t.lock == "session running":
@@ -289,7 +289,7 @@ def pages_changed(t: Tree, everywhere: bool = False) -> bool:
 
 
 def queue_trees(trees: list[Tree]) -> list[Tree]:
-    """The copies of wiki/projects/ the queue reads: the main checkout's, and each at_home worktree's with a running
+    """The copies of wiki/projects/ the leads are read from: the main checkout's, and each at_home worktree's with a running
     session's lock, commits not on origin/main (or an unknown count) or changes under wiki/projects/."""
     rest = [t for t in trees[1:] if os.path.isdir(t.path) and at_home(t)]
     quick = {t.path for t in rest if t.lock == "session running" or t.ahead is None or t.ahead > 0}
@@ -299,7 +299,7 @@ def queue_trees(trees: list[Tree]) -> list[Tree]:
 
 
 def read_queue(trees: list[Tree]) -> tuple[list[Coordinator], list[str]]:
-    """The queue's holders, each once (not a worktree's copy of a page main has closed), and the warning lines."""
+    """The projects' leads, each once (not a worktree's copy of a page main has closed), and the warning lines."""
     main = [t for t in trees if same_path(t.path, str(ROOT_MAIN))]
     if not main:
         raise OrientError(f"the main checkout {ROOT_MAIN} is not in the worktree list")
@@ -326,15 +326,23 @@ def closed_on_main(main: str, names: set[str], main_status: dict[str, str | None
             lambda path: git("show", f"{BASE}:{path}", cwd=main),
         ), ""
     except OrientError as err:
-        return set(), f"  warning: worktree Coordinator lines counted unchecked: {err}"
+        return set(), f"  warning: worktree Lead lines counted unchecked: {err}"
 
 
 def queue_lines(trees: list[Tree]) -> list[str]:
-    """ "Queue: <name>, since <time> (<page>)", or QUEUE_NOBODY, then the warnings."""
+    """ "Leads: <project> <name>, since <time>; ...", or LEADS_NONE, then the warnings."""
     holders, warnings = read_queue(trees)
     if not holders:
-        return [QUEUE_NOBODY, *warnings]
-    return ["Queue: " + "; ".join(f"{c.name}, since {c.since} ({PROJECTS / c.page})" for c in holders), *warnings]
+        return [LEADS_NONE, *warnings]
+    return ["Leads: " + "; ".join(f"{Path(c.page).stem} {c.name}, since {c.since}" for c in holders), *warnings]
+
+
+LANES_NO_LEAD = re.compile(r"^  warning: (\S+) has \d+ open lane\(s\) and no Lead line;")
+
+
+def unled_twice(line: str, leads: list[str]) -> bool:
+    slug = m.group(1) if (m := LANES_NO_LEAD.match(line)) else ""
+    return bool(slug) and any(f"wiki/projects/{slug}.md is active with no Lead line" in x for x in leads)
 
 
 def claim_state(c: Claim, trees: list[Tree], found_in: list[str]) -> str:
@@ -603,7 +611,7 @@ def capped(lines: list[str], limit: int | None) -> list[str]:
     return lines[:limit] + [f"  and {len(lines) - limit} more: make orient"]
 
 
-@statuses_cached  # why: the queue and the overlap list read the same git status of each worktree
+@statuses_cached  # why: the leads and the overlap list read the same git status of each worktree
 def report(short: bool, here: str) -> list[str]:
     """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
     network call starts; the full view then asks gh, the hosts and the flag side by side."""
@@ -624,7 +632,8 @@ def report(short: bool, here: str) -> list[str]:
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
-    out += eta_lines() + queue_lines(queue_trees(trees))
+    leads = queue_lines(queue_trees(trees))
+    out += eta_lines() + leads
     out += ([line] if (line := hand_check_line(ROOT)) else []) + drop_lines()
     unlisted = unlisted_dashboards(ROOT)
     if unlisted:
@@ -638,7 +647,7 @@ def report(short: bool, here: str) -> list[str]:
         out += short_line(overlap)
         return out
     out += open_pr_lines(prs)
-    out += net.lanes
+    out += [ln for ln in net.lanes if not unled_twice(ln, leads)]
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")
     out += ["  " + line for line in net.deploys]

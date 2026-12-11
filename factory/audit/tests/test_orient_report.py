@@ -183,17 +183,22 @@ class ReportTest(Repo):
         self.assertNotIn("Open PRs", out)
         self.assertNotIn("Waiting to ingest", out)  # the session-start hook: no network, no ingest lines
 
-    def test_the_queue_holder_and_nobody_named(self):
+    def test_one_lead_per_active_project_and_none_named(self):
         out = OR.report(short=True, here=str(self.main))
-        self.assertIn(OR.QUEUE_NOBODY, out)
+        self.assertIn(OR.LEADS_NONE, out)
+        lone = "  warning: wiki/projects/work.md is active with no Lead line; make takeover PROJECT=work"
+        self.assertIn(lone, out, "an active page with no lead is that page's warning")
+        self.assertFalse([line for line in out if "ask every session" in line or line.startswith("Queue:")], out)
         (self.main / "wiki/projects/work.md").write_text(
             "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n"
         )
+        (self.main / "wiki/projects/new.md").write_text("Status: active\nLead: hart-9a, since 2026-12-11 08:00\n")
         (self.main / "wiki/projects/old.md").write_text(
-            "Status: done (2026-11-01)\nCoordinator: hart-6d, since 2026-11-27 18:13\n"
+            "Status: done (2026-11-01)\nLead: hart-6d, since 2026-11-27 18:13\n"
         )
         out = OR.report(short=True, here=str(self.main))
-        self.assertIn("Queue: hart-4e, since 2026-11-27 22:20 (wiki/projects/work.md)", out)
+        self.assertIn("Leads: new hart-9a, since 2026-12-11 08:00; work hart-4e, since 2026-11-27 22:20", out)
+        self.assertFalse([line for line in out if "no Lead line" in line], out)
         warning = [line for line in out if line.startswith("  warning: wiki/projects/old.md:2")]
         self.assertEqual(1, len(warning), out)
         self.assertIn("hart-6d on a page whose Status is done", warning[0])
@@ -214,7 +219,8 @@ class ReportTest(Repo):
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
 
         def warnings() -> list[str]:
-            return [line for line in OR.report(short=True, here="/") if line.startswith("  warning:")]
+            out = OR.report(short=True, here="/")
+            return [line for line in out if line.startswith("  warning:") and "no Lead line" not in line]
 
         self.assertEqual(warnings(), [], "idle clean worktrees on origin/main's history, home or outside, are not read")
         (home / "old/wiki/projects/gone.md").write_text(bad + "\n")
@@ -249,11 +255,30 @@ class ReportTest(Repo):
         (self.main / "wiki/projects/old.md").write_text("Status: active\n")
         self.assertEqual(
             [c.page for c in OR.read_queue(trees)[0]],
-            ["old.md", "new.md", "work.md"],
-            "active in the main checkout or on origin/main is enough",
+            ["new.md", "old.md", "work.md"],
+            "active in the main checkout or on origin/main is enough; listed by page",
         )
         with mock.patch.object(OR, "ROOT_MAIN", self.base / "elsewhere"), self.assertRaises(OR.OrientError):
             OR.read_queue(trees)
+
+    def test_mid_takeover_the_newer_lead_of_a_page_is_the_one_shown(self):
+        (self.main / "wiki/projects/work.md").write_text(
+            "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n"
+        )
+        kept = self.worktree("kept", commits=1)
+        (kept / "wiki/projects/work.md").write_text("Status: active\nLead: hart-9a, since 2026-12-11 08:00\n")
+        trees = [OR.Tree(str(self.main), "main", "", ""), OR.Tree(str(kept), "agent/claude/kept", "", "")]
+        self.assertEqual(OR.queue_lines(trees), ["Leads: work hart-9a, since 2026-12-11 08:00"])
+
+    def test_a_page_with_no_lead_is_said_once_not_again_in_the_lanes_section(self):
+        leads = [
+            "Leads: none named",
+            "  warning: wiki/projects/p.md is active with no Lead line; make takeover PROJECT=p",
+        ]
+        lanes_warning = "  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p"
+        self.assertTrue(OR.unled_twice(lanes_warning, leads))
+        self.assertFalse(OR.unled_twice(lanes_warning.replace(" p ", " q "), leads))
+        self.assertFalse(OR.unled_twice("  p: X-1 open #9", leads))
 
     def test_a_git_failure_counts_worktree_coordinator_lines_with_a_warning(self):
         kept = self.worktree("kept", commits=1)
@@ -264,7 +289,13 @@ class ReportTest(Repo):
         with mock.patch.object(OR, "git", side_effect=OR.OrientError("git ls-tree failed")):
             holders, warnings = OR.read_queue(trees)
         self.assertEqual([c.name for c in holders], ["hart-64"])
-        self.assertEqual(warnings, ["  warning: worktree Coordinator lines counted unchecked: git ls-tree failed"])
+        self.assertEqual(
+            warnings,
+            [
+                "  warning: wiki/projects/work.md is active with no Lead line; make takeover PROJECT=work",
+                "  warning: worktree Lead lines counted unchecked: git ls-tree failed",
+            ],
+        )
 
     def add_at(self, path: Path, branch: str) -> None:
         sh("git", "worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=self.main)
