@@ -144,24 +144,27 @@ const READ_PR = (pr) => `Read the PR with gh pr diff ${pr} and gh pr view ${pr};
 // 2026-11-28 to 2026-12-10, 39 misread code that already handled the case, 32 described behaviour a test, comment or
 // doc says is intended, 21 needed an input no caller or data file gives, 10 were style and 1 was outside the diff; so
 // each finding names its input and what was read that could have prevented it.
-// Round 2 (lane AX-4): of 120 WRONG verdicts in make triage runs from 2026-11-28 to 2026-12-11, 42 were behaviour a
-// comment, test, doc or project page states as intended (18 of the 42 after AX-2's rule), 8 cited a line that is not
-// in the file at the PR's head, and 2 were work a later lane owns; lane reviews on 2026-12-11 (#2190, #2196, #2201,
-// #2217) added 7 WRONG of 22 of the same three kinds. A rule to leave such findings out did not stop them, so each
-// finding now quotes its line at the head and says where it looked for intent.
+// Round 2 (lane AX-4): of 120 WRONG verdicts in make triage runs from 2026-11-28 to 2026-12-11, 49 fell in three
+// kinds: 42 behaviour a comment, test, doc or project page states as intended (18 of them after AX-2's rule), 2 work a
+// later lane owns, and 5 more that cited a line not in the file at the PR's head (8 such in all; 3 are also in the 42).
+// Lane reviews on 2026-12-11 (#2190, #2196, #2201, #2217) gave 7 WRONG of 22, 6 of them of the same kinds. A rule to
+// leave such findings out did not stop them, so each finding now quotes its line at the head and says where it looked
+// for intent. Only intent already on the base branch counts: a comment or test the PR adds is the PR's own claim.
 // A one-off PR (project unowned) has no project page, so its prompts name only the PR body.
 const OWNED = project !== UNOWNED
-const PLAN = OWNED ? `the PR body or the project page (${project})` : 'the PR body'
+const PAGE = OWNED ? `the project page (${project}), ` : ''
+const BASE_INTENT = `Only intent already on the base branch counts: an ADR, a ruling in wiki/rulings.toml, ${PAGE}or a comment or test this PR does not add or change. A comment, test or PR-body line this PR adds is evidence to weigh, never grounds on its own to leave a finding out or to call it WRONG.`
 const FINDING_RULE = `A finding is a defect you can show today, in lines this PR changes or in code whose behaviour they change. Before you report one, read the callers, the tests and the comments around it, and leave it out when:
 - a guard, a default or a caller already prevents the input;
-- a test, comment or doc says the behaviour is intended (report it only when it breaks something the repo promises elsewhere, and name where);
+- intent on the base branch says the behaviour is intended (report it only when it breaks something the repo promises elsewhere, and name where);
 - it needs an input that no caller, command or data file in the repo gives ("a future caller", "if someone passes"); for a guard or a parser, any command an agent could type is a real input;
-- it is style, naming, duplication, comment wording or a lint rule the repo does not turn on;
-- ${PLAN} assigns it to a later lane or a later PR (work left missing on purpose is not a defect of this PR).
+- it is style, naming, duplication, comment wording or a lint rule the repo does not turn on;${OWNED ? `
+- the project page (${project}) on the base branch assigns it to a later lane or a later PR (work left missing on purpose is not a defect of this PR).` : ''}
+${BASE_INTENT}
 Every finding must also pass these three, or it is left out:
-1. Head: read the file at the PR's head (the gh api command below), not an earlier commit's diff or the main checkout, and copy the line at file:line into quote. A line, branch or path the PR deletes is not a finding.
-2. Stated intent: look for intent in the comments around the line, the tests that cover it, the PR body (gh pr view)${OWNED ? `, ${project} (its Lanes table and decisions)` : ''} and the ADRs in wiki/decisions/ it touches. In intent, name where you looked and say none of them states the behaviour as intended.
-3. Later lanes: when ${PLAN} gives the missing work to a later lane, leave the finding out.
+1. Head: read the file at the PR's head (the gh api command below), not an earlier commit's diff or the main checkout, and copy the line at file:line into quote. A deleted line is not itself a finding; a surviving caller or test the deletion breaks is, quoting that caller's line.
+2. Stated intent: look for intent in the comments around the line, the tests that cover it, the PR body (gh pr view)${OWNED ? `, ${project} (its Lanes table and decisions)` : ''}, wiki/rulings.toml and the ADRs in wiki/decisions/ it touches. In intent, name where you looked, say none of the base-branch sources states the behaviour as intended, and name any comment, test or PR-body line this PR adds that claims it is.
+3. Later lanes: ${OWNED ? `when the project page on the base branch gives the missing work to a later lane, leave the finding out; a later lane named only in the PR body goes in intent.` : 'a later lane named only in the PR body goes in intent; the finding stays.'}
 Return each finding with file, line (a line that exists in the file at the PR's head), quote (that line, copied), severity (important or nit), summary (the defect), scenario (the wrong result), input (the concrete input and the file:line of the caller, command or data row it comes from), checked (the guards, tests and comments you read and why they do not prevent it) and intent (where you looked for stated intent and a later lane, and that none covers it).`
 
 // Each step moves the lane's ETA itself (lane U-L13): review start, each fix round, the CI wait and the land, so a
@@ -178,7 +181,7 @@ ${applies(l) && !again
 
 // A reviewer's text that ends in a full stop would read ".." with the one the prompt adds.
 const bare = (s) => String(s || 'not given').replace(/[.\s]+$/, '') || 'not given'
-const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${bare(f.scenario)}. Input: ${bare(f.input)}. The reviewer checked: ${bare(f.checked)}. Quoted at the head: ${bare(f.quote)}. Stated intent the reviewer looked for: ${bare(f.intent)}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence; a quote that is not in the file at the head, behaviour a comment, test, ${PLAN} or an ADR states as intended (unless it breaks a promise made elsewhere), and work ${PLAN} gives a later lane are WRONG.`
+const verifyPrompt = (r, f) => `Verify one claimed bug in PR #${r.pr}. ${READ_PR(r.pr)} Claim: ${f.summary} (${f.file}:${f.line || '?'}). Failure scenario: ${bare(f.scenario)}. Input: ${bare(f.input)}. The reviewer checked: ${bare(f.checked)}. Quoted at the head: ${bare(f.quote)}. Stated intent the reviewer looked for: ${bare(f.intent)}. Read the code at the PR's head and answer CONFIRMED, PLAUSIBLE or WRONG with file:line evidence. A quote that is not in the file at the head (ignoring whitespace and a truncated end) is WRONG. ${BASE_INTENT} Behaviour that base-branch intent states (unless it breaks a promise made elsewhere)${OWNED ? ', and work the project page on the base branch gives a later lane,' : ''} is WRONG.`
 
 const findingList = (real) => real.map((x, i) => `${i + 1}. ${x.f.summary} (${x.f.file}:${x.f.line || '?'}). Verifier ${x.v.verdict}: ${x.v.evidence}`).join('\n')
 // An apply lane's agent gets the brief first, then the verified findings (none is a normal case: the brief is the job).

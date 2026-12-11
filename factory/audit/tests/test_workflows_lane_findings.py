@@ -84,27 +84,39 @@ class LaneFindings(unittest.TestCase):
         for words in (
             "copy the line at file:line into quote",
             "not an earlier commit's diff",
-            "A line, branch or path the PR deletes is not a finding",
-            f"the PR body (gh pr view), {page} (its Lanes table and decisions)",
-            "the ADRs in wiki/decisions/",
-            "say none of them states the behaviour as intended",
-            f"when the PR body or the project page ({page}) gives the missing work to a later lane, leave the finding out",
+            "A deleted line is not itself a finding; a surviving caller or test the deletion breaks is, quoting that "
+            "caller's line",
+            f"the PR body (gh pr view), {page} (its Lanes table and decisions), wiki/rulings.toml",
+            "say none of the base-branch sources states the behaviour as intended",
+            "when the project page on the base branch gives the missing work to a later lane, leave the finding out",
         ):
             self.assertIn(words, review)
         verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
         self.assertIn("Quoted at the head: except OSError:.", verify)
         self.assertIn("Stated intent the reviewer looked for: read ready.py:38 comment,", verify)
-        self.assertIn(f"work the PR body or the project page ({page}) gives a later lane are WRONG", verify)
+        self.assertIn("not in the file at the head (ignoring whitespace and a truncated end) is WRONG", verify)
+        self.assertIn("and work the project page on the base branch gives a later lane, is WRONG", verify)
 
-    def test_a_one_off_lane_names_only_the_pr_body(self) -> None:
-        out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY)
+    def test_intent_the_pr_adds_itself_does_not_count(self) -> None:
+        # why: a comment, test or PR-body line the PR adds is the PR's own claim, not base-branch intent
+        out = self.run_lane(
+            {"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY, "wiki/projects/x.md"
+        )
         verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
         for prompt in (out["calls"][0]["prompt"], verify):
+            self.assertIn(
+                "Only intent already on the base branch counts: an ADR, a ruling in wiki/rulings.toml,", prompt
+            )
+            self.assertIn("a comment or test this PR does not add or change.", prompt)
+            self.assertIn("never grounds on its own to leave a finding out or to call it WRONG", prompt)
+
+    def test_a_one_off_lane_names_no_project_page(self) -> None:
+        out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY)
+        review = out["calls"][0]["prompt"]
+        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
+        for prompt in (review, verify):
             self.assertNotIn("project page", prompt)
-        self.assertIn(
-            "when the PR body gives the missing work to a later lane, leave the finding out", out["calls"][0]["prompt"]
-        )
-        self.assertIn("work the PR body gives a later lane are WRONG", verify)
+        self.assertIn("a later lane named only in the PR body goes in intent; the finding stays.", review)
 
     def test_a_finding_without_a_quote_still_reaches_the_verifier(self) -> None:
         bare = {k: v for k, v in FINDING.items() if k not in ("quote", "intent")}
