@@ -238,9 +238,24 @@ INTERPRETER_VALUES = {
     "perl": frozenset({"-I"}),
     "ruby": frozenset({"-I", "-r", "-E", "-C"}),
 }
-INTERPRETER_ATTACHED = {"python": "WX", "node": "r", "perl": "IMmilx0CdD", "ruby": "IrECxi0TWKF"}
 PYTHON_LONG_FLAGS = frozenset({"--", "--help", "--help-all", "--help-env", "--help-xoptions", "--version"})
-INTERPRETER_CODE_LETTERS = {"python": "cmVh", "node": "ceph", "perl": "eEVh", "ruby": "eh"}
+# why: perl -lI lib $s runs $s (-l takes digits only, then -I takes lib); a regex is what a letter takes before its cluster goes on
+CLUSTERS = {
+    "python": {**dict.fromkeys("cmVh", "code"), **dict.fromkeys("WX", "next")},
+    "node": {**dict.fromkeys("ceph", "code"), "r": "next"},
+    "perl": {
+        **dict.fromkeys("eEVh", "code"),
+        "I": "next",
+        **dict.fromkeys("iMmxCF-\t", "rest"),
+        **{"l": "0[0-7]{0,3}|[0-7]{0,3}", "0": "x.+|[0-7]{0,3}", "d": "[:=].*|", "D": r"\w*", " ": " *-|.*"},
+    },
+    "ruby": {
+        **dict.fromkeys("eh", "code"),
+        **dict.fromkeys("IrECX", "next"),
+        **dict.fromkeys("xiF-", "rest"),
+        **{"0": "[0-7]{0,3}", "T": "[0-7]{0,2}", "W": ":.*|[0-7]?", "K": "."},
+    },
+}
 INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
 READY = 'make ready TITLE="<title>" BODY_FILE=<file>'
 TO_MAIN = "report it to the main session, which runs it"
@@ -489,29 +504,22 @@ def remote_part_problem(program: str, args: list[str]) -> str:
     return ""
 
 
-def gives_code(word: str, letters: str, attached: str) -> bool:
-    """True when the short-option cluster `word` holds a code letter before any letter whose value follows it."""
-    for letter in word[1:]:
-        if letter in letters:
-            return True
-        if letter in attached:
-            return False
-    return False
-
-
-def value_follows(word: str, values: frozenset[str], attached: str) -> bool:
-    if word in values:
-        return True
-    if word.startswith("--"):
-        return False
-    at = next((n for n, c in enumerate(word[1:], 1) if c in attached), 0)
-    return at > 0 and at == len(word) - 1 and "-" + word[at] in values
+def cluster(word: str, name: str) -> tuple[str, int]:
+    spec, at = CLUSTERS.get(name, {}), 1
+    while at < len(word) and not word.startswith("--"):
+        how = spec.get(word[at], "")
+        if how == "code" or (how == "next" and at == len(word) - 1):
+            return how, at
+        if how in ("next", "rest"):
+            break
+        match = re.match(how, word[at + 1 :]) if how else None
+        at += 1 + (len(match.group()) if match else 0)
+    return "", 0
 
 
 def script_index(program: str, args: list[str]) -> int | None:
     name = program.rstrip("0123456789.")
     values = INTERPRETER_VALUES.get(name, frozenset())
-    letters, attached = INTERPRETER_CODE_LETTERS.get(name, ""), INTERPRETER_ATTACHED.get(name, "")
     i = 0
     while i < len(args):
         word = args[i]
@@ -519,9 +527,10 @@ def script_index(program: str, args: list[str]) -> int | None:
             return None
         if not word.startswith("-"):
             return i
-        if word in INTERPRETER_CODE or (not word.startswith("--") and gives_code(word, letters, attached)):
+        kind = cluster(word, name)[0]
+        if word in INTERPRETER_CODE or kind == "code":
             return -1
-        i += 2 if value_follows(word, values, attached) else 1
+        i += 2 if word in values or kind == "next" else 1
     return None
 
 
@@ -613,12 +622,12 @@ def module_words(ops: list[str]) -> list[str]:
             known = word in values or "=" in word or word in PYTHON_LONG_FLAGS
             todo += [i + 2] if word in values else [i + 1] if known else [i + 1, i + 2]
             continue
-        at = next((n for n, c in enumerate(word[1:], 1) if c in "cmVh" + INTERPRETER_ATTACHED["python"]), 0)
-        if at and word[at] == "m":
+        kind, at = cluster(word, "python")
+        if kind == "code" and word[at] == "m":
             # why: an attached module (-m$x) is in the same word; the whole word is checked for an expansion
             found += [ops[i]] if len(word) > at + 1 else ops[i + 1 : i + 2]
-        elif not (at and word[at] in "cVh"):
-            todo.append(i + (2 if value_follows(word, values, INTERPRETER_ATTACHED["python"]) else 1))
+        elif kind != "code":
+            todo.append(i + (2 if kind == "next" else 1))
     return found
 
 

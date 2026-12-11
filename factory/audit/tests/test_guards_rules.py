@@ -355,6 +355,48 @@ class SubagentReviewForms(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
 
+    def test_short_clusters_are_walked_letter_by_letter_as_each_interpreter_reads_them(self) -> None:
+        for command in (
+            "perl -iI lib $s",
+            "perl -0x1I lib $s",
+            "perl -l00000x1I lib $s",
+            "perl -DI lib $s",
+            "perl -d:I lib $s",
+            "perl -CI lib $s",
+            "perl -FI lib $s",
+            "perl '-l x' lib $s",
+            "perl -I lib factory/a.pl $s",
+            "ruby -XI lib $s",
+            "ruby -iI lib $s",
+            "ruby -FI lib $s",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "perl -lI lib $s",
+            "perl -0I lib $s",
+            "perl -l0I lib $s",
+            "perl -l0000I lib $s",
+            "perl -0777I lib $s",
+            "perl -dI lib $s",
+            "perl -dtI lib $s",
+            "perl -TI lib $s",
+            "perl '-l -I' lib $s",
+            "perl -iI $s",
+            "ruby -lI lib $s",
+            "ruby -0I lib $s",
+            "ruby -T1I lib $s",
+            "ruby -W1I lib $s",
+            "ruby -KuI lib $s",
+            "ruby -dI lib $s",
+            "ruby -X lib $s",
+            "ruby -wX lib $s",
+            "python3 -bX dev $s",
+            "python3 -bW ignore -m $mod",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
+
     def test_python_module_scan_ends_on_a_long_chain_of_unknown_options(self) -> None:
         command = "python3 " + "--frob " * 200 + "-m $mod"
         self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
