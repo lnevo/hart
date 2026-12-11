@@ -612,6 +612,7 @@ links = [
   { to = "www/scripts/tables_page.py" },
   { to = "jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh", label = "loads" },
   { to = "jmri/build/schematic/template_edit.py", label = "memory use" },
+  { to = "tools/hosts/panel_window_sizes.py", label = "reads the panel sizes" },
   { to = "tools/hosts/deploy/gate.sh", label = "build_tables --check, Digicon SML check", side = "check" },
   { to = "tools/hosts/deploy/stage.sh", label = "tables.xml" },
   { to = "tools/hosts/deploy/ship_mac.sh", label = "~/JMRI_UserFiles/tables.xml" },
@@ -793,6 +794,13 @@ desc = "Jython shipped to JMRI: command watcher."
 links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
   { to = "tools/hosts/deploy/stage.sh", label = "jython" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/jython/step_runner.py", label = "runs it from the dropped job" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/jython/distance_runner.py", label = "runs it from the dropped job" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/jython/pass_runner.py", label = "runs it from the dropped job" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/jython/move_to.py", label = "runs it from the dropped job" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/jython/stop_test.py", label = "runs it from the dropped job" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/jython/preflight.py", label = "runs it from the dropped job" },
+  { to = "jmri/layouts/hart/scripts/speedmatch/jython/write_profile.py", label = "runs it from the dropped job" },
 ]
 
 [[node]]
@@ -907,17 +915,6 @@ kind = "output"
 status = "live"
 path = "jmri/build/anyrail/levels"
 desc = "staging.svg, main.svg, upper.svg and levels_meta.json (plan, levels, helix, ramps, grade) committed in the repo."
-
-[[node]]
-id = "archive/code/anyrail-prototype"
-label = "anyrail prototype (archived)"
-kind = "generator"
-status = "retired"
-path = "archive/code/anyrail-prototype"
-desc = "Early graph and route parsing prototypes (parse1/2, hartgraph, loop_route); superseded by the schematic-maps plugin's anyplan reader. Archived 2026-11-23; nothing calls it."
-links = [
-  { to = "ext:anyrail-plan", label = "reads" },
-]
 
 [[node]]
 id = "tools/hartlib/src/hartlib/ops/map_revision.py"

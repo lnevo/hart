@@ -3,7 +3,7 @@
 Status: active
 Coordinator: Hartlib platform architecture, since 2026-12-11 01:05
 
-Goal: A slimmer, cleaner repo after [platform-modularity](platform-modularity.md): rules printed by domain, tests in their own domain and cut only on proof, and fewer crossings and leftovers in `tools/`. Planned; lanes start after PMR-L2 lands.
+Goal: A slimmer, cleaner repo after platform-modularity: rules printed by domain, tests in their domain and cut on proof, Factory consolidated under a ceiling, files split at seams, and docs and Layout scripts sorted by subject. Planned; T0a measuring.
 
 ## Why
 
@@ -36,7 +36,12 @@ The advisor (Fable) designed the rules and test parts; its full report is in thi
 | D5 | Dead code and one-off script deletions | Criteria once, as D4 (owner): no caller in the repo or on the hosts, and no run in 60 days. Each PR lists what it deleted against them |
 | D6 | How far tests shrink | At most 0.85 × code repo-wide and 1.0 per domain (Control excluded: its tests cover shell), or stop when the proven-redundant list is empty. The 0.85 is corrected after T0 measures (owner) |
 | D7 | The 800-line cap | Unchanged, no new gate. Files of 700+ lines are an indicator, split at seams inside move PRs (advisor) |
-| D8 | Out of scope | Moving `jmri/layouts/hart/scripts` (a host runtime path), reshaping "Wiring and docs" (ADR-044 D4), the Factory plugin, R60's bootstrap blocks |
+| D8 | Out of scope | The Factory plugin extraction (deferred, D9) and R60's bootstrap blocks. Amended 2026-12-11: the owner put the review's other items in scope (D9 to D13) |
+| D9 | How Factory shrinks | Consolidate and set a ceiling (owner): one shared git and GitHub helper; one reader of PR, lane and ETA state for `orient.py`, `work.py` and `lanes.py`; checks with no catch in 60 days that guard no ruling are retired (criteria once, each listed with its catch count); a ceiling on Factory's non-test lines that only moves down. The plugin stays deferred; its trigger is in [F0 to F3](#f0-to-f3) |
+| D10 | The Wiring domain | Renamed "Wiring and benchwork" (owner); it owns `docs/wiring`, `docs/ap` and `docs/benchwork`. Seven domains stay. The other `docs/` folders go to their subject's domain (ADR-044 decision 1: the manifest wins) |
+| D11 | Files near the cap | Redesigned at a real seam, not trimmed: the seven files of the seam table below, each to at most 600 lines (advisor) |
+| D12 | `jmri/layouts/hart/scripts` | Holds only Jython that runs inside JMRI and its `run_*.sh` launchers. CPython tools go to `jmri/build/<area>/`, speedmatch whole to `jmri/speedmatch/`. The nine host-shipped Jython files stay, so host paths do not change (ADR-044 decision 8) (advisor) |
+| D13 | `docs/` by subject | A `docs/` folder belongs to its subject's domain; a file a check reads as a master lives with that check. `docs/data` leaves `docs/`: `entities.csv` and `retired_keys.csv` to `factory/data/`, `prototype_tracks.csv` to Layout's data folder (W2 confirms by its readers). The root files (README, Makefile, `requirements.txt`, LICENSE, `mypy.ini`, `ruff.toml`) stay Factory's, named in `wiki/platform.md` (advisor) |
 
 Rulings by the advisor's test (D2), at `c0ccbced1`:
 
@@ -60,7 +65,7 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 1. **Rules.** At most 4 rows are global and printed (from 30 `"all"`). No scope glob crosses domains. `make rules` exists with a test and feeds lane briefs. A one-domain task prints at most 12 rows.
 2. **R31, R48 and R49 go dormant,** each behind a small guard: an `Operations.xml` check, a test over every panel generator, and an `edit_guard` rule on `docs/ap/electrical/**`.
 3. **Agent docs.** Every domain has an `AGENTS.md` (new: `www/`, `tools/hosts/`, `docs/wiring/`). Root plus one domain file is under about 800 words. All 60 check steps carry an ADR domain id.
-4. **Tests in place.** No test file imports only another domain's code.
+4. **Tests in place.** No test file imports only another domain's code (38,727 lines at T0a).
 5. **Crossings.** The boundary baseline is at most 40 rows (from 248), each with a reason. None starts in a test, and none goes from Control to Layout.
 6. **Tests trimmed.** Test lines are at most 0.85 × code repo-wide and at most 1.0 per domain except Control, or the proven-redundant list is empty.
 7. **Protection kept.** Per-domain line and branch coverage is no lower than T0. The seeded-mutant kill set is not smaller. The test files named as ruling enforcers are intact. `tests_held.py`'s `fewer_tests` becomes "coverage not lower".
@@ -68,6 +73,12 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 9. **Size.** Files of 700 lines or more number at most 14 (from 28), and the code report card score is not lower.
 10. **Moves.** Every move PR shows the W0 snapshot byte-identical.
 11. **Scoreboard.** `make trim-score` prints each criterion above with its value and target.
+12. **Factory size.** Factory non-test Python is at most 42,000 lines (from 47,578; provisional until F0), and a ceiling check fails a PR that raises it without a row giving the reason.
+13. **Factory helpers.** One `git()` wrapper, one `main_checkout()` and one PR-list reader in `factory/`, and one each in `.claude/hooks` (from 17, 10 and 16). `orient.py`, `work.py` and `lanes.py` read one work-state module.
+14. **Checks earn their place.** Every `checks.toml` step has a catch in the last 60 days or names a ruling it enforces; each retired step is listed with its count. `make trim-score` prints each Factory folder's change days in 28 and the plugin candidates.
+15. **Seams.** The seven files of the seam table are each at most 600 lines. Each PR names its seam and shows W0 byte-identical, or tests unedited and passing with the golden or replay compare.
+16. **Layout scripts.** `jmri/layouts/hart/scripts` holds only Jython and `run_*.sh`, kept by a test. Speedmatch is at `jmri/speedmatch`. The `--stage-only` package and W0 are byte-identical, and the host caller sweep finds no old path.
+17. **Docs by subject.** `docs/data` is gone. Every `docs/` folder is in its subject's domain, and Wiring and benchwork owns only `docs/wiring`, `docs/ap` and `docs/benchwork`. `wiki/platform.md` names the root files.
 
 ## Lanes
 
@@ -84,9 +95,20 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 | T1 | `fewer_tests` becomes coverage-not-lower | process-engineer, high review | T0 | | |
 | T2–T6 | Trim per domain (Factory, Layout, Core and tools, Ops, Site) by the criteria below | tool-fixer | M1, T1 | | |
 | S1 | Function-level dead code and one-off scripts, by D5's criteria | tool-fixer | M1 | | |
+| F0 | Measure, change nothing: catches per check step over 60 days (from GitHub check-run failures and land logs), Factory lines by folder, helper copies, change days per folder, whether report cards v1 is superseded; add the rows to `make trim-score`; correct the 42k | process-engineer | T0 | | |
+| F1 | One shared git and GitHub helper; one work-state reader for `orient.py`, `work.py` and `lanes.py` (seam 1) | process-engineer, high review | M1, R2, F0 | | |
+| F2 | Retire zero-catch checks by D9's criteria, with their `checks.toml` steps, map boxes and tests | process-engineer, high review | F0, R2; before T2 | | |
+| F3 | The Factory ceiling check, set at the measured level | process-engineer, high review | F1, F2, T2, S1 | | |
+| X1 | `cats_panel.py` by binding kind (seam 2) | schematic-builder | M3 | | |
+| X2 | `device_map_staging.py`, then `device_map_masts.py` (seams 3 and 4), one PR each | schematic-builder | X1 | | |
+| X3 | `shell_parse.py`: the scanner apart from wrapper unwrapping (seam 5) | process-engineer, high review | R3 | | |
+| J1 | CPython tools out of `jmri/layouts/hart/scripts` to `jmri/build/<area>/`, their tests with them, callers rewritten (`factory/repo/move_path.py`), `retired_paths.csv` rows, a test that the folder holds only Jython and `run_*.sh` | tool-fixer; schematic-builder reviews | S1, M2 | | |
+| J2 | Speedmatch to `jmri/speedmatch/`; `stage.sh`'s source path; `docs/jmri/speedmatching` links | tool-fixer | J1 | | |
+| W1 | `domains.toml` paths by subject (D13), the ADR-044 table corrected, the Wiring domain renamed (D10), the root files named in `wiki/platform.md` | docs-keeper | R2, R0 | | |
+| W2 | `docs/data` to `factory/data/` and Layout's data folder; `hand_tables.py` to Factory (its only caller is `check_hand_tables.py`); ADR-039 decision 2's path line; baseline rows removed | data-lane | W1, M2 | | |
 | S2 | Stretch: Factory's checks read only what their `checks.toml` step declares in `inputs` and `quiet_inputs`; `free_reads` stays for tests only | process-engineer, high review | M3 | | |
 
-R lanes and M lanes touch different files and can run together. Trims wait for the moves, because they edit the same files.
+R lanes and M lanes touch different files and can run together. Trims wait for the moves, because they edit the same files. F2 goes before T2, so the tests of a retired check fall under cut criterion 1. J1 waits for S1, so dead one-off scripts are deleted, not moved. X1 and X2 are serial: they share the schematic folder. S2 stays last.
 
 ## Lane detail
 
@@ -182,6 +204,41 @@ After T0. Change `fewer_tests` in `factory/audit/tests_held.py` (and its caller 
 
 High review.
 
+### F0 to F3
+
+- **F0** measures only. Catch counts come from GitHub check-run failures on PRs and the land logs (`~/.cache/hart/land/*.log`); there is no catch log. Count a catch when a step failed on a PR and the next push changed files the step reads. Also report the helper copies (`git()` wrappers, `main_checkout()`, `gh pr list` callers, `git worktree list` parsers) and the functions that `work.py` and `lanes.py` both define (`apply_lane_event`, `pr_lane`, `eta_at`, `pull_requests`).
+- **F1** builds one helper module per side (`factory/` and `.claude/hooks`, which must stay importable from a hook) and one work-state reader. `orient.py`, `work.py` and `lanes.py` become renderers of it, and coordinator and takeover leave `lanes.py`. Proof: tests unedited except import lines; `make orient` text and `work.json` identical from a fixed fixture of events and PRs.
+- **F2** lists every step with its catch count in the PR body. A step that enforces a ruling stays whatever its count.
+- **Plugin trigger (D9):** `make trim-score` lists a Factory folder as a plugin candidate when it changed on at most 4 of the last 28 days and imports nothing of HART but `hartlib.root`. Nothing moves without the owner.
+- **F3** stores the ceiling beside the boundary baseline, and it may only shrink unless a row gives the reason.
+
+### Seam table (D11)
+
+| # | Files | Seam | Proof |
+|---|---|---|---|
+| 1 | `factory/agent/lanes.py`, `factory/status/work.py`, `factory/repo/orient.py` | One work-state reader; the three become renderers (F1) | Tests unedited, golden `make orient` and `work.json` |
+| 2 | `jmri/build/schematic/cats_panel.py` | By binding kind: block and track naming, dark and unbound, signals and masts; the level builder and switches stay | W0 byte-identical |
+| 3 | `jmri/build/schematic/device_map_staging.py` | Every level's trial keys and `line_cp` leave; staging names apart from staging rows | W0 byte-identical |
+| 4 | `jmri/build/schematic/device_map_masts.py` | The mast plan (entries, virtual masts, interlockings) apart from the row writers | W0 byte-identical |
+| 5 | `.claude/hooks/shell_parse.py` | The scanner (quotes, heredocs, substitutions) apart from wrapper unwrapping (`env`, `su`, `flock`, `find -exec`, shells) | Tests under Python 3.9, plus a replay of every command in the hook logs giving the same `simple_commands` |
+
+The advisor read the seams from each file's outline and docstrings; each lane confirms its seam against the call graph before it splits the file.
+
+### J1 and J2
+
+Nine files at `jmri/layouts/hart/scripts` run on the hosts: the eight in `tools/hosts/pi/jython_scripts.txt` and `discover_sml.py`. They are all Jython and stay. `stage.sh` copies speedmatch to `cats/speedmatch-live/`, so speedmatch's repo path is not a host path. `audit_panel_contracts.py` and `disable_digicon_sml_in_tables.py` move to `jmri/build/`; `tools/hosts/deploy/gate.sh` follows in the same PR, and Layout publishes them. `main_guard`'s speedmatch send rule matches the program name, not a path, and its guard test must still pass. Before the PR is ready, run the W7 host caller sweep (Pi, Windows, the Mac's cron, LaunchAgents and desktop) and show the `--stage-only` package byte-identical.
+
+### W1 and W2
+
+| Folder | Domain |
+|---|---|
+| `docs/jmri`, `docs/ctc` (but `history`), `docs/parked` | Layout |
+| `docs/ctc/history` | Site (its reader `tools/ctc_history` moves to `www/` in M2) |
+| `docs/wiring`, `docs/ap`, `docs/benchwork` | Wiring and benchwork (`docs/benchwork` stays published for the Site) |
+| `docs/data` | gone: `entities.csv`, `retired_keys.csv` and their sidecars to `factory/data/`; `prototype_tracks.csv` to `jmri/layouts/hart/data/` if its readers agree |
+
+The rename touches the map and portal label. W2 amends ADR-039 decision 2's path for `entities.csv`.
+
 ### T2–T6 and S1
 
 After M1 and T1, briefs written when they start:
@@ -214,4 +271,6 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 ## Next
 
 - Hold (Dispatch, 2026-12-11): repo-trim is fifth in priority. No edit lanes until multi-lead and platform-modularity-retro have landed; Dispatch sends the word.
-- Then T0 and R0 on the owner's go; R1 and R2 once PMR-L2 lands.
+- T0a (measure only) is running under Dispatch's earlier go: static counts done (`~/.cache/hart/trim/t0/static.md`), coverage runs on Windows.
+- Owner's go for T0b and R0 (2026-12-11); each launches on Dispatch's go. R1 and R2 also wait on PMR-L2.
+- F0 follows T0. The other added lanes follow the Starts-after column.

@@ -891,6 +891,7 @@ path = "tools/hosts/pi_sts_pull_backups.sh"
 desc = "Copies live STS backups and SQL dump off the Pi onto the Mac data folder after a session."
 links = [
   { to = "external/sts-docker-data/pi", label = "backups + dump" },
+  { to = "tools/hosts/gitignored_data_status.py", label = "reads its dumps" },
 ]
 
 [[node]]
@@ -1022,8 +1023,6 @@ status = "live"
 path = "tools/hosts/gitignored_data_status.py"
 desc = "Read-only report of media/, ops/car-cards/, docs/wiring/bench/ and the STS data: size, newest file and the newest backup the Mac can see (the backup jobs' last-ok stamps, the Pi STS dumps, the Mac STS backups); flags a set changed since its backup (newer files or a file count other than at the Windows push), empty, or with none. Contacts no host."
 links = [
-  { to = "tools/hosts/backup_win_push.sh", label = "reads win-last-ok and win-last-counts" },
-  { to = "tools/hosts/pi_sts_pull_backups.sh", label = "reads its dumps" },
 ]
 
 [[node]]
@@ -1044,6 +1043,9 @@ kind = "generator"
 status = "live"
 path = "tools/hosts/backup_win_push.sh"
 desc = "Weekly: mirrors the Mac's gitignored data, the Pi snapshots and the AnyRail plans into WSL on the Windows box (ADR-035)."
+links = [
+  { to = "tools/hosts/gitignored_data_status.py", label = "reads win-last-ok and win-last-counts" },
+]
 
 [[node]]
 id = "jmri/layouts/hart/scripts/cs105_consist.py"
