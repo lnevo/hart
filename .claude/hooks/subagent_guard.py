@@ -242,13 +242,17 @@ INTERPRETER_CODE_LETTERS = {"python": "cmVh", "node": "ceph", "perl": "eEVh", "r
 INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
 READY = 'make ready TITLE="<title>" BODY_FILE=<file>'
 TO_MAIN = "report it to the main session, which runs it"
-UNRESOLVED = "A value from $(...), a loop or a read never resolves here; a literal NAME=value earlier in the line does."
+UNRESOLVED = (
+    "A value from $(...), a read, or a loop over a glob or an expansion never resolves here; a literal NAME=value"
+    " at the line's start does, and so does `for NAME in <plain words>` inside its own do ... done."
+)
 LOOKUP_FIRST = (
-    "run the lookup ($(...) or the loop) as its own command, then paste its literal value into the next one:"
-    " gh api repos/o/r/actions/jobs/123/logs; a literal id=123; ... $id passes"
+    "run the lookup ($(...), the glob or the read) as its own command, then paste its literal value into the next"
+    " one: gh api repos/o/r/actions/jobs/123/logs; a literal id=123; ... $id passes"
 )
 GH_API_EXPANSION = (
-    "An expansion stands in a gh api argument; the guard never resolves $(...), a loop or a read. Without gh api:"
+    "An expansion stands in a gh api argument; the guard never resolves $(...), a glob or a read. A loop over plain"
+    ' words passes: for f in a.py b.py; do gh api "r/o/contents/$f?ref=<sha>"; done. Without gh api:'
     " a PR's files: git fetch -q origin pull/N/head, then git show FETCH_HEAD:<path> (a loop over paths passes);"
     " CI logs: gh run view <run-id> --log-failed, or gh run view --job <id> --log (a loop over ids passes)."
 )
@@ -308,9 +312,9 @@ RULES = {
     "hash-program": Rule("hash gives a program a name the guard cannot follow.", "call the program by its name"),
     "expansion-program": Rule(
         f"An expansion decides which program or script runs. {UNRESOLVED}",
-        "name the program and script on each line: one python3 factory/audit/<name>.py per line, not"
-        " python3 $dir/$f.py in a loop; tests in a loop: python3 -m unittest -q $t passes (the module, unittest,"
-        " is written out; an expanded module is blocked), or name every file in one python3 -m unittest call."
+        "name the program and script on each line, or loop over plain words: for s in a b; do python3"
+        " factory/audit/$s.py; done passes, a list from $(ls) or *.py does not; tests in such a loop: python3 -m"
+        " unittest -q $t passes (the module, unittest, is written out; an expanded module is blocked), or name every file in one python3 -m unittest call."
         " Arguments to a written-out runner (python3 -m unittest $t, pytest $f) are not checked, by design;"
         f" {LOOKUP_FIRST}",
     ),

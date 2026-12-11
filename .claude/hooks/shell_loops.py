@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import itertools
+import re
+from collections.abc import Mapping, Sequence
+
+MAX_CHOICES = 64
+PLAIN = re.compile(r"[\w./@+,%:=~-]+", re.ASCII)
+NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+OPENERS = {"then", "else", "elif", "{", "!", "if", "while", "until", "time"}
+Values = Mapping[str, tuple[str, ...]]
+
+
+def _header(words: Sequence[str]) -> dict[str, tuple[str, ...]]:
+    if len(words) < 4 or words[0] != "for" or not NAME.fullmatch(words[1]) or words[2] != "in":
+        return {}
+    listed = tuple(words[3:])
+    return {words[1]: listed} if all(PLAIN.fullmatch(w) for w in listed) else {}
+
+
+def body_values(parts: Sequence[Sequence[str]]) -> list[dict[str, tuple[str, ...]]]:
+    # why: a use after `done` or in another pipeline element may see NAME unset; only the body is spelled out
+    stack: list[dict[str, tuple[str, ...]]] = []
+    pending: dict[str, tuple[str, ...]] | None = None
+    out: list[dict[str, tuple[str, ...]]] = []
+    nested: set[str] = set()
+    for words in parts:
+        head, i = pending, 0
+        pending = None
+        while i < len(words) and words[i] in OPENERS | {"do", "done"}:
+            if words[i] == "do":
+                # why: an inner loop of the same name leaves its last word in NAME for the rest of the outer body
+                nested |= {n for n in head or {} if any(n in frame for frame in stack)}
+                stack.append(head or {})
+                head = None
+            elif words[i] == "done" and stack:
+                stack.pop()
+            i += 1
+        rest = words[i:]
+        if rest[:1] in (["for"], ["select"]):
+            pending = _header(rest) if rest[0] == "for" else {}
+        out.append({k: v for frame in stack for k, v in frame.items()})
+    return [{k: v for k, v in got.items() if k not in nested} for got in out]
+
+
+def _use(name: str) -> str:
+    # why: shell_parse._use; zsh reads $NAME[2,-1] as a slice and $NAME:h as a modifier
+    return rf"(?:{name}(?![\w\[:])|\{{{name}\}}(?!\[))"
+
+
+def resolvable(name: str, text: str, unseen: re.Pattern[str], shell_set: frozenset[str]) -> bool:
+    # why: an assignment, read, unset, printf -v or ${NAME:=x} changes the value the loop gave
+    if name in shell_set or name.startswith(("BASH", "ZSH")) or unseen.search(text):
+        return False
+    rest = re.sub(rf"(?<![\w-])for[ \t]+{name}[ \t]+in(?![\w-])", " ", re.sub(r"\$" + _use(name), "", text))
+    return not re.search(rf"(?:^|[^\w-]|-[A-Za-z]+){name}(?!\w)", rest)
+
+
+def choices(loops: Values, text: str, unseen: re.Pattern[str], shell_set: frozenset[str]) -> list[dict[str, str]]:
+    names = [n for n in loops if resolvable(n, text, unseen, shell_set)]
+    total = 1
+    for n in names:
+        total *= len(loops[n])
+    if not names or total > MAX_CHOICES:
+        return [{}]
+    return [dict(zip(names, combo)) for combo in itertools.product(*(loops[n] for n in names))]

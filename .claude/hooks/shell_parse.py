@@ -7,8 +7,8 @@ text; `find -exec`; and the command behind a wrapper (env, nohup, time, timeout,
 xargs, watch, eval, trap, zsh's noglob and others in WRAPPERS and LINE_WRAPPERS) or a keyword (if, then, do,
 while, until, `!`, `{`). Each command comes back with its program first and the VAR=value words in front of it apart.
 
-It runs nothing and expands only a literal NAME=value that starts the line (spelled_commands). `#` starts no
-comment: text after it reads as commands. A `case` pattern's `)` splits the line as a subshell's does, so the
+It runs nothing and expands only a literal NAME=value that starts the line and, in a loop's body, a `for NAME in`
+list of plain words (spelled_commands, shell_loops.py). `#` starts no comment: text after it reads as commands. A `case` pattern's `)` splits the line as a subshell's does, so the
 pattern word reads as a command of its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises
 ParseError; `rough_commands` is the fallback split, which ignores quotes. A guardrail, not a security boundary.
 
@@ -23,6 +23,8 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import NamedTuple
+
+import shell_loops
 
 MAX_DEPTH = 8  # nested substitutions, shells and wrappers
 _IDS = itertools.count(1)
@@ -166,6 +168,7 @@ class SimpleCommand:
     from_input: bool = False
     input_unseen: bool = False
     loop_name: str = ""
+    loops: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     # why: main_guard follows a cd only in its group: `(N` subshell, `$N` substitution, `-N` text read again (eval).
     scope: tuple[str, ...] = ()
 
@@ -689,17 +692,19 @@ def _expand(
 
     found = inner([sub for p, sub in subs if not any(p is q for q in parts)], ())
     groups: list[str] = []
-    for part in parts:
+    in_loops = [{}] * len(parts) if reading.rough else shell_loops.body_values([p.words for p in parts])
+    for part, loops in zip(parts, in_loops):
         for c in part.before:
             if c == "(":
                 groups.append(f"({next(_IDS)}")
             elif c == ")" and groups:
                 groups.pop()
         scope = tuple(groups)
-        found += inner([sub for p, sub in subs if p is part], scope)
+        held = inner([sub for p, sub in subs if p is part], scope)
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), reading)
         piped = reading.rough or "|" in part.before.replace("||", "")
-        found += [replace(c, input_unseen=c.input_unseen or piped, scope=(*scope, *c.scope)) for c in cmds]
+        cmds = [replace(c, input_unseen=c.input_unseen or piped, scope=(*scope, *c.scope)) for c in cmds]
+        found += [replace(c, loops={**loops, **c.loops}) for c in [*held, *cmds]]
     return found
 
 
@@ -788,6 +793,7 @@ def spelled_commands(text: str) -> list[SimpleCommand]:
     values = lead_values(text)
     found = simple_commands(text, marked=True)
     return [
-        c if any(m.startswith("-") for m in c.scope) else replace(c, words=tuple(_spell(w, values) for w in c.words))
+        c if any(m.startswith("-") for m in c.scope) else replace(c, words=tuple(_spell(w, sp) for w in c.words))
         for c in found
+        for sp in ({**values, **one} for one in shell_loops.choices(c.loops, text, UNSEEN_CODE, SHELL_SET))
     ]
