@@ -57,6 +57,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
+from ci_log import HiddenWord, plain_log
+
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
@@ -96,10 +98,6 @@ GITHUB_URL = re.compile(
     r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+)/([\w.-]+?)(?:\.git)?/?"
 )
 LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
-OSC = re.compile(r"\x1b\](?P<payload>[^\x07\x1b]*)(?:\x07|\x1b\\)")
-ESCAPES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]")
-CONTROLS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-OFF_WORDS = re.compile(r"SKIPPED|skipped|FAILED")
 GH_TIMEOUT = 30
 # The conclusions of a finished push run that make main red: a deploy of that commit stops (--main-red, exit 4).
 RED = ("failure", "cancelled", "timed_out")
@@ -484,21 +482,12 @@ def check_log(text: str, shard: str) -> list[str]:
     return out
 
 
-def plain_log(text: str) -> str:
-    # why: an OSC payload with a refused word is NoPass; split words rejoin once the escapes go
-    text = text.replace("\r\n", "\n")
-
-    def osc(m: re.Match[str]) -> str:
-        word = OFF_WORDS.search(m.group("payload"))
-        if word:
-            raise NoPass(f"an escape sequence in the job log hides {word[0]!r}")
-        return ""
-
-    return CONTROLS.sub("", ESCAPES.sub("", OSC.sub(osc, text)))
-
-
 def check_step(text: str) -> list[str]:
-    lines = [LOG_TIME.sub("", raw) for raw in plain_log(text).splitlines()]
+    try:
+        text = plain_log(text)
+    except HiddenWord as e:
+        raise NoPass(str(e)) from e
+    lines = [LOG_TIME.sub("", raw) for raw in text.splitlines()]
     starts = [i for i, line in enumerate(lines) if line == f"##[group]{CHECK_STEP}"]
     if len(starts) != 1:
         raise Unreadable(f"the job log has {len(starts)} check.sh steps, not one")
