@@ -700,6 +700,19 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/quiet_log.py"
+label = "quiet_log.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/quiet_log.py"
+desc = "Quiet command output (PMR-L4): Tee sends make ready's step lines to ~/.cache/hart/logs/ready-<worktree>.log and its result lines to the terminal too (--verbose, VERBOSE=1, prints every line); quiet_sweep keeps the sweep's removed lines and its merged or refused waiting and kept lines, writes the whole sweep to a log and counts the rest (the land job: ~/.cache/hart/land/N.sweep.log; make land-wait: landed-sweep-N.log); quiet_report shortens make orient's tail (the hosts' routine comparison lines; WARNING, NOTE and cannot lines stay; overlap past five files, the nothing-waiting hosts on one line) and writes the full report to orient-<folder>.log. HART_QUIET_LOGS moves the log folder."
+links = [
+  { to = "factory/agent/ready.py", label = "imports" },
+  { to = "factory/agent/housekeeping.py", label = "imports" },
+  { to = "factory/repo/orient.py", label = "imports" },
+]
+
+[[node]]
 id = "factory/agent/ready_github.py"
 label = "ready_github.py"
 kind = "generator"

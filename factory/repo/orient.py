@@ -70,6 +70,7 @@ from orient_deploy import first_line, summarize_deploy  # noqa: E402
 from orient_grabs import desk_lines, grab_lines  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 from housekeeping import main_state  # noqa: E402
+from quiet_log import log_path, quiet_report  # noqa: E402
 from eta import late_lines as eta_lines  # noqa: E402
 from report_cards_cadence import hand_check_line  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
@@ -421,10 +422,7 @@ def lane_lines() -> list[str]:
 def deploy_summary() -> list[str]:
     """One line per host from tools/hosts/deploy_status.sh --pi --win, plus its NOTE, WARNING and comparison lines."""
     code, out, err = run([str(ROOT / "tools/hosts/deploy_status.sh"), "--pi", "--win"], NET_TIMEOUT)
-    if code is None:
-        return [f"deploy status unavailable ({err})"]
-    lines: list[str] = summarize_deploy(out, code, err)
-    return lines
+    return [f"deploy status unavailable ({err})"] if code is None else summarize_deploy(out, code, err)
 
 
 def site_deploy_lines() -> list[str]:
@@ -762,9 +760,9 @@ def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--short", action="store_true", help="claims, worktrees in progress and overlap only, no network")
+    ap.add_argument("--verbose", action="store_true", help="the full report, every deploy and overlap line (VERBOSE=1)")
     sub = ap.add_subparsers(dest="cmd")
-    c = sub.add_parser("claim", help="write this worktree's Claimed line under PAGE's Status line")
-    c.add_argument("page")
+    sub.add_parser("claim", help="write this worktree's Claimed line under PAGE's Status line").add_argument("page")
     u = sub.add_parser("unclaim", help="remove a Claimed line from PAGE")
     u.add_argument("page")
     u.add_argument("--branch", help="whose claim to remove (default: this worktree's branch)")
@@ -789,7 +787,9 @@ def main(argv: list[str] | None = None) -> int:
                     raise OrientError(f"invalid branch {branch!r}")
                 print(unclaim(page, branch))
             return 0
-        print("\n".join(report(args.short, cwd)))
+        lines = report(args.short, cwd)
+        quiet = not (args.short or args.verbose)
+        print("\n".join(quiet_report(lines, log_path("orient", Path(cwd).name)) if quiet else lines))
         return 0
     except OrientError as err:
         print(f"orient: {err}", file=sys.stderr)

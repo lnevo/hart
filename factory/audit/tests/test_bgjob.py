@@ -135,12 +135,13 @@ class ReadyOptions(unittest.TestCase):
         ready_py = sys.modules["hart_bgjob_ready"]
         seen: list[Any] = []
 
-        def fake_ready(_repo: Path, request: Any) -> Any:
+        def fake_ready(_repo: Path, request: Any, *_: Any) -> Any:
             seen.append(request)
             raise ready_py.ReadyError("stop here")
 
-        with mock.patch.object(ready_py, "ready", fake_ready):
-            self.assertEqual(quiet(ready_py.main, ran[0][2:])[0], 1)
+        with tempfile.TemporaryDirectory() as logs, mock.patch.dict(os.environ, {"HART_QUIET_LOGS": logs}):
+            with mock.patch.object(ready_py, "ready", fake_ready):
+                self.assertEqual(quiet(ready_py.main, ran[0][2:])[0], 1)
         self.assertEqual((seen[0].eta, seen[0].topic, seen[0].title, seen[0].body), ("+30m", "p-l45", "t", "b"))
 
     def test_options_that_cannot_be_read_refuse_the_job(self) -> None:
