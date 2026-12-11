@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lane status from PR Lane lines, coordinator hand-off and lane ETAs (wiki/projects/process-reset.md, P-L28, P-L42)."""
+"""Lane status from PR Lane lines, lead hand-off and lane ETAs (wiki/projects/process-reset.md, P-L28, P-L42)."""
 
 from __future__ import annotations
 
@@ -233,15 +233,15 @@ def coordinator_events(folder: Path | None = None) -> list[dict[str, Any]]:
 
 def set_coordinator_line(text: str, name: str, when: datetime) -> str:
     lines = text.splitlines(keepends=True)
-    new = f"Coordinator: {name}, since {when:%Y-%m-%d %H:%M}\n"
+    new = f"Lead: {name}, since {when:%Y-%m-%d %H:%M}\n"  # why: replaces an old Coordinator line in place
     page = orient_pages.parse_page("page.md", text)
     if page.status_line is None:
-        raise LaneError("the page has no Status line to put the Coordinator line under")
-    malformed = [no for no, why in page.queue_problems if why.startswith("malformed")]
-    if page.coordinators or malformed:
-        lines[(page.coordinators[0].line if page.coordinators else malformed[0]) - 1] = new
-    else:
-        lines.insert(page.status_line, new)
+        raise LaneError("the page has no Status line to put the Lead line under")
+    bad = {no for no, why in page.queue_problems if why.startswith("malformed")}
+    old = sorted({c.line for c in page.coordinators} | bad) or [page.status_line + 1]
+    for no in old[:0:-1]:  # why: a Coordinator and a Lead line on one page leave one line, the new lead's
+        del lines[no - 1]
+    lines[old[0] - 1 : old[0] - (0 if page.coordinators or bad else 1)] = [new]
     return "".join(lines)
 
 
@@ -280,7 +280,7 @@ def takeover(
     if status != "active":
         raise LaneError(f"{PROJECTS}/{slug}.md is {status or 'without a Status line'}, not active: it has no lanes")
     before = coordinator(slug, text, coordinator_events())
-    out = [f"{slug}: coordinator {name} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
+    out = [f"{slug}: lead {name} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
     on_main = main_checkout(root)
     new_text = text if on_main else set_coordinator_line(text, name, now)
     try:  # why: the event first, so a failed write never leaves a page line the log does not hold
@@ -293,7 +293,7 @@ def takeover(
             previous=before.name if before else "",
         )
     except OSError as err:
-        raise LaneError(f"the coordinator event was not logged, so nothing changed: {err}") from err
+        raise LaneError(f"the lead's takeover event was not logged, so nothing changed: {err}") from err
     if on_main:
         try:
             out.append(ship(slug, name, now))
@@ -304,7 +304,7 @@ def takeover(
             (root / PROJECTS / f"{slug}.md").write_text(new_text, encoding="utf-8")
         except OSError as err:
             raise LaneError(f"the event is logged but {PROJECTS}/{slug}.md was not written: {err}") from err
-        out.append(f"  wrote the Coordinator line in {PROJECTS}/{slug}.md; it ships with this worktree's PR")
+        out.append(f"  wrote the Lead line in {PROJECTS}/{slug}.md; it ships with this worktree's PR")
     out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]
     found = pull_requests() if prs is None else prs
     if prs is None:
@@ -558,9 +558,9 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         fix = f"make takeover PROJECT={slug}"
         held = project_idle.kind(text) != "active"  # why: takeover and make lanes take active pages only
         if live and coord is None and not held:
-            warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Coordinator line; {fix}")
+            warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Lead line; {fix}")
         elif live and coord is not None and not held and running is not None and coord.name not in running:
-            warnings.append(f"  warning: {slug}'s coordinator {coord.name} is no longer running; {fix}")
+            warnings.append(f"  warning: {slug}'s lead {coord.name} is no longer running; {fix}")
         unstarted = page_lane_ids(text) - {lane_key(slug, ln.id)[1] for ln in lanes}
         merged = len(lanes) if lanes and not live and not unstarted else 0
         warnings += project_idle.close_lines(slug, text, merged, last_activity(slug, lanes, evs), now)
@@ -687,7 +687,7 @@ def open_etas(
             continue
         p, key = out.setdefault(slug, ProjectEtas(slug)), lane.casefold()
         if ev.get("kind") == "coordinator":
-            p.own = None  # why: a takeover ends the last coordinator's project ETA; the new one posts its own
+            p.own = None  # why: a takeover ends the last lead's project ETA; the new one posts its own
         elif ev.get("kind") == "project" and ev.get("status") == "done":
             p.own = None  # why: make close-project ends every ETA of the project, its lanes' too (lane S-L17)
             p.lanes.clear()
@@ -715,7 +715,7 @@ def late_line(p: ProjectEtas, now: datetime) -> str:
         return ""
     what = ", ".join(f"{e.lane or 'project'} {e.eta}" for e in late)
     lanes = [e.lane for e in late if e.lane]
-    if not lanes:  # why: the coordinator's own ETA; a takeover ends it (open_etas)
+    if not lanes:  # why: the lead's own ETA; a takeover ends it (open_etas)
         return f'{p.project}: ETA passed ({what}); make note PROJECT={p.project} ETA=+30m TEXT="..."'
     if len(lanes) > 1:
         fix = f'make lanes PROJECT={p.project} LANES="{" ".join(lanes)}" ETA=+30m'
@@ -762,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("known", help="exit 0 when NAME is a project page or unowned").add_argument("name")
-    t = sub.add_parser("takeover", help="become the project's coordinator")
+    t = sub.add_parser("takeover", help="become the project's lead")
     t.add_argument("project")
     t.add_argument("--name", default="", help="the session name (default: this session's, from $CLAUDE_PID)")
     e = sub.add_parser("eta", help="post one ETA for several lanes")

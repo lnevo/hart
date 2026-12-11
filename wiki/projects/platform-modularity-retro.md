@@ -1,7 +1,7 @@
 # Platform modularity retro (2026-12-11)
 
 Status: active
-Coordinator: hart-61, since 2026-12-11 00:19
+Coordinator: Platform-modularity-retro, since 2026-12-11 01:50
 
 Goal: The two open items left by [platform-modularity](platform-modularity.md)'s retro are done. The outcomes report tells a planned series of PRs from a redo, and parallel lanes stop colliding in the hand-written shared files.
 
@@ -19,6 +19,8 @@ Goal: The two open items left by [platform-modularity](platform-modularity.md)'s
 | PMR-L2 | Clean merges for `wiki/rulings.toml` and `factory/pipeline/map/*.toml`: measure the conflicts, then the smallest change that stops neighbouring-entry conflicts, every reader still working ([detail](#pmr-l2)) | process-engineer, high review | | |
 | PMR-L3 | Guard hint nits from the #1979 reviews in `.claude/hooks/subagent_guard.py`: the hints for `switch` and `checkout <branch>`, `rm --cached`, an attached `-bfoo`, `gh api` comment and review reads (point to `gh pr view --json`), and runner arguments and long options before `python3 -m`. Hint text only; no rule allows or refuses anything new. Tests in `factory/audit/tests/test_guards*.py` | process-engineer | | |
 | PMR-L4 | Quieter command output for agents: measure which repo commands fill agent context most, then make their defaults print the result line and a log path, details on request ([detail](#pmr-l4)) | process-engineer | | |
+| PMR-L5 | `make land`'s mixing rule (`factory/agent/pr_mix.py`) reads GitHub's commit list, which for a PR with a stale base still holds commits already on main, so two PRs that both merged main look mixed ([detail](#pmr-l5)) | process-engineer, high review | | queued: needs Dispatch's go |
+| PMR-L6 | Subagent guard gap: `python3 --check-hash-based-pycs always -m $mod` passes, because a long option with its value as a separate word stops `module_word`'s scan before `-m` ([detail](#pmr-l6)) | process-engineer, high review | | queued: needs Dispatch's go |
 
 ## Lane detail
 
@@ -42,6 +44,26 @@ Known sources:
 - The long tails of `make ready`, `make land` and `make orient`.
 
 Make each default print its result line and the path of a full log, with the detail behind a flag (`VERBOSE=1` or `--verbose`). No change to what any command does or decides. In the PR body, put the before and after sizes for each command you change. Tests where output is already tested (`factory/audit/tests/`).
+
+### PMR-L5
+
+Seen 2026-12-11 on #2151 and #2153: both stopped with "carries 2 commit(s) of another open PR" naming #2150's commits, which were already on main. `gh pr update-branch N` refreshed GitHub's list and cleared it. Fix: drop from each PR's list the commits that are ancestors of `origin/main` (fetched first), with a test for two PRs that both merged the same main.
+
+### PMR-L6
+
+Found by PMR-L3's review (#2151). In `.claude/hooks/subagent_guard.py`, a long option that takes its value as a separate word before `-m` ends the scan, so the module after `-m` is never checked. The guard must check the module whatever options come first. Tests in `factory/audit/tests/test_guards*.py`, with the refusal shown in the PR body.
+
+## Hand-off (hart-61, 2026-12-11 02:00)
+
+hart-61 hands this project to a fresh session (Dispatch's overnight plan). Take over with `make takeover PROJECT=platform-modularity-retro`.
+
+- PMR-L1 #2149, PMR-L3 #2151 and PMR-L2 #2153 were reviewed, verified and returned ready by lane run wf_a31ba166-198, and are in `make land`'s queue. If one stops on the mixing rule naming commits already on main, run `gh pr update-branch N`, then `make land PR=N` again (PMR-L5).
+- When #2151 merges, message hart-b1: it is holding #2156 (AX-1, pipeline-clarity) until then, since both edit `subagent_guard.py`.
+- PMR-L4 #2164 is in lane run wf_999dad31-5f1 (review and verify). Land it when the run returns it ready.
+- PMR-L5 and PMR-L6 are queued. Launch each only after Dispatch, which holds the lane queue, gives a go.
+- After the merges, update the rows above. When every lane is merged, write the Retro and run `make close-project PROJECT=platform-modularity-retro`.
+- Expected: PMR-L1 raises the ax card's lane first-time share on the next daily run. That is the corrected count, not a real jump.
+- Untried live: since #2140, `win_run.sh` sends an unpushed commit to the Windows box as a bundle. That has only been tested against scratch repos, so watch the first real run.
 
 ## Rules for the lanes
 

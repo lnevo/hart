@@ -45,7 +45,7 @@ class CoordinatorLinesTest(unittest.TestCase):
     def test_a_closed_page_that_keeps_its_line_fails_with_close_project(self):
         for status, fix in (
             ("done (2026-12-08)", "run make close-project PROJECT=data-phase3"),
-            ("paused (by the owner)", "remove the Coordinator line, or set the Status back to active"),
+            ("paused (by the owner)", "remove the Lead line, or set the Status back to active"),
         ):
             with self.subTest(status):
                 got = self.found(data_phase3=f"# D\n\nStatus: {status}\nCoordinator: hart-0a, since 2026-12-08 21:00\n")
@@ -71,7 +71,7 @@ class CoordinatorLinesTest(unittest.TestCase):
         got = self.found(p="Status: active\nCoordinator: hart-0a, since 2026-12-08\n")
         self.assertEqual(1, len(got), got)
         self.assertTrue(got[0].startswith("wiki/projects/p.md:2: "), got)
-        self.assertIn(f"the form is: {CHECK.orient_pages.COORDINATOR_FORMAT}", got[0])
+        self.assertIn(f"the form is: {CHECK.orient_pages.LEAD_FORMAT}", got[0])
         self.assertEqual(1, got[0].count("the form is"), got)
 
 
@@ -110,8 +110,8 @@ class ChangedPagesTest(unittest.TestCase):
         code, err = self.run_main()
         self.assertEqual(0, code, err)
         self.assertEqual(
-            "warning: wiki/projects/old.md:4: Coordinator hart-0a on a page whose Status is done, not active: it "
-            "holds no queue; remove it; run make close-project PROJECT=old\n",
+            "warning: wiki/projects/old.md:4: Lead hart-0a on a page whose Status is done, not active: it "
+            "leads nothing; remove it; run make close-project PROJECT=old\n",
             err,
         )
 

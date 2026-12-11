@@ -26,7 +26,8 @@ const calls = []
 const agent = async (prompt, opts) => {
   calls.push({ label: opts.label, agentType: opts.agentType || '', effort: opts.effort || '', model: opts.model || '', isolation: opts.isolation || '', schema: opts.schema || null, prompt })
   const key = Object.keys(answers).find((k) => opts.label.startsWith(k))
-  return key === undefined ? null : answers[key]
+  // a list answers the label's calls in turn, in the order they start
+  return key === undefined ? null : Array.isArray(answers[key]) ? answers[key].shift() : answers[key]
 }
 const pipeline = (items, ...stages) => Promise.all(items.map(async (item, i) => {
   let r = item
@@ -136,7 +137,7 @@ class Lane(unittest.TestCase):
         self.assertNotIn("renames", fix)
         for prompt in (fix, out["calls"][0]["prompt"]):
             self.assertIn("Do not edit wiki/projects/*.md", prompt)
-            self.assertIn("the coordinator updates the lane's row when it lands the PR", prompt)
+            self.assertIn("the lead updates the lane's row when it lands the PR", prompt)
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(1, out["result"][0]["fixed"])
 

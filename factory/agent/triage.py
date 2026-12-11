@@ -3,7 +3,7 @@
 
     triage.py PR --findings FILE [--out DIR] [--jobs N] [--timeout S]
 
-`make triage PR=N FINDINGS=<file>` is how a lane or the coordinator verifies review findings. FILE holds the findings as a
+`make triage PR=N FINDINGS=<file>` is how a lane or the lead verifies review findings. FILE holds the findings as a
 JSON list of {file, line, summary, failure_scenario, severity}. The run:
 
 1. Reads the PR's head branch and full SHA (`gh pr view`), fetches that branch once (`git fetch origin <branch>`),

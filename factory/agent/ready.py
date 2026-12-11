@@ -30,7 +30,7 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 It never merges a PR, deploys or touches a layout host: gh is called only for `pr view`, `pr create`, `pr list` (PR_LIST)
 and `pr edit <number of this branch's PR> --body-file` (GH_ALLOWED); git pushes only HEAD to the branch's own name. The
 attribution lines come from the JSON file named by HART_READY_ATTRIBUTION, else .claude/ready-attribution.json in the
-main checkout (gitignored; the coordinator writes it): {"commit": [lines], "pr": [lines]}. When Claude Code's
+main checkout (gitignored; the main session writes it): {"commit": [lines], "pr": [lines]}. When Claude Code's
 CLAUDE_CODE_BRIDGE_SESSION_ID is set (a subagent inherits it), it replaces every session_<id> in those lines, so a file
 written in an earlier session needs no rewrite; the run prints the session it uses and where it came from. The subagent guard sees only the `make ready` command line, so
 this script holds the rules its git and gh calls need: place and branch, files, push, the gh allowlist and the
@@ -256,7 +256,7 @@ def read_attribution(repo: Path) -> Attribution:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ReadyError(
-            f"no attribution lines: {path} is missing or not JSON; the coordinator writes it "
+            f"no attribution lines: {path} is missing or not JSON; the main session writes it "
             f'({{"commit": [...], "pr": [...]}}) or sets {ATTRIBUTION_ENV}'
         ) from exc
     found: dict[str, tuple[str, ...]] = {}
