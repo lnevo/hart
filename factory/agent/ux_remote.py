@@ -98,6 +98,9 @@ def fetch_run(say: Callable[[str], None], cache: Path) -> Callable[[list[str]], 
             for line in proc.stdout:
                 if line.startswith(MARK) or line.rstrip("\n") == NOT_CACHED:
                     result = line.rstrip("\n")
+                elif line.startswith("wrote "):
+                    # why: the box's path does not exist on the Mac; only the copy's "wrote" line names a file here
+                    print(f"ux_remote: on the box, {line}", end="", flush=True)
                 else:
                     print(line, end="", flush=True)
         return finish(proc.returncode, result, say, cache)
