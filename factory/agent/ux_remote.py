@@ -31,8 +31,8 @@ NOT_CACHED = "ux_remote: not cached"
 NAME = re.compile(r"ux2?-[0-9a-f]{12}-[0-9a-f]{10}\.json")
 USAGE = (
     "Arguments after -- go to ux_measure.py. With --base, or --local, it runs on the Mac. Otherwise it goes through "
-    "`capacity.py heavy --remote-ok`'s choice: Mac heavy room runs it here; no room, a free Windows slot and a pushed "
-    "branch with no uncommitted or untracked files runs it on the box (win_run.sh) and writes the result JSON into "
+    "`capacity.py heavy --remote-ok`'s choice: a quiet Mac runs it here; a busy Mac, a free Windows slot and a "
+    "checkout with no uncommitted or untracked files runs it on the box (win_run.sh) and writes the result JSON into "
     "the Mac's cache under the box's file name; else it runs on the Mac. The last line names the file. Exit: "
     "ux_measure.py's code, or 1 when the box run gave no result and did not end 'not cached'."
 )

@@ -634,7 +634,7 @@ label = "win_run.sh"
 kind = "generator"
 status = "live"
 path = "tools/hosts/win_run.sh"
-desc = "make remote: runs a repo command (checks, tests, builds) on the Windows box's WSL from a pushed ref; no pipeline file."
+desc = "make remote: runs a repo command (checks, tests, builds) on the Windows box's WSL from a ref; a commit origin lacks goes as a git bundle inside the run's script; no pipeline file."
 links = [
   { to = "host:windows", label = "runs the command in WSL" },
 ]

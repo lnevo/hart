@@ -82,7 +82,7 @@ skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agen
 report-cards:  ## The report cards measured from code with proposed scores (factory/agent/report_cards_rubric.toml), written to ~/.cache/hart/report-cards/proposed-<commit>.json (the run's last line names it) for the rescore workflow; never writes scores.json: make report-cards [COMMIT=origin/main] [CALIBRATE=1]
 	@python3 factory/agent/report_cards.py $(if $(CALIBRATE),calibrate,--commit $(if $(COMMIT),$(COMMIT),HEAD))
 
-ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-2, factory/agent/ux_rubric_2.toml, written to ux2-*.json) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac has no heavy room and a Windows slot is free, a pushed branch with no uncommitted or untracked files runs it on the Windows box and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
+ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-2, factory/agent/ux_rubric_2.toml, written to ux2-*.json) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac is busy (load over HART_BUSY_LOAD, default 3/8 of the cores) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
 	@python3 factory/agent/ux_remote.py $(if $(filter 1 yes true,$(LOCAL)),--local) -- --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json) $(if $(RUBRIC),--rubric '$(RUBRIC)')
 
 orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
@@ -106,7 +106,7 @@ static:  ## Quick local checks before a push or make remote: check.sh's static g
 	$(if $(filter changed,$(TESTS)),python3 factory/ci/changed_tests.py)
 
 .PHONY: test
-test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests factory/audit/tests/test_x.py" [LOCAL=1]; when the Mac has no heavy room, a pushed branch with no uncommitted or untracked files runs them on the Windows box (make remote's path), else they wait for the Mac; LOCAL=1 keeps them on the Mac
+test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests factory/audit/tests/test_x.py" [LOCAL=1]; when the Mac is busy (load over HART_BUSY_LOAD, default 3/8 of the cores) and a Windows slot is free, a checkout with no uncommitted or untracked files runs them on the Windows box, pushed or not (make remote's path), else they run on the Mac; LOCAL=1 keeps them on the Mac
 	@test -n "$(TESTS)" || { echo 'make test: set TESTS="<tests folder or file> ..."' >&2; exit 2; }
 	@python3 factory/agent/run_tests.py $(if $(filter 1 yes true,$(LOCAL)),--local) $(TESTS)
 
@@ -141,10 +141,10 @@ status-preview:  ## The status portal as it will look once branches merge: make 
 	@test -n "$(BRANCHES)" || { echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2; }
 	@python3 factory/status/preview.py $(foreach b,$(BRANCHES),'$(subst ','\'',$(b))') $(if $(OUT),--out '$(subst ','\'',$(OUT))')
 
-capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold; WAIT=1 [TIMEOUT=20m] checks every 30 s until go, default 30m)
+capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold; WAIT=1 [TIMEOUT=20m] checks every 30 s until go, default 30m); CAN=heavy says which host a job that may run remotely goes to: Windows when the Mac is busy and a Windows slot is free
 	@python3 factory/agent/capacity.py $(if $(CAN),--can $(CAN)) $(if $(filter 1 yes true,$(WAIT)),--wait $(if $(TIMEOUT),--timeout '$(subst ','\'',$(TIMEOUT))'))
 
-remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote CMD="./factory/check.sh"
+remote:  ## Run a command on the Windows box's WSL (this commit; one origin lacks goes as a git bundle and is refused while files here are uncommitted or untracked): make remote CMD="./factory/check.sh"
 	@test -n "$(CMD)" || { echo 'make remote: set CMD="..."' >&2; exit 2; }
 	@rc=0; ./tools/hosts/win_run.sh -- bash -c '$(subst ','"'"',$(CMD))' || rc=$$?; \
 	  python3 factory/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc
@@ -152,7 +152,7 @@ remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote 
 portal-check:  ## Build the website and test its links
 	python3 www/scripts/check_portal_build.py
 
-panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks); holds a heavy slot; BG=1 runs it in the background (make panels-wait for the result)
+panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks, on Windows when the Mac is busy, as make test); holds a heavy slot; BG=1 runs it in the background (make panels-wait for the result)
 	python3 factory/agent/bgjob.py $(if $(filter 1 yes true,$(BG)),start,run) panels $(if $(filter 1 yes true,$(CHECK)),--check) $(if $(filter 1 yes true,$(FULL)),--full)
 
 .PHONY: panels-wait
