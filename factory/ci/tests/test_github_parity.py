@@ -238,7 +238,7 @@ class ReadyStep(unittest.TestCase):
         sys.modules[ready_spec.name] = ready  # why: ready.py's dataclasses look their module up there
         ready_spec.loader.exec_module(ready)
         step = list(ready.Tools().data_tests)[-1]
-        self.assertEqual(step.argv, ("python3", "factory/ci/github_parity.py", "--git"))
+        self.assertEqual(step.argv, (sys.executable, "factory/ci/github_parity.py", "--git"))
         self.assertEqual(step.only_if_changed, "")
 
 
