@@ -315,7 +315,7 @@ class SyncMain(SyncCase):
         out = subprocess.run(
             ["make", "-n", "sync-main", "CONTINUE=1", "KEEP=it's.txt"], cwd=ROOT, capture_output=True, text=True
         )
-        self.assertIn("--keep 'it'\\''s.txt'", out.stdout)
+        self.assertIn("--keep 'it'\"'\"'s.txt'", out.stdout)
         out = subprocess.run(["make", "-n", "sync-main", "PR=12"], cwd=ROOT, capture_output=True, text=True)
         self.assertIn("--pr '12'", out.stdout)
 
