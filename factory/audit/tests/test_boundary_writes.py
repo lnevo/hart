@@ -72,6 +72,16 @@ class Writes(unittest.TestCase):
     def test_a_target_that_no_domain_owns_is_a_crossing_to_none(self) -> None:
         self.assertEqual(judged(edge("a/make.py", "media")), [("a/make.py", "media", "a", W.NONE)])
 
+    def test_a_declared_output_is_written_by_its_domain_only(self) -> None:
+        a = D.Domain("a", "A", ("a/**",), (), outputs=("media",))
+        c = D.Domain("c", "C", ("c/**",), ())
+        manifest = D.Manifest((a, c), ("archive/**",))
+        data = {
+            "nodes": [node("a/make.py", "generator"), node("c/run.py", "generator"), node("media", "unstructured")],
+            "edges": [edge("a/make.py", "media"), edge("c/run.py", "media")],
+        }
+        self.assertEqual(W.judge(W.writes(data), FILES, manifest), [("c/run.py", "media", "c", "a")])
+
     def test_a_side_link_a_read_and_a_script_target_are_not_writes(self) -> None:
         self.assertEqual(judged(edge("b/make.py", "a/out.json", side="pull")), [])
         self.assertEqual(judged(edge("a/out.json", "b/out.json")), [])

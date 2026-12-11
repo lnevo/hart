@@ -9,6 +9,9 @@
 #              tracked path matches exactly one domain's paths or no_domain
 #   exclude    optional globs taken out of the domain's paths: files of a folder it owns that another domain owns
 #   publishes  the tracked files and folders of the domain that other domains may read (ADR-044, decision 4)
+#   outputs    optional untracked files and folders the domain's scripts make (media/, .deploy-manifest.json): the domain owns
+#              them, so its writes there are not crossings. The longest listed prefix of a path wins; a tracked path is never
+#              an output (it belongs in paths)
 #   free_reads optional globs of the domain's own files that may name any repo path without it being a crossing
 #              (check_boundaries); imports are judged all the same. Each glob must match a file of the domain
 #
@@ -32,12 +35,19 @@ paths = [
     "docs/ops/stations/**",
     "docs/wiring/lcos/lcos_signal_logic.*",
     "docs/wiring/lcos/lcos_signal_plan_notes.*",
+    "docs/wiring/scripts/sml_snapshot.py",
+    "docs/jmri/TRACK_LENGTHS.md",
 ]
 # the Operations Pro and roster folders are Operations' (their runtime paths stay)
 exclude = [
     "jmri/layouts/hart/operations/**",
     "jmri/layouts/hart/roster/**",
+    "jmri/resources/roster/**",  # the loco photos bin/cars writes
+    "jmri/layouts/hart/data/new_locos.json",
+    "jmri/layouts/hart/data/sts_jmri_ops_settings.json",  # Control's sts_jmri_ops_settings.py writes it
 ]
+# the media folders layout scripts fill: pulled stores and the panel evolution frames
+outputs = ["media/pulled-stores", "media/schematic-evolution"]
 publishes = [
     "tools/hartlib/src/hartlib/layout",
     "jmri/scripts/mqtt_overlay",
@@ -53,8 +63,6 @@ publishes = [
     "jmri/layouts/hart/data/wiring.csv",
     "jmri/layouts/hart/data/block_lengths.csv",
     "jmri/layouts/hart/data/block_lengths_measured.csv",
-    "jmri/layouts/hart/data/new_locos.json",
-    "jmri/layouts/hart/data/sts_jmri_ops_settings.json",
     "jmri/layouts/hart/data/schematic/discovered_sml.xml",
     "jmri/layouts/hart/data/schematic/interlockings.csv",
     "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
@@ -75,6 +83,10 @@ publishes = [
     "docs/wiring/lcos/lcos_signal_logic.csv",
     "docs/wiring/lcos/lcos_signal_plan_notes.columns.csv",
     "docs/wiring/lcos/lcos_signal_plan_notes.csv",
+    "docs/wiring/scripts/sml_snapshot.py",
+    "docs/jmri/TRACK_LENGTHS.md",
+    "jmri/build/anyrail/levels_page.py",  # site_views.py reads its page builders (P-5B0)
+    "jmri/build/anyrail/levels_svg.py",  # levels_page.py imports it
 ]
 
 [[domain]]
@@ -94,6 +106,9 @@ paths = [
 exclude = [
     "docs/wiring/lcos/lcos_signal_logic.*",
     "docs/wiring/lcos/lcos_signal_plan_notes.*",
+    "docs/wiring/scripts/sml_snapshot.py",  # Layout's: it writes sml_resolved.json
+    "docs/jmri/TRACK_LENGTHS.md",  # Layout's: export_track_lengths.py writes it
+    "docs/ctc/history/**",  # Site's: tools/ctc_history writes it
 ]
 publishes = [
     "docs/wiring/CHANGELOG.md",
@@ -109,7 +124,7 @@ publishes = [
     "docs/wiring/scripts/lcos_remote_slots.py",
     "docs/wiring/scripts/lcos_route_rules.py",
     "docs/wiring/scripts/lcos_standard.py",
-    "docs/wiring/scripts/sml_snapshot.py",
+    "docs/wiring/scripts/node_grid_svg.py",  # site_views.py builds the LCOS node grid (P-5B0)
     "docs/wiring/scripts/write_inventory.py",
     "docs/benchwork",
     "docs/jmri/speedmatching",
@@ -129,6 +144,8 @@ paths = [
     "external/jmri-cs105-roster-sync",
     "jmri/layouts/hart/operations/**",
     "jmri/layouts/hart/roster/**",
+    "jmri/resources/roster/**",
+    "jmri/layouts/hart/data/new_locos.json",
 ]
 # the station maps and the schematic system draft are Layout's
 exclude = [
@@ -139,6 +156,11 @@ publishes = [
     "tools/hartlib/src/hartlib/ops",
     "jmri/layouts/hart/operations",
     "jmri/layouts/hart/roster",
+    "jmri/resources/roster",
+    "jmri/layouts/hart/data/new_locos.json",
+    "ops/hart-ops/publications/build_crew_json.py",  # site_views.py reads its page builders (P-5B0)
+    "ops/hart-ops/publications/crew_master.py",
+    "ops/hart-ops/publications/industry_facts.py",  # crew_master.py imports it
     "ops/hart-ops/bin/check_roster.py",
     "ops/hart-ops/bin/cs105.sh",
     "ops/hart-ops/bin/loco_roster_import.sh",
@@ -172,7 +194,10 @@ paths = [
     "docs/website/**",
     "tools/promo/**",
     "tools/ctc_history/**",
+    "docs/ctc/history/**",
 ]
+# the deploy manifest and the promo media folder
+outputs = [".deploy-manifest.json", "media/promo"]
 publishes = ["www/data/briefing.json", "www/assets/behind/lcos-node-grid.svg"]
 
 [[domain]]
@@ -182,12 +207,15 @@ color = "#dc2626"
 paths = [
     "tools/hosts/**",
     "tools/hartlib/src/hartlib/control/**",
+    "jmri/layouts/hart/data/sts_jmri_ops_settings.json",
     "tools/mqtt/**",
     "tools/mqtt-mimic/**",
     "external/lcos-bridge",
     "docs/hosts/**",
 ]
+outputs = ["jmri/resources/jmri-web/mimic/mimic_layout.json"]
 publishes = [
+    "jmri/layouts/hart/data/sts_jmri_ops_settings.json",
     "tools/hartlib/src/hartlib/control",
     "tools/hosts/live_paths.txt",
     "tools/hosts/deploy/common.sh",
