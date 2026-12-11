@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import csv
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -46,9 +47,9 @@ def stale_links(data: dict[str, Any], imported: Any, root: Path = ROOT) -> list[
             if not sp or not (root / sp).is_file():
                 continue
             tp = target["path"].rstrip("/")
-            names = (tp, Path(tp).name)
+            pat = _pattern(tp)
             files = [sp, *(imported(sp, known, root) if sp.endswith(".py") else [])]
-            if not any(n in _text(f, root, cache) for f in files for n in names):
+            if not any(pat.search(_text(f, root, cache)) for f in files):
                 out.add((script["id"], target["id"]))
     return sorted(out)
 
@@ -82,3 +83,17 @@ def problems(stale: list[tuple[str, str]], baseline: set[tuple[str, str]]) -> li
 
 def check(data: dict[str, Any], imported: Any) -> list[str]:
     return problems(stale_links(data, imported), read_baseline())
+
+
+# why: a one-word name or a common file name matches in too many scripts, so it needs its full path or a quoted string
+GENERIC = {"index.html", "settings.json", "README.md", "AGENTS.md", "package.json", "config.json", "data.json"}
+
+
+def _pattern(tp: str) -> re.Pattern[str]:
+    name = Path(tp).name
+    edge = r"(?<![\w.\-])(?:{})(?![\w\-]|\.\w)"
+    full = re.escape(tp)
+    if name in GENERIC or not re.search(r"[._\-]", name):
+        quoted = rf"[\"']{re.escape(name)}[\"']"
+        return re.compile(f"{edge.format(full)}|{quoted}")
+    return re.compile(edge.format(f"{full}|{re.escape(name)}"))

@@ -56,6 +56,18 @@ class ImportLane(Tree):
             ["d/b.py", "d/c.py", "tools/hartlib/src/pkg/mod.py"],
         )
 
+    def test_the_script_folder_wins_over_the_repo_root_and_a_top_level_relative_import_resolves(self):
+        self.put("d/util.py", "")
+        self.put("util.py", "")
+        self.put("d/a.py", "import util\n")
+        self.put("top.py", "from . import util\n")
+        self.assertEqual(IMPORTS.imported_files("d/a.py", {"d/util.py", "util.py", "d/a.py"}, self.root), ["d/util.py"])
+        self.assertEqual(IMPORTS.imported_files("top.py", {"util.py", "top.py"}, self.root), ["util.py"])
+
+    def test_a_missing_drawn_list_is_an_import_lane_error(self):
+        with self.assertRaises(IMPORTS.MapImportsError):
+            IMPORTS.read_drawn(self.root / "none.csv")
+
     def test_unparsable_source_gives_nothing(self):
         self.put("d/a.py", "print 'jython'\n")
         self.assertEqual(IMPORTS.imported_files("d/a.py", {"d/a.py"}, self.root), [])
@@ -101,6 +113,28 @@ class StaleLinks(Tree):
         self.put("s.py", 'X = "x.csv"\n')
         data = self.graph(("h.py", "data/x.csv"))
         self.assertEqual(STALE.stale_links(data, IMPORTS.imported_files, self.root), [])
+
+    def test_names_match_on_boundaries_and_generic_names_need_a_path_or_quotes(self):
+        self.put("h.py", "see run_data.csv.bak and the index.html page\n")
+        self.put("s.py", 'x = "web/index.html"; y = "run_data.csv"\n')
+        data = {
+            "nodes": [
+                node("h.py"),
+                node("s.py"),
+                node("data/run_data.csv", "structured"),
+                node("web/index.html", "structured"),
+            ],
+            "edges": [
+                {"from": "data/run_data.csv", "to": "h.py"},
+                {"from": "web/index.html", "to": "h.py"},
+                {"from": "data/run_data.csv", "to": "s.py"},
+                {"from": "web/index.html", "to": "s.py"},
+            ],
+        }
+        self.assertEqual(
+            STALE.stale_links(data, IMPORTS.imported_files, self.root),
+            [("h.py", "data/run_data.csv"), ("h.py", "web/index.html")],
+        )
 
     def test_baseline_may_only_shrink(self):
         self.assertEqual(STALE.problems([("a", "b")], {("a", "b")}), [])

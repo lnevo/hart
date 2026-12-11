@@ -362,6 +362,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/pipeline/map_imports_drawn.csv"
+label = "map_imports_drawn.csv"
+kind = "structured"
+status = "live"
+path = "factory/pipeline/map_imports_drawn.csv"
+desc = "The import links the page always draws (they replaced hand links); every other generated import link is quiet and shows beside a focused box."
+links = [
+  { to = "factory/pipeline/map_imports.py", label = "read" },
+]
+
+[[node]]
 id = "factory/pipeline/map_stale_baseline.csv"
 label = "map_stale_baseline.csv"
 kind = "structured"

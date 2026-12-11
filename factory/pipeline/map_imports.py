@@ -21,6 +21,11 @@ ROOT = hartlib.root.REPO_ROOT
 GEN = "imports"
 LABEL = "imports"
 HARTLIB_SRC = "tools/hartlib/src"
+
+
+class MapImportsError(Exception):
+    pass
+
 DRAWN = ROOT / "factory" / "pipeline" / "map_imports_drawn.csv"
 
 
@@ -40,16 +45,15 @@ def _roots(script: str, level: int) -> list[str]:
         up = folder
         for _ in range(level - 1):
             up = up.parent
-        return [up.as_posix()]
-    roots = ["", HARTLIB_SRC]
-    roots.extend(p.as_posix() for p in [folder, *folder.parents] if p.as_posix() != ".")
-    return roots
+        return [up.as_posix().removeprefix(".")]
+    near = [p.as_posix() for p in [folder, *folder.parents] if p.as_posix() != "."]
+    return [*near, "", HARTLIB_SRC]
 
 
 def _candidates(root: str, module: str, names: tuple[str, ...]) -> list[str]:
     base = "/".join(part for part in (root, *module.split(".")) if part)
-    found = [f"{base}.py", f"{base}/__init__.py"] if module else [f"{root}/__init__.py"]
-    found.extend(f"{base}/{n}.py" for n in names)
+    found = [f"{base}.py", f"{base}/__init__.py"] if module else [f"{root}/__init__.py".lstrip("/")]
+    found.extend(f"{base}/{n}.py".lstrip("/") for n in names)
     return found
 
 
@@ -87,5 +91,9 @@ def regenerate(data: dict[str, Any], root: Path = ROOT) -> dict[str, Any]:
 
 
 def read_drawn(path: Path = DRAWN) -> set[tuple[str, str]]:
-    with path.open(encoding="utf-8", newline="") as fh:
-        return {(r["from"], r["to"]) for r in csv.DictReader(fh)}
+    try:
+        with path.open(encoding="utf-8", newline="") as fh:
+            return {(r["from"], r["to"]) for r in csv.DictReader(fh)}
+    except (OSError, KeyError) as err:
+        raise MapImportsError(f"cannot read {path.name}: {err}") from err
+

@@ -89,8 +89,8 @@ class LanesTest(unittest.TestCase):
     def test_the_real_map_bundles_add_up_to_its_cross_lane_links(self) -> None:
         data = MAP.load(MAP.GRAPH)
         lane = {n["id"]: n["domain"] for n in data["nodes"]}
-        cross = [e for e in data["edges"] if lane[e["from"]] != lane[e["to"]]]
-        found = EFF.bundles(data["nodes"], data["edges"])
+        cross = [e for e in data["edges"] if lane[e["from"]] != lane[e["to"]] and not e.get("quiet")]
+        found = EFF.bundles(data["nodes"], [e for e in data["edges"] if not e.get("quiet")])
         self.assertEqual(sum(b["n"] for b in found), len(cross))
         layout_hosts = sum(1 for e in cross if (lane[e["from"]], lane[e["to"]]) == ("layout", "hosts"))
         self.assertIn(
@@ -281,7 +281,8 @@ class PageTest(unittest.TestCase):
                     sum(
                         1
                         for e in shown["edges"]
-                        if {n["id"]: n["domain"] for n in shown["nodes"]}[e["from"]]
+                        if not e.get("quiet")
+                        and {n["id"]: n["domain"] for n in shown["nodes"]}[e["from"]]
                         != {n["id"]: n["domain"] for n in shown["nodes"]}[e["to"]]
                     ),
                 )

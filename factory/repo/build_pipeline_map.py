@@ -14,14 +14,11 @@ used, not committed either (ADR-036).
     python3 factory/repo/build_pipeline_map.py --json     print the derived graph (domains, presets, nodes, edges)
     python3 factory/repo/build_pipeline_map.py --out FILE                 the repo page to FILE
     python3 factory/repo/build_pipeline_map.py --public --out FILE [--back HREF]   the website copy to FILE
+--graph takes another declarations folder, or a graph as one JSON file (the tests' fixtures); nothing is written back.
 
---graph takes another declarations folder, or a graph as one JSON file (the tests' fixtures); its lanes are rebuilt
-in memory and nothing is written back.
-
-The website build (www/scripts/prepare_github_pages.py) calls site_page() and writes the website copy into its output.
-Every page is checked after it is drawn (check_page: no template placeholder left, the graph's every box and link in
-it, the viewer script inlined) and read back after it is written. The website copy renames the gitignored mirrors
-(PUBLIC_NAMES), whose real paths the site build treats as leaks, passes the site's leak check, and can link back.
+The website build (www/scripts/prepare_github_pages.py) calls site_page(). Every page is checked after it is drawn
+(check_page) and read back after it is written. The website copy renames the gitignored mirrors (PUBLIC_NAMES), passes
+the site's leak check, and can link back.
 
 Three lanes are generated from the files (GENERATED): the agent-doc lane ("gen": "agent-docs", factory/repo/agent_docs_map.py),
 the manifest lane (each check.sh step's script and its links, "gen": "manifest", factory/pipeline/map_lane.py) and the
@@ -253,7 +250,10 @@ def regenerate(data: Graph) -> Graph:
         fresh: Graph = MANIFEST_LANE.regenerate(data)
     except MANIFEST_LANE.MapLaneError as err:
         raise GraphError(f"manifest lane: {err}") from err
-    fresh = IMPORTS_LANE.regenerate(fresh)
+    try:
+        fresh = IMPORTS_LANE.regenerate(fresh)
+    except IMPORTS_LANE.MapImportsError as err:
+        raise GraphError(f"import lane: {err}") from err
     # why: an agent doc box sits in the lane of the domain that owns its folder
     manifest, files, lanes = DOMAINS.load(), tracked_files(), {d["id"] for d in fresh["domains"]}
     for n in fresh["nodes"]:
@@ -538,7 +538,7 @@ def render(data: Graph, back: str = "", site: bool = False) -> str:
 
     page_data = {
         "nodes": [shown_node(n) for n in data["nodes"]],
-        "edges": [{k: e[k] for k in ("from", "to", "label", "side") if k in e} for e in data["edges"]],
+        "edges": [{k: e[k] for k in ("from", "to", "label", "side", "quiet") if k in e} for e in data["edges"]],
         "kinds": {k: list(v) for k, v in KINDS.items()},
         "presets": data.get("presets", []),
         "domains": [{"id": d["id"], "label": d["label"], "color": d["color"]} for d in data["domains"]],
