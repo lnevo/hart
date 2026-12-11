@@ -39,6 +39,7 @@ footer{margin-top:32px;font-size:.8rem;color:var(--mute)}
 .portal a:hover{color:var(--fg)}
 .portal a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent)}
 .portal .ext::after{content:" ↗";opacity:.6}
+.portal .out{margin-left:auto}
 
 /* Milestone log: one row per day, entries beside it */
 .log{display:grid;grid-template-columns:6.6rem 1fr;gap:0}
