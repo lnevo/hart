@@ -723,6 +723,8 @@ def post_note(note: Note) -> list[str]:
     lane = lane.strip()
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
+    if context is not None and not project.strip():
+        raise LaneError("CONTEXT needs PROJECT=<wiki/projects page>: a context reading with no project shows nowhere")
     if lane and not LANE_ID.match(lane):
         raise LaneError(f"LANE={lane!r} is not a lane id: one word such as P-L16, G7 or S1b, no spaces")
     slug = require_project(project, unowned=True) if project.strip() else ""

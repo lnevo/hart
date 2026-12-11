@@ -43,6 +43,10 @@ class ContextArgument(unittest.TestCase):
         self.assertEqual(app.call_args.kwargs["context"], 42)
         self.assertIn("context 42%", out[0])
 
+    def test_a_context_note_with_no_project_is_refused(self) -> None:
+        with self.assertRaises(lanes.LaneError):
+            lanes.post_note(lanes.Note("", "", "", "", "", "", "42"))
+
     def test_a_note_with_no_text_and_no_context_is_refused(self) -> None:
         with self.assertRaises(lanes.LaneError):
             lanes.post_note(lanes.Note(""))
@@ -65,6 +69,13 @@ class NewestPerProject(unittest.TestCase):
     def test_the_newest_value_and_its_time_are_kept(self) -> None:
         got = self.projects([note(10, context=30), note(40, context=55), note(20, context=99), note(50, text="x")])["p"]
         self.assertEqual((got.lead_context, got.lead_context_at), (55, "2026-12-11T12:40:00-05:00"))
+
+    def test_a_takeover_clears_the_old_leads_reading(self) -> None:
+        takeover = {"at": "2026-12-11T12:30:00-05:00", "kind": "coordinator", "project": "p", "name": "new"}
+        got = self.projects([note(10, context=78), takeover])["p"]
+        self.assertIsNone(got.lead_context)
+        got = self.projects([note(10, context=78), takeover, note(40, context=20)])["p"]
+        self.assertEqual(got.lead_context, 20)
 
     def test_a_project_with_no_context_note_has_none(self) -> None:
         got = self.projects([note(10, text="x"), note(11, context="oops")])["p"]
