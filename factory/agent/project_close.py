@@ -124,7 +124,7 @@ def closed_text(text: str, day: date) -> str:
     if page.status != "done":
         end = "\n" if lines[page.status_line - 1].endswith("\n") else ""
         lines[page.status_line - 1] = f"Status: done ({day:%Y-%m-%d}){end}"
-    # why: a done page has no lead (orient_pages); the lines directly under Status hold its Lead or Coordinator line
+    # why: a done page has no lead (orient_pages); the lines directly under Status hold its Lead line
     under = page.status_line
     while under < len(lines) and (
         orient_pages.CLAIM_LIKE.match(lines[under]) or orient_pages.LEAD_LIKE.match(lines[under])

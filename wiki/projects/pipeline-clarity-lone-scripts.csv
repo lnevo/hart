@@ -93,14 +93,14 @@ jmri/build/schematic/device_map_slots.py,map-missing-links,also panels.toml:364,
 jmri/build/schematic/le_checks.py,keep,one importer build_layout_le.py:131,build_layout_le.py:131,
 jmri/build/schematic/pi_dialog.py,keep,imported by panel_items.py:27,panel_items.py:27,
 jmri/layouts/hart/parked/polish_hart_layout_editor.py,keep,run by run_panelpro_stage1.sh; parked README names it,run_panelpro_stage1.sh,
-jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py,dead,retired Jython; no caller; test_package_contents.py:129 pins it OUT of the package; commit 2026-08-22; only README:68 mentions it; (a hand run inside PanelPro is possible but unlogged),none,J1
+jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py,deleted,deleted in P-11b (#2217); retired Jython; no caller; test_package_contents.py:129 pins it OUT of the package; commit 2026-08-22; only README:68 mentions it; (a hand run inside PanelPro is possible but unlogged),none,J1
 jmri/layouts/hart/scripts/bean_comment_format.py,merge,177 lines; one importer check_bean_comments.py:35; join it,check_bean_comments.py:35,J1
-jmri/layouts/hart/scripts/build_ctc_full_15col.py,unknown,parked "unsafe to re-run" (ADR-005); callers only check_name_copies.py:134 and README; last commit 2026-11-19; no run stamp,parked/README.md:60,J1
-jmri/layouts/hart/scripts/cleanup_uss_ctc_leftovers.py,unknown,no live caller (README says its caller retired 2026-11-20); parked USS CTC list in docs/parked/UNPARK.md:128 keeps it; tests run it,parked/README.md:70,J1
+jmri/layouts/hart/parked/build_ctc_full_15col.py,keep-parked,parked "unsafe to re-run" (ADR-005); callers only check_name_copies.py:134 and README; last commit 2026-11-19; no run stamp,parked/README.md:60,J1
+jmri/layouts/hart/scripts/cleanup_uss_ctc_leftovers.py,deleted,deleted in P-11b (#2217); no live caller (README says its caller retired 2026-11-20); parked USS CTC list in docs/parked/UNPARK.md:128 keeps it; tests run it,parked/README.md:70,J1
 jmri/layouts/hart/scripts/ctc_default_reverse_levers.py,keep,operator step in DISPATCHER_GUIDE.md:170; called by build_ctc_full_15col.py:98,DISPATCHER_GUIDE.md:170,J1
 jmri/layouts/hart/scripts/ctc_logic_smoke.py,map-missing-links,run_ctc_logic_smoke.sh:12 runs it (drawn); also check_name_copies.py:130,run_ctc_logic_smoke.sh:12,J1
 jmri/layouts/hart/scripts/ctc_plan_icons.py,keep,imported by gen_ctc_track_plan.py:33 (parked list keeps that alive),gen_ctc_track_plan.py:33,J1
-jmri/layouts/hart/scripts/dump_sml_criteria.py,unknown,no caller (only a test allow-list); one-shot JMRI diagnostic; not in jython_scripts.txt; commit 2026-11-10 (31 days); cannot see hand runs,none,J1
+jmri/layouts/hart/scripts/dump_sml_criteria.py,deleted,deleted in P-11b (#2217); no caller (only a test allow-list); one-shot JMRI diagnostic; not in jython_scripts.txt; commit 2026-11-10 (31 days); cannot see hand runs,none,J1
 jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py,keep,operator step in intake-stages.md:61 and loco_roster_import.py:109,loco_roster_import.py:109,J1
 jmri/layouts/hart/scripts/loco_roster_import.py,keep,Python tool run by ops/hart-ops/bin/loco_roster_import.sh; locos.py,card_pipeline/locos.py,J1
 jmri/layouts/hart/scripts/panelpro_roundtrip.py,keep,Jython run by tools/hosts/run_panelpro_roundtrip.sh:24 (drawn),tools/hosts/run_panelpro_roundtrip.sh:24,J1

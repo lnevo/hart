@@ -25,7 +25,7 @@ hartlib.root.use("factory/agent", "factory/repo")
 import takeover_ship as ts  # noqa: E402
 
 AT = datetime(2026, 12, 6, 22, 5, 9).astimezone()
-PAGE = "# P\n\nStatus: active\nCoordinator: hart-43, since 2026-12-05 19:20\n\nGoal: x.\n"
+PAGE = "# P\n\nStatus: active\nLead: hart-43, since 2026-12-05 19:20\n\nGoal: x.\n"
 
 
 def branch(stamp: str, slug: str = "process-reset") -> str:
@@ -384,7 +384,7 @@ class Idempotent(unittest.TestCase):
 
         def git(*args: str) -> str:
             calls.append(args)
-            return PAGE.replace("Coordinator: hart-43", "Lead: hart-b1") if args[0] == "show" else ""
+            return PAGE.replace("Lead: hart-43", "Lead: hart-b1") if args[0] == "show" else ""
 
         with mock.patch.object(ts, "git_root", git):
             self.assertEqual(ts.default_main_lead("wiki/projects/process-reset.md", "process-reset"), "hart-b1")

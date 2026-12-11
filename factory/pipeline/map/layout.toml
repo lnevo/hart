@@ -570,7 +570,6 @@ links = [
   { to = "jmri/layouts/hart/parked/apply_nx_layer.py", label = "NX layer" },
   { to = "jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py", label = "stations and icons" },
   { to = "jmri/layouts/hart/parked/occupancy_lamps_display_only.py", label = "--check lamps", side = "check" },
-  { to = "jmri/layouts/hart/scripts/cleanup_uss_ctc_leftovers.py", label = "USS CTC internals", side = "check" },
   { to = ".claude/hooks/check_after_edit.py", label = "after an edit", side = "check" },
   { to = "tools/signal_twin/twin_tables.py", label = "tables master" },
 ]
@@ -658,7 +657,7 @@ label = "gen_ctc_track_plan.py"
 kind = "generator"
 status = "parked"
 path = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py"
-desc = "Generates the USS CTC track plan from mast_cells and uss_board data; USS CTC and build_ctc_full_15col.py parked."
+desc = "Generates the USS CTC track plan from mast_cells and uss_board data; USS CTC and parked/build_ctc_full_15col.py parked."
 links = [
   { to = "jmri/layouts/hart/ctc", label = "USS CTC plan" },
 ]
@@ -1562,17 +1561,6 @@ path = "jmri/layouts/hart/scripts/diagnose_turnout_states.py"
 desc = "Read-only diagnosis of Digicon turnout MQTT state against feedback, from switches.csv."
 
 [[node]]
-id = "jmri/layouts/hart/scripts/dump_sml_criteria.py"
-label = "dump_sml_criteria.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/dump_sml_criteria.py"
-desc = "One-shot Jython diagnostic: dumps JMRI's runtime SML criteria (auto blocks and turnouts per destination) to a file."
-links = [
-  { to = "host:panelpro", label = "runs in PanelPro" },
-]
-
-[[node]]
 id = "jmri/layouts/hart/scripts/nx_contract.py"
 label = "nx_contract.py"
 kind = "generator"
@@ -1694,23 +1682,15 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/scripts/build_ctc_full_15col.py"
+id = "jmri/layouts/hart/parked/build_ctc_full_15col.py"
 label = "build_ctc_full_15col.py"
 kind = "generator"
 status = "parked"
-path = "jmri/layouts/hart/scripts/build_ctc_full_15col.py"
+path = "jmri/layouts/hart/parked/build_ctc_full_15col.py"
 desc = "Jython: rebuilds the 15-column JMRI USS CTC machine; parked with it."
 links = [
   { to = "jmri/layouts/hart/ctc", label = "CTC machine" },
 ]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/cleanup_uss_ctc_leftovers.py"
-label = "cleanup_uss_ctc_leftovers.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/cleanup_uss_ctc_leftovers.py"
-desc = "Renames USS CTC internals and drops leftovers; --apply refuses tables.xml; parked with the USS CTC machine."
 
 [[node]]
 id = "jmri/layouts/hart/scripts/ctc_default_reverse_levers.py"
@@ -2900,17 +2880,6 @@ desc = "Jython on the Pi: renames each roster ID to road name and number; droppe
 links = [
   { to = "ext:decoderpro-roster", label = "renames roster IDs" },
   { to = "jmri/layouts/hart/scripts/jmri_cmd_watcher.py", label = "dropped through" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
-label = "apply_dispatcher_roster_profiles.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py"
-desc = "Jython: gives every roster entry without one the synthetic speed profile the Dispatcher System uses; parked with it."
-links = [
-  { to = "ext:decoderpro-roster", label = "speed profiles" },
 ]
 
 [[node]]

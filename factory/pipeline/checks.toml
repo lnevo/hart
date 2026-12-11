@@ -1182,7 +1182,7 @@ group = "static"
 cmd = ["python3", "factory/agent/check_coordinator_lines.py"]
 domain = "agents"
 label = "check_coordinator_lines"
-desc = "Fails when a wiki/projects page the branch changes (against CHECK_BASE, else the merge base with origin/main) holds a Coordinator line that names no merge queue: on a page whose Status is not active (done: make close-project PROJECT=<slug>), malformed, or not directly under the Status line; the same on a page the branch leaves alone is a warning. It reads the lines with orient_pages.parse_page, the parser make orient warns from."
+desc = "Fails when a wiki/projects page the branch changes (against CHECK_BASE, else the merge base with origin/main) holds a Lead line that names no lead (on a page whose Status is not active (done: make close-project PROJECT=<slug>), malformed, or not directly under the Status line) or an old Coordinator line, which nothing reads; the same on a page the branch leaves alone is a warning. It reads the lines with orient_pages.parse_page, the parser make orient warns from."
 docs_only = true
 quiet_inputs = ["wiki/projects/*.md"]
 
