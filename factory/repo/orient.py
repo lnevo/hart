@@ -641,7 +641,7 @@ def report(short: bool, here: str) -> list[str]:
     pr_files = parse_prs(prs)
     overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
     if short:
-        out += short_line(overlap) + grab_lines("open PRs not read in --short")
+        out += grab_lines("open PRs not read in --short") + short_line(overlap)  # why: Overlap is the last line
         return out
     out += open_pr_lines(prs) + grab_lines(prs)
     out += [ln for ln in net.lanes if not unled_twice(ln, leads)]
