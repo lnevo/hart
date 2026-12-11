@@ -353,9 +353,7 @@ def lane_branches(
         branch = pr.get("headRefName", "")
         takeover = bool(named and close_rules.event_lane(named[1]))
         if named and (named[0] in pages or named[0] == unowned.ID) and not takeover:
-            if named[0] in pages and branch_lane.get(branch, ("",))[0] == unowned.ID:
-                branch_lane[branch] = named  # why: F7b rule 5: a body edited to a page lane leaves Unowned
-            branch_lane.setdefault(branch, named)
+            unowned.name_lane(branch_lane, branch, named, pages)
         elif slug := (named[0] if named and takeover and named[0] in pages else ""):
             # why: a Takeover-<stamp> lane has no row of its own; its PR is the project's work
             project_work.setdefault(branch, (slug, ""))

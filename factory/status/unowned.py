@@ -223,6 +223,15 @@ def day_timeline(evs: list[dict[str, Any]], lanes: list[Any], now: datetime) -> 
     ]
 
 
+def name_lane(
+    branch_lane: dict[str, tuple[str, str]], branch: str, named: tuple[str, str], pages: Mapping[str, str]
+) -> None:
+    # why: rule 5 of F7b: a body edited to a page lane leaves Unowned; any other stored lane stays
+    if named[0] in pages and branch_lane.get(branch, ("", ""))[0] == ID:
+        branch_lane[branch] = named
+    branch_lane.setdefault(branch, named)
+
+
 def moved(
     ev: Mapping[str, Any],
     by_branch: tuple[str, str] | None,
