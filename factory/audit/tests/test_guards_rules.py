@@ -312,6 +312,96 @@ class SubagentReviewForms(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
 
+    def test_python_m_module_is_checked_after_any_long_option(self) -> None:
+        for command in (
+            "python3 --check-hash-based-pycs always -m unittest $t",
+            "python3 --check-hash-based-pycs=always -m unittest $t",
+            "python3 --version -m unittest $t",
+            "python3 --frob x -m unittest $t",
+            "python3 --check-hash-based-pycs always factory/audit/a.py $x",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "python3 --check-hash-based-pycs always -m $mod",
+            "python3 --check-hash-based-pycs never -I -m $mod",
+            "python3 --check-hash-based-pycs=always -m $mod",
+            "python3 --version -m $mod",
+            "python3 -- -m $mod",
+            "python3 --frob always -m $mod",
+            "python3 --frob -m $mod",
+            "python3 --a --b --c x -X dev -m $mod",
+            "python3 --check-hash-based-pycs always $s",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
+
+    def test_python_short_cluster_ending_in_a_value_letter_takes_the_next_word(self) -> None:
+        for command in (
+            "python3 -IX dev -m unittest $t",
+            "python3 -Xdev -m unittest $t",
+            "python3 -IW ignore factory/audit/a.py $x",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "python3 -IX dev -m $mod",
+            "python3 -sX dev -m $mod",
+            "python3 -IW ignore -m $mod",
+            "python3 -BW ignore $s",
+            "python3 -XW -m $mod",
+            "perl -wI lib $s",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
+
+    def test_short_clusters_are_walked_letter_by_letter_as_each_interpreter_reads_them(self) -> None:
+        for command in (
+            "perl -iI lib $s",
+            "perl -0x1I lib $s",
+            "perl -l00000x1I lib $s",
+            "perl -DI lib $s",
+            "perl -d:I lib $s",
+            "perl -CI lib $s",
+            "perl -FI lib $s",
+            "perl '-l x' lib $s",
+            "perl '-l\t-I' lib $s",
+            "perl -I lib factory/a.pl $s",
+            "ruby -XI lib $s",
+            "ruby -iI lib $s",
+            "ruby -FI lib $s",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "perl -lI lib $s",
+            "perl -0I lib $s",
+            "perl -l0I lib $s",
+            "perl -l0000I lib $s",
+            "perl -0777I lib $s",
+            "perl -dI lib $s",
+            "perl -dtI lib $s",
+            "perl -TI lib $s",
+            "perl '-l -I' lib $s",
+            "perl -iI $s",
+            "ruby -lI lib $s",
+            "ruby -0I lib $s",
+            "ruby -T1I lib $s",
+            "ruby -W1I lib $s",
+            "ruby -KuI lib $s",
+            "ruby -dI lib $s",
+            "ruby -X lib $s",
+            "ruby -wX lib $s",
+            "python3 -bX dev $s",
+            "python3 -bW ignore -m $mod",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
+
+    def test_python_module_scan_ends_on_a_long_chain_of_unknown_options(self) -> None:
+        command = "python3 " + "--frob " * 200 + "-m $mod"
+        self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
+
     def test_gh_api_reads_a_query_held_in_a_literal_set_at_the_line_start(self) -> None:
         for command in (
             "Q='.[] | .name'; gh api repos/o/r/pulls --jq \"$Q\"",

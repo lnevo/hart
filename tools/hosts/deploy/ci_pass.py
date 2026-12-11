@@ -57,6 +57,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
+from ci_log import HiddenWord, plain_log
+
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
@@ -96,8 +98,9 @@ GITHUB_URL = re.compile(
     r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+)/([\w.-]+?)(?:\.git)?/?"
 )
 LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
-ANSI = re.compile(r"\x1b\[[0-9;]*m")
 GH_TIMEOUT = 30
+# why: gh 2.106 refuses (exit 1) a job log holding terminal escapes unless asked; plain_log strips them after
+ESCAPES_OK = "--allow-escape-sequences"
 # The conclusions of a finished push run that make main red: a deploy of that commit stops (--main-red, exit 4).
 RED = ("failure", "cancelled", "timed_out")
 MAIN_RED = 4
@@ -482,7 +485,11 @@ def check_log(text: str, shard: str) -> list[str]:
 
 
 def check_step(text: str) -> list[str]:
-    lines = [ANSI.sub("", LOG_TIME.sub("", raw)).rstrip("\r") for raw in text.splitlines()]
+    try:
+        text = plain_log(text)
+    except HiddenWord as e:
+        raise NoPass(str(e)) from e
+    lines = [LOG_TIME.sub("", raw) for raw in text.splitlines()]
     starts = [i for i, line in enumerate(lines) if line == f"##[group]{CHECK_STEP}"]
     if len(starts) != 1:
         raise Unreadable(f"the job log has {len(starts)} check.sh steps, not one")
@@ -540,7 +547,7 @@ def decide(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> int:
     jobs = find_jobs(slug, sha, run_id, gh)
     check_logs(
         [
-            check_log(gh(["api", f"repos/{slug}/actions/jobs/{job_id}/logs"], LOG_TIMEOUT), shard)
+            check_log(gh(["api", ESCAPES_OK, f"repos/{slug}/actions/jobs/{job_id}/logs"], LOG_TIMEOUT), shard)
             for shard, job_id in jobs
         ],
         pin,
