@@ -160,6 +160,17 @@ class RepoChecks(unittest.TestCase):
         self.assertTrue(re.search(pk.FASTCGI.replace("[[:space:]]", r"\s"), "fastcgi_param  APP_" + "SECRET x", re.I))
         self.assertTrue(re.search(pk.PROXY_SECRET, "client-secret=abc", re.I))
 
+    def test_git_grep_finds_the_hex_secret_on_this_host(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(root, ignore_errors=True))
+        hexed = "0123456789abcdef" * 4
+        (root / "a.txt").write_text(f"cookie_secret = {hexed}\n", encoding="utf-8")
+        (root / "b.txt").write_text(f"sha256 {hexed}\n", encoding="utf-8")
+        (root / "c.txt").write_text(f"{hexed}0 secret\n", encoding="utf-8")
+        for args in (["init", "-q"], ["add", "."]):
+            subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+        self.assertEqual(pk.grep_hits(root, pk.HEX_SECRET), ["a.txt"])
+
 
 class Codeql(unittest.TestCase):
     def gh(self, code: int, out: str, err: str = ""):

@@ -140,7 +140,9 @@ def http_checks(get: Fetch = fetch) -> dict[str, float]:
 # why: a key with one of these names in the crew-call config would hold a credential or a way past the login
 CONFIG = "ops/crew-call/config.json"
 CONFIG_KEYS = re.compile(r"admin_auth|secret", re.IGNORECASE)
-HEX_SECRET = r"(secret.{0,40}\b[0-9a-f]{64}\b|\b[0-9a-f]{64}\b.{0,40}secret)"
+# why: git grep -E on macOS uses the system POSIX regex, which has no \b; the class edges work on both
+HEX = r"(^|[^0-9a-f])[0-9a-f]{64}([^0-9a-f]|$)"
+HEX_SECRET = rf"(secret.{{0,40}}{HEX}|{HEX}.{{0,40}}secret)"
 FASTCGI = r"fastcgi_param[[:space:]]+[A-Za-z0-9_]*_SECRET"
 PROXY_SECRET = r"cookie[_-]secret|client[_-]secret"
 
