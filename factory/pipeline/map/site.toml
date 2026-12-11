@@ -1264,17 +1264,6 @@ links = [
 ]
 
 [[node]]
-id = "www/device-login/device.php"
-label = "remembered-device login"
-kind = "generator"
-status = "live"
-path = "www/device-login/device.php"
-desc = "Remembered devices for the status login: nginx asks for the password only at /device-login/ (rate-limited); this script then sets a 90-day hart_device cookie whose SHA-256 it keeps in SQLite outside the docroot, and nginx's auth_request checks it on /status/, /remote/admin/ and /sessions/admin/. /device-login/devices signs out this device or all; tested in factory/audit/tests/test_device_login.py."
-links = [
-  { to = "host:web-server", label = "runs on" },
-]
-
-[[node]]
 id = "www/remote/index.html"
 label = "remote invite page"
 kind = "output"
@@ -1491,3 +1480,11 @@ from = "www/scripts/site_views.py"
 to = "factory/pipeline/snapshot_outputs.py"
 label = "--list: the views to keep"
 
+
+[[node]]
+id = "docs/ctc/history"
+label = "docs/ctc/history"
+kind = "output"
+status = "live"
+path = "docs/ctc/history"
+desc = "CTC_Panel_Evolution.mp4/gif, CATS panel evolution video, poster, LE panel PNGs."
