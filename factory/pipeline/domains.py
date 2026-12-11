@@ -59,7 +59,6 @@ class Manifest:
         return found[0][0] if len(found) == 1 else None
 
     def lane_of(self, path: str, tracked: Iterable[str]) -> str | None:
-        """The path's owner, else the one owner of the tracked files under it, else its nearest owned folder; or None."""
         path = path.rstrip("/")
         if (own := self.owner(path)) is not None:
             return own
@@ -171,7 +170,6 @@ def _unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
 
 
 def lane_problems(nodes: Iterable[dict], tracked: Iterable[str], manifest: Manifest) -> list[str]:
-    """One line per map box whose lane is not the domain that owns its path (a box with no owner is left to its file)."""
     files = tuple(tracked)
     out = []
     for n in nodes:

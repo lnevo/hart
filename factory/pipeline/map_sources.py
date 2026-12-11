@@ -7,14 +7,12 @@ graph at run time.
 
     domains.toml        the lanes, top to bottom ([[domain]]: id, label, color); also ADR-044's manifest (domains.py)
     presets.toml        the page's Start presets ([[preset]]); only the map pages read them
-    <domain id>.toml    one file per lane: its hand-kept boxes ([[node]]: id, label, kind, status, domain,
-                        path, local, runner, desc, and `links`, the links out of the box: to, label, side) and the hand-kept
+    <domain id>.toml    one file per lane: its hand-kept boxes ([[node]]: id, label, kind, status, path, local, runner,
+                        desc, domain, and `links`, the links out of the box: to, label, side) and the hand-kept
                         links out of a box another lane generates ([[link]]: from, to, label, side)
 
-A box's lane is the file it is in, and the file is the domain that owns the box's path (build_pipeline_map.lane_problems
-checks it). A box with no path names its domain with `domain`; so may a box whose path no single domain owns. The graph
-lists the boxes lane by lane, in file order, and each box's links after the links of the boxes before it (order()); the
-layout breaks cycles in that order, so a file keeps its order.
+A box's lane is its file, the domain owning its path (a box with no path names it: `domain`). The graph lists boxes
+lane by lane in file order, each box's links after those of the boxes before it (order()); a file keeps its order.
 
     python3 factory/pipeline/map_sources.py      print how many boxes and links each lane file declares
 """

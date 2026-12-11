@@ -135,7 +135,8 @@ def _load(name: str, path: Path) -> ModuleType:
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module  # a dataclass in the module looks itself up here
+    # why: a dataclass in the module looks itself up in sys.modules
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -262,12 +263,10 @@ def regenerate(data: Graph) -> Graph:
 
 
 def tracked_files() -> frozenset[str]:
-    """The tracked files themselves, as domains.toml globs match them."""
     return cast(frozenset[str], DOMAINS.manifest_base.tracked_files())
 
 
 def lane_problems(data: Graph) -> list[str]:
-    """One line per box that is not in the lane (and file) of the domain owning its path: ADR-044, domains.toml."""
     return cast(list[str], DOMAINS.lane_problems(data["nodes"], tracked_files(), DOMAINS.load()))
 
 
