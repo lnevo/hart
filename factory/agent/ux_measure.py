@@ -308,8 +308,7 @@ def code_version() -> str:
 
 def slice_pages(commit: str, base: str, rubric: Mapping[str, Any]) -> dict[int, list[str]]:
     try:
-        cards = json.loads(report_card_measures.read(commit, report_card_measures.SCORES))["categories"]
-        parsed = report_card_measures.parse(report_card_measures.read(commit, report_card_measures.WIKI), cards)
+        parsed = report_card_measures.load(commit)
     except (report_card_measures.CardError, ValueError, KeyError) as err:
         raise UxError(str(err)) from err
     if "ux" not in parsed:

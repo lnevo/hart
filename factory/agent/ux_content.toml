@@ -1,20 +1,28 @@
-# The fixed checklist for the website UX card's Content and value area (lane U-L0 of wiki/projects/ux-eight.md), the
-# one area an agent still judges. The rescore workflow hands it to the content reviewer: every claim is checked
-# against a source and every conflict looked up again, each answered confirmed, partly, contradicted, not found or
-# fixed, so two rescores check the same things. A new claim or conflict is added here, never only in a report.
+# The fixed checklist for the website UX card's two judged content areas (lane U-L0 of wiki/projects/ux-eight.md,
+# split by lane UC-L4 of wiki/projects/ux-content.md). The rescore workflow hands it to the content reviewer, so two
+# rescores check the same things. A new claim, conflict or question is added here, never only in a report.
+# - Facts sourced (content_answered_share): every [[conflict]] and [[claim]] by its id, answered confirmed, partly,
+#   contradicted, not found or fixed.
+# - Value to readers (audience_answered_share): every [[question]] by its id, answered yes, partly or no against its
+#   page as it reads live.
+# Scoring rule (advisor, 2026-12-11): judge each claim on the page as it reads today. Its answer is that of its
+# weakest part (each date, number or superlative). A part is confirmed only once a source of the named kind has been
+# read in full; a search snippet or a citation not opened makes it partly. Fixed is for conflicts only. A claim that
+# was reworded is judged again under the same id, with its claim text below updated to match.
 # Taken from the 2026-12-07 rescore (wiki/report-cards.md, Website UX, Content and value).
 
 audiences = ["first-time visitor", "crew member", "model railroader", "local historian"]
 answers = ["confirmed", "partly", "contradicted", "not found", "fixed"]
+question_answers = ["yes", "partly", "no"]
 
 [[conflict]]
 id = "pohc-1996"
-what = "POHC 'assembled in 1996' against POHC from December 2000 (PIR ran the line 1996 to 2000)"
+what = "POHC 'assembled in 1996' against Ohio Central from December 2000 (PIR ran the line 1996 to 2000)"
 pages = ["/library/chartiers-valley-railroads.html", "/library/neville-island-coke-cement-chemical-history.html"]
 
 [[conflict]]
 id = "era"
-what = "The layout's era against the POHC dates: the setting must start no earlier than POHC (December 2000)"
+what = "The layout's era against the POHC dates: the setting must start no earlier than Ohio Central's purchase of the line (December 2000)"
 pages = ["/", "/briefing/", "/library/neville-island-coke-cement-chemical-history.html"]
 
 [[conflict]]
@@ -26,6 +34,16 @@ pages = ["/library/chartiers-valley-railroads.html", "/railroads/"]
 id = "pcy-years"
 what = "The PC&Y step labelled 1881-1892 while its end year is 1891"
 pages = ["/railroads/"]
+
+[[conflict]]
+id = "pcy-purchase"
+what = "'1892-93' beside the 26 May 1892 row on chartiers-valley-railroads; now labelled '1892 (some sources 1893)'"
+pages = ["/library/chartiers-valley-railroads.html"]
+
+[[conflict]]
+id = "ple-card"
+what = "The /railroads/ P&LE card's 1879-1992 against the library's 1991-92"
+pages = ["/railroads/", "/library/chartiers-valley-railroads.html"]
 
 [[claim]]
 id = "bo-1934"
@@ -44,8 +62,8 @@ source = "the STB notice the site cites"
 
 [[claim]]
 id = "pohc-2000"
-claim = "POHC began in December 2000"
-source = "the STB notice the site cites"
+claim = "Ohio Central bought PIR in December 2000; the POHC name dates from 9 February 2001"
+source = "the RailAmerica 2000 annual report for the sale; RRB B.C.D. 01-47 or STB FD 33994 for the name"
 
 [[claim]]
 id = "csx-ple-date"
@@ -70,4 +88,110 @@ source = "a newspaper or company record"
 [[claim]]
 id = "pov-island"
 claim = "The P&OV ran 2.04 miles in 1923 and was one of only two island railroads"
-source = "an ICC valuation report or a published history, not the blog alone"
+source = "an ICC valuation report or a published history, not the blog alone; ICC Reports vol. 130 p. 657 (1919 valuation) for the mileage"
+
+[[claim]]
+id = "sml-pairs"
+claim = "69 source masts and 168 Signal Mast Logic pairs, the same on behind/signals, behind/jmri-additions (68 and 167 without the field mast) and ai/control"
+source = "the repo's tables file (jmri/layouts/hart/output/tables.xml)"
+
+[[claim]]
+id = "ap-hosted"
+claim = "The hosted totals on ap/log, ap/opsig and ap/index count attendees (18), not hours"
+source = "the pages themselves"
+
+[[question]]
+id = "visitor-what"
+audience = "first-time visitor"
+question = "What is this layout and where is it set?"
+page = "/about/"
+
+[[question]]
+id = "visitor-era"
+audience = "first-time visitor"
+question = "What years does the layout model, and why those years?"
+page = "/"
+
+[[question]]
+id = "visitor-see"
+audience = "first-time visitor"
+question = "What does the layout look like?"
+page = "/photos/"
+
+[[question]]
+id = "visitor-size"
+audience = "first-time visitor"
+question = "How big is the layout, and how is it fitted into one room?"
+page = "/build/"
+
+[[question]]
+id = "crew-first"
+audience = "crew member"
+question = "What do I do at my first session?"
+page = "/briefing/"
+
+[[question]]
+id = "crew-jobs"
+audience = "crew member"
+question = "Which job will I run, and what does it switch?"
+page = "/crew/"
+
+[[question]]
+id = "crew-cards"
+audience = "crew member"
+question = "How do I read a car card and waybill?"
+page = "/operators/cards/"
+
+[[question]]
+id = "crew-words"
+audience = "crew member"
+question = "What do the job codes and railroad words I will hear mean?"
+page = "/operators/glossary/"
+
+[[question]]
+id = "modeller-signals"
+audience = "model railroader"
+question = "How is the layout controlled and signalled?"
+page = "/behind/signals.html"
+
+[[question]]
+id = "modeller-dispatch"
+audience = "model railroader"
+question = "How does the dispatcher line routes and clear signals?"
+page = "/guides/cats-ctc.html"
+
+[[question]]
+id = "modeller-traffic"
+audience = "model railroader"
+question = "How is the traffic for a session generated?"
+page = "/library/sts-operations-article.html"
+
+[[question]]
+id = "modeller-build"
+audience = "model railroader"
+question = "How were the levels and the helix built?"
+page = "/build/"
+
+[[question]]
+id = "historian-railroads"
+audience = "local historian"
+question = "What railroads served Neville Island and when?"
+page = "/railroads/"
+
+[[question]]
+id = "historian-plant"
+audience = "local historian"
+question = "Who owned the east-end coke plant, and when did it close?"
+page = "/library/neville-island-coke-cement-chemical-history.html"
+
+[[question]]
+id = "historian-industries"
+audience = "local historian"
+question = "Which company became which at the island's east end?"
+page = "/plants/"
+
+[[question]]
+id = "historian-sources"
+audience = "local historian"
+question = "What sources back the railroad dates?"
+page = "/library/chartiers-valley-railroads.html"

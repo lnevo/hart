@@ -1029,7 +1029,7 @@ label = "report_card_measures.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/report_card_measures.py"
-desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas, the areas scored once site-wide and the measures each slice runs. ux_measure.py measures the slices' pages (.claude/workflows/rescore.js runs it); exits 1 when the UX card has no slices or area table, so the workflow reports UX as not measured."
+desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas (the [ux] areas of report_cards_v2.toml, so the rescore and the v2 card score the same ten), the areas scored once site-wide, the measures each slice runs and the [[question]] ids of ux_content.toml, which the rescore requires its content pass to answer exactly. ux_measure.py measures the slices' pages (.claude/workflows/rescore.js runs it); exits 1 when the UX card has no slices, the rubric no [ux] areas or the checklist no question ids, so the workflow reports UX as not measured."
 links = [
   { to = "factory/agent/ux_measure.py", label = "UX slice pages" },
 ]
@@ -1162,9 +1162,11 @@ label = "UX content checklist"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_content.toml"
-desc = "The fixed list of claims and known conflicts between pages that the rescore's Content and value reviewer answers one by one, with the audiences scored."
+desc = "The fixed list of claims, known conflicts between pages and reader questions that the rescore's content pass answers one by one, with the audiences scored. Its ids are the denominators of Facts sourced and Value to readers in report_cards_v2_measures.py (lane UC-L4)."
 links = [
-  { to = "docs/report-cards/scores.json", label = "Content and value, through the rescore workflow" },
+  { to = "docs/report-cards/scores.json", label = "Facts sourced and Value to readers, through the rescore workflow" },
+  { to = "factory/agent/report_card_measures.py", label = "the question ids the rescore checks" },
+  { to = "factory/agent/report_cards_v2_measures.py", label = "the ids each content share is taken over" },
 ]
 
 [[link]]
