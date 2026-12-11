@@ -31,8 +31,16 @@ Judge each claim on the page as it reads today. The answer is that of the claim'
 | Lane | What | Agent |
 |---|---|---|
 | UC-L1 (done) | Sources for `pohc-2000`, `csx-ple-date`, `shenango-dates` and `pov-island`, plus the PC&Y half-purchase years: a verdict, a citation and a suggested minimal wording for each. Shenango 1962 and January 2016 confirmed (EPA, AP); CSX 1991 and September 1992 match ICC FD 32055 as the RRB summarises it; POHC's sale is December 2000 and the name dates from 9 February 2001; the 2.04 miles rests on the blog | archive-researcher |
-| UC-L1b (running) | A source read in full for the P&OV's 2.04 miles of main track (ICC Valuation Docket 1041, 1927, or a 1920s manual) | archive-researcher |
+| UC-L1b (done) | A source read in full for the P&OV's 2.04 miles of main track (ICC Valuation Docket 1041, 1927, or a 1920s manual). Read in full on Google Books: ICC Reports vol. 130, p. 657, as of 30 June 1919, "2.039 miles of main track and 4.033 miles of yard tracks and sidings"; the site's source line now says pp. 657–661 with the scan. The island claim rests only on a JSTOR article the blog links, not opened | archive-researcher |
 | UC-L2 (with UC-L4, one PR: both edit `ux_content.toml`) | Checklist: add ids `sml-pairs` (behind/signals says 177 routes; tables.xml has 69 sources and 168 destinations, ai/control says 168), `pcy-purchase` ('1892-93' beside the 26 May 1892 row on chartiers-valley-railroads), `ple-card` (the /railroads/ P&LE card's 1879-1992 against the library's 1991-92) | process-engineer |
-| UC-L3 (running) | Site fixes: behind/signals to 168, the PC&Y label, the POHC rename date, the CSX and Shenango sources (the ap/log hosted total already reads as attendees on all three ap pages, so it needs no fix) | site-builder |
+| UC-L3 (done, #2159, deployed at b7f789479 and checked live) | Site fixes: behind/signals to 168, the PC&Y label, the POHC rename date, the CSX and Shenango sources (the ap/log hosted total already reads as attendees on all three ap pages, so it needs no fix) | site-builder |
 | UC-L4 | Rubric: the row is renamed "Facts sourced" (still `content_answered_share`), and a new area "Value to readers" is added, scored by `audience_answered_share`: a fixed list of `[[question]]` entries in `ux_content.toml`, a few for each of the four audiences (first-time visitor, crew member, model railroader, local historian), each naming the page that should answer it, answered yes, partly or no. Thresholds are frozen before the first score; a test pins both measures | process-engineer |
 | UC-L5 | Rescore Website UX after deploy (`rescore` workflow, categories `ux`) | coordinator |
+
+## Answers (2026-12-11, after #2159)
+
+`ux_content_answers.csv`: shenango-dates confirmed (EPA RCRA page, AP 6 January 2016, Post-Gazette 17 December 2015); pov-island partly (2.04 miles confirmed from ICC vol. 130 p. 657; "one of only two island railroads" rests on the blog); pohc-2000 partly (the February 2001 rename read in RRB B.C.D. 01-47; the December 2000 sale still needs the RailAmerica 2000 annual report); csx-ple-date partly (ICC FD 32055 known only as the RRB recites it). Share 11.5 of 13 (88.5%), up from 10 of 13.
+
+## Handoff
+
+Next: UC-L4 (rubric, with UC-L2's new ids) takes an edit slot after the platform-modularity-retro and pipeline-clarity lanes (Dispatch priority, 2026-12-11). Then UC-L5, the UX rescore. Open sources, if anyone has time: the RailAmerica 2000 annual report, the ICC FD 32055 decision text, and the JSTOR article (stable/43520170) the P&OV blog cites.
