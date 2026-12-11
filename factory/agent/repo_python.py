@@ -27,7 +27,8 @@ FIX = "run make venv"
 LAUNCHER = "factory/bin/hart-python"
 LINK_DIR = Path("~/.local/bin").expanduser()
 LAUNCHER_NOTE = (
-    "note: hart-python is not on PATH, so a script run by its #!/usr/bin/env hart-python line fails: run make venv"
+    "note: hart-python is not on PATH, so a script run by its #!/usr/bin/env hart-python line fails: "
+    "run make venv, and add the folder it names to PATH"
 )
 
 
@@ -136,6 +137,8 @@ def link_launcher(root: Path, link_dir: Path, path_env: str, dry_run: bool = Fal
         return (
             f"make venv: {link_dir} is not on PATH; add {target.parent} to PATH for hart-python (the shebangs' Python)"
         )
+    if not target.is_file():
+        return f"make venv: {target} is not there yet (the main checkout is behind); run make venv again once it has it"
     link = link_dir / "hart-python"
     if link.is_symlink() and os.readlink(link) == str(target):
         return f"make venv: {link} -> {target}"
@@ -174,8 +177,8 @@ def build(root: Path, venv: Path, dry_run: bool, link_dir: Path = LINK_DIR) -> i
     try:
         print(link_launcher(root, link_dir, os.environ.get("PATH", ""), dry_run))
     except OSError as err:
-        print(f"make venv: cannot link hart-python into {link_dir}: {err}", file=sys.stderr)
-        return 1
+        # why: the venv is built and usable; only the shebangs' launcher link is missing
+        print(f"make venv: warning: cannot link hart-python into {link_dir}: {err}", file=sys.stderr)
     return 0
 
 

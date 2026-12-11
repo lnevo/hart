@@ -305,11 +305,21 @@ class Link(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
-        self.target = repo_python.main_checkout(repo_python.ROOT) / repo_python.LAUNCHER
+        self.dir = Path(tmp.name) / "bin"
+        self.dir.mkdir()
+        # why: a folder outside git is its own main checkout (hartlib.core.paths.main_checkout)
+        self.root = Path(tmp.name) / "checkout"
+        self.target = self.root / repo_python.LAUNCHER
+        self.target.parent.mkdir(parents=True)
+        self.target.write_text("#!/bin/sh\n", encoding="utf-8")
 
     def link(self, path_env: str, dry_run: bool = False) -> str:
-        return repo_python.link_launcher(repo_python.ROOT, self.dir, path_env, dry_run)
+        return repo_python.link_launcher(self.root, self.dir, path_env, dry_run)
+
+    def test_a_main_checkout_without_the_launcher_gets_no_link(self) -> None:
+        self.target.unlink()
+        self.assertIn("is not there yet", self.link(str(self.dir)))
+        self.assertFalse((self.dir / "hart-python").is_symlink())
 
     def test_a_folder_not_on_path_is_named_and_nothing_is_linked(self) -> None:
         line = self.link("/usr/bin")
