@@ -34,10 +34,22 @@ const NOT_RUN = (measures) => ({
 // with pages unmeasured is caught in code and not on the agent's word; "unreached" is the same for link targets
 const ERRORS = { type: 'object', additionalProperties: { type: 'string' }, description: 'the script\'s "errors" exactly as printed: each page not measured, with why; {} when every page was measured' }
 const UNREACHED = { type: 'array', items: { type: 'string' }, description: 'the script\'s "unreached" exactly as printed: each link target not reached after its retry; [] when every one was reached' }
-const areasSchema = (measures, script = false) => ({
+// why: the content reviewer's answers to the checklist's [[question]] entries become the question rows of
+// factory/agent/ux_content_answers.csv, which audience_answered_share (Value to readers) reads (lane UC-L4)
+const QUESTIONS = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: { id: { type: 'string' }, answer: { type: 'string', enum: ['yes', 'partly', 'no'] }, why: { type: 'string' } },
+    required: ['id', 'answer', 'why'],
+  },
+  description: 'one row per [[question]] of the checklist, by its id: yes, partly or no, against its page as it reads live',
+}
+const areasSchema = (measures, script = false, questions = false) => ({
   type: 'object',
   properties: {
     ...(script ? { errors: ERRORS, unreached: UNREACHED } : {}),
+    ...(questions ? { questions: QUESTIONS } : {}),
     commit: { type: 'string', description: 'the origin/main commit measured' },
     areas: {
       type: 'array',
@@ -51,13 +63,14 @@ const areasSchema = (measures, script = false) => ({
     not_run: NOT_RUN(measures),
     held_back: { type: 'string', description: 'everything else: what was only sampled, a caveat on a measure that ran, a check outside the list, a page that refused a request' },
   },
-  required: ['commit', 'areas', 'value', 'not_run', 'held_back', ...(script ? ['errors', 'unreached'] : [])],
+  required: ['commit', 'areas', 'value', 'not_run', 'held_back', ...(script ? ['errors', 'unreached'] : []), ...(questions ? ['questions'] : [])],
 })
+const UX_CHECKLIST = 'factory/agent/ux_content.toml'
 const CARDS = {
   type: 'object',
   properties: {
     measures: { type: 'object', description: 'card id to its "How to measure again" bullets, as the script printed them' },
-    ux: { type: 'object', description: 'slices, areas, site_wide and per_slice, as the script printed them' },
+    ux: { type: 'object', description: 'slices, areas, site_wide, per_slice and questions, as the script printed them' },
     ux_error: { type: 'string', description: 'why the UX section could not be read, as the script printed it' },
     error: { type: 'string', description: 'the script\'s message when it exited non-zero' },
     ax: {
@@ -125,6 +138,8 @@ if (!cards || typeof cards.measures !== 'object' || cards.error) {
 } else {
   if (cats.includes('ux') && !uxCard(cards)) {
     notMeasured.ux = `wiki/report-cards.md gave no UX slice page lists${cards.ux_error ? `: ${cards.ux_error}` : ''}`
+  } else if (cats.includes('ux') && !(names(cards.ux.questions) && cards.ux.questions.length && new Set(cards.ux.questions).size === cards.ux.questions.length)) {
+    notMeasured.ux = `the read step did not list the [[question]] ids of ${UX_CHECKLIST}, each once`
   }
   // why: with no measures listed, not_run has nothing to name, so an empty not_run would pass on the agent's word alone
   if (cats.includes('ax') && !axFacts(cards.ax)) notMeasured.ax = 'the read step did not list the memory files and the three largest skills'
@@ -215,10 +230,10 @@ Return these reads too; without them the card is not measured:
 Score Memory from the memory reads and Skills and agents from the skill reads as well as the counts, and name an example from the skill reads in the Skills and agents measurement; the Memory measurement gives the verdict counts and names files only by name. ${RULES}`
 
 // The eight measurable UX areas come from one script with fixed rules (lane U-L0 of wiki/projects/ux-eight.md); the
-// agent that runs it copies its scores and adds held_back notes only. Content and value stays judged, from a fixed
-// checklist of claims and conflicts.
+// agent that runs it copies its scores and adds held_back notes only. Facts sourced and Value to readers, the v2
+// rubric's two content areas (lane UC-L4 of wiki/projects/ux-content.md), stay judged in one content pass, from a
+// fixed checklist of claims, conflicts and reader questions.
 const UX_SCRIPT = `make ux-measure COMMIT=${commit} JSON=1`
-const UX_CHECKLIST = 'factory/agent/ux_content.toml'
 const scriptPrompt = (areas) => `Measure the report card category "ux" for a rescore by script, against the live site. Fetch origin first.
 Run ${UX_SCRIPT} in the main checkout (headless Chrome; when make capacity CAN=light says hold, run make remote CMD="${UX_SCRIPT}" instead). It scores the slices' pages listed in wiki/report-cards.md (Website UX, How to measure again) by the fixed rules in factory/agent/ux_rubric.toml and prints JSON, then "wrote <path>".
 Return its "commit" as commit, its "errors" as errors, its "unreached" as unreached, and each entry of its "areas" as {area, score, measured}, copied exactly: never change a score or a measurement, and never score an area yourself. These ${areas.length} areas: ${areas.join(', ')}. The value is their mean.
@@ -227,30 +242,48 @@ held_back takes only what the numbers miss: the script's contrast_incomplete cou
 The measure, with its id:
 ${idList([UX_SCRIPT])}
 ${RULES}`
-const sitePrompt = (area, how) => `Measure the area "${area}" of the report card category "ux" for a rescore, once for the whole live site. Fetch origin and report the full SHA of ${commit} as "commit".
-From wiki/report-cards.md, Website UX, How to measure again, with its id:
-${idList([how])}
-Work through the fixed checklist ${UX_CHECKLIST}: answer every conflict and every claim by its id with one of its answers and the source you used, then score the area per audience. A claim or conflict you find that is not on the list goes in held_back, named for the checklist.
-Return one area named exactly "${area}" with its score and measurement; the value is its score. ${RULES}`
+const contentPrompt = (areas, how, questions) => `Measure the areas ${areas.map((a) => `"${a}"`).join(' and ')} of the report card category "ux" for a rescore, in one pass over the whole live site. Fetch origin and report the full SHA of ${commit} as "commit".
+From wiki/report-cards.md, Website UX, How to measure again, each with its id:
+${idList(how)}
+Work through the fixed checklist ${UX_CHECKLIST}: answer every conflict and every claim by its id with one of its answers and the source you used, by the scoring rule in its header, then score the areas per audience. A claim or conflict you find that is not on the list goes in held_back, named for the checklist.
+Answer every [[question]] of the checklist too, by its id: yes, partly or no, as a reader of its audience would find the answer on its named page as it reads live, with why in a few words. Return them in questions, one row per question, each of these ${questions.length} ids exactly once and no other: ${questions.join(', ')}. A question left out, repeated or not on the list leaves the card not measured.
+Return the areas named exactly ${areas.map((a) => `"${a}"`).join(', ')}, each with its score and measurement; the value is their mean. ${RULES}`
 
 // The UX card is the mean of its areas: the script's eight, each already on the half, and the site-wide judged ones
 // (wiki/report-cards.md, Website UX). A score off the half or outside 0 to 10 is not the script's, so the card is not
 // measured; so is a run missing an area.
 const onHalf = (s) => s >= 0 && s <= 10 && Number.isInteger(s * 2)
 const sameNames = (m, names) => m.areas.length === names.length && names.every((n) => m.areas.some((a) => a.area === n))
+const QUESTION_ANSWERS = ['yes', 'partly', 'no']
+// why: Value to readers is taken over the checklist's question ids, so the answers must be exactly that set (UC-L4)
+const questionsWrong = (qs, ids) => {
+  if (!Array.isArray(qs) || !qs.length) return 'no answers to the checklist\'s questions'
+  if (!qs.every((q) => q && typeof q.id === 'string' && QUESTION_ANSWERS.includes(q.answer))) return 'a question answer with no id or not yes, partly or no'
+  const got = qs.map((q) => q.id)
+  const twice = [...new Set(got.filter((id, i) => got.indexOf(id) !== i))]
+  const extra = got.filter((id) => !ids.includes(id))
+  const left = ids.filter((id) => !got.includes(id))
+  const parts = [twice.length && `answered twice: ${twice.join(', ')}`, extra.length && `not on the checklist: ${extra.join(', ')}`,
+    left.length && `not answered: ${left.join(', ')}`].filter(Boolean)
+  return parts.length ? `the checklist's questions ${parts.join('; ')}` : ''
+}
 async function measureUx() {
   const siteWide = cards.ux.site_wide || {}
   const scriptAreas = [...new Set(cards.ux.areas)].filter((a) => !(a in siteWide))
+  const judged = Object.keys(siteWide)
+  const how = Object.values(siteWide)
   const jobs = [
     { key: 'script', names: scriptAreas, measures: [UX_SCRIPT], run: () => agent(scriptPrompt(scriptAreas),
       { label: 'measure ux script', phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema([UX_SCRIPT], true) }) },
-    ...Object.entries(siteWide).map(([area, how]) => ({ key: area, names: [area], measures: [how], run: () => agent(sitePrompt(area, how),
-      { label: `measure ux ${area}`, phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema([how]) }) })),
+    ...(judged.length ? [{ key: 'content', names: judged, measures: how, questions: true, run: () => agent(contentPrompt(judged, how, cards.ux.questions),
+      { label: 'measure ux content', phase: 'Measure', agentType: REVIEWER.ux, schema: areasSchema(how, false, true) }) }] : []),
   ]
   const results = await parallel(jobs.map((j) => j.run))
   for (const [i, m] of results.entries()) {
     if (!scored(m)) return { why: `${jobs[i].key}: ${why(m, jobs[i].measures)}` }
     if (!sameNames(m, jobs[i].names)) return { why: `${jobs[i].key} returned areas ${m.areas.map((a) => a.area).join(', ')}, not ${jobs[i].names.join(', ')}` }
+    const wrong = jobs[i].questions ? questionsWrong(m.questions, cards.ux.questions) : ''
+    if (wrong) return { why: `${jobs[i].key}: ${wrong}` }
   }
   const errs = results[0].errors
   if (!errs || typeof errs !== 'object' || Array.isArray(errs)) return { why: 'script: the agent did not return the script\'s "errors"' }
@@ -267,7 +300,9 @@ async function measureUx() {
   const areas = [...new Set(cards.ux.areas)].map((name) => all.find((a) => a.area === name))
   const value = Math.round((areas.reduce((t, a) => t + a.score, 0) / areas.length) * 10) / 10
   const held = results.map((m, i) => (m.held_back ? `${jobs[i].key}: ${m.held_back}` : '')).filter(Boolean).join(' ')
-  return { m: { commit: commits[0], areas, value, not_run: [], held_back: held } }
+  const asked = results.filter((m, i) => jobs[i].questions)
+  const questions = asked.flatMap((m) => m.questions.map((q) => ({ id: q.id, answer: q.answer })))
+  return { m: { commit: commits[0], areas, value, not_run: [], held_back: held, ...(asked.length ? { questions } : {}) } }
 }
 
 phase('Measure')
@@ -309,7 +344,7 @@ const topic = `rescore-${date}-${got.map((m) => m.id).join('-')}-${shortSha}`.re
 const skipped = missing.length ? `
 Not measured, so not scored: ${missing.map((id) => `${id} (${notMeasured[id]})`).join('; ')}. Leave each one's scores, table and section in docs/report-cards/scores.json and wiki/report-cards.md as they are; never add a score for it, guessed or carried forward. Name each in the PR body as not measured, with the reason.` : ''
 const writePrompt = `Write this rescore into the repo and open one PR. Date ${date}, label "${label}".
-For each category below, and no other: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). For ax, its memory, skills and guard_split reads stay out of scores.json; its wiki section gets a line for each: the memory verdict counts with the files by name only, the three skills' verdicts with one example each, and the real, false, unsorted and test guard blocks. Then run python3 factory/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}. Never merge. If make ready refuses because branch agent/claude/${topic} already exists (a rerun at the same commit), run it again with TOPIC=${topic}-2, then -3; never shorten TOPIC or name the branch by hand.${skipped}
+For each category below, and no other: append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), replace its table with these areas, and update its section of wiki/report-cards.md (score, date, table, what was held back). For ax, its memory, skills and guard_split reads stay out of scores.json; its wiki section gets a line for each: the memory verdict counts with the files by name only, the three skills' verdicts with one example each, and the real, false, unsorted and test guard blocks. For ux, write each of its questions into factory/agent/ux_content_answers.csv as the row id,question,<answer>,${date}, replacing the row with the same id and leaving every other row as it is. Then run python3 factory/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}. Never merge. If make ready refuses because branch agent/claude/${topic} already exists (a rerun at the same commit), run it again with TOPIC=${topic}-2, then -3; never shorten TOPIC or name the branch by hand.${skipped}
 ${JSON.stringify(got, null, 1)}
 Return the PR number, the SLIP lines and what is left.`
 const answer = await agent(writePrompt, { label: 'write scores', phase: 'Write', agentType: 'tool-fixer', isolation: 'worktree', schema: WRITTEN })

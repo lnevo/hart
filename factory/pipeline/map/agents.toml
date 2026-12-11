@@ -627,6 +627,7 @@ desc = "make ready: a lane ships its worktree: commits the named files, merges m
 links = [
   { to = "tools/hosts/win_run.sh", label = "make remote" },
   { to = "factory/agent/ux_changed.py", label = "UX on changed www/ pages" },
+  { to = "ext:github-ci", label = "push and PR; the gate for process code" },
 ]
 
 [[node]]
@@ -683,6 +684,19 @@ path = "factory/agent/ready_tools.py"
 desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log, make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59), the PR owner record (owner: pr_owner.record) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them."
 links = [
   { to = "factory/agent/ready.py", label = "imports" },
+]
+
+[[node]]
+id = "factory/agent/quiet_log.py"
+label = "quiet_log.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/quiet_log.py"
+desc = "Quiet command output (PMR-L4): Tee sends make ready's step lines to ~/.cache/hart/logs/ready-<worktree>.log and its result lines to the terminal too (--verbose, VERBOSE=1, prints every line); quiet_sweep keeps the sweep's removed lines and its merged or refused waiting and kept lines, writes the whole sweep to a log and counts the rest (the land job: ~/.cache/hart/land/N.sweep.log; make land-wait: landed-sweep-N.log); quiet_report shortens make orient's tail (the hosts' routine comparison lines; WARNING, NOTE and cannot lines stay; overlap past five files, the nothing-waiting hosts on one line) and writes the full report to orient-<folder>.log. HART_QUIET_LOGS moves the log folder."
+links = [
+  { to = "factory/agent/ready.py", label = "imports" },
+  { to = "factory/agent/housekeeping.py", label = "imports" },
+  { to = "factory/repo/orient.py", label = "imports" },
 ]
 
 [[node]]
@@ -958,6 +972,8 @@ desc = "Every report card score by category, the unscored cards and the earlier 
 links = [
   { to = "factory/agent/report_cards_page.py" },
   { to = "factory/status/build.py", label = "cards.json" },
+  { to = "factory/agent/report_cards.py", label = "reads the last hand tables" },
+  { to = "factory/agent/report_card_measures.py", label = "reads the card titles" },
 ]
 
 [[node]]
@@ -976,7 +992,6 @@ status = "live"
 path = "factory/agent/report_cards.py"
 desc = "make report-cards (process-reset lane P-L30): measures a commit's tree (default HEAD; the rescore workflow passes origin/main) without a checkout and proposes the code card's line-weighted grade point and the 10-point areas that code can measure (project: Knowledge and decisions, AI instructions, Verification, Organization; ax: Instructions, Skills and agents), by the rubric. Judgment areas keep their last hand score beside the proposal; the ax card also carries agent_outcomes.py's last 7 days (cards.ax.outcomes). Writes ~/.cache/hart/report-cards/proposed-<commit>.json (atomically, one per commit) for the rescore workflow; never writes scores.json. `calibrate` prints hand against computed at the rubric's calibration commits; `check` holds the rubric monotone, so a better measured state scores higher."
 links = [
-  { to = "docs/report-cards/scores.json", label = "reads the last hand tables" },
   { to = "factory/agent/report_cards_page.py", label = "letter" },
 ]
 
@@ -1027,9 +1042,8 @@ label = "report_card_measures.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/report_card_measures.py"
-desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas, the areas scored once site-wide and the measures each slice runs. ux_measure.py measures the slices' pages (.claude/workflows/rescore.js runs it); exits 1 when the UX card has no slices or area table, so the workflow reports UX as not measured."
+desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas (the [ux] areas of report_cards_v2.toml, so the rescore and the v2 card score the same ten), the areas scored once site-wide, the measures each slice runs and the [[question]] ids of ux_content.toml, which the rescore requires its content pass to answer exactly. ux_measure.py measures the slices' pages (.claude/workflows/rescore.js runs it); exits 1 when the UX card has no slices, the rubric no [ux] areas or the checklist no question ids, so the workflow reports UX as not measured."
 links = [
-  { to = "docs/report-cards/scores.json", label = "reads the card titles" },
   { to = "factory/agent/ux_measure.py", label = "UX slice pages" },
 ]
 
@@ -1161,9 +1175,11 @@ label = "UX content checklist"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_content.toml"
-desc = "The fixed list of claims and known conflicts between pages that the rescore's Content and value reviewer answers one by one, with the audiences scored."
+desc = "The fixed list of claims, known conflicts between pages and reader questions that the rescore's content pass answers one by one, with the audiences scored. Its ids are the denominators of Facts sourced and Value to readers in report_cards_v2_measures.py (lane UC-L4)."
 links = [
-  { to = "docs/report-cards/scores.json", label = "Content and value, through the rescore workflow" },
+  { to = "docs/report-cards/scores.json", label = "Facts sourced and Value to readers, through the rescore workflow" },
+  { to = "factory/agent/report_card_measures.py", label = "the question ids the rescore checks" },
+  { to = "factory/agent/report_cards_v2_measures.py", label = "the ids each content share is taken over" },
 ]
 
 [[link]]
