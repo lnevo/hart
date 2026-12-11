@@ -343,7 +343,9 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
         try:
             fell = fewer(root, _sha(root, args.fewer))
         except (TrimError, check_habits.HabitsError, ratchet_base.BaseError) as err:
-            print(f"trim_coverage: no test count against {args.fewer}: {err}; check_habits.py reports it", file=sys.stderr)
+            print(
+                f"trim_coverage: no test count against {args.fewer}: {err}; check_habits.py reports it", file=sys.stderr
+            )
             fell = False
         print(f"fell={'true' if fell else 'false'}")
         return 0
