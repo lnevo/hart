@@ -134,7 +134,7 @@ class WorktreeEventTest(unittest.TestCase):
         )
 
 
-PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nCoordinator: hart-ed, since 2026-11-30 12:00\n"
+PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nLead: hart-ed, since 2026-11-30 12:00\n"
 
 
 OLD_CODE_PATHS = ("factory/status", "factory/agent")  # why: build.py's CODE_PATHS before tools/ops and hartlib joined

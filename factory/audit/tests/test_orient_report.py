@@ -189,9 +189,7 @@ class ReportTest(Repo):
         lone = "  warning: wiki/projects/work.md is active with no Lead line; make takeover PROJECT=work"
         self.assertIn(lone, out, "an active page with no lead is that page's warning")
         self.assertFalse([line for line in out if "ask every session" in line or line.startswith("Queue:")], out)
-        (self.main / "wiki/projects/work.md").write_text(
-            "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n"
-        )
+        (self.main / "wiki/projects/work.md").write_text("Status: active\nLead: hart-4e, since 2026-11-27 22:20\n")
         (self.main / "wiki/projects/new.md").write_text("Status: active\nLead: hart-9a, since 2026-12-11 08:00\n")
         (self.main / "wiki/projects/old.md").write_text(
             "Status: done (2026-11-01)\nLead: hart-6d, since 2026-11-27 18:13\n"
@@ -204,7 +202,7 @@ class ReportTest(Repo):
         self.assertIn("hart-6d on a page whose Status is done", warning[0])
 
     def test_stale_copies_in_idle_or_outside_worktrees_give_no_queue_warning(self):
-        bad = "Status: done (2026-11-01)\nCoordinator: hart-6d, since 2026-11-27 18:13\n"
+        bad = "Status: done (2026-11-01)\nLead: hart-6d, since 2026-11-27 18:13\n"
         old_page = self.main / "wiki/projects/gone.md"
         old_page.write_text(bad)  # main once carried the bad line; a worktree cut then keeps that copy
         sh("git", "add", "wiki/projects/gone.md", cwd=self.main)
@@ -242,8 +240,8 @@ class ReportTest(Repo):
         kept = self.worktree("kept", commits=1)
         for i, name in enumerate(("arch", "old", "new", "work")):
             (kept / f"wiki/projects/{name}.md").write_text(
-                f"Status: active\nCoordinator: hart-{i}, since 2026-12-02 07:3{i}\n"
-                + ("Coordinator: nobody\n" if name == "old" else "")
+                f"Status: active\nLead: hart-{i}, since 2026-12-02 07:3{i}\n"
+                + ("Lead: nobody\n" if name == "old" else "")
             )
         trees = [OR.Tree(str(kept), "agent/claude/kept", "", ""), OR.Tree(str(self.main), "main", "", "")]
         holders, warnings = OR.read_queue(trees)
@@ -262,9 +260,7 @@ class ReportTest(Repo):
             OR.read_queue(trees)
 
     def test_mid_takeover_the_newer_lead_of_a_page_is_the_one_shown(self):
-        (self.main / "wiki/projects/work.md").write_text(
-            "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n"
-        )
+        (self.main / "wiki/projects/work.md").write_text("Status: active\nLead: hart-4e, since 2026-11-27 22:20\n")
         kept = self.worktree("kept", commits=1)
         (kept / "wiki/projects/work.md").write_text("Status: active\nLead: hart-9a, since 2026-12-11 08:00\n")
         trees = [OR.Tree(str(self.main), "main", "", ""), OR.Tree(str(kept), "agent/claude/kept", "", "")]
@@ -283,7 +279,7 @@ class ReportTest(Repo):
     def test_a_git_failure_counts_worktree_coordinator_lines_with_a_warning(self):
         kept = self.worktree("kept", commits=1)
         (kept / "wiki/projects/closed.md").write_text(
-            "# Closed\n\nStatus: active\nCoordinator: hart-64, since 2026-12-02 07:30\n"
+            "# Closed\n\nStatus: active\nLead: hart-64, since 2026-12-02 07:30\n"
         )
         trees = [OR.Tree(str(self.main), "main", "", ""), OR.Tree(str(kept), "agent/claude/kept", "", "")]
         with mock.patch.object(OR, "git", side_effect=OR.OrientError("git ls-tree failed")):
