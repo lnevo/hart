@@ -516,33 +516,6 @@ def ux(cache: Path, prefix: str, version: str) -> dict[str, float]:
     return ux_areas(got)
 
 
-class UxFileError(ValueError):
-    pass
-
-
-def ux_file(path: Path, version: str) -> dict[str, float]:
-    # why: the rescore names the run it measured; the newest file in the cache may be an older run (UC-L5, lane F2)
-    try:
-        got = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as err:
-        raise UxFileError(f"{path}: no ux-measure result on this machine ({err})") from err
-    if not isinstance(got, dict) or not isinstance(got.get("areas"), list) or not isinstance(got.get("pages"), dict):
-        raise UxFileError(f"{path}: not a ux-measure result (no areas or pages)")
-    if not all(isinstance(a, dict) and isinstance(a.get("key"), str) and _number(a.get("score")) for a in got["areas"]):
-        raise UxFileError(f"{path}: an area with no key or no numeric score")
-    if not isinstance(got.get("slices"), dict):
-        raise UxFileError(f"{path}: not a ux-measure result (no slices table)")
-    if "0" in got["slices"]:
-        raise UxFileError(f"{path}: a run of named pages (--pages), not the slices; no score for the card")
-    if got.get("rubric", "ux-1") != version:
-        raise UxFileError(f"{path}: scored under {got.get('rubric', 'ux-1')}, the card reads {version}")
-    return ux_areas(got)
-
-
-def _number(x: object) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool)
-
-
 def ux_areas(got: Mapping[str, Any]) -> dict[str, float]:
     out = {f"ux_{a['key']}": float(a["score"]) for a in got["areas"]}
     out["ux_pages"] = len(got["pages"])

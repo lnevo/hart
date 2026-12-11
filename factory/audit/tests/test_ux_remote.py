@@ -19,6 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import ux_remote  # noqa: E402
 
@@ -168,7 +169,7 @@ class Route(unittest.TestCase):
         self.assertEqual(m2.ux(self.cache, "ux2", "ux-2"), {"ux_links": 9.5, "ux_pages": 1})
         path = ux_remote.wrote_path(out.getvalue().splitlines())
         assert path is not None
-        self.assertEqual(m2.ux_file(path, "ux-2"), {"ux_links": 9.5, "ux_pages": 1})
+        self.assertEqual(v2.ux_file(path, "ux-2"), {"ux_links": 9.5, "ux_pages": 1})
 
     def test_a_box_that_cannot_take_it_falls_back_to_the_mac(self) -> None:
         self.box_code = capacity.EXIT_BOX_DOWN

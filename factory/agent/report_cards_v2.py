@@ -109,10 +109,37 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
     }
 
 
+class UxFileError(ValueError):
+    pass
+
+
+def ux_file(path: Path, version: str) -> dict[str, float]:
+    # why: the rescore names the run it measured; the newest file in the cache may be an older run (UC-L5, lane F2)
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        raise UxFileError(f"{path}: no ux-measure result on this machine ({err})") from err
+    if not isinstance(got, dict) or not isinstance(got.get("areas"), list) or not isinstance(got.get("pages"), dict):
+        raise UxFileError(f"{path}: not a ux-measure result (no areas or pages)")
+    if not all(isinstance(a, dict) and isinstance(a.get("key"), str) and _number(a.get("score")) for a in got["areas"]):
+        raise UxFileError(f"{path}: an area with no key or no numeric score")
+    if not isinstance(got.get("slices"), dict):
+        raise UxFileError(f"{path}: not a ux-measure result (no slices table)")
+    if "0" in got["slices"]:
+        raise UxFileError(f"{path}: a run of named pages (--pages), not the slices; no score for the card")
+    if got.get("rubric", "ux-1") != version:
+        raise UxFileError(f"{path}: scored under {got.get('rubric', 'ux-1')}, the card reads {version}")
+    return m2.ux_areas(got)
+
+
+def _number(x: object) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
 def ux_measures(args: argparse.Namespace, version: str) -> dict[str, float]:
     if not getattr(args, "ux_file", None):
         return m2.ux(ux_measure.CACHE, ux_measure.PREFIX[version], version)
-    got = m2.ux_file(Path(args.ux_file), version)
+    got = ux_file(Path(args.ux_file), version)
     print(f"ux: read {args.ux_file}", file=sys.stderr)
     return got
 
@@ -351,7 +378,7 @@ def measured(args: argparse.Namespace) -> dict[str, Any]:
     return rec
 
 
-def main(argv: list[str] | None = None) -> int:
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
         "command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric")
@@ -370,6 +397,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--card", action="append", choices=CARDS, help="record: add points to this card only (repeat for more)"
     )
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = parser()
     args = ap.parse_args(argv)
     if args.command == "verify":
         problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
@@ -396,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("--ux-file is a machine measure; drop --skip-machine")
     try:
         rec = measured(args)
-    except m2.UxFileError as err:
+    except UxFileError as err:
         print(f"report_cards_v2: --ux-file {err}", file=sys.stderr)
         return 2
     if args.command == "record":
