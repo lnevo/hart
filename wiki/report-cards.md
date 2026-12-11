@@ -200,7 +200,9 @@ How to measure again:
 
 ## Website UX
 
-2026-12-09 (v2 at `08f5693832e5`, ux-2): A-, 9.125, up from the scaled 9.07: Links 9.5 after the alt text (#1995).
+2026-12-11 (v2 at `d3f676a7d004`, ux-2): A-, 9.195, up from 9.125. Content and value is now two areas from `factory/agent/ux_content_answers.csv` (UC-L4): Facts sourced 9.12 (17 ids, 0.912) and Value to readers 8.83 (16 reader questions, 12 yes and 4 partly: visitor-era, visitor-size, crew-jobs, historian-sources). Layout fell 10 to 9.5 (/library/pittsburgh-ohio-valley-railway.html is 386 px wide at 375 px) and Accessibility rose 8.5 to 9. Held back: no page looked at by eye or on a real phone; ten external links refused with 403 and were not scored; the question answers were judged from the static HTML.
+
+Earlier, 2026-12-09 (v2 at `08f5693832e5`, ux-2): A-, 9.125, up from the scaled 9.07: Links 9.5 after the alt text (#1995).
 
 From 2026-12-09 the card is scored with the stricter rubric ux-2 (`factory/agent/ux_rubric_2.toml`), and every earlier point in `scores.json` is scaled by 0.9478, the ux-2 card (9.070) over the ux-1 card (9.570) of one full run, so the chart reads on one scale. The scores below are as first scored, before scaling.
 
