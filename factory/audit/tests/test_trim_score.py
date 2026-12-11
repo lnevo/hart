@@ -180,6 +180,23 @@ class Cache(Fixture):
         self.assertEqual(got["line coverage per domain (T0 run)"], "layout 70.0%")
         self.assertEqual(got["seeded-mutant kill set"], "1 of 2 killed (mutants-0.json)")
 
+    def test_the_f0_catches_name_the_retire_candidates(self) -> None:
+        name = "check steps with a catch in 60 days or a ruling (F0 cache)"
+        self.assertEqual(self.values(ts.c14(self.f))[name], ts.NOT)
+        steps = (
+            '[[step]]\nname = "a"\ncmd = ["python3", "x.py"]\n[[step]]\nname = "b"\ncmd = []\n[[step]]\nname = "c"\n'
+        )
+        (self.root / "factory/pipeline/checks.toml").write_text(steps, encoding="utf-8")
+        (self.root / "wiki/rulings.toml").write_text(
+            '[[ruling]]\nid = "R1"\nenforcer = ["check:c"]\n', encoding="utf-8"
+        )
+        f0 = self.cache.parent / "f0"
+        f0.mkdir()
+        (f0 / "catches.json").write_text(json.dumps({"steps": {"a": {"catches": 2}, "b": {"catches": 0}}}), "utf-8")
+        got = self.values(ts.c14(self.f))
+        self.assertEqual(got[name], "2 of 3")
+        self.assertEqual(got["retire candidates (no catch, no ruling)"], "b")
+
 
 class Main(Fixture):
     def test_it_prints_all_seventeen_criteria_each_with_a_target(self) -> None:

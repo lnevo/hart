@@ -513,6 +513,10 @@ def ux(cache: Path, prefix: str, version: str) -> dict[str, float]:
     # why: a run scored under another UX rubric is no measure for this card; ux-1 runs from before the field have none
     if got.get("rubric", "ux-1") != version:
         return {}
+    return ux_areas(got)
+
+
+def ux_areas(got: Mapping[str, Any]) -> dict[str, float]:
     out = {f"ux_{a['key']}": float(a["score"]) for a in got["areas"]}
     out["ux_pages"] = len(got["pages"])
     return out
