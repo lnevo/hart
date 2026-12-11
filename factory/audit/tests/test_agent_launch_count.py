@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -197,8 +198,8 @@ class CountTest(unittest.TestCase):
             call("t3", stamp="2026-12-09T12:00:00Z"),
         )
         with mock.patch.object(ALC, "_local_date", side_effect=lambda s: dt.date.fromisoformat(s[:10]) if s else None):
-            _rc, plain = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")
-            rc, out = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json", "--dated")
+            plain: Any = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json")[1]
+            out: Any = self.t.run("--since", "2026-11-22", "--until", "2026-12-05", "--json", "--dated")[1]
         self.assertNotIn("launches", plain)
         self.assertEqual(out["launches"], [["2026-11-23", "site-builder"], ["2026-11-25", "general-purpose"]])
         self.assertEqual(out["chosen"], plain["chosen"])
