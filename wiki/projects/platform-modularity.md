@@ -105,9 +105,9 @@ What worked:
 
 What to fix, each a lane, a PR or none:
 
-- 29 of 31 PRs had to re-land (first-time share 0.06), mostly lanes merging main into a moving tree. The fixes are already two Open work items in `wiki/home.md` (clean merges; `make land` counting a started run as progress), so no new lane: none
-- The `sync_main` hint tells a builder to pass `KEEP=`, which `subagent_guard` refuses, so the coordinator had to finish the W5 B merge. It happened once; the coordinator's `make sync-main CONTINUE=1 KEEP=` works: none
+- The "29 re-landed" figure is a counting artifact: `agent_outcomes.py` counts every PR after the first on a lane id as a re-land, and this project ran planned series under one id (9 PRs as W3, 8 as W4, 6 as W5). The count should tell a planned series from a redo; an Open work item in `wiki/home.md`: none
+- #2130: the `sync_main` hint told a builder to pass `KEEP=`, which `subagent_guard` refuses, so the coordinator had to finish the W5 B merge. The guard now says who passes `KEEP=`.
 - Rerunning the W5 B rewrite script after a merge of main undid #2121's `tools/audit` fallback in `.githooks/pre-commit`. A one-off script, gone with the move: none
-- Lane briefs still told builders to send findings to finding-verifier, which they cannot launch. The `brief_check` hook already flags it at launch: none
+- #2088: lane briefs told builders to send findings to finding-verifier, which they cannot launch. The `brief_check` hook flags it at launch, and lane agents verify with `make triage`.
 - #2140: the Windows box sat idle while the Mac ran over load 8 for 108 to 232 minutes a day. The offload PR (owner's go, 2026-12-11) sends tests and panel checks there when the Mac is busy, runs unpushed commits remotely, and counts Windows slots in `make capacity CAN=heavy`.
 
