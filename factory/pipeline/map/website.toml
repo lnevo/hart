@@ -799,9 +799,6 @@ kind = "generator"
 status = "live"
 path = "www/scripts/wiring_sheet.py"
 desc = "Wiring viewer part: one sheet's cells as the viewer reads them (header tables, notes without rename history, port ids, pin kinds)."
-links = [
-  { to = "www/scripts/wiring_inventory.py", label = "imports" },
-]
 
 [[node]]
 id = "www/scripts/deploy_hartrailroad.sh"
@@ -1420,9 +1417,6 @@ kind = "generator"
 status = "live"
 path = "tools/promo/promo_frames.py"
 desc = "The promo videos' frame formats, fonts, captions and segments, and the frame makers for layout photos, the evolution films, page captures in a phone card and the end card."
-links = [
-  { to = "tools/promo/tiktok_promo.py", label = "imports" },
-]
 
 [[node]]
 id = "tools/promo/tiktok_promo.py"
