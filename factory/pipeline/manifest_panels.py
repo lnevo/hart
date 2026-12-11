@@ -277,15 +277,7 @@ def _overlap(a: str, b: str) -> bool:
 # A file a step of each manifest declares as an output, on purpose: path -> (its checks.toml step, its panels.toml
 # step, why). Any other file declared in both fails writer_problems: one file, one writer (#1187 found crew.json
 # written by two code paths).
-SHARED_OUTPUTS: dict[str, tuple[str, str, str]] = {
-    "www/data/crew.json": (
-        "crew-json",
-        "schematic",
-        "both write it whole through crew_master.build() (#1187): the "
-        "crew-json job from the crew master, the schematic step when the title block's revision "
-        "changes",
-    ),
-}
+SHARED_OUTPUTS: dict[str, tuple[str, str, str]] = {}
 
 
 def writer_problems(

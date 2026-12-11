@@ -859,7 +859,7 @@ group = "static"
 cmd = ["python3", "ops/hart-ops/publications/build_crew_json.py", "--check"]
 domain = "ops"
 label = "build_crew_json.py"
-desc = "Writes www/data/crew.json from the crew master ops/hart-ops/data/crew.json after its schema check, with the spot sheet's industry names from industries.csv, each industry's spots, traffic, parties and verified history from the STS-shaped masters and industry_history.csv (industry_facts.py), and the schematic's revision from the title block (ADR-039); --check."
+desc = "Checks www/data/crew.json (written by www/scripts/site_views.py --tracked) against a build from the crew master ops/hart-ops/data/crew.json after its schema check, with the spot sheet's industry names from industries.csv, each industry's spots, traffic, parties and verified history from the STS-shaped masters and industry_history.csv (industry_facts.py), and the schematic's revision from the title block (ADR-039); --check."
 inputs = [
   { path = "ops/hart-ops/data/crew.json", label = "crew master" },
   { path = "ops/hart-ops/data/industries.csv", label = "spot sheet names" },
@@ -870,12 +870,6 @@ inputs = [
   { path = "ops/hart-ops/data/spot_usages.csv", label = "spot usage labels (industry_facts)" },
   { path = "ops/hart-ops/data/sts_snapshot", label = "STS commodity names, commodities.json (industry_facts)" },
   { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "title block, via hartlib.ops.map_revision" },
-]
-outputs = [
-  # also written by the schematic step in factory/pipeline/panels.toml (hartlib.ops.map_revision); both build it with
-  # crew_master.build(), so they agree while the crew master builds (a broken master: map_revision only sets the
-  # revision and date, and this check fails on it)
-  "www/data/crew.json",
 ]
 
 [[step]]
