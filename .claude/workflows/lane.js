@@ -10,7 +10,7 @@ export const meta = {
   ],
 }
 
-// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply? }] }
+// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, domain?, rules? }] }
 // With no project the lanes are one-off work: the project is unowned (the status page's Unowned group, make note
 // PROJECT=unowned), each PR body starts "Lane <id> of unowned" and a lane's id is U-<pr number>.
 // A lane with `pr` skips Build and is reviewed as it stands (a PR built by hand or by an earlier run).
@@ -96,6 +96,19 @@ const risky = (files) => !(files && files.length) || files.some((f) => RISKY.som
 // prints the list (factory/agent/inflight.py, from the same cache the edit guard reads).
 const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight in your worktree. It lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in "left". The edit guard also warns once per file.`
 
+// why: lane briefs carry the rulings that apply to the lane, not all of them (repo-trim R1, D1). A workflow script
+// cannot run commands, so the lead pastes make rules' output as `rules`; without it the brief names the command for
+// the lane's `domain` or `files`.
+const shellWord = (s) => String(s).replace(/[^\w./@+-]/g, '')
+const RULES = (l) => {
+  const text = String(l.rules || '').trim()
+  if (text) return `- Rulings for this lane (make rules; wiki/rulings.toml holds each row's enforcer and gap):\n${text}`
+  const files = (l.files || []).map(shellWord).filter(Boolean)
+  const how = l.domain ? `make rules DOMAIN=${shellWord(l.domain)}`
+    : files.length ? `make rules FILE="${files.join(' ')}"` : 'make rules FILE="<each path you will change>"'
+  return `- Rulings for this lane: before the first edit run ${how} in your worktree. It prints the active rulings that apply; follow them.`
+}
+
 // isolation: 'worktree' gives the agent a harness worktree (.claude/worktrees/wf_<run>-<n>, branch worktree-wf_<run>-<n>)
 // whose isolation guard refuses commands in any other folder, and make wt there takes the agent/claude/<topic> branch
 // make ready renames to (lane P-L49). An agent can still start in the main checkout, so the prompt names both cases.
@@ -114,6 +127,7 @@ const STANDING = (l) => `
 Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
+${RULES(l)}
 - The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
@@ -161,6 +175,7 @@ The PR's head must move: when nothing is pushed, the lane stops with the brief's
 const fixPrompt = (l, r, real, deep, apply, fixEta = (deep ? REVIEW_ROUND_MIN : 0) + CHECK_MIN) => `You continue lane ${l.id} on PR #${r.pr}.
 First run ${etaNote(l, REVIEW_ROUND_MIN + fixEta, apply ? `apply round: the brief and ${real.length} finding(s)` : `fix round: ${real.length} finding(s)`)}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
+${RULES({ ...l, files: l.files || r.files })}
 In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> ETA=+${fixEta}m (the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
 ${apply ? applyBody(l, real) : findingList(real)}
 Return pr, head (the full 40-character headRefOid), every changed path, a short summary and what is left.`
