@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The planned Digicon heads of docs/wiring/README.md: the head tables under each "### C<n>" node heading.
 
 A row with a packed ID and one to three OU ports is a planned head (PlanHead): a head has only the pins it lights,

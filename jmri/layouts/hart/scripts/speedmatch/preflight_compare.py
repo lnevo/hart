@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Compare the CVs a preflight read (jython/preflight.py) found with the roster entry.
 
 The roster entry is a DecoderPro XML file, roster/<file>.xml in the JMRI user files

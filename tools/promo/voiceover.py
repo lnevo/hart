@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Speak the Diverging Route promo lines with F5-TTS (MLX), one WAV per line.
 
 Runs in its own venv, not the root .venv (it pulls in mlx):

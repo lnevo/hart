@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Print the test classes of one unittest file that hold tests, as module.Class, one per line, as discover finds them.
 
     python3 factory/audit/test_classes.py factory/audit/tests/test_worktrees.py

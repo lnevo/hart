@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """R49's check (the submitted SOQ folder keeps its SHA-256 manifest): wiki/projects/repo-trim.md, lane R3."""
 
 from __future__ import annotations

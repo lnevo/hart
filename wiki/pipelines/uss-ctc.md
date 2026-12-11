@@ -8,11 +8,11 @@ Generate the USS track diagram and CTC table data from a Python plan (Quaker Val
 
 - `jmri/layouts/hart/scripts/gen_ctc_track_plan.py` (`SIGNALS`, drawing)
 - Switch facts (lever columns, points dots): [switch-facts.md](switch-facts.md)
-- Icons in `jmri/layouts/hart/ctc/icons/` (copied into JMRI user-files on regen/deploy)
+- Icons in `jmri/layouts/hart/parked/ctc/icons/` (copied into JMRI user-files on regen/deploy)
 
 ## Outputs
 
-- `jmri/layouts/hart/ctc/GUIObjects.xml`
+- `jmri/layouts/hart/parked/ctc/GUIObjects.xml`
 - CTC beans in `jmri/layouts/hart/output/tables.xml` (when the generator writes tables)
 - Optional preview PNG under `media/screenshots/master4/`
 
@@ -24,7 +24,7 @@ python3 jmri/layouts/hart/scripts/gen_ctc_track_plan.py --preview media/screensh
 python3 jmri/layouts/hart/parked/ctc_logic_smoke.py
 ```
 
-Operator: [`jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/ctc/DISPATCHER_GUIDE.md). Schematic notes: [`DIGICON_SCHEMATIC.md`](../../archive/history/docs/ctc/DIGICON_SCHEMATIC.md).
+Operator: [`jmri/layouts/hart/parked/ctc/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/parked/ctc/DISPATCHER_GUIDE.md). Schematic notes: [`DIGICON_SCHEMATIC.md`](../../archive/history/docs/ctc/DIGICON_SCHEMATIC.md).
 
 Change public names in the **generator**, then regenerate (pipeline 2).
 

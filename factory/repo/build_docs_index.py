@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """build_docs_index.py
 
 Write docs/INDEX.md: every document under docs/ grouped by folder, each Markdown file with a one-line summary.

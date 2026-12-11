@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Compare two stop-test logs (jython/stop_test.py): when each sensor lit after the speed-0 command.
 
     stoptest_compare.py LOG_A LOG_B [--out table.md]

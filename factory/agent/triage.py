@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Triage a /code-review's findings: one headless finding-verifier per finding, then one fix brief.
 
     triage.py PR --findings FILE [--out DIR] [--jobs N] [--timeout S]

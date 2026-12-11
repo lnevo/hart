@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write speedmatch/routes.json: each test route's (block sensor, block) pairs, from the name store and tables.xml.
 
     python3 jmri/layouts/hart/scripts/speedmatch/build_routes.py          # rewrite routes.json

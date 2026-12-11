@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Agent outcomes over the last 7 days for the agent-experience report card: wiki/report-cards.md."""
 
 from __future__ import annotations

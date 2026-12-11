@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The archive catalogue: one row per archive item and per logo file (ADR-039, lane L6).
 
 ``www/scripts/archive_catalogue.csv`` is the master for what a historical item is and where it came from:

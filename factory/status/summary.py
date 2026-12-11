@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Lane P-L32 of wiki/projects/process-reset.md: the work page's executive summary."""
 
 from __future__ import annotations

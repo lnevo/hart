@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The weekly Dependabot batch lane: lane U-L13 of wiki/projects/ux-eight.md; the map desc says how."""
 
 from __future__ import annotations

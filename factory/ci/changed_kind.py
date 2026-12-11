@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Say whether a change needs the full checks, the light checks (factory/ci/light_checks.sh) or only the quick docs
 checks (factory/ci/docs_checks.sh).
 

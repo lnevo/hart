@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Fail if a tracked file would publish the private name, a personal email address or a person's name in document metadata.
 
 The repo is public. Three checks:

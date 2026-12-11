@@ -28,7 +28,7 @@ from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
-GUI = ROOT / "jmri/layouts/hart/ctc/GUIObjects.xml"
+GUI = ROOT / "jmri/layouts/hart/parked/ctc/GUIObjects.xml"
 DESKS = [ROOT / "cats/panels" / n for n in ("HART_CTC.xml", "HART_ABS.xml", "HART_CTC.bindings.json")] + [
     ROOT / "archive/data/panels/HART_Digicon.xml"
 ]

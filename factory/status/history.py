@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The earlier wave dashboards (claude.ai, retired 2026-11-30) as status portal projects: data/history.json.
 
 Their data is the copy (~/.cache/hart/rc/dumps/data, $HART_RC_DUMPS) the report-card master page last took of each dashboard's store, one JSON file per document:

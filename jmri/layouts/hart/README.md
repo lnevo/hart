@@ -43,7 +43,7 @@ Visual scripts patch `output/tables.xml`.
 also lists the scripts that serve them). When the Dispatcher System was parked it had 12 stations (since 2026-11-12):
 Track East Lead (button "East End"), K-1, K-2, McKees Rocks, McKeesport, Scale, Barn, EH-1–3, W-1 and W-2, with
 187 transits and 374 HEAD_AND_TAIL traininfo. Its operator guide,
-[`dispatcher/DISPATCHER_GUIDE.md`](dispatcher/DISPATCHER_GUIDE.md), applies again on unpark.
+[`dispatcher/DISPATCHER_GUIDE.md`](parked/dispatcher/DISPATCHER_GUIDE.md), applies again on unpark.
 
 Layout Editor interaction layers are reserved as follows: signal icons level 9,
 yard-ladder controls level 10, future track-side NX controls level 11, and

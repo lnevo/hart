@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Signal heads in tables.xml must follow the wiring plan.
 
 The IH number of a head is its MQTT topic (track/signalhead/<packed>), and the
