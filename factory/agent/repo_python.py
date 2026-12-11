@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.cmd == "venv":
         return build(args.root, args.venv, args.dry_run)
-    line = problem(args.root, sys.executable, sys.version_info)
+    line = problem(args.root, sys.executable, sys.version_info[:3])
     if line:
         print(line, file=sys.stderr)
         return 1
