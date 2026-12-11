@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import check_habits
@@ -55,15 +55,27 @@ def deleted_with_code(now: Mapping[str, str], was: Mapping[str, str], renamed: I
     return out
 
 
-def fewer_tests(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterable[str] = ()) -> list[str]:
+def fewer_tests(
+    now: Mapping[str, str],
+    was: Mapping[str, str],
+    renamed: Iterable[str] = (),
+    coverage: Callable[[], tuple[str, list[str]]] | None = None,
+) -> list[str]:
     excused = deleted_with_code(now, was, renamed)
     before, after = test_count(was, excused), test_count(now)
     if after >= before:
         return []
+    # why: wiki/projects/repo-trim.md (T1): a trim may drop tests when each touched domain's coverage holds
+    state, why = coverage() if coverage else ("unknown", ["no coverage comparison was given"])
+    if state == "held":
+        return []
+    fell = f"test functions fell from {before} at the base to {after} (the code card's test_functions)"
+    if state == "fell":
+        return [f"{fell}, and coverage fell: {line}; keep the tests that ran those lines" for line in why]
     return [
-        f"test functions fell from {before} at the base to {after} (the code card's test_functions); keep or "
-        f"replace the tests, or delete a test file only with every script it imports"
+        f"{fell}; keep or replace the tests, or delete a test file only with every script it imports"
         + (f" ({len(excused)} such file(s) left out of the base count)" if excused else "")
+        + f"; coverage not compared, so the count rule holds: {'; '.join(why)}"
     ]
 
 
@@ -90,11 +102,15 @@ def same_code(now_text: str, was_text: str | None) -> bool:
 
 
 def problems(
-    now: Mapping[str, str], was: Mapping[str, str], changed: Iterable[str], source: Mapping[str, str] | None = None
+    now: Mapping[str, str],
+    was: Mapping[str, str],
+    changed: Iterable[str],
+    source: Mapping[str, str] | None = None,
+    coverage: Callable[[], tuple[str, list[str]]] | None = None,
 ) -> list[str]:
     source = source or {}
     moved_only = {p for p, old in source.items() if p in now and was.get(old) == now[p]}
     moved_only |= {
         p for p in changed if p in now and p.endswith(".py") and same_code(now[p], was.get(source.get(p, p)))
     }
-    return untested(now, [p for p in changed if p not in moved_only]) + fewer_tests(now, was, source.values())
+    return untested(now, [p for p in changed if p not in moved_only]) + fewer_tests(now, was, source.values(), coverage)
