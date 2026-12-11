@@ -3,7 +3,13 @@
 .DEFAULT_GOAL := help
 # The repo's Python (tools/AGENTS.md): HART_VENV, the venv make venv builds at the version in .python-version, else
 # python<version> on PATH. PY=<python> on the command line or in the environment overrides it (CI gives python3).
+# why: $(file) runs no shell; GNU make 4.4+ hands $(shell) every exported variable, command-line ones such as MSG
+# included, so a $(shell) here would expand a caller's MSG=$(shell ...). make 3.81 (macOS) has no $(file) and exports
+# nothing to $(shell), so it falls back to cat.
+PY_VERSION := $(strip $(file <.python-version))
+ifeq ($(PY_VERSION),)
 PY_VERSION := $(shell cat .python-version 2>/dev/null)
+endif
 HART_VENV ?= $(HOME)/.cache/hart/venv-$(PY_VERSION)
 PY ?= $(if $(wildcard $(HART_VENV)/bin/python),$(HART_VENV)/bin/python,python$(PY_VERSION))
 export PY
