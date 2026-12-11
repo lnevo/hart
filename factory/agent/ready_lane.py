@@ -27,6 +27,7 @@ from ready_text import (  # noqa: E402
     SESSION_ID,
     SESSION_LIST_HEAD,
     SESSION_LIST_TAIL,
+    BODY_NEEDED,
     TAKEOVER_BRANCH,
     ReadyError,
 )
@@ -193,6 +194,9 @@ def scope_gate(scope: Scope, gh: GhCall, oneoff: bool, say: Callable[[str], None
     why = "; ".join(reasons)
     if not oneoff:
         raise ReadyError(f"{SCOPE_REFUSAL} ({why}); ONEOFF=1 files it under Unowned anyway")
+    if not body.strip():
+        # why: the one-off line alone would pass pr_body's check that a new PR has a body
+        raise ReadyError(BODY_NEEDED)
     say(f"make ready: ONEOFF=1: filed under Unowned although {why}")
     return f"{body.rstrip()}\n\n{ONEOFF_LINE}{why}."
 

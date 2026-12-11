@@ -147,6 +147,9 @@ FOOTER_LINE = re.compile(
 )
 
 
+BODY_NEEDED = 'BODY="..." or BODY_FILE=path is needed to open the PR'
+
+
 def with_lane_line(body: str, line: str) -> str:
     if not line or not body.strip() or LANE_FIRST.match(body):
         return body
@@ -156,7 +159,7 @@ def with_lane_line(body: str, line: str) -> str:
 def pr_body(req: Request, kind: str, attribution: Attribution, draft: bool = False, before: str = "") -> str:
     """The PR body as gh gets it: `before`, BODY or BODY_FILE, FOOTER_MARKER, the notes and the attribution."""
     if not req.body.strip():
-        raise ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
+        raise ReadyError(BODY_NEEDED)
     # why: with `before` (an open PR's kept description) BODY goes under an Update heading, not first
     text = req.body.rstrip() if before else with_lane_line(req.body.rstrip(), req.lane_line)
     body = before + text + "\n\n" + FOOTER_MARKER + "\n"
