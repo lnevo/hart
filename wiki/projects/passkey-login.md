@@ -12,5 +12,14 @@ Done on the server on 2026-12-11: Pocket ID at `https://auth.hartrailroad.com`, 
 |---|---|---|---|---|---|
 | PK-1 | ADR-045, this page, the status portal's Sign out link and its "Signed out: reload" notice | claude | | #2234 | Landing |
 | PK-2 | The `--portal` deploy guard accepts the passkey login, so the status portal copies again | claude | | #2232 | Merged 2026-12-11 |
-| PK-3 | Remove the device login (`www/device-login/`, its nginx blocks, test and data) now that it guards nothing | claude | | | Next |
+| PK-3 | Remove the device login (`www/device-login/`, its nginx blocks, test and data) now that it guards nothing; server side live, repo PR blocked (see Handoff) | claude | | | Blocked |
 | PK-4 | Crew Call: a trusted-header admin mode so the passkey login replaces its password (generic; the default stays the password), on `lnevo/crew-call` | claude | | | Not started |
+
+## Handoff (2026-12-11)
+
+Moves to the process-followups session.
+
+- **PK-3 (repo side), blocked:** the server side is live (device login off; `/device-login/` answers 302 to `/status/`). The repo change is committed on branch `agent/claude/pk3-device-login` (worktree `pk3-device-login`, not pushed): it deletes `www/device-login/` and `factory/audit/tests/test_device_login.py`, drops the deploy guard's device-login branch and its three tests, removes the page's pipeline-map node and inventory row, and updates ADR-045, the portal notes and this page. `make ready` stops on the test-count ratchet (19 tests fewer): `tests_held.deleted_with_code` excuses a deleted test only with the Python it imports, and these tests exercised a PHP page. The coverage record (`factory/ci/trim_coverage.py`, Mac-only, heavy) failed under load (10 of 14 suites) and is keyed to the base, which moved. Ways on: rerun the record on a quiet Mac at the branch's current base; or replace the three guard tests with passkey refusals (a `/device-login/` redirect, a plain-http `/authorize`, no `client_id`) and run the record for the PHP suite only; or a process lane that lets a test file go with the non-Python file it names.
+- **After PK-3 merges:** the retired device-login files on the web server (moved aside, listed in the owner's private server notes) are to be deleted; the desk has the owner's answer. Look at the folder first and record what was removed.
+- **Next: PK-4**, Crew Call's trusted-header admin mode on `lnevo/crew-call`: a `header` mode beside the default `password` mode in `lib/api.php` (`is_admin()` and `whoami`), accepted only from the proxy (trusted address or a shared header nginx sets), a group check, CSRF kept on writes, a configurable sign-out URL; then HART's overlay turns it on and nginx passes the user header on `/sessions/api.php`.
+- **Server facts** (the Pocket ID and oauth2-proxy services, the client's PKCE and re-authentication settings, backups, the recovery link) are in the owner's private server notes, not here.
