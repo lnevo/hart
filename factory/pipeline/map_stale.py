@@ -37,7 +37,7 @@ def stale_links(data: dict[str, Any], imported: Any, root: Path = ROOT) -> list[
     cache: dict[str, str] = {}
     out: set[tuple[str, str]] = set()
     for e in data["edges"]:
-        if e.get("gen"):
+        if e.get("gen") or e.get("side") == "pointer":
             continue
         a, b = nodes.get(e["from"]), nodes.get(e["to"])
         if not a or not b:
