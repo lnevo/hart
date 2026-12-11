@@ -168,10 +168,10 @@ class SignalVisibilityTest(unittest.TestCase):
         self.assertEqual(covered, {"BS Switch 7", "BS Switch 23a", "BS Switch 33"})
 
     def test_icon_sizes_match_the_images(self) -> None:
-        raw = (SCRIPTS.parent / "ctc/icons/sig-d1-stop.gif").read_bytes()
+        raw = (SCRIPTS.parent / "parked/ctc/icons/sig-d1-stop.gif").read_bytes()
         head = (int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little"))
         self.assertEqual(head, gen.HEAD_ICON)
-        raw = (SCRIPTS.parent / "ctc/icons/pts-closed.gif").read_bytes()
+        raw = (SCRIPTS.parent / "parked/ctc/icons/pts-closed.gif").read_bytes()
         self.assertEqual((raw[6], raw[8]), gen.POINTS_ICON)
         # Basic two-searchlight images are 12x40 (JMRI AAR-1946 SL-2-high-abs) at the MAST scale.
         scale = float(re.search(r'scale="([\d.]+)"', gen.MAST).group(1))
