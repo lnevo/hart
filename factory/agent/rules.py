@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make rules: the active rulings that apply to files or a domain (wiki/projects/repo-trim.md, D1 and D2)."""
+"""make rules: the active rulings of wiki/rulings.toml that apply to files or a domain (wiki/projects/repo-trim.md, D1 and D2)."""
 
 from __future__ import annotations
 
