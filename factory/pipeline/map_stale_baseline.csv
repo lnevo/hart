@@ -18,9 +18,9 @@ factory/agent/triage.py,.claude/agents/finding-verifier.md
 factory/check.sh,docs/INDEX.md
 factory/check.sh,docs/wiring/lcos/lcos_signal_logic.csv
 jmri/layouts/hart/parked/build_ctc_full_15col.py,jmri/layouts/hart/ctc
-jmri/layouts/hart/parked/discover_nx.py,jmri/layouts/hart/parked/tables_parked.xml
-jmri/layouts/hart/parked/run_dispatcher_stage1.py,jmri/layouts/hart/dispatcher
-jmri/layouts/hart/parked/run_panelpro_stage1.sh,media/pulled-stores
+jmri/layouts/hart/scripts/discover_nx.py,jmri/layouts/hart/parked/tables_parked.xml
+jmri/layouts/hart/scripts/run_dispatcher_stage1.py,jmri/layouts/hart/dispatcher
+jmri/layouts/hart/scripts/run_panelpro_stage1.sh,media/pulled-stores
 jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py,tools/hosts/pi/hart-speedmatch-live.service
 jmri/layouts/hart/scripts/speedmatch/speed_table.py,jmri/layouts/hart/data/speed_by_step_2026-11-08.csv
 ops/hart-ops/bin/cars,external/sts-helpers/seed/inputs
