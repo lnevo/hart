@@ -14,7 +14,9 @@ CACHE = "hart-inflight.json"
 SEEN_DIR = "hart-inflight-seen"
 REFRESH_STAMP = "hart-inflight-refresh"
 REFRESH_AFTER = 15 * 60  # why: seconds; a list this old starts one background refresh
-SCRIPT = os.path.join("tools", "agent", "inflight.py")
+# why: W5 of ADR-044 moved tools/agent to factory/agent; an edit in a worktree from before the move finds the old one
+SCRIPTS = (os.path.join("factory", "agent", "inflight.py"), os.path.join("tools", "agent", "inflight.py"))
+SCRIPT = SCRIPTS[0]
 VERSION = 1
 
 
@@ -120,8 +122,8 @@ def remember(path: str, rel: str) -> None:
 
 def refresh_if_old(top: str, common: str, data: dict | None, now: float | None = None) -> bool:
     now = time.time() if now is None else now
-    script = os.path.join(top, SCRIPT)
-    if not os.path.isfile(script):
+    script = next((p for p in (os.path.join(top, s) for s in SCRIPTS) if os.path.isfile(p)), "")
+    if not script:
         return False
     try:
         age = now - os.path.getmtime(os.path.join(common, CACHE)) if data is not None else REFRESH_AFTER

@@ -21,7 +21,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "tools/agent", "factory/audit/tests")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import eta  # noqa: E402
 import events  # noqa: E402
 import lanes  # noqa: E402
@@ -30,12 +30,12 @@ import worktree_events  # noqa: E402
 from test_workflows import FLOWS, HARNESS  # noqa: E402
 
 PROJECT = "flow-test"
-LANE = {"id": "S9", "title": "Flow test", "brief": "Change tools/agent/x.py.", "agentType": "process-engineer"}
+LANE = {"id": "S9", "title": "Flow test", "brief": "Change factory/agent/x.py.", "agentType": "process-engineer"}
 PAGE = "# Flow test\n\nStatus: active (2026-12-08)\n\n## Lanes\n\n| Lane | What |\n|---|---|\n| S9 | Change x. |\n"
 NOTE = re.compile(r'make note (PROJECT=\S+ LANE=\S+ ETA=\S+ TEXT="[^"]*"(?: WHAT="[^"]*")?)')
 BODY = re.compile(r'The PR body starts "([^"]+)"')
 FIX_SHIP = re.compile(r'make ready PR=\d+ TITLE="[^"]*" BODY_FILE=<file> ETA=(\+\d+m)')
-FINDING = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+FINDING = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
 HEAD = "a" * 40
 FIXED = "b" * 40
 
@@ -79,10 +79,10 @@ class LaneRun(unittest.TestCase):
 
     def run_lane(self) -> dict[str, Any]:
         answers = {
-            "build": {"pr": 41, "head": HEAD, "files": ["tools/agent/x.py"], "summary": "s", "left": ""},
+            "build": {"pr": 41, "head": HEAD, "files": ["factory/agent/x.py"], "summary": "s", "left": ""},
             "review": {"findings": [FINDING]},
             "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
-            "fix": {"pr": 41, "head": FIXED, "files": ["tools/agent/x.py"], "summary": "s", "left": ""},
+            "fix": {"pr": 41, "head": FIXED, "files": ["factory/agent/x.py"], "summary": "s", "left": ""},
             "re-review": {"findings": []},
         }
         args = {"project": f"wiki/projects/{PROJECT}.md", "lanes": [LANE]}

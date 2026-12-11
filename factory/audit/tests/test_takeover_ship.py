@@ -1,4 +1,4 @@
-"""Tests for tools/agent/takeover_ship.py (wiki/projects/process-reset.md, P-L46): git, gh, make ready and land stubbed."""
+"""Tests for factory/agent/takeover_ship.py (wiki/projects/process-reset.md, P-L46): git, gh, make ready and land stubbed."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent", "factory/repo")
+hartlib.root.use("factory/agent", "factory/repo")
 import takeover_ship as ts  # noqa: E402
 
 AT = datetime(2026, 12, 6, 22, 5, 9).astimezone()

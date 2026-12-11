@@ -16,7 +16,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
 import ux_remote  # noqa: E402
 
@@ -82,7 +82,7 @@ class Route(unittest.TestCase):
         self.box_lines.append(self.result({"commit": "abc", "areas": []}))
         self.assertEqual(self.route(7.5), 0)
         self.assertEqual(self.remote, [capacity.make_remote_argv(ux_remote.slot_command(ARGS))])
-        self.assertEqual(self.remote[0][-1], "python3 tools/agent/ux_remote.py --here -- " + " ".join(ARGS))
+        self.assertEqual(self.remote[0][-1], "python3 factory/agent/ux_remote.py --here -- " + " ".join(ARGS))
         self.assertEqual(self.local, [])
         self.assertEqual(json.loads((self.cache / NAME).read_text(encoding="utf-8")), {"commit": "abc", "areas": []})
         self.assertEqual([p.name for p in self.cache.iterdir()], [NAME])

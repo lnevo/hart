@@ -1,4 +1,4 @@
-"""UserPromptSubmit: tools/agent/eta.py reminds a coordinator of a passed ETA (wiki/projects/process-reset.md)."""
+"""UserPromptSubmit: factory/agent/eta.py reminds a coordinator of a passed ETA (wiki/projects/process-reset.md)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main() -> int:
     sys.stdin.read()
-    tool = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()) / "tools/agent/eta.py"
+    tool = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()) / "factory/agent/eta.py"
     try:
         spec = importlib.util.spec_from_file_location("hart_eta_nudge", tool)
         module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]

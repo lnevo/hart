@@ -1,4 +1,4 @@
-"""PR owner records, the Stop hook and the unlanded-PR sweep (tools/agent/pr_owner.py; wiki/AGENTS_GIT.md)."""
+"""PR owner records, the Stop hook and the unlanded-PR sweep (factory/agent/pr_owner.py; wiki/AGENTS_GIT.md)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 hartlib.root.use("factory/audit/tests")
 import events  # noqa: E402
 import land_job  # noqa: E402

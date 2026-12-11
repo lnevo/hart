@@ -1,4 +1,4 @@
-"""The sweep's busy rules (tools/agent/worktree_busy.py).
+"""The sweep's busy rules (factory/agent/worktree_busy.py).
 
 Temporary repos stand in for hart and GitHub is a dict of merged PR heads, so nothing here touches the network or
 the real worktrees.
@@ -36,9 +36,9 @@ def load(path: Path, name: str) -> ModuleType:
     return module
 
 
-WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_busy_test")
+WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_busy_test")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
-WB = load(ROOT / "tools/agent/worktree_busy.py", "hart_worktree_busy_test")
+WB = load(ROOT / "factory/agent/worktree_busy.py", "hart_worktree_busy_test")
 MERGED_AT = "2026-01-01T00:00:00Z"
 
 

@@ -29,7 +29,7 @@ def load(path: Path, name: str) -> ModuleType:
     return module
 
 
-CHECK = load(ROOT / "tools/agent/check_coordinator_lines.py", "check_coordinator_lines")
+CHECK = load(ROOT / "factory/agent/check_coordinator_lines.py", "check_coordinator_lines")
 
 
 class CoordinatorLinesTest(unittest.TestCase):

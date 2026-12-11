@@ -19,7 +19,7 @@ def main() -> int:
     # why: the questions (decisions.py) and the alarms (owner_notify.py); one failing still lets the other print
     for name in ("decisions", "owner_notify"):
         try:
-            hartlib.root.use("tools/agent", root=project)
+            hartlib.root.use("factory/agent", root=project)
             importlib.import_module(name).hook(raw)
         # why: a reminder never stops the prompt; an error not listed exits 1, which Claude Code also lets through
         except (OSError, ValueError, ImportError, AttributeError, KeyError, TypeError, RuntimeError) as err:

@@ -448,7 +448,7 @@ class DocsUnitTests(unittest.TestCase):
         for doc in (".claude/skills/deploy/SKILL.md", ".claude/agents/panel-tracer.md"):
             with self.subTest(doc):
                 self.assertEqual([], [k for k, pats in units.items() if any(_glob(doc, p) for p in pats)])
-        for code in (".claude/hooks/main_guard.py", ".claude/settings.json", "tools/agent/events.py"):
+        for code in (".claude/hooks/main_guard.py", ".claude/settings.json", "factory/agent/events.py"):
             with self.subTest(code):
                 self.assertEqual([], [k for k, pats in units.items() if not any(_glob(code, p) for p in pats)])
 

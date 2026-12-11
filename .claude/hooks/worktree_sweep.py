@@ -2,16 +2,16 @@
 """Remove agent worktrees whose PR is merged, or that hold nothing beyond origin/main: at session start and after
 `gh pr merge` (gh as the command word; is_merge). Each call first links the mirrors into a worktree (mirror_lines).
 
-Calls tools/agent/worktrees.py sweep, keeping the session's working and project directories. A merge done
+Calls factory/agent/worktrees.py sweep, keeping the session's working and project directories. A merge done
 on GitHub is caught at the next session start. The sweep also covers the worktrees of the checked-out submodules
 (agent/* branches only). The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make wt-sweep`, instead of being cut off mid-delete. At session start it
 removes the git config sections of the repo's old merge drivers (OLD_DRIVERS; one line names what it removed), and
-starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and tools/agent/lanes.py status
+starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and factory/agent/lanes.py status
 --short (lanes from PR bodies, coordinator and ETA warnings) beside the sweep. Their lines come first in the
 session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. At session
-start tools/agent/progress_prune.py also runs beside the sweep, under PRUNE_TIMEOUT: it archives the progress files of
+start factory/agent/progress_prune.py also runs beside the sweep, under PRUNE_TIMEOUT: it archives the progress files of
 lanes that are done. The sweep and the prune reach the session context as one summary line (what was removed, kept
 and archived, naming only the worktrees that need a look); their full lines go to LOG in the project, which the
 summary names. At session start it also checks the project's Claude Code auto-memory folder (memory_folder; file
@@ -36,18 +36,19 @@ TIMEOUT = 45  # seconds for the whole sweep, under the hook's 60 s
 BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
 PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it runs beside the sweep
-PRUNE_SCRIPT = "tools/agent/progress_prune.py"
+PRUNE_SCRIPT = "factory/agent/progress_prune.py"
 LANES_TIMEOUT = 25
-LANES_SCRIPT = "tools/agent/lanes.py"
-RECONCILE_SCRIPT = "tools/agent/reconcile.py"
+LANES_SCRIPT = "factory/agent/lanes.py"
+RECONCILE_SCRIPT = "factory/agent/reconcile.py"
 RECONCILE_TIMEOUT = 25  # why: it runs beside the sweep, so the hook's total stays under 60 s
 RECONCILE_GH_TIMEOUT = 8  # why: a slow GitHub means no PR list, and the reconcile then closes nothing
 RECONCILE_WORDS = ("closed ", "cleared ", "unowned project ")
-INFLIGHT_SCRIPT = "tools/agent/inflight.py"
-UNLANDED_SCRIPT = "tools/agent/pr_unlanded.py"
+INFLIGHT_SCRIPT = "factory/agent/inflight.py"
+UNLANDED_SCRIPT = "factory/agent/pr_unlanded.py"
 UNLANDED_TIMEOUT = 20  # why: it runs beside the sweep, so the hook's total stays under 60 s
 UNLANDED_GH_TIMEOUT = 8
-MIRROR_SCRIPT = "tools/agent/worktree_mirrors.py"
+MIRROR_SCRIPT = "factory/agent/worktree_mirrors.py"
+WORKTREES_SCRIPT = "factory/agent/worktrees.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
 # the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
 OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
@@ -56,6 +57,13 @@ SEPARATORS = ";&|()<>\n"  # shell punctuation that ends one command and starts t
 MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")  # fallback for a command shlex cannot split
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
+
+
+def agent_script(project: str, rel: str) -> Path:
+    # why: W5 of ADR-044 moved tools/agent to factory/agent; a checkout from before the move holds the old place
+    new = Path(project) / rel
+    old = Path(project) / rel.replace("factory/agent/", "tools/agent/", 1)
+    return old if not new.exists() and old.exists() else new
 
 
 def is_merge(command: str) -> bool:
@@ -146,7 +154,7 @@ def main() -> int:
 
 def mirror_lines(project: str, cwd: str) -> list[str]:
     # why: harness worktrees (isolation: "worktree") are made without make wt, so the first Bash call links media/
-    script = Path(project) / MIRROR_SCRIPT
+    script = agent_script(project, MIRROR_SCRIPT)
     try:
         spec = importlib.util.spec_from_file_location("hart_worktree_mirrors", script)
         if spec is None or spec.loader is None or not script.is_file():
@@ -229,7 +237,7 @@ def orient_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
 
 
 def start_inflight(project: str) -> list[str]:
-    script = Path(project) / INFLIGHT_SCRIPT
+    script = agent_script(project, INFLIGHT_SCRIPT)
     if not script.exists():
         return []
     try:
@@ -249,7 +257,7 @@ def start_inflight(project: str) -> list[str]:
 def start_lanes(
     project: str, script_path: str = LANES_SCRIPT, args: tuple[str, ...] = ("status", "--short"), name: str = "Lanes"
 ) -> tuple[subprocess.Popen | str, float] | None:
-    script = Path(project) / script_path
+    script = agent_script(project, script_path)
     if not script.exists():
         return None
     try:
@@ -298,7 +306,7 @@ def unlanded_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
 
 
 def start_reconcile(project: str) -> tuple[subprocess.Popen | str, float] | None:
-    script = Path(project) / RECONCILE_SCRIPT
+    script = agent_script(project, RECONCILE_SCRIPT)
     if not script.exists():
         return None
     try:
@@ -349,7 +357,7 @@ class Lines(NamedTuple):
 def sweep_lines(project: str, cwd: str) -> Lines:
     """Run the sweep, keeping `cwd` and `project`: its removed/kept/waiting/left lines, and one problem line when it
     failed or ran past TIMEOUT; nothing when the checkout predates it."""
-    script = Path(project) / "tools" / "agent" / "worktrees.py"
+    script = agent_script(project, WORKTREES_SCRIPT)
     if not script.exists():
         return Lines([], [])
     try:
@@ -374,7 +382,7 @@ def sweep_lines(project: str, cwd: str) -> Lines:
 
 def start_prune(project: str) -> tuple[subprocess.Popen | str, float] | None:
     """Start the progress prune, or the line saying why it could not start; None for a checkout from before it."""
-    script = Path(project) / PRUNE_SCRIPT
+    script = agent_script(project, PRUNE_SCRIPT)
     if not script.exists():
         return None
     try:

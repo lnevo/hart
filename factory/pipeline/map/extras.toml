@@ -701,7 +701,7 @@ links = [
   { to = "factory/ci/watch_jmri_pr.sh", label = "watch-jmri-pr workflow" },
   { to = "factory/ci/nightly_due.py", label = "nightly workflow's due job" },
   { to = "factory/ci/random_order.py", label = "nightly workflow" },
-  { to = "tools/agent/land.py", label = "the PR's check and main's push run" },
+  { to = "factory/agent/land.py", label = "the PR's check and main's push run" },
 ]
 
 [[node]]
@@ -1072,7 +1072,7 @@ status = "live"
 path = "factory/ci/data_tests.py"
 desc = "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), so make ready stops on a pinned count before the push."
 links = [
-  { to = "tools/agent/ready.py", label = "data tests step" },
+  { to = "factory/agent/ready.py", label = "data tests step" },
   { to = "factory/ci/changed_tests.py", label = "tests_for, run_test" },
   { to = "factory/ci/github_parity.py", label = "python_for, LEFT_OUT" },
 ]
@@ -1085,7 +1085,7 @@ status = "live"
 path = "factory/ci/github_parity.py"
 desc = "make ready's step for what only GitHub caught (lane P-L43): each changed test module (a tests/test_*.py file the branch changes) runs under local time and again under TZ=UTC, GitHub's zone (#1737); when the change touches a .py file under the folders the hooks run or load from, or ruff.toml, test_check_ruff's 'what the hooks run or load targets Python 3.9' test runs (#1762, #1767). When the branch moves files (git diff -M --cached against the merge base: a pure git mv changes no data file, so data_tests.py runs nothing), the tracked test modules whose text names an old or new path, or a folder of two parts or more that the move emptied or made, run in local time, with test_check_sh_tables, test_report_cards_ratchet and test_report_cards_v2_housekeeping (MOVE_ALWAYS: each failed only on GitHub after a move, #2084, #2100, #2106). Nothing to run: one line, exit 0; a failure names each run, exit 1; git unable to say what changed: exit 2."
 links = [
-  { to = "tools/agent/ready.py", label = "github parity step" },
+  { to = "factory/agent/ready.py", label = "github parity step" },
 ]
 
 [[node]]

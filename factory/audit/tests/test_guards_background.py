@@ -1,4 +1,4 @@
-"""The subagent guard on make ready BG=1 and tools/agent/bgjob.py (wiki/projects/process-reset.md, P-L23b)."""
+"""The subagent guard on make ready BG=1 and factory/agent/bgjob.py (wiki/projects/process-reset.md, P-L23b)."""
 
 from __future__ import annotations
 
@@ -25,11 +25,11 @@ class BackgroundForms(unittest.TestCase):
             "make ready-wait",
             "make panels BG=1",
             "make panels-wait",
-            "python3 tools/agent/bgjob.py start ready --title t --body-file /tmp/b.md",
-            "python3 tools/agent/bgjob.py wait ready",
-            "python3 tools/agent/bgjob.py wait panels",
-            "python3 tools/agent/bgjob.py start panels --check",
-            "python3 tools/agent/bgjob.py run panels --full",
+            "python3 factory/agent/bgjob.py start ready --title t --body-file /tmp/b.md",
+            "python3 factory/agent/bgjob.py wait ready",
+            "python3 factory/agent/bgjob.py wait panels",
+            "python3 factory/agent/bgjob.py start panels --check",
+            "python3 factory/agent/bgjob.py run panels --full",
             "cd /tmp/wt && make ready BG=1 TITLE=t > /tmp/r.log 2>&1",
         ):
             with self.subTest(command=command):
@@ -39,17 +39,17 @@ class BackgroundForms(unittest.TestCase):
         for command in (
             "make ready BG=$(echo 1)",
             "HART_READY_ATTRIBUTION=/tmp/x make ready BG=1",
-            "python3 tools/agent/bgjob.py",
-            "python3 tools/agent/bgjob.py start deploy",
-            "python3 tools/agent/bgjob.py run ready --title t",
-            "python3 tools/agent/bgjob.py start ready --force",
-            "python3 tools/agent/bgjob.py start panels --check deploy-layout",
-            "python3 tools/agent/bgjob.py wait",
-            "python3 tools/agent/bgjob.py wait ready extra",
-            "python3 tools/agent/bgjob.py 'wait ready'",
-            "python3 tools/agent/bgjob.py start ready > ~/.zshrc",
-            "GIT_SSH_COMMAND=/tmp/x python3 tools/agent/bgjob.py start ready --title t",
-            "python3 tools/agent/bgjob.py wait ready; git push origin HEAD",
+            "python3 factory/agent/bgjob.py",
+            "python3 factory/agent/bgjob.py start deploy",
+            "python3 factory/agent/bgjob.py run ready --title t",
+            "python3 factory/agent/bgjob.py start ready --force",
+            "python3 factory/agent/bgjob.py start panels --check deploy-layout",
+            "python3 factory/agent/bgjob.py wait",
+            "python3 factory/agent/bgjob.py wait ready extra",
+            "python3 factory/agent/bgjob.py 'wait ready'",
+            "python3 factory/agent/bgjob.py start ready > ~/.zshrc",
+            "GIT_SSH_COMMAND=/tmp/x python3 factory/agent/bgjob.py start ready --title t",
+            "python3 factory/agent/bgjob.py wait ready; git push origin HEAD",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)

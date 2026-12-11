@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "tools/agent")
+hartlib.root.use("factory/status", "factory/agent")
 import dependabot_batch as DB  # noqa: E402
 import events  # noqa: E402
 
@@ -87,7 +87,7 @@ class Plan(unittest.TestCase):
         p = DB.plan([pr(1), pr(2)])
         lines = DB.land(p, Path("/repo"), run)
         self.assertEqual(
-            [c[1:] for c in calls], [["/repo/tools/agent/land.py", "1"], ["/repo/tools/agent/land.py", "2"]]
+            [c[1:] for c in calls], [["/repo/factory/agent/land.py", "1"], ["/repo/factory/agent/land.py", "2"]]
         )
         self.assertEqual(lines, ["#1: land started", "#2: land not started (PR #2 has a commit on #9)"])
         self.assertEqual(DB.status(p, lines), "review")

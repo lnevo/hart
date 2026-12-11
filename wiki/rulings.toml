@@ -525,7 +525,7 @@ id = "R52"
 date = "2026-11-25"
 kind = "owner"
 text = "A PR merges into main only when its branch is up to date with main and its check passed on that head, enforced by the strict setting on main's branch protection (re-confirmed 2026-12-05)."
-scope = "tools/agent/**"
+scope = "factory/agent/**"
 enforcer = [
   "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_behind_is_updated_and_merged_only_once_up_to_date_and_passed",
   "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_a_failing_conclusion_stops",
@@ -594,7 +594,7 @@ enforcer = [
   "test:factory/audit/tests/test_orient_overlap.py::OrientWiringTest::test_short_report_ends_with_the_overlap_line_and_runs_no_network",
   "hook:.claude/hooks/inflight_warn.py:warning",
   "test:factory/audit/tests/test_guards_inflight.py::Warns",
-  "tool:tools/agent/inflight.py",
+  "tool:factory/agent/inflight.py",
   "test:factory/audit/tests/test_inflight.py::MakeTargets::test_wt_with_paths_prints_the_live_work_first_and_without_none",
   "test:factory/audit/tests/test_inflight.py::Briefs::test_build_and_fix_briefs_carry_the_in_flight_line",
 ]
@@ -618,7 +618,7 @@ kind = "owner"
 text = "The dashboard's ETAs are always current: make ready and make land refuse a PR whose lane or project ETA has passed until the same command is run again with ETA=."
 scope = "all"
 enforcer = [
-  "tool:tools/agent/eta.py",
+  "tool:factory/agent/eta.py",
   "test:factory/audit/tests/test_eta_ship.py::Ready::test_a_passed_lane_eta_stops_before_anything_is_committed",
   "test:factory/audit/tests/test_eta_ship.py::Land::test_a_passed_lane_eta_refuses_the_land_and_prints_the_command_again",
   "test:factory/audit/tests/test_eta.py::Gate::test_eta_on_the_same_command_posts_it_and_clears_the_refusal",
@@ -633,7 +633,7 @@ kind = "owner"
 text = "A code quality score is the automatic grader's grade point as measured, put on the 10-point scale and nothing else: no bias correction or other adjustment is added to it or taken off it."
 scope = "docs/report-cards/**"
 enforcer = [
-  "tool:tools/agent/report_cards.py",
+  "tool:factory/agent/report_cards.py",
   "test:factory/audit/tests/test_report_cards.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
 ]
 motive = "owner"
@@ -657,13 +657,13 @@ kind = "owner"
 text = "A report card gets a new point only when it is higher than its last recorded point, and a lower tree score is fixed, or accepted or rejected with the advisor, never left."
 scope = "docs/report-cards/**"
 enforcer = [
-  "tool:tools/agent/report_cards_gate.py",
+  "tool:factory/agent/report_cards_gate.py",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_drop_is_refused_naming_card_area_measures_and_the_way_on",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_an_accept_row_the_pr_adds_lets_the_drop_pass",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_ci_and_make_ready_refuse_the_same_drop",
   "test:factory/audit/tests/test_report_cards_ratchet.py::Record::test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell",
 ]
-why = "make ready (its report cards gate step) and check.yml's report-cards job run tools/agent/report_cards_gate.py, which refuses a PR that lowers a card at three decimals unless the PR adds an accept row to docs/report-cards/drops.csv; the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
+why = "make ready (its report cards gate step) and check.yml's report-cards job run factory/agent/report_cards_gate.py, which refuses a PR that lowers a card at three decimals unless the PR adds an accept row to docs/report-cards/drops.csv; the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
 motive = "owner"
 
 [[ruling]]

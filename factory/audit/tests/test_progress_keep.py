@@ -27,8 +27,8 @@ def load(path: Path, name: str):
     return module
 
 
-KEEP = load(ROOT / "tools/agent/progress_keep.py", "hart_progress_keep_test")
-WT = load(ROOT / "tools/agent/worktrees.py", "hart_worktrees_progress_test")
+KEEP = load(ROOT / "factory/agent/progress_keep.py", "hart_progress_keep_test")
+WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_progress_test")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 
 

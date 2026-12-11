@@ -30,7 +30,7 @@ def load(path: Path, name: str) -> Any:
     return module
 
 
-R = load(ROOT / "tools/agent/ready.py", "hart_ready_test")
+R = load(ROOT / "factory/agent/ready.py", "hart_ready_test")
 NAME_CHECK = ROOT / "ops/hart-ops/card_pipeline/private_name.py"
 
 

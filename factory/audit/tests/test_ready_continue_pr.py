@@ -25,7 +25,7 @@ def load(path: Path, name: str) -> Any:
 
 T = load(Path(__file__).with_name("ready_case.py"), "hart_test_ready_base_continue")
 R, sh = T.R, T.sh
-P = load(T.ROOT / "tools/agent/ready_pr.py", "hart_test_ready_pr_binding")
+P = load(T.ROOT / "factory/agent/ready_pr.py", "hart_test_ready_pr_binding")
 ReadyCase: Any = T.ReadyCase
 LANE = "agent/claude/lane"
 

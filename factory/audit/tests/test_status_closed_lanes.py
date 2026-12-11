@@ -16,7 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/status", "tools/agent")
+hartlib.root.use("factory/status", "factory/agent")
 import summary  # noqa: E402
 import work  # noqa: E402
 

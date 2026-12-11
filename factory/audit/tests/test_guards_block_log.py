@@ -1,6 +1,6 @@
 """The guard hooks' refusals (.claude/hooks/block_log.py): rule id, why and Do instead, and one log line per
 refusal (hook, rule, session, redacted command) when Claude Code started them (a session_id in the payload).
-tools/agent/friction.py counts the lines."""
+factory/agent/friction.py counts the lines."""
 
 from __future__ import annotations
 
@@ -67,10 +67,10 @@ class LogCase(unittest.TestCase):
 
 class Hooks(LogCase):
     def repo(self) -> str:
-        """A main checkout of a repo that uses agent worktrees (it holds tools/agent/worktrees.py), on main."""
+        """A main checkout of a repo that uses agent worktrees (it holds factory/agent/worktrees.py), on main."""
         top = os.path.join(self.tmp.name, "repo")
-        os.makedirs(os.path.join(top, "tools", "agent"))
-        Path(top, "tools", "agent", "worktrees.py").write_text("", encoding="utf-8")
+        os.makedirs(os.path.join(top, "factory", "agent"))
+        Path(top, "factory", "agent", "worktrees.py").write_text("", encoding="utf-8")
         Path(top, "a.txt").write_text("a\n", encoding="utf-8")
         sh("git", "init", "-q", "-b", "main", cwd=top)
         sh("git", "add", ".", cwd=top)

@@ -18,7 +18,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/audit", "tools/agent")
+hartlib.root.use("factory/audit", "factory/agent")
 import check_ruff as cr  # noqa: E402
 import lint_ratchet as lr  # noqa: E402
 import report_cards_measure as rm  # noqa: E402

@@ -1,4 +1,4 @@
-"""tools/agent/bgjob.py, the background make ready and make panels (wiki/projects/process-reset.md, P-L23b)."""
+"""factory/agent/bgjob.py, the background make ready and make panels (wiki/projects/process-reset.md, P-L23b)."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ ROOT = hartlib.root.REPO_ROOT
 
 
 def load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("hart_bgjob", ROOT / "tools/agent/bgjob.py")
+    spec = importlib.util.spec_from_file_location("hart_bgjob", ROOT / "factory/agent/bgjob.py")
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -47,13 +47,15 @@ def quiet(fn: Any, *args: Any, **kw: Any) -> tuple[Any, str]:
 class Command(unittest.TestCase):
     def test_ready_takes_ready_options(self) -> None:
         argv = bgjob.command("ready", ["--escaped", "--title", "t", "--files", "a b", "--remote"])
-        self.assertEqual(argv[1:], ["tools/agent/ready.py", "--escaped", "--title", "t", "--files", "a b", "--remote"])
+        self.assertEqual(
+            argv[1:], ["factory/agent/ready.py", "--escaped", "--title", "t", "--files", "a b", "--remote"]
+        )
 
     def test_panels_runs_build_panels_in_a_heavy_slot(self) -> None:
         for args in ([], ["--full"]):
             argv = bgjob.command("panels", args)
             self.assertEqual(
-                argv[1:], ["tools/agent/capacity.py", "heavy", "--", "./jmri/build/schematic/build_panels.sh", *args]
+                argv[1:], ["factory/agent/capacity.py", "heavy", "--", "./jmri/build/schematic/build_panels.sh", *args]
             )
 
     def test_panels_check_may_go_to_the_windows_box_since_it_writes_nothing_back(self) -> None:
@@ -61,7 +63,7 @@ class Command(unittest.TestCase):
         self.assertEqual(
             argv[1:],
             [
-                "tools/agent/capacity.py",
+                "factory/agent/capacity.py",
                 "heavy",
                 "--remote-ok",
                 "--",
@@ -92,7 +94,7 @@ class Command(unittest.TestCase):
                 bgjob.command("ready", args)
 
 
-READY = ROOT / "tools/agent/ready.py"
+READY = ROOT / "factory/agent/ready.py"
 
 
 class ReadyOptions(unittest.TestCase):
@@ -128,7 +130,7 @@ class ReadyOptions(unittest.TestCase):
         self.assertEqual(spawned[0][2:4], ["run", "ready"])
         with mock.patch.dict(os.environ, {bgjob.KEY_ENV: ""}), mock.patch.object(bgjob.subprocess, "run", run):
             self.assertEqual(bgjob.main(spawned[0][2:]), 0)
-        self.assertEqual(ran[0][1], "tools/agent/ready.py")
+        self.assertEqual(ran[0][1], "factory/agent/ready.py")
         bgjob.script_parser(READY)
         ready_py = sys.modules["hart_bgjob_ready"]
         seen: list[Any] = []
@@ -142,7 +144,7 @@ class ReadyOptions(unittest.TestCase):
         self.assertEqual((seen[0].eta, seen[0].topic, seen[0].title, seen[0].body), ("+30m", "p-l45", "t", "b"))
 
     def test_options_that_cannot_be_read_refuse_the_job(self) -> None:
-        broken = bgjob.Job(["tools/agent/no_such_ready.py"], set(), set(), "tools/agent/no_such_ready.py")
+        broken = bgjob.Job(["factory/agent/no_such_ready.py"], set(), set(), "factory/agent/no_such_ready.py")
         with mock.patch.dict(bgjob.JOBS, {"ready": broken}), self.assertRaises(bgjob.JobError):
             bgjob.command("ready", ["--title", "t"])
 
@@ -304,12 +306,12 @@ class Makefile(unittest.TestCase):
         return subprocess.run(["make", "-n", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
     def test_bg_runs_ready_and_panels_through_bgjob(self) -> None:
-        self.assertIn("tools/agent/bgjob.py start ready --escaped", self.dry("ready", "BG=1", "TITLE=t"))
-        self.assertIn("tools/agent/ready.py --escaped", self.dry("ready", "TITLE=t"))
-        self.assertIn("tools/agent/bgjob.py start panels --check", self.dry("panels", "BG=1", "CHECK=1"))
-        self.assertIn("tools/agent/bgjob.py run panels", self.dry("panels"))
-        self.assertIn("tools/agent/bgjob.py wait ready", self.dry("ready-wait"))
-        self.assertIn("tools/agent/bgjob.py wait panels", self.dry("panels-wait"))
+        self.assertIn("factory/agent/bgjob.py start ready --escaped", self.dry("ready", "BG=1", "TITLE=t"))
+        self.assertIn("factory/agent/ready.py --escaped", self.dry("ready", "TITLE=t"))
+        self.assertIn("factory/agent/bgjob.py start panels --check", self.dry("panels", "BG=1", "CHECK=1"))
+        self.assertIn("factory/agent/bgjob.py run panels", self.dry("panels"))
+        self.assertIn("factory/agent/bgjob.py wait ready", self.dry("ready-wait"))
+        self.assertIn("factory/agent/bgjob.py wait panels", self.dry("panels-wait"))
 
 
 if __name__ == "__main__":

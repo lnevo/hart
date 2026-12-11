@@ -1,4 +1,4 @@
-"""make sync-main (tools/agent/sync_main.py): merge origin/main into an agent worktree, leave conflicts to resolve.
+"""make sync-main (factory/agent/sync_main.py): merge origin/main into an agent worktree, leave conflicts to resolve.
 
 Each test builds a bare origin, a main checkout and an agent worktree under its .claude/worktrees/ in a temp folder;
 fetches and merges reach only that origin.
@@ -36,7 +36,7 @@ def load(path: Path, name: str) -> Any:
     return module
 
 
-S = load(ROOT / "tools/agent/sync_main.py", "hart_sync_main_test")
+S = load(ROOT / "factory/agent/sync_main.py", "hart_sync_main_test")
 
 
 def sh(*args: str, cwd: Path) -> str:
@@ -279,7 +279,7 @@ class SyncMain(SyncCase):
         sh("git", "commit", "-q", "-m", "drop b c", cwd=self.wt)
         self.assertEqual(self.sync(), 1)
         self.assertEqual(self.sync("--continue"), 1)
-        self.assertIn("pass python3 tools/agent/sync_main.py --continue --keep 'b c.txt' once", self.text())
+        self.assertIn("pass python3 factory/agent/sync_main.py --continue --keep 'b c.txt' once", self.text())
         self.assertEqual(self.sync("--continue", "--keep", "b c.txt"), 0, self.text())
 
     def test_a_failed_record_write_still_lists_the_conflicts(self) -> None:
@@ -307,7 +307,7 @@ class SyncMain(SyncCase):
 
     def test_the_make_target_runs_the_script(self) -> None:
         out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1"], cwd=ROOT, capture_output=True, text=True)
-        self.assertIn("tools/agent/sync_main.py --continue", out.stdout)
+        self.assertIn("factory/agent/sync_main.py --continue", out.stdout)
         out = subprocess.run(
             ["make", "-n", "sync-main", "CONTINUE=1", "KEEP=x/a.txt b.txt"], cwd=ROOT, capture_output=True, text=True
         )

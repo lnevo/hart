@@ -22,7 +22,7 @@ class ReadyEta(unittest.TestCase):
             "make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l42 ETA=+35m",
             "make ready PR=12 BODY_FILE=/tmp/b.md ETA=14:30",
             "make ready BG=1 TITLE=t BODY_FILE=/tmp/b.md ETA='Thu 14:00'",
-            "python3 tools/agent/ready.py --title t --body-file /tmp/b.md --eta +35m",
+            "python3 factory/agent/ready.py --title t --body-file /tmp/b.md --eta +35m",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
@@ -33,7 +33,7 @@ class ReadyEta(unittest.TestCase):
             "make ready TITLE=t ETA=${X}",
             "ETA=+35m make ready TITLE=t",
             "make ready TITLE=t ETAS=1",
-            "python3 tools/agent/ready.py --title t --etas 1",
+            "python3 factory/agent/ready.py --title t --etas 1",
             "make land PR=12 ETA=+35m",
         ):
             with self.subTest(command=command):

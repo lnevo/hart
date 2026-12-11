@@ -124,7 +124,7 @@ cleanup() {
   else git -C "\$main" worktree remove --force "\$wt" || echo "win_run.sh: warning: could not remove \$wt" >&2; fi
 }
 trap cleanup EXIT
-# The links must not show as untracked (a dirty tree changes what some tests stage), as in tools/agent/worktrees.py.
+# The links must not show as untracked (a dirty tree changes what some tests stage), as in factory/agent/worktrees.py.
 exclude="\$(git -C "\$main" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
 for rel in media ops/car-cards ops/hart-ops/.venv; do
   grep -qxF "/\$rel" "\$exclude" 2>/dev/null || echo "/\$rel" >> "\$exclude"

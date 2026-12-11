@@ -10,14 +10,14 @@ This is a guardrail against mistakes, not a security boundary.
 `$`, `&`, backslash, redirect or grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each part must
 be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its subcommand first. scp and rsync stay blocked.
 
-`make ready` (tools/agent/ready.py) is how a subagent commits, pushes and opens its PR. It passes only with the
+`make ready` (factory/agent/ready.py) is how a subagent commits, pushes and opens its PR. It passes only with the
 variables in READY_VARS (or the options in READY_OPTIONS), redirects and no assignments in front. The hook
 reads the command line only, so the git and gh calls ready.py makes as its children are not checked here; ready.py
 refuses the main checkout, other branches than agent/claude/*, pushes to another name, force and any gh call
 but `pr view`, `pr create` and `pr edit <its branch's PR> --body-file` (an update to its description after review fixes).
 A subagent's own `gh pr edit` stays blocked (GH_WRITING).
 
-`make sync-main` (tools/agent/sync_main.py) is how a subagent merges origin/main into its own worktree's branch: only
+`make sync-main` (factory/agent/sync_main.py) is how a subagent merges origin/main into its own worktree's branch: only
 as `make sync-main` with CONTINUE=1 or ABORT=1 at most, or the script with `--continue`, `--abort` or `--help`, nothing
 in front. sync_main.py refuses main and the main checkout; its git calls are fetch, merge origin/main, add or rm --cached
 of the conflicted paths, commit and merge --abort; it never pushes. An edit payload goes to subagent_edit.py.
@@ -80,7 +80,7 @@ BLOCKED_PROGRAMS = {
     "rsync",
     "pull_ops.sh",
     "pull_roster.sh",
-    "land.py",  # tools/agent/land.py merges a PR: the coordinator's, never a subagent's
+    "land.py",  # factory/agent/land.py merges a PR: the coordinator's, never a subagent's
 }
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
@@ -99,7 +99,9 @@ BLOCKED_MAKE = (
     "takeover",
     "wt-rm",
 )
-READY_SCRIPT = "tools/agent/ready.py"
+# why: W5 of ADR-044 moved tools/agent to factory/agent; a worktree from before the move runs its scripts from tools/
+AGENT_DIRS = ("factory/agent/", "tools/agent/")
+READY_SCRIPTS = tuple(d + "ready.py" for d in AGENT_DIRS)
 READY_VARS = {
     "FILES",
     "MSG",
@@ -134,10 +136,11 @@ READY_OPTIONS = {
     "-h",
     "--help",
 }
-BGJOB_SCRIPT = "tools/agent/bgjob.py"  # why: make ready BG=1 runs ready.py through it, so its line is read as ready's
+# why: make ready BG=1 runs ready.py through bgjob.py, so its line is read as ready's
+BGJOB_SCRIPTS = tuple(d + "bgjob.py" for d in AGENT_DIRS)
 PANELS = {"--check", "--full"}
 BG_FORMS = {("wait", "ready"): set(), ("wait", "panels"): set(), ("start", "panels"): PANELS, ("run", "panels"): PANELS}
-SYNC_SCRIPT = "tools/agent/sync_main.py"
+SYNC_SCRIPTS = tuple(d + "sync_main.py" for d in AGENT_DIRS)
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}
 SYNC_OPTIONS = {"--continue", "--abort", "-h", "--help"}
 SYNC_PR = re.compile(r"PR=[1-9][0-9]{0,6}")  # why: a fix agent continues PR N (lane workflow)
@@ -350,7 +353,7 @@ def ready_redirects_safe(args: list[str]) -> bool:
 
 
 def ready_call(program: str, args: list[str]) -> bool | None:
-    """For `make ready ...` or `python3 tools/agent/ready.py ...`: True when allowed, False when it adds anything
+    """For `make ready ...` or `python3 factory/agent/ready.py ...`: True when allowed, False when it adds anything
     beyond READY_VARS or READY_OPTIONS (another target, a make flag, an option ready.py lacks). None for any other
     command."""
     words = shell_parse.operands(args)[0]
@@ -366,19 +369,19 @@ def ready_call(program: str, args: list[str]) -> bool | None:
         )
     interpreted = words[:1] and INTERPRETER.fullmatch(program) and program not in SHELLS
     script, action, job = os.path.normpath(words[0]) if interpreted else "", *(words[1:3] + ["", ""])[:2]
-    if script == READY_SCRIPT or (script == BGJOB_SCRIPT and (action, job) == ("start", "ready")):
-        opts = words[1:] if script == READY_SCRIPT else words[3:]
+    if script in READY_SCRIPTS or (script in BGJOB_SCRIPTS and (action, job) == ("start", "ready")):
+        opts = words[1:] if script in READY_SCRIPTS else words[3:]
         return ready_redirects_safe(args) and all(
             a.split("=", 1)[0] in READY_OPTIONS for a in opts if a.startswith("-")
         )
-    if script == BGJOB_SCRIPT:
+    if script in BGJOB_SCRIPTS:
         form = BG_FORMS.get((action, job)) if len(words) >= 3 else None
         return ready_redirects_safe(args) and form is not None and set(words[3:]) <= form
     return None
 
 
 def sync_call(program: str, args: list[str]) -> bool | None:
-    """For `make sync-main ...` or `python3 tools/agent/sync_main.py ...`: True when it is one of the allowed forms
+    """For `make sync-main ...` or `python3 factory/agent/sync_main.py ...`: True when it is one of the allowed forms
     (SYNC_VARS or SYNC_OPTIONS, one at most), False when it adds anything else. None for any other command."""
     if program == "make" and "sync-main" in args:
         rest = [a for a in args if a != "sync-main"]
@@ -394,7 +397,7 @@ def sync_call(program: str, args: list[str]) -> bool | None:
         INTERPRETER.fullmatch(program)
         and program not in SHELLS
         and args[:1]
-        and os.path.normpath(args[0]) == SYNC_SCRIPT
+        and os.path.normpath(args[0]) in SYNC_SCRIPTS
     ):
         rest = args[1:]
         if len(rest) == 2 and rest[0] == "--pr" and SYNC_PR.fullmatch(f"PR={rest[1]}"):

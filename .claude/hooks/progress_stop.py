@@ -52,7 +52,7 @@ def transcript(path: str) -> tuple[int, float | None]:
 
 
 def finished_run(agent: str, path: str, root: Path, own: Path) -> bool:
-    hartlib.root.use("tools/agent")
+    hartlib.root.use("factory/agent")
     import progress_prune
 
     if agent.lower() not in progress_prune.read_only_agents(root):

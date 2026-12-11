@@ -13,7 +13,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import wt_place  # noqa: E402
 
 A1, B2, C3, D4, E5 = (f"agent-a{n}{'0' * 14}f" for n in range(5))

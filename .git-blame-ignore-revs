@@ -28,3 +28,6 @@ ce62598f13ccadb5673bcef669a4a43678fdd3fb
 
 # W5 B: tools/audit, tools/ci, tools/pipeline, tools/status, tools/check.sh and the Factory tools/ops files -> factory/, with the reference rewrite
 a256f5c5cdd7af77b65c998c50c8305e85939c37
+
+# W5 C: tools/agent -> factory/agent, with the reference rewrite
+524443628a6a481c88383f88541aaf8d98743648

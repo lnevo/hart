@@ -1,4 +1,4 @@
-"""tools/agent/inflight.py and what carries its list, rule R54 (wiki/projects/process-reset.md, lane P-L41)."""
+"""factory/agent/inflight.py and what carries its list, rule R54 (wiki/projects/process-reset.md, lane P-L41)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/agent", "factory/audit/tests")
+hartlib.root.use("factory/agent", "factory/audit/tests")
 import inflight  # noqa: E402
 from test_workflows import Lane  # noqa: E402
 from test_worktree_sweep_hook import HOOK  # noqa: E402
@@ -179,12 +179,12 @@ class MakeTargets(unittest.TestCase):
 
     def test_wt_with_paths_prints_the_live_work_first_and_without_none(self) -> None:
         out = self.dry("wt", "TOPIC=x", "PATHS=a b").splitlines()
-        self.assertEqual('python3 tools/agent/inflight.py paths "$PATHS";', out[0])
+        self.assertEqual('python3 factory/agent/inflight.py paths "$PATHS";', out[0])
         self.assertIn("worktrees.py new x", out[1])
         self.assertNotIn("inflight", self.dry("wt", "TOPIC=x"))
 
     def test_orient_refreshes_the_list_and_inflight_prints_it(self) -> None:
-        self.assertIn("python3 tools/agent/inflight.py refresh --quiet || true", self.dry("orient"))
+        self.assertIn("python3 factory/agent/inflight.py refresh --quiet || true", self.dry("orient"))
 
     def test_orient_succeeds_when_the_in_flight_refresh_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -204,12 +204,12 @@ class Briefs(unittest.TestCase):
     built = Lane.built
 
     def test_build_and_fix_briefs_carry_the_in_flight_line(self) -> None:
-        finding = {"file": "tools/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
+        finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         answers = {
-            "build": self.built(["tools/agent/x.py"]),
+            "build": self.built(["factory/agent/x.py"]),
             "review": {"findings": [finding]},
             "verify": {"verdict": "CONFIRMED", "evidence": "e"},
-            "fix": self.built(["tools/agent/x.py"]),
+            "fix": self.built(["factory/agent/x.py"]),
             "re-review": {"findings": []},
         }
         out = self.run_flow("lane", answers, {"lanes": [self.LANE]})

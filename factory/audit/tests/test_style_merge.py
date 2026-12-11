@@ -18,7 +18,7 @@ from hartlib.root import REPO_ROOT as ROOT  # noqa: E402
 
 
 def load() -> Any:
-    spec = importlib.util.spec_from_file_location("hart_style_merge_test", ROOT / "tools/agent/style_merge.py")
+    spec = importlib.util.spec_from_file_location("hart_style_merge_test", ROOT / "factory/agent/style_merge.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

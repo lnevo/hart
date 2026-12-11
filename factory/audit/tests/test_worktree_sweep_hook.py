@@ -1,6 +1,6 @@
 """.claude/hooks/worktree_sweep.py: the sweep's and the progress prune's lines become one summary line in the
 session context and go in full to a log; a sweep that fails, cannot start or runs out of time is one line too, and
-the memory folder check gives at most one warning line. Fake tools/agent/ scripts stand in for the sweep and the
+the memory folder check gives at most one warning line. Fake factory/agent/ scripts stand in for the sweep and the
 prune. is_merge decides whether a Bash call was a merge."""
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ class SweepLines(unittest.TestCase):
         """A project folder whose sweep script runs ``body``."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        script = Path(tmp.name) / "tools/agent/worktrees.py"
+        script = Path(tmp.name) / "factory/agent/worktrees.py"
         script.parent.mkdir(parents=True)
         script.write_text(f"import sys, time\n{body}\n", encoding="utf-8")
         return tmp.name
@@ -149,6 +149,14 @@ class SweepLines(unittest.TestCase):
     def test_a_checkout_without_the_script_has_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(HOOK.sweep_lines(tmp, tmp), HOOK.Lines([], []))
+
+    def test_a_checkout_from_before_the_factory_move_still_sweeps(self) -> None:
+        # why: W5 moved worktrees.py from tools/agent to factory/agent; an older checkout still has it at tools/agent
+        project = self.project('print("removed a")')
+        Path(project, "factory").rename(Path(project, "tools"))
+        self.assertEqual(HOOK.sweep_lines(project, project), HOOK.Lines(["removed a"], []))
+        Path(project, "tools/agent/progress_prune.py").write_text("", encoding="utf-8")
+        self.assertEqual(HOOK.agent_script(project, HOOK.PRUNE_SCRIPT), Path(project, "tools/agent/progress_prune.py"))
 
 
 class Report(unittest.TestCase):
@@ -296,11 +304,11 @@ class MainCheckoutLine(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             main = os.path.realpath(os.path.join(tmp, "main"))
-            os.makedirs(os.path.join(main, "tools", "agent"))
-            Path(main, "tools", "agent", "worktrees.py").write_text("", encoding="utf-8")
+            os.makedirs(os.path.join(main, "factory", "agent"))
+            Path(main, "factory", "agent", "worktrees.py").write_text("", encoding="utf-8")
             git = ["git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
             subprocess.run(["git", "init", "-q", "-b", "main", main], check=True)
-            subprocess.run([*git, "add", "tools"], check=True)
+            subprocess.run([*git, "add", "factory"], check=True)
             subprocess.run([*git, "commit", "-qm", "x"], check=True)
             tree = os.path.join(tmp, "wt")
             subprocess.run([*git, "worktree", "add", "-q", "-b", "agent/claude/x", tree], check=True)

@@ -89,7 +89,7 @@ cleanup() {
   local code=$?
   [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"
   # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
-  [[ "$SHIPPING" -eq 0 ]] || python3 "$REPO/tools/agent/events.py" deploy "website deploy exit $code" \
+  [[ "$SHIPPING" -eq 0 ]] || python3 "$REPO/factory/agent/events.py" deploy "website deploy exit $code" \
     host=website "exit=$code" "commit=${COMMIT:-}" "branch=${BRANCH:-}" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -97,12 +97,12 @@ trap cleanup EXIT
 if [[ -n "$PORTAL" ]]; then
   # The v2 report cards' daily run (wiki/projects/kpi-v2.md, Strategy step 6), in the background: once a day it
   # measures and scores, and the portal shows the result beside the recorded scores.
-  if [[ -f "$REPO/tools/agent/report_cards_v2.py" ]]; then
+  if [[ -f "$REPO/factory/agent/report_cards_v2.py" ]]; then
     mkdir -p "$HOME/.cache/hart/report-cards"
-    nohup python3 "$REPO/tools/agent/report_cards_v2.py" daily >>"$HOME/.cache/hart/report-cards/daily.log" 2>&1 </dev/null &
+    nohup python3 "$REPO/factory/agent/report_cards_v2.py" daily >>"$HOME/.cache/hart/report-cards/daily.log" 2>&1 </dev/null &
   else
     # why: a moved script would otherwise stop the daily run with no line in the cron log
-    echo "warning: no $REPO/tools/agent/report_cards_v2.py; the report cards' daily run did not start" >&2
+    echo "warning: no $REPO/factory/agent/report_cards_v2.py; the report cards' daily run did not start" >&2
   fi
   WORK="$(mktemp -d)"
   python3 "$REPO/factory/status/build.py" "$WORK/status"

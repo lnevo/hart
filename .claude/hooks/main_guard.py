@@ -23,7 +23,7 @@ and wrappers such as env, timeout or sudo. An ssh target the text does not show 
 variable) counts as a layout host. A line shell_parse.py cannot split that names a layout host is
 blocked. HART_GUARD_OPERATING=1 or 0 overrides the flag file, for tests.
 
-In the main checkout of a repo that uses agent worktrees (it holds tools/agent/worktrees.py)
+In the main checkout of a repo that uses agent worktrees (it holds factory/agent/worktrees.py)
 it blocks any commit and any checkout, switch or gh pr checkout that moves HEAD off main (file
 restores pass): agents work in their own worktree, so no session moves HEAD under another.
 
@@ -475,7 +475,7 @@ def git_call(part: str) -> tuple[str | None, str, list[str]] | None:
     return where, words[i], words[i + 1 :]
 
 
-# why: W5 of ADR-044 moves tools/agent to factory/agent; a checkout from either side of the move holds one of them
+# why: W5 of ADR-044 moved tools/agent to factory/agent; a checkout from either side of the move holds one of them
 WORKTREE_TOOLS = (os.path.join("factory", "agent", "worktrees.py"), os.path.join("tools", "agent", "worktrees.py"))
 OWN_HOOK = os.path.join(".claude", "hooks", "main_guard.py")
 

@@ -2,7 +2,7 @@
 # Watches JMRI/JMRI pull request 16004 and issue 16003 from GitHub Actions (.github/workflows/watch-jmri-pr.yml).
 # Read-only on JMRI. Anything new since the last report becomes a comment on one tracking issue in this repo. Only
 # the last comment, when the pull request is merged or closed, mentions the owner: then the owner has to act
-# (tools/agent/owner_notify.py notifies only then); the routine ones are a record.
+# (factory/agent/owner_notify.py notifies only then); the routine ones are a record.
 # Each post carries a hidden marker with the time this run started fetching and the PR head commit; the next run
 # reads the newest marker as its cutoff, so a late or skipped scheduled run neither loses nor repeats an event.
 # Upstream text and links go inside code spans: no @mention or #ref in them pings anyone, and nothing posted here

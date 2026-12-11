@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""Report cards scored by script alone, with how each score was made: wiki/projects/kpi-v2.md."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import tomllib
+import warnings
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent", "factory/audit")
+
+import report_cards as rc  # noqa: E402
+import report_cards_cadence as cadence  # noqa: E402
+import report_cards_ratchet as ratchet  # noqa: E402
+import report_cards_v2_measures as m2  # noqa: E402
+import report_cards_v2_table as tables  # noqa: E402
+import ux_measure  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+RUBRIC = ROOT / "factory/agent/report_cards_v2.toml"
+CONTENT = ROOT / "factory/agent/ux_content_answers.csv"
+SCORES = ROOT / "docs/report-cards/scores.json"
+OUT = Path.home() / ".cache/hart/report-cards"
+KEPT = ROOT / "docs/report-cards"
+CARDS = ("project", "code", "data", "ux", "ax")
+
+
+def load(path: Path = RUBRIC) -> tuple[dict[str, Any], str]:
+    raw = path.read_bytes()
+    return tomllib.loads(raw.decode("utf-8")), hashlib.sha256(raw).hexdigest()[:12]
+
+
+def table_score(x: float, points: list[list[float]]) -> float:
+    return min(max(rc.interp(x, points, flat_start=False), 0.0), 10.0)
+
+
+def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str, Any]:
+    cards = {}
+    for card in CARDS:
+        areas = []
+        for area, spec in rubric.get(card, {}).items():
+            parts = {k: table_score(measures[k], v) for k, v in spec.items() if k in measures}
+            missing = sorted(k for k in spec if k not in measures)
+            value = sum(parts.values()) / len(parts) if parts else None
+            areas.append({"area": area, "score": value, "parts": parts, "not_measured": missing})
+        scored = [a["score"] for a in areas if a["score"] is not None]
+        # why: a measure that did not run must not lift the card by leaving its area out of the mean
+        incomplete = sorted(k for a in areas for k in a["not_measured"])
+        value = sum(scored) / len(scored) if scored and not incomplete else None
+        letter = rc.report_cards_page.letter(value, 10) if value is not None else "incomplete"
+        cards[card] = {"value": value, "letter": letter, "areas": areas, "incomplete": incomplete}
+    return cards
+
+
+def tree_measures(
+    root: Path, commit: str, rubric: Mapping[str, Any], clock: int | None = None, live: bool = True
+) -> dict[str, float]:
+    # why: the PR gate measures base and head checkouts with live=False, so drift (which reads the hosts) never decides
+    tree: dict[str, float] = {
+        "broken_md_links": m2.broken_md_links(root),
+        "stale_project_pages": m2.stale_project_pages(root, clock=clock),
+        **m2.rulings(root),
+        **m2.instructions(root),
+        **m2.code(root, commit),
+        "tested_share": m2.tested_share(root),
+        **m2.data(root, live=live),
+        **m2.security(root),
+    }
+    left_out = rubric["options"]["spreadsheet_readers_left_out"]
+    tree["spreadsheet_readers"] -= sum(1 for p in left_out if (root / p).is_file())
+    return tree
+
+
+def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, Any]:
+    commit = m2.run(["git", "rev-parse", "HEAD"], ROOT).strip()
+    since = date.today() - timedelta(days=int(rubric["options"]["window_days"]) - 1)
+    tree = tree_measures(ROOT, commit, rubric)
+    window: dict[str, float] = {}
+    if not args.skip_window:
+        window = {
+            **m2.ci(ROOT),
+            **m2.merges(ROOT, int(rubric["options"]["window_days"])),
+            **m2.outcomes(ROOT, since),
+            **m2.alerts(ROOT),
+        }
+    machine: dict[str, float] = {}
+    if not args.skip_machine:
+        ux_rubric = rubric["options"]["ux_rubric"]
+        machine = {**m2.machine(ROOT), **m2.ux(ux_measure.CACHE, ux_measure.PREFIX[ux_rubric], ux_rubric)}
+    answers = m2.content(Path(args.content)) if args.content else m2.content(CONTENT)
+    return {
+        "commit": commit,
+        "window": {"since": since.isoformat(), "until": date.today().isoformat()} if window else None,
+        "measures": {"tree": tree, "window": window, "machine": {**machine, **answers}},
+    }
+
+
+def flat(got: Mapping[str, Any]) -> dict[str, float]:
+    return {k: float(v) for part in got["measures"].values() for k, v in part.items()}
+
+
+def provenance(got: Mapping[str, Any], rubric_hash: str) -> dict[str, str]:
+    body = json.dumps(got["measures"], sort_keys=True).encode()
+    return {"commit": got["commit"][:12], "rubric": rubric_hash, "measures": hashlib.sha256(body).hexdigest()[:12]}
+
+
+def keep(got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT) -> None:
+    (kept / "measures").mkdir(parents=True, exist_ok=True)
+    body = {k: got[k] for k in ("commit", "window", "measures")}
+    (kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").write_text(
+        json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    keep_rubric(rubric_path, kept)
+
+
+# why: a score names its rubric by hash and verify reads it back, so each version of the rubric is kept under its hash
+KEEP_RUBRIC = "python3 factory/agent/report_cards_v2.py rubric"
+
+
+def keep_rubric(rubric_path: Path = RUBRIC, kept: Path = KEPT) -> Path | None:
+    _, digest = load(rubric_path)
+    rubric_copy = kept / "rubrics" / f"{digest}.toml"
+    if rubric_copy.exists():
+        return None
+    rubric_copy.parent.mkdir(parents=True, exist_ok=True)
+    rubric_copy.write_bytes(rubric_path.read_bytes())
+    return rubric_copy
+
+
+def unkept_rubric(missing: Path) -> str:
+    return (
+        f"{RUBRIC.relative_to(ROOT)} changed and {missing.relative_to(ROOT)} is not there: run `{KEEP_RUBRIC}` "
+        "and commit the new file (make ready does it when the branch changes the rubric)"
+    )
+
+
+def append(scores_text: str, card: str, point: Mapping[str, Any]) -> str:
+    start = scores_text.index(f'"id": "{card}"')
+    open_at = scores_text.index('"scores": [', start)
+    close_at = scores_text.index("\n      ],", open_at)
+    line = "\n        " + json.dumps(point, ensure_ascii=False)
+    before = scores_text[:close_at]
+    return before + ("," if not before.rstrip().endswith("[") else "") + line + scores_text[close_at:]
+
+
+def fallen(
+    card: str, last: Mapping[str, Any], got: Mapping[str, Any], rubric: Mapping[str, Any]
+) -> tuple[str, ...] | None:
+    # why: both sides scored by today's rubric, so a measure counts as fallen only when its own table score fell
+    prov = last.get("provenance") or {}
+    if last.get("method") != "v2" or "scaled" in last:
+        return None
+    try:
+        base = json.loads((KEPT / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        before, now = ({k: round(v, 3) for a in score(flat(m), rubric)[card]["areas"] for k, v in a["parts"].items()}
+                       for m in (base, got))  # fmt: skip
+    except (KeyError, OSError, ValueError):
+        return None
+    return tuple(sorted(k for k, v in now.items() if k in before and v < before[k]))
+
+
+@dataclass(frozen=True)
+class Recorded:
+    points: list[str]
+    drops: list[ratchet.Drop]
+
+
+def record_points(
+    got: Mapping[str, Any], cards: Mapping[str, Any], prov: Mapping[str, str], label: str, today: date | None = None
+) -> Recorded:
+    # why: owner ruling: a point only on improvement; a drop is recorded only once decided (report_cards_ratchet)
+    today = today or date.today()
+    text = SCORES.read_text(encoding="utf-8")
+    last = {c["id"]: c["scores"][-1] for c in json.loads(text)["categories"]}
+    rubric, _ = load(RUBRIC)
+    seen_path = OUT / "drops-seen.json"
+    seen = ratchet.read_seen(seen_path)
+    ledger = ratchet.Ledger(ratchet.read_rows(KEPT / "drops.csv"), today, dict(seen))
+    done, rows, drops = [], [], []
+    for card, c in cards.items():
+        if c["value"] is None:
+            continue
+        fell = fallen(card, last[card], got, rubric) if round(c["value"], 3) < last[card]["value"] else ()
+        # why: owner ruling: a UX drop counts as caused by code, so the 7-day rule never records one
+        code = (
+            card == "ux" or not fell or any(k in got["measures"].get("tree", {}) or k.startswith("ux_") for k in fell)
+        )
+        verdict = ratchet.decide(ratchet.Measured(card, c["value"], fell, code), last[card], ledger, label)
+        if isinstance(verdict, ratchet.Drop):
+            drops.append(verdict)
+        elif verdict is not None:
+            point = {"date": today.isoformat(), "value": verdict.value, "label": verdict.label, "method": "v2",
+                     "provenance": dict(prov)}  # fmt: skip
+            text = append(text, card, point)
+            rows += [verdict.row] if verdict.row else []
+            done.append(f"{card} {point['value']}")
+    if done:
+        SCORES.write_text(text, encoding="utf-8")
+        ratchet.append_rows(KEPT / "drops.csv", rows)
+    # why: first-seen days are kept for the drops still open and for cards not scored this run
+    kept_seen = {
+        k: v for k, v in ledger.seen.items() if k.split(" ")[0] not in cards or cards[k.split(" ")[0]]["value"] is None
+    }
+    ratchet.write_seen(seen_path, kept_seen | {f"{d.card} {d.baseline}": d.seen for d in drops})
+    return Recorded(done, drops)
+
+
+def unscaled(s: Mapping[str, Any], where: str) -> tuple[float | None, str | None]:
+    if "scaled" not in s:
+        return s["value"], None
+    try:
+        factor, was = float(s["scaled"]["factor"]), float(s["scaled"]["from"])
+    except (KeyError, TypeError, ValueError) as err:
+        return None, f"{where}: scaled needs a factor and a from value: {err}"
+    if round(was * factor, 3) != s["value"]:
+        return None, f"{where}: stored {s['value']}, scaled from {was} by {factor} gives {round(was * factor, 3)}"
+    return was, None
+
+
+def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
+    problems = []
+    for cat in scores.get("categories", []):
+        for s in cat["scores"]:
+            where = f"{cat['id']} {s.get('date')}"
+            # why: a point scored under an earlier rubric is rescaled to the new one (Website UX, ux-1 to ux-2)
+            was, problem = unscaled(s, where)
+            if problem:
+                problems.append(problem)
+                continue
+            if s.get("method") != "v2":
+                continue
+            prov = s.get("provenance") or {}
+            try:
+                got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+                rubric, digest = load(kept / "rubrics" / f"{prov['rubric']}.toml")
+            except (KeyError, OSError, ValueError) as err:
+                problems.append(f"{where}: no measures or rubric kept for {prov}: {err}")
+                continue
+            if provenance(got, digest) != prov:
+                problems.append(f"{where}: the kept measures or rubric do not match the provenance {prov}")
+                continue
+            card = score(flat(got), rubric).get(cat["id"])
+            if card is None:
+                problems.append(f"{where}: {cat['id']} is not one of the v2 cards {CARDS}")
+                continue
+            value = card["value"]
+            if value is None or round(value, 3) != was:
+                problems.append(f"{where}: stored {was}, the kept measures and rubric give {value}")
+    return problems
+
+
+def scored_for(card: str, kept: Path = KEPT) -> Any:
+    def scored(point: Mapping[str, Any]) -> tuple[dict[str, float], dict[str, Any]]:
+        prov = point["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        rubric, _ = load(kept / "rubrics" / f"{prov['rubric']}.toml")
+        measures = flat(got)
+        return measures, score(measures, rubric)[card]
+
+    return scored
+
+
+def shared_areas(card: str, before: Mapping[str, Any], now: Mapping[str, Any], kept: Path = KEPT) -> dict[str, Any]:
+    # why: both points scored by the newer rubric, areas measured in full on both sides only: a rubric change is no slip
+    rubric, _ = load(kept / "rubrics" / f"{now['provenance']['rubric']}.toml")
+    sides = []
+    for point in (before, now):
+        prov = point["provenance"]
+        got = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+        areas = score(flat(got), rubric)[card]["areas"]
+        sides.append({a["area"]: a["score"] for a in areas if a["score"] is not None and not a["not_measured"]})
+    names = sorted(sides[0].keys() & sides[1].keys())
+    mean = [round(sum(s[n] for n in names) / len(names), 3) if names else None for s in sides]
+    return {"areas": names, "before": mean[0], "now": mean[1]}
+
+
+def show(cards: Mapping[str, Any]) -> None:
+    for card, c in cards.items():
+        value = "-" if c["value"] is None else f"{c['value']:.3f}"
+        print(f"{card}: {c['letter']} {value}")
+        for a in c["areas"]:
+            s = "n/a" if a["score"] is None else f"{a['score']:.2f}"
+            parts = ", ".join(f"{k} {v:.1f}" for k, v in a["parts"].items())
+            print(
+                f"  {a['area']}: {s} ({parts}){' not measured: ' + ', '.join(a['not_measured']) if a['not_measured'] else ''}"
+            )
+
+
+def file_grades(root: Path) -> dict[str, tuple[float, dict[str, float]]]:
+    rubric = rc.load_rubric()
+    ruff = rc.rm.ruff_binary(root)
+    version = rc.rm.check_ruff.version_of(ruff) if ruff else "none"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        meas, _ = rc.rm.measure_tree(root, rc.rm.tree(root, rc.rm.resolve(root, "HEAD")), ruff,
+                                     rc.rm.cache_dir(version, rc.rm.CACHE))  # fmt: skip
+    seen = rc.stems_seen(meas)
+    return {
+        p: (rc.file_grade(p, m, seen, rubric), rc.file_penalties(p, m, seen, rubric))
+        for p, m in meas.items()
+        if rc.is_graded(p, rubric)
+    }
+
+
+def handcheck() -> None:
+    grades = file_grades(ROOT)
+    month = date.today().strftime("%Y-%m")
+    print(f"Monthly hand check, {month}: grade each file by hand on the 0-4 scale, then compare with the grader's.")
+    for path, grade in cadence.hand_sample({p: g for p, (g, _) in grades.items()}, month):
+        pen = {k: round(v, 2) for k, v in grades[path][1].items() if v > 0}
+        print(f"  {grade:.2f}  {path}  {pen or 'no penalties'}")
+    print("Then look at a few UX pages on a real phone. Add a row to " + cadence.HAND_LOG + " ("
+          + ",".join(cadence.HAND_COLUMNS) + "); a disagreement changes the rubric, never a score.")  # fmt: skip
+
+
+def measured(args: argparse.Namespace) -> dict[str, Any]:
+    rubric, rubric_hash = load()
+    if args.command == "score":
+        got = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    else:
+        got = measure(args, rubric)
+    cards = score(flat(got), rubric)
+    rec = {**got, "provenance": provenance(got, rubric_hash), "cards": cards}
+    OUT.mkdir(parents=True, exist_ok=True)
+    path = OUT / f"v2-{rec['provenance']['commit']}-{rec['provenance']['measures']}.json"
+    path.write_text(json.dumps(rec, indent=1, sort_keys=True), encoding="utf-8")
+    show(cards)
+    print(f"wrote {path}; provenance {rec['provenance']}")
+    return rec
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument(
+        "command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric")
+    )
+    ap.add_argument("--label", help="record: what changed, for the score's label")
+    ap.add_argument("file", nargs="?")
+    ap.add_argument("--skip-window", action="store_true")
+    ap.add_argument("--skip-machine", action="store_true")
+    ap.add_argument("--content")
+    ap.add_argument("--result", help="record: write the cards, the points recorded and the drops here as JSON")
+    args = ap.parse_args(argv)
+    if args.command == "verify":
+        problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
+        print("\n".join(problems) or "v2 scores: each one matches its kept measures and rubric")
+        return 1 if problems else 0
+    if args.command == "tables":
+        done = tables.refresh(SCORES, scored_for)
+        print("area tables rebuilt: " + (", ".join(done) or "none changed"))
+        return 0
+    if args.command == "handcheck":
+        handcheck()
+        return 0
+    if args.command == "rubric":
+        wrote = keep_rubric()
+        print(f"kept the rubric as {wrote.relative_to(ROOT)}" if wrote else "the rubric is kept under its hash")
+        return 0
+    if args.command == "daily":
+        flags = [f for f, on in (("--skip-window", args.skip_window), ("--skip-machine", args.skip_machine)) if on]
+        print(cadence.daily(OUT, lambda: cadence.measure_and_ship(ROOT, OUT, flags)))
+        return 0
+    if args.command == "record" and not args.label:
+        ap.error("record needs --label")
+    rec = measured(args)
+    if args.command == "record":
+        record(rec, args.label, Path(args.result) if args.result else None)
+    return 0
+
+
+def record(rec: Mapping[str, Any], label: str, result: Path | None) -> None:
+    got, cards = {k: rec[k] for k in ("commit", "window", "measures")}, rec["cards"]
+    done = record_points(got, cards, rec["provenance"], label)
+    if done.points:
+        keep(got, RUBRIC, rec["provenance"], KEPT)
+        tables.refresh(SCORES, scored_for)
+    print("recorded in scores.json: " + (", ".join(done.points) or "no point (none complete, or none higher)"))
+    drops = [asdict(d) for d in done.drops]
+    for d in drops:
+        print(ratchet.drop_line(d))
+    if result:
+        short = {c: {k: v[k] for k in ("value", "letter", "incomplete")} for c, v in cards.items()}
+        body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": drops}
+        result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

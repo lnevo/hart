@@ -11,7 +11,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import ready_github  # noqa: E402
 import ready_tools  # noqa: E402
 from ready_text import ReadyError, Request  # noqa: E402
@@ -50,8 +50,8 @@ class ChooseGate(unittest.TestCase):
         self.assertFalse(draft)
 
     def test_process_code_is_a_github_gated_draft(self) -> None:
-        line, draft = self.gate("light: x", {"tools/agent/ready.py"}, "github: nothing private")
-        self.assertIn("process code changed (tools/agent/ready.py)", line)
+        line, draft = self.gate("light: x", {"factory/agent/ready.py"}, "github: nothing private")
+        self.assertIn("process code changed (factory/agent/ready.py)", line)
         self.assertTrue(draft)
 
     def test_no_verdict_runs_remote(self) -> None:

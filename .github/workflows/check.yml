@@ -102,7 +102,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" || echo "::warning::the run could not be cancelled; it goes on, and check fails on the guards"
-  # The report cards gate (R59, tools/agent/report_cards_gate.py, the same script make ready runs): a pull request
+  # The report cards gate (R59, factory/agent/report_cards_gate.py, the same script make ready runs): a pull request
   # that lowers a card at three decimals fails, unless docs/report-cards/drops.csv gains an accept row for the drop.
   # Base (main, HEAD^1) and head (the merge commit) are measured on their tree measures with one clock; window,
   # machine, UX and drift measures come on both sides from the last kept measures file, so nothing UX runs here.
@@ -135,7 +135,7 @@ jobs:
           key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}
           restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-
       # --ci: the merge commit (HEAD) against main (HEAD^1), report_cards_gate.CI_ARGS
-      - run: python3 tools/agent/report_cards_gate.py --ci
+      - run: python3 factory/agent/report_cards_gate.py --ci
         env:
           HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards
   shard:

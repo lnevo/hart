@@ -353,9 +353,9 @@ class MakefileValues(unittest.TestCase):
             text=True,
             check=True,
         ).stdout
-        self.assertIn("python3 tools/agent/ready.py --escaped ", dry)
+        self.assertIn("python3 factory/agent/ready.py --escaped ", dry)
         # The recipe as the shell runs it, with printf in place of ready.py: one NUL-ended line per argument.
-        line = dry.replace("python3 tools/agent/ready.py", "printf '%s\\0'", 1)
+        line = dry.replace("python3 factory/agent/ready.py", "printf '%s\\0'", 1)
         out = subprocess.run(["/bin/sh", "-c", line], capture_output=True, text=True, check=True).stdout
         args = out.split("\0")[:-1]
         got = {

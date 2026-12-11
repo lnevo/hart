@@ -1,4 +1,4 @@
-"""tools/agent/housekeeping.py: the branch prune, the land job's sweep call, the launchd agent and make housekeeping.
+"""factory/agent/housekeeping.py: the branch prune, the land job's sweep call, the launchd agent and make housekeeping.
 
 Temporary repos stand in for hart; the sweep and prune scripts are stubs that write down how they were called, and
 launchctl is never run."""
@@ -28,7 +28,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 
 
 def _load(name: str, path: Path) -> ModuleType:
@@ -41,7 +41,7 @@ def _load(name: str, path: Path) -> ModuleType:
     return mod
 
 
-HK = _load("hart_housekeeping_test", ROOT / "tools/agent/housekeeping.py")
+HK = _load("hart_housekeeping_test", ROOT / "factory/agent/housekeeping.py")
 
 
 def git(*args: str, cwd: str | Path) -> str:
@@ -64,9 +64,9 @@ def new_repo(base: Path) -> Path:
 PYTHON3_SHIM = """#!/bin/sh
 echo "$*" >> "$SHIM_LOG"
 case "$1" in
-  tools/agent/land.py) exit "${RC_land:-0}" ;;
-  tools/agent/housekeeping.py) exit "${RC_housekeeping:-0}" ;;
-  tools/agent/reconcile.py) exit "${RC_reconcile:-0}" ;;
+  factory/agent/land.py) exit "${RC_land:-0}" ;;
+  factory/agent/housekeeping.py) exit "${RC_housekeeping:-0}" ;;
+  factory/agent/reconcile.py) exit "${RC_reconcile:-0}" ;;
 esac
 exit 99
 """
@@ -256,11 +256,11 @@ class Locks(unittest.TestCase):
         self.assertEqual(HK.locked_paths(self.repo), [])
 
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
-        for rel in scripts_and_their_folders_modules("tools/agent/worktrees.py", "factory/repo/orient.py"):
+        for rel in scripts_and_their_folders_modules("factory/agent/worktrees.py", "factory/repo/orient.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
-        (self.repo / "tools/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
-        shutil.copy(ROOT / "tools/agent/housekeeping.py", self.repo / "tools/agent/housekeeping.py")
+        (self.repo / "factory/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
+        shutil.copy(ROOT / "factory/agent/housekeeping.py", self.repo / "factory/agent/housekeeping.py")
         bin_dir = self.base / "bin"
         bin_dir.mkdir()
         (bin_dir / "gh").write_text("#!/bin/sh\necho '[]'\n", encoding="utf-8")  # no PRs, open or merged
@@ -279,14 +279,14 @@ class Locks(unittest.TestCase):
 
 class Siblings(unittest.TestCase):
     def test_the_sweep_test_copies_each_module_the_scripts_import_from_their_folders(self) -> None:
-        got = scripts_and_their_folders_modules("tools/agent/worktrees.py", "factory/repo/orient.py")
+        got = scripts_and_their_folders_modules("factory/agent/worktrees.py", "factory/repo/orient.py")
         self.assertLessEqual(
             {
-                "tools/agent/worktree_rules.py",
-                "tools/agent/worktree_busy.py",
+                "factory/agent/worktree_rules.py",
+                "factory/agent/worktree_busy.py",
                 "factory/repo/orient_overlap.py",
                 "factory/repo/orient_pages.py",
-                "tools/agent/eta.py",
+                "factory/agent/eta.py",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/root.py",
             },
@@ -304,13 +304,14 @@ class Siblings(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / "tools") as d:
             body = "import hartlib.root\n\ndef f():\n    hartlib.root.use('factory/status')\n    import summary\n"
             (Path(d) / "s.py").write_text(body, encoding="utf-8")
-            # why: summary.py imports report_cards_page from tools/agent, which only a caller's use() supplies
+            # why: summary.py imports report_cards_page from factory/agent, which only a caller's use() supplies
             with self.assertRaisesRegex(ImportError, "summary.py imports report_cards_page"):
                 scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
-            (Path(d) / "s.py").write_text(body.replace("'factory/status'", "'tools/agent', 'factory/status'"), "utf-8")
+            both = body.replace("'factory/status'", "'factory/agent', 'factory/status'")
+            (Path(d) / "s.py").write_text(both, "utf-8")
             got = scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
         self.assertIn("factory/status/summary.py", got)
-        self.assertIn("tools/agent/report_cards_page.py", got)
+        self.assertIn("factory/agent/report_cards_page.py", got)
 
 
 class AfterLand(unittest.TestCase):
@@ -329,7 +330,7 @@ class AfterLand(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def stubs(self, code: int) -> None:
-        for name in ("tools/agent/worktrees.py", "tools/agent/progress_prune.py", "factory/repo/orient.py"):
+        for name in ("factory/agent/worktrees.py", "factory/agent/progress_prune.py", "factory/repo/orient.py"):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(STUB.format(code=code), encoding="utf-8")
 
@@ -395,8 +396,8 @@ class AfterWait(unittest.TestCase):
         self.landed = self.base / "wt-landed"  # why: the landing session's own worktree, as make land's ROOT
         git("worktree", "add", "-q", "-b", "agent/claude/x", str(self.landed), cwd=self.root)
         self.lock = self.base / "cache/housekeeping.lock"
-        (self.root / "tools/agent").mkdir(parents=True)
-        (self.root / "tools/agent/worktrees.py").write_text(STUB.format(code=0), encoding="utf-8")
+        (self.root / "factory/agent").mkdir(parents=True)
+        (self.root / "factory/agent/worktrees.py").write_text(STUB.format(code=0), encoding="utf-8")
         self.state = "MERGED"
         self.gh: list[list[str]] = []
         self.sweep_out: str | None = None  # why: when set, the sweep prints this in place of the stub's line
@@ -471,15 +472,15 @@ class AfterWait(unittest.TestCase):
             with self.subTest(land=land):
                 rc, calls = run_recipe(self, ["land-wait", "PR=5"], {"land.py": land})
                 self.assertEqual(rc, land)
-                self.assertEqual(calls, ["tools/agent/land.py 5 --wait"])
+                self.assertEqual(calls, ["factory/agent/land.py 5 --wait"])
         rc, calls = run_recipe(self, ["land-wait", "PR=5"], {})
         self.assertEqual(rc, 0)
         self.assertEqual(
             calls,
             [
-                "tools/agent/land.py 5 --wait",
-                "tools/agent/housekeeping.py landed 5",
-                f"tools/agent/reconcile.py --detach {os.environ['HOME']}/.cache/hart/housekeeping/reconcile-land-5.log",
+                "factory/agent/land.py 5 --wait",
+                "factory/agent/housekeeping.py landed 5",
+                f"factory/agent/reconcile.py --detach {os.environ['HOME']}/.cache/hart/housekeeping/reconcile-land-5.log",
             ],
         )
 
@@ -488,7 +489,7 @@ class AfterWait(unittest.TestCase):
             with self.subTest(codes=codes):
                 rc, calls = run_recipe(self, ["land-wait", "PR=5"], codes)
                 self.assertEqual(rc, want)
-                self.assertTrue(calls[-1].startswith("tools/agent/reconcile.py --detach "), calls)
+                self.assertTrue(calls[-1].startswith("factory/agent/reconcile.py --detach "), calls)
 
 
 class FastForward(unittest.TestCase):
@@ -667,9 +668,9 @@ class BranchFailures(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()):
                     HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
                 tail = ["--dry-run"] if dry else []
-                self.assertEqual(calls[-1][1:], [str(repo / "tools/agent/owner_notify.py"), "check", *tail])
+                self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
                 batch = [] if dry else ["--land", "--log"]
-                self.assertEqual(calls[-2][1:], [str(repo / "tools/agent/dependabot_batch.py"), "--due", *batch])
+                self.assertEqual(calls[-2][1:], [str(repo / "factory/agent/dependabot_batch.py"), "--due", *batch])
 
     def test_the_sweeps_json_prints_as_lines_and_its_entries_are_saved_for_the_notices(self) -> None:
         entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
@@ -775,7 +776,9 @@ class MakeTargets(unittest.TestCase):
             with self.subTest(extra=extra):
                 rc, calls = run_recipe(self, ["housekeeping", *extra], {})
                 self.assertEqual(rc, 0)
-                self.assertEqual(calls, [f"tools/agent/housekeeping.py run{flag}", f"tools/agent/reconcile.py{flag}"])
+                self.assertEqual(
+                    calls, [f"factory/agent/housekeeping.py run{flag}", f"factory/agent/reconcile.py{flag}"]
+                )
 
     def test_housekeeping_keeps_its_own_exit_code(self) -> None:
         for codes, want in (
@@ -786,11 +789,11 @@ class MakeTargets(unittest.TestCase):
             with self.subTest(codes=codes):
                 rc, calls = run_recipe(self, ["housekeeping"], codes)
                 self.assertEqual(rc, want)
-                self.assertEqual(calls, ["tools/agent/housekeeping.py run", "tools/agent/reconcile.py"])
+                self.assertEqual(calls, ["factory/agent/housekeeping.py run", "factory/agent/reconcile.py"])
 
     def test_the_targets_call_housekeeping_py(self) -> None:
-        self.assertEqual(self.dry("housekeeping-install"), "python3 tools/agent/housekeeping.py install")
-        self.assertEqual(self.dry("housekeeping-uninstall"), "python3 tools/agent/housekeeping.py uninstall")
+        self.assertEqual(self.dry("housekeeping-install"), "python3 factory/agent/housekeeping.py install")
+        self.assertEqual(self.dry("housekeeping-uninstall"), "python3 factory/agent/housekeeping.py uninstall")
 
 
 if __name__ == "__main__":

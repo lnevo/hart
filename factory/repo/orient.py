@@ -5,7 +5,7 @@
                                              flag, open PRs, files changed in two places or more (orient_overlap.py),
                                              what each layout host last got, and what a host holds that is waiting
                                              to come into the repo
-    python3 factory/repo/orient.py --short      claims, worktrees in progress, passed ETAs (tools/agent/eta.py) and one
+    python3 factory/repo/orient.py --short      claims, worktrees in progress, passed ETAs (factory/agent/eta.py) and one
                                              Overlap line, no network (the session-start hook)
     python3 factory/repo/orient.py claim PAGE   write this worktree's Claimed line under PAGE's Status line
     python3 factory/repo/orient.py unclaim PAGE [--branch B]   remove it (this branch's, or B's)
@@ -25,7 +25,7 @@ a worktree outside .claude/worktrees/ unless a running session holds it (at_home
 another session's worktree gives no warning.
 
 A worktree is in progress when its commit has commits not on origin/main, or a running Claude Code session holds
-its lock (tools/agent/worktrees.py reads the lock). The full view fetches origin/main first (a failed fetch says so
+its lock (factory/agent/worktrees.py reads the lock). The full view fetches origin/main first (a failed fetch says so
 and the counts use the local ref); --short never fetches. A clone without origin/main (a fresh or CI one) says so
 in one line and lists every worktree but the main checkout, with commits ahead unknown. A part that cannot be read (gh, a host, the flag) prints
 one line saying so; only a failure to read the worktrees themselves stops the run (exit 2).
@@ -62,7 +62,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/repo", "tools/agent")
+hartlib.root.use("factory/repo", "factory/agent")
 from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs  # noqa: E402
 from orient_overlap import short_line, statuses_cached, worktree_status  # noqa: E402
 from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders  # noqa: E402
@@ -95,7 +95,7 @@ FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
 if TYPE_CHECKING:
-    from tools.agent.worktrees import Worktree
+    from factory.agent.worktrees import Worktree
 
 
 @dataclass
@@ -127,7 +127,7 @@ def git(*args: str, cwd: str | Path | None = None, timeout: int = GIT_TIMEOUT) -
 
 
 def load_worktrees_module() -> ModuleType:
-    path = ROOT / "tools/agent/worktrees.py"
+    path = ROOT / "factory/agent/worktrees.py"
     if not path.is_file():
         raise OrientError(f"{path} is missing; orient reads worktree locks with it")
     spec = importlib.util.spec_from_file_location("hart_agent_worktrees", path)
@@ -406,7 +406,7 @@ def open_prs() -> list[dict] | str:
 
 
 def lane_lines() -> list[str]:
-    code, out, err = run([sys.executable, str(ROOT / "tools/agent/lanes.py"), "status"], NET_TIMEOUT)
+    code, out, err = run([sys.executable, str(ROOT / "factory/agent/lanes.py"), "status"], NET_TIMEOUT)
     return out.splitlines() if code == 0 else [f"Lanes: not read ({first_line(err or out)}); run lanes.py status"]
 
 

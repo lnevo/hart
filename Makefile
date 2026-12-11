@@ -7,90 +7,90 @@ help:  ## List the commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
-	@$(if $(PATHS),python3 tools/agent/inflight.py paths "$$PATHS";)
-	@python3 tools/agent/wt_place.py && $(if $(PROJECT),python3 tools/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 tools/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 tools/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
+	@$(if $(PATHS),python3 factory/agent/inflight.py paths "$$PATHS";)
+	@python3 factory/agent/wt_place.py && $(if $(PROJECT),python3 factory/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(PROJECT),$(LANE)),python3 factory/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) python3 factory/agent/worktrees.py new $(TOPIC) --agent $(or $(AGENT),claude) $(if $(PROJECT),--project $(PROJECT)) $(if $(LANE),--lane $(LANE)) $(if $(WHAT),--what="$$WHAT")
 	@$(if $(PROJECT),python3 factory/audit/check_goal_lines.py --form $(PROJECT))
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>"]
-	@python3 tools/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT"  # values reach the shell through the environment, never re-parsed
+	@python3 factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT"  # values reach the shell through the environment, never re-parsed
 
 takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
-	@python3 tools/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
+	@python3 factory/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
 
 close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug>; needs the page's ## Retro (What worked; What to fix, each naming a lane, a PR or none) and prints the agent outcomes and a template without one; sets the page's Status to done, removes its Coordinator line and its link on wiki/home.md's Active projects line (ships with the worktree's PR) and ends its ETAs on the portal and in orient
-	@python3 tools/agent/project_close.py "$$PROJECT"
+	@python3 factory/agent/project_close.py "$$PROJECT"
 
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
-	@python3 tools/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
+	@python3 factory/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
 
 ask:  ## Ask the owner a decision (the session the owner talks to asks it; the portal lists it): make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
-	@python3 tools/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
+	@python3 factory/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
 
 answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; no ID: list the recent answers (PICK or NOTE without ID is refused)
-	@python3 tools/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"
+	@python3 factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"
 
 wt-sweep:  ## Remove agent worktrees whose PR is merged
-	python3 tools/agent/worktrees.py sweep
+	python3 factory/agent/worktrees.py sweep
 
 wt-rm:  ## Remove one worktree as the sweep would: make wt-rm WT=<path or folder under .claude/worktrees> [FORCE_LOCK=1]; refuses the main checkout, the current one, changes, a stopped rebase, a process in it, a live session's lock (FORCE_LOCK=1 lifts it) and a submodule with unpushed work or a stash; deletes the branch only when nothing is lost
-	@python3 tools/agent/worktrees.py remove "$$WT" $(if $(filter 1 yes true,$(FORCE_LOCK)),--force-lock)
+	@python3 factory/agent/worktrees.py remove "$$WT" $(if $(filter 1 yes true,$(FORCE_LOCK)),--force-lock)
 
 .PHONY: housekeeping housekeeping-install housekeeping-uninstall reconcile
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then make reconcile (its failure does not change the exit code); DRY=1 names them only. The launchd agent runs it hourly
-	@rc=0; python3 tools/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run) || rc=$$?; \
-	python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make reconcile' >&2; exit $$rc
+	@rc=0; python3 factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(DRY)),--dry-run) || rc=$$?; \
+	python3 factory/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make reconcile' >&2; exit $$rc
 
 reconcile:  ## Close lane rows, passed ETAs and the unowned project from ground truth (PRs, worktrees, live sessions) with lane-end, ETA-clear and project events; DRY=1 prints what it would write and the stale_rows and passed_etas counts. Closes nothing when GitHub cannot be read
-	@python3 tools/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run)
+	@python3 factory/agent/reconcile.py $(if $(filter 1 yes true,$(DRY)),--dry-run)
 
 .PHONY: dependabot-batch
 dependabot-batch:  ## The weekly Dependabot batch lane: lists each open Dependabot PR, make land for the green ones, the rest to report; LOG=1 logs it on the status portal
-	@python3 tools/agent/dependabot_batch.py $(if $(filter 1 yes true,$(LOG)),--log)
+	@python3 factory/agent/dependabot_batch.py $(if $(filter 1 yes true,$(LOG)),--log)
 
 .PHONY: notify
 notify:  ## Raise the owner alarms (main red twice, portal stale, a worktree kept over 24 h); the session the owner talks to shows each once; DRY=1 names them only. make housekeeping runs it hourly
-	@python3 tools/agent/owner_notify.py check $(if $(filter 1 yes true,$(DRY)),--dry-run)
+	@python3 factory/agent/owner_notify.py check $(if $(filter 1 yes true,$(DRY)),--dry-run)
 
 housekeeping-install:  ## Install the per-user launchd agent that runs make housekeeping in the main checkout every hour (log in ~/.cache/hart/housekeeping/)
-	@python3 tools/agent/housekeeping.py install
+	@python3 factory/agent/housekeeping.py install
 
 housekeeping-uninstall:  ## Unload and remove the hourly housekeeping launchd agent
-	@python3 tools/agent/housekeeping.py uninstall
+	@python3 factory/agent/housekeeping.py uninstall
 
 .PHONY: land
 land:  ## The coordinator arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; never deploys
 	@test -n "$(PR)" || { echo 'make land: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash) $(if $(ETA),--eta $(call ready_arg,ETA))
+	@python3 factory/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash) $(if $(ETA),--eta $(call ready_arg,ETA))
 
 .PHONY: triage
 triage:  ## Verify /code-review findings (lane or coordinator): make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
 	@test -n '$(subst ','"'"',$(value PR))' -a -n '$(subst ','"'"',$(value FINDINGS))' || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
-	@python3 tools/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
+	@python3 factory/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
 .PHONY: land-wait
 land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts make reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code)
 	@test -n "$(PR)" || { echo 'make land-wait: set PR=N' >&2; exit 2; }
-	@python3 tools/agent/land.py $(PR) --wait && { python3 tools/agent/housekeeping.py landed $(PR); rc=$$?; \
-	python3 tools/agent/reconcile.py --detach "$$HOME/.cache/hart/housekeeping/reconcile-land-$(PR).log" || echo 'make land-wait: reconcile not started; run make reconcile' >&2; exit $$rc; }
+	@python3 factory/agent/land.py $(PR) --wait && { python3 factory/agent/housekeeping.py landed $(PR); rc=$$?; \
+	python3 factory/agent/reconcile.py --detach "$$HOME/.cache/hart/housekeeping/reconcile-land-$(PR).log" || echo 'make land-wait: reconcile not started; run make reconcile' >&2; exit $$rc; }
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
-	@python3 tools/agent/skill_usage.py --days $${DAYS:-30}
+	@python3 factory/agent/skill_usage.py --days $${DAYS:-30}
 
 skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agent each sample prompt in factory/audit/skill_triggers.toml picks: make skill-evals [ONLY="skill:deploy agent:tool-fixer"] [MODEL=sonnet] [DRY=1 (print the calls)]
 	@python3 factory/audit/check_skill_triggers.py --live $(if $(ONLY),--only $(ONLY)) $(if $(MODEL),--model $(MODEL)) $(if $(DRY),--dry-run)
 
-report-cards:  ## The report cards measured from code with proposed scores (tools/agent/report_cards_rubric.toml), written to ~/.cache/hart/report-cards/proposed-<commit>.json (the run's last line names it) for the rescore workflow; never writes scores.json: make report-cards [COMMIT=origin/main] [CALIBRATE=1]
-	@python3 tools/agent/report_cards.py $(if $(CALIBRATE),calibrate,--commit $(if $(COMMIT),$(COMMIT),HEAD))
+report-cards:  ## The report cards measured from code with proposed scores (factory/agent/report_cards_rubric.toml), written to ~/.cache/hart/report-cards/proposed-<commit>.json (the run's last line names it) for the rescore workflow; never writes scores.json: make report-cards [COMMIT=origin/main] [CALIBRATE=1]
+	@python3 factory/agent/report_cards.py $(if $(CALIBRATE),calibrate,--commit $(if $(COMMIT),$(COMMIT),HEAD))
 
-ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-2, tools/agent/ux_rubric_2.toml, written to ux2-*.json) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-1: the earlier rules of tools/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac has no heavy room and a Windows slot is free, a pushed branch with no uncommitted or untracked files runs it on the Windows box and the result JSON is written into the Mac's cache under the same name (tools/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
-	@python3 tools/agent/ux_remote.py $(if $(filter 1 yes true,$(LOCAL)),--local) -- --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json) $(if $(RUBRIC),--rubric '$(RUBRIC)')
+ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-2, factory/agent/ux_rubric_2.toml, written to ux2-*.json) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac has no heavy room and a Windows slot is free, a pushed branch with no uncommitted or untracked files runs it on the Windows box and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
+	@python3 factory/agent/ux_remote.py $(if $(filter 1 yes true,$(LOCAL)),--local) -- --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json) $(if $(RUBRIC),--rubric '$(RUBRIC)')
 
 orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
 	@python3 factory/repo/orient.py
-	@python3 tools/agent/inflight.py refresh --quiet || true
+	@python3 factory/agent/inflight.py refresh --quiet || true
 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
-	@python3 tools/agent/inflight.py show $(if $(OFFLINE),--offline)
+	@python3 factory/agent/inflight.py show $(if $(OFFLINE),--offline)
 
 # whois_quote: $(1) single-quoted for the shell, each ' written as '"'"'.
 whois_quote = '$(subst ','"'"',$(1))'
@@ -108,14 +108,14 @@ static:  ## Quick local checks before a push or make remote: check.sh's static g
 .PHONY: test
 test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests factory/audit/tests/test_x.py" [LOCAL=1]; when the Mac has no heavy room, a pushed branch with no uncommitted or untracked files runs them on the Windows box (make remote's path), else they wait for the Mac; LOCAL=1 keeps them on the Mac
 	@test -n "$(TESTS)" || { echo 'make test: set TESTS="<tests folder or file> ..."' >&2; exit 2; }
-	@python3 tools/agent/run_tests.py $(if $(filter 1 yes true,$(LOCAL)),--local) $(TESTS)
+	@python3 factory/agent/run_tests.py $(if $(filter 1 yes true,$(LOCAL)),--local) $(TESTS)
 
 pr-kind:  ## Does this branch need make remote? Prints docs, light (make static and the light checks, no make remote) or full, with the reason
 	@python3 factory/ci/changed_kind.py --git
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
 ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)] [PR=N (push to open PR N's branch, after make sync-main PR=N)] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it); BG=1 runs it in the background (make ready-wait for the result) (never merges)
-	@$(if $(filter 1 yes true,$(BG)),python3 tools/agent/bgjob.py start ready,python3 tools/agent/ready.py) --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) \
+	@$(if $(filter 1 yes true,$(BG)),python3 factory/agent/bgjob.py start ready,python3 factory/agent/ready.py) --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) \
 	  --msg-file $(call ready_arg,MSG_FILE) --title $(call ready_arg,TITLE) \
 	  --body $(call ready_arg,BODY) --body-file $(call ready_arg,BODY_FILE) \
 	  --branch $(call ready_arg,BRANCH) --topic $(call ready_arg,TOPIC) $(if $(filter 1 yes true,$(REMOTE)),--remote) \
@@ -132,32 +132,32 @@ ready_arg = '$(subst ','"'"',$(subst $(ready_nl),\n,$(subst \,\\,$(value $(1))))
 
 .PHONY: ready-wait
 ready-wait:  ## Wait for this worktree's make ready BG=1 job; prints its log's end (PR, head, gate) and exits with its code
-	@python3 tools/agent/bgjob.py wait ready
+	@python3 factory/agent/bgjob.py wait ready
 
 sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; PR=N merges open PR N's branch instead, so a fix agent in its own worktree continues that PR (refused when the branch holds another PR's commits; the folder then ships only to PR N, by make ready PR=N, until N is on main); a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
-	@python3 tools/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))') $(if $(PR),--pr $(call ready_arg,PR))
+	@python3 factory/agent/sync_main.py $(if $(filter 1 yes true,$(CONTINUE)),--continue) $(if $(filter 1 yes true,$(ABORT)),--abort) $(foreach k,$(KEEP),--keep '$(subst ','\'',$(k))') $(if $(PR),--pr $(call ready_arg,PR))
 
 status-preview:  ## The status portal as it will look once branches merge: make status-preview BRANCHES="topic-or-branch-or-PR ..." [OUT=dir]; origin/main with each merged, built to a temp folder (printed); nothing pushed
 	@test -n "$(BRANCHES)" || { echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2; }
 	@python3 factory/status/preview.py $(foreach b,$(BRANCHES),'$(subst ','\'',$(b))') $(if $(OUT),--out '$(subst ','\'',$(OUT))')
 
 capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold; WAIT=1 [TIMEOUT=20m] checks every 30 s until go, default 30m)
-	@python3 tools/agent/capacity.py $(if $(CAN),--can $(CAN)) $(if $(filter 1 yes true,$(WAIT)),--wait $(if $(TIMEOUT),--timeout '$(subst ','\'',$(TIMEOUT))'))
+	@python3 factory/agent/capacity.py $(if $(CAN),--can $(CAN)) $(if $(filter 1 yes true,$(WAIT)),--wait $(if $(TIMEOUT),--timeout '$(subst ','\'',$(TIMEOUT))'))
 
 remote:  ## Run a command on the Windows box's WSL (pushed branch): make remote CMD="./factory/check.sh"
 	@test -n "$(CMD)" || { echo 'make remote: set CMD="..."' >&2; exit 2; }
 	@rc=0; ./tools/hosts/win_run.sh -- bash -c '$(subst ','"'"',$(CMD))' || rc=$$?; \
-	  python3 tools/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc
+	  python3 factory/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc
 
 portal-check:  ## Build the website and test its links
 	python3 www/scripts/check_portal_build.py
 
 panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks); holds a heavy slot; BG=1 runs it in the background (make panels-wait for the result)
-	python3 tools/agent/bgjob.py $(if $(filter 1 yes true,$(BG)),start,run) panels $(if $(filter 1 yes true,$(CHECK)),--check) $(if $(filter 1 yes true,$(FULL)),--full)
+	python3 factory/agent/bgjob.py $(if $(filter 1 yes true,$(BG)),start,run) panels $(if $(filter 1 yes true,$(CHECK)),--check) $(if $(filter 1 yes true,$(FULL)),--full)
 
 .PHONY: panels-wait
 panels-wait:  ## Wait for this checkout's make panels BG=1 job; prints its log's end and exits with its code
-	@python3 tools/agent/bgjob.py wait panels
+	@python3 factory/agent/bgjob.py wait panels
 
 timings:  ## Summarize the local step-timings log (make panels, check.sh) into docs/pipeline-map/timings.json
 	python3 factory/pipeline/timings.py summarize
@@ -170,12 +170,12 @@ desks:  ## Rebuild the CATS desks (generated from the schematic)
 	python3 jmri/build/schematic/build_cats_panel.py
 
 panelpro-test:  ## Load tables.xml in real PanelPro on this Mac; holds a heavy slot
-	python3 tools/agent/capacity.py heavy -- ./jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
+	python3 factory/agent/capacity.py heavy -- ./jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh
 
 .PHONY: snapshot snapshot-compare
 snapshot:  ## Every generated output of a commit, rebuilt in a temporary clone, into a folder: make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
 	@test -n "$(DIR)" || { echo "make snapshot needs DIR=<empty folder>"; exit 2; }
-	python3 tools/agent/capacity.py heavy -- python3 factory/pipeline/snapshot_outputs.py snapshot "$(DIR)" $(if $(REV),--rev "$(REV)") $(if $(PACKAGE),--package)
+	python3 factory/agent/capacity.py heavy -- python3 factory/pipeline/snapshot_outputs.py snapshot "$(DIR)" $(if $(REV),--rev "$(REV)") $(if $(PACKAGE),--package)
 
 snapshot-compare:  ## Compare two snapshots: make snapshot-compare A=<folder> B=<folder>; exit 0 only when every file, step and deletion matches (Office files by their zip contents)
 	@test -n "$(A)" -a -n "$(B)" || { echo "make snapshot-compare needs A=<folder> B=<folder>"; exit 2; }

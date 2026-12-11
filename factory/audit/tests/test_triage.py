@@ -1,4 +1,4 @@
-"""tools/agent/triage.py: verdicts from a stub `claude` on PATH (confirmed, wrong, error, timeout), the jobs limit,
+"""factory/agent/triage.py: verdicts from a stub `claude` on PATH (confirmed, wrong, error, timeout), the jobs limit,
 the session-cap wait and its deadline, the ancestor-free count, the verifier worktree, the SHA check, the Makefile
 quoting, the brief and the whole run. No real verifier starts."""
 
@@ -25,7 +25,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("tools/agent")
+hartlib.root.use("factory/agent")
 import triage  # noqa: E402
 from capacity import Clock  # noqa: E402
 
@@ -391,7 +391,7 @@ class Makefile(unittest.TestCase):
         self.assertNotIn("EXPANDED", done.stderr)
         line = next(x for x in done.stdout.splitlines() if "triage.py" in x)
         argv = shlex.split(line)
-        self.assertEqual(argv[argv.index("tools/agent/triage.py") + 1], "12")
+        self.assertEqual(argv[argv.index("factory/agent/triage.py") + 1], "12")
         self.assertEqual(argv[argv.index("--findings") + 1], values["FINDINGS"])
         self.assertEqual(argv[argv.index("--out") + 1], values["OUT"])
 

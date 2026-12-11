@@ -141,5 +141,5 @@ jobs:
       - name: Tree measures and scores
         run: |
           set -euo pipefail
-          python3 tools/agent/report_cards_v2.py measure --skip-window --skip-machine | tee "$RUNNER_TEMP/cards.txt"
+          python3 factory/agent/report_cards_v2.py measure --skip-window --skip-machine | tee "$RUNNER_TEMP/cards.txt"
           { echo '### Report cards v2, tree measures'; echo '```'; cat "$RUNNER_TEMP/cards.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
