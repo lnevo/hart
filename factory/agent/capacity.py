@@ -480,7 +480,6 @@ def wait_for(
     clock: Clock = Clock(),
     say: Callable[[str], None] = lambda line: print(line, file=sys.stderr, flush=True),
 ) -> tuple[bool, str]:
-    """kind "mac-heavy" waits for the Mac heavy slot only (HOST=mac); "heavy" also takes a free Windows slot."""
     host = "mac" if kind == "mac-heavy" else None
     slot: Kind = "heavy" if kind == "mac-heavy" else kind
     sleep, now = clock
