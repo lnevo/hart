@@ -1,0 +1,4 @@
+# Merged by TOML [[table]] entry where git config sets merge.toml-entries (factory/agent/toml_entry_merge.py, set by
+# .claude/hooks/worktree_sweep.py); GitHub and a clone without the setting merge these by line.
+wiki/rulings.toml merge=toml-entries
+factory/pipeline/map/*.toml merge=toml-entries
