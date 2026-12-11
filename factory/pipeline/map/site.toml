@@ -1426,8 +1426,7 @@ status = "live"
 path = "tools/promo/tiktok_promo.py"
 desc = "Builds promo videos: screenshots site pages (behind, ai) into shots, mixes vo and music, writes mp4 and srt."
 links = [
-  { to = "media", label = "writes promo to media/promo" },
-  { to = "media/promo" },
+  { to = "media/promo", label = "writes promo to media/promo" },
 ]
 
 [[node]]

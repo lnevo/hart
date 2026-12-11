@@ -589,7 +589,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     hartlib.root.use("factory/ci")
     import trim_coverage
 
-    held = tests_held.problems(texts, was_texts, changed, source, lambda: trim_coverage.held(root, base))
+    probes = tests_held.Probes(lambda: trim_coverage.held(root, base), lambda: tests_held.named_files(root, base))
+    held = tests_held.problems(texts, was_texts, changed, source, probes)
     print("".join(f"FAIL {line}\n" for line in held), end="")
     if rises or grown or held:
         return 1

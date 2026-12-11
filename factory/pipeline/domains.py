@@ -36,6 +36,7 @@ class Domain:
     lane: bool = True
     free_reads: tuple[str, ...] | None = None
     exclude: tuple[str, ...] = ()
+    outputs: tuple[str, ...] = ()
 
     def owns(self, path: str) -> str | None:
         # why: an exclude glob takes a file of a shared folder out of this domain's paths
@@ -58,8 +59,15 @@ class Manifest:
         found = self.owners(path)
         return found[0][0] if len(found) == 1 else None
 
+    def output_of(self, path: str) -> str | None:
+        # why: an output is an untracked file or folder a domain's scripts make; the longest declared prefix wins
+        hits = [(len(o), d.id) for d in self.domains for o in d.outputs if path == o or path.startswith(o + "/")]
+        return max(hits)[1] if hits else None
+
     def lane_of(self, path: str, tracked: Iterable[str]) -> str | None:
         path = path.rstrip("/")
+        if (out := self.output_of(path)) is not None:
+            return out
         if (own := self.owner(path)) is not None:
             return own
         below = {self.owner(f) for f in tracked if f.startswith(path + "/")}
@@ -107,13 +115,15 @@ def _domain(d: dict, name: str) -> Domain:
         raise DomainsError(f"{where}: lane must be true or false")
     free = _strings(d, "free_reads", where) if "free_reads" in d else None
     exclude = _strings(d, "exclude", where) if "exclude" in d else ()
-    return Domain(did, d["label"], _strings(d, "paths", where), _strings(d, "publishes", where), lane, free, exclude)
+    outputs = _strings(d, "outputs", where) if "outputs" in d else ()
+    paths, publishes = _strings(d, "paths", where), _strings(d, "publishes", where)
+    return Domain(did, d["label"], paths, publishes, lane, free, exclude, outputs)
 
 
 def problems(tracked: frozenset[str], manifest: Manifest) -> list[str]:
     out = [f"domain id {i!r} is repeated" for i, n in Counter(d.id for d in manifest.domains).items() if n > 1]
     out += _ownership(tracked, manifest) + _published(tracked, manifest) + _unmatched(tracked, manifest)
-    return out + _free_unmatched(tracked, manifest)
+    return out + _free_unmatched(tracked, manifest) + _outputs(tracked, manifest)
 
 
 def _ownership(tracked: frozenset[str], manifest: Manifest) -> list[str]:
@@ -192,6 +202,22 @@ def free_readers(tracked: Iterable[str], manifest: Manifest) -> frozenset[str]:
 def _owned_matches(tracked: Iterable[str], manifest: Manifest, d: Domain, globs: Iterable[str]) -> list[str]:
     rxs = [manifest_base.glob_regex(g) for g in globs]
     return [p for p in tracked if any(rx.fullmatch(p) for rx in rxs) and manifest.owner(p) == d.id] if rxs else []
+
+
+def _outputs(tracked: frozenset[str], manifest: Manifest) -> list[str]:
+    out = []
+    listed = Counter(o for d in manifest.domains for o in d.outputs)
+    for d in manifest.domains:
+        for entry in d.outputs:
+            if entry.endswith("/") or entry.startswith("./") or any(c in entry for c in "*?["):
+                out.append(
+                    f"domain {d.id!r} lists output {entry}; write a plain path with no trailing /, leading ./ or glob"
+                )
+            elif listed[entry] > 1:
+                out.append(f"output {entry} is listed by more than one domain; keep it in one")
+            elif entry in tracked or any(p.startswith(entry + "/") for p in tracked):
+                out.append(f"domain {d.id!r} lists output {entry}, which git tracks; own tracked paths through paths")
+    return sorted(set(out))
 
 
 def _free_unmatched(tracked: frozenset[str], manifest: Manifest) -> list[str]:
