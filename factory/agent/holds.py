@@ -125,7 +125,8 @@ def guarded(folder: Path) -> Iterator[None]:
 def read(path: Path) -> Hold | None | str:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return Hold(**{k: (int(data[k]) if k == "pid" else str(data[k])) for k in Hold.__dataclass_fields__})
+        text = [str(data[k]) for k in ("what", "session", "started", "since")]
+        return Hold(text[0], text[1], int(data["pid"]), text[2], text[3], str(data.get("where") or ""))
     except FileNotFoundError:
         return None
     except (OSError, ValueError, TypeError, KeyError) as err:
