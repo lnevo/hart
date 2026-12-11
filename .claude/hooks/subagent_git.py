@@ -89,6 +89,12 @@ GIT_WRITE_HINTS = {
     "ship": "make ready commits the FILES you name and pushes the branch.",
     "merge": "make sync-main merges origin/main into your branch; to read another branch or commit:"
     " git show <ref>:<path>, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>.",
+    "switch": "Your worktree stays on its own branch (make wt made it; make ready names it). To read another branch"
+    " or commit: git show <ref>:<path>, git log <ref> or git diff HEAD <ref>; a PR: git fetch -q origin pull/N/head"
+    " then git show FETCH_HEAD:<path>; to take in origin/main: make sync-main. A file path after checkout puts the"
+    " file back: git show HEAD:./<path> > <scratchpad>/x && cat <scratchpad>/x > <path>.",
+    "untrack": "To stop tracking a file and keep it: add its line to .gitignore, mv <path> <scratchpad>/, run make"
+    " ready with FILES naming <path> and .gitignore (it commits the deletion), then mv the file back.",
     "branch": "Your branch comes with your worktree (make wt) and make ready names it; report any other branch"
     " need to the main session.",
     "tag": "Tags are the coordinator's; report the need to the main session.",
@@ -113,7 +119,7 @@ GIT_WRITE_GROUP = {
     "pull": "merge",
     "rebase": "merge",
     "cherry-pick": "merge",
-    "switch": "merge",
+    "switch": "switch",
     "am": "merge",
     "branch": "branch",
     "tag": "tag",
@@ -292,6 +298,21 @@ def gh_problem(args: list[str]) -> Problem:
     )
 
 
+GH_TALK = re.compile(r"(^|/)(comments|reviews)(/|\?|$)")
+GH_TALK_HINT = (
+    "To read a PR's comments and reviews: gh pr view N --json comments,reviews (or gh pr view N --comments); its"
+    " inline review comments: gh api repos/<owner>/<repo>/pulls/N/comments with no -f, -F or -X (with a field gh"
+    " sends a POST), paging in the URL: '...?per_page=100'."
+)
+
+
+def gh_write_hint(args: list[str]) -> str:
+    if gh_words(args, 1) == ["api"]:
+        talk = any(GH_TALK.search(w) for w in args if not w.startswith("-") and "=" not in w)
+        return GH_TALK_HINT if talk else ""
+    return GH_TALK_HINT if {"comment", "review"} & set(gh_words(args, 3)) else ""
+
+
 def git_problem(args: list[str]) -> Problem:
     if git_config_runs(args) or git_runs(args):
         return "git-runs-program"
@@ -316,8 +337,12 @@ def apply_reads(rest: list[str]) -> bool:
 
 def git_write_hint(args: list[str]) -> str:
     sub, rest = git_subcommand(args), args[git_subcommand_at(args) + 1 :]
-    if sub in ("checkout", "switch") and any(w in NEW_BRANCH or w.startswith("--orphan=") for w in rest):
+    if sub in ("checkout", "switch") and new_branch(rest):
         group = "branch"
+    elif sub == "checkout" and names_branch(rest):
+        group = "switch"
+    elif sub == "rm" and "--cached" in rest:
+        group = "untrack"
     elif sub == "apply":
         group = "put-back" if REVERSE & set(rest) else "apply"
     elif sub == "reset":
@@ -330,6 +355,22 @@ def git_write_hint(args: list[str]) -> str:
     if ref and ref != "HEAD":
         return GIT_WRITE_HINTS["put-back-ref"].replace("<ref>", ref)
     return GIT_WRITE_HINTS[group]
+
+
+def new_branch(rest: list[str]) -> bool:
+    words = rest[: rest.index("--")] if "--" in rest else rest
+    return any(
+        w in NEW_BRANCH
+        or w.startswith(("--orphan=", "--create=", "--force-create="))
+        or (short_options(w) and bool(set(w[1:]) & set("bBcC")))
+        for w in words
+    )
+
+
+def names_branch(rest: list[str]) -> bool:
+    # why: hint only; without `--` git decides ref or path by what exists, so a dot in the last part reads as a file
+    operands = [w for w in rest if not w.startswith("-")]
+    return "--" not in rest and bool(operands) and all("." not in w.rsplit("/", 1)[-1] for w in operands)
 
 
 def unstages(rest: list[str]) -> bool:
