@@ -15,9 +15,10 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
+import eta  # noqa: E402
 import events  # noqa: E402
 import lanes  # noqa: E402
-from ready_text import LANE_FIRST, PAGE_LANE, PROJECT_PAGE, TAKEOVER_BRANCH  # noqa: E402
+from ready_text import PAGE_LANE, PROJECT_PAGE, TAKEOVER_BRANCH  # noqa: E402
 
 UNOWNED_NOTE = "filed under Unowned; pass PROJECT= if this is project work"
 EVENT_DAYS = 60  # why: a worktree lives days, rarely weeks; older day files are not read
@@ -36,7 +37,11 @@ def topic_of(branch: str) -> str:
 
 def worktree_events(today: date | None = None) -> list[dict[str, Any]]:
     since = (today or events.now().date()) - timedelta(days=EVENT_DAYS)
-    return list(events.read(since, kinds=("worktree",)))
+    try:
+        return list(events.read(since, kinds=("worktree",)))
+    except (OSError, ValueError) as exc:  # why: the log is a record, never a reason for make ready to fail
+        print(f"make ready: worktree events not read ({exc}); no Lane line from them", file=sys.stderr)
+        return []
 
 
 def from_event(branch: str, evs: Iterable[Mapping[str, Any]], root: Path) -> str:
@@ -47,7 +52,12 @@ def from_event(branch: str, evs: Iterable[Mapping[str, Any]], root: Path) -> str
             continue
         slug = str(ev.get("project") or "")
         if slug and (root / lanes.PROJECTS / f"{slug}.md").is_file():
-            found = lane_line(slug, str(ev.get("lane") or ""))
+            lane = str(ev.get("lane") or "")
+            if lane and not re.fullmatch(lanes.ID, lane):
+                print(f"make ready: lane {lane!r} is not a lane id; filed as {PAGE_LANE}", file=sys.stderr)
+            found = lane_line(slug, lane)
+        elif ev.get("topic"):
+            found = ""  # why: a newer worktree on a reused topic, with no project, replaces the older one's
     return found
 
 
@@ -97,4 +107,4 @@ def project_lane_line(
 
 
 def unowned_note(body: str, line: str) -> str:
-    return UNOWNED_NOTE if body.strip() and not line and not LANE_FIRST.match(body) else ""
+    return UNOWNED_NOTE if body.strip() and not line and not eta.LANE_START.match(body.lstrip()) else ""

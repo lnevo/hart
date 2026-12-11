@@ -86,6 +86,7 @@ from ready_text import (  # noqa: E402,F401
 )
 from quiet_log import Tee, log_path  # noqa: E402
 from ready_lane import project_lane_line, unowned_note  # noqa: E402
+from ready_text import with_lane_line  # noqa: E402
 from ready_overlap import body_section, overlap_lines  # noqa: E402
 from ready_tools import (  # noqa: E402,F401
     BASE_KEY,
@@ -422,7 +423,14 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
     view = None if req.new_pr else pr_view(repo, tools, str(req.pr or git(repo, "branch", "--show-current")))
     say = tools.say
-    tools.eta_gate(req, view, say)  # why: its refusal says nothing was done, so no branch is renamed or switched yet
+    # why: a new PR's inferred Lane line is not in BODY yet; the gate must see it, or ETA= is dropped
+    gate_req = req
+    if view is None:
+        inferred = project_lane_line((), git(repo, "branch", "--show-current"), repo)
+        gate_req = replace(req, body=with_lane_line(req.body, inferred))
+    tools.eta_gate(
+        gate_req, view, say
+    )  # why: its refusal says nothing was done, so no branch is renamed or switched yet
     branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
     try:
         continued = str(load("ready_pr.py").continued(repo, tools.gh, req.pr, BRANCH.fullmatch))

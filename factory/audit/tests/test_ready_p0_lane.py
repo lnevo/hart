@@ -125,6 +125,14 @@ class BranchPrefix(LaneCase):
         self.assertTrue(got.startswith(f"Lane P0 of {PAGE}\n\n"), got)
 
 
+class ReusedTopic(LaneCase):
+    def test_a_newer_event_without_a_project_clears_an_older_one(self) -> None:
+        old = wt_event("agent/claude/fix-x", "repo-trim", "R4")
+        new = wt_event("agent/claude/fix-x", "")
+        self.assertEqual(self.line([], "agent/claude/fix-x", [old, new]), "")
+        self.assertEqual(self.line([], "agent/claude/fix-x", [new, old]), "Lane R4 of wiki/projects/repo-trim.md")
+
+
 class Unowned(LaneCase):
     def test_no_rule_adds_nothing_and_says_one_line(self) -> None:
         line = self.line(["factory/agent/ready.py"], "agent/claude/topic")
