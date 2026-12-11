@@ -144,9 +144,7 @@ class MainLineTest(unittest.TestCase):
                 self.assertLessEqual(set(line[at:]), set(g["down"]))
                 if pr["up"] and any(t == pr["focus"] for _, t in pairs):
                     self.assertGreater(at, 0, "a file with inputs drawn has an upstream run")
-        self.assertEqual(
-            lines[[p["label"] for p in shown].index("Car photo to car card")][-1], "ops/car-cards/print"
-        )
+        self.assertEqual(lines[[p["label"] for p in shown].index("Car photo to car card")][-1], "ops/car-cards/print")
 
 
 # presetLine, presetAlso and withLine under node: a.presets, a.focus; a.drawn and a.all as {nodes, edges}
