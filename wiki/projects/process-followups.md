@@ -30,12 +30,14 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F8 | `make claim` for any tracked file, with claims that cannot go stale ([detail](#f8)) | process-engineer, low priority, last | | #2225 | Done 2026-12-11 (high review: 5 confirmed, fixed); help text left (Next) |
 | F10b | Load chart capped at 200% of cores, dashed 100% "full" line, off-scale points marked (owner) | tool-fixer | F10 | #2222 | Done 2026-12-11 |
 | F11 | A "recent" value (24 h or last 20 samples) beside each windowed report-card measure; scores unchanged (owner) | tool-fixer, lander review | | #2230 | Done 2026-12-11 (5 findings, all wrong) |
-| F16 | `make ready` runs CI's checks or names those it skips; a parity test fails on drift ([detail](#f16)) | process-engineer, high review | F1 | | Next |
+| F16 | `make ready` runs CI's checks or names those it skips; a parity test fails on drift ([detail](#f16)) | process-engineer, high review | F1 | #2257 | Stage 1 (parity test, skip line) landing 2026-12-11; stage 2 closes the gaps |
 | F13 | Multi-PR work becomes a project up front ([detail](#f13)) | process-engineer, high review | F16 (both gate make ready) | | Waiting |
-| F14 | orient drops or marks a cached report-card drop warning once scores.json changed ([detail](#f14)) | tool-fixer | | | Waiting (alongside F16) |
+| F14 | orient drops or marks a cached report-card drop warning once scores.json changed ([detail](#f14)) | tool-fixer | | #2258 | Landing 2026-12-11 (high review: 1 confirmed, fixed) |
 | F15 | `make capacity CAN=heavy WAIT=1 HOST=mac` waits for the Mac slot; one brief-template line on remote test runs ([detail](#f15)) | tool-fixer | F1 | | Waiting |
 | F17 | A full `check.sh` that cannot reach Windows through `make remote` falls back to the Mac with one line saying so (F1 leftover) | process-engineer | F16 | | Waiting |
 | F18 | `make remote` output stops printing `win_run`'s long command line (F1 leftover) | tool-fixer | | | Waiting |
+| F19a | Status portal: a lane Gantt by project replaces "Last 5 runs"; merged lanes collapse; the clean-merges box opens the activity page (owner) ([detail](#f19)) | tool-fixer, high review | F14 | | Waiting; owner approves the preview before it lands |
+| F19b | Lead context: `make note CONTEXT=NN` and a fuel gauge beside each project's Lead (owner's pick, option 1) ([detail](#f19)) | tool-fixer, high review | F19a | | Waiting; owner approves the preview before it lands |
 
 ## Lane detail
 
@@ -91,9 +93,13 @@ Owner's request: a session began passkey-login (ADR-045, several PRs) and every 
 
 On 2026-12-11, 9 of 14 merge breaks were "make ready passed, CI failed" (#2204 x4, #2195 x2, #2196 x2, #2175 x2). (1) A test compares CI's checks (`.github/workflows/check.yml` shards, guards, report-cards; CodeQL aside) with make ready's steps (`factory/agent/ready_tools.py`) and what `make remote` runs (`factory/pipeline/checks.toml`), and fails when a CI check has no ready step and no entry in an explicit commented skip list. (2) Close the gaps; heavy ones go to Windows through F1. (3) make ready prints one line naming the CI checks it skipped and why. First read the CI logs of the 9 breaks and name which check caught each. High review; claim `factory/pipeline/checks.toml` before editing it. May split: parity test and skip line, then the gaps.
 
+### F19
+
+Owner, through the desk, 2026-12-11. F19a: the work page's "Last 5 runs" panel (`factory/status/site/work/index.html`) becomes a Gantt of lanes grouped by project: a bar from each lane's start to its ETA (merge time once merged), coloured merged, running, landing, waiting or planned, a red now line, and a tooltip with the PRs and what the lane waits on (`factory/status/lane_waits.py`). More compact than the desk's mock: merged lanes collapse to one thin row per project. A planned lane starts after the ETA of the lane in its page's "Starts after" column. The clean-merges box links to the activity page. F19b: `make note CONTEXT=NN` (`factory/agent/lanes.py note`) records the lead's context estimate; the Projects list shows a small arc gauge beside the Lead with a 70% tick, the % and its age, faded after 45 min and hidden after 3 h. Both are new looks: the owner sees a preview of the real page and approves before the PR lands (the portal builds from origin/main).
+
 ## Next
 
-- Taken over 2026-12-11 14:14 after F1 (#2244) merged. Order: F16, then F13 (both change make ready); F14, F15 and F18 alongside as slots free; F17 after F16. Also the ax report-card drop (9.554 to 9.358) and the three worktrees the sweep kept. Desk: "New dispatch desk".
+- Taken over 2026-12-11 14:14 after F1 (#2244) merged. Order: F16 (stage 2 next), then F13 (both change make ready); F15 and F18 as slots free; F17 after F16; F19a then F19b (owner request, preview first). Also the ax report-card drop (9.554 to 9.358) and the three worktrees the sweep kept. Desk: "New dispatch desk".
 - F8 left: the Makefile help for claim/unclaim and the holds.py description in `factory/pipeline/map/agents.toml` still say "three shared files".
 - F2 left: the Makefile help for `ux-measure` and the dashboard report-card notes don't name `record --ux-file`.
 - F3 left: a takeover run inside a worktree does not check for an open takeover PR, and the Makefile help for takeover is unchanged.
