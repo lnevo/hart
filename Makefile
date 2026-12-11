@@ -1,10 +1,11 @@
 # The commands agents and people use most. Each target runs the real script, so
 # these stay short. `make` lists them.
 .DEFAULT_GOAL := help
-# why: make expands a recursive variable each time it exports it to a recipe's environment, so a command-line
-# TEXT=$(shell ...) would run before the recipe starts; each command-line variable becomes a simple one holding its
-# text as given, still exported (factory/audit/tests/test_makefile_quoting.py).
-$(foreach v,$(.VARIABLES),$(if $(filter command line,$(origin $(v))),$(eval override $(v) := $$(value $(v)))$(eval export $(v))))
+# why: make expands a recursive variable each time it exports it to a recipe's environment, so TEXT=$(shell ...),
+# given on the command line or in the environment, would run before the recipe starts; each such variable holding a
+# $ becomes a simple one with its text as given, still exported (factory/audit/tests/test_makefile_quoting.py).
+# Values are literal: write $ once (CMD='echo $HOME'), not $$ as make would want.
+$(foreach v,$(.VARIABLES),$(if $(and $(filter command line environment,$(origin $(v))),$(findstring $$,$(value $(v)))),$(eval override $(v) := $$(value $(v)))$(eval export $(v))))
 # The repo's Python (tools/AGENTS.md): HART_VENV, the venv make venv builds at the version in .python-version, else
 # python<version> on PATH. PY=<python> on the command line or in the environment overrides it (CI gives python3).
 # why: $(file) runs no shell; GNU make 4.4+ hands $(shell) every exported variable, command-line ones such as MSG
@@ -298,7 +299,7 @@ speedmatch:  ## Speed-matching tools in one command: make speedmatch ARGS="pom p
 	$(PY) jmri/layouts/hart/scripts/speedmatch/speedmatch.py $(call sh_args,ARGS)
 
 shot:  ## Screenshot a page: make shot PAGE=www/index.html
-	$(PY) factory/repo/screenshot.py $(call sh_args,PAGE)
+	$(PY) factory/repo/screenshot.py $(call sh_arg,PAGE)
 
 mqtt-clean:  ## Clear the retained MQTT junk topics clear_mqtt_cmd_sensor_retain.py lists (_discard included) on the layout broker
 	$(PY) tools/mqtt/clear_mqtt_cmd_sensor_retain.py

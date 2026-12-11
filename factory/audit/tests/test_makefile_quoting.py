@@ -63,7 +63,7 @@ CASES = [
     ("drift", "JSON", ONE, {}),
     ("waybills", "ARGS", WORDS, {}),
     ("speedmatch", "ARGS", WORDS, {}),
-    ("shot", "PAGE", WORDS, {}),
+    ("shot", "PAGE", ONE, {}),
     ("deploy-status", "HOSTS", WORDS, {}),
     ("redeploy", "COMMIT", ONE, {"HOSTS": "--pi"}),
     ("redeploy", "HOSTS", WORDS, {"COMMIT": "abc"}),
@@ -193,6 +193,15 @@ class RealRun(Recipes):
         lane = f"$(shell touch {self.tmp}/m7)"
         argv = self.run_make(f"TEXT={self.evil}", f"LANE={lane}", target="note")
         self.assert_nothing_ran()
+        self.assertEqual(argv[0][:3], ["factory/agent/lanes.py", "note", self.evil])
+        self.assertEqual(argv[0][argv[0].index("--lane") + 1], lane)
+
+    def test_a_value_set_in_the_callers_environment_is_not_expanded_either(self) -> None:
+        lane = f"$(shell touch {self.tmp}/m8)"
+        self.env = {**self.env, "TEXT": self.evil, "LANE": lane}
+        argv = self.run_make(target="note")
+        self.assert_nothing_ran()
+        self.assertFalse((self.tmp / "m8").exists())
         self.assertEqual(argv[0][:3], ["factory/agent/lanes.py", "note", self.evil])
         self.assertEqual(argv[0][argv[0].index("--lane") + 1], lane)
 
