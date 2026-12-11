@@ -48,6 +48,8 @@
   const PAGES = [['home', 'Home', ''], ['work', 'Projects', 'work/'], ['net', 'Network', 'net/']];
   const page = id => ROOT + (PAGES.find(p => p[0] === id) || ['', '', ''])[2];
   const SITE = 'https://www.hartrailroad.com/', REPO = 'https://github.com/lnevo/hart';
+  // Signs out of the site's passkey login, then of Pocket ID itself, so the next visit asks for the passkey again.
+  const SIGN_OUT = '/oauth2/sign_out?rd=' + encodeURIComponent('https://auth.hartrailroad.com/logout');
   /** target/rel for a link that leaves the page. */
   const out = h => (String(h).startsWith('http') && !String(h).startsWith(ROOT) ? ' target="_blank" rel="noopener"' : '');
 
@@ -56,13 +58,16 @@
   function bar(el, current) {
     el.innerHTML = '<b>HART</b>' + PAGES.map(([id, title]) =>
       `<a href="${esc(page(id))}"${id === current ? ' aria-current="page"' : ''}>${esc(title)}</a>`).join('') +
-      `<a href="${SITE}"${out(SITE)} class="ext">HART site</a><a href="${REPO}"${out(REPO)} class="ext">HART repo</a>`;
+      `<a href="${SITE}"${out(SITE)} class="ext">HART site</a><a href="${REPO}"${out(REPO)} class="ext">HART repo</a>` +
+      `<a href="${esc(SIGN_OUT)}" class="out">Sign out</a>`;
   }
 
   // ---- data and errors ----
   /** Fetch <portal>/data/<name>.json, never from a cache. */
   async function data(name) {
-    const r = await fetch(`${ROOT}data/${name}.json`, { cache: 'no-store' });
+    // why: once the login cookie has run out, the server redirects to the sign-in, which a fetch cannot follow
+    const r = await fetch(`${ROOT}data/${name}.json`, { cache: 'no-store', redirect: 'manual' });
+    if (r.type === 'opaqueredirect') throw new Error('Signed out: reload the page to sign in again');
     if (!r.ok) throw new Error(`data/${name}.json: ${r.status} ${r.statusText}`);
     return r.json();
   }
