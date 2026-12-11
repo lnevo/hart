@@ -250,7 +250,7 @@ def fewer(root: Path, base: str) -> bool:
         return "held", []
 
     # why: check_habits.py asks for a coverage verdict exactly when this call does, so CI measures only then
-    tests_held.fewer_tests(texts, was, source.values(), probe)
+    tests_held.fewer_tests(texts, was, source.values(), probe, lambda: tests_held.named_files(root, base))
     return bool(asked)
 
 
@@ -306,7 +306,9 @@ def _ops_coverage(root: Path, folder: Path | None) -> str | None:
         raise TrimError("requirements.txt pins no coverage version")
     into = (folder or trim_dir()) / f"ops-coverage-{pin[1]}"
     if not (into / "coverage").is_dir():
-        argv = [str(ops), "-m", "pip", "install", "-q", "--no-deps", "--target", str(into), f"coverage=={pin[1]}"]
+        # why: the venv may have no pip of its own; --python picks the wheel built for the venv's Python version
+        argv = [sys.executable, "-m", "pip", "--python", str(ops), "install", "-q", "--no-deps", "--target", str(into)]
+        argv.append(f"coverage=={pin[1]}")
         done = subprocess.run(argv, capture_output=True, text=True, check=False)
         if done.returncode != 0:
             raise TrimError(f"{OPS_PY} has no coverage and pip could not add it to {into}: {done.stderr.strip()}")

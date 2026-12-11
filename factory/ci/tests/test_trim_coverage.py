@@ -245,7 +245,7 @@ class Measure(unittest.TestCase):
             with mock.patch.object(tc.subprocess, "run", fake(1)):
                 into = tc._ops_coverage(root, root / "trim")
             self.assertEqual(into, str(root / "trim/ops-coverage-7.18.0"))
-            self.assertEqual(calls[-1][1:4], ["-m", "pip", "install"])
+            self.assertEqual(calls[-1][1:6], ["-m", "pip", "--python", str(root / tc.OPS_PY), "install"])
             self.assertEqual(calls[-1][-3:], ["--target", into, "coverage==7.18.0"])
 
     def test_a_skipped_suite_writes_no_record(self) -> None:
@@ -351,6 +351,18 @@ class Gate(unittest.TestCase):
         git(root, "commit", "-qm", "gone")
         base = git(root, "rev-parse", "HEAD")
         git(root, "rm", "-q", "tools/gone.py", "tests/test_gone.py")
+        git(root, "commit", "-qm", "drop")
+        self.assertFalse(tc.fewer(root, base))
+
+    def test_a_test_file_deleted_with_the_data_file_it_names_keeps_the_gate_shut(self) -> None:
+        root = self.repo.root
+        (root / "data").mkdir()
+        (root / "data/gone.toml").write_text("x = 1\n", encoding="utf-8")
+        (root / "tests/test_gone.py").write_text("P = 'data/gone.toml'\ndef test_g(): pass\n", encoding="utf-8")
+        git(root, "add", ".")
+        git(root, "commit", "-qm", "gone")
+        base = git(root, "rev-parse", "HEAD")
+        git(root, "rm", "-q", "data/gone.toml", "tests/test_gone.py")
         git(root, "commit", "-qm", "drop")
         self.assertFalse(tc.fewer(root, base))
 
