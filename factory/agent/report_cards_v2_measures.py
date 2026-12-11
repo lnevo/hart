@@ -164,7 +164,7 @@ def data(root: Path, live: bool = True) -> dict[str, float]:
     check_json = (root / in_tree(root, "factory/repo/check_json.py")).read_text(encoding="utf-8")
     masters = {r["master"].split(" ")[0]: r["master"] for r in rows}
     json_checked = [p for p in jsons if Path(p).name in check_json or "checked by" in masters[p]]
-    out = run(["python3", in_tree(root, "factory/repo/check_data.py")], root)
+    out = run([sys.executable, in_tree(root, "factory/repo/check_data.py")], root)
     passed = re.search(r"(\d+) of (\d+) sidecars pass", out)
     retired = re.search(r"retired keys: (\d+) problem", out)
     readers = [
@@ -211,14 +211,14 @@ def security(root: Path) -> dict[str, float]:
     texts = [(root / p).read_text(encoding="utf-8") for p in tracked(root, ".github/workflows/*.yml")]
     got: dict[str, float] = {"actions_unpinned": unpinned_actions(texts)}
     public = subprocess.run(
-        ["python3", in_tree(root, "factory/audit/check_public_text.py")],
+        [sys.executable, in_tree(root, "factory/audit/check_public_text.py")],
         cwd=root,
         capture_output=True,
         text=True,
         check=False,
     )
     hosts = subprocess.run(
-        ["python3", "-m", "unittest", in_tree(root, "factory/audit/tests/test_private_hosts.py")],
+        [sys.executable, "-m", "unittest", in_tree(root, "factory/audit/tests/test_private_hosts.py")],
         cwd=root,
         capture_output=True,
         text=True,
@@ -304,17 +304,17 @@ def merges(root: Path, days: int) -> dict[str, float]:
 def outcomes(root: Path, since: date) -> dict[str, float]:
     days_n = str((date.today() - since).days + 1)
     got = json.loads(
-        run(["python3", in_tree(root, "factory/agent/agent_outcomes.py"), "--json", "--days", days_n], root)
+        run([sys.executable, in_tree(root, "factory/agent/agent_outcomes.py"), "--json", "--days", days_n], root)
     )
     fr = json.loads(
-        run(["python3", in_tree(root, "factory/agent/friction.py"), "--json", "--since", since.isoformat()], root)
+        run([sys.executable, in_tree(root, "factory/agent/friction.py"), "--json", "--since", since.isoformat()], root)
     )
     days = fr["days"].values()
     lands = sum(d["lands"] for d in days)
     blocks = sum(d["blocks"] for d in days)
     window = ["--since", since.isoformat(), "--until", date.today().isoformat()]
     launches = json.loads(
-        run(["python3", in_tree(root, "factory/repo/agent_launch_count.py"), "--json", *window], root)
+        run([sys.executable, in_tree(root, "factory/repo/agent_launch_count.py"), "--json", *window], root)
     )
     total = max(launches["chosen"]["total"], 1)
     stops = sum(d["turn_limits"] for d in days)
@@ -351,7 +351,7 @@ def machine(root: Path) -> dict[str, float]:
     times = []
     for _ in range(3):
         t = time.monotonic()
-        run(["python3", in_tree(root, "factory/repo/orient.py"), "--short"], root, timeout=60)
+        run([sys.executable, in_tree(root, "factory/repo/orient.py"), "--short"], root, timeout=60)
         times.append(time.monotonic() - t)
     return {
         "orient_seconds": statistics.median(times),
@@ -386,7 +386,7 @@ def sweep_entries(root: Path) -> list[Any] | None:
     try:
         raw = run(
             [
-                "python3",
+                sys.executable,
                 in_tree(root, "factory/agent/worktrees.py"),
                 "sweep",
                 "--dry-run",
@@ -469,7 +469,7 @@ def progress_leftovers(root: Path, now: datetime) -> int | None:
 def reconcile_counts(root: Path) -> dict[str, float]:
     try:
         counts = json.loads(
-            run(["python3", in_tree(root, "factory/agent/reconcile.py"), "--dry-run", "--json"], root, 300)
+            run([sys.executable, in_tree(root, "factory/agent/reconcile.py"), "--dry-run", "--json"], root, 300)
         )
     except (subprocess.TimeoutExpired, ValueError):
         counts = {}

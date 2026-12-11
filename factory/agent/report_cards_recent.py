@@ -179,7 +179,7 @@ def collect(root: Path, today: date | None = None, now: datetime | None = None) 
         stops = []
     try:
         raw = m2.run(
-            ["python3", m2.in_tree(root, "factory/repo/agent_launch_count.py"), "--json", "--dated"]
+            [sys.executable, m2.in_tree(root, "factory/repo/agent_launch_count.py"), "--json", "--dated"]
             + ["--since", start.isoformat(), "--until", today.isoformat()],
             root,
         )
