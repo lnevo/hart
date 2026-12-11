@@ -72,11 +72,13 @@ class RepoTest(unittest.TestCase):
 
     def test_the_manifest_has_the_seven_adr_044_domains_and_no_other_lane(self) -> None:
         m = D.load()
-        self.assertEqual([d.id for d in m.domains], ["layout", "wiring", "ops", "website", "hosts", "agents", "core"])
+        self.assertEqual(
+            [d.id for d in m.domains], ["layout", "documents", "ops", "site", "control", "factory", "core"]
+        )
         self.assertEqual([d.id for d in m.domains if not d.lane], [])
         self.assertEqual([d.id for d in m.domains if not d.paths], [])
         self.assertEqual(m.no_domain, ("archive/**",))
-        self.assertEqual([d.id for d in m.domains if d.free_reads], ["agents"])
+        self.assertEqual([d.id for d in m.domains if d.free_reads], ["factory"])
 
     def test_ownership_follows_the_p_1_choices(self) -> None:
         m = D.load()
@@ -92,15 +94,15 @@ class RepoTest(unittest.TestCase):
             "docs/ops/README.md": "ops",
             "docs/wiring/lcos/lcos_signal_logic.csv": "layout",
             "docs/wiring/lcos/lcos_signal_plan_notes.csv": "layout",
-            "docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx": "wiring",
-            "docs/wiring/scripts/write_inventory.py": "wiring",
+            "docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx": "documents",
+            "docs/wiring/scripts/write_inventory.py": "documents",
         }
         tracked = D.manifest_base.tracked_files()
         for path, want in owner.items():
             if "/x" not in path:
                 self.assertIn(path, tracked)
             self.assertEqual(m.owner(path), want, path)
-        self.assertIn("Documents", next(d.label for d in m.domains if d.id == "wiring"))
+        self.assertIn("Documents", next(d.label for d in m.domains if d.id == "documents"))
         self.assertTrue(next(d.lane for d in m.domains if d.id == "core"))
 
     def test_no_map_box_is_an_archive_path(self) -> None:

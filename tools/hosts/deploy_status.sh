@@ -8,6 +8,7 @@
 # HART_WIN_SSH_PORT, HART_WIN_USERFILES): environment, then hart.env, then the default.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 source "$ROOT/tools/env/load_env.sh"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10)
 STAMP_REL="cats/deploy_stamp.txt"
@@ -41,7 +42,7 @@ read_stamp() {
 # most commits change docs or tools.
 live_changes() {
   local out line section count=0 behind=0 ahead_paths=() behind_paths=()
-  if ! out="$(python3 "$ROOT/tools/hosts/live_paths.py" changed "$1" HEAD)"; then
+  if ! out="$("$PY" "$ROOT/tools/hosts/live_paths.py" changed "$1" HEAD)"; then
     echo "  Cannot tell which commits touch live paths (see the message above)."
     rc=1
     return

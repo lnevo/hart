@@ -16,8 +16,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` when main changed a file
    the branch touches, or any file while the branch moves one (merging.md). A conflict aborts and stops.
 4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
-5. Ratchets against the base (check_mypy, check_habits, check_py_sizes, check_ruff), `make static`, the unit tests
-   reading a changed data file (data_tests.py), and github_parity.py's: changed tests in UTC, tests naming a moved path.
+5. Ratchets against the base (mypy, habits, py sizes, ruff), `make static`, data_tests.py and github_parity.py: on
+   Windows (win_run.sh) when the Mac is busy and a slot is free (capacity.py, as make test), else here with a line.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -126,7 +126,9 @@ from ready_github import (  # noqa: E402,F401
     open_pr_of,
     pr_base,
     pr_view,
+    check_probes,
     remote_run,
+    run_checks,
 )
 
 ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # Agent tool or workflow worktree
@@ -451,15 +453,17 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     if not touched:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
     outputs = run_steps(repo, tools.regenerate, touched, tools.say, tools.note)
-    run_steps(repo, tools.checks, touched, tools.say, tools.note)
+    # why: committed before the checks, so a clean tree can send them to Windows (run_checks)
+    changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
+    if changed:
+        commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
+    on_mac = lambda steps: run_steps(repo, steps, touched, tools.say, tools.note)  # noqa: E731
+    run_checks(repo, tools, tools.checks, touched, on_mac)
     if tools.ux_changed:
         run_steps(repo, [tools.ux_changed], touched, tools.say, tools.note)
     if tools.report_cards:
         run_steps(repo, [tools.report_cards], touched, tools.say, tools.note)
-    run_steps(repo, tools.data_tests, touched, tools.say, tools.note)
-    changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
-    if changed:
-        commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
+    run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
     if dirty:
         tools.say("left uncommitted (not in FILES): " + " ".join(d[3:] for d in dirty))
@@ -563,6 +567,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         req = Request(tuple(args.files.split()), msg, body=body, notes=notes, pr=args.pr or 0, **same)
         tools = Tools()
         tools.say, tools.detail = tee.say, tee.detail
+        tools.probes = check_probes(Path.cwd())
         shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
         tee.write(f"make ready: {exc}")

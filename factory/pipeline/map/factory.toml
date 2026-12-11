@@ -1,4 +1,4 @@
-# Pipeline map declarations, lane 'agents': Factory: instructions, skills, agents, indexes.
+# Pipeline map declarations, lane 'factory': Factory: instructions, skills, agents, indexes.
 # Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
 # is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
 # Keep the file order: the layout breaks cycles in it. factory/repo/build_pipeline_map.py derives the graph from
@@ -469,7 +469,7 @@ id = "ext:github-ci"
 label = "GitHub Actions CI"
 kind = "external"
 status = "live"
-domain = "agents"
+domain = "factory"
 desc = "The check workflow (.github/workflows/check.yml) running factory/check.sh on pushes and PRs, every queued job each run; its run log is read by the deploy gate."
 links = [
   { to = "tools/hosts/deploy/ci_pass.py", label = "run log of the commit's full pass" },
@@ -748,7 +748,7 @@ id = "ext:step-timings"
 label = ".cache/hart/step-timings.tsv (local)"
 kind = "output"
 status = "live"
-domain = "agents"
+domain = "factory"
 path = ""
 desc = "The local step-timings log in the shared cache (gitignored): one line per make panels or check.sh step run."
 links = [

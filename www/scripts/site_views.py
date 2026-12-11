@@ -16,6 +16,7 @@ The two layout indexes are built once per process: the CATS index joins to the l
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import functools
 import importlib.util
 import sys
@@ -76,6 +77,10 @@ VIEWS = {
     build_wiring_json.OUT_REL: build_wiring_json.view,
     lcos_sheets.OUT_REL: lcos_sheets.view,
 }
+
+
+# why: empty until website can reach each producer (a publishes line in domains.toml); P-5B0 notes name three
+TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {}
 # what a builder raises when its sources are broken or what it built fails a check
 ERRORS = (
     pipeline_map.GraphError,
@@ -130,10 +135,44 @@ def refresh(root: Path = PORTAL, views: dict | None = None) -> list[str]:
     return failed
 
 
+def build_tracked(rel: str) -> dict[str, bytes]:
+    try:
+        got = TRACKED[rel]()
+    except ERRORS as err:
+        raise ViewError(f"Cannot build {rel}:\n{err}") from err
+    if isinstance(got, dict):
+        return got
+    return {"": got.encode("utf-8") if isinstance(got, str) else got}
+
+
+def write_tracked(root: Path = PORTAL, only: list[str] | None = None) -> list[str]:
+    failed = []
+    for rel in TRACKED if only is None else only:
+        try:
+            files = build_tracked(rel)
+        except ViewError as err:
+            failed.append(str(err))
+            continue
+        for name, data in files.items():
+            out = root / rel / name if name else root / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(data)
+    return failed
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--list", action="store_true", help="print the views' paths under www/ and build nothing")
+    ap.add_argument("--list-tracked", action="store_true", help="print the tracked paths under www/ it can write")
+    ap.add_argument("--tracked", action="store_true", help="write the tracked files and folders into www/")
     args = ap.parse_args(argv)
+    if args.list_tracked:
+        print("\n".join(f"www/{rel}" for rel in TRACKED))
+        return 0
+    if args.tracked:
+        failed = write_tracked()
+        print("\n".join(failed), file=sys.stderr)
+        return 1 if failed else 0
     if args.list:
         print("\n".join(f"www/{rel}" for rel in VIEWS))
         return 0

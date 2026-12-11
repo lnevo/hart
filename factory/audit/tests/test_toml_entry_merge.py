@@ -155,7 +155,7 @@ class TwoBranchesChangingNeighbouringEntries(unittest.TestCase):
 
     def write(self, rules: str, nodes: str) -> None:
         (self.tmp / "wiki/rulings.toml").write_text(rules)
-        (self.tmp / "factory/pipeline/map/agents.toml").write_text(nodes)
+        (self.tmp / "factory/pipeline/map/factory.toml").write_text(nodes)
 
     def commit(self, message: str) -> None:
         self.run_git("add", "-A")
@@ -167,7 +167,7 @@ class TwoBranchesChangingNeighbouringEntries(unittest.TestCase):
     def test_without_the_driver_both_files_conflict(self) -> None:
         tree = self.run_git("merge-tree", "--write-tree", "--name-only", "--no-messages", "main", "one")
         self.assertEqual(tree.returncode, 1)
-        self.assertEqual(sorted(tree.stdout.split()[1:]), ["factory/pipeline/map/agents.toml", "wiki/rulings.toml"])
+        self.assertEqual(sorted(tree.stdout.split()[1:]), ["factory/pipeline/map/factory.toml", "wiki/rulings.toml"])
 
     def test_with_the_driver_merge_tree_is_clean(self) -> None:
         self.set_driver()
@@ -181,7 +181,7 @@ class TwoBranchesChangingNeighbouringEntries(unittest.TestCase):
         rules = tomllib.loads((self.tmp / "wiki/rulings.toml").read_text())["ruling"]
         self.assertEqual([r["id"] for r in rules], ["R1", "R2", "R4", "R3"])
         self.assertEqual(rules[1]["gap"], "edited")
-        nodes = tomllib.loads((self.tmp / "factory/pipeline/map/agents.toml").read_text())["node"]
+        nodes = tomllib.loads((self.tmp / "factory/pipeline/map/factory.toml").read_text())["node"]
         self.assertEqual([n["id"] for n in nodes], ["a", "b2", "b1", "c"])
 
     def test_with_the_driver_one_entry_changed_twice_still_conflicts_with_markers(self) -> None:
@@ -214,9 +214,9 @@ class TwoBranchesChangingNeighbouringEntries(unittest.TestCase):
         self.commit("one edits c")
         done = self.run_git("merge", "-q", "--no-edit", "main")
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("<<<<<<<", (self.tmp / "factory/pipeline/map/agents.toml").read_text())
+        self.assertIn("<<<<<<<", (self.tmp / "factory/pipeline/map/factory.toml").read_text())
         unmerged = self.run_git("diff", "--name-only", "--diff-filter=U").stdout.split()
-        self.assertEqual(unmerged, ["factory/pipeline/map/agents.toml"])
+        self.assertEqual(unmerged, ["factory/pipeline/map/factory.toml"])
 
     def test_a_branch_without_the_script_merges_by_line(self) -> None:
         self.set_driver()

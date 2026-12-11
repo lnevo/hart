@@ -27,10 +27,9 @@ import trim_factory
 
 CACHE = Path.home() / ".cache/hart/trim/t0"
 NOT = "not measured"
-# why: R2 of the project renames agents, hosts and website to the ADR-044 names; both spellings count until then
-FACTORY = ("agents", "factory")
-CONTROL = ("hosts", "control")
-ADR_IDS = {"layout", "wiring", "ops", "site", "control", "factory", "core"}
+FACTORY = "factory"
+CONTROL = "control"
+ADR_IDS = {"layout", "documents", "ops", "site", "control", "factory", "core"}
 NEW_AGENTS_MD = ("www/AGENTS.md", "tools/hosts/AGENTS.md", "docs/wiring/AGENTS.md")
 SEAM_FILES = tuple(
     "factory/agent/lanes.py factory/status/work.py factory/repo/orient.py jmri/build/schematic/cats_panel.py"
@@ -190,7 +189,7 @@ def c5(f: Facts) -> Criterion:
     with (f.root / "factory/audit/boundaries_baseline.csv").open(encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
     reasons = sum(bool((r.get("reason") or "").strip()) for r in rows)
-    ctl_layout = sum(f.man.owner(r["from"]) in CONTROL and f.man.lane_of(r["to"], f.tracked) == "layout" for r in rows)
+    ctl_layout = sum(f.man.owner(r["from"]) == CONTROL and f.man.lane_of(r["to"], f.tracked) == "layout" for r in rows)
     items = [
         Item("baseline rows", str(len(rows)), "<= 40 (from 248)"),
         Item("rows with a reason", f"{reasons} of {len(rows)}", "all"),
@@ -203,7 +202,7 @@ def c5(f: Facts) -> Criterion:
 def c6(f: Facts) -> Criterion:
     s = sums(f)
     code, tests = sum(v[0] for v in s.values()), sum(v[1] for v in s.values())
-    ratios = {d: v[1] / v[0] for d, v in s.items() if v[0] and d not in CONTROL}
+    ratios = {d: v[1] / v[0] for d, v in s.items() if v[0] and d != CONTROL}
     worst = max(ratios, key=lambda d: ratios[d], default="")
     red = f.cache / "redundant.csv"
     left = str(max(0, count_lines(red.read_text(encoding="utf-8")) - 1)) if red.is_file() else NOT
@@ -255,7 +254,7 @@ def layout_modules(f: Facts) -> list[str]:
 
 def c8(f: Facts) -> Criterion:
     code = sum(v[0] for v in sums(f).values())
-    stray = [p for p in f.tracked if p.startswith("tools/") and f.man.owner(p) not in ("core", *CONTROL)]
+    stray = [p for p in f.tracked if p.startswith("tools/") and f.man.owner(p) not in ("core", CONTROL)]
     items = [
         Item("non-test Python lines", f"{code:,}", "<= 155,000 (provisional until S1)"),
         Item("hartlib.layout modules published", str(len(layout_modules(f))), "<= 12"),
@@ -292,7 +291,7 @@ def c11(f: Facts) -> Criterion:
 
 
 def c12(f: Facts) -> Criterion:
-    lines = sum(v[0] for d, v in sums(f).items() if d in FACTORY)
+    lines = sum(v[0] for d, v in sums(f).items() if d == FACTORY)
     items = [
         Item("Factory non-test Python lines", f"{lines:,}", "<= 45,000 (F0: from 49,608; D9 said 42,000)"),
         Item("ceiling check", NOT, "fails a PR that raises it without a reason row"),
@@ -356,7 +355,7 @@ def c16(f: Facts) -> Criterion:
 
 def c17(f: Facts) -> Criterion:
     data = sum(p.startswith("docs/data/") for p in f.tracked)
-    wiring = next((d.paths for d in f.man.domains if d.id == "wiring"), ())
+    wiring = next((d.paths for d in f.man.domains if d.id == "documents"), ())
     extra = [g for g in wiring if not g.startswith(("docs/wiring", "docs/ap", "docs/benchwork"))]
     named = sum(name in f.text("wiki/platform.md") for name in ROOT_FILES)
     items = [

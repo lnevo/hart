@@ -31,20 +31,20 @@ DOMAINS = textwrap.dedent(
     publishes = ["tools/hartlib/src/hartlib/layout/a.py"]
 
     [[domain]]
-    id = "agents"
+    id = "factory"
     label = "Factory"
     paths = ["factory/**", "wiki/**", "AGENTS.md", "Makefile", ".claude/**"]
     publishes = []
 
     [[domain]]
-    id = "hosts"
+    id = "control"
     label = "Control"
     paths = ["tools/hosts/**", "tools/other/**"]
     publishes = []
 
     [[domain]]
-    id = "wiring"
-    label = "Wiring"
+    id = "documents"
+    label = "Documents"
     paths = ["docs/wiring/**", "docs/data/**"]
     publishes = []
     """
@@ -118,7 +118,7 @@ class Counts(Fixture):
     def test_lines_count_by_domain_and_leave_out_archive(self) -> None:
         self.assertEqual(ts.count_lines("a\nb"), 2)
         sums = ts.sums(self.f)
-        self.assertEqual(sums["agents"], [601 + 702 + 2, 3])
+        self.assertEqual(sums["factory"], [601 + 702 + 2, 3])
         self.assertNotIn("no_domain", sums)
 
     def test_rules_count_active_global_rows_and_globs_that_cross_domains(self) -> None:
@@ -130,7 +130,7 @@ class Counts(Fixture):
         self.assertEqual(self.values(ts.c2(self.f))["state"], "R31 active, R48 dormant, R49 missing")
 
     def test_a_glob_over_two_domains_is_a_crossing(self) -> None:
-        self.assertEqual(ts.glob_domains(self.f, "tools/**"), {"layout", "hosts"})
+        self.assertEqual(ts.glob_domains(self.f, "tools/**"), {"layout", "control"})
 
     def test_agent_docs_words_and_new_files(self) -> None:
         got = self.values(ts.c3(self.f))

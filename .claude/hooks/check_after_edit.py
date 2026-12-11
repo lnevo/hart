@@ -311,6 +311,18 @@ def main() -> int:
     return finish(path, failed + ran_failed, over)
 
 
+def repo_python(argv: list[str]) -> list[str]:
+    # why: python3 on PATH can be macOS's 3.9; run_hook.sh starts this hook on the repo's Python, as check.sh uses $PY
+    at = 0
+    if argv[:1] == ["env"]:
+        at = 1
+        while at < len(argv) and "=" in argv[at]:
+            at += 1
+    if argv[at : at + 1] != ["python3"]:
+        return argv
+    return [*argv[:at], sys.executable, *argv[at + 1 :]]
+
+
 def run_checks(checks: list[Check], root: str) -> tuple[list[str], list[str]]:
     env = dict(os.environ, JMRI_LAYOUT="hart")
     failed: list[str] = []
@@ -323,7 +335,7 @@ def run_checks(checks: list[Check], root: str) -> tuple[list[str], list[str]]:
             continue
         t0 = time.monotonic()
         try:
-            done = subprocess.run(argv, cwd=root, env=env, capture_output=True, text=True, timeout=left)
+            done = subprocess.run(repo_python(argv), cwd=root, env=env, capture_output=True, text=True, timeout=left)
             ok, out = done.returncode == 0, done.stdout + done.stderr
         except subprocess.TimeoutExpired:  # a slow run under load, not a failing check
             not_run.append(name)

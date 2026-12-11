@@ -12,3 +12,7 @@ tools/ops/rebuild_publications.sh,ops/hart-ops/bin/rebuild_publications.sh,W7 20
 tools/ops/setup_car_cards_workspace.sh,ops/hart-ops/bin/setup_car_cards_workspace.sh,W7 2026-12-10
 tools/schematic/build_panels.sh,jmri/build/schematic/build_panels.sh,W7 2026-12-10
 tools/check.sh,factory/check.sh,W7 2026-12-10
+factory/pipeline/map/agents.toml,factory/pipeline/map/factory.toml,R2 2026-12-11
+factory/pipeline/map/hosts.toml,factory/pipeline/map/control.toml,R2 2026-12-11
+factory/pipeline/map/website.toml,factory/pipeline/map/site.toml,R2 2026-12-11
+factory/pipeline/map/wiring.toml,factory/pipeline/map/documents.toml,R2 2026-12-11
