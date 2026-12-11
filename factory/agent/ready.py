@@ -453,15 +453,17 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     if not touched:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
     outputs = run_steps(repo, tools.regenerate, touched, tools.say, tools.note)
+    # why: committed before the checks, so a clean tree can send them to Windows (run_checks)
+    changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
+    if changed:
+        commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
     on_mac = lambda steps: run_steps(repo, steps, touched, tools.say, tools.note)  # noqa: E731
-    run_checks(repo, tools, [*tools.checks, *tools.data_tests], touched, on_mac)
+    run_checks(repo, tools, tools.checks, touched, on_mac)
     if tools.ux_changed:
         run_steps(repo, [tools.ux_changed], touched, tools.say, tools.note)
     if tools.report_cards:
         run_steps(repo, [tools.report_cards], touched, tools.say, tools.note)
-    changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
-    if changed:
-        commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
+    run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
     if dirty:
         tools.say("left uncommitted (not in FILES): " + " ".join(d[3:] for d in dirty))

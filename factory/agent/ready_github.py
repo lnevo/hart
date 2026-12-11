@@ -236,8 +236,7 @@ def run_checks(
     def say(line: str) -> None:
         tools.say(line if len(line) <= 300 else line[:300] + " ...")  # why: the win_run.sh line holds every step
 
-    probes: capacity.HeavyProbes = tools.probes  # type: ignore[assignment]
-    code = capacity.run_heavy_or_remote(["bash", "-c", remote_script(due)], say, probes, on_box, on_mac)
+    code = capacity.run_heavy_or_remote(["bash", "-c", remote_script(due)], say, tools.probes, on_box, on_mac)
     if code != 0:
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         failed = [m[1] for m in re.finditer(r"^--- (.+?) FAILED$", text, re.M)]

@@ -164,5 +164,50 @@ class Sendable(unittest.TestCase):
         self.assertIn("uncommitted", ready_github.check_probes(repo).sendable())
 
 
+hartlib.root.use("factory/audit/tests")
+from ready_case import R, ReadyCase  # noqa: E402
+
+
+class Order(ReadyCase):
+    def test_a_failed_report_card_gate_stops_before_the_data_tests(self) -> None:
+        self.change()
+        marker = self.tmp / "data-tests-ran"
+        data = R.Step("data tests", ("touch", str(marker)))
+        refuse = R.Step("report cards gate", ("false",))
+        with self.assertRaisesRegex(ReadyError, "report cards gate failed"):
+            self.ship(report_cards=refuse, data_tests=(data,))
+        self.assertFalse(marker.exists())
+
+    def test_regenerated_outputs_are_committed_so_the_checks_can_go_to_windows(self) -> None:
+        self.change()
+        sent: list[str] = []
+        probes = capacity.HeavyProbes(
+            mac=lambda: mac(11.0), box=lambda: box("up"), sendable=ready_github.check_probes(self.wt).sendable
+        )
+
+        def remote(_repo: Path, argv: Sequence[str], log: Path) -> int:
+            sent.append(argv[-1])
+            log.write_text(ready_github.CHECKS_PASSED + "\n", encoding="utf-8")
+            return 0
+
+        self.ship(probes=probes, remote_checks=remote)
+        self.assertEqual(len(sent), 1, "the checks stayed on the Mac")
+        self.assertIn("gen.txt", R.git(self.wt, "show", "--name-only", "HEAD"))
+
+
+class RemoteRunner(unittest.TestCase):
+    def test_output_goes_to_the_log_and_the_terminal(self) -> None:
+        log = Path(tempfile.mkdtemp()) / "checks.log"
+        code = ready_tools.default_remote_checks(Path("."), ["sh", "-c", "echo one; exit 5"], log)
+        self.assertEqual(code, 5)
+        self.assertEqual(log.read_text(encoding="utf-8"), "one\n")
+
+    def test_a_hung_run_is_stopped_after_the_timeout(self) -> None:
+        log = Path(tempfile.mkdtemp()) / "checks.log"
+        code = ready_tools.default_remote_checks(Path("."), ["sh", "-c", "sleep 30 & wait"], log, timeout=0.5)
+        self.assertEqual(code, ready_tools.TIMED_OUT)
+        self.assertIn("ran past 0.5 s", log.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
