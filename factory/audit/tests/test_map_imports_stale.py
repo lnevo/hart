@@ -4,6 +4,7 @@ import importlib.util
 import sys
 import tempfile
 import unittest
+from typing import Any
 from pathlib import Path
 
 sys.path[:0] = [
@@ -14,8 +15,9 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 
 
-def _load(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / f"factory/pipeline/{name}.py")
+def _load(name: str, path: str = "") -> Any:
+    spec = importlib.util.spec_from_file_location(name, ROOT / (path or f"factory/pipeline/{name}.py"))
+    assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -92,9 +94,7 @@ class StaleLinks(Tree):
         self.assertEqual(len(STALE.problems([], {("a", "b")})), 1)
 
     def test_the_real_map_matches_its_baseline(self):
-        spec = importlib.util.spec_from_file_location("bpm_stale", ROOT / "factory/repo/build_pipeline_map.py")
-        bpm = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(bpm)
+        bpm = _load("bpm_stale", "factory/repo/build_pipeline_map.py")
         self.assertEqual(bpm.STALE.check(bpm.load(), bpm.IMPORTS_LANE.imported_files), [])
 
 
