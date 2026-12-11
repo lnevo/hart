@@ -365,8 +365,7 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
             why = "the unit suites failed" if done.returncode != 0 else f"suites were skipped ({', '.join(skipped)})"
             raise TrimError(f"{why} at {sha[:12]}, so no record (the whole log: {log}):\n{tail}")
         rc = f"--rcfile={data / 'coveragerc'}"
-        # why: a subprocess run from a subfolder records its files relative to that folder (relative_files), so json
-        # finds no source for them (block_layer.py from jmri/build/schematic); both records drop the same entries
+        # why: a subprocess run from a subfolder records paths relative to it (relative_files); json finds no source
         for step in (["combine", rc], ["json", rc, "--ignore-errors", "-o", str(report)]):
             ran = subprocess.run([py, "-m", "coverage", *step], cwd=tree, capture_output=True, text=True, check=False)
             if ran.returncode != 0:
