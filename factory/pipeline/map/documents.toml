@@ -5,19 +5,6 @@
 # these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
 
 [[node]]
-id = "docs/jmri/speedmatching"
-label = "speedmatch site_labels + logs"
-kind = "unstructured"
-status = "live"
-path = "docs/jmri/speedmatching"
-desc = "Speed-match logs (~/speedmatch-logs) and site_labels.json labels fed to export_site_runs."
-links = [
-  { to = "jmri/layouts/hart/scripts/speedmatch/dashboard/export_site_runs.py" },
-  { to = "jmri/layouts/hart/scripts/speedmatch", label = "logs, step speeds" },
-  { to = "jmri/layouts/hart/scripts/speedmatch/speed_table.py", label = "results.csv, manual_laps.csv" },
-]
-
-[[node]]
 id = "docs/wiring/LCOS_Layout_Inventory_v86.xlsx"
 label = "LCOS inventory v86"
 kind = "output"
@@ -318,14 +305,6 @@ status = "live"
 path = "docs/benchwork/station_maps_3d/stl"
 local = true
 desc = "One STL per colour (barn white/black/teal/gold, sw13 body/ink)."
-
-[[node]]
-id = "docs/ctc/history"
-label = "docs/ctc/history"
-kind = "output"
-status = "live"
-path = "docs/ctc/history"
-desc = "CTC_Panel_Evolution.mp4/gif, CATS panel evolution video, poster, LE panel PNGs."
 
 [[node]]
 id = "docs/data/entities.csv"
