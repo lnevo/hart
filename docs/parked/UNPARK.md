@@ -47,7 +47,7 @@ masts and Signal Mast Logic stay live.
   `factory/audit/check_name_copies.py` keeps current but does not remove. On 2026-11-22 the copies typed in quotes were:
   `reconcile_dispatcher_stations.py` (48, the 12 stations and their icons), `check_bean_comments.py` (59 block
   comments in `BLOCK_COMMENTS`, the same text the master's `jmri_comment` holds), `nx_contract.py` (23),
-  `ctc_logic_smoke.py` (23), `gen_ctc_track_plan.py` (18, board positions by block name), `build_ctc_full_15col.py`
+  `ctc_logic_smoke.py` (23), `gen_ctc_track_plan.py` (18, board positions by block name), `parked/build_ctc_full_15col.py`
   (14), `discover_nx.py` (11) and the `STATIONS` list in `panelpro_smoke_test.py` (12). The live audit reads none of
   them: `audit_panel_contracts.station_comments` takes the stations from the master's staging rows marked `stop`,
   which is none while the stations are parked (it still imports `nx_contract.py` for the ISNX names).
@@ -125,8 +125,8 @@ checks taken out of `factory/check.sh` (`reconcile_dispatcher_stations.py --chec
 | Script | What it reads or does today | Rebuild against |
 |--------|-----------------------------|-----------------|
 | `jmri/layouts/hart/scripts/gen_ctc_track_plan.py` | draws the board from `uss_board_cells.csv` and `uss_board_plants.csv` (frozen from the hand-wired CATS desk on 2026-11-15), `mast_cells.csv` (masts before ADR-024) and `switches.csv`; refuses to write the checkout's `tables.xml` while parked | a board drawn from the schematic and `masts.csv`, as the CATS desks are; the frozen grid files retired |
-| `jmri/layouts/hart/scripts/uss_switch_only_columns.py`, `cleanup_uss_ctc_leftovers.py` | `--apply` refuses to write `tables.xml` (ADR-029); both print SKIPPED while parked | lever columns and CTC sensors written by the tables build from `switches.csv` and `masts.csv` |
-| `jmri/layouts/hart/scripts/build_ctc_full_15col.py` | built the machine that is parked; unsafe to re-run (ADR-005) | not rebuilt; the generator replaces it |
+| `jmri/layouts/hart/scripts/uss_switch_only_columns.py` | `--apply` refuses to write `tables.xml` (ADR-029); it prints SKIPPED while parked | lever columns and CTC sensors written by the tables build from `switches.csv` and `masts.csv` |
+| `jmri/layouts/hart/parked/build_ctc_full_15col.py` | built the machine that is parked; unsafe to re-run (ADR-005) | not rebuilt; the generator replaces it |
 | `jmri/layouts/hart/scripts/ctc_logic_smoke.py` | names the masts of 2026-11-17 | the masts from `masts.csv` |
 
 `gen_ctc_track_plan.py` and `uss_switch_only_columns.py` must keep working while parked: `check_layout_facts.py` and
@@ -144,7 +144,7 @@ Windows box). Normal runs print none of these as a warning.
 | 2 | `jmri/layouts/hart/scripts/tests/test_ctc_signal_heads.py:69`, `:92` | two tests skipped: the board's `SIGNALS` predate the ADR-024 staging masts (Mast 67/68, head counts, 8L/40L letters) | USS | redraw the board's signals from `masts.csv`, take the `skipTest` out |
 | 3 | `jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py:749`, run by `test_reconcile_dispatcher_stations.py` | `SKIPPED: the Dispatcher System is parked ...`; the test now captures it, so `factory/check.sh` no longer prints it | Dispatcher | the skip goes away with `PARKED` |
 | 4 | `reconcile_dispatcher_stations.py:783` | `SKIPPED deployment ...: the Dispatcher System is parked there` (only when run by hand with sync) | Dispatcher | as 3 |
-| 5 | `jmri/layouts/hart/scripts/uss_switch_only_columns.py:221`, `cleanup_uss_ctc_leftovers.py:72` | `SKIPPED: the USS CTC machine is parked ...` (only when run by hand) | USS | as 3; their `--apply` also refuses `tables.xml` (ADR-029), so rebuild them as build steps |
+| 5 | `jmri/layouts/hart/scripts/uss_switch_only_columns.py:221` | `SKIPPED: the USS CTC machine is parked ...` (only when run by hand) | USS | as 3; its `--apply` also refuses `tables.xml` (ADR-029), so rebuild it as a build step |
 | 6 | `gen_ctc_track_plan.py:1315` | `<path>: not changed, the USS CTC machine is parked` | USS | goes with `PARKED` |
 | 7 | `gen_ctc_track_plan.py:35`, `:1332` | guards `tables/tables.xml`, a repo-root path that no longer exists (before ADR-007) | USS | drop the guard; the generator never writes `tables.xml` |
 | 8 | `jmri/layouts/hart/parked/polish_hart_layout_editor.py` (tested by `scripts/tests/test_polish_hart_layout_editor.py:274`) | `SKIPPED: the Dispatcher System is parked` | Dispatcher | goes with `PARKED`; the script itself goes once the build draws the lamps |
@@ -152,7 +152,7 @@ Windows box). Normal runs print none of these as a warning.
 | 10 | `factory/check.sh` (`sml-invariants`, `parked` jobs) | `OK: Entry/Exit parked, no ISNX sensor in tables.xml` and `ok: tables.xml holds no parked element or name; parked: nx (82 items); dispatcher (955 items); uss (292 items)` | all | information lines, left as they are; `factory/audit/check_sml_invariants.py:52` and `hartlib.layout.parked check` turn into the feature's own checks |
 | 11 | `factory/check.sh` | `reconcile_dispatcher_stations.py --check --no-sync` and `parked/polish_hart_layout_editor.py --check` taken out (both printed SKIPPED); `parked/tests/test_occupancy_lamps_display_only.py` out of the suite | Dispatcher, lamps | put back (section 2) |
 | 12 | `factory/audit/check_layout_facts.py:731` | the `mast_cells.csv` check against the USS board grid is off while the board is parked | USS | runs again on unpark; `mast_cells.csv` needs the ADR-024 masts first |
-| 13 | `factory/audit/check_name_copies.py:76`-`:111` (`ALLOW`) | old names allowed in `tables_parked.xml`, `dispatcher/traininfo/`, `ctc/GUIObjects.xml`, `data/mast_cells.csv`, `discover_nx.py`, `nx_contract.py`, `parked/apply_nx_layer.py`, `retired_virtual_masts.csv`, `ctc_logic_smoke.py`, `build_ctc_full_15col.py` | all | each entry goes when its file is regenerated with current names |
+| 13 | `factory/audit/check_name_copies.py:76`-`:111` (`ALLOW`) | old names allowed in `tables_parked.xml`, `dispatcher/traininfo/`, `ctc/GUIObjects.xml`, `data/mast_cells.csv`, `discover_nx.py`, `nx_contract.py`, `parked/apply_nx_layer.py`, `retired_virtual_masts.csv`, `ctc_logic_smoke.py`, `parked/build_ctc_full_15col.py` | all | each entry goes when its file is regenerated with current names |
 | 14 | `jmri/layouts/hart/scripts/audit_panel_contracts.py` `EXPECTED_GRAPH`, `panelpro_smoke_test.py` | expect 0 sections and transits and no parked window while parked | Dispatcher, USS, NX | put the counts back |
 | 15 | `jmri/layouts/hart/parked/tables_parked.xml` | the snapshot matches the 3bd3ac64 geometry (helix unjoined, the throats still there) | all | refresh by Stage 1 or NX Discover in a sandbox, as data the build takes in |
 | 16 | `jmri/layouts/hart/dispatcher/traininfo/` (374 files) | name the 3bd3ac64 transits and the masts of that day | Dispatcher | regenerate after Stage 1 on the rule-built masts |

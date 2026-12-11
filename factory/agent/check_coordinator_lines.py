@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -24,6 +25,9 @@ class Finding(NamedTuple):
 
 
 STRAY = "not directly under the Status line"
+# why: the old form of the Lead line (multi-lead.md); no reader takes it any more, so it is refused, not read
+OLD_FORM = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Coordinator\s*(?::|(?:\*\*|__)\s*:)")
+OLD_HINT = f"an old Coordinator line, which nothing reads; write {orient_pages.LEAD_FORMAT}"
 
 
 def fix_hint(page: orient_pages.Page, slug: str, msg: str) -> str:
@@ -41,10 +45,16 @@ def findings(projects: Path = PROJECTS) -> list[Finding]:
     for path in sorted(projects.glob("*.md")):
         rel = f"wiki/projects/{path.name}"
         try:
-            page = orient_pages.parse_page(path.name, path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             out.append(Finding(rel, f"{rel}: cannot read the page: {exc}"))
             continue
+        page = orient_pages.parse_page(path.name, text)
+        out += [
+            Finding(rel, f"{rel}:{no}: {OLD_HINT}")
+            for no, ln in orient_pages.readable_lines(text)
+            if OLD_FORM.match(ln)
+        ]
         for no, msg in page.queue_problems:
             hint = fix_hint(page, path.stem, msg)
             out.append(Finding(rel, f"{rel}:{no}: {msg}; {hint}" if hint not in msg else f"{rel}:{no}: {msg}"))

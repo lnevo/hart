@@ -140,6 +140,8 @@ The agent-experience card fell from 9.554 to 9.358, mostly on `lane_first_time_s
 | AX-0 | Memory: 3 dead path references fixed (`memory_dead_refs` 3 to 0), some install detail trimmed | this session | done (private files) |
 | AX-1 | Fewer false guard blocks (`false_block_share` 6.5%, score 8.7): the 2–3 guards that block legitimate work most, each with a test | process-engineer | running |
 | AX-2 | Sharper review findings (`findings_confirmed_share` 65%, score 8.4): reviews show the failing input so more findings survive `finding-verifier` | process-engineer | after AX-1 (one edit slot free) |
+| AX-3 | False guard blocks, round 2 (`false_block_share` 6.2%, score 8.8): mine today's guard block log, rank the patterns that blocked legitimate commands, fix the top 2–3 with a test each. Estimate: to about 3%, score about 9.4, ax about +0.02 as the window rolls | process-engineer, high review | AX-1 merged | |
+| AX-4 | Review findings that come back WRONG (`findings_confirmed_share` 66%, score 8.5). Today's WRONG verdicts were mostly: design stated in a comment, test or project page flagged as a bug; a stale reading of an earlier commit; work a later lane already owns. Tighten the review brief so a finding must quote the head line and check stated intent first. Estimate: to about 80%, score about 9.3, ax about +0.03 as reviews run | process-engineer | AX-2 merged | |
 
 ## Lanes
 
