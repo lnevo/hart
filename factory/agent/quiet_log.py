@@ -62,8 +62,7 @@ def sweep_reason(line: str) -> str:
 
 
 def brief_sweep(lines: Sequence[str]) -> tuple[list[str], int]:
-    # why: every kept line names a worktree the sweep could not remove (the landed one among them),
-    # so only the waiting lines are hidden, and a merged one still waiting stays in view
+    # why: a kept line names a worktree the sweep could not remove (the landed one among them); only waiting lines hide
     keep = [line for line in lines if not line.startswith(SWEEP_NOISE) or sweep_reason(line).startswith("merged")]
     return keep, len(lines) - len(keep)
 
