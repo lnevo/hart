@@ -274,7 +274,25 @@ def alerts(root: Path) -> dict[str, float]:
             got[f"{name}_open_alerts"] = sum(int(c) for c in counts)
         else:
             print(f"{name}_open_alerts: not measured: {done.stderr.strip()[-300:]}", file=sys.stderr)
-    return got
+    return {**got, **codeql_alerts(root)}
+
+
+# why: CodeQL gives a rule a security severity (critical to low) or, for a quality rule, error, warning or note
+CODEQL_HIGH = {"critical", "high", "error"}
+
+
+def codeql_alerts(root: Path) -> dict[str, float]:
+    url = "repos/{owner}/{repo}/code-scanning/alerts?state=open&per_page=100"
+    jq = '.[] | (.rule.security_severity_level // .rule.severity // "unknown")'
+    done = subprocess.run(
+        ["gh", "api", "--paginate", url, "--jq", jq], cwd=root, capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        print(f"codeql_open_alerts: not measured: {done.stderr.strip()[-300:]}", file=sys.stderr)
+        return {}
+    levels = done.stdout.split()
+    high = sum(1 for v in levels if v in CODEQL_HIGH)
+    return {"codeql_high_alerts": high, "codeql_other_alerts": len(levels) - high}
 
 
 def ci(root: Path) -> dict[str, float]:
