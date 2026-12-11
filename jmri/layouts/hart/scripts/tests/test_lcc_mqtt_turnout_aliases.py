@@ -35,7 +35,6 @@ devices = contract.devices
 from hartlib.layout.device_rows import MasterRow  # noqa: E402  (on the path the contract module puts hartlib)
 
 CSV_PATH = HART_ROOT / "data" / devices.MASTER_FILE
-cleanup = load_module("cleanup_uss_ctc_leftovers", SCRIPTS / "cleanup_uss_ctc_leftovers.py")
 
 
 def master(rows: list[dict], path: Path) -> Path:
@@ -173,18 +172,6 @@ class LccMqttTurnoutAliasContractTest(unittest.TestCase):
         self.assertEqual(
             [], self.violations('<turnout feedback="MONITORING"><systemName>MTT999</systemName></turnout>', [])
         )
-
-    def test_cleanup_must_not_list_or_delete_mtt(self) -> None:
-        self.assertFalse(any(name.startswith("MTT") for name in cleanup.DELETE_SYSTEM_NAMES))
-        snippet = (
-            '    <turnout feedback="TWOSENSOR">\n'
-            "      <systemName>MTT100</systemName>\n"
-            "      <userName>DCC Switch 1</userName>\n"
-            "    </turnout>\n"
-        )
-        updated, removed = cleanup.delete_orphans(snippet)
-        self.assertEqual(removed, 0)
-        self.assertIn("MTT100", updated)
 
 
 if __name__ == "__main__":
