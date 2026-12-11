@@ -537,7 +537,7 @@ enforcer = [
   "test:factory/audit/tests/test_check_soq_frozen.py::SoqFrozen",
 ]
 motive = "owner"
-gap = "the check pins the files SUBMITTED.md names with a SHA-256 (the public PDF); the HTML, CSS and drawings it was built from are not pinned"
+gap = "the check sees that SUBMITTED.md changed with the manifest, not what the note says"
 
 [[ruling]]
 id = "R50"

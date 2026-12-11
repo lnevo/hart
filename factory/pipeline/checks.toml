@@ -1309,5 +1309,5 @@ docs_only = true
 cmd = ["python3", "factory/audit/check_soq_frozen.py"]
 domain = "agents"
 label = "check_soq_frozen.py"
-desc = "Fails when a file docs/ap/electrical/SUBMITTED.md pins by SHA-256 has changed: the submitted SOQ is frozen, and an evaluator's hand edit records its new hash there (R49)."
-quiet_inputs = ["docs/ap/electrical/SUBMITTED.md", "docs/ap/electrical/MRE-Electrical-SOQ.pdf"]
+desc = "Fails when a file under docs/ap/electrical/ (SUBMITTED.md aside) is changed, added or removed against the SHA-256 manifest, or the manifest changes without SUBMITTED.md: the submitted SOQ is frozen (R49)."
+quiet_inputs = ["factory/audit/soq_frozen.sha256", "docs/ap/electrical/**"]

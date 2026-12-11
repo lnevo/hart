@@ -64,6 +64,8 @@ def problems(root: Path) -> tuple[int, list[str]]:
         except (OSError, ET.ParseError) as e:
             bad.append(f"{rel}: cannot read it ({e})")
     occupancy = occupancy_sensors([trees[t] for t in TABLES if t in trees])
+    if not occupancy:
+        bad.append(f"{', '.join(TABLES)}: no block names an occupancy sensor, so the check cannot tell a lamp")
     total = 0
     for rel in PANEL_XML:
         if rel in trees:
@@ -77,6 +79,10 @@ def problems(root: Path) -> tuple[int, list[str]]:
             continue
         n, found = lamp_problems(rel, [e for i in icons for e in i.iter("sensoricon")], occupancy)
         total, bad = total + n, bad + found
+    if total == 0:
+        bad.append(
+            f"is_lamp matched no icon in {', '.join(PANEL_XML + PANEL_JSON)}: a rename may have hidden the lamps"
+        )
     return total, bad
 
 

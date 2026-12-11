@@ -87,6 +87,17 @@ class OccupancyLamps(unittest.TestCase):
         items = {"items": [{"id": "a", "xml": lamp("BS EH-1", "true")}]}
         self.assertEqual(self.run_on(self.tree(**{self.key(C.PANEL_JSON[0]): json.dumps(items)}))[0], 0)
 
+    def test_no_lamp_on_any_panel_fails(self):
+        code, err = self.run_on(self.tree())
+        self.assertEqual(code, 1)
+        self.assertIn("is_lamp matched no icon", err)
+
+    def test_tables_with_no_block_occupancy_sensor_fail(self):
+        bare = tables(lamp("BS Switch 15", "true")).replace("<occupancysensor>Track K-1 Occ</occupancysensor>", "")
+        code, err = self.run_on(self.tree(**{self.key(C.PANEL_XML[0]): bare}))
+        self.assertEqual(code, 1)
+        self.assertIn("no block names an occupancy sensor", err)
+
     def test_a_missing_panel_file_fails(self):
         root = self.tree()
         (root / C.PANEL_XML[1]).unlink()
