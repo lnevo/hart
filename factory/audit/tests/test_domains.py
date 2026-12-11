@@ -255,7 +255,8 @@ class LoadTest(unittest.TestCase):
                 self.assertEqual(len(found), 1)
                 self.assertIn("write a plain path", found[0])
         twice = D.Manifest(
-            (D.Domain("a", "A", ("a/**",), (), outputs=("out",)), D.Domain("b", "B", ("b/**",), (), outputs=("out",))), ()
+            (D.Domain("a", "A", ("a/**",), (), outputs=("out",)), D.Domain("b", "B", ("b/**",), (), outputs=("out",))),
+            (),
         )
         self.assertEqual(
             [p for p in D.problems(TRACKED, twice) if "more than one domain" in p],

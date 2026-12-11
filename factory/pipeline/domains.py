@@ -210,7 +210,9 @@ def _outputs(tracked: frozenset[str], manifest: Manifest) -> list[str]:
     for d in manifest.domains:
         for entry in d.outputs:
             if entry.endswith("/") or entry.startswith("./") or any(c in entry for c in "*?["):
-                out.append(f"domain {d.id!r} lists output {entry}; write a plain path with no trailing /, leading ./ or glob")
+                out.append(
+                    f"domain {d.id!r} lists output {entry}; write a plain path with no trailing /, leading ./ or glob"
+                )
             elif listed[entry] > 1:
                 out.append(f"output {entry} is listed by more than one domain; keep it in one")
             elif entry in tracked or any(p.startswith(entry + "/") for p in tracked):
