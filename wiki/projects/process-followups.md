@@ -55,7 +55,7 @@ Built by a process-engineer, not the advisor that designed it. Keep project id `
 1. `shown(lane, now)`: open, or its end (or start) falls on today's local date (Mac zone, as `closed_today`). Apply it in both branches of `settle()`.
 2. Timeline: events dated today or of a shown lane. Title `Unowned <date>`, a `day` field, `started` = the earliest shown lane.
 3. A lane open from an earlier day shows with `carried: true` and its start date (from the worktree event when blank). An ended lane stays with its day.
-4. Close unchanged (housekeeping-rest decision 3): done when nothing is open, shown done until local midnight, then hidden. Owner, 2026-12-11: past days hidden; ended lanes hide at local midnight.
+4. Close unchanged (housekeeping-rest decision 3): done when nothing is open, shown done until local midnight, then hidden. Design choice for this build: past days hidden, ended lanes hidden at local midnight.
 5. A PR body Lane line naming a known page beats a stored `project: unowned` event (`work.py`: `lane_branches`, `ProjectBuilder.owner()`).
 
 Files: `factory/status/unowned.py`, `factory/status/work.py`, the portal page under `factory/status/site/work/`, `factory/agent/agent_outcomes.py` if F6 did not key it. Tests: opened 23:50 and merged 00:10; ends 23:59 and hides at 00:00; reopened shows carried; body edited to a page lane leaves Unowned; a day with no PRs has no entry; a harness worktree with no PR carries; a non-UTC offset; two projects' P0 PRs are not a re-land; orient's Up for grabs still lists a PR opened yesterday.
