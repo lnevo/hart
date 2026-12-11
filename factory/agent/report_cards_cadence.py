@@ -101,9 +101,62 @@ def daily_cards(out: Path) -> dict[str, Any] | None:
     return got if isinstance(got, dict) and isinstance(got.get("cards"), dict) else None
 
 
-def drop_lines(out: Path = CACHE) -> list[str]:
+SCORES = "docs/report-cards/scores.json"
+
+
+def origin_scores(repo: Path) -> tuple[str, datetime]:
+    # why: the scores file on origin/main and the time of the commit that last changed it
+    ref = f"origin/main:{SCORES}"
+    text = subprocess.run(["git", "show", ref], cwd=repo, capture_output=True, text=True, check=True).stdout
+    when = subprocess.run(
+        ["git", "log", "-1", "--format=%cI", "origin/main", "--", SCORES],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    return text, datetime.fromisoformat(when)
+
+
+def stored_point(text: str, card: str) -> float | None:
+    # why: the newest stored point of a card; None when it has none
+    for cat in json.loads(text)["categories"]:
+        if cat.get("id") == card:
+            values = [s["value"] for s in cat.get("scores") or [] if isinstance(s.get("value"), (int, float))]
+            return float(values[-1]) if values else None
+    return None
+
+
+def drop_lines(
+    out: Path = CACHE,
+    read_scores: Callable[[Path], tuple[str, datetime]] = origin_scores,
+    repo: Path | None = None,
+) -> list[str]:
+    # why: the cache is written once a day. When scores.json changed after it (a rebaseline or a new point), a drop
+    # why: a drop whose card now stands at or above the cached 'last' is dropped; the others get the cache time.
+    # why: if scores.json cannot be read, the warnings stay and one line says why.
     got = daily_cards(out) or {}
-    return [ratchet.drop_line(d) for d in got.get("drops") or [] if isinstance(d, dict)]
+    drops = [d for d in got.get("drops") or [] if isinstance(d, dict)]
+    if not drops:
+        return []
+    try:
+        cached = datetime.fromisoformat(str(got["at"]))
+        text, changed = read_scores(repo or Path(__file__).parent)
+        if cached.tzinfo is None:
+            cached = cached.astimezone()
+        stale = changed > cached
+        points = {d["card"]: stored_point(text, d["card"]) for d in drops} if stale else {}
+    except (KeyError, ValueError, TypeError, OSError, subprocess.CalledProcessError) as exc:
+        note = f"Report cards: could not check the cached drops against {SCORES} on origin/main ({type(exc).__name__})"
+        return [ratchet.drop_line(d) for d in drops] + [note]
+    lines = []
+    for d in drops:
+        now = points.get(d["card"])
+        if stale and now is not None and isinstance(d.get("last"), (int, float)) and now >= d["last"]:
+            continue
+        mark = f" (cached {cached:%H:%M}, scores changed since)" if stale else ""
+        lines.append(ratchet.drop_line(d) + mark)
+    return lines
 
 
 class ShipError(RuntimeError):
