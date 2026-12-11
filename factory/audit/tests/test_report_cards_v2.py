@@ -319,31 +319,67 @@ class AreaTables(unittest.TestCase):
 
 
 class Content(unittest.TestCase):
-    def answers(self, rows: list[str]) -> dict[str, float]:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "a.csv"
-            path.write_text("id,kind,answer,checked\n" + "".join(f"{r}\n" for r in rows), encoding="utf-8")
-            return m2.content(path)
+    # why: the checklist's ids, not the CSV's rows, are what each share is taken over (UC-L4 fix-up)
+    LISTED = {"conflict": ["a"], "claim": ["b", "c"], "question": ["q1", "q2", "q3"]}
 
-    def test_facts_sourced_counts_conflicts_and_claims_only(self) -> None:
-        got = self.answers(
-            ["a,conflict,fixed,d", "b,claim,partly,d", "c,claim,contradicted,d", "q1,question,no,d", "x,note,fixed,d"]
-        )
+    def answers(self, rows: list[str], listed: dict[str, list[str]] | None = None) -> dict[str, float]:
+        listed = self.LISTED if listed is None else listed
+        toml = "".join(f'[[{kind}]]\nid = "{i}"\n' for kind, ids in listed.items() for i in ids)
+        with tempfile.TemporaryDirectory() as tmp:
+            path, checklist = Path(tmp) / "a.csv", Path(tmp) / "c.toml"
+            path.write_text("id,kind,answer,checked\n" + "".join(f"{r}\n" for r in rows), encoding="utf-8")
+            checklist.write_text(toml, encoding="utf-8")
+            return m2.content(path, checklist)
+
+    ALL = ["a,conflict,fixed,d", "b,claim,partly,d", "c,claim,contradicted,d"]
+    QS = ["q1,question,yes,d", "q2,question,partly,d", "q3,question,no,d"]
+
+    def test_facts_sourced_counts_the_checklists_conflicts_and_claims(self) -> None:
+        got = self.answers([*self.ALL, *self.QS, "x,note,fixed,d"])
         self.assertEqual(got["content_answered_share"], 0.5 / 3)
         self.assertEqual(got["content_items"], 3)
 
     def test_value_to_readers_is_yes_1_partly_half_no_0_over_the_questions(self) -> None:
-        got = self.answers(["a,claim,confirmed,d", "q1,question,yes,d", "q2,question,partly,d", "q3,question,no,d"])
+        got = self.answers([*self.ALL, *self.QS])
         self.assertEqual(got["audience_answered_share"], 0.5)
         self.assertEqual(got["audience_items"], 3)
-        self.assertEqual(got["content_answered_share"], 1.0)
+
+    def test_a_checklist_id_with_no_row_leaves_its_share_absent(self) -> None:
+        got = self.answers([*self.ALL[:2], *self.QS])
+        self.assertNotIn("content_answered_share", got)
+        self.assertEqual(got["content_items"], 3)
+        self.assertEqual(got["audience_answered_share"], 0.5)
+        got = self.answers([*self.ALL, *self.QS[:2]])
+        self.assertNotIn("audience_answered_share", got)
+        self.assertEqual(got["audience_items"], 3)
+        self.assertIn("content_answered_share", got)
+
+    def test_rows_for_ids_not_on_the_checklist_are_ignored(self) -> None:
+        extra = ["z,claim,contradicted,d", "q9,question,yes,d", "q8,question,yes,d"]
+        got = self.answers([*self.ALL, *self.QS, *extra])
+        self.assertEqual(got["content_answered_share"], 0.5 / 3)
+        self.assertEqual(got["audience_answered_share"], 0.5)
+        self.assertEqual((got["content_items"], got["audience_items"]), (3, 3))
+
+    def test_the_question_denominator_is_the_checklists_count(self) -> None:
+        # why: one answered yes of four listed would be 1.0 over the rows; over the checklist it is absent, never 1.0
+        listed = {**self.LISTED, "question": ["q1", "q2", "q3", "q4"]}
+        got = self.answers([*self.ALL, *self.QS], listed)
+        self.assertNotIn("audience_answered_share", got)
+        self.assertEqual(got["audience_items"], 4)
+        got = self.answers([*self.ALL, *self.QS, "q4,question,yes,d"], listed)
+        self.assertEqual(got["audience_answered_share"], 2.5 / 4)
 
     def test_no_question_rows_leave_value_to_readers_not_measured(self) -> None:
-        got = self.answers(["a,claim,confirmed,d"])
+        got = self.answers(self.ALL)
         self.assertNotIn("audience_answered_share", got)
-        self.assertEqual(got["audience_items"], 0)
         card = v2.score(got, {"ux": v2.load()[0]["ux"]})["ux"]
         self.assertIn("audience_answered_share", card["incomplete"])
+
+    def test_the_repo_checklist_and_answers_read_without_error(self) -> None:
+        got = m2.content(v2.CONTENT, v2.CHECKLIST)
+        self.assertGreater(got["content_items"], 0)
+        self.assertGreater(got["audience_items"], 0)
 
     def test_the_rubric_scores_each_area_by_its_own_measure(self) -> None:
         ux = v2.load()[0]["ux"]

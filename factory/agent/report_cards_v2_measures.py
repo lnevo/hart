@@ -11,6 +11,7 @@ import statistics
 import subprocess
 import sys
 import time
+import tomllib
 import urllib.parse
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
@@ -517,19 +518,24 @@ def ux(cache: Path, prefix: str, version: str) -> dict[str, float]:
     return out
 
 
-def content(path: Path) -> dict[str, float]:
+CONTENT_WORTH = {"fixed": 1.0, "confirmed": 1.0, "partly": 0.5, "not found": 0.0, "contradicted": -1.0}
+QUESTION_WORTH = {"yes": 1.0, "partly": 0.5, "no": 0.0}
+
+
+def content(path: Path, checklist: Path) -> dict[str, float]:
+    # why: the checklist's ids are the denominators (UC-L4); an id with no row leaves its share absent
     if not path.is_file():
         return {}
-    rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
-    # why: Facts sourced counts conflicts and claims; Value to readers counts the audience questions (UC-L4)
-    facts = [r for r in rows if r["kind"] in ("conflict", "claim")]
-    worth = {"fixed": 1.0, "confirmed": 1.0, "partly": 0.5, "not found": 0.0, "contradicted": -1.0}
-    share = sum(worth.get(r["answer"], 0.0) for r in facts) / max(len(facts), 1)
-    questions = [r for r in rows if r["kind"] == "question"]
-    got = {"content_answered_share": share, "content_items": len(facts), "audience_items": len(questions)}
-    if questions:
-        heard = {"yes": 1.0, "partly": 0.5, "no": 0.0}
-        got["audience_answered_share"] = sum(heard.get(r["answer"], 0.0) for r in questions) / len(questions)
+    listed = tomllib.loads(checklist.read_text(encoding="utf-8"))
+    facts = [e["id"] for kind in ("conflict", "claim") for e in listed.get(kind, [])]
+    questions = [e["id"] for e in listed.get("question", [])]
+    rows = csv.DictReader(io.StringIO(path.read_text(encoding="utf-8")))
+    answer = {r["id"]: r["answer"] for r in rows}
+    got = {"content_items": float(len(facts)), "audience_items": float(len(questions))}
+    if facts and all(i in answer for i in facts):
+        got["content_answered_share"] = sum(CONTENT_WORTH.get(answer[i], 0.0) for i in facts) / len(facts)
+    if questions and all(i in answer for i in questions):
+        got["audience_answered_share"] = sum(QUESTION_WORTH.get(answer[i], 0.0) for i in questions) / len(questions)
     return got
 
 
