@@ -58,9 +58,9 @@ housekeeping-uninstall:  ## Unload and remove the hourly housekeeping launchd ag
 	@python3 factory/agent/housekeeping.py uninstall
 
 .PHONY: land
-land:  ## The lead arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; never deploys
+land:  ## The lead arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)] [VERBOSE=1 (every sweep line in the land log; else they go to ~/.cache/hart/land/N.sweep.log)]; never deploys
 	@test -n "$(PR)" || { echo 'make land: set PR=N' >&2; exit 2; }
-	@python3 factory/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash) $(if $(ETA),--eta $(call ready_arg,ETA))
+	@python3 factory/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash) $(if $(ETA),--eta $(call ready_arg,ETA)) $(verbose_flag)
 
 .PHONY: triage
 triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
@@ -68,9 +68,9 @@ triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDIN
 	@python3 factory/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
 .PHONY: land-wait
-land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts make reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code)
+land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts make reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code). The sweep's waiting and kept lines of other worktrees go to ~/.cache/hart/logs/landed-sweep-N.log; VERBOSE=1 prints them
 	@test -n "$(PR)" || { echo 'make land-wait: set PR=N' >&2; exit 2; }
-	@python3 factory/agent/land.py $(PR) --wait && { python3 factory/agent/housekeeping.py landed $(PR); rc=$$?; \
+	@python3 factory/agent/land.py $(PR) --wait && { python3 factory/agent/housekeeping.py landed $(PR) $(verbose_flag); rc=$$?; \
 	python3 factory/agent/reconcile.py --detach "$$HOME/.cache/hart/housekeeping/reconcile-land-$(PR).log" || echo 'make land-wait: reconcile not started; run make reconcile' >&2; exit $$rc; }
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
@@ -85,8 +85,8 @@ report-cards:  ## The report cards measured from code with proposed scores (fact
 ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-2, factory/agent/ux_rubric_2.toml, written to ux2-*.json) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac is busy (load over HART_BUSY_LOAD, default 3/8 of the cores) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
 	@python3 factory/agent/ux_remote.py $(if $(filter 1 yes true,$(LOCAL)),--local) -- --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json) $(if $(RUBRIC),--rubric '$(RUBRIC)')
 
-orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with lead and ETA warnings, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
-	@python3 factory/repo/orient.py
+orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with lead and ETA warnings, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads. The hosts' detail lines and overlap past 5 files go to the full report (~/.cache/hart/logs/orient-<folder>.log); VERBOSE=1 prints it all
+	@python3 factory/repo/orient.py $(verbose_flag)
 	@python3 factory/agent/inflight.py refresh --quiet || true
 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
@@ -114,13 +114,16 @@ pr-kind:  ## Does this branch need make remote? Prints docs, light (make static 
 	@python3 factory/ci/changed_kind.py --git
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
-ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)] [PR=N (push to open PR N's branch, after make sync-main PR=N)] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it); BG=1 runs it in the background (make ready-wait for the result) (never merges)
+ready:  ## Ship a lane's work from its worktree: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [BRANCH=agent/claude/<topic> | TOPIC=<topic> (default: the worktree folder)] [REMOTE=1] [REPLACE_BODY=1] [NEW_PR=1 TOPIC=<topic> (another PR from this worktree, stacked on its open one)] [PR=N (push to open PR N's branch, after make sync-main PR=N)] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; commit, checks, push, make remote when a check reads private files (else a draft PR GitHub's check gates), PR; with the PR open, BODY or BODY_FILE goes under an Update heading in its description (REPLACE_BODY=1: replaces it); BG=1 runs it in the background (make ready-wait for the result); prints the result lines and the full log's path (~/.cache/hart/logs/ready-<worktree>.log), VERBOSE=1 every step (never merges)
 	@$(if $(filter 1 yes true,$(BG)),python3 factory/agent/bgjob.py start ready,python3 factory/agent/ready.py) --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) \
 	  --msg-file $(call ready_arg,MSG_FILE) --title $(call ready_arg,TITLE) \
 	  --body $(call ready_arg,BODY) --body-file $(call ready_arg,BODY_FILE) \
 	  --branch $(call ready_arg,BRANCH) --topic $(call ready_arg,TOPIC) $(if $(filter 1 yes true,$(REMOTE)),--remote) \
 	  $(if $(filter 1 yes true,$(REPLACE_BODY)),--replace-body) $(if $(filter 1 yes true,$(NEW_PR)),--new-pr) \
-	  $(if $(PR),--pr $(call ready_arg,PR)) $(if $(ETA),--eta $(call ready_arg,ETA))
+	  $(if $(PR),--pr $(call ready_arg,PR)) $(if $(ETA),--eta $(call ready_arg,ETA)) $(verbose_flag)
+
+# verbose_flag: --verbose when VERBOSE=1 (the detail lines of make ready, make land, make land-wait, make orient).
+verbose_flag = $(if $(filter 1 yes true,$(VERBOSE)),--verbose)
 
 # ready_arg: one ready.py argument from the variable named $(1), single-quoted. A newline would end the recipe line,
 # so each backslash becomes \\ and each newline \n; ready.py --escaped reads them back.

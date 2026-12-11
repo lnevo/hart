@@ -84,6 +84,7 @@ from ready_text import (  # noqa: E402,F401
     with_session,
     without_trailers,
 )
+from quiet_log import Tee, log_path  # noqa: E402
 from ready_overlap import body_section, overlap_lines  # noqa: E402
 from ready_tools import (  # noqa: E402,F401
     BASE_KEY,
@@ -331,13 +332,19 @@ def catch_up_own_branch(repo: Path, branch: str, say: Callable[[str], None]) -> 
     merge_or_stop(repo, tip, f"origin/{branch}")
 
 
-def run_steps(repo: Path, steps: Sequence[Step], touched: set[str], say: Callable[[str], None]) -> list[str]:
+def run_steps(
+    repo: Path,
+    steps: Sequence[Step],
+    touched: set[str],
+    say: Callable[[str], None],
+    note: Callable[[str], None] | None = None,
+) -> list[str]:
     """Run each step; the outputs of the ones that ran."""
     outputs: list[str] = []
     for step in steps:
         if step.only_if_changed and not any(p.startswith(step.only_if_changed) for p in touched):
             continue
-        say(f"{step.name}: {shlex.join(step.argv)}")
+        (note or say)(f"{step.name}: {shlex.join(step.argv)}")
         done = subprocess.run(step.argv, cwd=repo, capture_output=True, text=True)
         if done.returncode != 0:
             tail = (done.stdout + done.stderr).strip()[-4000:]
@@ -426,21 +433,21 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
 def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> set[str]:
     if not req.files:
         req = replace(req, files=tuple(changed_files(repo, req.notes)))
-        tools.say("FILES (every changed file): " + (" ".join(req.files) or "none"))
+        tools.note("FILES (every changed file): " + (" ".join(req.files) or "none"))
     stage_and_commit(repo, req, attribution)
     catch_up_own_branch(repo, branch, tools.say)
-    merge_main_if_needed(repo, tools.say)
+    merge_main_if_needed(repo, tools.note)
     base = git(repo, "merge-base", "HEAD", "origin/main")
     touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
     if not touched:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
-    outputs = run_steps(repo, tools.regenerate, touched, tools.say)
-    run_steps(repo, tools.checks, touched, tools.say)
+    outputs = run_steps(repo, tools.regenerate, touched, tools.say, tools.note)
+    run_steps(repo, tools.checks, touched, tools.say, tools.note)
     if tools.ux_changed:
-        run_steps(repo, [tools.ux_changed], touched, tools.say)
+        run_steps(repo, [tools.ux_changed], touched, tools.say, tools.note)
     if tools.report_cards:
-        run_steps(repo, [tools.report_cards], touched, tools.say)
-    run_steps(repo, tools.data_tests, touched, tools.say)
+        run_steps(repo, [tools.report_cards], touched, tools.say, tools.note)
+    run_steps(repo, tools.data_tests, touched, tools.say, tools.note)
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
         commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
@@ -459,16 +466,16 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     if name_check(req.msg) or name_check(req.title):
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
-    tools.say(attribution.source)
+    tools.note(attribution.source)
     with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
         touched = commit_and_check(repo, tools, req, branch, attribution)
     head = git(repo, "rev-parse", "HEAD")
     kind = tools.pr_kind(repo)
-    tools.say(f"make pr-kind: {kind}")
+    tools.note(f"make pr-kind: {kind}")
     gate, draft = choose_gate(repo, tools, req, kind, touched)
     twin = subprocess.run(TWIN_NOTE, cwd=repo, input="\n".join(sorted(touched)), capture_output=True, text=True)
     gate += f"\n{twin.stdout.strip()}" if twin.returncode == 0 and twin.stdout.strip() else ""
-    tools.say(gate)
+    tools.note(gate)  # why: main prints it again as the "gate" result line
     found, notes = overlap_lines(repo, touched, branch, lambda args: tools.gh(repo, args), main_checkout(repo))
     for line in [*notes, *found]:
         tools.say(line)
@@ -508,6 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
         "new_pr": (True, "a new branch agent/claude/<topic> and PR, stacked on this branch's open PR (NEW_PR=1)"),
         "eta": (False, "HH:MM or +Nm: the new ETA of the PR's lane, posted before anything else (ETA=)"),
         "escaped": (True, "the values carry backslash escapes (the Makefile's form: MSG and BODY hold newlines)"),
+        "verbose": (True, "print every step line, not only the result lines and the log's path (VERBOSE=1)"),
     }
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     for name, (flag, text) in options.items():
@@ -526,6 +534,12 @@ def main(argv: list[str] | None = None) -> int:
         for name, value in list(vars(args).items()):
             if isinstance(value, str):
                 setattr(args, name, unescape(value))
+    with Tee(log_path("ready", Path.cwd().name), args.verbose) as tee:
+        return ship(args, tee)
+
+
+def ship(args: argparse.Namespace, tee: Tee) -> int:
+    where = f"full log: {tee.path}" if tee.path else "no full log"
     try:
         if args.msg and args.msg_file:
             raise ReadyError("give MSG or MSG_FILE, not both")
@@ -534,17 +548,21 @@ def main(argv: list[str] | None = None) -> int:
         same = {k: getattr(args, k) for k in ("title", "branch", "remote", "topic", "replace_body", "new_pr", "eta")}
         notes = (args.body_file, args.msg_file)
         req = Request(tuple(args.files.split()), msg, body=body, notes=notes, pr=args.pr or 0, **same)
-        shipped = ready(Path.cwd(), req)
+        tools = Tools()
+        tools.say, tools.detail = tee.say, tee.detail
+        shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
-        print(f"make ready: {exc}", file=sys.stderr)
+        tee.write(f"make ready: {exc}")
+        print(f"make ready: {exc}\n{where}", file=sys.stderr)
         return 1
-    print(
+    tee.say(
         f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
         f"{' (description updated)' if shipped.body_updated else ''}"
     )
-    print(f"head {shipped.head}")
-    print(f"gate {shipped.gate}")
-    print(f"remote log {shipped.log if shipped.log else '(none: no make remote run)'}")
+    tee.say(f"head {shipped.head}")
+    tee.say(f"gate {shipped.gate}")
+    tee.say(f"remote log {shipped.log if shipped.log else '(none: no make remote run)'}")
+    tee.say(where)
     return 0
 
 
