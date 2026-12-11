@@ -136,6 +136,7 @@ from ready_github import (  # noqa: E402,F401
 )
 
 ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # Agent tool or workflow worktree
+MAKE_VARS = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES")
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
 ATTRIBUTION_FILE = ".claude/ready-attribution.json"
 WORKTREES = ".claude/worktrees"
@@ -353,7 +354,9 @@ def run_steps(
         if step.only_if_changed and not any(p.startswith(step.only_if_changed) for p in touched):
             continue
         (note or say)(f"{step.name}: {shlex.join(step.argv)}")
-        done = subprocess.run(step.argv, cwd=repo, capture_output=True, text=True)
+        # why: make ready BG=1's MAKEFLAGS would reach the make calls of the tests a step runs (test_ready_rules)
+        env = {k: v for k, v in os.environ.items() if k not in MAKE_VARS}
+        done = subprocess.run(step.argv, cwd=repo, capture_output=True, text=True, env=env)
         if done.returncode != 0:
             tail = (done.stdout + done.stderr).strip()[-4000:]
             raise ReadyError(f"{step.name} failed ({done.returncode}):\n{tail}")

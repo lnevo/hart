@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import os
 import functools
 import re
 import subprocess
@@ -11,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path, PurePosixPath
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -330,6 +332,15 @@ class LightSteps(ReadyCase):
         self.ship(say=said.append, light=(gone, ran))
         self.assertTrue((self.wt / "light.txt").is_file())
         self.assertIn("public text: skipped, no/such/.venv/bin/python is missing here (GitHub runs it)", said)
+
+    def test_a_step_gets_no_make_variables_of_the_make_ready_call(self) -> None:
+        self.change()
+        seen = R.Step(
+            "env", ("python3", "-c", "import os; open('env.txt','w').write(os.environ.get('MAKEFLAGS', '-'))")
+        )
+        with mock.patch.dict(os.environ, {"MAKEFLAGS": " -- BG=1", "MAKELEVEL": "1"}):
+            self.ship(light=(seen,))
+        self.assertEqual("-", (self.wt / "env.txt").read_text())
 
     def test_a_failed_light_step_stops_the_run(self) -> None:
         self.change()
