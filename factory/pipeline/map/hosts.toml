@@ -82,9 +82,6 @@ kind = "generator"
 status = "live"
 path = "tools/mqtt-mimic/mimic_records.py"
 desc = "Mimic part: the records of the page's layout JSON (blocks, turnouts, heads)."
-links = [
-  { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py", label = "imports" },
-]
 
 [[node]]
 id = "tools/mqtt-mimic/mimic_bus.py"
@@ -159,9 +156,6 @@ status = "live"
 path = "tools/mqtt/mosquitto_cli.py"
 desc = "Shared mosquitto_sub and mosquitto_pub runner for the MQTT tools: reads retained topics, sets or clears one retained topic, and raises MosquittoError when a client fails or the broker cannot be read."
 links = [
-  { to = "tools/mqtt/turnout_feedback.py", label = "imports" },
-  { to = "tools/mqtt/sync_mqtt_turnouts_from_fb.py", label = "imports" },
-  { to = "tools/mqtt/clear_mqtt_cmd_sensor_retain.py", label = "imports" },
   { to = "jmri/layouts/hart/scripts/diagnose_turnout_states.py", label = "imports" },
 ]
 
@@ -173,7 +167,6 @@ status = "live"
 path = "tools/mqtt/turnout_feedback.py"
 desc = "Shared read-only turnout feedback helpers (FB N/R state, M2T address, retained turnout read) for the turnout diagnose and sync scripts."
 links = [
-  { to = "tools/mqtt/sync_mqtt_turnouts_from_fb.py", label = "imports" },
   { to = "jmri/layouts/hart/scripts/diagnose_turnout_states.py", label = "imports" },
 ]
 
@@ -232,8 +225,6 @@ kind = "generator"
 status = "live"
 path = "tools/hosts/gitignored_data_status.py"
 desc = "Read-only report of media/, ops/car-cards/, docs/wiring/bench/ and the STS data: size, newest file and the newest backup the Mac can see (the backup jobs' last-ok stamps, the Pi STS dumps, the Mac STS backups); flags a set changed since its backup (newer files or a file count other than at the Windows push), empty, or with none. Contacts no host."
-links = [
-]
 
 [[node]]
 id = "tools/hosts/backup_pi_pull.sh"
@@ -568,7 +559,6 @@ desc = "Checks every path in live_paths.txt exists (deploy gate) and reports whi
 links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "gate: paths exist" },
   { to = "tools/hosts/deploy/gate.sh", label = "live_paths check" },
-  { to = "tools/hartlib/src/hartlib/root.py", label = "imports" },
 ]
 
 [[node]]
@@ -1114,9 +1104,6 @@ kind = "generator"
 status = "live"
 path = "tools/hosts/mac/mumble/desk_bridge.py"
 desc = "Joins the Mumble channel as the desk radio: radio audio from the cable goes to the channel through a voice gate, a dispatcher's audio plays out the cable (which keys the radio) after a lead-in tone; one talker at a time, a transmit timer, a mute file, half duplex, and a transmit log. Runs in its own venv (requirements.txt)."
-links = [
-  { to = "tools/hosts/mac/mumble/desk_logic.py", label = "imports" },
-]
 
 [[node]]
 id = "tools/hosts/mac/mumble/desk_logic.py"
@@ -1135,7 +1122,6 @@ path = "tools/hosts/remote/build_remote_profile.py"
 desc = "Builds the remote dispatcher's JMRI profile zip (HART_Remote.jmri): the profile settings template (LCC simulator M, MQTT M2 on the Pi's VPN address, no last will), tables.xml, the Start Up scripts and every script tables.xml names with the modules they load (jython_scripts.txt), and the panel icons tables.xml names under preference:. User files are the profile folder; fixed entry dates, so the same repo builds the same bytes. --address swaps the MQTT address for a test in the house. The site build runs it for /remote/HART_Remote_JMRI.zip; tested in tools/hosts/tests/test_build_remote_profile.py."
 links = [
   { to = "www/remote/index.html", label = "download linked from" },
-  { to = "tools/hartlib/src/hartlib/root.py", label = "imports" },
 ]
 
 [[node]]
