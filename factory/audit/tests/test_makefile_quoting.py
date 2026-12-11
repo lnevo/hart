@@ -117,7 +117,11 @@ class Recipes(unittest.TestCase):
         for program in PROGRAMS:
             script = script.replace(program, str(self.stub))
         self.assertFalse(any(p in script for p in ("tools/hosts/", ".venv/bin/")), script)
-        subprocess.run(["/bin/sh", "-c", script], cwd=ROOT, env=self.env, capture_output=True, timeout=60)
+        # why: in an empty folder, so a recipe that does run a word of the value leaves its files there, not in the repo
+        here = self.tmp / "run"
+        here.mkdir(exist_ok=True)
+        subprocess.run(["/bin/sh", "-c", script], cwd=here, env=self.env, capture_output=True, timeout=60)
+        self.assertEqual(sorted(p.name for p in here.iterdir()), [])
         if not self.log.exists():
             return []
         return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
