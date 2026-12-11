@@ -1,6 +1,6 @@
 # Pipeline clarity (2026-12-11)
 
-Status: planning; owner's choices made 2026-12-11. Starts after the Windows build work is done and the lanes are written.
+Status: active; lanes written 2026-12-11. Lanes start as edit slots free up (Dispatch priority 3, after multi-lead and platform-modularity-retro).
 
 The owner asked the advisor (Fable) for a first impression of what would make the architecture, and our view of it, simpler and clearer. Two further advisor passes followed: one on the architecture (domains, overlapping pipelines, dead code) and one on the map page and the pipeline pages, read as a first-time reader would. Their findings are added here before the lanes are written.
 
@@ -140,4 +140,18 @@ The agent-experience card fell from 9.554 to 9.358, mostly on `lane_first_time_s
 
 ## Lanes
 
-To be written from the choices above before work starts. Work starts after the Windows build work is done.
+Each lane is its own worktree and PR, and this session lands it. Before launching a lane, run `make orient`, `make inflight` and `make capacity CAN=edit`. Tell every session before editing a shared file (`factory/checks.toml`, `check.sh`, `unit_decls.py`). Overlapping work goes in the order it started. ETAs count from the lane's launch.
+
+| Lane | Work and files | Agent | After | ETA | PR | State |
+|---|---|---|---|---|---|---|
+| P-1 | Map facts. Fix the reversed links (`panel_window_sizes.py` → `tables.xml` in `hosts.toml`, `www/library/lcos-sheets.html` → `lcos-sheets.json` in `website.toml`). Add the three missing links (`jmri_cmd_watcher.py` to the speed runners and logs, `factory/agent/ready.py` to GitHub CI). `domains.toml`: Wiring becomes Documents (owns no master), Ops owns `jmri/layouts/hart/operations` and `roster`, Layout owns `docs/ops/schematic-system-draft.*` and `docs/ops/stations`, a thin Core lane, no `archive/` boxes. Files: `factory/pipeline/map/*.toml`, `factory/pipeline/domains.py`, its tests, `wiki/platform.md` lines on Wiring, Core and `extras` | tool-fixer | — | 3 h | | |
+| P-2 | Lane = owning domain. `lane(box) = domains.owner(box.path)`; a box with no path names its domain; `extras.toml` is split among the lanes and removed. Files: `factory/pipeline/map/`, `factory/repo/build_pipeline_map.py`, `map_lane.py`, tests | tool-fixer | P-1 | 1–2 days | | |
+| P-3 | Script boxes and links built from the code; hosts, people, outside systems and descriptions stay hand-kept. First check whether `factory/audit/traced.py` can supply reads for scripts outside `check.sh`, and report before building if not. Files: `factory/pipeline/map_sources.py`, `build_pipeline_map.py`, the lane TOMLs shrink | tool-fixer | P-2 | 2–3 days | | |
+| P-4 | Writer-owns check: a file's owner, its lane and the owner of every script that writes it agree. Starts with a list of the 35 crossing writes that may only shrink. Files: `factory/audit/check_boundaries.py`, its test | tool-fixer | P-1 | 1 day | | |
+| P-5 | Writers moved to their owners, shrinking P-4's list: `docs/wiring/scripts/sml_snapshot.py` to Layout; Ops, Layout and Wiring publish in their own domain and `www/scripts/site_views.py` builds `www/data/*` and `www/behind` (15 links); speed matching outputs in one Layout folder; the remaining crossings in the P-4 list. One PR per move | schematic-builder, site-builder, data-lane by path | P-4 | 4–5 days in all | | |
+| P-6 | Parked code in `jmri/layouts/hart/parked/`: the 26 parked scripts in `jmri/layouts/hart/scripts/`, the dispatcher folder (377 files) and the USS/CTC data (72). Check first that nothing deployed or run reads the old paths (`sync_hart_package.sh`, hosts). Files: those folders, readers' paths, map boxes | tool-fixer | P-2 | 1 day | | |
+| P-7 | Layout fact checks as one Layout runner with one parse: `phase02`, `panel-contracts`, `sml-invariants`, `wiring-crosswalk`, `layout-facts`, `railroad-facts`, `devices`, `devices-one-path`, `digicon-disabled`, `parked`. Compare their assertions before merging; no check is lost. Edits `factory/checks.toml` (shared: tell every session first) | tool-fixer | P-6 | 2–3 days | | |
+| P-8 | Presets as the single record of a pipeline: `page`, `kind` (pipeline, tool, reference), computed status, and a check that every page has a preset and every preset a page. The 8 showcases, the merged "Track plan to JMRI tables", Wiring repointed at the inventory, Agent docs as a reference, the menu order, a Parked entry under Start, map links as `#focus=<id>&line=1`. Speed matching ends at the roster. Files: `presets.toml`, `pipeline_map_presets.py`, `pipeline_map_view_lanes.js`, the check | tool-fixer | P-1, P-2 | 1–2 days | | |
+| P-9 | Pipeline pages. Index built from the presets, numbers dropped and cited by name, tools and references in the same index. `tables.xml` wording fixed in `switch-facts.md`, `public-names.md`, `uss-ctc.md`, `native-sml.md`. `speed-matching.md` rewritten as live with the two leftovers, and `dispatcher-system.md`'s synthetic claim. Restated steps cut from `schematic-panels.md` and `wiring-docs.md`. `car-cards.md` merged into `car-workflow.md`. `jmri-anyrail.md` moved to `archive/history/wiki/pipelines/`. Short pages for showcases 7 and 8. Intake banner: check whether the plugin conversion happened and report before changing it. `wiki/platform.md` trimmed | docs-keeper | P-8 | 1 day | | |
+
+Order: P-1 first; then P-2 and P-4 can run side by side; P-3, P-6 and P-8 after P-2; P-5 after P-4; P-7 after P-6; P-9 last. At most one lane at a time touches `factory/pipeline/map/`.

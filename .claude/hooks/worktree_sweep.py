@@ -52,6 +52,12 @@ WORKTREES_SCRIPT = "factory/agent/worktrees.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
 # the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
 OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
+# why: merge by TOML entry for the files .gitattributes names; a branch without the script merges by line
+DRIVER_NAME = "toml-entries"
+DRIVER = (
+    'f=factory/agent/toml_entry_merge.py; if [ -f "$f" ]; then python3 "$f" %O %A %B %L %P; '
+    "else git merge-file --marker-size=%L %A %O %B; fi"
+)
 CONFIG_TIMEOUT = 5  # seconds for each git config call
 SEPARATORS = ";&|()<>\n"  # shell punctuation that ends one command and starts the next
 MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")  # fallback for a command shlex cannot split
@@ -118,7 +124,7 @@ def main() -> int:
         if linked:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": linked[0]}}))
         return 0
-    context = linked + (old_drivers_line(project) if event == "SessionStart" else [])
+    context = linked + (old_drivers_line(project) + driver_line(project) if event == "SessionStart" else [])
     orient = start_orient(project, cwd) if event == "SessionStart" else None
     prune = start_prune(project) if event == "SessionStart" else None
     lanes = start_lanes(project) if event == "SessionStart" else None
@@ -183,6 +189,26 @@ def old_drivers_line(project: str) -> list[str]:
         if done.returncode == 0:
             removed.append(f"merge.{name}")
     return [f"Removed the old merge driver settings from git config: {', '.join(removed)}"] if removed else []
+
+
+def driver_line(project: str) -> list[str]:
+    want = {"name": "merge by TOML [[table]] entry", "driver": DRIVER}
+    changed = False
+    for key, value in want.items():
+        name = f"merge.{DRIVER_NAME}.{key}"
+        try:
+            have = subprocess.run(
+                ["git", "-C", project, "config", "--get", name], capture_output=True, text=True, timeout=CONFIG_TIMEOUT
+            )
+            if have.returncode not in (0, 1) or have.stdout.rstrip("\n") == value:
+                continue
+            done = subprocess.run(
+                ["git", "-C", project, "config", name, value], capture_output=True, text=True, timeout=CONFIG_TIMEOUT
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        changed = changed or done.returncode == 0
+    return [f"Set merge.{DRIVER_NAME} in git config (factory/agent/toml_entry_merge.py)"] if changed else []
 
 
 def main_checkout_line(cwd: str) -> list[str]:
