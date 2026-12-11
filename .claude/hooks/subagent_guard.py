@@ -261,7 +261,8 @@ RULES = {
     ),
     "make-sync-main-options": Rule(
         "make sync-main takes CONTINUE=1 or ABORT=1 at most.",
-        "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1)",
+        "make sync-main, then make sync-main CONTINUE=1 (or ABORT=1); when it asks for KEEP=<path>, leave the merge"
+        " in progress and report the path to the coordinator, who runs it",
     ),
     "git-write": Rule(
         "A subagent commits, pushes and merges only through make ready and make sync-main; stash, worktree,"
