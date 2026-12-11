@@ -32,10 +32,10 @@ Judge each claim on the page as it reads today. The answer is that of the claim'
 |---|---|---|
 | UC-L1 (done) | Sources for `pohc-2000`, `csx-ple-date`, `shenango-dates` and `pov-island`, plus the PC&Y half-purchase years: a verdict, a citation and a suggested minimal wording for each. Shenango 1962 and January 2016 confirmed (EPA, AP); CSX 1991 and September 1992 match ICC FD 32055 as the RRB summarises it; POHC's sale is December 2000 and the name dates from 9 February 2001; the 2.04 miles rests on the blog | archive-researcher |
 | UC-L1b (done) | A source read in full for the P&OV's 2.04 miles of main track (ICC Valuation Docket 1041, 1927, or a 1920s manual). Read in full on Google Books: ICC Reports vol. 130, p. 657, as of 30 June 1919, "2.039 miles of main track and 4.033 miles of yard tracks and sidings"; the site's source line now says pp. 657–661 with the scan. The island claim rests only on a JSTOR article the blog links, not opened | archive-researcher |
-| UC-L2 (with UC-L4, one PR: both edit `ux_content.toml`) | Checklist: add ids `sml-pairs` (behind/signals says 177 routes; tables.xml has 69 sources and 168 destinations, ai/control says 168), `pcy-purchase` ('1892-93' beside the 26 May 1892 row on chartiers-valley-railroads), `ple-card` (the /railroads/ P&LE card's 1879-1992 against the library's 1991-92) | process-engineer |
+| UC-L2 (done in #2168, with UC-L4) | Checklist: add ids `sml-pairs` (behind/signals says 177 routes; tables.xml has 69 sources and 168 destinations, ai/control says 168), `pcy-purchase` ('1892-93' beside the 26 May 1892 row on chartiers-valley-railroads), `ple-card` (the /railroads/ P&LE card's 1879-1992 against the library's 1991-92) | process-engineer |
 | UC-L3 (done, #2159, deployed at b7f789479 and checked live) | Site fixes: behind/signals to 168, the PC&Y label, the POHC rename date, the CSX and Shenango sources (the ap/log hosted total already reads as attendees on all three ap pages, so it needs no fix) | site-builder |
-| UC-L4 | Rubric: the row is renamed "Facts sourced" (still `content_answered_share`), and a new area "Value to readers" is added, scored by `audience_answered_share`: a fixed list of `[[question]]` entries in `ux_content.toml`, a few for each of the four audiences (first-time visitor, crew member, model railroader, local historian), each naming the page that should answer it, answered yes, partly or no. Thresholds are frozen before the first score; a test pins both measures | process-engineer |
-| UC-L5 | Rescore Website UX after deploy (`rescore` workflow, categories `ux`) | coordinator |
+| UC-L4 (done, #2168) | Rubric: the row is renamed "Facts sourced" (still `content_answered_share`), and a new area "Value to readers" is added, scored by `audience_answered_share`: a fixed list of `[[question]]` entries in `ux_content.toml`, a few for each of the four audiences (first-time visitor, crew member, model railroader, local historian), each naming the page that should answer it, answered yes, partly or no. Thresholds are frozen before the first score; a test pins both measures | process-engineer |
+| UC-L5 (queued with Dispatch) | Rescore Website UX after deploy (`rescore` workflow, categories `ux`) | coordinator |
 
 ## Answers (2026-12-11, after #2159)
 
@@ -43,4 +43,10 @@ Judge each claim on the page as it reads today. The answer is that of the claim'
 
 ## Handoff
 
-Next: UC-L4 (rubric, with UC-L2's new ids) takes an edit slot after the platform-modularity-retro and pipeline-clarity lanes (Dispatch priority, 2026-12-11). Then UC-L5, the UX rescore. Open sources, if anyone has time: the RailAmerica 2000 annual report, the ICC FD 32055 decision text, and the JSTOR article (stable/43520170) the P&OV blog cites.
+#2168 (2026-12-11) split the UX card's content area into Facts sourced (`content_answered_share`) and Value to readers (`audience_answered_share`), ten areas in all. Both shares are taken over the ids in `ux_content.toml`; an id with no row in `ux_content_answers.csv` leaves its share not measured. The rescore must answer exactly the 16 `[[question]]` ids. The four new ids (sml-pairs, pcy-purchase, ple-card, ap-hosted) were answered on the live site: two confirmed, two fixed. Its review had five findings: two important ones were verified (one confirmed, one plausible), and those plus two of the nits were fixed on the same PR; the fifth, reworded claims keeping their 2026-12-07 answers, was left for the rescore to answer again.
+
+## Next
+
+1. UC-L5: when Dispatch gives the go, run the `rescore` workflow with categories `ux`. It answers the 16 reader questions for the first time and checks again the claims reworded in #2168 (pohc-2000, era, pohc-1996). Then one PR with `scores.json` and `wiki/report-cards.md`.
+2. Close the project with `make close-project PROJECT=ux-content`, with a Retro.
+3. Optional, no lane: read the RailAmerica 2000 annual report (December 2000 sale), the ICC FD 32055 decision text (CSX 1991 and 1992), and JSTOR stable/43520170 (the island-railroad claim). Each would move a partly to confirmed.
