@@ -1,7 +1,6 @@
 # Repo Python: one interpreter, not whatever Homebrew links (2026-12-11)
 
-Status: active
-Lead: hart-61, since 2026-12-11 03:36
+Status: done (2026-12-11)
 
 Goal: Every make target, script and hook in the repo runs on the repo's own Python, at the version named in one file (`.python-version`), with the pinned packages. Whatever Homebrew links as `python3` makes no difference. If that Python is missing or out of date, the command stops with one line that says to run `make venv`. After that, the move to 3.15 is a one-line PR proved by CI.
 
@@ -27,13 +26,13 @@ Goal: Every make target, script and hook in the repo runs on the repo's own Pyth
 ### RP-L1
 
 - **One source:** a tracked `.python-version` holds `3.13`. `make venv`, the guard and `run_hook.sh` read it. Nothing else names the minor version.
-- **`make venv`** builds `~/.cache/hart/venv-<version>` (outside the repo: the main checkout is read-only, and every worktree shares the one venv; `HART_VENV` overrides) with `python<version> -m venv`, then installs `requirements.txt` plus the ruff and mypy pins that `check_ruff.py --pin` and `check_mypy.pinned_version` give. Running it again brings an old venv up to date. When `python<version>` cannot be found, it refuses in one line naming the version.
+- **`make venv`** builds `~/.cache/hart/venv-3.15`, named by `.python-version` (outside the repo: the main checkout is read-only, and every worktree shares the one venv; `HART_VENV` overrides) with `python<version> -m venv`, then installs `requirements.txt` plus the ruff and mypy pins that `check_ruff.py --pin` and `check_mypy.pinned_version` give. Running it again brings an old venv up to date. When `python<version>` cannot be found, it refuses in one line naming the version.
 - **`PY`** comes near the top of the Makefile: `PY ?=` `~/.cache/hart/venv-<version>/bin/python` (version from `.python-version`, so a bump points at a new venv and the old one stays for going back), else `python<version>`. Every `python3` in a recipe becomes `$(PY)`, and so does `factory/check.sh` (`PY` passed in the environment). No recipe runs a bare `python3`. CI passes `PY=python3`, which setup-python provides.
 - **Guard:** a small script (e.g. `factory/agent/python_guard.py`) runs first in `make ready`, `make land` and `make check`. It checks two things: `$(PY)` is the version in `.python-version`, and every pin in `requirements.txt` is installed at the pinned version (`importlib.metadata`, no network). On failure it prints exactly one line, then exits non-zero: `repo python is <path> <version>, want <version> / missing <pkg>==<pin>: run make venv`. It takes under a second.
 - **Workflows:** all six `python-version: "3.13"` entries in `.github/workflows/` become `python-version-file: .python-version`.
 - **Hooks:** `.claude/hooks/run_hook.sh` first tries `~/.cache/hart/venv-<version>/bin/python`, then `python<version>`, then its present order. It keeps its 3.11 floor, and a guard still blocks (exit 2) when no Python is found. The hooks import only the standard library and `hartlib`.
 - **Test:** the guard with a wrong version, a missing package, a wrong pin and a good venv. `run_hook.sh` choosing the venv over `python3` on PATH (its tests already fake `HART_HOOK_BREW_PYTHON`).
-- **Docs:** one line in `tools/AGENTS.md` (the repo's Python is `~/.cache/hart/venv-<version>` from `make venv`, at the version in `.python-version`; scripts use `$(PY)` or `sys.executable`, never a bare `python3`). The comment at the top of `requirements.txt` says to install with `make venv`.
+- **Docs:** one line in `tools/AGENTS.md` (the repo's Python is `~/.cache/hart/venv-3.15`, named by `.python-version` from `make venv`, at the version in `.python-version`; scripts use `$(PY)` or `sys.executable`, never a bare `python3`). The comment at the top of `requirements.txt` says to install with `make venv`.
 - Out of scope, on the owner's list (2026-12-11): the `Bash(python3 …)` permission entries in `.claude/settings.json` (5), which are the owner's permission settings, and the `#!/usr/bin/env python3` shebangs (about 140), which don't matter while every caller names the interpreter.
 
 ### RP-L2
@@ -63,9 +62,26 @@ Goal: Every make target, script and hook in the repo runs on the repo's own Pyth
 - **Check:** a check fails when a repo-side script gets a bare `python3` shebang, with the host-side folders exempt.
 - Many files: run `make inflight` first and land fast, or split by folder if anything overlaps.
 
-## Next
+## Open after close
 
-- Waiting in the queue behind T0b, UC-L5, PMR-L5 and PMR-L6, and after #2164 and ML-L2 land. RP-L1 starts on the lead's go.
-- RP-L2 on a light slot once RP-L1's `make venv` is merged, on the lead's go. RP-L3 only after RP-L2's report. RP-L4 any time after RP-L1. RP-L5 after RP-L1.
+The owner approves these, and the desk routes them; this project does not do them.
 
-- The old `.venv` in the main checkout is left alone; the owner can delete it once RP-L1 is merged.
+- The win_run.sh change: it still syncs requirements into WSL's `~/hart/.venv` (3.13). It should stop, and then the 3.13 venvs (`~/.cache/hart/venv-3.13` on the Mac, `~/hart/.venv` in WSL) can be removed after a passing Windows run on main.
+- The 5 `venv-3.13` permission lines in `.claude/settings.json` can be removed once today's lanes have synced to 3.15.
+- The main checkout's `.venv`, a symlink to the shared venv that Dispatch added after RP-L1, should be removed.
+
+## Retro
+
+Agent outcomes: 98 lane PRs closed: 98 merged (0 re-landed, 8 lanes in a series), 0 closed unmerged; first-time share 1.0; 126 guard blocks (subagent_guard: interpreter-code 35, subagent_guard: git-write 33, subagent_guard: make-ready-options 12): 120 real, 6 false; 21 review findings, 15 confirmed by finding-verifier (share 0.71); 0 turn-limit stops. These count the whole repo that day, not only this project.
+
+What worked:
+
+- The repo now runs on 3.15. It took RP-L1 (the shared venv at `~/.cache/hart/venv-3.15`, named by `.python-version`), RP-L1b (Makefile quoting), RP-L4 and RP-L4h (`sys.executable` and `$PY`), RP-L5 (the `hart-python` launcher and shebangs), RP-L3w (WSL on 3.15) and RP-L3 (`.python-version` 3.15), with #2204, #2239, #2238, #2246, #2248, #2263 and #2259.
+- RP-L2's throwaway trial scoped RP-L3 before it started: PyMuPDF with `--no-deps`, one fix to traced.py, and nothing else.
+- Splitting RP-L4 by folder let two lanes build in parallel without touching the same files.
+
+What to fix, each a lane, a PR or none:
+
+- #2242: tests that copy a block of check.sh into a script miss the variables set above that block. Since RP-L1 that is `PY`, and main went red twice (#2242, #2265). Copied blocks now set `PY` themselves; a test that copies a block should also set what the block reads.
+- none: RP-L1's bare-`python3` check covered only Makefile recipes, not the Python scripts that recipes start. Deleting the old `.venv` then broke `make ready`'s mypy and ruff steps for everyone until #2233 and the symlink. RP-L4 and RP-L4h closed it.
+- RP-L3w: moving the repo's Python version also has to move the Windows box (WSL), since `make ready` sends work there when the Mac is busy. RP-L3 found this only on its second make ready. The next version bump runs `tools/hosts/remote/setup_wsl_python.sh` first.
