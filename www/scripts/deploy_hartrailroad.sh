@@ -126,7 +126,7 @@ if [[ -n "$PORTAL" ]]; then
   if [[ "$code" == 302 && "$answer" == "302 $site/oauth2/start?"* ]]; then
     start="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "${answer#302 }" || true)"
     # why: 401 stands for "a login is asked for", so the copy below goes on only when the hand-over is real
-    if [[ "$start" == "302 https://"*"/authorize?"*"client_id="* ]]; then code=401; else code="${start%% *}"; fi
+    if [[ "$start" == "302 https://auth.hartrailroad.com/authorize?"*"client_id="* ]]; then code=401; else code="${start%% *}"; fi
   fi
   if [[ "$code" != 401 ]]; then
     echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 or a redirect to the passkey login (its login is missing)." >&2

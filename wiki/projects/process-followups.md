@@ -1,7 +1,7 @@
 # Process follow-ups (2026-12-11)
 
 Status: active
-Lead: Report card content and value scores, since 2026-12-11 08:45
+Lead: process-followups lead, since 2026-12-11 14:14
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -16,7 +16,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| F1 | Windows by default: `make ready` runs its checks on Windows when the Mac's load is over the limit and a remote slot is free, and on the Mac when Windows cannot be reached ([detail](#f1)) | process-engineer, high review | RP-L1 (Makefile), PMR-L7 | #2244 | Running 2026-12-11; owner's top priority |
+| F1 | Windows by default: `make ready` runs its checks on Windows when the Mac's load is over the limit and a remote slot is free, and on the Mac when Windows cannot be reached ([detail](#f1)) | process-engineer, high review | RP-L1 (Makefile), PMR-L7 | #2244 | Done 2026-12-11 14:08; leftovers are F17, F18 |
 | F2 | Remote results reach the shared cache: a `ux-measure` run on Windows writes where the rescore reads; the `rescore` workflow runs `make ux-measure` and records with `report_cards_v2.py record`, never `make remote` and a typed value ([detail](#f2)) | process-engineer | | #2213 | Done 2026-12-11 |
 | F3 | `make takeover` twice gives one PR: a second run finds the open takeover PR and updates or leaves it ([detail](#f3)) | process-engineer | | #2199 | Done 2026-12-11 (4 findings, 2 plausible fixed) |
 | F4 | End a lane that has no PR: `make lane-end PROJECT= LANE=` closes its ETA in orient and on the portal ([detail](#f4)) | process-engineer | | #2206 | Done 2026-12-11 |
@@ -34,6 +34,8 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F13 | Multi-PR work becomes a project up front ([detail](#f13)) | process-engineer, high review | F16 (both gate make ready) | | Waiting |
 | F14 | orient drops or marks a cached report-card drop warning once scores.json changed ([detail](#f14)) | tool-fixer | | | Waiting (alongside F16) |
 | F15 | `make capacity CAN=heavy WAIT=1 HOST=mac` waits for the Mac slot; one brief-template line on remote test runs ([detail](#f15)) | tool-fixer | F1 | | Waiting |
+| F17 | A full `check.sh` that cannot reach Windows through `make remote` falls back to the Mac with one line saying so (F1 leftover) | process-engineer | F16 | | Waiting |
+| F18 | `make remote` output stops printing `win_run`'s long command line (F1 leftover) | tool-fixer | | | Waiting |
 
 ## Lane detail
 
@@ -91,7 +93,7 @@ On 2026-12-11, 9 of 14 merge breaks were "make ready passed, CI failed" (#2204 x
 
 ## Next
 
-- Hand-off (2026-12-11, about 13:00): the lead (Report card content and value scores) is near 70% context. The next lead runs `make takeover PROJECT=process-followups`, lands F1 (#2244) first once its review fixes and its merge of #2233 are pushed (owner's top priority), then launches F16, then F13 (both change make ready, so one after the other), F14 alongside F16 if a slot is free, and F15 after F1. Detail for each is above; briefs follow `brief-reference.md`. Desk: "New dispatch desk".
+- Taken over 2026-12-11 14:14 after F1 (#2244) merged. Order: F16, then F13 (both change make ready); F14, F15 and F18 alongside as slots free; F17 after F16. Also the ax report-card drop (9.554 to 9.358) and the three worktrees the sweep kept. Desk: "New dispatch desk".
 - F8 left: the Makefile help for claim/unclaim and the holds.py description in `factory/pipeline/map/agents.toml` still say "three shared files".
 - F2 left: the Makefile help for `ux-measure` and the dashboard report-card notes don't name `record --ux-file`.
 - F3 left: a takeover run inside a worktree does not check for an open takeover PR, and the Makefile help for takeover is unchanged.
