@@ -129,11 +129,14 @@ function laneWhat(l){
   return `${esc(l.what)}${extra?`<br><span class="mute">${esc(note)}</span>`:''}`;
 }
 
+/** The start date of a lane the Unowned day view carries from an earlier day (work.json `carried`, factory/status/unowned.py). */
+const fromDay=l=>l.carried&&l.started?`<br><span class="mute">from ${esc(l.started.slice(0,10))}</span>`:'';
+
 /** A project's lanes as a table: lane (with its name), state, what it is doing (with any blocker), PRs, ETA, last change. */
 function lanesTable(p){
   if(!p.lanes.length) return '';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
+    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** The lane states that are still open: factory/status/unowned.py OPEN, the set lane_waits.py writes `waits` for. */
@@ -147,7 +150,7 @@ function openTable(p, built){
   if(!L.length) return '<p class="note">Nothing open.</p>';
   const ago=l=>l.updated&&built?`${dur(Math.max(0,ms(built)-ms(l.updated))/60000)} ago`:'—';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>What</th><th>State</th><th>PRs</th><th>Waits on</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(l.status)}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
+    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(l.status)}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** One project's numbers, built once for every place that shows them: start and end times, duration (min),
