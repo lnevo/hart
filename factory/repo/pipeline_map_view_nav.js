@@ -136,7 +136,8 @@
     if (view.near) h.set("near", "1");
     if (view.steps) h.set("steps", String(view.steps));
     if (withView && view.steps && view.boxCap) h.set("cap", String(+view.boxCap.toFixed(3)));  // with the sharer's box size  // (an older width= link is ignored: it meant wider boxes)
-    if (view.group) { h.set("folders", "1"); if (view.open.size) h.set("open", [...view.open].join(",")); }
+    if (view.group) h.set("folders", "1");
+    if (view.open.size && !view.focus && !view.laneOpen.size) h.set("open", [...view.open].join(","));
     if (selected) h.set("node", selected);
     else if (view.line && view.focus) h.set("line", "1");
     if (view.eff) h.set("eff", "1");
@@ -170,7 +171,7 @@
     const cap = Number(h.get("cap"));
     view.sharedCap = cap > 0 ? Math.min(BOX_GROW, Math.max(1, cap)) : 0;
     view.group = h.get("folders") === "1";
-    view.open = new Set(view.group && h.get("open") ? h.get("open").split(",") : []);
+    view.open = new Set(h.get("open") ? h.get("open").split(",") : []);
     const node = h.get("node");
     selected = selectableId(node, id => Object.hasOwn(byId, id)) ? node : null;
     view.line = h.get("line") === "1" && !!view.focus && !selected;
