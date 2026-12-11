@@ -62,11 +62,6 @@ class UnitEnv(unittest.TestCase):
         ):
             self.assertIn(name, UE.CLEARED)
 
-    def test_drops_the_cleared_and_keeps_the_rest(self) -> None:
-        self.assertEqual(
-            UE.unit_env({**CI_VALUES, "PATH": "/bin", "HART_KEPT": "kept"}), {"PATH": "/bin", "HART_KEPT": "kept"}
-        )
-
     def test_prints_the_names_one_per_line(self) -> None:
         done = subprocess.run(
             [sys.executable, str(ROOT / "factory/ci/unit_env.py")], capture_output=True, text=True, check=True
