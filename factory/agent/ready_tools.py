@@ -14,6 +14,8 @@ from types import ModuleType
 from ready_overlap import PR_LIST
 from ready_text import ReadyError
 
+# why: make ready runs this under $(PY), the repo's venv; a bare python3 lacks the pinned mypy and ruff
+PY = sys.executable
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 LOG_DIR = Path("/tmp/hart-ready")
 BASE_KEY = "hart-ready-base"
@@ -36,25 +38,25 @@ class Step:
 REGENERATE: tuple[Step, ...] = (
     Step(
         "kept rubric",
-        ("python3", "factory/agent/report_cards_v2.py", "rubric"),
+        (PY, "factory/agent/report_cards_v2.py", "rubric"),
         ("docs/report-cards/rubrics",),
         only_if_changed="factory/agent/report_cards_v2.toml",
     ),
 )
 CHECKS = (
-    Step("manifest", ("python3", "factory/pipeline/manifest.py", "check")),
-    Step("pipeline map check", ("python3", "factory/repo/build_pipeline_map.py", "--check")),
-    Step("mypy ratchet", ("python3", "factory/audit/check_mypy.py")),
-    Step("habits ratchet", ("python3", "factory/audit/check_habits.py")),
-    Step("py sizes", ("python3", "factory/audit/check_py_sizes.py")),
-    Step("ruff ratchet", ("python3", "factory/audit/check_ruff.py")),
+    Step("manifest", (PY, "factory/pipeline/manifest.py", "check")),
+    Step("pipeline map check", (PY, "factory/repo/build_pipeline_map.py", "--check")),
+    Step("mypy ratchet", (PY, "factory/audit/check_mypy.py")),
+    Step("habits ratchet", (PY, "factory/audit/check_habits.py")),
+    Step("py sizes", (PY, "factory/audit/check_py_sizes.py")),
+    Step("ruff ratchet", (PY, "factory/audit/check_ruff.py")),
     Step("make static", ("make", "static")),
 )
 # why: R59; CI's report-cards job runs the same script with --ci
-REPORT_CARDS = Step("report cards gate", ("python3", "factory/agent/report_cards_gate.py"), show_output=True)
-DATA_TESTS = Step("data tests", ("python3", "factory/ci/data_tests.py", "--git"))  # unit tests, after the checks
+REPORT_CARDS = Step("report cards gate", (PY, "factory/agent/report_cards_gate.py"), show_output=True)
+DATA_TESTS = Step("data tests", (PY, "factory/ci/data_tests.py", "--git"))  # unit tests, after the checks
 UX_CHANGED = Step(
-    "ux changed pages", ("python3", "factory/agent/ux_changed.py"), only_if_changed="www/", show_output=True
+    "ux changed pages", (PY, "factory/agent/ux_changed.py"), only_if_changed="www/", show_output=True
 )
 
 
@@ -92,7 +94,7 @@ def default_private_gate(repo: Path) -> str:
     """changed_kind.py's "remote: <why>" or "github: <why>" line; "remote: ..." when it fails (fail toward the
     remote run, which covers every check)."""
     try:
-        line = run(repo, "python3", *PRIVATE_GATE).strip()
+        line = run(repo, PY, *PRIVATE_GATE).strip()
     except ReadyError as exc:
         return f"remote: changed_kind.py --private failed ({str(exc).splitlines()[0]})"
     return line or "remote: changed_kind.py --private printed nothing"
@@ -124,7 +126,7 @@ class Tools:
     report_cards: Step | None = REPORT_CARDS
     data_tests: Sequence[Step] = (
         DATA_TESTS,
-        Step("github parity", ("python3", "factory/ci/github_parity.py", "--git")),
+        Step("github parity", (PY, "factory/ci/github_parity.py", "--git")),
     )
     log_dir: Path = LOG_DIR
     say: Callable[[str], None] = field(default=say_line)
