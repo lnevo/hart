@@ -108,6 +108,14 @@ class StaleLinks(Tree):
         data = self.graph(("data/x.csv", "s.py"), ("h.py", "data/x.csv"))
         self.assertEqual(STALE.stale_links(data, IMPORTS.imported_files, self.root), [("h.py", "data/x.csv")])
 
+    def test_a_script_in_a_submodule_is_not_judged_whether_or_not_it_is_checked_out(self):
+        self.put("external/sub/s.py", "pass\n")
+        data = {
+            "nodes": [node("external/sub/s.py"), node("data/x.csv", "structured")],
+            "edges": [{"from": "external/sub/s.py", "to": "data/x.csv"}],
+        }
+        self.assertEqual(STALE.stale_links(data, IMPORTS.imported_files, self.root), [])
+
     def test_an_imported_helper_counts(self):
         self.put("h.py", "import s\n")
         self.put("s.py", 'X = "x.csv"\n')
