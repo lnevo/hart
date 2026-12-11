@@ -233,12 +233,13 @@ INLINE_ACTS = re.compile(
     + ")"
 )
 INTERPRETER_VALUES = {
-    "python": frozenset({"-W", "-X"}),
+    "python": frozenset({"-W", "-X", "--check-hash-based-pycs"}),
     "node": frozenset({"-r", "--require", "--import"}),
     "perl": frozenset({"-I"}),
     "ruby": frozenset({"-I", "-r", "-E", "-C"}),
 }
 INTERPRETER_ATTACHED = {"python": "WX", "node": "r", "perl": "IMmilx0CdD", "ruby": "IrECxi0TWKF"}
+PYTHON_LONG_FLAGS = frozenset({"--", "--help", "--help-all", "--help-env", "--help-xoptions", "--version"})
 INTERPRETER_CODE_LETTERS = {"python": "cmVh", "node": "ceph", "perl": "eEVh", "ruby": "eh"}
 INTERPRETER_CODE = {"--eval", "--print", "--version", "--help", "--test", "--check"}
 READY = 'make ready TITLE="<title>" BODY_FILE=<file>'
@@ -586,18 +587,30 @@ def script_expansion(program: str, args: list[str]) -> Found | None:
 def module_word(program: str, ops: list[str]) -> str:
     if program.rstrip("0123456789.") != "python":
         return ""
-    i = 0
-    while i < len(ops) and plain(ops[i]).startswith("-"):
+    found = module_words(ops)
+    return next((w for w in found if expands(w)), found[0] if found else "")
+
+
+def module_words(ops: list[str]) -> list[str]:
+    values, found, todo, seen = INTERPRETER_VALUES["python"], [], [0], set()
+    while todo:
+        i = todo.pop()
+        if i in seen or i >= len(ops) or not plain(ops[i]).startswith("-"):
+            continue
+        seen.add(i)
         word = plain(ops[i])
-        letters = "" if word.startswith("--") else word[1:]
-        at = next((n for n, c in enumerate(letters, 1) if c in "cmVh" + INTERPRETER_ATTACHED["python"]), 0)
+        if word.startswith("--"):
+            # why: an unlisted long option may or may not take the next word as its value, so both are scanned
+            known = word in values or "=" in word or word in PYTHON_LONG_FLAGS
+            todo += [i + 2] if word in values else [i + 1] if known else [i + 1, i + 2]
+            continue
+        at = next((n for n, c in enumerate(word[1:], 1) if c in "cmVh" + INTERPRETER_ATTACHED["python"]), 0)
         if at and word[at] == "m":
             # why: an attached module (-m$x) is in the same word; the whole word is checked for an expansion
-            return ops[i] if len(word) > at + 1 else (ops[i + 1] if i + 1 < len(ops) else "")
-        if at and word[at] in "cVh":
-            return ""
-        i += 2 if word in INTERPRETER_VALUES["python"] else 1
-    return ""
+            found += [ops[i]] if len(word) > at + 1 else ops[i + 1 : i + 2]
+        elif not (at and word[at] in "cVh"):
+            todo.append(i + (2 if word in values else 1))
+    return found
 
 
 def check_command(marked_cmd: SimpleCommand) -> Found | None:

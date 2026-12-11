@@ -312,6 +312,34 @@ class SubagentReviewForms(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
 
+    def test_python_m_module_is_checked_after_any_long_option(self) -> None:
+        for command in (
+            "python3 --check-hash-based-pycs always -m unittest $t",
+            "python3 --check-hash-based-pycs=always -m unittest $t",
+            "python3 --version -m unittest $t",
+            "python3 --frob x -m unittest $t",
+            "python3 --check-hash-based-pycs always factory/audit/a.py $x",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "python3 --check-hash-based-pycs always -m $mod",
+            "python3 --check-hash-based-pycs never -I -m $mod",
+            "python3 --check-hash-based-pycs=always -m $mod",
+            "python3 --version -m $mod",
+            "python3 -- -m $mod",
+            "python3 --frob always -m $mod",
+            "python3 --frob -m $mod",
+            "python3 --a --b --c x -X dev -m $mod",
+            "python3 --check-hash-based-pycs always $s",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
+
+    def test_python_module_scan_ends_on_a_long_chain_of_unknown_options(self) -> None:
+        command = "python3 " + "--frob " * 200 + "-m $mod"
+        self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
+
     def test_gh_api_reads_a_query_held_in_a_literal_set_at_the_line_start(self) -> None:
         for command in (
             "Q='.[] | .name'; gh api repos/o/r/pulls --jq \"$Q\"",
