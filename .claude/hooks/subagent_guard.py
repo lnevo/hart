@@ -314,7 +314,8 @@ RULES = {
         f"An expansion decides which program or script runs. {UNRESOLVED}",
         "name the program and script on each line, or loop over plain words: for s in a b; do python3"
         " factory/audit/$s.py; done passes, a list from $(ls) or *.py does not; tests in such a loop: python3 -m"
-        " unittest -q $t passes (the module, unittest, is written out; an expanded module is blocked), or name every file in one python3 -m unittest call."
+        " unittest -q $t passes (the module, unittest, is written out; an expanded module is blocked), or name"
+        " every file in one python3 -m unittest call."
         " Arguments to a written-out runner (python3 -m unittest $t, pytest $f) are not checked, by design;"
         f" {LOOKUP_FIRST}",
     ),

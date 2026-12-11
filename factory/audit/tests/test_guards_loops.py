@@ -47,6 +47,10 @@ STILL_BLOCKED = (
     ("for f in a; do python3 x/${f:=b}.py; done", "expansion-program"),
     ("for f in a; do printf -vf x; python3 x/$f.py; done", "expansion-program"),
     ("for f in a b; do for f in c; do :; done; python3 x/$f.py; done", "expansion-program"),
+    ("for f in a; do for f in $(ls); do git $f; done; done", "expansion-subcommand"),
+    ("for f in a b; do for f in *.py; do :; done; python3 x/$f.py; done", "expansion-program"),
+    ("for f in a; do for f in 'x y'; do git $f; done; done", "expansion-subcommand"),
+    ("for f in a; do select f in b; do python3 $f.py; done; done", "expansion-program"),
     ('for t in push; do bash -c "git $t"; done', "expansion-subcommand"),
     ("source ./e.sh; for t in a; do python3 $t.py; done", "expansion-program"),
     ("for f in a; do eval x; python3 $f.py; done", "expansion-program"),
@@ -79,6 +83,8 @@ class LoopsOverPlainWords(unittest.TestCase):
         parts = [["for", "f", "in", "a", "b"], ["do", "x", "$f"], ["done"], ["y", "$f"]]
         self.assertEqual(shell_loops.body_values(parts), [{}, {"f": ("a", "b")}, {}, {}])
         self.assertEqual(shell_loops.body_values([["for", "f", "in", "*.py"], ["do", "x"], ["done"]]), [{}, {}, {}])
+        shadowed = [["for", "f", "in", "a"], ["do", "for", "f", "in", "$(ls)"], ["do", "x", "$f"], ["done"], ["y"]]
+        self.assertEqual(shell_loops.body_values(shadowed), [{}, {}, {}, {}, {}])
 
 
 if __name__ == "__main__":

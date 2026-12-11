@@ -8,8 +8,8 @@ xargs, watch, eval, trap, zsh's noglob and others in WRAPPERS and LINE_WRAPPERS)
 while, until, `!`, `{`). Each command comes back with its program first and the VAR=value words in front of it apart.
 
 It runs nothing and expands only a literal NAME=value that starts the line and, in a loop's body, a `for NAME in`
-list of plain words (spelled_commands, shell_loops.py). `#` starts no comment: text after it reads as commands. A `case` pattern's `)` splits the line as a subshell's does, so the
-pattern word reads as a command of its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises
+list of plain words (spelled_commands, shell_loops.py). `#` starts no comment: text after it reads as commands.
+A `case` pattern's `)` splits the line as a subshell's does, so the pattern word reads as a command of its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises
 ParseError; `rough_commands` is the fallback split, which ignores quotes. A guardrail, not a security boundary.
 
 With `marked=True` the words keep where a `$` or backtick came from: LITERAL_DOLLAR and LITERAL_TICK stand for one

@@ -12,10 +12,12 @@ Values = Mapping[str, tuple[str, ...]]
 
 
 def _header(words: Sequence[str]) -> dict[str, tuple[str, ...]]:
-    if len(words) < 4 or words[0] != "for" or not NAME.fullmatch(words[1]) or words[2] != "in":
+    # why: a loop whose list does not resolve still sets NAME; () marks it so a same-name outer loop is not trusted
+    if len(words) < 2 or not NAME.fullmatch(words[1]):
         return {}
     listed = tuple(words[3:])
-    return {words[1]: listed} if all(PLAIN.fullmatch(w) for w in listed) else {}
+    plain = words[0] == "for" and words[2:3] == ["in"] and all(PLAIN.fullmatch(w) for w in listed)
+    return {words[1]: listed if plain else ()}
 
 
 def body_values(parts: Sequence[Sequence[str]]) -> list[dict[str, tuple[str, ...]]]:
@@ -38,9 +40,9 @@ def body_values(parts: Sequence[Sequence[str]]) -> list[dict[str, tuple[str, ...
             i += 1
         rest = words[i:]
         if rest[:1] in (["for"], ["select"]):
-            pending = _header(rest) if rest[0] == "for" else {}
+            pending = _header(rest)
         out.append({k: v for frame in stack for k, v in frame.items()})
-    return [{k: v for k, v in got.items() if k not in nested} for got in out]
+    return [{k: v for k, v in got.items() if v and k not in nested} for got in out]
 
 
 def _use(name: str) -> str:
