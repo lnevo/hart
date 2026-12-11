@@ -67,8 +67,8 @@ function app() {
     if (key === g1Key) return g1;
     const ok = n => n.id === view.focus || st.has(n.status || "live");
     const nodes = DATA.nodes.filter(ok), ids = new Set(nodes.map(n => n.id));
-    const edges = DATA.edges.filter(e => ids.has(e.from) && ids.has(e.to) && (!sides.size || sides.has(edgeSide(e))));
-    g1 = !bridging() ? { nodes, edges }
+    const edges = DATA.edges.filter(e => ids.has(e.from) && ids.has(e.to) && (!sides.size || sides.has(edgeSide(e))) && (!e.quiet || e.from === view.focus || e.to === view.focus));
+    g1 =!bridging() ? { nodes, edges }
       : hideBoxes(nodes, edges, id => id !== view.focus && !boxMatches(boxVals[id], view.f, BRIDGED), endsChain);
     g1.edges = g1.edges.map(e => !e.via ? e : { ...e, label: e.via.length === 1 ? "via " + byId[e.via[0]].label : `via ${e.via.length} steps` });
     ins1 = {}; outs1 = {};

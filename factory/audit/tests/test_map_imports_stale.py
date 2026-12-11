@@ -4,6 +4,7 @@ import importlib.util
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from typing import Any
 from pathlib import Path
 
@@ -68,7 +69,16 @@ class ImportLane(Tree):
             "edges": [{"from": "d/a.py", "to": "d/c.py", "label": "runs"}],
         }
         out = IMPORTS.regenerate(data, self.root)["edges"]
-        self.assertEqual(out[1:], [{"from": "d/b.py", "to": "d/a.py", "label": "imports", "gen": "imports"}])
+        self.assertEqual(out[1:], [{"from": "d/b.py", "to": "d/a.py", "label": "imports", "gen": "imports", "quiet": True}])
+
+    def test_only_the_listed_pairs_are_drawn_always(self):
+        self.put("d/a.py", "import b\nimport c\n")
+        self.put("d/b.py", "")
+        self.put("d/c.py", "")
+        data = {"nodes": [node("d/a.py"), node("d/b.py"), node("d/c.py")], "edges": []}
+        with unittest.mock.patch.object(IMPORTS, "read_drawn", return_value={("d/b.py", "d/a.py")}):
+            out = IMPORTS.regenerate(data, self.root)["edges"]
+        self.assertEqual({e["from"]: e.get("quiet", False) for e in out}, {"d/b.py": False, "d/c.py": True})
 
 
 class StaleLinks(Tree):

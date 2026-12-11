@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # why: the import links of the pipeline map (ADR-037): from each Python file a script imports to the script, "gen": "imports"
 # why: modules are looked up under the repo root, tools/hartlib/src, the script folder and each folder above it
+# why: "quiet": true marks an import link the page draws only beside a focused box; map_imports_drawn.csv lists the ones drawn always (they replaced hand links)
 # why: importlib, sys.path edits, Jython 2 sources and child-process calls stay hand-kept links, and so does a pair a hand link draws
 
 from __future__ import annotations
 
 import ast
+import csv
 import sys
 from pathlib import Path
 from typing import Any
@@ -19,6 +21,7 @@ ROOT = hartlib.root.REPO_ROOT
 GEN = "imports"
 LABEL = "imports"
 HARTLIB_SRC = "tools/hartlib/src"
+DRAWN = ROOT / "factory" / "pipeline" / "map_imports_drawn.csv"
 
 
 def _names(tree: ast.AST) -> list[tuple[int, str, tuple[str, ...]]]:
@@ -70,10 +73,17 @@ def regenerate(data: dict[str, Any], root: Path = ROOT) -> dict[str, Any]:
     drawn = {(e["from"], e["to"]) for e in data["edges"]}
     drawn |= {(b, a) for a, b in drawn}
     new = []
+    loud = read_drawn()
     for script, sid in by_path.items():
         for imp in imported_files(script, set(by_path), root):
             pair = (by_path[imp], sid)
             if pair not in drawn:
                 drawn.add(pair)
-                new.append({"from": pair[0], "to": pair[1], "label": LABEL, "gen": GEN})
+                quiet = pair not in loud
+                new.append({"from": pair[0], "to": pair[1], "label": LABEL, "gen": GEN, **({"quiet": True} if quiet else {})})
     return {**data, "edges": [*data["edges"], *new]}
+
+
+def read_drawn(path: Path = DRAWN) -> set[tuple[str, str]]:
+    with path.open(encoding="utf-8", newline="") as fh:
+        return {(r["from"], r["to"]) for r in csv.DictReader(fh)}
