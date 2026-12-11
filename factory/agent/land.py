@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The lead's half of shipping a PR: `make land PR=N` (the lane's half is `make ready`). GitHub does the merge.
 
     land.py N [--squash] [--poll S] [--no-watch-main] [--watch | --wait]

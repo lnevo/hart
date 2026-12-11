@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Turn analyze.py's profile.csv into the payload that write_profile.py puts in a roster entry.
 
     profile_to_roster.py profile.csv --loco "CSX 2121" --out /tmp/sm/payload_2121.json

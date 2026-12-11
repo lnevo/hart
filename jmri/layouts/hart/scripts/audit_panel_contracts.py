@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Read-only audit of the HART panel contracts across stored XML sources.
 
 This file holds the masts, their slot bindings, the Dispatcher stations and the run (audit_source, main). The

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Archive the progress files of lanes that are done, from the main checkout's .claude/progress/ (gitignored).
 
   progress_prune.py [--dry-run]   move each done lane's file to .claude/progress/archive/<date>/ (its last change)

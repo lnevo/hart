@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Split a pulled PanelPro Store back into the sources of tables.xml (ADR-029, R9d; design in
 archive/history/wiki/projects/project-health-handoff.md, "R9d redesign"). make tables-pull-pi and tables-pull keep the Store and
 name this command; run it in a task worktree (make wt TOPIC=...).

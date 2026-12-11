@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The unit tests a docs-only change runs (factory/ci/docs_checks.sh), from the unit-job declarations of what reads docs.
 
     python3 factory/ci/docs_unit_tests.py      one shell line per test file: its name, then its unittest command

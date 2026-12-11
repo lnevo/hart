@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write the web sizes of the photos on behind/layout-docs.html and ai/clinic.html.
 
 The full-size originals are in the gitignored media/site-page-photos/ (same folders as under assets/:

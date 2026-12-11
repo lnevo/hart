@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Fail if agent instructions point at a repo path that does not exist, a wiki table cell runs too long, a doc
 repeats the `make land` steps, or the branch writes a skill or agent description over MAX_DESCRIPTION_WORDS words.
 

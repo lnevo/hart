@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Write the wiring schematic deck, docs/wiring/Wiring_Schematic.pptx.
 
 - Slide 1: every client node (C{radio address}) with its board and block counts.

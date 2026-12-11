@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Run the signal twin once: JMRI on the twin tables copy, one block occupied, one mast read over JSON.
 
 Every run makes a fresh scratch folder with the twin tables copy (``twin_tables``) and a twin profile with no hardware

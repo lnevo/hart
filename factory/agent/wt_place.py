@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Lane HK-L10 of wiki/projects/housekeeping-rest.md: make wt stops inside a subagent's own worktree."""
 
 from __future__ import annotations

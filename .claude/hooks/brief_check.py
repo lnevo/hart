@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Agent-launch brief check: lane agents stop at make ready and use make triage (wiki/AGENTS_GIT.md)."""
 
 from __future__ import annotations

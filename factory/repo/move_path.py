@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Move or rename a tracked file or folder, and rewrite every place in the repo that names it.
 
     python3 factory/repo/move_path.py OLD NEW              show what would change; change nothing

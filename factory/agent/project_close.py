@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """make close-project: a done project drops its Lead line, ETAs and home link (wiki/projects/ux-eight.md, U-L7)."""
 
 from __future__ import annotations

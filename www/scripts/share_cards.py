@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Per-page share thumbnails (the image a link preview shows), 1200 x 630 JPEG.
 
 A page named in share-cards.json gets its own picture in the Open Graph tags the build adds;

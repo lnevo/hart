@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """ETAs that keep themselves current: wiki/projects/process-reset.md, lane P-L42; rule R56 in wiki/rulings.toml."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Lane status from PR Lane lines, lead hand-off and lane ETAs (wiki/projects/process-reset.md, P-L28, P-L42)."""
 
 from __future__ import annotations

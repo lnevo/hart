@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """R48's check (occupancy lamps on every panel are display only): wiki/projects/repo-trim.md, lane R3."""
 
 from __future__ import annotations

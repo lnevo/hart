@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Report card points re-measured when a measure's method changes, kept as a rebaseline: wiki/projects/repo-trim.md R1b."""
 
 from __future__ import annotations

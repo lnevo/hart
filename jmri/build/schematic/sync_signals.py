@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Bring the signal heads and masts in tables.xml in line with masts.csv (build_masts.py), every level alike.
 
     python3 jmri/build/schematic/sync_signals.py --check                 # exit 1 if tables.xml differs

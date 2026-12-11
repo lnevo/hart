@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """What other live work changes, for rule R54 (wiki/projects/process-reset.md, lane P-L41)."""
 
 from __future__ import annotations

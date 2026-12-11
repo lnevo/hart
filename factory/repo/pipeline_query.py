@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """pipeline_query.py
 
 Ask the pipeline map (derived from factory/pipeline/map/ at run time) what writes a file, what reads it and what is downstream.

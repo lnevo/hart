@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """Reconcile the HART JMRI Dispatcher stations and their panel icons.
 
 The working target defaults to ``jmri/layouts/hart/output/tables.xml``.  ``tables/tables.xml``

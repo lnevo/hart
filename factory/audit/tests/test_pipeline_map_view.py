@@ -64,7 +64,7 @@ class LayoutTest(LayoutCase):
             {"id": "r", "runner": True},
             {"label": ".cache/x"},
             {"kind": "human"},
-            {"domain": "hosts"},
+            {"domain": "control"},
             {"id": "h"},
             {"id": "p"},
         ]

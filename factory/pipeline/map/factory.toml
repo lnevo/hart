@@ -1,4 +1,4 @@
-# Pipeline map declarations, lane 'agents': Factory: instructions, skills, agents, indexes.
+# Pipeline map declarations, lane 'factory': Factory: instructions, skills, agents, indexes.
 # Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
 # is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
 # Keep the file order: the layout breaks cycles in it. factory/repo/build_pipeline_map.py derives the graph from
@@ -469,7 +469,7 @@ id = "ext:github-ci"
 label = "GitHub Actions CI"
 kind = "external"
 status = "live"
-domain = "agents"
+domain = "factory"
 desc = "The check workflow (.github/workflows/check.yml) running factory/check.sh on pushes and PRs, every queued job each run; its run log is read by the deploy gate."
 links = [
   { to = "tools/hosts/deploy/ci_pass.py", label = "run log of the commit's full pass" },
@@ -748,7 +748,7 @@ id = "ext:step-timings"
 label = ".cache/hart/step-timings.tsv (local)"
 kind = "output"
 status = "live"
-domain = "agents"
+domain = "factory"
 path = ""
 desc = "The local step-timings log in the shared cache (gitignored): one line per make panels or check.sh step run."
 links = [
@@ -1829,10 +1829,19 @@ label = "repo_python.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/repo_python.py"
-desc = "The repo's Python (lane RP-L1). make venv: builds or updates ~/.cache/hart/venv-<version> (HART_VENV overrides) with python<version> -m venv, <version> from .python-version, and installs requirements.txt with the ruff and mypy pins; a venv of another version is rebuilt. `check`, the first step of make ready, make land and make check, run under the Makefile's $(PY): that Python is the .python-version version and every requirements.txt pin is installed at its version (importlib.metadata, no network); a failure is one line ending 'run make venv', exit 1."
+desc = "The repo's Python (lane RP-L1). make venv: builds or updates ~/.cache/hart/venv-<version> (HART_VENV overrides) with python<version> -m venv, <version> from .python-version, and installs requirements.txt with the ruff and mypy pins; a venv of another version is rebuilt. `check`, the first step of make ready, make land and make check, run under the Makefile's $(PY): that Python is the .python-version version and every requirements.txt pin is installed at its version (importlib.metadata, no network); a failure is one line ending 'run make venv', exit 1. make venv also links factory/bin/hart-python into ~/.local/bin when that folder is on PATH (otherwise it names the folder to add), and `check` notes a hart-python missing from PATH without failing (lane RP-L5)."
 links = [
   { to = "factory/check.sh", label = "checks the Python before make check" },
+  { to = "factory/bin/hart-python", label = "links into ~/.local/bin" },
 ]
+
+[[node]]
+id = "factory/bin/hart-python"
+label = "hart-python"
+kind = "generator"
+status = "live"
+path = "factory/bin/hart-python"
+desc = "POSIX sh launcher for the repo-side scripts' `#!/usr/bin/env hart-python` line (lane RP-L5): reads .python-version in the repo the script sits in (else above the working folder), then runs HART_VENV, else ~/.cache/hart/venv-<version>, else python<version> on PATH, with every argument. Host-side scripts (tools/hosts/, what stage.sh ships) keep python3. The check.yml and nightly.yml jobs put factory/bin on PATH; factory/audit/tests/test_repo_python.py fails on a repo-side script with a bare python shebang."
 
 [[node]]
 id = "factory/agent/capacity.py"
