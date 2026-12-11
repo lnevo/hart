@@ -41,6 +41,9 @@ close-project:  ## Close a finished project, in a worktree: make close-project P
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
 	@$(PY) factory/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
 
+lane-end:  ## End a lane that has no PR (a measure, a decision, a host job), so its ETA leaves orient and the portal: make lane-end PROJECT=<slug> LANE=<id> [NOTE="..."]; PROJECT=unowned takes LANE=U-<worktree folder>
+	@python3 factory/agent/lane_end.py "$$PROJECT" "$$LANE" --note="$$NOTE"
+
 ask:  ## Ask the owner a decision (the session the owner talks to asks it; the portal lists it): make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
 	@$(PY) factory/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
 

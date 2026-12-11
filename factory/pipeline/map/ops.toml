@@ -873,9 +873,6 @@ kind = "generator"
 status = "live"
 path = "ops/hart-ops/card_pipeline/build_car_roster_sor.py"
 desc = "Rebuilds the merged car roster and exports the Operations roster from it; run by the publish step."
-links = [
-  { to = "ops/hart-ops/card_pipeline/export_operations_roster.py", label = "imports" },
-]
 
 [[node]]
 id = "ops/hart-ops/card_pipeline/cars.py"
