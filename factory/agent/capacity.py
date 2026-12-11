@@ -26,7 +26,8 @@ WAIT_POLL = 30.0
 WAIT_TIMEOUT = 1800.0
 WAIT_SAY = 300.0
 USAGE = (
-    "Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load. "
+    "Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load; "
+    "the slots are a guide that follows it, not a hard cap (R23). "
     "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
     "timeout passes (default 30m; exit 1 with the last hold line). "
     "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
