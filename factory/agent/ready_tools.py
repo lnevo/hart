@@ -115,7 +115,7 @@ def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, not_sent: str = "") ->
 
 
 # why: lane F16; the whole unit suites and the panels jobs are heavy: Windows runs them, the Mac never does
-HEAVY_CMD = "CHECK_ONLY='^(unit-|panels-)' ./factory/check.sh"
+HEAVY_CMD = "./factory/check.sh"  # why: CHECK_ONLY would reach the unit jobs; test_check_sh_guards fails under it
 HEAVY_PASS = "ALL PASSED"
 EXIT_BOX_DOWN = 3  # why: capacity.EXIT_BOX_DOWN, win_run.sh's exit when the box does not answer
 

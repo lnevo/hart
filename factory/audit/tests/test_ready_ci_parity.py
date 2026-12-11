@@ -274,7 +274,7 @@ class HeavyOnWindows(ReadyCase):
     def test_a_free_windows_slot_runs_the_unit_and_panels_jobs_there(self) -> None:
         shipped = self.run_ship()
         self.assertEqual([["make", "remote", f"CMD={ready_tools.HEAVY_CMD}"]], self.sent)
-        self.assertIn("CHECK_ONLY='^(unit-|panels-)'", ready_tools.HEAVY_CMD)
+        self.assertNotIn("CHECK_ONLY", ready_tools.HEAVY_CMD)  # why: a unit job inherits it (test_check_sh_guards)
         self.assertIn(R.ci_skip_line(True), self.said)
         self.assertNotIn("unit-*", R.ci_skip_line(True))
         self.assertTrue(shipped.log.name.startswith("heavy-"))

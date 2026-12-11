@@ -7,7 +7,7 @@
 # factory/audit/tests/test_ready_ci_parity.py fails when a CI check is neither covered nor matched here, and when an
 # entry here matches no CI check or a covered one.
 # make ready prints one line naming these entries and why. A full change sends the remote ones to a free Windows slot
-# (ready_tools.heavy_run, CHECK_ONLY of check.sh) and the line leaves them out; with no slot it says why.
+# (ready_tools.heavy_run: make remote's whole check.sh) and the line leaves them out; with no slot it says why.
 #
 # Fields:
 #   check   a CI check name, or a glob of names (fnmatch): a checks.toml step name, a unit job kind, or the file
