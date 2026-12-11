@@ -2,7 +2,7 @@
 
 Status: done (2026-12-11)
 
-Goal: give each of the seven domains of [ADR-044](../decisions/ADR-044-platform-domains.md) (Core, Layout, Control, Operations, Wiring and docs, Site, Factory) its own home, a published interface and a check on its boundaries, inside this repository. The layout hosts are unchanged, and each move shows byte-identical outputs.
+Goal: give each of the seven domains of [ADR-044](../decisions/ADR-044-platform-domains.md) (Core, Layout, Control, Operations, Documents, Site, Factory) its own home, a published interface and a check on its boundaries, inside this repository. The layout hosts are unchanged, and each move shows byte-identical outputs.
 
 ## Why
 
