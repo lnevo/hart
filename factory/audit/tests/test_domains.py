@@ -62,8 +62,9 @@ class RepoTest(unittest.TestCase):
         }
         tracked = D.manifest_base.tracked_files()
         for path, want in owner.items():
-            if path in tracked or "/x" in path:
-                self.assertEqual(m.owner(path), want, path)
+            if "/x" not in path:
+                self.assertIn(path, tracked)
+            self.assertEqual(m.owner(path), want, path)
         self.assertIn("Documents", next(d.label for d in m.domains if d.id == "wiring"))
         self.assertTrue(next(d.lane for d in m.domains if d.id == "core"))
 
