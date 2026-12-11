@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TextIO
 
 LOG_ENV = "HART_QUIET_LOGS"  # why: read at each call, so a test points it at a temporary folder
-SWEEP_NOISE = ("waiting ", "kept ")
+SWEEP_NOISE = "waiting "
 
 
 def log_path(command: str, key: str, log_dir: Path | None = None) -> Path:
@@ -62,14 +62,9 @@ def sweep_reason(line: str) -> str:
 
 
 def brief_sweep(lines: Sequence[str]) -> tuple[list[str], int]:
-    # why: a merged worktree the sweep could not remove (the landed one among them) stays in view
-    keep = [
-        line
-        for line in lines
-        if not line.startswith(SWEEP_NOISE)
-        or sweep_reason(line).startswith("merged")
-        or "refused" in sweep_reason(line)
-    ]
+    # why: every kept line names a worktree the sweep could not remove (the landed one among them),
+    # so only the waiting lines are hidden, and a merged one still waiting stays in view
+    keep = [line for line in lines if not line.startswith(SWEEP_NOISE) or sweep_reason(line).startswith("merged")]
     return keep, len(lines) - len(keep)
 
 
@@ -88,7 +83,7 @@ def quiet_sweep(lines: Sequence[str], path: Path) -> list[str]:
         return list(lines)
     if err := save_lines(lines, path):
         return [*lines, f"(the whole sweep not saved to {path}: {err})"]
-    return [*keep, f"{left} waiting or kept worktree line(s) not shown; the whole sweep: {path}"]
+    return [*keep, f"{left} waiting worktree line(s) not shown; the whole sweep: {path}"]
 
 
 def quiet_report(lines: Sequence[str], path: Path) -> list[str]:

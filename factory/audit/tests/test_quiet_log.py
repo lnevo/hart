@@ -68,10 +68,22 @@ class Sweep(unittest.TestCase):
                 SWEEP[4],
                 SWEEP[5],
                 SWEEP[6],
+                SWEEP[7],
                 SWEEP[8],
-                f"3 waiting or kept worktree line(s) not shown; the whole sweep: {log}",
+                f"2 waiting worktree line(s) not shown; the whole sweep: {log}",
             ],
         )
+
+    def test_every_kept_line_stays_in_view_whatever_its_reason(self) -> None:
+        kept = [
+            "kept /r/.claude/worktrees/h (agent/claude/h): copying its progress files failed: disk full",
+            "kept /r/.claude/worktrees/i (agent/claude/i): forced remove failed",
+            "kept /r/.claude/worktrees/j (agent/claude/j): its PR is merged, but 2 commit(s) are not on origin/main",
+            "kept /r/.claude/worktrees/k (agent/claude/k): process 42 (python3) did not exit",
+            "kept /r/.claude/worktrees/l (agent/claude/l): it has gitignored files that are not saved",
+        ]
+        keep, left = Q.brief_sweep([*kept, SWEEP[2]])
+        self.assertEqual((keep, left), (kept, 1))
 
     def test_a_sweep_with_nothing_to_hide_prints_as_it_is_and_writes_no_log(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -97,7 +109,7 @@ class Sweep(unittest.TestCase):
                 quiet = land.after_land(Path(tmp), lock=Path(tmp) / "lock", quiet=log)
                 loud = land.after_land(Path(tmp), lock=Path(tmp) / "lock")
         self.assertEqual(loud, ["housekeeping after the merge:", *SWEEP])
-        self.assertEqual(len(quiet), len(loud) - 3 + 1)
+        self.assertEqual(len(quiet), len(loud) - 2 + 1)
         self.assertTrue(quiet[-1].endswith(str(log)))
 
 
