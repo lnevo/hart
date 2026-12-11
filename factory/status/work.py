@@ -38,6 +38,7 @@ import events
 import github_prs
 import lane_truth
 import lane_waits
+import lead_context
 import merge_flow
 import summary
 import unowned
@@ -101,6 +102,8 @@ class Project:
     eta: str = ""  # the project's own ETA (a note with no lane); the page shows it while it is ahead
     eta_at: str = ""
     waits: str = ""
+    lead_context: int | None = None
+    lead_context_at: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
     day: str = ""  # why: the Unowned project's local date (unowned.settle); "" for every other project
     # host load over the project's span, at most SAMPLES_SHOWN
@@ -486,6 +489,7 @@ class ProjectBuilder:
         p = self.project(own[0])
         p.timeline.append(ev)
         p.started = p.started or ev["at"]
+        lead_context.note_context(p, ev)
         if ev["kind"] == "project":
             if ev.get("status") == "done":
                 p.ended = ev["at"]
