@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -129,6 +130,70 @@ class ReviewRoundTests(unittest.TestCase):
         self.assertIn("fell from 2 at the base to 1", got[0])
 
 
+class DeletedWithTheFileItNames(unittest.TestCase):
+    TEST = "factory/audit/tests/test_page.py"
+    BOOT = 'SRC = "tools/hartlib/src"\nimport hartlib.root\n\nAPP = hartlib.root.REPO_ROOT / {lit}\n\n'
+    WAS = {"tools/hartlib/src/hartlib/root.py": "", "tools/hartlib/src/hartlib/__init__.py": ""}
+    PRESENT = frozenset({"tools/hartlib/src/hartlib/root.py", "www/other.php", "www/page/style.css"})
+
+    def held(self, text: str, gone: set[str], present: frozenset[str] = PRESENT) -> list[str]:
+        was = {**self.WAS, self.TEST: text + TEST_A}
+        now = dict(self.WAS)
+        return th.fewer_tests(now, was, files=lambda: (gone | {self.TEST}, present))
+
+    def test_a_test_naming_only_a_deleted_php_page_is_excused(self) -> None:
+        self.assertEqual(self.held(self.BOOT.format(lit='"www/login/device.php"'), {"www/login/device.php"}), [])
+
+    def test_a_test_naming_only_a_deleted_shell_script_is_excused(self) -> None:
+        self.assertEqual(self.held(self.BOOT.format(lit="'tools/run.sh'"), {"tools/run.sh"}), [])
+
+    def test_a_test_naming_a_deleted_folder_is_excused_and_a_kept_one_is_not(self) -> None:
+        self.assertEqual(self.held(self.BOOT.format(lit='"www/login"'), {"www/login/device.php"}), [])
+        self.assertEqual(len(self.held(self.BOOT.format(lit='"www/page/"'), {"www/page/page.php"})), 1)
+
+    def test_a_named_file_that_still_exists_is_not_excused(self) -> None:
+        self.assertEqual(len(self.held(self.BOOT.format(lit='"www/other.php"'), set())), 1)
+
+    def test_naming_a_deleted_file_and_an_existing_one_is_not_excused(self) -> None:
+        text = self.BOOT.format(lit='"www/login/device.php"') + 'OTHER = "www/other.php"\n'
+        self.assertEqual(len(self.held(text, {"www/login/device.php"})), 1)
+
+    def test_a_deleted_fixture_or_python_file_is_not_the_subject(self) -> None:
+        self.assertEqual(
+            len(self.held(self.BOOT.format(lit='"tools/tests/data/x.json"'), {"tools/tests/data/x.json"})), 1
+        )
+        self.assertEqual(len(self.held(self.BOOT.format(lit='"tools/gone"'), {"tools/gone/run.py"})), 1)
+
+    def test_a_kept_imported_script_is_still_the_subject(self) -> None:
+        was = {**self.WAS, "tools/kept.py": "", self.TEST: "import kept\n" + self.BOOT.format(lit='"a/p.php"') + TEST_A}
+        now = {**self.WAS, "tools/kept.py": ""}
+        self.assertEqual(len(th.fewer_tests(now, was, files=lambda: ({"a/p.php", self.TEST}, self.PRESENT))), 1)
+
+    def test_a_path_built_from_pieces_or_an_f_string_names_nothing(self) -> None:
+        self.assertEqual(
+            len(self.held(self.BOOT.format(lit='"www" / "login" / "device.php"'), {"www/login/device.php"})), 1
+        )
+        self.assertEqual(
+            len(self.held(self.BOOT.format(lit='f"{ROOT}/www/login/device.php"'), {"www/login/device.php"})), 1
+        )
+
+    def test_without_the_file_lists_the_count_rule_holds(self) -> None:
+        was = {**self.WAS, self.TEST: self.BOOT.format(lit='"www/login/device.php"') + TEST_A}
+        self.assertEqual(len(th.fewer_tests(dict(self.WAS), was)), 1)
+
+    def test_the_import_rule_does_not_read_the_file_lists(self) -> None:
+        def lists() -> th.Files:
+            raise AssertionError("file lists read for a test excused by what it imports")
+
+        was = {"tools/a.py": "x = 1\n", "tools/tests/test_a.py": TEST_A}
+        self.assertEqual(th.fewer_tests({}, was, files=lists), [])
+        self.assertEqual(len(th.fewer_tests({"tools/a.py": "x = 1\n"}, was)), 1)
+
+    def test_git_that_cannot_answer_excuses_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(th.named_files(Path(tmp), "b" * 40), (frozenset(), frozenset()))
+
+
 class FewerTestsPassOnlyWhenCoverageHolds(unittest.TestCase):
     WAS = {"tools/tests/test_a.py": TEST_A}
     NOW = {"tools/tests/test_a.py": TEST_ONE}
@@ -155,7 +220,7 @@ class FewerTestsPassOnlyWhenCoverageHolds(unittest.TestCase):
             raise AssertionError("coverage computed for a change that keeps the count")
 
         self.assertEqual(th.fewer_tests(self.WAS, self.WAS, coverage=asked), [])
-        self.assertEqual(th.problems(self.WAS, self.WAS, [], coverage=asked), [])
+        self.assertEqual(th.problems(self.WAS, self.WAS, [], probes=th.Probes(coverage=asked)), [])
 
     def test_check_habits_passes_the_records_verdict(self) -> None:
         import trim_coverage

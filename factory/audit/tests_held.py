@@ -3,13 +3,26 @@
 from __future__ import annotations
 
 import ast
+import os
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Set
 from pathlib import Path
+from typing import NamedTuple
 
 import check_habits
+import ratchet_base
+from hartlib.core.files import GitError, tracked_files
 
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test_", re.M)
+# why: only a whole quoted repo path or folder (ROOT / "www/device-login") names a file; pieces and f-strings do not
+PATH_LITERAL = re.compile(r"""(["'])([^"'\s{}\\]+)\1""")
+SHARED = "tools/hartlib/"
+Files = tuple[Set[str], Set[str]]
+
+
+class Probes(NamedTuple):
+    coverage: Callable[[], tuple[str, list[str]]] | None = None
+    files: Callable[[], Files] | None = None
 
 
 def graded(rel: str) -> bool:
@@ -41,10 +54,48 @@ def untested(now: Mapping[str, str], changed: Iterable[str]) -> list[str]:
     ]
 
 
-def deleted_with_code(now: Mapping[str, str], was: Mapping[str, str], renamed: Iterable[str] = ()) -> list[str]:
+def named_files(root: Path, base: str) -> Files:
+    # why: when git cannot say what went, both sets are empty and no deleted test is excused by what it names
+    try:
+        moved = set(ratchet_base.sources(root, base).values())
+        gone = {p for p in ratchet_base.changed(root, base) if p not in moved and not os.path.lexists(root / p)}
+        present = {p for p in tracked_files(root) if os.path.lexists(root / p)}
+    except (ratchet_base.BaseError, GitError):
+        return frozenset(), frozenset()
+    return gone, present
+
+
+def named_paths(text: str, paths: Iterable[str]) -> set[str]:
+    lits = {m.group(2).removeprefix("./").rstrip("/") for m in PATH_LITERAL.finditer(text)} - {"", "."}
+    out = set()
+    for p in paths:
+        parts = p.split("/")
+        if any("/".join(parts[:n]) in lits for n in range(1, len(parts) + 1)):
+            out.add(p)
+    return out
+
+
+def names_only_deleted(text: str, files: Files) -> bool:
+    gone, present = files
+    # why: every test's bootstrap names tools/hartlib/src to find the repo, which says nothing of its subject
+    named = {p for p in named_paths(text, set(gone) | set(present)) if not p.startswith(SHARED)}
+    # why: a .py subject is held by the import rule, and a deleted fixture under tests/ is not the code under test
+    subject = {p for p in named - set(present) if not p.endswith(".py") and not check_habits.is_test(p)}
+    return bool(subject) and not named & set(present)
+
+
+def deleted_with_code(
+    now: Mapping[str, str],
+    was: Mapping[str, str],
+    renamed: Iterable[str] = (),
+    files: Callable[[], Files] | None = None,
+) -> list[str]:
     moved = set(renamed)
     local = {module_stem(p) for p in was if not check_habits.is_test(p)}
     kept = {module_stem(p) for p in now if not check_habits.is_test(p)} | {module_stem(p) for p in moved}
+    # why: every test imports hartlib to find the repo, so a kept hartlib module is not a kept subject
+    shared = {module_stem(p) for p in was if p.startswith(SHARED)}
+    known: list[Files] = []
     out = []
     for p in sorted(was):
         if p in now or p in moved or not check_habits.is_test(p):
@@ -52,6 +103,10 @@ def deleted_with_code(now: Mapping[str, str], was: Mapping[str, str], renamed: I
         uses = check_habits.imported_stems({p: was[p]}) & local
         if uses and not uses & kept:
             out.append(p)
+        elif files is not None and not (uses - shared) & kept:
+            known = known or [files()]
+            if names_only_deleted(was[p], known[0]):
+                out.append(p)
     return out
 
 
@@ -60,8 +115,9 @@ def fewer_tests(
     was: Mapping[str, str],
     renamed: Iterable[str] = (),
     coverage: Callable[[], tuple[str, list[str]]] | None = None,
+    files: Callable[[], Files] | None = None,
 ) -> list[str]:
-    excused = deleted_with_code(now, was, renamed)
+    excused = deleted_with_code(now, was, renamed, files)
     before, after = test_count(was, excused), test_count(now)
     if after >= before:
         return []
@@ -74,6 +130,7 @@ def fewer_tests(
         return [f"{fell}, and coverage fell: {line}; keep the tests that ran those lines" for line in why]
     return [
         f"{fell}; keep or replace the tests, or delete a test file only with every script it imports"
+        " or every non-Python file it names by its repo path"
         + (f" ({len(excused)} such file(s) left out of the base count)" if excused else "")
         + f"; coverage not compared, so the count rule holds: {'; '.join(why)}"
     ]
@@ -106,11 +163,12 @@ def problems(
     was: Mapping[str, str],
     changed: Iterable[str],
     source: Mapping[str, str] | None = None,
-    coverage: Callable[[], tuple[str, list[str]]] | None = None,
+    probes: Probes = Probes(),
 ) -> list[str]:
     source = source or {}
     moved_only = {p for p, old in source.items() if p in now and was.get(old) == now[p]}
     moved_only |= {
         p for p in changed if p in now and p.endswith(".py") and same_code(now[p], was.get(source.get(p, p)))
     }
-    return untested(now, [p for p in changed if p not in moved_only]) + fewer_tests(now, was, source.values(), coverage)
+    fewer = fewer_tests(now, was, source.values(), probes.coverage, probes.files)
+    return untested(now, [p for p in changed if p not in moved_only]) + fewer
