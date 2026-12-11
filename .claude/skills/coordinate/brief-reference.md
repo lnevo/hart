@@ -30,7 +30,7 @@ A data change and the tests it breaks ship as two stages (hart-55's retro, 2026-
 
 A lane that runs `make panels` or SML discovery and also reviews its PR is two lanes: one builds and stops at `make ready`, then a lander runs the remote check and the review. The brief states the lane's estimate.
 
-**Checks the lane cannot reach.** A brief names every step its own `make ready` depends on and either lets the lane run it or names who runs it first. A mast change needs a fresh SML snapshot (`make twin`, then `make sml-snapshot`) before `make static`'s name-copies check and the LCOS tests pass; a brief that rules out the twin says who runs it.
+**Checks the lane cannot reach.** A brief names every step its own `make ready` depends on and either lets the lane run it or names who runs it first. A mast change needs a fresh SML snapshot (`make twin`, then `make sml-snapshot`) before `make static`'s name-copies check and the LCOS tests pass; a brief that rules out the twin says who runs it. A lane that must fix a failure only the lead can reproduce (a `gh api` call, a host or a deploy, which the subagent guard refuses) gets the reproduction in its brief: the command and its exact output. PMR-L7's first pass, without it, fixed the wrong layer (2026-12-11).
 
 **Code and regeneration are two lanes.** A lane that changes builder code and also regenerates what it writes (`make panels`, golden fixtures, a workbook, the device map) splits: the code lane ships its tests, then a second lane regenerates and fixes what the new outputs break. Estimates ran low by about half that night (55 estimated, about 150 used): raise a build lane's estimate by half before the 70% split test.
 
