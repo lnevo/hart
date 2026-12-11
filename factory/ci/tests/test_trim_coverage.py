@@ -244,6 +244,66 @@ class Measure(unittest.TestCase):
         self.assertIn("no coverage module", str(err.exception))
 
 
+class Gate(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(Path(self.tmp.name))
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def gate(self, base: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = tc.main(["--fewer", base], self.repo.root)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_test_function_dropped_since_the_base_opens_the_gate(self) -> None:
+        self.assertTrue(tc.fewer(self.repo.root, self.repo.base))
+        self.assertEqual(self.gate(self.repo.base)[:2], (0, "fell=true\n"))
+
+    def test_the_same_count_keeps_the_gate_shut(self) -> None:
+        self.assertFalse(tc.fewer(self.repo.root, self.repo.head))
+
+    def test_more_tests_keep_the_gate_shut(self) -> None:
+        (self.repo.root / "tests/test_a.py").write_text(TESTS_BEFORE + "def test_three(): pass\n", encoding="utf-8")
+        git(self.repo.root, "commit", "-qam", "more")
+        self.assertFalse(tc.fewer(self.repo.root, self.repo.base))
+
+    def test_a_test_file_deleted_with_the_script_it_imports_keeps_the_gate_shut(self) -> None:
+        root = self.repo.root
+        (root / "tools").mkdir()
+        (root / "tools/gone.py").write_text("x = 1\n", encoding="utf-8")
+        (root / "tests/test_gone.py").write_text("import gone\ndef test_g(): pass\n", encoding="utf-8")
+        git(root, "add", ".")
+        git(root, "commit", "-qm", "gone")
+        base = git(root, "rev-parse", "HEAD")
+        git(root, "rm", "-q", "tools/gone.py", "tests/test_gone.py")
+        git(root, "commit", "-qm", "drop")
+        self.assertFalse(tc.fewer(root, base))
+
+    def test_a_base_that_is_no_commit_shuts_the_gate_and_says_why(self) -> None:
+        code, out, err = self.gate("no-such-ref")
+        self.assertEqual((code, out), (0, "fell=false\n"))
+        self.assertIn("no test count against no-such-ref", err)
+
+
+class FailedMeasure(unittest.TestCase):
+    def test_main_exits_1_with_the_reason_so_ci_warns_and_habits_keeps_the_count_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            err = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, {tc.TRIM_ENV: str(repo.records)}),
+                mock.patch.object(tc, "measure", mock.Mock(side_effect=tc.TrimError("no coverage module"))),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(err),
+            ):
+                self.assertEqual(tc.main([repo.base, repo.head], repo.root), 1)
+                self.assertEqual(tc.held(repo.root, repo.base, owner=owner).state, "unknown")
+            self.assertIn("trim_coverage: no coverage module", err.getvalue())
+
+
 class Table(unittest.TestCase):
     def test_the_table_has_a_row_per_domain(self) -> None:
         was = tc.Record(

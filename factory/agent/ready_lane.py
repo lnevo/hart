@@ -20,7 +20,10 @@ import events  # noqa: E402
 import lanes  # noqa: E402
 from ready_text import PAGE_LANE, PROJECT_PAGE, TAKEOVER_BRANCH  # noqa: E402
 
-UNOWNED_NOTE = "filed under Unowned; pass PROJECT= if this is project work"
+UNOWNED_NOTE = (
+    "filed under Unowned; for project work, start the worktree with make wt PROJECT=<slug>, "
+    "or begin the body with 'Lane <id> of wiki/projects/<slug>.md'"
+)
 EVENT_DAYS = 60  # why: a worktree lives days, rarely weeks; older day files are not read
 AGENT_BRANCH = re.compile(r"agent/[^/]+/(?P<topic>[^/]+)")
 
