@@ -38,7 +38,7 @@ The advisor (Fable) designed the rules and test parts; its full report is in thi
 | D7 | The 800-line cap | Unchanged, no new gate. Files of 700+ lines are an indicator, split at seams inside move PRs (advisor) |
 | D8 | Out of scope | The Factory plugin extraction (deferred, D9) and R60's bootstrap blocks. Amended 2026-12-11: the owner put the review's other items in scope (D9 to D13) |
 | D9 | How Factory shrinks | Consolidate and set a ceiling (owner): one shared git and GitHub helper; one reader of PR, lane and ETA state for `orient.py`, `work.py` and `lanes.py`; checks with no catch in 60 days that guard no ruling are retired (criteria once, each listed with its catch count); a ceiling on Factory's non-test lines that only moves down. The plugin stays deferred; its trigger is in [F0 to F3](#f0-to-f3) |
-| D10 | The Wiring domain | Renamed "Wiring and benchwork" (owner); open: P-1 (#2171) labelled it "Documents", see Next; it owns `docs/wiring`, `docs/ap` and `docs/benchwork`. Seven domains stay. The other `docs/` folders go to their subject's domain (ADR-044 decision 1: the manifest wins) |
+| D10 | The Wiring domain | Called "Documents", as P-1 (#2171) labelled it (the owner answered through Dispatch on 2026-12-11); it owns `docs/wiring`, `docs/ap` and `docs/benchwork`. Seven domains stay. The other `docs/` folders go to their subject's domain (ADR-044 decision 1: the manifest wins) |
 | D11 | Files near the cap | Redesigned at a real seam, not trimmed: the seven files of the seam table below, each to at most 600 lines (advisor) |
 | D12 | `jmri/layouts/hart/scripts` | Holds only Jython that runs inside JMRI and its `run_*.sh` launchers. CPython tools go to `jmri/build/<area>/`, speedmatch whole to `jmri/speedmatch/`. The nine host-shipped Jython files stay, so host paths do not change (ADR-044 decision 8) (advisor) |
 | D13 | `docs/` by subject | A `docs/` folder belongs to its subject's domain; a file a check reads as a master lives with that check. `docs/data` leaves `docs/`: `entities.csv` and `retired_keys.csv` to `factory/data/`, `prototype_tracks.csv` to Layout's data folder (W2 confirms by its readers). The root files (README, Makefile, `requirements.txt`, LICENSE, `mypy.ini`, `ruff.toml`) stay Factory's, named in `wiki/platform.md` (advisor) |
@@ -78,7 +78,7 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 14. **Checks earn their place.** Every `checks.toml` step has a catch in the last 60 days or names a ruling it enforces; each retired step is listed with its count. `make trim-score` prints each Factory folder's change days in 28 and the plugin candidates.
 15. **Seams.** The seven files of the seam table are each at most 600 lines. Each PR names its seam and shows W0 byte-identical, or tests unedited and passing with the golden or replay compare.
 16. **Layout scripts.** `jmri/layouts/hart/scripts` holds only Jython and `run_*.sh`, kept by a test. Speedmatch is at `jmri/speedmatch`. The `--stage-only` package and W0 are byte-identical, and the host caller sweep finds no old path.
-17. **Docs by subject.** `docs/data` is gone. Every `docs/` folder is in its subject's domain, and Wiring and benchwork owns only `docs/wiring`, `docs/ap` and `docs/benchwork`. `wiki/platform.md` names the root files.
+17. **Docs by subject.** `docs/data` is gone. Every `docs/` folder is in its subject's domain, and Documents owns only `docs/wiring`, `docs/ap` and `docs/benchwork`. `wiki/platform.md` names the root files.
 
 ## Lanes
 
@@ -104,7 +104,7 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 | X3 | `shell_parse.py`: the scanner apart from wrapper unwrapping (seam 5) | process-engineer, high review | R3 | | |
 | J1 | CPython tools out of `jmri/layouts/hart/scripts` to `jmri/build/<area>/`, their tests with them, callers rewritten (`factory/repo/move_path.py`), `retired_paths.csv` rows, a test that the folder holds only Jython and `run_*.sh` | tool-fixer; schematic-builder reviews | S1, M2 | | |
 | J2 | Speedmatch to `jmri/speedmatch/`; `stage.sh`'s source path; `docs/jmri/speedmatching` links | tool-fixer | J1 | | |
-| W1 | `domains.toml` paths by subject (D13), the ADR-044 table corrected, the Wiring domain renamed (D10), the root files named in `wiki/platform.md` | docs-keeper | R2, R0 | | |
+| W1 | `domains.toml` paths by subject (D13), the ADR-044 table corrected, the Wiring domain's ADR-044 name set to Documents (D10), the root files named in `wiki/platform.md` | docs-keeper | R2, R0 | | |
 | W2 | `docs/data` to `factory/data/` and Layout's data folder; `hand_tables.py` to Factory (its only caller is `check_hand_tables.py`); ADR-039 decision 2's path line; baseline rows removed | data-lane | W1, M2 | | |
 | S2 | Stretch: Factory's checks read only what their `checks.toml` step declares in `inputs` and `quiet_inputs`; `free_reads` stays for tests only | process-engineer, high review | M3 | | |
 
@@ -167,7 +167,7 @@ Starts after PMR-L2 lands; use its file layout for `rulings.toml`.
 ### R2
 
 Starts after PMR-L2 lands.
-- In `factory/pipeline/map/domains.toml`, rename the domain ids to ADR-044's: `hosts` → `control`, `website` → `site`, `agents` → `factory`. Keep `extras` as a map-only lane, labelled so.
+- In `factory/pipeline/map/domains.toml`, rename the domain ids to ADR-044's: `hosts` → `control`, `website` → `site`, `agents` → `factory`. The `wiring` id becomes `documents`, matching its label from P-1. Keep `extras` as a map-only lane, labelled so.
 - Rename the map files and every reader:
   - `check_boundaries.py` and its baseline's domain column, if any
   - `map_sources.py`, `domains.py`, `lane.js`, `changed_kind.py`, `eta.py`, the report-card measures
@@ -234,7 +234,7 @@ Nine files at `jmri/layouts/hart/scripts` run on the hosts: the eight in `tools/
 |---|---|
 | `docs/jmri`, `docs/ctc` (but `history`), `docs/parked` | Layout |
 | `docs/ctc/history` | Site (its reader `tools/ctc_history` moves to `www/` in M2) |
-| `docs/wiring`, `docs/ap`, `docs/benchwork` | Wiring and benchwork (`docs/benchwork` stays published for the Site) |
+| `docs/wiring`, `docs/ap`, `docs/benchwork` | Documents (`docs/benchwork` stays published for the Site) |
 | `docs/data` | gone: `entities.csv`, `retired_keys.csv` and their sidecars to `factory/data/`; `prototype_tracks.csv` to `jmri/layouts/hart/data/` if its readers agree |
 
 The rename touches the map and portal label. W2 amends ADR-039 decision 2's path for `entities.csv`.
@@ -275,5 +275,5 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 - R0: PR #2174, landing. Its follow-ups (R27 and R60 scopes, `carried_by` ids, the `agents_md_words` measure per chain) go to R1.
 - T0b: waits on Dispatch's go (edit queue). Builds `make trim-score` and the mutant sample, and gets the Ops suite measured.
 - R2: pipeline-clarity's P-2 sets each check step's domain, so R2 keeps only the id and map-file renames, after P-2, P-3, P-6 and P-8.
-- Open, for the owner (on Dispatch's morning list): D10 says "Wiring and benchwork", but pipeline-clarity's P-1 (#2171) already labelled the domain "Documents". Only one stands; W1 waits for it.
+- D10 settled: the domain is "Documents", P-1's label. R2 and W1 use it.
 - R1 waits on PMR-L2. F0 follows T0b. The other lanes follow the Starts-after column.
