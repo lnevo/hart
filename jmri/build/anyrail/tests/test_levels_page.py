@@ -21,7 +21,7 @@ hartlib.root.use("jmri/build/anyrail")
 import levels_page as LP  # noqa: E402
 
 LEVELS = HERE.parent / "levels"
-PAGE = LP.SITE_HTML
+PAGE = LP.render(LEVELS)[0]
 
 
 def text_of(html):
@@ -30,18 +30,18 @@ def text_of(html):
 
 
 class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
-    def test_the_committed_article_is_current(self) -> None:
-        site, _ = LP.render(LEVELS)
-        self.assertEqual(PAGE.read_text(), site, "rerun jmri/build/anyrail/levels_page.py")
+    def test_check_without_the_article_to_compare_is_refused(self) -> None:
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            LP.main(["--check"])
 
     def test_the_plan_version_is_printed_and_nothing_is_left_to_fill(self) -> None:
-        html = PAGE.read_text()
+        html = PAGE
         self.assertIn("plan version 5.3c", html)
         self.assertNotIn("@PLAN@", html)
 
     def test_the_levels_counts_in_the_text_are_the_drawings(self) -> None:
         meta = json.loads((LEVELS / "levels_meta.json").read_text())
-        html = PAGE.read_text()
+        html = PAGE
         for level, name in LP.LEVEL_NAMES.items():
             found = re.search(r'<section id="%s">(.*?)</section>' % level, html, re.S)
             assert found is not None, f"the article has no {level} section"
@@ -50,14 +50,14 @@ class TheArticleIsWhatTheGeneratorBuilds(unittest.TestCase):
             self.assertIn("%d switch parts" % meta["levels"][level]["switches"], sec)
 
     def test_the_article_does_not_describe_the_5_3b_corrections(self) -> None:
-        text = text_of(PAGE.read_text())
+        text = text_of(PAGE)
         for gone in ("placeholder", "T300", "T41", "not in the plan", "were filled in"):
             self.assertNotIn(gone, text)
 
     def test_the_artifact_copy_takes_a_panel_picture_only_there(self) -> None:
         _site, art = LP.render(LEVELS)
         self.assertIn("@PANEL@", art)
-        self.assertNotIn("data:image", PAGE.read_text())
+        self.assertNotIn("data:image", PAGE)
 
 
 class TheTablesComeFromTheData(unittest.TestCase):
@@ -76,7 +76,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
             LP.timed_rows(blocks, notes, ["Track W-1"])
 
     def test_the_run_table_holds_the_timed_blocks_outside_the_loop_in_running_order(self) -> None:
-        text = text_of(PAGE.read_text())
+        text = text_of(PAGE)
         at = [text.index(name) for name in ("Track Scale", "Track Barn", "OS Switch 13", "OS Switch 15")]
         self.assertEqual(at, sorted(at))
 
@@ -89,7 +89,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
         self.assertEqual(LP.run_passes(rows, notes), ("CSX 2121", "24", "48"))
         self.assertIn(
             "CSX 2121 timed the Switch 5 to Switch 15 run on two passes at different speeds (steps 24 and 48)",
-            text_of(PAGE.read_text()),
+            text_of(PAGE),
         )
         with self.assertRaisesRegex(LP.LevelsPageError, "name no timed passes"):
             LP.run_passes(rows[1:], notes)
@@ -122,8 +122,13 @@ class TheTablesComeFromTheData(unittest.TestCase):
             mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("levels_meta.json has no 'x'")),
             self.assertRaises(SystemExit) as cm,
         ):
-            LP.main(["--check"])
+            LP.main(["--check", "--site", "x.html"])
         self.assertEqual(cm.exception.code, "levels_meta.json has no 'x'")
+
+    def test_main_with_no_output_points_to_site_views(self) -> None:
+        with mock.patch("builtins.print") as shown:
+            LP.main([])
+        self.assertIn("site_views.py --tracked --only build/track-plan.html", shown.call_args.args[0])
 
     def test_a_panel_without_the_artifact_is_refused(self) -> None:
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
@@ -131,9 +136,7 @@ class TheTablesComeFromTheData(unittest.TestCase):
 
     def test_the_staging_helix_figure_is_what_staging_draws(self) -> None:
         meta = json.loads((LEVELS / "levels_meta.json").read_text())
-        self.assertIn(
-            "%.1f m of helix below its top layer" % meta["levels"]["staging"]["ramp_m"], text_of(PAGE.read_text())
-        )
+        self.assertIn("%.1f m of helix below its top layer" % meta["levels"]["staging"]["ramp_m"], text_of(PAGE))
 
     def test_the_loop_fit_plan_comes_from_the_notes(self) -> None:
         blocks, measured = LP.block_rows()
@@ -259,7 +262,7 @@ class TheInputsAreChecked(unittest.TestCase):
             png, site, art = Path(tmp) / "p.png", Path(tmp) / "site.html", Path(tmp) / "art.html"
             png.write_bytes(b"\x89PNG")
             LP.main(["--site", str(site), "--artifact", str(art), "--panel", str(png)])
-            self.assertEqual(site.read_text(), PAGE.read_text())
+            self.assertEqual(site.read_text(), PAGE)
             self.assertIn('src="data:image/png;base64,iVBORw=="', art.read_text())
             self.assertNotIn("@PANEL@", art.read_text())
             site.unlink()
@@ -267,7 +270,7 @@ class TheInputsAreChecked(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 LP.main(["--site", str(site), "--artifact", str(art), "--panel", str(Path(tmp) / "none.png")])
             self.assertIn("cannot read the panel picture", str(cm.exception))
-            self.assertEqual(site.read_text(), PAGE.read_text())  # the site article is written all the same
+            self.assertEqual(site.read_text(), PAGE)  # the site article is written all the same
             self.assertFalse(art.exists())
 
     def test_a_plan_version_that_is_not_one_stops(self) -> None:

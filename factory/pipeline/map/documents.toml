@@ -181,7 +181,7 @@ status = "live"
 path = "docs/wiring/scripts/lcos_sheets_data.py"
 desc = "Lays the LCOS standard (lcos_standard.py) and the per-node remote slots (lcos_remote_slots.py) over the sheets' data: each head's turnout and block calls with status, remote slot numbers, blocks not entered, yellow-at-most caps, proposed moves; the routes' LCOS aspects from them."
 links = [
-  { to = "www/data/lcos-sheets.json", label = "view()" },
+  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imported by" },
 ]
 
 [[node]]
@@ -209,9 +209,9 @@ label = "node_grid_svg.py"
 kind = "generator"
 status = "live"
 path = "docs/wiring/scripts/node_grid_svg.py"
-desc = "Draws the LCOS node grid SVG for behind/bridge.html from the owner's grid workbook."
+desc = "Draws the LCOS node grid SVG for behind/bridge.html from the owner's grid workbook; www/scripts/site_views.py --tracked writes it into www/."
 links = [
-  { to = "www/assets/behind/lcos-node-grid.svg" },
+  { to = "www/scripts/site_views.py", label = "imported by" },
 ]
 
 [[link]]
