@@ -49,6 +49,9 @@ SITE_TOOLS = (
     "factory/repo/pipeline_map_view_nav.js",
     "factory/repo/pipeline_map_view_input.js",
     "factory/repo/pipeline_map_eff.py",
+    "factory/repo/pipeline_map_fold.py",
+    "factory/repo/pipeline_map_site.py",
+    "factory/repo/pipeline_map_folds.csv",
     "factory/repo/agent_docs_map.py",
 )
 # The schematic PNG's renderer: render_le_layout.py and the parts it imports from beside it (render_le_layout.SOURCES)
