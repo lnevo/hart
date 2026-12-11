@@ -9,7 +9,7 @@ import json
 import sys
 import tomllib
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -367,6 +367,9 @@ def main(argv: list[str] | None = None) -> int:
         help="score UX from this make ux-measure result (the path its last line names), not the newest in the cache; "
         "a missing file, a --pages run or another rubric's run stops the command",
     )
+    ap.add_argument(
+        "--card", action="append", choices=CARDS, help="record: add points to this card only (repeat for more)"
+    )
     args = ap.parse_args(argv)
     if args.command == "verify":
         problems = verify(json.loads(SCORES.read_text(encoding="utf-8")))
@@ -397,12 +400,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"report_cards_v2: --ux-file {err}", file=sys.stderr)
         return 2
     if args.command == "record":
-        record(rec, args.label, Path(args.result) if args.result else None)
+        record(rec, args.label, Path(args.result) if args.result else None, args.card or ())
     return 0
 
 
-def record(rec: Mapping[str, Any], label: str, result: Path | None) -> None:
-    got, cards = {k: rec[k] for k in ("commit", "window", "measures")}, rec["cards"]
+def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequence[str] = ()) -> None:
+    got = {k: rec[k] for k in ("commit", "window", "measures")}
+    # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
+    cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
         keep(got, RUBRIC, rec["provenance"], KEPT)

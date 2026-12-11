@@ -166,6 +166,8 @@ class UxRuns(unittest.TestCase):
                 "no areas": json.dumps({"rubric": "ux-2", "pages": {}}),
                 "area without score": json.dumps({**full, "areas": [{"key": "links"}]}),
                 "named pages": json.dumps({**full, "slices": {"0": ["/a/"]}}),
+                "null slices": json.dumps({**full, "slices": None}),
+                "no slices": json.dumps({k: v for k, v in full.items() if k != "slices"}),
                 "other rubric": json.dumps({**full, "rubric": "ux-1"}),
             }
             for why, text in bad.items():
@@ -189,6 +191,27 @@ class UxRuns(unittest.TestCase):
         self.assertIn(
             "report_cards_v2: --ux-file /nowhere/ux2-a.json: no ux-measure result on this machine", err.getvalue()
         )
+
+    def test_record_with_card_adds_points_to_that_card_only(self) -> None:
+        rec = {
+            "commit": "c",
+            "window": None,
+            "measures": {},
+            "provenance": {},
+            "cards": {"ux": {"value": 9.5}, "ax": {"value": 9.9}, "code": {"value": 9.9}},
+        }
+        seen: list[list[str]] = []
+
+        def fake(got: object, cards: dict[str, object], prov: object, label: str) -> v2.Recorded:
+            seen.append(sorted(cards))
+            return v2.Recorded([], [])
+
+        with mock.patch.object(v2, "record_points", fake), contextlib.redirect_stdout(io.StringIO()):
+            v2.record(rec, "x", None, ["ux"])
+            v2.record(rec, "x", None)
+        self.assertEqual([["ux"], ["ax", "code", "ux"]], seen)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            v2.main(["record", "--label", "x", "--card", "nope"])
 
     def test_ux_file_with_skip_machine_is_refused(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:

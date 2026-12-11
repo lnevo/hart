@@ -27,11 +27,12 @@ class RescoreUx(unittest.TestCase):
     # why: borrowed, not inherited, so the Lane tests do not run twice
     run_flow = test_workflows.Lane.run_flow
     ux_answers = test_workflows.Lane.ux_answers
-    AREAS, CARDS, QUESTIONS, UX_FILE = (
+    AREAS, CARDS, QUESTIONS, UX_FILE, UX_SHA = (
         test_workflows.Lane.AREAS,
         test_workflows.Lane.CARDS,
         test_workflows.Lane.QUESTIONS,
         test_workflows.Lane.UX_FILE,
+        test_workflows.Lane.UX_SHA,
     )
 
     def flow(self, script: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -53,7 +54,7 @@ class RescoreUx(unittest.TestCase):
     def test_the_write_step_records_ux_by_script_from_the_measured_file(self) -> None:
         out = self.flow()
         write = self.prompts(out)["write scores"]
-        self.assertIn('report_cards_v2.py record --label "after x" --ux-file <its ux_file>', write)
+        self.assertIn('report_cards_v2.py record --label "after x" --card ux --ux-file <its ux_file>', write)
         self.assertIn("Never append, edit or type a ux value in scores.json yourself", write)
         self.assertIn("except for ux, append {date, value, label}", write)
         got = json.loads(write.split("\n", 2)[2].rsplit("\nReturn", 1)[0])
@@ -65,7 +66,6 @@ class RescoreUx(unittest.TestCase):
         for path in (
             None,
             "",
-            "/home/u/.cache/hart/ux-measure-box/ux2-0123456789ab-0123456789.json",
             "/Users/u/.cache/hart/ux-measure/ux2-run-2026-12-09.json",
             "ux2-0123456789ab-0123456789.json",
         ):
@@ -75,6 +75,21 @@ class RescoreUx(unittest.TestCase):
                 self.assertEqual(["ux"], out["result"]["missing"])
                 self.assertIn("no result file in this Mac's ux-measure cache", out["result"]["not_measured"]["ux"])
                 self.assertNotIn("write scores", [c["label"] for c in out["calls"]])
+
+    def test_a_file_from_the_cache_folder_hart_ux_cache_names_is_taken(self) -> None:
+        path = "/tmp/elsewhere/ux2-0123456789ab-0123456789.json"
+        out = self.flow({**self.ux_answers()["measure ux script"], "path": path})
+        self.assertEqual([], out["result"]["missing"])
+
+    def test_a_file_of_another_commit_is_not_measured(self) -> None:
+        # why: the 9 December file has another commit in its name; a rescore of today's commit must not score it
+        path = "/Users/u/.cache/hart/ux-measure/ux2-8d33d114d9d1-748e42b172.json"
+        out = self.flow({**self.ux_answers()["measure ux script"], "path": path})
+        self.assertEqual(["ux"], out["result"]["missing"])
+        self.assertIn(
+            f"is a run of 8d33d114d9d1, not of the measured commit {self.UX_SHA}", out["result"]["not_measured"]["ux"]
+        )
+        self.assertNotIn("write scores", [c["label"] for c in out["calls"]])
 
     def test_the_script_schema_requires_the_path(self) -> None:
         out = self.flow()

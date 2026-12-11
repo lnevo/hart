@@ -498,12 +498,13 @@ class Lane(unittest.TestCase):
         },
     }
     QUESTIONS = [{"id": "q1", "answer": "partly", "why": "w"}, {"id": "q2", "answer": "yes", "why": "w"}]
+    UX_SHA = "0123456789ab" + "c" * 28
     UX_FILE = "/Users/u/.cache/hart/ux-measure/ux2-0123456789ab-0123456789.json"
 
     def ux_answers(self, nav: float = 7.5) -> dict:
         def got(scores: dict) -> dict:
             areas = [{"area": k, "score": v, "measured": f"{k} m"} for k, v in scores.items()]
-            return {**self.AREAS, "areas": areas}
+            return {**self.AREAS, "areas": areas, "commit": self.UX_SHA}
 
         return {
             "read cards": self.CARDS,
@@ -717,7 +718,7 @@ class Lane(unittest.TestCase):
             {"categories": ["ux", "ax"], "date": "2026-12-06"},
         )
         write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
-        self.assertIn("TOPIC=rescore-2026-12-06-ux-ax-c. Never merge.", write)
+        self.assertIn("TOPIC=rescore-2026-12-06-ux-ax-0123456. Never merge.", write)
         self.assertNotIn("TOPIC=rescore-2026-12-06.", write)
 
     def test_rescore_branch_ends_with_the_measured_commit_not_the_clock(self) -> None:
@@ -742,8 +743,8 @@ class Lane(unittest.TestCase):
             {"categories": ["ux", "ax"], "date": "2026-12-06"},
         )
         write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
-        self.assertIn("branch agent/claude/rescore-2026-12-06-ux-ax-c already exists", write)
-        self.assertIn("TOPIC=rescore-2026-12-06-ux-ax-c-2, then -3", write)
+        self.assertIn("branch agent/claude/rescore-2026-12-06-ux-ax-0123456 already exists", write)
+        self.assertIn("TOPIC=rescore-2026-12-06-ux-ax-0123456-2, then -3", write)
         self.assertIn("never shorten TOPIC or name the branch by hand", write)
 
     def test_rescore_with_a_broken_ux_section_still_measures_the_others(self) -> None:

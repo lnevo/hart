@@ -530,7 +530,9 @@ def ux_file(path: Path, version: str) -> dict[str, float]:
         raise UxFileError(f"{path}: not a ux-measure result (no areas or pages)")
     if not all(isinstance(a, dict) and isinstance(a.get("key"), str) and _number(a.get("score")) for a in got["areas"]):
         raise UxFileError(f"{path}: an area with no key or no numeric score")
-    if "0" in got.get("slices", {"0": []}):
+    if not isinstance(got.get("slices"), dict):
+        raise UxFileError(f"{path}: not a ux-measure result (no slices table)")
+    if "0" in got["slices"]:
         raise UxFileError(f"{path}: a run of named pages (--pages), not the slices; no score for the card")
     if got.get("rubric", "ux-1") != version:
         raise UxFileError(f"{path}: scored under {got.get('rubric', 'ux-1')}, the card reads {version}")
