@@ -30,7 +30,7 @@ class MainCheckoutHead(unittest.TestCase):
         sh("git", "config", "user.name", "t", cwd=self.main)
         Path(self.main, "factory/agent/worktrees.py").write_text("# marker\n")
         Path(self.main, "f.txt").write_text("one\n")
-        sh("git", "add", "tools", "f.txt", cwd=self.main)
+        sh("git", "add", "factory", "f.txt", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)
         sh("git", "branch", "other", cwd=self.main)
         sh("git", "branch", "f.txt", cwd=self.main)  # why: a branch named like a path is a switch, not a restore
@@ -86,7 +86,7 @@ class MainCheckoutHead(unittest.TestCase):
             "git checkout HEAD -- f.txt",
             "git checkout other -- f.txt",
             "git checkout HEAD f.txt",
-            "git checkout tools",
+            "git checkout factory",
             "git restore f.txt",
             "git restore --source=other f.txt",
             "gh pr diff 1780",
@@ -117,7 +117,7 @@ class MainCheckoutHead(unittest.TestCase):
             "git checkout '#x'",
         ):
             self.assertEqual(self.code(cmd, self.main), 2, cmd)
-        for cmd in ("git checkout main # back", "git checkout tools # restore it", "git checkout HEAD f.txt # undo"):
+        for cmd in ("git checkout main # back", "git checkout factory # restore it", "git checkout HEAD f.txt # undo"):
             self.assertEqual(self.code(cmd, self.main), 0, cmd)
 
     def test_a_cd_that_cannot_be_followed_counts_as_the_main_checkout(self) -> None:
