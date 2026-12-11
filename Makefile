@@ -14,10 +14,10 @@ wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wi
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>"]
 	@python3 factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT"  # values reach the shell through the environment, never re-parsed
 
-takeover:  ## Become a project's coordinator: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Coordinator line (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
+takeover:  ## Become a project's lead: make takeover PROJECT=<slug> [NAME=<session>]; sets the page's Lead line (in place of a Coordinator line) (in a worktree in place; from the main checkout a background job ships it in its own PR and lands it, log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
 	@python3 factory/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
 
-close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug>; needs the page's ## Retro (What worked; What to fix, each naming a lane, a PR or none) and prints the agent outcomes and a template without one; sets the page's Status to done, removes its Coordinator line and its link on wiki/home.md's Active projects line (ships with the worktree's PR) and ends its ETAs on the portal and in orient
+close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug>; needs the page's ## Retro (What worked; What to fix, each naming a lane, a PR or none) and prints the agent outcomes and a template without one; sets the page's Status to done, removes its Lead or Coordinator line and its link on wiki/home.md's Active projects line (ships with the worktree's PR) and ends its ETAs on the portal and in orient
 	@python3 factory/agent/project_close.py "$$PROJECT"
 
 lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
@@ -58,12 +58,12 @@ housekeeping-uninstall:  ## Unload and remove the hourly housekeeping launchd ag
 	@python3 factory/agent/housekeeping.py uninstall
 
 .PHONY: land
-land:  ## The coordinator arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; never deploys
+land:  ## The lead arms GitHub's auto-merge on one PR and returns (0 = started; make land-wait for the result): make land PR=N [WATCH=1] [SQUASH=1] [ETA=HH:MM|+Nm (posted for the PR's lane; needed when its ETA passed)]; never deploys
 	@test -n "$(PR)" || { echo 'make land: set PR=N' >&2; exit 2; }
 	@python3 factory/agent/land.py $(PR) $(if $(filter 1 yes true,$(WATCH)),--watch) $(if $(filter 1 yes true,$(SQUASH)),--squash) $(if $(ETA),--eta $(call ready_arg,ETA))
 
 .PHONY: triage
-triage:  ## Verify /code-review findings (lane or coordinator): make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
+triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
 	@test -n '$(subst ','"'"',$(value PR))' -a -n '$(subst ','"'"',$(value FINDINGS))' || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
 	@python3 factory/agent/triage.py '$(subst ','"'"',$(value PR))' --findings '$(subst ','"'"',$(value FINDINGS))' $(if $(value OUT),--out '$(subst ','"'"',$(value OUT))')
 
@@ -85,7 +85,7 @@ report-cards:  ## The report cards measured from code with proposed scores (fact
 ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-2, factory/agent/ux_rubric_2.toml, written to ux2-*.json) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac is busy (load over HART_BUSY_LOAD, default 3/8 of the cores) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
 	@python3 factory/agent/ux_remote.py $(if $(filter 1 yes true,$(LOCAL)),--local) -- --commit '$(or $(COMMIT),HEAD)' $(if $(BASE),--base '$(BASE)') $(if $(PAGES),--pages $(PAGES)) $(if $(filter 1 yes true,$(FRESH)),--fresh) $(if $(filter 1 yes true,$(JSON)),--json) $(if $(RUBRIC),--rubric '$(RUBRIC)')
 
-orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with coordinator and ETA warnings, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
+orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with lead and ETA warnings, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in; refreshes the in-flight list the edit guard reads
 	@python3 factory/repo/orient.py
 	@python3 factory/agent/inflight.py refresh --quiet || true
 

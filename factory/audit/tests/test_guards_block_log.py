@@ -322,7 +322,7 @@ class DoInsteadNamesTheReplacement(unittest.TestCase):
             ("git checkout -b x", "git-write", ("Your branch comes with your worktree (make wt)",)),
             ("git switch -c x", "git-write", ("Your branch comes with your worktree (make wt)",)),
             ("git branch -d x", "git-write", ("Your branch comes with your worktree (make wt)",)),
-            ("git tag -a v1", "git-write", ("Tags are the coordinator's",)),
+            ("git tag -a v1", "git-write", ("Tags are the lead's",)),
             ("git worktree add /tmp/x", "git-write", ("Worktrees are made with make wt",)),
             (
                 "git submodule update --init external/x",

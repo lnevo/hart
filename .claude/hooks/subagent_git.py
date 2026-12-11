@@ -91,7 +91,7 @@ GIT_WRITE_HINTS = {
     " git show <ref>:<path>, or git fetch -q origin pull/N/head then git show FETCH_HEAD:<path>.",
     "branch": "Your branch comes with your worktree (make wt) and make ready names it; report any other branch"
     " need to the main session.",
-    "tag": "Tags are the coordinator's; report the need to the main session.",
+    "tag": "Tags are the lead's; report the need to the session that launched you.",
     "apply": "A subagent does not apply patches: make the change with the Edit tool, then make ready.",
     "submodule": "git submodule update --init passes only for an isolated agent in its own agent-<id> worktree,"
     " with no cd in the line (wiki/AGENTS_GIT.md); elsewhere report the check that needs it to the main session.",

@@ -82,7 +82,7 @@ class ProjectPages(unittest.TestCase):
                         self.assertEqual(done.returncode, 2)
                         self.assertIn("BLOCKED [project-page]", done.stderr)
                         self.assertIn("PR body", done.stderr)
-                        self.assertIn("coordinator updates the row on landing", done.stderr)
+                        self.assertIn("lead updates the row on landing", done.stderr)
 
     def test_a_link_to_a_project_page_is_blocked(self) -> None:
         page = os.path.join(self.top, "wiki/projects/p.md")
