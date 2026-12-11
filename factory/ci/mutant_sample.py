@@ -26,6 +26,7 @@ import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci")
+import data_tests
 import random_order
 from unit_env import unit_env
 
@@ -333,6 +334,8 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
     ap.add_argument("--suite", action="append", default=[], help="a test folder (default: random_order's suites)")
     ap.add_argument("--out", type=Path, default=OUT, help=f"result folder (default {OUT})")
     args = ap.parse_args(argv)
+    if root == ROOT and sys.platform == "darwin" and data_tests.main_checkout(root) == root.resolve():
+        ap.error("the Mac's main checkout is shared and read-only: run in a worktree or with make remote")
     out = args.out.expanduser().resolve()
     if out == root.resolve() or root.resolve() in out.parents:
         ap.error(f"--out {out} is inside the repo; results go outside it")

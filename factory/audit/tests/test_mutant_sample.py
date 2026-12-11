@@ -9,6 +9,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -161,6 +162,18 @@ class Runs(Fixture):
         with redirect_stderr(err), self.assertRaises(SystemExit):
             ms.main(["--lines", "x", "--out", str(self.root / "cache")], root=self.root)
         self.assertIn("inside the repo", err.getvalue())
+
+    def test_the_macs_main_checkout_is_refused(self) -> None:
+        err = io.StringIO()
+        main = Path(ms.ROOT).resolve()
+        with (
+            mock.patch.object(ms.sys, "platform", "darwin"),
+            mock.patch.object(ms.data_tests, "main_checkout", return_value=main),
+            redirect_stderr(err),
+            self.assertRaises(SystemExit),
+        ):
+            ms.main(["--lines", "x"])
+        self.assertIn("main checkout", err.getvalue())
 
     def test_a_crash_mid_mutant_still_puts_the_file_back(self) -> None:
         def crash(folder: str, test_id: str) -> str:
