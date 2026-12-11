@@ -694,6 +694,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/block_lengths_measured.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/lcos_nodes.csv", label = "rules; refs (switches.csv area, wiring.csv node)", side = "check" },
   { path = "ops/hart-ops/data/industries.csv", label = "rules", side = "check" },
+  { path = "factory/audit/retired_paths.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/spot_assignments.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "rules", side = "check" },
   { path = "ops/hart-ops/data/locos.csv", label = "rules; trains.csv engine and loco_queue.csv refer to it", side = "check" },
