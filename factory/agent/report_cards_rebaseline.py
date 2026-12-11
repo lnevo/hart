@@ -44,7 +44,7 @@ def orient_cpu_at(root: Path, commit: str) -> float:
 RENAMED = {"orient_cpu_seconds": ("orient_seconds", "orient_wall_seconds")}
 
 # why: each measure whose method changed, with how to take it at a commit and the method named in the point
-METHODS: dict[str, tuple[Callable[[Path, str], int], str]] = {
+METHODS: dict[str, tuple[Callable[[Path, str], float], str]] = {
     "agents_md_words": (
         agents_md_chain_at,
         "agents_md_words: root AGENTS.md plus the longest chain (repo-trim R1, #2205)",
