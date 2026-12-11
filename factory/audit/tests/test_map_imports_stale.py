@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import importlib.util
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / f"factory/pipeline/{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+IMPORTS, STALE = _load("map_imports"), _load("map_stale")
+
+
+def node(path: str, kind: str = "generator") -> dict:
+    return {"id": path, "path": path, "kind": kind}
+
+
+class Tree(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+
+    def put(self, rel: str, text: str) -> None:
+        (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / rel).write_text(text, encoding="utf-8")
+
+
+class ImportLane(Tree):
+    def test_sibling_relative_and_package_imports(self):
+        self.put("d/a.py", "import b\nfrom . import c\nfrom pkg.mod import thing\nimport os\n")
+        self.put("d/b.py", "")
+        self.put("d/c.py", "")
+        self.put("tools/hartlib/src/pkg/mod.py", "")
+        known = {"d/a.py", "d/b.py", "d/c.py", "tools/hartlib/src/pkg/mod.py"}
+        self.assertEqual(
+            IMPORTS.imported_files("d/a.py", known, self.root),
+            ["d/b.py", "d/c.py", "tools/hartlib/src/pkg/mod.py"],
+        )
+
+    def test_unparsable_source_gives_nothing(self):
+        self.put("d/a.py", "print 'jython'\n")
+        self.assertEqual(IMPORTS.imported_files("d/a.py", {"d/a.py"}, self.root), [])
+
+    def test_link_runs_from_the_imported_file_to_the_importer_and_skips_a_drawn_pair(self):
+        self.put("d/a.py", "import b\nimport c\n")
+        self.put("d/b.py", "")
+        self.put("d/c.py", "")
+        data = {
+            "nodes": [node("d/a.py"), node("d/b.py"), node("d/c.py")],
+            "edges": [{"from": "d/a.py", "to": "d/c.py", "label": "runs"}],
+        }
+        out = IMPORTS.regenerate(data, self.root)["edges"]
+        self.assertEqual(out[1:], [{"from": "d/b.py", "to": "d/a.py", "label": "imports", "gen": "imports"}])
+
+
+class StaleLinks(Tree):
+    def graph(self, *edges):
+        return {
+            "nodes": [node("s.py"), node("h.py"), node("data/x.csv", "structured")],
+            "edges": [{"from": a, "to": b} for a, b in edges],
+        }
+
+    def test_link_the_script_names_is_fine_and_one_it_does_not_is_stale(self):
+        self.put("s.py", 'open("data/x.csv")\n')
+        self.put("h.py", "pass\n")
+        data = self.graph(("data/x.csv", "s.py"), ("h.py", "data/x.csv"))
+        self.assertEqual(STALE.stale_links(data, IMPORTS.imported_files, self.root), [("h.py", "data/x.csv")])
+
+    def test_an_imported_helper_counts(self):
+        self.put("h.py", "import s\n")
+        self.put("s.py", 'X = "x.csv"\n')
+        data = self.graph(("h.py", "data/x.csv"))
+        self.assertEqual(STALE.stale_links(data, IMPORTS.imported_files, self.root), [])
+
+    def test_baseline_may_only_shrink(self):
+        self.assertEqual(STALE.problems([("a", "b")], {("a", "b")}), [])
+        self.assertEqual(len(STALE.problems([("a", "b")], set())), 1)
+        self.assertEqual(len(STALE.problems([], {("a", "b")})), 1)
+
+    def test_the_real_map_matches_its_baseline(self):
+        spec = importlib.util.spec_from_file_location("bpm_stale", ROOT / "factory/repo/build_pipeline_map.py")
+        bpm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bpm)
+        self.assertEqual(bpm.STALE.check(bpm.load(), bpm.IMPORTS_LANE.imported_files), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

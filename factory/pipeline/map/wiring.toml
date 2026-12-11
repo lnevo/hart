@@ -125,9 +125,7 @@ status = "live"
 path = "docs/wiring/scripts/head_plan.py"
 desc = "Reads the planned and not placed Digicon heads from the wiring README for the LCOS node pages and the v86 inventory (so the wiring viewer)."
 links = [
-  { to = "docs/wiring/scripts/build_lcos_node_pages.py", label = "imports" },
   { to = "docs/wiring/scripts/write_inventory.py", label = "imports" },
-  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
 ]
 
 [[node]]
@@ -160,9 +158,6 @@ kind = "generator"
 status = "live"
 path = "docs/wiring/scripts/lcos_setup.py"
 desc = "A head's LCOS signal type and pin mapping from the lamps JMRI can show on it (LCOS mast sheets ruling 12), and the sheets' signal block."
-links = [
-  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
-]
 
 [[node]]
 id = "docs/wiring/scripts/lcos_bumper_side.py"
@@ -182,9 +177,6 @@ kind = "generator"
 status = "live"
 path = "docs/wiring/scripts/lcos_route_rules.py"
 desc = "An LCOS head's routes from the SML snapshot, the routes it keeps, where they split, the checks rulings 13 and 14 add and the aspect LCOS shows on a route, for lcos_head_rules.py (LCOS mast sheets rulings 9 to 14)."
-links = [
-  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
-]
 
 [[node]]
 id = "docs/wiring/scripts/lcos_compare.py"
@@ -193,9 +185,6 @@ kind = "generator"
 status = "live"
 path = "docs/wiring/scripts/lcos_compare.py"
 desc = "How a head's LCOS lamps compare with JMRI's over its routes' conditions: cases with a JMRI lamp, those LCOS matches, those where LCOS shows a less restrictive lamp and those where it is more cautious; the aspect rank Clear, Approach, Stop."
-links = [
-  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
-]
 
 [[node]]
 id = "docs/wiring/scripts/lcos_head_ports.py"
@@ -204,9 +193,6 @@ kind = "generator"
 status = "live"
 path = "docs/wiring/scripts/lcos_head_ports.py"
 desc = "A signal head's LCOS node and ports: wiring.csv's, else the README plan's marked plan, else the device master's head wiring text (main and upper, a draft) marked device map, else the README's not-placed node with no ports."
-links = [
-  { to = "docs/wiring/scripts/lcos_head_rules.py", label = "imports" },
-]
 
 [[node]]
 id = "docs/wiring/scripts/lcos_head_rules.py"
@@ -217,7 +203,6 @@ path = "docs/wiring/scripts/lcos_head_rules.py"
 desc = "Per signal head, the LCOS Signal Manager settings derived from the SML snapshot: the routes JMRI lights it for, Stop and Approach blocks, turnouts, JMRI and LCOS aspects per condition, and the differences; per mast an All view; a node picker. A site view (ADR-036)."
 links = [
   { to = "www/data/lcos-sheets.json", label = "view()" },
-  { to = "docs/wiring/scripts/lcos_sheets_data.py", label = "imports" },
 ]
 
 [[node]]
