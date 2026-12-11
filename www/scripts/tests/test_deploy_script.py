@@ -312,6 +312,33 @@ exit 1
                 self.assertEqual(done.returncode, 1)
                 self.assertFalse(any(line.startswith("rsync") for line in self.network()))
 
+    def test_portal_copies_nothing_behind_the_retired_device_login(self):
+        self.portal_stubs(status="'302 https://www.hartrailroad.com/device-login/?next=/status/'")
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 1)
+        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
+
+    def test_portal_copies_nothing_when_the_passkey_hands_over_over_plain_http(self):
+        self.portal_stubs(
+            status="'302 https://www.hartrailroad.com/oauth2/start?rd=https://www.hartrailroad.com/status/'",
+            start="'302 http://auth.hartrailroad.com/authorize?client_id=a'",
+        )
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 1)
+        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
+
+    def test_portal_copies_nothing_when_the_portal_answers_forbidden(self):
+        self.portal_stubs(status="403")
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 1)
+        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
+
     def test_portal_copies_nothing_when_the_passkey_start_is_on_another_site(self):
         self.portal_stubs(
             status="'302 https://evil.test/oauth2/start?rd=x'", start="'302 https://evil.test/authorize?client_id=a'"
