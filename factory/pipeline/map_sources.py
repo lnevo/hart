@@ -87,6 +87,14 @@ def _lanes(data: dict[str, Any], where: Path) -> list[dict[str, Any]]:
     return domains
 
 
+def _own_lane(n: dict[str, Any], dom: str, where: Path) -> None:
+    named = n.get("domain")
+    if named is not None and named != dom:
+        raise SourcesError(f"{_shown(where)}: node {n.get('id')!r} names the domain {named!r}; move it to {named}.toml")
+    if named is None and not n.get("path"):
+        raise SourcesError(f"{_shown(where)}: node {n.get('id')!r} has no path; name its domain: domain = {dom!r}")
+
+
 def read_sources(folder: Path = SOURCES, updated: str = "") -> dict[str, Any]:
     """The hand-kept graph (updated, domains, presets, nodes, edges) from the declarations in `folder`, in order()'s
     order. SourcesError when a file cannot be read, a table has an unknown key, or a lane file is missing or extra."""
@@ -119,12 +127,7 @@ def read_sources(folder: Path = SOURCES, updated: str = "") -> dict[str, Any]:
             links = n.get("links", [])
             if not isinstance(links, list) or not all(isinstance(e, dict) for e in links):
                 raise SourcesError(f"{_shown(path)}: node {n.get('id')!r}: links must be a list of tables")
-            if "domain" in n and n["domain"] != dom:
-                raise SourcesError(
-                    f"{_shown(path)}: node {n.get('id')!r} names the domain {n['domain']!r}; move it to {n['domain']}.toml"
-                )
-            if "domain" not in n and not n.get("path"):
-                raise SourcesError(f"{_shown(path)}: node {n.get('id')!r} has no path; name its domain: domain = {dom!r}")
+            _own_lane(n, dom, path)
             node: dict[str, Any] = {k: n[k] for k in ("id", "label", "kind", "status") if k in n}
             node["domain"] = dom
             node.update({k: n[k] for k in ("desc", "path", "local", "runner") if k in n})
