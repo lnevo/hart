@@ -1,7 +1,6 @@
 # Platform modularity retro (2026-12-11)
 
-Status: active
-Lead: Platform-modularity-retro, since 2026-12-11 03:36
+Status: done (2026-12-11)
 
 Goal: The two open items left by [platform-modularity](platform-modularity.md)'s retro are done. The outcomes report tells a planned series of PRs from a redo, and parallel lanes stop colliding in the hand-written shared files.
 
@@ -15,12 +14,14 @@ Goal: The two open items left by [platform-modularity](platform-modularity.md)'s
 
 | Lane | Work | Agent | PR | State |
 |---|---|---|---|---|
-| PMR-L1 | Re-land count in `factory/agent/agent_outcomes.py`: a lane PR counts as re-landed only when an earlier PR on the lane closed unmerged or was reverted ([detail](#pmr-l1)) | process-engineer | | |
-| PMR-L2 | Clean merges for `wiki/rulings.toml` and `factory/pipeline/map/*.toml`: measure the conflicts, then the smallest change that stops neighbouring-entry conflicts, every reader still working ([detail](#pmr-l2)) | process-engineer, high review | | |
-| PMR-L3 | Guard hint nits from the #1979 reviews in `.claude/hooks/subagent_guard.py`: the hints for `switch` and `checkout <branch>`, `rm --cached`, an attached `-bfoo`, `gh api` comment and review reads (point to `gh pr view --json`), and runner arguments and long options before `python3 -m`. Hint text only; no rule allows or refuses anything new. Tests in `factory/audit/tests/test_guards*.py` | process-engineer | | |
-| PMR-L4 | Quieter command output for agents: measure which repo commands fill agent context most, then make their defaults print the result line and a log path, details on request ([detail](#pmr-l4)) | process-engineer | | |
-| PMR-L5 | `make land`'s mixing rule (`factory/agent/pr_mix.py`) reads GitHub's commit list, which for a PR with a stale base still holds commits already on main, so two PRs that both merged main look mixed ([detail](#pmr-l5)) | process-engineer, high review | | queued: needs Dispatch's go |
-| PMR-L6 | Subagent guard gap: `python3 --check-hash-based-pycs always -m $mod` passes, because a long option with its value as a separate word stops `module_word`'s scan before `-m` ([detail](#pmr-l6)) | process-engineer, high review | | queued: needs Dispatch's go |
+| PMR-L1 | Re-land count in `factory/agent/agent_outcomes.py`: a lane PR counts as re-landed only when an earlier PR on the lane closed unmerged or was reverted ([detail](#pmr-l1)) | process-engineer | #2149 | merged |
+| PMR-L2 | Clean merges for `wiki/rulings.toml` and `factory/pipeline/map/*.toml`: measure the conflicts, then the smallest change that stops neighbouring-entry conflicts, every reader still working ([detail](#pmr-l2)) | process-engineer, high review | #2153 | merged |
+| PMR-L3 | Guard hint nits from the #1979 reviews in `.claude/hooks/subagent_guard.py`: the hints for `switch` and `checkout <branch>`, `rm --cached`, an attached `-bfoo`, `gh api` comment and review reads (point to `gh pr view --json`), and runner arguments and long options before `python3 -m`. Hint text only; no rule allows or refuses anything new. Tests in `factory/audit/tests/test_guards*.py` | process-engineer | #2151 | merged |
+| PMR-L4 | Quieter command output for agents: measure which repo commands fill agent context most, then make their defaults print the result line and a log path, details on request ([detail](#pmr-l4)) | process-engineer | #2164 | merged |
+| PMR-L5 | `make land`'s mixing rule (`factory/agent/pr_mix.py`) reads GitHub's commit list, which for a PR with a stale base still holds commits already on main, so two PRs that both merged main look mixed ([detail](#pmr-l5)) | process-engineer, high review | #2177 | merged |
+| PMR-L6 | Subagent guard gap: `python3 --check-hash-based-pycs always -m $mod` passes, because a long option with its value as a separate word stops `module_word`'s scan before `-m` ([detail](#pmr-l6)) | process-engineer, high review | #2178 | merged |
+| PMR-L7 | The deploy gate's CI check (`tools/hosts/deploy/ci_pass.py`) read a job log that held terminal escape sequences as "CI record unreadable", so G4 ran in the 2026-12-11 layout deploy ([detail](#pmr-l7)) | tool-fixer, high review | #2195 | merged |
+| PMR-L8 | Move the interpreter-option code out of `.claude/hooks/subagent_guard.py` (775 of 800 lines after PMR-L6) into `subagent_interp.py`, no behaviour change: the condition of the code-card drop accepted on #2178 ([detail](#pmr-l8)) | process-engineer, high review | #2214 | merged |
 
 ## Lane detail
 
@@ -53,6 +54,14 @@ Seen 2026-12-11 on #2151 and #2153: both stopped with "carries 2 commit(s) of an
 
 Found by PMR-L3's review (#2151). In `.claude/hooks/subagent_guard.py`, a long option that takes its value as a separate word before `-m` ends the scan, so the module after `-m` is never checked. The guard must check the module whatever options come first. Tests in `factory/audit/tests/test_guards*.py`, with the refusal shown in the PR body.
 
+### PMR-L7
+
+Asked by Dispatch after the 2026-12-11 layout deploy: `gh api .../actions/jobs/N/logs` exits 1 with "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway", so `ci_pass.py` reported the CI record unreadable and G4 ran. The read passes `--allow-escape-sequences`, `ci_log.plain_log` strips the escapes, and an escape that hides FAILED or SKIPPED still fails the pass.
+
+### PMR-L8
+
+Follow-up named in the `docs/report-cards/drops.csv` row for #2178: a pure move of the interpreter-option names (`INTERPRETER_VALUES`, `CLUSTERS`, `cluster`, `script_index`, `script_expansion`, `module_word(s)` and their helpers) to `.claude/hooks/subagent_interp.py`; every guard test passes unchanged.
+
 ## Hand-off (hart-61, 2026-12-11 02:00)
 
 hart-61 hands this project to a fresh session (Dispatch's overnight plan). Take over with `make takeover PROJECT=platform-modularity-retro`.
@@ -69,3 +78,24 @@ hart-61 hands this project to a fresh session (Dispatch's overnight plan). Take 
 
 - Lane agents don't edit this page; they put what was built in the PR body, and the coordinator updates the rows.
 - A guard or hook change takes a high review (PMR-L2 touches files every lane reads; PMR-L3 a hook).
+
+## Retro
+
+Agent outcomes: 54 lane PRs closed: 54 merged (0 re-landed, 3 lanes in a series), 0 closed unmerged; first-time share 1.0; 64 guard blocks (subagent_guard: interpreter-code 22, subagent_guard: git-write 14, main_guard: stage-everything 7): 63 real, 1 false (1.0 a day), 0 not sorted, 0 from tests; 15 review findings, 10 confirmed by finding-verifier (share 0.67), 3 lines with no count; 0 turn-limit stops (2026-12-11, every lane in the repo that day, not this project's alone).
+
+What worked:
+
+- The hand-off from hart-61 to a fresh session through the page's Hand-off section and Dispatch's brief: the new lead read the PRs and the section read-only, waited for "go: takeover", and no PR was landed twice.
+- The lead's own check after a lane run said ready: the bypass commands run through the guard at the PR head (PMR-L6, PMR-L8), and the gh call that failed run live and read-only (PMR-L7). That caught the PMR-L7 run that would have left tonight's failure in place.
+- The advisor on a report-card drop: it corrected the lead's line count from a stale worktree (756, really 775) and made the accept conditional on a named follow-up, which PMR-L8 delivered the same day.
+- PMR-L2's merge driver: no neighbouring-entry conflict in `factory/pipeline/map/agents.toml` in the rest of the day, with up to five PRs open on it at once.
+
+What to fix, each a lane, a PR or none:
+
+- PMR-L7's lane could not reproduce its bug: subagents may not run `gh api`, so it stripped escapes from text gh never printed. A lane that has to reproduce a `gh api` failure needs the lead to run it before launch and put the output in the brief: none (the lead's practice; told Dispatch)
+- #2164 sat with a local merge for about an hour because a Homebrew install (ollama) moved `python3` to 3.15 with no packages, which stopped every session's `make ready`. The owner relinked 3.13: none
+- A shell pipe hid `make ready`'s refusal (passed ETA) and `make land` ran on the old head of #2195; it stopped harmlessly. Check each command's exit code, not a `| tail`: none
+- `make claim` takes only `checks.toml`, `check.sh` and `unit_decls.py`, so the guard file could not be held for PMR-L8; the open PR and worktree showed it in `make inflight` instead: none
+- An accepted drop where the measure is right (the guard really grew) should name the follow-up that restores the points, as #2178's row did; the ratchet page does not say so yet: none (for the report-card owner)
+- After a bare `--`, `subagent_guard` still reads the next word as an option. Every case tried is refused, the safe side: none
+
