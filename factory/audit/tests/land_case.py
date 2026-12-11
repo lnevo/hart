@@ -47,6 +47,8 @@ def load(path: Path, name: str) -> ModuleType:
 
 
 LAND = load(ROOT / "factory/agent/land.py", "hart_land_test")
+# why: the mixing rule fetches origin/main; the fake commits are never on main and the tests stay offline
+LAND.pr_mix.run_git = lambda args: 1 if args[0] == "merge-base" else 0
 
 
 def check(status: str, conclusion: str = "") -> list[dict[str, str]]:
