@@ -4,5 +4,5 @@ sts-docker,The STS traffic simulator packaged to run in Docker,The Pi runs its r
 sts-plugins,"Addons for STS: the track scale, coke orders, the JMRI refresh and HART's own settings",Built into the STS image
 sts-helpers,"Seeding, warm starts and switch lists for STS","Run on the Mac, fed from the car repository"
 model-railroad-skills,"Skills and plugins for AI coding agents: JMRI panels, signals, MQTT, CATS, STS, Operations Pro, car cards and the schematic drawing",Installed into the AI tools; the schematic plugin draws the panels and desks
-jmri-cs105-roster-sync,Copies the JMRI roster into the TCS CS-105 command station,Run from <code>tools/ops/</code> after a roster change
+jmri-cs105-roster-sync,Copies the JMRI roster into the TCS CS-105 command station,Run from <code>ops/hart-ops/bin/</code> after a roster change
 crew-call,"Coordinates the people at an operating session: sessions, answers by link, roster, contacts and sign-up",Served at <code>/sessions/</code> with HART's overlay from <code>ops/crew-call/</code>

@@ -20,7 +20,7 @@ The ruling (R59): "If the score improves it should be recorded. If the score dro
 
 - Retired: "rescore at most monthly" (`wiki/report-cards.md`, the dashboard skill's `report-cards.md`) and "the daily run records nothing" (kpi-v2, step 6).
 - Kept: the monthly hand check, which changes the rubric and never a score. Slippage becomes the report of accepted drops.
-- Standing ruling: R59 in [`rulings.toml`](../rulings.toml), enforced by `tools/agent/report_cards_gate.py` in `make ready` and CI's `report-cards` job (#2066).
+- Standing ruling: R59 in [`rulings.toml`](../rulings.toml), enforced by `factory/agent/report_cards_gate.py` in `make ready` and CI's `report-cards` job (#2066).
 
 ## Lanes
 

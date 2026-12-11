@@ -1,7 +1,6 @@
 # Platform modularity (2026-12-09)
 
-Status: active
-Coordinator: hart-61, since 2026-12-10 22:26
+Status: done (2026-12-11)
 
 Goal: give each of the seven domains of [ADR-044](../decisions/ADR-044-platform-domains.md) (Core, Layout, Control, Operations, Wiring and docs, Site, Factory) its own home, a published interface and a check on its boundaries, inside this repository. The layout hosts are unchanged, and each move shows byte-identical outputs.
 
@@ -92,3 +91,23 @@ Boundary check: Python imports and repo path strings against `domains.toml`; fai
 - Host paths stay: the package still carries `cats/scripts/pi` and `cats/scripts/windows`, and `tools/hosts/tests/test_host_copies.py` keeps passing.
 - A lane edits the files in its row. The coordinator edits this table.
 - Each PR body starts "Lane <id> of wiki/projects/platform-modularity.md", lists what needs the Mac under "Needs the Mac", and ends "Ready: <head sha>, review done" when it is ready.
+
+## Retro
+
+Agent outcomes: 31 lane PRs closed: 31 merged (29 re-landed), 0 closed unmerged; first-time share 0.06; 138 guard blocks (subagent_guard: git-write 27, interpreter-code 19, expansion-subcommand 19): 134 real, 4 false (1.3 a day); 13 review findings, 10 confirmed by finding-verifier (share 0.77); 0 turn-limit stops (2026-12-09 to 2026-12-11).
+
+What worked:
+
+- One domain per PR with `git mv`, and W0 before and after each move: every W0 showed path text only, so no move changed an output.
+- Sweeping the hosts (Pi, Windows, the Mac's cron, LaunchAgents and desktop) for callers before deleting the wrappers: the owner OK'd one deletion PR on evidence, and the retired-paths guard (#2134) keeps the old paths from coming back.
+- W6 as a time-boxed spike that ended in a recorded No (R60) instead of a half-built venv.
+- Taking a hand-off from the progress file alone: the 21:15 update named the next step, the conditions and the open follow-ups.
+
+What to fix, each a lane, a PR or none:
+
+- The "29 re-landed" figure is a counting artifact: `agent_outcomes.py` counts every PR after the first on a lane id as a re-land, and this project ran planned series under one id (9 PRs as W3, 8 as W4, 6 as W5). The count should tell a planned series from a redo; an Open work item in `wiki/home.md`: none
+- #2130: the `sync_main` hint told a builder to pass `KEEP=`, which `subagent_guard` refuses, so the coordinator had to finish the W5 B merge. The guard now says who passes `KEEP=`.
+- Rerunning the W5 B rewrite script after a merge of main undid #2121's `tools/audit` fallback in `.githooks/pre-commit`. A one-off script, gone with the move: none
+- #2088: lane briefs told builders to send findings to finding-verifier, which they cannot launch. The `brief_check` hook flags it at launch, and lane agents verify with `make triage`.
+- #2140: the Windows box sat idle while the Mac ran over load 8 for 108 to 232 minutes a day. The offload PR (owner's go, 2026-12-11) sends tests and panel checks there when the Mac is busy, runs unpushed commits remotely, and counts Windows slots in `make capacity CAN=heavy`.
+
