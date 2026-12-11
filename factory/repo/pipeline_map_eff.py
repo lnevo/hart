@@ -229,7 +229,7 @@ def page_extras(
 ) -> dict[str, Any]:
     """Everything above for one graph: {"eff", "w", "lanes", "bundles", "timed"}. shared: the paths SHARED_OUTPUTS
     lists."""
-    shown = [e for e in data["edges"] if not e.get("quiet")]  # the links the page draws by default
+    shown = [e for e in data["edges"] if not e.get("quiet")]  # why: the links the page draws by default
     eff = node_eff(data["nodes"], steps, timings)
     return {
         "eff": eff,

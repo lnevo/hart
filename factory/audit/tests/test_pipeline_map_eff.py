@@ -263,6 +263,18 @@ class TimingsTest(unittest.TestCase):
                 MAP.build(data, public=False)
 
 
+class QuietLinksTest(unittest.TestCase):
+    # why: pipeline_map_eff.page_extras leaves quiet links out of the lane summaries
+    def test_page_extras_counts_only_the_links_drawn_by_default(self) -> None:
+        data = {
+            "domains": DOMAINS,
+            "nodes": [node("x", domain="a"), node("y", domain="b")],
+            "edges": [{"from": "x", "to": "y"}, {"from": "x", "to": "y", "quiet": True}],
+        }
+        out = EFF.page_extras(data, [], {})
+        self.assertEqual([b["n"] for b in out["bundles"]], [1])
+
+
 class PageTest(unittest.TestCase):
     def test_both_pages_keep_every_box_and_link_and_add_the_lane_summaries(self) -> None:
         data = MAP.load(MAP.GRAPH)
