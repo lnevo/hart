@@ -421,7 +421,7 @@ class UnownedProject(unittest.TestCase):
         prs = [pr(5, "agent/claude/audit"), pr(6, "lnevo/mine"), pr(7, "dependabot/pip/x")]
         data = self.built(work.Logs([], prs, {}, []))
         p = self.unowned(data)
-        self.assertEqual((p["title"], p["status"], p["page"]), ("Unowned", "running", ""))
+        self.assertEqual((p["title"], p["status"], p["page"]), ("Unowned 2026-12-07", "running", ""))
         self.assertEqual([(ln["id"], ln["status"], ln["prs"], ln["what"]) for ln in p["lanes"]],
                          [("U-5", "review", [5], "PR 5")])  # fmt: skip
         self.assertEqual(data["unowned"], [6])  # why: the owner's own branch is not agent work

@@ -131,9 +131,9 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
         None,
         "the USS CTC machine, parked (2026-11-17); updated on unpark",
     ),
-    "jmri/layouts/hart/scripts/build_ctc_full_15col.py": (
+    "jmri/layouts/hart/parked/build_ctc_full_15col.py": (
         None,
-        "the USS CTC machine, parked (2026-11-17); updated on unpark",
+        "the USS CTC machine, parked (2026-11-17); not rebuilt; the generator replaces it",
     ),
 }
 

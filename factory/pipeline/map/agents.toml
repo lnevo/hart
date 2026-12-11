@@ -1716,7 +1716,7 @@ label = "pr_mix.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/pr_mix.py"
-desc = "make land's mixing rule: the PR's commits against every other open PR's, from gh pr list; a shared commit (not a merge from main, not Dependabot's) stops the land."
+desc = "make land's mixing rule: the PR's commits against every other open PR's, from gh pr list; a shared commit (not a merge from main, not Dependabot's, not already on origin/main after a fetch) stops the land."
 links = [
   { to = "factory/agent/land.py", label = "mixing rule" },
 ]
@@ -1904,6 +1904,17 @@ path = "factory/agent/report_cards_gate.py"
 desc = "The report cards' PR gate (R59, wiki/projects/report-card-ratchet.md lane RC-L2). make ready runs it with no arguments (base: the merge base of HEAD and origin/main); check.yml's report-cards job with --ci (CI_ARGS: --base HEAD^1 --head HEAD). Each side is checked out in a temporary git worktree and its tree measures (report_cards_v2.tree_measures, live=False: no drift) are taken at once, with one clock, head's commit time, for stale_project_pages. Window, machine, UX and drift measures come on both sides from the last kept measures file, so they never decide. Both sides are scored by head's rubric. A card lower at three decimals is refused, naming the areas and measures that fell, unless head's docs/report-cards/drops.csv has an accept row the PR adds (the card's last point as baseline, every fallen measure in measures_fell); a reject row refuses; a tree measure the base has and the head lacks is refused. Exit 0 pass, 1 refused, 2 could not run (CANNOT_RUN: a git error, a timed-out check, ruff missing; fails closed)."
 links = [
   { to = "factory/agent/ready_tools.py", label = "make ready step" },
+]
+
+[[node]]
+id = "factory/agent/report_cards_rebaseline.py"
+label = "report_cards_rebaseline.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/report_cards_rebaseline.py"
+desc = "Run by hand when a v2 measure's method changes (repo-trim R1b: agents_md_words to root AGENTS.md plus the longest chain). Each v2 point of the card from before the change commit gets the measure re-taken from its commit's tree (git show) and the new rubric's band for it; every other measure and band stays. The new measures and rubric are kept under their hashes in docs/report-cards/, and the point in scores.json keeps its date and label, takes the new value and provenance, and gets rebaseline {from, provenance, method}. report_cards_v2.py verify checks both sides; the status portal draws the point hollow. A point at or after the change that disagrees with the new method stops the run. Without --write it lists the points."
+links = [
+  { to = "factory/agent/report_cards_page.py", label = "scores.json points" },
 ]
 
 [[node]]
