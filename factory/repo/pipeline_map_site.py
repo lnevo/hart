@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 # why: website copy only: the site stylesheet and header, the map filling the space under the header, panels in site tokens.
