@@ -686,7 +686,7 @@ gap = "only tracked packaging files are read: an install typed by hand, a script
 id = "R61"
 date = "2026-12-11"
 kind = "owner"
-text = "Dispatch desk: one foreground session named Dispatch, never a subagent, is the owner's front desk; it routes the owner's requests to project leads, answers the owner and pushes back, decides which projects run and their priority when capacity is short, and holds the launch queue (no lead launches a lane without its go, even when a slot is free; running lanes go on), runs no project work and approves no merges. Desk decides and holds the launch queue; owner may override or change priorities. The owner still decides safety, live writes, new looks and deletions, as before."
+text = "Dispatch desk: one foreground session named Dispatch, never a subagent, is the owner's front desk; it routes the owner's requests to project leads, answers the owner and pushes back, decides which projects run and their priority when capacity is short, and holds the launch queue (no lead launches a lane without its go, even when a slot is free; running lanes go on), runs no project work and approves no merges. Desk decides and holds the launch queue; owner may override or change priorities. Every lane launch needs the desk's go; with no live desk (make orient shows Desk: none), leads go first-come on make capacity, shared files go by claim and deploys by lock. The owner still decides safety, live writes, new looks and deletions, as before."
 scope = "all"
 enforcer = [
   "tool:.claude/skills/dispatch-desk/SKILL.md",
