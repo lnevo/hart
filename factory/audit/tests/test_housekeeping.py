@@ -74,7 +74,10 @@ exit 99
 
 def run_recipe(case: unittest.TestCase, args: list[str], codes: dict[str, int]) -> tuple[int, list[str]]:
     recipe = subprocess.run(
-        ["make", "--no-print-directory", "-n", "-C", str(ROOT), "PY=python3", *args], check=True, capture_output=True, text=True
+        ["make", "--no-print-directory", "-n", "-C", str(ROOT), "PY=python3", *args],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
@@ -768,7 +771,10 @@ class Launchd(unittest.TestCase):
 class MakeTargets(unittest.TestCase):
     def dry(self, *args: str) -> str:
         return subprocess.run(
-            ["make", "--no-print-directory", "-n", "-C", str(ROOT), "PY=python3", *args], check=True, capture_output=True, text=True
+            ["make", "--no-print-directory", "-n", "-C", str(ROOT), "PY=python3", *args],
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
 
     def test_housekeeping_runs_the_sweep_then_reconcile(self) -> None:

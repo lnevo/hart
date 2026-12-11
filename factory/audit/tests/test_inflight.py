@@ -184,7 +184,10 @@ class SessionStart(unittest.TestCase):
 class MakeTargets(unittest.TestCase):
     def dry(self, *args: str) -> str:
         return subprocess.run(
-            ["make", "-n", "--no-print-directory", "-C", str(ROOT), "PY=python3", *args], capture_output=True, text=True, check=True
+            ["make", "-n", "--no-print-directory", "-C", str(ROOT), "PY=python3", *args],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout
 
     def test_wt_with_paths_prints_the_live_work_first_and_without_none(self) -> None:
