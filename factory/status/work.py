@@ -4,7 +4,7 @@
 Nothing here is typed by a coordinator. Sources:
   the event log         factory/agent/events.py (~/.cache/hart/events/*.jsonl)
   GitHub                one `gh pr list` call: open and recent PRs, their branches and merges
-  wiki/projects/*.md    on origin/main: each project's title, Status line and Coordinator line
+  wiki/projects/*.md    on origin/main: each project's title, Status line and Lead line (or old Coordinator line)
   hook blocks           ~/.cache/hart/hooks/blocks.jsonl
 
 A branch belongs to a project lane when a `worktree` or `lane` event named them (make wt PROJECT= LANE=); its PRs follow.
@@ -114,7 +114,7 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     m = re.search(r"^Status:\s*(\w+)", text, re.M)
     word = m.group(1).lower() if m else ""
     status = {"active": "running", "done": "done"}.get(word, word)
-    c = re.search(r"^Coordinator:\s*(.+)$", text, re.M)
+    c = re.search(r"^(?:Lead|Coordinator):\s*(.+)$", text, re.M)
     return title, status, (c.group(1).strip() if c else "")
 
 

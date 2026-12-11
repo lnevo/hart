@@ -92,10 +92,8 @@ class Run(unittest.TestCase):
         )
         self.assertIn(["pr", "list", "--state", "all"], [c[:4] for c in fake.calls])
         page = (self.tmp / fake.trees[0] / "wiki/projects/process-reset.md").read_text(encoding="utf-8")
-        self.assertIn("Status: active\nCoordinator: hart-a7, since 2026-12-06 22:05\n", page)
-        self.assertEqual(
-            fake.shipped, ("process-reset: hart-a7 takes over as coordinator", "wiki/projects/process-reset.md")
-        )
+        self.assertIn("Status: active\nLead: hart-a7, since 2026-12-06 22:05\n", page)
+        self.assertEqual(fake.shipped, ("process-reset: hart-a7 takes over as lead", "wiki/projects/process-reset.md"))
         self.assertTrue(
             fake.bodies[0].startswith("Lane Takeover-20261206220509 of wiki/projects/process-reset.md: hart-a7"),
             fake.bodies[0],
@@ -199,9 +197,11 @@ class Run(unittest.TestCase):
 
     def test_the_session_name_comes_from_the_title_and_an_odd_title_gives_none(self) -> None:
         listed = [pr(60, "20261206-230000", name="hart-c2"), {**pr(61, "20261206-230001"), "title": "x", "state": "?"}]
+        listed.append({**pr(62, "20261206-230002"), "title": "process-reset: hart-d3 takes over as coordinator"})
         fake = Fake(self.tmp, listed)
         found = ts.takeover_prs("process-reset", fake.steps())
         self.assertEqual(found[60], ts.TakeoverPr("20261206-230000", "OPEN", "hart-c2"))
+        self.assertEqual(found[62].name, "hart-d3", "a takeover PR opened before the Lead wording")
         self.assertEqual(found[61], ts.TakeoverPr("20261206-230001", "CLOSED", ""))
         ts.close(50, 61, "", "process-reset", fake.steps())
         self.assertIn("Superseded by #61: a later session took over", fake.calls[-1][-1])
@@ -280,7 +280,7 @@ class Resync(unittest.TestCase):
         self.commit(self.main, "earlier takeover", "main")
         self.assertTrue(ts.default_resync(self.tree, self.REL, "hart-a7", AT))
         page = (self.tree / self.REL).read_text(encoding="utf-8")
-        self.assertIn("\nCoordinator: hart-a7, since 2026-12-06 22:05\n", page)
+        self.assertIn("\nLead: hart-a7, since 2026-12-06 22:05\n", page)
         self.assertIn("Goal: y.\n", page)
         self.assertNotIn("hart-b1", page)
         self.assertEqual(len(sh("git", "rev-list", "--parents", "-n1", "HEAD", cwd=self.tree).split()), 3)
