@@ -79,8 +79,7 @@ class Repo:
     owner: dict[str, str]
     publishes: dict[str, tuple[str, ...]]
     free: frozenset[str] = frozenset()
-    # why: a folder holding files of several domains because of an exclude in domains.toml has no one owner; its
-    # files do. Other folders that hold several domains' files (docs, tools/hartlib) are parents, not judged
+    # why: a folder shared through an exclude in domains.toml has no one owner, so its files are judged; parents such as docs are not
     mixed: Mapping[str, frozenset[str]] = dataclass_field(default_factory=dict)
 
     def path(self, text: str) -> str | None:
@@ -391,7 +390,9 @@ def compare(
         f"{allowance.why.get((src, dst, kind), 'the domain rules were not compared')}. The list only shrinks: a new "
         "crossing goes through a published file"
         for src, dst, kind in listed
-        if base is not None and (src, dst, kind) not in base and (src, dst, kind) not in allowance.passed
+        if base is not None
+        and (src, dst, kind) not in base
+        and (src, dst, kind) not in allowance.passed
         and not (seeding and kind == "write")
     ]
     return out

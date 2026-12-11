@@ -17,7 +17,7 @@ CB = importlib.util.module_from_spec(_spec)
 sys.modules["check_boundaries"] = CB
 _spec.loader.exec_module(CB)
 D = CB.domains
-W = CB.boundary_writes
+import boundary_writes as W  # noqa: E402
 
 TRACKED = (
     "a/make.py",
