@@ -499,6 +499,15 @@ def gives_code(word: str, letters: str, attached: str) -> bool:
     return False
 
 
+def value_follows(word: str, values: frozenset[str], attached: str) -> bool:
+    if word in values:
+        return True
+    if word.startswith("--"):
+        return False
+    at = next((n for n, c in enumerate(word[1:], 1) if c in attached), 0)
+    return at > 0 and at == len(word) - 1 and "-" + word[at] in values
+
+
 def script_index(program: str, args: list[str]) -> int | None:
     name = program.rstrip("0123456789.")
     values = INTERPRETER_VALUES.get(name, frozenset())
@@ -512,7 +521,7 @@ def script_index(program: str, args: list[str]) -> int | None:
             return i
         if word in INTERPRETER_CODE or (not word.startswith("--") and gives_code(word, letters, attached)):
             return -1
-        i += 2 if word in values else 1
+        i += 2 if value_follows(word, values, attached) else 1
     return None
 
 
@@ -609,7 +618,7 @@ def module_words(ops: list[str]) -> list[str]:
             # why: an attached module (-m$x) is in the same word; the whole word is checked for an expansion
             found += [ops[i]] if len(word) > at + 1 else ops[i + 1 : i + 2]
         elif not (at and word[at] in "cVh"):
-            todo.append(i + (2 if word in values else 1))
+            todo.append(i + (2 if value_follows(word, values, INTERPRETER_ATTACHED["python"]) else 1))
     return found
 
 

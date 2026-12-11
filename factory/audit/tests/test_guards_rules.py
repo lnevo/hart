@@ -336,6 +336,25 @@ class SubagentReviewForms(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
 
+    def test_python_short_cluster_ending_in_a_value_letter_takes_the_next_word(self) -> None:
+        for command in (
+            "python3 -IX dev -m unittest $t",
+            "python3 -Xdev -m unittest $t",
+            "python3 -IW ignore factory/audit/a.py $x",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.problem(command), "")
+        for command in (
+            "python3 -IX dev -m $mod",
+            "python3 -sX dev -m $mod",
+            "python3 -IW ignore -m $mod",
+            "python3 -BW ignore $s",
+            "python3 -XW -m $mod",
+            "perl -wI lib $s",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
+
     def test_python_module_scan_ends_on_a_long_chain_of_unknown_options(self) -> None:
         command = "python3 " + "--frob " * 200 + "-m $mod"
         self.assertTrue(self.guard.problem(command).startswith("[expansion-program]"))
