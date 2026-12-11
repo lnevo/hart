@@ -10,7 +10,7 @@ Sessions on this Mac share `main`, its capacity and the layout hosts. Each proje
 ## Start
 
 1. `ListAgents` and `make orient`: who runs, who leads each project (`Leads:`), what is claimed, which worktrees have unmerged commits. `make inflight` names the files other lanes are changing (R54).
-2. Find your project's lead: the `Lead:` line of its active page ([`handoff-notes.md`](handoff-notes.md), "Lead line"; an old `Coordinator:` line still reads). If you start a project, you are its lead. A page with no lead is a warning from `make orient`: take it over with `make takeover`.
+2. Find your project's lead: the `Lead:` line of its active page ([`handoff-notes.md`](handoff-notes.md), "Lead line"). If you start a project, you are its lead. A page with no lead is a warning from `make orient`: take it over with `make takeover`.
 3. An overlap with another session's open work (`make orient`, `make inflight`): the earlier work goes first, and the later lane waits or merges main in after it. Message that session's lead only when the order is not clear.
 4. Before launching a lane, `make capacity CAN=light` (or `edit`) and wait for a go from Dispatch, even when a slot is free; running lanes go on. With no Dispatch session, launch on `make capacity` alone. To wait for a free slot, see `handoff-notes.md`, "Capacity".
 5. Past about 70% of your context, tell Dispatch, launch no new lanes and keep your page's handoff current so a fresh session can run `make takeover` ([`handoff-notes.md`](handoff-notes.md), "Hand-over").

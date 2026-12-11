@@ -59,7 +59,6 @@ class PathsTest(unittest.TestCase):
 
     def test_every_moved_script_points_at_this_checkout(self):
         for name, attrs in {
-            "cleanup_uss_ctc_leftovers": {"ROOT": REPO, "TABLES": [TABLES]},
             "disable_digicon_sml_in_tables": {
                 "ROOT": REPO,
                 "NEW_TABLES": TABLES,
@@ -96,18 +95,6 @@ class ReadsThroughHartlibTest(unittest.TestCase):
         mod = load("retarget_dispatcher_traininfo_transits")
         self.assertEqual({"Run via OS Switch 7", "Run via OS Switch 9"}, mod.live_transit_names(self.mini))
         self.assertEqual("Run via OS Switch 7", mod.rewrite_name("Run via Track 7"))
-
-    def test_cleanup_drops_only_the_listed_leftovers(self):
-        mod = load("cleanup_uss_ctc_leftovers")
-        gone = sorted(mod.DELETE_SYSTEM_NAMES)[0]
-        text = (
-            f"  <sensors>\n    <sensor><systemName>{gone}</systemName></sensor>\n"
-            "    <sensor><systemName>MTT1</systemName></sensor>\n  </sensors>\n"
-        )
-        out, n = mod.delete_orphans(text)
-        self.assertEqual(1, n)
-        self.assertNotIn(gone, out)
-        self.assertIn("MTT1", out)
 
 
 if __name__ == "__main__":

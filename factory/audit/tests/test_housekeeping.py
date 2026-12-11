@@ -28,6 +28,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+DRY_MAKE = ["make", "--no-print-directory", "-n", "-C", str(ROOT), "PY=python3"]
 hartlib.root.use("factory/agent")
 
 
@@ -73,9 +74,7 @@ exit 99
 
 
 def run_recipe(case: unittest.TestCase, args: list[str], codes: dict[str, int]) -> tuple[int, list[str]]:
-    recipe = subprocess.run(
-        ["make", "--no-print-directory", "-n", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
-    ).stdout
+    recipe = subprocess.run([*DRY_MAKE, *args], check=True, capture_output=True, text=True).stdout
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         shim = base / "python3"
@@ -767,9 +766,7 @@ class Launchd(unittest.TestCase):
 
 class MakeTargets(unittest.TestCase):
     def dry(self, *args: str) -> str:
-        return subprocess.run(
-            ["make", "--no-print-directory", "-n", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
-        ).stdout.strip()
+        return subprocess.run([*DRY_MAKE, *args], check=True, capture_output=True, text=True).stdout.strip()
 
     def test_housekeeping_runs_the_sweep_then_reconcile(self) -> None:
         for extra, flag in (([], ""), (["DRY=1"], " --dry-run")):

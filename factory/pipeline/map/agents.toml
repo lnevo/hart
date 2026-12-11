@@ -1167,7 +1167,7 @@ label = "lanes.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/lanes.py"
-desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line (or old Coordinator line) and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (Lead line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (Lead line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
 links = [
   { to = "factory/agent/events.py", label = "coordinator and note events" },
   { to = "factory/repo/orient.py", label = "lane lines" },
@@ -1206,7 +1206,7 @@ label = "project_close.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/project_close.py"
-desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Lead or Coordinator line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done. A page not yet done closes only with a ## Retro section: What worked with a bullet, and What to fix with bullets that each name a lane id, a PR (#N) or none (owner, 2026-12-09; R42). Without one it prints agent_outcomes for the project's span (from the day git added the page, or the last 7 days) and a template, and changes nothing."
+desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Lead line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done. A page not yet done closes only with a ## Retro section: What worked with a bullet, and What to fix with bullets that each name a lane id, a PR (#N) or none (owner, 2026-12-09; R42). Without one it prints agent_outcomes for the project's span (from the day git added the page, or the last 7 days) and a template, and changes nothing."
 links = [
   { to = "factory/agent/agent_outcomes.py", label = "outcomes for the retro" },
   { to = "factory/agent/events.py", label = "project done event" },
@@ -1716,7 +1716,7 @@ label = "pr_mix.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/pr_mix.py"
-desc = "make land's mixing rule: the PR's commits against every other open PR's, from gh pr list; a shared commit (not a merge from main, not Dependabot's) stops the land."
+desc = "make land's mixing rule: the PR's commits against every other open PR's, from gh pr list; a shared commit (not a merge from main, not Dependabot's, not already on origin/main after a fetch) stops the land."
 links = [
   { to = "factory/agent/land.py", label = "mixing rule" },
 ]
@@ -1813,6 +1813,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/repo_python.py"
+label = "repo_python.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/repo_python.py"
+desc = "The repo's Python (lane RP-L1). make venv: builds or updates ~/.cache/hart/venv-<version> (HART_VENV overrides) with python<version> -m venv, <version> from .python-version, and installs requirements.txt with the ruff and mypy pins; a venv of another version is rebuilt. `check`, the first step of make ready, make land and make check, run under the Makefile's $(PY): that Python is the .python-version version and every requirements.txt pin is installed at its version (importlib.metadata, no network); a failure is one line ending 'run make venv', exit 1."
+links = [
+  { to = "factory/check.sh", label = "checks the Python before make check" },
+]
+
+[[node]]
 id = "factory/agent/capacity.py"
 label = "capacity.py"
 kind = "generator"
@@ -1904,6 +1915,17 @@ path = "factory/agent/report_cards_gate.py"
 desc = "The report cards' PR gate (R59, wiki/projects/report-card-ratchet.md lane RC-L2). make ready runs it with no arguments (base: the merge base of HEAD and origin/main); check.yml's report-cards job with --ci (CI_ARGS: --base HEAD^1 --head HEAD). Each side is checked out in a temporary git worktree and its tree measures (report_cards_v2.tree_measures, live=False: no drift) are taken at once, with one clock, head's commit time, for stale_project_pages. Window, machine, UX and drift measures come on both sides from the last kept measures file, so they never decide. Both sides are scored by head's rubric. A card lower at three decimals is refused, naming the areas and measures that fell, unless head's docs/report-cards/drops.csv has an accept row the PR adds (the card's last point as baseline, every fallen measure in measures_fell); a reject row refuses; a tree measure the base has and the head lacks is refused. Exit 0 pass, 1 refused, 2 could not run (CANNOT_RUN: a git error, a timed-out check, ruff missing; fails closed)."
 links = [
   { to = "factory/agent/ready_tools.py", label = "make ready step" },
+]
+
+[[node]]
+id = "factory/agent/report_cards_rebaseline.py"
+label = "report_cards_rebaseline.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/report_cards_rebaseline.py"
+desc = "Run by hand when a v2 measure's method changes (repo-trim R1b: agents_md_words to root AGENTS.md plus the longest chain). Each v2 point of the card from before the change commit gets the measure re-taken from its commit's tree (git show) and the new rubric's band for it; every other measure and band stays. The new measures and rubric are kept under their hashes in docs/report-cards/, and the point in scores.json keeps its date and label, takes the new value and provenance, and gets rebaseline {from, provenance, method}. report_cards_v2.py verify checks both sides; the status portal draws the point hollow. A point at or after the change that disagrees with the new method stops the run. Without --write it lists the points."
+links = [
+  { to = "factory/agent/report_cards_page.py", label = "scores.json points" },
 ]
 
 [[node]]

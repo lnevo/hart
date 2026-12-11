@@ -1,5 +1,5 @@
 """The Markdown half of factory/repo/orient.py: the Claimed and Lead lines' forms, and reading a project page's
-Status, Claimed and Lead lines (the old Coordinator form too) outside code fences and HTML comments (parse_page). orient.py imports it from their shared folder;
+Status, Claimed and Lead lines outside code fences and HTML comments (parse_page). orient.py imports it from their shared folder;
 it imports nothing of the repo."""
 
 from __future__ import annotations
@@ -20,9 +20,9 @@ CLAIM_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Claimed\s*(?::|(?:\*\*|_
 BRANCH = re.compile(r"^(?!/)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]+(?<![/.])$")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 FORMAT = "Claimed: <branch>, <absolute worktree path>, since YYYY-MM-DD HH:MM"
-# why: one lead per project (multi-lead.md, ML-L1); the old Coordinator form reads the same, writers write Lead
-LEAD = re.compile(r"^(?:Lead|Coordinator): (?P<name>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
-LEAD_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?(?:Lead|Coordinator)\s*(?::|(?:\*\*|__)\s*:)")
+# why: one lead per project (multi-lead.md); check_coordinator_lines.py refuses the old Coordinator form
+LEAD = re.compile(r"^Lead: (?P<name>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
+LEAD_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Lead\s*(?::|(?:\*\*|__)\s*:)")
 LEAD_FORMAT = "Lead: <session name>, since YYYY-MM-DD HH:MM"
 
 
@@ -165,7 +165,7 @@ def parse_page(name: str, text: str) -> Page:
 
 
 def coordinator_line(page: Page, name: str, no: int, line: str, under_status: bool) -> None:
-    """Add a Lead line (or an old Coordinator line) to the page, or its problem."""
+    """Add a Lead line to the page, or its problem."""
     if not under_status:
         page.queue_problems.append((no, "Lead line not directly under the Status line"))
         return

@@ -17,7 +17,6 @@ extend-exclude = [
     "archive",
     "jmri/layouts/hart/parked",
     "jmri/layouts/hart/scripts/run_dispatcher_stage1.py",
-    "jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py",
     "jmri/scripts/signal_coordinator.py",
 ]
 # An excluded file named on the command line (the edit hook names one file) stays excluded.
