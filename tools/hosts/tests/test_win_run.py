@@ -402,7 +402,7 @@ class WinRunStampName(unittest.TestCase):
 
     def suffix(self, branch: str) -> str:
         data = branch.encode()
-        return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()[:10]
+        return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()[:10]
 
     def test_a_non_ascii_name_is_cut_by_bytes(self) -> None:
         subprocess.run(["git", "-C", str(self.repo), "branch", "agent/éclair"], check=True)

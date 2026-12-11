@@ -93,7 +93,7 @@ class Dispatcher:
         }
         self.desk = Desk()
         if args.state.exists():
-            self.desk = pickle.loads(args.state.read_bytes())
+            self.desk = pickle.loads(args.state.read_bytes())  # noqa: S301  # why: the desk's own state file, written below
         named = ", ".join(p.removeprefix("Track ") for p in self.places)
         self.prompt = f"Dispatcher. {', '.join('Train ' + c for c in self.crews)}. {named}."
         self.kept = 0
