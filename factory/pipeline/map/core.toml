@@ -1,5 +1,10 @@
 # Pipeline map declarations, lane 'core': Core: hartlib and the environment settings.
+# Each [[node]] is a hand-kept box; its `links` are the links out of it (to = the box it feeds). Each [[link]]
+# is a hand-kept link out of a box another lane generates (a manifest step's script, an agent doc).
+# Keep the file order: the layout breaks cycles in it. factory/repo/build_pipeline_map.py derives the graph from
+# these files and the generated lanes at run time (ADR-037, 2026-11-29 amendment).
 # Each box sits in the lane of the domain that owns its path (build_pipeline_map.py --check).
+
 [[node]]
 id = "tools/env/defaults.env"
 label = "defaults.env"

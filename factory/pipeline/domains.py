@@ -174,7 +174,11 @@ def lane_problems(nodes: Iterable[dict], tracked: Iterable[str], manifest: Manif
     out = []
     for n in nodes:
         owner = manifest.lane_of(n["path"], files) if n.get("path") else None
-        if owner is not None and owner != n.get("domain"):
+        if owner == NO_DOMAIN:
+            out.append(
+                f"node {n['id']!r}: path {n['path']} is in {NO_DOMAIN}, which the map draws no box for; drop the box"
+            )
+        elif owner is not None and owner != n.get("domain"):
             out.append(
                 f"node {n['id']!r}: path {n['path']} is owned by {owner}, not {n.get('domain')}; move the box to {owner}.toml"
             )

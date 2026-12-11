@@ -57,6 +57,14 @@ class LaneTest(unittest.TestCase):
         self.assertIn("owned by b, not a; move the box to b.toml", found[0])
 
 
+class ArchiveBoxTest(unittest.TestCase):
+    def test_a_box_for_a_path_in_no_domain_is_told_to_go_not_to_move(self) -> None:
+        found = D.lane_problems([box("old", "archive/old.py", "a")], TRACKED, GOOD)
+        self.assertEqual(len(found), 1)
+        self.assertIn("drop the box", found[0])
+        self.assertNotIn("no_domain.toml", found[0])
+
+
 class RepoTest(unittest.TestCase):
     def test_every_tracked_path_is_in_one_domain_and_every_published_file_is_its_own(self) -> None:
         found = D.problems(D.manifest_base.tracked_files(), D.load())
