@@ -380,7 +380,7 @@ class MsgFile(ReadyCase):
         self.assertIn(f"log: {self.tmp / 'logs'}", text)
 
     def test_data_tests_then_the_github_parity_runs_go_before_the_push(self) -> None:
-        self.assertEqual([s.name for s in R.Tools().data_tests], ["data tests", "github parity"])
+        self.assertEqual([s.name for s in R.Tools().data_tests], ["changed tests", "github parity"])
 
     def test_a_failed_check_stops_before_the_push(self) -> None:
         self.change()

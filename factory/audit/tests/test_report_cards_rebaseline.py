@@ -124,6 +124,32 @@ class Rebaseline(unittest.TestCase):
             rb.replace_point(text + text, self.old, self.new)
 
 
+class RenamedMeasure(unittest.TestCase):
+    OLD = "[ax.Session]\norient_seconds = [[1, 10], [21, 0]]\n"
+    NEW = "[ax.Session]\norient_cpu_seconds = [[8, 10], [50, 0]]\n"
+
+    def test_wall_time_is_kept_unscored_and_the_cpu_time_takes_its_band(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            kept = Path(name)
+            path = kept / "old.toml"
+            path.write_text(self.OLD, encoding="utf-8")
+            got = {"commit": "a" * 40, "window": None, "measures": {"machine": {"orient_seconds": 21.0}}}
+            rules, digest = v2.load(path)
+            prov = v2.provenance(got, digest)
+            v2.keep(got, path, prov, kept)
+            old = {"date": "2026-12-11", "value": 0.0, "method": "v2", "provenance": prov}
+            self.assertEqual(0.0, round(v2.score(v2.flat(got), rules)["ax"]["value"], 3))
+            change = rb.Change("ax", "orient_cpu_seconds", self.NEW, rb.METHODS["orient_cpu_seconds"][1])
+            new = rb.rebaseline(old, 2.5, change, kept)
+            p = new["provenance"]
+            body = json.loads((kept / "measures" / f"{p['commit']}-{p['measures']}.json").read_text())
+            self.assertEqual({"orient_wall_seconds": 21.0, "orient_cpu_seconds": 2.5}, body["measures"]["machine"])
+            self.assertEqual(10.0, new["value"])
+            self.assertEqual(0.0, new["rebaseline"]["from"])
+            self.assertIn("not wall time", new["rebaseline"]["method"])
+            self.assertEqual([], v2.verify({"categories": [{"id": "ax", "scores": [new]}]}, kept))
+
+
 class Repo(unittest.TestCase):
     def test_the_chain_read_from_a_commit_matches_the_measure_of_the_tree(self) -> None:
         root = hartlib.root.REPO_ROOT
@@ -134,7 +160,8 @@ class Repo(unittest.TestCase):
         v2_points = [p for p in cat["scores"] if p.get("method") == "v2" and "scaled" not in p]
         rebased = [p for p in v2_points if rb.is_rebaseline(p)]
         self.assertGreaterEqual(len(rebased), 4)
-        self.assertTrue(all(p["rebaseline"]["method"] == rb.METHODS["agents_md_words"][1] for p in rebased))
+        methods = {why for _, why in rb.METHODS.values()}
+        self.assertTrue(all(p["rebaseline"]["method"] in methods for p in rebased))
 
 
 if __name__ == "__main__":
