@@ -15,8 +15,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("factory/audit/tests", ".claude/hooks")
 
+import subagent_edit  # noqa: E402
 from guards_case import GIT_ONLY_PATH, ROOT  # noqa: E402
 
 EDIT_GUARD = ROOT / ".claude/hooks/edit_guard.py"
@@ -109,6 +110,14 @@ class ProjectPages(unittest.TestCase):
         self.assertIn("BLOCKED [git-write]", hook(SUBAGENT_GUARD, payload).stderr)
         payload["tool_input"] = {"command": "cat wiki/projects/x.md"}
         self.assertEqual(hook(SUBAGENT_GUARD, payload).returncode, 0)
+
+
+class Hint(unittest.TestCase):
+    def test_the_project_page_hint_sends_the_row_to_the_lead(self) -> None:
+        rule = subagent_edit.RULES["project-page"]
+        self.assertIn("the lead updates the lane's row", rule.why)
+        self.assertIn("the lead updates the row on landing", rule.instead)
+        self.assertNotIn("coordinator", rule.why + rule.instead)
 
 
 if __name__ == "__main__":
