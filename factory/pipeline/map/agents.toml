@@ -614,7 +614,7 @@ label = "trim_coverage.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/trim_coverage.py"
-desc = "Run by hand for a test trim (wiki/projects/repo-trim.md, T1), heavy: `trim_coverage.py BASE HEAD` copies each commit with git archive, runs its own random_order.py --coverage (--branch where it has it) over every unit suite and writes each file's statement and branch counts to ~/.cache/hart/trim/<sha>/coverage.json (HART_TRIM_DIR moves it); a failed suite writes no record. `--table BASE HEAD` prints the per-domain coverage for the PR body. check_habits.py, through tests_held.py, reads the base and head records when a change lowers the test-function count: it passes when line and branch coverage of each domain the change touches is not lower, and holds the count rule when a record is missing."
+desc = "Run by hand for a test trim (wiki/projects/repo-trim.md, T1), heavy: `trim_coverage.py BASE HEAD` copies each commit with git archive, runs its own random_order.py --coverage (--branch where it has it) over every unit suite and writes each non-test file's covered lines and branches to ~/.cache/hart/trim/<sha>/coverage.json (HART_TRIM_DIR moves it); a failed suite writes no record. `--table BASE HEAD` prints the per-domain coverage for the PR body. check_habits.py, through tests_held.py, reads the base and head records when a change lowers the test-function count: it passes when every line (and branch, when both records have them) a test ran at the base still runs at the head, in every domain, matching an edited file's lines across the diff, and holds the count rule when a record is missing."
 links = [
   { to = "factory/ci/random_order.py", label = "runs, under coverage" },
 ]

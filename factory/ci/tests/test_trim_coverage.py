@@ -21,14 +21,20 @@ import hartlib.root
 hartlib.root.use("factory/ci")
 import trim_coverage as tc
 
-OWNER = {"core/a.py": "core", "layout/b.py": "layout"}
+OWNER = {"core/a.py": "core", "core/n.py": "core", "layout/b.py": "layout"}
+SOURCES = {"core/a.py": "a = 1\nb = 2\nc = 3\nd = 4\n", "layout/b.py": "".join(f"x{i} = {i}\n" for i in range(10))}
+TESTS_BEFORE = "def test_one(): pass\ndef test_two(): pass\n"
 
 
 def owner(path: str) -> str:
     return OWNER.get(path, "no_domain")
 
 
-def record(sha: str, files: dict[str, list[int]], branch: bool = True, suites: list[str] | None = None) -> dict:
+def cov(statements: int, lines: list[int], branch_total: int = 0, branches: list[list[int]] | None = None) -> dict:
+    return {"statements": statements, "lines": lines, "branch_total": branch_total, "branches": branches or []}
+
+
+def record(sha: str, files: dict[str, dict], branch: bool = True, suites: list[str] | None = None) -> dict:
     return {"sha": sha, "suites": suites or [], "skipped": [], "branch": branch, "files": files}
 
 
@@ -39,16 +45,18 @@ def git(root: Path, *args: str) -> str:
 
 
 class Repo:
-    def __init__(self, tmp: Path) -> None:
+    def __init__(self, tmp: Path, head_sources: dict[str, str] | None = None) -> None:
         self.root, self.records = tmp / "repo", tmp / "trim"
         self.root.mkdir()
         git(self.root, "init", "-q")
-        (self.root / "tests").mkdir()
-        (self.root / "tests/test_a.py").write_text("def test_one(): pass\ndef test_two(): pass\n", encoding="utf-8")
+        for rel, text in {**SOURCES, "tests/test_a.py": TESTS_BEFORE}.items():
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text(text, encoding="utf-8")
         git(self.root, "add", ".")
         git(self.root, "commit", "-qm", "base")
         self.base = git(self.root, "rev-parse", "HEAD")
-        (self.root / "tests/test_a.py").write_text("def test_one(): pass\n", encoding="utf-8")
+        for rel, text in {**(head_sources or {}), "tests/test_a.py": "def test_one(): pass\n"}.items():
+            (self.root / rel).write_text(text, encoding="utf-8")
         git(self.root, "commit", "-qam", "trim")
         self.head = git(self.root, "rev-parse", "HEAD")
 
@@ -57,52 +65,76 @@ class Repo:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data), encoding="utf-8")
 
-    def held(self, changed: list[str]) -> tc.Verdict:
-        return tc.held(self.root, self.base, changed, self.records, owner)
+    def held(self) -> tc.Verdict:
+        return tc.held(self.root, self.base, self.records, owner)
 
 
 class Held(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Repo(Path(self.tmp.name))
-        self.files = {"core/a.py": [4, 3, 2, 2], "layout/b.py": [10, 5, 0, 0]}
+        self.files = {"core/a.py": cov(4, [1, 2, 3], 2, [[2, 3], [2, -1]]), "layout/b.py": cov(10, [1, 2, 3, 4, 5])}
         self.repo.write(self.repo.base, record(self.repo.base, self.files))
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_a_trim_with_equal_coverage_holds(self) -> None:
-        self.repo.write(self.repo.head, record(self.repo.head, self.files))
-        got = self.repo.held(["core/a.py"])
-        self.assertEqual(got.state, "held")
-        self.assertIn("line and branch coverage of core", got.lines[0])
+    def head(self, files: dict[str, dict], branch: bool = True, suites: list[str] | None = None) -> None:
+        self.repo.write(self.repo.head, record(self.repo.head, files, branch, suites))
 
-    def test_a_trim_that_loses_a_line_fails_naming_the_domain(self) -> None:
-        self.repo.write(self.repo.head, record(self.repo.head, {**self.files, "core/a.py": [4, 2, 2, 2]}))
-        got = self.repo.held(["core/a.py"])
-        self.assertEqual(got, tc.Verdict("fell", ["core: line coverage fell from 75.00% (3/4) to 50.00% (2/4)"]))
+    def test_a_trim_with_equal_coverage_holds(self) -> None:
+        self.head(self.files)
+        got = self.repo.held()
+        self.assertEqual(got.state, "held")
+        self.assertIn("every line and branch a test ran", got.lines[0])
+
+    def test_a_trim_that_loses_a_line_fails_naming_the_domain_file_and_line(self) -> None:
+        self.head({**self.files, "core/a.py": cov(4, [1, 3], 2, [[2, 3], [2, -1]])})
+        want = ["core: core/a.py: line(s) 2 ran at the base and run in no test now"]
+        self.assertEqual(self.repo.held(), tc.Verdict("fell", want))
+
+    def test_deleting_a_fully_run_redundant_test_holds(self) -> None:
+        self.repo.write(self.repo.base, record(self.repo.base, {**self.files, "tests/test_a.py": cov(2, [1, 2])}))
+        self.head(self.files)
+        self.assertEqual(self.repo.held().state, "held")
+
+    def test_new_covered_code_does_not_hide_a_lost_line(self) -> None:
+        lost = cov(4, [1, 3], 2, [[2, 3], [2, -1]])
+        self.head({**self.files, "core/a.py": lost, "core/n.py": cov(50, list(range(1, 51)))})
+        self.assertEqual(self.repo.held().state, "fell")
+
+    def test_a_lost_line_in_a_domain_the_change_never_touched_fails(self) -> None:
+        self.head({**self.files, "layout/b.py": cov(10, [1, 2, 3, 4])})
+        got = self.repo.held()
+        self.assertEqual(got.state, "fell")
+        self.assertIn("layout: layout/b.py: line(s) 5 ran", got.lines[0])
 
     def test_a_lost_branch_fails_when_both_records_have_branches(self) -> None:
-        self.repo.write(self.repo.head, record(self.repo.head, {**self.files, "core/a.py": [4, 3, 2, 1]}))
-        self.assertEqual(self.repo.held(["core/a.py"]).state, "fell")
-        self.repo.write(self.repo.head, record(self.repo.head, {**self.files, "core/a.py": [4, 3, 2, 1]}, False))
-        got = self.repo.held(["core/a.py"])
+        lost_arc = {**self.files, "core/a.py": cov(4, [1, 2, 3], 2, [[2, 3]])}
+        self.head(lost_arc)
+        got = self.repo.held()
+        self.assertEqual(got.state, "fell")
+        self.assertIn("2->-1", got.lines[0])
+        self.head(lost_arc, branch=False)
+        got = self.repo.held()
         self.assertEqual(got.state, "held")
         self.assertIn("no branch data", got.lines[0])
 
-    def test_only_the_touched_domains_are_compared(self) -> None:
-        self.repo.write(self.repo.head, record(self.repo.head, {**self.files, "layout/b.py": [10, 1, 0, 0]}))
-        self.assertEqual(self.repo.held(["core/a.py"]).state, "held")
-        self.assertEqual(self.repo.held(["core/a.py", "layout/b.py"]).state, "fell")
+    def test_a_source_file_gone_at_head_is_not_a_loss(self) -> None:
+        git(self.repo.root, "rm", "-q", "layout/b.py")
+        git(self.repo.root, "commit", "-qm", "drop b")
+        self.repo.head = git(self.repo.root, "rev-parse", "HEAD")
+        self.head({"core/a.py": self.files["core/a.py"]})
+        self.assertEqual(self.repo.held().state, "held")
 
-    def test_deleted_code_with_its_tests_keeps_the_percentage(self) -> None:
-        self.repo.write(
-            self.repo.head, record(self.repo.head, {"core/a.py": [2, 2, 2, 2], "layout/b.py": [10, 5, 0, 0]})
-        )
-        self.assertEqual(self.repo.held(["core/a.py"]).state, "held")
+    def test_a_file_left_out_of_the_head_record_but_still_there_loses_its_lines(self) -> None:
+        self.head({"core/a.py": self.files["core/a.py"]})
+        got = self.repo.held()
+        self.assertEqual(got.state, "fell")
+        self.assertIn("layout/b.py: line(s) 1-5 ran", got.lines[0])
 
     def test_a_missing_record_is_unknown_and_names_the_command(self) -> None:
-        got = self.repo.held(["core/a.py"])
+        got = self.repo.held()
         self.assertEqual(got.state, "unknown")
         self.assertIn(f"trim_coverage.py {self.repo.base[:12]} {self.repo.head[:12]}", got.lines[0])
 
@@ -110,20 +142,20 @@ class Held(unittest.TestCase):
         path = tc.record_path(self.repo.head, self.repo.records)
         path.parent.mkdir(parents=True)
         path.write_text("{", encoding="utf-8")
-        got = self.repo.held(["core/a.py"])
+        got = self.repo.held()
         self.assertEqual(got.state, "unknown")
         self.assertIn("cannot read the coverage record", got.lines[0])
 
     def test_records_of_different_suites_are_unknown(self) -> None:
-        self.repo.write(self.repo.head, record(self.repo.head, self.files, suites=["tests"]))
-        got = self.repo.held(["core/a.py"])
+        self.head(self.files, suites=["tests"])
+        got = self.repo.held()
         self.assertEqual(got.state, "unknown")
         self.assertIn("ran different suites", got.lines[0])
 
     def test_uncommitted_python_changes_are_unknown(self) -> None:
-        self.repo.write(self.repo.head, record(self.repo.head, self.files))
+        self.head(self.files)
         (self.repo.root / "tests/test_a.py").write_text("", encoding="utf-8")
-        got = self.repo.held(["core/a.py"])
+        got = self.repo.held()
         self.assertEqual(got.state, "unknown")
         self.assertIn("differ from HEAD", got.lines[0])
 
@@ -132,6 +164,23 @@ class Held(unittest.TestCase):
             self.assertEqual(tc.record_path("abc"), Path("/somewhere/abc/coverage.json"))
         with mock.patch.dict(os.environ, {tc.TRIM_ENV: ""}):
             self.assertEqual(tc.record_path("abc"), Path.home() / ".cache/hart/trim/abc/coverage.json")
+
+
+class EditedSource(unittest.TestCase):
+    def test_lines_of_an_edited_file_are_matched_across_the_edit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp), {"core/a.py": "new = 0\n" + SOURCES["core/a.py"]})
+            repo.write(repo.base, record(repo.base, {"core/a.py": cov(4, [2, 3], 2, [[2, 3], [3, -1]])}))
+            # why: an exit arc ends at minus the code object's first line, which the inserted line moves too
+            repo.write(repo.head, record(repo.head, {"core/a.py": cov(5, [3, 4], 2, [[3, 4], [4, -2]])}))
+            self.assertEqual(repo.held().state, "held")
+            repo.write(repo.head, record(repo.head, {"core/a.py": cov(5, [2, 3], 2, [[3, 4], [4, -2]])}))
+            got = repo.held()
+            self.assertEqual(got.state, "fell")
+            self.assertIn("core/a.py: line(s) 3 ran", got.lines[0])
+
+    def test_line_map_skips_changed_lines(self) -> None:
+        self.assertEqual(tc.line_map("a\nb\nc\n", "a\nX\nc\n"), {1: 1, 3: 3})
 
 
 class Measure(unittest.TestCase):
@@ -144,11 +193,22 @@ class Measure(unittest.TestCase):
                 tc._extract(repo.root, repo.base, into)
             self.assertIn("test_two", (into / "tests/test_a.py").read_text(encoding="utf-8"))
 
-    def test_report_paths_become_repo_relative(self) -> None:
+    def test_report_keeps_source_lines_and_leaves_tests_out(self) -> None:
         tree = Path("/tmp/hart-trim-x")
-        summary = {"num_statements": 4, "covered_lines": 3}
-        report = {"files": {str(tree / "core/a.py"): {"summary": summary}, "layout/b.py": {"summary": summary}}}
-        self.assertEqual(tc._files(report, tree), {"core/a.py": [4, 3, 0, 0], "layout/b.py": [4, 3, 0, 0]})
+        entry = {
+            "summary": {"num_statements": 4, "num_branches": 2},
+            "executed_lines": [3, 1],
+            "executed_branches": [[2, -1]],
+        }
+        report = {"files": {str(tree / "core/a.py"): entry, "core/tests/test_a.py": entry}}
+        want = {"core/a.py": {"statements": 4, "lines": [1, 3], "branch_total": 2, "branches": [[2, -1]]}}
+        self.assertEqual(tc._files(report, tree), want)
+
+    def test_a_test_file_in_an_old_record_does_not_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "r.json"
+            path.write_text(json.dumps(record("s", {"tests/test_a.py": cov(1, [1]), "core/a.py": cov(1, [1])})))
+            self.assertEqual(list(tc.load_record(path).files), ["core/a.py"])
 
     def test_a_failed_suite_writes_no_record(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -186,10 +246,16 @@ class Measure(unittest.TestCase):
 
 class Table(unittest.TestCase):
     def test_the_table_has_a_row_per_domain(self) -> None:
-        was = tc.Record("b", (), (), True, {"core/a.py": (4, 3, 2, 2)})
-        now = tc.Record("h", (), (), True, {"core/a.py": (4, 3, 2, 1)})
+        was = tc.Record(
+            "b", (), (), True, {"core/a.py": tc.FileCov(4, frozenset({1, 2, 3}), 2, frozenset({(1, 2), (1, 3)}))}
+        )
+        now = tc.Record("h", (), (), True, {"core/a.py": tc.FileCov(4, frozenset({1, 2, 3}), 2, frozenset({(1, 2)}))})
         text = tc.table(was, now, owner)
         self.assertIn("| core | 75.00% (3/4) | 75.00% (3/4) | 100.00% (2/2) | 50.00% (1/2) |", text)
+
+    def test_ranges_join_runs_and_cap_the_list(self) -> None:
+        self.assertEqual(tc.ranges([5, 1, 2, 3]), "1-3, 5")
+        self.assertTrue(tc.ranges(range(1, 40, 2)).endswith("and 12 more"))
 
     def test_main_needs_a_rev_or_a_table(self) -> None:
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

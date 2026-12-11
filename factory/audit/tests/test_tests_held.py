@@ -170,7 +170,7 @@ class FewerTestsPassOnlyWhenCoverageHolds(unittest.TestCase):
         ):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(check_habits.main([]), 0)
-        self.assertEqual(held.call_args.args[1:], ("b" * 40, ["tools/tests/test_a.py"]))
+        self.assertEqual(held.call_args.args[1:], ("b" * 40,))
 
 
 class HabitsMainTests(unittest.TestCase):
