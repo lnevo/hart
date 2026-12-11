@@ -74,9 +74,11 @@ class ClaimWarns(Repo):
         self.holds = os.path.join(self.main, "holds")
         os.makedirs(os.path.join(self.holds, "claims"))
 
-    def claim(self, pid: int) -> None:
-        record = dict(what="factory/check.sh", session="hart-99", pid=pid, started="", since="2026-12-11T02:00")
-        Path(self.holds, "claims", "factory%check.sh.json").write_text(json.dumps(record), encoding="utf-8")
+    def claim(self, pid: int, what: str = "factory/check.sh", **more: str) -> None:
+        since = time.strftime("%Y-%m-%dT%H:%M:%S")
+        record = dict(what=what, session="hart-99", pid=pid, started="", since=since, **more)
+        name = what.replace("/", "%") + ".json"
+        Path(self.holds, "claims", name).write_text(json.dumps(record), encoding="utf-8")
 
     def live(self) -> int:
         p = subprocess.Popen(["sleep", "60"])
@@ -104,6 +106,21 @@ class ClaimWarns(Repo):
         dead.wait()
         self.claim(dead.pid)
         self.assertEqual("", self.edit("factory/check.sh", session="s2", env={"HART_HOLDS_DIR": self.holds}).stdout)
+
+    def test_a_claim_on_any_file_names_its_holder(self) -> None:
+        self.claim(self.live(), ".claude/hooks/subagent_guard.py", worktree=self.tree)
+        env = {"HART_HOLDS_DIR": self.holds, "CLAUDE_PID": "1"}
+        done = self.edit(".claude/hooks/subagent_guard.py", env=env)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("Claimed (ML-L2): .claude/hooks/subagent_guard.py by hart-99 (process", done.stdout)
+        self.assertNotIn("permissionDecision", done.stdout)
+
+    def test_a_claim_whose_checkout_is_gone_or_that_expired_is_not_named(self) -> None:
+        self.claim(self.live(), "a.py", worktree=os.path.join(self.main, "gone"))
+        self.claim(self.live(), "b.py", until="2026-01-01T00:00:00+00:00")
+        env = {"HART_HOLDS_DIR": self.holds, "CLAUDE_PID": "1"}
+        self.assertNotIn("Claimed", self.edit("a.py", env=env).stdout)
+        self.assertNotIn("Claimed", self.edit("b.py", env=env).stdout)
 
 
 class Warns(Repo):
