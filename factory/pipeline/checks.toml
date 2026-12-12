@@ -298,25 +298,47 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/scripts/speedmatch/analyze.py"]
 
 [[step]]
-name = "panel-contracts"
+name = "layout-runner"
 runner = "check"
 group = "static"
 after_edit = true
-cmd = ["python3", "jmri/layouts/hart/scripts/audit_panel_contracts.py", "--strict"]
-domain = "layout"
-label = "audit_panel_contracts.py"
-desc = "Audits tables.xml panel contracts; also run at deploy."
+cmd = ["python3", "factory/audit/check_layout_runner.py"]
+domain = "factory"
+label = "check_layout_runner"
+desc = "The Layout fact checks in one run with one parse of tables.xml: panel contracts (--strict), SML invariants, wiring crosswalk, layout facts (switches, desks, USS), railroad facts, the device master and the parked file. Each keeps its own messages; a header line names it."
 inputs = [
   { path = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "audit", side = "check" },
   { path = "jmri/layouts/hart/scripts/panel_counts.json", label = "expected counts", side = "check" },
   { path = "jmri/layouts/hart/output/tables.xml", label = "audit", side = "check" },
+  { path = "jmri/layouts/hart/parked/tables_parked.xml", label = "checked against tables.xml", side = "check" },
+  { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/wiring.csv", label = "check", side = "check" },
+  { path = "cats/panels/HART_ABS.xml", label = "check", side = "check" },
+  { path = "cats/panels/HART_CTC.xml", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/devices_field.csv", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/devices_generated.csv", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/mast_cells.csv", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/schematic/stations.csv", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/switches.csv", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/uss_board_cells.csv", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/devices.columns.csv", label = "column dictionary" },
+  { path = "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv", label = "retired mast names, via hartlib.layout.hand_lists" },
 ]
 # read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
-quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
-                "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv",
-                "jmri/layouts/hart/data/devices_generated.csv", "jmri/layouts/hart/data/schematic/masts.csv",
-                "jmri/layouts/hart/data/switches.csv"]
+quiet_inputs = [
+  "jmri/layouts/hart/data/schematic/interlockings.csv",
+  "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
+  "jmri/layouts/hart/parked/ctc/GUIObjects.xml",
+  "jmri/layouts/hart/data/uss_board_plants.csv",
+  "jmri/layouts/hart/data/schematic/block_overrides.csv",
+  "jmri/layouts/hart/data/block_lengths.csv",
+  "jmri/layouts/hart/data/block_lengths_measured.csv",
+  "jmri/layouts/hart/data/schematic/inputs/main.json",
+  "jmri/layouts/hart/data/schematic/inputs/staging.json",
+  "jmri/layouts/hart/data/schematic/plan_generated.json",
+  "jmri/layouts/hart/data/schematic/plan_overrides.json",
+  "jmri/layouts/hart/data/schematic/preferences.json",
+]
 
 # Every output drawn from the schematic, checked by the steps of make panels (factory/pipeline/panels.toml), from the
 # hands to the approved fingerprints, with tables.xml among them (an output, ADR-029: a Store is never copied over
@@ -392,35 +414,6 @@ outputs = [
 quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/devices_field.csv"]
-
-[[step]]
-name = "sml-invariants"
-runner = "check"
-group = "static"
-after_edit = true
-cmd = ["python3", "factory/audit/check_sml_invariants.py"]
-domain = "factory"
-label = "check_sml_invariants"
-desc = "Audit of signal mast logic invariants in tables.xml."
-inputs = [
-  { path = "jmri/layouts/hart/scripts/panel_counts.json", label = "expected counts", side = "check" },
-  { path = "jmri/layouts/hart/output/tables.xml", label = "check", side = "check" },
-]
-
-# The parked features (Entry/Exit, Dispatcher System, USS CTC): none of their elements or names in the tables
-# file, all of them in jmri/layouts/hart/parked/tables_parked.xml (the live snapshot, with its source commit).
-[[step]]
-name = "parked"
-runner = "check"
-group = "static"
-cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.layout.parked", "check"]
-domain = "layout"
-label = "hartlib parked.py"
-desc = "Defines the parked features (nx, dispatcher, uss); lists folders and jython the deploy skips; checks tables.xml against tables_parked.xml."
-inputs = [
-  { path = "jmri/layouts/hart/output/tables.xml", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/parked/tables_parked.xml", label = "checked against tables.xml", side = "check" },
-]
 
 # No script outside hartlib reads a layout data file itself but the pairs it allows (naming-layers step 6), and the
 # device master's files are reached through hartlib.layout.devices only (check_devices_one_path.py, tests included).
@@ -509,26 +502,6 @@ quiet_inputs = ["**/*.py", "www/**/*.js",
 ]
 
 [[step]]
-name = "wiring-crosswalk"
-runner = "check"
-group = "static"
-after_edit = true
-cmd = ["python3", "factory/audit/check_wiring_crosswalk.py"]
-domain = "factory"
-label = "check_wiring_crosswalk"
-desc = "Audit: each physical mast head matches wiring.csv; staging and main/upper heads match mast csvs and tables.xml."
-inputs = [
-  { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/wiring.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/output/tables.xml", label = "check", side = "check" },
-]
-# read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
-quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
-                "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
-                "jmri/layouts/hart/data/schematic/lcos_nodes.csv"]
-
-[[step]]
 name = "wiring-frozen"
 runner = "check"
 group = "static"
@@ -544,81 +517,6 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/schematic/stations.csv",
                 "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv"]
 
-[[step]]
-name = "layout-facts"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_layout_facts.py"]
-domain = "factory"
-label = "check_layout_facts"
-desc = "Audit: switches.csv, the device master (devices_generated.csv and devices_field.csv), tables.xml and CATS desk panels agree."
-inputs = [
-  { path = "cats/panels/HART_ABS.xml", label = "check", side = "check" },
-  { path = "cats/panels/HART_CTC.xml", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/devices_field.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/devices_generated.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/mast_cells.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/schematic/stations.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/switches.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/uss_board_cells.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/output/tables.xml", label = "check", side = "check" },
-]
-# the parked USS CTC machine's GUI file and board plants (no map box), and what hartlib reads beside them (the
-# interlockings, block overrides and the parked snapshot), seen in the 2026-11-25 traced run (ADR-037 stage 4c)
-quiet_inputs = ["jmri/layouts/hart/parked/ctc/GUIObjects.xml", "jmri/layouts/hart/data/uss_board_plants.csv",
-                "jmri/layouts/hart/data/schematic/block_overrides.csv",
-                "jmri/layouts/hart/data/schematic/interlockings.csv", "jmri/layouts/hart/parked/tables_parked.xml"]
-
-# The fact files against each other (hartlib.layout.railroad: the device master, switches.csv, masts.csv, the tables file);
-# KNOWN in the module lists what is reported and left.
-[[step]]
-name = "railroad-facts"
-runner = "check"
-group = "static"
-cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.layout.railroad", "check"]
-domain = "layout"
-label = "hartlib railroad.py"
-desc = "The fact files against each other (the device master, switches.csv, masts.csv, the tables file); KNOWN in hartlib.layout.railroad lists what is reported and left."
-inputs = [
-  { path = "jmri/layouts/hart/data/devices_field.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/devices_generated.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/switches.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/output/tables.xml", label = "check", side = "check" },
-]
-# the other layer files hartlib.layout.railroad.Sources loads with them (block lengths, interlockings, LCOS nodes, the plan
-# graphs and the plan's overrides and preferences), seen in the 2026-11-25 traced run (ADR-037 stage 4c)
-quiet_inputs = ["jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/block_lengths.csv", "jmri/layouts/hart/data/block_lengths_measured.csv",
-                "jmri/layouts/hart/data/schematic/inputs/main.json",
-                "jmri/layouts/hart/data/schematic/inputs/staging.json",
-                "jmri/layouts/hart/data/schematic/interlockings.csv", "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
-                "jmri/layouts/hart/data/schematic/plan_generated.json",
-                "jmri/layouts/hart/data/schematic/plan_overrides.json",
-                "jmri/layouts/hart/data/schematic/preferences.json"]
-
-# the device master and its column dictionary (python3 -m hartlib.layout.devices)
-[[step]]
-name = "devices"
-runner = "check"
-group = "static"
-cmd = ["env", "PYTHONPATH=tools/hartlib/src", "python3", "-m", "hartlib.layout.devices", "check"]
-domain = "layout"
-label = "hartlib devices.py (and railroad*, wiring, layer_files)"
-desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.layout.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.layout.level_masts; python3 -m hartlib.layout.level_masts writes docs/jmri/MAST_NAMES.md)."
-inputs = [
-  { path = "jmri/layouts/hart/data/devices.columns.csv", label = "column dictionary" },
-  { path = "jmri/layouts/hart/data/devices_field.csv", label = "loads" },
-  { path = "jmri/layouts/hart/data/devices_generated.csv", label = "loads" },
-  { path = "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv", label = "retired mast names, via hartlib.layout.hand_lists" },
-]
-quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
-                "jmri/layouts/hart/data/schematic/stations.csv"]
-
-# Every master CSV against the column sidecar beside it (ADR-039 decision 3, docs/data/sidecars.md). It lists the
-# sidecars with git ls-files, so a new sidecar is checked with no edit here; the inputs are today's masters and the
-# files their refs name.
 [[step]]
 name = "data-schemas"
 runner = "check"
