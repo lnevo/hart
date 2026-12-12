@@ -46,7 +46,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F29 | Flaky Chrome step in CI: root cause fixed or a steadier check; a retry only as a logged fallback (owner, retro) ([detail](#f26-to-f29)) | tool-fixer | F26 | | Moved to clean-merges (CM-4), 2026-12-11 |
 | F27 | Repeat-red gate: after a first failed `check`, `make ready` reruns the failed tests (Linux via make remote if they pass on the Mac) before pushing (owner, retro) ([detail](#f26-to-f29)) | process-engineer, high review | F29 | | Moved to clean-merges (CM-2), 2026-12-11 |
 | F28 | Land resyncs: `make land` runs `make sync-main` in the PR's worktree on a clean merge (ADR-042 amended); merge drivers for `boundaries_baseline.csv` and the home.md lists (owner, retro) ([detail](#f26-to-f29)) | process-engineer, high review | F27 | | Moved to clean-merges (CM-3), 2026-12-11 |
-| F31 | Unowned and Dependabot as waves: a wave opens on first use, closes with its last PR, and leaves the Work page once closed (owner, 2026-12-11) ([detail](#f31)) | process-engineer, high review | F30 | | Next |
+| F31 | Unowned and Dependabot as waves: a wave opens on first use, closes with its last PR, and leaves the Work page once closed (owner request) ([detail](#f31)) | process-engineer, high review | F30 | | Next |
 | F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | | Next |
 | F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | | Next |
 | F23 | Project card's Privacy and security area scores CodeQL alerts and Pocket ID security; new rubric, 12-11 rebaselined, rescore (owner, via the desk) ([detail](#f23)) | tool-fixer | #2296, #2303, #2306 | Done 2026-12-11 (owner approved the bands); project card A+ 9.723 |
@@ -135,7 +135,7 @@ Moved to the clean-merges project (CM-1 to CM-4) on 2026-12-11; kept here for th
 
 ### F31
 
-Owner, 2026-12-11 (directly, while approving F30). Unowned and Dependabot are one long-lived project each, whose lane collects every PR it ever had (`factory/status/work.py` `batch_lane`, `close_rules.dependabot`, `close_rules.unowned`, `unowned.py`), so their bars span the whole timeline. Make them waves: a wave opens when a PR files under Unowned (or Dependabot opens PRs) and no wave is open, and is named by day and number ("Unowned · 11 Dec #2"); it closes when its last PR merges or closes; the next use opens a new wave, even the same day. A closed wave leaves the Work page (Projects list and Gantt) but stays on the activity and history pages and in the clean-merge counts (owner's pick). A new look: the owner sees a preview of the real page first (owner-preview skill).
+Owner request on 11 December, made directly while approving F30. Unowned and Dependabot are one long-lived project each, whose lane collects every PR it ever had (`factory/status/work.py` `batch_lane`, `close_rules.dependabot`, `close_rules.unowned`, `unowned.py`), so their bars span the whole timeline. Make them waves: a wave opens when a PR files under Unowned (or Dependabot opens PRs) and no wave is open, and is named by day and number ("Unowned · 11 Dec #2"); it closes when its last PR merges or closes; the next use opens a new wave, even the same day. A closed wave leaves the Work page (Projects list and Gantt) but stays on the activity and history pages and in the clean-merge counts (owner's pick). A new look: the owner sees a preview of the real page first (owner-preview skill).
 
 ## Lessons so far
 
