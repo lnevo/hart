@@ -230,7 +230,7 @@ class CompareTests(unittest.TestCase):
 
     def run_compare(self):
         out = io.StringIO()
-        code = sts_snapshot.compare(self.snap, self.loc, self.ship, out=out)
+        code = sts_snapshot.compare(self.snap, sts_snapshot.master_kinds(self.loc, self.ship, None, None), out=out)
         return code, out.getvalue()
 
     def test_no_masters_yet_is_said_not_skipped(self):
@@ -300,7 +300,7 @@ class CompareTests(unittest.TestCase):
         write_csv(stations, ["name", "instructions"], [["South Yard", "Hub, changed"]])
         write_csv(jobs, ["name", "description"], [["D749", "Turn"]])
         out = io.StringIO()
-        code = sts_snapshot.compare(self.snap, self.loc, self.ship, stations, jobs, out=out)
+        code = sts_snapshot.compare(self.snap, sts_snapshot.master_kinds(self.loc, self.ship, stations, jobs), out=out)
         self.assertEqual(code, 1)
         self.assertIn("South Yard instructions: master 'Hub, changed', STS 'Hub'", out.getvalue())
         self.assertIn("jobs: ", out.getvalue())

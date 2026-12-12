@@ -35,9 +35,7 @@ class TheApply(PushCase):
             self.masters,
             self.fake.helpers,
             lambda: None,
-            confirm=lambda p: prompts.append(p) or True,
-            interactive=True,
-            out=out,
+            console=sts_push.Console(confirm=lambda p: prompts.append(p) or True, interactive=True, out=out),
         )
         out = out.getvalue()
         self.assertEqual(

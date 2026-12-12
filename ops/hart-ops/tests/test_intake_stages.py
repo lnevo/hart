@@ -493,5 +493,24 @@ class LocoTests(unittest.TestCase):
         self.assertFalse(locos.read_queue()[0]["published"])
 
 
+class ProcessRowTests(unittest.TestCase):
+    def ctx(self, error):
+        def process_photo(_png):
+            raise error
+
+        return SimpleNamespace(
+            FINAL_DIR=Path("final"), to_png=lambda p: p, process_photo=process_photo, guess_roster_id=lambda r, k: ""
+        )
+
+    def test_a_failure_of_the_photo_flags_the_row(self):
+        row, processed = st.process_row(self.ctx(ValueError("bad crop")), Path("a.png"), "car")
+        self.assertFalse(processed)
+        self.assertEqual((row["flags"], row["note"], row["image"]), ("process-failed", "bad crop", ""))
+
+    def test_a_bug_in_the_code_is_not_swallowed(self):
+        with self.assertRaises(TypeError):
+            st.process_row(self.ctx(TypeError("bug")), Path("a.png"), "car")
+
+
 if __name__ == "__main__":
     unittest.main()

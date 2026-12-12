@@ -7,6 +7,7 @@ card builders call them by their short names here (shade, width, pad).
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
 
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
@@ -96,15 +97,22 @@ def tbl_width_dxa(table: Table, twips: int, *, center: bool = True) -> None:
         jc.set(qn("w:val"), "center")
 
 
-def add_round_frame(
-    paragraph: Paragraph, idx: int, *, width_pt: float, height_pt: float, left_pt: float, top_pt: float
-) -> None:
+class FrameBox(NamedTuple):
+    """Size and offset of a card frame, in points."""
+
+    width_pt: float
+    height_pt: float
+    left_pt: float
+    top_pt: float
+
+
+def add_round_frame(paragraph: Paragraph, idx: int, box: FrameBox) -> None:
     """Anchor a rounded-rectangle outline behind the card content (VML)."""
     z = -251650000 - idx  # behind text, unique-ish per card
     style = (
         "position:absolute;"
-        f"margin-left:{left_pt:.2f}pt;margin-top:{top_pt:.2f}pt;"
-        f"width:{width_pt:.2f}pt;height:{height_pt:.2f}pt;"
+        f"margin-left:{box.left_pt:.2f}pt;margin-top:{box.top_pt:.2f}pt;"
+        f"width:{box.width_pt:.2f}pt;height:{box.height_pt:.2f}pt;"
         f"z-index:{z};"
         "mso-position-horizontal-relative:text;"
         "mso-position-vertical-relative:text"

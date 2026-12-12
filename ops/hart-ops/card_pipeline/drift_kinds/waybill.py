@@ -7,6 +7,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
+from typing import NamedTuple
 
 from drift_kinds.core import Found, Kind, Side, compare, rel
 
@@ -104,13 +105,19 @@ def match(
     return expected, found, missing, extra
 
 
+class StsLookup(NamedTuple):
+    """The STS rows a shipment is read against: its locations by code and the car type of each car code."""
+
+    locations: Mapping[str, Mapping[str, str]]
+    car_types: Mapping[str, str]
+
+
 def shipment_side(
     name: str,
     path: Path,
     cards: Mapping[str, Mapping[str, str]],
     shipments: Sequence[Mapping[str, str]] | None,
-    locations: Mapping[str, Mapping[str, str]],
-    car_types: Mapping[str, str],
+    lookup: StsLookup,
 ) -> Side:
     side = Side("waybill", name, rel(path))
     if shipments is None:
@@ -131,7 +138,7 @@ def shipment_side(
         first.setdefault(ship["code"], ship)
     side.count = len(shipments)
     side.duplicates.sort()
-    expected, found, side.missing, side.extra = match(cards, list(first.values()), locations, car_types)
+    expected, found, side.missing, side.extra = match(cards, list(first.values()), lookup.locations, lookup.car_types)
     side.mismatches = [d._asdict() for d in field_diffs(expected, found, {f: f for f in FIELDS})]
     return side
 
@@ -161,26 +168,40 @@ def inventory_side(path: Path, shipments: Mapping[str, Mapping[str, str]]) -> Si
     return side
 
 
-def waybill_sides(
-    master: Path = spot_waybills.PATH,
-    sts_shipments: Path = operations.STS_SHIPMENTS,
-    sts_locations: Path = operations.STS_LOCATIONS,
-    snapshot: Path = SNAPSHOT,
-    inventory: Path = waybill_inventory.PATH,
-    car_codes: Path = sts_car_codes.PATH,
-) -> list[Side]:
-    cards = spot_waybills.read(master)
-    car_types = sts_car_codes.car_types(car_codes)
-    shipments = text_rows(operations.read_sts_shipments(sts_shipments))
-    locations = text_rows(operations.read_sts_locations(sts_locations))
-    snap_shipments = read_json(snapshot / "shipments.json")
-    snap_locations = {r["code"]: r for r in read_json(snapshot / "locations.json") or []}
+class WaybillPaths(NamedTuple):
+    """The files the waybill drift reads."""
+
+    master: Path = spot_waybills.PATH
+    sts_shipments: Path = operations.STS_SHIPMENTS
+    sts_locations: Path = operations.STS_LOCATIONS
+    snapshot: Path = SNAPSHOT
+    inventory: Path = waybill_inventory.PATH
+    car_codes: Path = sts_car_codes.PATH
+
+
+def waybill_sides(paths: WaybillPaths = WaybillPaths()) -> list[Side]:
+    cards = spot_waybills.read(paths.master)
+    car_types = sts_car_codes.car_types(paths.car_codes)
+    shipments = text_rows(operations.read_sts_shipments(paths.sts_shipments))
+    locations = text_rows(operations.read_sts_locations(paths.sts_locations))
+    snap_shipments = read_json(paths.snapshot / "shipments.json")
+    snap_locations = {r["code"]: r for r in read_json(paths.snapshot / "locations.json") or []}
     return [
-        shipment_side("STS shipments master", sts_shipments, cards, list(shipments.values()), locations, car_types),
         shipment_side(
-            "STS shipments (snapshot)", snapshot / "shipments.json", cards, snap_shipments, snap_locations, car_types
+            "STS shipments master",
+            paths.sts_shipments,
+            cards,
+            list(shipments.values()),
+            StsLookup(locations, car_types),
         ),
-        inventory_side(inventory, shipments),
+        shipment_side(
+            "STS shipments (snapshot)",
+            paths.snapshot / "shipments.json",
+            cards,
+            snap_shipments,
+            StsLookup(snap_locations, car_types),
+        ),
+        inventory_side(paths.inventory, shipments),
     ]
 
 
