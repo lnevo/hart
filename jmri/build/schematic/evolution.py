@@ -66,6 +66,7 @@ PRIORITY = [
 WIDTH = 1400
 STEP_MS, HOLD_MS = 1600, 5000  # the GIF: each version's time on screen, and the last version's
 FPS = 25
+# why: these stay rows of boundaries_baseline.csv: ffmpeg's film is not byte-stable, so site_views cannot rebuild it, and the folder and page also hold the site's other films
 SITE = REPO / "www/assets/behind/panel-evolution"
 PAGE = REPO / "www/behind/panel-evolution.html"
 MP4, POSTER = "schematic-evolution.mp4", "schematic-poster.jpg"

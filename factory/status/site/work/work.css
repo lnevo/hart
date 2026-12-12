@@ -140,6 +140,14 @@ button.more{margin-top:8px;font:inherit;font-size:.85rem;background:var(--panel2
 .key i.gbar.waiting{background:var(--mute)} .key i.gbar.planned{border:1.5px dashed var(--mute);width:11px;height:6px}
 .key i.gbar.late{background:repeating-linear-gradient(45deg,var(--mute) 0 2px,transparent 2px 4px);border:1px solid var(--bad);width:12px;height:6px}
 .key .nowkey{color:var(--bad)}
+/* Lane F30: the 12-hour window control; the buttons are 40 px high for a thumb */
+.gctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.gctl input[type=range]{flex:1 1 180px;min-width:120px;height:40px;accent-color:var(--accent)}
+.gctl button{min-height:40px;padding:0 12px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:inherit;cursor:pointer}
+.gctl button:disabled,.gctl input:disabled{opacity:.4;cursor:default}
+.gctl .gwin{font-family:var(--f-mono);font-size:.78rem;color:var(--mute);flex:1 1 100%}
+.tl .gedge{fill:var(--mute)} .tl .gedge.merged{fill:var(--good)} .tl .gedge.running{fill:var(--accent)} .tl .gedge.landing{fill:var(--blue)}
+.key i.gedge{display:inline-block;width:0;height:0;border:4px solid transparent;border-right:7px solid var(--mute);border-left:0}
 a.tile{text-decoration:none;color:inherit} a.tile.link:hover{border-color:var(--accent)}
 /* The lead's context gauge (F19b) */
 .ctx{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;font-size:.78rem;color:var(--mute)} .ctx.old{opacity:.45}

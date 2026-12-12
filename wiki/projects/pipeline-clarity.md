@@ -1,6 +1,6 @@
 # Pipeline clarity (2026-12-11)
 
-Status: active (lanes written 2026-12-11). Lanes start as edit slots free up (Dispatch priority 3, after multi-lead and platform-modularity-retro).
+Status: active (every planned lane merged by 2026-12-11 22:00; what is left is under Next). Lanes start as edit slots free up (Dispatch priority 3, after multi-lead and platform-modularity-retro).
 Lead: hart-61, since 2026-12-11 16:56
 
 The owner asked the advisor (Fable) for a first impression of what would make the architecture, and our view of it, simpler and clearer. Two further advisor passes followed: one on the architecture (domains, overlapping pipelines, dead code) and one on the map page and the pipeline pages, read as a first-time reader would. Their findings are added here before the lanes are written.
@@ -144,20 +144,23 @@ The agent-experience card fell from 9.554 to 9.358, mostly on `lane_first_time_s
 | AX-4 | Review findings that come back WRONG (`findings_confirmed_share` 66%, score 8.5). Today's WRONG verdicts were mostly: design stated in a comment, test or project page flagged as a bug; a stale reading of an earlier commit; work a later lane already owns. Tighten the review brief so a finding must quote the head line and check stated intent first. Estimate: to about 80%, score about 9.3, ax about +0.03 as reviews run | process-engineer | AX-2 merged | merged #2226 |
 
 
-## Next (hart-61, 2026-12-11 19:10)
+## Next (hart-61, 2026-12-11 22:00)
 
-State: P-1 to P-6b, P-8 to P-11, and AX-0 to AX-4 have merged; P-5B1 #2280 and P-5B2 #2272 closed P-5B. Crossings (`check_boundaries.py --list`) are 193.
+State: every planned lane has merged: P-1 to P-11, P-5C (#2307) and AX-0 to AX-4. P-12 is closed as covered. Crossings (`check_boundaries.py --list`) are 189.
 
-1. **P-7.** Starts when repo-trim F2 lands and releases its claim on `factory/pipeline/checks.toml` (repo-trim messages the lead). Run `make inflight` first.
-2. **P-12**, after F2 (F2 also touches `factory/audit/`). Merge only the lone-script rows marked merge that repo-trim F1, F2 and J1 don't cover (`pipeline-clarity-lone-scripts.csv`).
-3. **P-5C**, the leftovers from P-5: `map_revision.py`'s 3 `www/` rows (route the write through its caller `publish_draft`, because a call into `site_views` from hartlib adds an ops-to-www row), `site_gallery`'s appends, and `evolution.py` (not byte-stable). The speed-match row stays with repo-trim J2.
-4. **Owner questions from P-9:**
-   - The `intake-stages.md` banner is unchanged: the car-cards plugin conversion looks not done (`bin/cars review` still runs the old pipeline, and the plugin is off by default).
+Left:
+1. **phase02 into the Layout runner.** repo-trim F2 kept `phase02` as its own step in `factory/pipeline/checks.toml`, so P-7 (#2305) left it out. It is the one Layout fact check not yet in `check_layout_runner.py`.
+2. **Owner questions from P-9:**
+   - Is the car-cards plugin conversion done? The `intake-stages.md` banner says to convert first. `bin/cars review` still runs the old pipeline, and the plugin is off by default.
    - `schematic-panels.md` keeps its steps table, because `jmri/build/schematic/tests/test_build_panels.py` reads it. Cutting rows needs that test changed by the schematic owner.
-5. P-10 left three nits unfixed:
+3. **Nits left from P-10:**
    - A library fold can be named after a host that isn't live.
    - The drawn-count test sets limits on live data.
    - An opened fold can't be re-closed on its own.
+4. **Crossings kept with a reason:**
+   - `fleet-gallery.json` appends. Moving it to Ops would split the `www/**` scopes of R15, R25 and R34.
+   - `panel-evolution`, which isn't byte-stable.
+   - The speed-match row stays with repo-trim J2.
 
 Watch-outs:
 - The ruling scopes for `docs/wiring/scripts` are listed by prefix, because `sml_snapshot.py` belongs to layout and still sits there. repo-trim restores the single glob when it moves the file.
@@ -202,15 +205,15 @@ Each lane is its own worktree and PR, and this session lands it. Before launchin
 | P-2 | Lane = owning domain. `lane(box) = domains.owner(box.path)`; a box with no path names its domain; `extras.toml` is split among the lanes and removed. Files: `factory/pipeline/map/`, `factory/repo/build_pipeline_map.py`, `map_lane.py`, tests | tool-fixer | P-1 | 1–2 days | | merged #2187 |
 | P-3 | Script boxes and links built from the code; hosts, people, outside systems and descriptions stay hand-kept. First check whether `factory/audit/traced.py` can supply reads for scripts outside `check.sh`, and report before building if not. Files: `factory/pipeline/map_sources.py`, `build_pipeline_map.py`, the lane TOMLs shrink | tool-fixer | P-2 | 2–3 days | | merged #2196 |
 | P-4 | Writer-owns check: a file's owner, its lane and the owner of every script that writes it agree. Starts with a list of the 35 crossing writes that may only shrink. Files: `factory/audit/check_boundaries.py`, its test | tool-fixer | P-1 | 1 day | | merged #2190 |
-| P-5 | Writers moved to their owners in four PRs (P-5A, B0, B1, B2), with no `git mv` ([detail](#p-5-plan)) | tool-fixer (A), site-builder (B0), data-lane (B1, B2) | A after repo-trim R2 and P-6's map paths; B0 at the first free edit slot; B1 and B2 side by side after B0, landed in turn | A and B0 2026-12-11 20:00; B1 and B2 2026-12-12 13:00 | | A #2256, B0 #2247, B1 #2280 and B2 #2272 merged; leftovers in P-5C |
+| P-5 | Writers moved to their owners in four PRs (P-5A, B0, B1, B2), with no `git mv` ([detail](#p-5-plan)) | tool-fixer (A), site-builder (B0), data-lane (B1, B2) | A after repo-trim R2 and P-6's map paths; B0 at the first free edit slot; B1 and B2 side by side after B0, landed in turn | A and B0 2026-12-11 20:00; B1 and B2 2026-12-12 13:00 | #2307 | A #2256, B0 #2247, B1 #2280, B2 #2272 and C #2307 merged |
 | P-6 | Parked code in `jmri/layouts/hart/parked/`: the 26 parked scripts in `jmri/layouts/hart/scripts/`, the dispatcher folder (377 files) and the USS/CTC data (72). Check first that nothing deployed or run reads the old paths (`sync_hart_package.sh`, hosts). Files: those folders, readers' paths, map boxes | tool-fixer | P-2 | 1 day | | merged #2241; P-6b #2255 merged |
-| P-7 | Layout fact checks as one Layout runner with one parse: `phase02`, `panel-contracts`, `sml-invariants`, `wiring-crosswalk`, `layout-facts`, `railroad-facts`, `devices`, `devices-one-path`, `digicon-disabled`, `parked`. Compare their assertions before merging; no check is lost. Edits `factory/checks.toml` (shared: tell every session first) | tool-fixer | P-6 | 2–3 days | | after repo-trim F2 releases `checks.toml` |
+| P-7 | Layout fact checks as one Layout runner with one parse: `phase02`, `panel-contracts`, `sml-invariants`, `wiring-crosswalk`, `layout-facts`, `railroad-facts`, `devices`, `devices-one-path`, `digicon-disabled`, `parked`. Compare their assertions before merging; no check is lost. Edits `factory/checks.toml` (shared: tell every session first) | tool-fixer | P-6 | 2–3 days | #2305 | merged #2305 (`layout-runner`, 7 checks; `phase02` kept separate by F2) |
 | P-8 | Presets as the single record of a pipeline: `page`, `kind` (pipeline, tool, reference), computed status, and a check that every page has a preset and every preset a page. The 8 showcases, the merged "Track plan to JMRI tables", Wiring repointed at the inventory, Agent docs as a reference, the menu order, a Parked entry under Start, map links as `#focus=<id>&line=1`. Speed matching ends at the roster. Files: `presets.toml`, `pipeline_map_presets.py`, `pipeline_map_view_lanes.js`, the check | tool-fixer | P-1, P-2 | 1–2 days | | merged #2201 |
 | P-9 | Pipeline pages. Index built from the presets, numbers dropped and cited by name, tools and references in the same index. `tables.xml` wording fixed in `switch-facts.md`, `public-names.md`, `uss-ctc.md`, `native-sml.md`. `speed-matching.md` rewritten as live with the two leftovers, and `dispatcher-system.md`'s synthetic claim. Restated steps cut from `schematic-panels.md` and `wiring-docs.md`. `car-cards.md` merged into `car-workflow.md`. `jmri-anyrail.md` moved to `archive/history/wiki/pipelines/`. Short pages for showcases 7 and 8. Intake banner: check whether the plugin conversion happened and report before changing it. `wiki/platform.md` trimmed | docs-keeper | P-8 | 1 day | #2297 | merged #2297 |
 | P-10 | Factory folded in the default map view: Factory shows as a few boxes (checks, agents, CI, status) that open on click to the full scripts, so it can still be explored in depth; library modules fold into the scripts that import them. View only, no file moves. Target: about 550 boxes drawn by default instead of about 935 | tool-fixer | P-3, P-8 | 1 day | #2289 | merged #2289: 919 to 566 boxes drawn |
 | P-11 | Audit of the about 150 scripts with one drawn link or none: each marked dead, merge or keep, with evidence. Read-only; deletions go to the owner. Repo-trim is told first, since it overlaps | repo-auditor | none | half a day | done: [pipeline-clarity-lone-scripts.csv](pipeline-clarity-lone-scripts.csv), 152 scripts: 1 dead, 3 unknown, 26 merge, 52 alive but missing map links, 70 keep. Most are helper modules imported by one parent; the dead row goes to repo-trim S1 | |
-| P-12 | Small Factory scripts merged into fewer modules (agent, audit, status), led by P-11's merge list. One PR per area, with no behaviour change | tool-fixer | P-11 | 2–3 days | | after repo-trim F2 |
-| P-5C | P-5 leftovers: `map_revision.py`'s 3 `www/` rows through `publish_draft`, `site_gallery` appends, `evolution.py` | tool-fixer | P-5B | half a day | | not started |
+| P-12 | Small Factory scripts merged into fewer modules (agent, audit, status), led by P-11's merge list. One PR per area, with no behaviour change | tool-fixer | P-11 | 2–3 days |  | closed: repo-trim F1, F2 and J1 own 15 of the 26 merge rows; the layout-facts rows went with P-7; the rest are outside Factory |
+| P-5C | P-5 leftovers: `map_revision.py`'s 3 `www/` rows through `publish_draft`, `site_gallery` appends, `evolution.py` | tool-fixer | P-5B | half a day | #2307 | merged #2307: 193 to 189 crossings |
 
 Order: P-1 first; then P-2 and P-4 can run side by side; P-3, P-6 and P-8 after P-2; P-5 after P-4 (P-5A after repo-trim R2, then P-10, because both touch `factory/pipeline/map/`); P-7 after P-6; P-9 last. P-10 after P-3 and P-8; P-11 any time; P-12 after P-11. At most one lane at a time touches `factory/pipeline/map/`.
 
