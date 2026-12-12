@@ -1,3 +1,5 @@
+"""Stage 7b: the Photos pages, the Device viewer table and the Publications shelf (docs/index.html) as plain HTML."""
+
 from __future__ import annotations
 
 import json
