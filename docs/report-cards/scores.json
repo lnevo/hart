@@ -185,17 +185,18 @@
         {"date": "2026-12-09", "value": 9.079, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "6c5695cf2555", "measures": "f0473a5e794f"}, "rebaseline": {"from": 9.254, "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
         {"date": "2026-12-10", "value": 9.491, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "ef0206fc444e", "measures": "5bc814a0baf7"}, "rebaseline": {"from": 9.498, "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
         {"date": "2026-12-10", "value": 9.455, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "rubric": "3f63d73dc713", "measures": "bcf9825e81d7"}, "rebaseline": {"from": 9.554, "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
-        {"date": "2026-12-11", "value": 9.645, "label": "after AX-3, AX-4", "method": "v2", "provenance": {"commit": "4dd9de4a0ae2", "rubric": "db3d37aafa18", "measures": "499376dbc04c"}, "rebaseline": {"from": 9.508, "provenance": {"commit": "4dd9de4a0ae2", "rubric": "ac3dae40bc9c", "measures": "81dc8aea4d46"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}}
+        {"date": "2026-12-11", "value": 9.645, "label": "after AX-3, AX-4", "method": "v2", "provenance": {"commit": "4dd9de4a0ae2", "rubric": "db3d37aafa18", "measures": "499376dbc04c"}, "rebaseline": {"from": 9.508, "provenance": {"commit": "4dd9de4a0ae2", "rubric": "ac3dae40bc9c", "measures": "81dc8aea4d46"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
+        {"date": "2026-12-12", "value": 9.716, "label": "after worktree clean-up", "method": "v2", "provenance": {"commit": "953054c7c3c7", "rubric": "ae51066fc0e7", "measures": "8bdbbc61a49c"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "10 Dec", "11 Dec", "Measured at 4dd9de4a0"],
+        "columns": ["Area", "10 Dec", "11 Dec", "12 Dec", "Measured at 953054c7c"],
         "rows": [
-          ["Instructions", 7.52, 9.41, 9.85, "agents_md_words 823 (9.8)"],
-          ["Skills and agents", 9.42, 9.84, 9.85, "largest_skill_words 984 (9.5), skills_over_1000_words 0 (10.0), agents_without_max_turns 0 (10.0)"],
-          ["Memory", 9.11, 9.11, 9.63, "memory_dead_refs 0 (10.0), memory_words 4479 (9.3)"],
+          ["Instructions", 9.41, 9.85, 9.85, "agents_md_words 823 (9.8)"],
+          ["Skills and agents", 9.84, 9.85, 9.85, "largest_skill_words 984 (9.5), skills_over_1000_words 0 (10.0), agents_without_max_turns 0 (10.0)"],
+          ["Memory", 9.11, 9.63, 9.63, "memory_dead_refs 0 (10.0), memory_words 4479 (9.3)"],
           ["Session start", 10.0, 10.0, 10.0, "orient_cpu_seconds 4.2 (10.0)"],
-          ["Shipping and merging", 8.93, 8.37, 9.15, "lane_first_time_share 98.0% (window) · 100.0% recent (9.8), refused_per_100_lands 0.714 (window) · 0.69 recent (9.6), main_red_days 1 (window) · 2 recent (9.0), false_block_share 6.0% (window) · 3.1% recent (8.8), findings_confirmed_share 66.0% (window) · 79.2% recent (8.5)"],
-          ["Housekeeping", 9.5, 10.0, 9.4, "worktree_leftovers 3 (7.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"]
+          ["Shipping and merging", 8.37, 9.15, 9.17, "lane_first_time_share 99.0% (window) · 100.0% recent (9.9), refused_per_100_lands 0.602 (window) · 0.76 recent (9.7), main_red_days 1 (window) · 2 recent (9.0), false_block_share 6.0% (window) · 5.4% recent (8.9), findings_confirmed_share 65.0% (window) · 75.0% recent (8.4)"],
+          ["Housekeeping", 10.0, 9.4, 9.8, "worktree_leftovers 1 (9.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"]
         ]
       },
       "notes": [
