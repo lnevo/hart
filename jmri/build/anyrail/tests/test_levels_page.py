@@ -119,11 +119,32 @@ class TheTablesComeFromTheData(unittest.TestCase):
 
     def test_main_exits_with_the_render_error(self) -> None:
         with (
+            mock.patch.object(LP.levels_svg, "main", return_value=0),
             mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("levels_meta.json has no 'x'")),
             self.assertRaises(SystemExit) as cm,
         ):
             LP.main(["--check", "--site", "x.html"])
         self.assertEqual(cm.exception.code, "levels_meta.json has no 'x'")
+
+    def test_check_fails_first_on_stale_drawings_from_levels_svg(self) -> None:
+        render = mock.Mock(side_effect=AssertionError("render ran after a failed drawing check"))
+        with (
+            mock.patch.object(LP.levels_svg, "main", return_value=1) as drawn,
+            mock.patch.object(LP, "render", render),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            LP.main(["--check", "--site", "x.html"])
+        drawn.assert_called_once_with(["--check"])
+        self.assertEqual(cm.exception.code, 1)
+
+    def test_check_of_another_levels_folder_leaves_the_plan_alone(self) -> None:
+        with (
+            mock.patch.object(LP.levels_svg, "main") as drawn,
+            mock.patch.object(LP, "render", side_effect=LP.LevelsPageError("stop")),
+            self.assertRaises(SystemExit),
+        ):
+            LP.main(["--check", "--levels", "/nowhere", "--site", "x.html"])
+        drawn.assert_not_called()
 
     def test_main_with_no_output_points_to_site_views(self) -> None:
         with mock.patch("builtins.print") as shown:

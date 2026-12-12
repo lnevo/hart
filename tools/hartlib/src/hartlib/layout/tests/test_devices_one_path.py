@@ -1,7 +1,7 @@
 """The device master is reached through hartlib.layout.devices only (T6a step 0), so splitting it in two changes one module.
 
 The scan of the repo for code outside hartlib that names or opens the devices files is a static check,
-factory/audit/check_devices_one_path.py (check.sh job devices-one-path). Here: the one file that check allows to name
+factory/audit/check_devices_one_path.py (check.sh job data-readers). Here: the one file that check allows to name
 them (jmri/build/schematic/panel_stamps.py, which cannot import hartlib in its shell test) holds hartlib's names, and the
 path helpers place the files under a folder.
 """
