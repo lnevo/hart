@@ -305,6 +305,8 @@
   function mountCrumb(site, pageId) {
     var head = document.querySelector("main .page-head, main .feature-head");
     if (!head) return;
+    // The four section pages carry the home hero's section buttons instead of a breadcrumb (owner, 2026-12-12).
+    if (head.querySelector(".hub-switch")) return;
     var own = head.querySelector(".crumb ol");
     if (own) return homeCrumb(own);
     var section = sectionFor(site, pageId);
