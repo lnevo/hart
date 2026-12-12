@@ -8,6 +8,8 @@
 # entry here matches no CI check or a covered one.
 # make ready prints one line naming these entries and why. A full change sends the remote ones to a free Windows slot
 # (ready_tools.heavy_run: make remote's whole check.sh) and the line leaves them out; with no slot it says why.
+# habits has no entry: make ready runs it, except when trim_coverage.py --fewer says the test count fell and the
+# host running it lacks the coverage records; the line then names habits too (ready_tools.TrimPlan, lane F42).
 #
 # Fields:
 #   check   a CI check name, or a glob of names (fnmatch): a checks.toml step name, a unit job kind, or the file

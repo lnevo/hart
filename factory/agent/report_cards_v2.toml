@@ -132,5 +132,6 @@ window_days = 7
 # report_cards_v2_measures.py holds the search pattern itself
 spreadsheet_readers_left_out = ["docs/wiring/scripts/write_inventory.py", "tools/wiring/write_inventory.py", "factory/agent/report_cards_v2_measures.py"]
 # why: the eight measured UX areas come from the newest make ux-measure run under this UX rubric (ux_measure.py
-# VERSIONS); ux-3 is ux-2 with Mobile by WCAG 2.5.8; the points scored before ux-2 are scaled to it (wiki/report-cards.md)
-ux_rubric = "ux-3"
+# VERSIONS); ux-4 is ux-3 (ux-2 with Mobile by WCAG 2.5.8) with dark-theme contrast in Accessibility; the points
+# scored before ux-2 are scaled to it (wiki/report-cards.md)
+ux_rubric = "ux-4"

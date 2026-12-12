@@ -109,14 +109,42 @@
     details.ag-box .ag-scroll { padding: 0 0.9rem 0.9rem; }
     .ag-note { border-left: 4px solid var(--status-warn); padding: 0.5rem 0.8rem; background: var(--note-bg); font-size: 0.95rem; margin-top: 0.8rem; }
     .ag-sources { font-size: 0.9rem; color: var(--ink-soft); }
+    /* Language switcher: English or Railroadese, the same page in railroad terms (owner, 2026-12-12). */
+    /* The switch rides in the site header, left of the light/dark button: a US flag for English, a crossbuck for Railroadese. */
+    .lang-switch { --flag-red: #b22234; /* colour-ok: flag red */ --flag-blue: #3c3b6e; /* colour-ok: flag blue */ --flag-white: #ffffff; /* colour-ok: flag white */ --sign-yellow: #f6c700; /* colour-ok: crossing sign yellow */ --sign-black: #111111; /* colour-ok: crossing sign black */ display: inline-flex; margin-right: 0.4rem; vertical-align: top; }
+    .lang-switch { position: relative; }
+    .lang-current { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; height: 2.5rem; padding: 0 0.5rem; color: var(--ink); background: transparent; border: 1px solid var(--rule); cursor: pointer; }
+    .lang-current:hover, .lang-current[aria-expanded="true"] { background: var(--paper-2); }
+    .lang-icon { display: inline-flex; }
+    .lang-caret { width: 0.6rem; height: 0.4rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    .lang-current[aria-expanded="true"] .lang-caret { transform: rotate(180deg); }
+    .lang-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 12rem; padding: 0.3rem 0; background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); }
+    .lang-menu button { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 44px; padding: 0.4rem 0.9rem; font: 600 0.95rem/1.2 var(--font-body); color: var(--ink); text-align: left; background: transparent; border: 0; cursor: pointer; }
+    .lang-menu button:hover, .lang-menu button:focus-visible { background: var(--paper-2); }
+    .lang-menu button[aria-checked="true"] { box-shadow: inset 3px 0 0 var(--brand); }
+    .lang-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--brand); }
+    .lang-flag { width: 1.6rem; height: 1.6rem; border-radius: 50%; box-shadow: 0 0 0 1.3px var(--sign-black); }
+    .lang-xbuck { width: 1.6rem; height: 1.6rem; }
+    .lang-bar { margin: 0.6rem 0 0.9rem; padding: 0.45rem 0.8rem; font-size: 0.92rem; background: var(--note-bg); border-left: 4px solid var(--brand-2); }
+    .lang-bar button { font: inherit; font-weight: 600; color: var(--link, var(--brand)); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+    .rr-term { border-bottom: 1.5px dotted currentColor; cursor: help; position: relative; }
+    .rr-term:hover::after, .rr-term:focus::after { content: "English: " attr(data-orig); position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 3; white-space: nowrap; font: 600 0.8rem/1.2 var(--font-body); padding: 0.3rem 0.5rem; border-radius: 4px; background: var(--text); color: var(--card); }
   </style>
 </head>
 <body>
   <header class="site-header" data-ops-header></header>
+  <div class="lang-switch" hidden>
+    <button type="button" class="lang-current" aria-haspopup="true" aria-expanded="false" aria-controls="lang-menu" aria-label="Language: English" title="Language"><span class="lang-icon"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg></span><svg class="lang-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+    <div class="lang-menu" id="lang-menu" role="menu" aria-label="Language" hidden>
+      <button type="button" role="menuitemradio" data-lang="en" aria-checked="true"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg><span>English</span></button>
+      <button type="button" role="menuitemradio" data-lang="rr" aria-checked="false"><svg class="lang-xbuck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--sign-yellow)" stroke="var(--sign-black)" stroke-width="1.3"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="var(--sign-black)" stroke-width=".7"/><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke="var(--sign-black)" stroke-width="2.1"/><text x="5.3" y="14.6" font-size="6.6" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--sign-black)" text-anchor="middle">R</text><text x="18.7" y="14.6" font-size="6.6" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--sign-black)" text-anchor="middle">R</text></svg><span>Railroadese</span></button>
+    </div>
+  </div>
   <main>
     <div class="page-head">
-      <h1>How agents work on HART</h1>
-      <nav class="jump" id="page-jump" aria-label="On this page">
+      <h1 data-en="How agents work on HART" data-rr="How the crews work on HART">How agents work on HART</h1>
+      <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> Translated from English to Railroadese · <button type="button" data-lang="en">Show original</button></p>
+      <div data-lang-zone="nav"><nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
           <li><a href="#words">Terms</a></li>
@@ -130,17 +158,17 @@
           <li><a href="#wiki">Wiki</a></li>
           <li><a href="#owner">Owner</a></li>
         </ul>
-      </nav>
-      <p class="section-note">
+      </nav></div>
+      <div data-lang-zone="note"><p class="section-note">
         An agent makes a change in its own copy of the repo and opens a pull request. GitHub runs the checks,
         a review follows, and GitHub merges it. The owner decides safety, live changes to the railroad, new looks
         and deletions. This page shows the setup on 10 December 2026.
-      </p>
+      </p></div>
       <div class="ag-fig" id="route" role="img" aria-label="Track diagram of the change route: a task starts, gets its own worktree, is built, opens a pull request, is reviewed, merges to main and is deployed"><svg id="rs"></svg></div>
-      <div class="ag-figs"><div><b>13</b><span>named agents</span></div><div><b>15</b><span>skills, with /done</span></div><div><b>2</b><span>saved workflows</span></div><div><b>13</b><span>hooks</span></div><div><b>60</b><span>checks</span></div><div><b>56</b><span>rulings</span></div><div><b>3</b><span>projects in flight</span></div></div>
+      <div data-lang-zone="figs"><div class="ag-figs"><div><b>13</b><span>named agents</span></div><div><b>15</b><span>skills, with /done</span></div><div><b>2</b><span>saved workflows</span></div><div><b>13</b><span>hooks</span></div><div><b>60</b><span>checks</span></div><div><b>56</b><span>rulings</span></div><div><b>3</b><span>projects in flight</span></div></div></div>
     </div>
 
-    <article class="explainer prose">
+    <div data-lang-zone="article"><article class="explainer prose">
 
       <section class="ag-sec" id="words">
         <h2>Terms</h2>
@@ -245,13 +273,142 @@
       </section>
 
       <p class="ag-sources">Sources, as of 10 December 2026: <code>AGENTS.md</code>, <code>wiki/AGENTS_GIT.md</code>, <code>wiki/rulings.toml</code>, <code>wiki/projects/</code> (process-reset, housekeeping-rest, report-card-ratchet, platform-modularity), <code>factory/pipeline/checks.toml</code>, <code>factory/ci/guards.sh</code>, <code>.claude/settings.json</code>, <code>.claude/agents</code>, <code>.claude/skills</code>, <code>.claude/hooks</code>, <code>.claude/workflows</code>, <code>.github/workflows</code>, and the process pull requests up to #2137.</p>
-    </article>
+    </article></div>
   </main>
+
+  <!-- Railroadese: the same page in railroad terms (owner, 2026-12-12). Templates are not shown without the
+       switcher's script, and the site search skips them, so only the English text is indexed. -->
+  <template data-rr-zone="nav"><nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#words">Terms</a></li>
+          <li><a href="#rules">Rulebook</a></li>
+          <li><a href="#hooks">Derails</a></li>
+          <li><a href="#checks">Inspections</a></li>
+          <li><a href="#agents">Crews</a></li>
+          <li><a href="#skills">Job briefings</a></li>
+          <li><a href="#workflows">A job's run</a></li>
+          <li><a href="#github">The main line</a></li>
+          <li><a href="#wiki">Records</a></li>
+          <li><a href="#owner">Superintendent</a></li>
+        </ul>
+      </nav></template>
+  <template data-rr-zone="note"><p class="section-note">
+        The computer side of HART is run a lot like a railroad. Each AI helper, called an agent, is a crew
+        sent out on one job. It works on its own track, its work is inspected before it may use the main line,
+        and the owner, like a superintendent, makes the big calls. This page explains how it works in railroad
+        terms. It shows the setup on 10 December 2026.
+      </p></template>
+  <template data-rr-zone="figs"><div class="ag-figs"><div><b>13</b><span>kinds of crew</span></div><div><b>15</b><span>job briefings</span></div><div><b>2</b><span>standard runs</span></div><div><b>13</b><span>derails</span></div><div><b>60</b><span>inspections</span></div><div><b>56</b><span>general orders</span></div><div><b>3</b><span>projects under way</span></div></div></template>
+  <template data-rr-zone="article"><article class="explainer prose">
+
+      <section class="ag-sec" id="words">
+        <h2>Terms</h2>
+        <p>Every computer idea on this page has a railroad match. The match isn't perfect, but it is close enough to follow along. The grey words in brackets are the real names, if you want to look them up.</p>
+        <div class="ag-gl"><p><b>Crew</b><br>An agent: one AI helper sent out to do one job. A crew can call a helper crew for part of the work. <span class="ag-mute">(agent, subagent)</span></p><p><b>Its own track</b><br>Each crew gets a private copy of the files to work on, like a siding of its own. Two crews never work the same track. <span class="ag-mute">(worktree)</span></p><p><b>Train at the home signal</b><br>Finished work waits here to join the main line. It can't go until it passes inspection. <span class="ag-mute">(pull request)</span></p><p><b>Derail</b><br>A small guard that watches every move a crew makes and stops a wrong one before it happens. <span class="ag-mute">(hook)</span></p><p><b>Inspection</b><br>A test the work must pass, like an air test and a walk around the train. <span class="ag-mute">(check)</span></p><p><b>Job briefing</b><br>A short sheet of instructions for one kind of job. The crew reads it only when it gets that job. <span class="ag-mute">(skill)</span></p><p><b>Job</b><br>One piece of a bigger project, done by one crew and delivered as one train. <span class="ag-mute">(lane)</span></p><p><b>Yardmaster</b><br>The crew in charge of a project. It lines up the jobs, sends crews out and brings their trains in. <span class="ag-mute">(coordinator, lead)</span></p><p><b>General order</b><br>A standing order from the owner, numbered R1, R2 and on, that every crew must follow. <span class="ag-mute">(ruling, wiki/rulings.toml)</span></p><p><b>The main line</b><br>Where finished, inspected work lives. If the latest inspection on the main failed, the main is "red", like a stop signal. <span class="ag-mute">(main branch)</span></p></div>
+      </section>
+
+      <section class="ag-sec" id="rules">
+        <div class="ag-two">
+          <div>
+            <h2>The rulebook</h2>
+            <p>A railroad doesn't trust a rule to memory when it can put a signal or a derail in the way. HART works the same way. If a computer can check a rule, the rule becomes a derail or an inspection, and the written copy goes away. Written rules are kept for things that need a crew's judgment.</p>
+            <p>Each kind of work carries its own instructions, the way a timetable's special instructions cover one subdivision. The main instruction sheet stays short and points to the rest.</p>
+            <p>When the owner corrects a crew, the crew fixes that piece of work. The correction becomes a standing general order only when the owner says it should always apply. Then it is written down with a note of what enforces it.</p>
+          </div>
+          <div class="ag-layers"><div class="ag-layer"><div><div class="ag-bar" style="width:100%">Derails</div><small>stop a wrong move as it happens</small></div></div><div class="ag-layer"><div><div class="ag-bar" style="width:88%">Inspections</div><small>hold a train that breaks a rule</small></div></div><div class="ag-layer"><div><div class="ag-bar" style="width:74%">Messages from the tools</div><small>every "no" says what to do instead</small></div></div><div class="ag-layer"><div><div class="ag-bar" style="width:60%">Job briefings and crew sheets</div><small>handed out with their own kind of job</small></div></div><div class="ag-layer"><div><div class="ag-bar" style="width:42%">The main instruction sheet</div><small>a short index and the safety rules</small></div></div><div class="ag-layer"><div><div class="ag-bar" style="width:30%">General orders</div><small>the owner's standing orders and what enforces each</small></div></div></div>
+        </div>
+        <h3>General orders (56)</h3>
+        <p>40 come from the owner and 16 are safety rules. 38 are enforced by a derail, an inspection or a tool. The other 18 depend on the crew doing the right thing, like a rule a crew has to remember.</p>
+        <div class="ag-cards"><div class="ag-card"><b>The railroad and its computers</b><p>7 orders, 4 enforced automatically</p></div><div class="ag-card"><b>The files and where they're kept</b><p>13 orders, all 13 enforced automatically</p></div><div class="ag-card"><b>How crews and the owner work</b><p>18 orders, 10 enforced automatically</p></div><div class="ag-card"><b>The dispatcher's panels</b><p>8 orders, 4 enforced automatically</p></div><div class="ag-card"><b>The signals</b><p>5 orders, all 5 enforced automatically</p></div><div class="ag-card"><b>Names and the story</b><p>4 orders, 1 enforced automatically</p></div></div>
+        <div class="ag-scroll" style="margin-top:0.9rem"><table class="ag-stack"><thead><tr><th>Order</th><th>A few of them</th><th>Kept by</th></tr></thead><tbody><tr><td data-l="Id" class="ag-rid">R2</td><td data-l="Ruling">No crew ever throws a real switch on the layout or sends it a command. The only exceptions are the speed-matching runs and the dispatcher on duty.</td><td data-l="Kept by"><span class="ag-e">derail</span><span class="ag-e">inspection</span></td></tr><tr><td data-l="Id" class="ag-rid">R3</td><td data-l="Ruling">While the owner is running trains, no crew touches the layout's computers. It's like a work block on the main: nobody fouls the track during a session.</td><td data-l="Kept by"><span class="ag-e">derail</span><span class="ag-e">inspection</span><span class="ag-e">tool</span></td></tr><tr><td data-l="Id" class="ag-rid">R5</td><td data-l="Ruling">Nobody works directly on the main copy of the files. Every crew works on its own track.</td><td data-l="Kept by"><span class="ag-e">derail</span><span class="ag-e">inspection</span></td></tr><tr><td data-l="Id" class="ag-rid">R6</td><td data-l="Ruling">Nothing goes straight onto the main line. Every train waits at the home signal until it passes inspection.</td><td data-l="Kept by"><span class="ag-e">derail</span><span class="ag-e">inspection</span></td></tr><tr><td data-l="Id" class="ag-rid">R21</td><td data-l="Ruling">Crews ask the owner only about new decisions, like a new look, a change to the live railroad or deleting something. A plan that was already approved goes ahead without asking.</td><td data-l="Kept by"><span class="ag-e ag-j">judgment</span></td></tr><tr><td data-l="Id" class="ag-rid">R42</td><td data-l="Ruling">A correction fixes the work. It becomes a general order only when the owner says it stands.</td><td data-l="Kept by"><span class="ag-e">inspection</span></td></tr></tbody></table></div>
+        <p class="ag-mute">Kept by: a <b>derail</b> stops the move, an <b>inspection</b> holds the train, a <b>tool</b> is built so it can only do it right, and <b>judgment</b> means the crew has to remember it.</p>
+        <p class="ag-mute">The full list of all 56 is in the <a href="?lang=en#rules" data-lang="en">English version</a> of this page.</p>
+      </section>
+
+      <section class="ag-sec" id="hooks">
+        <h2>Derails</h2>
+        <p>A derail sits on a track and stops a car from rolling where it shouldn't. HART's derails are small programs that watch each move a crew makes. They act before or after a command, a file change or the end of a shift. When one stops a crew, it says which order was broken and what to do instead. If a crew gets stopped twice in ten minutes, it stops and asks. Every stop is written in a log, so a derail that trips by mistake can be fixed. If a derail itself breaks, the move is refused, the same as a signal that fails to red.</p>
+        <div class="ag-scroll"><table class="ag-stack ag-hk"><thead><tr><th>When it acts</th><th>Derail</th><th>What it does</th></tr></thead><tbody><tr><td data-l="When it runs">A crew comes on duty</td><td data-l="Hook">Track sweep<br><small class="ag-mute">worktree_sweep</small></td><td data-l="What it does">Clears tracks from finished jobs, shows who is working on what, and reminds the crew the main copy is off limits.</td></tr><tr><td data-l="When it runs">Before any command</td><td data-l="Hook">Main line guard<br><small class="ag-mute">main_guard</small></td><td data-l="What it does">Stops a crew from changing the main directly, from forcing its way past others, from sending commands to the layout, and from touching the layout computers during a session.</td></tr><tr><td data-l="When it runs">Before sending work out</td><td data-l="Hook">Departure test<br><small class="ag-mute">push_gate</small></td><td data-l="What it does">The quick inspections must have passed on that exact train.</td></tr><tr><td data-l="When it runs">Before changing a file</td><td data-l="Hook">Edit guard<br><small class="ag-mute">edit_guard</small></td><td data-l="What it does">Stops changes to the main copy and to programs the railroad didn't write.</td></tr><tr><td data-l="When it runs">Before changing a file</td><td data-l="Hook">Shared-track warning<br><small class="ag-mute">inflight_warn</small></td><td data-l="What it does">Warns when another crew is changing the same file.</td></tr><tr><td data-l="When it runs">After changing a file</td><td data-l="Hook">Quick look<br><small class="ag-mute">check_after_edit</small></td><td data-l="What it does">Runs quick inspections when the signal or panel files change.</td></tr><tr><td data-l="When it runs">After a train joins the main</td><td data-l="Hook">Track sweep<br><small class="ag-mute">worktree_sweep</small></td><td data-l="What it does">Takes up the job's track now that it's done.</td></tr><tr><td data-l="When it runs">Before a helper crew's command</td><td data-l="Hook">Helper guard<br><small class="ag-mute">subagent_guard</small></td><td data-l="What it does">Helper crews can't send commands to the layout, deliver to the website or put trains on the main.</td></tr><tr><td data-l="When it runs">Before a crew is called</td><td data-l="Hook">Brief check<br><small class="ag-mute">brief_check</small></td><td data-l="What it does">Reads a crew's orders and turns back any that would let it do the yardmaster's job.</td></tr><tr><td data-l="When it runs">When a helper crew ties down</td><td data-l="Hook">Tie-down check<br><small class="ag-mute">progress_stop</small></td><td data-l="What it does">Makes sure it left a note of where it stopped, so the next crew can pick up.</td></tr><tr><td data-l="When it runs">When work is saved</td><td data-l="Hook">Private-papers check<br><small class="ag-mute">pre-commit</small></td><td data-l="What it does">Stops private files from being added by mistake.</td></tr><tr><td data-l="When it runs">When the owner speaks</td><td data-l="Hook">Questions waiting<br><small class="ag-mute">owner_questions</small></td><td data-l="What it does">Shows the owner any questions crews are waiting on, as multiple choice.</td></tr><tr><td data-l="When it runs">When the owner speaks</td><td data-l="Hook">Running late<br><small class="ag-mute">eta_nudge</small></td><td data-l="What it does">Reminds a yardmaster that one of its jobs is past its expected time.</td></tr><tr><td data-l="When it runs">At the end of a shift</td><td data-l="Hook">Train left standing<br><small class="ag-mute">pr_owner_stop</small></td><td data-l="What it does">Names any train the crew left at the home signal without bringing it in.</td></tr></tbody></table></div>
+        <p class="ag-mute" style="margin-top:0.8rem">The track sweep works twice, when a crew comes on duty and after a train joins the main, so the 14 rows are 13 derails.</p>
+      </section>
+
+      <section class="ag-sec" id="checks">
+        <h2>Inspections (60)</h2>
+        <p>Before a train leaves the yard, it gets an air test and a car inspection. Every piece of HART work gets 60 inspections before it may join the main. The same list runs on the owner's computer and on GitHub, the outside service that holds the files and runs the tests. 15 of them are quick ones, done before the train even leaves its track.</p>
+        <div class="ag-cards"><div class="ag-card"><b>Panels and signals · 15</b><p>Example: if the signal plan has the wrong number of routes, the train is held.</p></div><div class="ag-card"><b>Wiring · 4</b><p>Example: a wire can't be marked "done" until the owner's wiring record is locked in.</p></div><div class="ag-card"><b>Data files · 9</b><p>Example: every script must read the layout's data the same way, so changing a column means changing one place.</p></div><div class="ag-card"><b>Website pages · 11</b><p>Example: the whole website is built on a test track, and any link to a missing page holds the train.</p></div><div class="ag-card"><b>Writing · 4</b><p>Example: no page may show a private name or a personal email address.</p></div><div class="ag-card"><b>Code quality · 8</b><p>Example: a file that is already too long may not grow any longer.</p></div><div class="ag-card"><b>Process and safety · 9</b><p>Example: every general order must name a real derail or inspection that enforces it.</p></div></div>
+      </section>
+
+      <section class="ag-sec" id="agents">
+        <h2>Crews</h2>
+        <p>Like a crew board, the main session picks the crew that fits the job. Some crews do the work and deliver it. Others only inspect and report back. Before calling more crews, the yardmaster checks how much power the computer has free, the way a crew caller checks how many engines are ready.</p>
+        <div class="ag-grp"><h3>Road crews <span class="ag-tag ag-t-edit">own track, deliver a train</span></h3><div class="ag-cards"><div class="ag-card"><b>Panel crew</b><p>The schematic, the dispatcher's panels and the signal map <span class="ag-mute">(schematic-builder)</span></p></div><div class="ag-card"><b>Website crew</b><p>Pages and data on the public website <span class="ag-mute">(site-builder)</span></p></div><div class="ag-card"><b>Data crew</b><p>One master list of the railroad's data and the scripts that read it <span class="ag-mute">(data-lane)</span></p></div><div class="ag-card"><b>Records clerk</b><p>The wiki, project pages and decision records <span class="ag-mute">(docs-keeper)</span></p></div><div class="ag-card"><b>Signal maintainer</b><p>The derails and inspections themselves. Changing one needs a test and a careful review <span class="ag-mute">(process-engineer)</span></p></div><div class="ag-card"><b>Section gang</b><p>Repairs and cleanup that change nothing a rider would notice <span class="ag-mute">(tool-fixer)</span></p></div></div></div>
+        <div class="ag-grp"><h3>Inspectors <span class="ag-tag ag-t-read">look only, report back</span></h3><div class="ag-cards"><div class="ag-card"><b>Road foreman</b><p>A second opinion on one small, hard problem <span class="ag-mute">(advisor)</span></p></div><div class="ag-card"><b>Car inspector</b><p>Checks one reported defect and says if it's real <span class="ag-mute">(finding-verifier)</span></p></div><div class="ag-card"><b>Signal troubleshooter</b><p>Why a signal stays red, where a name comes from <span class="ag-mute">(panel-tracer)</span></p></div><div class="ag-card"><b>Track inspector</b><p>Looks for unused files, old pages and copies <span class="ag-mute">(repo-auditor)</span></p></div><div class="ag-card"><b>Station inspector</b><p>Reviews the website for one thing at a time: ease of use, writing or security <span class="ag-mute">(site-reviewer)</span></p></div><div class="ag-card"><b>Editor</b><p>Checks writing against the railroad's style rules <span class="ag-mute">(voice-reviewer)</span></p></div><div class="ag-card"><b>Historian</b><p>Railroad and local history, with sources <span class="ag-mute">(archive-researcher)</span></p></div></div></div>
+        <p>A crew has a limit on how long it can work, like hours of service: road crews tie down after 200 steps, and the road foreman after 80. When the owner's computer is busy, heavy tests run on a second computer, like sending a train to a different yard. Each week a report card counts how often trains got onto the main on the first try and how often a derail stopped good work by mistake.</p>
+      </section>
+
+      <section class="ag-sec" id="skills">
+        <div class="ag-two">
+          <div>
+            <h2>Job briefings</h2>
+            <p>Before a job, a crew gets a briefing for that kind of work. Every crew sees the one-line title of each briefing (up to 60 words). The full sheet is handed out only when the job calls for it, so crews aren't buried in paper.</p>
+            <p>One briefing, <b>/done</b>, is the end-of-shift routine. It updates the records, delivers the work and reports back.</p>
+            <p>The <b>model-railroad-skills</b> set holds general know-how about railroad software that any layout can use. It's public, like a shared rulebook.</p>
+          </div>
+          <div><div class="ag-grp"><h3>Running the yard</h3><table><tbody><tr><td>Coordinate</td><td>send out jobs, write orders, bring trains in</td></tr><tr><td>Train sheet</td><td>status, expected times, report cards</td></tr><tr><td>Shift change</td><td>hand a job to the next crew</td></tr><tr><td>What's left</td><td>the to-do list at the end of a shift</td></tr><tr><td>/done</td><td>the end-of-shift routine</td></tr></tbody></table></div><div class="ag-grp"><h3>The live railroad</h3><table><tbody><tr><td>Deliver</td><td>send changes to the layout computers and the website</td></tr><tr><td>Session on</td><td>the owner is running trains: hands off</td></tr><tr><td>Save the session</td><td>keep what the layout wrote during a session before anything replaces it</td></tr><tr><td>Panels</td><td>start and stop the dispatcher's panel program</td></tr><tr><td>Signals</td><td>signal masts and heads, end to end</td></tr></tbody></table></div><div class="ag-grp"><h3>What the owner sees</h3><table><tbody><tr><td>Approval</td><td>the owner signs off before a panel or new look ships</td></tr><tr><td>Preview</td><td>open a copy for the owner to look at</td></tr></tbody></table></div></div>
+        </div>
+      </section>
+
+      <section class="ag-sec" id="workflows">
+        <h2>A job's run</h2>
+        <p>A project is split into jobs. The yardmaster sends each job out on a standard run, which takes it from start to the home signal. Then the yardmaster brings it onto the main.</p>
+        <div class="ag-chain"><div><b>Work</b><span>the crew does the job on its own track and makes up its train</span></div><div><b>Inspect</b><span>the more important the cars, the closer the look</span></div><div><b>Confirm</b><span>a car inspector checks each defect is real</span></div><div><b>Repair</b><span>real defects are fixed on the same train</span></div></div>
+        <div class="ag-two" style="margin-top:1rem">
+          <div><h3>How close a look</h3><p>A train carrying the railroad's most important cargo gets the closest inspection, and a second one after repairs. That cargo is the derails, the delivery tools, the signal and panel files, and the general orders. If a train is missing the note that says it was inspected, the yardmaster gets a warning, and the train sheet shows it.</p></div>
+          <div><h3>Confirming defects</h3><p>When an inspector reports a defect, a second inspector checks it before anyone fixes it, one defect at a time. The answer is "confirmed", "maybe" or "wrong", with the spot that proves it. Only confirmed defects are fixed, so no crew wastes time on a false alarm.</p></div>
+        </div>
+        <p>Odd jobs that belong to no project still get the same run. A script grades the railroad's report cards every day, and a person checks them by hand once a month. A train that would lower a grade is held until the drop is fixed or the owner decides.</p>
+      </section>
+
+      <section class="ag-sec" id="github">
+        <div class="ag-two">
+          <div>
+            <h2>The main line</h2>
+            <p>A train joins the main only when it has passed inspection and has the latest timetable, which means it includes everything already on the main. That holds for the owner's own work too. Each crew's train has its own name, and nobody may run onto the main without a signal or shove another train aside.</p>
+            <p>Two steps do most of the work. <b>Make ready</b> makes up the train, runs the quick inspections and pulls it up to the home signal. <b>Land</b> asks the dispatcher for the main, updates the train if the main has changed, and waits until it's safely in.</p>
+            <p class="ag-mute">GitHub, where the files are kept, can't line trains up for one owner's railroad, so HART's own tools take turns instead: one train onto the main at a time.</p>
+          </div>
+          <div><div class="ag-ci"><div class="ag-card"><b>Plan the inspection</b><p>works out which tests this train needs</p></div><div class="ag-card"><b>Quick inspections</b><p>15 fast checks; one failure holds the whole train</p></div><div class="ag-card"><b>Full inspection</b><p>every test, split across several inspectors at once</p></div><div class="ag-card"><b>Signal to proceed</b><p>the one result that matters; green only when every inspection before it passed</p></div><div class="ag-card ag-y"><b>Latest timetable</b><p>the train must include everything already on the main</p></div><div class="ag-card ag-y"><b>Inspection notes</b><p>important cargo names its inspection, and every train lists the orders it touches</p></div><div class="ag-card"><b>Parts updates</b><p>outside parts are updated once a week and join the main by themselves when they pass</p></div><div class="ag-card ag-r"><b>Delivery rule</b><p>only a clean main gets delivered, and only after saving what the layout wrote</p></div></div><p>If the main goes red, trains are held. A train that fixes the problem can still go through.</p></div>
+        </div>
+      </section>
+
+      <section class="ag-sec" id="wiki">
+        <h2>The records office</h2>
+        <p>A railroad keeps its records in one place: orders, work plans and what happened. HART does too. A big decision is written up once and changed in place if it changes. Each project has its own work order. The history of every train is kept by GitHub.</p>
+        <div class="ag-wiki"><div class="ag-card"><b>The bulletin board</b><p>Active projects and open work, the owner's items first</p></div><div class="ag-card"><b>Work orders</b><p>One per project: the goal, the yardmaster, the plan, the jobs and lessons learned</p></div><div class="ag-card"><b>Decision records</b><p>The big decisions and why they were made</p></div><div class="ag-card"><b>General orders</b><p>The owner's standing orders and what enforces each</p></div><div class="ag-card"><b>Route maps</b><p>What builds what, and which file feeds which</p></div><div class="ag-card"><b>Report cards</b><p>Grades for the project, the code, the data, the website and the crews' working life, shown on the train sheet</p></div><div class="ag-card"><b>Reference shelf</b><p>Manuals and documents</p></div><div class="ag-card"><b>Dead files</b><p>Finished work orders and old decisions, kept but out of the way</p></div></div>
+        <p>People write the goal, the plan and the lessons on a work order. The status of each job fills itself in from the trains. Every hour, and every time a train joins the main, a clerk program closes out finished jobs and stale times.</p>
+      </section>
+
+      <section class="ag-sec" id="owner">
+        <div class="ag-two">
+          <div>
+            <h2>The superintendent</h2>
+            <p>The owner is like a superintendent. Crews decide how to do the work, and carry out a plan the owner already approved without asking again. A question that needs the owner is asked as multiple choice, with the crew's suggestion first, and waits on the train sheet until it's answered. A change the owner will see is shown on the real page, never just described.</p>
+            <p>The owner hears about it when a decision is waiting, when the main has failed twice in a row, when a derail has stopped good work twice, or when a job is 30 minutes late. Expected times are kept current: a train with an old time is held until it gets a new one.</p>
+          </div>
+          <div class="ag-owner"><div class="ag-card"><b>The owner decides</b><p>Safety, changes to the live railroad, new looks, deleting things, approving panels</p></div><div class="ag-card"><b>Crews decide</b><p>How the work gets done: the tools, the steps, and carrying out approved plans</p></div><div class="ag-card"><b>Safety orders a derail enforces</b><p>No crew throws a switch or sends the layout a command. Hands off the layout during a session. Save what the layout wrote before replacing it. Server details stay private.</p></div><div class="ag-card"><b>Safety orders crews must remember</b><p>The railroad's control programs stay as they came from their makers. A crew that takes over a job starts right away.</p></div></div>
+        </div>
+      </section>
+
+      <p class="ag-sources">This is the Railroadese translation. The <a href="?lang=en" data-lang="en">English version</a> uses the technical names and lists its sources. Both show the setup on 10 December 2026.</p>
+    </article></template>
   <footer class="site-footer" data-ops-footer></footer>
   <script src="../js/nav.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
-      HARTOps.mountChrome("behind-agents").catch(function (err) {
+      HARTOps.mountChrome("behind-agents").then(function () {
+        document.dispatchEvent(new Event("hart-chrome"));
+      }).catch(function (err) {
         console.error(err);
       });
     });
@@ -261,9 +418,14 @@
        review, and join again on main for land and deploy. Wide boxes draw it left to right, narrow ones top to bottom. */
     {
       const fig = document.getElementById("route"), s = document.getElementById("rs");
-      const stations = [["Orient", "make orient"], ["Worktree", "make wt"], ["Build", "named agent"], ["Ready", "make ready"], ["Review", "review, verify"], ["Land", "make land"], ["Deploy", "deploy skill"]];
+      const ST = {
+        en: [["Orient", "make orient"], ["Worktree", "make wt"], ["Build", "named agent"], ["Ready", "make ready"], ["Review", "review, verify"], ["Land", "make land"], ["Deploy", "deploy skill"]],
+        rr: [["Crew call", "who is on duty"], ["Own track", "one per job"], ["Work", "the crew"], ["Make up", "air test"], ["Inspect", "car inspector"], ["Onto the main", "dispatcher's OK"], ["Deliver", "to the customer"]]
+      };
+      const rrOn = () => document.documentElement.dataset.agLang === "rr";
       const T = [.05, .2, .36, .52, .67, .82, .95];
       const draw = () => {
+        const stations = ST[rrOn() ? "rr" : "en"];
         const W = fig.clientWidth, v = W < 820, H = v ? 640 : 250;
         fig.style.height = H + "px";
         const len = v ? H : W, pad = v ? 40 : 30;
@@ -281,7 +443,7 @@
           const q = P(t, o);
           g += v ? `<line x1="${q[0] - 5}" y1="${q[1]}" x2="${q[0] + 5}" y2="${q[1]}" stroke="var(--ag-panel)" stroke-width="3"/>` : `<line x1="${q[0]}" y1="${q[1] - 5}" x2="${q[0]}" y2="${q[1] + 5}" stroke="var(--ag-panel)" stroke-width="3"/>`;
         });
-        const lbl = ["lane A", "lane B", "lane C"];
+        const lbl = rrOn() ? ["job A", "job B", "job C"] : ["lane A", "lane B", "lane C"];
         lanes.forEach((o, i) => {
           const q = P(.235, o);
           /* Label sits beside its line with a panel-colour halo, so ties and trains stop under the text. */
@@ -305,12 +467,119 @@
         const m = P((T[5] + T[6]) / 2, 0);
         g += v ? `<text x="${m[0] - 14}" y="${m[1] + 5}" fill="var(--ag-label)" font-size="14" font-weight="600" text-anchor="end">main</text>` : `<text x="${m[0]}" y="${m[1] - 12}" fill="var(--ag-label)" font-size="14" font-weight="600" text-anchor="middle">main</text>`;
         const hk = [pad + .44 * (len - 2 * pad), mid - d - 22];
-        g += v ? `<text x="20" y="${pad + .28 * (len - 2 * pad)}" fill="var(--ag-yel)" font-size="14" transform="rotate(-90 20 ${pad + .28 * (len - 2 * pad)})" text-anchor="end">hooks check commands and edits</text>` : `<text x="${hk[0]}" y="${hk[1]}" fill="var(--ag-yel)" font-size="14" text-anchor="middle">hooks check commands and edits · one worktree per lane</text>`;
+        g += v ? `<text x="20" y="${pad + .28 * (len - 2 * pad)}" fill="var(--ag-yel)" font-size="14" transform="rotate(-90 20 ${pad + .28 * (len - 2 * pad)})" text-anchor="end">${rrOn() ? "derails guard every move" : "hooks check commands and edits"}</text>` : `<text x="${hk[0]}" y="${hk[1]}" fill="var(--ag-yel)" font-size="14" text-anchor="middle">${rrOn() ? "derails guard every move · one track per job" : "hooks check commands and edits · one worktree per lane"}</text>`;
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) [0, 1, 2].forEach(i => g += `<g class="train"><rect x="-11" y="-5" width="22" height="10" rx="3" fill="var(--ag-red)" stroke="var(--ag-label)" stroke-width="1.5"/><animateMotion dur="${8 + i * 2.3}s" begin="0s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#ln${i}"/></animateMotion></g>`);
         s.innerHTML = g;
       };
+      window.agRedraw = draw;
       let last = 0;
       new ResizeObserver(() => { if (fig.clientWidth !== last) { last = fig.clientWidth; draw(); } }).observe(fig);
+    }
+  </script>
+  <script>
+    /* English or Railroadese. One language is in the page at a time, so section links work in both; the choice is
+       kept for the next visit, and ?lang=rr or ?lang=en opens that one. */
+    {
+      const root = document.documentElement, KEY = "hart-agents-lang";
+      const sw = document.querySelector(".lang-switch"), bar = document.querySelector(".lang-bar");
+      const cur = sw.querySelector(".lang-current"), menu = sw.querySelector(".lang-menu");
+      const open = (on, kb) => { menu.hidden = !on; cur.setAttribute("aria-expanded", String(on)); if (on && kb) menu.querySelector('[aria-checked="true"]').focus(); };
+      cur.addEventListener("click", e => open(menu.hidden, e.detail === 0));
+      document.addEventListener("click", e => { if (!menu.hidden && !sw.contains(e.target)) open(false); });
+      sw.addEventListener("keydown", e => {
+        if (e.key === "Escape" && !menu.hidden) { open(false); cur.focus(); }
+        if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !menu.hidden) {
+          e.preventDefault();
+          const items = [...menu.querySelectorAll("[data-lang]")], i = items.indexOf(document.activeElement);
+          items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+        }
+      });
+      const h1 = document.querySelector(".page-head h1");
+      const saved = {};
+      const TERMS = [
+        ["job briefings", "skills"], ["job briefing", "skill"], ["general orders", "rulings"], ["general order", "ruling"],
+        ["records office", "wiki"], ["train sheet", "status portal"], ["home signal", "pull request"], ["main line", "main branch"],
+        ["own track", "worktree"], ["work orders", "project pages"], ["work order", "project page"], ["car inspector", "finding-verifier"],
+        ["yardmaster", "coordinator"], ["superintendent", "owner"], ["derails", "hooks"], ["derail", "hook"],
+        ["inspections", "checks"], ["inspection", "check"], ["crews", "agents"], ["crew", "agent"]
+      ];
+      const RX = new RegExp("\\b(" + TERMS.map(t => t[0]).join("|") + ")\\b", "i");
+      const ORIG = Object.fromEntries(TERMS);
+      /* Underline the first use of each term in a section; hover or focus shows the English word. */
+      const markTerms = zone => zone.querySelectorAll(".ag-sec").forEach(sec => {
+        if (sec.id === "words") return;
+        const seen = new Set();
+        const walk = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, {
+          acceptNode: n => n.parentElement.closest("h2, h3, b, .ag-mute, .ag-chain, table, .rr-term") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+        });
+        const nodes = [];
+        while (walk.nextNode()) nodes.push(walk.currentNode);
+        nodes.forEach(n => {
+          let node = n, m;
+          while (node && (m = RX.exec(node.data))) {
+            const key = m[1].toLowerCase(), base = ORIG[key].replace(/s$/, "");
+            if (seen.has(base)) { node = null; break; }
+            seen.add(base);
+            const after = node.splitText(m.index), rest = after.splitText(m[1].length);
+            const span = document.createElement("span");
+            span.className = "rr-term"; span.tabIndex = 0; span.dataset.orig = ORIG[key];
+            span.textContent = after.data;
+            after.replaceWith(span);
+            node = rest;
+          }
+        });
+      });
+      const set = (lang, remember) => {
+        lang = lang === "rr" ? "rr" : "en";
+        if ((root.dataset.agLang || "en") !== lang) {
+          document.querySelectorAll("[data-lang-zone]").forEach(zone => {
+            const k = zone.dataset.langZone;
+            if (lang === "rr") {
+              saved[k] = document.createDocumentFragment();
+              while (zone.firstChild) saved[k].appendChild(zone.firstChild);
+              zone.appendChild(document.querySelector(`template[data-rr-zone="${k}"]`).content.cloneNode(true));
+              if (k === "article") markTerms(zone);
+            } else if (saved[k]) {
+              zone.replaceChildren(saved[k]);
+            }
+          });
+          root.dataset.agLang = lang;
+        }
+        h1.textContent = h1.dataset[lang];
+        document.title = (lang === "rr" ? "How the crews work on HART, in Railroadese" : "How agents work on HART") + " — HART";
+        menu.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.lang === lang)));
+        cur.querySelector(".lang-icon").innerHTML = menu.querySelector(`[data-lang="${lang}"] svg`).outerHTML;
+        cur.setAttribute("aria-label", "Language: " + (lang === "rr" ? "Railroadese" : "English"));
+        bar.hidden = lang !== "rr";
+        if (window.agRedraw) window.agRedraw();
+        if (remember) {
+          try { localStorage.setItem(KEY, lang); } catch (e) { /* private mode: the choice lasts this visit */ }
+          const u = new URL(location.href);
+          u.searchParams.set("lang", lang);
+          history.replaceState(null, "", u);
+        }
+      };
+      document.addEventListener("click", e => {
+        const b = e.target.closest("[data-lang]");
+        if (!b || !(b.matches(".lang-menu button, .lang-bar button") || b.closest("[data-lang-zone]"))) return;
+        e.preventDefault();
+        if (b.closest(".lang-menu")) { open(false); cur.focus(); }
+        set(b.dataset.lang, true);
+        const hash = b.getAttribute("href") && new URL(b.href).hash;
+        if (hash) document.querySelector(hash)?.scrollIntoView();
+        else if (b.closest("[data-lang-zone]")) window.scrollTo(0, 0);
+      });
+      const place = () => {
+        const nav = document.querySelector(".site-header .nav");
+        const at = nav && (nav.querySelector(".theme-toggle") || nav.querySelector(".nav-toggle"));
+        if (at && sw.parentElement !== nav) at.before(sw);
+        sw.hidden = !at;
+      };
+      document.addEventListener("hart-chrome", place);
+      place();
+      let start = new URLSearchParams(location.search).get("lang");
+      if (!start) try { start = localStorage.getItem(KEY); } catch (e) { start = null; }
+      set(start || "en", false);
     }
   </script>
 </body>

@@ -117,6 +117,7 @@ class ReadyCase(unittest.TestCase):
         os.environ.pop(R.SESSION_ENV, None)
         self.gh = FakeGitHub()
         self.remote_calls: list[Path] = []
+        self.remote_cmds: list[tuple[str, ...]] = []
         self.remote_text = "--- unit ok\nALL PASSED\n"
         self.kind = "full: code changed"
         self.gate = "remote: a.txt feeds tools/plan.py, which reads ext:plan (check plan)"
@@ -126,8 +127,9 @@ class ReadyCase(unittest.TestCase):
         sh("git", "config", "user.email", "t@example.invalid", cwd=repo)
         sh("git", "config", "user.name", "t", cwd=repo)
 
-    def remote(self, repo: Path, log: Path) -> int:
+    def remote(self, repo: Path, log: Path, cmd: Sequence[str] = ()) -> int:
         self.remote_calls.append(log)
+        self.remote_cmds.append(tuple(cmd))
         log.write_text(self.remote_text)
         return 0
 

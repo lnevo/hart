@@ -36,7 +36,7 @@ const ERRORS = { type: 'object', additionalProperties: { type: 'string' }, descr
 // why: record scores UX from this file (--ux-file); the newest file in the cache can be an older run (lane F2)
 const UX_PATH = { type: 'string', description: 'the path the script\'s last line names ("wrote <path>"), a file in this Mac\'s ~/.cache/hart/ux-measure' }
 // why: the folder follows HART_UX_CACHE (factory/agent/ux_page.py), so only the name is checked; record refuses a missing file
-const UX_FILE = /^\/\S*\/ux[23]?-([0-9a-f]{12})-[0-9a-f]{10}\.json$/
+const UX_FILE = /^\/\S*\/ux[234]?-([0-9a-f]{12})-[0-9a-f]{10}\.json$/
 const UNREACHED = { type: 'array', items: { type: 'string' }, description: 'the script\'s "unreached" exactly as printed: each link target not reached after its retry; [] when every one was reached' }
 // why: the content reviewer's answers to the checklist's [[question]] entries become the question rows of
 // factory/agent/ux_content_answers.csv, which audience_answered_share (Value to readers) reads (lane UC-L4)

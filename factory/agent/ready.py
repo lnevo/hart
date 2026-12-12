@@ -98,8 +98,12 @@ from ready_tools import (  # noqa: E402,F401
     PRIVATE_GATE,
     REGENERATE,
     REPORT_CARDS,
+    HABITS_JOB,
+    TRIM_GATE,
     UX_CHANGED,
+    CiSkip,
     GhRun,
+    TrimPlan,
     Step,
     Tools,
     ci_skip_line,
@@ -109,6 +113,8 @@ from ready_tools import (  # noqa: E402,F401
     default_heavy_place,
     default_mac_slot,
     default_remote,
+    default_trim,
+    heavy_cmd,
     git,
     heavy_run,
     git_paths,
@@ -476,7 +482,9 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     return continued or shipping_branch(repo, tools, req, branch)
 
 
-def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> set[str]:
+def commit_and_check(
+    repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution
+) -> tuple[set[str], TrimPlan, str]:
     if not req.files:
         req = replace(req, files=tuple(changed_files(repo, req.notes)))
         tools.note("FILES (every changed file): " + (" ".join(req.files) or "none"))
@@ -493,7 +501,10 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     if changed:
         commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
     on_mac = lambda steps: run_steps(repo, steps, touched, tools.say, tools.note)  # noqa: E731
-    run_checks(repo, tools, tools.checks, touched, on_mac)
+    # why: F42; a fell=true leaves habits to CI on Windows, and here unless both coverage records load (TrimPlan)
+    trim = tools.trim(repo, base, tools.say) if tools.trim else TrimPlan()
+    if habits := run_checks(repo, replace(tools, trim_plan=trim), tools.checks, touched, on_mac):
+        tools.say(habits)
     if tools.ux_changed:
         run_steps(repo, [tools.ux_changed], touched, tools.say, tools.note)
     if tools.report_cards:
@@ -506,7 +517,7 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
     if dirty:
         tools.say("left uncommitted (not in FILES): " + " ".join(d[3:] for d in dirty))
-    return touched
+    return touched, trim, habits
 
 
 def added_files(repo: Path, paths: set[str]) -> tuple[str, ...]:
@@ -540,7 +551,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools.note(attribution.source)
     req = check_scope(repo, tools, req, branch, attribution)
     with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
-        touched = commit_and_check(repo, tools, req, branch, attribution)
+        touched, trim, habits = commit_and_check(repo, tools, req, branch, attribution)
     if tools.repeat_red is not None:  # why: CM-2; before the push and the body edit, so a refusal changes nothing
         tools.repeat_red(repo, open_pr_of(repo, tools, branch), branch, tools.say)
     head = git(repo, "rev-parse", "HEAD")
@@ -562,12 +573,15 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
     # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends either run to a free Mac heavy slot, one line
+    # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
+    placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
     if gate.startswith("remote"):
-        log, not_sent = remote_run(repo, tools, branch, head), ""
+        log, not_sent = remote_run(repo, placed, branch, head), ""
     else:
-        log, not_sent = heavy_run(repo, tools, kind, branch, head)
+        log, not_sent = heavy_run(repo, placed, kind, branch, head)
     # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)
-    tools.say(ci_skip_line(log is not None and kind.startswith("full"), not_sent=not_sent))
+    to_ci = [CiSkip(HABITS_JOB, habits.partition("; ")[2], False)] if habits else []
+    tools.say(ci_skip_line(log is not None and kind.startswith("full"), not_sent=not_sent, left_to_ci=to_ci))
     number, url, _ = open_pr(repo, tools, text, branch, draft)
     if not edited and (unowned := unowned_note(req.body, req.lane_line)):
         tools.say(unowned)
@@ -640,6 +654,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         tools.probes = check_probes(Path.cwd())
         tools.heavy_place = default_heavy_place
         tools.mac_slot = default_mac_slot
+        tools.trim = default_trim
         tools.repeat_red = load("ready_repeat.py").gate
         shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
