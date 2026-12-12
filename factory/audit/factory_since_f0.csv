@@ -31,9 +31,8 @@ factory/agent/report_cards_cadence.py,231,550,process-followups,F36 #2374: repor
 factory/agent/report_cards_gate.py,292,304,repo-trim,"F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side"
 factory/agent/report_cards_measure.py,185,193,repo-trim,"F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side; F22 #2392: report cards: tested_share counts a .js named by a test"
 factory/agent/report_cards_ratchet.py,165,166,process-followups,F25 #2315: Best score of the day (R62): record refreshes the daily cache; drop lines name the way out
-factory/agent/report_cards_rebaseline.py,0,244,repo-trim,R1b #2227: ax history rebaselined to the new agents_md_words method; F23 #2296: Privacy and security scores CodeQL alerts and Pocket ID security
 factory/agent/report_cards_recent.py,0,190,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)
-factory/agent/report_cards_v2.py,402,523,process-followups,F2 #2213: Remote UX results reach the rescore (F2); F36 #2374: report cards: a later full run on main that beats the baseline clears the drop
+factory/agent/report_cards_v2.py,402,516,process-followups,F2 #2213: Remote UX results reach the rescore (F2); F36 #2374: report cards: a later full run on main that beats the baseline clears the drop
 factory/agent/report_cards_v2_measures.py,540,586,process-followups,F23 #2296: Privacy and security scores CodeQL alerts and Pocket ID security; F20 #2267: AX card measures orient's CPU time instead of its wall time
 factory/agent/report_cards_v2_passkey.py,0,193,process-followups,F23 #2296: Privacy and security scores CodeQL alerts and Pocket ID security
 factory/agent/report_cards_v2_table.py,141,157,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)
@@ -60,7 +59,6 @@ factory/audit/check_card_plugin_sync.py,0,152,car-cards-optimize,CO-L4 #2441: th
 factory/audit/check_data_readers.py,308,320,repo-trim,F2 #2300: retire zero-catch checks
 factory/audit/check_devices_one_path.py,121,127,repo-trim,H1 #2380: hartlib.ops becomes its own package hartops at ops/lib/hartops/
 factory/audit/check_factory_ceiling.py,0,150,repo-trim,F3 #2412: Factory size ceiling check
-factory/audit/check_habits.py,602,603,passkey-login,PK-3p #2262: tests_held: a test deleted with the non-Python file it names leaves the count
 factory/audit/check_layout_runner.py,0,149,pipeline-clarity,P-7 #2305: Lane P-7: the Layout fact checks as one runner with one parse; P-7b #2341: Layout runner: fold in the phase02 check
 factory/audit/check_occupancy_lamps.py,0,99,repo-trim,"R3 #2233: guards so R31, R48 and R49 go dormant"
 factory/audit/check_operations_settings.py,0,47,repo-trim,"R3 #2233: guards so R31, R48 and R49 go dormant"
@@ -73,7 +71,8 @@ factory/audit/tests_held.py,116,192,passkey-login,PK-3p #2262: tests_held: a tes
 factory/audit/traced.py,492,502,code-quality-a-plus,"Q5 #2386: factory files graded up (ux_changed, ux_measure, traced; build and land split)"
 factory/audit/trim_catches.py,0,279,repo-trim,"F0 #2209: Factory catches, helpers and ceiling measured; F2 #2300: retire zero-catch checks"
 factory/audit/trim_factory.py,0,108,repo-trim,"F0 #2209: Factory catches, helpers and ceiling measured"
-factory/audit/trim_score.py,399,581,repo-trim,P0 #2325: the repo-trim scoreboard; F1b #2417 work-state line; E1: criterion 12's three numbers from factory_since_f0.csv
+factory/audit/trim_score.py,399,541,repo-trim,P0 #2325: the repo-trim scoreboard; F1b #2417 work-state line; E1: criterion 12's three numbers from factory_since_f0.csv
+factory/audit/trim_since_f0.py,0,71,repo-trim,"E1 #2471: criterion 12's since-F0 count, kept out of trim_score.py so that file stays at its size"
 factory/ci/changed_tests.py,142,149,process-followups,F16 #2275: make ready runs CI's checks or names those it skips (stage 2: close the gaps)
 factory/ci/random_order.py,238,239,repo-trim,T1c #2273: trim coverage measures every suite
 factory/ci/trim_coverage.py,340,514,repo-trim,"T1c #2273: trim coverage measures every suite; F41 #2413: Key the coverage record and R62 on-main check to content, not the commit"
@@ -81,7 +80,7 @@ factory/ci/unit_env.py,30,33,process-followups,F16 #2276: unit jobs never inheri
 factory/pipeline/domains.py,224,250,pipeline-clarity,P-5A #2256: crossings fixed by ownership and map edges
 factory/pipeline/map_imports.py,0,101,pipeline-clarity,P-3 #2196: Map script boxes and links from code (P-3); H1 #2380: hartlib.ops becomes its own package hartops at ops/lib/hartops/
 factory/pipeline/map_lane.py,521,523,pipeline-clarity,P-3 #2196: Map script boxes and links from code (P-3)
-factory/pipeline/map_stale.py,0,101,pipeline-clarity,P-3 #2196: Map script boxes and links from code (P-3); U-2218 #2218: Stale-link check skips submodule scripts (fixes Windows remote red)
+factory/pipeline/map_stale.py,0,94,pipeline-clarity,P-3 #2196: Map script boxes and links from code (P-3); U-2218 #2218: Stale-link check skips submodule scripts (fixes Windows remote red)
 factory/pipeline/snapshot_outputs.py,521,524,repo-trim,F1c #2400: Factory helpers: the copies F1a left use the shared helpers
 factory/pipeline/timings.py,316,323,repo-trim,F2 #2300: retire zero-catch checks
 factory/repo/agent_launch_count.py,260,270,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)

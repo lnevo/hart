@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit")
 import trim_score as ts  # noqa: E402
+import trim_since_f0  # noqa: E402
 
 DOMAINS = textwrap.dedent(
     """\
@@ -217,7 +218,7 @@ class SinceF0(Fixture):
         subprocess.run(["git", "add", "."], cwd=self.root, check=True)
 
     def since(self, *rows: str) -> ts.SinceF0 | None:
-        text = ",".join(ts.SINCE_COLUMNS) + "\n" + "".join(f"{r},repo-trim,why\n" for r in rows)
+        text = ",".join(trim_since_f0.SINCE_COLUMNS) + "\n" + "".join(f"{r},repo-trim,why\n" for r in rows)
         (self.root / ts.SINCE_F0).write_text(text, encoding="utf-8")
         self.f = ts.load(self.root, self.cache)
         return ts.since_f0(self.f, self.f0.strip())

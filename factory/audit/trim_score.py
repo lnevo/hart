@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import json
 import re
 import subprocess
@@ -25,15 +24,14 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/audit")
 import domains
 import manifest_base
-import ratchet_base
 import trim_factory
+import trim_since_f0
+from trim_since_f0 import SINCE_F0, SinceF0
 
 CACHE = Path.home() / ".cache/hart/trim/t0"
 NOT = "not measured"
 FACTORY = "factory"
 CEILING_STEP = "factory-ceiling"
-SINCE_F0 = "factory/audit/factory_since_f0.csv"
-SINCE_COLUMNS = ["path", "lines_at_f0", "lines_now", "project", "reason"]
 # why: F0 measured Factory at the repo-trim page commit "page after T0, T1 and F0" (2026-12-11)
 F0_COMMIT = "03ab1888c1eea5f2a95abc1f8e74122c350f6648"
 # why: the owner's answer Q1 (2026-12-12): 45,000 is the bar for the Factory code that existed at F0
@@ -365,46 +363,8 @@ def c11(f: Facts) -> Criterion:
     return Criterion(11, "Scoreboard", (Item("criteria printed", f"{len(CRITERIA)} of 17", "17 of 17"),))
 
 
-@dataclass(frozen=True)
-class SinceF0:
-    counted: int
-    rows: int
-    reported: tuple[str, ...]
-
-
 def since_f0(f: Facts, commit: str | None = None) -> SinceF0 | None:
-    commit = commit or F0_COMMIT
-    reader = csv.DictReader(io.StringIO(f.text(SINCE_F0)))
-    if reader.fieldnames != SINCE_COLUMNS:
-        return None
-    rows = list(reader)
-    # why: without the F0 commit (a shallow clone) every file would look new at F0
-    if git_text(f.root, "cat-file", "-e", f"{commit}^{{commit}}") is None:
-        return None
-    try:
-        was = ratchet_base.texts(f.root, commit, [r["path"] for r in rows if r["path"]])
-    except ratchet_base.BaseError:
-        return None
-    counted, reported = 0, []
-    for n, r in enumerate(rows, start=2):
-        p = r["path"] or ""
-        try:
-            claim = int(r["lines_now"] or "") - int(r["lines_at_f0"] or "")
-        except ValueError:
-            reported.append(f"line {n} {p}: lines_at_f0 or lines_now is not a whole number")
-            continue
-        if p not in f.lines:
-            reported.append(f"{p}: gone")
-            continue
-        if f.owner[p] != FACTORY or is_test(p):
-            reported.append(f"{p}: not a Factory non-test file")
-            continue
-        text = was.get(p)
-        real = f.lines[p] - (count_lines(text) if text is not None else 0)
-        if claim > real:
-            reported.append(f"{p}: claims {claim:+,}, grew {real:+,}")
-        counted += max(0, min(claim, real))
-    return SinceF0(counted, len(rows), tuple(reported))
+    return trim_since_f0.since_f0(f, commit or F0_COMMIT, is_test, count_lines, git_text)
 
 
 def c12(f: Facts) -> Criterion:
