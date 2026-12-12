@@ -1,7 +1,7 @@
 # Code quality to A+ (2026-12-11)
 
 Status: active (lanes written 2026-12-11). Lanes start as edit slots free up, in the Dispatch desk's slot order.
-Lead: Code quality project planning, since 2026-12-11 20:37
+Lead: hart-61, since 2026-12-12 02:37
 
 Goal: Lift the code card from A (9.558) to A+ (9.6 or more, grade point 3.84) by fixing the penalties the grader names in the files no other project is changing, without gaming the grader. The card is the scoreboard: R62 records the day's best full run on origin/main, so each landed lane shows up the same day.
 
@@ -52,12 +52,12 @@ The worst files left out this way (`work.py` 2.20, `changed_kind.py` 2.75, `pom_
 
 | Lane | Work | Agent | Starts after | Grade-point-lines | PR | State |
 |---|---|---|---|---|---|---|
-| Q1 | Ops publications: `hart_pub_helpers.py`, `rebuild_station_map.py`, `hart_pub_styles.py`, `station_compass.py`, `rebuild_crew_instructions.py` (mostly too many arguments) | tool-fixer | desk's go | 1,828 (5 files at 3.043) | | running since 21:00, PR ETA 22:30 |
-| Q2 | Ops card pipeline and STS: `crop_span.py`, `process_car_images.py`, `card_template_docx.py`, `intake_stages.py`, `drift_kinds/waybill.py`, `sts/sts_push.py` (split, below), `sts/sts_snapshot.py` | tool-fixer | Q1 (same domain's outputs) | 2,108 (7 at 3.366) | | |
-| Q3 | Site build scripts: `build_layout_index.py`, `portal_search_index.py`, `check_portal_build.py`, `serve_portal.py`, `tables_page.py` (split, below), `portal_nojs_library.py`, `portal_photos.py`, `portal_nojs_crew.py`, `wiring_inventory.py`; folds `portal_nojs_shelf.py` with `portal_nojs_photos.py` (taken from repo-trim's S3) | site-builder | desk's go | 2,412 (9 at 3.528) | | |
+| Q1 | Ops publications: `hart_pub_helpers.py`, `rebuild_station_map.py`, `hart_pub_styles.py`, `station_compass.py`, `rebuild_crew_instructions.py` (mostly too many arguments) | tool-fixer | desk's go | 1,828 (5 files at 3.043) | #2331 | merged: 3.044 → 3.996 |
+| Q2 | Ops card pipeline and STS: `crop_span.py`, `process_car_images.py`, `card_template_docx.py`, `intake_stages.py`, `drift_kinds/waybill.py`, `sts/sts_push.py` (split, below), `sts/sts_snapshot.py` | tool-fixer | Q1 (same domain's outputs) | 2,108 (7 at 3.366) | | running since 02:13, PR ETA 04:00 |
+| Q3 | Site build scripts: `build_layout_index.py`, `portal_search_index.py`, `check_portal_build.py`, `serve_portal.py`, `tables_page.py` (split, below), `portal_nojs_library.py`, `portal_photos.py`, `portal_nojs_crew.py`, `wiring_inventory.py`; folds `portal_nojs_shelf.py` with `portal_nojs_photos.py` (taken from repo-trim's S3) | site-builder | desk's go | 2,412 (9 at 3.528) | #2338 | merged: 3.548 → 3.939; `tables_page.py` split into `tables_facts.py` (readers, 517) and `tables_page.py` (writers, 254) |
 | Q4 | Schematic files outside repo-trim's seams: `staging_device_map.py` (split, below), `mast_plan.py`, `panel_stamps.py`, `plan_lengths.py`, `pi_dialog.py`, `device_map_level_masts.py`, `jmri/build/anyrail/levels_page.py` (split, below; keep `check_site`'s `levels_svg --check` call working) | schematic-builder | not while X1 or X2 runs (shared folder) | 1,849 (7 at 3.557) | | |
 | Q5 | Factory files outside F1 and F2: `factory/status/build.py`, `ux_changed.py`, `ux_measure.py`, `factory/audit/traced.py`, `land.py` | process-engineer, high review for `land.py` | F2 (#2300, merged); `land.py` only after clean-merges' CM-3 merges (CM-1 and CM-3 change it) | 1,529 (5 at 3.287) | | |
-| Q6 | Control: `tools/hosts/deploy/ci_pass.py` (the deploy gate), `hartlib/control/hosts.py` (habits), `tools/hosts/mac/dispatcher/route_table.py`; joins `tools/hosts/deploy/ci_log.py` into `ci_pass.py` (taken from repo-trim's S3) | tool-fixer, high review | desk's go | 1,070 (3 at 3.068) | | |
+| Q6 | Control: `tools/hosts/deploy/ci_pass.py` (the deploy gate), `hartlib/control/hosts.py` (habits), `tools/hosts/mac/dispatcher/route_table.py`; joins `tools/hosts/deploy/ci_log.py` into `ci_pass.py` (taken from repo-trim's S3) | tool-fixer, high review | desk's go | 1,070 (3 at 3.068) | #2354 | merged: 3.087 → 3.945 |
 | Q7 | The files repo-trim moved, graded where they now live: speedmatch, the CPython tools from `jmri/layouts/hart/scripts`, `signal_twin`, `work.py` if F1 leaves it low | brief written then | J1, J2, M2, F1 | about 8,000 | | |
 | Q8 | Rescore the code card on origin/main; this page's result | lead | Q1–Q6 | | | |
 
@@ -71,5 +71,71 @@ Q1, Q3 and Q6 touch separate domains and can run together when slots allow. Q2 f
 
 ## Next
 
-- The lead writes each lane's brief from the row above when it starts and launches it on `make capacity` and the desk's go.
-- First in the queue: Q1, then Q3, then Q6.
+Hand-off (2026-12-12, 02:20): the lead (session "Code quality project planning", context about 65%) hands over to a spare the desk sends. Run `make takeover PROJECT=code-quality-a-plus`.
+
+- **Done:** Q1 #2331, Q3 #2338, Q6 #2354, and this page (#2314, #2320). The three lanes raised 21 files from about 3.3 to about 3.96. Repo-trim's lead ("Free session dispatcher routing") has had the `tables_page` split and the dead code the lanes found, for its S1: `add_masthead`, `add_numbered_items`, `add_bullet_items`, `add_heading` and `fill_row` in `hart_pub_helpers.py`; `PARKED_NOTE` and `SETTINGS` in `tables_page.py`; `route_table._onward`'s unused `panel` argument.
+- **Running:** Q2, a tool-fixer agent started at 02:13 in its own worktree. Its PR reports to the old lead's session. If that session is gone, find the PR with `gh pr list --search "Lane Q2"` and land it after its "Ready:" line. Its brief is copied below the lanes. car-cards-optimize's CO-L1, CO-L2 and CO-L4 wait for Q2 to merge: tell its lead ("pipeline-clarity") when it does, and tell repo-trim's lead that the `sts_push.py` split has landed.
+- **Next, one at a time on this project's round-robin turn** (the desk's queue, `~/.cache/hart/desk-queue.md`; launch when `make capacity` passes and `make inflight` shows no overlap, with no separate go):
+  1. Q4: not while repo-trim's X1 or X2 runs.
+  2. Q5: `land.py` only after clean-merges' CM-3 merges.
+  3. Q7: after repo-trim's J1, J2, M2 and F1.
+  4. Q8: the rescore.
+- **Overnight (desk, 00:50):** the owner is asleep. Park owner questions and previews, and make no deletions, deploys or live writes. Hand off near 70% context.
+- **Merge rule until CM-3:** never merge `factory/audit/boundaries_baseline.csv` by hand; rebuild it with `check_boundaries.py --list`. CM-1 and CM-2 put the other interim rules into `make ready` and `make land`.
+
+Lessons so far:
+
+- **Triage hits the process ceiling.** `make triage` waited 30 minutes at the 8-Claude ceiling on Q1 and Q6 and verified nothing. F33 (#2336) changed `make capacity` to count only busy sessions; check that triage does too. Until then, a lane fixes no unverified finding, and the lead reads the findings before landing.
+- **A lane's own test run can mislead.** Q6's `tools/hosts` suite shows 89 failures and 5 errors in a worktree without submodules. The merge base shows the same, so compare against the base before blaming the PR.
+- **Give lanes a body file name of their own, and have them put the real sha in the Ready line.** Q6 wrote "head as pushed", and the lead had to fix it.
+- **`hosts.py` now raises `HostSettingError`, a `SystemExit` subclass,** where it called `sys.exit`. Callers behave the same. Q8 should note it in case a reviewer counts it as grading around the habit.
+- **Wiki rows still naming `ci_log`:** `platform-modularity-retro.md` (history, keep) and its row in `pipeline-clarity-lone-scripts.csv` (mark it done).
+
+### Q2 brief (as launched)
+
+Lane Q2 of wiki/projects/code-quality-a-plus.md: raise the code grade of the Ops card pipeline and STS files without changing behaviour, and split sts_push.py. Write your PR body to a file of your own, named q2-body.md, in your scratchpad.
+
+Files (grade at 2026-12-11 dbc7e9458, lines; what costs points). Re-measure at origin/main first:
+- ops/hart-ops/card_pipeline/crop_span.py: 2.79, 437 (args 1.08, complexity, long defs)
+- ops/hart-ops/card_pipeline/process_car_images.py: 3.32, 540 (complexity 0.6, long defs, size)
+- ops/hart-ops/card_pipeline/card_template_docx.py: 3.55, 424 (args)
+- ops/hart-ops/card_pipeline/intake_stages.py: 3.67, 560 (complexity, long defs, swallowed)
+- ops/hart-ops/card_pipeline/drift_kinds/waybill.py: 3.10, 187 (args 0.9)
+- ops/hart-ops/sts/sts_push.py: 3.37, 767 (size, long defs, args). Split it as described below.
+- ops/hart-ops/sts/sts_snapshot.py: 3.55, 410 (args)
+Together: about 3,325 lines at 3.366, about 2,100 grade-point-lines lost. Target: each file 3.8 or better.
+
+**Split sts_push.py** to at most 600 lines at a real seam, confirmed against the call graph (the Dispatch desk moved this from repo-trim's split waves). A likely seam:
+- **Plan building**, read-only from a snapshot and the masters: `Change`, `Plan`, `PlanState`, `location_*`, `station_update`, `retire`, the `shipment_*` helpers, `create_change`, `update_change`, `kind_changes`, `plan_from`, `describe`, `print_plan`.
+- **Applying to the live STS:** `check_target`, the tokens, `stack_routes`, `hold_back`, `apply`, `review`, `main`.
+
+Name the seam in the PR body. Keep `python3 ops/hart-ops/sts/sts_push.py` working with the same arguments and output, and keep every name its tests and `factory/pipeline/map/{ops,control}.toml` use (update the map boxes for the new file).
+
+Safety (R1, R2, R3, R31):
+- Never run sts_push against a live STS. No push, no `--apply`, nothing that writes.
+- Prove the plan is unchanged offline: run the plan/dry-run path against a repo snapshot fixture (tests/sts_push_fixtures.py, or a tracked snapshot) at base and head, and show identical output.
+- Do not ssh to the Pi or Windows, publish to MQTT, or deploy.
+
+Before you start and before ready:
+- Run `~/.cache/hart/venv-3.15/bin/python factory/agent/report_cards.py files <every file you change, add or delete>`. It exits 1 if any file or the set grades lower. Paste both runs in the PR body.
+- Run the ops tests with the ops venv (the Q1 lane found `make test` there may use a Python without docx; use the venv that has it and say which). They must pass unedited unless a test pinned a private signature or imports a moved name.
+- Run `make snapshot DIR=<empty dir> REV=origin/main` and `make snapshot DIR=<another empty dir>` on your head, then the compare. Car card outputs and publications must match. Say so if the panels step was skipped on both sides. The snapshot holds a heavy slot: wait for `make capacity CAN=heavy`, don't skip it.
+
+How to fix:
+- Too many arguments: group the ones that travel together (a crop box, image paths, a card's facts) into a frozen dataclass or NamedTuple. Never **kwargs, a dict bag or *args.
+- Complexity and long defs: split into named steps that each do one thing. Never a table of lambdas that hides the branches.
+- Swallowed errors: narrow them or report them.
+- No noqa, ruff config, rubric or threshold change. No new habits from tools/AGENTS.md: copied helpers, dated notes, `from None`, sys.exit in library code, more comments than at the base.
+- Callers of a changed signature change in the same PR (`git grep`).
+- A changed function with no test gets one.
+
+Leave alone:
+- `ops/hart-ops/card_pipeline/site_gallery.py` (pipeline-clarity) and any card_pipeline file not listed above. car-cards-optimize's lanes wait for this PR and will change them after.
+- Any test cut, move or fold, and any dead-code delete. These are repo-trim's: list dead code in the PR body for its S1 lane.
+- `Makefile`, `factory/pipeline/checks.toml`, `factory/check.sh`, `wiki/home.md`, the project page.
+- Merge rule (until CM-3): never merge `factory/audit/boundaries_baseline.csv` by hand; rebuild it with `check_boundaries.py --list`.
+
+Ship:
+- Run `make ready`. It now merges main itself and refuses to re-push a red. The body starts with "Lane Q2 of wiki/projects/code-quality-a-plus.md".
+- Review: run `/code-review medium`. Write the findings to a file and run `make triage PR=<n> FINDINGS=<file>`. Fix only what it confirms, push, and end the body "Ready: <the actual head sha>, review done". If triage cannot run, say so in the body, list the findings, and fix none.
+- Don't land. Report the PR number, both grade runs, the split's seam, the offline plan proof and the snapshot compare.

@@ -210,7 +210,7 @@ class PagePartsTest(unittest.TestCase):
             ".site-header .nav-toggle,.site-header .theme-toggle,.site-header .search-toggle{width:40px;height:40px}",
             page,
         )
-        self.assertRegex(page, r"#back\{[^}]*padding:9px 12px;margin:-9px -12px\}")
+        self.assertRegex(page, r"#back\{[^}]*padding:9px 12px;margin:0 -12px\}")
         self.assertIn("#stage:has(#wrap.ov) #legend{display:none}", page)
         self.assertIn("!location.hash && innerWidth > 600", page)
         self.assertRegex(page, r'const phone = innerWidth <= 600, arcRole = phone \? "" :')

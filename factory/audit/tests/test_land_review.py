@@ -213,6 +213,9 @@ class Warned(unittest.TestCase):
             "www/scripts/deploy_hartrailroad.sh",
             "jmri/layouts/hart/output/tables.xml",
             "cats/panels/hart.xml",
+            "factory/pipeline/map/domains.toml",
+            "factory/audit/boundaries_baseline.csv",
+            "factory/check.sh",
         ):
             with self.subTest(path=path):
                 self.assert_warned(fake([path]), f"changes {path} and")

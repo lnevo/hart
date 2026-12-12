@@ -4,13 +4,19 @@ export const meta = {
   whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved',
   phases: [
     { title: 'Build', detail: 'the named agent ships a PR with make ready' },
-    { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches' },
+    { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches and the lane\'s review field' },
     { title: 'Verify', detail: 'finding-verifier per finding' },
     { title: 'Fix', detail: 'make sync-main PR=N, fix (and apply the brief on an apply lane), make ready PR=N' },
   ],
 }
 
-// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, domain?, rules? }] }
+// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, domain?, rules?, review?, risky? }] }
+// A lane's review depth (lane F34): `review: 'high'` gives the high review whatever the paths; `review: 'low'` gives
+// the low review only when the PR touches no RISKY path (on a RISKY path it is high all the same). Any other value of
+// `review` is taken as high. `risky: true|false` sets the depth as before (so `risky: false` still lowers a RISKY path
+// that is not a guard); `review: 'high'` wins over `risky: false`.
+// A PR that touches a GUARDS path always gets the high review, whatever review or risky says. With neither field the
+// paths decide (RISKY), and a PR whose paths are not known gets the high review.
 // With no project the lanes are one-off work: the project is unowned (the status page's Unowned group, make note
 // PROJECT=unowned), each PR body starts "Lane <id> of unowned" and a lane's id is U-<pr number>.
 // A lane with `pr` skips Build and is reviewed as it stands (a PR built by hand or by an earlier run).
@@ -25,9 +31,24 @@ export const meta = {
 // Landing stays with the lead: the subagent guard refuses make land to every subagent (rule make-target).
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
+// factory/agent/risky_paths.csv holds the same set with a reason per path (test_land_review.py checks they agree).
+// Lane F34 added the files a check reads its rules from, where a wrong edit weakens the check without failing it:
+//   factory/pipeline/map/                 domains.toml (who owns which path, what each domain publishes, free_reads) and
+//                                         the lane files whose write edges check_boundaries' writer-owns rule reads; a
+//                                         dropped edge hides a crossing, and no check finds a missing edge
+//   factory/pipeline/domains.py           reads domains.toml for check_boundaries and build_pipeline_map.py --check
+//   factory/audit/boundaries_baseline.csv the crossings check_boundaries accepts; a row added there silences one
+//   factory/audit/boundary_writes.py      check_boundaries' writer-owns rule (not under the check_ prefix)
+//   factory/pipeline/checks.toml          the steps factory/check.sh and CI run; a step taken out is a check gone
+//   factory/check.sh                      the check every PR and make ready runs
 const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'factory/agent/', 'factory/ci/', 'tools/hosts/',
   'tools/hartlib/', 'jmri/build/schematic/', 'www/scripts/deploy', 'jmri/', 'cats/', '.claude/settings.json',
-  '.claude/workflows/', 'wiki/rulings.toml', 'factory/audit/check_', 'factory/status/']
+  '.claude/workflows/', 'wiki/rulings.toml', 'factory/audit/check_', 'factory/status/', 'factory/pipeline/map/',
+  'factory/pipeline/domains.py', 'factory/audit/boundaries_baseline.csv', 'factory/audit/boundary_writes.py',
+  'factory/pipeline/checks.toml', 'factory/check.sh']
+// The guards (tools/AGENTS.md, .claude/hooks/ and factory/ci/guards.sh): a PR that touches one gets the high review,
+// whatever the lane's review or risky field says.
+const GUARDS = ['.claude/hooks/', 'factory/ci/guards.sh']
 
 const PR_SCHEMA = {
   type: 'object',
@@ -92,7 +113,16 @@ const laneWhat = (l) => String(l.what || l.title || firstSentence(l.brief)).repl
 // A lane whose brief is work to apply on its existing PR (see the header): the field is explicit, never read from prose.
 const applies = (l) => !!(l && l.pr && l.apply === true)
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
-const risky = (files) => !(files && files.length) || files.some((f) => RISKY.some((p) => f === p || f.startsWith(p)))
+const under = (files, prefixes) => (files || []).some((f) => prefixes.some((p) => f === p || f.startsWith(p)))
+const risky = (files) => !(files && files.length) || under(files, RISKY)
+// The review depth (see the header). `review: 'low'` lowers nothing on its own: with no RISKY path the paths already
+// give the low review, and on a RISKY path it is high.
+const deepReview = (l, files) => {
+  if (under(files, GUARDS)) return true
+  if (l.review !== undefined && l.review !== 'low') return true
+  if (l.risky !== undefined) return !!l.risky
+  return risky(files)
+}
 
 // In flight elsewhere (rule R54, lane P-L41): a workflow script cannot run commands, so the brief names the one that
 // prints the list (factory/agent/inflight.py, from the same cache the edit guard reads).
@@ -300,7 +330,7 @@ const results = await pipeline(
     if (!r || !r.pr) return { l, r, stop: `build returned no result and no PR found for lane ${l.id}` }
     if (applies(l) && !String(l.brief || '').trim()) return { l, r, stop: `lane ${l.id} has apply: true and no brief to apply` }
     if (r.nohead) return { l, r, stop: `PR #${r.pr}'s head could not be read, so a move could not be checked` }
-    const deep = l.risky === undefined ? risky(r.files) : !!l.risky
+    const deep = deepReview(l, r.files)
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
     })
