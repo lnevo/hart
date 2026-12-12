@@ -1,6 +1,4 @@
 #!/usr/bin/env hart-python
-"""The Layout fact checks as one runner with one parse of tables.xml (the checks and their order: CHECKS)."""
-
 from __future__ import annotations
 
 import argparse
@@ -24,7 +22,6 @@ LAYOUT_SCRIPTS = REPO / "jmri/layouts/hart/scripts"
 
 
 def load_script(path: Path) -> ModuleType:
-    """The script at `path` as a module, loaded once."""
     name = path.stem
     if name in sys.modules and getattr(sys.modules[name], "__file__", None) == str(path):
         return sys.modules[name]
@@ -88,7 +85,6 @@ CHECKS: tuple[tuple[str, Callable[[], int]], ...] = (
 
 @contextlib.contextmanager
 def shared_tables_read() -> Iterator[dict[Path, ET.Element]]:
-    """While open, tables.read gives one shared root per file."""
     original = tables.read
     cache: dict[Path, ET.Element] = {}
 
@@ -106,7 +102,6 @@ def shared_tables_read() -> Iterator[dict[Path, ET.Element]]:
 
 
 def run_one(name: str, check: Callable[[], int]) -> int:
-    """One check's exit code; 1 with a traceback when it raises."""
     print(f"== {name} ==", flush=True)
     try:
         return check()
@@ -123,7 +118,6 @@ def run_one(name: str, check: Callable[[], int]) -> int:
 
 
 def run(only: list[str] | None = None) -> int:
-    """Run the checks (all, or `only`); the highest exit code."""
     chosen = [(n, c) for n, c in CHECKS if not only or n in only]
     worst = 0
     failed: list[str] = []
@@ -139,7 +133,7 @@ def run(only: list[str] | None = None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description="The Layout fact checks in one run with one parse of tables.xml")
     ap.add_argument("--only", nargs="+", choices=[n for n, _ in CHECKS], help="run these checks only")
     args = ap.parse_args(argv)
     return run(args.only)
