@@ -74,7 +74,6 @@ def _check() -> int:
         print("\n".join(errors))
         return 1
 
-    # tables.read: the Layout runner (factory/audit/check_layout_runner.py) shares one parse across its checks
     root = tables.read(PANEL)
 
     # No leftover ISIS sensors
