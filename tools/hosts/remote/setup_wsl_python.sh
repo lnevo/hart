@@ -7,7 +7,7 @@
 #
 # VERSION defaults to the checkout's .python-version. Safe to run again: it installs the interpreter only when
 # missing, then runs make venv, which brings ~/.cache/hart/venv-<version> up to requirements.txt and the ruff and
-# mypy pins. ~/hart/.venv (the old Python) is not touched.
+# mypy pins. win_run.sh puts that venv first on PATH.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 version="${1:-$(tr -d '[:space:]' <"$ROOT/.python-version")}"

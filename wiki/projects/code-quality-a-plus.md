@@ -52,16 +52,22 @@ The worst files left out this way (`work.py` 2.20, `changed_kind.py` 2.75, `pom_
 
 | Lane | Work | Agent | Starts after | Grade-point-lines | PR | State |
 |---|---|---|---|---|---|---|
-| Q1 | Ops publications: `hart_pub_helpers.py`, `rebuild_station_map.py`, `hart_pub_styles.py`, `station_compass.py`, `rebuild_crew_instructions.py` (mostly too many arguments) | tool-fixer | desk's go | 1,828 (5 files at 3.043) | | |
-| Q2 | Ops card pipeline and STS: `crop_span.py`, `process_car_images.py`, `card_template_docx.py`, `intake_stages.py`, `drift_kinds/waybill.py`, `sts/sts_push.py`, `sts/sts_snapshot.py` | tool-fixer | Q1 (same domain's outputs) | 2,108 (7 at 3.366) | | |
-| Q3 | Site build scripts: `build_layout_index.py`, `portal_search_index.py`, `check_portal_build.py`, `serve_portal.py`, `tables_page.py`, `portal_nojs_library.py`, `portal_photos.py`, `portal_nojs_crew.py`, `wiring_inventory.py` | site-builder | desk's go | 2,412 (9 at 3.528) | | |
-| Q4 | Schematic files outside repo-trim's seams: `staging_device_map.py`, `mast_plan.py`, `panel_stamps.py`, `plan_lengths.py`, `pi_dialog.py`, `device_map_level_masts.py`, `jmri/build/anyrail/levels_page.py` | schematic-builder | not while X1 or X2 runs (shared folder) | 1,849 (7 at 3.557) | | |
-| Q5 | Factory files outside F1 and F2: `factory/status/build.py`, `ux_changed.py`, `ux_measure.py`, `factory/audit/traced.py`, `land.py` | process-engineer, high review for `land.py` | F2 (#2300) lands | 1,529 (5 at 3.287) | | |
-| Q6 | Control: `tools/hosts/deploy/ci_pass.py` (the deploy gate), `hartlib/control/hosts.py` (habits), `tools/hosts/mac/dispatcher/route_table.py` | tool-fixer, high review | desk's go | 1,070 (3 at 3.068) | | |
+| Q1 | Ops publications: `hart_pub_helpers.py`, `rebuild_station_map.py`, `hart_pub_styles.py`, `station_compass.py`, `rebuild_crew_instructions.py` (mostly too many arguments) | tool-fixer | desk's go | 1,828 (5 files at 3.043) | | running since 21:00, PR ETA 22:30 |
+| Q2 | Ops card pipeline and STS: `crop_span.py`, `process_car_images.py`, `card_template_docx.py`, `intake_stages.py`, `drift_kinds/waybill.py`, `sts/sts_push.py` (split, below), `sts/sts_snapshot.py` | tool-fixer | Q1 (same domain's outputs) | 2,108 (7 at 3.366) | | |
+| Q3 | Site build scripts: `build_layout_index.py`, `portal_search_index.py`, `check_portal_build.py`, `serve_portal.py`, `tables_page.py` (split, below), `portal_nojs_library.py`, `portal_photos.py`, `portal_nojs_crew.py`, `wiring_inventory.py`; folds `portal_nojs_shelf.py` with `portal_nojs_photos.py` (taken from repo-trim's S3) | site-builder | desk's go | 2,412 (9 at 3.528) | | |
+| Q4 | Schematic files outside repo-trim's seams: `staging_device_map.py` (split, below), `mast_plan.py`, `panel_stamps.py`, `plan_lengths.py`, `pi_dialog.py`, `device_map_level_masts.py`, `jmri/build/anyrail/levels_page.py` (split, below; keep `check_site`'s `levels_svg --check` call working) | schematic-builder | not while X1 or X2 runs (shared folder) | 1,849 (7 at 3.557) | | |
+| Q5 | Factory files outside F1 and F2: `factory/status/build.py`, `ux_changed.py`, `ux_measure.py`, `factory/audit/traced.py`, `land.py` | process-engineer, high review for `land.py` | F2 (#2300, merged); `land.py` only after clean-merges' CM-3 merges (CM-1 and CM-3 change it) | 1,529 (5 at 3.287) | | |
+| Q6 | Control: `tools/hosts/deploy/ci_pass.py` (the deploy gate), `hartlib/control/hosts.py` (habits), `tools/hosts/mac/dispatcher/route_table.py`; joins `tools/hosts/deploy/ci_log.py` into `ci_pass.py` (taken from repo-trim's S3) | tool-fixer, high review | desk's go | 1,070 (3 at 3.068) | | |
 | Q7 | The files repo-trim moved, graded where they now live: speedmatch, the CPython tools from `jmri/layouts/hart/scripts`, `signal_twin`, `work.py` if F1 leaves it low | brief written then | J1, J2, M2, F1 | about 8,000 | | |
 | Q8 | Rescore the code card on origin/main; this page's result | lead | Q1–Q6 | | | |
 
 Q1, Q3 and Q6 touch separate domains and can run together when slots allow. Q2 follows Q1 because both regenerate the publications in the snapshot. Only one lane runs while the Mac has one editing slot.
+
+**Splits taken from repo-trim (desk, 2026-12-11).** Four files over 700 lines that repo-trim's split waves would have reached are split here instead: `sts_push.py` (Q2), `tables_page.py` (Q3), `staging_device_map.py` and `levels_page.py` (Q4). Each lane:
+
+- splits its file at a real seam, confirmed against the call graph, to at most 600 lines (repo-trim's D11);
+- shows `make snapshot` byte-identical;
+- tells the repo-trim lead when its PR lands, as the split counts toward both projects.
 
 ## Next
 
