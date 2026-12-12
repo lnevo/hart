@@ -168,7 +168,6 @@ def agents_route() -> Image.Image:
     """behind-agents: the page's route diagram, three lanes joining main at the land step."""
     page = "behind/agents.html"
     text = (PORTAL / page).read_text(encoding="utf-8")
-    # the route script reads its labels from the page's ag-langs JSON block, so the card carries both
     script = next(m for m in re.findall(r"<script>(.*?)</script>", text, re.S) if 'getElementById("rs")' in m)
     found = re.search(r'<script type="application/json" id="ag-langs">.*?</script>', text, re.S)
     if found is None:
