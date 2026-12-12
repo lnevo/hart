@@ -697,8 +697,8 @@ kind = "owner"
 text = "A code quality score is the automatic grader's grade point as measured, put on the 10-point scale and nothing else: no bias correction or other adjustment is added to it or taken off it."
 scope = ["docs/report-cards/**"]
 enforcer = [
-  "tool:factory/agent/report_cards.py",
-  "test:factory/audit/tests/test_report_cards.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
+  "tool:factory/agent/report_cards_code.py",
+  "test:factory/audit/tests/test_report_cards_code.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
 ]
 motive = "owner"
 gap = "the test holds the grader's output; no check compares a score in scores.json with the grader at its commit"

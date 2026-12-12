@@ -44,7 +44,6 @@ CASES = [
     ("unclaim", "PID", ONE, {"FILE": "f"}),
     ("skill-evals", "ONLY", WORDS, {}),
     ("skill-evals", "MODEL", ONE, {}),
-    ("report-cards", "COMMIT", ONE, {}),
     ("ux-measure", "COMMIT", ONE, {}),
     ("ux-measure", "BASE", ONE, {}),
     ("ux-measure", "PAGES", WORDS, {}),
@@ -79,7 +78,6 @@ FLAGS = [
     ("housekeeping", ["DRY"]),
     ("inflight", ["OFFLINE"]),
     ("wt-rm", ["FORCE_LOCK"]),
-    ("report-cards", ["CALIBRATE"]),
     ("snapshot", ["DIR=d", "PACKAGE"]),
     ("ux-measure", ["FRESH", "JSON", "LOCAL"]),
 ]
