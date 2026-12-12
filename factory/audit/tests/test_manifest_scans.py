@@ -156,8 +156,7 @@ class ScanListsTest(unittest.TestCase):
     def test_the_portal_pages_are_the_ones_the_site_build_makes(self) -> None:
         # the site build imports the page fills itself and its built files' builders through site_views (ADR-036)
         sources = [
-            (ROOT / f"www/scripts/{f}").read_text(encoding="utf-8")
-            for f in ("prepare_site.py", "site_views.py")
+            (ROOT / f"www/scripts/{f}").read_text(encoding="utf-8") for f in ("prepare_site.py", "site_views.py")
         ]
         imported = {
             a.name
