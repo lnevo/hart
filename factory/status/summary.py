@@ -184,6 +184,15 @@ def state_order(state: str) -> tuple[int, str]:
     return (LANE_STATES.index(state) if state in LANE_STATES else len(LANE_STATES), state)
 
 
+def status_text(finished: int, total: int, blocked: int) -> str:
+    # why: total is the started lanes that are not closed plus the page rows nobody started
+    if not total:
+        return ""
+    if finished == total:
+        return "Done - closing out"
+    return f"{finished}/{total}" + (" \u00b7 waiting" if blocked else "")
+
+
 def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> dict[str, Any]:
     by_state: dict[str, list[str]] = {}
     for ln in p["lanes"]:
@@ -193,10 +202,16 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
         for ln in p["lanes"]
         if ln["status"] in ("merged", "done") and any(merged_at.get(n, "")[:10] == today for n in ln["prs"])
     ]
+    finished = len(by_state.get("merged", [])) + len(by_state.get("done", []))
+    total = sum(len(ids) for state, ids in by_state.items() if state != "closed") + p.get("unstarted", 0)
+    blocked = len(by_state.get("blocked", []))
     return {
         "id": p["id"],
         "title": p["title"],
         "page": p["page"],
+        "finished": finished,
+        "total": total,
+        "status_text": status_text(finished, total, blocked),
         "goal": p.get("goal", ""),
         "lanes": {k: by_state[k] for k in sorted(by_state, key=state_order)},
         "running": len(by_state.get("running", [])),

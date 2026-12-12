@@ -9,7 +9,7 @@ from typing import Any
 import close_rules
 import events
 import lane_truth
-from lane_table import first_sentence, lane_what, lane_whats, plain
+from lane_table import LANE_SUFFIX, first_sentence, lane_what, lane_whats, plain
 import lead_context
 import summary
 import unowned
@@ -249,6 +249,8 @@ class ProjectBuilder:
             for ln in p.lanes:
                 # why: the page row wins; a side branch's WHAT= logged on a lane must not replace it
                 ln.what = lane_what(whats, ln.id) or self.logged.get((p.id, ln.id), "")
+            started = {ln.id for ln in p.lanes} | {m.group(1) for ln in p.lanes if (m := LANE_SUFFIX.match(ln.id))}
+            p.unstarted = sum(1 for lid in whats if lid not in started)
             p.timeline.sort(key=lambda e: e["at"])
             p.lanes.sort(key=lambda ln: ln.started or "~")
         return sorted(

@@ -49,6 +49,7 @@ class Project:
     eta: str = ""  # why: the project's own ETA (a note with no lane); the page shows it while it is ahead
     eta_at: str = ""
     waits: str = ""
+    unstarted: int = 0  # why: page table rows with no lane yet (no event, no PR); finish() sets it
     lead_context: int | None = None
     lead_context_at: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
