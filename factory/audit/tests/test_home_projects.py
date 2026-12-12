@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -118,7 +119,11 @@ class Takeover(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(lanes.LaneError) as caught:
                 lanes.main_checkout(Path(tmp))  # why: no repo there, so rev-parse exits non-zero
-            self.assertTrue(lanes.main_checkout(lanes.git_cmd.main_checkout(lanes.ROOT)))
+            # why: a fresh repo is its own main checkout on any host; the real checkout is laid out differently on WSL
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            self.assertTrue(lanes.main_checkout(repo))
         text = str(caught.exception)
         self.assertTrue(text.startswith(f"git cannot say which checkout {tmp} is: Command "), text)
         self.assertIn("'rev-parse', '--path-format=absolute', '--git-common-dir']", text)

@@ -116,7 +116,14 @@ def ci_checks() -> set[str]:
 
 def ready_scripts() -> set[str]:
     tools = ready_tools.Tools()
-    steps = [*tools.checks, *tools.data_tests, *tools.light, tools.report_cards, tools.ux_changed]
+    steps = [
+        *tools.checks,
+        *tools.data_tests,
+        *tools.light,
+        tools.report_cards,
+        tools.ux_changed,
+        ready_tools.TRIM_GATE,
+    ]
     pythons = (ready_tools.PY, ready_tools.HOPS_PY)
     return {s.argv[1] for s in steps if s and len(s.argv) > 1 and s.argv[0] in pythons}
 
@@ -321,7 +328,7 @@ class LightSteps(ReadyCase):
     def test_public_text_and_the_trim_gate_are_make_ready_steps(self) -> None:
         light = {s.argv[:2] for s in ready_tools.Tools().light}
         self.assertIn((ready_tools.HOPS_PY, "factory/audit/check_public_text.py"), light)
-        self.assertIn((ready_tools.PY, "factory/ci/trim_coverage.py"), light)
+        self.assertEqual((ready_tools.PY, "factory/ci/trim_coverage.py", "--fewer"), ready_tools.TRIM_GATE.argv[:3])
         self.assertIn("--over-limit-ok", ready_tools.DATA_TESTS.argv)
 
     def test_a_light_step_runs_and_a_missing_program_is_said_and_left_out(self) -> None:
