@@ -36,7 +36,11 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib.core import files  # noqa: E402
+
+hartlib.root.use("factory/agent")
+from git_cmd import git  # noqa: E402
 
 HISTORY_PREFIXES = ("archive/",)
 LINK_SUFFIXES = (".md", ".html", ".htm")
@@ -59,15 +63,8 @@ class Plan:
     notes: list[str] = field(default_factory=list)  # lines to check by hand
 
 
-def git(root: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
-    if done.returncode != 0:
-        raise MoveError(f"git {' '.join(args)}: {done.stderr.strip()}")
-    return done.stdout
-
-
 def repo_root(start: Path) -> Path:
-    return Path(git(start, "rev-parse", "--show-toplevel").strip())
+    return Path(git("rev-parse", "--show-toplevel", cwd=start, error=MoveError, timeout=None))
 
 
 def tracked_files(root: Path) -> list[str]:
@@ -94,7 +91,9 @@ def plan_moves(root: Path, old: str, new: str, files: list[str]) -> dict[str, st
     if new == old or new.startswith(old + "/"):
         raise MoveError(f"cannot move {old} into itself")
     gitlinks = [
-        line.split("\t", 1)[1] for line in git(root, "ls-files", "-s").splitlines() if line.startswith("160000")
+        line.split("\t", 1)[1]
+        for line in git("ls-files", "-s", cwd=root, error=MoveError, strip=False, timeout=None).splitlines()
+        if line.startswith("160000")
     ]
     for sub in gitlinks:
         if new == sub or new.startswith(sub + "/") or old.startswith(sub + "/") or old == sub:
@@ -290,7 +289,7 @@ def show(plan: Plan, apply: bool) -> None:
 
 def apply_plan(root: Path, plan: Plan) -> None:
     (root / plan.new).parent.mkdir(parents=True, exist_ok=True)
-    git(root, "mv", plan.old, plan.new)
+    git("mv", plan.old, plan.new, cwd=root, error=MoveError, strip=False, timeout=None)
     for f, (_, text) in plan.edits.items():
         (root / plan.moves.get(f, f)).write_bytes(text.encode("utf-8"))  # line endings as read
 

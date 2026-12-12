@@ -284,6 +284,15 @@ class ReadTest(unittest.TestCase):
         done = mock.Mock(returncode=0, stdout=json.dumps(page))
         self.assertIsNone(reconcile.read_prs(5, run=lambda *a, **k: done, today=NOW.date()))
 
+    def test_empty_gh_output_counts_as_github_not_read(self) -> None:
+        for out in ("", "\n"):
+            done = mock.Mock(returncode=0, stdout=out, stderr="")
+            self.assertIsNone(reconcile.read_prs(5, run=lambda *a, **k: done, today=NOW.date()))
+
+    def test_an_empty_list_from_gh_is_read_as_no_prs(self) -> None:
+        done = mock.Mock(returncode=0, stdout="[]\n", stderr="")
+        self.assertEqual(reconcile.read_prs(5, run=lambda *a, **k: done, today=NOW.date()), [])
+
 
 class MainTest(unittest.TestCase):
     def test_a_write_that_fails_exits_one(self) -> None:

@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from github_prs import PrListError, pr_list
 from lane_truth import FRESH  # why: the reconciler's fresh-worktree age (factory/status/lane_truth.py), reused here
 from worktree_closed import Verdict
 
@@ -102,17 +103,10 @@ def open_branches(main: str, limit: int = PR_LIMIT) -> frozenset[str] | None:
     """The head branch of every open PR, in one call; None when GitHub can't be asked, or when the list is full
     (`limit` PRs), since a branch past the limit may have one."""
     try:
-        done = subprocess.run(
-            ["gh", "pr", "list", "--state", "open", "--limit", str(limit), "--json", "headRefName"],
-            cwd=main,
-            capture_output=True,
-            text=True,
-            timeout=GH_TIMEOUT,
-        )
-        prs = json.loads(done.stdout or "[]") if done.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError, ValueError):
+        prs = pr_list("--state", "open", "--limit", str(limit), fields="headRefName", cwd=main, timeout=GH_TIMEOUT)
+    except PrListError:
         return None
-    if not isinstance(prs, list) or len(prs) >= limit:
+    if len(prs) >= limit:
         return None
     return frozenset(str(p.get("headRefName", "")) for p in prs if isinstance(p, dict))
 

@@ -22,9 +22,10 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/pipeline", "factory/audit")
+hartlib.root.use("factory/pipeline", "factory/audit", "factory/agent")
 import check_habits
 import domains
+from git_cmd import git_proc
 import ratchet_base
 import tests_held
 
@@ -171,12 +172,8 @@ def domain_owner(root: Path = ROOT) -> Callable[[str], str]:
     return lambda path: manifest.owner(path) or domains.NO_DOMAIN
 
 
-def _git(root: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, check=False)
-
-
 def _show(root: Path, sha: str, path: str) -> str:
-    done = _git(root, "show", f"{sha}:{path}")
+    done = git_proc("show", f"{sha}:{path}", cwd=root, timeout=None, binary=True)
     if done.returncode != 0:
         raise TrimError(f"git show {sha[:12]}:{path} failed: {done.stderr.decode(errors='replace').strip()}")
     return done.stdout.decode("utf-8", "replace")
@@ -184,13 +181,13 @@ def _show(root: Path, sha: str, path: str) -> str:
 
 def _compare(root: Path, was: Record, now: Record, owner: Callable[[str], str]) -> list[str]:
     base, head = was.sha, now.sha
-    diff = _git(root, "diff", "--name-only", "--no-renames", "-z", base, head)
+    diff = git_proc("diff", "--name-only", "--no-renames", "-z", base, head, cwd=root, timeout=None, binary=True)
     if diff.returncode != 0:
         raise TrimError(f"git diff {base[:12]} {head[:12]} failed: {diff.stderr.decode(errors='replace').strip()}")
     changed = set(diff.stdout.decode("utf-8", "replace").split("\0")) - {""}
 
     def in_head(path: str) -> bool:
-        return _git(root, "cat-file", "-e", f"{head}:{path}").returncode == 0
+        return git_proc("cat-file", "-e", f"{head}:{path}", cwd=root, timeout=None, binary=True).returncode == 0
 
     def moved(path: str) -> dict[int, int] | None:
         return line_map(_show(root, base, path), _show(root, head, path)) if path in changed else None
@@ -199,10 +196,10 @@ def _compare(root: Path, was: Record, now: Record, owner: Callable[[str], str]) 
 
 
 def held(root: Path, base: str, folder: Path | None = None, owner: Callable[[str], str] | None = None) -> Verdict:
-    head = _git(root, "rev-parse", "--verify", "HEAD").stdout.decode().strip()
+    head = git_proc("rev-parse", "--verify", "HEAD", cwd=root, timeout=None, binary=True).stdout.decode().strip()
     if not head:
         return Verdict("unknown", ["git cannot name HEAD"])
-    if _git(root, "diff", "--quiet", "HEAD", "--", "*.py").returncode != 0:
+    if git_proc("diff", "--quiet", "HEAD", "--", "*.py", cwd=root, timeout=None, binary=True).returncode != 0:
         return Verdict(
             "unknown", [f"the working tree's .py files differ from HEAD {head[:12]}; a record names a commit"]
         )
@@ -262,10 +259,14 @@ def _must(done: subprocess.CompletedProcess[bytes], what: str) -> str:
 
 def _submodule_source(root: Path, rel: str) -> Path | None:
     own = root / rel
-    top = _git(own, "rev-parse", "--show-toplevel") if own.is_dir() else None
+    top = git_proc("rev-parse", "--show-toplevel", cwd=own, timeout=None, binary=True) if own.is_dir() else None
     if top and top.returncode == 0 and Path(top.stdout.decode().strip()).resolve() == own.resolve():
         return own
-    common = _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.decode().strip()
+    common = (
+        git_proc("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=root, timeout=None, binary=True)
+        .stdout.decode()
+        .strip()
+    )
     kept = Path(common) / "modules" / rel if common else None
     return kept if kept and kept.is_dir() else None
 
@@ -273,16 +274,29 @@ def _submodule_source(root: Path, rel: str) -> Path | None:
 def _checkout(root: Path, sha: str, into: Path) -> None:
     # why: many suites run git on the checkout (status, show, worktree list, clone); a plain copy has no repository
     # why: a run killed before _drop leaves a worktree entry whose folder is gone; prune clears such entries
-    _git(root, "worktree", "prune")
-    _must(_git(root, "worktree", "add", "-q", "--detach", str(into), sha), f"git worktree add {sha[:12]}")
+    git_proc("worktree", "prune", cwd=root, timeout=None, binary=True)
+    _must(
+        git_proc("worktree", "add", "-q", "--detach", str(into), sha, cwd=root, timeout=None, binary=True),
+        f"git worktree add {sha[:12]}",
+    )
     for rel in SUBMODULES:
-        pin = _git(into, "rev-parse", "--verify", "--quiet", f"HEAD:{rel}").stdout.decode().strip()
+        pin = (
+            git_proc("rev-parse", "--verify", "--quiet", f"HEAD:{rel}", cwd=into, timeout=None, binary=True)
+            .stdout.decode()
+            .strip()
+        )
         src = _submodule_source(root, rel)
         if not pin or src is None:
             continue
         # why: a local clone at the commit's pin needs no network; git status reads it as the checked-out submodule
-        _must(_git(into, "clone", "-q", "--shared", "--no-checkout", str(src), rel), f"git clone {rel}")
-        _must(_git(into / rel, "checkout", "-q", "--detach", pin), f"git checkout {rel} {pin[:12]}")
+        _must(
+            git_proc("clone", "-q", "--shared", "--no-checkout", str(src), rel, cwd=into, timeout=None, binary=True),
+            f"git clone {rel}",
+        )
+        _must(
+            git_proc("checkout", "-q", "--detach", pin, cwd=into / rel, timeout=None, binary=True),
+            f"git checkout {rel} {pin[:12]}",
+        )
     for rel in LINKS:
         src, dst = root / rel, into / rel
         if src.exists() and not dst.exists():
@@ -291,7 +305,7 @@ def _checkout(root: Path, sha: str, into: Path) -> None:
 
 
 def _drop(root: Path, tree: Path) -> None:
-    _git(root, "worktree", "remove", "--force", str(tree))
+    git_proc("worktree", "remove", "--force", str(tree), cwd=root, timeout=None, binary=True)
     shutil.rmtree(tree, ignore_errors=True)
 
 
@@ -335,7 +349,7 @@ def _files(report: dict, tree: Path) -> dict[str, dict]:
 
 def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | None = None) -> Path:
     py = sys.executable
-    if _git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+    if git_proc("cat-file", "-e", f"{sha}^{{commit}}", cwd=root, timeout=None, binary=True).returncode != 0:
         raise TrimError(f"{sha} is not a commit in this clone")
     if subprocess.run([py, "-c", "import coverage"], capture_output=True, check=False).returncode != 0:
         raise TrimError(f"no coverage module for {py}; install the coverage line of requirements.txt")
@@ -381,7 +395,11 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
 
 
 def _sha(root: Path, rev: str) -> str:
-    sha = _git(root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}").stdout.decode().strip()
+    sha = (
+        git_proc("rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}", cwd=root, timeout=None, binary=True)
+        .stdout.decode()
+        .strip()
+    )
     if not sha:
         raise TrimError(f"{rev} is not a commit in this clone")
     return sha
