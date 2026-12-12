@@ -1,0 +1,55 @@
+# Rubric ux-3: rubric ux-2 (ux_rubric_2.toml) with the Mobile area measured by WCAG 2.5.8, and the Navigation,
+# Clarity and Weight rules relaxed (project ux-aa, 2026-12-11), chosen with `ux_measure.py --rubric ux-3`. Every ladder and
+# every other area is ux-2's, read from that file through `extends`;
+# this file holds only the areas that replace ux-2's. A change here is a new rubric and is named in the rescore that
+# uses it. Each `why` is the reason for the number.
+version = "ux-3"
+extends = "ux-2"
+
+[areas.mobile]
+name = "Mobile"
+ladder = "targets"
+target_px = 24
+why = """Share of tap targets that fail, over all pages, by WCAG 2.5.8 Target Size (Minimum), level AA: the same level
+as the card's axe check (wcag2a, wcag2aa). Project ux-aa, 2026-12-11: ux-2's 44 px minimum is WCAG 2.5.5, level
+AAA, and its 8 px gap is Material Design's spacing; an agent chose both, not the owner, and they set the site chasing
+a number. Targets are found as in ux-1: links in running text are left out, which stands in for the Inline
+exception, and sr-only and skip links are left out. A target fails when it is covered or overlaps another as in ux-1.
+A target under 24 px either way also fails when the 24 px circle centred on its box meets another target's box or the
+24 px circle of another target under 24 px. A target that holds or is held by the other, or one in a different fixed
+or sticky bar, does not count. The targets ladder is ux-2's, unchanged."""
+
+[areas.navigation]
+name = "Navigation and wayfinding"
+ladder = "pages"
+jump_h2 = 4
+why = """As ux-1: a jump list is needed at 4 visible h2s. Project ux-aa, 2026-12-11, after an advisor review found
+ux-2's rule of 3 failing pages with no harm to readers: the pages with 3 h2s are short archive maps and crew sheets,
+which a reader scrolls through in a few swipes."""
+
+[areas.clarity]
+name = "Clarity for a first-time reader"
+ladder = "pages"
+min_chars = 400
+placeholder_min_chars = 1000
+opening_chars = 40
+why = """As ux-2 (text with script off, and prose before the first section: visible p in main before the first visible
+h2, outside nav, footer and figure, without loading lines), with 40 characters of opening prose in place of 120.
+Project ux-aa, 2026-12-11, after an advisor review found the 120 line failing pages with no harm to readers: the
+six openers it failed are complete sentences of 77 to 101 characters. 40 characters still fails a page with no
+opener or a bare label (/library/pipeline-map.html) and passes a short sentence that names the page (/guides/, 44).
+The Flesch reading ease of that prose is reported for each page and as a median, never scored."""
+
+[areas.weight]
+name = "Weight and speed"
+ladder = "pages"
+budget_kb = 500
+heavy_kb = 2000
+lcp_ms = 2500
+cls = 0.1
+why = """As ux-2 without the arrival budget: each fault counts once and the share is of all pages (capped at 100): over
+500 KB after the scroll-through, over 2000 KB after it (counted again), LCP over 2500 ms, CLS over 0.1. Owner's
+decision, 2026-12-11, after an advisor review found the 300 KB on-arrival line failing pages with no harm to readers:
+it was the worst tenth of 12-07, not a reader's limit, and 300 KB costs about 0.1 s on 4G. LCP and CLS are Chrome's
+own entries on the 375 px tab before the scroll, cache off, no network or CPU throttling, so LCP is a floor; 2500 ms
+and 0.1 are the Core Web Vitals lines for good."""

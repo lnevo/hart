@@ -117,7 +117,7 @@ class Verify(unittest.TestCase):
 class UxRuns(unittest.TestCase):
     def test_the_card_reads_the_newest_run_of_its_own_ux_rubric(self) -> None:
         rubric, _ = v2.load()
-        self.assertEqual("ux-2", rubric["options"]["ux_rubric"])
+        self.assertEqual("ux-3", rubric["options"]["ux_rubric"])
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
             area = [{"key": "links", "score": 9.0}]
@@ -128,6 +128,14 @@ class UxRuns(unittest.TestCase):
             self.assertEqual({"ux_links": 9.0, "ux_pages": 1}, m2.ux(cache, "ux2", "ux-2"))
             self.assertEqual({"ux_links": 10.0, "ux_pages": 0}, m2.ux(cache, "ux", "ux-1"))
             self.assertEqual({}, m2.ux(cache, "ux", "ux-2"))
+            newer = {
+                "rubric": "ux-3",
+                "areas": [{"key": "links", "score": 9.5}],
+                "pages": {"/a/": {}},
+                "slices": {"1": ["/a/"]},
+            }
+            (cache / "ux3-newer.json").write_text(json.dumps(newer))
+            self.assertEqual({"ux_links": 9.5, "ux_pages": 1}, m2.ux(cache, "ux3", "ux-3"))
 
     def test_a_run_of_named_pages_only_is_passed_over_for_the_newest_full_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

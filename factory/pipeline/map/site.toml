@@ -1183,6 +1183,8 @@ links = [
   { to = "www/build/track-plan.html", label = "--tracked" },
   { to = "www/assets/behind/lcos-node-grid.svg", label = "--tracked" },
   { to = "www/data/crew.json", label = "--tracked (make publications): build_crew_json.build" },
+  { to = "www/data/publications.json", label = "--tracked, publish_draft.py: map_revision.site_files" },
+  { to = "www/crew", label = "--tracked, publish_draft.py: station map pages" },
 ]
 
 [[node]]

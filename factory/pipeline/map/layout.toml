@@ -2354,6 +2354,11 @@ to = "tools/hartlib/src/hartlib/ops/map_revision.py"
 label = "revision/date"
 
 [[link]]
+from = "jmri/build/schematic/publish_draft.py"
+to = "www/scripts/site_views.py"
+label = "write_tracked: station map pages"
+
+[[link]]
 from = "jmri/build/schematic/panel_items.py"
 to = "jmri/build/schematic/build_layout_le.py"
 label = "placed items"

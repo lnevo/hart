@@ -5068,3 +5068,20 @@ html.zoomer-open body {
     min-height: 2.5rem;
   }
 }
+
+/* Home hero buttons stay on one row on a phone: they share the row evenly, with the type and side padding
+   scaled to the width (Prototype, Operations, Backstage, Rerouted need about 450px at full size). */
+@media screen and (max-width: 640px) {
+  .hero-actions {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+  }
+
+  .hero-actions .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 0.3rem;
+    font-size: clamp(0.7rem, 3.5vw, 0.95rem);
+    white-space: nowrap;
+  }
+}

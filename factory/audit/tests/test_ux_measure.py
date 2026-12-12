@@ -266,8 +266,8 @@ class Runs(unittest.TestCase):
             commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=fresh, rubric="ux-1"
         )
 
-    def test_the_card_rubric_ux2_is_the_default_and_ux1_still_runs(self) -> None:
-        self.assertEqual("ux-2", ux_measure.DEFAULT)
+    def test_the_card_rubric_ux3_is_the_default_and_ux1_still_runs(self) -> None:
+        self.assertEqual("ux-3", ux_measure.DEFAULT)
         with (
             mock.patch.object(
                 ux_measure,
@@ -278,7 +278,7 @@ class Runs(unittest.TestCase):
         ):
             ux_measure.main(["--pages", "/a/"])
             ux_measure.main(["--pages", "/a/", "--rubric", "ux-1"])
-        self.assertEqual(["ux-2", "ux-1"], [c.args[0].rubric for c in run.call_args_list])
+        self.assertEqual(["ux-3", "ux-1"], [c.args[0].rubric for c in run.call_args_list])
         self.assertEqual("ux-1", ux_measure.rubric_for("ux-1")["version"])
 
     def run_with(
