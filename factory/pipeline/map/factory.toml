@@ -2111,7 +2111,7 @@ label = "UX rubric ux-3"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_rubric_3.toml"
-desc = "Rubric ux-3, the Website UX card's rubric (make ux-measure's default): ux-2 (extends) with the Mobile area measured by WCAG 2.5.8 Target Size (Minimum), level AA: a target under 24 px fails when the 24 px circle on its box meets another target or another small target's circle; a jump list at 4 h2s; 40 characters of opening prose; no on-arrival weight budget (owner, 2026-12-11). Every ladder and other area is ux-2's."
+desc = "Rubric ux-3, the Website UX card's rubric (make ux-measure's default): ux-2 (extends) with the Mobile area measured by WCAG 2.5.8 Target Size (Minimum), level AA: a target under 24 px fails when the 24 px circle on its box meets another target or another small target's circle; a jump list at 4 h2s; 40 characters of opening prose; no on-arrival weight budget (wiki/projects/ux-aa.md). Every ladder and other area is ux-2's."
 links = [
   { to = "factory/agent/ux_measure.py" },
 ]
