@@ -29,6 +29,7 @@ import lanes  # noqa: E402
 import unowned  # noqa: E402
 import worktrees  # noqa: E402
 import worktree_busy  # noqa: E402
+from work_state import event_at as when, listed_lane  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 DAYS = 14  # why: the portal's work page looks this far back (factory/status/work.py DAYS)
@@ -92,13 +93,6 @@ class Replay:
             for place in (*d.branches, d.worktree)
             if place
         }
-
-
-def when(ev: Mapping[str, Any]) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(ev.get("at"))).astimezone()
-    except ValueError:
-        return None
 
 
 def event_key(ev: Mapping[str, Any], rp: Replay) -> tuple[str, str] | None:
@@ -333,7 +327,7 @@ def read_prs(timeout: float, run: Run = subprocess.run, today: date | None = Non
             return None
         for pr in data:
             if isinstance(pr, dict) and isinstance(pr.get("number"), int):
-                named = lanes.pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
+                named = listed_lane(pr)
                 found[pr["number"]] = lane_truth.Pr(
                     pr["number"], str(pr.get("state") or ""), str(pr.get("headRefName") or ""), named
                 )

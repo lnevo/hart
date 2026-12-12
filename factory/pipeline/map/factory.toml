@@ -1215,10 +1215,37 @@ desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open
 links = [
   { to = "factory/agent/events.py", label = "coordinator and note events" },
   { to = "factory/repo/orient.py", label = "lane lines" },
-  { to = "factory/status/work.py", label = "pr_lane, coordinator, eta_at" },
-  { to = "factory/agent/takeover_ship.py", label = "starts from the main checkout" },
   { to = "factory/agent/eta.py", label = "open_etas" },
   { to = "factory/agent/project_idle.py", label = "open pages, close warnings" },
+]
+
+[[node]]
+id = "factory/agent/work_state.py"
+label = "work_state.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/work_state.py"
+desc = "The one work-state reader make orient, make lanes and the status portal render (repo-trim seam 1): the project pages and their Lanes rows, each PR's Lane line (pr_lane), the lane PR lists from gh (open and merged) and ~/.cache/hart/lanes/prs.json, lane states from those PRs and the events of the last day (lane_states), and each project's lead from its Lead line and coordinator events."
+links = [
+  { to = "factory/agent/events.py", label = "reads events" },
+  { to = "factory/agent/lanes.py", label = "imported by" },
+  { to = "factory/agent/lead_takeover.py", label = "imported by" },
+  { to = "factory/repo/orient.py", label = "gh_list, pr_json" },
+  { to = "factory/status/work.py", label = "listed_lane, coordinator, eta_at (work_projects.py)" },
+  { to = "factory/agent/reconcile.py", label = "event_at, listed_lane" },
+]
+
+[[node]]
+id = "factory/agent/lead_takeover.py"
+label = "lead_takeover.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/lead_takeover.py"
+desc = "make takeover: checks the session name and the page's Status, logs the coordinator event, then writes the Lead line in the page (and wiki/home.md's Active projects line) in a worktree, or from the main checkout starts takeover_ship.py's job; prints the page's Next list and the lane PRs still open."
+links = [
+  { to = "factory/agent/lanes.py", label = "imported by (make takeover)" },
+  { to = "factory/agent/takeover_ship.py", label = "starts from the main checkout" },
+  { to = "factory/agent/events.py", label = "coordinator event" },
 ]
 
 [[node]]
