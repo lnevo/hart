@@ -188,7 +188,7 @@ def lead_running(coord: Coordinator, running: Mapping[str, int]) -> bool:
 
 
 def is_lead(coord: Coordinator, name: str, session: str) -> bool:
-    return coord.session == session if coord.session else coord.name == name
+    return coord.session in session_registry.lineage(session) if coord.session else coord.name == name
 
 
 def page_coordinator(text: str, slug: str) -> Coordinator | None:

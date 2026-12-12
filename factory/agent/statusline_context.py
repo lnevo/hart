@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
+import session_registry  # noqa: E402
 
 UNREADABLE = "statusline: no data"
 STEP = 5  # why: the owner's throttle: a new reading only when it moved this many points
@@ -95,7 +96,9 @@ def coordinator_events(folder: Path) -> list[dict[str, Any]]:
     return out
 
 
-def led_projects(session: str, evs: list[dict[str, Any]]) -> dict[str, datetime]:
+def led_projects(session: str, evs: list[dict[str, Any]], ids: list[str] | None = None) -> dict[str, datetime]:
+    # why: ids are the session's lineage (session_registry.lineage); the latest takeover of a project still wins
+    mine = set(ids or [session])
     latest: dict[str, tuple[datetime, str]] = {}
     for ev in evs:
         project = ev.get("project")
@@ -107,7 +110,7 @@ def led_projects(session: str, evs: list[dict[str, Any]]) -> dict[str, datetime]
             continue
         if project not in latest or at >= latest[project][0]:
             latest[project] = (at, str(ev.get("session") or ""))
-    return {p: at for p, (at, sid) in latest.items() if sid == session}
+    return {p: at for p, (at, sid) in latest.items() if sid in mine}
 
 
 def load_state(path: Path) -> dict[str, Reading]:
@@ -145,7 +148,10 @@ def record(data: dict[str, Any], now: datetime) -> list[str]:
         return []
     if os.environ.get("HART_EVENTS_DIR") == "off":
         return []
-    led = led_projects(session, coordinator_events(events.events_dir()))
+    evs = coordinator_events(events.events_dir())
+    if not evs:
+        return []
+    led = led_projects(session, evs, session_registry.lineage(session))
     if not led:
         return []
     path = state_dir() / f"{session}.json"
