@@ -99,6 +99,8 @@ NIGHT = datetime(2026, 12, 11, 0, 10, tzinfo=timezone.utc)
 class SameDay(unittest.TestCase):
     # why: R62: a card's score for the day is its best full run on main; a same-day record refreshes the daily cache
     def setUp(self) -> None:
+        # why: no later runs on main here; the LaterRuns class tests those
+        self.enterContext(mock.patch.object(cadence, "later_runs", return_value=cadence.Later((), ())))
         self.out = Path(tempfile.mkdtemp(prefix="cards-same-day-"))
         cached = {
             "at": NIGHT.isoformat(),
@@ -242,6 +244,168 @@ class SameDay(unittest.TestCase):
         self.assertEqual(got["cards"]["code"]["value"], 8.5)
         self.assertNotIn("data", got["cards"])
         self.assertEqual(summary.card_now(self.cat, got)["value"], 8.5)
+
+
+CACHED_AT = datetime.fromisoformat("2026-12-11T00:10:18-05:00")
+NIGHT_SHA = "c8a9a0a4de9d7bfc2de8bc1aca6ea4ec30a50318"
+LATER_SHA = "d47e8aa2ce8a0ff029d795dd182260055523b9cf"
+OLDER_SHA = "44e91d5515e1b5bbdec8118a6caff80b5559b2d5"
+MAIN = (LATER_SHA, "4dd9de4a0ae2558a2494b8319b1f3ccd0ef377cd", NIGHT_SHA, OLDER_SHA)
+
+
+class LaterRuns(unittest.TestCase):
+    # why: R62: a full run on main recorded after the cached daily run, at or above the drop's baseline, clears it with
+    # why: no fix row; the 2026-12-11 ax drop (9.554 -> 9.358 at 00:10) stayed after d47e8aa scored 9.605 at 23:32
+    def setUp(self) -> None:
+        self.out = Path(tempfile.mkdtemp(prefix="cards-later-"))
+        ax = {"card": "ax", "value": 9.358, "last": 9.554, "measures_fell": ["memory_dead_refs"], "code": False,
+              "baseline": "21af5f2873e2/cc2033869116/22e9dce0d83d", "seen": "2026-12-11", "verdict": ""}  # fmt: skip
+        cached = {"at": CACHED_AT.isoformat(), "commit": NIGHT_SHA[:12], "cards": {}, "drops": [ax]}
+        (self.out / "daily.json").write_text(json.dumps(cached))
+
+    def lines(self, *runs: cadence.LaterRun, scores_at: datetime | None = None) -> list[str]:
+        changed = scores_at or CACHED_AT - timedelta(hours=1)
+        later = cadence.Later(runs, MAIN)
+        return cadence.drop_lines(self.out, lambda _: (SCORES_TEXT, changed), Path("."), lambda *_: later)
+
+    @staticmethod
+    def later(
+        ax: float | None, commit: str = LATER_SHA, at: str = "2026-12-11T23:32:52-05:00", on_main: bool = True
+    ) -> cadence.LaterRun:
+        return cadence.LaterRun(commit, datetime.fromisoformat(at), {"ax": ax, "code": 9.0}, on_main)
+
+    def test_a_run_kept_from_a_dirty_tree_keeps_the_drop(self) -> None:
+        # why: a kept file with no on_main mark (a dirty tree or a stale main commit at record time) never clears
+        self.assertEqual(len(self.lines(self.later(9.7, on_main=False))), 1)
+
+    def test_a_scorer_timeout_keeps_the_drop_with_one_line(self) -> None:
+        def slow(*_a: object) -> cadence.Later:
+            raise subprocess.TimeoutExpired(["report_cards_v2.py", "kept"], 120)
+
+        lines = cadence.drop_lines(self.out, lambda _: (SCORES_TEXT, CACHED_AT), Path("."), slow)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("could not read the later runs", lines[1])
+        self.assertIn("TimeoutExpired", lines[1])
+
+    def test_record_marks_the_kept_measures_on_main_only_for_a_clean_tip(self) -> None:
+        rec = {"provenance": {"commit": "fix1"}, "cards": {"ax": {"value": 9.7, "letter": "A", "incomplete": []}}}
+        for off, want in ((None, True), ("the tree at fix1 has uncommitted or untracked changes", False)):
+            with (
+                mock.patch.object(v2, "OUT", self.out),
+                mock.patch.object(v2, "record_points", return_value=v2.Recorded(["ax 9.7"], [])),
+                mock.patch.object(v2, "keep") as keep,
+                mock.patch.object(v2.tables, "refresh"),
+                mock.patch.object(cadence, "off_main", return_value=off),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                v2.record(rec, "after fix", None)
+            self.assertEqual(keep.call_args.kwargs["on_main"], want)
+
+    def test_kept_measures_carry_the_mark_to_the_scorer_and_keep_their_provenance(self) -> None:
+        rubric_file = self.out / "r.toml"
+        rubric_file.write_text('name = "t"\n[ax.speed]\nfast = [[0, 0], [1, 10]]\n', encoding="utf-8")
+        _, digest = v2.load(rubric_file)
+        got = {"commit": LATER_SHA, "measures": {"m": {"fast": 1.0}}}
+        prov = v2.provenance(got, digest)
+        for on_main in (True, False):
+            kept = self.out / f"kept-{on_main}"
+            v2.keep(got, rubric_file, prov, kept, on_main=on_main)
+            body = json.loads((kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").read_text())
+            self.assertEqual(v2.provenance(body, digest), prov)
+            item = {"path": "p.json", "measures": body, "rubric": rubric_file.read_text()}
+            self.assertIs(v2.score_kept([item])["p.json"]["on_main"], on_main)
+
+    def test_a_later_full_main_run_above_the_baseline_clears_the_drop(self) -> None:
+        self.assertEqual(len(self.lines()), 1)
+        self.assertEqual(self.lines(self.later(9.7)), [])
+        self.assertEqual(self.lines(self.later(9.554)), [])
+
+    def test_a_later_run_below_the_baseline_keeps_the_drop(self) -> None:
+        lines = self.lines(self.later(9.5))
+        self.assertEqual(len(lines), 1)
+        self.assertIn("ax fell 9.554 -> 9.358", lines[0])
+
+    def test_a_partial_run_keeps_the_drop(self) -> None:
+        self.assertEqual(len(self.lines(self.later(None))), 1)
+        other = cadence.LaterRun(LATER_SHA, datetime.fromisoformat("2026-12-11T23:32:52-05:00"), {"code": 9.9})
+        self.assertEqual(len(self.lines(other)), 1)
+
+    def test_an_off_main_run_keeps_the_drop(self) -> None:
+        self.assertEqual(len(self.lines(self.later(9.7, commit="d3f676a7d004"))), 1)
+
+    def test_a_run_recorded_before_the_cache_or_of_an_older_commit_keeps_the_drop(self) -> None:
+        self.assertEqual(len(self.lines(self.later(9.7, at="2026-12-10T23:00:00-05:00"))), 1)
+        # why: an older run's measures file that a merge added again after the cache is not a later run
+        self.assertEqual(len(self.lines(self.later(9.7, commit=OLDER_SHA))), 1)
+
+    def test_the_2026_12_11_ax_case_clears(self) -> None:
+        self.assertEqual(self.lines(self.later(9.605403062265372)), [])
+
+    def test_a_beaten_drop_clears_after_a_scores_change_and_an_unbeaten_one_keeps_its_mark(self) -> None:
+        later = CACHED_AT + timedelta(hours=12)
+        self.assertEqual(self.lines(self.later(9.605), scores_at=later), [])
+        lines = self.lines(self.later(9.5), scores_at=later)
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].endswith("(cached 00:10, scores changed since)"))
+
+    def test_later_runs_that_cannot_be_read_keep_the_drop_with_one_line(self) -> None:
+        def broken(*_a: object) -> cadence.Later:
+            raise subprocess.CalledProcessError(128, ["git", "log"])
+
+        lines = cadence.drop_lines(self.out, lambda _: (SCORES_TEXT, CACHED_AT), Path("."), broken)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("could not read the later runs", lines[1])
+
+    def test_later_runs_scores_the_kept_d47e8aa_measures_by_their_rubric(self) -> None:
+        # why: the measures file and rubric are tracked; git log, show and rev-list are stood in for
+        root = hartlib.root.REPO_ROOT
+        path = "docs/report-cards/measures/d47e8aa2ce8a-18e1803fbebc.json"
+
+        def run(cmd: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+            if cmd[1] == "log":
+                out = f"@2026-12-11T23:34:03-05:00\n\n{path}\n"
+            elif cmd[1] == "show":
+                out = (root / cmd[2].removeprefix("origin/main:")).read_text(encoding="utf-8")
+            else:
+                out = "\n".join(MAIN) + "\n"
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+
+        scores = (root / "docs/report-cards/scores.json").read_text(encoding="utf-8")
+        scored: list[list[str]] = []
+
+        def score(items: list) -> dict:
+            scored.append([i["path"] for i in items])
+            return v2.score_kept(items)
+
+        memo = self.out / "later-runs.json"
+        with mock.patch.object(cadence.subprocess, "run", side_effect=run):
+            got = cadence.later_runs(Path("."), scores, CACHED_AT, score, memo)
+            again = cadence.later_runs(Path("."), scores, CACHED_AT, score, memo)
+        self.assertEqual([r.commit for r in got.runs], [LATER_SHA])
+        # why: d47e8aa's file was kept before the on_main mark, so it is read but does not clear a drop
+        self.assertFalse(got.runs[0].on_main)
+        self.assertEqual(round(got.runs[0].cards["ax"] or 0, 3), 9.605)
+        self.assertGreater(got.position(LATER_SHA) or 0, got.position(NIGHT_SHA[:12]) or 0)
+        self.assertIsNone(got.position("d3f676a7d004"))
+        # why: the memo keeps each file's scores, so the second read scores nothing
+        self.assertEqual(scored, [[path]])
+        self.assertEqual(again.runs, got.runs)
+
+    def test_v2_kept_scores_a_missing_measure_as_partial(self) -> None:
+        rubric = 'name = "t"\n[ax.speed]\nfast = [[0, 0], [1, 10]]\nslow = [[0, 0], [1, 10]]\n'
+        part: dict[str, float] = {"fast": 1.0}
+        item = {"path": "p.json", "measures": {"commit": "abc", "measures": {"m": part}}, "rubric": rubric}
+        got = v2.score_kept([item])
+        self.assertEqual(got["p.json"]["commit"], "abc")
+        self.assertIsNone(got["p.json"]["cards"]["ax"])
+        part["slow"] = 0.5
+        self.assertEqual(v2.score_kept([item])["p.json"]["cards"]["ax"], 7.5)
+        with (
+            mock.patch.object(sys, "stdin", io.StringIO(json.dumps([item]))),
+            contextlib.redirect_stdout(io.StringIO()) as said,
+        ):
+            self.assertEqual(v2.main(["kept"]), 0)
+        self.assertEqual(json.loads(said.getvalue())["p.json"]["cards"]["ax"], 7.5)
 
 
 def git_stub(

@@ -3,7 +3,7 @@
 Status: active (lanes written 2026-12-11). Lanes start as edit slots free up, in the Dispatch desk's slot order.
 Lead: hart-61, since 2026-12-12 02:37
 
-Goal: Lift the code card from A (9.558) to A+ (9.6 or more, grade point 3.84) by fixing the penalties the grader names in the files no other project is changing, without gaming the grader. The card is the scoreboard: R62 records the day's best full run on origin/main, so each landed lane shows up the same day.
+Goal: Lift the code card from A (9.558) to A+ (9.6, grade point 3.84) by fixing the penalties the grader names in files no other project changes, without gaming the grader. Q1, Q2, Q3 and Q6 have landed; Q4, Q5, Q7 and Q8 remain.
 
 ## Baseline (2026-12-11, `dbc7e9458`)
 
@@ -53,10 +53,10 @@ The worst files left out this way (`work.py` 2.20, `changed_kind.py` 2.75, `pom_
 | Lane | Work | Agent | Starts after | Grade-point-lines | PR | State |
 |---|---|---|---|---|---|---|
 | Q1 | Ops publications: `hart_pub_helpers.py`, `rebuild_station_map.py`, `hart_pub_styles.py`, `station_compass.py`, `rebuild_crew_instructions.py` (mostly too many arguments) | tool-fixer | desk's go | 1,828 (5 files at 3.043) | #2331 | merged: 3.044 → 3.996 |
-| Q2 | Ops card pipeline and STS: `crop_span.py`, `process_car_images.py`, `card_template_docx.py`, `intake_stages.py`, `drift_kinds/waybill.py`, `sts/sts_push.py` (split, below), `sts/sts_snapshot.py` | tool-fixer | Q1 (same domain's outputs) | 2,108 (7 at 3.366) | | running since 02:13, PR ETA 04:00 |
+| Q2 | Ops card pipeline and STS: `crop_span.py`, `process_car_images.py`, `card_template_docx.py`, `intake_stages.py`, `drift_kinds/waybill.py`, `sts/sts_push.py` (split, below), `sts/sts_snapshot.py` | tool-fixer | Q1 (same domain's outputs) | 2,108 (7 at 3.366) | #2370 | merged: 3.371 → 3.934; `sts_push.py` split into `sts_plan.py` (read-only plan, 397) and `sts_push.py` (live apply, 438) |
 | Q3 | Site build scripts: `build_layout_index.py`, `portal_search_index.py`, `check_portal_build.py`, `serve_portal.py`, `tables_page.py` (split, below), `portal_nojs_library.py`, `portal_photos.py`, `portal_nojs_crew.py`, `wiring_inventory.py`; folds `portal_nojs_shelf.py` with `portal_nojs_photos.py` (taken from repo-trim's S3) | site-builder | desk's go | 2,412 (9 at 3.528) | #2338 | merged: 3.548 → 3.939; `tables_page.py` split into `tables_facts.py` (readers, 517) and `tables_page.py` (writers, 254) |
 | Q4 | Schematic files outside repo-trim's seams: `staging_device_map.py` (split, below), `mast_plan.py`, `panel_stamps.py`, `plan_lengths.py`, `pi_dialog.py`, `device_map_level_masts.py`, `jmri/build/anyrail/levels_page.py` (split, below; keep `check_site`'s `levels_svg --check` call working) | schematic-builder | not while X1 or X2 runs (shared folder) | 1,849 (7 at 3.557) | | |
-| Q5 | Factory files outside F1 and F2: `factory/status/build.py`, `ux_changed.py`, `ux_measure.py`, `factory/audit/traced.py`, `land.py` | process-engineer, high review for `land.py` | F2 (#2300, merged); `land.py` only after clean-merges' CM-3 merges (CM-1 and CM-3 change it) | 1,529 (5 at 3.287) | | |
+| Q5 | Factory files outside F1 and F2: `factory/status/build.py`, `ux_changed.py`, `ux_measure.py`, `factory/audit/traced.py`, `land.py` | process-engineer, high review for `land.py` | F2 (#2300) and CM-3, both merged | 1,529 (5 at 3.287) | | |
 | Q6 | Control: `tools/hosts/deploy/ci_pass.py` (the deploy gate), `hartlib/control/hosts.py` (habits), `tools/hosts/mac/dispatcher/route_table.py`; joins `tools/hosts/deploy/ci_log.py` into `ci_pass.py` (taken from repo-trim's S3) | tool-fixer, high review | desk's go | 1,070 (3 at 3.068) | #2354 | merged: 3.087 → 3.945 |
 | Q7 | The files repo-trim moved, graded where they now live: speedmatch, the CPython tools from `jmri/layouts/hart/scripts`, `signal_twin`, `work.py` if F1 leaves it low | brief written then | J1, J2, M2, F1 | about 8,000 | | |
 | Q8 | Rescore the code card on origin/main; this page's result | lead | Q1–Q6 | | | |
@@ -74,16 +74,18 @@ Q1, Q3 and Q6 touch separate domains and can run together when slots allow. Q2 f
 Hand-off (2026-12-12, 02:20): the lead (session "Code quality project planning", context about 65%) hands over to a spare the desk sends. Run `make takeover PROJECT=code-quality-a-plus`.
 
 - **Done:** Q1 #2331, Q3 #2338, Q6 #2354, and this page (#2314, #2320). The three lanes raised 21 files from about 3.3 to about 3.96. Repo-trim's lead ("Free session dispatcher routing") has had the `tables_page` split and the dead code the lanes found, for its S1: `add_masthead`, `add_numbered_items`, `add_bullet_items`, `add_heading` and `fill_row` in `hart_pub_helpers.py`; `PARKED_NOTE` and `SETTINGS` in `tables_page.py`; `route_table._onward`'s unused `panel` argument.
-- **Running:** Q2, a tool-fixer agent started at 02:13 in its own worktree. Its PR reports to the old lead's session. If that session is gone, find the PR with `gh pr list --search "Lane Q2"` and land it after its "Ready:" line. Its brief is copied below the lanes. car-cards-optimize's CO-L1, CO-L2 and CO-L4 wait for Q2 to merge: tell its lead ("pipeline-clarity") when it does, and tell repo-trim's lead that the `sts_push.py` split has landed.
+- **Q2 merged** (#2370, 03:53). The lead verified the review, fixed two confirmed findings on the PR and compared snapshots from pushed commits. pipeline-clarity (CO-L1, CO-L2, CO-L4) and repo-trim (the split, two dead patterns for S1) were told.
 - **Next, one at a time on this project's round-robin turn** (the desk's queue, `~/.cache/hart/desk-queue.md`; launch when `make capacity` passes and `make inflight` shows no overlap, with no separate go):
-  1. Q4: not while repo-trim's X1 or X2 runs.
-  2. Q5: `land.py` only after clean-merges' CM-3 merges.
+  1. Q4: not while repo-trim's X1 or X2 runs, nor while ux-aa's UA-5 (#2360) changes `levels_page.py`.
+  2. Q5: `land.py` included; CM-3 has merged.
   3. Q7: after repo-trim's J1, J2, M2 and F1.
   4. Q8: the rescore.
 - **Overnight (desk, 00:50):** the owner is asleep. Park owner questions and previews, and make no deletions, deploys or live writes. Hand off near 70% context.
-- **Merge rule until CM-3:** never merge `factory/audit/boundaries_baseline.csv` by hand; rebuild it with `check_boundaries.py --list`. CM-1 and CM-2 put the other interim rules into `make ready` and `make land`.
 
 Lessons so far:
+
+- **`report_cards.py files` counts only the tests it is given.** `sts_plan.py` showed 3.89 ("untested") alone and 3.99 with `tests/test_sts_plan.py` named too. Name a lane's test files in both grade runs.
+- **A snapshot compare proves only a pushed commit.** Q2's agent snapshotted a working tree with uncommitted files; the lead re-ran both sides with `REV=`.
 
 - **Triage hits the process ceiling.** `make triage` waited 30 minutes at the 8-Claude ceiling on Q1 and Q6 and verified nothing. F33 (#2336) changed `make capacity` to count only busy sessions; check that triage does too. Until then, a lane fixes no unverified finding, and the lead reads the findings before landing.
 - **A lane's own test run can mislead.** Q6's `tools/hosts` suite shows 89 failures and 5 errors in a worktree without submodules. The merge base shows the same, so compare against the base before blaming the PR.

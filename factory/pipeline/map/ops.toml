@@ -972,8 +972,20 @@ status = "live"
 path = "ops/hart-ops/sts/sts_push.py"
 desc = "The push of the STS masters (sts_locations.csv, sts_shipments.csv, sts_stations.csv, sts_jobs.csv) to an STS stack through the sts-helpers client: diff (read-only, through sts_snapshot.py's pull and compare), apply (editor routes, one confirmed write at a time, the stack guard; lists the changes that need sts-docker #23 and sends none of them), review (make sts-review: a fresh snapshot of the live STS, then the diff)."
 links = [
+  { to = "ops/hart-ops/sts/sts_plan.py", label = "the plan: diff, apply and review build it" },
   { to = "ext:sts-live", label = "apply: editor routes, owner's yes per write" },
   { to = "ops/hart-ops/data/sts_snapshot", label = "review" },
+]
+
+[[node]]
+id = "ops/hart-ops/sts/sts_plan.py"
+label = "sts_plan.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/sts/sts_plan.py"
+desc = "The read-only half of sts_push.py: the changes that bring a snapshot of an STS stack to the masters (create, update and retire per record, with the request each makes or the reason none is sent), and the printed plan. It reads a snapshot folder and the master CSVs and writes nothing."
+links = [
+  { to = "ops/hart-ops/sts/sts_snapshot.py", label = "read_snapshot_kind and compare_kind" },
 ]
 
 [[node]]
