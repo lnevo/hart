@@ -209,6 +209,23 @@ class WorkBoard(TypedDict):
     _locs: NotRequired[list[str]]
 
 
+def output_pin(pin: int, pid: str, r: Row) -> tuple[Pin, str]:
+    device = r.get("Connected Device", "")
+    kind, color, head = out_kind(device, r.get("Device Type", ""))
+    rec: Pin = {"pin": pin, "port": pid, "device": device, "kind": kind}
+    if color:
+        rec["color"] = color
+        rec["head"] = head
+    if r.get("Board Location"):
+        rec["place"] = r["Board Location"]
+    if r.get("Notes"):
+        if kind == "lamp":
+            rec["_note"] = r["Notes"]  # route info is lifted onto the head; not published per pin
+        elif strip_history(r["Notes"]):
+            rec["note"] = strip_history(r["Notes"])
+    return rec, kind
+
+
 def turnout_name(r: Row, label: str) -> str:
     """The JMRI turnout of a TurnoutSummary row: its own column, which a crossover's half rows (labelled by OS block)
     share. The older workbook (v85) has no such column and one row per turnout, so its label is the name."""
@@ -341,23 +358,12 @@ class Inventory:
         ports: dict[str, list[str]] = defaultdict(list)
         for nid, board, pin, pid, r in self.pin_rows("DNOU8", "Output Port ID", check_parent=True):
             device = r.get("Connected Device", "")
-            kind, color, head = out_kind(device, r.get("Device Type", ""))
+            rec, kind = output_pin(pin, pid, r)
             b = self.out_boards.setdefault((nid, board), {"board": board, "rail": Counter(), "pins": [], "_locs": []})
             if r.get("Voltage Rail (12V/5V)"):
                 b["rail"][r["Voltage Rail (12V/5V)"]] += 1
-            rec: Pin = {"pin": pin, "port": pid, "device": device, "kind": kind}
-            if color:
-                rec["color"] = color
-                rec["head"] = head
-            if r.get("Board Location"):
-                rec["place"] = r["Board Location"]
-                if kind not in NOT_WIRED:
-                    b["_locs"].append(r["Board Location"])
-            if r.get("Notes"):
-                if kind == "lamp":
-                    rec["_note"] = r["Notes"]  # route info is lifted onto the head; not published per pin
-                elif strip_history(r["Notes"]):
-                    rec["note"] = strip_history(r["Notes"])
+            if "place" in rec and kind not in NOT_WIRED:
+                b["_locs"].append(rec["place"])
             b["pins"].append(rec)
             self.out_pins[pid] = rec
             if device and kind not in NOT_WIRED:
