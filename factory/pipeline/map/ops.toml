@@ -21,11 +21,9 @@ label = "hartlib map_revision.py"
 kind = "generator"
 status = "live"
 path = "tools/hartlib/src/hartlib/ops/map_revision.py"
-desc = "Computes and checks the map revision and date across the schematic, station sheets and www data; rebuilds www/data/crew.json through crew_master.build."
+desc = "Computes and checks the map revision and date across the schematic, station sheets and www data; site_files() gives www/data/crew.json (through crew_master.build), publications.json and the station map pages for site_views.py to write. Writes nothing."
 links = [
-  { to = "www/data/crew.json", label = "rebuilds via crew_master.build" },
-  { to = "www/data/publications.json", label = "map revisions" },
-  { to = "www/crew", label = "publication line" },
+  { to = "www/scripts/site_views.py", label = "site_files() (imported by)" },
   { to = "ops/hart-ops/publications/crew_master.py", label = "crew_master.build (import)" },
 ]
 
