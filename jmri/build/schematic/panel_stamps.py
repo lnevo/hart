@@ -38,6 +38,7 @@ import subprocess
 import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from importlib.abc import Loader
 from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
@@ -52,15 +53,20 @@ STORE = ROOT / ".cache" / "panel-stamps"
 PLUGIN = ROOT / "external" / "model-railroad-skills"
 
 
+def _module_at(name: str, path: Path) -> tuple[ModuleType, Loader]:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path} as {name}")
+    return importlib.util.module_from_spec(spec), spec.loader
+
+
 def _load_traced() -> ModuleType:
     """factory/audit/traced.py, by path (the shell test runs a copy of this script with hartlib.root alone)."""
     if "_hart_traced" in sys.modules:
         return sys.modules["_hart_traced"]
-    path = ROOT / "factory" / "audit" / "traced.py"
-    spec = importlib.util.spec_from_file_location("_hart_traced", path)
-    mod = importlib.util.module_from_spec(spec)
+    mod, loader = _module_at("_hart_traced", ROOT / "factory" / "audit" / "traced.py")
     sys.modules["_hart_traced"] = mod
-    spec.loader.exec_module(mod)
+    loader.exec_module(mod)
     return mod
 
 
@@ -99,13 +105,10 @@ def _load_manifest() -> ModuleType:
     """factory/pipeline/manifest.py, by path, under the name factory/ci/changed_kind.py and the map lane load it by: its
     dataclasses look their module up in sys.modules, so it is put there before it runs."""
     if "pipeline_manifest" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "pipeline_manifest", ROOT / "factory" / "pipeline" / "manifest.py"
-        )
-        mod = importlib.util.module_from_spec(spec)
+        mod, loader = _module_at("pipeline_manifest", ROOT / "factory" / "pipeline" / "manifest.py")
         sys.modules["pipeline_manifest"] = mod
         try:
-            spec.loader.exec_module(mod)
+            loader.exec_module(mod)
         except BaseException:
             del sys.modules["pipeline_manifest"]
             raise

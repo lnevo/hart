@@ -18,7 +18,7 @@ REFS = {"s1": ("1C-3B", False), "s2": ("5C-7B #2", True)}
 
 class StrandNames(unittest.TestCase):
     def names(self, store: sk.NameStore, got: dict[str, str]) -> tuple[dict[str, str], mock.MagicMock]:
-        bands = [("Staging level", {}, {})]
+        bands: list[tuple[str, dict, dict]] = [("Staging level", {}, {})]
         with (
             mock.patch.object(sk, "band_refs", return_value=REFS) as refs,
             mock.patch.object(sk.track_names, "piece_names", return_value=got) as piece_names,
