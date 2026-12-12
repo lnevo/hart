@@ -1,4 +1,4 @@
-"""Stage 7b, crew pages: their content as plain HTML for visitors without JavaScript (the shelf: portal_nojs_shelf.py).
+"""Stage 7b, crew pages: their content as plain HTML for visitors without JavaScript (the shelf: portal_nojs_photos.py).
 
 js/crew.js draws each crew page (crew sheets, YM-01, DS-01, station maps, TT-23, colors, EQ-01, spot sheets) from
 data/crew.json. The built copy carries the same content in #crew-root (and #sheet-head), in the markup and classes the
@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
 
 # The page's HARTCrew.page(kind, id) call, as crew_pages_test.js finds it.
 _PAGE_CALL = re.compile(r'HARTCrew\.page\("([\w-]+)", "([\w-]*)"\)')
@@ -46,8 +48,17 @@ def map_lede(m: dict, archive: bool = False) -> str:
     return base + (f" A crew lines a route by the switch numbers on it ({sw}) and the track names." if sw else "")
 
 
-def join(items, fn, sep: str = "") -> str:
+def join(items: Iterable[Any] | None, fn: Callable[[Any], str], sep: str = "") -> str:
     return sep.join(fn(x) for x in items or [])
+
+
+def _list(label: str | None, items: Iterable[Any] | None, ordered: bool = False) -> str:
+    tag = "ol" if ordered else "ul"
+    return f"<h3>{esc(label)}</h3><{tag}>{join(items, lambda x: f'<li>{esc(x)}</li>')}</{tag}>"
+
+
+def _paras(ps: Iterable[Any] | None) -> str:
+    return join(ps, lambda p: f"<p>{esc(p)}</p>")
 
 
 class Crew:
@@ -62,10 +73,10 @@ class Crew:
         return self.base + rel
 
     # —— lookups and links ——
-    def color(self, cid):
+    def color(self, cid: str | None) -> dict | None:
         return next((c for c in self.d.get("colors") or [] if c.get("id") == cid), None)
 
-    def map_by(self, mid):
+    def map_by(self, mid: str | None) -> dict | None:
         return next((m for m in self.d.get("maps") or [] if m.get("id") == mid), None)
 
     def map_href(self, mid: str) -> str:
@@ -87,7 +98,7 @@ class Crew:
 
     # —— shared pieces ——
     @staticmethod
-    def ink(c) -> str:
+    def ink(c: dict) -> str | None:
         def lum(hex_: object) -> float:
             m = re.fullmatch(r"#([0-9a-f]{3}|[0-9a-f]{6})", hex_ if isinstance(hex_, str) else "", re.I)
             if not m:
@@ -98,7 +109,7 @@ class Crew:
             ch = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in ch]
             return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
 
-        def ratio(a: str, b: str) -> float:
+        def ratio(a: object, b: object) -> float:
             hi, lo = sorted((lum(a), lum(b)), reverse=True)
             return (hi + 0.05) / (lo + 0.05)
 
@@ -108,7 +119,7 @@ class Crew:
         return max(("#000", "#fff"), key=lambda k: ratio(k, hex_))
 
     @staticmethod
-    def chip(c, dim: bool = False, small: bool = False, swatch_only: bool = False) -> str:
+    def chip(c: dict | None, dim: bool = False, small: bool = False, swatch_only: bool = False) -> str:
         if not c:
             return ""
         cls = f"cchip{' is-dim' if dim else ''}{' is-small' if small else ''}"
@@ -118,11 +129,13 @@ class Crew:
             f"{'' if swatch_only else esc(c.get('label'))}</span>"
         )
 
-    def chips(self, ids, small: bool = False) -> str:
+    def chips(self, ids: Iterable[Any] | None, small: bool = False) -> str:
         return join(ids, lambda i: self.chip(self.color(i), small=small), " ")
 
     @staticmethod
-    def table(cls: str, heads, rows, row_html, label: str = "") -> str:
+    def table(
+        cls: str, heads: Iterable[Any], rows: Iterable[Any] | None, row_html: Callable[[Any], str], label: str = ""
+    ) -> str:
         region = f' role="region" aria-label="{esc(label)}" tabindex="0"' if label else ""
         return (
             f'<div class="table-wrap"{region}><table class="{cls}"><thead><tr>{join(heads, lambda h: f"<th>{h}</th>")}'
@@ -159,7 +172,7 @@ class Crew:
     def actions(inner: str) -> str:
         return f'<div class="sheet-actions no-print">{inner}</div>'
 
-    def map_card(self, m) -> str:
+    def map_card(self, m: dict | None) -> str:
         if not m:
             return ""
         return (
@@ -226,7 +239,7 @@ class Crew:
             + "</ol></section>"
         )
 
-    def rows(self, title: str, rows, hid: str) -> str:
+    def rows(self, title: str, rows: list[dict], hid: str) -> str:
         return (
             f'<section class="sheet-sec"><h2 id="{hid}">{esc(title)}</h2><ol class="seq">'
             + join(
@@ -247,7 +260,7 @@ class Crew:
         all_ = len(mine) >= len(every)
         shown = [self.color(i) for i in mine] + (job.get("legend_extra") or []) if all_ else every
 
-        def item(c):
+        def item(c: dict) -> str:
             on = not c.get("id") or c["id"] in mine
             dest = (
                 f'<a href="{self.spot_href(c["spot"])}">{esc(c["dest"])}</a>'
@@ -330,7 +343,7 @@ class Crew:
         )
 
     def map_tracks(self, m: dict) -> str:
-        def row(t):
+        def row(t: dict) -> str:
             purpose = esc(t.get("purpose"))
             if t.get("spots"):
                 many = len(t["spots"]) > 1
@@ -347,7 +360,7 @@ class Crew:
                     + "</span>"
                 )
             if t.get("map"):
-                purpose += f'<br><a class="small" href="{self.map_href(t["map"])}">{esc(self.map_by(t["map"])["title"])} map</a>'
+                purpose += f'<br><a class="small" href="{self.map_href(t["map"])}">{esc((self.map_by(t["map"]) or {})["title"])} map</a>'
             return f'<tr><th scope="row">{esc(t.get("track"))}</th><td>{purpose}</td><td>{self.chips(t.get("colors"), small=True)}</td></tr>'
 
         return (
@@ -416,7 +429,7 @@ class Crew:
             )
         )
 
-    def map_list_item(self, href, img, title, small, what) -> str:
+    def map_list_item(self, href: str, img: str, title: str, small: str, what: str | None) -> str:
         return (
             f'<li><a href="{href}"><img src="{esc(img)}" alt="" loading="lazy">'
             f"<span><strong>{esc(title)}</strong><small>{esc(small)}</small><em>{esc(what)}</em></span></a></li>"
@@ -489,7 +502,7 @@ class Crew:
 
     # —— reference pages ——
     def colors_page(self) -> str:
-        def group(g, title):
+        def group(g: str, title: str) -> str:
             return (
                 f'<section class="sheet-sec"><h2>{esc(title)}</h2><ul class="cc-list cc-big">'
                 + join(
@@ -533,7 +546,7 @@ class Crew:
     def scale_page(self) -> str:
         s = self.d["scale"]
 
-        def part(p):
+        def part(p: dict) -> str:
             tag = "ol" if p.get("ordered") else "ul"
             return f'<h3>{esc(p["h"])}</h3><{tag} class="rule-list">{join(p["items"], self.rule_item)}</{tag}>'
 
@@ -552,57 +565,64 @@ class Crew:
             )
         )
 
-    def industries_page(self) -> str:
-        sh = self.d["spotsheet"]
-        ind, off, desk = sh.get("industries") or [], sh.get("offline") or [], sh.get("desk") or []
+    def spot_where(self, i: dict) -> str:
+        m = self.map_by(i.get("map"))
+        return f'<a href="{self.map_href(m["id"])}">{esc(m["title"])} map</a>' if m else ""
 
-        def where(i):
-            m = self.map_by(i.get("map"))
-            return f'<a href="{self.map_href(m["id"])}">{esc(m["title"])} map</a>' if m else ""
-
-        def lst(label, items, ordered=False):
-            tag = "ol" if ordered else "ul"
-            return f"<h3>{esc(label)}</h3><{tag}>{join(items, lambda x: f'<li>{esc(x)}</li>')}</{tag}>"
-
-        def paras(ps):
-            return join(ps, lambda p: f"<p>{esc(p)}</p>")
-
-        def industry(i):
-            head = i.get("trackHead") or ["Spot", "Track", "Cars", "In", "Out"]
-            return (
-                f'<section class="panel spot-sheet" id="{esc(i["id"])}"><div class="spot-head">{self.chip(self.color(i.get("color")))}'
-                f'<h2>{esc(i["name"])}</h2></div><p class="spot-meta">Track {esc(i.get("track"))} · {where(i)}'
-                f" · Served by {esc(i.get('served'))}</p>"
-                + (
-                    f'<details class="spot-history no-print" open><summary>About the company</summary><ul>'
-                    f"{join(i.get('history'), lambda x: f'<li>{esc(x)}</li>')}</ul></details>"
-                    if i.get("history")
-                    else ""
-                )
-                + f'<p class="spot-traffic"><strong>Traffic:</strong> {esc(i.get("traffic"))}</p>'
-                f"<h3>{'Tracks' if i.get('trackHead') else 'Tracks &amp; spots'}</h3>"
-                + self.table(
-                    "data-table",
-                    [esc(h) for h in head],
-                    i.get("spots"),
-                    lambda r: (
-                        "<tr>"
-                        + "".join(
-                            f'<th scope="row">{esc(c)}</th>' if ci == 0 else f"<td>{esc(c)}</td>"
-                            for ci, c in enumerate(r)
-                        )
-                        + "</tr>"
-                    ),
-                    f"{i['name']} tracks",
-                )
-                + (f'<p class="small muted">{esc(i["spotNote"])}</p>' if i.get("spotNote") else "")
-                + "</section>"
+    def industry_sheet(self, i: dict) -> str:
+        head = i.get("trackHead") or ["Spot", "Track", "Cars", "In", "Out"]
+        return (
+            f'<section class="panel spot-sheet" id="{esc(i["id"])}"><div class="spot-head">{self.chip(self.color(i.get("color")))}'
+            f'<h2>{esc(i["name"])}</h2></div><p class="spot-meta">Track {esc(i.get("track"))} · {self.spot_where(i)}'
+            f" · Served by {esc(i.get('served'))}</p>"
+            + (
+                f'<details class="spot-history no-print" open><summary>About the company</summary><ul>'
+                f"{join(i.get('history'), lambda x: f'<li>{esc(x)}</li>')}</ul></details>"
+                if i.get("history")
+                else ""
             )
+            + f'<p class="spot-traffic"><strong>Traffic:</strong> {esc(i.get("traffic"))}</p>'
+            f"<h3>{'Tracks' if i.get('trackHead') else 'Tracks &amp; spots'}</h3>"
+            + self.table(
+                "data-table",
+                [esc(h) for h in head],
+                i.get("spots"),
+                lambda r: (
+                    "<tr>"
+                    + "".join(
+                        f'<th scope="row">{esc(c)}</th>' if ci == 0 else f"<td>{esc(c)}</td>" for ci, c in enumerate(r)
+                    )
+                    + "</tr>"
+                ),
+                f"{i['name']} tracks",
+            )
+            + (f'<p class="small muted">{esc(i["spotNote"])}</p>' if i.get("spotNote") else "")
+            + "</section>"
+        )
 
-        jump = (
+    def offline_sheet(self, o: dict) -> str:
+        return (
+            f'<section class="panel spot-sheet" id="{esc(o["id"])}"><div class="spot-head">{self.chip(self.color(o.get("color")))}'
+            f'<h2>{esc(o["name"])}</h2></div><p class="spot-meta">{esc(o.get("tag"))} · {self.spot_where(o)}</p>'
+            + _paras(o.get("about"))
+            + f'<div class="two-col"><div>{_list(o.get("inLabel"), o.get("inbound"))}</div><div>{_list(o.get("outLabel"), o.get("outbound"))}</div></div>'
+            + f"{_list('Jobs', o.get('jobs'))}</section>"
+        )
+
+    def desk_sheet(self, d: dict) -> str:
+        return (
+            f'<section class="panel spot-sheet" id="{esc(d["id"])}"><h2>{esc(d["name"])}</h2><p class="spot-meta">{esc(d.get("tag"))}'
+            f"{f' · {self.spot_where(d)}' if d.get('map') else ''}</p>"
+            + _paras(d.get("about"))
+            + join(d.get("lists"), lambda l: _list(l["label"], l["items"], l.get("ordered")))
+            + "</section>"
+        )
+
+    def spot_jump(self, entries: list[dict], desk: list[dict]) -> str:
+        return (
             '<nav class="jump no-print" aria-label="Jump to"><ul>'
             + join(
-                ind + off,
+                entries,
                 lambda i: (
                     f'<li><a href="#{esc(i["id"])}">'
                     f"{self.chip(self.color(i.get('color')), small=True, swatch_only=True)}{esc(i['name'])}</a></li>"
@@ -611,31 +631,15 @@ class Crew:
             + join(desk, lambda d: f'<li><a href="#{esc(d["id"])}">{esc(d["name"])}</a></li>')
             + "</ul></nav>"
         )
-        offline = join(
-            off,
-            lambda o: (
-                f'<section class="panel spot-sheet" id="{esc(o["id"])}"><div class="spot-head">{self.chip(self.color(o.get("color")))}'
-                f'<h2>{esc(o["name"])}</h2></div><p class="spot-meta">{esc(o.get("tag"))} · {where(o)}</p>'
-                + paras(o.get("about"))
-                + f'<div class="two-col"><div>{lst(o.get("inLabel"), o.get("inbound"))}</div><div>{lst(o.get("outLabel"), o.get("outbound"))}</div></div>'
-                + f"{lst('Jobs', o.get('jobs'))}</section>"
-            ),
-        )
-        desks = join(
-            desk,
-            lambda d: (
-                f'<section class="panel spot-sheet" id="{esc(d["id"])}"><h2>{esc(d["name"])}</h2><p class="spot-meta">{esc(d.get("tag"))}'
-                f"{f' · {where(d)}' if d.get('map') else ''}</p>"
-                + paras(d.get("about"))
-                + join(d.get("lists"), lambda l: lst(l["label"], l["items"], l.get("ordered")))
-                + "</section>"
-            ),
-        )
+
+    def industries_page(self) -> str:
+        sh = self.d["spotsheet"]
+        ind, off, desk = sh.get("industries") or [], sh.get("offline") or [], sh.get("desk") or []
         return (
-            f'<p class="sheet-summary">{esc(sh.get("summary"))}</p>{jump}'
-            f'<h2 class="sub-h">On the island</h2>{join(ind, industry)}'
-            f'<h2 class="sub-h">Interchange</h2>{offline}'
-            f'<h2 class="sub-h">Yard and desk notes</h2>{desks}'
+            f'<p class="sheet-summary">{esc(sh.get("summary"))}</p>{self.spot_jump(ind + off, desk)}'
+            f'<h2 class="sub-h">On the island</h2>{join(ind, self.industry_sheet)}'
+            f'<h2 class="sub-h">Interchange</h2>{join(off, self.offline_sheet)}'
+            f'<h2 class="sub-h">Yard and desk notes</h2>{join(desk, self.desk_sheet)}'
             + self.actions(
                 self.ghost("briefing/index.html#industries", "Industries")
                 + self.ghost("crew/index.html", "Crew sheets")

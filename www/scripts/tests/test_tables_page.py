@@ -20,6 +20,7 @@ SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
 import build_tables_browser as btb  # noqa: E402
 import prepare_github_pages  # noqa: E402
+import tables_facts  # noqa: E402
 import tables_page  # noqa: E402
 
 
@@ -54,7 +55,7 @@ class Copy(unittest.TestCase):
 class Facts(unittest.TestCase):
     def setUp(self):
         raw, root = btb.load()
-        self.f = tables_page.facts(raw, root)
+        self.f = tables_facts.facts(raw, root)
 
     def test_version_comes_from_the_file(self):
         raw, root = btb.load()
@@ -65,7 +66,9 @@ class Facts(unittest.TestCase):
         raw, root = btb.load()
         jv = root.find("jmriversion")
         jv.find("test").text, jv.find("modifier").text = "3", "ish"
-        self.assertEqual(tables_page.facts(raw, root)["version"], f"{jv.findtext('major')}.{jv.findtext('minor')}.3ish")
+        self.assertEqual(
+            tables_facts.facts(raw, root)["version"], f"{jv.findtext('major')}.{jv.findtext('minor')}.3ish"
+        )
 
     def test_detector_named_by_system_name_counts_once(self):
         raw, root = btb.load()
@@ -82,7 +85,7 @@ class Facts(unittest.TestCase):
             if lb.tag == "layoutblock" and lb.get("occupancysensor") == "BS K-1"
         )
         lb.set("occupancysensor", sensors["BS K-1"])
-        f = tables_page.facts(raw, root)
+        f = tables_facts.facts(raw, root)
         self.assertEqual((f["detectors"], f["sharedCount"]), (self.f["detectors"], self.f["sharedCount"]))
 
     def test_size_and_lines_match_the_file(self):
@@ -123,7 +126,7 @@ class OtherPages(unittest.TestCase):
             "update the counts in www/ai/control.html",
         )
         # sections and transits are parked (hartlib.layout.parked): the page keeps their last counts and says so
-        if "dispatcher" in tables_page.parked.PARKED:
+        if "dispatcher" in tables_facts.parked.PARKED:
             self.assertIn("197 sections and 187 transits", text)
             self.assertIn("parked", text)
 
@@ -149,7 +152,7 @@ class CommittedPage(unittest.TestCase):
 
     def test_fill_is_idempotent(self):
         raw, root = btb.load()
-        f = tables_page.facts(raw, root)
+        f = tables_facts.facts(raw, root)
         once = tables_page.fill(btb.outputs()[btb.PAGE_REL], f)
         self.assertEqual(tables_page.fill(once, f), once)
 
@@ -214,16 +217,16 @@ class Drift(Copy):
 
     def test_a_page_error_is_a_browser_data_error_not_an_exit(self):
         """tables_page raises a plain PageError; page_text gives it as a BrowserDataError, chained."""
-        self.assertFalse(issubclass(tables_page.PageError, SystemExit))
+        self.assertFalse(issubclass(tables_facts.PageError, SystemExit))
         self.edit("</layout-config>", "  <newthing />\n</layout-config>")
         with self.assertRaises(btb.BrowserDataError) as raised:
             btb.outputs(self.www, self.src)
-        self.assertIsInstance(raised.exception.__cause__, tables_page.PageError)
+        self.assertIsInstance(raised.exception.__cause__, tables_facts.PageError)
 
     def test_main_turns_a_page_error_into_exit_1(self):
         out, err = io.StringIO(), io.StringIO()
         with (
-            mock.patch.object(tables_page, "fill", side_effect=tables_page.PageError("the page disagrees")),
+            mock.patch.object(tables_page, "fill", side_effect=tables_facts.PageError("the page disagrees")),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):

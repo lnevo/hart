@@ -35,6 +35,7 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 
 hartlib.root.use("www/scripts")
+import tables_facts  # noqa: E402
 import tables_page  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -332,10 +333,10 @@ def data_text(root: ET.Element) -> str:
 
 def page_text(raw: bytes, root: ET.Element, www: Path | str = WWW) -> str:
     """The tables file page in `www` with its marked regions filled from the tables file. BrowserDataError when the
-    page and the file disagree (tables_page.PageError)."""
+    page and the file disagree (tables_facts.PageError)."""
     try:
-        return tables_page.fill((Path(www) / PAGE_REL).read_text(encoding="utf-8"), tables_page.facts(raw, root))
-    except tables_page.PageError as exc:
+        return tables_page.fill((Path(www) / PAGE_REL).read_text(encoding="utf-8"), tables_facts.facts(raw, root))
+    except tables_facts.PageError as exc:
         raise BrowserDataError(str(exc)) from exc
 
 
