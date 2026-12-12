@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +11,7 @@ from typing import Any, NamedTuple
 from work_state import PROJECTS, ROOT, LaneError, coordinator, coordinator_events, lane_states, limit_notes
 from work_state import page_text, pull_requests, save_prs  # why: before orient_pages, which work_state puts on the path
 import events
+import git_cmd
 import home_projects
 import orient_pages
 
@@ -52,16 +52,12 @@ def set_coordinator_line(text: str, name: str, when: datetime) -> str:
 
 
 def main_checkout(top: Path) -> bool:
-    try:
-        common = subprocess.run(
-            ["git", "-C", str(top), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError) as err:
-        raise LaneError(f"git cannot say which checkout {top} is: {err}") from err
+    def say(f: git_cmd.GitFailure) -> str:
+        return f"git cannot say which checkout {top} is: {git_cmd.raised(f)}"
+
+    common = git_cmd.git(
+        "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top, timeout=10, say=say, error=LaneError
+    )
     return Path(common).resolve().parent == top.resolve()
 
 

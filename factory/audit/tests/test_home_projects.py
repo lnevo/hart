@@ -114,6 +114,16 @@ class Takeover(unittest.TestCase):
         self.assertIn("  rewrote wiki/home.md's Active projects line from the pages; it ships with the PR", out)
         self.assertIn("Lead: hart-a7, since 2026-12-12 02:00", (root / hp.PROJECTS / "clean-merges.md").read_text())
 
+    def test_main_checkout_says_why_git_could_not_tell(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(lanes.LaneError) as caught:
+                lanes.main_checkout(Path(tmp))  # why: no repo there, so rev-parse exits non-zero
+            self.assertTrue(lanes.main_checkout(lanes.git_cmd.main_checkout(lanes.ROOT)))
+        text = str(caught.exception)
+        self.assertTrue(text.startswith(f"git cannot say which checkout {tmp} is: Command "), text)
+        self.assertIn("'rev-parse', '--path-format=absolute', '--git-common-dir']", text)
+        self.assertIn("returned non-zero exit status 128", text)
+
     def read(self, root: Path) -> str:
         return (root / hp.HOME).read_text(encoding="utf-8")
 

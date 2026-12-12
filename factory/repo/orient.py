@@ -112,7 +112,12 @@ class Tree:
 
 def git(*args: str, cwd: str | Path | None = None, timeout: int = GIT_TIMEOUT) -> str:
     """git's output (in cwd, default the repo); an OrientError naming the command when it fails or hangs."""
-    return str(git_cmd.git(*args, cwd=cwd or ROOT, error=OrientError, timeout=timeout))
+    say: git_cmd.Say = lambda f: (  # why: orient's timeout text, as before git_cmd
+        f"{f.command} took over {f.cause.timeout:g} s (in {f.cwd})"
+        if isinstance(f.cause, subprocess.TimeoutExpired)
+        else git_cmd.said(f)
+    )
+    return str(git_cmd.git(*args, cwd=cwd or ROOT, error=OrientError, say=say, timeout=timeout))
 
 
 def load_worktrees_module() -> ModuleType:
