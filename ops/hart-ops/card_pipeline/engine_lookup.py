@@ -12,7 +12,10 @@ from typing import TypedDict
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.ops import operations  # noqa: E402
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("ops/lib")
+from hartops import operations  # noqa: E402
 from locos import ops_id  # noqa: E402
 
 LOCOS_CSV = operations.LOCOS_CSV  # the loco master (ADR-039): maker, model and length of every loco card
@@ -33,7 +36,7 @@ class EngineRecord(TypedDict, total=False):
 # (roster road, road number), the key of an engine table.
 EngineKey = tuple[str, str]
 
-# The roads and models the cards name: ops/hart-ops/data/roads.csv and loco_models.csv (hartlib.ops.operations).
+# The roads and models the cards name: ops/hart-ops/data/roads.csv and loco_models.csv (hartops.operations).
 _ROADS = operations.read_roads()
 ROAD_DISPLAY: dict[str, str] = _ROADS.display  # JMRI roster road code -> the marks a card shows
 ENGINE_ROAD_ALIASES: dict[str, str] = _ROADS.engine_aliases  # a loco row's road spelling -> the roster road code

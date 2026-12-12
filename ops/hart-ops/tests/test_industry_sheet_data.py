@@ -14,10 +14,12 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.root import REPO_ROOT  # noqa: E402
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+use("ops/lib")
 
 REPO = REPO_ROOT
-from hartlib.ops import operations  # noqa: E402
+from hartops import operations  # noqa: E402
 
 SPOTS = operations.HART_OPS_DATA / "spot_assignments.csv"
 # why: industries.columns.csv's waybill_order: Shenango Coke Works has no waybills; its spots are its tracks K-1 and K-2

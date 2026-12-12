@@ -31,7 +31,7 @@ from car_repo import (
 )
 from car_paths import FINAL_DIR, IMAGES_DIR, INCOMING_DIR, CardPipelineError
 from car_records import CarRow, IntakeContext, MergeOutcome, QueueItem
-from hartlib.ops import operations
+from hartops import operations
 
 # Repository columns a stage 2 car row copies from the review sheet as they are.
 RECORD_COLUMNS = (

@@ -1,4 +1,4 @@
-"""hartlib.ops.operations readers of the car master, the two card queues and the four STS masters: each reader keeps to
+"""hartops.operations readers of the car master, the two card queues and the four STS masters: each reader keeps to
 the .columns.csv beside its file (columns, required columns, types, values), and stops on a bad row at its line."""
 
 from __future__ import annotations
@@ -15,8 +15,11 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.ops import operations as ops  # noqa: E402
-from hartlib.ops.operations import OpsDataError  # noqa: E402
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("ops/lib")
+from hartops import operations as ops  # noqa: E402
+from hartops.operations import OpsDataError  # noqa: E402
 
 DATA = ops.HART_OPS_DATA
 # (file, the reader's column list, the reader)
