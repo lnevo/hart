@@ -32,6 +32,12 @@ PAGE = """## Lanes
 """
 
 
+class GanttFile(unittest.TestCase):
+    def test_the_file_is_where_the_tests_load_it(self) -> None:
+        self.assertTrue(Path(GANTT).is_file())
+        self.assertTrue(GANTT.endswith("factory/status/site/work/gantt.js"))
+
+
 def lane(lid: str, status: str, **kw: Any) -> dict[str, Any]:
     return {"id": lid, "status": status, "prs": [], "started": "", "updated": "", "eta_at": "", **kw}
 
