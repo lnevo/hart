@@ -742,7 +742,7 @@ label = "check_ai_speak"
 desc = "Audit flagging AI-style phrasing in tracked prose."
 docs_only = true
 # the article pages it reads (check_ai_speak.DEFAULT_GLOBS)
-quiet_inputs = ["www/ai/*.html", "www/library/*.html", "www/behind/*.html", "www/guides/*.html", "www/ap/*.html",
+quiet_inputs = ["www/ai/*.html", "www/library/*.html", "www/behind/*.html", "www/ap/*.html",
                 "www/exam/index.html", "www/exam/run.html"]
 
 [[step]]
