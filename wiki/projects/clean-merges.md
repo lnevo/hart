@@ -64,5 +64,5 @@ Result (#2326): about 1 CI start in 300 hung past the 30 s wait, and the logs di
 - **The Mac was the bottleneck, not the lanes.** CM-1 waited 75 minutes for an edit slot (21:50 to 23:06) while 7 Claude sessions sat idle. F33 now counts only busy sessions.
 - **Interim rules first.** The owner asked whether other agents could follow the rules before the tools landed. They could: the desk sent four interim rules to every lead within minutes. Send a lane's rule as an interim brief line on the day it is planned.
 - **Check that the review ran.** The lane result says "0 findings" both for a real review and for an empty one. Read the reviewer's transcript (tool calls, tests run) before landing a guard change. CM-1's review was real: 44 calls, tests run in its own worktree.
-- **A "Link me" answer is not an approval.** For a preview, send the link first and ask for the pick after. Record exactly what the owner said.
+- **Send the preview link before the question.** A "Link me" reply carries no pick; ask for the pick once the page is open.
 - **One retry is not a fix.** CM-4 could not find the cause in the logs, so the lane made the next failure explain itself.
