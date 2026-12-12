@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -17,7 +19,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import home_projects as hp  # noqa: E402
+import lanes  # noqa: E402
 
+NOW = datetime(2026, 12, 12, 2, 0).astimezone()
 HOME = "# Home\n\n| a | b |\n\n**Active projects:** [Old](projects/old.md)  \n**Open work**\n- hand-written\n"
 
 
@@ -91,6 +95,27 @@ class Pages(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 hp.main([])
             self.assertEqual(0, hp.main(["--check"]))
+
+
+class Takeover(unittest.TestCase):
+    def test_a_worktree_takeover_rewrites_the_line_in_the_same_change(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / hp.PROJECTS).mkdir(parents=True)
+        (root / hp.PROJECTS / "clean-merges.md").write_text(page("Clean merges (2026-12-11)", "active"), "utf-8")
+        (root / hp.HOME).write_text(HOME, encoding="utf-8")
+        with (
+            mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(root / "events")}),
+            mock.patch.object(lanes, "main_checkout", return_value=False),
+        ):
+            out = lanes.takeover(lanes.Takeover("clean-merges", "hart-a7", NOW, "sid"), root, [])
+        self.assertIn("**Active projects:** [Clean merges](projects/clean-merges.md)  \n", self.read(root))
+        self.assertIn("  rewrote wiki/home.md's Active projects line from the pages; it ships with the PR", out)
+        self.assertIn("Lead: hart-a7, since 2026-12-12 02:00", (root / hp.PROJECTS / "clean-merges.md").read_text())
+
+    def read(self, root: Path) -> str:
+        return (root / hp.HOME).read_text(encoding="utf-8")
 
 
 if __name__ == "__main__":
