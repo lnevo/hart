@@ -1,0 +1,147 @@
+"""Lead liveness by session id or name, and the session registry reads: wiki/projects/multi-lead.md, its retro."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent", "factory/repo")
+import lanes  # noqa: E402
+import session_registry  # noqa: E402
+
+NOW = datetime(2026, 12, 5, 20, 0).astimezone()
+PAGE = "# Process reset\n\nStatus: active\nLead: hart-43, since 2026-12-05 19:20\n\nGoal: x.\n"
+
+
+def pr(number: int, body: str) -> dict[str, Any]:
+    return {"number": number, "body": body, "state": "OPEN", "isDraft": False, "mergedAt": "", "headRefName": "b"}
+
+
+def ev(kind: str, minutes_ago: int = 10, **fields: Any) -> dict[str, Any]:
+    return {"at": (NOW - timedelta(minutes=minutes_ago)).isoformat(), "kind": kind, **fields}
+
+
+class Warnings(unittest.TestCase):
+    def lines(self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any) -> list[str]:
+        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, evs, running, NOW))
+
+    def test_a_renamed_lead_is_running_by_its_session_id(self) -> None:
+        evs = [ev("coordinator", project="process-reset", name="hart-a7", session="sid-a7")]
+        prs = [pr(3, "Lane P-L3 of process-reset")]
+        renamed = {"passkey lead": 1, "sid-a7": 1}
+        self.assertFalse([l for l in self.lines(PAGE, prs, evs, renamed) if "no longer running" in l])
+        gone = [l for l in self.lines(PAGE, prs, evs, {"hart-b2": 2, "sid-b2": 2}) if "no longer running" in l]
+        self.assertEqual(
+            gone, ["  warning: process-reset's lead hart-a7 is no longer running; make takeover PROJECT=process-reset"]
+        )
+        self.assertEqual(lanes.coordinator("process-reset", PAGE, evs).session, "sid-a7")
+
+    def test_a_lead_with_no_session_id_still_matches_by_name(self) -> None:
+        prs = [pr(3, "Lane P-L3 of process-reset")]
+        old_event = [ev("coordinator", project="process-reset", name="hart-a7")]
+        self.assertFalse([l for l in self.lines(PAGE, prs, old_event, {"hart-a7": 1}) if "warning" in l])
+        self.assertEqual(lanes.coordinator("process-reset", PAGE, []).session, "")
+        self.assertFalse([l for l in self.lines(PAGE, prs, [], {"hart-43": 1}) if "warning" in l])
+
+
+class Sessions(unittest.TestCase):
+    def test_own_name_and_running_sessions_read_the_registry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / f"{os.getpid()}.json").write_text(json.dumps({"pid": os.getpid(), "name": "hart-43"}))
+            (folder / "999999.json").write_text(json.dumps({"pid": 999999, "name": "hart-gone"}))
+            (folder / "bad.json").write_text("{")
+            with mock.patch.dict(os.environ, {"CLAUDE_PID": str(os.getpid())}):
+                self.assertEqual(lanes.own_name(folder), "hart-43")
+            self.assertEqual(lanes.running_sessions(folder), {"hart-43": os.getpid()})
+            self.assertIsNone(lanes.running_sessions(folder / "missing"))
+            with mock.patch.dict(os.environ, {"CLAUDE_PID": str(os.getpid())}):
+                self.assertEqual(lanes.session_of("hart-43", folder), "", "an entry with no sessionId")
+            with mock.patch.dict(os.environ, {"CLAUDE_PID": ""}):
+                self.assertEqual(lanes.session_of("hart-43", folder), "")
+            with mock.patch.dict(os.environ, {"CLAUDE_PID": ""}), self.assertRaises(lanes.LaneError):
+                lanes.own_name(folder)
+            with mock.patch.dict(os.environ, {"CLAUDE_PID": "1"}), self.assertRaises(lanes.LaneError):
+                lanes.own_name(folder)
+
+
+class SessionIds(unittest.TestCase):
+    def registry(self, tmp: str) -> Path:
+        folder = Path(tmp)
+        me = {"pid": os.getpid(), "name": "passkey lead", "sessionId": "sid-live"}
+        (folder / f"{os.getpid()}.json").write_text(json.dumps(me))
+        (folder / "999999.json").write_text(json.dumps({"pid": 999999, "name": "hart-gone", "sessionId": "sid-dead"}))
+        (folder / "list.json").write_text("[1]")
+        return folder
+
+    def test_a_live_session_is_keyed_by_name_and_id_and_a_dead_one_by_neither(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            running = lanes.running_sessions(self.registry(tmp))
+        self.assertEqual(running, {"passkey lead": os.getpid(), "sid-live": os.getpid()})
+
+    def test_a_renamed_lead_is_running_and_a_dead_pid_with_its_id_is_not(self) -> None:
+        when = NOW
+        with tempfile.TemporaryDirectory() as tmp:
+            running = lanes.running_sessions(self.registry(tmp))
+        assert running is not None
+        renamed = lanes.Coordinator("Telling the dispatcher", when, "event", "sid-live")
+        dead = lanes.Coordinator("Telling the dispatcher", when, "event", "sid-dead")
+        by_name = lanes.Coordinator("passkey lead", when, "page")
+        self.assertTrue(lanes.lead_running(renamed, running))
+        self.assertFalse(lanes.lead_running(dead, running))
+        self.assertTrue(lanes.lead_running(by_name, running))
+        self.assertFalse(lanes.lead_running(lanes.Coordinator("hart-gone", when, "page"), running))
+        reused = lanes.Coordinator("passkey lead", when, "event", "sid-dead")
+        self.assertFalse(lanes.lead_running(reused, running), "a later session took the dead lead's name")
+
+    def test_the_session_id_is_this_sessions_and_only_for_its_own_name(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.registry(tmp)
+            with mock.patch.dict(os.environ, {"CLAUDE_PID": str(os.getpid())}):
+                self.assertEqual(lanes.session_of("passkey lead", folder), "sid-live")
+                self.assertEqual(lanes.session_of("hart-other", folder), "")
+
+    def test_make_takeover_logs_this_sessions_id(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
+            folder = self.registry(tmp)
+            env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(folder)}
+            with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str):
+                lanes.main(["takeover", "process-reset"])
+                lanes.main(["takeover", "process-reset", "--name", "hart-other"])
+        self.assertEqual([c.args[0].session for c in took.call_args_list], ["sid-live", ""])
+        self.assertEqual(took.call_args_list[0].args[0].name, "passkey lead")
+
+
+class Registry(unittest.TestCase):
+    def test_an_entry_that_is_not_an_object_or_has_no_name_is_a_registry_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with mock.patch.dict(os.environ, {"CLAUDE_PID": "4242"}):
+                (folder / "4242.json").write_text("[1]")
+                with self.assertRaisesRegex(session_registry.RegistryError, "not a JSON object"):
+                    session_registry.own_entry(folder)
+                (folder / "4242.json").write_text(json.dumps({"pid": 4242, "sessionId": "sid-x"}))
+                with self.assertRaisesRegex(session_registry.RegistryError, "has no name"):
+                    session_registry.own_name(folder)
+                self.assertEqual(session_registry.session_of("", folder), "")
+
+    def test_no_registry_folder_is_none_not_an_empty_list(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(session_registry.running_sessions(Path(tmp) / "missing"))
+            self.assertEqual(session_registry.running_sessions(Path(tmp)), {})
+
+
+if __name__ == "__main__":
+    unittest.main()

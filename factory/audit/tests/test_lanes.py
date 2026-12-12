@@ -631,23 +631,6 @@ class PullRequests(unittest.TestCase):
         self.assertEqual(lanes.pull_requests(self.fake({"open": []}, code=1)), "gh pr list failed: offline")
 
 
-class Sessions(unittest.TestCase):
-    def test_own_name_and_running_sessions_read_the_registry(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            (folder / f"{os.getpid()}.json").write_text(json.dumps({"pid": os.getpid(), "name": "hart-43"}))
-            (folder / "999999.json").write_text(json.dumps({"pid": 999999, "name": "hart-gone"}))
-            (folder / "bad.json").write_text("{")
-            with mock.patch.dict(os.environ, {"CLAUDE_PID": str(os.getpid())}):
-                self.assertEqual(lanes.own_name(folder), "hart-43")
-            self.assertEqual(lanes.running_sessions(folder), {"hart-43": os.getpid()})
-            self.assertIsNone(lanes.running_sessions(folder / "missing"))
-            with mock.patch.dict(os.environ, {"CLAUDE_PID": ""}), self.assertRaises(lanes.LaneError):
-                lanes.own_name(folder)
-            with mock.patch.dict(os.environ, {"CLAUDE_PID": "1"}), self.assertRaises(lanes.LaneError):
-                lanes.own_name(folder)
-
-
 class Takeover(Repo):
     def git_worktree(self) -> None:
         git = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
@@ -668,6 +651,9 @@ class Takeover(Repo):
         self.assertEqual(out[0], "process-reset: lead hart-a7 since 2026-12-05 20:00 (was hart-43)")
         self.assertIn("## Next (hand-off, 2026-12-05 18:00)", out)
         self.assertIn("1. Land P-L16.", out)
+        self.assertIn(
+            "  no session id logged: orient finds the lead by the name hart-a7 only, so a /rename reads as gone", out
+        )
         self.assertNotIn("- not this one", out)
         self.assertEqual(out[-2:], ["Open lane PRs (1):", "  P-L7 open #7"])
         logged = self.logged()
@@ -675,6 +661,17 @@ class Takeover(Repo):
             [(e["kind"], e["project"], e["name"], e["previous"]) for e in logged],
             [("coordinator", "process-reset", "hart-a7", "hart-43")],
         )
+        self.assertNotIn("session", logged[0])
+
+    def test_a_takeover_logs_the_session_id_and_the_lead_line_stays_plain(self) -> None:
+        self.git_worktree()
+        out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW, "sid-a7"), self.tree, [])
+        self.assertFalse([line for line in out if "no session id" in line])
+        self.assertEqual(self.logged()[0]["session"], "sid-a7")
+        text = (self.tree / "wiki/projects/process-reset.md").read_text(encoding="utf-8")
+        self.assertIn("\nLead: hart-a7, since 2026-12-05 20:00\n", text)
+        found = lanes.coordinator("process-reset", text, lanes.coordinator_events())
+        self.assertEqual((found.name, found.source, found.session), ("hart-a7", "event", "sid-a7"))
 
     def test_the_main_checkout_keeps_its_page_logs_the_event_and_starts_the_job_that_ships_the_line(self) -> None:
         self.git_worktree()
