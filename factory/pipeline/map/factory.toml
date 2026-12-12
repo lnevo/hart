@@ -2489,6 +2489,39 @@ links = [
 ]
 
 [[node]]
+id = "factory/status/work_model.py"
+label = "work_model.py"
+kind = "generator"
+status = "live"
+path = "factory/status/work_model.py"
+desc = "The work page's Lane and Project shapes and the settings the work modules share (split from work.py)."
+links = [
+  { to = "factory/status/work.py", label = "imports" },
+]
+
+[[node]]
+id = "factory/status/work_github.py"
+label = "work_github.py"
+kind = "generator"
+status = "live"
+path = "factory/status/work_github.py"
+desc = "The work page's readers: wiki project pages from origin/main, open PRs, main's and nightly check runs (split from work.py)."
+links = [
+  { to = "factory/status/work.py", label = "imports" },
+]
+
+[[node]]
+id = "factory/status/work_projects.py"
+label = "work_projects.py"
+kind = "generator"
+status = "live"
+path = "factory/status/work_projects.py"
+desc = "The work page's project and lane building: branch to lane attribution, ProjectBuilder, build_projects (split from work.py)."
+links = [
+  { to = "factory/status/work.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/cd_places.py"
 label = "cd_places.py"
 kind = "generator"
