@@ -159,9 +159,15 @@ def provenance(got: Mapping[str, Any], rubric_hash: str) -> dict[str, str]:
     return {"commit": got["commit"][:12], "rubric": rubric_hash, "measures": hashlib.sha256(body).hexdigest()[:12]}
 
 
-def keep(got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT) -> None:
+def keep(
+    got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT, on_main: bool = False
+) -> None:
     (kept / "measures").mkdir(parents=True, exist_ok=True)
-    body = {k: got[k] for k in ("commit", "window", "measures", "recent") if k in got}
+    body: dict[str, Any] = {k: got[k] for k in ("commit", "window", "measures", "recent") if k in got}
+    # why: R62: only a clean-tree run at the origin/main tip clears a cached drop (report_cards_cadence.beaten);
+    # why: provenance hashes the commit and measures alone, so the mark leaves the file name and verify as they were
+    if on_main:
+        body["on_main"] = True
     (kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").write_text(
         json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -445,7 +451,12 @@ def score_kept(items: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     for item in items:
         scored = score(flat(item["measures"]), tomllib.loads(item["rubric"]))
         cards = {c: (None if s["incomplete"] else s["value"]) for c, s in scored.items()}
-        out[item["path"]] = {"commit": str(item["measures"].get("commit") or ""), "cards": cards}
+        kept = item["measures"]
+        out[item["path"]] = {
+            "commit": str(kept.get("commit") or ""),
+            "cards": cards,
+            "on_main": kept.get("on_main") is True,
+        }
     return out
 
 
@@ -494,7 +505,7 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
-        keep(got, RUBRIC, rec["provenance"], KEPT)
+        keep(got, RUBRIC, rec["provenance"], KEPT, on_main=off is None)
         tables.refresh(SCORES, scored_for, recent_for)
     print("recorded in scores.json: " + (", ".join(done.points) or "no point (none complete, or none higher)"))
     drops = [asdict(d) for d in done.drops]

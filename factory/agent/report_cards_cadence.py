@@ -212,6 +212,7 @@ class LaterRun:
     commit: str
     landed: datetime
     cards: dict[str, float | None]
+    on_main: bool = False  # why: R62: the record ran on a clean tree at the origin/main tip (report_cards_v2.keep)
 
 
 @dataclass(frozen=True)
@@ -310,7 +311,7 @@ def later_runs(
     for path, when in files:
         got = known.get(path)
         if isinstance(got, dict) and isinstance(got.get("cards"), dict):
-            runs.append(LaterRun(str(got.get("commit") or ""), when, dict(got["cards"])))
+            runs.append(LaterRun(str(got.get("commit") or ""), when, dict(got["cards"]), got.get("on_main") is True))
     return Later(tuple(runs), tuple(git("rev-list", "--first-parent", "origin/main").split()))
 
 
@@ -318,12 +319,13 @@ def beaten(d: Mapping[str, Any], cached: datetime, cached_commit: str, later: La
     # why: R62: a full run of the card on main, recorded after the cached run and measuring the cached commit or a newer
     # why: one, at or above the baseline clears the drop. A partial or off-main run does not; nor does an older run's
     # why: measures file that a merge added again later. An R59 accepted drop is a point, never a drop here.
+    # why: a file kept from a dirty tree or a stale main commit (off_main) carries no on_main mark, so it never clears
     last, since = d.get("last"), later.position(cached_commit)
     if not isinstance(last, (int, float)) or since is None:
         return False
     for r in later.runs:
         value, at = r.cards.get(d["card"]), later.position(r.commit)
-        if at is not None and at >= since and r.landed > cached and isinstance(value, (int, float)):
+        if r.on_main and at is not None and at >= since and r.landed > cached and isinstance(value, (int, float)):
             if round(value, 3) >= last:
                 return True
     return False
@@ -382,7 +384,8 @@ def drop_lines(
         return [ratchet.drop_line(d) for d in drops] + [note]
     try:
         later = (read_runs or later_runs)(repo or Path(__file__).parent, text, min(whens))
-    except (KeyError, ValueError, TypeError, OSError, ImportError, subprocess.CalledProcessError) as exc:
+    # why: SubprocessError covers a git failure and the v2 scorer's timeout (score_kept)
+    except (KeyError, ValueError, TypeError, OSError, ImportError, subprocess.SubprocessError) as exc:
         later = Later((), ())
         note = f"Report cards: could not read the later runs under {MEASURES} on origin/main ({type(exc).__name__})"
     else:
