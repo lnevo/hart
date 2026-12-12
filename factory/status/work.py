@@ -669,7 +669,9 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     today = now.date().isoformat()
     flow = None
     if logs.flow is not None:
-        merged, flow = merge_flow.build(evs, logs.flow.blocks, logs.flow.merged, logs.flow.runs, now.date(), DAYS, logs.flow.land_starts)
+        merged, flow = merge_flow.build(
+            evs, logs.flow.blocks, logs.flow.merged, logs.flow.runs, now.date(), DAYS, logs.flow.land_starts
+        )
     else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
     merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
