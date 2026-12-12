@@ -86,6 +86,20 @@ const FINDINGS = {
   },
   required: ['findings'],
 }
+// A build agent hands back the findings of any review it ran itself (lane F43): on F1c (#2400), F3 (#2412) and F1b
+// (#2417) the builder ran /code-review and make triage, triage waited at its cap of 8 Claude processes, the findings
+// stayed in the build's `left`, and the lane's own reviewer returned {findings: []}, so the lane read "0 finding(s)".
+// The workflow verifies these findings in its Verify phase with the lane's own.
+const BUILD_SCHEMA = {
+  ...PR_SCHEMA,
+  properties: {
+    ...PR_SCHEMA.properties,
+    review_findings: {
+      type: 'array', items: { type: 'object', properties: FINDINGS.properties.findings.items.properties, required: ['file', 'summary', 'severity'] },
+      description: 'each finding of a review you ran yourself (/code-review), verified or not; an empty list when you ran none',
+    },
+  },
+}
 const VERDICT = {
   type: 'object',
   properties: { verdict: { type: 'string', enum: ['CONFIRMED', 'PLAUSIBLE', 'WRONG'] }, evidence: { type: 'string' } },
@@ -134,6 +148,10 @@ const deepReview = (l, files) => {
 // In flight elsewhere (rule R54, lane P-L41): a workflow script cannot run commands, so the brief names the one that
 // prints the list (factory/agent/inflight.py, from the same cache the edit guard reads).
 const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight in your worktree. It lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in "left". The edit guard also warns once per file.`
+// The workflow reviews and verifies (lane F43): make triage waits behind a cap of Claude processes the machine is
+// usually over, so a builder that ran it handed back unverified findings. The brief's "high review" or an agent file's
+// review step is the workflow's Review and Verify phases here.
+const NO_REVIEW = `- Review: this workflow reviews the PR after you return and runs a finding-verifier per finding. Do not run /code-review or make triage, even when the brief or your agent file asks for a review ("high review" sets the workflow's review depth). If you ran a review anyway, return every finding it gave in review_findings, verified or not.`
 
 // why: lane briefs carry the rulings that apply to the lane, not all of them (repo-trim R1, D1). A workflow script
 // cannot run commands, so the lead pastes make rules' output as `rules`; without it the brief names the command for
@@ -159,7 +177,8 @@ const SHIP_BRANCH = (topic, pr) => pr
 const WORKTREE = (topic, pr) => `- Your worktree is the folder you start in when it is under .claude/worktrees/ (the harness makes one such as .claude/worktrees/wf_<run>-<n> on branch worktree-wf_<run>-<n>): work in place there and do not run make wt (the harness refuses commands in any other folder, and a second worktree takes the agent/claude/${topic} branch). ${SHIP_BRANCH(topic, pr)} Only when you start in the main checkout, which is read-only, run make wt TOPIC=${topic} (no PROJECT) there, then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
 - Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the main session wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
 - Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the lead updates the lane's row when it lands the PR.
-${INFLIGHT}`
+${INFLIGHT}
+${NO_REVIEW}`
 
 const STANDING = (l) => `
 
@@ -257,7 +276,7 @@ const launchNote = (l) => `Before anything else, in the folder you start in, run
 
 `
 const build = async (l) => {
-  const r = await agent(launchNote(l) + l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, isolation: 'worktree', schema: PR_SCHEMA })
+  const r = await agent(launchNote(l) + l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, isolation: 'worktree', schema: BUILD_SCHEMA })
   if (shipped(r)) return r
   const found = await readPr(findPrPrompt(l), `find PR ${l.id}`)
   return shipped(found) ? { ...found, left: `build agent returned no result; PR read from GitHub. ${found.left || ''}`.trim() } : null
@@ -312,9 +331,14 @@ const notApplied = (s) => applies(s.l) && !s.applied ? `The brief's work was not
 // not fixed, and "N fixed" alone read it as a finding the verifier rejected (agent_outcomes counts confirmed plus
 // plausible, as it does for a make triage line).
 const verdictCounts = (v = {}) => `${v.CONFIRMED || 0} confirmed, ${v.PLAUSIBLE || 0} plausible, ${v.WRONG || 0} wrong by finding-verifier`
+// The count is what the review reported (lane F43), so a low review's nits, which are not verified, never read as 0.
+const nitsOut = (s) => s.reported > s.findings.length ? `, ${s.reported - s.findings.length} nits not verified (low review)` : ''
 // A start head that is not a SHA (a pr lane given no head is not read from GitHub) proves nothing, so it is not unchanged.
 const sameAsStart = (s) => !!s.l.pr && isSha(s.start) && isSha(s.r.head) && sameHead(s.r.head, s.start)
+// Every finding sent to Verify must hold a verdict before the lane is ready (lane F43); a gap stops it here too.
+const unjudged = (s) => s.findings.length - Object.values(s.verdicts || {}).reduce((a, b) => a + b, 0)
 const laneResult = (s) => {
+  if (!s.stop && unjudged(s)) s = { ...s, stop: `review incomplete: ${unjudged(s)} finding(s) not verified`, open: s.findings }
   if (s.stop) {
     const left = [notApplied(s), (s.r && s.r.left) || ''].filter(Boolean).join(' ')
     return { lane: s.l.id, pr: s.r && s.r.pr, ready: false, stop: s.stop, open: s.open || [], left }
@@ -323,9 +347,9 @@ const laneResult = (s) => {
   const said = unchanged ? `Head ${s.r.head} is the head this run started from: nothing was pushed to PR #${s.r.pr} in this run.` : ''
   return {
     lane: s.l.id, pr: s.r.pr, head: s.r.head, ready: true, unchanged, review: s.deep ? 'high' : 'low',
-    findings: s.findings.length, fixed: (s.real || []).length, dropped: s.dropped || 0,
+    findings: s.reported, fixed: (s.real || []).length, dropped: s.dropped || 0,
     left: [said, s.r.left || ''].filter(Boolean).join(' '),
-    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.findings.length} finding(s): ${verdictCounts(s.verdicts)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}`,
+    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}`,
   }
 }
 
@@ -342,18 +366,21 @@ const results = await pipeline(
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
     })
-    if (!reviewed(rev)) return { l, r, stop: 'review returned nothing' }
-    const found = rev.findings.filter((f) => deep || f.severity === 'important')
-    return { l, r, start: r.head, deep, findings: found }
+    if (!reviewed(rev)) return { l, r, stop: 'review incomplete: review returned nothing' }
+    // The build agent's own findings (BUILD_SCHEMA) are verified here too; a field that is not a list stops the lane.
+    const own = { findings: r.review_findings === undefined ? [] : r.review_findings }
+    if (!reviewed(own)) return { l, r, stop: 'review incomplete: the build agent\'s review_findings is not a list of findings' }
+    const all = [...rev.findings, ...own.findings]
+    return { l, r, start: r.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important') }
   },
   async (s) => {
     if (s.stop) return s
     const judged = await parallel(s.findings.map((f) => () =>
       agent(verifyPrompt(s.r, f), { label: `verify ${s.l.id}`, phase: 'Verify', agentType: 'finding-verifier', schema: VERDICT,
         ...(s.deep ? { model: LARGE } : {}) })
-        .then((v) => ({ f, v }))))
+        .then((v) => ({ f, v }), () => ({ f, v: null }))))
     const lost = judged.filter((x) => !x || !x.v || !VERDICT.properties.verdict.enum.includes(x.v.verdict)).length
-    if (lost) return { ...s, stop: `${lost} finding(s) not verified (verifier returned nothing)`, open: s.findings }
+    if (lost) return { ...s, stop: `review incomplete: ${lost} finding(s) not verified (verifier returned nothing)`, open: s.findings }
     const real = judged.filter((x) => x.v.verdict === 'CONFIRMED' || (x.v.verdict === 'PLAUSIBLE' && x.f.severity === 'important'))
     log(`${s.l.id}: ${s.findings.length} findings, ${real.length} to fix, ${judged.length - real.length} dropped`)
     const verdicts = Object.fromEntries(VERDICT.properties.verdict.enum.map((v) => [v, judged.filter((x) => x.v.verdict === v).length]))
@@ -370,10 +397,15 @@ const results = await pipeline(
       s = { ...s, r: { ...s.r, head: got.head } }
     }
     const out = await fixed(s, await agent(fixPrompt(s.l, s.r, s.real, s.deep || apply, apply), {
-      label: `${apply ? 'apply' : 'fix'} ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: PR_SCHEMA,
+      label: `${apply ? 'apply' : 'fix'} ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: BUILD_SCHEMA,
     }))
     if (out.stop) return { ...s, stop: out.stop }
     const r2 = out.r
+    // Findings of a review the fix agent ran itself have no verifier in this round: the lane stops on them.
+    const extra = r2.review_findings === undefined ? [] : r2.review_findings
+    if (!Array.isArray(extra) || extra.length) {
+      return { ...s, r: r2, stop: `review incomplete: ${Array.isArray(extra) ? extra.length : 'unknown'} finding(s) from the fix agent's own review not verified`, open: Array.isArray(extra) ? extra : [] }
+    }
     if (!s.deep && !out.fromGithub && !apply) return { ...s, r: r2 }
     // The brief's work is unreviewed, so an apply round's second review is the high one, on any paths.
     const deep = s.deep || apply

@@ -193,6 +193,27 @@ class Rules(unittest.TestCase):
     def faults(self, d: dict[str, Any], status: dict[str, int] | None = None, ids: dict | None = None) -> dict:
         return ux_measure.faults("/p/", d, {"status": status or {}, "ids": ids or {}}, RUBRIC)
 
+    def test_the_sign_in_probe_401_is_exempt_under_ux4_only_for_its_own_origin_and_paths(self) -> None:
+        site = "https://h.example/"
+        probe, home = site + "oauth2/userinfo", site + "_home"
+        ux4, ux3 = ux_measure.rubric_for("ux-4"), ux_measure.rubric_for("ux-3")
+        self.assertEqual("ux-4", ux4["version"])
+        self.assertNotIn("exempt_requests", ux3)
+
+        def links(bad: list[list[Any]], rubric: dict[str, Any]) -> list[str]:
+            d = self.page_data(bad_requests=bad, origin=["https", "h.example"])
+            return ux_measure.faults("/p/", d, {"status": {}, "ids": {}}, rubric)["links"]
+
+        self.assertEqual([], links([[probe, 401], [home, 401]], ux4))
+        self.assertEqual([f"403 {probe}"], links([[probe, 403]], ux4))
+        self.assertEqual([f"404 {home}"], links([[home, 404]], ux4))
+        self.assertEqual([f"401 {site}api"], links([[site + "api", 401]], ux4))
+        other = "https://other.example/oauth2/userinfo"
+        self.assertEqual([f"401 {other}"], links([[other, 401]], ux4))
+        self.assertEqual([f"401 {probe}", f"401 {home}"], links([[probe, 401], [home, 401]], ux3))
+        d = self.page_data(bad_requests=[[probe, 401]])
+        self.assertEqual([f"401 {probe}"], ux_measure.faults("/p/", d, {"status": {}, "ids": {}}, ux4)["links"])
+
     def test_a_clean_page_has_no_fault(self) -> None:
         self.assertEqual({k: [] for k in ux_measure.AREAS}, self.faults(self.page_data()))
 
