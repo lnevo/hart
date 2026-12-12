@@ -117,6 +117,20 @@ class Rescue(Merged):
         )
         self.assertEqual([(e["action"], e["reason"]) for e in report], [("kept", "ignored")])
 
+    def test_a_regenerable_build_output_is_dropped_and_another_ignored_file_beside_it_keeps_it(self) -> None:
+        Path(self.main, ".git/info/exclude").write_text("/docs/pipeline-map/index.html\n")
+        Path(self.wt, "docs/pipeline-map").mkdir(parents=True)
+        Path(self.wt, "docs/pipeline-map/index.html").write_text("built\n")
+        Path(self.wt, "ignored.txt").write_text("local data\n")
+        lines, _ = self.sweep(timedelta(days=2))
+        self.assertEqual(
+            lines, [f"kept {self.wt} ({BRANCH}): it has gitignored files that removal would delete: ignored.txt"]
+        )
+        Path(self.wt, "ignored.txt").unlink()
+        lines, report = self.sweep(timedelta(days=2))
+        self.assertFalse(os.path.exists(self.wt), lines)
+        self.assertEqual([e["action"] for e in report], ["removed"])
+
     def test_ignored_files_written_after_the_plan_keep_it_at_removal(self) -> None:
         self.leave_changes()
         real = WT.save_changes

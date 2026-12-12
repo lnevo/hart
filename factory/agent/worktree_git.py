@@ -118,6 +118,17 @@ def default_branch(repo: str) -> str | None:
 CACHES = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
 # why: tool output at the top of every checkout (.gitignore): caches and stamps, and the sweep hook's last report
 TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
+# why: removal may drop these gitignored build outputs (ADR-036), each mapped to the command that writes it again
+REGENERABLE = {
+    "docs/pipeline-map/index.html": "make map (factory/repo/build_pipeline_map.py)",
+    "www/library/pipeline-map.html": "make map or make site-data (factory/repo/build_pipeline_map.py)",
+    "docs/INDEX.md": "make docs-index (factory/repo/build_docs_index.py)",
+    "www/data/tables-browser.json": "make site-data (www/scripts/build_tables_browser.py)",
+    "www/data/layout-index.json": "make site-data (www/scripts/build_layout_index.py)",
+    "www/data/layout-index-cats.json": "make site-data (www/scripts/build_cats_layout_index.py)",
+    "www/data/wiring-inventory.json": "make site-data (www/scripts/build_wiring_json.py)",
+    "www/data/lcos-sheets.json": "make site-data (docs/wiring/scripts/lcos_head_rules.py)",
+}
 
 
 def saved_note(rel: str, full: str) -> bool:
@@ -126,7 +137,9 @@ def saved_note(rel: str, full: str) -> bool:
 
 
 def unsaved(rel: str, full: str) -> list[str]:
-    # why: removal may drop mirror links, caches, tool output and progress notes (remove_one saves them)
+    # why: removal may drop mirror links, caches, tool output, REGENERABLE files and progress notes (remove_one saves)
+    if rel in REGENERABLE and os.path.isfile(full):
+        return []
     if rel in MIRRORS:
         return [] if os.path.islink(full) else [rel]  # why: a real folder there holds the worktree's own files
     if rel == PROGRESS and os.path.isdir(full) and not os.path.islink(full):
