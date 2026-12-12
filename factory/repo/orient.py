@@ -398,7 +398,7 @@ def deploy_summary() -> list[str]:
 
 
 def site_deploy_lines() -> list[str]:
-    return orient_deploy.site_deploy_lines(run, ROOT_MAIN, short_path)
+    return list(orient_deploy.site_deploy_lines(run, ROOT_MAIN, short_path))
 
 
 PI_UNPULLED = "tools/hosts/deploy/pi_unpulled.sh"
@@ -414,15 +414,16 @@ def mac_tables() -> tuple[int | None, str, str]:
 
 
 def ingest_base_note() -> str | None:
-    return orient_deploy.ingest_base_note(run)
+    note: str | None = orient_deploy.ingest_base_note(run)
+    return note
 
 
 def ingest_lines(pi: tuple[int | None, str, str], mac: tuple[int | None, str, str]) -> list[str]:
-    return orient_deploy.ingest_lines(pi, mac, last_sts_pull())
+    return list(orient_deploy.ingest_lines(pi, mac, last_sts_pull()))
 
 
 def last_sts_pull() -> str:
-    return orient_deploy.last_sts_pull(ROOT_MAIN)
+    return str(orient_deploy.last_sts_pull(ROOT_MAIN))
 
 
 def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
@@ -548,12 +549,12 @@ def open_pr_lines(prs: list[dict] | str) -> list[str]:
 
 
 def current_branch(top: Path) -> str:
-    return orient_claims.current_branch(top, git)
+    return str(orient_claims.current_branch(top, git))
 
 
 def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:
     """Remove each Claimed line whose worktree is gone from the worktree copies of its page (orient_claims)."""
-    return orient_claims.drop_stale([t.path for t in trees], read_claims(trees, wt)[0], git)
+    return list(orient_claims.drop_stale([t.path for t in trees], read_claims(trees, wt)[0], git))
 
 
 def main(argv: list[str] | None = None) -> int:
