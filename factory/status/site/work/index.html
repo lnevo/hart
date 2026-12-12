@@ -373,7 +373,7 @@ function flowCharts(D){
   const iso=(d,h)=>{const t=day(d); t.setHours(h); return t.toISOString();};
   const total=r=>K.reduce((a,k)=>a+(r[k]||0),0);
   $('#flowtiles').innerHTML=Work.flowTiles(F).map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${esc(t.k)}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${esc(t.sub)}</span></div>`).join('');
-  const CLEAN_LINE={key:'pct',color:'var(--blue)',label:'Clean %',top:100,unit:'%',labels:true,fade:.6};
+  const CLEAN_LINE={key:'pct',color:'var(--accent)',text:'var(--fg)',label:'Clean %',top:100,unit:'%',labels:true,fade:.6};
   $('#mergekey').innerHTML=Work.MERGE_SERIES.map(m=>`<span><i style="background:${m.color};opacity:${CLEAN_LINE.fade}"></i>${esc(m.label)} merges</span>`).join('')+`<span><i style="background:${CLEAN_LINE.color};height:3px;vertical-align:3px"></i>${esc(CLEAN_LINE.label)} (right axis)</span>`;
   Portal.chart($('#c-merges'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,clean:d.clean,broken:d.broken,m:d.merges,pct:d.merges?Math.round(100*d.clean/d.merges):null})),
     x0,x1,height:190,unit:'merges',kind:'bars',step:864e5,label:'Merges per day, clean and broken, with the clean share of each day',empty:'No merges yet.',

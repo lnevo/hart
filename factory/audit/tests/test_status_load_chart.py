@@ -98,10 +98,10 @@ class BarsLineTest(unittest.TestCase):
         )["svg"]
         self.assertIn('style="fill:blue">100</text>', got)
         self.assertIn('style="fill:blue">50</text>', got)
-        self.assertEqual(got.count('r="3" fill="blue"'), 2, "the null day has no point")
-        self.assertEqual(got.count('stroke="blue" stroke-width="2"'), 1)
+        self.assertEqual(got.count('r="4" fill="blue"'), 2, "the null day has no point")
+        self.assertEqual(got.count('stroke="blue" stroke-width="2.5"'), 1)
         self.assertEqual(
-            got.split('stroke="blue" stroke-width="2"')[0].rsplit('<path d="', 1)[1].count("M"), 2, "two line pieces"
+            got.split('stroke="blue" stroke-width="2.5"')[0].rsplit('<path d="', 1)[1].count("M"), 2, "two line pieces"
         )
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
