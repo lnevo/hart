@@ -40,6 +40,8 @@ footer{margin-top:32px;font-size:.8rem;color:var(--mute)}
 .portal a{color:var(--mute);text-decoration:none;padding:7px 0 5px;border-bottom:2px solid transparent}
 .portal a:hover{color:var(--fg)}
 .portal a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent)}
+.portal a.brand{padding:0;border:0}
+.portal a.brand:hover b{color:var(--fg)}
 .portal .ext::after{content:" ↗";opacity:.6}
 .portal .out{margin-left:auto}
 
