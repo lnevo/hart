@@ -26,6 +26,7 @@ hartlib.root.use("factory/agent", "factory/ci", "tools/hosts/deploy")
 from ci_log import HiddenWord, plain_log  # noqa: E402
 from ci_pass import LOG_TIME, CiPassError, repo_slug, run_gh  # noqa: E402
 from ready_text import PrView, ReadyError  # noqa: E402
+from ready_tools import HOPS_PY  # noqa: E402
 from unit_env import unit_env  # noqa: E402
 
 GATE = "repeat-red gate"
@@ -38,8 +39,7 @@ GH_TIMEOUT = 30
 LOG_TIMEOUT = 90
 TEST_TIMEOUT = 600
 TRACE_LINES = 40
-HOPS = "ops/hart-ops/"
-HOPS_PY = "ops/hart-ops/.venv/bin/python"
+HOPS = HOPS_PY.partition(".venv/")[0]  # why: that folder's tests run with its own venv, as check.sh's unit-hart-ops
 # why: unittest's header of a failed test is "FAIL: test_x (module.Class.test_x)"; a subtest adds " (params)"
 HEAD = re.compile(r"(?:##\[error\])?(?P<kind>FAIL|ERROR): (?P<name>\S+) \((?P<id>[\w.]+)\)(?: \(.*\))?")
 TRACE_FILE = re.compile(r'\s*File "(?P<path>[^"]+\.py)", line \d+')
