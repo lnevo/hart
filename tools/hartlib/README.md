@@ -57,9 +57,27 @@ Why not `pip install -e`:
 `errors` and `files` so far. `hartlib.root` keeps its name for the bootstrap and counts as Core where it is;
 `tests/test_core.py` checks both. Code imports `hartlib.core.<module>`; the old flat names are gone (W3's last PR).
 
-`hartlib.ops` holds Operations' modules (ADR-044): `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`,
-`waybill_inventory` and `map_revision`. Operations owns and publishes them in `factory/pipeline/map/domains.toml`. Code
-imports `hartlib.ops`.
+`hartops` is Operations' package, in `ops/lib/hartops/` and not in this folder (ADR-044 amendment of 2026-12-12). Its
+modules are `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`, `waybill_inventory`, `paths` and `map_revision`,
+and its tests are in `ops/lib/hartops/tests/`. Operations owns and publishes them in `factory/pipeline/map/domains.toml`.
+Code imports `hartops`, after the script has put `ops/lib` on `sys.path` (next section).
+
+### Domain libraries beside hartlib
+
+A domain's own library is a package in `<domain>/lib/`, not in `tools/hartlib/src`. It is not installed either (R60). A
+script that imports one adds its folder with `hartlib.root.use`, after the two bootstrap lines:
+
+```python
+import hartlib.root  # noqa: E402
+hartlib.root.use("ops/lib")                 # puts <checkout>/ops/lib first on sys.path
+from hartops import operations  # noqa: E402
+```
+
+The folder comes from the checkout `hartlib.root` sits in, so a worktree's script loads that worktree's copy. A
+module that imports the library inside a function needs the `use` call at module level too. The library imports
+`hartlib.core` and the other domains it reads (`hartlib.layout` for `map_revision`) with absolute imports. The checks that
+read imports (`check_boundaries.py`, `map_imports.py`, `changed_kind.py`) follow `use(...)` folders and `ops/lib`. H2 of
+`wiki/projects/repo-trim.md` adds `jmri/lib` for `hartlayout` the same way.
 
 `hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control (`hosts` in
 `domains.toml`) owns and publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). Each
@@ -97,7 +115,7 @@ It never walks the folder instead, which would find untracked and ignored files.
 
 `STEP_S` (0.4) and `FINAL_HOLD_S` (2.0), the pace of the four films on `www/behind/panel-evolution.html`; `durations(n)` and `film_length(n)`. Used by `jmri/build/schematic/evolution.py` and `tools/ctc_history/films.py`.
 
-### `hartlib.core.paths`, `hartlib.layout.paths`, `hartlib.control.paths`, `hartlib.ops.paths`
+### `hartlib.core.paths`, `hartlib.layout.paths`, `hartlib.control.paths`, `hartops.paths`
 
 Each owner has its own paths module (D12). Core: `REPO_ROOT`, `main_checkout()`, `cache_dir()` and `rel()`. Layout: the
 names in the table below, `TABLES_XML`, `check_only_message()`, `exit_if_overridden()` and `layout_paths()`. Control:
@@ -494,7 +512,7 @@ level's internal name or a wired LCOS head that is the row's planned physical he
 swaps it in, so nothing else of theirs reaches MQTT); a virtual mast is in its level's thousand and stands at a buffer
 stop.
 
-### `hartlib.ops.operations`
+### `hartops.operations`
 
 Reads Operations Pro roster files: `cars(path)`, `engines(path)` and `trains(path)` give the `<car>`, `<engine>` and
 `<train>` elements of their section (`./cars/car` and so on), in file order; `section(path, name)` is the general
@@ -581,7 +599,7 @@ through the shared loader `jmri/scripts/jython_siblings.py`): `sibling_modules(P
 `files(PANEL_STATUS)` and `source(PANEL_STATUS)` work as for the coordinator. `TUPLE_NAMES` maps each script to its
 tuple; any other script is a `CoordinatorError`.
 
-### `hartlib.ops.map_revision`
+### `hartops.map_revision`
 
 The station maps carry the system schematic's revision and date (the title block in `page_prefs()`). `fields(prefs)`
 reads them, `planned(www, prefs)` gives the text each file it owns should have (`www/data/crew.json`,

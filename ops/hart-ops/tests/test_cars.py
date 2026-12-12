@@ -16,6 +16,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
+use("ops/lib")
+
 use("ops/hart-ops/card_pipeline")
 
 import car_compare  # noqa: E402
@@ -329,7 +331,7 @@ class MidIntakeRowTests(unittest.TestCase):
     read_cars' rules do not take yet) read back in every command: car_repo.read_rows and the card build take them."""
 
     def test_rows_mid_intake_read_back(self):
-        from hartlib.ops import operations
+        from hartops import operations
 
         cols = operations.CAR_COLUMNS
         added = dict.fromkeys(cols, "") | {
@@ -364,7 +366,7 @@ class MidIntakeRowTests(unittest.TestCase):
 
     def test_main_turns_a_hartlib_stop_into_one_line(self):
         """A master hartlib stops on ends cars.py with its message, not a traceback."""
-        from hartlib.ops import operations
+        from hartops import operations
 
         bad = operations.OpsDataError("loco_queue.csv:2: cs105 'x' is not a date (YYYY-MM-DD)")
         with (

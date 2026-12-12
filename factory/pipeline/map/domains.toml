@@ -154,7 +154,6 @@ color = "#d97706"
 paths = [
     "ops/**",
     "docs/ops/**",
-    "tools/hartlib/src/hartlib/ops/**",
     "external/sts-*",
     "external/sts-*/**",
     "external/crew-call",
@@ -170,7 +169,7 @@ exclude = [
     "docs/ops/stations/**",
 ]
 publishes = [
-    "tools/hartlib/src/hartlib/ops",
+    "ops/lib",
     "jmri/layouts/hart/operations",
     "jmri/layouts/hart/roster",
     "jmri/resources/roster",

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import NamedTuple, TypedDict
 
 import car_paths  # first: puts hartlib and publications/ on sys.path
-from hartlib.ops import operations
+from hartops import operations
 
 from docx.table import _Cell
 

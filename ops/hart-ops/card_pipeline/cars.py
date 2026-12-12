@@ -65,7 +65,7 @@ from car_ops_roster import merge_ops, ops_ids, ops_out_of_service
 from car_paths import FINAL_DIR, CardPipelineError
 from car_records import QueueItem
 from car_sync import cmd_sync
-from hartlib.ops import operations  # car_paths put it on sys.path
+from hartops import operations  # car_paths put it on sys.path
 from hartlib.root import use
 
 __all__ = ["PI_HOST", "PI_OPS_DIR", "main"]

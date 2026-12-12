@@ -24,8 +24,10 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+
+hartlib.root.use("ops/lib")
 from hartlib.core import paths  # noqa: E402
-from hartlib.ops import operations  # noqa: E402
+from hartops import operations  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 hartlib.root.use("ops/hart-ops/card_pipeline")
@@ -121,7 +123,7 @@ def check(gallery: dict, cars: list[dict], locos: list[dict]) -> list[str]:
 
 def road_problems(cars: list[operations.Car], roads: operations.Roads) -> list[str]:
     """Ruling 15 of the data review: a roster car's roster_road is roads.csv's road for its painted reporting_marks
-    (hartlib.ops.operations.road_mismatches; read_cars stops on a roster_id on two rows or without its roster_road)."""
+    (hartops.operations.road_mismatches; read_cars stops on a roster_id on two rows or without its roster_road)."""
     off = {c.roster_id: c for c in operations.road_mismatches(cars, roads)}
     problems = [
         f"car master row {rid}: roster_road {c.roster_road!r} for marks {c.reporting_marks!r}; roads.csv: "

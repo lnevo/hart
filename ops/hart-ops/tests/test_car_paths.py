@@ -1,4 +1,4 @@
-"""car_paths.FINAL_DIR: HART_CAR_IMAGES_FINAL, else under a set HART_CAR_CARDS_ROOT, else the repo copy (hartlib.ops.paths)."""
+"""car_paths.FINAL_DIR: HART_CAR_IMAGES_FINAL, else under a set HART_CAR_CARDS_ROOT, else the repo copy (hartops.paths)."""
 
 import importlib
 import os

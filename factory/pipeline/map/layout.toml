@@ -423,7 +423,7 @@ path = "jmri/layouts/hart/data/schematic/preferences.json"
 desc = "Schematic drawing preferences per level, detail_sheets (staging generated), host_screen (the LE and CATS windows), le_stretch. Tracks are named by block ID (min_cells, turnbacks, track_labels, the label options); hartlib.layout.layer_files.merged gives them their names from the name store."
 links = [
   { to = "jmri/build/schematic/host_screen.py", label = "host_screen" },
-  { to = "tools/hartlib/src/hartlib/ops/map_revision.py", label = "revision/date" },
+  { to = "ops/lib/hartops/map_revision.py", label = "revision/date" },
 ]
 
 [[node]]
@@ -2369,7 +2369,7 @@ label = "--discovery-base"
 
 [[link]]
 from = "jmri/build/schematic/publish_draft.py"
-to = "tools/hartlib/src/hartlib/ops/map_revision.py"
+to = "ops/lib/hartops/map_revision.py"
 label = "revision/date"
 
 [[link]]

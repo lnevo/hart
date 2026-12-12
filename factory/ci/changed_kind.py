@@ -89,7 +89,7 @@ OUTPUT_KINDS = ("output",)
 # The files that say what every check step runs: a change to one can change what a private-reading step does.
 STEP_FILES = ("factory/pipeline/checks.toml", "factory/pipeline/panels.toml", "factory/check.sh")
 # Where a step script's imports resolve, besides the importing file's own folder (the scripts' sys.path entries).
-IMPORT_ROOTS = ("tools/hartlib/src", "jmri/build/schematic", "tools", ".")
+IMPORT_ROOTS = ("tools/hartlib/src", "ops/lib", "jmri/build/schematic", "tools", ".")
 
 Kind = Literal["docs", "light", "full"]
 

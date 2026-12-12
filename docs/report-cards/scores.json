@@ -141,21 +141,22 @@
         {"date": "2026-12-08", "value": 9.07, "scaled": {"factor": 0.9478, "from": 9.57}, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}},
         {"date": "2026-12-09", "value": 9.125, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
         {"date": "2026-12-11", "value": 9.195, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}},
-        {"date": "2026-12-11", "value": 9.495, "label": "rescore", "method": "v2", "provenance": {"commit": "d47e8aa2ce8a", "rubric": "ae51066fc0e7", "measures": "18e1803fbebc"}}
+        {"date": "2026-12-11", "value": 9.495, "label": "rescore", "method": "v2", "provenance": {"commit": "d47e8aa2ce8a", "rubric": "ae51066fc0e7", "measures": "18e1803fbebc"}},
+        {"date": "2026-12-12", "value": 9.595, "label": "rescore", "method": "v2", "provenance": {"commit": "1266af00f298", "rubric": "ae51066fc0e7", "measures": "5b6792d34a47"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "11 Dec", "Measured at d47e8aa2c"],
+        "columns": ["Area", "9 Dec", "11 Dec", "12 Dec", "Measured at 1266af00f"],
         "rows": [
-          ["Navigation and wayfinding", 9.5, 10.0, "ux_navigation 10 (10.0)"],
-          ["Layout and readability", 10.0, 10.0, "ux_layout 10 (10.0)"],
-          ["Mobile", 8.0, 9.5, "ux_mobile 9.5 (9.5)"],
-          ["Accessibility", 8.5, 9.0, "ux_accessibility 9 (9.0)"],
-          ["Clarity for a first-time reader", 9.5, 9.5, "ux_clarity 9.5 (9.5)"],
-          ["Consistency across pages", 10.0, 10.0, "ux_consistency 10 (10.0)"],
-          ["Weight and speed", 9.0, 9.5, "ux_weight 9.5 (9.5)"],
-          ["Links and errors", 9.5, 9.5, "ux_links 9.5 (9.5)"],
-          ["Facts sourced", "", 9.12, "content_answered_share 91.2% (9.1)"],
-          ["Value to readers", "", 8.83, "audience_answered_share 87.5% (8.8)"]
+          ["Navigation and wayfinding", 9.5, 10.0, 10.0, "ux_navigation 10 (10.0)"],
+          ["Layout and readability", 10.0, 10.0, 10.0, "ux_layout 10 (10.0)"],
+          ["Mobile", 8.0, 9.5, 10.0, "ux_mobile 10 (10.0)"],
+          ["Accessibility", 8.5, 9.0, 9.0, "ux_accessibility 9 (9.0)"],
+          ["Clarity for a first-time reader", 9.5, 9.5, 10.0, "ux_clarity 10 (10.0)"],
+          ["Consistency across pages", 10.0, 10.0, 10.0, "ux_consistency 10 (10.0)"],
+          ["Weight and speed", 9.0, 9.5, 9.5, "ux_weight 9.5 (9.5)"],
+          ["Links and errors", 9.5, 9.5, 9.5, "ux_links 9.5 (9.5)"],
+          ["Facts sourced", "", 9.12, 9.12, "content_answered_share 91.2% (9.1)"],
+          ["Value to readers", "", 8.83, 8.83, "audience_answered_share 87.5% (8.8)"]
         ]
       },
       "notes": [
@@ -163,7 +164,8 @@
         "ux-measure printed 'pages from the cache; links checked again': page measurements were reused from its cache and only links were rechecked. axe could not decide these contrast checks (contrast_incomplete): bgGradient 10645, bgOverlap 1079, elmPartiallyObscured 92, elmPartiallyObscuring 7, imgNode 589, nonBmp 17, pseudoContent 333, shortTextContent 742. No page was looked at by hand; nothing on a real phone or with a screen reader.",
         "Content and value, not on the checklist: behind/signals.html says 69 source masts with 177 routes, while tables.xml holds 168 destinations and ai/control.html says 168 pairs (candidate checklist claim 'sml-pairs'); behind/jmri-additions says 68 sources and 167 destinations for the planned set, a different measure. The /railroads/ P&LE card is headed 1879-1992 and the library row says 1991-92, both the open csx-ple-date point. chartiers-valley-railroads.html shows '1892-93' for the PC&Y half purchase beside the 26 May 1892 row. ap/log's hosted total 18 is attendees, not hours.",
         "Content and value sources: Wikipedia raw text for P&LE, PIR and POHC only; the Shenango Coke Works and Neville Island Wikipedia pages returned an error or nothing; govinfo, STB, ICC, nycshs.org, the RailAmerica report, the DTE 8-K, the Beaver County Times, EPA and the Tumblr blog were not fetched. Only the checklist pages were read. The 'Pages that describe the repo' check, share_cards.py check, check_ai_speak.py and the full site-reviewer finding report were not run.",
-        "report_cards_page.py slippage on 2026-12-07: no SLIP line; Website UX A 9.6 against A 9.4 (+0.2)."
+        "report_cards_page.py slippage on 2026-12-07: no SLIP line; Website UX A 9.6 against A 9.4 (+0.2).",
+        "Rescore on 2026-12-12 at 1266af00f (ux measure of 926510a80b35): 9.595 (A), up from 9.495. report_cards_page.py slippage: no SLIP line for Website UX."
       ]
     },
     {
