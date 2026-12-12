@@ -108,6 +108,8 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 | X3 | `shell_parse.py`: the scanner apart from wrapper unwrapping (seam 5) | process-engineer, high review | R3 | | |
 | J1 | CPython tools out of `jmri/layouts/hart/scripts` to `jmri/build/<area>/`, their tests with them, callers rewritten (`factory/repo/move_path.py`), `retired_paths.csv` rows, a test that the folder holds only Jython and `run_*.sh` | tool-fixer; schematic-builder reviews | S1, M2 | | |
 | J2 | Speedmatch to `jmri/speedmatch/`; `stage.sh`'s source path; `docs/jmri/speedmatching` links | tool-fixer | J1 | | |
+| Q7 | Raise the code grade of the files repo-trim moved, graded where they now live: speedmatch (`jmri/speedmatch/`), the CPython tools J1 moved to `jmri/build/<area>/`, `signal_twin` (M2), and `work.py` if F1 leaves it low; about 8,000 grade-point-lines. Added at code-quality-a-plus's request when it closed (12-12); brief below | tool-fixer; schematic-builder reviews the `jmri/build` parts | J1, J2, M2, F1 | | |
+| P1 | Live progress on long checks: step N of M, percent done and an ETA in the logs of `make ready`, `make test` and the coverage runs (brief below). Added at the owner's request through the desk (12-12) | process-engineer, high review | F42, F43 (same files: `ready.py`, `ready_tools.py`, `lane.js`) | | |
 | W1 | `domains.toml` paths by subject (D13), the ADR-044 table corrected, the Wiring domain's ADR-044 name set to Documents (D10), the root files named in `wiki/platform.md`; R2's leftover wording (ADR-044 decision 1's ids, the map page's "hosts lane" note, the comment that `FACTORY` in `check_boundaries.py` stays `agents`) | docs-keeper | R2, P-5A | | |
 | W2 | `docs/data` to `factory/data/` and Layout's data folder; `hand_tables.py` to Factory (its only caller is `check_hand_tables.py`); ADR-039 decision 2's path line; baseline rows removed | data-lane | W1, M2 | | |
 | S3 | The `merge`-marked rows outside Factory in `wiki/projects/pipeline-clarity-lone-scripts.csv` (cats, docs/wiring, schematic, jmri scripts, hosts, mimic, www), each joined to its one importer; the desk found 8 with no owner after P-12 closed. Not `tools/hosts/deploy/ci_log.py` (code-quality-a-plus Q6) or `portal_nojs_shelf.py` (its Q3) (desk, 2026-12-11) | tool-fixer; schematic-builder for the schematic row | S1, X1, J1 | | |
@@ -256,6 +258,22 @@ After M1 and T1, briefs written when they start:
 - **T2–T6:** one domain each, by the cut criteria below and the T0 redundant list.
 - **S1:** D5's criteria, with the hosts sweep from W7 (Pi, Windows, the Mac's cron, LaunchAgents and desktop) for callers.
 
+**Q7** (from code-quality-a-plus, with the rules of its "How lanes work"):
+
+- Re-measure at origin/main: `~/.cache/hart/venv-3.15/bin/python factory/agent/report_cards.py files <files> <their tests>`, naming the test files in both runs (untested files grade low). Target each file 3.8 or better. Paste the before and after runs in the PR body; the tool exits 1 on any drop, and a drop never lands.
+- Fixes make the code better to read: arguments that travel together become a frozen dataclass or NamedTuple (never `**kwargs`, a dict bag or `*args`); long or complex functions split into named steps (never a table of lambdas); swallowed errors narrowed or reported. No `noqa`, ruff config, rubric or threshold change, and no new habits from `tools/AGENTS.md`.
+- Proof of no change: existing tests pass unedited, and `make snapshot` at base (`REV=origin/main`) and at the pushed head compare byte-identical (heavy slot); the panels step ran on both sides when the files feed the panels.
+- Speedmatch and Jython: no runs on the layout and no MQTT (R2, R3).
+- Review: `/code-review` medium; every finding goes through `make triage` or finding-verifier before it is fixed.
+- Lessons from Q1–Q6: a snapshot compare proves only pushed commits; compare a lane's test failures with the merge base before blaming the PR; each lane gets its own PR body file and the real head sha in its Ready line.
+
+**P1** (live progress on long checks):
+
+- `make ready`, `make test` and the coverage runs print a progress line at each step into their logs (`~/.cache/hart/jobs/ready-<wt>.log` and the full log): step N of M, percent done (tests run of total for the unit and coverage runs) and an ETA from past run times.
+- A lead quotes the percent in its notes; the owner can `tail -f` the log.
+- Inside the existing runners: no wrappers, no new daemons.
+- The owner previews the log output before it lands.
+
 ## Cut criteria for tests (D4)
 
 A test may be cut when one of these holds, in this order:
@@ -305,6 +323,8 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | 3, 15:15 | **J** = J1 + J2 (tool-fixer; schematic-builder reviews) | C16 157 → 0 |
 | | **M-a** (tool-fixer): M1 Site + M2, also `film_pace.py` | C8 stray −30; C4 |
 | | **X1**, **X2** (schematic-builder) | C15, C9 |
+| | **Q7** (tool-fixer), after J1, J2, M2 and F1: code grade of the moved files | code card |
+| | **P1** (process-engineer, high), after F42 and F43: progress lines in long runs; the owner previews the log | none (asked for by the owner) |
 | | **T-A** (tool-fixer): Factory trim, 1,919 listed tests | C6 |
 | 4, 21:15 | **T-B** (tool-fixer): the other domains' trim, 2,065 listed | C6 |
 | | **W2** (data-lane): `docs/data` → `factory/data` and Layout's data folder, `hand_tables.py` out of Core | C17 10 → 0; C8 |
