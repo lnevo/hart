@@ -476,6 +476,8 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
     # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
     cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
+    # why: R62: the tree is checked before record_points writes scores.json into it, so its own point is not a change
+    off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
         keep(got, RUBRIC, rec["provenance"], KEPT)
@@ -489,8 +491,7 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     if result:
         result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
     # why: R62: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
-    commit = str(rec["provenance"].get("commit") or "")
-    print(cadence.refresh(OUT, body, bool(commit) and cadence.on_main(ROOT, commit)))
+    print(cadence.refresh(OUT, body, off))
 
 
 if __name__ == "__main__":

@@ -101,9 +101,10 @@ def daily_cards(out: Path) -> dict[str, Any] | None:
     return got if isinstance(got, dict) and isinstance(got.get("cards"), dict) else None
 
 
-def on_main(repo: Path, commit: str, run: Run = subprocess.run) -> bool:
+def off_main(repo: Path, commit: str, run: Run = subprocess.run) -> str | None:
     # why: R62 counts only a run of the current origin/main; a worktree's own commits and an older main commit
-    # why: (a stale tree) do not count. The tip is fetched first; a fetch or lookup that fails counts as not on main.
+    # why: (a stale tree) do not count. The measures read the working tree, so uncommitted or untracked files
+    # why: make it not a run of main either. Returns why the run is off main, or None; a git failure is a reason.
     def git(*args: str) -> str | None:
         try:
             done = run(["git", *args], cwd=repo, capture_output=True, text=True, check=False, timeout=60)
@@ -111,18 +112,28 @@ def on_main(repo: Path, commit: str, run: Run = subprocess.run) -> bool:
             return None
         return (done.stdout or "").strip() if done.returncode == 0 else None
 
-    if not commit or git("fetch", "--quiet", "origin", "main") is None:
-        return False
+    if not commit:
+        return "the record names no commit"
+    status = git("status", "--porcelain", "--untracked-files=all")
+    if status is None:
+        return f"git status failed in {repo}"
+    if status:
+        return f"the tree at {commit} has uncommitted or untracked changes"
+    if git("fetch", "--quiet", "origin", "main") is None:
+        return "git fetch origin main failed"
     tip = git("rev-parse", "--verify", "origin/main^{commit}")
-    return bool(tip) and tip == git("rev-parse", "--verify", f"{commit}^{{commit}}")
+    if not tip or tip != git("rev-parse", "--verify", f"{commit}^{{commit}}"):
+        return f"{commit} is not on origin/main"
+    return None
 
 
-def refresh(out: Path, rec: Mapping[str, Any], main: bool, now: datetime | None = None) -> str:
+def refresh(out: Path, rec: Mapping[str, Any], off: str | None, now: datetime | None = None) -> str:
     # why: R62: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
-    # why: a partial card (a measure missing) or a commit off origin/main changes nothing; other cards keep their entries
+    # why: a partial card (a measure missing) or a run off origin/main (off_main's reason) changes nothing;
+    # why: other cards keep their entries
     commit = str((rec.get("provenance") or {}).get("commit", ""))
-    if not main:
-        return f"daily cache: not refreshed, {commit} is not on origin/main (R62 counts runs on main only)"
+    if off:
+        return f"daily cache: not refreshed, {off} (R62 counts full runs on main only)"
     cards = rec.get("cards") or {}
     full = {
         c: v
