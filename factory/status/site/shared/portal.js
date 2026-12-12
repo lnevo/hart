@@ -112,7 +112,9 @@
    *  - loss: row key whose value > 0 marks the hour with a red tick on the axis (100 % = solid).
    *  - line: {key, color, label, top (100), unit ('%')}, bars only: that row key drawn as a line over the bars against a
    *    right axis from 0 to top, its tick labels in the line's colour; a null value leaves a gap.
-   *  - tip(row): HTML for the hover box.
+   *    line.labels: print each point's value (with line.unit) over it, thinned from the latest day back; line.fade: bar fill-opacity;
+ *    line.label titles the right axis.
+ *  - tip(row): HTML for the hover box.
  *  - values(v): one series only; the text drawn over each point (say v + '%').
    */
   function chart(el, opts) {
@@ -162,18 +164,27 @@
           opts.series.forEach((s, i) => {
             const v = r[s.key] || 0; if (v <= 0) return;
             const y = Y(base + v), h = Y(base) - y;
-            g += `<rect x="${X(r.t)}" y="${y + (i && h > 3 ? 1 : 0)}" width="${bw}" height="${Math.max(1, h - (i && h > 3 ? 1 : 0))}" rx="1" fill="${s.color}"/>`;
+            g += `<rect x="${X(r.t)}" y="${y + (i && h > 3 ? 1 : 0)}" width="${bw}" height="${Math.max(1, h - (i && h > 3 ? 1 : 0))}" rx="1" fill="${s.color}"${opts.line && opts.line.fade ? ` fill-opacity="${opts.line.fade}"` : ''}/>`;
             base += v;
           });
         });
         if (opts.line) {  // a second series on its own right axis, drawn over the bars at each bar's centre; a null value is a gap
           const L = opts.line, ltop = L.top || 100, col = L.color, Y2 = v => pad.t + (1 - Math.min(v, ltop) / ltop) * (H - pad.t - pad.b);
           [0, ltop / 2, ltop].forEach(v => { g += `<text x="${W - pad.r + 5}" y="${Y2(v) + 4}" text-anchor="start" style="fill:${col}">${v}</text>`; });
-          g += `<text x="${W - pad.r + 5}" y="${pad.t - 4}" text-anchor="start" class="unit" style="fill:${col}">${esc(L.unit || '')}</text>`;
+          g += `<text x="${W - 2}" y="${pad.t - 7}" text-anchor="end" class="unit" style="fill:${col}">${esc(L.label || L.unit || '')}</text>`;
           let path = '', up = false; const pts = rows.filter(r => r[L.key] != null);
           rows.forEach(r => { if (r[L.key] == null) { up = false; return; } path += (up ? 'L' : 'M') + (X(r.t) + bw / 2).toFixed(1) + ',' + Y2(r[L.key]).toFixed(1); up = true; });
           g += `<path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
           pts.forEach(r => { g += `<circle cx="${(X(r.t) + bw / 2).toFixed(1)}" cy="${Y2(r[L.key]).toFixed(1)}" r="3" fill="${col}" stroke="var(--panel)" stroke-width="1.5"/>`; });
+          if (L.labels) {  // each point's value in the line's colour with a halo; walk back from the latest day and skip labels closer than 34 px to the last one kept
+            let keepX = 1e9;
+            pts.slice().reverse().forEach(r => {
+              const x = X(r.t) + bw / 2, y = Y2(r[L.key]);
+              if (keepX - x < 34 && keepX !== 1e9) return;
+              keepX = x;
+              g += `<text x="${x.toFixed(1)}" y="${(y < pad.t + 12 ? y + 15 : y - 7).toFixed(1)}" text-anchor="middle" class="linelab" style="fill:${col}">${esc(r[L.key] + (L.unit || ''))}</text>`;
+            });
+          }
         }
       } else {
         const multi = opts.series.length > 1;
