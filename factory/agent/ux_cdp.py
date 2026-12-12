@@ -176,20 +176,27 @@ def chrome_args(chrome: str, profile: str, platform: str, wsl: bool = False) -> 
     return argv
 
 
+STDERR_NAME = "chrome-stderr.log"
+STDERR_LINES = 8
+
+
+def start_failure(chrome: str, code: int | None, timeout: float, stderr: str) -> str:
+    # why: a start that fails once in hundreds of CI runs needs to say whether Chrome exited or hung, and what it said
+    how = f"exited with code {code}" if code is not None else f"was still running after {timeout:g} s"
+    tail = [line for line in stderr.splitlines() if line.strip()][-STDERR_LINES:]
+    said = "; stderr: " + " | ".join(tail) if tail else "; stderr: empty"
+    return f"{chrome} did not open its DevTools port: it {how}{said}"
+
+
 class Browser:
     def __init__(self, chrome: str | None = None, timeout: float = 30) -> None:
         self.chrome = chrome or find_chrome()
-        self.profile = tempfile.mkdtemp(prefix="ux-chrome-")
-        argv = chrome_args(self.chrome, self.profile, sys.platform, sys.platform.startswith("linux") and on_wsl())
-        self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        port_file = Path(self.profile) / "DevToolsActivePort"
-        end = time.monotonic() + timeout
-        while not port_file.is_file() or len(port_file.read_text().splitlines()) < 2:
-            if self.proc.poll() is not None or time.monotonic() > end:
-                self.close()
-                raise CdpError(f"{self.chrome} did not open its DevTools port")
-            time.sleep(0.1)
-        port, path = port_file.read_text().splitlines()[:2]
+        try:
+            port, path = self._launch(timeout)
+        except CdpError as err:
+            # why: 1 CI start in about 300 hung past the wait (PR #2267) with no cause found; the line logs each retry
+            print(f"ux_cdp: Chrome start flake, trying once more: {err}", file=sys.stderr)
+            port, path = self._launch(timeout)
         self.ws = WebSocket("127.0.0.1", int(port), path)
         self.next_id = 0
         self.replies: dict[int, dict[str, Any]] = {}
@@ -262,19 +269,42 @@ class Browser:
                     return None
                 self.cond.wait(left)
 
+    def _launch(self, timeout: float) -> tuple[str, str]:
+        self.profile = tempfile.mkdtemp(prefix="ux-chrome-")
+        argv = chrome_args(self.chrome, self.profile, sys.platform, sys.platform.startswith("linux") and on_wsl())
+        stderr_file = Path(self.profile) / STDERR_NAME
+        with stderr_file.open("wb") as err:
+            self.proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=err)
+        port_file = Path(self.profile) / "DevToolsActivePort"
+        end = time.monotonic() + timeout
+        while not port_file.is_file() or len(port_file.read_text().splitlines()) < 2:
+            code = self.proc.poll()
+            if code is not None or time.monotonic() > end:
+                self._stop()
+                said = stderr_file.read_text(errors="replace") if stderr_file.is_file() else ""
+                shutil.rmtree(self.profile, ignore_errors=True)
+                raise CdpError(start_failure(self.chrome, code, timeout, said))
+            time.sleep(0.1)
+        port, path = port_file.read_text().splitlines()[:2]
+        return port, path
+
     def tab(self, width: int, mobile: bool, scripts: bool = True) -> Tab:
         return Tab(self, width, mobile, scripts)
 
     def close(self) -> None:
         if getattr(self, "ws", None) is not None:
             self.ws.close()
+        self._stop()
+        shutil.rmtree(self.profile, ignore_errors=True)
+
+    def _stop(self) -> None:
         if self.proc.poll() is None:
             self.proc.terminate()
             try:
                 self.proc.wait(10)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        shutil.rmtree(self.profile, ignore_errors=True)
+                self.proc.wait(10)
 
     def __enter__(self) -> Browser:
         return self
