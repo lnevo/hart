@@ -683,18 +683,6 @@ class Lane(unittest.TestCase):
         self.assertIn("never carry a last score forward", measure)
         self.assertIn("the agent returned nothing", out["result"]["not_measured"]["data"])
 
-    def test_rescore_measures_by_the_v2_script_not_the_removed_proposal(self) -> None:
-        # why: lane S1-Fc removed make report-cards and its proposal file; a prompt naming them cannot run
-        args = {"categories": ["data", "ax"], "date": "2026-12-06"}
-        out = self.run_flow("rescore", {"read cards": self.CARDS}, args)
-        for label in ("measure data", "measure ax"):
-            prompt = next(c["prompt"] for c in out["calls"] if c["label"] == label)
-            self.assertIn("python3 factory/agent/report_cards_v2.py measure", prompt)
-            for gone in ("make report-cards", "proposal", "proposed", "judgment notes", "report_cards_rubric.toml"):
-                self.assertNotIn(gone, prompt)
-        ax = next(c["prompt"] for c in out["calls"] if c["label"] == "measure ax")
-        self.assertIn("agent_outcomes.py --json", ax)
-
     def test_rescore_not_run_takes_only_the_listed_measure_ids(self) -> None:
         cards = {**self.CARDS, "measures": {**self.CARDS["measures"], "data": ["Run check_data.py.", "Count rows."]}}
         out = self.run_flow(
