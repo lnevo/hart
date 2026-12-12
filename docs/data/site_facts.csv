@@ -14,9 +14,13 @@ washington-1871,formally opened to Washington 18 May 1871,/library/chartiers-val
 chartiers-lease-1871,8 December 1871,/library/chartiers-valley-railroads.html,,crumrine-1882,
 pccstl-1907,PCC&StL acquired the company 21 November 1907 (some sources 20),/library/chartiers-valley-railroads.html,,div11-pcc-stl,
 westland-palanka-1901,from 1901 to Westland and Palanka (built by the Western Washington Railroad) and 1904 to Manifold,/library/chartiers-valley-railroads.html,,div11-pcc-stl,
-pcy-incorporated-1881,26 October 1881,/library/chartiers-valley-railroads.html,historian-railroads,icc-val-pcy-wiki,
+pcy-incorporated-1881,26 October 1881,/library/chartiers-valley-railroads.html;/photos/,historian-railroads,icc-val-pcy-wiki,"/photos/ shows it in the caption of a PC&Y history clipping (""chartered 26 October 1881"")."
 pcy-purchase,1892 (some sources 1893),/library/chartiers-valley-railroads.html,historian-railroads,trainweb-ple,Checklist conflict pcy-purchase.
-pcy-years,26 Oct 1881,/library/chartiers-valley-railroads.html,,icc-val-pcy-wiki,"Checklist conflict pcy-years: the 1881-1892 label is on the /railroads/ chart, which is drawn client-side, so no HTML page holds it; this pins the library timeline's start date."
+pcy-years,1881–1892,/railroads/,historian-railroads,icc-val-pcy-wiki,"Checklist conflict pcy-years: the PC&Y step of the /railroads/ chart, as its built no-JS text shows it. Page does not list source yet: /railroads/ has no Sources list and points to the Chartiers article."
+pcy-purchase-chart,26 May 1892 · P&LE buys half,/railroads/,historian-railroads,trainweb-ple,"Checklist conflict pcy-purchase on the chart. The chart gives 26 May 1892 alone; the Chartiers article says ""1892 (some sources 1893)"". /railroads/ has no Sources list."
+ple-card,1879–1992,/railroads/,historian-railroads,american-rails-ple,"Checklist conflict ple-card: the P&LE card's years (""Pittsburgh & Lake Erie by 1879–1992""; the name and years are in separate elements). /railroads/ has no Sources list."
+csx-ple-chart,1991 and September 1992 (some sources say 1993),/railroads/,historian-railroads,american-rails-ple;icc-fd-32055,"Checklist conflict csx-ple on the chart's intro and B&O card; the card step reads ""1991 and Sept 1992"". /railroads/ has no Sources list."
+pir-1996-chart,December 1996 the Chartiers Branch and the PC&Y were sold together to the Pittsburgh Industrial Railroad,/railroads/,historian-railroads,fr-1996-pir,Checklist conflict pohc-1996 on the chart. /railroads/ has no Sources list.
 nyc-ple-1879-1889,NYC held a 15 percent interest by 1879 and full control by 1889,/library/chartiers-valley-railroads.html,historian-railroads,nycshs-ple,
 bo-1934,In 1934 B&O obtained trackage rights over the P&LE,/library/chartiers-valley-railroads.html,historian-railroads,nycshs-ple,Checklist claim bo-1934.
 bo-route,between McKeesport and New Castle,/library/chartiers-valley-railroads.html,,nycshs-ple,Checklist claim bo-route: the B&O rights were on the P&LE McKeesport–New Castle line.
@@ -25,20 +29,20 @@ pwv-nw-lease,"lease dated 12 July 1962, effective 16 October 1964",/library/char
 pwv-wle-1990,In 1990 NS passed the P&WV lease to the newly formed Wheeling & Lake Erie,/library/chartiers-valley-railroads.html,,wiki-pwv,
 panhandle-prr-1921,leased to the PRR in 1921,/library/chartiers-valley-railroads.html,,wiki-panhandle-route,
 walkers-mill-1995-96,Conrail took up the line west of Walkers Mill in the mid-1990s,/library/chartiers-valley-railroads.html,,wiki-panhandle-route,
-csx-ple,"part of the system in 1991, the rest through CSX’s Three Rivers Railway in September 1992 (some sources say 1993)",/library/chartiers-valley-railroads.html,historian-railroads,american-rails-ple;icc-fd-32055,Checklist conflict csx-ple and conflict ple-card: the /railroads/ P&LE card is drawn client-side; this pins the library wording.
+csx-ple,"part of the system in 1991, the rest through CSX’s Three Rivers Railway in September 1992 (some sources say 1993)",/library/chartiers-valley-railroads.html,historian-railroads,american-rails-ple;icc-fd-32055,Checklist conflict csx-ple: the library wording. The /railroads/ wording is fact csx-ple-chart.
 csx-ple-date,Three Rivers Railway in September 1992,/library/chartiers-valley-railroads.html,historian-railroads,rrb-three-rivers,"Checklist claim csx-ple-date (UF-3 research). Page does not list source yet: the Sources list names the Railroad Retirement Board record of Three Rivers Railway without its URL."
 pov-incorporated-1899,incorporated 5 Dec 1899,/library/pittsburgh-ohio-valley-railway.html,historian-railroads,div11-pov,
 pov-ordnance,20 September 1918–1 July 1919,/library/chartiers-valley-railroads.html;/library/neville-island-coke-cement-chemical-history.html,,div11-pov,"Page does not list source yet: the Neville page cites the ICC valuation by name (ICC/Valuation, Pittsburgh & Ohio Valley Railway) without the Division 11 URL."
 pov-1899-1994,"From 1899 to January 31, 1994",/library/pittsburgh-ohio-valley-railway.html,historian-railroads,pov-blog,
-pov-end-1994,"January 31, 1994",/library/pittsburgh-ohio-valley-railway.html;/operators/glossary/,historian-railroads,pov-blog,"Pages differ: the home page says ""until January 1994"" (month only), so it is not listed. The glossary has no Sources list."
-pov-island,2.04 miles,/library/chartiers-valley-railroads.html;/library/pittsburgh-ohio-valley-railway.html,historian-railroads,pittsburgh-plan-1923,"Checklist claim pov-island (mileage; UF-3 research). The Chartiers page says ""A 1923 Pittsburgh Plan note lists about 2.04 miles"" and does not list the source yet; the P&OV page links the pghbridges.com transcription."
+pov-end-1994,"January 31, 1994",/library/pittsburgh-ohio-valley-railway.html;/operators/glossary/;/briefing/,historian-railroads,pov-blog,"Pages differ: the home page says ""until January 1994"" (month only) and /railroads/ ""Ended 31 Jan 1994"", so they are not listed. The glossary and the primer have no Sources list."
+pov-island,2.04 miles,/library/chartiers-valley-railroads.html;/library/pittsburgh-ohio-valley-railway.html;/railroads/,historian-railroads,pittsburgh-plan-1923,"Checklist claim pov-island (mileage; UF-3 research). Only the P&OV page links the pghbridges.com transcription. Page does not list source yet: the Chartiers page (""A 1923 Pittsburgh Plan note lists about 2.04 miles"") and /railroads/ (no Sources list)."
 pov-island-two,the P&OV was one of only two railroads that ran entirely on an island,/library/pittsburgh-ohio-valley-railway.html,historian-railroads,pov-blog,"Checklist claim pov-island (the two island railroads): the page cites the blog and a Tumblr post only, not an ICC report or a published history."
 pov-hunter-1939,Hunter Steel sells its Neville plant to Shenango (per the blog),/library/pittsburgh-ohio-valley-railway.html,,pov-blog,
 pov-sw9,"SW9 (photo, 1978)",/library/pittsburgh-ohio-valley-railway.html,,pov-blog,"The photo link (railpictures.net 655088) is in the roster row, not in the Sources list."
 pcy-primary-cite,primary cite for the PC&Y dates,/library/chartiers-valley-railroads.html,historian-sources,div11-pcy,
 pwv-icc-1917,P&WV formed April 1917,/library/chartiers-valley-railroads.html,historian-sources,icc-val-pwv-wiki,
 crumrine-cite,"History of Washington County (Crumrine, 1882)",/library/chartiers-valley-railroads.html,historian-sources,crumrine-1882,
-davison-1928,"Davison Coke & Iron, formed in 1928",/library/neville-island-coke-cement-chemical-history.html,historian-plant,pcc-history-blog,
+davison-1928,"Davison Coke & Iron, formed in 1928",/library/neville-island-coke-cement-chemical-history.html;/plants/,historian-plant,pcc-history-blog,/plants/ has no Sources list.
 davison-ovens-1929-30,built new coke ovens and a cement plant on that furnace property in 1929–30,/library/neville-island-coke-cement-chemical-history.html,historian-plant,pcc-history-blog,
 pcc-furnace-159,550-ton-a-day furnace on 159 acres,/library/neville-island-coke-cement-chemical-history.html;/library/pittsburgh-ohio-valley-railway.html,historian-plant,pcc-history-blog,
 pcandi-1936,reorganized out of bankruptcy in 1936,/library/neville-island-coke-cement-chemical-history.html,historian-plant,court-neville-coke-1945,
@@ -91,24 +95,29 @@ sessions,34 sessions,/ap/;/ap/log.html;/ai/mmr.html,,site-ap-log,Checklist claim
 sessions-hours,108 hours,/ap/;/ap/log.html;/ai/mmr.html,,site-ap-log,Checklist claim sessions: hours on other layouts.
 ap-hosted,"with 3, 5, 5 and 5 attendees",/ap/opsig.html,,site-ap-log,"Checklist claim ap-hosted. The log page shows the same counts as a table (Total, 4 sessions; 18 attendees), split across cells, so only the OPSIG page's sentence is pinned."
 ap-hosted-total,"Total, 4 sessions",/ap/log.html,,site-ap-log,Checklist claim ap-hosted on the log page.
-era,set between December 2000 and 2016,/,visitor-era,site-home,"Checklist conflict era. Pages differ in wording: the Neville page says ""HART operates in a freelanced December 2000–2016 setting"" (fact era-neville). /briefing/ is drawn client-side, so no HTML holds its wording."
+era,set between December 2000 and 2016,/,visitor-era,site-home,"Checklist conflict era. Pages differ in wording: the Neville page says ""HART operates in a freelanced December 2000–2016 setting"" (fact era-neville). /briefing/ does not give the years."
 era-neville,HART operates in a freelanced December 2000–2016 setting,/library/neville-island-coke-cement-chemical-history.html,visitor-era,site-home,Checklist conflict era on the Neville page. The era is the layout's own choice and the home page is its record; the Neville page's Sources list does not cite it.
-visitor-ho-scale,HO scale layout inspired by Neville Island,/,visitor-what,site-home,/about/ is drawn client-side; the home page states it.
+visitor-ho-scale,HO scale layout inspired by Neville Island,/,visitor-what,site-home,
+visitor-about,HO scale model railroad set on Neville Island,/about/,visitor-what,site-home,
+visitor-photos-layout,"The room on a session night, from the crew lounge to the dispatcher's desk, the yards, the scale and the paperwork",/photos/,visitor-see,site-photos,The Layout album's description; the album's photos are drawn by JavaScript.
+about-last-coke,the last coke came out of the ovens in 2016,/about/,historian-plant,cbs-ap-2016,/about/ has no Sources list; the Neville article gives the day (fact shenango-last-coke-2016).
 visitor-room,18 by 21 foot corner of the basement,/build/,visitor-size,site-build,
 visitor-area,about 280 square feet of layout,/build/,visitor-size,site-build,
 build-helix-turns,about three and a half turns,/build/,modeller-build,site-build,
 build-helix-loops,four inches between loops,/build/,modeller-build,site-build,
 build-main-height,The main level sits 15 inches above staging,/build/;/ai/construction.html,modeller-build,site-build,
-crew-first-primer,First session? Read the New Operator Primer first.,/crew/,crew-first,site-crew,/briefing/ (the primer) is drawn client-side; the crew page and the home page point to it.
+crew-first-primer,First session? Read the New Operator Primer first.,/crew/,crew-first,site-crew,
+crew-first-sheet,you get a crew sheet for your job,/briefing/,crew-first,site-briefing,
+crew-first-times,Evening sessions usually open around 6:30 p.m.,/briefing/,crew-first,site-briefing,
 crew-first-home,"Read the primer, car cards and station maps before a first session.",/,crew-first,site-home,
 crew-nvl,"Scully, South Yard, switches all the local industries",/crew/,crew-jobs,site-crew,
 crew-d749,runs the interchange on the island,/crew/,crew-jobs,site-crew,
 crew-ck1,"Shenango, the scale, the sort",/crew/,crew-jobs,site-crew,
 crew-codes,"NVL is the Neville Island Turn, CK1 the Coke Transfer, YM the yardmaster and DS the dispatcher",/crew/,crew-words,site-crew,
-crew-d749-word,D749 is a real CSX train number,/operators/glossary/,crew-words,site-glossary,
+crew-d749-word,D749 is a real CSX train number,/operators/glossary/;/crew/d749/,crew-words,site-glossary,
 cards-pair,Each shipment prints as a pair of waybills,/operators/cards/,crew-cards,site-cards,
 cards-what,"Every car on the layout has a car card that says what it is, and a waybill that says where it goes next",/operators/cards/,crew-cards,site-cards,
-dispatch-cats,CATS grants routes and throws turnouts,/guides/cats-ctc.html,modeller-dispatch,site-cats-ctc,
-dispatch-click,Left-click the signal head (not the mast base) at the CP where the train enters,/guides/cats-ctc.html,modeller-dispatch,site-cats-ctc,
-traffic-sts,Shipper-driven Traffic Simulator,/library/sts-operations-article.html;/ai/operations.html;/behind/;/operators/glossary/;/tools/,modeller-traffic,site-sts-article,
+dispatch-hold,every home signal is held at Stop until the dispatcher lines a route,/behind/signals.html,modeller-dispatch,site-signals,"The question's page, /guides/cats-ctc.html, is not in the built site (prepare_site.py publishes no /guides/), so the facts are pinned on the signals page."
+dispatch-release,Then CATS releases that signal and JMRI's logic picks the aspect,/behind/signals.html,modeller-dispatch,site-signals,
+traffic-sts,Shipper-driven Traffic Simulator,/library/sts-operations-article.html;/ai/operations.html;/behind/;/operators/glossary/,modeller-traffic,site-sts-article,
 traffic-sims,hundreds of simulated sessions,/library/sts-operations-article.html;/ai/operations.html;/behind/,modeller-traffic,site-sts-article,
