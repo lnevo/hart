@@ -5,6 +5,7 @@ quoting, the brief and the whole run. No real verifier starts."""
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -18,6 +19,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -195,7 +197,7 @@ class Concurrency(unittest.TestCase):
     def test_a_second_run_waits_for_the_shared_start_lock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp) / "start.lock"
-            cap = triage.SessionCap(10, count=lambda: 0, waits=triage.CapWaits(settle=0), shared=lock)
+            cap = triage.SessionCap(10, count=lambda: 0, waits=triage.CapWaits(poll=0.01, settle=0), shared=lock)
             ran: list[str] = []
 
             def work(f: triage.Finding) -> triage.Result:
@@ -254,52 +256,62 @@ class Concurrency(unittest.TestCase):
         # why: one deadline for the run; the second finding no longer waits its own 60 s (Q8: 40 min, nothing verified)
         self.assertEqual(slept, [15] * 4)
 
-    def queued_run(self, queue: float, counts: list[int]) -> tuple[list[triage.Result], list[float], list[str]]:
-        clock, slept, ran, asked = [0.0], list[float](), list[str](), threading.Event()
+    def queued_run(
+        self, queue: float | None, counts: list[int], names: tuple[str, ...] = ("a",), poll: float = 15
+    ) -> tuple[list[triage.Result], list[float], list[str], int]:
+        clock, slept, ran = [0.0], list[float](), list[str]()
         busy = iter(counts)
-
-        def now() -> float:
-            asked.set()
-            return clock[0]
-
-        def sleep(s: float) -> None:
-            slept.append(s)
-            clock[0] += s
-
-        def verify(f: triage.Finding) -> triage.Result:
-            ran.append(f.summary)
-            return triage.Result(f, "WRONG")
-
-        results: list[triage.Result] = []
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp) / "start.lock"
+            other = open(lock, "a")
+            fcntl.flock(other, fcntl.LOCK_EX)
+
+            def sleep(s: float) -> None:
+                slept.append(s)
+                clock[0] += s
+                if queue is not None and clock[0] >= queue:
+                    fcntl.flock(other, fcntl.LOCK_UN)
+
+            def verify(f: triage.Finding) -> triage.Result:
+                ran.append(f.summary)
+                return triage.Result(f, "WRONG")
+
             cap = triage.SessionCap(
-                10, count=lambda: next(busy), clock=Clock(sleep, now), waits=triage.CapWaits(15, 0, 60), shared=lock
+                10,
+                count=lambda: next(busy),
+                clock=Clock(sleep, lambda: clock[0]),
+                waits=triage.CapWaits(poll, 0, 60),
+                shared=lock,
             )
-            other = threading.Thread(target=lambda: results.extend(triage.run_all([finding("a")], verify, 1, cap)))
-            with contextlib.redirect_stdout(io.StringIO()):
-                with triage.held(lock):
-                    other.start()
-                    self.assertTrue(asked.wait(5))
-                    clock[0] += queue
-                other.join(5)
-        return results, slept, ran
+            with mock.patch.object(triage, "held", wraps=triage.held) as spy:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    results = triage.run_all([finding(n) for n in names], verify, 1, cap)
+            other.close()
+        shared = sum(1 for c in spy.call_args_list if c.args[0] is not None)
+        return results, slept, ran, shared
 
     def test_time_queued_behind_another_run_counts_against_the_wait(self) -> None:
-        results, slept, ran = self.queued_run(40, [12, 12, 12])
+        results, slept, ran, _ = self.queued_run(40, [12, 12])
         self.assertEqual(ran, [])
-        self.assertEqual(slept, [15, 15])
+        self.assertEqual(slept, [15, 15, 15, 15])
         self.assertEqual(
             results[0].reason,
-            "queued 40 s behind another triage run's start, waited 30 s at the capacity ceiling of 10 Claude"
-            " processes; the run's starts waited 70 s of the 60 s allowed",
+            "queued 45 s behind another triage run's start, waited 15 s at the capacity ceiling of 10 Claude"
+            " processes; the run's starts waited 60 s of the 60 s allowed",
         )
 
-    def test_a_queue_past_the_budget_is_not_verified_without_waiting(self) -> None:
-        results, slept, ran = self.queued_run(1800, [0])
-        self.assertEqual((ran, slept), ([], []))
+    def test_a_queue_on_the_shared_lock_gives_up_within_the_budget(self) -> None:
+        results, slept, ran, _ = self.queued_run(None, [], poll=25)
+        self.assertEqual(ran, [])
+        self.assertEqual(slept, [25, 25, 10])
         self.assertEqual(results[0].verdict, triage.NOT_VERIFIED)
-        self.assertIn("queued 1800 s behind another triage run's start", results[0].reason)
+        self.assertIn("queued 60 s behind another triage run's start", results[0].reason)
+
+    def test_an_exhausted_run_does_not_queue_on_the_shared_lock_again(self) -> None:
+        results, slept, ran, shared = self.queued_run(None, [], names=("a", "b", "c"))
+        self.assertEqual((ran, sum(slept), shared), ([], 60, 1))
+        self.assertEqual([r.verdict for r in results], [triage.NOT_VERIFIED] * 3)
+        self.assertTrue(results[2].reason.startswith("waited 0 s"), results[2].reason)
 
     def test_time_spent_verifying_does_not_count_against_the_wait(self) -> None:
         clock, slept = [0.0], list[float]()

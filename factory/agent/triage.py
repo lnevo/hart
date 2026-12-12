@@ -298,7 +298,7 @@ class SessionCap:
 
 
 @contextmanager
-def held(path: Path | None) -> Iterator[None]:
+def held(path: Path | None, retry: Callable[[], bool] | None = None) -> Iterator[bool]:
     try:
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -306,11 +306,20 @@ def held(path: Path | None) -> Iterator[None]:
     except OSError:
         handle = None
     if handle is None:
-        yield
+        yield True
         return
     with handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        yield
+        while retry is not None:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if not retry():
+                    yield False
+                    return
+        else:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        yield True
 
 
 def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: int, cap: SessionCap) -> list[Result]:
@@ -319,11 +328,22 @@ def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: in
 
     def one(index: int, finding: Finding) -> Result:
         label = f"finding {index} ({finding.file}:{finding.line})"
+        free, queued, waited = False, 0.0, 0.0
         with cap.lock:
             queued_from = cap.clock()  # why: queue behind another run counts; waits behind cap.lock are in spent
-            with held(cap.shared):
-                spent[0] += (queued := cap.clock() - queued_from)
-                exhausted = 0 < cap.max_wait <= spent[0]
+
+            def queue_on() -> bool:  # why: a blocking flock waited past the budget behind another run's cap.wait
+                left = cap.max_wait - spent[0] - (cap.clock() - queued_from)
+                if cap.max_wait > 0 >= left:
+                    return False
+                cap.sleep(min(cap.poll, left) if cap.max_wait > 0 else cap.poll)
+                return True
+
+            exhausted = 0 < cap.max_wait <= spent[0]
+            with held(None if exhausted else cap.shared, queue_on) as got:
+                if not exhausted:
+                    spent[0] += (queued := cap.clock() - queued_from)
+                exhausted = not got or 0 < cap.max_wait <= spent[0]
                 free, waited = (False, 0.0) if exhausted else cap.wait(label, cap.max_wait - spent[0])
                 spent[0] += waited
                 if free:
