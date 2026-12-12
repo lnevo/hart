@@ -168,7 +168,9 @@ def agents_route() -> Image.Image:
     """behind-agents: the page's route diagram, three lanes joining main at the land step."""
     page = "behind/agents.html"
     text = (PORTAL / page).read_text(encoding="utf-8")
-    script = re.findall(r"<script>(.*?)</script>", text, re.S)[-1]
+    # the route script reads its labels from the page's ag-langs JSON block, so the card carries both
+    script = next(m for m in re.findall(r"<script>(.*?)</script>", text, re.S) if 'getElementById("rs")' in m)
+    langs = re.search(r'<script type="application/json" id="ag-langs">.*?</script>', text, re.S).group(0)
     style = (
         _page_style(page)
         + "body{background:#163128;font-family:var(--font-body);color:#fff}"
@@ -181,6 +183,6 @@ def agents_route() -> Image.Image:
         "<div class=t>How agents work on HART</div>"
         "<div class=s>One worktree per lane, one pull request per change, GitHub merges</div>"
         "<div class=stage><div class=ag-fig id=route><svg id=rs></svg></div></div>"
-        f"<script>{script}</script>"
+        f"{langs}<script>{script}</script>"
     )
     return kit.card(kit.draw("agents-route", body, style, ("css/ops.css",)))
