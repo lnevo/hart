@@ -155,10 +155,10 @@ State: every planned lane has merged (P-1 to P-11, P-5C #2307, AX-0 to AX-4), an
 2. **Close-out**, after P-7b merges: `make close-project PROJECT=pipeline-clarity`, with a `## Retro`. The command prints the agent outcomes and a template. Carry these into "What to fix", each naming a lane:
    - The lane workflow ignored a lane's `review: "high"` and ran a low review on P-10's map change.
    - In P-5C's fix round, the lane workflow passed `TITLE="undefined"` to `make ready`. The fix commits were titled "undefined" and left unpushed, and the lead squashed and shipped them.
-   - Switch `bin/cars` over to the car-cards plugin. The owner said the conversion is done (2026-12-11), but `bin/cars review` and `card_pipeline/intake_stages.py` still run the old pipeline. The owner places this lane.
+   - Switch `bin/cars` over to the car-cards plugin. The conversion is done as of 2026-12-11, but `bin/cars review` and `card_pipeline/intake_stages.py` still run the old pipeline. The owner places this lane.
    - P-10's three nits go to whichever project next touches the map: a library fold can be named after a host that isn't live, the drawn-count test sets limits on live data, and an opened fold can't be re-closed on its own.
    - "none": two crossings are kept with a reason. `fleet-gallery.json` appends, and moving it to Ops would split the `www/**` scopes of R15, R25 and R34. `panel-evolution` isn't byte-stable.
-3. **Done in this hand-off's PR:** the "convert first" banner is gone from `wiki/pipelines/intake-stages.md`, because the owner said the conversion is done.
+3. **Done in this hand-off's PR:** the "convert first" banner is gone from `wiki/pipelines/intake-stages.md`, because the conversion is done.
 4. **Q2, decided by the desk as a docs call:** `schematic-panels.md` keeps its steps table as the one list of the build steps, because `jmri/build/schematic/tests/test_build_panels.py` reads it. Restated steps elsewhere get cut (P-9 cut them from `wiring-docs.md`). The test doesn't change.
 
 Watch-outs:
