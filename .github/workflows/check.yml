@@ -97,16 +97,26 @@ jobs:
           set -euo pipefail
           pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
-      # why: when the test count fell, habits waits for the trim job's coverage records (the habits job below)
+      # why: when the test count fell, habits leaves guards. On a pull request it waits for the trim job's coverage
+      # records (the habits job below). On a push or scheduled run the merged pull request's own habits job judged the
+      # fall before the merge (lane F46): a push run that re-ran habits on the plain count rule turned main red. A gate
+      # that fails or prints nothing leaves fell empty, and habits runs here as before.
       - id: trim
-        if: github.event_name == 'pull_request'
         continue-on-error: true
         run: python3 factory/ci/trim_coverage.py --fewer HEAD^1 >> "$GITHUB_OUTPUT"
       - id: guards
         env:
           SKIP_HABITS: ${{ steps.trim.outputs.fell }}
         run: |
-          [ "$SKIP_HABITS" != true ] || export CHECK_ONLY="^($(bash factory/ci/guards.sh --names | grep -vx habits | paste -sd '|' -))$"
+          set -euo pipefail
+          if [ "$SKIP_HABITS" = true ]; then
+            names="$(bash factory/ci/guards.sh --names | grep -vx habits | paste -sd '|' -)"
+            [ -n "$names" ] || { echo "::error::guards.sh --names listed no guard but habits"; exit 1; }
+            export CHECK_ONLY="^($names)$"
+            if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+              echo "::notice title=habits left out::the test count fell since HEAD^1, so guards leaves habits out; the merged pull request's CI judged that fall on trim-measure's coverage records"
+            fi
+          fi
           bash factory/ci/guards.sh
       - name: Cancel the run (a guard failed)
         if: failure() && steps.guards.conclusion == 'failure' && github.event_name == 'pull_request'
@@ -532,7 +542,8 @@ jobs:
             echo "::error::the guards job: $GUARDS (a failed guard cancels the run, its own job too; its log names the guard)"
             exit 1
           fi
-          # a pull request whose test count fell needs the habits job's pass; any other skips that job
+          # a pull request whose test count fell needs the habits job's pass; any other skips that job (a push or
+          # scheduled run whose count fell left habits out of the guards job, whose result is checked above)
           case "${{ github.event_name }}:$TRIM" in
             pull_request:success:true:success)
               [ "$MEASURE" = success ] || { echo "::error::the trim-measure job: $MEASURE (habits passed without both records)"; exit 1; } ;;
