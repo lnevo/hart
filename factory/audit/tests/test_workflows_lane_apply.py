@@ -126,8 +126,8 @@ class ApplyLane(unittest.TestCase):
     def test_a_pr_lane_given_no_head_is_not_called_unchanged_after_a_fix_push(self) -> None:
         lane = {**APPLY, "apply": None, "head": ""}
         answers = {"review": {"findings": [FINDING]}, "verify": {"verdict": "CONFIRMED", "evidence": "x.csv:2"}}
-        out = self.run_lane({**answers, "fix": pr(NEW)}, lane)
-        self.assertEqual(["review", "verify", "fix"], self.labels(out))
+        out = self.run_lane({**answers, "head PR": pr(OLD), "fix": pr(NEW)}, lane)
+        self.assertEqual(["review", "verify", "head", "fix"], self.labels(out))
         result = out["result"][0]
         self.assertEqual((True, NEW, False), (result["ready"], result["head"], result["unchanged"]))
         self.assertNotIn("started from", result["left"])

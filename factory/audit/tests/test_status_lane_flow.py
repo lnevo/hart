@@ -34,7 +34,7 @@ LANE = {"id": "S9", "title": "Flow test", "brief": "Change factory/agent/x.py.",
 PAGE = "# Flow test\n\nStatus: active (2026-12-08)\n\n## Lanes\n\n| Lane | What |\n|---|---|\n| S9 | Change x. |\n"
 NOTE = re.compile(r'make note (PROJECT=\S+ LANE=\S+ ETA=\S+ TEXT="[^"]*"(?: WHAT="[^"]*")?)')
 BODY = re.compile(r'The PR body starts "([^"]+)"')
-FIX_SHIP = re.compile(r'make ready PR=\d+ TITLE="[^"]*" BODY_FILE=<file> ETA=(\+\d+m)')
+FIX_SHIP = re.compile(r'make ready PR=\d+ MSG="[^"]*" BODY_FILE=<file> ETA=(\+\d+m)')
 FINDING = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
 HEAD = "a" * 40
 FIXED = "b" * 40

@@ -26,7 +26,7 @@ Goal: More merged PRs land clean, with no change to how the owner works: the too
 | CM-5a | Split `factory/status/work.py` (751 lines) with no change in behaviour | tool-fixer, high review | | #2371 | Done 2026-12-12 03:26 (0 findings) |
 | CM-5b | `wiki/home.md`'s Active projects line generated from the pages' Status lines: `make home-projects`, a drift check, rewritten by takeover and close-project | process-engineer, high review | | #2373 | Done 2026-12-12 03:28 (0 findings) |
 | CM-5c | Split the Makefile per domain | | | | Later; the Makefile was in flight in another worktree on 2026-12-12 |
-| CM-7 | Activity page: merges per day (clean and broken) beside the clean-% chart, and six stat tiles (requested via the desk; landed without a preview by request, 2026-12-12) ([detail](#cm-7)) | tool-fixer, high review | CM-5a | #2377 | Built, review 0 findings; `check` refused by the report-cards gate (code 9.668 to 9.665), fix round running |
+| CM-7 | Activity page: merges per day (clean and broken) beside the clean-% chart, and six stat tiles (requested via the desk; landed without a preview by request, 2026-12-12) ([detail](#cm-7)) | tool-fixer, high review | CM-5a | #2377 | Done 2026-12-12 04:45 (0 findings; one fix round after the report-cards gate refused a code grade drop: two long functions shortened) |
 
 One lane at a time (two once the Mac had room), on `make capacity` and a `make inflight` check before each launch (hart-f1 is changing `factory/status` and the score tooling; hart-61 has P-7 landing). Findings go through finding-verifier; the lead lands each PR with `make land`.
 
@@ -62,11 +62,23 @@ Result (#2326): about 1 CI start in 300 hung past the 30 s wait, and the logs di
 
 ## Next
 
-1. Land CM-7 (#2377) once its fix round passes the report-cards gate. The owner looks at the Activity page in the morning; changes are a follow-up lane.
+1. The owner looks at the Activity page (CM-7) in the morning; changes are a follow-up lane.
 2. Watch the friction series and the clean rate for a few days (Activity page tiles).
 3. CM-5c, the Makefile split, when the Makefile is not in flight.
 4. CM-4: when "Chrome start flake" or the new error appears in a CI log, fix the cause it names.
 5. Candidate: CM-1's merged-tree check runs guards.sh only. CM-7 passed it and still failed `check` on the report-cards gate after update-branch. Consider running the report-cards gate on the merged tree in `make land` too.
+
+## Hand-off (2026-12-12 04:55)
+
+Every launched lane has merged: CM-1, CM-2, CM-3, CM-4, CM-5a, CM-5b, CM-6, CM-7. Nothing is open or running. No claims, no background jobs, no preview servers.
+
+For the next lead:
+
+- **What is open:** the Next list above. CM-5c waits for the Makefile to leave another worktree (`make inflight`). Item 5, the report-cards gate on the merged tree in `make land`, is a candidate, not a planned lane. Plan it with the desk if the friction series shows it.
+- **Where to look:** the Activity page tiles (merges, clean %, median to merge, repeated checks, main broken, friction events). Friction events are recorded under kind `friction` by `factory/agent/events.py` and are not counted in the clean rate; the definition stays.
+- **New behaviour leads will see:** `make ready` merges main whenever it moved (CM-1) and refuses to push while a test that failed in the last `check` still fails (CM-2, `FORCE_PUSH_RED=1` is logged). `make land` runs the guards on the merged tree before it arms (CM-1) and resyncs a PR in its own worktree when GitHub says CONFLICTING but git merges it cleanly (CM-3, ADR-042 amended). `wiki/home.md`'s Active projects line comes from `make home-projects` (CM-5b).
+- **Interim rules:** the desk sent four interim rules to the leads on 2026-12-11. They are now in the tools; the desk retires them.
+- **CM-4:** watch CI logs for "Chrome start flake" or the new DevTools error. It names the cause; fix that cause.
 
 ## Lessons so far (2026-12-12)
 

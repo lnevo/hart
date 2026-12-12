@@ -276,9 +276,9 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
 class ItemFiveLaneEtaSteps(unittest.TestCase):
     def test_review_start_and_each_fix_round_post_the_lane_eta(self) -> None:
         finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
-        built = {"pr": 5, "head": "abc", "files": ["factory/agent/x.py"], "summary": "s", "left": ""}
+        built = {"pr": 5, "head": "a" * 40, "files": ["factory/agent/x.py"], "summary": "s", "left": ""}
         answers = {"build": built, "review": {"findings": [finding]}, "verify": {"verdict": "CONFIRMED", "evidence": "e"},
-                   "fix": built, "re-review": {"findings": []}}  # fmt: skip
+                   "fix": {**built, "head": "b" * 40}, "re-review": {"findings": []}}  # fmt: skip
         lane = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
         args = {"project": "wiki/projects/process-reset.md", "lanes": [lane]}
         done = subprocess.run(

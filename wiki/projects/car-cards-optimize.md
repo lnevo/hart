@@ -1,7 +1,7 @@
 # Car cards optimize (2026-12-12)
 
 Status: active (2026-12-12; one lane at a time in the round-robin: CO-L3, then CO-L1, CO-L2 and CO-L4 after code-quality-a-plus Q2, then CO-L5)
-Lead: pipeline-clarity, since 2026-12-12 00:20
+Lead: hart-b1, since 2026-12-12 04:56
 
 Goal: `ops/hart-ops/card_pipeline/` (about 10,900 lines, run by `bin/cars`) stays HART's source of truth and gets smaller and simpler, and it stays aligned with the car-cards plugin without HART depending on it.
 
@@ -27,8 +27,8 @@ C1, C2 and C4 touch files in code-quality-a-plus Q2 (`process_car_images.py`, `i
 
 | Lane | Work and files | Agent | After | Size | PR | State |
 |---|---|---|---|---|---|---|
-| CO-L1 | Move `ROAD_ALIASES` and `norm_text` out of `process_car_images.py`, so `roster_id` no longer loads the OCR stack | tool-fixer, low review | code-quality-a-plus Q2 | about 20 lines | | Next |
-| CO-L2 | Delete `process_car_images`' batch half and its test; drop the "do not run" line in `ops/hart-ops/AGENTS.md` and the stale "Use cars.py intake" message in `main` (left by CO-L3), the `check_data_readers.py` row and the map node | tool-fixer | CO-L1 | about −320 lines | | Next |
+| CO-L1 | Move `ROAD_ALIASES` and `norm_text` out of `process_car_images.py`, so `roster_id` no longer loads the OCR stack | tool-fixer, low review | code-quality-a-plus Q2 | about 20 lines | #2382 | merged #2382 (0 findings) |
+| CO-L2 | Delete `process_car_images`' batch half and its test; drop the "do not run" line in `ops/hart-ops/AGENTS.md` and the stale "Use cars.py intake" message in `main` (left by CO-L3), the `check_data_readers.py` row and the map node | tool-fixer | CO-L1 | about −320 lines | | running, lane workflow (ETA 05:44) |
 | CO-L3 | Retire `bin/cars intake` (owner question 1): `car_intake.py`, `cars.py`, `car-workflow.md`, `test_cars_modules.py` | data-lane | owner | small | #2352 | merged #2352 (high review, 0 findings) |
 | CO-L4 | Port the plugin's three fixes; add the sync ledger and its check (owner question 3) | data-lane, high review (crop goldens) | Q2, owner | medium | | Next |
 | CO-L5 | `bin/cars review --redo BATCH`; later a one-pass crop with `finalize_car_images`' per-photo tables retired (owner question 2) | data-lane, high review | CO-L4 | large; crop half deferred | | Next |
@@ -41,8 +41,16 @@ C1, C2 and C4 touch files in code-quality-a-plus Q2 (`process_car_images.py`, `i
 3. A text-only check that reads the submodule is allowed; it skips when the submodule is absent (CO-L4).
 4. `generate_operator_sheet.py` and `operator_sheet_data.py` move to `ops/hart-ops/publications/` as repo-trim lane OS1, which doesn't collide with these lanes.
 
-## Next (pipeline-clarity, 2026-12-12 01:50)
+## Next (hand-off from pipeline-clarity, 2026-12-12 05:00)
 
-- CO-L3 merged (#2352). Next in order: CO-L1, CO-L2 and CO-L4, one at a time, after code-quality-a-plus Q2 merges (shared files), then CO-L5. The owner approved CO-L2's deletion (the dead batch half of `process_car_images` and its test) on 2026-12-12, through the desk.
-- The lane workflow ignores `review: "high"` until process-followups F34 lands; pass `risky: true` for a deep review.
-- Repo-trim's OS1 moves `generate_operator_sheet.py` to `publications/`; it doesn't touch these lanes' files. If both edit `factory/pipeline/map/ops.toml`, the second regenerates it.
+State: CO-L3 (#2352) and CO-L1 (#2382) merged. CO-L2 is running in the lane workflow (the owner approved the deletion); its PR body starts "Lane CO-L2 of wiki/projects/car-cards-optimize.md". The successor lands it with `make land PR=<n>` once it is returned ready; if pipeline-clarity's session has gone first, run `/code-review` on it with a finding-verifier per finding, then land.
+
+Left, one lane at a time on the round-robin:
+1. **CO-L2**: land it (above).
+2. **CO-L4** (data-lane; pass `risky: true` until process-followups F34 lands): port the plugin's three fixes (`number-length` per road, `_drop_stray_dark`, `loco.auto_box`) and add the sync ledger with its text-only check, which skips when the submodule is absent (owner answer 3).
+3. **CO-L5** (high review): `bin/cars review --redo BATCH` first; the one-pass crop later, keeping `finalize_car_images.py`'s per-photo tables until it is proven (owner answer 2).
+4. **Owner question (morning):** remove `SPELLED_MARKS`' third entry `KSMX\s*(\d{2,4})`? CO-L1 (#2382) showed the second entry covers every case (0 counter-cases); recommended yes. `LETTERING_PATTERNS`' fourth entry is live (reached when the third's match has invalid marks) and stays.
+
+Watch-outs:
+- Repo-trim H1 (#2380) moves `hartlib.ops` to `ops/lib/hartops/` and edits import lines in about 18 `card_pipeline/` files; whoever lands second takes the other side's import lines. Repo-trim OS1 moves the operator sheet to `publications/`.
+- When a tool or guard refuses, stop and report (F37). `wt-rm` refuses on the generated pipeline-map HTML; the desk filed it as a process item.
