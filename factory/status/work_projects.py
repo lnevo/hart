@@ -20,16 +20,16 @@ from work_model import PROJECTS, Lane, Project
 _LANES: list[ModuleType | None] = []
 
 
-def lanes_module() -> ModuleType | None:
+def work_state_module() -> ModuleType | None:
     # why: a tree an older build.py extracted lacks factory/repo and hartlib; that is no lane status, not a failed build
     if not _LANES:
         try:
-            import lanes
-        except (ImportError, SystemExit) as err:  # why: lanes.py exits when tools/hartlib/src is not above it
-            print(f"work.py: lane status not read, factory/agent/lanes.py did not load: {err}", file=sys.stderr)
+            import work_state
+        except (ImportError, SystemExit) as err:  # why: work_state.py exits when tools/hartlib/src is not above it
+            print(f"work.py: lane status not read, factory/agent/work_state.py did not load: {err}", file=sys.stderr)
             _LANES.append(None)
         else:
-            _LANES.append(lanes)
+            _LANES.append(work_state)
     return _LANES[0]
 
 
@@ -59,7 +59,7 @@ def lane_branches(
             # why: the takeover job's make wt names no project; its branch does, so it is that project's work
             project_work.setdefault(ev["branch"], (slug, ""))
     for pr in prs:
-        named = pr_lane(pr)
+        named = lane_of(pr)
         branch = pr.get("headRefName", "")
         takeover = bool(named and close_rules.event_lane(named[1]))
         if named and (named[0] in pages or named[0] == unowned.ID) and not takeover:
@@ -83,7 +83,7 @@ def lane_in(p: Project, lid: str) -> Lane:
     return ln
 
 
-def apply_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
+def portal_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
     ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
     if ln.status != "blocked":
         ln.blocker = ""  # why: a lane that moves on is no longer waiting
@@ -94,13 +94,13 @@ def apply_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
 
 def apply_lane_note(ln: Lane, ev: dict[str, Any], own: list[lane_truth.Pr] | None = None) -> None:
     if "eta" in ev or lane_truth.clears_eta(ev):  # why: reconcile.py clears a passed ETA whose session is gone
-        ln.eta, ln.eta_at = ev.get("eta", ""), eta_at(ev["eta"], ev["at"]) if ev.get("eta") else ""
+        ln.eta, ln.eta_at = ev.get("eta", ""), eta_time(ev["eta"], ev["at"]) if ev.get("eta") else ""
         ln.eta_cleared = lane_truth.clears_eta(ev)
     ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
     if ev.get("blocker"):
         ln.status = "blocked"
     elif ln.status == "queued" and events.note_starts_lane(ev):
-        ln.status = "running"  # why: as lanes.lane_states; a workflow agent's worktree logs no make wt event
+        ln.status = "running"  # why: as work_state.lane_states; a workflow agent's worktree logs no make wt event
     if lane_truth.ends(ev, own):
         ln.status, ln.blocker = "merged", ""
     elif "blocker" not in ev and "source" not in ev and ln.status == "blocked":  # why: eta.py's ETA note
@@ -143,7 +143,7 @@ class ProjectBuilder:
         self.pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
         self.projects: dict[str, Project] = {}
         self.logged: dict[tuple[str, str], str] = {}
-        self.event_prs: dict[tuple[str, str], set[int]] = {}  # why: as lanes.lane_states; ln.prs fills later
+        self.event_prs: dict[tuple[str, str], set[int]] = {}  # why: as work_state.lane_states; ln.prs fills later
 
     def project(self, pid: str) -> Project:
         if pid not in self.projects:
@@ -156,8 +156,8 @@ class ProjectBuilder:
             return Project(pid, title or pid, "done", f"{work_model.ARCHIVED}{pid}.md")
         text = self.pages.get(pid, "")
         title, status, coord = wiki_status(text)
-        lanes = lanes_module()
-        taken = lanes.coordinator(pid, text, [*self.evs, *self.coordinators]) if lanes is not None else None
+        state = work_state_module()
+        taken = state.coordinator(pid, text, [*self.evs, *self.coordinators]) if state is not None else None
         if taken is not None and taken.source == "event":
             coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
         claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
@@ -196,7 +196,7 @@ class ProjectBuilder:
             self.project_event(p, ev, own[0])
         if not own[1]:
             if ev["kind"] == "note" and "eta" in ev:
-                p.eta, p.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
+                p.eta, p.eta_at = ev["eta"], eta_time(ev["eta"], ev["at"])
             return
         self.lane_event(p, ev, own)
 
@@ -214,12 +214,12 @@ class ProjectBuilder:
         if ev.get("what") and (p.id, ln.id) not in self.logged:
             self.logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
         if ev["kind"] in ("lane", "worktree"):
-            apply_lane_event(ln, ev)
+            portal_lane_event(ln, ev)
         logged = self.event_prs.setdefault((p.id, ln.id), set())
         logged.update([ev["pr"]] if isinstance(ev.get("pr"), int) else [])
         if ev["kind"] == "note":
-            apply_lane_note(ln, ev, lane_truth.gh_own(self.prs, own, self.branch_lane, logged, pr_lane))
-        if ev["kind"] == "merge" and not ev.get("lane_open"):  # why: as lanes.lane_states; land.py's merge ends it
+            apply_lane_note(ln, ev, lane_truth.gh_own(self.prs, own, self.branch_lane, logged, lane_of))
+        if ev["kind"] == "merge" and not ev.get("lane_open"):  # why: as work_state.lane_states; land.py's merge ends it
             ln.status, ln.blocker = "merged", ""
 
     def add_prs(self) -> dict[str, set[str]]:
@@ -257,11 +257,9 @@ class ProjectBuilder:
         )
 
 
-def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
-    if pr.get("state") not in ("OPEN", "MERGED"):
-        return None
-    lanes = lanes_module()
-    return lanes.pr_lane(pr) if lanes is not None else None
+def lane_of(pr: dict[str, Any]) -> tuple[str, str] | None:
+    state = work_state_module()
+    return state.listed_lane(pr) if state is not None else None
 
 
 def old_head(text: str, head: str) -> bool:
@@ -287,10 +285,10 @@ def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid:
     return not wiki_status(pages.get(pid, ""))[1] and (pid in pages or pid not in archived)
 
 
-def eta_at(eta: str, given: str) -> str:
-    # why: An ETA as a local ISO time, read at `given` (the note's time): lanes.eta_at, the one ETA reader; '' when it is no time or lanes.py did not load.
-    lanes = lanes_module()
-    return str(lanes.eta_at(eta, given)) if lanes is not None else ""
+def eta_time(eta: str, given: str) -> str:
+    # why: An ETA as a local ISO time, read at `given` (the note's time) by work_state.eta_at; '' when it is no time or work_state.py did not load.
+    state = work_state_module()
+    return str(state.eta_at(eta, given)) if state is not None else ""
 
 
 def ms(ts: str) -> float:

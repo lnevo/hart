@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import home_projects as hp  # noqa: E402
-import lanes  # noqa: E402
+import lead_takeover as lanes  # noqa: E402
 
 NOW = datetime(2026, 12, 12, 2, 0).astimezone()
 HOME = "# Home\n\n| a | b |\n\n**Active projects:** [Old](projects/old.md)  \n**Open work**\n- hand-written\n"
