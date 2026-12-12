@@ -43,6 +43,10 @@ class Parse(unittest.TestCase):
             T.Run("2026-11-25", "check", "hands", None, "failed", ""),
         )
 
+    def test_a_line_with_the_worktree_column_reads_as_the_same_run(self):
+        self.assertEqual(T.parse_line(line() + "\trepo-trim-f2\n"), T.parse_line(line()))
+        self.assertEqual(T.parse_line(line() + "\t"), T.parse_line(line()))
+
     def test_bad_lines_are_counted_not_read(self):
         bad = [
             line(runner="make"),
@@ -54,7 +58,7 @@ class Parse(unittest.TestCase):
             line(step="/Users/me/x"),
             line(when="yesterday"),
             "a\tb",
-            line() + "\textra",
+            line() + "\tworktree\textra",
         ]
         runs, n = T.parse_log("\n".join([line(), "", *bad, line(step="cats")]) + "\n")
         self.assertEqual(([r.step for r in runs], n), (["hands", "cats"], len(bad)))
@@ -168,6 +172,19 @@ class Check(unittest.TestCase):
         )
         self.assertEqual(known, {"panels:hands", "check:ruff", "check:panels-hands"})
 
+    def test_a_docs_only_step_also_runs_as_runner_docs_apart_from_check(self):
+        known = T.known_from(
+            [{"name": "ai-speak", "cmd": ["python3", "x"], "docs_only": True}], [], lambda c: False, ""
+        )
+        self.assertEqual(known, {"check:ai-speak", "docs:ai-speak"})
+        self.assertIn("docs:ai-speak", T.known_steps())
+        s = T.summarize(
+            T.parse_log(
+                "\n".join([line(runner="docs", step="ai-speak", secs="2"), line(runner="check", step="ai-speak")])
+            )[0]
+        )["steps"]
+        self.assertEqual((s["docs:ai-speak"]["warm_s"], s["check:ai-speak"]["warm_s"]), (2.0, 4.0))
+
     def test_a_step_no_manifest_names_fails(self):
         entry = {"runner": "panels", "step": "renamed-away"}
         rc, err = self.run_check({"steps": {"panels:renamed-away": entry}})
@@ -201,12 +218,14 @@ class Shell(unittest.TestCase):
                 HART_STEP_TIMINGS_LOG=str(log),
             )
             self.assertEqual(r.returncode, 0, r.stderr)
-            runs, bad = T.parse_log(log.read_text(encoding="utf-8"))
+            text = log.read_text(encoding="utf-8")
+            runs, bad = T.parse_log(text)
         self.assertEqual(bad, 0)
         self.assertEqual(
             [(r.runner, r.step, r.seconds, r.result, r.mode) for r in runs],
             [("panels", "hands", 3.0, "ok", "warm"), ("check", "ruff", None, "failed", "")],
         )
+        self.assertEqual([ROOT.name] * 2, [row.split("\t")[6] for row in text.splitlines()])
 
     def test_a_log_it_cannot_write_or_one_turned_off_fails_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:

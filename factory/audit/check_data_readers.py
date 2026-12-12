@@ -20,8 +20,8 @@ data file fails unless JYTHON_ALLOWED lists it by name (one today, loco_roster_i
 
 Limits. A message sentence that names a file holds whitespace, so it is allowed; a path built from pieces ("block_" +
 "lengths.csv") or read from a config is not seen; a script that names a file only to pass it to a hartlib reader is
-still listed, as the check cannot see where the path goes (reason THROUGH). factory/audit/check_devices_one_path.py
-also holds the device master's two files to hartlib.layout.devices.
+still listed, as the check cannot see where the path goes (reason THROUGH). It also runs
+factory/audit/check_devices_one_path.py, which holds the device master's two files to hartlib.layout.devices.
 """
 
 from __future__ import annotations
@@ -37,6 +37,10 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.files import GitError  # noqa: E402
+
+hartlib.root.use("factory/audit")
+import check_devices_one_path  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data/"
@@ -291,15 +295,24 @@ def main(argv: list[str] | None = None) -> int:
             for name, why in sorted(files.items()):
                 print(f"{path}: {name}: {why}")
         return 0
-    bad = problems()
-    for line in bad:
+    try:
+        bad = problems()
+    except (GitError, subprocess.CalledProcessError, OSError) as err:
+        bad = [f"cannot list or read the scripts: {err}"]
+    try:
+        one_path = check_devices_one_path.problems(REPO)
+    except (GitError, subprocess.CalledProcessError, OSError) as err:
+        one_path = [str(err)]
+    for line in bad + one_path:
         print(f"FAIL {line}")
-    if bad:
+    if one_path:
+        print(f"FAIL {len(one_path)} place(s): {check_devices_one_path.HINT}")
+    if bad or one_path:
         return 1
     pairs = sum(len(f) for f in (*ALLOWED.values(), *JYTHON_ALLOWED.values()))
     print(
         f"OK: no script outside hartlib names a layout data file but the {pairs} allowed pair(s) in "
-        f"{len(ALLOWED) + len(JYTHON_ALLOWED)} script(s)"
+        f"{len(ALLOWED) + len(JYTHON_ALLOWED)} script(s), and none names a devices file or opens the master itself"
     )
     return 0
 

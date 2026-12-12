@@ -39,6 +39,7 @@ hartlib.root.use("speedmatch", root=paths.LAYOUT_SCRIPTS)
 import analyze  # noqa: E402  the test loop's blocks in running order (routes.json)
 
 hartlib.root.use("jmri/build/anyrail")
+import levels_svg  # noqa: E402
 from levels_svg import switch_key  # noqa: E402
 
 HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.layout.railroad.read_helix_tracks
@@ -724,6 +725,19 @@ def panel_section(png: Path) -> str:
     )
 
 
+def check_site(levels: Path, site: Path) -> int | str:
+    if levels == HERE / "levels" and (drawn := levels_svg.main(["--check"])):
+        return drawn
+    try:
+        text = render(levels)[0]
+    except LevelsPageError as exc:
+        return str(exc)
+    if not site.is_file() or site.read_text() != text:
+        return f"{site} differs from what levels_page.py builds; run www/scripts/site_views.py --tracked --only build/track-plan.html"
+    print("levels_page: the site article is current")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--levels", default=str(HERE / "levels"), help="folder levels_svg.py wrote")
@@ -734,19 +748,14 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     if a.panel and not a.artifact:
         ap.error("--panel goes into the artifact copy only; give --artifact too")
+    if a.check:
+        if not a.site:
+            ap.error("--check needs --site: the article to compare")
+        sys.exit(check_site(Path(a.levels), Path(a.site)))
     try:
         site, art = render(Path(a.levels))
     except LevelsPageError as exc:
         raise SystemExit(str(exc)) from exc
-    if a.check:
-        if not a.site:
-            ap.error("--check needs --site: the article to compare")
-        if not Path(a.site).is_file() or Path(a.site).read_text() != site:
-            sys.exit(
-                f"{a.site} differs from what levels_page.py builds; run www/scripts/site_views.py --tracked --only build/track-plan.html"
-            )
-        print("levels_page: the site article is current")
-        return
     if a.site:
         Path(a.site).write_text(site)
     elif not a.artifact:

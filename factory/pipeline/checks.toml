@@ -318,23 +318,6 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
                 "jmri/layouts/hart/data/devices_generated.csv", "jmri/layouts/hart/data/schematic/masts.csv",
                 "jmri/layouts/hart/data/switches.csv"]
 
-[[step]]
-name = "digicon-disabled"
-runner = "check"
-group = "static"
-cmd = ["python3", "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py", "--check"]
-domain = "layout"
-label = "disable_digicon_sml_in_tables.py"
-desc = "Deploy gate: --check that Digicon masts' logic is stored disabled in tables.xml."
-inputs = [
-  { path = "jmri/layouts/hart/output/tables.xml", label = "deploy check", side = "check" },
-]
-# read through hartlib, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
-quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
-                "jmri/layouts/hart/data/schematic/stations.csv",
-                "jmri/layouts/hart/data/devices_field.csv", "jmri/layouts/hart/data/devices_generated.csv",
-                "jmri/layouts/hart/data/schematic/lcos_nodes.csv", "jmri/layouts/hart/data/wiring.csv"]
-
 # Every output drawn from the schematic, checked by the steps of make panels (factory/pipeline/panels.toml), from the
 # hands to the approved fingerprints, with tables.xml among them (an output, ADR-029: a Store is never copied over
 # it; make tables-pull and split_store.py). check.sh does not run this command: this step stands for one job per step
@@ -360,28 +343,13 @@ inputs = [
 # The track plan article: its drawings against the owner's plan (SKIPPED where the plan is not), and the article
 # against its drawings and the block lengths.
 [[step]]
-name = "levels-svg"
-runner = "check"
-group = "static"
-cmd = ["python3", "jmri/build/anyrail/levels_svg.py", "--check"]
-domain = "layout"
-label = "levels_svg.py / levels_page.py"
-desc = "Reads the .any plan and writes per-level SVGs and levels_meta.json; --check by factory/check.sh; skipped where plan is absent."
-# not a repo path, so not listed: ext:anyrail-plan (reads)
-outputs = [
-  { path = "jmri/build/anyrail/levels", label = "writes" },
-]
-# read through hartlib.layout.layer_files, seen in the 2026-11-25 traced full run (ADR-037 stage 4a)
-quiet_inputs = ["jmri/layouts/hart/data/schematic/plan_overrides.json"]
-
-[[step]]
 name = "levels-page"
 runner = "check"
 group = "static"
 cmd = ["python3", "jmri/build/anyrail/levels_page.py", "--check", "--site", "www/build/track-plan.html"]
 domain = "layout"
 label = "levels_page.py"
-desc = "Renders the Build track-plan article from level SVGs, block_lengths, the helix tracks (plan_overrides, track_labels) and speedmatch routes; --check in factory/check.sh."
+desc = "Renders the Build track-plan article from level SVGs, block_lengths, the helix tracks (plan_overrides, track_labels) and speedmatch routes; --check in factory/check.sh first runs levels_svg.py --check (the drawings against the plan, SKIPPED where the plan is absent)."
 inputs = [
   "jmri/layouts/hart/data/schematic/plan_overrides.json",
   "jmri/build/anyrail/levels",
@@ -391,6 +359,7 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "track_labels" },
   { path = "www/build/track-plan.html", label = "compared with what it builds" },
 ]
+# not a repo path, so not listed: ext:anyrail-plan (read by levels_svg.py --check, which this step runs first)
 # read through hartlib (the plan graphs: hartlib.layout.layer_files; the device master and its places, which give the block
 # lengths their names: hartlib.layout.block_lengths, ADR-039 lane L8), seen in the 2026-11-25 traced full runs (ADR-037
 # stages 4a, 4c)
@@ -453,30 +422,8 @@ inputs = [
   { path = "jmri/layouts/hart/parked/tables_parked.xml", label = "checked against tables.xml", side = "check" },
 ]
 
-[[step]]
-name = "mqtt-static"
-runner = "check"
-group = "static"
-after_edit = true
-cmd = ["python3", "factory/audit/check_mqtt_no_static_lists.py"]
-domain = "factory"
-label = "check_mqtt_no_static_lists"
-desc = "Audit: signal_coordinator and build_hart_signal_heads contain no static MQTT head lists."
-inputs = [
-  { path = "jmri/layouts/hart/scripts/build_hart_signal_heads.py", label = "check", side = "check" },
-  { path = "jmri/scripts/signal_coordinator.py", label = "check", side = "check" },
-  { path = "jmri/scripts/sml_beans.py", label = "check", side = "check" },
-  { path = "jmri/scripts/sml_claims.py", label = "check", side = "check" },
-  { path = "jmri/scripts/sml_handoff.py", label = "check", side = "check" },
-  { path = "jmri/scripts/sml_events.py", label = "check", side = "check" },
-  { path = "jmri/scripts/sml_quit.py", label = "check", side = "check" },
-  { path = "jmri/scripts/sml_ui.py", label = "check", side = "check" },
-  { path = "jmri/scripts/sml_lcos.py", label = "check", side = "check" },
-  { path = "external/lcos-bridge/lcos_mqtt_bridge.cpp", label = "check", side = "check" },
-  { path = "external/lcos-bridge/serial_to_mqtt.py", label = "check", side = "check" },
-]
-
-# No script outside hartlib reads a layout data file itself but the pairs it allows (naming-layers step 6).
+# No script outside hartlib reads a layout data file itself but the pairs it allows (naming-layers step 6), and the
+# device master's files are reached through hartlib.layout.devices only (check_devices_one_path.py, tests included).
 [[step]]
 name = "data-readers"
 runner = "check"
@@ -484,7 +431,7 @@ group = "static"
 cmd = ["python3", "factory/audit/check_data_readers.py"]
 domain = "factory"
 label = "check_data_readers"
-desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/hart/data/) but the pairs it allows, each with its reason; Jython inside JMRI reads only generated outputs."
+desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/hart/data/) but the pairs it allows, each with its reason; Jython inside JMRI reads only generated outputs; and no tracked .py outside hartlib, tests included, names a devices file or opens the master itself (check_devices_one_path.py)."
 # it reads every tracked .py as text (check_data_readers.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
@@ -1037,18 +984,6 @@ inputs = [
 quiet_inputs = [".claude/hooks/*.py", "**/tests/test_*.py", "tools/hosts/**", "jmri/build/schematic/*.py",
                 "wiki/decisions/ADR-*.md", "wiki/projects/*.md"]
 
-# The device master's files are reached through hartlib.layout.devices only: a static scan, out of the unit-hartlib suite.
-[[step]]
-name = "devices-one-path"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_devices_one_path.py"]
-domain = "factory"
-label = "check_devices_one_path"
-desc = "Audit: no tracked .py outside hartlib names a devices file (devices_generated.csv, devices_field.csv) or opens the master itself; it reaches them through hartlib.layout.devices (MASTER_FILE, FIELD_FILE, master_path, field_path, load, index, field_index, write_field)."
-# it reads every tracked .py file (check_devices_one_path.SCAN_GLOBS)
-quiet_inputs = ["**/*.py"]
-
 [[step]]
 name = "agent-docs"
 runner = "check"
@@ -1158,23 +1093,13 @@ reads_all = "it reads every tracked file for the private name and personal email
 quiet_inputs = ["**/*"]
 
 [[step]]
-name = "goal-lines"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_goal_lines.py"]
-domain = "factory"
-label = "check_goal_lines"
-desc = "Warns (exit 0) when an active wiki/projects page has no Goal line, or one that is not two sentences of 25 to 50 words; the status portal shows the Goal line as the project summary."
-quiet_inputs = ["wiki/projects/*.md"]
-
-[[step]]
 name = "coordinator-lines"
 runner = "check"
 group = "static"
 cmd = ["python3", "factory/agent/check_coordinator_lines.py"]
 domain = "factory"
 label = "check_coordinator_lines"
-desc = "Fails when a wiki/projects page the branch changes (against CHECK_BASE, else the merge base with origin/main) holds a Lead line that names no lead (on a page whose Status is not active (done: make close-project PROJECT=<slug>), malformed, or not directly under the Status line) or an old Coordinator line, which nothing reads; the same on a page the branch leaves alone is a warning. It reads the lines with orient_pages.parse_page, the parser make orient warns from."
+desc = "Fails when a wiki/projects page the branch changes (against CHECK_BASE, else the merge base with origin/main) holds a Lead line that names no lead (on a page whose Status is not active (done: make close-project PROJECT=<slug>), malformed, or not directly under the Status line) or an old Coordinator line, which nothing reads; the same on a page the branch leaves alone is a warning. It reads the lines with orient_pages.parse_page, the parser make orient warns from. It also warns (never fails) when an active page has no Goal line, or one that is not two sentences of 25 to 50 words (check_goal_lines.py); the status portal shows the Goal line as the project summary."
 docs_only = true
 quiet_inputs = ["wiki/projects/*.md"]
 

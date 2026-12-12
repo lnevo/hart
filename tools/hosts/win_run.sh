@@ -14,6 +14,7 @@
 # with the remote's stderr merged into stdout; the run ends with its failed jobs, then "log: <path> (failed: <jobs>)".
 # --keep leaves that worktree for a look afterwards. Python is ~/.cache/hart/venv-<version> (the commit's .python-version,
 # built by tools/hosts/remote/setup_wsl_python.sh), kept at the commit's requirements.txt.
+# A long command is shown cut in the status lines; WIN_RUN_VERBOSE=1 shows it whole (WIN_RUN_SHOW_CHARS sets the cut, default 160).
 #
 # Not for: make panelpro-test, screenshots, deploys, or anything that reads the Mac's
 # JMRI_UserFiles. Refuses while the operating flag is set: CATS runs on that box during a session.
@@ -137,6 +138,16 @@ fi
 stamps="$(stamp_name "$ROOT" "$ref" "$sha")" || exit 2
 
 cmd="$(printf '%q ' "$@")"
+# The command as the status lines show it: a long one (a bash -c script, a base64 bundle) is cut to its first
+# WIN_RUN_SHOW_CHARS (default 160) characters and a count; WIN_RUN_VERBOSE=1 shows all of it. The cut text
+# loses its \ " $ and backtick, so it is safe inside the remote script's double-quoted echo (%q leaves $( bare inside
+# a $'...' section, so a short or verbose command needs this too). What runs is $cmd, whole.
+show_max="${WIN_RUN_SHOW_CHARS:-160}"
+if [[ "${WIN_RUN_VERBOSE:-0}" == 1 || ${#cmd} -le $show_max ]]; then
+  cmd_shown="$(printf '%s' "$cmd" | tr -d '\\"$`')"
+else
+  cmd_shown="$(printf '%s' "${cmd:0:$show_max}" | tr -d '\\"$`') ... (+$(( ${#cmd} - show_max )) characters; WIN_RUN_VERBOSE=1 shows all)"
+fi
 run_id="$(date +%Y%m%d-%H%M%S)-$$"
 # Concurrent runs allowed on the Windows box (WIN_RUN_SLOTS, default 2); each gets nproc/slots check.sh jobs.
 slots="${WIN_RUN_SLOTS:-2}"
@@ -274,7 +285,7 @@ EOF
 remote_command() {   # the command itself, and its exit code
   cat <<EOF
 trap - ERR
-echo "win_run.sh: $sha on \$(hostname) (WSL, \$(nproc) CPUs, slot \$got of $slots, \$CHECK_MAX_JOBS jobs): $cmd" >&2
+echo "win_run.sh: $sha on \$(hostname) (WSL, \$(nproc) CPUs, slot \$got of $slots, \$CHECK_MAX_JOBS jobs): $cmd_shown" >&2
 set +e
 $cmd </dev/null
 rc=\$?
@@ -399,7 +410,7 @@ else
 fi
 set +e
 if [[ -n "$log" ]]; then
-  run_logged "$log" "win_run.sh: $ref ($sha) on $WIN: $cmd" \
+  run_logged "$log" "win_run.sh: $ref ($sha) on $WIN: $cmd_shown" \
     ssh -o ConnectTimeout=8 -o LogLevel=ERROR -p "$PORT" "$WIN" "wsl.exe -d $DISTRO -- bash -s"
   rc=$?
 else
