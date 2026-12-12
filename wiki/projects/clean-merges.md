@@ -1,7 +1,6 @@
 # Clean merges (2026-12-11)
 
-Status: active
-Lead: clean-merges, since 2026-12-11 21:12
+Status: done (2026-12-12)
 
 Goal: More merged PRs land clean, with no change to how the owner works: the tools absorb it. A merged PR is clean when no collision, repeat, main or tooling break carries its number (`factory/status/merge_flow.py`, `LAND_KINDS` and the day rows). The definition stays (owner).
 
@@ -25,7 +24,10 @@ Goal: More merged PRs land clean, with no change to how the owner works: the too
 | CM-3 | `make land` resyncs a clean merge, and merge drivers for the hot list files; ADR-042 amended ([detail](#cm-3)) | process-engineer, high review | CM-2 | #2364 | Done 2026-12-12 02:24 (2 confirmed, fixed; second review); `wiki/home.md` driver skipped: list items have no key, CM-5b replaces it |
 | CM-5a | Split `factory/status/work.py` (751 lines) with no change in behaviour | tool-fixer, high review | | #2371 | Done 2026-12-12 03:26 (0 findings) |
 | CM-5b | `wiki/home.md`'s Active projects line generated from the pages' Status lines: `make home-projects`, a drift check, rewritten by takeover and close-project | process-engineer, high review | | #2373 | Done 2026-12-12 03:28 (0 findings) |
-| CM-5c | Split the Makefile per domain | | | | Later; the Makefile was in flight in another worktree on 2026-12-12 |
+| CM-5c | Split the Makefile per domain: the top Makefile keeps the shared helpers and includes `factory/mk/*.mk` | process-engineer, high review | | #2415 | Done 2026-12-12 11:17 (1 confirmed finding fixed: `test_drift` read the `drift:` recipe from the top Makefile; pushed with `FORCE_PUSH_RED=1` while no Windows slot was free; a Factory ceiling row for 2 lines in `trim_score.py`) |
+| CM-8 | Run the report-cards gate on the merged tree in `make land` | process-engineer, high review | | none | Closed 2026-12-12 07:16 with no change: main's protection is strict and `make land` updates the branch, so CI re-runs the gate against current main before every merge (`.github/workflows/check.yml:151`) |
+| CM-9 | Merges per day and the clean % on one chart: stacked bars, and the % as a labelled line on a right axis (owner, via the desk) | tool-fixer, high review | | #2414 | Done 2026-12-12 09:39 (0 findings; two fix rounds from the owner's previews: % labels and faded bars, then contrast and label size) |
+| CM-10 | Status column in the executive summary's Active projects: lanes finished / total, "Done - closing out" when all are finished (owner, via the desk) | tool-fixer, high review | | #2419 | Done 2026-12-12 09:50 (1 confirmed finding fixed: page rows marked Done or Moved, and range rows, counted as unstarted) |
 | CM-7 | Activity page: merges per day (clean and broken) beside the clean-% chart, and six stat tiles (requested via the desk; landed without a preview by request, 2026-12-12) ([detail](#cm-7)) | tool-fixer, high review | CM-5a | #2377 | Done 2026-12-12 04:45 (0 findings; one fix round after the report-cards gate refused a code grade drop: two long functions shortened) |
 
 One lane at a time (two once the Mac had room), on `make capacity` and a `make inflight` check before each launch (hart-f1 is changing `factory/status` and the score tooling; hart-61 has P-7 landing). Findings go through finding-verifier; the lead lands each PR with `make land`.
@@ -62,23 +64,7 @@ Result (#2326): about 1 CI start in 300 hung past the 30 s wait, and the logs di
 
 ## Next
 
-1. The owner looks at the Activity page (CM-7) in the morning; changes are a follow-up lane.
-2. Watch the friction series and the clean rate for a few days (Activity page tiles).
-3. CM-5c, the Makefile split, when the Makefile is not in flight.
-4. CM-4: when "Chrome start flake" or the new error appears in a CI log, fix the cause it names.
-5. Candidate: CM-1's merged-tree check runs guards.sh only. CM-7 passed it and still failed `check` on the report-cards gate after update-branch. Consider running the report-cards gate on the merged tree in `make land` too.
-
-## Hand-off (2026-12-12 04:55)
-
-Every launched lane has merged: CM-1, CM-2, CM-3, CM-4, CM-5a, CM-5b, CM-6, CM-7. Nothing is open or running. No claims, no background jobs, no preview servers.
-
-For the next lead:
-
-- **What is open:** the Next list above. CM-5c waits for the Makefile to leave another worktree (`make inflight`). Item 5, the report-cards gate on the merged tree in `make land`, is a candidate, not a planned lane. Plan it with the desk if the friction series shows it.
-- **Where to look:** the Activity page tiles (merges, clean %, median to merge, repeated checks, main broken, friction events). Friction events are recorded under kind `friction` by `factory/agent/events.py` and are not counted in the clean rate; the definition stays.
-- **New behaviour leads will see:** `make ready` merges main whenever it moved (CM-1) and refuses to push while a test that failed in the last `check` still fails (CM-2, `FORCE_PUSH_RED=1` is logged). `make land` runs the guards on the merged tree before it arms (CM-1) and resyncs a PR in its own worktree when GitHub says CONFLICTING but git merges it cleanly (CM-3, ADR-042 amended). `wiki/home.md`'s Active projects line comes from `make home-projects` (CM-5b).
-- **Interim rules:** the desk sent four interim rules to the leads on 2026-12-11. They are now in the tools; the desk retires them.
-- **CM-4:** watch CI logs for "Chrome start flake" or the new DevTools error. It names the cause; fix that cause.
+Nothing planned. The follow-ups are in the Retro below.
 
 ## Lessons so far (2026-12-12)
 
@@ -88,4 +74,25 @@ For the next lead:
 - **Send the preview link before the question.** A "Link me" reply carries no pick; ask for the pick once the page is open.
 - **One retry is not a fix.** CM-4 could not find the cause in the logs, so the lane made the next failure explain itself.
 - **Stop processes by PID, never by port.** CM-7's builder killed a listener on port 8765, thinking it was its own, and it may have been another session's. Briefs now say: stop only what you started, by the PID you recorded.
-- **Guards are not the whole check.** CM-7 passed the guards on the merged tree, and the report-cards gate still refused it on GitHub. A gate that judges the whole repo can fail on a merge that every test passes.
+- **Guards are not the whole check, and CI is.** CM-7 passed the guards on the merged tree, and the report-cards gate still refused it on GitHub. CM-8 then showed that is the safety net working: with strict protection, CI re-runs every gate on the updated branch before a merge, so a whole-repo gate cannot break main. Prove a gap before building for it.
+- **Previews pay for themselves.** CM-9 went through three owner looks (labels, fade, contrast) in an hour; each was a short fix round on the same PR rather than a follow-up lane after the merge.
+- **A derived number beats a written one.** The owner turned the Status column from the leads' note text into lanes finished / total, which no agent has to keep current.
+
+## Retro
+
+Agent outcomes: 195 lane PRs closed: 194 merged (0 re-landed, 13 lanes in a series), 1 closed unmerged; first-time share 0.99; 286 guard blocks (subagent_guard: git-write 66, subagent_guard: interpreter-code 64, subagent_guard: expansion-program 42): 272 real, 14 false (7.0 a day), 0 not sorted, 0 from tests; 24 review findings, 18 confirmed by finding-verifier (share 0.75), 10 lines with no count; 0 turn-limit stops. (Counted by time across every project, 2026-12-11 to 2026-12-12.)
+
+Result: the clean-merge rate was 90% on 2026-12-11 and 93% over 7 days; on 2026-12-12 it read 97% today and 93% over 7 days (Activity view). Eleven lanes merged (CM-1 to CM-7, CM-5a to CM-5c, CM-9, CM-10); CM-8 closed with no change.
+
+What worked:
+
+- Interim rules sent through the desk the same evening, so every lead followed the new merge rules before the tools landed.
+- One lane at a time on `make capacity`, with `make inflight` before each launch; no lane of this project collided with another session's files.
+- Lanes that first prove the problem (CM-4, CM-8): CM-8 found the gap was already closed and stopped without a PR.
+- Owner previews on the real page before landing (CM-6, CM-9, CM-10), with the link sent before the question.
+
+What to fix, each a lane, a PR or none:
+
+- The repeat-red gate (CM-2) held CM-5c's fix for over 70 minutes while both Windows slots ran long jobs, and `FORCE_PUSH_RED=1` got it through as designed; count how often leads need it on the friction tile before changing the gate: none.
+- CM-4's Chrome start flake still has no named cause; the next failure in a CI log names it, and that cause gets a lane in the project that owns `ux_cdp`: none.
+- The lane result says "0 findings" for a real review and an empty one alike; leads read the reviewer's tool-call count before landing (lesson above), and a lane-workflow change to report it is process-followups' to take: none.
