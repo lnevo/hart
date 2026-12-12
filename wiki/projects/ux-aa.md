@@ -1,7 +1,6 @@
 # UX rubric to WCAG AA (2026-12-11)
 
-Status: active
-Lead: ux-aa, since 2026-12-12 02:14
+Status: done (2026-12-12)
 
 Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site fixes the real faults that are left. Mobile (`ux_mobile`) goes from 8.0 to 9.5 or better under WCAG 2.5.8; the card ends at A+.
 
@@ -25,7 +24,9 @@ Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site 
 | UA-7 | The contrast faults left after UA-6 and the dark run, both themes (plywood and foam sheets, agents, lcos, pipeline-map, track plan, /ai/, /ap/, exam) | site-builder, high review | UA-6 | #2410 | Merged 2026-12-12 08:11; deployed at d6cd0c282; dark rerun 0 of 13103 under the bar |
 | UA-8 | The contrast sampler waits for smooth scroll to settle (the `.brand` false fails at 375 px) | tool-fixer, high review | | #2421 | Merged 2026-12-12 (104d139f9) |
 | UA-9 | Rubric ux-4: dark contrast counts in Accessibility; ux-4 is the card's rubric | process-engineer, high review | UA-7, UA-8 | #2430 | Merged 2026-12-12 (105a4aeed); not yet recorded on the card |
-| UA-10 | ux-4: the UX check ignores the expected 401 from the Admin link's sign-in check (`/oauth2/userinfo`, and `/_home`) | process-engineer or tool-fixer, high review | UA-9 | | Waiting for an edit slot (desk go given) |
+| UA-10 | ux-4: the UX check ignores the expected 401 from the Admin link's sign-in check (`/oauth2/userinfo`, and `/_home`) | tool-fixer, high review | UA-9 | #2456 | Merged 2026-12-12 (3e3c69987), high review 0 findings |
+| UA-11 | The UX measurer loads pages as a visitor: sessionStorage `hart-admin-link` set to "0:<now>" before load, so the owner-only Admin link (shown on the owner's network) is not measured; the Weight drop row in `docs/report-cards/drops.csv` | tool-fixer, high review | UA-10 rescore | #2460 | Merged 2026-12-12, high review 0 findings |
+| UA-R | Close rescore (R62) under ux-4, measured on the Mac only (`make ux-measure LOCAL=1`) | lead (rescore workflow) | UA-11 | #2467 | Website UX 9.645, up from 9.595 |
 
 One lane at a time on `make capacity` and a `make inflight` check, in the desk's slot order. Findings go through finding-verifier; the lead lands each PR with `make land`.
 
@@ -61,12 +62,19 @@ From the owner's review of the faults UA-5 left (screenshots in the hand-off): `
 
 ## Next
 
-Decisions (project ux-aa, 2026-12-12): dark contrast joins the card once the site passes in dark (done: UA-7, then UA-9's ux-4); the Admin link's sign-in check (`www/js/nav.js` asks `/oauth2/userinfo` on every page; 401 for anyone not signed in) is exempt in the UX check, not counted as a failed request.
+The project closed on 2026-12-12 (project ux-aa, closed at the desk's word). The close rescore at 84351646b: every scripted area at 10 except Accessibility 9.5 (`/ai/` dark theme, `text[x="90"]` 2.9:1 at 375 px, new after #2461), Weight 9.5 (7 pages over the 500 KB after-scroll budget, as before) and Links 9.5 (one external link to cemexpuertorico.com with 2 redirects); Facts sourced 9.12 (the script's figure) and Value to readers 8.83.
 
-1. UA-10 on the next edit slot (desk go given; repo-trim's S1-Fe waits for it, since it moves the UX measuring core). Brief: put the exemption in `factory/agent/ux_rubric_4.toml` (ux-4 has not been recorded yet, so no new rubric version) and filter it where `bad_requests` is built or scored (`ux_page.py:135`, `ux_measure.py:233`); only a 401 from same-origin `/oauth2/userinfo` and the `/_home` answer, nothing else; a test that the probe's 401 does not fail a page and that another 401 still does. No site change.
-2. Rescore (R62) under ux-4 after UA-10 lands: `Workflow rescore {"categories":["ux"],"date":"<today>"}` with the heavy slot. First `git pull --ff-only` in the main checkout: the workflow runs the main checkout's code, and a stale checkout measured ux-3 once today (record refused it). The ux-4 run at 7fb4d2c (`~/.cache/hart/ux-measure/ux4-7fb4d2cef675-34a6c07f18.json`) had every scripted area at 10 except Weight 9.5 and Links 6.0 (all the 401). Expected card: about 9.70 (A), 9.75 if Links reaches 10. Risk: the content reviewer judged Facts sourced 7.94 against the script's 9.12; if its rows go into `factory/agent/ux_content_answers.csv`, about 9.58.
-3. Close the project (`make close-project PROJECT=ux-aa`) once the rescore lands; tell Dispatch.
-4. Left for others, not ux-aa: the Makefile `ux-measure` help still says ux-3 (after CM-5c's Makefile split); `docs/pipeline-map/checks-and-remote.md` line 23 says "ux-2 rules" (docs-keeper); the Admin link's 401 shows as a console error for every visitor (pipeline-clarity, told by the desk); the plywood cut plan and `/play/answers.html` are in no pipeline node (the plywood builder is in `archive/`).
+### Follow-up: objective content measures (another agent)
+
+Facts sourced and Value to readers come from agent answers today: Value is a reviewer's yes, partly or no on the 16 reader questions in `factory/agent/ux_content.toml`; Facts sourced is the script's share over `factory/agent/ux_content_answers.csv`, whose answers agents also write (the close rescore's reviewer counted 8.49 against the script's 9.12). The owner asked for measures a script scores with no agent feedback; options sent to the desk, none built:
+
+- A, a facts register: new `docs/data/site_facts.csv` and its sidecar, one row per fact (id, exact text or value, pages that must show it, the reader question it answers, a source id that resolves in `www/data/publications.json`). A script fetches the live pages. Facts sourced is the share of facts with a resolving source that read the same on every named page (a conflict fails by itself); Value is the share of the 16 questions whose facts are all present. Seeded with the about 75 dated facts sourced in #2466 and the 17 checklist facts: Facts about 9.0, Value about 8.4, card about 9.59; with the owner's missing facts (room size, why 2000 to 2016, what each job switches) and sources for the weak cites: about 9.85. Counting primary sources only (ICC, SEC, Federal Register, court, RRB) puts Facts near 7 as seeded: a rule for the owner.
+- B, source coverage: each dated step in `www/data/chartiers-lineage.json` and `plants-lineage.json` carries a source key resolving in `publications.json`; Facts sourced is the share. Value stays with the reviewer.
+- C, reader-question presence: each of the 16 questions maps to a data key or selector on a named page; Value is the share present (8.0 today, 12 of 16). Facts stays as it is. The owner leaned to C, then asked for A's numbers (above).
+
+Files either way: the new rubric version (ux-5) touches `factory/agent/report_cards_v2.toml`, `ux_changed.py`, `.claude/workflows/rescore.js` (its file pattern, and the content reviewer step for A), `ux_remote.py` and `test_report_cards_v2.py`, plus the script that computes `content_answered_share` and `audience_answered_share`. Lanes: one process-engineer lane with a high review for the measure, then a data lane to seed the register (A) or the keys (C); then a rescore under R62.
+
+Left for others: `/ai/` dark contrast `text[x="90"]` (whoever owns #2461's change); the Makefile `ux-measure` help still says ux-3; `docs/pipeline-map/checks-and-remote.md` line 23 says "ux-2 rules" (docs-keeper); the plywood cut plan and `/play/answers.html` are in no pipeline node.
 
 ## Lessons so far
 
@@ -82,4 +90,21 @@ Decisions (project ux-aa, 2026-12-12): dark contrast joins the card once the sit
 - The rulings check reads a phrase that credits a decision to the owner, in new text, as a standing rule. Write "project ux-aa, date" for a one-off decision.
 - A new rubric version touches more than its toml: `report_cards_v2.toml`, `ux_changed.py` (make ready's page check), `rescore.js`'s file pattern, `ux_remote.py`, and a test that pins the card's rubric (`test_report_cards_v2.py`).
 - The rescore workflow loads `.claude/workflows/rescore.js` from the main checkout; if main has not pulled a fix yet, edit the saved script and resume the run, so the measurement is reused.
+- The measuring browser runs on the owner's network, where the site shows owner-only things (the Admin link). Measure as a visitor (UA-11), and read a fall in Links for one link on every page as a measuring fault first.
+- A run sent to the Windows box under load can flag CLS and LCP the Mac does not (`/about/`, `/crew/maps/`): rerun a timing fault with `LOCAL=1` before blaming the site.
 - Headless Chrome won't go below 500 px wide: check a phone width in a 375 px iframe of a local server (the live site refuses framing).
+
+## Retro
+
+Agent outcomes: 231 lane PRs closed in the span (229 merged, 2 closed unmerged), first-time share 0.99; 28 review findings, 22 confirmed by finding-verifier (0.79); 0 turn-limit stops (counted by time, not by project). Website UX went from 9.495 to 9.645; Mobile from 8.0 to 10 under WCAG 2.5.8.
+
+What worked:
+
+- Asking what reader harm a rule catches before keeping it (the advisor's review of ux-2) moved Mobile from 8.0 to 10 with no site change.
+- Checking every contrast fix with the sampler itself, not by computed colour (UA-6 to UA-7).
+- Reading a rescore's measured lines before trusting its number: the Links drop was the measurer seeing the owner's Admin link, not the site (UA-11).
+
+What to fix, each a lane, a PR or none:
+
+- Facts sourced and Value to readers depend on agent answers; a script-scored register or key set replaces them, as the follow-up under Next (another agent, the owner picks A, B or C): none.
+- The rescore workflow sends `make ux-measure` to the Windows box when the Mac is busy, and that run flagged timing faults the Mac did not; this close passed `LOCAL=1` by hand. Left as a lesson until it repeats: none.

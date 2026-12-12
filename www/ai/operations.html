@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI and operations — HART</title>
-  <meta name="description" content="How AI helped the HART Railroad operate: car cards from photos, the STS traffic simulator, the Operations Pro plugin and rebuild, keeping STS and JMRI in step, and a staged intake for new rolling stock.">
+  <meta name="description" content="How AI helped run the HART Railroad: car cards made from photos, the STS traffic simulator, the Operations Pro plugin, keeping STS and JMRI in step, and a step-by-step way to add new cars.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -16,7 +16,7 @@
     <article class="feature">
       <header class="feature-head">
         <h1>Operations</h1>
-        <p class="standfirst">Cards, waybills and traffic: the paperwork and software that decide which cars move in a session, and how a new car joins them.</p>
+        <p class="standfirst">The cards, waybills and software that decide which cars move in a session, and how a new car joins them.</p>
         <p class="byline">Operations · updated November 2026</p>
       </header>
 
@@ -34,7 +34,7 @@
 
       <div class="feature-body">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">The first operating session ran on Post-it flags. Since then AI has helped with nearly every layer of operations, and this is the topic where one rule mattered most: decide which system is the master of each fact, and let the others copy it.</p>
+          <p class="lede">The first operating session ran on Post-it flags. Since then AI has helped with almost every part of operations. One rule mattered most. Pick one system as the master for each fact, and let the others copy it.</p>
         </section>
 
         <section id="cards" aria-labelledby="h-cards">
@@ -45,20 +45,20 @@
             <div><dt>Status</dt><dd>A repeatable workflow</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>A railroad that runs needs car cards and waybills. I had a roster and photographs of the fleet, but no cards.</p>
+          <p>A railroad in operation needs car cards and waybills. I had a roster and photos of the fleet, but no cards.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>Each photo was cropped and its reporting marks read by OCR and matched against the roster. The small stencils gave up details such as built dates and weights. Each photographed car got a printed card with its own picture, and waybills were worked out for the industries and moves on the layout.</p>
+          <p>Each photo was cropped. Software read the reporting marks and number (the owner's letters and the car's number) and matched them to the roster. The small stencils also gave built dates and weights. Each photographed car got a printed card with its own picture. Waybills were worked out for the industries and moves on the layout.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>One of the biggest workflows on the project and one of the best uses of AI on it. What began as a one-time job now starts from a photo: a small tool crops it, reads what it can, asks about the rest and queues a card to print.</p>
+          <p>This is one of the biggest jobs on the project and one of the best uses of AI on it. It began as a one-time job. Now it starts from a photo. A small tool crops the photo, reads what it can, asks about the rest and queues a card to print.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
               <li><span class="k">Worked well:</span> reading marks and stencils across a whole fleet, and cards that look like the car in your hand.</li>
-              <li><span class="k">Watch for:</span> stencilled lettering is hard for a computer to read. A number it is unsure of should come to a person.</li>
+              <li><span class="k">Watch for:</span> stencilled lettering is hard for a computer to read. A number it is unsure of goes to a person.</li>
             </ul>
           </div>
           <h3 class="ai-sub">Make your own</h3>
-          <p>The same workflow is a free plugin anyone can install, <a href="https://github.com/lnevo/model-railroad-skills/blob/main/plugins/car-cards/README.md">car-cards</a>, for AI coding agents such as Claude Code, Cursor or Codex. It crops your photos, reads the numbers, gives you a review page to check in the browser, and prints car and locomotive cards nine to a sticker sheet. <a href="../library/car-cards-article.html">The Car Cards Plugin</a> says what you need, how to install it and how far to trust it, and the <a href="https://github.com/lnevo/hart/blob/main/docs/ops/CAR_CARDS_FROM_PHOTOS_PROMPT.md">getting-started page</a> has the prompts.</p>
+          <p>The same steps are a free plugin anyone can install, <a href="https://github.com/lnevo/model-railroad-skills/blob/main/plugins/car-cards/README.md">car-cards</a>. It works with AI coding agents such as Claude Code, Cursor or Codex. It crops your photos and reads the numbers. It gives you a review page to check in the browser. It prints car and locomotive cards nine to a sticker sheet. <a href="../library/car-cards-article.html">The Car Cards Plugin</a> says what you need, how to install it and how far to trust it. The <a href="https://github.com/lnevo/hart/blob/main/docs/ops/CAR_CARDS_FROM_PHOTOS_PROMPT.md">getting-started page</a> has the prompts.</p>
           <p class="ai-see"><b>See it:</b> <a href="../operators/cards/index.html">Car Cards &amp; Waybills</a> · <a href="../library/car-cards-article.html">The Car Cards Plugin</a> · <a href="https://github.com/lnevo/model-railroad-skills/blob/main/plugins/car-cards/README.md">car-cards plugin (GitHub)</a> · <a href="https://github.com/lnevo/hart/blob/main/docs/ops/CAR_CARDS_FROM_PHOTOS_PROMPT.md">Getting started</a></p>
         </section>
 
@@ -70,16 +70,16 @@
             <div><dt>Status</dt><dd>Runs every session</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>Cars should move because shippers want them. STS, the Shipper-driven Traffic Simulator, works that way, but it needed this railroad's data, a few extra tools, and its traffic tuned so a session felt right.</p>
+          <p>Cars should move because shippers want them. STS, the Shipper-driven Traffic Simulator, works that way. It needed this railroad's data, a few extra tools, and traffic tuned so a session felt right.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>The card and waybill data became the seed for STS. AI helped extend it with a clearer operating desk, a virtual track scale for the coke hoppers and a saved session recipe, and then ran hundreds of simulated sessions, scoring each and adjusting the traffic between runs. In November STS gained a REST interface with access tokens, a Claude Code plugin built on it so an agent can check a session or find a car, and tighter sign-in and security.</p>
+          <p>The card and waybill data became the starting data for STS. AI helped add a clearer operating desk, a virtual track scale for the coke hoppers and a saved session recipe. It then ran hundreds of simulated sessions, scored each one and adjusted the traffic between runs. In November STS gained a REST interface (a way for other programs to talk to it) with access tokens. It also gained a Claude Code plugin built on that interface, so an agent can check a session or find a car, and tighter sign-in and security.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>Repeatable session traffic, an article in <cite>The Cannon Ball</cite>, and an operating session in November that ran well.</p>
+          <p>Session traffic that can be produced again the same way, an article in <cite>The Cannon Ball</cite>, and an operating session in November that ran well.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> simulating more sessions than a person could fairly compare at the keyboard, and spotting where the traffic quietly got worse.</li>
-              <li><span class="k">Needed me:</span> what "feels right" means. The score is only a stand-in for the crews' experience.</li>
+              <li><span class="k">Worked well:</span> simulating more sessions than a person could compare by hand, and spotting where the traffic quietly got worse.</li>
+              <li><span class="k">Needed me:</span> what "feels right" means. The score is only a stand-in for what the crews experience.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="../library/sts-operations-article.html">Setting up car movement</a> · <a href="https://github.com/lnevo/sts-docker">sts-docker on GitHub</a></p>
@@ -93,16 +93,16 @@
             <div><dt>Status</dt><dd>Public; in development</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>Operations Pro, part of JMRI (Java Model Railroad Interface), can run a whole railroad's freight, but it is hard to read when it fails. A car sits on a track and nothing says why.</p>
+          <p>Operations Pro is part of JMRI (Java Model Railroad Interface), the free software that runs the layout. It can handle a whole railroad's freight. When it fails, it is hard to read. A car sits on a track and nothing says why.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>It built a public plugin for Claude Code that sets up, checks, changes and explains an Operations Pro railroad. Its rules were checked against the JMRI 5.16 source. To prove it, the plugin built an invented railroad from a blank folder, the Juniper Falls &amp; Northern, and the result was written up as a walkthrough of 43 cases.</p>
+          <p>It built a public plugin for Claude Code. The plugin sets up, checks, changes and explains an Operations Pro railroad. Its rules were checked against the JMRI 5.16 source code. As a test, the plugin built an invented railroad from a blank folder, the Juniper Falls &amp; Northern. The result was written up as a walkthrough of 43 cases.</p>
           <h3 class="ai-sub">What came out</h3>
           <p>A plugin anyone can install, and a walkthrough you can follow in your own copy of JMRI.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> explaining why a car will not move, from the build report, in plain words.</li>
-              <li><span class="k">Rule:</span> it changes files, so it shows a plan and waits for approval before writing anything.</li>
+              <li><span class="k">Worked well:</span> explaining in plain words why a car will not move, using the build report.</li>
+              <li><span class="k">Rule:</span> it changes files, so it shows a plan and waits for approval before it writes anything.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="../library/operations-pro-article.html">The Operations Pro plugin</a> · <a href="../library/opspro-showcase-guide.html">The walkthrough</a></p>
@@ -116,16 +116,16 @@
             <div><dt>Status</dt><dd>On every computer</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>Early experiments with Operations Pro in late 2025 had gone nowhere. With the plugin in hand, it was time to set it up properly.</p>
+          <p>Early tries with Operations Pro in late 2025 went nowhere. With the plugin ready, it was time to set it up properly.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>The locations, trains, cars and the automation that runs a whole session were rebuilt from blank, starting from where the traffic simulator left off: 13 locations, 6 trains, 99 cars, 10 locomotives and two automations. I reviewed the decisions before it went live.</p>
+          <p>AI rebuilt the locations, trains, cars and the automation that runs a whole session from a blank start. It began where the traffic simulator left off. The result has 13 locations, 6 trains, 99 cars, 10 locomotives and two automations. I reviewed the decisions before it went live.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>The same Operations Pro railroad on all three computers. The files in the repository are the master: a session on the layout computer is brought back, looked at, and only then sent out again.</p>
+          <p>The same Operations Pro railroad on all three computers. The files in the repository are the master. After a session on the layout computer, its changes are brought back and looked at. Only then are they sent out again.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> a rebuild that spans many screens done in one step, with a written list of every decision.</li>
-              <li><span class="k">Lesson:</span> a setting turned off in the rebuild was quietly pushed to every computer at each deploy, until it was noticed. The repository wins, so it has to be right.</li>
+              <li><span class="k">Worked well:</span> a rebuild that spans many screens, done in one step, with a written list of every decision.</li>
+              <li><span class="k">Lesson:</span> a setting turned off in the rebuild was sent to every computer at each deploy until someone noticed. The repository is the master, so it has to be right.</li>
             </ul>
           </div>
         </section>
@@ -138,16 +138,16 @@
             <div><dt>Status</dt><dd>In service</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>Two systems now held the same cars: STS, which runs the sessions, and JMRI, which has the locomotives, manifests and dispatcher desks.</p>
+          <p>Two systems now held the same cars. STS runs the sessions. JMRI has the locomotives, manifests and dispatcher desks.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>I set the rule: STS is the master of where each car is, what it carries and where it is going, and JMRI is a copy. AI built a one-way sync. After a session one button sends the car positions, loads and final destinations across, and a car already on a built JMRI train is left alone. Nothing in the sync is specific to this railroad; the railroad's own values are kept as settings.</p>
+          <p>I set the rule. STS is the master for where each car is, what it carries and where it is going. JMRI is a copy. AI built a one-way sync. After a session, one button sends the car positions, loads and final destinations across. A car already on a built JMRI train is left alone. The sync has nothing specific to this railroad in it. The railroad's own values are kept as settings.</p>
           <h3 class="ai-sub">What came out</h3>
           <p>One answer to "where is that car?", whichever screen you look at.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
               <li><span class="k">Worked well:</span> a small, one-way job with a clear owner.</li>
-              <li><span class="k">Needed me:</span> deciding which system is the master. AI can build either direction. I picked the one we use.</li>
+              <li><span class="k">Needed me:</span> deciding which system is the master. AI can build the sync in either direction. I picked the one we use.</li>
             </ul>
           </div>
         </section>
@@ -162,7 +162,7 @@
           <h3 class="ai-sub">The job</h3>
           <p>Adding a car had become easy, perhaps too easy. A bad crop or a misread number could reach the simulator and JMRI before anyone looked. Locomotives had no process at all.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>New stock now comes in by stages, and nothing moves on until I approve the one before.</p>
+          <p>New stock now comes in by stages. Nothing moves to the next stage until I approve the one before.</p>
           <ul class="chips">
             <li>Photos in, cropped, numbers read</li>
             <li>Review sheet</li>
@@ -172,14 +172,14 @@
             <li>Cards and gallery</li>
             <li class="opt">Decoder and speed matching</li>
           </ul>
-          <p>The AI looks over each photo and suggests a reading, but only suggests. Everything lands on a review sheet of thumbnails where I fix a number, mark the locomotives and approve the rest. The simulator step takes a backup and a trial run first, and each batch leaves a record of what was approved.</p>
+          <p>The AI looks at each photo and suggests a reading. Everything lands on a review sheet of thumbnails. There I fix a number, mark the locomotives and approve the rest. The simulator step takes a backup and does a trial run first. Each batch leaves a record of what was approved.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>The first batch was ten CSX hoppers and two locomotives, CSX 2121 and 2738. It taught plenty about crops, stencilled lettering and a review sheet that needed to be editable on the page, and the lessons went straight back into the written steps.</p>
+          <p>The first batch was ten CSX hoppers and two locomotives, CSX 2121 and 2738. It showed problems with crops and stencilled lettering. It also showed that the review sheet had to be editable on the page. These lessons went into the written steps.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> AI doing the slow part, reading and checking, with a person approving in bulk.</li>
-              <li><span class="k">Lesson:</span> the gates matter more than the automation. The first batch tested the process as well as the cars.</li>
+              <li><span class="k">Worked well:</span> AI doing the slow part, reading and checking, while a person approves in bulk.</li>
+              <li><span class="k">Lesson:</span> the approval gates matter more than the automation. The first batch tested the process as well as the cars.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="../photos/index.html#rolling-stock">Rolling stock photos</a></p>
