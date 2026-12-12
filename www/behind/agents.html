@@ -284,7 +284,9 @@
         const lbl = ["lane A", "lane B", "lane C"];
         lanes.forEach((o, i) => {
           const q = P(.235, o);
-          g += v ? `<text x="${q[0]}" y="${q[1] - 8}" fill="var(--ag-label-2)" font-size="13" text-anchor="middle">${lbl[i].slice(-1)}</text>` : `<text x="${q[0] + 4}" y="${q[1] - 7}" fill="var(--ag-label-2)" font-size="13">${lbl[i]}</text>`;
+          /* Label sits beside its line with a panel-colour halo, so ties and trains stop under the text. */
+          const halo = `stroke="var(--ag-panel-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke"`;
+          g += v ? `<text x="${q[0] + 9}" y="${q[1] + 14}" fill="var(--ag-label-2)" font-size="13" ${halo}>${lbl[i].slice(-1)}</text>` : `<text x="${q[0] + 4}" y="${q[1] - 10}" fill="var(--ag-label-2)" font-size="13" ${halo}>${lbl[i]}</text>`;
         });
         stations.forEach((x, i) => {
           const multi = i >= 1 && i <= 4, c = P(T[i], 0);

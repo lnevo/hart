@@ -132,6 +132,21 @@ class Run(unittest.TestCase):
         self.assertEqual(fake.landed, [50])
         self.assertEqual(fake.closed(), [])
 
+    def test_a_stale_home_line_is_rewritten_and_ships_in_the_takeover_pr(self) -> None:
+        fake = Fake(self.tmp, [], [pr(50, "20261206-220509", name="hart-a7")])
+        made = fake.worktree
+
+        def worktree(name: str) -> Path:
+            tree = made(name)
+            (tree / "wiki/home.md").write_text("**Active projects:** none\n", encoding="utf-8")
+            return tree
+
+        fake.worktree = worktree  # type: ignore[method-assign]
+        self.assertEqual(ts.run("process-reset", "hart-a7", AT, fake.steps()), 0)
+        home = (self.tmp / fake.trees[0] / "wiki/home.md").read_text(encoding="utf-8")
+        self.assertEqual("**Active projects:** [P](projects/process-reset.md)\n", home)
+        self.assertEqual(fake.shipped[1], "wiki/projects/process-reset.md wiki/home.md")
+
     def test_the_body_line_is_a_lane_line_of_the_project(self) -> None:
         import lanes
 
