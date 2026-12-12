@@ -760,6 +760,24 @@ enforcer = [
 motive = "owner"
 gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old"
 
+[[ruling]]
+id = "R62"
+date = "2026-12-11"
+kind = "owner"
+text = "A card's score for the day is its best full run on main. Fix a drop by priority, then re-run that card the same day; an unfixed drop stays shown."
+scope = ["docs/report-cards/**", "factory/agent/report_cards*"]
+enforcer = [
+  "tool:factory/agent/report_cards_cadence.py",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_record_at_or_above_the_point_clears_the_drop_and_moves_the_headline",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_later_lower_measure_shows_a_drop_and_the_point_stays",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_partial_or_off_main_run_changes_nothing",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_another_cards_entry_is_untouched",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_record_refreshes_the_cache_it_is_given_for_a_commit_on_main",
+]
+why = "Owner, through the dispatch desk with the Fable advisor (process-followups F25). scores.json already keeps the day's best: ratchet.decide adds only a higher point. report_cards_v2.py record merges its result into ~/.cache/hart/report-cards/daily.json (report_cards_cadence.refresh) for the cards it measured in full on a commit on origin/main, each with its own 'at', so orient's drop line and the portal headline follow a same-day re-measure. A partial run (a card with a measure missing, such as one test file in CI) does not count; re-running one card with --card counts. The portal headline shows the latest measurement while the stored point stays the day's best. A full re-measure on main at or above the last point clears the drop with no fix row; a lower one shows a drop. No automatic re-measure: a drop is filed as a lane in the current or a future project by severity and priority, and its fix's landing prompts the re-measure (the drop line names record --card <id> --label \"after <fix>\"). R59's accepted drop (an accept row in drops.csv) overrides best-of-day."
+motive = "owner"
+gap = "nothing starts the same-day re-measure: the agent that lands the fix runs record; a record from a worktree whose tree differs from its commit on main still counts"
+
 [[withdrawn]]
 id = "R11"
 date = "2026-12-06"

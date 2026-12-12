@@ -101,6 +101,58 @@ def daily_cards(out: Path) -> dict[str, Any] | None:
     return got if isinstance(got, dict) and isinstance(got.get("cards"), dict) else None
 
 
+def on_main(repo: Path, commit: str) -> bool:
+    # why: R62 counts only runs of a commit that is on origin/main; a worktree's own commits do not count
+    try:
+        done = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", commit, "origin/main"], cwd=repo, capture_output=True, text=True
+        )
+    except OSError:
+        return False
+    return done.returncode == 0
+
+
+def refresh(out: Path, rec: Mapping[str, Any], main: bool, now: datetime | None = None) -> str:
+    # why: R62: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
+    # why: a partial card (a measure missing) or a commit off origin/main changes nothing; other cards keep their entries
+    commit = str((rec.get("provenance") or {}).get("commit", ""))
+    if not main:
+        return f"daily cache: not refreshed, {commit} is not on origin/main (R62 counts runs on main only)"
+    cards = rec.get("cards") or {}
+    full = {
+        c: v
+        for c, v in cards.items()
+        if isinstance(v, dict) and isinstance(v.get("value"), (int, float)) and not v.get("incomplete")
+    }
+    if not full:
+        return "daily cache: not refreshed, no card was measured in full"
+    at = (now or datetime.now().astimezone()).isoformat(timespec="seconds")
+    path = out / "daily.json"
+    try:
+        got = daily_cards(out)
+        if got is None and path.exists():
+            raise ValueError(f"{path} is not a daily run's JSON")
+        got = got or {"at": at, "commit": commit, "cards": {}, "drops": [], "points": [], "pr": None}
+        for card, c in full.items():
+            got["cards"][card] = {
+                "value": c["value"],
+                "letter": c.get("letter"),
+                "incomplete": [],
+                "at": at,
+                "commit": commit,
+            }
+        kept = [d for d in got.get("drops") or [] if not (isinstance(d, dict) and d.get("card") in full)]
+        new = [{**d, "at": at} for d in rec.get("drops") or [] if isinstance(d, dict) and d.get("card") in full]
+        got["drops"] = kept + new
+        out.mkdir(parents=True, exist_ok=True)
+        tmp = out / "daily.json.refresh.tmp"
+        tmp.write_text(json.dumps(got, indent=1, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, path)
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        return f"daily cache: not refreshed, {path} could not be read or written ({type(exc).__name__}: {exc})"
+    return f"daily cache: refreshed {', '.join(sorted(full))} from {commit}"
+
+
 SCORES = "docs/report-cards/scores.json"
 
 
@@ -165,18 +217,20 @@ def drop_lines(
     drops = [d for d in got.get("drops") or [] if isinstance(d, dict)]
     if not drops:
         return []
+    # why: a drop a same-day record wrote (refresh) carries its own 'at'; the others take the daily run's
     try:
-        cached = datetime.fromisoformat(str(got["at"]))
         text, changed = read_scores(repo or Path(__file__).parent)
-        if cached.tzinfo is None:
-            cached = cached.astimezone()
-        stale = changed > cached
-        points = {d["card"]: stored_point(text, d["card"]) for d in drops} if stale else {}
+        whens = []
+        for d in drops:
+            cached = datetime.fromisoformat(str(d.get("at") or got["at"]))
+            whens.append(cached.astimezone() if cached.tzinfo is None else cached)
+        points = {d["card"]: stored_point(text, d["card"]) for d, when in zip(drops, whens) if changed > when}
     except (KeyError, ValueError, TypeError, OSError, subprocess.CalledProcessError) as exc:
         note = f"Report cards: could not check the cached drops against {SCORES} on origin/main ({type(exc).__name__})"
         return [ratchet.drop_line(d) for d in drops] + [note]
     lines = []
-    for d in drops:
+    for d, cached in zip(drops, whens):
+        stale = changed > cached
         now = points.get(d["card"])
         if stale and now is not None and isinstance(d.get("value"), (int, float)) and now <= d["value"]:
             continue
