@@ -205,20 +205,17 @@ def merge_if_needed(
 ) -> bool:
     try:
         git(repo, "fetch", "-q", "origin")
+        if is_ancestor(repo, ref, "HEAD"):
+            say(f"{ref} has not moved past this branch's merge base; no merge")
+            return False
         base = git(repo, "merge-base", "HEAD", ref)
         theirs, mine = paths(repo, "diff", "--name-only", base, ref), paths(repo, "diff", "--name-only", base, "HEAD")
     except StyleMergeError as err:
         raise fail(str(err)) from err
+    # why: CI checks the branch merged with main; a test, guard or size limit main added fails only there (CM-1)
     both = sorted(set(theirs) & set(mine))
-    # why: GitHub's mypy and tests check the branch merged with main, where a file main changed may name a moved path
-    moved = paths(repo, "diff", "--name-only", "-M", "--diff-filter=R", base, "HEAD") if theirs and not both else []
-    if not both and not moved:
-        say("main has no change to a file this branch touches; no merge")
-        return False
-    if both:
-        say(f"merging {ref}: main changed {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}")
-    else:
-        say(f"merging {ref}: this branch moves {len(moved)} file(s) and main changed {len(theirs)} since the base")
+    shared = f"; both changed {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}" if both else ""
+    say(f"merging {ref}: main changed {len(theirs)} file(s) since the merge base{shared}")
     merge(repo, ref, say, commit, fail)
     return True
 
