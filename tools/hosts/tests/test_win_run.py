@@ -231,7 +231,7 @@ def block_of(text: str, marker: str) -> str:
 
 
 class WinRunVenv(unittest.TestCase):
-    """The block that brings ~/hart/.venv up to the commit's requirements.txt when the file changed. Rendered with
+    """The block that brings ~/.cache/hart/venv-<version> up to the commit's requirements.txt when the file changed. Rendered with
     --print-script and run alone in a fake checkout, with a fake uv (the install)."""
 
     def setUp(self) -> None:
@@ -240,8 +240,11 @@ class WinRunVenv(unittest.TestCase):
         self.wt = self.tmp / "wt"
         self.wt.mkdir()
         (self.wt / "requirements.txt").write_text("mypy==1.0\n")
-        (self.tmp / "home/hart/.venv/bin").mkdir(parents=True)
-        self.stamp = self.tmp / "home/hart/.venv/.requirements.sha256"
+        (self.wt / ".python-version").write_text("3.15\n")
+        venv = self.tmp / "home/.cache/hart/venv-3.15"
+        (venv / "bin").mkdir(parents=True)
+        (venv / "bin/python").touch(mode=0o755)
+        self.stamp = venv / ".requirements.sha256"
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         self.uv_log = self.tmp / "uv.log"
@@ -289,7 +292,9 @@ class WinRunVenv(unittest.TestCase):
         self.assertEqual(1, self.installs())  # the second run finds the stamp current
         want = hashlib.sha256(b"mypy==1.0\n").hexdigest()
         self.assertEqual(want, self.stamp.read_text().strip())
-        self.assertIn(f"--python {self.tmp}/home/hart/.venv/bin/python -r requirements.txt", self.uv_log.read_text())
+        self.assertIn(
+            f"--python {self.tmp}/home/.cache/hart/venv-3.15/bin/python -r requirements.txt", self.uv_log.read_text()
+        )
         (self.wt / "requirements.txt").write_text("mypy==2.0\n")
         self.assertEqual(0, self.run_block().returncode)
         self.assertEqual(2, self.installs())
@@ -308,6 +313,15 @@ class WinRunVenv(unittest.TestCase):
         done = self.run_block()
         self.assertEqual(("", 0), (done.stderr, done.returncode))
         self.assertEqual(0, self.installs())
+
+    def test_a_missing_venv_fails_setup_and_names_the_setup_script(self) -> None:
+        (self.wt / ".python-version").write_text("3.99\n")
+        done = self.run_block()
+        self.assertEqual((3, 0, True), (done.returncode, self.installs(), "setup_wsl_python.sh" in done.stderr))
+
+    def test_the_venv_for_the_commits_python_version_leads_the_path(self) -> None:
+        self.block.write_text(self.block.read_text() + 'echo "${PATH%%:*}"\n')
+        self.assertEqual(f"{self.tmp}/home/.cache/hart/venv-3.15/bin", self.run_block().stdout.strip())
 
 
 class WinRunFetch(unittest.TestCase):

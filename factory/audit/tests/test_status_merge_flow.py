@@ -128,6 +128,12 @@ class Breaks(unittest.TestCase):
                {"at": at("09:30"), "kind": "remote", "text": "make remote exit 0", "branch": "b", "exit": 0}]  # fmt: skip
         self.assertEqual(kinds(evs), ["repeat"])
 
+    def test_a_remote_run_that_never_reached_windows_is_no_break(self) -> None:
+        evs = [{"at": at("08:00"), "kind": "remote", "text": "make remote exit 3", "branch": "b", "exit": 3},
+               {"at": at("09:00"), "kind": "remote", "text": "make remote exit 3", "branch": "b", "exit": 3}]  # fmt: skip
+        self.assertEqual(kinds(evs), [])
+        self.assertEqual(merge_flow.remote_breaks(evs), [])
+
     def test_stuck_needs_three_in_a_row(self) -> None:
         blocks = [
             block("s1", "r", "10:00"),
