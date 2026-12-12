@@ -1,6 +1,7 @@
 # Process follow-ups (2026-12-11)
 
 Status: active (reopened 2026-12-12 for F46 and F47; F47 waits for a fresh lead the desk names)
+Lead: car-cards optimize, since 2026-12-12 15:56
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
