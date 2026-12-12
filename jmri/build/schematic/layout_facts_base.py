@@ -1,4 +1,4 @@
-"""The sources factory/audit/check_layout_facts.py reads and the report its checks write to, shared by its parts
+"""The sources jmri/build/schematic/check_layout_facts.py reads and the report its checks write to, shared by its parts
 (layout_facts_tables, layout_facts_desks, layout_facts_uss, layout_facts_levels).
 
 hartlib must be importable (check_layout_facts.py puts tools/hartlib/src on sys.path); this module puts the layout

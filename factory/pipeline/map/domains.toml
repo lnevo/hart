@@ -50,6 +50,11 @@ exclude = [
 ]
 # the media folders layout scripts fill: pulled stores and the panel evolution frames
 outputs = ["media/pulled-stores", "media/schematic-evolution"]
+# check_name_copies searches the whole repo for a renamed name; its test builds scratch trees of it
+free_reads = [
+    "jmri/build/schematic/check_name_copies.py",
+    "jmri/build/schematic/tests/test_name_copies.py",
+]
 publishes = [
     "tools/hartlib/src/hartlib/layout",
     "jmri/scripts/mqtt_overlay",
@@ -75,6 +80,7 @@ publishes = [
     "jmri/layouts/hart/data/schematic/stations.csv",
     "jmri/layouts/hart/parked",
     "cats/data/hart_trains.csv",
+    "cats/data/generated_desk_header.xml",  # why: ops/hart-ops/bin/check_train_symbols.py checks its train list
     "cats/panels/HART_ABS.xml",
     "cats/panels/HART_CTC.xml",
     "cats/panels/HART_CTC.bindings.json",
@@ -107,9 +113,6 @@ publishes = [
     "jmri/resources/jmri-web",  # why: stage.sh copies the folder whole (rsync) as the JMRI web override
     "jmri/build/schematic/build_tables.py",  # why: deploy gate G4 rebuilds tables.xml with it
     "jmri/build/schematic/check_approved.py",  # why: deploy gate G4b checks the approved panel and desks
-    # why: a published folder no longer covers its tests; Factory's test_layout_facts and test_name_copies import this
-    # helper, as they did before, until M-b moves those tests to Layout
-    "tools/hartlib/src/hartlib/layout/tests/master_edit.py",
 ]
 
 [[domain]]

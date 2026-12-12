@@ -43,7 +43,7 @@ STEPS = {s.name: s for s in M.load(where=REPO)}
 # job -> the script's scan list, as repo globs
 SCANS = {
     "public-text": lambda: load("check_public_text", "factory/audit/check_public_text.py").SCAN_GLOBS,
-    "name-copies": lambda: load("check_name_copies", "factory/audit/check_name_copies.py").SCAN_GLOBS,
+    "name-copies": lambda: load("check_name_copies", "jmri/build/schematic/check_name_copies.py").SCAN_GLOBS,
     "ai-speak": lambda: load("check_ai_speak", "factory/audit/check_ai_speak.py").DEFAULT_GLOBS,
     "agent-docs": lambda: load("check_agent_docs", "factory/audit/check_agent_docs.py").SCAN_GLOBS,
     "skill-triggers": lambda: load("check_skill_triggers", "factory/audit/check_skill_triggers.py").SCAN_GLOBS,

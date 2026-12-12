@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """The Layout Editor, the CATS desks and the USS CTC must agree with the switch facts.
 
-    python3 factory/audit/check_layout_facts.py
+    python3 jmri/build/schematic/check_layout_facts.py
 
 The facts are the staging rows of jmri/layouts/hart/data/switches.csv (read by
 layout_facts.py), with hardware, DCC address and control point from
@@ -71,7 +71,7 @@ from hartlib.layout import parked  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 
-hartlib.root.use("factory/audit")  # the layout_facts_* parts beside this
+hartlib.root.use("jmri/build/schematic")  # the layout_facts_* parts beside this
 hartlib.root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
 
 # the parts' names the tests and cats/scripts/tests/test_mast_cells.py read through this module
