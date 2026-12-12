@@ -13,7 +13,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use(".claude/hooks")  # loaded by path from main_guard.py and the tests
+hartlib.root.use(".claude/hooks")  # why: the tests load this file by path, with no hooks folder on sys.path
 from hook_git import git  # noqa: E402
 
 DOCS_CHECKS = "factory/ci/docs_checks.sh"
