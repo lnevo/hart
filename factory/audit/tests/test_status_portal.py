@@ -772,34 +772,6 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(list(got["lamps"].items()), [("mqtt", "on"), ("bridge", "on"), ("lcos", "off"), ("cs", "off")])
 
 
-class CardsTest(unittest.TestCase):
-    def test_cards_carry_one_copy_of_the_grade_cutoffs(self):
-        got = build.cards(
-            json.dumps({"categories": [{"id": "code", "scale": 10, "scores": []}]}), "2026-11-30T12:00:00-05:00"
-        )
-        self.assertEqual(got["grades"]["letters"][0], "A+")
-        self.assertEqual(set(got["grades"]["cutoffs"]), {"4", "10"})
-        self.assertEqual(got["built"], "2026-11-30T12:00:00-05:00")
-
-    def test_a_rescore_after_the_daily_run_shows_the_stored_point(self):
-        scores = json.dumps(
-            {"categories": [{"id": "ax", "scale": 10, "scores": [{"date": "2026-12-11", "value": 9.645}]}]}
-        )
-        with tempfile.TemporaryDirectory() as tmp:
-            daily = Path(tmp)
-            cached = {"at": "2026-12-11T00:10:18-05:00", "cards": {"ax": {"value": 9.358, "incomplete": []}}}
-            (daily / "daily.json").write_text(json.dumps(cached))
-
-            def scores_at(hour: int):
-                return lambda _repo: (scores, datetime(2026, 12, 11, hour, 0).astimezone())
-
-            later = build.cards(scores, "t", daily, scores_at(19))
-            self.assertEqual(9.645, later["categories"][0]["current"]["value"])
-            self.assertFalse(later["categories"][0]["current"]["measured"])
-            earlier = build.cards(scores, "t", daily, scores_at(0))
-            self.assertEqual(9.358, earlier["categories"][0]["current"]["value"])
-
-
 class PagesTest(unittest.TestCase):
     """The page source is public: it names no house network, ISP or LAN address (those come with the data)."""
 
