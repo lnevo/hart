@@ -22,7 +22,7 @@ from ready_text import (
     pr_text,
     without_unpushed_update,
 )
-from ready_tools import BASE_KEY, BRANCH, Step, Tools, git, is_ancestor, load
+from ready_tools import BASE_KEY, BRANCH, Step, Tools, box_down, git, is_ancestor, load, on_mac, read_log
 
 PASS_LINE = "ALL PASSED"
 PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
@@ -33,12 +33,19 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     log = tools.log_dir / f"{branch.replace('/', '-')}-{head[:12]}.log"
     tools.say(f"{time.strftime('%H:%M')} make remote CMD=./factory/check.sh (it waits for the remote lock; log: {log})")
     code = tools.remote(repo, log)
-    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    where = "the remote run"
+    if reason := box_down(code, log):
+        code, why, log = on_mac(repo, tools, "the full check.sh", reason, log)
+        if code is None:
+            # why: lane F17; this gate's checks read private files GitHub lacks, so a skip here would be a silent pass
+            raise ReadyError(f"the full check.sh did not run: {why}; run make ready again when either is free")
+        where = "the full check.sh on the Mac"
+    text = read_log(log)
     if code != 0 or PASS_LINE not in (line.strip() for line in text.splitlines()):
         failed = dict.fromkeys(m[1] for m in re.finditer(r"^--- (.+?) FAILED", text, re.M))
         far = next((line[5:] for line in reversed(text.splitlines()) if line.startswith("log: ")), "(none printed)")
         raise ReadyError(
-            f"the remote run did not end {PASS_LINE} (exit {code}); failed jobs: "
+            f"{where} did not end {PASS_LINE} (exit {code}); failed jobs: "
             f"{', '.join(failed) or 'none named'}; log: {log}; remote log: {far}"
         )
     return log

@@ -114,10 +114,18 @@ def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, not_sent: str = "") ->
     return f"CI checks make ready skipped ({where}): " + "; ".join(f"{s.check}: {s.why}" for s in left)
 
 
-# why: lane F16; the whole unit suites and the panels jobs are heavy: Windows runs them, the Mac never does
+# why: lane F16; the whole unit suites and the panels jobs are heavy: Windows runs them, the Mac only when it cannot
 HEAVY_CMD = "./factory/check.sh"  # why: CHECK_ONLY would reach the unit jobs; test_check_sh_guards fails under it
 HEAVY_PASS = "ALL PASSED"
 EXIT_BOX_DOWN = 3  # why: capacity.EXIT_BOX_DOWN, win_run.sh's exit when the box does not answer
+FAILED_JOB = re.compile(r"^--- (.+?) FAILED", re.M)
+
+
+def win_run_argv() -> list[str]:
+    # why: lane F17; win_run.sh itself, not make remote: make exits 2 for any failed recipe, which hides exit 3
+    import capacity
+
+    return capacity.make_remote_argv([HEAVY_CMD])
 
 
 def default_heavy_place(repo: Path) -> str:
@@ -152,27 +160,10 @@ def runnable(repo: Path, steps: Sequence[Step]) -> tuple[list[Step], list[str]]:
 GhRun = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
 
 
-def default_remote(repo: Path, log: Path) -> int:
-    """`make remote CMD="./factory/check.sh"`, its output streamed to the terminal and saved whole in `log`."""
-    with (
-        log.open("w", encoding="utf-8") as out,
-        subprocess.Popen(
-            ["make", "remote", "CMD=./factory/check.sh"],
-            cwd=repo,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        ) as proc,
-    ):
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            sys.stdout.write(line)
-            out.write(line)
-        return proc.wait()
-
-
-def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: float = REMOTE_CHECKS_TIMEOUT) -> int:
-    # why: win_run.sh's ssh sets only ConnectTimeout; a hung remote run must not hold make ready forever
+def stream_logged(
+    repo: Path, argv: Sequence[str], log: Path, timeout: float | None, pass_fds: Sequence[int] = ()
+) -> int:
+    # why: the output goes to the terminal and whole to `log`; TIMED_OUT when it runs past `timeout` seconds
     late: list[bool] = []
 
     def stop(proc: subprocess.Popen[str]) -> None:
@@ -183,11 +174,18 @@ def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: f
     with (
         log.open("w", encoding="utf-8") as out,
         subprocess.Popen(
-            list(argv), cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True
+            list(argv),
+            cwd=repo,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+            pass_fds=tuple(pass_fds),
         ) as proc,
     ):
-        timer = threading.Timer(timeout, stop, (proc,))
-        timer.start()
+        timer = None if timeout is None else threading.Timer(timeout, stop, (proc,))
+        if timer:
+            timer.start()
         try:
             assert proc.stdout is not None
             for line in proc.stdout:
@@ -195,11 +193,39 @@ def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: f
                 out.write(line)
             code = proc.wait()
         finally:
-            timer.cancel()
+            if timer:
+                timer.cancel()
         if late:
-            out.write(f"make ready: the checks on Windows ran past {timeout:g} s and were stopped\n")
+            out.write(f"make ready: {shlex.join(argv)} ran past {timeout:g} s and was stopped\n")
             return TIMED_OUT
         return code
+
+
+def default_remote(repo: Path, log: Path) -> int:
+    """win_run.sh -- bash -c ./factory/check.sh (what make remote runs), with win_run.sh's exit code (3: box not used)."""
+    return stream_logged(repo, win_run_argv(), log, None)
+
+
+def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: float = REMOTE_CHECKS_TIMEOUT) -> int:
+    # why: win_run.sh's ssh sets only ConnectTimeout; a hung remote run must not hold make ready forever
+    return stream_logged(repo, argv, log, timeout)
+
+
+def default_mac_slot() -> str:
+    # why: empty when a Mac heavy slot is free, else capacity.py's hold line
+    import capacity
+
+    go, line = capacity.snapshot().can("heavy")
+    return "" if go else line
+
+
+def default_mac_run(repo: Path, argv: Sequence[str], log: Path) -> int:
+    # why: the lock is passed on, so a check.sh left running after make ready stops still holds the slot
+    import capacity
+
+    slots = capacity.env_int("HART_HEAVY_SLOTS", 1)
+    with capacity.heavy_slot(capacity.heavy_dir(), slots, lambda line: print(line, file=sys.stderr)) as lock:
+        return stream_logged(repo, argv, log, REMOTE_CHECKS_TIMEOUT, (lock.fileno(),))
 
 
 def default_gh(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
@@ -255,6 +281,9 @@ class Tools:
     # why: None (the tests' default) sends no heavy run to Windows; ship() sets default_heavy_place
     heavy_place: Callable[[Path], str] | None = None
     remote_checks: Callable[[Path, Sequence[str], Path], int] = default_remote_checks
+    # why: lane F17; None (the tests' default) has no Mac heavy slot to fall back on; ship() sets default_mac_slot
+    mac_slot: Callable[[], str] | None = None
+    mac_run: Callable[[Path, Sequence[str], Path], int] = default_mac_run
     say: Callable[[str], None] = field(default=say_line)
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
@@ -333,15 +362,47 @@ def heavy_run(repo: Path, tools: Tools, kind: str, branch: str, head: str) -> tu
         return None, why
     tools.log_dir.mkdir(parents=True, exist_ok=True)
     log = tools.log_dir / f"heavy-{branch.replace('/', '-')}-{head[:12]}.log"
-    tools.say(f'{time.strftime("%H:%M")} unit and panels jobs on Windows: make remote CMD="{HEAVY_CMD}" (log: {log})')
-    code = tools.remote_checks(repo, ["make", "remote", f"CMD={HEAVY_CMD}"], log)
-    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-    failed = dict.fromkeys(m[1] for m in re.finditer(r"^--- (.+?) FAILED", text, re.M))
-    if code == EXIT_BOX_DOWN and not failed:
-        return None, "the Windows box did not take it (exit 3)"
+    argv = win_run_argv()
+    tools.say(f"{time.strftime('%H:%M')} unit and panels jobs on Windows: {shlex.join(argv)} (log: {log})")
+    code = tools.remote_checks(repo, argv, log)
+    where = "on Windows"
+    if reason := box_down(code, log):
+        code, why, log = on_mac(repo, tools, "the unit and panels jobs", reason, log)
+        if code is None:
+            return None, why
+        where = "on the Mac"
+    text = read_log(log)
     if code != 0 or HEAVY_PASS not in (line.strip() for line in text.splitlines()):
         raise ReadyError(
-            f"the unit and panels jobs on Windows did not end {HEAVY_PASS} (exit {code}); failed jobs: "
-            f"{', '.join(failed) or 'none named'}; log: {log}"
+            f"the unit and panels jobs {where} did not end {HEAVY_PASS} (exit {code}); failed jobs: "
+            f"{', '.join(dict.fromkeys(FAILED_JOB.findall(text))) or 'none named'}; log: {log}"
         )
     return log, ""
+
+
+def read_log(log: Path) -> str:
+    return log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+
+
+def box_down(code: int, log: Path) -> str:
+    # why: win_run.sh turns the command's own 3 into 1, so exit 3 means the box was not used; a FAILED line still wins
+    text = read_log(log)
+    if code != EXIT_BOX_DOWN or FAILED_JOB.search(text):
+        return ""
+    said = [line.removeprefix("win_run.sh: ") for line in text.splitlines() if line.startswith("win_run.sh: ")]
+    reason = said[-1].partition(";")[0].strip().rstrip(".") if said else ""
+    return reason[:100] or f"win_run.sh exit {EXIT_BOX_DOWN}"
+
+
+def on_mac(repo: Path, tools: Tools, job: str, reason: str, log: Path) -> tuple[int | None, str, Path]:
+    # why: lane F17; (None, why, Windows log) is the skip path: a busy Mac never runs check.sh and never passes it
+    if tools.mac_slot is None:
+        return None, f"Windows unreachable: {reason}; no Mac heavy slot probe in this run", log
+    if busy := tools.mac_slot():
+        return None, f"Windows unreachable: {reason}; no Mac heavy slot ({busy})", log
+    mac_log = log.with_name(f"{log.stem}-mac.log")
+    tools.say(
+        f"{time.strftime('%H:%M')} {job}: Windows unreachable: {reason}; "
+        f"running {HEAVY_CMD} on the Mac in a heavy slot (log: {mac_log})"
+    )
+    return tools.mac_run(repo, [HEAVY_CMD], mac_log), "", mac_log
