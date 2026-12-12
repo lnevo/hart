@@ -1,7 +1,7 @@
 """Head tags and provenance for the built pages: icon and share tags (stage 8 of the site build) and the
 schema.org JSON-LD, llms.txt, robots.txt and sitemap.xml (stage 9).
 
-Part of the site build, prepare_github_pages.py, which re-exports these names.
+Part of the site build, prepare_site.py, which re-exports these names.
 """
 
 from __future__ import annotations

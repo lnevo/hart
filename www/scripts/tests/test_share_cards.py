@@ -14,7 +14,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
-import prepare_github_pages as build  # noqa: E402
+import prepare_site as build  # noqa: E402
 import share_cards  # noqa: E402
 
 SITE = {
@@ -165,7 +165,7 @@ class Review(unittest.TestCase):
         self.assertEqual(share_cards.built_pages(), frozenset(build.BUILT_PAGES))
 
     def test_a_page_the_build_writes_needs_no_file_but_a_missing_page_is_a_fault(self):
-        """A built page (prepare_github_pages.BUILT_PAGES, not committed: ADR-036) counts as a page; others must exist."""
+        """A built page (prepare_site.BUILT_PAGES, not committed: ADR-036) counts as a page; others must exist."""
         built = next(iter(build.BUILT_PAGES))
         with tempfile.TemporaryDirectory() as tmp:
             root = _portal(tmp)

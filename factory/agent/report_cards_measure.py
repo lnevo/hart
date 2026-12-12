@@ -7,7 +7,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -16,9 +15,10 @@ from typing import Any
 
 import hartlib.root
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("factory/audit", "factory/agent")
 
 import check_habits  # noqa: E402
+from git_cmd import git  # noqa: E402
 import check_py_sizes  # noqa: E402
 import check_ruff  # noqa: E402
 import lint_ratchet  # noqa: E402
@@ -43,19 +43,16 @@ class Entry:
     blob: str
 
 
-def git(root: Path, *args: str, data: bytes | None = None) -> bytes:
-    done = subprocess.run(["git", "-C", str(root), *args], input=data, capture_output=True, check=False)
-    if done.returncode != 0:
-        raise MeasureError(f"git {' '.join(args)}: {done.stderr.decode(errors='replace').strip()}")
-    return done.stdout
-
-
 def resolve(root: Path, ref: str) -> str:
-    return git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+    return (
+        git("rev-parse", "--verify", f"{ref}^{{commit}}", cwd=root, error=MeasureError, binary=True, timeout=None)
+        .decode()
+        .strip()
+    )
 
 
 def tree(root: Path, commit: str) -> list[Entry]:
-    out = git(root, "ls-tree", "-r", "-z", "--full-tree", commit)
+    out = git("ls-tree", "-r", "-z", "--full-tree", commit, cwd=root, error=MeasureError, binary=True, timeout=None)
     entries = []
     for rec in out.split(b"\0"):
         if not rec:
@@ -71,7 +68,15 @@ def read_blobs(root: Path, blobs: Iterable[str]) -> dict[str, str]:
     wanted = sorted(set(blobs))
     if not wanted:
         return {}
-    out = git(root, "cat-file", "--batch", data="".join(f"{b}\n" for b in wanted).encode())
+    out = git(
+        "cat-file",
+        "--batch",
+        data="".join(f"{b}\n" for b in wanted).encode(),
+        cwd=root,
+        error=MeasureError,
+        binary=True,
+        timeout=None,
+    )
     texts: dict[str, str] = {}
     pos = 0
     for blob in wanted:

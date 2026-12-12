@@ -1,6 +1,6 @@
 # Review data (local only)
 
-Kept in git, never published (ADR-009; `prepare_github_pages.py` skips this folder).
+Kept in git, never published (ADR-009; `prepare_site.py` skips this folder).
 
 | File | Role |
 |------|------|
