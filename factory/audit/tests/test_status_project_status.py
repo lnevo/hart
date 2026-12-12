@@ -62,5 +62,37 @@ class UnstartedRowsTest(unittest.TestCase):
         self.assertEqual(self.finish().unstarted, 1)
 
 
+class PageRowStatesTest(unittest.TestCase):
+    HEAD = "# P\n\nStatus: running\n\n| Lane | Work | State |\n|---|---|---|\n"
+
+    def build(self, rows, lanes):
+        import work_projects
+        from datetime import datetime, timezone
+
+        b = work_projects.ProjectBuilder([], [], {"p": self.HEAD + rows}, {}, [])
+        p = b.project("p")
+        p.lanes.extend(work_projects.Lane(id=i, status=s) for i, s in lanes)
+        got = b.finish({}, datetime(2026, 12, 12, tzinfo=timezone.utc))[0]
+        d = {"id": "p", "title": "P", "page": "p", "lanes": [{"id": ln.id, "status": ln.status, "prs": []} for ln in got.lanes]}
+        d.update(unstarted=got.unstarted, page_done=got.page_done)
+        return summary.project_line(d, {}, "d")
+
+    ROWS = "| A1 | One. | Done |\n| A2 | Two. | Moved to X |\n| A3-A5 | Range. | |\n| A6 | Six. | Later |\n| A7 | Seven. | Merged |\n"
+
+    def test_done_moved_range_later(self):
+        got = self.build(self.ROWS, [("A7", "merged")])
+        # A1 finished (no PR), A7 merged; A2 left out; A3-A5 skipped; A6 unstarted
+        self.assertEqual((got["finished"], got["total"]), (2, 3))
+
+    def test_only_moved_open_is_done_closing_out(self):
+        rows = "| A1 | One. | Done |\n| A2 | Two. | Moved |\n"
+        self.assertEqual(self.build(rows, [])["status_text"], "Done - closing out")
+
+    def test_lanes_under_a_row_id_prefix_do_not_add_the_row(self):
+        rows = "| S1 | Split. | |\n| T2\u2013T6 | Trim. | |\n"
+        got = self.build(rows, [("S1-Fa", "merged"), ("S1-Fb", "merged"), ("T2", "merged")])
+        self.assertEqual((got["finished"], got["total"], got["status_text"]), (3, 3, "Done - closing out"))
+
+
 if __name__ == "__main__":
     unittest.main()

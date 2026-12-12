@@ -50,6 +50,7 @@ class Project:
     eta_at: str = ""
     waits: str = ""
     unstarted: int = 0  # why: page table rows with no lane yet (no event, no PR); finish() sets it
+    page_done: int = 0  # why: of those, rows whose State says Done (an advisor job); they count as finished
     lead_context: int | None = None
     lead_context_at: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)

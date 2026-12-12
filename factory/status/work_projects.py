@@ -9,7 +9,7 @@ from typing import Any
 import close_rules
 import events
 import lane_truth
-from lane_table import LANE_SUFFIX, first_sentence, lane_what, lane_whats, plain
+from lane_table import LANE_SUFFIX, first_sentence, lane_states, lane_what, lane_whats, multi_id, plain, state_kind
 import lead_context
 import summary
 import unowned
@@ -250,7 +250,14 @@ class ProjectBuilder:
                 # why: the page row wins; a side branch's WHAT= logged on a lane must not replace it
                 ln.what = lane_what(whats, ln.id) or self.logged.get((p.id, ln.id), "")
             started = {ln.id for ln in p.lanes} | {m.group(1) for ln in p.lanes if (m := LANE_SUFFIX.match(ln.id))}
-            p.unstarted = sum(1 for lid in whats if lid not in started)
+            states = lane_states(self.pages.get(p.id) or self.archived.get(p.id, ""))
+            kinds = [
+                state_kind(states.get(lid, ""))
+                for lid in whats
+                if lid not in started and not multi_id(lid) and not any(s.startswith(lid + "-") for s in started)
+            ]
+            p.unstarted = kinds.count("open") + kinds.count("finished")
+            p.page_done = kinds.count("finished")
             p.timeline.sort(key=lambda e: e["at"])
             p.lanes.sort(key=lambda ln: ln.started or "~")
         return sorted(

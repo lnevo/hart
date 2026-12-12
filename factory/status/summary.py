@@ -202,7 +202,7 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
         for ln in p["lanes"]
         if ln["status"] in ("merged", "done") and any(merged_at.get(n, "")[:10] == today for n in ln["prs"])
     ]
-    finished = len(by_state.get("merged", [])) + len(by_state.get("done", []))
+    finished = len(by_state.get("merged", [])) + len(by_state.get("done", [])) + p.get("page_done", 0)
     total = sum(len(ids) for state, ids in by_state.items() if state != "closed") + p.get("unstarted", 0)
     blocked = len(by_state.get("blocked", []))
     return {
