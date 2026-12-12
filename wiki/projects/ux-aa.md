@@ -1,7 +1,7 @@
 # UX rubric to WCAG AA (2026-12-11)
 
 Status: active
-Lead: UA-6 requested changes, since 2026-12-12 02:14
+Lead: ux-aa, since 2026-12-12 02:14
 
 Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site fixes the real faults that are left. Mobile (`ux_mobile`) goes from 8.0 to 9.5 or better under WCAG 2.5.8; the card ends at A+.
 
@@ -20,8 +20,8 @@ Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site 
 | UA-2 | Home hero buttons stay on one row up to 640 px ([detail](#ua-2)) | site-builder | | #2333 | Merged; deployed to the site 2026-12-11 22:26 |
 | UA-3 | Rescore the UX card under R62 with ux-3 | lead (rescore workflow) | UA-1 landed | #2343 | Merged 2026-12-12 00:15: Website UX 9.495 (A), Mobile 9.5 |
 | UA-4 | One unscored contrast run in the dark theme, reported to the owner ([detail](#ua-4)) | tool-fixer | UA-6 landed, and the next ux-aa turn | | Waiting |
-| UA-5 | Contrast faults on 18 pages, the pipeline-map back arrow and opener, moved and dead links, crew chips option A, two content fixes and one Sources entry ([detail](#ua-5)) | site-builder | UA-3 | #2360 | Owner approved the preview and chip option A; one verified review fix (track-plan plate order) in progress; then land and deploy |
-| UA-6 | Six small contrast fixes, all approved by the owner ([detail](#ua-6)) | site-builder | UA-5 landed, and the next ux-aa turn | | Waiting; may land without a further preview (agreed 2026-12-12) |
+| UA-5 | Contrast faults on 18 pages, the pipeline-map back arrow and opener, moved and dead links, crew chips option A, two content fixes and one Sources entry ([detail](#ua-5)) | site-builder | UA-3 | #2360 | Merged 2026-12-12 02:39; deployed to the site at f16b83eab |
+| UA-6 | Six small contrast fixes, all approved by the owner ([detail](#ua-6)) | site-builder | UA-5 landed, and the next ux-aa turn | #2372 | Merged 2026-12-12 03:12, high review 0 findings; deployed to the site at 0e3689489 |
 
 One lane at a time on `make capacity` and a `make inflight` check, in the desk's slot order. Findings go through finding-verifier; the lead lands each PR with `make land`.
 
@@ -57,13 +57,10 @@ From the owner's review of the faults UA-5 left (screenshots in the hand-off): `
 
 ## Next
 
-Handed off by hart-b1 on 2026-12-12 at about 02:00.
-
-1. UA-5 #2360: worktree `.claude/worktrees/agent-af1560afbadf96f5a`. hart-b1's site-builder was applying the verified review fix there: in `jmri/build/anyrail/levels_page.py` `figure()` (about lines 340-348), emit all plate rects, then all label texts, with a test, and rebuild `www/build/track-plan.html` (121A, 125B, 245A, 21, 31, 35, 37 were clipped). If the PR head hasn't moved past `955e99db`, finish the fix there and run `make ready`. The other three review notes were checked and are wrong, or not worth fixing (lane-tag colour formats). Then `make land PR=2360`, and deploy the site only through `make deploy-site`, from a fresh worktree on main after `git submodule update --init external/crew-call`. If a guard blocks it, stop and tell the desk (F37 covers the guard the lane got around for its preview build). Stop the lane's preview server on port 8790 (python http.server in hart-b1's scratchpad `dist`).
-2. UA-6 on the next ux-aa turn (`make capacity`, `make inflight`). The owner says it may land without another preview.
-3. Rescore (R62) after UA-6. The UX card should gain in Accessibility, Links, Mobile and Clarity. The content rows: pcy-purchase and pir-1996 are fixed by UA-5's content edits; shenango-dates stays partly (no 1962 newspaper or company record found; the 26 Aug 1963 Chronicle note, read in full, now in Sources).
-4. UA-4 after UA-6. Add to its brief two nits from the #2334 review, each through finding-verifier first: `ux_changed.py:301` says "ux-2 rules", and comments in `ux_measure.py`, `ux_strict.py`, `ux_contrast.py`, `ux_page.py:91` and `ux_probe.js` call ux-2 the card's rubric.
-5. Close the project when the definition of done holds.
+1. Rescore (R62) now that UA-5 and UA-6 are live. The UX card should gain in Accessibility, Links, Mobile and Clarity. The UA-6 checks were by eye in a local build, not a full ux-measure, so the pixel sampler may still read some of the six differently: the lcos red X (UA-5 colour, about 5.3:1 dark, 9:1 light, read from computed colours) and the `/layout/` chips (text now in a span, so the 40 px checkbox is outside the text's box). The content rows: pcy-purchase and pir-1996 are fixed by UA-5; shenango-dates stays partly (no 1962 newspaper or company record found; the 26 Aug 1963 Chronicle note is in Sources).
+2. UA-4 (heavy slot) on the next ux-aa turn. Add to its brief two nits from the #2334 review, each through finding-verifier first: `ux_changed.py:301` says "ux-2 rules", and comments in `ux_measure.py`, `ux_strict.py`, `ux_contrast.py`, `ux_page.py:91` and `ux_probe.js` call ux-2 the card's rubric.
+3. The plywood cut plan (`www/build/files/main-level-plywood-cut-plan.html`) and `/play/answers.html` are in no pipeline node; the plywood page's builder is in `archive/`, so UA-6 edited the page itself.
+4. Close the project when the definition of done holds.
 
 ## Lessons so far
 
