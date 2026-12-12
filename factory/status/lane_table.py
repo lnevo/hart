@@ -8,6 +8,13 @@ LANES_HEAD = re.compile(r"\|\s*Lane\s*\|")
 # why: scores-uplift's Lanes table names the column Work, platform-modularity's "Work and files"
 WHAT_COLUMNS = ("what", "work", "work and files")
 STARTS_COLUMNS = ("starts after",)
+STATE_COLUMNS = ("state",)
+# why: a State cell that starts with one of these marks the row finished or gone; Later, Planned and the like do not
+FINISHED_STATES = ("done", "merged")
+GONE_STATES = ("moved", "dropped", "closed", "superseded", "replaced")
+ID_TOKEN = r"[A-Za-z]+-?[A-Za-z]*\d+\w*"
+ID_RANGE = re.compile(rf"\A{ID_TOKEN}\s*[\u2013\u2014-]\s*{ID_TOKEN}\Z")
+ID_LIST = re.compile(rf"\A{ID_TOKEN}(?:\s*(?:,|/|&|\band\b)\s*{ID_TOKEN})+\Z")
 CELL = re.compile(r"(?<!\\)\|")
 WHAT_CHARS = 140
 LANE_SUFFIX = re.compile(r"\A(.*?\d+)[a-z][\w-]*\Z")  # why: P-L3b-docs, a part with a name, has no row
@@ -62,3 +69,17 @@ def lane_what(whats: dict[str, str], lid: str) -> str:
         return whats[lid]
     m = LANE_SUFFIX.match(lid)
     return whats.get(m.group(1), "") if m else ""
+
+
+def lane_states(text: str) -> dict[str, str]:
+    return lane_cells(text, STATE_COLUMNS)
+
+
+def state_kind(state: str) -> str:
+    word = re.match(r"[a-z]+", state.lower())
+    w = word.group(0) if word else ""
+    return "finished" if w in FINISHED_STATES else "gone" if w in GONE_STATES else "open"
+
+
+def multi_id(lid: str) -> bool:
+    return bool(ID_RANGE.match(lid) or ID_LIST.match(lid))
