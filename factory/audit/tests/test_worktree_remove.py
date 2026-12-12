@@ -17,6 +17,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit/tests", "factory/agent")
 from worktrees_case import WT, sh  # noqa: E402
 import worktree_remove  # noqa: E402
+import worktree_git  # noqa: E402
 
 IDENT = ("-c", "user.email=t@example.invalid", "-c", "user.name=t")
 BRANCH = "agent/claude/x"
@@ -107,6 +108,42 @@ class RemoveNamed(unittest.TestCase):
         for name in ("run.log", "media", ".claude/progress/raw"):
             self.assertIn(name, line)
         self.assertTrue(Path(self.wt, "run.log").exists())
+
+    def write_outputs(self, *names: str) -> None:
+        for name in names:
+            os.makedirs(os.path.dirname(f"{self.wt}/{name}"), exist_ok=True)
+            Path(self.wt, name).write_text("built\n")
+
+    def test_every_regenerable_output_is_a_gitignore_line_of_the_repo(self) -> None:
+        lines = set((hartlib.root.find_root(__file__) / ".gitignore").read_text().splitlines())
+        self.assertEqual([rel for rel in worktree_git.regenerable() if f"/{rel}" not in lines], [])
+
+    def test_only_regenerable_build_outputs_do_not_block_removal(self) -> None:
+        self.ignore(*(f"/{rel}" for rel in worktree_git.regenerable()))
+        self.write_outputs(*worktree_git.regenerable())
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+        self.assertFalse(os.path.exists(self.wt))
+
+    def test_a_regenerable_output_beside_other_ignored_work_keeps_it_and_names_only_that_work(self) -> None:
+        self.ignore("/docs/pipeline-map/index.html", "/www/library/pipeline-map.html", "*.log")
+        self.write_outputs("docs/pipeline-map/index.html", "www/library/pipeline-map.html", "run.log")
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertTrue(line.endswith("it has gitignored files that removal would delete: run.log"), line)
+        self.assertTrue(Path(self.wt, "docs/pipeline-map/index.html").exists())
+
+    def test_a_regenerable_output_beside_uncommitted_tracked_changes_keeps_it(self) -> None:
+        self.ignore("/docs/INDEX.md")
+        self.write_outputs("docs/INDEX.md")
+        Path(self.wt, "f.txt").write_text("edited\n")
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertIn("uncommitted or untracked", line)
+        self.assertEqual(Path(self.wt, "f.txt").read_text(), "edited\n")
 
     def test_mirror_links_caches_and_progress_notes_do_not_block_removal(self) -> None:
         self.ignore("/media", "__pycache__/", "/.claude/progress/")
