@@ -582,8 +582,8 @@
             lines += '<path d="M' + ex + " " + py + " l14 " + (nR ? -10 : 10) + '" fill="none" stroke="var(--muted)" stroke-width="2" opacity="0.6"/>';
           }
           // a Reverse-only plate's stub rises, so its R sits past the stub's end
-          marks += '<text class="k" x="' + (ex + (nN ? 4 : 17)) + '" y="' + (py - 6) + '">' + (nN ? "N" : "R") + "</text>";
-          if (nN && nR) marks += '<text class="k" x="' + (ex + 38) + '" y="' + (Y0 + n.rY * ROW - 6) + '">R</text>';
+          marks += '<text class="k" x="' + (ex + (nN ? 4 : 17)) + '" y="' + (py - 8) + '">' + (nN ? "N" : "R") + "</text>";
+          if (nN && nR) marks += '<text class="k" x="' + (ex + 38) + '" y="' + (Y0 + n.rY * ROW - 8) + '">R</text>';
           var who = [], on = false;
           hs.forEach(function (h, i) {
             var c = checks[i][n.name];
