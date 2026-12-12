@@ -150,6 +150,62 @@ class RenamedMeasure(unittest.TestCase):
             self.assertEqual([], v2.verify({"categories": [{"id": "ax", "scores": [new]}]}, kept))
 
 
+class AddedMeasures(unittest.TestCase):
+    HEAD = '[project."Privacy and security"]\ndependabot_open_alerts = [[0, 10], [3, 8]]\nprivate_hosts_fails = [[0, 10], [1, 4]]\n'
+    ADDS = (
+        "codeql_high_alerts = [[0, 10], [2, 4]]\ncodeql_other_alerts = [[0, 10], [3, 9]]\n"
+        "passkey_checks_failed = [[0, 10], [1, 4]]\npasskey_repo_checks_failed = [[0, 10], [1, 4]]\n"
+    )
+    TAKEN = {
+        "codeql_high_alerts": 2,
+        "codeql_other_alerts": 0,
+        "passkey_checks_failed": 0,
+        "passkey_repo_checks_failed": 0,
+    }
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.kept = Path(tmp.name)
+        path = self.kept / "old.toml"
+        path.write_text(self.HEAD, encoding="utf-8")
+        got = {
+            "commit": "a" * 40,
+            "window": None,
+            "measures": {"tree": {"dependabot_open_alerts": 0, "private_hosts_fails": 0}},
+        }
+        _, digest = v2.load(path)
+        prov = v2.provenance(got, digest)
+        v2.keep(got, path, prov, self.kept)
+        self.old = {"date": "2026-12-11", "value": 10.0, "method": "v2", "provenance": prov}
+        change = rb.Change("project", "", self.HEAD + self.ADDS, rb.ADDED_WHY)
+        self.new = rb.add_measures(self.old, self.TAKEN, change, self.kept)
+
+    def test_the_measures_join_their_parts_and_the_card_is_scored_with_their_bands(self) -> None:
+        p = self.new["provenance"]
+        body = json.loads((self.kept / "measures" / f"{p['commit']}-{p['measures']}.json").read_text())
+        self.assertEqual(
+            {"dependabot_open_alerts": 0, "private_hosts_fails": 0},
+            {
+                k: v
+                for k, v in body["measures"]["tree"].items()
+                if k in ("dependabot_open_alerts", "private_hosts_fails")
+            },
+        )
+        self.assertEqual(0, body["measures"]["tree"]["passkey_repo_checks_failed"])
+        self.assertEqual(2, body["measures"]["window"]["codeql_high_alerts"])
+        self.assertEqual(9.0, self.new["value"])
+        self.assertEqual(10.0, self.new["rebaseline"]["from"])
+        self.assertEqual(rb.ADDED_WHY, self.new["rebaseline"]["method"])
+        text = (self.kept / "rubrics" / f"{p['rubric']}.toml").read_text()
+        self.assertEqual(self.HEAD.splitlines()[:3] + self.ADDS.splitlines(), text.splitlines())
+        self.assertEqual([], v2.verify({"categories": [{"id": "project", "scores": [self.new]}]}, self.kept))
+
+    def test_added_names_match_the_rubric_and_the_run(self) -> None:
+        rules, _ = v2.load(v2.RUBRIC)
+        self.assertTrue(set(rb.ADDED) <= set(rules["project"]["Privacy and security"]))
+
+
 class Repo(unittest.TestCase):
     def test_the_chain_read_from_a_commit_matches_the_measure_of_the_tree(self) -> None:
         root = hartlib.root.REPO_ROOT
