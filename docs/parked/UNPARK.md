@@ -25,6 +25,20 @@ lists what has to be rebuilt, and every warning, skip and stale name the parked 
 `python3 -m hartlib.layout.parked check` (in `factory/check.sh`) holds it and `tables.xml` apart. The CATS desks, the signal
 masts and Signal Mast Logic stay live.
 
+### Parked site pages
+
+The three dispatcher guides came off the public site on 2026-12-12, at the owner's request, and are kept with the topic each one explains.
+The CATS desks stay live; only their guide page is parked. The pages keep their site-relative links (`../css/`,
+`../js/`), so they show unstyled where they sit now; to put one back, move it to `www/guides/` and restore its
+`share-cards.json` entry and the links to it from git history.
+
+| Page (was) | Kept at | Share picture |
+|------------|---------|---------------|
+| `www/guides/uss-ctc.html` | `jmri/layouts/hart/parked/ctc/site-guide.html` | `docs/parked/site-pages/share-uss-ctc.jpg` |
+| `www/guides/auto-dispatcher.html` | `jmri/layouts/hart/parked/dispatcher/site-guide.html` | `docs/parked/site-pages/share-auto-dispatcher.jpg` |
+| `www/guides/cats-ctc.html` | `docs/parked/site-pages/cats-ctc.html` | `docs/parked/site-pages/share-cats-ctc.jpg` |
+| `www/guides/index.html` (the guides hub) | `docs/parked/site-pages/guides-index.html` | none of its own |
+
 ## 2. Waking one up
 
 ### Rules that stand for every feature
