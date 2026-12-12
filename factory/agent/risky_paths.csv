@@ -3,6 +3,7 @@ prefix,why
 .claude/agents/,agent definitions agents run by
 .github/,CI workflows and the merge gate
 Makefile,the make targets every session runs
+factory/mk/,the make targets every session runs (one file per domain the Makefile includes)
 factory/agent/,make ready and make land
 factory/ci/,the checks CI runs
 tools/hosts/,layout host deploy and live paths

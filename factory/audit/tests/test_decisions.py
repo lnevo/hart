@@ -192,7 +192,7 @@ class Answer(Folders):
         self.assertIn("no answers in the last", out.getvalue())
 
     def test_make_answer_passes_id_pick_and_note_to_the_cli(self) -> None:
-        recipe = (ROOT / "Makefile").read_text().split("\nanswer:", 1)[1].splitlines()[1]
+        recipe = (ROOT / "factory/mk/work.mk").read_text().split("\nanswer:", 1)[1].splitlines()[1]
         self.assertEqual(
             recipe.strip(), '@$(PY) factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"'
         )
