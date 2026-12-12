@@ -11,7 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-# pymumble ships old generated protobuf code; protobuf 5 loads it only with the pure-Python backend.
+# why: pymumble ships old generated protobuf code; protobuf 5 loads it only with the pure-Python backend.
 os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
 import numpy as np
