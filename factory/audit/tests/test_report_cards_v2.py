@@ -485,6 +485,10 @@ class Rebaselined(unittest.TestCase):
         bare = {**self.new, "rebaseline": {k: v for k, v in self.new["rebaseline"].items() if k != "method"}}
         self.assertIn("rebaseline names no method", self.verify(bare)[0])
 
+    def test_a_rebaseline_with_no_provenance_is_named(self) -> None:
+        no_prov = {**self.new, "rebaseline": {"from": self.old["value"], "method": "m"}}
+        self.assertIn("rebaseline needs from and the provenance it was first scored with", self.verify(no_prov)[0])
+
     def test_kept_measures_that_no_longer_match_the_provenance_are_named(self) -> None:
         prov = self.old["provenance"]
         path = self.kept / "measures" / f"{prov['commit']}-{prov['measures']}.json"
