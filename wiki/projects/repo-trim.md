@@ -280,7 +280,7 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 
 ## Next
 
-Lead: repo-trim (took over 17:33 as clear1, renamed). State at 20:45, 2026-12-11:
+State at 20:45, 2026-12-11 (this session took over at 17:33 as clear1, since renamed repo-trim):
 
 - **Done since the hand-off:** M1 Layout (#2279), T1c (#2273), F2 (#2300).
 - **F2 as merged:** retired `digicon-disabled` (deploy gate G5 still runs it) and `mqtt-static`; merged `levels-svg` into `levels-page`, `devices-one-path` into `data-readers`, `goal-lines` into `coordinator-lines`; `check:portal` and `check:wiring-json` added to R26 and R47. **`phase02` kept:** its ISIS-sensor, secondary-OS-block and crossover-row checks have no other checker (verified); the seeded-fault test stays. Follow-ups in: timing rows from `guards.sh` and `docs_checks.sh` (runner `docs`), a worktree column, `trim_catches.py` reads main push runs (without `quiet_inputs`) and counts outputs. Real run: 4,865 runs, no catches for the six steps. Re-measure 2027-01-25.
