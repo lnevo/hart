@@ -143,6 +143,12 @@ class Counts(Fixture):
         self.assertEqual(got["rows a one-domain task prints (most)"], "2 (layout)")
         self.assertEqual(self.values(ts.c2(self.f))["state"], "R31 active, R48 dormant, R49 missing")
 
+    def test_make_rules_is_found_in_a_domain_file_under_mk(self) -> None:
+        (self.root / "factory/mk").mkdir(parents=True)
+        (self.root / "factory/mk/status.mk").write_text("rules: ; @true\n", encoding="utf-8")
+        subprocess.run(["git", "add", "factory/mk/status.mk"], cwd=self.root, check=True)
+        self.assertEqual(self.values(ts.c1(ts.load(self.root, self.cache)))["make rules"], "yes")
+
     def test_a_glob_over_two_domains_is_a_crossing(self) -> None:
         self.assertEqual(ts.glob_domains(self.f, "tools/**"), {"layout", "control", "core"})
 
@@ -185,6 +191,12 @@ class Counts(Fixture):
         self.assertEqual(docs["tracked files in docs/data"], "1")
         self.assertEqual(docs["Wiring paths outside docs/wiring, docs/ap, docs/benchwork"], "1")
         self.assertEqual(self.values(ts.c8(self.f))["files under tools/ outside Core and Control"], "2")
+
+    def test_the_ceiling_check_is_yes_when_its_step_is_in_checks_toml(self) -> None:
+        self.assertEqual(self.values(ts.c12(self.f))["ceiling check"], "no")
+        steps = self.root / "factory/pipeline/checks.toml"
+        steps.write_text(f'[[step]]\nname = "{ts.CEILING_STEP}"\n', encoding="utf-8")
+        self.assertEqual(self.values(ts.c12(self.f))["ceiling check"], "yes")
 
 
 class WorkState(Fixture):

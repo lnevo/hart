@@ -19,6 +19,7 @@ hartlib.root.use("factory/agent", "factory/audit")
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import report_cards_v2_table as tables  # noqa: E402
+import ux_measure  # noqa: E402
 
 RUBRIC = {
     "data": {
@@ -117,7 +118,8 @@ class Verify(unittest.TestCase):
 class UxRuns(unittest.TestCase):
     def test_the_card_reads_the_newest_run_of_its_own_ux_rubric(self) -> None:
         rubric, _ = v2.load()
-        self.assertEqual("ux-3", rubric["options"]["ux_rubric"])
+        self.assertEqual("ux-4", rubric["options"]["ux_rubric"])
+        self.assertEqual(rubric["options"]["ux_rubric"], ux_measure.DEFAULT)
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
             area = [{"key": "links", "score": 9.0}]

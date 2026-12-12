@@ -29,6 +29,7 @@ import trim_factory
 CACHE = Path.home() / ".cache/hart/trim/t0"
 NOT = "not measured"
 FACTORY = "factory"
+CEILING_STEP = "factory-ceiling"
 CONTROL = "control"
 ADR_IDS = {"layout", "documents", "ops", "site", "control", "factory", "core"}
 NEW_AGENTS_MD = ("www/AGENTS.md", "tools/hosts/AGENTS.md", "docs/wiring/AGENTS.md")
@@ -148,7 +149,9 @@ def c1(f: Facts) -> Criterion:
     glob_all = sum(scopes(r) == ["all"] for r in active)
     per = {d.id: glob_all + sum(d.id in touched[id(r)] for r in glob_rows) for d in f.man.domains}
     worst = max(per, key=lambda d: per[d], default="")
-    has_rules = re.search(r"^rules:", f.text("Makefile"), re.M) is not None
+    # why: the Makefile includes one file per domain from factory/mk/ (lane CM-5c); make rules is in factory/mk/status.mk
+    make_text = "".join(f.text(p) for p in ("Makefile", *sorted(p for p in f.tracked if p.startswith("factory/mk/"))))
+    has_rules = re.search(r"^rules:", make_text, re.M) is not None
     items = [
         Item("active rows scoped all", str(glob_all), "<= 4 (from 30)"),
         Item("scope globs that cross domains", str(crossing), "0"),
@@ -356,9 +359,10 @@ def c11(f: Facts) -> Criterion:
 
 def c12(f: Facts) -> Criterion:
     lines = sum(v[0] for d, v in sums(f).items() if d == FACTORY)
+    ceiling = any(s.get("name") == CEILING_STEP for s in toml(f, "factory/pipeline/checks.toml", "step"))
     items = [
         Item("Factory non-test Python lines", f"{lines:,}", "<= 45,000 (F0: from 49,608; D9 said 42,000)"),
-        Item("ceiling check", NOT, "fails a PR that raises it without a reason row"),
+        Item("ceiling check", "yes" if ceiling else "no", "fails a PR that raises it without a reason row"),
     ]
     return Criterion(12, "Factory size", tuple(items))
 
