@@ -1,6 +1,6 @@
 # Process follow-ups (2026-12-11)
 
-Status: done (2026-12-12)
+Status: active (reopened 2026-12-12 for F46 and F47; F47 waits for a fresh lead the desk names)
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -62,6 +62,8 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F43 | The lane workflow reports "high review, 0 findings" when the review found things but `make triage`'s verifiers never ran (cap of 8 Claude processes, 1800 s timeout per finding) or the review returned nothing; F1c, F3 and F1b hit it. Report the review's count as unverified then, fail the lane on an empty review, and keep the verifiers off the process cap. File: `.claude/workflows/lane.js` (after CM-5c #2415) (repo-trim, 2026-12-12) | process-engineer, high review | | #2450 | Done 2026-12-12 (high review, three fix rounds: each second review found one more hole in triage's wait budget, all confirmed and fixed: the cross-run queue uncounted, an exhausted run still queuing, a zero budget polling forever) |
 | F44 | `make land`'s merged-tree guards failed habits on a PR whose test count fell (CO-L2 #2436, S1-Fb #2439): F42 covered only ready. Land runs `trim_coverage.py --fewer` on the merge and, on fell=true, every guard but habits, as CI does; CI's habits job still gates the merge (hart-b1 and repo-trim, 2026-12-12) | process-engineer, high review | F42 | #2445 | Done 2026-12-12 (high review: 0 findings) |
 | F45 | CI's trim-measure checked out with depth 2, so the measured base had no parent; `test_deploy_gates` failed there, no base record was written, the job stayed green (continue-on-error) and habits failed every test-deleting PR (#2436, #2439). Depth 3, a failed measure is a red job naming the suite, and `check` names trim-measure (found by the lead from the base artifact's failed.log, 2026-12-12) | process-engineer, high review | F44 | #2457 | Done 2026-12-12 (high review: 0 findings) |
+| F46 | A push to main ran habits on the plain count rule, so every merged test-deleting PR turned main red for one run (#2436). The push and scheduled runs now run the fewer gate and leave habits out when the count fell; the PR's CI already judged it (hart-b1, 2026-12-12) | process-engineer, high review | F45 | #2463 | Done 2026-12-12 (high review: 0 findings) |
+| F47 | Owner ruling: R62 becomes "Only the scheduled daily run records or shows a card's drop. A run during work that scores lower is shown to the lead but is neither recorded nor shown as a drop while it can still be fixed; a run that scores higher is recorded." Change the ruling, its enforcer and tests ([detail](#f47)) (owner through the desk, 2026-12-12) | process-engineer, high review | F46 | | Next: brief ready, desk go given; needs a lead |
 
 ## Lane detail
 
@@ -149,6 +151,28 @@ Moved to the clean-merges project (CM-1 to CM-4) on 2026-12-11; kept here for th
 
 Owner request on 11 December, made directly while approving F30. Unowned and Dependabot are one long-lived project each, whose lane collects every PR it ever had (`factory/status/work.py` `batch_lane`, `close_rules.dependabot`, `close_rules.unowned`, `unowned.py`), so their bars span the whole timeline. Make them waves: a wave opens when a PR files under Unowned (or Dependabot opens PRs) and no wave is open, and is named by day and number ("Unowned · 11 Dec #2"); it closes when its last PR merges or closes; the next use opens a new wave, even the same day. A closed wave leaves the Work page (Projects list and Gantt) but stays on the activity and history pages and in the clean-merge counts (owner's pick). A new look: the owner sees a preview of the real page first (owner-preview skill).
 
+### F47
+
+The brief, as the desk approved it (launch it with the lane workflow as written):
+
+Lane F47 of wiki/projects/process-followups.md (PR body must start with that line). This is an owner ruling relayed by the Dispatch desk on 2026-12-12; the project was reopened for F46 and F47.
+
+The owner's new R62, word for word:
+"Only the scheduled daily run records or shows a card's drop. A run during work that scores lower is shown to the lead but is neither recorded nor shown as a drop while it can still be fixed; a run that scores higher is recorded."
+
+Make the change:
+1. wiki/rulings.toml: set R62's `text` to the owner's words exactly, and add `date` or a note line if the file's format keeps an amended date. Update its `enforcer` list to the tests that enforce the new rule, renaming or replacing `SameDay::test_a_later_lower_measure_shows_a_drop_and_the_point_stays`. Run the rulings guard (factory/ci/guards.sh names it) so each enforcer resolves.
+2. factory/agent/report_cards_cadence.py: `refresh` (~line 153-195) and whatever writes ~/.cache/hart/report-cards/daily.json. A non-daily run (a same-day `report_cards_v2.py record`, which calls cadence.refresh) that scores LOWER than the card's current day value must not change the day value and must not add a drop. Print one line to the lead instead, for example "<card> measured <x> < <day value>: shown here only (R62), not recorded". A same-day run that scores HIGHER or equal still updates the day value and clears a drop, as today. The scheduled daily run (the 00:10 job: find what runs it, likely factory/agent/report_cards_v2.py or a launchd/cron entry naming it) keeps recording drops as today. Check that report_cards_v2.py's `record` (keep, record_points, scores.json) does not record a lower same-day value either; if it does, gate it the same way, with a line or two in report_cards_v2.py.
+3. Tests in factory/audit/tests/test_report_cards_cadence.py (and test_report_cards_v2*.py if record changes):
+   - a later lower same-day measure leaves daily.json's value and drops unchanged and prints the lead line;
+   - a higher one still updates and clears;
+   - the daily run still records a lower value as a drop.
+4. Today's case: ux-aa's 13:58 run on 9c13fc96 (ux 9.295) shows as a ux drop in daily.json and in make orient's "Up for grabs". After the change, say in the PR body how it clears: the next refresh or the daily run, or a one-off `report_cards_v2.py` command the lead runs after landing. Don't edit the cache by hand from the lane.
+
+Other work in flight: F46 (.github/workflows/check.yml) is this project's own lane; don't touch check.yml. Run make inflight and make sync-main first. Factory ceiling (F3): if Factory lines grow, add a reason row to factory/audit/factory_ceiling.csv. The heavy slot is reserved for ux-aa 15:15-16:15: no heavy run.
+
+Agent: process-engineer, in a worktree. High review. Ship with make ready. Do not land; return the PR.
+
 ## Lessons so far
 
 Notes for the closing retro (second lead, 2026-12-11 14:14 to 17:00).
@@ -181,6 +205,8 @@ Third lead (hart-f1, 2026-12-11 17:32 to 21:30):
 - Broke: F43's second review found a new hole in the triage wait budget after each fix round (three rounds). The desk capped it at the third: another hole would have split the budget out as a follow-up.
 
 ## Next
+
+- Hand-off (2026-12-12, about 15:20): the lead "process-followups" is near 70% context and hands F47 to a fresh session the desk names. F47's brief is in [Lane detail](#f47), and the desk's go is given. The new lead runs `make takeover PROJECT=process-followups`, launches F47 on `make capacity`, lands it, tells the desk, then runs `make close-project PROJECT=process-followups` again (the Retro is already there; add F47's line to it).
 
 The project closed on 2026-12-12 at the desk's request, so repo-trim can have the Mac. What is left is follow-ups for whichever lead picks them up; none is a lane of this page.
 
