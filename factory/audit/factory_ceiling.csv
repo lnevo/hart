@@ -1,0 +1,2 @@
+date,pr_or_branch,lines_added,reason
+2026-12-12,agent/claude/f3,138,"F3 ceiling check: check_factory_ceiling.py, the check this file feeds, and trim_score.py reporting it (repo-trim criterion 12)"

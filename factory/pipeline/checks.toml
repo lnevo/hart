@@ -788,6 +788,22 @@ desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is 
 quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh"]
 programs = { ruff = ["ruff.toml", "mypy.ini", "requirements.txt"] }
 
+# Factory's non-test Python lines (trim_score.py's count, repo-trim criterion 12) may not rise against the base commit
+# (factory/audit/ratchet_base.py) unless the change adds a row to factory_ceiling.csv giving the reason.
+[[step]]
+name = "factory-ceiling"
+runner = "check"
+group = "static"
+cmd = ["python3", "factory/audit/check_factory_ceiling.py"]
+domain = "factory"
+label = "check_factory_ceiling"
+desc = "Fails when Factory's non-test Python lines (trim_score.py's count by domains.toml, each side's own copy) are higher than at the base commit (CHECK_BASE, else the merge base with origin/main) and the rows the change adds to factory_ceiling.csv give fewer lines than the rise or no reason; a base row changed or removed stops it. Prints base, head, delta and the files that grew most."
+inputs = [
+  { path = "factory/audit/factory_ceiling.csv", label = "reason rows", side = "check" },
+]
+# it counts the lines of every tracked .py (trim_score.load) and reads domains.toml at head and at base
+quiet_inputs = ["**/*.py"]
+
 # A binary file over 1 MB (factory/audit/binary_allow.toml) may not be added, or grow, against the base commit
 # (factory/audit/ratchet_base.py), outside the folders that file allows; .git weighed 515 MB on 2026-12-06.
 [[step]]

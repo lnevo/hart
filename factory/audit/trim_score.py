@@ -29,6 +29,7 @@ import trim_factory
 CACHE = Path.home() / ".cache/hart/trim/t0"
 NOT = "not measured"
 FACTORY = "factory"
+CEILING_STEP = "factory-ceiling"
 CONTROL = "control"
 ADR_IDS = {"layout", "documents", "ops", "site", "control", "factory", "core"}
 NEW_AGENTS_MD = ("www/AGENTS.md", "tools/hosts/AGENTS.md", "docs/wiring/AGENTS.md")
@@ -349,9 +350,10 @@ def c11(f: Facts) -> Criterion:
 
 def c12(f: Facts) -> Criterion:
     lines = sum(v[0] for d, v in sums(f).items() if d == FACTORY)
+    ceiling = any(s.get("name") == CEILING_STEP for s in toml(f, "factory/pipeline/checks.toml", "step"))
     items = [
         Item("Factory non-test Python lines", f"{lines:,}", "<= 45,000 (F0: from 49,608; D9 said 42,000)"),
-        Item("ceiling check", NOT, "fails a PR that raises it without a reason row"),
+        Item("ceiling check", "yes" if ceiling else "no", "fails a PR that raises it without a reason row"),
     ]
     return Criterion(12, "Factory size", tuple(items))
 
