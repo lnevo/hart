@@ -116,5 +116,56 @@ class MergedSpan(unittest.TestCase):
         self.assertEqual((got["a"], got["b"], got["late"]), (start, start, False))
 
 
+class Window(unittest.TestCase):
+    """The 12-hour window of factory/status/site/work/gantt.js (lane F30)."""
+
+    def scale(self, projects: list[dict[str, Any]], back_h: float = 0) -> dict[str, Any]:
+        js = hartlib.root.REPO_ROOT / "factory/status/site/work/gantt.js"
+        probe = (
+            "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
+            f"require({str(js)!r});"
+            "const now=Date.parse('2026-12-11T15:00-05:00');"
+            f"const D={{built:'2026-12-11T15:00-05:00',projects:{json.dumps(projects)}}};"
+            f"const r=window.Gantt.scale(D,now,{back_h}*3600e3);"
+            "console.log(JSON.stringify({x0:r.x0,x1:r.x1,max:r.max,off:r.off,now}));"
+        )
+        return json.loads(run_node(probe))
+
+    @staticmethod
+    def proj(pid: str, *lanes: dict[str, Any]) -> dict[str, Any]:
+        return {"id": pid, "title": pid, "status": "running", "lanes": list(lanes)}
+
+    def test_default_is_the_last_12_hours(self) -> None:
+        a = lane("A", "running", started="2026-12-11T09:00:00-05:00")
+        got = self.scale([self.proj("p", a)])
+        self.assertEqual(got["x1"] - got["x0"], 12 * 3600e3)
+        self.assertEqual(got["x1"] - got["now"], 3600e3)
+        self.assertEqual(got["max"], 0)
+
+    def test_dependabot_bar_a_week_old_does_not_change_the_scale(self) -> None:
+        a = lane("A", "running", started="2026-12-11T09:00:00-05:00")
+        old = lane("weekly", "running", started="2026-12-04T09:00:00-05:00")
+        plain = self.scale([self.proj("p", a)])
+        both = self.scale([self.proj("p", a), self.proj("dependabot", old)])
+        self.assertEqual(plain, both)
+
+    def test_moving_back_reaches_earlier_bars_and_stops_at_the_earliest(self) -> None:
+        old = lane("O", "running", started="2026-12-10T09:00:00-05:00")
+        p = [self.proj("p", old)]
+        got = self.scale(p, 12)
+        self.assertEqual(got["off"], 12 * 3600e3)
+        far = self.scale(p, 500)
+        self.assertEqual(far["off"], far["max"])
+        early = datetime(2026, 12, 10, 9, 0, tzinfo=TZ).timestamp() * 1000
+        self.assertLessEqual(far["x0"], early)
+        self.assertGreater(far["x0"], early - 3600e3)
+
+    def test_the_control_stops_at_now(self) -> None:
+        old = lane("O", "running", started="2026-12-10T09:00:00-05:00")
+        got = self.scale([self.proj("p", old)], -5)
+        self.assertEqual(got["off"], 0)
+        self.assertEqual(got["x1"] - got["now"], 3600e3)
+
+
 if __name__ == "__main__":
     unittest.main()
