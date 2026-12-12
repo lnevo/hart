@@ -57,17 +57,12 @@ SITE = "factory/status/site"
 SHELF = "factory/status/shelf.json"
 SCORES = "docs/report-cards/scores.json"
 DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "hart" / "report-cards")
-CODE_PATHS = (
-    "factory/status",
-    "factory/agent",
-    "factory/repo",
-    "tools/hartlib/src",
-)  # why: work.py imports lanes, which needs hartlib and orient_pages
+# why: work.py imports lanes, which needs hartlib and orient_pages
+CODE_PATHS = ("factory/status", "factory/agent", "factory/repo", "tools/hartlib/src")
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
-REF = (
-    os.environ.get("HART_STATUS_REF") or "origin/main"
-)  # why: make status-preview builds from main with branches merged
+# why: make status-preview builds from main with branches merged
+REF = os.environ.get("HART_STATUS_REF") or "origin/main"
 
 
 # why: callers catch subprocess.SubprocessError, so a failure raises what subprocess.run(check=True) raised
@@ -130,10 +125,8 @@ def portal_notice(work_json: Path) -> list[str]:
 
         # why: the stamp owner_notify.py check reads to raise portal-stale
         return owner_notify.after_build(data.get("github") is True, work.events.now())
-    except (
-        Exception,
-        SystemExit,
-    ) as e:  # why: the notice is a side job (another lane's module); the portal still builds
+    # why: the notice is a side job (another lane's module); the portal still builds
+    except (Exception, SystemExit) as e:
         return [f"owner notice not checked: {e}"]
 
 
@@ -197,11 +190,8 @@ def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
     except OSError as e:
         warnings.append(f"netdata.json not copied from {src}: {e}")
     try:
-        net = (
-            json.loads((data / "netdata.json").read_text(encoding="utf-8"))
-            if (data / "netdata.json").exists()
-            else None
-        )
+        copied = data / "netdata.json"
+        net = json.loads(copied.read_text(encoding="utf-8")) if copied.exists() else None
         write(data / "layout.json", layout.build(net, built))
     except (OSError, ValueError) as e:
         warnings.append(f"layout.json not built: {e}")

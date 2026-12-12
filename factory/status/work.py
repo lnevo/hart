@@ -30,21 +30,13 @@ sys.path[:0] = [
 import hartlib.root
 
 CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is HART_REPO's checkout there
-# the checkout git runs in; build.py sets it when it runs origin/main's code
-REPO = Path(os.environ.get("HART_REPO") or CODE)
+REPO = Path(os.environ.get("HART_REPO") or CODE)  # the checkout git runs in; build.py sets it for a code copy
 hartlib.root.use("factory/agent", root=CODE)
 import work_model
 
 work_model.REPO = REPO
 ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
-from work_model import (
-    DAYS as DAYS,
-    PROJECTS as PROJECTS,
-    REF as REF,
-    Lane as Lane,
-    Project as Project,
-    Run as Run,
-)
+from work_model import DAYS as DAYS, PROJECTS as PROJECTS, REF as REF, Lane as Lane, Project as Project, Run as Run
 import decisions
 import events
 import github_prs
