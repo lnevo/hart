@@ -53,8 +53,8 @@ NOT_CORE = ("tools/hartlib/src/hartlib/film_pace.py", "tools/hartlib/src/hartlib
 FOREIGN_T0 = 6652
 # why: the owner's answer Q4 (2026-12-11): a step younger than F0's 60-day window is kept until that date
 REMEASURE = "2027-01-25"
-# why: a step's age is when it entered the check list: check.sh's run lines until 2026-11-25, then checks.toml
-STEP_FILES = ("tools/check.sh", "factory/check.sh", "tools/pipeline/checks.toml", "factory/pipeline/checks.toml")
+# why: a step dates from its first run line in check.sh or entry in checks.toml, under any earlier name of either
+STEP_FILES = ("factory/check.sh", "factory/pipeline/checks.toml")
 STEP_LINE = re.compile(r'^\+(?:name = "([\w-]+)"|run ([\w-]+) )')
 
 
@@ -375,7 +375,11 @@ def step_dates(root: Path) -> dict[str, str] | None:
     # why: a shallow clone lacks the commits that added the steps, so every step would look young
     if (git_text(root, "rev-parse", "--is-shallow-repository") or "true").strip() != "false":
         return None
-    log = git_text(root, "log", "--reverse", "-p", "--format=D %ad", "--date=short", "--", *STEP_FILES)
+    names = [git_text(root, "log", "--follow", "--name-only", "--format=", "--", p) for p in STEP_FILES]
+    if any(n is None for n in names):
+        return None
+    paths = sorted({p for n in names for p in (n or "").split()} | set(STEP_FILES))
+    log = git_text(root, "log", "--reverse", "-p", "--format=D %ad", "--date=short", "--", *paths)
     if log is None:
         return None
     first: dict[str, str] = {}

@@ -254,13 +254,17 @@ class Cache(Fixture):
         steps = '[[step]]\nname = "old"\ncmd = ["python3", "jmri/a.py"]\n'
         steps += '[[step]]\nname = "young"\ncmd = ["python3", "jmri/a.py"]\n'
         for day, rel, text in (
-            ("2026-09-01", "tools/check.sh", "run old python3 jmri/a.py\n"),
+            ("2026-09-01", "earlier/check.sh", "run old python3 jmri/a.py\n" + "true\n" * 20),
+            ("2026-10-01", "factory/check.sh", None),
             ("2026-12-01", "factory/pipeline/checks.toml", steps),
         ):
-            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / rel).write_text(text, encoding="utf-8")
             subprocess.run(["git", "reset", "-q"], cwd=self.root, check=True)
-            subprocess.run(["git", "add", rel], cwd=self.root, check=True)
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            if text is None:
+                subprocess.run(["git", "mv", "earlier/check.sh", rel], cwd=self.root, check=True)
+            else:
+                (self.root / rel).write_text(text, encoding="utf-8")
+                subprocess.run(["git", "add", rel], cwd=self.root, check=True)
             subprocess.run([*git, f"--date={day}T12:00:00"], cwd=self.root, check=True)
         self.f = ts.load(self.root, self.cache)
         f0 = self.cache.parent / "f0"
