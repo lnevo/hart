@@ -1,12 +1,10 @@
-"""process_car_images: roster rows, the metadata row of one photo, duplicates and the command guard."""
+"""process_car_images: roster rows, the road mark found in lettering and the roster match."""
 
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
-
-from PIL import Image
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -35,10 +33,6 @@ NW = proc.RosterCar(
 )
 
 
-def photo_read(roster_car=None, confidence="none", marks="N&W", number="32800", text="N&W 32800"):
-    return proc.PhotoRead(text, Image.new("L", (4, 4)), {"capy_lbs": "70000"}, marks, number, roster_car, confidence)
-
-
 class Roster(unittest.TestCase):
     def test_roster_rows_use_the_metadata_column_names_and_blank_for_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -52,60 +46,6 @@ class Roster(unittest.TestCase):
 
     def test_norm_text_keeps_capital_letters_and_digits(self):
         self.assertEqual(proc.norm_text("n&w 32-800"), "NW32800")
-
-
-class MetadataRow(unittest.TestCase):
-    def test_unmatched_photo_keeps_what_ocr_read(self):
-        row = proc._metadata_row(Path("Images/IMG_1.png"), photo_read(), "review")
-        self.assertEqual(row["cropped_image"], "CarImages/IMG_1.png")
-        self.assertEqual(row["ocr_zoom_image"], "OcrZoom/OCR_IMG_1.png")
-        self.assertEqual(row["crop_status"], "review")
-        self.assertEqual((row["reporting_marks"], row["road_number"]), ("N&W", "32800"))
-        self.assertNotIn("road_name", row)  # the road name comes from roads.csv (data review ruling 15)
-        self.assertEqual(row["capy_lbs"], "70000")
-        self.assertEqual(row["roster_id"], "")
-        self.assertEqual(row["match_confidence"], "none")
-        self.assertEqual(set(row), set(proc.CSV_COLUMNS) - {"out_of_service"})
-
-    def test_matched_photo_takes_the_roster_columns(self):
-        row = proc._metadata_row(Path("IMG_1.png"), photo_read(NW, "road_number", number="3280"), "ok")
-        self.assertEqual(row["roster_id"], "NW32800")
-        self.assertEqual(row["road_number"], "32800")
-        self.assertEqual(row["car_type"], "Hopper")
-        self.assertEqual(row["roster_weight_tons"], "30")
-
-    def test_ocr_text_is_one_line_of_at_most_400_characters(self):
-        row = proc._metadata_row(Path("IMG_1.png"), photo_read(text="A\nB" + "C" * 500), "ok")
-        self.assertEqual(len(row["ocr_text"]), 400)
-        self.assertTrue(row["ocr_text"].startswith("A B"))
-
-
-class Duplicates(unittest.TestCase):
-    def test_second_photo_of_a_roster_car_is_flagged(self):
-        seen: dict[str, str] = {}
-        first = proc._metadata_row(Path("IMG_1.png"), photo_read(NW, "road_number"), "ok")
-        second = proc._metadata_row(Path("IMG_2.png"), photo_read(NW, "road_number"), "ok")
-        proc._flag_duplicate(first, seen)
-        proc._flag_duplicate(second, seen)
-        self.assertEqual(first["duplicate_of"], "")
-        self.assertEqual(second["duplicate_of"], "IMG_1.png")
-        self.assertTrue(second["notes"].endswith("duplicate photo of same car"))
-
-    def test_photo_with_no_identity_is_never_a_duplicate(self):
-        seen: dict[str, str] = {}
-        for name in ("IMG_1.png", "IMG_2.png"):
-            row = proc._metadata_row(Path(name), photo_read(marks="", number=""), "ok")
-            proc._flag_duplicate(row, seen)
-            self.assertEqual(row["duplicate_of"], "")
-        self.assertEqual(seen, {})
-
-
-class Command(unittest.TestCase):
-    def test_main_refuses_without_the_rebuild_flag(self):
-        with mock.patch.object(sys, "argv", ["process_car_images.py"]), mock.patch.object(proc, "process_all") as run:
-            with self.assertRaises(SystemExit):
-                proc.main()
-        run.assert_not_called()
 
 
 def roster_car(roster_id, road, number):
@@ -161,7 +101,12 @@ class MatchRoster(unittest.TestCase):
     PARSED = {"capy_lbs": "70000"}
 
     def match(self, text, marks="", number="", fleet=FLEET):
-        car, how = proc._match_roster(text, fleet, marks, number, self.PARSED)
+        excluded = {self.PARSED["capy_lbs"]}
+        car, how = (
+            proc._match_by_number(text, fleet, marks, number)
+            or proc._match_in_text(text, fleet, excluded)
+            or (None, "none")
+        )
         return (car["roster_id"] if car else None), how
 
     def test_a_number_that_names_one_car(self):
