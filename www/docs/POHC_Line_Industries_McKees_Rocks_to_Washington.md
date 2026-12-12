@@ -32,17 +32,17 @@ In the first decade of the 1900s, C. P. Mayer’s Bridgeville Land Improvement C
 
 ### J. B. Higbee Glass → GE Lighting
 
-**J. B. Higbee Glass Company** opened in **1907**, named for John B. Higbee. His son Orlando built the works after the Homestead flood ruined Bryce, Higbee & Co. It made tableware until **1918 or 1919** (sources differ: local history says 1918, EPA and Oyler say 1919). Then **General Electric** (GE) bought it and made lighting glass, later glass tubing for lamps. GE closed the plant at 540 Mayer Street on **11 August 2017**, ending about 60 jobs.
+**J. B. Higbee Glass Company** opened in **1907**, named for John B. Higbee. His son Orlando built the works after the Homestead flood ruined Bryce, Higbee & Co. Tableware lasted until **1918 or 1919** (sources differ: local history says 1918, EPA and Oyler say 1919). Then **General Electric** (GE) bought it and made lighting glass, later glass tubing for lamps. GE closed the Bridgeville glass plant on **11 August 2017** (540 Mayer Street), ending about 60 jobs.
 
 ### Universal Rolling Mill → Universal Stainless → Aperam
 
-**Universal Rolling Mill Company** was formed in **1908** and began work in 1909. It became **Universal Steel Company in 1918**. In **1936** it merged with **Cyclops** of Titusville to form **Universal-Cyclops**. **Alleghany Corporation** bought Cyclops in **1987**. **Armco** bought the specialty mills in **1992** and all but shut Bridgeville in late 1993. In **1994** former managers formed **Universal Stainless & Alloy Products** and bought the Bridgeville works, and later Titusville. **Aperam** bought Universal Stainless on **23 January 2025**. The mill is still in Kirwan Heights.
+**Universal Rolling Mill Company** was formed in **1908** and began work in 1909. It became **Universal Steel Company in 1918**. In **1936** it merged with **Cyclops** of Titusville to form **Universal-Cyclops**. **Alleghany Corporation** bought Cyclops in **1987**. **Armco** bought the specialty mills in **1992** and all but shut Bridgeville in late 1993. In **1994** former managers formed **Universal Stainless & Alloy Products** and bought the Bridgeville works, and later Titusville. **Aperam** completed its acquisition of Universal Stainless on **23 January 2025**. The mill is still in Kirwan Heights.
 
 ### Flannery Bolt, American Vanadium, Standard Chemical
 
 Brothers James J. and Joseph M. Flannery formed **Flannery Bolt Company in 1904** in Kirwan Heights. They made vanadium steel staybolts, which hold a locomotive boiler’s walls together. In **1906** they formed **American Vanadium Company** next door. It turned ore from Peru into ferrovanadium, a mix of iron and vanadium. The vanadium business was sold in 1916 or 1919 (sources differ) to the interests that formed the Vanadium Corporation of America. In World War II Flannery Bolt won an Army-Navy “E” award for **machine-gun barrels**.
 
-The Flannerys also started **Standard Chemical Company**, incorporated in Delaware in March **1911**. It was the first large-scale commercial radium producer in the United States. Carnotite ore from Colorado went to its mill in **Canonsburg**. Final refining was in Oakland, in Pittsburgh. Marie Curie visited the plants in May **1921**.
+The Flannerys also started **Standard Chemical Company**, incorporated in Delaware in March **1911**. It was the first large-scale commercial radium producer in the United States. Carnotite ore from Colorado went to its mill in **Canonsburg**. Final refining was in Oakland, in Pittsburgh. Marie Curie visited the Pennsylvania plants in May **1921**.
 
 **E. R. Shaw / Small Arms Manufacturing** makes gun barrels on Thoms Run Road in Collier Township, near Bridgeville. NRA reporting dates the firm to the **1950s**.
 
@@ -60,7 +60,7 @@ John George and the George family started **Canonsburg China Company** in 1900. 
 
 ### Fort Pitt Bridge Works
 
-**Fort Pitt Bridge Works** dates from the **1890s** (one source says 1896). It made structural steel, bridges and mill buildings. At mid-century its Canonsburg works covered on the order of 25 acres and had hundreds of jobs. **Spang & Company** bought it in **1963**. **Colonial Steel** bought what was left in **1986** and ran a smaller shop there until **2006**. The land is now Fort Pitt Industrial Park.
+**Fort Pitt Bridge Works** dates from the **1890s** (one source says 1896). It made structural steel, bridges and mill buildings. At mid-century its Canonsburg works covered on the order of 25 acres and had hundreds of jobs. It was acquired by **Spang & Company in 1963**. **Colonial Steel** bought what was left in **1986** and ran a smaller shop there until **2006**. The land is now Fort Pitt Industrial Park.
 
 ### Pennsylvania Transformer
 
