@@ -20,6 +20,6 @@ source with no url its exact title in the cited text; a page that is the source'
 (content_answered_share) is the share of the register's facts that are sourced and whose text is on every named
 page. Value to readers (audience_answered_share) is the share of the [[question]] ids of factory/agent/ux_content.toml
 whose register facts all have their text on every named page; a question with no fact counts 0. Any source kind
-counts (option A of the ux-aa hand-off, the owner's choice through the desk, project ux-facts). Both shares are
+counts (option A of the ux-aa hand-off, chosen for project ux-facts). Both shares are
 scored on the v2 card by report_cards_v2.toml's own tables; no agent answer and no ux_content_answers.csv row feeds
 them. A page that does not answer 200 after a retry leaves the run not measured."""
