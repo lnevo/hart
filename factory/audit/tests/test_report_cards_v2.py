@@ -437,6 +437,66 @@ class AgentsMdWords(unittest.TestCase):
         self.assertEqual(500, m2.agents_md_chain({"AGENTS.md": 500}))
         self.assertEqual(300, m2.agents_md_chain({"AGENTS.md": 100, "a/AGENTS.md": 200, "b/AGENTS.md": 50}))
 
+    def test_the_measure_reads_root_plus_the_largest_chain_of_the_repo(self) -> None:
+        got = m2.instructions(hartlib.root.REPO_ROOT)
+        self.assertGreaterEqual(got["agents_md_words"], got["root_agents_words"])
+        self.assertGreater(got["root_agents_words"], 0)
+
+
+AX = "[ax.Instructions]\nagents_md_words = [[800, 10], [950, 9]]\n"
+
+
+class Rebaselined(unittest.TestCase):
+    # why: a rebaselined point keeps the value first recorded, and verify reads it back from its own kept files
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.kept = Path(tmp.name)
+        self.old = self.point({"agents_md_words": 950}, "a")
+        new = self.point({"agents_md_words": 800}, "b")
+        self.new = {
+            **new,
+            "rebaseline": {"from": self.old["value"], "provenance": self.old["provenance"], "method": "m"},
+        }
+
+    def point(self, tree: dict, name: str) -> dict:
+        path = self.kept / f"{name}.toml"
+        path.write_text(AX, encoding="utf-8")
+        got = {"commit": name * 40, "window": None, "measures": {"tree": tree}}
+        rules, digest = v2.load(path)
+        prov = v2.provenance(got, digest)
+        v2.keep(got, path, prov, self.kept)
+        return {
+            "date": "2026-12-10",
+            "value": v2.score(v2.flat(got), rules)["ax"]["value"],
+            "method": "v2",
+            "provenance": prov,
+        }
+
+    def verify(self, point: dict) -> list[str]:
+        return v2.verify({"categories": [{"id": "ax", "scores": [point]}]}, self.kept)
+
+    def test_a_rebaseline_whose_kept_files_give_its_from_passes(self) -> None:
+        self.assertEqual([], self.verify(self.new))
+
+    def test_a_wrong_from_or_no_method_is_named(self) -> None:
+        wrong = {**self.new, "rebaseline": {**self.new["rebaseline"], "from": 1.0}}
+        self.assertIn("rebaselined from 1.0, its first measures and rubric give 9.0", self.verify(wrong)[0])
+        bare = {**self.new, "rebaseline": {k: v for k, v in self.new["rebaseline"].items() if k != "method"}}
+        self.assertIn("rebaseline names no method", self.verify(bare)[0])
+
+    def test_a_rebaseline_with_no_provenance_is_named(self) -> None:
+        no_prov = {**self.new, "rebaseline": {"from": self.old["value"], "method": "m"}}
+        self.assertIn("rebaseline needs from and the provenance it was first scored with", self.verify(no_prov)[0])
+
+    def test_kept_measures_that_no_longer_match_the_provenance_are_named(self) -> None:
+        prov = self.old["provenance"]
+        path = self.kept / "measures" / f"{prov['commit']}-{prov['measures']}.json"
+        got = json.loads(path.read_text("utf-8"))
+        got["measures"]["tree"]["agents_md_words"] = 900
+        path.write_text(json.dumps(got), encoding="utf-8")
+        self.assertIn("the rebaseline's kept measures or rubric do not match", self.verify(self.new)[0])
+
 
 if __name__ == "__main__":
     unittest.main()

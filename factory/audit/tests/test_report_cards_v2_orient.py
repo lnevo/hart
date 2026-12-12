@@ -62,10 +62,9 @@ class Rubric(unittest.TestCase):
         text = v2.RUBRIC.read_text(encoding="utf-8")
         self.assertFalse("orient_wall_seconds" in text or "orient_load_1min" in text)
 
-    def test_no_reader_of_the_old_name_is_left_but_the_rebaseline_that_renames_it(self) -> None:
-        keep = [f":!factory/audit/tests/test_report_cards_{n}.py" for n in ("v2_orient", "rebaseline")]
-        keep.append(":!factory/agent/report_cards_rebaseline.py")
-        cmd = ["git", "grep", "-lw", "orient_seconds", "--", "factory", "tools", "www", *keep]
+    def test_no_reader_of_the_old_name_is_left(self) -> None:
+        keep = ":!factory/audit/tests/test_report_cards_v2_orient.py"
+        cmd = ["git", "grep", "-lw", "orient_seconds", "--", "factory", "tools", "www", keep]
         files = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False).stdout.split()
         self.assertEqual([], files)
 

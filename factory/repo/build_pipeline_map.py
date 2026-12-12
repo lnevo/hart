@@ -234,11 +234,6 @@ def hand_kept(path: Path = GRAPH) -> Graph:
         raise GraphError(str(err)) from err
 
 
-def node_key(n: Node) -> str:
-    """What names a node: its id."""
-    return n["id"]
-
-
 def edge_key(e: Edge) -> tuple[str, str]:
     """What names an edge: its two ends (the graph holds one edge per pair)."""
     return (e["from"], e["to"])

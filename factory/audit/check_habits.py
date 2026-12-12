@@ -519,10 +519,6 @@ def count_texts(texts: Mapping[str, str], known: Counts | None = None, same: Ite
     return {rel: c for rel, c in out.items() if c}
 
 
-def count_all(root: Path, files: Iterable[str]) -> Counts:
-    return count_texts(read_texts(root, files))
-
-
 def head_texts(root: Path = ROOT) -> dict[str, str]:
     try:
         files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS))
