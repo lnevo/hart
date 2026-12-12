@@ -14,8 +14,8 @@ JSON list of {file, line, summary, failure_scenario, severity}. The run:
    Glob: no Bash, so text from the PR's findings cannot make a verifier write a file or run a command. Before each
    start it counts the `claude` processes on the Mac, leaving out this run's own ancestors (the session that
    started it), and waits, with a line, while they are at or above HART_SESSION_CAP (default: the agent ceiling from
-   factory/agent/capacity.py) or capacity.py has no free light slot. A finding that waits longer than
-   HART_TRIAGE_MAX_WAIT seconds (default 1800) is not verified.
+   factory/agent/capacity.py) or capacity.py has no free light slot. A finding not started HART_TRIAGE_MAX_WAIT
+   seconds (default 1800) after the run began is not verified.
 3. Writes to DIR (default ~/.cache/hart/triage/<PR>/): one JSON per finding (the finding, the verdict, the evidence
    text, cost and duration), summary.json, and fix-brief.md: CONFIRMED findings with evidence and fix, PLAUSIBLE ones
    marked "check against the code", WRONG ones with a one-line reason, the verifiers that errored or timed out as
@@ -316,10 +316,10 @@ def held(path: Path | None) -> Iterator[None]:
 
 def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: int, cap: SessionCap) -> list[Result]:
     """Run work on each finding, at most `jobs` at once, each start held behind capacity."""
+    since = cap.clock()  # why: one deadline for the run; a clock per finding gave 1800 s per job slot (Q8 hung 40 min)
 
     def one(index: int, finding: Finding) -> Result:
         label = f"finding {index} ({finding.file}:{finding.line})"
-        since = cap.clock()  # time queued behind another worker's wait counts too
         with cap.lock, held(cap.shared):
             if not cap.wait(label, since):
                 result = Result(
