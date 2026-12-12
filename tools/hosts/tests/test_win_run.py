@@ -241,10 +241,10 @@ class WinRunVenv(unittest.TestCase):
         self.wt.mkdir()
         (self.wt / "requirements.txt").write_text("mypy==1.0\n")
         (self.wt / ".python-version").write_text("3.15\n")
-        (self.tmp / "home/.cache/hart/venv-3.15/bin").mkdir(parents=True)
-        (self.tmp / "home/.cache/hart/venv-3.15/bin/python").write_text("")
-        (self.tmp / "home/.cache/hart/venv-3.15/bin/python").chmod(0o755)
-        self.stamp = self.tmp / "home/.cache/hart/venv-3.15/.requirements.sha256"
+        venv = self.tmp / "home/.cache/hart/venv-3.15"
+        (venv / "bin").mkdir(parents=True)
+        (venv / "bin/python").touch(mode=0o755)
+        self.stamp = venv / ".requirements.sha256"
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         self.uv_log = self.tmp / "uv.log"
@@ -317,15 +317,11 @@ class WinRunVenv(unittest.TestCase):
     def test_a_missing_venv_fails_setup_and_names_the_setup_script(self) -> None:
         (self.wt / ".python-version").write_text("3.99\n")
         done = self.run_block()
-        self.assertEqual(3, done.returncode)
-        self.assertIn("setup_wsl_python.sh", done.stderr)
-        self.assertEqual(0, self.installs())
+        self.assertEqual((3, 0, True), (done.returncode, self.installs(), "setup_wsl_python.sh" in done.stderr))
 
-    def test_the_venv_follows_the_commits_python_version_and_leads_the_path(self) -> None:
-        self.block.write_text(self.block.read_text() + 'echo "PATH0=${PATH%%:*}"\n')
-        done = self.run_block()
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn(f"PATH0={self.tmp}/home/.cache/hart/venv-3.15/bin", done.stdout)
+    def test_the_venv_for_the_commits_python_version_leads_the_path(self) -> None:
+        self.block.write_text(self.block.read_text() + 'echo "${PATH%%:*}"\n')
+        self.assertEqual(f"{self.tmp}/home/.cache/hart/venv-3.15/bin", self.run_block().stdout.strip())
 
 
 class WinRunFetch(unittest.TestCase):
