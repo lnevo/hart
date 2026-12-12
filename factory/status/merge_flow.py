@@ -346,16 +346,18 @@ def friction_days(evs: Iterable[dict[str, Any]]) -> dict[str, int]:
     return out
 
 
+def add_friction(flow: dict[str, Any], by_day: dict[str, int]) -> dict[str, Any]:
+    for r in flow["days"]:
+        r["friction"] = by_day.get(r["day"], 0)
+    flow["friction_today"] = flow["days"][-1]["friction"]
+    flow["friction_week"] = sum(r["friction"] for r in flow["days"][-7:])
+    return flow
+
+
 def summarize(
-    merged: list[dict[str, Any]],
-    breaks: list[Break],
-    today: date,
-    days: int,
-    mins: dict[int, float] | None = None,
-    friction: dict[str, int] | None = None,
+    merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int, mins: dict[int, float] | None = None
 ) -> dict[str, Any]:
     mins = mins or {}
-    friction = friction or {}
     broke = {b.pr for b in breaks if b.pr is not None}
     rows: list[DayRow] = []
     for i in range(days - 1, -1, -1):
@@ -370,7 +372,7 @@ def summarize(
                 merges=len(day_merges),
                 clean=clean,
                 broken=len(day_merges) - clean,
-                friction=friction.get(d, 0),
+                friction=0,
                 breaks=kinds,
                 median_min=median_minutes(timed),
             )
@@ -394,8 +396,6 @@ def summarize(
         "repeat_week": sum(r["breaks"]["repeat"] for r in week),
         "main_today": t["breaks"]["main"],
         "main_week": sum(r["breaks"]["main"] for r in week),
-        "friction_today": t["friction"],
-        "friction_week": sum(r["friction"] for r in week),
         "breaks": [asdict(b) for b in sorted(breaks, key=lambda b: b.at, reverse=True)[:BREAKS_SHOWN]],
         "stuck_rules": stuck_rules(breaks),
     }
@@ -422,4 +422,5 @@ def build(
     breaks = past_first_failure(attach(dedupe(found), merged))
     since = (today - timedelta(days=days - 1)).isoformat()
     breaks = [b for b in breaks if b.at[:10] >= since]
-    return merged, summarize(merged, breaks, today, days, minutes_to_merge(merged, starts or {}), friction_days(friction))
+    flow = summarize(merged, breaks, today, days, minutes_to_merge(merged, starts or {}))
+    return merged, add_friction(flow, friction_days(friction))
