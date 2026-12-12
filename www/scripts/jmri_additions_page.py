@@ -23,7 +23,7 @@ regions is written by hand and checked by the repo audits (www/README.md, "Pages
     python3 www/scripts/jmri_additions_page.py           # rewrite the page
     python3 www/scripts/jmri_additions_page.py --check   # exit 1 when the page is stale (factory/check.sh)
 
-prepare_github_pages.py fills the built copy on every site build.
+prepare_site.py fills the built copy on every site build.
 """
 
 from __future__ import annotations

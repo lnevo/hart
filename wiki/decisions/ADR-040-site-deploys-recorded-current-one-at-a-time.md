@@ -32,8 +32,8 @@ Tests: `www/scripts/tests/test_deploy_script.py` runs the script in a throwaway 
 
 ### Later, after that follow-up merges
 
-- Rename `prepare_github_pages.py`, whose name predates the move off GitHub Pages, with `tools/ops/move_path.py`, for example to `build_site.py`.
-- `prepare_github_pages.py` (1,484 lines) is the next script for the "leave it safer" rule in `AGENTS.md`: split it the next time a change touches it.
+- Done: the site build is now `prepare_site.py`; the old name predated the move off GitHub Pages.
+- `prepare_site.py` (1,484 lines) is the next script for the "leave it safer" rule in `AGENTS.md`: split it the next time a change touches it.
 
 Kept as they are: `www/assets/share/` (the cards need a renderer, and `share_cards.py` checks them on every build) and `www/data/speedmatch/` (exported run data, not a rebuildable view).
 
