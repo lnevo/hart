@@ -24,13 +24,18 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+CODE = Path(__file__).resolve().parents[2]
+# the checkout git runs in; build.py sets it when it runs origin/main's code
+REPO = Path(os.environ.get("HART_REPO") or CODE)
+sys.path.insert(0, str(CODE / "factory" / "agent"))
+import work_model
+
+work_model.REPO = REPO
 from work_model import (
     ARCHIVED as ARCHIVED,
-    CODE as CODE,
     DAYS as DAYS,
     PROJECTS as PROJECTS,
     REF as REF,
-    REPO as REPO,
     Lane as Lane,
     Project as Project,
     Run as Run,

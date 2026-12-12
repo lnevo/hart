@@ -1,5 +1,3 @@
-"""The work page's projects and lanes (split from work.py): lane and branch attribution, ProjectBuilder, build_projects."""
-
 from __future__ import annotations
 
 import re
@@ -36,7 +34,8 @@ def lanes_module() -> ModuleType | None:
 
 
 def wiki_status(text: str) -> tuple[str, str, str]:
-    """(title, status, coordinator) of a wiki/projects page; status is running, done or the Status word itself."""
+    # why: (title, status, coordinator) of a wiki/projects page; status is running, done or the Status word
+    # itself.
     title = next((ln[2:].strip() for ln in text.splitlines() if ln.startswith("# ")), "")
     m = re.search(r"^Status:\s*(\w+)", text, re.M)
     word = m.group(1).lower() if m else ""
@@ -262,7 +261,7 @@ def build_projects(
     now: datetime | None = None,
     trees: list[unowned.Tree] | None = None,
 ) -> list[Project]:
-    """Every project with an event, plus every page whose Status is active; an archived page is done."""
+    # why: Every project with an event, plus every page whose Status is active; an archived page is done.
     builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
     live = unowned.claim(builder.branch_lane, prs, evs, trees, pr_lane)
     for ev in evs:
@@ -299,13 +298,14 @@ def lands_stopped(evs: list[dict[str, Any]], prs: list[dict[str, Any]]) -> list[
 
 
 def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid: str) -> bool:
-    """Project events set the status only for a project with no wiki Status line of its own and no archived page."""
+    # why: Project events set the status only for a project with no wiki Status line of its own and no
+    # archived page.
     return not wiki_status(pages.get(pid, ""))[1] and (pid in pages or pid not in archived)
 
 
 def eta_at(eta: str, given: str) -> str:
-    """An ETA as a local ISO time, read at `given` (the note's time): lanes.eta_at, the one ETA reader; '' when it is
-    no time or lanes.py did not load."""
+    # why: An ETA as a local ISO time, read at `given` (the note's time): lanes.eta_at, the one ETA reader; ''
+    # when it is no time or lanes.py did not load.
     lanes = lanes_module()
     return str(lanes.eta_at(eta, given)) if lanes is not None else ""
 

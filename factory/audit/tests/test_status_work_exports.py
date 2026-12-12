@@ -1,10 +1,14 @@
-"""work.py keeps every name other modules and tests import, after the split into work_model, work_github and work_projects."""
-
+# why: work.py keeps every name other modules and tests import, after the split into work_model, work_github and work_projects
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "status"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/status", "factory/agent")
 import work  # noqa: E402
 import work_github  # noqa: E402
 import work_model  # noqa: E402

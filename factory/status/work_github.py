@@ -1,5 +1,3 @@
-"""The work page's wiki and GitHub readers (split from work.py): project pages from origin/main, open PRs, main's check runs."""
-
 from __future__ import annotations
 
 import json
@@ -10,11 +8,13 @@ from typing import Any
 
 import events
 import github_prs
-from work_model import ARCHIVED as ARCHIVED, DAYS, PROJECTS, REF, REPO, Run
+import work_model
+from work_model import ARCHIVED as ARCHIVED, DAYS, PROJECTS, REF, Run
 
 
 def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
-    """{slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot answer."""
+    # why: {slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot
+    # answer.
     try:
         return read_pages(run, folder, only)
     except (OSError, subprocess.SubprocessError):
@@ -23,7 +23,7 @@ def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
 
 def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
     names = run(
-        ["git", "-C", str(REPO), "ls-tree", "--name-only", REF, folder],
+        ["git", "-C", str(work_model.REPO), "ls-tree", "--name-only", REF, folder],
         capture_output=True,
         text=True,
         check=True,
@@ -33,7 +33,7 @@ def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
     for name in names:
         if name.endswith(".md") and (only is None or Path(name).stem in only):
             out[Path(name).stem] = run(
-                ["git", "-C", str(REPO), "show", f"{REF}:{name}"],
+                ["git", "-C", str(work_model.REPO), "show", f"{REF}:{name}"],
                 capture_output=True,
                 text=True,
                 check=True,
@@ -46,13 +46,13 @@ def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
 
 
 def pull_requests(run: Run = subprocess.run, now: datetime | None = None) -> list[dict[str, Any]] | None:
-    """Open PRs and PRs updated in the last DAYS, newest first; None when gh fails (the page then says GitHub
-    was not read)."""
-    return github_prs.read(run, now or events.now(), DAYS, str(REPO))
+    # why: Open PRs and PRs updated in the last DAYS, newest first; None when gh fails (the page then says
+    # GitHub was not read).
+    return github_prs.read(run, now or events.now(), DAYS, str(work_model.REPO))
 
 
 def local(ts: str | None) -> str:
-    """A GitHub UTC time as local ISO with offset; '' for none."""
+    # why: A GitHub UTC time as local ISO with offset; '' for none.
     if not ts:
         return ""
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().isoformat(timespec="seconds")
@@ -63,7 +63,8 @@ NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
 
 
 def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str, Any] | None:
-    """Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer."""
+    # why: Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot
+    # answer.
     try:
         out = run(
             [
@@ -87,7 +88,7 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
             text=True,
             check=True,
             timeout=60,
-            cwd=str(REPO),
+            cwd=str(work_model.REPO),
         ).stdout
         runs = json.loads(out)
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -109,7 +110,15 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
     try:
         today = int(
             run(
-                ["git", "-C", str(REPO), "rev-list", "--count", f"--since={midnight.isoformat()}", "origin/main"],
+                [
+                    "git",
+                    "-C",
+                    str(work_model.REPO),
+                    "rev-list",
+                    "--count",
+                    f"--since={midnight.isoformat()}",
+                    "origin/main",
+                ],
                 capture_output=True,
                 text=True,
                 check=True,
@@ -149,7 +158,7 @@ def nightly_ci(run: Run = subprocess.run) -> dict[str, Any] | None:
             text=True,
             check=True,
             timeout=60,
-            cwd=str(REPO),
+            cwd=str(work_model.REPO),
         ).stdout
         runs = json.loads(out)
     except (OSError, subprocess.SubprocessError, ValueError):

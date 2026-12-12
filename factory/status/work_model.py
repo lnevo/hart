@@ -1,18 +1,14 @@
-"""The work page's data shapes and settings (split from work.py): Lane, Project and the constants the work_*.py modules share."""
-
 from __future__ import annotations
 
 import os
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from collections.abc import Callable
 
-CODE = Path(__file__).resolve().parents[2]
-# the checkout git runs in; build.py sets it when it runs origin/main's code
-REPO = Path(os.environ.get("HART_REPO") or CODE)
-sys.path.insert(0, str(CODE / "factory" / "agent"))
+REPO = Path(
+    os.environ.get("HART_REPO") or "."
+)  # why: work.py sets the checkout git runs in (HART_REPO or its own tree)
 
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # why: make status-preview reads a merge of branches
 DAYS = 14  # how far back the page looks
