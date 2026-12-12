@@ -87,7 +87,9 @@ class VisitorInit(unittest.TestCase):
         calls: list[tuple[str, dict[str, Any]]] = []
 
         class Fake:
-            def send(self, method: str, params: dict[str, Any] | None = None, session: str = "", timeout: float = 60) -> Any:
+            def send(
+                self, method: str, params: dict[str, Any] | None = None, session: str = "", timeout: float = 60
+            ) -> Any:
                 calls.append((method, params or {}))
                 return {"targetId": "t", "sessionId": "s"}
 
@@ -105,7 +107,9 @@ class VisitorInit(unittest.TestCase):
             def __init__(self) -> None:
                 self.calls: list[dict[str, Any]] = []
 
-            def send(self, method: str, params: dict[str, Any] | None = None, session: str = "", timeout: float = 60) -> Any:
+            def send(
+                self, method: str, params: dict[str, Any] | None = None, session: str = "", timeout: float = 60
+            ) -> Any:
                 if method == "Page.addScriptToEvaluateOnNewDocument":
                     self.calls.append(params or {})
                 return {"targetId": "t", "sessionId": "s"}
