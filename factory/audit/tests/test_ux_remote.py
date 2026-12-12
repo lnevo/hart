@@ -21,6 +21,7 @@ hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
+import ux_measure  # noqa: E402
 import ux_remote  # noqa: E402
 
 ARGS = ["--commit", "HEAD", "--pages", "/", "/about/"]
@@ -186,6 +187,10 @@ class Result(unittest.TestCase):
     def test_the_last_line_names_the_written_file(self) -> None:
         self.assertEqual(ux_remote.wrote_path(["x", f"wrote /c/{NAME}", ""]), Path(f"/c/{NAME}"))
         self.assertIsNone(ux_remote.wrote_path([f"wrote /c/{NAME}", "not cached: a page was not measured"]))
+
+    def test_each_rubric_prefix_is_a_cache_name(self) -> None:
+        for prefix in ux_measure.PREFIX.values():
+            self.assertRegex(f"{prefix}-0123456789ab-0123456789.json", ux_remote.NAME)
 
     def test_a_result_line_round_trips_byte_for_byte(self) -> None:
         src = self.tmp / NAME

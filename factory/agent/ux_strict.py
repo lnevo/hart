@@ -1,13 +1,14 @@
-"""Rules UX rubric ux-2 adds to ux_measure.py (ux_rubric_2.toml): wiki/projects/kpi-v2.md."""
+"""Rules UX rubrics ux-2 and ux-3 add to ux_measure.py (ux_rubric_2.toml, ux_rubric_3.toml): wiki/projects/kpi-v2.md."""
 
 from __future__ import annotations
 
+import math
 import re
 import statistics
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -89,20 +90,55 @@ def check_outbound(
     return {"external": {u: list(got[u]) for u in external}, "hops": {u: got[u][1] for u in todo}}
 
 
+def _holders(taps: Sequence[Mapping[str, Any]], i: int) -> set[int]:
+    out: set[int] = set()
+    up = taps[i]["up"]
+    while up is not None and up not in out:
+        out.add(up)
+        up = taps[up]["up"]
+    return out
+
+
+def crowded(taps: Sequence[Mapping[str, Any]], size: float) -> dict[int, str]:
+    small = [t["w"] < size or t["h"] < size for t in taps]
+    centre = [(t["x"] + t["w"] / 2, t["y"] + t["h"] / 2) for t in taps]
+    holders = [_holders(taps, i) for i in range(len(taps))]
+    out: dict[int, str] = {}
+    for i, t in enumerate(taps):
+        if not small[i]:
+            continue
+        cx, cy = centre[i]
+        for j, o in enumerate(taps):
+            if j == i or o["pin"] != t["pin"] or j in holders[i] or i in holders[j]:
+                continue
+            to_box = math.hypot(max(o["x"] - cx, 0, cx - o["x"] - o["w"]), max(o["y"] - cy, 0, cy - o["y"] - o["h"]))
+            if to_box < size / 2 or (small[j] and math.dist(centre[i], centre[j]) < size):
+                out[i] = o["target"]
+                break
+    return out
+
+
+def tap_faults(taps: Sequence[Mapping[str, Any]], m: Mapping[str, Any]) -> list[str]:
+    near = crowded(taps, m["target_px"]) if "target_px" in m else {}
+    out = []
+    for i, t in enumerate(taps):
+        why = [k for k, bad in (("covered", t["covered"]), ("overlaps", t["overlaps"])) if bad]
+        if i in near:
+            why.append(f"under {m['target_px']} px and its circle meets {near[i]}")
+        if "min_px" in m and (t["w"] < m["min_px"] or t["h"] < m["min_px"]):
+            why.append("small")
+        if "gap_px" in m and t["gap"] is not None and t["gap"] < m["gap_px"]:
+            why.append(f"{t['gap']:g} px from the next")
+        if why:
+            out.append(f"{t['target']} {t['w']:g}x{t['h']:g} {', '.join(why)}")
+    return out
+
+
 def add_faults(
     d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapping[str, Any], out: dict[str, list[str]]
 ) -> None:
     a = rubric["areas"]
-    m = a["mobile"]
-    out["mobile"] = []
-    for t in d["taps"].get("all", []):
-        why = [k for k, bad in (("covered", t["covered"]), ("overlaps", t["overlaps"])) if bad]
-        if t["w"] < m["min_px"] or t["h"] < m["min_px"]:
-            why.append("small")
-        if t["gap"] is not None and t["gap"] < m["gap_px"]:
-            why.append(f"{t['gap']:g} px from the next")
-        if why:
-            out["mobile"].append(f"{t['target']} {t['w']:g}x{t['h']:g} {', '.join(why)}")
+    out["mobile"] = tap_faults(d["taps"].get("all", []), a["mobile"])
     acc = a["accessibility"]
     for width, got in d.get("contrast", {}).items():
         out["accessibility"] += [
@@ -113,7 +149,7 @@ def add_faults(
     if d.get("opening", {}).get("chars", 0) < c["opening_chars"]:
         out["clarity"].append(f"{d.get('opening', {}).get('chars', 0)} characters of prose before the first h2")
     w = a["weight"]
-    if d["weight"]["arrival"] / 1000 > w["arrival_kb"]:
+    if "arrival_kb" in w and d["weight"]["arrival"] / 1000 > w["arrival_kb"]:
         out["weight"].append(f"{d['weight']['arrival'] / 1000:.0f} KB on arrival")
     v = d.get("vitals", {})
     if v.get("lcp_ms") is not None and v["lcp_ms"] > w["lcp_ms"]:

@@ -28,7 +28,7 @@ MARK = "ux_remote: result "
 # why: ux_measure ends "not cached: ..." when it declines to cache a run; exit 0 there is not a lost result
 NOT_CACHED = "ux_remote: not cached"
 # why: the name comes from the box; only ux_measure's own cache names are written on the Mac
-NAME = re.compile(r"ux2?-[0-9a-f]{12}-[0-9a-f]{10}\.json")
+NAME = re.compile(r"ux[23]?-[0-9a-f]{12}-[0-9a-f]{10}\.json")
 USAGE = (
     "Arguments after -- go to ux_measure.py. With --base, or --local, it runs on the Mac. Otherwise it goes through "
     "`capacity.py heavy --remote-ok`'s choice: a quiet Mac runs it here; a busy Mac, a free Windows slot and a "
