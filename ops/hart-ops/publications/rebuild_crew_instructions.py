@@ -50,6 +50,10 @@ from hart_pub_helpers import (  # noqa: E402
     ACCENT,
     BODY,
     MUTED,
+    BodySpacing,
+    KeyPin,
+    PageGeometry,
+    PubIdentity,
     _set_run_font,
     abridged_color_key_height_in,
     add_abridged_color_key,
@@ -230,18 +234,10 @@ def _wrapped_lines(text: str, cpl: int) -> int:
     return max(1, (len(text) + cpl - 1) // cpl)
 
 
-def _estimate_intro_height_in(
-    text: str,
-    *,
-    size_pt: float = 9.5,
-    line_spacing: float = 1.08,
-    space_before: float = 10,
-    space_after: float = 4,
-    content_width_in: float = CONTENT_W,
-) -> float:
+def _estimate_intro_height_in(text: str, spacing: BodySpacing, content_width_in: float = CONTENT_W) -> float:
     """Rough wrapped-paragraph height for gap layout."""
-    lines = _wrapped_lines(text, _chars_per_line(size_pt, content_width_in))
-    return (space_before + lines * size_pt * line_spacing + space_after) / 72.0
+    lines = _wrapped_lines(text, _chars_per_line(spacing.size_pt, content_width_in))
+    return (spacing.space_before + lines * spacing.size_pt * spacing.line_spacing + spacing.space_after) / 72.0
 
 
 def _engine_block_height_in(crew: CrewSheet) -> float:
@@ -311,36 +307,22 @@ def _steps_gap_in(crew: CrewSheet) -> tuple[float, float]:
         TOP_MARGIN
         + TITLE_BLOCK
         + _engine_block_height_in(crew)
-        + _estimate_intro_height_in(crew["intro"], space_before=10, space_after=4)
+        + _estimate_intro_height_in(
+            crew["intro"], BodySpacing(space_before=10, space_after=4, size_pt=9.5, line_spacing=1.08)
+        )
     )
     return top, chart_top - 0.08
 
 
 def _add_front_page(doc: DocxDocument, crew: CrewSheet, pub: Publication) -> None:
-    set_page_size(
-        doc,
-        width_in=PAGE_W,
-        height_in=PAGE_H,
-        margin_in=MARGIN,
-        top_margin_in=TOP_MARGIN,
-        bottom_margin_in=BOTTOM_MARGIN,
-    )
-    add_publication_footer(
-        doc, pub_id=crew["pub_id"], revision=pub["revision"], effective=pub["effective"], compact=True
-    )
-    add_compact_title(doc, pub["title"], revision=pub["revision"], size_pt=12, rule_after=3)
+    set_page_size(doc, PageGeometry(PAGE_W, PAGE_H, MARGIN, TOP_MARGIN, BOTTOM_MARGIN))
+    add_publication_footer(doc, PubIdentity(crew["pub_id"], pub["revision"], pub["effective"]), compact=True)
+    add_compact_title(doc, pub["title"], size_pt=12, rule_after=3)
     _add_engine_block(doc, crew)
-    add_body(doc, crew["intro"], space_before=20, space_after=4, size_pt=9.5, line_spacing=1.08)
+    add_body(doc, crew["intro"], BodySpacing(space_before=20, space_after=4, size_pt=9.5, line_spacing=1.08))
     gap_top, gap_bottom = _steps_gap_in(crew)
     _add_steps_centered(doc, crew["steps"], gap_top_in=gap_top, gap_bottom_in=gap_bottom)
-    add_abridged_color_key(
-        doc,
-        heading="Destination Colors",
-        compact=True,
-        pin_to_bottom=True,
-        page_height_in=PAGE_H,
-        bottom_clearance_in=BOTTOM_CLEARANCE,
-    )
+    add_abridged_color_key(doc, compact=True, pin=KeyPin(PAGE_H, BOTTOM_CLEARANCE))
 
 
 def rebuild_crew(crew: CrewSheet, pub: Publication) -> Path:
