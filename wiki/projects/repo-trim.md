@@ -313,10 +313,12 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | 5, 12-13 04:45 | **X4** (process-engineer, high), **X5** (schematic-builder) | C9 20 → 14 |
 | | **H1** then **H2** (tool-fixer, high): `hartlib.ops`, then `hartlib.layout`, out of `tools/` (H1 is the pilot) | C8 stray → 0 |
 | | **F3** (process-engineer, high): Factory ceiling check, moved ahead of S1-F (launched 12-12 07:5x) | C12 ceiling |
-| | **S1-Fa** (tool-fixer; schematic-builder reviews): Layout fact checks (`check_layout_*`, `layout_facts_*`, `check_sml_invariants`, `check_occupancy_lamps`, `check_wiring_crosswalk`) to Layout, `check_train_symbols` to Ops; W0 byte-identical | C12 about −2,150 |
+| | **S1-Fa** (tool-fixer; schematic-builder reviews): Layout fact checks (`check_layout_*`, `layout_facts_*`, `check_sml_invariants`, `check_occupancy_lamps`, `check_wiring_crosswalk`, `check_name_copies`) to Layout, `check_train_symbols` to Ops; W0 byte-identical | C12 about −2,490 |
 | | **S1-Fb** (process-engineer, high): deletions approved through the desk on 12-12: `report_cards_rebaseline.py`, 14 dead functions, `mutant_sample.py` after T-A and T-B | C12 about −675 |
 | | **S1-Fc** (process-engineer, high): report cards v1 out (`report_cards.py`, `report_cards_measure.py`), shared parts kept | C12 −400 to −600 |
-| | **S1-Fd** (process-engineer, high, after F1c): one entry point for the `check_*.py` mains; `check_json.py` schema tables to data or Layout | C12 −650 to −1,250 (estimate) |
+| | **S1-Fd** (process-engineer, high, after F1c): one shared entry point for the `check_*.py` mains | C12 −300 to −450 (estimate) |
+| | **S1-Fe** (site-builder; process-engineer reviews, after S1-Fa: one `domains.toml` lane at a time): UX measuring core (`ux_measure`, `ux_cdp`, `ux_page`, `ux_page_cache`, `ux_contrast`, `ux_dark`, `ux_strict`, `ux_timing`, `ux_pages`) and `screenshot.py` to Site; `ux_changed` and `ux_remote` stay | C12 about −2,150 |
+| | **E1** (process-engineer, after F3): a reason row in the ceiling file for each tool added since F0 | C12 ceiling |
 | 6, 12-13 10:45 | **K2** (tool-fixer): baseline to ≤ 40 | C5 |
 | | **F4** (only if S1-F falls short; open, see the S1-F replan), close | C12; the close-out report |
 
@@ -334,7 +336,8 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
   - Factory is 56,658 at `d9b7fd7da` (50,119 at F0's page commit): about 45 new process files of 60 to 365 lines in a day, not one big tool. Dead code is 2 modules (523 lines); duplication about 135 lines.
   - Q2 answered (a): the Layout and Ops checks move to their domains (S1-Fa). Q3 answered (a): the four deletions are approved (S1-Fb, S1-Fc).
   - The lanes above reach about 50,500 to 52,000 (advisor, about 70%); the gap to 45,000 is 5,500 to 7,300 lines.
-  - Q1 is open: keep 45,000 as the long-run target with the ceiling only moving down, retire live tool families (F4), or stay open until 45,000. The lead is listing what each family does before it is answered.
+  - Q1 answered (1), after a wider advisor pass: no honest mix of moves, shared modules and data-driven checks reaches 45,000 (best about 49,500). Chosen: the honest moves (S1-Fa with `check_name_copies`, S1-Fe) and the shared check entry (S1-Fd), about 50,400 in all, then E1: 45,000 stays the bar for what existed at F0, and each tool added since F0 (+6,539 lines) gets a reason row under the F3 ceiling, which only moves down. F4 (retiring live tools) and counting statements only were not chosen.
+  - Order: F3, then S1-Fb (running) and S1-Fc; S1-Fa, then S1-Fe (`domains.toml`, one at a time, after M-b's turn); S1-Fd after F1c; E1 after F3. The dead functions in `work_check.py` and `events.py` go after F1b.
 - **Gaps:**
   - code: 167,133 now; Factory at 45,000 gives 8,856 of the 12,133, so S1-P must find 3,277.
   - Factory: 53,856 now.
