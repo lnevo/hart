@@ -16,11 +16,11 @@ Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site 
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| UA-1 | Rubric ux-3: Mobile by WCAG 2.5.8; the four relaxations; rescore.js takes `ux3-` files ([detail](#ua-1)) | process-engineer | | | Built, adding the relaxations; PR ETA 22:15 |
-| UA-2 | Home hero buttons stay on one row up to 640 px ([detail](#ua-2)) | site-builder | | | Owner approved the preview 21:20; PR ETA 21:40 |
-| UA-3 | Rescore the UX card under R62 with ux-3 | lead (rescore workflow) | UA-1 landed | | Waiting; ETA 23:00 |
-| UA-4 | One unscored contrast run in the dark theme, reported to the owner ([detail](#ua-4)) | tool-fixer | UA-1 landed | | Waiting |
-| UA-5 | Fix the real contrast faults on 13 pages; before/after of the dimmed crew-sheet chips for the owner ([detail](#ua-5)) | site-builder | UA-3 | | Waiting |
+| UA-1 | Rubric ux-3: Mobile by WCAG 2.5.8; the four relaxations; rescore.js takes `ux3-` files ([detail](#ua-1)) | process-engineer | | #2334 | Merged 2026-12-11 23:02 |
+| UA-2 | Home hero buttons stay on one row up to 640 px ([detail](#ua-2)) | site-builder | | #2333 | Merged; deployed to the site 2026-12-11 22:26 |
+| UA-3 | Rescore the UX card under R62 with ux-3 | lead (rescore workflow) | UA-1 landed | #2343 | Merged 2026-12-12 00:15: Website UX 9.495 (A), Mobile 9.5 |
+| UA-4 | One unscored contrast run in the dark theme, reported to the owner ([detail](#ua-4)) | tool-fixer | UA-5 landed, and the round-robin's next ux-aa turn | | Waiting |
+| UA-5 | Fix the contrast faults on 18 pages, the pipeline-map back arrow and opener, and the moved GitHub links; two options for the dimmed crew-sheet chips ([detail](#ua-5)) | site-builder | UA-3 | | Running since 2026-12-12 00:22; the preview is parked for the owner's morning; not deployed |
 
 One lane at a time on `make capacity` and a `make inflight` check, in the desk's slot order. Findings go through finding-verifier; the lead lands each PR with `make land`.
 
@@ -40,7 +40,7 @@ One block at the end of `www/css/ops.css` for `max-width: 640px`: `.hero-actions
 
 ### UA-5
 
-The 13 pages with contrast under 4.5:1 (3:1 for large text) after UA-1's sampler fix, from the UA-3 run. The dimmed chips are `.is-dim.cchip` on `/crew/ck1/`, `/crew/d749/` and `/crew/nvl/` (opacity 0.28, 1.8 to 2.5:1). Show the owner screenshots of them before and after; they keep failing the check until the owner decides. The owner sees a phone preview before the lane lands.
+From the UA-3 run (`ux3-c211e7b38da9-323a03cc28.json` in the ux-measure cache): 18 pages with contrast under 4.5:1 (3:1 for large text); `/library/pipeline-map.html`, where the back arrow `a#back` overlaps another target (the site's only 2 Mobile failures) and there is no prose before the first h2 (the only Clarity failure); GitHub links on three `/guides/` pages to files that moved; two-redirect and dead external links. A fix that belongs in `www/scripts/` is reported, not made (code-quality's Q3). The dimmed chips are `.is-dim.cchip` on `/crew/ck1/`, `/crew/d749/` and `/crew/nvl/` (opacity 0.28, 1.8 to 2.5:1). The lane builds two options (A: fade only the chip colour, with the label at full contrast; B: a full chip with a muted outline style) with screenshots; the owner picks one, and the chips keep failing until then. The owner sees a phone preview before the lane lands.
 
 ## Definition of done
 
@@ -52,7 +52,16 @@ The 13 pages with contrast under 4.5:1 (3:1 for large text) after UA-1's sampler
 
 ## Next
 
-1. Ship UA-2 under this page and land it.
-2. UA-1 PR when the relaxations are in; land; UA-3 rescore.
-3. UA-4 and UA-5 one at a time on capacity.
-4. Before the hand-off: a "Lessons so far" section here.
+1. UA-5: when the site-builder reports, park the preview for the owner's morning (the desk sends the link) and send the chip screenshots. The owner picks a chip option, then the lane puts it in the PR; review, verify, `make land`, deploy the site (`make deploy-site` from a fresh worktree on main, after `git submodule update --init external/crew-call`).
+2. UA-4 on the next ux-aa turn after UA-5 lands. Brief it with two review nits from #2334 as well (each through finding-verifier first): `ux_changed.py:301` still says "ux-2 rules"; comments in `ux_measure.py`, `ux_strict.py`, `ux_contrast.py`, `ux_page.py:91` and `ux_probe.js` still call ux-2 the card's rubric.
+3. Rescore after UA-5 lands (R62), then close the project if the definition of done holds.
+4. Open for the owner: the rescore's content reviewer judged Facts sourced at 8.2, against the script's 9.12; three rows in `factory/agent/ux_content_answers.csv` (pcy-purchase, pir-1996, shenango-dates) differ from its judgement. Not changed; ask the owner.
+
+## Lessons so far
+
+- A rubric picked for a guideline that exists, not for harm to readers, makes the site chase a number. The 44 px rule (WCAG AAA) scored 8.0 on a site at the owner's 40 px bar. Ask what reader harm a stricter rule catches before adding it.
+- `make ready` asks for `ONEOFF=1` once a session has several Unowned PRs, and a subagent may not pass it: file the lanes under a project page from the start.
+- The rulings check reads a phrase that credits a decision to the owner, in new text, as a standing rule. Write "project ux-aa, date" for a one-off decision.
+- A new rubric version touches more than its toml: `report_cards_v2.toml`, `ux_changed.py` (make ready's page check), `rescore.js`'s file pattern, `ux_remote.py`, and a test that pins the card's rubric (`test_report_cards_v2.py`).
+- The rescore workflow loads `.claude/workflows/rescore.js` from the main checkout; if main has not pulled a fix yet, edit the saved script and resume the run, so the measurement is reused.
+- Headless Chrome won't go below 500 px wide: check a phone width in a 375 px iframe of a local server (the live site refuses framing).
