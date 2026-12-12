@@ -21,6 +21,7 @@ Usage: python3 factory/status/build.py OUT [--from-checkout] [--no-sample]
 from __future__ import annotations
 
 import argparse
+import functools
 import io
 import json
 import os
@@ -38,6 +39,7 @@ CODE = Path(__file__).resolve().parents[2]
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 sys.path.insert(0, str(CODE / "factory" / "status"))
 sys.path.insert(0, str(CODE / "factory" / "agent"))
+import git_cmd
 import history
 import layout
 import report_cards_cadence
@@ -64,10 +66,15 @@ REF = (
 )  # why: make status-preview builds from main with branches merged
 
 
-def git(*args: str, binary: bool = False) -> Any:
-    return subprocess.run(
-        ["git", "-C", str(REPO), *args], capture_output=True, check=True, timeout=60, text=not binary
-    ).stdout
+def _git_failed(f: git_cmd.GitFailure) -> BaseException:
+    # why: callers catch subprocess.SubprocessError, so a failure raises what subprocess.run(check=True) raised
+    if f.done is None:
+        return f.cause or RuntimeError(f.command)
+    argv = ["git", "-C", str(REPO), *f.args]
+    return subprocess.CalledProcessError(f.done.returncode, argv, f.done.stdout, f.done.stderr)
+
+
+git = functools.partial(git_cmd.git, cwd=REPO, say=_git_failed, strip=False, timeout=60)
 
 
 def fetch_if_due() -> None:

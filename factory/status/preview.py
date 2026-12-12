@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -17,6 +18,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
 
+hartlib.root.use("factory/agent")
+import git_cmd
+
 CODE = hartlib.root.REPO_ROOT
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 PREVIEW_REF = "refs/hart/status-preview"
@@ -27,13 +31,12 @@ class PreviewError(Exception):
     pass
 
 
-def git(*args: str, cwd: Path | None = None) -> str:
-    done = subprocess.run(
-        ["git", "-C", str(cwd or REPO), *args], check=False, capture_output=True, text=True, timeout=120
-    )
-    if done.returncode != 0:
-        raise PreviewError(f"git {' '.join(args)}: {(done.stdout + done.stderr).strip()}")
-    return done.stdout.strip()
+def _git_failed(f: git_cmd.GitFailure) -> str | BaseException:
+    # why: a hang or a missing git raises as subprocess.run raised it
+    return f.cause or f"{f.command}: {(f.stdout + f.stderr).strip()}"
+
+
+git = functools.partial(git_cmd.git, error=PreviewError, say=_git_failed, timeout=120)
 
 
 def branch_name(item: str) -> str:
@@ -50,20 +53,20 @@ def branch_name(item: str) -> str:
             raise PreviewError(f"gh pr view {item}: {(done.stdout + done.stderr).strip()}")
         return str(json.loads(done.stdout)["headRefName"])
     for name in (item, f"agent/claude/{item}"):
-        if git("ls-remote", "--heads", "origin", f"refs/heads/{name}"):
+        if git("ls-remote", "--heads", "origin", f"refs/heads/{name}", cwd=REPO):
             return name
     raise PreviewError(f"no branch {item} (or agent/claude/{item}) on origin")
 
 
 def merged_ref(items: list[str]) -> tuple[str, list[str]]:
     names = [branch_name(i) for i in items]
-    git("fetch", "-q", "origin", "main", *(f"+refs/heads/{n}:refs/remotes/origin/{n}" for n in names))
+    git("fetch", "-q", "origin", "main", *(f"+refs/heads/{n}:refs/remotes/origin/{n}" for n in names), cwd=REPO)
     with tempfile.TemporaryDirectory(prefix="hart-status-preview-") as scratch:
         return merge_in(Path(scratch) / "tree", names), names
 
 
 def merge_in(tree: Path, names: list[str]) -> str:
-    git("worktree", "add", "-q", "--detach", str(tree), "origin/main")
+    git("worktree", "add", "-q", "--detach", str(tree), "origin/main", cwd=REPO)
     try:
         for name in names:
             done = subprocess.run(
@@ -92,7 +95,7 @@ def merge_in(tree: Path, names: list[str]) -> str:
             ["git", "-C", str(REPO), "worktree", "remove", "--force", str(tree)], check=False, capture_output=True
         )
         subprocess.run(["git", "-C", str(REPO), "worktree", "prune"], check=False, capture_output=True)
-    git("update-ref", PREVIEW_REF, sha)
+    git("update-ref", PREVIEW_REF, sha, cwd=REPO)
     return sha
 
 

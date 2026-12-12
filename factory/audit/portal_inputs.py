@@ -28,11 +28,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # noqa: F401  # why: test_check_docs_only patches portal_inputs.subprocess.run
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "factory" / "agent") not in sys.path:
+    sys.path.append(str(ROOT / "factory" / "agent"))  # why: appended, so it shadows no module of an importing tool
+import git_cmd  # noqa: E402
+
 MANIFEST = Path("www/scripts/published-files.json")
 SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/src/")
 # Tools outside SITE_PREFIXES that the build loads to write a page it publishes (prepare_site.BUILT_PAGES)
@@ -67,28 +71,26 @@ class GitCouldNotRun(ChangedFilesError):
     """git did not run or did not finish (missing, timed out): not an answer about the branch."""
 
 
-def _git(root: Path, *args: str) -> str:
-    try:
-        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as e:
-        raise GitCouldNotRun(f"git {args[0]} could not run: {e}") from e
-    if done.returncode != 0:
-        detail = done.stderr.strip().splitlines()[-1] if done.stderr.strip() else f"exit {done.returncode}"
-        raise ChangedFilesError(f"git {' '.join(args)} failed: {detail}")
-    return done.stdout
+def _git_failed(f: git_cmd.GitFailure) -> ChangedFilesError:
+    if f.cause is not None:
+        return GitCouldNotRun(f"git {f.args[0]} could not run: {f.cause}")
+    detail = f.stderr.strip().splitlines()[-1] if f.stderr.strip() else f"exit {f.code}"
+    return ChangedFilesError(f"{f.command} failed: {detail}")
 
 
 def git_lines(root: Path, *args: str) -> list[str]:
     """`git -C root ARGS`'s non-empty output lines; GitCouldNotRun when git does not run, ChangedFilesError when it
     exits non-zero (the message names the command and git's last error line)."""
-    return [line for line in _git(root, *args).splitlines() if line]
+    out = git_cmd.git(*args, cwd=root, say=_git_failed, strip=False, timeout=60)
+    return [line for line in out.splitlines() if line]
 
 
 def git_paths(root: Path, command: str, *args: str) -> list[str]:
     """The paths a listing command (diff --name-only, ls-files) prints, read NUL-separated (`-z`): without it git
     quotes a path with a byte outside printable ASCII (core.quotePath), a U+202F in a file name for one, and the
     name read back is not the file's. Errors as git_lines."""
-    return [p for p in _git(root, command, "-z", *args).split("\0") if p]
+    out = git_cmd.git(command, "-z", *args, cwd=root, say=_git_failed, strip=False, timeout=60)
+    return [p for p in out.split("\0") if p]
 
 
 def changed_files(root: Path, base: str = "origin/main") -> list[str]:
