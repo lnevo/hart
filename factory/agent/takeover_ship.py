@@ -23,6 +23,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo", root=hartlib.root.find_root(__file__))
+import home_projects  # noqa: E402
 import lanes  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -298,10 +299,16 @@ def publish(slug: str, name: str, at: datetime, to: Target, steps: Steps) -> int
     print(f"worktree {to.tree}", flush=True)
     page = to.tree / rel
     page.write_text(lanes.set_coordinator_line(page.read_text(encoding="utf-8"), name, at), encoding="utf-8")
+    files = rel
+    try:  # why: clean-merges CM-5b; the Active projects line is generated, so the takeover PR carries its rewrite
+        if home_projects.write(to.tree):
+            files += f" {home_projects.HOME}"
+    except home_projects.HomeError as err:
+        raise ShipError(str(err)) from err
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
         f.write(body(slug, name, at, to.earlier, to.lane_at))
     try:
-        out = steps.ready(to.tree, title(slug, name), Path(f.name), rel)
+        out = steps.ready(to.tree, title(slug, name), Path(f.name), files)
     finally:
         Path(f.name).unlink(missing_ok=True)
     m = PR_LINE.search(out)
