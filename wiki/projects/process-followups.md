@@ -1,7 +1,6 @@
 # Process follow-ups (2026-12-11)
 
-Status: active (reopened 2026-12-12 for F46 and F47; F47 waits for a fresh lead the desk names)
-Lead: car-cards optimize, since 2026-12-12 15:56
+Status: done (2026-12-12)
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -64,7 +63,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F44 | `make land`'s merged-tree guards failed habits on a PR whose test count fell (CO-L2 #2436, S1-Fb #2439): F42 covered only ready. Land runs `trim_coverage.py --fewer` on the merge and, on fell=true, every guard but habits, as CI does; CI's habits job still gates the merge (hart-b1 and repo-trim, 2026-12-12) | process-engineer, high review | F42 | #2445 | Done 2026-12-12 (high review: 0 findings) |
 | F45 | CI's trim-measure checked out with depth 2, so the measured base had no parent; `test_deploy_gates` failed there, no base record was written, the job stayed green (continue-on-error) and habits failed every test-deleting PR (#2436, #2439). Depth 3, a failed measure is a red job naming the suite, and `check` names trim-measure (found by the lead from the base artifact's failed.log, 2026-12-12) | process-engineer, high review | F44 | #2457 | Done 2026-12-12 (high review: 0 findings) |
 | F46 | A push to main ran habits on the plain count rule, so every merged test-deleting PR turned main red for one run (#2436). The push and scheduled runs now run the fewer gate and leave habits out when the count fell; the PR's CI already judged it (hart-b1, 2026-12-12) | process-engineer, high review | F45 | #2463 | Done 2026-12-12 (high review: 0 findings) |
-| F47 | Owner ruling: R62 becomes "Only the scheduled daily run records or shows a card's drop. A run during work that scores lower is shown to the lead but is neither recorded nor shown as a drop while it can still be fixed; a run that scores higher is recorded." Change the ruling, its enforcer and tests ([detail](#f47)) (owner through the desk, 2026-12-12) | process-engineer, high review | F46 | | Next: brief ready, desk go given; needs a lead |
+| F47 | Owner ruling: R62 becomes "Only the scheduled daily run records or shows a card's drop. A run during work that scores lower is shown to the lead but is neither recorded nor shown as a drop while it can still be fixed; a run that scores higher is recorded." Change the ruling, its enforcer and tests ([detail](#f47)) (owner through the desk, 2026-12-12) | process-engineer, high review | F46 | #2475 | merged #2475 (high review, 1 finding fixed) |
 
 ## Lane detail
 
@@ -214,7 +213,8 @@ The project closed on 2026-12-12 at the desk's request, so repo-trim can have th
 - `rescore.js` writes code-card points by hand: the write agent in `.claude/workflows/rescore.js` adds them to `scores.json` with no v2 provenance (Q8's #2425 was closed for this). It should call `report_cards_v2.py record`, as it already does for ux. It also reads each card's steps as prose from `wiki/report-cards.md` instead of taking the measures from `report_cards_v2.py` (F24's PR body). Wait for ux-aa's UA-9, which edits `rescore.js`. A process-engineer lane.
 - Gated, owner-approved 2026-12-12: remove the WSL `~/hart/.venv` symlink (to `~/.cache/hart/venv-3.15`) only once every open branch has merged a main with #2321 and #2339. First check `git branch -r --no-merged`, each open PR's base and the operating flag. WSL `~/.bashrc` line 120 still puts `~/hart/.venv` on PATH (harmless; left as is).
 - Owner's step: connect the statusline (F32) with the snippet in #2355's body. Recording context needs it.
-- Not checked on a real PR yet: F44's skip of habits in `make land` (CO-L2 #2436 and S1-Fb #2439 are the first cases), and F42's skip on the Windows check host.
+- F44's skip of habits in `make land` and F42's skip in `make ready` both worked on CO-L2 #2436 (2026-12-12). S1-Fb #2439 is the next case.
+- F47 (#2475) merged: a lower run during work is shown to the lead and not recorded (R62); today's ux drop had already cleared, and the 00:10 daily run rewrites `daily.json`.
 - F26 to F29 are in the clean-merges project (CM-1 to CM-4).
 
 ## Retro
@@ -230,6 +230,7 @@ What worked:
 What to fix, each a lane, a PR or none:
 
 - The `rescore.js` follow-up in Next goes to whichever project owns report cards next, after ux-aa's UA-9: none
-- The trim path is proven only by tests and fake gates until CO-L2 and S1-Fb land through it; whoever sees either stop files the lane: none
+- The trim path: CO-L2 (#2436) landed through it after F41, F42, F44 and F45, and its merge showed the push run on main still applied the plain count rule (F46 #2463). S1-Fb is the next real case; whoever sees it stop files the lane: none
+- #2475: F47's review found `record` and `refresh` deciding what to hold in two different ways. One function, `held`, now decides for both; the code card sits about 0.000003 above its grade line, so the next lines added to `report_cards_cadence.py` need trimming or an accept row.
 - #2450: triage's wait budget took three fix rounds. If a fourth hole shows up in use, split the budget out as its own lane rather than patching it again.
 
