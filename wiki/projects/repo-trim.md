@@ -301,7 +301,7 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | | **M-b** (tool-fixer): M1 Control, Ops, Core tests that really cross | C4, C5 |
 | | **S1-P** (tool-fixer): dead product code, measured and reported before cutting | C8 |
 | | **H0** (docs-keeper, light; owner approves): ADR-044 amendment for the hartlib moves | Q3 |
-| | **OS1** (tool-fixer; added at the desk's request on 12-12): `generate_operator_sheet.py` and `operator_sheet_data.py` from `ops/hart-ops/card_pipeline/` to `ops/hart-ops/publications/`, with `tests/test_operator_sheet.py`'s path and `test_ops_library_callers.py` | Docs by subject (the owner's call; no criterion counts it) |
+| | **OS1** (tool-fixer; added at the desk's request on 12-12): `generate_operator_sheet.py` and `operator_sheet_data.py` from `ops/hart-ops/card_pipeline/` to `ops/hart-ops/publications/`, with `tests/test_operator_sheet.py`'s path and `test_ops_library_callers.py` | A move by subject; no criterion counts it |
 | 3, 15:15 | **J** = J1 + J2 (tool-fixer; schematic-builder reviews) | C16 157 → 0 |
 | | **M-a** (tool-fixer): M1 Site + M2, also `film_pace.py` | C8 stray −30; C4 |
 | | **X1**, **X2** (schematic-builder) | C15, C9 |
