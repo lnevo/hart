@@ -20,6 +20,6 @@ roster_length_ft,"Length in scale feet, as the car roster gives it.",float,,,,
 roster_weight_oz,"Weight in ounces, as the car roster gives it.",float,,,,
 roster_weight_tons,"Weight in tons, as the car roster gives it.",float,,,,
 ocr_text,"The raw text read off the photo. Kept for review; nothing prints it.",str,,,,
-match_confidence,"How the row was matched to its roster car: visual_review (a person checked it), operations-pro (a roster car with no photo), intake (bin/cars intake), questionnaire (bin/cars add, a car entered by hand with no photo yet).",enum,yes,,,visual_review;operations-pro;intake;questionnaire
+match_confidence,"How the row was matched to its roster car: visual_review (a person checked it), operations-pro (a roster car with no photo), intake (bin/cars records), questionnaire (bin/cars add, a car entered by hand with no photo yet).",enum,yes,,,visual_review;operations-pro;intake;questionnaire
 notes,"Free text. A value that is the working answer to an owner question says so here.",str,,,,
 out_of_service,"yes when the car is out of service; bin/cars fix-ops sets the Operations Pro flag to match.",bool,,,,

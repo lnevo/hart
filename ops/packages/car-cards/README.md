@@ -8,8 +8,8 @@ After `bash ops/hart-ops/bin/setup_car_cards_workspace.sh`:
 
 ```text
 ops/car-cards/
-  incoming/          ← drop new light-box photos here (JPEG/PNG); review and intake move them to incoming/added/ (nothing reads it)
-  Images/            the copies the pipeline works from (review and intake copy new photos here)
+  incoming/          ← drop new light-box photos here (JPEG/PNG); review moves them to incoming/added/ (nothing reads it)
+  Images/            the copies the pipeline works from (review copies new photos here)
   CarImages/         generated card crops
   CarImagesFinal/    → symlink to ../car-images/CarImagesFinal
   OcrZoom/           OCR debug bands
@@ -21,7 +21,7 @@ ops/hart-ops/card_pipeline/   scripts (SoR)
 
 ```bash
 ops/hart-ops/bin/cars status          # what is queued
-ops/hart-ops/bin/cars intake          # crop, OCR and match new photos in incoming/
+ops/hart-ops/bin/cars review          # crop and read new photos in incoming/, write a review sheet
 ops/hart-ops/bin/cars cards           # print cards for queued cars and locos
 ```
 
