@@ -29,7 +29,7 @@ class WorkExports(unittest.TestCase):
         self.assertIs(work.Lane, work_model.Lane)
         self.assertIs(work.Project, work_model.Project)
         self.assertIs(work.main_ci, work_github.main_ci)
-        self.assertIs(work.build_projects, work_projects.build_projects)
+        self.assertIs(work.ProjectBuilder, work_projects.ProjectBuilder)
 
 
 if __name__ == "__main__":

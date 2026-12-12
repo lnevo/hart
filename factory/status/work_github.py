@@ -9,7 +9,7 @@ from typing import Any
 import events
 import github_prs
 import work_model
-from work_model import ARCHIVED as ARCHIVED, DAYS, PROJECTS, REF, Run
+from work_model import DAYS, PROJECTS, REF, Run
 
 
 def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:

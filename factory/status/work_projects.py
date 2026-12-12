@@ -14,7 +14,8 @@ import lead_context
 import summary
 import unowned
 from work_github import local
-from work_model import ARCHIVED, PROJECTS, Lane, Project
+import work_model
+from work_model import PROJECTS, Lane, Project
 
 _LANES: list[ModuleType | None] = []
 
@@ -152,7 +153,7 @@ class ProjectBuilder:
     def new_project(self, pid: str) -> Project:
         if pid not in self.pages and pid in self.archived:
             title = wiki_status(self.archived[pid])[0]
-            return Project(pid, title or pid, "done", f"{ARCHIVED}{pid}.md")
+            return Project(pid, title or pid, "done", f"{work_model.ARCHIVED}{pid}.md")
         text = self.pages.get(pid, "")
         title, status, coord = wiki_status(text)
         lanes = lanes_module()

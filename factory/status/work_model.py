@@ -13,7 +13,6 @@ REPO = Path(
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # why: make status-preview reads a merge of branches
 DAYS = 14  # why: how far back the page looks
 PROJECTS = "wiki/projects/"
-ARCHIVED = "archive/history/wiki/projects/"
 Run = Callable[..., Any]
 
 

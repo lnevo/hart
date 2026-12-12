@@ -31,8 +31,8 @@ sys.path.insert(0, str(CODE / "factory" / "agent"))
 import work_model
 
 work_model.REPO = REPO
+ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
 from work_model import (
-    ARCHIVED as ARCHIVED,
     DAYS as DAYS,
     PROJECTS as PROJECTS,
     REF as REF,
