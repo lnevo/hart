@@ -29,7 +29,9 @@ const { esc } = ENGINE;
 const GROUPS = { island: ["On the island", "Pittsburgh & Ohio Valley · 1979 to 1990"], chartiers: ["Up the Chartiers", "Chartiers Valley · 1949 to 1997"] };
 const DRAWS = 400; // runs per shift; enough to see every branch of today's draws
 
-const text = (h) => String(h).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+/* Strip tags until none are left, so a nested <scr<script>ipt> goes too. */
+const stripTags = (h) => { let s = String(h), p; do { p = s; s = s.replace(/<[^>]*>/g, ""); } while (s !== p); return s; };
+const text = (h) => stripTags(h).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 
 function seeded(n) {
   let a = n >>> 0;
@@ -193,4 +195,4 @@ if (require.main === module) {
     console.log("Wrote " + OUT);
   }
 }
-module.exports = { extract, render };
+module.exports = { extract, render, stripTags };

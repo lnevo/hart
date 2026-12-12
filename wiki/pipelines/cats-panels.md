@@ -1,4 +1,4 @@
-# Pipeline 5 — CATS Digicon panels
+# CATS Digicon panels
 
 Schematic → `jmri/build/schematic/build_cats_panel.py` → the CATS CTC and CATS ABS desks (all three levels; main and upper dark, DTC).
 

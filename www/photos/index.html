@@ -163,6 +163,7 @@
     }
 
     async function show(cat, sub) {
+      if (!Object.prototype.hasOwnProperty.call(OPENERS, cat)) return; // only the known tabs reach the dispatch below
       document.querySelectorAll(".photo-tabs [role=tab]").forEach(function (t) {
         t.setAttribute("aria-selected", String(t.getAttribute("data-cat") === cat));
         t.tabIndex = t.getAttribute("data-cat") === cat ? 0 : -1;

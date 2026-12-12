@@ -98,5 +98,38 @@ class CanHeavy(unittest.TestCase):
             self.assertFalse(go)
 
 
+class HostMac(unittest.TestCase):
+    def test_host_mac_holds_while_windows_is_free_and_the_mac_slot_is_busy(self) -> None:
+        go, line = capacity.heavy_can(snap(7.0), no_box, "mac")
+        self.assertFalse(go)
+        self.assertIn("HOST=mac", line)
+        self.assertFalse(capacity.heavy_can(snap(0.0, busy=1), no_box, "mac")[0])
+
+    def test_host_mac_goes_when_the_mac_slot_is_free(self) -> None:
+        self.assertTrue(capacity.heavy_can(snap(3.5), no_box, "mac")[0])
+
+    def test_no_host_keeps_the_windows_go(self) -> None:
+        self.assertTrue(capacity.heavy_can(snap(7.0), box, None)[0])
+
+    def test_the_cli_and_wait_follow_host_mac(self) -> None:
+        with (
+            mock.patch.object(capacity, "snapshot", return_value=snap(7.0)),
+            mock.patch.object(capacity, "remote_snapshot", return_value=box()),
+        ):
+            out = io.StringIO()
+            self.assertEqual(capacity.main(["--can", "heavy", "--host", "mac"], out), capacity.EXIT_HOLD)
+            self.assertNotIn("windows", out.getvalue())
+            slept: list[float] = []
+            clock = capacity.Clock(slept.append, lambda: 0.0 + len(slept) * 30)
+            go, _ = capacity.wait_for("mac-heavy", 60, snap=lambda: snap(7.0), clock=clock)
+            self.assertFalse(go)
+
+    def test_a_bad_host_errors(self) -> None:
+        for argv in (["--can", "heavy", "--host", "linux"], ["--can", "edit", "--host", "mac"], ["--host", "mac"]):
+            with self.assertRaises(SystemExit) as caught, mock.patch.object(sys, "stderr", io.StringIO()):
+                capacity.main(argv, io.StringIO())
+            self.assertEqual(caught.exception.code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

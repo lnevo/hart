@@ -1,9 +1,9 @@
-# Pipeline 19 — Panels from the schematic
+# Panels from the schematic
 
 Every panel is drawn from the approved schematic: the switch hands, the signal plan, the device map for the main and
 upper levels, the published schematic and station sheets, the CATS desks and the Layout Editor panel (built into
 `tables.xml`). The schematic-maps plugin (`external/model-railroad-skills`) solves the sheet; the scripts in
-`jmri/build/schematic/` turn it into each output. This replaced the AnyRail pipeline ([jmri-anyrail.md](jmri-anyrail.md)).
+`jmri/build/schematic/` turn it into each output. This replaced the AnyRail pipeline ([jmri-anyrail.md](../../archive/history/wiki/pipelines/jmri-anyrail.md)).
 
 **Status:** Live. The Layout Editor cut-over (2026-11-16) and the CATS desks (ADR-023) are built this way.
 

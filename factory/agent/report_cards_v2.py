@@ -27,6 +27,7 @@ import report_cards_cadence as cadence  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_recent as recent  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
+import report_cards_v2_passkey as passkey  # noqa: E402
 import report_cards_v2_table as tables  # noqa: E402
 import ux_measure  # noqa: E402
 
@@ -80,6 +81,7 @@ def tree_measures(
         "tested_share": m2.tested_share(root),
         **m2.data(root, live=live),
         **m2.security(root),
+        **passkey.repo_checks(root),
     }
     left_out = rubric["options"]["spreadsheet_readers_left_out"]
     tree["spreadsheet_readers"] -= sum(1 for p in left_out if (root / p).is_file())
@@ -97,6 +99,7 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
             **m2.merges(ROOT, int(rubric["options"]["window_days"])),
             **m2.outcomes(ROOT, since),
             **m2.alerts(ROOT),
+            **passkey.http_checks(),
         }
     machine: dict[str, float] = {}
     if not args.skip_machine:

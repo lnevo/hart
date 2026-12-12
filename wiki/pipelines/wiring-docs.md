@@ -1,4 +1,4 @@
-# Pipeline 8 — Wiring documentation
+# Wiring documentation
 
 Refresh LCOS inventory workbooks and the per-node PowerPoint from hart CSVs.
 
@@ -24,9 +24,8 @@ History, frozen (no generator): `signals_asbuilt_abs_v2.xlsx`. `LCOS_Layout_Inve
 ## Run
 
 ```bash
-python3 jmri/layouts/hart/scripts/build_hart_signal_heads.py --wiring-only
+make panels   # its head-plan and device-map steps write the signal head plan and the device map
 python3 docs/wiring/scripts/build_lcos_signal_manager_plan.py
-python3 jmri/build/schematic/build_device_map.py
 python3 docs/wiring/scripts/write_inventory.py
 make wiring-freeze CP="CP 123"              # once a main or upper control point is wired: its wiring becomes static
 python3 docs/wiring/scripts/create_wiring_schematic_ppt.py

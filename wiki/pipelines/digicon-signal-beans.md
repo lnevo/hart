@@ -1,4 +1,4 @@
-# Pipeline 3 — Digicon signal beans
+# Digicon signal beans
 
 JMRI Virtual heads + SignalHeadSignalMasts live in `tables.xml`; the wiring catalog (CSVs below) is generated from the head plan and must agree with them. Appearances are stock **Basic** (`two-searchlight` / `one-low`). No aspects are disabled (ADR-011). Layout Editor icons are `discriminated` at scale 1.0.
 
