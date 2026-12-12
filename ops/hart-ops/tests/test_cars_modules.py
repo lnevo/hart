@@ -14,6 +14,7 @@ from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
 
+import car_intake  # noqa: E402
 import car_live_sts  # noqa: E402
 import car_ops_roster  # noqa: E402
 import car_sync  # noqa: E402
@@ -123,10 +124,16 @@ class QueueChoiceTests(unittest.TestCase):
 
     def test_parser_lists_every_command_in_order(self) -> None:
         sub = next(a for a in cars.build_parser()._actions if isinstance(a, argparse._SubParsersAction))
-        self.assertEqual(list(sub.choices)[:3], ["import-legacy", "intake", "add"])
+        self.assertEqual(list(sub.choices)[:2], ["import-legacy", "add"])
         self.assertEqual(list(sub.choices)[-2:], ["compare", "sync"])
-        self.assertEqual(len(sub.choices), 20)
+        self.assertEqual(len(sub.choices), 19)
         self.assertNotIn("seed-copy", sub.choices)
+        self.assertNotIn("intake", sub.choices)
+
+    def test_car_intake_keeps_no_one_step_path(self) -> None:
+        self.assertFalse(hasattr(car_intake, "cmd_intake"))
+        self.assertFalse(hasattr(car_intake, "merge_message"))
+        self.assertTrue(callable(car_intake.record_car))
 
 
 class GalleryTests(unittest.TestCase):
