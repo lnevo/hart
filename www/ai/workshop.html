@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI and the workshop — HART</title>
-  <meta name="description" content="How the HART Railroad's AI work is organised: one repository, decision records and written rules, helpers with one job each, the website, and tools shared with other modelers.">
+  <meta name="description" content="How the HART Railroad keeps its AI work in order: one repository, written rules, helpers with one job each, this website, and tools shared with other modelers.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -16,7 +16,7 @@
     <article class="feature">
       <header class="feature-head">
         <h1>The workshop</h1>
-        <p class="standfirst">Not a railroad job but the bench all the others sit on: where the work lives, how each fact is kept once, the agents and skills, and what gets shared.</p>
+        <p class="standfirst">The setup behind every other AI job: where the work lives, how each fact is kept in one place, the agents and skills, and what is shared.</p>
         <p class="byline">How it is organised · updated November 2026</p>
       </header>
 
@@ -33,7 +33,7 @@
 
       <div class="feature-body">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">Early on I asked AI for documents. Now I give it a place to work, one owner for every fact, and helpers that know how the railroad&rsquo;s software really behaves. That change sits behind every other topic in this section.</p>
+          <p class="lede">At first I asked AI for documents. Now it has a place to work, one owner for each fact, and helpers that know how the railroad&rsquo;s software behaves. Every other topic in this section depends on that.</p>
         </section>
 
         <section id="repo" aria-labelledby="h-repo">
@@ -44,18 +44,18 @@
             <div><dt>Status</dt><dd>Done</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>By August 2026 the project was busy and scattered: research in one place, the fiction in its drafts, control software, the traffic simulator, car records, the bridge and the website each on their own. A car renamed in one place might never reach the cards, the website or the simulator.</p>
+          <p>By August 2026 the project was scattered. Research, the fiction drafts, control software, the traffic simulator, car records, the bridge and the website each lived on their own. A car renamed in one place might never change in the cards, the website or the simulator.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>Everything was gathered into one repository, a folder where every change is recorded so anyone can see what changed and go back. Cursor started it; Claude took over the consolidation, tidied the folders and moved the generic knowledge out into public projects. One naming rule now means a switch, signal or track is called the same thing everywhere. How the repository is laid out today, folder by folder, is in the guide <a href="../library/repository-guide.html">Inside the Repository</a>.</p>
-          <p>A habit came with the move. Important choices are written down as short decision records, each saying what was decided, why, and what it replaced, and every AI tool reads the same written rules before it starts. A tool that forgets everything between sessions can still read them.</p>
+          <p>Everything was gathered into one repository. A repository is a folder that records every change, so anyone can see what changed and go back. Cursor started the move. Claude finished it, tidied the folders and moved the general knowledge out into public projects. One naming rule now gives a switch, signal or track the same name everywhere. The folder layout is in the guide <a href="../library/repository-guide.html">Inside the Repository</a>.</p>
+          <p>A habit came with the move. Important choices are written as short decision records. Each says what was decided, why, and what it replaced. Every AI tool reads the same written rules before it starts, so a tool that forgets everything between sessions can still follow them.</p>
           <blockquote class="pull"><p>Decisions are written in the wiki, and chat is used as a scratchpad.</p></blockquote>
-          <p>Small automatic checks back the rules up and catch mistakes before they spread. One of them describes itself as &ldquo;a guardrail against mistakes, not a security boundary&rdquo;.</p>
+          <p>Small automatic checks catch mistakes early. One describes itself as &ldquo;a guardrail against mistakes, not a security boundary&rdquo;.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>A public repository that every computer on the railroad is installed from, and a written set of rules that any tool, today's or the next one, can pick up.</p>
+          <p>A public repository that every computer on the railroad is installed from, and a written set of rules that any tool can pick up.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> the sorting and moving, which is tedious and error-prone by hand.</li>
+              <li><span class="k">Worked well:</span> the sorting and moving, which is slow and easy to get wrong by hand.</li>
               <li><span class="k">Lesson:</span> every later job was easier because there was one place to look.</li>
             </ul>
           </div>
@@ -70,9 +70,9 @@
             <div><dt>Status</dt><dd>In place</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>Gathering the files into one place was only half of it. The same facts were still written down in many places: a signal's wiring in a spreadsheet, a slide deck and the JMRI tables; a car in the card files, the traffic simulator and Operations Pro; a locomotive in DecoderPro and the command station. Each copy had been typed separately, so they slowly disagreed.</p>
+          <p>One folder was only half the fix. The same facts were still written in many places. A signal&rsquo;s wiring sat in a spreadsheet, a slide deck and the JMRI tables. A car sat in the card files, the traffic simulator and Operations Pro. A locomotive sat in DecoderPro and the command station. Each copy was typed separately, so the copies slowly disagreed.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>For each kind of fact we picked one place that owns it, its system of record, and made everything else a copy built from it. Then AI rebuilt the copies from the owner instead of patching them by hand, and wrote the scripts that keep them that way.</p>
+          <p>For each kind of fact we picked one place that owns it. Everything else became a copy built from that owner. AI rebuilt the copies from the owner instead of patching them by hand, and wrote the scripts that keep them in step.</p>
           <div class="table-wrap">
             <table class="ai-tools">
               <thead>
@@ -80,7 +80,7 @@
               </thead>
               <tbody>
                 <tr><td>Names</td><td>One name map with one grammar, such as Switch 1 and Mast 2L</td><td>The JMRI tables, both dispatcher desks, the wiring documents and this website</td></tr>
-                <tr><td>Signal wiring</td><td>One table of every lamp's node and port</td><td>The wiring workbook, the slide per node, the comments in the JMRI tables, the wiring viewer and the device viewer</td></tr>
+                <tr><td>Signal wiring</td><td>One table of every lamp's node and port</td><td>The wiring workbook, a slide per node, the JMRI table comments, the wiring viewer and the device viewer</td></tr>
                 <tr><td>JMRI setup</td><td>One tables file in the repository</td><td>The Mac, the layout Pi and the Windows computer, and the tables browser here</td></tr>
                 <tr><td>The fleet</td><td>One car repository</td><td>Car cards, the traffic simulator, Operations Pro and the Photos page</td></tr>
                 <tr><td>Where cars are</td><td>The traffic simulator</td><td>JMRI Operations Pro, after each session</td></tr>
@@ -89,12 +89,12 @@
             </table>
           </div>
           <h3 class="ai-sub">What came out</h3>
-          <p>The wiring documents, the slide decks, the JMRI tables and the website now show the same names and the same wiring, and a car or locomotive is the same thing in every system. A change is made once, where it is owned, and flows out. When a generated file is wrong, the fix goes into the script that made it, never into the output.</p>
+          <p>The wiring documents, slide decks, JMRI tables and website now show the same names and wiring. A car or locomotive is the same thing in every system. A change is made once, where the fact is owned, and flows out. To fix a wrong generated file, change the script that made it.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> the rebuilding. Hundreds of names and pins carried across many files without a typo is exactly the job AI is good at.</li>
-              <li><span class="k">Needed me:</span> choosing each owner. Once that was decided, the rest was mechanical.</li>
+              <li><span class="k">Worked well:</span> the rebuilding. AI carried hundreds of names and pins across many files without a typo.</li>
+              <li><span class="k">Needed me:</span> choosing each owner. After that, the rest was mechanical.</li>
               <li><span class="k">Lesson:</span> with one owner for each kind of data, the files stay in step as the project grows.</li>
             </ul>
           </div>
@@ -109,17 +109,17 @@
             <div><dt>Status</dt><dd>Five agents, six skills</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>A general AI knows a little about JMRI, CATS and STS, and guesses the rest. The answers that matter on this railroad, such as why a mast stays red or where a value on the panel comes from, need the real behaviour of those programs and a look at what the layout is reporting.</p>
+          <p>A general AI knows a little about JMRI, CATS and STS, and guesses the rest. Questions on this railroad, such as why a signal mast stays red or where a value on the panel comes from, need the real behaviour of those programs. They also need a look at what the layout is reporting now.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>Two things were set up. <b>Skills</b> are written guides the AI loads when a topic comes up, so it works from checked notes instead of memory: editing JMRI panel files safely, Signal Mast Logic, the Dispatcher System, JMRI and MQTT, running CATS on JMRI, and STS in Docker. Every rule was checked against the program&rsquo;s own source. Two read-only tools let it see what JMRI and the layout&rsquo;s MQTT messages are reporting right now.</p>
-          <p><b>Agents</b> are helpers with one job each. One traces why a signal, panel, Dispatcher run or MQTT value behaves as it does. One researches the railroad&rsquo;s history and returns proposals with sources. Others build and review this website, or look for stale pages and dead code. The tracer and the researcher can only read, so they can be handed a big search without risk to the railroad.</p>
+          <p>Two things were set up. <b>Skills</b> are written guides the AI loads when a topic comes up, so it works from checked notes instead of memory. The six cover editing JMRI panel files safely, Signal Mast Logic, the Dispatcher System, JMRI and MQTT (the message system JMRI and the layout&rsquo;s devices talk over), running CATS on JMRI, and STS in Docker. Two read-only tools let the AI see what JMRI and the MQTT messages report right now.</p>
+          <p><b>Agents</b> are helpers with one job each. One traces why a signal, panel, Dispatcher run or MQTT value behaves as it does. One researches the railroad&rsquo;s history and returns proposals with sources. Others build and review this website, or look for stale pages and dead code. The tracer and the researcher can only read, so a big search is safe to hand them.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>Questions about the signals and the panels get answered from the source and the live layout. The skills were general enough to share and became the public <a href="#shared">model-railroad-skills</a> plugin; the Operations Pro and STS plugins followed the same pattern.</p>
+          <p>Questions about the signals and panels now get answered from the source and the live layout. The skills were general enough to share, and they became the public <a href="#shared">model-railroad-skills</a> plugin. The Operations Pro and STS plugins followed the same pattern.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> skills checked against the source, so the AI stops describing how JMRI ought to work and says how it does.</li>
-              <li><span class="k">Watch for:</span> an agent handed my guess tends to come back agreeing with it. Give it the evidence and let it work out the answer.</li>
+              <li><span class="k">Worked well:</span> skills checked against the source. The AI says how JMRI works instead of how it ought to work.</li>
+              <li><span class="k">Watch for:</span> an agent given my guess tends to come back agreeing with it. Give it the evidence and let it work out the answer.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="https://github.com/lnevo/model-railroad-skills">model-railroad-skills on GitHub</a></p>
@@ -133,16 +133,16 @@
             <div><dt>Status</dt><dd>Public</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>The site serves crews on session night, visitors who want the history, and modelers who want to see how it works. It began on a local server for operators only.</p>
+          <p>The site serves crews on session night, visitors who want the history, and modelers who want to see how it works. It began as a local server for operators.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>It built the pages, moved the site to its own domain and keeps it drawn from the same data the railroad uses, so a change is made once. A reviewer agent reads pages as a first-time reader, a historian or a designer would. The build refuses to publish if anything private, such as a local address, has leaked into a page.</p>
+          <p>AI built the pages and moved the site to its own domain. The site is built from the same data the railroad uses, so a change is made once. A reviewer agent reads pages as a first-time reader, a historian or a designer would. The build refuses to publish if anything private, such as a local address, has leaked into a page.</p>
           <h3 class="ai-sub">What came out</h3>
           <p>The site you are reading, including this section.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
               <li><span class="k">Worked well:</span> pages that stay in step with the railroad, and reviews from more than one point of view.</li>
-              <li><span class="k">Needed me:</span> the voice, and saying when a page tries to say too much. That is how this section started.</li>
+              <li><span class="k">Needed me:</span> the voice, and saying when a page tries to say too much.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="../index.html">Home</a></p>
@@ -156,9 +156,9 @@
             <div><dt>Status</dt><dd>Public</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>Along the way the AI learned how JMRI, CATS and STS really behave.</p>
+          <p>Along the way the AI learned how JMRI, CATS and STS behave.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>It packaged what is generic into public projects, none holding anything specific to this railroad. The guides in the skills plugin were checked against each program's own source.</p>
+          <p>It packaged the general parts into public projects. None holds anything specific to this railroad. The guides in the skills plugin were checked against each program's own source.</p>
           <ul>
             <li><a href="https://github.com/lnevo/model-railroad-skills">model-railroad-skills</a>: the six skills and two read-only tools <a href="#agents">described above</a>, as a Claude Code plugin.</li>
             <li><a href="../library/operations-pro-article.html">The Operations Pro plugin</a>: sets up, checks and explains an Operations Pro railroad.</li>

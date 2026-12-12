@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Operations Pro plugin — HART</title>
-  <meta name="description" content="A Claude Code plugin that sets up, checks, changes and explains a JMRI Operations Pro railroad, and the invented railroad it built as its own test, with a 43-case walkthrough.">
+  <meta name="description" content="A Claude Code plugin that helps you set up, check, change and understand a JMRI Operations Pro railroad, with a 43-case walkthrough on a small demo railroad.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -31,7 +31,7 @@
     <article class="feature">
       <header class="feature-head">
         <h1>The Operations Pro plugin</h1>
-        <p class="standfirst">A plugin for Claude Code that sets up, checks, changes and explains a JMRI Operations Pro railroad, and tells you why a car will not move. It built an invented railroad as its own test, and a 43-case walkthrough came out of that.</p>
+        <p class="standfirst">A plugin for Claude Code that helps you set up, check, change and understand a JMRI Operations Pro railroad, and tells you why a car will not move.</p>
         <p class="byline">Operations · November 2026</p>
         <figure class="hub-banner hub-banner-photo hub-banner-whole">
           <img width="1200" height="630" src="../assets/share/library-operations-pro-article.jpg" alt="Route map of the invented Juniper Falls &amp; Northern: a main line from West Staging through Carrow and Ferris Junction to East Staging, with a branch to Oakhaven and a branch to Northwood." decoding="async">
@@ -55,19 +55,20 @@
 
       <div class="feature-body">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">JMRI Operations Pro can run a whole railroad's freight traffic: cars, loads, schedules, trains, staging. It is also hard to read when it fails. A car sits on a track and nothing says why. A train will not build and the report runs to hundreds of lines.</p>
-          <p>The Operations Pro plugin is an attempt at that problem. To test it, it was used to build a small invented railroad from a blank folder, and the result was written up as a walkthrough you can follow in your own copy of JMRI.</p>
+          <p class="lede">JMRI is free software for running model railroads. Its Operations Pro part runs a railroad's freight traffic: cars, loads, schedules, trains and staging. When something goes wrong, it is hard to see why. A car sits on a track and nothing says why. A train will not build and the report runs to hundreds of lines.</p>
+          <p>The Operations Pro plugin helps with that. You ask Claude in plain words. It reads your railroad, explains what Operations Pro is doing, and makes the changes you ask for.</p>
+          <p>To show it working, the plugin set up a small made-up railroad, the Juniper Falls &amp; Northern, starting from an empty folder. A walkthrough takes you through it in your own copy of JMRI.</p>
           <div class="aside-box cta">
             <h3>Start here</h3>
-            <p>Forty-three cases on the Juniper Falls &amp; Northern, each one something you can build on your own railroad, shown working. You read what it gives you, why you'd want it and how to set it up, find it on the railroad, ask Claude to show it working, and can break it on purpose.</p>
+            <p>Forty-three cases on the Juniper Falls &amp; Northern. Each is something you can build on your own railroad, shown working. You read what it gives you and how to set it up. You find it on the railroad, ask Claude to show it working, and can break it on purpose.</p>
             <p><a class="btn" href="opspro-showcase-guide.html">Open the walkthrough</a> <a class="btn btn-ghost" href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro">Get the plugin on GitHub</a></p>
           </div>
         </section>
 
         <section id="what" aria-labelledby="h-what">
           <h2 id="h-what"><span class="num">01</span>What it is</h2>
-          <p>It is a plugin for Claude Code, an AI coding assistant. You ask in plain words and it does the work with a set of tools made for Operations Pro. It has two parts. A written skill carries the rules the program applies, such as the order in which the train builder tests a car. The tools do the work at the level of the railroad, not one field at a time, so a change that spans many screens is made in one step.</p>
-          <p>The rules were checked against the JMRI 5.16 source or tested in JMRI 5.16, except where a reference file says a point was not checked. That is the version it is written for. Other versions may differ.</p>
+          <p>It is a plugin for Claude Code, an AI coding assistant. You ask in plain words and it does the work with tools made for Operations Pro. It has two parts. A written skill holds the rules the program follows, such as the order in which the train builder tests a car. The tools work on the whole railroad, not one field at a time, so a change that spans many screens is made in one step.</p>
+          <p>The rules were checked against the JMRI 5.16 source or tested in JMRI 5.16, except where a reference file says a point was not checked. It is written for that version.</p>
           <p>Its status is <b>in development</b>. At the time of writing the README counts 85 actions and 21 tools. It has not been checked on versions of JMRI other than 5.16.</p>
         </section>
 
@@ -82,28 +83,27 @@
             <li>Explain a stuck car</li>
           </ul>
           <ol class="step-list">
-            <li><b>Set up a railroad from nothing.</b> Locations, tracks, industries with schedules, routes, trains, loads, cars, locomotives, train days and paperwork settings, in the order the program needs. A folder with no Operations files starts as an empty railroad.</li>
-            <li><b>Audit one.</b> <code>ops_audit</code> looks across the railroad for faults such as a car type no train can carry, a locomotive no train takes, or a schedule with only one destination.</li>
-            <li><b>Change the files safely, with JMRI exited.</b> JMRI holds Operations data in memory and writes whole files, so an edit made while it runs can be overwritten. Every change is a plan you see first, then a backup, the change, an audit, and a restore if anything fails. Move counts are kept, because they steer the builder.</li>
-            <li><b>Run trains in a running JMRI.</b> Build, move, terminate and reset trains through a small agent that JMRI runs from its startup scripts.</li>
-            <li><b>Explain what the builder did.</b> <code>ops_explain_build</code> reads the build report JMRI writes and names the gate behind each refusal, the tracks tried, and the screen that changes it.</li>
-            <li><b>Explain why a car will not move.</b> <code>ops_why_not</code> walks each requirement in the builder's order and names the setting that blocks the car.</li>
+            <li><b>Set up a railroad from nothing.</b> It adds locations, tracks, industries with schedules, routes, trains, loads, cars, locomotives, train days and paperwork settings, in the order the program needs. A folder with no Operations files starts as an empty railroad.</li>
+            <li><b>Audit one.</b> <code>ops_audit</code> looks across the railroad for faults. Examples are a car type no train can carry or a schedule with only one destination.</li>
+            <li><b>Change the files safely, with JMRI exited.</b> JMRI keeps Operations data in memory and writes whole files, so an edit made while it runs can be overwritten. Each change is a plan you see first, then a backup, the change and an audit. If anything fails, the backup is restored. Move counts are kept, because they steer the builder.</li>
+            <li><b>Run trains in a running JMRI.</b> A small agent that JMRI starts from its startup scripts builds, moves, terminates and resets trains.</li>
+            <li><b>Explain what the builder did.</b> <code>ops_explain_build</code> reads the build report JMRI writes. It names the gate behind each refusal, the tracks tried, and the screen that changes it.</li>
+            <li><b>Explain why a car will not move.</b> <code>ops_why_not</code> checks each requirement in the builder's order and names the setting that blocks the car.</li>
           </ol>
-          <p>It can also check a change against JMRI's own builder: <code>ops_build_check</code> builds copies of your files several times each side of a change and compares the results, and <code>ops_dry_run</code> builds and terminates every enabled train on a copy.</p>
+          <p>It can also check a change against JMRI's own builder. <code>ops_build_check</code> builds copies of your files several times on each side of a change and compares the results. <code>ops_dry_run</code> builds and terminates every enabled train on a copy.</p>
         </section>
 
         <section id="example" aria-labelledby="h-example">
           <h2 id="h-example"><span class="num">03</span>One case, up close</h2>
           <p>Case R02 in the walkthrough is a car that needs two trains. JFN 5201 starts at Carrow Packing and has to reach Cold Store at Northwood. The train <code>EAST FREIGHT</code> does not call at Northwood after the car's stop, so on its own it cannot deliver the car.</p>
-          <p>Asked about that move with <code>EAST FREIGHT</code> named, <code>ops_why_not</code> reports that the car can move. The router found the route: two trains through the interchange Ferris Exchange, <code>EAST FREIGHT</code> then <code>NORTH JOB</code>. Its direct check, the one-train reading, fails at gate D1, "no stop at Northwood after the car's stop on this route". That is the reason one train alone cannot do it.</p>
-          <p>The guide then says what real JMRI 5.16 did. In session 1 the car is left on Ferris Exchange with load Produce. In session 2 it reaches Cold Store, and the schedule turns it into an empty. The guide's "Try this" shows the other side: tell the interchange it may only send cars to Linden, and the same question fails at G12, "no chain of trains found". In a build the car stays at Carrow Packing with no destination.</p>
-          <p>That is the pattern in every case: what you can build, why you'd want it, how it works, how to set it up, where to find it, how to see it work, and a change to try.</p>
-        </section>
+          <p>Ask <code>ops_why_not</code> about that move with <code>EAST FREIGHT</code> named, and it reports that the car can move. The router found a route of two trains through the interchange Ferris Exchange: <code>EAST FREIGHT</code>, then <code>NORTH JOB</code>. Its direct check, which reads the move as one train, fails at gate D1, "no stop at Northwood after the car's stop on this route". That is why one train alone cannot do it.</p>
+          <p>The guide then says what real JMRI 5.16 did. In session 1 the car is left on Ferris Exchange with load Produce. In session 2 it reaches Cold Store, and the schedule turns it into an empty. The guide's "Try this" shows the other side. Tell the interchange it may only send cars to Linden, and the same question fails at G12, "no chain of trains found". In a build the car stays at Carrow Packing with no destination.</p>
+                  </section>
 
         <section id="built" aria-labelledby="h-built">
           <h2 id="h-built"><span class="num">04</span>How it built the demo</h2>
-          <p>The Juniper Falls &amp; Northern is invented, with invented towns, industries and roads. It has no connection to any real layout. It has 15 locations, 18 trains, 118 cars and 7 locomotives. It was built by the plugin itself, as the test of the plugin.</p>
-          <p>The brief was to build a railroad that works, where every train builds and every car goes where the design intends. Its cases were drawn from setups that people on a model railroad user list found hard, shown set up correctly, plus every kind of routing the plugin's skill covers.</p>
+          <p>The Juniper Falls &amp; Northern is invented, with invented towns, industries and roads. It has no connection to any real layout. It has 15 locations, 18 trains, 118 cars and 7 locomotives. The plugin built it as its own test.</p>
+          <p>The brief was a railroad that works, where every train builds and every car goes where the design intends. The cases come from setups that people on a model railroad user list found hard, shown set up correctly. They also cover every kind of routing the plugin's skill covers.</p>
           <figure>
             <svg class="stage-svg" viewBox="0 0 480 400" role="img" aria-labelledby="st-t st-d">
               <title id="st-t">The build, stage by stage</title>
@@ -142,14 +142,14 @@
             </svg>
             <figcaption><strong>The build.</strong> Six stages from a blank folder to a checked guide. The right-hand label is what each stage left behind.</figcaption>
           </figure>
-          <p>In the first stage, the design was tried on throwaway railroads in real JMRI 5.16, using plugin actions only. What it proved shaped the plan, such as the way two trains that share a staging track take turns unless the track has planned pick ups. The second stage built a shared skeleton in one plan: the locations, the 18 routes and trains, and the global options.</p>
-          <p>The third stage built the cases in six batches, A to F, each owning its own locations and tracks so a pointer in the guide names one thing. The batches were then replayed in order on a fresh skeleton. The batches were applied with the plugin's actions, and a car's final destination with <code>ops_deliver_car</code>. In places this went through the plugin's server functions from a script, which is why the next stage exists. The record lists no hand edits to the Operations files.</p>
-          <p>In the fourth stage, every step of every batch was applied again through the plugin's native tools on a fresh copy, by helpers that were not allowed to write scripts. The six Operations XML files from that copy were byte for byte the same as the scripted replay, before JMRI's own save was merged in. The shipped folder is that replay, one real JMRI load and save, and a real build of every train, which gives each train a build report in the folder.</p>
+          <p>In the first stage, the design was tried on throwaway railroads in real JMRI 5.16, using plugin actions only. What it proved shaped the plan. One example is that two trains sharing a staging track take turns unless the track has planned pick ups. The second stage built a shared skeleton in one plan: the locations, the 18 routes and trains, and the global options.</p>
+          <p>The third stage built the cases in six batches, A to F. Each batch owns its own locations and tracks, so a pointer in the guide names one thing. The batches were then replayed in order on a fresh skeleton. They were applied with the plugin's actions, and a car's final destination with <code>ops_deliver_car</code>. In places this went through the plugin's server functions from a script, which is why the next stage exists. The record lists no hand edits to the Operations files.</p>
+          <p>In the fourth stage, every step of every batch was applied again through the plugin's own tools on a fresh copy, by helpers that were not allowed to write scripts. The six Operations XML files from that copy matched the scripted replay byte for byte, before JMRI's own save was merged in. The shipped folder is that replay, with one real JMRI load and save and a real build of every train.</p>
         </section>
 
         <section id="offers" aria-labelledby="h-offers">
           <h2 id="h-offers"><span class="num">05</span>What the demo gives you</h2>
-          <p>Each case is a setup you can open, read and copy to your own railroad. Between them the cases cover:</p>
+          <p>Each case is a setup you can open, read and copy to your own railroad. The cases cover:</p>
           <ul>
             <li><b>Cars with a purpose.</b> Schedules, custom loads, industries that receive empties, and one schedule shared by several spurs.</li>
             <li><b>Staging.</b> Departure staging with generated custom loads, two staging tracks swapping full trains, and a fiddle yard of virtual spurs.</li>
@@ -158,17 +158,15 @@
           </ul>
           <p>Each case records what JMRI really did, so the demo also shows behaviour that is easy to miss:</p>
           <ul>
-            <li>Default empties go wherever they are accepted. Boxcars of other cases were drawn onto three Carrow spurs until road lists fenced them out.</li>
-            <li>An automation that waits for a train it has itself terminated never finishes in JMRI 5.16. Here a second automation, <code>Close Out</code>, does the terminating.</li>
+            <li>In JMRI 5.16, an automation that waits for a train it has itself terminated never finishes. Here a second automation, <code>Close Out</code>, does the terminating.</li>
             <li>Staging trains use up their departure track. Four of the demo's trains have nothing to run in later sessions, by design, and the guide shows why.</li>
           </ul>
-          <p>The same questions work on your own railroad. Ask why a car will not move or why a build failed, and the answer names the setting behind it.</p>
-        </section>
+                  </section>
 
         <section id="trust" aria-labelledby="h-trust">
           <h2 id="h-trust"><span class="num">06</span>How far to trust it</h2>
-          <p>What a case says is what real JMRI 5.16 did on that railroad, and each case has a test that runs JMRI. An independent review then checked 201 claims in the guide, and the guide was corrected from what it found. You can repeat any case with the plugin's own tools.</p>
-          <p>The demo improved the plugin too. Building it showed where the tools' answers differed from what JMRI did, and those faults were resolved, so the diagnosis has been compared with real builds.</p>
+          <p>What a case says is what real JMRI 5.16 did on that railroad. Each case has a test that runs JMRI. An independent review then checked 201 claims in the guide, and the guide was corrected from what it found. You can repeat any case with the plugin's own tools.</p>
+          <p>Building the demo also improved the plugin. It showed where the tools' answers differed from what JMRI did, and those faults were fixed.</p>
           <p>Three limits remain, listed in the guide. <code>ops_why_not</code> does not follow a load generated for a staging-to-staging move. A locomotive with no terminal track shows as not checked, though that build fails. Overlapping staging pool dates also show as not checked.</p>
         </section>
 
@@ -178,10 +176,10 @@
           <ol class="step-list">
             <li><b>Copy the railroad.</b> Copy the <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro/examples/showcase/operations"><code>operations/</code> folder</a> into a scratch JMRI profile, or open it with the plugin's reading tools. Nothing in it needs changing.</li>
             <li><b>Pick a case.</b> The index at the top of the guide links each one.</li>
-            <li><b>Read, find, ask.</b> Read <i>What you can build</i>, <i>Why you'd want it</i>, <i>How it works</i> and <i>Set it up</i>, find the objects named under <i>Find it</i>, then ask Claude the question under <i>See it work</i>. Name the train when you ask about a car.</li>
-            <li><b>Break it, if you like.</b> <i>Try this</i> names one change to make on the scratch copy, and says what the tool then reports. Never run it on the shipped folder.</li>
+            <li><b>Read, find, ask.</b> Read <i>What you can build</i>, <i>Why you'd want it</i>, <i>How it works</i> and <i>Set it up</i>. Find the objects named under <i>Find it</i>. Then ask Claude the question under <i>See it work</i>. Name the train when you ask about a car.</li>
+            <li><b>Break it, if you like.</b> <i>Try this</i> names one change to make on the scratch copy and says what the tool then reports. Do not run it on the shipped folder.</li>
           </ol>
-          <p>The guide itself is the plugin's own file, shown on this site without changes. It sits beside the railroad in the plugin's repository, which is the master.</p>
+          <p>The guide is the plugin's own file, shown on this site without changes. It sits beside the railroad in the plugin's repository, which is the master.</p>
           <div class="aside-box cta">
             <h3>Open the walkthrough</h3>
             <p>43 cases: 24 use-cases and 19 routing variations. Keep the railroad's <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro/examples/showcase/operations"><code>operations/</code> folder</a> beside you.</p>
@@ -191,18 +189,18 @@
 
         <section id="get" aria-labelledby="h-get">
           <h2 id="h-get"><span class="num">08</span>Get it</h2>
-          <p>The plugin is public and free, under the MIT licence: <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro">github.com/lnevo/model-railroad-skills/plugins/operations-pro</a>. It is a separate install from the read-only skills in the same repository, because it changes your data. Add the repository as a plugin marketplace in Claude Code, then install it:</p>
+          <p>The plugin is public and free, under the MIT licence: <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/operations-pro">github.com/lnevo/model-railroad-skills/plugins/operations-pro</a>. It installs separately from the read-only skills in the same repository, because it changes your data. In Claude Code, add the repository as a plugin marketplace, then install the plugin:</p>
 <pre>claude plugin marketplace add lnevo/model-railroad-skills
 claude plugin install operations-pro@model-railroad-skills</pre>
-          <p>Then point it at your Operations folder with the <code>OPS_DIR</code> setting, or pass the folder with each call. A few tools run JMRI's own builder on copies, and those need JMRI installed.</p>
+          <p>Point it at your Operations folder with the <code>OPS_DIR</code> setting, or pass the folder with each call. A few tools run JMRI's own builder on copies, and those need JMRI installed.</p>
           <p>To run trains in a live JMRI, add a startup item for the web server in JMRI's preferences, exit JMRI, run <code>ops_install_agent</code> and apply its plan, then start JMRI.</p>
           <div class="aside-box">
             <h3>Know before you use it</h3>
             <ul>
               <li><b>Status:</b> in development. Rules are written for JMRI 5.16.</li>
-              <li><b>File changes need JMRI fully exited.</b> The tools check the computer they run on, but cannot see another computer that has the same folder open.</li>
-              <li><b>It does not</b> write a train's build or terminate script, change a track's type, set a car's final destination, or print. JMRI's own importer errors are not diagnosed. Moving between JMRI versions is outside what was checked.</li>
-              <li><b>Take a backup first.</b> The plugin takes its own before each change, in JMRI's <code>backups</code> folder, but your own copy is cheap.</li>
+              <li><b>File changes need JMRI fully exited.</b> The tools check the computer they run on. They cannot see another computer that has the same folder open.</li>
+              <li><b>It does not</b> write a train's build or terminate script, change a track's type, set a car's final destination, or print. It does not diagnose JMRI's own importer errors. Moving between JMRI versions was not checked.</li>
+              <li><b>Take a backup first.</b> The plugin makes its own before each change, in JMRI's <code>backups</code> folder. A copy of your own is cheap.</li>
             </ul>
           </div>
         </section>
