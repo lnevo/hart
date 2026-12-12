@@ -294,13 +294,6 @@ SPELLED_MARKS = (
     ("KSMX", r"K\s*S\s*M\s*X?\s*(\d{2,4})"),
     ("KSMX", r"KSMX\s*(\d{2,4})"),
 )
-ROAD_CONTEXTS = (
-    ("BO", "B&O", r"BALTIMORE|B\s*&?\s*O"),
-    ("PRR", "PRR", r"PENNSY|PEN\s*NSY|PRR"),
-    ("SHPX", "SHPX", r"SHPX|SHIPPERS\s*CAR"),
-    ("CO", "C&O", r"CHESAPEAKE|C\s*&?\s*O|CONRAIL"),
-    ("CBQ", "CBQ", r"BURLING|CBQ|C\s*B\s*&?\s*Q"),
-)
 LETTERING_PATTERNS = (
     r"\b(UN\s*ION|UNION|PENNSYLVANIA(?:\s*LINES)?)\s+(\d{3}\s*\d{3}|\d{4,6})\b",
     r"\b([A-Z]{1,4})\s+([A-Z]{1,2})\s+(\d{2,6})\b",
@@ -318,7 +311,13 @@ def _spelled_road_mark(text: str) -> tuple[str, str] | None:
 
 
 def _road_context_mark(text: str, roster: list[RosterCar]) -> tuple[str, str] | None:
-    for road_code, marks, pat in ROAD_CONTEXTS:
+    for road_code, marks, pat in (
+        ("BO", "B&O", r"BALTIMORE|B\s*&?\s*O"),
+        ("PRR", "PRR", r"PENNSY|PEN\s*NSY|PRR"),
+        ("SHPX", "SHPX", r"SHPX|SHIPPERS\s*CAR"),
+        ("CO", "C&O", r"CHESAPEAKE|C\s*&?\s*O|CONRAIL"),
+        ("CBQ", "CBQ", r"BURLING|CBQ|C\s*B\s*&?\s*Q"),
+    ):
         found = _find_in_road_context(text, roster, road_code, marks, pat)
         if found[1]:
             return found
