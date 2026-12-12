@@ -19,7 +19,7 @@ Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site 
 | UA-1 | Rubric ux-3: Mobile by WCAG 2.5.8; the four relaxations; rescore.js takes `ux3-` files ([detail](#ua-1)) | process-engineer | | #2334 | Merged 2026-12-11 23:02 |
 | UA-2 | Home hero buttons stay on one row up to 640 px ([detail](#ua-2)) | site-builder | | #2333 | Merged; deployed to the site 2026-12-11 22:26 |
 | UA-3 | Rescore the UX card under R62 with ux-3 | lead (rescore workflow) | UA-1 landed | #2343 | Merged 2026-12-12 00:15: Website UX 9.495 (A), Mobile 9.5 |
-| UA-4 | One unscored contrast run in the dark theme, reported to the owner ([detail](#ua-4)) | tool-fixer | UA-6 landed, and the next ux-aa turn | | Waiting |
+| UA-4 | One unscored contrast run in the dark theme, reported to the owner ([detail](#ua-4)) | tool-fixer | UA-6 landed, and the next ux-aa turn | #2397 | Merged 2026-12-12; reported to the owner (dark: 133 nodes under the bar on 9 pages, mostly inline SVG on the plywood and foam sheets; light: 25 on 14) |
 | UA-5 | Contrast faults on 18 pages, the pipeline-map back arrow and opener, moved and dead links, crew chips option A, two content fixes and one Sources entry ([detail](#ua-5)) | site-builder | UA-3 | #2360 | Merged 2026-12-12 02:39; deployed to the site at f16b83eab |
 | UA-6 | Six small contrast fixes, all approved by the owner ([detail](#ua-6)) | site-builder | UA-5 landed, and the next ux-aa turn | #2372 | Merged 2026-12-12 03:12, high review 0 findings; deployed to the site at 0e3689489 |
 
@@ -57,10 +57,15 @@ From the owner's review of the faults UA-5 left (screenshots in the hand-off): `
 
 ## Next
 
-1. Rescore (R62) now that UA-5 and UA-6 are live. The UX card should gain in Accessibility, Links, Mobile and Clarity. The UA-6 checks were by eye in a local build, not a full ux-measure, so the pixel sampler may still read some of the six differently: the lcos red X (UA-5 colour, about 5.3:1 dark, 9:1 light, read from computed colours) and the `/layout/` chips (text now in a span, so the 40 px checkbox is outside the text's box). The content rows: pcy-purchase and pir-1996 are fixed by UA-5; shenango-dates stays partly (no 1962 newspaper or company record found; the 26 Aug 1963 Chronicle note is in Sources).
-2. UA-4 (heavy slot) on the next ux-aa turn. Add to its brief two nits from the #2334 review, each through finding-verifier first: `ux_changed.py:301` says "ux-2 rules", and comments in `ux_measure.py`, `ux_strict.py`, `ux_contrast.py`, `ux_page.py:91` and `ux_probe.js` call ux-2 the card's rubric.
-3. The plywood cut plan (`www/build/files/main-level-plywood-cut-plan.html`) and `/play/answers.html` are in no pipeline node; the plywood page's builder is in `archive/`, so UA-6 edited the page itself.
-4. Close the project when the definition of done holds.
+Rescore (R62) done 2026-12-12 in #2391: Website UX 9.595 (A), up from 9.495; Mobile 10, Clarity 10, Accessibility 9.0 (14 of 98 pages fail contrast). UA-4's dark run is in `~/.cache/hart/ux-measure/uxdark-da0137dbea34-5c1247b460.json`; run it again with `python3 factory/agent/ux_remote.py --local -- --dark`.
+
+Open for the owner:
+
+1. Does dark contrast join the card? The lead's advice: not yet; fix the build-sheet SVGs first.
+2. UA-7 (proposed, not approved): make the three UA-6 fixes pass the sampler (plywood labels 3.17-3.75:1, `/behind/agents.html` `text[x="12"]` 1.45:1 at 375 px, lcos-sheets SVG `text[x="166"]`/`text[x="282"]` 2.98:1); the near misses on pipeline-map (3.87-4.47:1), track-plan (3.61:1) and the foam sheet (2.69:1); the dark faults on the plywood and foam sheets, `/ai/`, `/ap/`, `/exam/run.html` `.jump-label` and the pipeline-map `.sep`; and a rubric change that skips `.brand` as a logotype, like `.wordmark` (8 light faults at 375 px); the rubric change is part of this open decision.
+3. `docs/pipeline-map/checks-and-remote.md` line 23 still says "ux-2 rules" (docs-keeper's file).
+4. The plywood cut plan and `/play/answers.html` are in no pipeline node; the plywood page's builder is in `archive/`, so UA-6 edited the page itself.
+5. Close the project when the definition of done holds (the contrast pages pass, or the owner has decided on each one left).
 
 ## Lessons so far
 
