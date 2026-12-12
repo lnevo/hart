@@ -89,18 +89,18 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 | R1 | `rulings.toml`: scope lists, `state = "dormant"`, `carried_by`, R11 and R20 to `[[withdrawn]]`; `check_rulings.py` rules (D1, D2); `make rules`; brief injection in `lane.js`; drop "(R20)" from root `AGENTS.md`; tighten R17 and R50 to one domain | process-engineer, high review | PMR-L2 | | |
 | R2 | Domain ids to ADR-044 names (`control`, `site`, `factory`); every check step gets a domain id | process-engineer, high review | PMR-L2 | | |
 | R3 | Guards that let R31, R48 and R49 go dormant | process-engineer | R1 | | |
-| M1 | Tests to their domain: `tools/hartlib/tests` split by subpackage; `factory/audit/tests` into `factory/{agent,status,repo,pipeline}/tests` and out to the other domains. One PR per domain, W0 byte-identical | tool-fixer | R2 | | |
+| M1 | Tests to their domain: `tools/hartlib/tests` split by subpackage; `factory/audit/tests` into `factory/{agent,status,repo,pipeline}/tests` and out to the other domains. One PR per domain, W0 byte-identical | tool-fixer | R2 | #2279 (Layout) | Layout merged; Ops, Site, Control, Factory left |
 | M2 | `tools/` split: `signal_twin` → `jmri/build/`, `promo` and `ctc_history` → `www/`; `film_pace` and `hand_tables` out of Core | tool-fixer, schematic-builder (Layout) | M1 | | |
 | M3 | Narrow Layout's published modules to at most 12; declare the deploy package's reads as Layout publishes | schematic-builder | M2 | | |
 | T1 | `fewer_tests` becomes coverage-not-lower | process-engineer, high review | T0 | | |
 | T1b | GitHub measures coverage on a PR that cuts tests (`check.yml`) | process-engineer, high review | T1 | #2240 | merged |
-| T1c | `trim_coverage.py` measures all 14 suites on Windows and GitHub (9 fail under coverage at main's base; Ops' venv lacks coverage); one real base/head run as proof; T1b's review nits (own job, nightly's schematic cache key, pip cache) | process-engineer, high review | T1b | | |
+| T1c | `trim_coverage.py` measures all 14 suites on Windows and GitHub (9 fail under coverage at main's base; Ops' venv lacks coverage); one real base/head run as proof; T1b's review nits (own job, nightly's schematic cache key, pip cache) | process-engineer, high review | T1b | #2273 | merged |
 | R4 | The longest AGENTS.md chain at 800 words or fewer | docs-keeper | R1 | #2224 | merged |
 | T2–T6 | Trim per domain (Factory, Layout, Core and tools, Ops, Site) by the criteria below | tool-fixer | M1, T1 | | |
 | S1 | Function-level dead code and one-off scripts, by D5's criteria | tool-fixer | M1 | | |
 | F0 | Measure, change nothing: catches per check step over 60 days (from GitHub check-run failures and land logs), Factory lines by folder, helper copies, change days per folder, whether report cards v1 is superseded; add the rows to `make trim-score`; correct the 42k | process-engineer | T0 | | |
 | F1 | One shared git and GitHub helper; one work-state reader for `orient.py`, `work.py` and `lanes.py` (seam 1) | process-engineer, high review | M1, R2, F0 | | |
-| F2 | Retire zero-catch checks by D9's criteria, with their `checks.toml` steps, map boxes and tests | process-engineer, high review | F0, R2; before T2 | | |
+| F2 | Retire zero-catch checks by D9's criteria, with their `checks.toml` steps, map boxes and tests | process-engineer, high review | F0, R2; before T2 | #2300 | merged |
 | F3 | The Factory ceiling check, set at the measured level | process-engineer, high review | F1, F2, T2, S1 | | |
 | X1 | `cats_panel.py` by binding kind (seam 2) | schematic-builder | M3 | | |
 | X2 | `device_map_staging.py`, then `device_map_masts.py` (seams 3 and 4), one PR each | schematic-builder | X1 | | |
@@ -109,6 +109,7 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 | J2 | Speedmatch to `jmri/speedmatch/`; `stage.sh`'s source path; `docs/jmri/speedmatching` links | tool-fixer | J1 | | |
 | W1 | `domains.toml` paths by subject (D13), the ADR-044 table corrected, the Wiring domain's ADR-044 name set to Documents (D10), the root files named in `wiki/platform.md`; R2's leftover wording (ADR-044 decision 1's ids, the map page's "hosts lane" note, the comment that `FACTORY` in `check_boundaries.py` stays `agents`) | docs-keeper | R2, P-5A | | |
 | W2 | `docs/data` to `factory/data/` and Layout's data folder; `hand_tables.py` to Factory (its only caller is `check_hand_tables.py`); ADR-039 decision 2's path line; baseline rows removed | data-lane | W1, M2 | | |
+| S3 | The `merge`-marked rows outside Factory in `wiki/projects/pipeline-clarity-lone-scripts.csv` (cats, docs/wiring, schematic, jmri scripts, hosts, mimic, www), each joined to its one importer; the desk found 8 with no owner after P-12 closed. Not `tools/hosts/deploy/ci_log.py` (code-quality-a-plus Q6) or `portal_nojs_shelf.py` (its Q3) (desk, 2026-12-11) | tool-fixer; schematic-builder for the schematic row | S1, X1, J1 | | |
 | S2 | Stretch: Factory's checks read only what their `checks.toml` step declares in `inputs` and `quiet_inputs`; `free_reads` stays for tests only | process-engineer, high review | M3 | | |
 
 R lanes and M lanes touch different files and can run together. Trims wait for the moves, because they edit the same files. F2 goes before T2, so the tests of a retired check fall under cut criterion 1. J1 waits for S1, so dead one-off scripts are deleted, not moved. X1 and X2 are serial: they share the schematic folder. S2 stays last.
@@ -279,32 +280,18 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 
 ## Next
 
-Hand-off notes (2026-12-11, about 17:30): the lead (this session) hands over to the desk's standby session. Run `make takeover PROJECT=repo-trim`.
+State at 20:45, 2026-12-11 (this session took over at 17:33 as clear1, since renamed repo-trim):
 
-- **Done:** R0 (#2174), R1 (#2205), R1b (#2227: ax history recomputed with the new `agents_md_words` method, marked as a rebaseline), R2 (#2251), R3 (#2233, which also carries the `make ready` fix after #2204), R4 (#2224: chain 883 to 799 words), T0 (#2191), T0c (the first mutant run), T1 (#2202), T1b (#2240), F0 (#2209), D10 (#2188), W1 (#2271).
-- **At hand-off:**
-  - M1 Layout #2279: 70 test files moved into Layout, test count unchanged, boundary baseline down to 199.
-  - T1c #2273: the high review's fixes are being applied, and it lands after them.
-  - Check each with `gh pr view`. The worktrees `agent-aa1719400d08dc7f8` (M1) and `agent-abbbb15dd6df78dbb` (T1c) hold the branches.
-  - Release `factory/check.sh` (M1's claim) once #2279 merges: `make unclaim FILE=factory/check.sh`.
-- **Measured, in `~/.cache/hart/trim/`:**
-  - **`t0/`:** `coverage.md`, `redundant.csv` (3,984 of 7,832 tests line-redundant), `mutants-0.json` (150 mutants: 100 killed, 48 survived) and `redundant_killers.txt` (137 redundant tests that kill a mutant and must stay).
-  - **`f0/`:** `catches.json` and `advisor-f2-verdicts.md`.
-  - **The mutant replay:** the box keeps `~/t0run/` (`cov.json`, `redundant.csv`, `mutants-0.json`). After a trim, run `make remote CMD="python3 factory/ci/mutant_sample.py --replay $HOME/t0run/mutants-0.json --out $HOME/t0run/out"`, with one `$` (since #2239, make passes values literally).
-- **Desk rules (2026-12-11):**
-  - launch only on `make capacity`, and while the Mac is full, in the desk's slot order;
-  - lanes that share files go one at a time;
-  - every PR runs `make sync-main` right before `make land`;
-  - claim `checks.toml`, `check.sh` and `unit_decls.py` before editing them;
-  - message the desk only for owner questions, blockers, shared-file collisions, and project start or close.
-- **Next, in order:**
-  - F2: `checks.toml` is free; claim it, and see the F2 plan above;
-  - then one at a time: M1's remaining PRs (Ops, Site, Control, Factory) and X3;
-  - After M1: M2, M3, S1 (take P-11's dead rows from `wiki/projects/pipeline-clarity-lone-scripts.csv`, and sweep the hosts' crontabs before deleting), F1, then T2–T6 (each with T1c working, plus the mutant replay), X1, X2, J1 (skip the four scripts P-11b (#2217) handled), J2 (also `export_site_runs.py`), W2, F3, S2.
-- **Criterion 12:** F2 frees only about 270 Factory lines, so reset the 45,000 target to what F1 and F2 actually leave (advisor).
-- **T1c follow-ups (review nits left out):** the guards and trim jobs both compute the fall decision, so make guards read the trim job's output; `no-sysmon` hides coverage's slower-core warning on every run.
-- **Sessions to coordinate with:** hart-b1 (pipeline-clarity): its P-10 follows W1 on the map page view. When the `sml_snapshot.py` move leaves `docs/wiring/scripts`, put the scopes of R27, R30, R32, R33, R35–R38, R40, R46 and R51 back to `docs/wiring/scripts/**`. hart-61 (repo-python).
-- **Rule of thumb:** a high review on every guard, hook, `checks.toml` or `check.yml` change, and each finding goes through finding-verifier before it is fixed.
+- **Done since the hand-off:** M1 Layout (#2279), T1c (#2273), F2 (#2300).
+- **F2 as merged:** retired `digicon-disabled` (deploy gate G5 still runs it) and `mqtt-static`; merged `levels-svg` into `levels-page`, `devices-one-path` into `data-readers`, `goal-lines` into `coordinator-lines`; `check:portal` and `check:wiring-json` added to R26 and R47. **`phase02` kept:** its ISIS-sensor, secondary-OS-block and crossover-row checks have no other checker (verified); the seeded-fault test stays. Follow-ups in: timing rows from `guards.sh` and `docs_checks.sh` (runner `docs`), a worktree column, `trim_catches.py` reads main push runs (without `quiet_inputs`) and counts outputs. Real run: 4,865 runs, no catches for the six steps. Re-measure 2027-01-25.
+- **F2 left:** `www/behind/agents.html` still lists the retired names; `levels-page` logs `skipped` where the plan is missing (honest, not fixed).
+- **Measured, in `~/.cache/hart/trim/`:** `t0/` (coverage, `redundant.csv`, `mutants-0.json`, `redundant_killers.txt`), `f0/` (`catches.json`, `advisor-f2-verdicts.md`), `f2/catches.json`. Mutant replay on the box: `make remote CMD="python3 factory/ci/mutant_sample.py --replay $HOME/t0run/mutants-0.json --out $HOME/t0run/out"`.
+- **Desk rules (2026-12-11):** launch only on `make capacity` and a desk go; lanes that share files go one at a time; `make sync-main` right before `make land`; claim `checks.toml`, `check.sh` and `unit_decls.py` before editing them, and unclaim in the same step as `make land`; message the desk only for owner questions, blockers, shared-file collisions, project start or close. After a session rename, run `make takeover PROJECT=repo-trim` again so the Lead line carries the new name (until ML-L4).
+- **Next, in order, one at a time:** M1's remaining PRs (Ops, Site, Control, Factory), X3; after M1: M2, M3, S1 (P-11's dead rows from the lone-scripts CSV; sweep the hosts' crontabs before deleting), F1, T2–T6 (each with the mutant replay), X1, X2, J1 (skip the four scripts P-11b handled), J2 (also `export_site_runs.py`), S3, W2, F3, S2.
+- **Criterion 12:** reset the 45,000 target to what F1 and F2 actually leave (advisor).
+- **T1c follow-ups (nits left out):** make the guards read the trim job's fall decision; `no-sysmon` hides coverage's slower-core warning on every run.
+- **Sessions:** hart-61 (pipeline-clarity; P-7 #2305 lands after F2). When the `sml_snapshot.py` move leaves `docs/wiring/scripts`, put the scopes of R27, R30, R32, R33, R35–R38, R40, R46 and R51 back to `docs/wiring/scripts/**`.
+- **Rule of thumb:** a high review on every guard, hook, `checks.toml` or `check.yml` change; each finding through finding-verifier before it is fixed.
 
 ## Lessons so far (2026-12-11)
 
@@ -328,3 +315,5 @@ What I'd change:
 - In each lane brief, say "prove it on real data in this PR" for any tool that judges other PRs.
 - Plan lanes so they touch the boundary baseline one at a time, or have a lane rebuild it as its last step.
 - Hand off at about 60% context rather than 70%. Any lane still running at hand-off reports to the old session.
+- **A seeded-fault proof covers only what it seeds.** F2's `phase02` proof seeded 2 faults; the review found 3 more the check caught and nothing else did. List every assertion of a check before retiring it, and seed each one or keep the check.
+- **Releasing a shared-file claim early works when the diff is only deletions.** F2 released `checks.toml` once its edits were final so P-7 could start; F2 still landed first.
