@@ -145,6 +145,8 @@ publishes = [
     "docs/wiring/scripts/node_grid_svg.py",  # site_views.py builds the LCOS node grid (P-5B0)
     "docs/wiring/scripts/write_inventory.py",
     "docs/benchwork",
+    "docs/data/site_facts.csv",  # the facts register factory/agent/ux_facts.py scores (ux-facts)
+    "docs/data/site_sources.csv",
 ]
 
 [[domain]]
