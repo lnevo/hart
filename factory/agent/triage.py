@@ -14,8 +14,8 @@ JSON list of {file, line, summary, failure_scenario, severity}. The run:
    Glob: no Bash, so text from the PR's findings cannot make a verifier write a file or run a command. Before each
    start it counts the `claude` processes on the Mac, leaving out this run's own ancestors (the session that
    started it), and waits, with a line, while they are at or above HART_SESSION_CAP (default: the agent ceiling from
-   factory/agent/capacity.py) or capacity.py has no free light slot. A finding that waits longer than
-   HART_TRIAGE_MAX_WAIT seconds (default 1800) is not verified.
+   factory/agent/capacity.py) or capacity.py has no free light slot. Once the run's starts have waited there
+   HART_TRIAGE_MAX_WAIT seconds in all (default 1800, queue behind other runs counted), a finding is not verified.
 3. Writes to DIR (default ~/.cache/hart/triage/<PR>/): one JSON per finding (the finding, the verdict, the evidence
    text, cost and duration), summary.json, and fix-brief.md: CONFIRMED findings with evidence and fix, PLAUSIBLE ones
    marked "check against the code", WRONG ones with a one-line reason, the verifiers that errored or timed out as
@@ -285,21 +285,20 @@ class SessionCap:
         self.poll, self.settle, self.max_wait = waits
         self.lock = threading.Lock()
 
-    def wait(self, label: str, since: float | None = None) -> bool:
-        """True when a place is free; False once max_wait seconds have passed since `since` (default: now)."""
-        began = self.clock() if since is None else since
+    def wait(self, label: str, allowance: float) -> tuple[bool, float]:
+        """(free, seconds waited): not free once `allowance` seconds pass with the cap busy."""
+        began = self.clock()
         while True:
             now = self.count()
-            if now < self.cap and self.room():
-                return True
-            if self.clock() - began >= self.max_wait:
-                return False
+            waited = self.clock() - began
+            if (free := now < self.cap and self.room()) or waited >= allowance:
+                return free, waited
             print(f"triage: {now} Claude processes running, cap {self.cap}; {label} waits", flush=True)
             self.sleep(self.poll)
 
 
 @contextmanager
-def held(path: Path | None) -> Iterator[None]:
+def held(path: Path | None, retry: Callable[[], bool] | None = None) -> Iterator[bool]:
     try:
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -307,41 +306,64 @@ def held(path: Path | None) -> Iterator[None]:
     except OSError:
         handle = None
     if handle is None:
-        yield
+        yield True
         return
     with handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        yield
+        while retry is not None:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if not retry():
+                    yield False
+                    return
+        else:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        yield True
 
 
 def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: int, cap: SessionCap) -> list[Result]:
     """Run work on each finding, at most `jobs` at once, each start held behind capacity."""
+    spent = [0.0]  # why: one wait budget per run (Q8 hung 40 min); verifying time is not waiting, so it is not counted
 
     def one(index: int, finding: Finding) -> Result:
         label = f"finding {index} ({finding.file}:{finding.line})"
-        since = cap.clock()  # time queued behind another worker's wait counts too
-        with cap.lock, held(cap.shared):
-            if not cap.wait(label, since):
-                result = Result(
-                    finding,
-                    NOT_VERIFIED,
-                    reason=f"waited {cap.max_wait:.0f} s at the capacity ceiling of {cap.cap} Claude processes",
-                )
-                print(f"triage: {label}: {result.verdict} - {result.reason}", flush=True)
-                return result
-            started = threading.Event()
-            box: list[Result] = []
+        free, queued, waited = False, 0.0, 0.0
+        with cap.lock:
+            queued_from = cap.clock()  # why: queue behind another run counts; waits behind cap.lock are in spent
 
-            def go() -> None:
-                started.set()
-                box.append(work(finding))
+            def queue_on() -> bool:  # why: a blocking flock waited past the budget behind another run's cap.wait
+                left = cap.max_wait - spent[0] - (cap.clock() - queued_from)
+                if cap.max_wait > 0 >= left:
+                    return False
+                cap.sleep(min(cap.poll, left) if cap.max_wait > 0 else cap.poll)
+                return True
 
-            thread = threading.Thread(target=go)
-            thread.start()
-            started.wait()
-            time.sleep(cap.settle)  # give the process time to show in ps before the next count
-        thread.join()
-        result = box[0] if box else Result(finding, NOT_VERIFIED, reason="the verifier raised an error")
+            exhausted = 0 < cap.max_wait <= spent[0]
+            with held(None if exhausted else cap.shared, queue_on) as got:
+                if not exhausted:
+                    spent[0] += (queued := cap.clock() - queued_from)
+                exhausted = not got or 0 < cap.max_wait <= spent[0]
+                free, waited = (False, 0.0) if exhausted else cap.wait(label, cap.max_wait - spent[0])
+                spent[0] += waited
+                if free:
+                    started, box = threading.Event(), list[Result]()
+
+                    def go() -> None:
+                        started.set()
+                        box.append(work(finding))
+
+                    (thread := threading.Thread(target=go)).start()
+                    started.wait()
+                    time.sleep(cap.settle)  # give the process time to show in ps before the next count
+        if free:
+            thread.join()
+            result = box[0] if box else Result(finding, NOT_VERIFIED, reason="the verifier raised an error")
+        else:
+            queue = f"queued {queued:.0f} s behind another triage run's start, " if queued >= 1 else ""
+            total = f"the run's starts waited {spent[0]:.0f} s of the {cap.max_wait:.0f} s allowed"
+            reason = f"{queue}waited {waited:.0f} s at the capacity ceiling of {cap.cap} Claude processes; {total}"
+            result = Result(finding, NOT_VERIFIED, reason=reason)
         print(f"triage: {label}: {result.verdict}{' - ' + result.reason if result.reason else ''}", flush=True)
         return result
 

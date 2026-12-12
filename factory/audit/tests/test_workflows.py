@@ -390,7 +390,7 @@ class Lane(unittest.TestCase):
                     out = self.run_flow("lane", {"build": self.built(files), "review": empty}, {"lanes": [self.LANE]})
                     lane = out["result"][0]
                     self.assertFalse(lane["ready"])
-                    self.assertEqual("review returned nothing", lane["stop"])
+                    self.assertEqual("review incomplete: review returned nothing", lane["stop"])
                     self.assertNotIn("reviewed", lane)
                     self.assertFalse(any(c["label"].startswith(("verify", "fix")) for c in out["calls"]))
                     self.assertEqual([], out["logs"])
