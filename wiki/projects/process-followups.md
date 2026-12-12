@@ -1,7 +1,7 @@
 # Process follow-ups (2026-12-11)
 
 Status: active
-Lead: hart-f1, since 2026-12-11 17:33
+Lead: process-followups lead, since 2026-12-11 21:47
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -40,6 +40,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F19b | Lead context: `make note CONTEXT=NN` and a fuel gauge beside each project's Lead (owner's pick, option 1) ([detail](#f19)) | tool-fixer, high review | F19a | #2270 | Owner approved the preview 2026-12-11; landing after its build and review |
 | F20 | AX card: orient's CPU time (`orient_cpu_seconds`, user+sys with children, median of 3) replaces wall-clock `orient_seconds`; wall time kept unscored; AX rebaselined (owner) | tool-fixer | #2267 | Done 2026-12-11 |
 | F25 | Best score of the day (ruling R62, owner): `report_cards_v2.py record` refreshes the daily cache for the cards it measured, so orient's drop line and the portal headline follow a same-day re-measure; drop lines name the way out; R62 row with its tests ([detail](#f25)) | process-engineer, high review | #2315 | Fix round 2026-12-11 (clean-tree check, #2310 reconciliation); next lead lands |
+| F32 | Context gauge fed automatically: the statusline script (or a hook) writes each session's context % to the events log, mapped to the project the session leads, so no lead posts `CONTEXT=` by hand (owner request, through the desk) | process-engineer, high review | | | Next |
 | F24 | Rescore reads current steps: drop the out-of-date measuring notes in `wiki/report-cards.md` (lines 63-64: the archived code-quality-wave card, the 11-22 count caveat) so the `rescore` workflow's reader takes the `report_cards_v2.py` path ([detail](#f24)) | docs-keeper | | | Next |
 | F30 | Status portal Gantt shows the last 12 hours by default, with a control to move the window through earlier time; Dependabot PRs no longer set the scale; owner previews first (owner, via the desk) | tool-fixer | #2319 | Owner approved the 3 h preview 2026-12-11; the approved change must go into the PR (Next), then land |
 | F26 | Merged-tree check: `make ready` merges origin/main whenever main moved; `make land` runs `guards.sh` on the in-memory merge before arming; friction events recorded, not shown (owner, retro) ([detail](#f26-to-f29)) | process-engineer, high review | F25 | | Moved to clean-merges (CM-1), 2026-12-11 |
@@ -164,6 +165,6 @@ Third lead (hart-f1, 2026-12-11 17:32 to 21:30):
 - F30 #2319 first: the owner approved the preview with a 3 h window, now 1 h into the window (30 min when lanes run further ahead), and 3 h steps back to the earliest bar and forward to the latest ETA. The PR still holds the 12 h version: apply `f30-approved.diff` (against `gantt.js.preview-12h-base`; the approved file is `gantt.js.approved-3h`) to `factory/status/site/work/gantt.js` with a fix round (`apply: true`), keeping the review fix already on the PR, and update `test_status_lane_gantt.py` (3 h default, forward range, the 30 min case; `smoke.js` there runs `Gantt.scale` on a work.json). The preview is served by `python3 -m http.server 8791 --bind <Mac LAN address>` from the scratch build; the owner's link is `/work/index.html`, "Lanes by project". No LAN address in the PR body. Then land.
 - F25 #2315: its fix round (`f25-fix-brief.md`: clean-tree check, #2310 reconciliation, so the headline shows the latest measurement under R62) was running at hand-off; review its result, then land.
 - F17 #2302 is in the merge queue; check that it merged.
-- Then F31 (waves, above), F24, F21 and F22. F21 also checks whether `/clear` changes a session's sessionId (ML-L4 #2293 matches leads by the id logged at `make takeover`); if so, session-lifecycle gets "after /clear, a lead reruns make takeover" (`f21-desk-notes.md`).
+- Then F31 (waves, above), F32 (context gauge fed automatically: the Claude Code statusline gets each session's context %; a statusline script or hook writes it as the `make note CONTEXT=` event for the project the session leads, matched by the session id `make takeover` logs (ML-L4); only process-followups posted CONTEXT on 2026-12-11), F24, F21 and F22. F21 also checks whether `/clear` changes a session's sessionId (ML-L4 #2293 matches leads by the id logged at `make takeover`); if so, session-lifecycle gets "after /clear, a lead reruns make takeover" (`f21-desk-notes.md`).
 - F26 to F29 moved to the clean-merges project (CM-1 to CM-4).
 - Dependabot #2312 merged at 20:51; if its 2 alerts close after 00:10, re-record the project card under R62.

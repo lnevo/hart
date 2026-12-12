@@ -26,7 +26,7 @@ Main is where this branch left origin/main (`git merge-base HEAD origin/main`). 
 (no origin/main, a shallow clone), publishing stops before it writes anything and names the git command that
 brings it in; it also stops if git fails to read a file there. --check and --preview never need it.
 The station map pages are drawn from this sheet, so publishing then copies the title block's revision and date to
-them with hartlib.ops.map_revision (which rebuilds www/data/crew.json from the crew master), and --check fails while any of them differs.
+them through www/scripts/site_views.py (hartlib.ops.map_revision rebuilds www/data/crew.json), and --check fails while any differs.
 After a commit that changes the drawing, run jmri/build/schematic/evolution.py.
 
 The plugin's solved-sheet cache (SCHEMATIC_CACHE, default <main checkout>/.cache/hart/schematic, shared by every worktree; HART_CACHE_DIR moves the base; a folder only this user can open)
@@ -43,6 +43,7 @@ import contextlib
 import datetime
 import functools
 import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -540,13 +541,13 @@ def run_publish(target: Path) -> int:
     except ValueError as e:
         raise PublishError(f"station map pages: {e}; nothing written") from e
     main_base()  # stops here, before any write, if git cannot find it
+    site_views = site_views_that_build()
     kept = {p: p.read_text() for p in (prefs.path,)}  # put back if anything below fails
     try:
         publish(draw(), target, prefs, kept[prefs.path], stations_changed(draw_stations()))
         write_stations(draw_stations(), STATIONS)
         print(f"wrote the station sheets in {STATIONS.relative_to(REPO)}")
-        for page in map_revision.apply(prefs=prefs):
-            print(f"set {page.relative_to(REPO)} to the title block's revision and date")
+        write_station_map_pages(site_views)
     except BaseException:
         for p, text in kept.items():
             if p.read_text() != text:
@@ -554,6 +555,51 @@ def run_publish(target: Path) -> int:
                 print(f"put back {p.name}")
         raise
     return 0
+
+
+# why: Site owns these files; its site_views.py (published to the other domains) writes them, not this script
+SITE_VIEWS = REPO / "www/scripts/site_views.py"
+STATION_MAP_FILES = ["data/publications.json", "crew/maps", "data/crew.json"]
+
+
+def _site_views():
+    spec = importlib.util.spec_from_file_location("site_views", SITE_VIEWS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def site_views_that_build():
+    try:
+        site_views = _site_views()
+    except (ImportError, OSError, SystemExit) as e:
+        raise PublishError(f"cannot load {SITE_VIEWS.relative_to(REPO)}: {e}; nothing written") from e
+    try:
+        site_views.build_tracked("data/crew.json")
+    except site_views.ViewError as e:
+        raise PublishError(f"station map pages: {e}; nothing written") from e
+    return site_views
+
+
+def _site_files() -> dict[Path, bytes]:
+    out = {}
+    for rel in STATION_MAP_FILES:
+        path = REPO / "www" / rel
+        files = sorted(path.rglob("*")) if path.is_dir() else [path]
+        out.update({f: f.read_bytes() for f in files if f.is_file()})
+    return out
+
+
+def write_station_map_pages(site_views):
+    before = _site_files()
+    problems = site_views.write_tracked(only=STATION_MAP_FILES)
+    if problems:
+        raise PublishError("station map pages not all written:\n" + "\n".join(problems))
+    changed = [p.relative_to(REPO).as_posix() for p, data in _site_files().items() if before.get(p) != data]
+    for page in changed:
+        print(f"set {page} to the title block's revision and date")
+    if not changed:
+        print("the station map pages already carry the title block's revision and date")
 
 
 def preview(sheet, folder):
