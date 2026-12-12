@@ -53,6 +53,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/agent")
+import claude_busy  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 
 
@@ -66,6 +69,8 @@ class Snapshot:
     heavy_slots: int
     heavy_busy: int
     busy_load: float | None = None
+    claude_running: int | None = None
+    claude_read: bool = True
 
     @property
     def headroom(self) -> float:
@@ -106,16 +111,24 @@ class Snapshot:
             return True, f"go: {free} {kind} slot(s) free; {self.describe()}"
         if kind == "heavy" and self.heavy_busy >= self.heavy_slots:
             why = f"all {self.heavy_slots} heavy slot(s) taken"
+        elif not self.claude_read:
+            why = f"Claude processes not read; held at the ceiling of {self.max_agents}"
         elif self.claude >= self.max_agents:
-            why = f"{self.claude} Claude processes at the ceiling of {self.max_agents}"
+            why = f"{self.claude} busy Claude processes at the ceiling of {self.max_agents}"
         else:
             why = f"load leaves {self.headroom:.1f} of {self.cores} cores"
         return False, f"hold: {why}; {self.describe()}"
 
+    def claude_line(self) -> str:
+        if not self.claude_read:
+            return "Claude processes not read"
+        running = self.claude if self.claude_running is None else self.claude_running
+        return f"{self.claude} of {self.max_agents} Claude busy ({running} running)"
+
     def describe(self) -> str:
         return (
             f"load {self.load1:.1f}/{self.load5:.1f} on {self.cores} cores (busy over {self.busy_at:g}), "
-            f"{self.claude} Claude running, heavy {self.heavy_busy}/{self.heavy_slots} busy"
+            f"{self.claude_line()}, heavy {self.heavy_busy}/{self.heavy_slots} busy"
         )
 
     def line(self) -> str:
@@ -194,14 +207,6 @@ def count_claude(ps_out: str, me: int) -> int:
     return sum(1 for pid, name in names.items() if name == "claude" and pid not in mine)
 
 
-def running_claude() -> int:
-    try:
-        out = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True, timeout=30).stdout
-    except (OSError, subprocess.SubprocessError):
-        return 0
-    return count_claude(out, os.getpid())
-
-
 def lock_free(path: Path) -> bool:
     try:
         with open(path, "a+") as handle:
@@ -224,17 +229,23 @@ def heavy_busy(folder: Path, slots: int) -> int:
 
 
 def snapshot(
-    load: Callable[[], tuple[float, float, float]] = os.getloadavg, claude: Callable[[], int] = running_claude
+    load: Callable[[], tuple[float, float, float]] = os.getloadavg,
+    claude: Callable[[], claude_busy.ClaudeCount | None] = claude_busy.sample,
 ) -> Snapshot:
     cores = env_int("HART_CORES", os.cpu_count() or 1)
     slots = env_int("HART_HEAVY_SLOTS", 1)
+    max_agents = env_int("HART_MAX_AGENTS", cores)
     load1, load5, _ = load()
+    seen = claude()
     return Snapshot(
         cores=cores,
         load1=load1,
         load5=load5,
-        claude=claude(),
-        max_agents=env_int("HART_MAX_AGENTS", cores),
+        # why: an unread process list holds at the ceiling rather than counting no one
+        claude=max_agents if seen is None else seen.busy,
+        claude_running=None if seen is None else seen.running,
+        claude_read=seen is not None,
+        max_agents=max_agents,
         heavy_slots=slots,
         heavy_busy=heavy_busy(heavy_dir(), slots),
         busy_load=busy_load(),
