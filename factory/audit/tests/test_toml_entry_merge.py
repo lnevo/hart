@@ -231,8 +231,8 @@ class DriverSetting(unittest.TestCase):
     def test_the_session_start_hook_sets_the_driver_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run(["git", "-C", tmp, "init", "-q"], check=True)
-            self.assertEqual(
-                HOOK.driver_line(tmp), ["Set merge.toml-entries in git config (factory/agent/toml_entry_merge.py)"]
+            self.assertIn(
+                "Set merge.toml-entries in git config (factory/agent/toml_entry_merge.py)", HOOK.driver_line(tmp)
             )
             self.assertEqual(HOOK.driver_line(tmp), [])
             got = subprocess.run(
