@@ -61,6 +61,7 @@ BLOCKS_SHOWN = 30
 EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
+LAND_LOGS = Path.home() / ".cache" / "hart" / "land"
 Run = Callable[..., Any]
 _LANES: list[ModuleType | None] = []
 
@@ -625,6 +626,7 @@ class Flow:
     merged: list[dict[str, Any]]
     runs: list[dict[str, Any]]
     blocks: list[dict[str, Any]]
+    land_starts: dict[int, list[datetime]]
 
 
 @dataclass(frozen=True)
@@ -667,7 +669,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     today = now.date().isoformat()
     flow = None
     if logs.flow is not None:
-        merged, flow = merge_flow.build(evs, logs.flow.blocks, logs.flow.merged, logs.flow.runs, now.date(), DAYS)
+        merged, flow = merge_flow.build(evs, logs.flow.blocks, logs.flow.merged, logs.flow.runs, now.date(), DAYS, logs.flow.land_starts)
     else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
     merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
@@ -712,7 +714,8 @@ def read_flow(now: datetime) -> Flow | None:
     merged, runs, ok = merge_flow.github(subprocess.run, now.date(), DAYS)
     if not ok and not merged:
         return None
-    return Flow(merged, runs, merge_flow.read_blocks(HOOK_BLOCKS, now - timedelta(days=DAYS)))
+    since = now - timedelta(days=DAYS)
+    return Flow(merged, runs, merge_flow.read_blocks(HOOK_BLOCKS, since), merge_flow.read_land_starts(LAND_LOGS, since))
 
 
 def main(argv: list[str] | None = None) -> int:
