@@ -2,9 +2,7 @@ path,lines_at_f0,lines_now,project,reason
 .claude/hooks/block_log.py,129,132,process-followups,F37 #2381: rename prepare_github_pages.py to prepare_site.py; agents stop at a refused command
 .claude/hooks/check_after_edit.py,359,371,repo-python,RP-L4h #2246: shell scripts run repo Python on $PY (tools/env/repo_python.sh)
 .claude/hooks/hook_git.py,0,13,repo-trim,"F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side"
-.claude/hooks/shell_scan.py,0,285,repo-trim,"X3 #2353: the scanner split out of shell_parse.py (seam 5); moved lines, shell_parse.py shrank"
 .claude/hooks/subagent_git.py,416,467,pipeline-clarity,"AX-3 #2228: Fewer false guard blocks, round 2 (AX-3)"
-.claude/hooks/subagent_interp.py,0,133,platform-modularity-retro,"PMR-L8 #2214: subagent_guard's interpreter options moved here; moved lines, subagent_guard.py shrank"
 .claude/hooks/worktree_sweep.py,550,566,clean-merges,CM-3 #2364: make land resyncs a clean merge; merge drivers; ADR-042
 factory/agent/agent_outcomes.py,352,382,process-followups,F6 #2216: make ready: Lane P0 line on page-only and takeover PRs; outcomes keyed by project; F11 #2230: Report cards: recent figure beside windowed measures (F11)
 factory/agent/capacity.py,573,595,process-followups,"F33 #2336: capacity: count busy Claude sessions against the ceiling, not idle ones; F15 #2295: make capacity HOST=mac waits for the Mac heavy slot; brief line on remote test runs"
@@ -20,7 +18,6 @@ factory/agent/land_conflict.py,98,255,clean-merges,"CM-1 #2337: Merged-tree chec
 factory/agent/land_resync.py,0,168,clean-merges,CM-3 #2364: make land resyncs a clean merge; merge drivers; ADR-042
 factory/agent/lane_end.py,0,161,process-followups,F4 #2206: make lane-end for lanes with no PR (F4)
 factory/agent/lane_eta.py,0,42,process-followups,F19b #2270: Lead context: make note CONTEXT=NN and a fuel gauge beside each project's Lead
-factory/agent/lead_takeover.py,0,134,repo-trim,"F1b #2417: the lead takeover split out of lanes.py; moved lines, lanes.py shrank"
 factory/agent/ready.py,570,676,clean-merges,CM-1 #2337: Merged-tree check and the friction series; F13 #2291: Multi-PR work becomes a project up front
 factory/agent/ready_github.py,175,314,process-followups,F1 #2244: make ready: checks on Windows when the Mac is busy (F1); CM-1 #2337: Merged-tree check and the friction series
 factory/agent/ready_lane.py,0,205,process-followups,F12 #2231: make ready: Lane line for every new project PR (F12); F13 #2291: Multi-PR work becomes a project up front
@@ -89,7 +86,6 @@ factory/pipeline/snapshot_outputs.py,521,524,repo-trim,F1c #2400: Factory helper
 factory/pipeline/timings.py,316,323,repo-trim,F2 #2300: retire zero-catch checks
 factory/repo/agent_launch_count.py,260,270,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)
 factory/repo/orient_claims.py,114,152,repo-trim,F1b #2417: orient's claims part takes lines out of orient.py
-factory/repo/orient_deploy.py,59,185,repo-trim,"F1b #2417: orient's deploy part split out of orient.py; moved lines, orient.py shrank"
 factory/repo/pipeline_map_eff.py,239,240,pipeline-clarity,P-3 #2196: Map script boxes and links from code (P-3)
 factory/repo/pipeline_map_fold.py,0,117,pipeline-clarity,P-10 #2289: fold Factory and library modules in the default map view
 factory/repo/pipeline_map_presets.py,82,143,pipeline-clarity,"P-8 #2201: Presets as the record of a pipeline, showcases (P-8)"
@@ -104,7 +100,4 @@ factory/status/preview.py,121,124,repo-trim,F1c #2400: Factory helpers: the copi
 factory/status/summary.py,293,309,clean-merges,CM-10 #2419: Status column in the executive summary's Active projects; F25 #2315: Best score of the day (R62): record refreshes the daily cache; drop lines name the way out
 factory/status/unowned.py,190,237,process-followups,F7b #2221: Unowned day view: lanes open now or ended today (F7b); F13b #2292: Portal files lanes under a project page still in its PR
 factory/status/waves.py,0,168,process-followups,F31 #2346: status: Unowned and Dependabot as waves
-factory/status/work_github.py,0,167,clean-merges,"CM-5a #2371: split out of factory/status/work.py under its size limit; moved lines, work.py shrank"
 factory/status/work_load.py,69,77,process-followups,F10 #2215: Host load chart on one % of cores scale (F10)
-factory/status/work_model.py,0,60,clean-merges,"CM-5a #2371: split out of factory/status/work.py under its size limit; moved lines, work.py shrank"
-factory/status/work_projects.py,0,304,clean-merges,"CM-5a #2371: split out of factory/status/work.py under its size limit; moved lines, work.py shrank; CM-10 #2419 Status column"
