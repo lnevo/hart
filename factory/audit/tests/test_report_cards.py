@@ -142,6 +142,28 @@ class BetterScoresHigher(unittest.TestCase):
         text = '# runs like tools/x/a.sh does\n"""The b.sh script."""\nc = "see d.sh later"\n'
         self.assertEqual(rm.measure_text("tools/x/tests/test_a.py", text)["sh_names"], [])
 
+    def test_a_test_naming_a_js_file_marks_it_tested(self) -> None:
+        text = 'PAGE = ROOT / "factory/status/site/work/gantt.js"\nRUN = ["node", "./www/portal.js"]\n'
+        got = rm.measure_text("tools/x/tests/test_js.py", text)
+        self.assertEqual(got["js_names"], ["factory/status/site/work/gantt.js", "www/portal.js"])
+        self.assertNotIn("js_names", rm.measure_text("tools/x/js.py", text))
+        seen = rc.stems_seen({"tools/x/tests/test_js.py": got})
+        self.assertTrue(rc.is_tested("factory/status/site/work/gantt.js", seen))
+        self.assertTrue(rc.is_tested("www/portal.js", seen))
+        self.assertFalse(rc.is_tested("www/other.js", seen))
+        self.assertFalse(rc.is_tested("www/portal.sh", seen))
+
+    def test_a_js_name_in_prose_does_not_count(self) -> None:
+        text = '# runs like www/a.js does\n"""The b.js script."""\nc = "see d.js later"\n'
+        self.assertEqual(rm.measure_text("tools/x/tests/test_a.py", text)["js_names"], [])
+
+    def test_a_bare_js_name_two_files_share_credits_neither(self) -> None:
+        test = {"tests": 1, "lines": 1, "kind": "py", "js_names": ["app.js", "x/once.js"]}
+        meas = {"tools/tests/test_b.py": test, "a/app.js": {}, "b/app.js": {}, "x/once.js": {}}
+        seen = rc.stems_seen(meas)
+        self.assertFalse(rc.is_tested("a/app.js", seen))
+        self.assertTrue(rc.is_tested("x/once.js", seen))
+
     def test_a_bare_name_two_scripts_share_credits_neither(self) -> None:
         test = {"tests": 1, "lines": 1, "kind": "py", "sh_names": ["build.sh", "x/once.sh"]}
         meas = {"tools/tests/test_b.py": test, "a/build.sh": {}, "b/build.sh": {}, "x/once.sh": {}}

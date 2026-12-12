@@ -31,6 +31,8 @@ RUFF_RULES = lint_ratchet.RULES
 TEST_DEF = tests_held.TEST_DEF
 # why: a Python test names a shell script as a quoted path, the way FILE_NAME finds name.py; prose mentions do not count
 SH_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.sh)[\"']")
+# why: the same rule for a .js file, which no Python test imports
+JS_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.js)[\"']")
 
 
 class MeasureError(Exception):
@@ -118,6 +120,7 @@ def measure_text(path: str, text: str) -> dict[str, Any]:
     got["tests"] = len(TEST_DEF.findall(text))
     if check_habits.is_test(path):
         got["sh_names"] = sorted({re.sub(r"^(\.\.?/)+", "", n) for n in SH_NAME.findall(text)})
+        got["js_names"] = sorted({re.sub(r"^(\.\.?/)+", "", n) for n in JS_NAME.findall(text)})
     try:
         parsed = ast.parse(text)
     except SyntaxError:  # why: Python 2 (Jython) files get lines and habits only
