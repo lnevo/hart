@@ -10,8 +10,8 @@ export const meta = {
 }
 
 // args: { categories: ['project', 'code', 'data', 'ux', 'ax'], label: 'after <what changed>', date: 'YYYY-MM-DD', commit: '<SHA>' (optional, default origin/main) }
-// The measurements come first and the score rests on them (report-cards.md). The measure step runs make report-cards
-// for the numbers it can take from code and keeps the judgment areas for the reviewer.
+// The measurements come first and the score rests on them (report-cards.md). The measure step runs
+// report_cards_v2.py measure for the numbers it can take from code and scores the other areas from the card's measures.
 // A category whose measures did not run is not measured: its score stays as it is, never guessed or carried forward (lane S-L6).
 
 const REVIEWER = { ux: 'site-reviewer' }
@@ -106,7 +106,7 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date || '')) throw new Error('rescore needs
 const date = args.date
 const label = args.label || 'rescore'
 
-// why: the measure agents run at once; a SHA in args.commit pins them to one commit, and each proposal file is named by its commit
+// why: the measure agents run at once; a SHA in args.commit pins them to one commit, and each measure file is named by its commit
 const commit = args.commit || 'origin/main'
 if (!/^[\w./-]+$/.test(commit)) throw new Error('rescore args.commit must be a commit SHA or ref')
 
@@ -160,8 +160,10 @@ const cardMeasures = (id) => ((cards && cards.measures && cards.measures[id]) ||
 const howTo = (measures) => (measures.length ? `The measures, from its "How to measure again", each with its id:\n${idList(measures)}\n` : '')
 const RULES = 'Score each area from what you measured today, never from the last score. A measure from the list above that did not run (a tool missing, a page or host not reachable, no time) goes in not_run as {measure: its id, why}; not_run takes only those ids. Everything else goes in held_back: a limit or caveat on a measure that did run (a partial sample, a hidden element, a count from console output), a progress file not written, a check outside the list, a site that refused a request. Never score an area from a measure that did not run, and never carry a last score forward. Return the commit, each area\'s score and measurement, the category value on its scale, not_run and what was held back.'
 
-const measurePrompt = (id, measures) => `Measure the report card category "${id}" for a rescore. Fetch origin and measure commit ${commit}; report the full SHA from the proposal's "commit" field. Follow the category's "How to measure again" in wiki/report-cards.md, and read its last table in docs/report-cards/scores.json for the areas and the earlier measurements.
-${howTo(measures)}First run make report-cards COMMIT=${commit} and read the proposal file its last line names ("wrote <path>"): its measurements and proposed area scores come from code by factory/agent/report_cards_rubric.toml, and its judgment notes name the areas left to you. Start from a proposed score, and say why when you move from it. ${RULES}`
+// why: the v1 proposal (make report-cards) is gone (lane S1-Fc); report_cards_v2.py measure is the one scripted measure
+const V2 = `First, in a checkout of ${commit}, run python3 factory/agent/report_cards_v2.py measure and read the file its last line names ("wrote <path>; provenance ..."): its cards give area scores from code by factory/agent/report_cards_v2.toml. Start from those scores where an area matches, say why when you move from one, and score the other areas from the measures above.`
+const measurePrompt = (id, measures) => `Measure the report card category "${id}" for a rescore. Fetch origin and measure commit ${commit}; report the full SHA from the measure file's "commit" field. Follow the category's "How to measure again" in wiki/report-cards.md, and read its last table in docs/report-cards/scores.json for the areas and the earlier measurements.
+${howTo(measures)}${V2} ${RULES}`
 
 // Agent experience is measured by a repo-auditor of its own, never by the session that ran the work or this rescore
 // (lane AX-L5 of wiki/projects/ax-uplift.md): on 2026-12-07 the rescoring session measured itself and judged memory and
@@ -192,7 +194,7 @@ const AX_READS = {
     type: 'object',
     properties: { real: { type: 'integer' }, false: { type: 'integer' }, unsorted: { type: 'integer' }, test: { type: 'integer' } },
     required: ['real', 'false', 'unsorted', 'test'],
-    description: 'the guard blocks of the proposal\'s cards.ax.outcomes.blocks: real, false, unknown (unsorted) and test',
+    description: 'the guard blocks of python3 factory/agent/agent_outcomes.py --json: real, false, unknown (unsorted) and test',
   },
 }
 const axSchema = (measures) => {
@@ -224,14 +226,14 @@ const axMissing = (m, facts) => {
   if (!sameNames(m, AX_AREAS)) return `areas ${m.areas.map((a) => a.area).join(', ')}, not ${AX_AREAS.join(', ')}`
   return ''
 }
-const axPrompt = (measures, facts) => `Measure the report card category "ax" (Agent experience) for a rescore. You are a separate auditor: the session that did the work and runs this rescore does not measure it, so take no number from its briefs, PR bodies or progress notes, and run every measure yourself. Fetch origin and measure commit ${commit}; report the full SHA from the proposal's "commit" field.
+const axPrompt = (measures, facts) => `Measure the report card category "ax" (Agent experience) for a rescore. You are a separate auditor: the session that did the work and runs this rescore does not measure it, so take no number from its briefs, PR bodies or progress notes, and run every measure yourself. Fetch origin and measure commit ${commit}; report the full SHA from the measure file's "commit" field.
 The six areas, each scored 0 to 10, named exactly: ${AX_AREAS.join(', ')}. The Outcomes row is not an area.
 The last measurements: the ax table in docs/report-cards/scores.json and the dated tables of the Agent experience section of wiki/report-cards.md at that commit. Compare with them; never copy a score.
-${howTo(measures)}First run make report-cards COMMIT=${commit} and read the proposal file its last line names ("wrote <path>"): its measurements and proposed area scores come from code by factory/agent/report_cards_rubric.toml, and its judgment notes name the areas left to you. Start from a proposed score, and say why when you move from it.
+${howTo(measures)}${V2}
 Return these reads too; without them the card is not measured:
 - memory: read every file of the project's auto-memory folder ${facts.memory_dir} with the Read tool, MEMORY.md first and then each file it points to, as a fresh session would: ${facts.memory_files.join(', ')}. files is the count of files there; read has one {file, verdict, example} per file, file as its name: helps, misleads (says what the repo or a ruling contradicts), stale (no longer true) or noise (nothing a session needs). Memory holds private facts (hosts, addresses, logins, member numbers): the example says what the file does for a session in your own words and never quotes or names such a fact.
 - skills: the three largest .claude/skills/*/SKILL.md by wc -w at the commit, ${facts.skills.join(', ')}, each read whole as a fresh session would, as {skill, words, verdict, example}: a step it makes clear, or where it misleads or spends words on nothing.
-- guard_split: real, false, unsorted (its "unknown") and test from cards.ax.outcomes.blocks in the proposal (python3 factory/agent/agent_outcomes.py --json gives the same). If the proposal has no blocks, the measure that lists them did not run.
+- guard_split: real, false, unsorted (its "unknown") and test from "blocks" in the output of python3 factory/agent/agent_outcomes.py --json. If it has no blocks, the measure that lists them did not run.
 Score Memory from the memory reads and Skills and agents from the skill reads as well as the counts, and name an example from the skill reads in the Skills and agents measurement; the Memory measurement gives the verdict counts and names files only by name. ${RULES}`
 
 // The eight measurable UX areas come from one script with fixed rules (lane U-L0 of wiki/projects/ux-eight.md); the
