@@ -554,6 +554,8 @@ inputs = [
   { path = "docs/wiring/lcos/lcos_signal_plan_notes.csv", label = "rules", side = "check" },
   { path = "docs/data/prototype_tracks.csv", label = "rules; refers to the device master and archive_catalogue.csv", side = "check" },
   { path = "docs/data/retired_keys.csv", label = "rules; no master holds a retired key, and a key lost since the base has a row", side = "check" },
+  { path = "docs/data/site_facts.csv", label = "rules; source refers to site_sources.csv", side = "check" },
+  { path = "docs/data/site_sources.csv", label = "rules; site_facts.csv source refers to it", side = "check" },
   { path = "docs/data/entities.csv", label = "retired_keys.csv kind refers to it; each kind's master", side = "check" },
 ]
 # the sidecars it lists (check_data.SCAN_GLOBS)
