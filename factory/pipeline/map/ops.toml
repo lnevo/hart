@@ -275,7 +275,7 @@ kind = "unstructured"
 status = "live"
 path = "ops/car-cards/Images"
 local = true
-desc = "The original photos the pipeline works from, copied from incoming/ by bin/cars review; process_car_images.py rewrites the repo from it (do not run)."
+desc = "The original photos the pipeline works from, copied from incoming/ by bin/cars review; the old batch script that rewrote the repo from it is deleted."
 links = [
   { to = "ops/car-cards/CarImages" },
 ]
