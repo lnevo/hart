@@ -1,7 +1,7 @@
 # UX rubric to WCAG AA (2026-12-11)
 
 Status: active
-Lead: hart-b1, since 2026-12-11 21:23
+Lead: UA-6 requested changes, since 2026-12-12 02:14
 
 Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site fixes the real faults that are left. Mobile (`ux_mobile`) goes from 8.0 to 9.5 or better under WCAG 2.5.8; the card ends at A+.
 
