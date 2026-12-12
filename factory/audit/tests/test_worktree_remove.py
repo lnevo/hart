@@ -17,7 +17,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit/tests", "factory/agent")
 from worktrees_case import WT, sh  # noqa: E402
 import worktree_remove  # noqa: E402
-from worktree_git import REGENERABLE  # noqa: E402
+import worktree_git  # noqa: E402
 
 IDENT = ("-c", "user.email=t@example.invalid", "-c", "user.name=t")
 BRANCH = "agent/claude/x"
@@ -116,11 +116,11 @@ class RemoveNamed(unittest.TestCase):
 
     def test_every_regenerable_output_is_a_gitignore_line_of_the_repo(self) -> None:
         lines = set((hartlib.root.find_root(__file__) / ".gitignore").read_text().splitlines())
-        self.assertEqual([rel for rel in REGENERABLE if f"/{rel}" not in lines], [])
+        self.assertEqual([rel for rel in worktree_git.regenerable() if f"/{rel}" not in lines], [])
 
     def test_only_regenerable_build_outputs_do_not_block_removal(self) -> None:
-        self.ignore(*(f"/{rel}" for rel in REGENERABLE))
-        self.write_outputs(*REGENERABLE)
+        self.ignore(*(f"/{rel}" for rel in worktree_git.regenerable()))
+        self.write_outputs(*worktree_git.regenerable())
         self.push_branch()
         removed, line = self.remove("x")
         self.assertTrue(removed, line)

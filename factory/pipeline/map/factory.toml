@@ -1461,7 +1461,18 @@ label = "worktree_git.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/worktree_git.py"
-desc = "The worktree sweep's git helpers, each run in the folder it is given: git (GitCommandError when git fails, cannot run or hangs), the merged-head extras count (extras_on_base: commits after a merged PR head not on the default branch, by patch, a merge commit counted unless merge-tree gives base's own tree), the dirty check (pr-body*.md left by make ready does not count; an unreadable checkout counts as dirty) submodule_risk (a forced remove deletes each submodule's git dir, so its changes, unpushed commits or stash keep the worktree), ignored_why (git worktree remove deletes ignored files and the rescue saves none: any ignored entry but a mirror link, a cache folder, the top-level .cache/ and .claude/logs/ tool output and the .claude/progress/*.md notes progress_keep saves keeps the worktree, up to 5 named; a git failure keeps it) and default_branch (origin/HEAD's name)."
+desc = "The worktree sweep's git helpers, each run in the folder it is given: git (GitCommandError when git fails, cannot run or hangs), the merged-head extras count (extras_on_base: commits after a merged PR head not on the default branch, by patch, a merge commit counted unless merge-tree gives base's own tree), the dirty check (pr-body*.md left by make ready does not count; an unreadable checkout counts as dirty) submodule_risk (a forced remove deletes each submodule's git dir, so its changes, unpushed commits or stash keep the worktree), ignored_why (git worktree remove deletes ignored files and the rescue saves none: any ignored entry but a mirror link, a cache folder, the top-level .cache/ and .claude/logs/ tool output the .claude/progress/*.md notes progress_keep saves and the build outputs in regenerable_outputs.csv keeps the worktree, up to 5 named; a git failure keeps it) and default_branch (origin/HEAD's name)."
+
+[[node]]
+id = "factory/agent/regenerable_outputs.csv"
+label = "regenerable_outputs.csv"
+kind = "structured"
+status = "live"
+path = "factory/agent/regenerable_outputs.csv"
+desc = "Gitignored build outputs (path, and the generator that writes it again) that worktree removal may drop: ignored_why does not list them, so they keep no worktree in the sweep or make wt-rm. Any other ignored file still keeps it; an unreadable list keeps it too (lane F39)."
+links = [
+  { to = "factory/agent/worktree_git.py", label = "regenerable outputs" },
+]
 
 [[node]]
 id = "factory/agent/worktree_busy.py"

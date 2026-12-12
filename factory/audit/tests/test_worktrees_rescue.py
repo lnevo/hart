@@ -131,6 +131,20 @@ class Rescue(Merged):
         self.assertFalse(os.path.exists(self.wt), lines)
         self.assertEqual([e["action"] for e in report], ["removed"])
 
+    def test_a_missing_or_malformed_regenerable_list_keeps_it(self) -> None:
+        Path(self.main, ".git/info/exclude").write_text("/docs/INDEX.md\n")
+        Path(self.wt, "docs").mkdir()
+        Path(self.wt, "docs/INDEX.md").write_text("built\n")
+        bad = Path(self.main, "bad.csv")
+        bad.write_text("path\ndocs/INDEX.md\n")
+        for csv_path in (bad, Path(self.main, "gone.csv")):
+            worktree_git.regenerable.cache_clear()
+            with mock.patch.object(worktree_git, "REGENERABLE_CSV", csv_path):
+                why = worktree_git.ignored_why(self.wt) or ""
+            self.assertTrue(why.startswith("its ignored files could not be read:"), why)
+        worktree_git.regenerable.cache_clear()
+        self.assertIsNone(worktree_git.ignored_why(self.wt))
+
     def test_ignored_files_written_after_the_plan_keep_it_at_removal(self) -> None:
         self.leave_changes()
         real = WT.save_changes
