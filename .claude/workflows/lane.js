@@ -45,7 +45,7 @@ export const meta = {
 //   factory/audit/boundary_writes.py      check_boundaries' writer-owns rule (not under the check_ prefix)
 //   factory/pipeline/checks.toml          the steps factory/check.sh and CI run; a step taken out is a check gone
 //   factory/check.sh                      the check every PR and make ready runs
-const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'mk/', 'factory/agent/', 'factory/ci/', 'tools/hosts/',
+const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'factory/mk/', 'factory/agent/', 'factory/ci/', 'tools/hosts/',
   'tools/hartlib/', 'jmri/build/schematic/', 'www/scripts/deploy', 'jmri/', 'cats/', '.claude/settings.json',
   '.claude/workflows/', 'wiki/rulings.toml', 'factory/audit/check_', 'factory/status/', 'factory/pipeline/map/',
   'factory/pipeline/domains.py', 'factory/audit/boundaries_baseline.csv', 'factory/audit/boundary_writes.py',

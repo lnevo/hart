@@ -1,4 +1,4 @@
-"""The Makefile's domain files under mk/: lane CM-5c of wiki/projects/clean-merges.md."""
+"""The Makefile's domain files under factory/mk/: lane CM-5c of wiki/projects/clean-merges.md."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ TARGET = re.compile(r"^([a-z][a-z-]*):", re.M)
 
 
 def domain_files() -> list[Path]:
-    return sorted((ROOT / "mk").glob("*.mk"))
+    return sorted((ROOT / "factory/mk").glob("*.mk"))
 
 
 def included() -> list[str]:

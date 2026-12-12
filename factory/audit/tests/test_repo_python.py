@@ -127,7 +127,7 @@ class Makefile(unittest.TestCase):
         root = repo_python.ROOT
         bare = [
             f"{path.relative_to(root)}:{n}: {line.strip()[:80]}"
-            for path in (root / "Makefile", *sorted((root / "mk").glob("*.mk")))
+            for path in (root / "Makefile", *sorted((root / "factory/mk").glob("*.mk")))
             for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
             if re.search(r"(^|[\s@;(|&])python3\s", line) and not line.lstrip().startswith("#")
         ]

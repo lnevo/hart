@@ -589,7 +589,7 @@ class RealDeclarations(unittest.TestCase):
             (["tools/hosts/live_paths.txt"], "may be read by unit-"),  # the list itself: tests read it
             (["factory/ci/changed_kind.py"], "is code or configuration (.py)"),
             (["factory/pipeline/checks.toml"], "is code or configuration (.toml)"),
-            (["mk/work.mk"], "is code or configuration (.mk)"),
+            (["factory/mk/work.mk"], "is code or configuration (.mk)"),
             (["wiki/a.md", "media/photo.jpg"], "is not a data file"),
             (["notes/x.txt"], "is in no box of"),
         ):

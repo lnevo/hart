@@ -276,9 +276,17 @@ class Source(unittest.TestCase):
     def test_old_commit_gets_a_clean_environment(self) -> None:
         self.assertIn('env -i "${CHILD_ENV[@]}"', REDEPLOY.read_text(encoding="utf-8"))
 
+    @unittest.skipUnless(shutil.which("make"), "no make")
     def test_make_target(self) -> None:
-        text = (ROOT / "mk/hosts.mk").read_text(encoding="utf-8")
-        self.assertIn("tools/hosts/redeploy_commit.sh $(call sh_arg,COMMIT) $(call sh_args,HOSTS)", text)
+        done = subprocess.run(
+            ["make", "-n", "-s", "redeploy", "COMMIT=abc1234", "HOSTS=--pi --win"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("./tools/hosts/redeploy_commit.sh 'abc1234' '--pi' '--win'", done.stdout)
 
 
 if __name__ == "__main__":

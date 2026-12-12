@@ -48,9 +48,9 @@ endef
 ready_arg = '$(subst ','"'"',$(subst $(ready_nl),\n,$(subst \,\\,$(value $(1)))))'
 
 # One file per domain; make lists their targets in this order.
-include mk/work.mk
-include mk/status.mk
-include mk/checks.mk
-include mk/build.mk
-include mk/ops.mk
-include mk/hosts.mk
+include factory/mk/work.mk
+include factory/mk/status.mk
+include factory/mk/checks.mk
+include factory/mk/build.mk
+include factory/mk/ops.mk
+include factory/mk/hosts.mk

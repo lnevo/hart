@@ -25,7 +25,6 @@ CLAUDE_CODE = (
 AGENT_DOCS = (".claude/skills/**/*.md", ".claude/agents/**/*.md")
 REPO_FILES = (
     "Makefile",
-    "mk/*.mk",
     "AGENTS.md",
     "requirements.txt",
     ".github/**/*",

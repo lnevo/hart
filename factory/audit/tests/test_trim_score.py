@@ -144,9 +144,9 @@ class Counts(Fixture):
         self.assertEqual(self.values(ts.c2(self.f))["state"], "R31 active, R48 dormant, R49 missing")
 
     def test_make_rules_is_found_in_a_domain_file_under_mk(self) -> None:
-        (self.root / "mk").mkdir()
-        (self.root / "mk/status.mk").write_text("rules: ; @true\n", encoding="utf-8")
-        subprocess.run(["git", "add", "mk/status.mk"], cwd=self.root, check=True)
+        (self.root / "factory/mk").mkdir(parents=True)
+        (self.root / "factory/mk/status.mk").write_text("rules: ; @true\n", encoding="utf-8")
+        subprocess.run(["git", "add", "factory/mk/status.mk"], cwd=self.root, check=True)
         self.assertEqual(self.values(ts.c1(ts.load(self.root, self.cache)))["make rules"], "yes")
 
     def test_a_glob_over_two_domains_is_a_crossing(self) -> None:
