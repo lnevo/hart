@@ -12,7 +12,6 @@ import shutil
 import subprocess
 import sys
 import time
-import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -230,41 +229,88 @@ class Later:
         return None
 
 
-def later_runs(repo: Path, scores_text: str, since: datetime) -> Later:
-    # why: R62: the measures files that landed on origin/main after `since`, each scored by the rubric its scores.json
-    # why: point names. A commit off main's first-parent line (a worktree's own commit) is not a run of main.
-    def git(*args: str) -> str:
-        return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout
+Scored = Mapping[str, Mapping[str, Any]]
 
-    log = git("log", "--first-parent", "--diff-filter=A", "--format=@%cI", "--name-only", f"--since={since.isoformat()}",
-              "origin/main", "--", f":(top){MEASURES}")  # fmt: skip
+
+def score_kept(items: Sequence[Mapping[str, Any]]) -> Scored:
+    # why: this module stays Python 3.9 for the hooks (ruff.toml); report_cards_v2 needs a newer one, so it runs apart.
+    # why: one run scores every new file; its import takes most of a second
+    done = subprocess.run(
+        [sys.executable, str(Path(__file__).with_name("report_cards_v2.py")), "kept"],
+        input=json.dumps(items),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    got = json.loads(done.stdout)
+    if not isinstance(got, dict):
+        raise ValueError("report_cards_v2.py kept printed no JSON object")
+    return got
+
+
+def landed_files(log: str) -> list[tuple[str, datetime]]:
+    # why: `git log --format=@%cI --name-only` output: each landing time, then the files that commit added
     files, landed = [], None
     for line in log.splitlines():
         if line.startswith("@"):
             landed = datetime.fromisoformat(line[1:])
         elif line.strip().endswith(".json") and landed is not None:
             files.append((line.strip(), landed))
+    return files
+
+
+def read_memo(memo: Path) -> dict[str, Any]:
+    try:
+        known = json.loads(memo.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return known if isinstance(known, dict) else {}
+
+
+def later_runs(
+    repo: Path,
+    scores_text: str,
+    since: datetime,
+    score: Callable[[Sequence[Mapping[str, Any]]], Scored] = score_kept,
+    memo: Path = CACHE / "later-runs.json",
+) -> Later:
+    # why: R62: the measures files that landed on origin/main after `since`, each scored by the rubric its scores.json
+    # why: point names. A commit off main's first-parent line (a worktree's own commit) is not a run of main.
+    # why: a file's name holds its measures hash, so its scores never change; memo keeps them so orient scores each once
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout
+
+    log = git("log", "--first-parent", "--diff-filter=A", "--format=@%cI", "--name-only", f"--since={since.isoformat()}",
+              "origin/main", "--", f":(top){MEASURES}")  # fmt: skip
+    files = landed_files(log)
     if not files:
         return Later((), ())
-    import report_cards_v2 as v2  # why: imported only when a run landed after the cache; it takes most of a second
-
     rubrics = {
         f"{p['provenance']['commit']}-{p['provenance']['measures']}": p["provenance"]["rubric"]
         for cat in json.loads(scores_text)["categories"]
         for p in cat.get("scores") or []
         if isinstance(p.get("provenance"), dict) and {"commit", "measures", "rubric"} <= set(p["provenance"])
     }
+    known = read_memo(memo)
+    todo = []
+    for path, _ in files:
+        rubric = rubrics.get(Path(path).stem)
+        if rubric is not None and path not in known:
+            todo.append({"path": path, "measures": json.loads(git("show", f"origin/main:{path}")),
+                         "rubric": git("show", f"origin/main:docs/report-cards/rubrics/{rubric}.toml")})  # fmt: skip
+    if todo:
+        known.update(score(todo))
+        try:
+            memo.parent.mkdir(parents=True, exist_ok=True)
+            memo.write_text(json.dumps(known, indent=1, sort_keys=True), encoding="utf-8")
+        except OSError:
+            pass  # why: the memo only saves time; the runs are already scored
     runs = []
     for path, when in files:
-        rubric = rubrics.get(Path(path).stem)
-        if rubric is None:
-            continue
-        got = json.loads(git("show", f"origin/main:{path}"))
-        scored = v2.score(
-            v2.flat(got), tomllib.loads(git("show", f"origin/main:docs/report-cards/rubrics/{rubric}.toml"))
-        )
-        cards = {c: (None if s["incomplete"] else s["value"]) for c, s in scored.items()}
-        runs.append(LaterRun(str(got.get("commit") or ""), when, cards))
+        got = known.get(path)
+        if isinstance(got, dict) and isinstance(got.get("cards"), dict):
+            runs.append(LaterRun(str(got.get("commit") or ""), when, dict(got["cards"])))
     return Later(tuple(runs), tuple(git("rev-list", "--first-parent", "origin/main").split()))
 
 

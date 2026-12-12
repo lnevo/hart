@@ -328,12 +328,39 @@ class LaterRuns(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, out, "")
 
         scores = (root / "docs/report-cards/scores.json").read_text(encoding="utf-8")
+        scored: list[list[str]] = []
+
+        def score(items: list) -> dict:
+            scored.append([i["path"] for i in items])
+            return v2.score_kept(items)
+
+        memo = self.out / "later-runs.json"
         with mock.patch.object(cadence.subprocess, "run", side_effect=run):
-            got = cadence.later_runs(Path("."), scores, CACHED_AT)
+            got = cadence.later_runs(Path("."), scores, CACHED_AT, score, memo)
+            again = cadence.later_runs(Path("."), scores, CACHED_AT, score, memo)
         self.assertEqual([r.commit for r in got.runs], [LATER_SHA])
         self.assertEqual(round(got.runs[0].cards["ax"] or 0, 3), 9.605)
         self.assertGreater(got.position(LATER_SHA) or 0, got.position(NIGHT_SHA[:12]) or 0)
         self.assertIsNone(got.position("d3f676a7d004"))
+        # why: the memo keeps each file's scores, so the second read scores nothing
+        self.assertEqual(scored, [[path]])
+        self.assertEqual(again.runs, got.runs)
+
+    def test_v2_kept_scores_a_missing_measure_as_partial(self) -> None:
+        rubric = 'name = "t"\n[ax.speed]\nfast = [[0, 0], [1, 10]]\nslow = [[0, 0], [1, 10]]\n'
+        part: dict[str, float] = {"fast": 1.0}
+        item = {"path": "p.json", "measures": {"commit": "abc", "measures": {"m": part}}, "rubric": rubric}
+        got = v2.score_kept([item])
+        self.assertEqual(got["p.json"]["commit"], "abc")
+        self.assertIsNone(got["p.json"]["cards"]["ax"])
+        part["slow"] = 0.5
+        self.assertEqual(v2.score_kept([item])["p.json"]["cards"]["ax"], 7.5)
+        with (
+            mock.patch.object(sys, "stdin", io.StringIO(json.dumps([item]))),
+            contextlib.redirect_stdout(io.StringIO()) as said,
+        ):
+            self.assertEqual(v2.main(["kept"]), 0)
+        self.assertEqual(json.loads(said.getvalue())["p.json"]["cards"]["ax"], 7.5)
 
 
 def git_stub(
