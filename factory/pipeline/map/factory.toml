@@ -2196,6 +2196,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/ux_dark.py"
+label = "ux_dark.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/ux_dark.py"
+desc = "ux_measure.py --dark (ux-aa lane UA-4): contrast only, the rubric ux-3 thresholds, with localStorage hart-theme set to dark before each page loads (js/theme.js's key), at 375 and 1280 px; writes uxdark-<commit>-<key>.json to ~/.cache/hart/ux-measure/, which report_cards_v2 (ux3-*.json) and the card never read. Run: python3 factory/agent/ux_remote.py --local -- --dark."
+links = [
+  { to = "factory/agent/ux_measure.py" },
+]
+
+[[node]]
 id = "factory/agent/ux_contrast.py"
 label = "ux_contrast.py"
 kind = "generator"
