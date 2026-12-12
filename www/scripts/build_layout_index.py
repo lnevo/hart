@@ -128,6 +128,86 @@ def load_names(path: Path) -> tuple[dict[str, NameRecord], dict[str, NameRecord]
     return by_hw, by_name
 
 
+ADDRESS = re.compile(r"^(?:M2[ST]|IH)(\d+)$")  # hardware systems whose number is an MQTT address
+
+
+def node_comment(el: ET.Element) -> bool:
+    # "Node: ..." first, or after a wired head's place ("Plane | Switch 5 | Node: 4 ...")
+    return re.search(r"(?:^| \| )Node: ", tables.text(el, "comment")) is not None
+
+
+def add_device(out: dict[str, Device], el: ET.Element, kind: str) -> None:
+    sn = tables.system_name(el)
+    m = ADDRESS.match(sn)
+    out[sn] = {
+        "kind": kind,
+        "userName": tables.user_name(el),
+        "mqtt": m.group(1) if m else "",
+        "comment": tables.text(el, "comment"),
+    }
+
+
+def add_sensors(root: ET.Element, out: dict[str, Device]) -> dict[str, str]:
+    """The MQTT occupancy and feedback sensors; returns occupancy sensor user name or system name -> MQTT address
+    ("" for internal sensors)."""
+    detectors: dict[str, str] = {}
+    for el in tables.sensors(root):
+        sn = tables.system_name(el)
+        m = ADDRESS.match(sn)
+        number = m.group(1) if m else ""
+        detectors[sn] = detectors[tables.user_name(el)] = number
+        if m and sn.startswith("M2S") and node_comment(el):
+            add_device(out, el, "occupancy" if "Block:" in tables.text(el, "comment") else "feedback")
+    return detectors
+
+
+def add_turnouts(root: ET.Element, out: dict[str, Device]) -> dict[str, str]:
+    """The MQTT turnouts and the DCC mirror ones; returns each mirror's "Node: n Turnout: k" text."""
+    pair: dict[str, str] = {}
+    for el in tables.turnouts(root):
+        sn = tables.system_name(el)
+        if sn.startswith("M2T"):
+            add_device(out, el, "turnout")
+        elif sn.startswith("MTT"):
+            add_device(out, el, "lcc turnout")
+            pair[sn] = names.first_group(tables.text(el, "comment"))
+    return pair
+
+
+def add_signals(root: ET.Element, out: dict[str, Device]) -> None:
+    for el in tables.signal_heads(root):
+        if tables.system_name(el).startswith("IH") and node_comment(el):
+            add_device(out, el, "signal head")
+    for el in tables.masts(root):
+        add_device(out, el, "signal mast")
+
+
+def add_blocks(
+    root: ET.Element, out: dict[str, Device], detectors: dict[str, str], master: device_master.Index
+) -> None:
+    for el in tables.blocks(root):
+        if tables.text(el, "comment").startswith("Hidden"):
+            continue
+        # its kind is its device-master role, never its name (hand-off row 8)
+        # a device not on the layout yet (no level, no role: its beans come from its jmri_bean) is a plain block
+        name = tables.user_name(el)
+        add_device(out, el, "block" if master.is_unplaced("block", name) or not master.is_os(name) else "os block")
+        out[tables.system_name(el)]["mqtt"] = detectors.get(tables.text(el, "occupancysensor"), "")
+
+
+def address_order(out: dict[str, Device], pair: dict[str, str]) -> dict[str, Device]:
+    """Address order (node, port), a block or DCC mirror after its sensor or turnout, masts last."""
+    turnout_at = {names.first_group(d["comment"]): d["mqtt"] for sn, d in out.items() if sn.startswith("M2T")}
+
+    def key(entry: tuple[str, Device]) -> tuple[int, bool, bool]:
+        sn, d = entry
+        addr = d["mqtt"] or turnout_at.get(pair.get(sn, ""), "")
+        late = sn in pair or d["kind"] in ("block", "os block")
+        return (int(addr) if addr.isdigit() else 10**9, late, not sn.startswith("IB:AUTO"))
+
+    return dict(sorted(out.items(), key=key))
+
+
 def load_devices(path: Path = PANEL, master_files: device_master.Files | None = None) -> dict[str, Device]:
     """Device rows read from tables.xml: system name -> {kind, userName, mqtt, comment}. A block's kind is its row's
     role in the device master (`master_files`, the repo's when None), never its name.
@@ -139,62 +219,11 @@ def load_devices(path: Path = PANEL, master_files: device_master.Files | None = 
     root = tables.read(path)
     master = device_master.index(master_files)
     out: dict[str, Device] = {}
-    pair: dict[str, str] = {}  # DCC mirror turnout -> its "Node: n Turnout: k" text, to sit beside its MQTT turnout
-    address = re.compile(r"^(?:M2[ST]|IH)(\d+)$")  # hardware systems whose number is an MQTT address
-
-    def node_comment(el: ET.Element) -> bool:
-        # "Node: ..." first, or after a wired head's place ("Plane | Switch 5 | Node: 4 ...")
-        return re.search(r"(?:^| \| )Node: ", tables.text(el, "comment")) is not None
-
-    def add(el: ET.Element, kind: str) -> None:
-        sn = tables.system_name(el)
-        m = address.match(sn)
-        out[sn] = {
-            "kind": kind,
-            "userName": tables.user_name(el),
-            "mqtt": m.group(1) if m else "",
-            "comment": tables.text(el, "comment"),
-        }
-
-    detectors = {}  # occupancy sensor user name or system name -> MQTT address ("" for internal sensors)
-    for el in tables.sensors(root):
-        sn = tables.system_name(el)
-        m = address.match(sn)
-        number = m.group(1) if m else ""
-        detectors[sn] = detectors[tables.user_name(el)] = number
-        if m and sn.startswith("M2S") and node_comment(el):
-            add(el, "occupancy" if "Block:" in tables.text(el, "comment") else "feedback")
-    for el in tables.turnouts(root):
-        sn = tables.system_name(el)
-        if sn.startswith("M2T"):
-            add(el, "turnout")
-        elif sn.startswith("MTT"):
-            add(el, "lcc turnout")
-            pair[sn] = names.first_group(tables.text(el, "comment"))
-    for el in tables.signal_heads(root):
-        if tables.system_name(el).startswith("IH") and node_comment(el):
-            add(el, "signal head")
-    for el in tables.masts(root):
-        add(el, "signal mast")
-    for el in tables.blocks(root):
-        if tables.text(el, "comment").startswith("Hidden"):
-            continue
-        # its kind is its device-master role, never its name (hand-off row 8)
-        # a device not on the layout yet (no level, no role: its beans come from its jmri_bean) is a plain block
-        name = tables.user_name(el)
-        add(el, "block" if master.is_unplaced("block", name) or not master.is_os(name) else "os block")
-        out[tables.system_name(el)]["mqtt"] = detectors.get(tables.text(el, "occupancysensor"), "")
-
-    # Address order (node, port), a block or DCC mirror after its sensor or turnout, masts last.
-    turnout_at = {names.first_group(d["comment"]): d["mqtt"] for sn, d in out.items() if sn.startswith("M2T")}
-
-    def key(entry: tuple[str, Device]) -> tuple[int, bool, bool]:
-        sn, d = entry
-        addr = d["mqtt"] or turnout_at.get(pair.get(sn, ""), "")
-        late = sn in pair or d["kind"] in ("block", "os block")
-        return (int(addr) if addr.isdigit() else 10**9, late, not sn.startswith("IB:AUTO"))
-
-    return dict(sorted(out.items(), key=key))
+    detectors = add_sensors(root, out)
+    pair = add_turnouts(root, out)
+    add_signals(root, out)
+    add_blocks(root, out, detectors, master)
+    return address_order(out, pair)
 
 
 def load_cps(path: Path, switches: Path = paths.LAYOUT_DATA / "switches.csv") -> list[tuple[str, str]]:
@@ -289,31 +318,32 @@ def build() -> dict:
         raise LayoutIndexError(f"cannot build the layout index from its sources: {type(err).__name__}: {err}") from err
 
 
-def item(
-    id_: str,
-    kind: str,
-    xy: tuple[float, float] | None,
-    system_name: str,
-    public: str,
-    cp: str,
-    hardware: str,
-    mqtt: str,
-    comment: str,
-    block: str,
-) -> Item:
+class ItemNames(NamedTuple):
+    """The names and text of one index entry."""
+
+    system_name: str
+    public: str
+    cp: str
+    hardware: str
+    mqtt: str
+    comment: str
+    block: str
+
+
+def item(id_: str, kind: str, xy: tuple[float, float] | None, fields: ItemNames) -> Item:
     """One index entry; xy None for a device the panel does not draw."""
     return {
         "id": id_,
         "kind": kind,
         "x": round(xy[0], 1) if xy else None,
         "y": round(xy[1], 1) if xy else None,
-        "systemName": system_name,
-        "publicName": public,
-        "cp": cp,
-        "hardware": hardware,
-        "mqtt": mqtt,
-        "comment": comment,
-        "block": block,
+        "systemName": fields.system_name,
+        "publicName": fields.public,
+        "cp": fields.cp,
+        "hardware": fields.hardware,
+        "mqtt": fields.mqtt,
+        "comment": fields.comment,
+        "block": fields.block,
     }
 
 
@@ -348,13 +378,15 @@ def turnout_items(turnouts: Sequence[dict], ov: Overview, src: Sources, on_panel
                 f"to-{t.get('ident') or i}",
                 "turnout",
                 (ov.x(t["cen"][0]), ov.y(t["cen"][1])),
-                tn,
-                public,
-                cp,
-                rec.get("hardware") or tn,
-                str(dev.get("mqtt") or ""),
-                rec.get("comment") or (dev.get("comment") or ""),
-                block,
+                ItemNames(
+                    tn,
+                    public,
+                    cp,
+                    rec.get("hardware") or tn,
+                    str(dev.get("mqtt") or ""),
+                    rec.get("comment") or (dev.get("comment") or ""),
+                    block,
+                ),
             )
         )
     return out
@@ -371,13 +403,15 @@ def signal_items(signals: Sequence[dict], ov: Overview, src: Sources, on_panel: 
                 f"sig-{i}",
                 "signal",
                 (ov.x(s["x"]), ov.y(s["y"])),
-                mast,
-                rec.get("proposed") or rec.get("current") or mast,
-                rec.get("cp") or "",
-                rec.get("hardware") or "",
-                "",
-                rec.get("comment") or "",
-                "",
+                ItemNames(
+                    mast,
+                    rec.get("proposed") or rec.get("current") or mast,
+                    rec.get("cp") or "",
+                    rec.get("hardware") or "",
+                    "",
+                    rec.get("comment") or "",
+                    "",
+                ),
             )
         )
     return out
@@ -408,13 +442,15 @@ def device_items(src: Sources, on_panel: set[str]) -> list[Item]:
                 f"dev-{sn}",
                 item_kind(dev.get("kind") or ""),
                 None,
-                sn,
-                rec.get("proposed") or rec.get("current") or un,
-                rec.get("cp") or "",
-                rec.get("hardware") or sn,
-                str(dev.get("mqtt") or ""),
-                rec.get("comment") or (dev.get("comment") or ""),
-                "",
+                ItemNames(
+                    sn,
+                    rec.get("proposed") or rec.get("current") or un,
+                    rec.get("cp") or "",
+                    rec.get("hardware") or sn,
+                    str(dev.get("mqtt") or ""),
+                    rec.get("comment") or (dev.get("comment") or ""),
+                    "",
+                ),
             )
         )
     return out
