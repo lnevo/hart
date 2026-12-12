@@ -367,10 +367,10 @@ def heavy_run(repo: Path, tools: Tools, kind: str, branch: str, head: str) -> tu
     code = tools.remote_checks(repo, argv, log)
     where = "on Windows"
     if reason := box_down(code, log):
-        code, why, log = on_mac(repo, tools, "the unit and panels jobs", reason, log)
-        if code is None:
+        mac_code, why, log = on_mac(repo, tools, "the unit and panels jobs", reason, log)
+        if mac_code is None:
             return None, why
-        where = "on the Mac"
+        code, where = mac_code, "on the Mac"
     text = read_log(log)
     if code != 0 or HEAVY_PASS not in (line.strip() for line in text.splitlines()):
         raise ReadyError(

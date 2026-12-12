@@ -35,11 +35,11 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     code = tools.remote(repo, log)
     where = "the remote run"
     if reason := box_down(code, log):
-        code, why, log = on_mac(repo, tools, "the full check.sh", reason, log)
-        if code is None:
+        mac_code, why, log = on_mac(repo, tools, "the full check.sh", reason, log)
+        if mac_code is None:
             # why: lane F17; this gate's checks read private files GitHub lacks, so a skip here would be a silent pass
             raise ReadyError(f"the full check.sh did not run: {why}; run make ready again when either is free")
-        where = "the full check.sh on the Mac"
+        code, where = mac_code, "the full check.sh on the Mac"
     text = read_log(log)
     if code != 0 or PASS_LINE not in (line.strip() for line in text.splitlines()):
         failed = dict.fromkeys(m[1] for m in re.finditer(r"^--- (.+?) FAILED", text, re.M))
