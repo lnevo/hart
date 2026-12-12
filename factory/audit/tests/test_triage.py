@@ -244,8 +244,83 @@ class Concurrency(unittest.TestCase):
             results = triage.run_all([finding("a"), finding("b")], verify, jobs=1, cap=cap)
         self.assertEqual(ran, [])
         self.assertEqual([r.verdict for r in results], [triage.NOT_VERIFIED] * 2)
-        self.assertEqual(results[0].reason, "waited 60 s at the capacity ceiling of 10 Claude processes")
-        self.assertEqual(slept, [15] * 8)  # 4 polls each, then the deadline
+        self.assertEqual(
+            [r.reason for r in results],
+            [
+                "waited 60 s at the capacity ceiling of 10 Claude processes; the run's starts waited 60 s of the 60 s allowed",
+                "waited 0 s at the capacity ceiling of 10 Claude processes; the run's starts waited 60 s of the 60 s allowed",
+            ],
+        )
+        # why: one deadline for the run; the second finding no longer waits its own 60 s (Q8: 40 min, nothing verified)
+        self.assertEqual(slept, [15] * 4)
+
+    def queued_run(self, queue: float, counts: list[int]) -> tuple[list[triage.Result], list[float], list[str]]:
+        clock, slept, ran, asked = [0.0], list[float](), list[str](), threading.Event()
+        busy = iter(counts)
+
+        def now() -> float:
+            asked.set()
+            return clock[0]
+
+        def sleep(s: float) -> None:
+            slept.append(s)
+            clock[0] += s
+
+        def verify(f: triage.Finding) -> triage.Result:
+            ran.append(f.summary)
+            return triage.Result(f, "WRONG")
+
+        results: list[triage.Result] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp) / "start.lock"
+            cap = triage.SessionCap(
+                10, count=lambda: next(busy), clock=Clock(sleep, now), waits=triage.CapWaits(15, 0, 60), shared=lock
+            )
+            other = threading.Thread(target=lambda: results.extend(triage.run_all([finding("a")], verify, 1, cap)))
+            with contextlib.redirect_stdout(io.StringIO()):
+                with triage.held(lock):
+                    other.start()
+                    self.assertTrue(asked.wait(5))
+                    clock[0] += queue
+                other.join(5)
+        return results, slept, ran
+
+    def test_time_queued_behind_another_run_counts_against_the_wait(self) -> None:
+        results, slept, ran = self.queued_run(40, [12, 12, 12])
+        self.assertEqual(ran, [])
+        self.assertEqual(slept, [15, 15])
+        self.assertEqual(
+            results[0].reason,
+            "queued 40 s behind another triage run's start, waited 30 s at the capacity ceiling of 10 Claude"
+            " processes; the run's starts waited 70 s of the 60 s allowed",
+        )
+
+    def test_a_queue_past_the_budget_is_not_verified_without_waiting(self) -> None:
+        results, slept, ran = self.queued_run(1800, [0])
+        self.assertEqual((ran, slept), ([], []))
+        self.assertEqual(results[0].verdict, triage.NOT_VERIFIED)
+        self.assertIn("queued 1800 s behind another triage run's start", results[0].reason)
+
+    def test_time_spent_verifying_does_not_count_against_the_wait(self) -> None:
+        clock, slept = [0.0], list[float]()
+        busy = iter([0, 12, 12, 0])
+
+        def sleep(s: float) -> None:
+            slept.append(s)
+            clock[0] += s
+
+        cap = triage.SessionCap(
+            10, count=lambda: next(busy), clock=Clock(sleep, lambda: clock[0]), waits=triage.CapWaits(15, 0, 60)
+        )
+
+        def verify(f: triage.Finding) -> triage.Result:
+            clock[0] += 1800
+            return triage.Result(f, "WRONG")
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            results = triage.run_all([finding("a"), finding("b")], verify, jobs=1, cap=cap)
+        self.assertEqual([r.verdict for r in results], ["WRONG", "WRONG"])
+        self.assertEqual(slept, [15, 15])
 
     def test_a_start_waits_while_capacity_has_no_room(self) -> None:
         rooms = iter([False, False, True])
@@ -253,7 +328,7 @@ class Concurrency(unittest.TestCase):
         cap = triage.SessionCap(
             10, count=lambda: 0, clock=Clock(slept.append), waits=triage.CapWaits(15, 0), room=lambda: next(rooms)
         )
-        self.assertTrue(cap.wait("f1"))
+        self.assertTrue(cap.wait("f1", 1800)[0])
         self.assertEqual(slept, [15, 15])
 
     def test_the_count_leaves_out_this_run_and_its_ancestors(self) -> None:
