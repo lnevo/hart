@@ -2,8 +2,8 @@
 
 The station maps are drawn from the system schematic, so the site gives them the schematic's revision and date.
 The title block's `revision` and `date` in the page's preferences (page_prefs: the main_upper section of
-preferences.json, the last input's; hartlib.layout.layer_files) are the only source. planned() works out, and apply()
-writes, these files:
+preferences.json, the last input's; hartlib.layout.layer_files) are the only source. planned() works out these
+files, and site_files() returns them for www/scripts/site_views.py to write (this module writes nothing):
 
 - www/data/crew.json, the whole file, rebuilt through the crew master's one writer
   (ops/hart-ops/publications/crew_master.build, which build_crew_json.py calls too) with the title block's values for
@@ -15,7 +15,7 @@ writes, these files:
 The archive pages (www/crew/maps/archive/) and the archive fields of each map in crew.json (`revision`,
 `effective`) describe the earlier hand-drawn sheets and come from the crew master unchanged.
 
-jmri/build/schematic/publish_draft.py calls it after it publishes, and in its --check. crew_master imports only
+jmri/build/schematic/publish_draft.py has site_views write them after it publishes, and checks drift() in its --check. crew_master imports only
 hartlib.ops.operations from hartlib (its callers pass the title block's values in), so importing it here makes no cycle; it is ops code and stays
 in ops/hart-ops/publications, loaded from there when planned() runs.
 """
@@ -153,13 +153,3 @@ def drift(www: Path = WWW, prefs: layer_files.Section | None = None) -> list[Pat
     """Files that differ from what planned() gives: a revision or date that is not the title block's, or a crew.json
     that is not a build of the crew master ([] when they all match)."""
     return [p for p, text in planned(www, prefs).items() if _differs(p, text)]
-
-
-def apply(www: Path = WWW, prefs: layer_files.Section | None = None) -> list[Path]:
-    """Write every file that differs from planned(): the title block's revision and date, and crew.json rebuilt from
-    the crew master; returns those files."""
-    plan = planned(www, prefs)
-    changed = [p for p, text in plan.items() if _differs(p, text)]
-    for p in changed:
-        p.write_text(plan[p], encoding="utf-8")
-    return changed
