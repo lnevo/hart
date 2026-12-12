@@ -320,7 +320,7 @@ class MainBase(unittest.TestCase):
                 mock.patch.object(PD.subprocess, "run", self.git((1, "", ""), [], shallow=True)),
                 mock.patch.object(PD, "page_prefs", return_value=prefs),
                 mock.patch.object(PD.map_revision, "planned"),
-                mock.patch.object(PD.map_revision, "apply", side_effect=wrote),
+                mock.patch.object(PD, "write_station_map_pages", side_effect=wrote),
                 mock.patch.object(PD, "draw", side_effect=AssertionError("drew")),
                 mock.patch.object(PD, "draw_stations", side_effect=AssertionError("drew")),
                 mock.patch.object(PD, "write_stations", side_effect=wrote),

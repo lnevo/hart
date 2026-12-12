@@ -131,11 +131,20 @@ class MapRevisionCopy(unittest.TestCase):
             shutil.copy(ROOT / "www" / rel, self.www / rel)
         self.prefs = page_prefs(tmp, {"revision": 99, "date": "2026-12-01"})  # a revision no sheet has yet
 
+    def apply(self):
+        changed = []
+        for rel, data in map_revision.site_files(self.prefs, self.www).items():
+            path = self.www / rel
+            if not path.exists() or path.read_bytes() != data:
+                path.write_bytes(data)
+                changed.append(path)
+        return changed
+
     def test_new_revision_is_drift_until_applied(self):
         archive = (self.www / "crew/maps/archive/west-yard/index.html").read_text()
         stale = map_revision.drift(self.www, self.prefs)
         self.assertEqual(len(stale), 2 + len(CREW["maps"]))
-        self.assertEqual(sorted(map_revision.apply(self.www, self.prefs)), sorted(stale))
+        self.assertEqual(sorted(self.apply()), sorted(stale))
         self.assertEqual(map_revision.drift(self.www, self.prefs), [])
         self.assertIn(
             ">Publication SM-02 · Revision 99 · Effective 1 December 2026</p>",
@@ -146,10 +155,9 @@ class MapRevisionCopy(unittest.TestCase):
         self.assertEqual(crew["maps"][0]["revision"], CREW["maps"][0]["revision"])  # archive field untouched
         self.assertEqual((self.www / "crew/maps/archive/west-yard/index.html").read_text(), archive)
 
-    def test_apply_writes_crew_json_as_build_crew_json_does(self):
-        """crew.json has one writer: after a revision bump, apply() leaves it as build_crew_json would write it."""
+    def test_site_files_give_crew_json_as_build_crew_json_does(self):
         (self.www / "data/crew.json").write_text("{}\n")  # whatever was there is replaced, not patched
-        map_revision.apply(self.www, self.prefs)
+        self.apply()
         built = self.built()
         self.assertEqual((self.www / "data/crew.json").read_text(encoding="utf-8"), built)
         self.assertIn('"revision": "99"', built)
@@ -159,9 +167,9 @@ class MapRevisionCopy(unittest.TestCase):
         with mock.patch.object(build_crew_json, "fields", lambda: map_revision.fields(self.prefs)):
             return build_crew_json.build()
 
-    def test_apply_recreates_a_missing_crew_json(self):
+    def test_site_files_recreate_a_missing_crew_json(self):
         (self.www / "data/crew.json").unlink()
-        self.assertIn(self.www / "data/crew.json", map_revision.apply(self.www, self.prefs))
+        self.assertIn(self.www / "data/crew.json", self.apply())
         self.assertEqual((self.www / "data/crew.json").read_text(encoding="utf-8"), self.built())
 
     def fallback(self, **patch):
@@ -169,7 +177,7 @@ class MapRevisionCopy(unittest.TestCase):
         before = json.loads((self.www / "data/crew.json").read_text())
         err = io.StringIO()
         with mock.patch.multiple(crew_master, **patch), contextlib.redirect_stderr(err):
-            changed = map_revision.apply(self.www, self.prefs)  # the schematic step still publishes
+            changed = self.apply()  # the map pages and publications.json still build
         self.assertEqual(len(changed), 2 + len(CREW["maps"]))
         crew = json.loads((self.www / "data/crew.json").read_text())
         before["schematic"].update(revision="99", effective="1 December 2026")
@@ -185,6 +193,7 @@ class MapRevisionCopy(unittest.TestCase):
         self.assertIn("map_revision: warning: the crew master does not build: " + str(master.resolve()), warning)
         self.assertIn("the crew master has problems", warning)
         self.assertIn("crew-json", warning)
+        self.assertIn("publish_draft.py publishes nothing", warning)
         self.assertEqual(warning.count("\n"), 1)  # one line
 
     def test_a_master_that_is_not_json_falls_back(self):

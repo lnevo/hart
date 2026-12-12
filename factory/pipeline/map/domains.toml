@@ -194,7 +194,11 @@ paths = [
 ]
 # the deploy manifest and the promo media folder
 outputs = [".deploy-manifest.json", "media/promo"]
-publishes = ["www/data/briefing.json", "www/assets/behind/lcos-node-grid.svg"]
+publishes = [
+    "www/data/briefing.json",
+    "www/assets/behind/lcos-node-grid.svg",
+    "www/scripts/site_views.py",  # write_tracked: publish_draft.py has it write the station map pages (P-5C)
+]
 
 [[domain]]
 id = "control"
