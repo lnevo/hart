@@ -1,15 +1,70 @@
-"""Session registry reads for lead liveness and make takeover: wiki/projects/multi-lead.md, its retro."""
+"""Session registry reads for lead liveness and make takeover: wiki/projects/multi-lead.md, process-followups F40."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
+
+PROJECTS_ENV = "HART_CLAUDE_PROJECTS"  # why: the tests point the transcript search at a temporary folder
+SESSION_ID = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
+CLEAR_DEPTH = 20  # why: a bound on the walk; a lead clears a few times a day
+HEAD_LINES = 8  # why: the derived-from record is line 3 to 6 of a cleared session's transcript
+LINE_BYTES = 65536  # why: a file-history snapshot line can be large; a cut line fails to parse and is skipped
 
 
 class RegistryError(Exception):
     pass
+
+
+def projects_dir() -> Path:
+    return Path(os.environ.get(PROJECTS_ENV) or Path.home() / ".claude" / "projects")
+
+
+def head_records(path: Path) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    try:
+        with path.open("rb") as f:
+            for _ in range(HEAD_LINES):
+                line = f.readline(LINE_BYTES)
+                if not line:
+                    break
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict):
+                    out.append(rec)
+    except OSError:
+        return []
+    return out
+
+
+def cleared_from(session: str, base: Path | None = None) -> str:
+    # why: a transcript a /clear starts opens with a derived-from record naming the old id, "via": "clear"
+    if not SESSION_ID.match(session):
+        return ""
+    for path in sorted((base or projects_dir()).glob(f"*/{session}.jsonl")):
+        for rec in head_records(path):
+            if rec.get("type") != "derived-from" or rec.get("sessionId") != session:
+                continue
+            for src in rec.get("sessions") or ():
+                sid = src.get("id") if isinstance(src, dict) and src.get("via") == "clear" else None
+                if isinstance(sid, str) and SESSION_ID.match(sid):
+                    return sid
+    return ""
+
+
+def lineage(session: str, base: Path | None = None) -> list[str]:
+    # why: a takeover logged under an id the session had before a /clear still names it
+    if not session:
+        return []
+    chain = [session]
+    while len(chain) <= CLEAR_DEPTH and (parent := cleared_from(chain[-1], base)) and parent not in chain:
+        chain.append(parent)
+    return chain
 
 
 def sessions_dir() -> Path:
@@ -39,7 +94,8 @@ def running_sessions(folder: Path | None = None) -> dict[str, int] | None:
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
         if alive(pid):
-            found.update({key: pid for key in (name, sid) if key})
+            # why: and by the ids it had before each /clear, so a takeover logged under one finds it (F40)
+            found.update({key: pid for key in (name, *lineage(sid)) if key})
     return found
 
 
