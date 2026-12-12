@@ -196,14 +196,14 @@ def refresh(
     rec: Mapping[str, Any],
     off: str | None,
     now: datetime | None = None,
-    daily: bool = False,
     hold: Mapping[str, float | None] | None = None,
 ) -> str:
     # why: R62: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
     # why: a partial card (a measure missing) or a run off origin/main (off_main's reason) changes nothing;
     # why: other cards keep their entries. A run that is not the scheduled daily one and scores below a card's day
     # why: value leaves that card's value and drops as they are and prints one line for the lead (held);
-    # why: record passes the cards it held from record_points, so the two hold the same cards
+    # why: record passes the cards it held from record_points (none for the daily run), so the two hold the same
+    # why: cards; with no hold given, the cards held() finds from the record's drops are held
     commit = str((rec.get("provenance") or {}).get("commit", ""))
     if off:
         return f"daily cache: not refreshed, {off} (R62 counts full runs on main only)"
@@ -212,7 +212,7 @@ def refresh(
         return "daily cache: not refreshed, no card was measured in full"
     try:
         if hold is None:
-            hold = {} if daily else held(out, full, rec.get("drops") or [])
+            hold = held(out, full, rec.get("drops") or [])
         hold = {c: d for c, d in hold.items() if c in full}
     except (TypeError, AttributeError) as exc:
         return f"daily cache: not refreshed, {out / 'daily.json'} could not be read ({type(exc).__name__}: {exc})"

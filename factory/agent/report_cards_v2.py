@@ -517,7 +517,7 @@ def record(
     if result:
         result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
     # why: R62: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
-    print(cadence.refresh(OUT, body, off, daily=daily, hold=held))
+    print(cadence.refresh(OUT, body, off, hold=held))
 
 
 if __name__ == "__main__":

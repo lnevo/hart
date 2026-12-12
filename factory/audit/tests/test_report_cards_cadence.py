@@ -177,7 +177,7 @@ class SameDay(unittest.TestCase):
             "cards": {"code": {"value": 8.5, "letter": "B", "incomplete": []}},
             "drops": [drop("code", 8.5, 9.0)],
         }
-        self.assertEqual(cadence.refresh(self.out, body, None, daily=True), "daily cache: refreshed code from night2")
+        self.assertEqual(cadence.refresh(self.out, body, None, hold={}), "daily cache: refreshed code from night2")
         lines = [x for x in self.lines() if "code fell" in x]
         self.assertEqual(len(lines), 1)
         self.assertIn("9.0 -> 8.5", lines[0])
