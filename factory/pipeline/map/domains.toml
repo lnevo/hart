@@ -50,11 +50,6 @@ exclude = [
 ]
 # the media folders layout scripts fill: pulled stores and the panel evolution frames
 outputs = ["media/pulled-stores", "media/schematic-evolution"]
-# check_name_copies searches the whole repo for a renamed name; its test builds scratch trees of it
-free_reads = [
-    "jmri/build/schematic/check_name_copies.py",
-    "jmri/build/schematic/tests/test_name_copies.py",
-]
 publishes = [
     "tools/hartlib/src/hartlib/layout",
     "jmri/scripts/mqtt_overlay",
@@ -148,6 +143,9 @@ publishes = [
     "docs/wiring/scripts/node_grid_svg.py",  # site_views.py builds the LCOS node grid (P-5B0)
     "docs/wiring/scripts/write_inventory.py",
     "docs/benchwork",
+    "docs/data/retired_keys.csv",  # why: jmri/build/schematic/check_name_copies.py skips it, as the list of gone names
+    "docs/data/retired_keys.columns.csv",  # why: the same check scans it
+    "docs/data/prototype_tracks.csv",  # why: the same check scans it
 ]
 
 [[domain]]
@@ -219,6 +217,7 @@ paths = [
 outputs = [".deploy-manifest.json", "media/promo"]
 publishes = [
     "www/data/briefing.json",
+    "www/data",  # why: jmri/build/schematic/check_name_copies.py lists its generated files as not to be scanned
     "www/assets/behind/lcos-node-grid.svg",
     "www/scripts/site_views.py",  # write_tracked: publish_draft.py has it write the station map pages (P-5C)
 ]
