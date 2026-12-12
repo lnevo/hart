@@ -37,6 +37,15 @@ import decisions
 import events
 import github_prs
 import lane_truth
+from lane_table import (
+    STARTS_COLUMNS,
+    WHAT_CHARS as WHAT_CHARS,
+    first_sentence,
+    lane_cells,
+    lane_what,
+    lane_whats,
+    plain,
+)
 import lane_waits
 import lead_context
 import merge_flow
@@ -121,66 +130,6 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     status = {"active": "running", "done": "done"}.get(word, word)
     c = re.search(r"^(?:Lead|Coordinator):\s*(.+)$", text, re.M)
     return title, status, (c.group(1).strip() if c else "")
-
-
-LANES_HEAD = re.compile(r"\|\s*Lane\s*\|")
-# why: scores-uplift's Lanes table names the column Work, platform-modularity's "Work and files"
-WHAT_COLUMNS = ("what", "work", "work and files")
-STARTS_COLUMNS = ("starts after",)
-CELL = re.compile(r"(?<!\\)\|")
-WHAT_CHARS = 140
-LANE_SUFFIX = re.compile(r"\A(.*?\d+)[a-z][\w-]*\Z")  # why: P-L3b-docs, a part with a name, has no row
-
-
-def plain(md: str) -> str:
-    md = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", md)
-    return re.sub(r"\s+", " ", md.replace("`", "").replace("**", "").replace("\\|", "|")).strip()
-
-
-def first_sentence(text: str, limit: int = WHAT_CHARS) -> str:
-    m = re.match(r".+?(?<!\be\.g)(?<!\bi\.e)[.!?](?=\s|\Z)", text)
-    out = (m.group(0) if m else text).strip()
-    if len(out) <= limit:
-        return out
-    cut = out[:limit] if out[limit] == " " else out[:limit].rsplit(" ", 1)[0]
-    return cut.rstrip(",;:-( ") + "…"
-
-
-def column_of(head: str, names: tuple[str, ...]) -> int:
-    cols = [plain(c).lower().strip() for c in CELL.split(head.strip("|"))]
-    return next((cols.index(n) for n in names if n in cols), 0)
-
-
-def lane_cells(text: str, names: tuple[str, ...]) -> dict[str, str]:
-    out: dict[str, str] = {}
-    col = 0
-    for line in (raw.strip() for raw in text.splitlines()):
-        if LANES_HEAD.match(line):
-            col = column_of(line, names)
-            continue
-        if not col:
-            continue
-        if not line.startswith("|"):
-            col = 0
-            continue
-        cells = CELL.split(line.strip("|"))
-        if len(cells) <= col or set(cells[0].strip()) <= set("-: "):
-            continue
-        lid = plain(cells[0])
-        if lid and lid not in out:
-            out[lid] = plain(cells[col])
-    return out
-
-
-def lane_whats(text: str) -> dict[str, str]:
-    return {lid: first_sentence(cell) for lid, cell in lane_cells(text, WHAT_COLUMNS).items()}
-
-
-def lane_what(whats: dict[str, str], lid: str) -> str:
-    if lid in whats:
-        return whats[lid]
-    m = LANE_SUFFIX.match(lid)
-    return whats.get(m.group(1), "") if m else ""
 
 
 PROJECTS = "wiki/projects/"
@@ -782,8 +731,10 @@ def main(argv: list[str] | None = None) -> int:
     archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
     ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
     asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
+    prs = pull_requests()
+    pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
-        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), main_ci(now=now), archived,
+        evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main_ci(now=now), archived,
         asked=asked,
         coordinators=list(events.read(date.min, kinds=("coordinator",))),  # why: a takeover holds at any age
         flow=read_flow(now), trees=unowned.live_trees(REPO),
