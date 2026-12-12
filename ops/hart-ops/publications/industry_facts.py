@@ -17,8 +17,8 @@ serves it and its operating note. Everything else the spot sheet and the operato
 An industry's locations are the ones whose STS remarks are its name (industries.csv), off the Staging tracks. The commodity names are
 STS's own (description), from the snapshot's commodities.json, since STS's commodities have no master in the repo.
 
-The masters come through hartlib.ops.operations, but spot_assignments.csv, which has no hartlib reader yet. Standard
-library and hartlib only: crew_master imports this module, and hartlib.ops.map_revision imports crew_master; importing it
+The masters come through hartops.operations, but spot_assignments.csv, which has no hartlib reader yet. Standard
+library and hartlib only: crew_master imports this module, and hartops.map_revision imports crew_master; importing it
 puts this checkout's tools/hartlib/src on sys.path.
 """
 
@@ -36,8 +36,10 @@ from typing import NamedTuple
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.ops import operations  # noqa: E402
-from hartlib.root import REPO_ROOT  # noqa: E402
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+use("ops/lib")
+from hartops import operations  # noqa: E402
 
 REPO = REPO_ROOT
 DATA = REPO / "ops/hart-ops/data"

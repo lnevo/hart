@@ -263,7 +263,7 @@ def _spawn(argv: object, cwd: object, env: object) -> None:
     if target is not None:
         try:
             target[TOKEN_ENV] = token
-        except Exception:  # noqa: BLE001
+        except (OSError, ValueError):
             pass
     here = _path(cwd) if cwd is not None else os.getcwd()
     _write("x", f"{token}\t{here or ''}\t{_words(argv)}")
@@ -368,7 +368,7 @@ def _patch_which() -> None:
                 and os.environ.get("PATH", "") == start_path
             ):
                 _write("h", _words([cmd, found or ""]))
-        except Exception:  # noqa: BLE001 - tracing must never break the traced program
+        except ValueError:
             pass
         return found
 
@@ -388,7 +388,7 @@ def _patch_skips() -> None:
     def add_skip(self: unittest.result.TestResult, test: unittest.TestCase, reason: str) -> None:
         try:
             _write("k", _words([test.id(), str(reason)]))
-        except Exception:  # noqa: BLE001
+        except (AttributeError, ValueError):
             pass
         return real(self, test, reason)
 
@@ -409,7 +409,7 @@ def _note_probe(path: object, dir_fd: int | None, st: os.stat_result | None) -> 
                 import stat as _st
 
                 _write("p", f"{'d' if _st.S_ISDIR(st.st_mode) else f'f:{st.st_size}'}\t{p}")
-    except Exception:  # noqa: BLE001
+    except (OSError, ValueError):
         pass
     finally:
         busy.on = False
@@ -430,26 +430,36 @@ HOOK_FILES = (
 def _import_part(stem: str) -> None:
     """Import a part of this file as the module `stem`, from this file's folder.
 
-    The hook and panel_stamps load traced.py by path, with nothing of the repo on sys.path, so the folder is put on
-    sys.path for this one import and taken off again: a traced process sees no change to its sys.path. A part
+    The hook and panel_stamps load traced.py by path, with nothing of the repo on sys.path, so the part is loaded
+    by its file path too and registered under `stem`: a traced process sees no change to its sys.path. A part
     already imported from another folder is refused, so a copy of traced.py never runs with another copy's part.
     """
-    import importlib
-
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.join(here, f"{stem}.py")
     if not os.path.isfile(path):
         raise ImportError(f"traced: its part {path} is missing")
     mod = sys.modules.get(stem)
     if mod is None:
-        sys.path.insert(0, here)
-        try:
-            mod = importlib.import_module(stem)
-        finally:
-            sys.path.remove(here)
+        mod = _load_part(stem, path)
     got = os.path.dirname(os.path.abspath(getattr(mod, "__file__", None) or ""))
     if os.path.normcase(os.path.realpath(got)) != os.path.normcase(os.path.realpath(here)):
         raise ImportError(f"traced: its part {stem} was imported from {got}, not from {here}")
+
+
+def _load_part(stem: str, path: str) -> Any:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(stem, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"traced: its part {path} cannot be loaded")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[stem] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        sys.modules.pop(stem, None)
+        raise
+    return mod
 
 
 _import_part("traced_read")  # the one part in PARTS; the capture half calls its listing() and kind_of()

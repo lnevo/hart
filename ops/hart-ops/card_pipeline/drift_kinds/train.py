@@ -8,7 +8,7 @@ from pathlib import Path
 from drift_kinds.core import Found, Kind, Side, compare, copy_path
 
 from car_repo import HART_ROOT
-from hartlib.ops import operations
+from hartops import operations
 from locos import cats_engine
 
 TRAIN_MASTER = operations.TRAINS_CSV
