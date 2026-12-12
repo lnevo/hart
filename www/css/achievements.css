@@ -30,6 +30,11 @@
 .ap-mark.done { background: var(--ok); border-color: var(--ok); color: var(--on-status-ok); }
 .ap-mark.part { background: var(--card); border-color: var(--accent); color: var(--accent-text); }
 .ap-mark.todo { background: var(--card); border-color: var(--rule); color: var(--muted); }
+/* Dark: the key line's text is judged against the chip's pixels, and the --rule border is too light for it. */
+:root[data-theme="dark"] .ap-mark.todo { border-color: color-mix(in srgb, var(--rule) 50%, var(--card)); }
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-theme="device"] .ap-mark.todo { border-color: color-mix(in srgb, var(--rule) 50%, var(--card)); }
+}
 .ap-mark.ask { background: var(--card); border-color: var(--brand-2); color: var(--brand-2); }
 .ap-mark.ready { background: var(--card); border: 2px solid var(--ok); color: var(--ok); }
 

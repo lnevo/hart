@@ -1,7 +1,7 @@
 # Process follow-ups (2026-12-11)
 
 Status: active
-Lead: process-followups, since 2026-12-12 01:37
+Lead: process-followups, since 2026-12-12 08:01
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -41,7 +41,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F20 | AX card: orient's CPU time (`orient_cpu_seconds`, user+sys with children, median of 3) replaces wall-clock `orient_seconds`; wall time kept unscored; AX rebaselined (owner) | tool-fixer | #2267 | Done 2026-12-11 |
 | F25 | Best score of the day (ruling R62, owner): `report_cards_v2.py record` refreshes the daily cache for the cards it measured, so orient's drop line and the portal headline follow a same-day re-measure; drop lines name the way out; R62 row with its tests ([detail](#f25)) | process-engineer, high review | #2315 | Done 2026-12-11 |
 | F32 | Context gauge fed automatically: the statusline script (or a hook) writes each session's context % to the events log, mapped to the project the session leads, so no lead posts `CONTEXT=` by hand (owner request, through the desk) | process-engineer, high review | | #2355 | Done 2026-12-12 (high review: 1 confirmed, fixed); statusline wiring is the owner's step |
-| F24 | Rescore reads current steps: drop the out-of-date measuring notes in `wiki/report-cards.md` (lines 63-64: the archived code-quality-wave card, the 11-22 count caveat) so the `rescore` workflow's reader takes the `report_cards_v2.py` path ([detail](#f24)) | docs-keeper | | #2385 | Landing 2026-12-12; rescore.js taking measures from report_cards_v2.py is a later process-engineer lane |
+| F24 | Rescore reads current steps: drop the out-of-date measuring notes in `wiki/report-cards.md` (lines 63-64: the archived code-quality-wave card, the 11-22 count caveat) so the `rescore` workflow's reader takes the `report_cards_v2.py` path ([detail](#f24)) | docs-keeper | | #2385 | Done 2026-12-12; rescore.js taking measures from report_cards_v2.py is a later process-engineer lane (not filed) |
 | F30 | Status portal Gantt shows the last 12 hours by default, with a control to move the window through earlier time; Dependabot PRs no longer set the scale; owner previews first (owner, via the desk) | tool-fixer | #2319 | Done 2026-12-11 |
 | F26 | Merged-tree check: `make ready` merges origin/main whenever main moved; `make land` runs `guards.sh` on the in-memory merge before arming; friction events recorded, not shown (owner, retro) ([detail](#f26-to-f29)) | process-engineer, high review | F25 | | Moved to clean-merges (CM-1), 2026-12-11 |
 | F29 | Flaky Chrome step in CI: root cause fixed or a steadier check; a retry only as a logged fallback (owner, retro) ([detail](#f26-to-f29)) | tool-fixer | F26 | | Moved to clean-merges (CM-4), 2026-12-11 |
@@ -51,12 +51,14 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F34 | `.claude/workflows/lane.js` honours a lane's `review` level and rates guard and boundary paths (`domains.toml`, `check_boundaries`) at least high; it ran a low review on P-10's map change and rated P-5A low (pipeline-clarity retro) | process-engineer, high review | | #2359 | Done 2026-12-12 (high review: 0 findings) |
 | F35 | `lane.js` fix round passes the lane's real title to `make ready` and pushes; P-5C's fix commits were titled "undefined" and left unpushed (pipeline-clarity retro) | process-engineer, high review | | #2383 | Done 2026-12-12 (high review: 0 findings) |
 | F36 | A report-card drop clears once a later full run on main beats its baseline (R62: the day's score is its best full run): `make orient` showed ax 9.554 -> 9.358 from the 2026-12-11 00:10 daily run long after the 23:32 run (d47e8aa) scored 9.605, because the daily job was "not due" and nothing else cleared it (desk triage, 2026-12-12) | process-engineer, high review | F25 | #2374 | Done 2026-12-12 (high review: 2 confirmed, fixed); measures files from before it carry no on_main mark |
-| F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | | Building 2026-12-12 |
-| F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | | Next |
+| F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | #2388 | Done 2026-12-12 (high review: 0 findings); recommendation (b): the desk checks ListAgents, no hello, no hook change; /clear changes the sessionId |
+| F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | #2392 | Done 2026-12-12 (high review: 0 findings); .js tested 3 -> 37 of 64; code card unchanged |
 | F23 | Project card's Privacy and security area scores CodeQL alerts and Pocket ID security; new rubric, 12-11 rebaselined, rescore (owner, via the desk) ([detail](#f23)) | tool-fixer | #2296, #2303, #2306 | Done 2026-12-11 (owner approved the bands); project card A+ 9.723 |
 | F37 | Rename `www/scripts/prepare_github_pages.py` to `prepare_site.py` with its callers; brief line "When a hook or harness check refuses a command, stop and report it; never wrap it in a script" (owner's pick (a), through the desk, 2026-12-12) | process-engineer, high review | | #2381 | Done 2026-12-12; one comment at `factory/pipeline/checks.toml:1026` still names the old file (claim held elsewhere until 10:58) |
-| F38 | The worktree sweep matches a PR by head SHA or the newest PR, not by a reused branch name (it matched merged #1931 on `agent/claude/h1` for live #2380), or `make wt` refuses a branch name with a merged PR (desk, 2026-12-12) | process-engineer | F35 | | Next, low priority |
-| F39 | `make wt-rm` treats known regenerable gitignored outputs (`docs/pipeline-map/index.html`, `www/library/pipeline-map.html`) as safe to drop, so a finished worktree is not left behind or cleaned by hand (desk, 2026-12-12) | process-engineer | | | Next |
+| F38 | The worktree sweep matches a PR by head SHA or the newest PR, not by a reused branch name (it matched merged #1931 on `agent/claude/h1` for live #2380), or `make wt` refuses a branch name with a merged PR (desk, 2026-12-12) | process-engineer | F35 | #2394 | Done 2026-12-12 (high review: 0 findings) |
+| F39 | `make wt-rm` treats known regenerable gitignored outputs (`docs/pipeline-map/index.html`, `www/library/pipeline-map.html`) as safe to drop, so a finished worktree is not left behind or cleaned by hand (desk, 2026-12-12) | process-engineer | | #2399 | Done 2026-12-12 (high review: 0 findings); list in `factory/agent/regenerable_outputs.csv` |
+| F40 | A lead keeps its match after `/clear`: `session_registry.lineage()` follows the transcripts' derived-from (via clear) records; `make orient`'s lead match and F32's statusline gauge use it (desk, after F21) | process-engineer, high review | F21 | #2402 | Done 2026-12-12 (high review: 0 findings); checked on a real cleared session: a 5-id chain in 6 ms |
+| F41 | The habits ratchet's coverage compare is keyed to the base commit, so `make ready`'s merge of main (CM-1) voids a compare that just passed (CO-L2 needed a second heavy compare): key it by content (the merged tree, or the diff against main), or have `make ready` merge before the ratchet asks for a compare. Coordinate with clean-merges, which owns CM-1 (desk, 2026-12-12) | process-engineer, high review | | | Next, medium priority |
 
 ## Lane detail
 
@@ -165,13 +167,19 @@ Third lead (hart-f1, 2026-12-11 17:32 to 21:30):
 - Broke: `make takeover`'s background job lost a race for `.git/config.lock`; a rerun worked.
 - Friction: `make land` stops on a passed ETA (give `ETA=+Nm`); a lane's PR body carried the preview's LAN address and was edited out by hand (briefs: no LAN address in a PR body).
 
+- Worked (third lead, 2026-12-12 01:37 to 08:10): 13 lanes merged (F21, F22, F24, F32, F34 to F40, plus the page PRs). The lane workflow returned every PR ready: 3 findings in all, every one confirmed and fixed. With slots free, the desk's go let two lanes run at once (F32 and F36, F37 and F35), with no file overlap.
+- Worked: before landing a PR whose lane ran in under a minute, or whose tests used made-up data, the lead ran the tests or the helper itself (F34's 28 tests; F40's lineage on a real cleared session).
+- Broke: a page edit by script split rows on ` | `, which merged empty cells and dropped "Starts after" values; the lead caught it by counting each row's `|` against origin/main. Change: edit a row's last cell only, and compare the cell counts before shipping.
+- Broke: a full ax record took 5 minutes, main moved meanwhile, and the daily cache stayed stale twice ("not on origin/main"). See Next.
+
 ## Next
 
-- One lane at a time for this project, with a go from the desk before each launch (desk, 2026-12-12). While the owner is asleep: owner questions and previews wait for the morning, with no deletions, deploys or live writes.
-- F21 is building (lane workflow, high review); then F22, F38, F39.
-- F24 #2385 is landing; check that it merged.
-- F37 follow-up: after the claim on `factory/pipeline/checks.toml` ends (10:58), change the comment at line 1026 to name `prepare_site.py`.
-- AX card: a full `record --card ax` on main at 86b7ca850 (after F36) scored 9.547 against 9.645; the old "9.554 -> 9.358" line is gone. The drop is mostly `worktree_leftovers` (4.3); `findings_confirmed_share` and `refused_per_100_lands` look like noise. Re-record ax in the morning once the owner has decided on the leftover worktrees (desk).
-- Leftover worktrees waiting for the owner (commits ahead of main, none removed): `wf_7b32c1af-793-3` (this project's F19b; its one merge commit has both parents on main; the lead recommends removal); `wf_d0e91c17-4cf-4` (repo-trim; the desk asked repo-trim).
-- Gated, owner-approved 2026-12-12: remove the WSL `~/hart/.venv` symlink (to `~/.cache/hart/venv-3.15`) only once every open branch has merged a main with #2321 and #2339; check `git branch -r --no-merged` and each open PR's base, and the operating flag, first. WSL `~/.bashrc` line 120 still names `~/hart/.venv` on PATH (harmless; left as is).
+- Hand-off (2026-12-12, about 08:10): lead "Answered questions and previews" (3aed78) is at about 60% context and hands over at the desk's request. The next lead runs `make takeover PROJECT=process-followups`. One lane at a time for this project, each launched on a go from the desk, with `make capacity` and `make inflight` first.
+- F41 is next (see the row); talk to clean-merges before you build it.
+- F37 follow-up: once the claim on `factory/pipeline/checks.toml` ends (10:58; `make claim` names the holder), change the comment at line 1026 so it names `prepare_site.py`. A one-word PR.
+- Until repo-trim's F1b lands (ETA 10:30), keep this project's lanes off `factory/agent/lanes.py`, `factory/repo/orient.py` and `factory/status/work.py`. The repo-trim lead ("Free session dispatcher routing") asked for this.
+- AX: re-measured on main at 953054c7c after the worktree clean-up: A+ 9.716 (worktree_leftovers 4.3 -> 9.0), recorded in scores.json; the old lead's PR for it is landing. If it is still open, land it. The daily cache was not refreshed: main moved during the 5-minute run, so the commit was "not on origin/main". R62's on-main check needs the tip, not an ancestor, so any slow full run will hit it. That may be worth a lane.
+- Owner's step: connect the statusline (F32) with the snippet in #2355's body. Recording context needs it.
+- Not filed yet: `rescore.js` reads each card's steps as prose from `wiki/report-cards.md`. It should take the measures from `report_cards_v2.py` (F24's PR body names this). This would be a process-engineer lane.
+- Gated, owner-approved 2026-12-12: remove the WSL `~/hart/.venv` symlink (to `~/.cache/hart/venv-3.15`) only once every open branch has merged a main with #2321 and #2339. First check `git branch -r --no-merged`, each open PR's base and the operating flag. WSL `~/.bashrc` line 120 still puts `~/hart/.venv` on PATH (harmless; left as is).
 - F26 to F29 are in the clean-merges project (CM-1 to CM-4).

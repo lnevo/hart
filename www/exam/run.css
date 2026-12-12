@@ -9,6 +9,8 @@
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   display:flex;flex-direction:column;gap:14px;color:var(--ink);font-family:var(--font-body)}
 .xw button{font:inherit;color:inherit}
+/* "On this page" sits on the page, not the paper: the page's muted token, as .xw sets --muted for the paper. */
+.xw .jump-label{color:var(--text-muted)}
 .xw [hidden]{display:none!important}
 .xw-btn{border:1.5px solid var(--ink);background:var(--sheet);border-radius:4px;padding:9px 14px;cursor:pointer;font-weight:600;text-align:left;line-height:1.35}
 .xw-btn:hover:not(:disabled){background:var(--sheet-2)}

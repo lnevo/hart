@@ -20,12 +20,12 @@
 }
 @media (prefers-color-scheme: dark) { :root[data-theme="device"] {
   --bg: #16191b; --panel: #1e2225; --cp-ink: #e9e7e1; --cp-muted: #a2a8ab; --cp-rule: #33393d;
-  --ply34: #8a6a37; --ply34-edge: #e3c48f; --ply12: #3d6660; --ply12-edge: #a9d6cc;
-  --sheet: #23282b; --grid: #2e3438; --reserve: #2a2f2c; --wall: #5d625f; --bench: #25292b; --cp-accent: #e08a5f; color-scheme: dark; } }
+  --ply34: #7a5d30; --ply34-edge: #e3c48f; --ply12: #3d6660; --ply12-edge: #a9d6cc;
+  --sheet: #23282b; --grid: #2e3438; --reserve: #2a2f2c; --wall: #5d625f; --bench: #25292b; --cp-accent: #e08a5f; --pdim-op: 1; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #16191b; --panel: #1e2225; --cp-ink: #e9e7e1; --cp-muted: #a2a8ab; --cp-rule: #33393d;
-  --ply34: #8a6a37; --ply34-edge: #e3c48f; --ply12: #3d6660; --ply12-edge: #a9d6cc;
-  --sheet: #23282b; --grid: #2e3438; --reserve: #2a2f2c; --wall: #5d625f; --bench: #25292b; --cp-accent: #e08a5f; color-scheme: dark; }
+  --ply34: #7a5d30; --ply34-edge: #e3c48f; --ply12: #3d6660; --ply12-edge: #a9d6cc;
+  --sheet: #23282b; --grid: #2e3438; --reserve: #2a2f2c; --wall: #5d625f; --bench: #25292b; --cp-accent: #e08a5f; --pdim-op: 1; color-scheme: dark; }
 body { background: var(--bg); color: var(--cp-ink); font: 16px/1.5 var(--f-body); }
 .wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 64px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -82,7 +82,7 @@ td.note { color: var(--cp-muted); }
 .pc.l12 { fill: var(--ply12); stroke: var(--ply12-edge); }
 .plbl { fill: var(--cp-ink); font: 700 17px var(--f-mono); }
 .plbl.sm { font-size: 12px; }
-.pdim { fill: var(--cp-ink); font: 13px var(--f-mono); opacity: .8; }
+.pdim { fill: var(--cp-ink); font: 13px var(--f-mono); opacity: var(--pdim-op, .8); }
 .axis { fill: var(--cp-muted); font: 12px var(--f-mono); }
 .bench { fill: var(--bench); stroke: var(--cp-rule); stroke-width: 1; }
 .wall { fill: var(--wall); }
@@ -92,6 +92,9 @@ td.note { color: var(--cp-muted); }
 .mlbl, .plbl, .pdim { paint-order: stroke; stroke-width: 3px; stroke-linejoin: round; }
 .l34.mlbl, .l34.plbl, .l34.pdim { stroke: var(--ply34); }
 .l12.mlbl, .l12.plbl, .l12.pdim { stroke: var(--ply12); }
+/* A plate in the piece colour sits behind each label: edges, cut lines and the neighbouring piece stay out of the text's box. */
+.lblbg.l34 { fill: var(--ply34); }
+.lblbg.l12 { fill: var(--ply12); }
 /* Inside the page, boxes keep the content-box sizing they were drawn with (ops.css sets border-box). */
 .wrap, .wrap *, .wrap *::before, .wrap *::after { box-sizing: content-box; }
 </style>
@@ -149,18 +152,31 @@ td.note { color: var(--cp-muted); }
 <circle class="ctr" fill="#b4532a" cx="551.1" cy="164.1" r="2.5"/>
 <circle class="ctr" fill="#b4532a" cx="567.8" cy="130.0" r="2.5"/>
 <text class="axis" fill="#5f666b" font-size="12" x="438.0" y="759.0">N up · 1 grid = 12 in</text>
+<rect class="lblbg l34" x="167.2" y="58.9" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="175.9" y="70.9" text-anchor="middle">N1</text>
+<rect class="lblbg l34" x="398.0" y="67.2" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="406.7" y="79.2" text-anchor="middle">N2</text>
+<rect class="lblbg l34" x="59.0" y="168.2" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="67.7" y="180.2" text-anchor="middle">W1</text>
+<rect class="lblbg l34" x="59.0" y="356.5" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="67.7" y="368.5" text-anchor="middle">W2</text>
+<rect class="lblbg l34" x="59.0" y="590.5" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="67.7" y="602.5" text-anchor="middle">W3</text>
+<rect class="lblbg l34" x="437.5" y="239.2" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="446.2" y="251.2" text-anchor="middle">B1</text>
+<rect class="lblbg l34" x="629.1" y="212.4" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="637.8" y="224.4" text-anchor="middle">B2</text>
+<rect class="lblbg l34" x="628.7" y="86.7" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="637.4" y="98.7" text-anchor="middle">B3</text>
+<rect class="lblbg l34" x="104.1" y="469.3" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="112.8" y="481.3" text-anchor="middle">F3</text>
+<rect class="lblbg l34" x="197.3" y="496.1" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="206.0" y="508.1" text-anchor="middle">G1</text>
+<rect class="lblbg l34" x="314.1" y="531.6" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="322.8" y="543.6" text-anchor="middle">G2</text>
+<rect class="lblbg l34" x="314.1" y="630.8" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="322.8" y="642.8" text-anchor="middle">G3</text>
+<rect class="lblbg l34" x="170.2" y="666.3" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l34" fill="#1f2326" font-size="11" font-weight="600" x="178.9" y="678.3" text-anchor="middle">G4</text>
 </svg><figcaption><span class="cp-swatch sw34"></span>3/4 in at 0 in: solid deck on the north and
       west walls, the closet strip and the turnback; a 6 in board for the double track from the helix through both wall
@@ -190,17 +206,29 @@ td.note { color: var(--cp-muted); }
 <circle class="ctr" fill="#b4532a" cx="568.8" cy="179.7" r="2.5"/>
 <circle class="ctr" fill="#b4532a" cx="176.1" cy="369.9" r="2.5"/>
 <text class="axis" fill="#5f666b" font-size="12" x="438.0" y="759.0">N up · 1 grid = 12 in</text>
+<rect class="lblbg l12" x="249.5" y="281.5" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="258.2" y="293.5" text-anchor="middle">H1</text>
+<rect class="lblbg l12" x="358.5" y="214.4" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="367.2" y="226.4" text-anchor="middle">H2</text>
+<rect class="lblbg l12" x="40.7" y="581.5" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="49.4" y="593.5" text-anchor="middle">S1</text>
+<rect class="lblbg l12" x="194.7" y="530.5" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="203.4" y="542.5" text-anchor="middle">S2</text>
+<rect class="lblbg l12" x="194.7" y="633.1" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="203.4" y="645.1" text-anchor="middle">S4</text>
+<rect class="lblbg l12" x="35.0" y="243.2" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="43.7" y="255.2" text-anchor="middle">L1</text>
+<rect class="lblbg l12" x="43.9" y="74.4" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="52.6" y="86.4" text-anchor="middle">L2</text>
+<rect class="lblbg l12" x="270.3" y="35.7" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="279.0" y="47.7" text-anchor="middle">L3</text>
+<rect class="lblbg l12" x="492.3" y="35.7" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="501.0" y="47.7" text-anchor="middle">L4</text>
+<rect class="lblbg l12" x="649.8" y="148.2" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="658.5" y="160.2" text-anchor="middle">L5</text>
+<rect class="lblbg l12" x="364.5" y="317.3" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="373.2" y="329.3" text-anchor="middle">L7</text>
+<rect class="lblbg l12" x="43.1" y="422.3" width="17.4" height="16.3" rx="2"/>
 <text class="mlbl l12" fill="#1f2326" font-size="11" font-weight="600" x="51.8" y="434.3" text-anchor="middle">L9</text>
 </svg><figcaption><span class="cp-swatch sw12"></span>1/2 in at +4.25: the helix top over the whole
       peninsula, the SW top over the peninsula and W3, and the ledge for the outer main (both mains from y 139 on the west wall), with the ramp cut (dashed) and trim (dotted) lines. Dots mark the
@@ -295,11 +323,17 @@ td.note { color: var(--cp-muted); }
 <path class="trim" fill="none" stroke="#b4532a" stroke-width="1.5" stroke-dasharray="2 4" d="M15.99,264.39 L216.60,264.39"/>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l34" x="387.6" y="91.5" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="400.0" y="109.5" text-anchor="middle">N1</text>
+<rect class="lblbg l34" x="354.4" y="110.5" width="91.2" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="400.0" y="124.5" text-anchor="middle">96 x 23-3/8</text>
+<rect class="lblbg l34" x="235.0" y="310.5" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="247.4" y="328.5" text-anchor="middle">N2</text>
+<rect class="lblbg l34" x="185.9" y="329.5" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="247.4" y="343.5" text-anchor="middle">62-3/8 x 23-3/8</text>
+<rect class="lblbg l34" x="725.3" y="310.1" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="737.7" y="328.1" text-anchor="middle">F3</text>
+<rect class="lblbg l34" x="692.1" y="329.1" width="91.2" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="737.7" y="343.1" text-anchor="middle">27-1/8 x 18</text>
 </svg></div>
   <div class="tbl"><table>
@@ -329,9 +363,13 @@ td.note { color: var(--cp-muted); }
 <path class="cut" fill="none" stroke="#b4532a" stroke-width="2" stroke-dasharray="8 5" d="M784.01,53.00 L556.00,53.00"/>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l34" x="387.6" y="93.5" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="400.0" y="111.5" text-anchor="middle">W2</text>
+<rect class="lblbg l34" x="354.4" y="112.5" width="91.2" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="400.0" y="126.5" text-anchor="middle">96 x 23-7/8</text>
+<rect class="lblbg l34" x="387.6" y="246.5" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="400.0" y="264.5" text-anchor="middle">W3</text>
+<rect class="lblbg l34" x="354.4" y="265.5" width="91.2" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="400.0" y="279.5" text-anchor="middle">96 x 23-7/8</text>
 </svg></div>
   <div class="tbl"><table>
@@ -365,11 +403,17 @@ td.note { color: var(--cp-muted); }
 <path class="cut" fill="none" stroke="#b4532a" stroke-width="2" stroke-dasharray="8 5" d="M352.99,47.40 L545.00,47.40"/>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l34" x="161.6" y="93.5" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="174.0" y="111.5" text-anchor="middle">W1</text>
+<rect class="lblbg l34" x="112.5" y="112.5" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="174.0" y="126.5" text-anchor="middle">39-1/2 x 33-7/8</text>
+<rect class="lblbg l34" x="688.4" y="165.4" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="700.8" y="183.4" text-anchor="middle">B3</text>
+<rect class="lblbg l34" x="639.3" y="184.4" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="700.8" y="198.4" text-anchor="middle">53-7/8 x 41-7/8</text>
+<rect class="lblbg l34" x="165.8" y="325.6" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="178.2" y="343.6" text-anchor="middle">B1</text>
+<rect class="lblbg l34" x="116.7" y="344.6" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="178.2" y="358.6" text-anchor="middle">43-3/8 x 13-7/8</text>
 </svg></div>
   <div class="tbl"><table>
@@ -406,15 +450,25 @@ td.note { color: var(--cp-muted); }
 <text class="axis" fill="#5f666b" font-size="12" x="400.0" y="434.0" text-anchor="middle">trammel pivots, in from left, top: G2 33-1/4, 24 · G3 46-3/4, 24</text>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l34" x="42.6" y="189.4" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="55.0" y="207.4" text-anchor="middle">G2</text>
+<rect class="lblbg l34" x="-6.5" y="208.4" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="55.0" y="222.4" text-anchor="middle">16-1/4 x 46-5/8</text>
+<rect class="lblbg l34" x="150.6" y="189.4" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="163.0" y="207.4" text-anchor="middle">G3</text>
+<rect class="lblbg l34" x="101.5" y="208.4" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="163.0" y="222.4" text-anchor="middle">16-1/4 x 46-5/8</text>
+<rect class="lblbg l34" x="689.5" y="214.7" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="701.9" y="232.7" text-anchor="middle">B2</text>
+<rect class="lblbg l34" x="640.4" y="233.7" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="701.9" y="247.7" text-anchor="middle">53-7/8 x 41-7/8</text>
+<rect class="lblbg l34" x="456.8" y="35.0" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="469.2" y="53.0" text-anchor="middle">G4</text>
+<rect class="lblbg l34" x="411.7" y="54.0" width="115.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="469.2" y="68.0" text-anchor="middle">50-1/4 x 9-1/4</text>
+<rect class="lblbg l34" x="384.8" y="110.0" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l34" fill="#1f2326" font-size="17" font-weight="700" x="397.2" y="128.0" text-anchor="middle">G1</text>
+<rect class="lblbg l34" x="339.7" y="129.0" width="115.0" height="18.9" rx="2"/>
 <text class="pdim l34" fill="#1f2326" font-size="13" x="397.2" y="143.0" text-anchor="middle">32-1/4 x 9-1/4</text>
 </svg></div>
   <div class="tbl"><table>
@@ -449,9 +503,13 @@ td.note { color: var(--cp-muted); }
 <path class="pc l12" fill="#a9c6c0" stroke="#3f7268" d="M784.00,337.60 L784.00,16.00 L399.40,16.00 L401.37,16.01 L403.35,16.02 L405.32,16.05 L407.29,16.10 L409.27,16.15 L411.24,16.22 L413.21,16.30 L415.18,16.39 L417.15,16.49 L419.12,16.61 L421.09,16.73 L423.06,16.87 L425.03,17.02 L426.99,17.19 L428.96,17.36 L430.92,17.55 L432.89,17.75 L434.85,17.96 L436.81,18.18 L438.77,18.42 L440.72,18.67 L442.68,18.93 L444.64,19.20 L446.59,19.48 L448.54,19.78 L450.49,20.08 L452.44,20.40 L454.38,20.73 L456.32,21.08 L458.27,21.43 L460.20,21.80 L462.14,22.18 L464.08,22.57 L466.01,22.97 L467.94,23.39 L469.86,23.81 L471.79,24.25 L473.71,24.70 L475.63,25.16 L477.54,25.64 L479.46,26.12 L481.36,26.62 L483.27,27.13 L485.17,27.65 L487.08,28.18 L488.97,28.73 L490.87,29.28 L492.76,29.85 L494.64,30.43 L496.53,31.02 L498.40,31.62 L500.28,32.23 L502.15,32.86 L504.02,33.49 L505.88,34.14 L507.74,34.80 L509.60,35.47 L511.45,36.15 L513.30,36.84 L515.14,37.55 L516.98,38.27 L518.82,38.99 L520.65,39.73 L522.47,40.48 L524.29,41.24 L526.11,42.01 L527.92,42.80 L529.73,43.59 L531.53,44.40 L533.32,45.21 L535.12,46.04 L536.90,46.88 L538.68,47.73 L540.46,48.59 L542.23,49.46 L544.00,50.34 L545.75,51.23 L547.51,52.14 L549.26,53.05 L551.00,53.97 L552.74,54.91 L554.47,55.86 L556.20,56.81 L557.92,57.78 L559.63,58.76 L561.34,59.75 L563.04,60.75 L564.74,61.75 L566.42,62.77 L568.11,63.80 L569.78,64.84 L571.46,65.90 L573.12,66.96 L574.78,68.03 L576.43,69.11 L578.07,70.20 L579.71,71.30 L581.34,72.41 L582.96,73.53 L584.58,74.66 L586.19,75.81 L587.79,76.96 L589.39,78.12 L590.98,79.29 L592.56,80.47 L594.13,81.66 L595.70,82.86 L597.26,84.07 L598.81,85.29 L600.35,86.51 L601.89,87.75 L603.42,89.00 L604.94,90.26 L606.46,91.52 L607.96,92.80 L609.46,94.08 L610.95,95.38 L612.43,96.68 L613.91,97.99 L615.37,99.31 L616.83,100.64 L618.28,101.98 L619.72,103.33 L621.16,104.68 L622.58,106.05 L624.00,107.42 L625.41,108.80 L626.81,110.19 L628.20,111.59 L629.58,113.00 L630.95,114.42 L632.32,115.84 L633.67,117.28 L635.02,118.72 L636.36,120.17 L637.69,121.63 L639.01,123.09 L640.32,124.57 L641.62,126.05 L642.92,127.54 L644.20,129.04 L645.48,130.54 L646.74,132.06 L648.00,133.58 L649.25,135.11 L650.49,136.65 L651.71,138.19 L652.93,139.74 L654.14,141.30 L655.34,142.87 L656.53,144.44 L657.71,146.02 L658.88,147.61 L660.04,149.21 L661.19,150.81 L662.34,152.42 L663.47,154.04 L664.59,155.66 L665.70,157.29 L666.80,158.93 L667.89,160.57 L668.97,162.22 L670.04,163.88 L671.10,165.54 L672.16,167.22 L673.20,168.89 L674.23,170.58 L675.25,172.26 L676.25,173.96 L677.25,175.66 L678.24,177.37 L679.22,179.08 L680.19,180.80 L681.14,182.53 L682.09,184.26 L683.03,186.00 L683.95,187.74 L684.86,189.49 L685.77,191.25 L686.66,193.00 L687.54,194.77 L688.41,196.54 L689.27,198.32 L690.12,200.10 L690.96,201.88 L691.79,203.68 L692.60,205.47 L693.41,207.27 L694.20,209.08 L694.99,210.89 L695.76,212.71 L696.52,214.53 L697.27,216.35 L698.01,218.18 L698.73,220.02 L699.45,221.86 L700.16,223.70 L700.85,225.55 L701.53,227.40 L702.20,229.26 L702.86,231.12 L703.51,232.98 L704.14,234.85 L704.77,236.72 L705.38,238.60 L705.98,240.47 L706.57,242.36 L707.15,244.24 L707.72,246.13 L708.27,248.03 L708.82,249.92 L709.35,251.83 L709.87,253.73 L710.38,255.64 L710.88,257.54 L711.36,259.46 L711.84,261.37 L712.30,263.29 L712.75,265.21 L713.19,267.14 L713.61,269.06 L714.03,270.99 L714.43,272.92 L714.82,274.86 L715.20,276.80 L715.57,278.73 L715.92,280.68 L716.27,282.62 L716.60,284.56 L716.92,286.51 L717.22,288.46 L717.52,290.41 L717.80,292.36 L718.07,294.32 L718.33,296.28 L718.58,298.23 L718.82,300.19 L719.04,302.15 L719.25,304.11 L719.45,306.08 L719.64,308.04 L719.81,310.01 L719.98,311.97 L720.13,313.94 L720.27,315.91 L720.39,317.88 L720.51,319.85 L720.61,321.82 L720.70,323.79 L720.78,325.76 L720.85,327.73 L720.90,329.71 L720.95,331.68 L720.98,333.65 L720.99,335.63 L721.00,337.60 L784.00,337.60Z"/>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l12" x="291.5" y="190.1" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="303.9" y="208.1" text-anchor="middle">H1</text>
+<rect class="lblbg l12" x="274.1" y="209.1" width="59.5" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="303.9" y="223.1" text-anchor="middle">72 x 48</text>
+<rect class="lblbg l12" x="718.5" y="158.5" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="730.9" y="176.5" text-anchor="middle">L9</text>
+<rect class="lblbg l12" x="669.4" y="177.5" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="730.9" y="191.5" text-anchor="middle">48-1/8 x 40-1/4</text>
 </svg></div>
   <div class="tbl"><table>
@@ -482,8 +540,11 @@ td.note { color: var(--cp-muted); }
 <path class="trim" fill="none" stroke="#b4532a" stroke-width="1.5" stroke-dasharray="2 4" d="M16.00,388.40 L709.60,388.40"/>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l12" x="367.6" y="137.3" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="380.0" y="155.3" text-anchor="middle">S4</text>
+<rect class="lblbg l12" x="334.4" y="156.3" width="91.2" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="380.0" y="170.3" text-anchor="middle">96 x 33-1/4</text>
+<rect class="lblbg l12" x="390.7" y="355.5" width="18.6" height="17.6" rx="2"/>
 <text class="plbl sm l12" fill="#1f2326" font-size="12" font-weight="700" x="400.0" y="368.5" text-anchor="middle">L3</text>
 </svg></div>
   <div class="tbl"><table>
@@ -513,8 +574,11 @@ td.note { color: var(--cp-muted); }
 <path class="cut" fill="none" stroke="#b4532a" stroke-width="2" stroke-dasharray="8 5" d="M648.80,374.00 L186.40,374.00"/>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l12" x="367.6" y="126.3" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="380.0" y="144.3" text-anchor="middle">S2</text>
+<rect class="lblbg l12" x="334.4" y="145.3" width="91.2" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="380.0" y="159.3" text-anchor="middle">96 x 32-7/8</text>
+<rect class="lblbg l12" x="323.1" y="355.5" width="18.6" height="17.6" rx="2"/>
 <text class="plbl sm l12" fill="#1f2326" font-size="12" font-weight="700" x="332.4" y="368.5" text-anchor="middle">L1</text>
 </svg></div>
   <div class="tbl"><table>
@@ -549,11 +613,17 @@ td.note { color: var(--cp-muted); }
 <text class="axis" fill="#5f666b" font-size="12" x="400.0" y="434.0" text-anchor="middle">trammel pivots, in from left, top: L2 62-3/8, 48</text>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l12" x="118.3" y="174.3" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="130.7" y="192.3" text-anchor="middle">L7</text>
+<rect class="lblbg l12" x="85.1" y="193.3" width="91.2" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="130.7" y="207.3" text-anchor="middle">83 x 42-1/8</text>
+<rect class="lblbg l12" x="717.8" y="244.0" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="730.2" y="262.0" text-anchor="middle">L2</text>
+<rect class="lblbg l12" x="668.7" y="263.0" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="730.2" y="277.0" text-anchor="middle">33-5/8 x 34-3/8</text>
+<rect class="lblbg l12" x="344.4" y="283.9" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="356.8" y="301.9" text-anchor="middle">H2</text>
+<rect class="lblbg l12" x="295.3" y="302.9" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="356.8" y="316.9" text-anchor="middle">54-3/8 x 24-1/2</text>
 </svg></div>
   <div class="tbl"><table>
@@ -584,10 +654,15 @@ td.note { color: var(--cp-muted); }
 <path class="cut" fill="none" stroke="#b4532a" stroke-width="2" stroke-dasharray="8 5" d="M145.99,47.40 L562.00,47.40"/>
 <text class="axis" fill="#5f666b" font-size="12" x="16.0" y="434.0">96 in</text>
 <text class="axis" fill="#5f666b" font-size="12" x="784.0" y="434.0" text-anchor="end">48 x 96 sheet, grid 12 in</text>
+<rect class="lblbg l12" x="65.0" y="117.5" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="77.4" y="135.5" text-anchor="middle">L5</text>
+<rect class="lblbg l12" x="15.9" y="136.5" width="123.0" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="77.4" y="150.5" text-anchor="middle">83-3/4 x 29-7/8</text>
+<rect class="lblbg l12" x="267.6" y="335.3" width="24.7" height="24.1" rx="2"/>
 <text class="plbl l12" fill="#1f2326" font-size="17" font-weight="700" x="280.0" y="353.3" text-anchor="middle">S1</text>
+<rect class="lblbg l12" x="234.4" y="354.3" width="91.2" height="18.9" rx="2"/>
 <text class="pdim l12" fill="#1f2326" font-size="13" x="280.0" y="368.3" text-anchor="middle">66 x 11-5/8</text>
+<rect class="lblbg l12" x="344.7" y="34.5" width="18.6" height="17.6" rx="2"/>
 <text class="plbl sm l12" fill="#1f2326" font-size="12" font-weight="700" x="354.0" y="47.5" text-anchor="middle">L4</text>
 </svg></div>
   <div class="tbl"><table>

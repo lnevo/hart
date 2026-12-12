@@ -412,3 +412,18 @@
     min-height: 2.5rem;
   }
 }
+
+/* Dark: the bubble and burst fills (accent, brand-2) stay light, so their words use the light theme's dark ink. Screen only: print stays light. */
+@media screen {
+  :root[data-theme="dark"] .cm-bubble + .cm-text,
+  :root[data-theme="dark"] .cm-burst + .cm-text {
+    fill: #121a22; /* colour-ok: dark ink on the accent and brand-2 fills */
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-theme="device"] .cm-bubble + .cm-text,
+  :root[data-theme="device"] .cm-burst + .cm-text {
+    fill: #121a22; /* colour-ok: dark ink on the accent and brand-2 fills */
+  }
+}
