@@ -1,7 +1,7 @@
 """What the parts of the site build share: the portal folder, the site URL and share text, the leak patterns,
 and where a published file really lives (scripts/published-files.json).
 
-The site build is prepare_github_pages.py; it re-exports these names. SITE_URL is the one setting that changes
+The site build is prepare_site.py; it re-exports these names. SITE_URL is the one setting that changes
 while it runs (main() sets it from --site-url), so the other parts read it as portal_common.SITE_URL, never as an
 imported name.
 """

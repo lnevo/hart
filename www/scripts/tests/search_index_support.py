@@ -9,7 +9,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
-import prepare_github_pages as build  # noqa: E402
+import prepare_site as build  # noqa: E402
 
 INTRO = "Everything on the clipboard, readable on a phone, with a page for each job."
 

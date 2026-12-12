@@ -272,7 +272,7 @@ status = "live"
 path = "docs/benchwork/main_level"
 desc = "Plywood cut plan and lumber cut list HTML, joist construction and marking sheet PDFs, BOM."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "published-files.json" },
+  { to = "www/scripts/prepare_site.py", label = "published-files.json" },
 ]
 
 [[node]]
