@@ -19,6 +19,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/repo", root=hartlib.root.find_root(__file__))
 import agent_outcomes  # noqa: E402
 import events  # noqa: E402
+import home_projects  # noqa: E402
 import lanes  # noqa: E402
 import orient_pages  # noqa: E402
 
@@ -136,27 +137,7 @@ def closed_text(text: str, day: date) -> str:
     return "".join(keep + lines[under:])
 
 
-HOME = Path("wiki/home.md")
-ACTIVE = "**Active projects:**"
-SEP = " · "
-
-
-def home_text(text: str, slug: str) -> str:
-    link = re.compile(rf"\[[^\]]*\]\(projects/{re.escape(slug)}\.md\)")
-    lines = text.splitlines(keepends=True)
-    for i, line in enumerate(lines):
-        if not line.startswith(ACTIVE):
-            continue
-        body = line[len(ACTIVE) :].rstrip("\r\n")
-        tail = body[len(body.rstrip()) :]  # why: two trailing spaces are a Markdown line break; keep them
-        items = [item.strip() for item in body.split(SEP.strip()) if item.strip()]
-        kept = [item for item in items if not link.fullmatch(item)]
-        if len(kept) == len(items):
-            return text
-        end = line[len(line.rstrip("\r\n")) :]
-        lines[i] = f"{ACTIVE} {SEP.join(kept) or 'none'}{tail}{end}"
-        return "".join(lines)
-    return text
+HOME = home_projects.HOME
 
 
 def close(
@@ -186,11 +167,10 @@ def close(
         raise lanes.LaneError(f"the project event was not logged, so nothing changed: {err}") from err
     if new != text:
         path.write_text(new, encoding="utf-8")
-    home = root / HOME
-    home_old = home.read_text(encoding="utf-8") if home.is_file() else ""
-    home_new = home_text(home_old, slug)
-    if home_new != home_old:
-        home.write_text(home_new, encoding="utf-8")
+    try:  # why: clean-merges CM-5b; the Active projects line is generated from the pages' Status lines
+        home_changed = home_projects.write(root)
+    except home_projects.HomeError as err:
+        raise lanes.LaneError(f"the page is closed but {HOME} was not rewritten: {err}") from err
     return [
         f"{slug}: done; its ETAs ended",
         f"  {lanes.PROJECTS}/{slug}.md: "
@@ -200,7 +180,7 @@ def close(
             else "already done with no Lead line"
         ),
         f"  {HOME}: "
-        + ("link removed from Active projects" if home_new != home_old else "no Active projects link to remove"),
+        + ("Active projects line rewritten from the pages" if home_changed else "Active projects line already current"),
     ]
 
 
