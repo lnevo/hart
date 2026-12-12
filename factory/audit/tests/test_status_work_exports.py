@@ -1,0 +1,32 @@
+"""work.py keeps every name other modules and tests import, after the split into work_model, work_github and work_projects."""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "status"))
+import work  # noqa: E402
+import work_github  # noqa: E402
+import work_model  # noqa: E402
+import work_projects  # noqa: E402
+
+NAMES = """ARCHIVED DAYS Flow Lane Logs Project ProjectBuilder REF REPO SCHEMA STARTS_COLUMNS WHAT_CHARS
+apply_lane_event apply_lane_note apply_lane_prs build build_projects eta_at first_sentence hook_blocks lane_branches
+lane_cells lane_in lane_what lane_whats lanes_module lands_stopped local main main_ci nightly_ci pr_lane project_samples
+pull_requests read_pages wiki_pages wiki_status""".split()
+
+
+class WorkExports(unittest.TestCase):
+    def test_names_import_from_work(self) -> None:
+        for name in NAMES:
+            self.assertTrue(hasattr(work, name), name)
+
+    def test_moved_names_are_the_same_objects(self) -> None:
+        self.assertIs(work.Lane, work_model.Lane)
+        self.assertIs(work.Project, work_model.Project)
+        self.assertIs(work.main_ci, work_github.main_ci)
+        self.assertIs(work.build_projects, work_projects.build_projects)
+
+
+if __name__ == "__main__":
+    unittest.main()
