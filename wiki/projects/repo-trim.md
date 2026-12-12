@@ -301,6 +301,7 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | | **M-b** (tool-fixer): M1 Control, Ops, Core tests that really cross | C4, C5 |
 | | **S1-P** (tool-fixer): dead product code, measured and reported before cutting | C8 |
 | | **H0** (docs-keeper, light; owner approves): ADR-044 amendment for the hartlib moves | Q3 |
+| | **OS1** (tool-fixer; added at the desk's request on 12-12): `generate_operator_sheet.py` and `operator_sheet_data.py` from `ops/hart-ops/card_pipeline/` to `ops/hart-ops/publications/`, with `tests/test_operator_sheet.py`'s path and `test_ops_library_callers.py` | A move by subject; no criterion counts it |
 | 3, 15:15 | **J** = J1 + J2 (tool-fixer; schematic-builder reviews) | C16 157 → 0 |
 | | **M-a** (tool-fixer): M1 Site + M2, also `film_pace.py` | C8 stray −30; C4 |
 | | **X1**, **X2** (schematic-builder) | C15, C9 |
@@ -321,6 +322,10 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
 - **Dropped:** M1 Factory's split into `factory/{agent,status,repo,pipeline}/tests` (same domain; no criterion moves); T5 Ops (no Ops rows in `redundant.csv`).
 - **Deferred:** S3 and S2 (no criterion moves). S1's open-ended function scan becomes S1-P and S1-F, measured first.
 - **To code-quality-a-plus (desk, 21:05):** four 700+ line files go to its Q2–Q4, split at a real seam to at most 600 lines: `sts_push.py`, `tables_page.py`, `staging_device_map.py`, `levels_page.py`. X4 and X5 skip them.
+- **OS1 (operator sheet):**
+  - The script still imports `car_paths`, `car_repo` and `card_errors` from `card_pipeline/`. pipeline-clarity's car-cards work is changing that folder, so OS1 waits until it knows which of the three stay. It either keeps the imports or folds the few names it needs into `publications/`.
+  - `publications/` is also being edited by another worktree: run `make inflight` before launching.
+  - The PR shows the operator sheet `.docx` built byte-identical, or text-identical, before and after the move.
 - **Gaps:**
   - code: 167,133 now; Factory at 45,000 gives 8,856 of the 12,133, so S1-P must find 3,277.
   - Factory: 53,856 now.

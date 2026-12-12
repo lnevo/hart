@@ -236,8 +236,9 @@ remote_venv() {   # the repo's venv-<version> brought up to the commit's require
 # --- venv (tests run this block alone)
 # The venv is ~/.cache/hart/venv-<version> for the version in the commit's .python-version, built by
 # tools/hosts/remote/setup_wsl_python.sh (make venv). A missing venv fails setup (exit 3). It follows the
-# requirements.txt of the commit being run: when that file's sha256 differs from the one the venv last took, uv
-# installs it (under a lock, so two runs never install at once) and records the sha256. A failed install is a
+# requirements.txt of the commit being run: when that file's sha256 differs from the one the venv last took, the
+# venv's own python runs factory/agent/repo_python.py venv (what make venv runs: PyMuPDF without its dependencies,
+# which 3.15 cannot install) under a lock, so two runs never install at once, and records the sha256. A failed install is a
 # warning, not a setup failure: the job that needs a missing package then says which one.
 venv="\$HOME/.cache/hart/venv-\$(tr -d '[:space:]' < .python-version)"
 if [[ ! -x "\$venv/bin/python" ]]; then
@@ -250,7 +251,7 @@ if [[ -f requirements.txt ]]; then
   req_stamp="\$venv/.requirements.sha256"
   if [[ "\$(cat "\$req_stamp" 2>/dev/null || true)" != "\$want_req" ]]; then
     mkdir -p "\$HOME/.cache/hart"
-    if ( flock 8 && uv pip install -q --python "\$venv/bin/python" -r requirements.txt \
+    if ( flock 8 && "\$venv/bin/python" factory/agent/repo_python.py venv --venv "\$venv" \
            && echo "\$want_req" > "\$req_stamp" ) 8>"\$HOME/.cache/hart/venv.lock" >&2; then
       echo "win_run.sh: \$venv now has this commit's requirements.txt" >&2
     else

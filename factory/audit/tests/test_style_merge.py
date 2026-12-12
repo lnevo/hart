@@ -163,7 +163,7 @@ class StyleMergeTests(unittest.TestCase):
         self.assertEqual(self.text("tools/b.py"), "from typing import List\n\nY: List[int] = [1]\n")
         self.assertEqual(self.text(), FORMATTED.replace("a + b", "a + b + 1"))
 
-    def test_merge_if_needed_merges_only_when_main_changed_a_file_the_branch_touches(self) -> None:
+    def test_main_moved_with_no_shared_file_still_merges(self) -> None:
         origin = Path(os.path.realpath(tempfile.mkdtemp()))
         self.addCleanup(shutil.rmtree, origin, True)
         self.git("clone", "-q", "--bare", str(self.repo), str(origin / "o.git"))
@@ -174,7 +174,29 @@ class StyleMergeTests(unittest.TestCase):
         said: list[str] = []
         merge = lambda: SM.merge_if_needed(self.repo, "origin/main", said.append, SM.plain_commit(self.repo))  # noqa: E731
         self.assertFalse(merge())
-        self.assertEqual(said, ["main has no change to a file this branch touches; no merge"])
+        self.assertEqual(said, ["origin/main has not moved past this branch's merge base; no merge"])
+        self.git("checkout", "-q", "main")
+        self.put("tools/limit.py", "LIMIT = 1\n")
+        self.commit("main: a new limit in a file the branch never touches")
+        self.git("push", "-q", "origin", "main")
+        self.git("checkout", "-q", "topic")
+        who = {f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "t"), ("EMAIL", "t@x.invalid"))}
+        with mock.patch.dict(os.environ, who):
+            self.assertTrue(merge())
+        self.assertTrue((self.repo / "tools/limit.py").is_file())
+        self.assertIn("merging origin/main: main changed 1 file(s) since the merge base", said)
+        self.assertFalse(merge(), "once merged, main has not moved again")
+
+    def test_merge_if_needed_names_the_files_both_sides_changed(self) -> None:
+        origin = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, origin, True)
+        self.git("clone", "-q", "--bare", str(self.repo), str(origin / "o.git"))
+        self.git("remote", "add", "origin", str(origin / "o.git"))
+        self.git("checkout", "-q", "-b", "topic")
+        self.put("notes.txt", "one\nmine\n")
+        self.commit("topic: notes")
+        said: list[str] = []
+        merge = lambda: SM.merge_if_needed(self.repo, "origin/main", said.append, SM.plain_commit(self.repo))  # noqa: E731
         self.git("checkout", "-q", "main")
         self.put("notes.txt", "zero\none\n")
         self.commit("main: notes")
@@ -184,7 +206,7 @@ class StyleMergeTests(unittest.TestCase):
         with mock.patch.dict(os.environ, who):
             self.assertTrue(merge())
         self.assertEqual(self.text("notes.txt"), "zero\none\nmine\n")
-        self.assertIn("merging origin/main: main changed notes.txt", said)
+        self.assertIn("merging origin/main: main changed 1 file(s) since the merge base; both changed notes.txt", said)
 
     def test_a_branch_that_moves_a_file_merges_whenever_main_moved(self) -> None:
         origin = Path(os.path.realpath(tempfile.mkdtemp()))
@@ -207,7 +229,7 @@ class StyleMergeTests(unittest.TestCase):
         with mock.patch.dict(os.environ, who):
             self.assertTrue(merge())
         self.assertTrue((self.repo / "tools/new.py").is_file())
-        self.assertIn("merging origin/main: this branch moves 1 file(s) and main changed 1 since the base", said)
+        self.assertIn("merging origin/main: main changed 1 file(s) since the merge base", said)
 
     def test_a_real_conflict_aborts_and_stops(self) -> None:
         self.git("checkout", "-q", "-b", "topic")

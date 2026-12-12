@@ -46,6 +46,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
+import events  # noqa: E402
 import ready_pr  # noqa: E402
 from ready import BRANCH, WORKTREES, ReadyError, git, git_paths, lines  # noqa: E402
 
@@ -240,6 +241,8 @@ def sync(top: Path, branch: str, say: Callable[[str], None], pr: int = 0) -> int
             say(f"edit, then ship with make ready PR={pr} (it pushes to {upstream[7:]})")
         return 0
     if merging(top) and conflicts(top):
+        friction = f"make sync-main: merge of {upstream} stopped on {len(conflicts(top))} conflicted file(s)"
+        events.friction("conflict", friction, pr=pr or None, tool="sync-main", ref=upstream, branch=branch)
         if pr:
             pr_path(top).write_text(str(pr))
             say(f"then ship with make ready PR={pr}")
