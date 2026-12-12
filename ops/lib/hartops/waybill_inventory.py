@@ -5,8 +5,8 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from ..core.errors import HartlibError
-from ..root import REPO_ROOT
+from hartlib.core.errors import HartlibError
+from hartlib.root import REPO_ROOT
 
 PATH = REPO_ROOT / "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv"
 KEY = "shipment_code"

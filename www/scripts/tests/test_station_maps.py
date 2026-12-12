@@ -20,13 +20,15 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("ops/lib")
+
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("ops/hart-ops/publications")
 import build_crew_json  # noqa: E402
 import crew_master  # noqa: E402
 
 from hartlib.layout import layer_files  # noqa: E402
-from hartlib.ops import map_revision  # noqa: E402
+from hartops import map_revision  # noqa: E402
 
 PREFS = map_revision.page_prefs()  # the main_upper section of preferences.json
 PUBLISHED = json.loads((ROOT / "www/scripts/published-files.json").read_text())

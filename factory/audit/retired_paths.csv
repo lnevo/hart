@@ -19,3 +19,12 @@ factory/pipeline/map/wiring.toml,factory/pipeline/map/documents.toml,R2 2026-12-
 factory/audit/check_mqtt_no_static_lists.py,wiki/projects/repo-trim.md,F2 2026-12-11
 tools/hosts/deploy/ci_log.py,tools/hosts/deploy/ci_pass.py,Q6 2026-12-11
 www/scripts/portal_nojs_shelf.py,www/scripts/portal_nojs_photos.py,Q3 2026-12-11
+tools/hartlib/src/hartlib/ops,ops/lib/hartops,H1 2026-12-12
+tools/hartlib/tests/test_sts_car_codes.py,ops/lib/hartops/tests/test_sts_car_codes.py,H1 2026-12-12
+tools/hartlib/tests/test_ops_text_rows.py,ops/lib/hartops/tests/test_ops_text_rows.py,H1 2026-12-12
+tools/hartlib/tests/test_operations.py,ops/lib/hartops/tests/test_operations.py,H1 2026-12-12
+tools/hartlib/tests/test_ops_masters.py,ops/lib/hartops/tests/test_ops_masters.py,H1 2026-12-12
+tools/hartlib/tests/test_waybill_inventory.py,ops/lib/hartops/tests/test_waybill_inventory.py,H1 2026-12-12
+tools/hartlib/tests/test_sts_rows.py,ops/lib/hartops/tests/test_sts_rows.py,H1 2026-12-12
+tools/hartlib/tests/test_spot_waybills.py,ops/lib/hartops/tests/test_spot_waybills.py,H1 2026-12-12
+tools/hartlib/tests/test_roads.py,ops/lib/hartops/tests/test_roads.py,H1 2026-12-12

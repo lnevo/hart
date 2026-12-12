@@ -25,6 +25,8 @@ On "hand off to hart-xx":
 
 A session told "take the hand-off" (also after /clear) runs `make takeover PROJECT=<slug>`: it sets the page's `Lead:` line to this session (in a worktree; from the main checkout only the portal event), logs the change, and prints the page's Next list and the lane PRs still open. Then it posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM`. Then start the lanes that are ready (their Starts after is met) without asking the owner for a go, unless the owner said to wait (R58); with a Dispatch session running, wait for its go first (R61). `make wt PROJECT=` and `make note PROJECT=` take only a slug that has a page in `wiki/projects/`.
 
+After /clear, a lead reruns `make takeover PROJECT=<slug>`. /clear gives the session a new session id (the attribution id stays), and `make orient` matches a lead by the id logged at its last takeover, with the name as the only fallback; the status line's context gauge (`statusline_context.py`) matches by the id alone.
+
 ## Ready to clear or exit
 
 Before saying "ready to /clear" (or `/exit`), each must hold:

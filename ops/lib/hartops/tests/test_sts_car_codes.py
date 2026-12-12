@@ -9,8 +9,11 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("ops/lib")
 from hartlib.core.errors import HartlibError  # noqa: E402
-from hartlib.ops import sts_car_codes as cc  # noqa: E402
+from hartops import sts_car_codes as cc  # noqa: E402
 
 SNAPSHOT = cc.PATH.parent / "sts_snapshot/car_codes.json"
 

@@ -4,4 +4,4 @@ CPython 3.9+ only, standard library only. Jython scripts that run inside JMRI mu
 import it. See tools/hartlib/README.md for the API and the rules for moving a script.
 """
 
-__all__ = ["control", "core", "layout", "ops"]
+__all__ = ["control", "core", "layout"]

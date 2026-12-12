@@ -16,11 +16,11 @@ links = [
 ]
 
 [[node]]
-id = "tools/hartlib/src/hartlib/ops/map_revision.py"
+id = "ops/lib/hartops/map_revision.py"
 label = "hartlib map_revision.py"
 kind = "generator"
 status = "live"
-path = "tools/hartlib/src/hartlib/ops/map_revision.py"
+path = "ops/lib/hartops/map_revision.py"
 desc = "Computes and checks the map revision and date across the schematic, station sheets and www data; site_files() gives www/data/crew.json (through crew_master.build), publications.json and the station map pages for site_views.py to write. Writes nothing."
 links = [
   { to = "www/scripts/site_views.py", label = "site_files() (imported by)" },
@@ -614,7 +614,7 @@ label = "roads.csv"
 kind = "structured"
 status = "live"
 path = "ops/hart-ops/data/roads.csv"
-desc = "The roster road codes the car pipeline names: the marks a card shows and the spellings the car photo and loco matchers turn into the code (hartlib.ops.operations). locos.csv's and trains.csv's road_name refer to it."
+desc = "The roster road codes the car pipeline names: the marks a card shows and the spellings the car photo and loco matchers turn into the code (hartops.operations). locos.csv's and trains.csv's road_name refer to it."
 links = [
   { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "road marks and spellings" },
 ]
@@ -625,7 +625,7 @@ label = "loco_models.csv"
 kind = "structured"
 status = "live"
 path = "ops/hart-ops/data/loco_models.csv"
-desc = "Each locomotive model and its builder, in the order engine_lookup.manufacturer_for_model reads them (hartlib.ops.operations)."
+desc = "Each locomotive model and its builder, in the order engine_lookup.manufacturer_for_model reads them (hartops.operations)."
 links = [
   { to = "ops/hart-ops/card_pipeline/generate_all_cards.py", label = "loco builders" },
 ]
@@ -636,7 +636,7 @@ label = "industry_history.csv"
 kind = "structured"
 status = "live"
 path = "ops/hart-ops/data/industry_history.csv"
-desc = "Each industry's history by era (ruling 7 of 2026-11-28): owner, text, source and whether an outside source supports it (yes, sts only, unverified), by industry_id and line (hartlib.ops.operations). Built once from crew.json's spot sheet history, industry_notes.csv and the 2026-11-29 research."
+desc = "Each industry's history by era (ruling 7 of 2026-11-28): owner, text, source and whether an outside source supports it (yes, sts only, unverified), by industry_id and line (hartops.operations). Built once from crew.json's spot sheet history, industry_notes.csv and the 2026-11-29 research."
 links = [
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet history, verified rows (industry_facts)" },
   { to = "ops/hart-ops/publications", label = "spot sheet history, verified rows (industry_facts.py)" },
@@ -648,7 +648,7 @@ label = "spot_usages.csv"
 kind = "structured"
 status = "live"
 path = "ops/hart-ops/data/spot_usages.csv"
-desc = "The label the operator sheet prints for each spot usage of spot_assignments.csv (hartlib.ops.operations)."
+desc = "The label the operator sheet prints for each spot usage of spot_assignments.csv (hartops.operations)."
 links = [
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet usage labels" },
 ]
@@ -674,7 +674,7 @@ path = "ops/hart-ops/data/crew.json"
 desc = "Crew master (ADR-039): crew jobs keyed on code, destination colors, TT-23, the spot sheet, EQ-01 and the station map text; docx-only fields in docx objects; checked by crew_schema.py."
 links = [
   { to = "ops/hart-ops/publications", label = "crew_master.py" },
-  { to = "tools/hartlib/src/hartlib/ops/map_revision.py", label = "crew master, via crew_master.build" },
+  { to = "ops/lib/hartops/map_revision.py", label = "crew master, via crew_master.build" },
   { to = "docs/ops/session4/facts.py", label = "job colours" },
 ]
 
@@ -690,7 +690,7 @@ links = [
   { to = "ops/hart-ops/data/HART_Spot_Waybills.csv", label = "industry_id", side = "check" },
   { to = "www/data/industries.json", label = "industry_id", side = "check" },
   { to = "ops/hart-ops/card_pipeline", label = "operator sheet industries" },
-  { to = "tools/hartlib/src/hartlib/ops/map_revision.py", label = "spot sheet names, via crew_master.build" },
+  { to = "ops/lib/hartops/map_revision.py", label = "spot sheet names, via crew_master.build" },
   { to = "ops/hart-ops/card_pipeline/drift.py", label = "industry master (make drift)" },
 ]
 
@@ -908,7 +908,7 @@ label = "crew_master.py"
 kind = "generator"
 status = "live"
 path = "ops/hart-ops/publications/crew_master.py"
-desc = "The crew master's views; build() is the one writer of www/data/crew.json, called by build_crew_json.py and hartlib.ops.map_revision."
+desc = "The crew master's views; build() is the one writer of www/data/crew.json, called by build_crew_json.py and hartops.map_revision."
 
 [[node]]
 id = "ops/hart-ops/bin/pull_roster.sh"
@@ -1023,7 +1023,7 @@ label = "sts_car_codes.csv"
 kind = "structured"
 status = "live"
 path = "ops/hart-ops/data/sts_car_codes.csv"
-desc = "Master of the STS car codes: STS's code and description (seeded from the snapshot) and the car type of HART_Spot_Waybills.csv each stands for; read through hartlib.ops.sts_car_codes."
+desc = "Master of the STS car codes: STS's code and description (seeded from the snapshot) and the car type of HART_Spot_Waybills.csv each stands for; read through hartops.sts_car_codes."
 links = [
   { to = "ops/hart-ops/card_pipeline/drift.py", label = "car type of a shipment's car code (make drift)" },
 ]

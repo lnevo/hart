@@ -1,4 +1,4 @@
-"""hartlib.ops.operations for the scripts that read an ops master and write it back or print its cells: the loco master
+"""hartops.operations for the scripts that read an ops master and write it back or print its cells: the loco master
 (read_locos), the car master as text (read_car_rows), a queue row as text (queue_row), and the train and industry
 columns beyond the card and sheet ones (Train's engine, font, runs_job, opspro_name, notes; IndustrySheet's names)."""
 
@@ -14,8 +14,11 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.ops import operations as ops  # noqa: E402
-from hartlib.ops.operations import OpsDataError  # noqa: E402
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("ops/lib")
+from hartops import operations as ops  # noqa: E402
+from hartops.operations import OpsDataError  # noqa: E402
 
 
 def sidecar_columns(path: Path) -> list[str]:

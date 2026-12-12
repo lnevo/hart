@@ -5,8 +5,8 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from ..core.errors import HartlibError
-from ..root import REPO_ROOT
+from hartlib.core.errors import HartlibError
+from hartlib.root import REPO_ROOT
 
 PATH = REPO_ROOT / "ops/hart-ops/data/HART_Spot_Waybills.csv"
 KEY = "card_id"

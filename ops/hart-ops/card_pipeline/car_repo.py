@@ -18,7 +18,9 @@ from typing import cast
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.root import REPO_ROOT  # noqa: E402
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+
+use("ops/lib")
 
 PIPELINE = Path(__file__).resolve().parent
 HART_ROOT = REPO_ROOT
@@ -28,7 +30,7 @@ os.environ.setdefault("HART_CAR_CARDS_ROOT", str(HART_ROOT / "ops/car-cards"))
 
 from car_paths import DATA, ROOT, CardPipelineError  # noqa: E402
 from car_records import CarMerge, CarRow, MergeOutcome, QueueItem  # noqa: E402
-from hartlib.ops import operations  # noqa: E402
+from hartops import operations  # noqa: E402
 
 METADATA = DATA / "image_metadata.csv"
 QUEUE = DATA / "car_queue.csv"
@@ -96,7 +98,7 @@ def write_rows(rows: list[CarRow], columns: list[str]) -> None:
 
 
 def read_queue() -> list[QueueItem]:
-    """car_queue.csv's rows as text, through hartlib.ops.operations.read_car_queue; [] when there is no file."""
+    """car_queue.csv's rows as text, through hartops.operations.read_car_queue; [] when there is no file."""
     if not QUEUE.is_file():
         return []
     return cast("list[QueueItem]", [operations.queue_row(q, QUEUE_COLUMNS) for q in operations.read_car_queue(QUEUE)])

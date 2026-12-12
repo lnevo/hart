@@ -1,4 +1,4 @@
-"""The STS masters' row types; hartlib.ops.operations reads them (wiki/decisions/ADR-039-data-masters-in-git.md)."""
+"""The STS masters' row types; hartops.operations reads them (wiki/decisions/ADR-039-data-masters-in-git.md)."""
 
 from __future__ import annotations
 

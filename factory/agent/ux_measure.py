@@ -210,18 +210,39 @@ def unreached(linked: Mapping[str, Any]) -> list[str]:
 
 def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapping[str, Any]) -> dict[str, list[str]]:
     a = rubric["areas"]
-    out: dict[str, list[str]] = {k: [] for k in AREAS}
     if "error" in d:
         return {k: [f"not measured: {d['error']}"] for k in AREAS}
     links = d["links"]["links"]
     # why: a target not reached (status 0, ids None, a fragment load None) is in "unreached" and exits 2, never a broken link or no id
     status = {ln["url"]: linked["status"].get(ln["url"], 0) for ln in links}
     broken = sorted({u for u, s in status.items() if s and not 200 <= s < 400})
+    out: dict[str, list[str]] = {
+        "navigation": navigation_faults(d, linked, a["navigation"], broken),
+        "layout": [],
+        "mobile": [f"{f['target']} {f['w']}x{f['h']}" for f in d["taps"]["fails"]],
+        "accessibility": accessibility_faults(d),
+        "clarity": clarity_faults(d["clarity"], a["clarity"]),
+        "consistency": consistency_faults(d),
+        "weight": weight_faults(d["weight"], a["weight"]),
+        "links": ([f"page status {d['status']}"] if d["status"] != 200 else [])
+        + [f"{s} {u}" for u, s in d["bad_requests"]]
+        + [f"broken link {b}" for b in broken],
+    }
+    if d["layout"]["scroll_width"] > rubric["run"]["mobile_width"]:
+        out["layout"].append(f"scrollWidth {d['layout']['scroll_width']} at {rubric['run']['mobile_width']} px")
+    if rubric["version"] != "ux-1":
+        ux_strict.add_faults(d, linked, rubric, out)
+    return out
+
+
+def navigation_faults(
+    d: Mapping[str, Any], linked: Mapping[str, Any], nav: Mapping[str, Any], broken: list[str]
+) -> list[str]:
     # why: a broken target is one fault, "broken link"; its fragment is not also a missing id
     missing = sorted(
         {
             f"{ln['url']}#{ln['fragment']}"
-            for ln in links
+            for ln in d["links"]["links"]
             if not kept(ln["fragment"])
             and ln["url"] not in broken
             and (got := linked["ids"].get(ln["url"], set())) is not None
@@ -229,36 +250,44 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
             and linked.get("handled", {}).get(ln["url"], {}).get(ln["fragment"], False) is False
         }
     )
-    if d["nav"]["h2"] >= a["navigation"]["jump_h2"] and not d["nav"]["jump"]:
-        out["navigation"].append(f"{d['nav']['h2']} h2s and no jump list")
-    out["navigation"] += [f"no id for {m}" for m in missing] + [f"broken link {b}" for b in broken]
-    if d["layout"]["scroll_width"] > rubric["run"]["mobile_width"]:
-        out["layout"].append(f"scrollWidth {d['layout']['scroll_width']} at {rubric['run']['mobile_width']} px")
-    out["mobile"] = [f"{f['target']} {f['w']}x{f['h']}" for f in d["taps"]["fails"]]
-    for width, got in d["axe"].items():
-        out["accessibility"] += [f"axe {v['id']} ({v['nodes']} nodes) at {width} px" for v in got["violations"]]
-    out["accessibility"] += [f"{f} at 375 px" for f in d["keyboard"]["fails"]]
-    out["accessibility"] += [f"{f} at 1280 px" for f in d["keyboard_desktop"]["fails"]]
-    js_off = d["clarity"]
-    least = a["clarity"]["placeholder_min_chars" if js_off["placeholders"] else "min_chars"]
-    if js_off["rest_chars"] < least:
-        shown = f" beside {js_off['placeholders'][0]!r}" if js_off["placeholders"] else ""
-        out["clarity"].append(f"{js_off['rest_chars']} characters with JS off{shown}")
+    out = (
+        [f"{d['nav']['h2']} h2s and no jump list"] if d["nav"]["h2"] >= nav["jump_h2"] and not d["nav"]["jump"] else []
+    )
+    return out + [f"no id for {m}" for m in missing] + [f"broken link {b}" for b in broken]
+
+
+def accessibility_faults(d: Mapping[str, Any]) -> list[str]:
+    out = [
+        f"axe {v['id']} ({v['nodes']} nodes) at {width} px"
+        for width, got in d["axe"].items()
+        for v in got["violations"]
+    ]
+    out += [f"{f} at 375 px" for f in d["keyboard"]["fails"]]
+    return out + [f"{f} at 1280 px" for f in d["keyboard_desktop"]["fails"]]
+
+
+def clarity_faults(js_off: Mapping[str, Any], spec: Mapping[str, Any]) -> list[str]:
+    least = spec["placeholder_min_chars" if js_off["placeholders"] else "min_chars"]
+    if js_off["rest_chars"] >= least:
+        return []
+    shown = f" beside {js_off['placeholders'][0]!r}" if js_off["placeholders"] else ""
+    return [f"{js_off['rest_chars']} characters with JS off{shown}"]
+
+
+def consistency_faults(d: Mapping[str, Any]) -> list[str]:
     c = d["consistency"]
-    out["consistency"] = [k for k in ("description", "viewport", "lang", "canonical") if not c[k]]
+    out = [k for k in ("description", "viewport", "lang", "canonical") if not c[k]]
     if c["h1"] != 1 or d["clarity"]["h1"] != 1:
-        out["consistency"].append(f"{c['h1']} h1 with JS, {d['clarity']['h1']} without")
-    kb = d["weight"]["after_scroll"] / 1000
-    if kb > a["weight"]["budget_kb"]:
-        out["weight"].append(f"{kb:.0f} KB after scroll ({d['weight']['arrival'] / 1000:.0f} KB on arrival)")
-        if kb > a["weight"]["heavy_kb"]:
-            out["weight"].append(f"over {a['weight']['heavy_kb']} KB")
-    if d["status"] != 200:
-        out["links"].append(f"page status {d['status']}")
-    out["links"] += [f"{s} {u}" for u, s in d["bad_requests"]] + [f"broken link {b}" for b in broken]
-    if rubric["version"] != "ux-1":
-        ux_strict.add_faults(d, linked, rubric, out)
+        out.append(f"{c['h1']} h1 with JS, {d['clarity']['h1']} without")
     return out
+
+
+def weight_faults(weight: Mapping[str, Any], spec: Mapping[str, Any]) -> list[str]:
+    kb = weight["after_scroll"] / 1000
+    if kb <= spec["budget_kb"]:
+        return []
+    out = [f"{kb:.0f} KB after scroll ({weight['arrival'] / 1000:.0f} KB on arrival)"]
+    return out + ([f"over {spec['heavy_kb']} KB"] if kb > spec["heavy_kb"] else [])
 
 
 def score(pages: Mapping[str, dict[str, Any]], linked: Mapping[str, Any], rubric: Mapping[str, Any]) -> dict[str, Any]:
@@ -391,17 +420,22 @@ def measure_changed(
     return dict(sorted(pages.items())), ux_page_cache.site_key(html, deps)
 
 
-def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | None, dict[str, Any]]:
-    version = getattr(args, "rubric", DEFAULT)
-    rubric = rubric_for(version)
+def resolve_commit(ref: str) -> str:
     commit = subprocess.run(
-        ["git", "-C", str(REPO), "rev-parse", "--verify", f"{args.commit}^{{commit}}"],
+        ["git", "-C", str(REPO), "rev-parse", "--verify", f"{ref}^{{commit}}"],
         capture_output=True,
         text=True,
         check=False,
     ).stdout.strip()
     if not commit:
-        raise UxError(f"unknown commit {args.commit}")
+        raise UxError(f"unknown commit {ref}")
+    return commit
+
+
+def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | None, dict[str, Any]]:
+    version = getattr(args, "rubric", DEFAULT)
+    rubric = rubric_for(version)
+    commit = resolve_commit(args.commit)
     slices = {0: sorted(args.pages)} if args.pages else slice_pages(commit, args.base, rubric)
     every = sorted({p for ps in slices.values() for p in ps})
     pages, site = measure_changed(every, args, rubric, log)
@@ -411,11 +445,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
     # why: report_cards_v2_measures.ux reads the newest run of the card's rubric by its prefix, so each rubric has its own
     out_path = CACHE / f"{PREFIX[version]}-{commit[:12]}-{key}.json"
     measured = {p: d for p, d in pages.items() if "error" not in d}
-    with ux_timing.phase("links (wall)"):
-        linked = check_links(measured, args.base, args.workers, rubric["run"])
-    if version != "ux-1":
-        with ux_timing.phase("outbound and redirects (wall)"):
-            linked.update(ux_strict.check_outbound(measured, linked["status"], rubric["areas"]["links"], HTTP_WORKERS))
+    linked = links_of(measured, args, rubric)
     scored = score(pages, linked, rubric)
     result = {
         "commit": commit,
@@ -442,11 +472,64 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
     silent = any(s == 0 and not lan_only(u) for u, (s, _) in linked.get("external", {}).items())
     if result["errors"] or result["unreached"] or site is None or silent:
         return None, result
+    save(out_path, result)
+    return out_path, result
+
+
+def links_of(
+    measured: Mapping[str, dict[str, Any]], args: argparse.Namespace, rubric: Mapping[str, Any]
+) -> dict[str, Any]:
+    with ux_timing.phase("links (wall)"):
+        linked = check_links(measured, args.base, args.workers, rubric["run"])
+    if rubric["version"] != "ux-1":
+        with ux_timing.phase("outbound and redirects (wall)"):
+            linked.update(ux_strict.check_outbound(measured, linked["status"], rubric["areas"]["links"], HTTP_WORKERS))
+    return linked
+
+
+def save(out_path: Path, result: Mapping[str, Any]) -> None:
     CACHE.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, indent=1, sort_keys=True), encoding="utf-8")
     tmp.replace(out_path)
-    return out_path, result
+
+
+def print_json(result: Mapping[str, Any]) -> None:
+    keep = ("commit", "base", "axe", "rubric", "areas", "mean_of_eight", "contrast_incomplete", "errors", "unreached")
+    extra = ("ux-1", "contrast_sampled", "vitals", "external_links", "external_refused")
+    out = {k: result[k] for k in (*keep, *extra) if k in result}
+    if "reading_ease" in result:
+        out["reading_ease_median"] = result["reading_ease"]["median"]
+    print(json.dumps(out, indent=1))
+
+
+def print_areas(result: Mapping[str, Any]) -> None:
+    for area in result["areas"]:
+        print(f"{area['score']:>4}  {area['area']}: {area['measured']}")
+    print(
+        f"mean of the eight: {result['mean_of_eight']}; colour contrast axe left undecided: {result['contrast_incomplete']}"
+    )
+    if "ux-1" in result:
+        old = {a["key"]: a["score"] for a in result["ux-1"]["areas"]}
+        print(f"under ux-1: {old}, mean {result['ux-1']['mean_of_eight']}")
+        print(f"contrast from pixels: {result['contrast_sampled']}; Chrome vitals: {result['vitals']}")
+        print(f"reading ease of the opening prose, median: {result['reading_ease']['median']}")
+        print(f"external links: {result['external_links']}; refused, not scored: {result['external_refused']}")
+    for p, e in result["errors"].items():
+        print(f"not measured: {p}: {e}")
+
+
+def main_dark(a: argparse.Namespace) -> int:
+    import ux_dark  # noqa: PLC0415  # why: ux_dark imports this module
+
+    try:
+        path, result = ux_dark.run(a, lambda m: print(m, file=sys.stderr, flush=True))
+    except (UxError, ux_cdp.CdpError) as err:
+        print(f"ux_measure: {err}", file=sys.stderr)
+        return 1
+    ux_dark.print_report(result)
+    print(f"wrote {path}" if path else "not cached: a page was not measured; the next run measures again")
+    return 2 if result["errors"] else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -462,43 +545,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--rubric", choices=sorted(VERSIONS), default=DEFAULT, help=f"score by this rubric (default {DEFAULT})"
     )
+    ap.add_argument(
+        "--dark", action="store_true", help="contrast only with the dark theme set, written to uxdark-*.json"
+    )
     a = ap.parse_args(argv)
+    if a.dark:
+        return main_dark(a)
     try:
         path, result = run(a, lambda m: print(m, file=sys.stderr, flush=True))
     except (UxError, ux_cdp.CdpError) as err:
         print(f"ux_measure: {err}", file=sys.stderr)
         return 1
     if a.json:
-        keep = (
-            "commit",
-            "base",
-            "axe",
-            "rubric",
-            "areas",
-            "mean_of_eight",
-            "contrast_incomplete",
-            "errors",
-            "unreached",
-        )
-        extra = ("ux-1", "contrast_sampled", "vitals", "external_links", "external_refused")
-        out = {k: result[k] for k in (*keep, *extra) if k in result}
-        if "reading_ease" in result:
-            out["reading_ease_median"] = result["reading_ease"]["median"]
-        print(json.dumps(out, indent=1))
+        print_json(result)
     else:
-        for area in result["areas"]:
-            print(f"{area['score']:>4}  {area['area']}: {area['measured']}")
-        print(
-            f"mean of the eight: {result['mean_of_eight']}; colour contrast axe left undecided: {result['contrast_incomplete']}"
-        )
-        if "ux-1" in result:
-            old = {a["key"]: a["score"] for a in result["ux-1"]["areas"]}
-            print(f"under ux-1: {old}, mean {result['ux-1']['mean_of_eight']}")
-            print(f"contrast from pixels: {result['contrast_sampled']}; Chrome vitals: {result['vitals']}")
-            print(f"reading ease of the opening prose, median: {result['reading_ease']['median']}")
-            print(f"external links: {result['external_links']}; refused, not scored: {result['external_refused']}")
-        for p, e in result["errors"].items():
-            print(f"not measured: {p}: {e}")
+        print_areas(result)
     for u in result.get("unreached", []):
         print(f"not reached: {u}")
     for u, (s, _) in sorted(result.get("external", {}).items()):

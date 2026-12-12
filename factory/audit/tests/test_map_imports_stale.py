@@ -56,6 +56,12 @@ class ImportLane(Tree):
             ["d/b.py", "d/c.py", "tools/hartlib/src/pkg/mod.py"],
         )
 
+    def test_a_domain_library_folder_is_searched_like_hartlib(self):
+        self.put("d/a.py", "from hartops import operations\n")
+        self.put("ops/lib/hartops/operations.py", "")
+        known = {"d/a.py", "ops/lib/hartops/operations.py"}
+        self.assertEqual(IMPORTS.imported_files("d/a.py", known, self.root), ["ops/lib/hartops/operations.py"])
+
     def test_the_script_folder_wins_over_the_repo_root_and_a_top_level_relative_import_resolves(self):
         self.put("d/util.py", "")
         self.put("util.py", "")

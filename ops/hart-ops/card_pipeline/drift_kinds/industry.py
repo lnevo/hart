@@ -8,7 +8,7 @@ from pathlib import Path
 
 from drift_kinds.core import Found, Kind, Side, compare, copy_path
 
-from hartlib.ops import operations
+from hartops import operations
 
 INDUSTRY_MASTER = operations.INDUSTRIES
 STS_LOCATIONS = operations.STS_LOCATIONS

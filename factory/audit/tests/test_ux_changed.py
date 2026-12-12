@@ -37,10 +37,10 @@ def run(head: dict[str, str], base: dict[str, str], changed: list[str]) -> tuple
     return ux_changed.check(
         changed,
         "base",
-        tree(head, base),
-        lambda: sorted(p for p in head if p.endswith(".html")),
+        ux_changed.Sources(
+            tree(head, base), lambda: sorted(p for p in head if p.endswith(".html")), disk=lambda f: None
+        ),
         AREAS,
-        disk=lambda f: None,
     )
 
 
@@ -119,7 +119,9 @@ class Ratchet(unittest.TestCase):
         old, new = "www/crew.html", "www/guide/crew.html"
         bad = GOOD.replace(' lang="en"', "").replace("../maps/index.html#yard", "#top")
         head, base = {new: bad}, {old: bad}
-        got = ux_changed.check([new], "base", tree(head, base), list, AREAS, lambda f: None, renamed={new: old})
+        got = ux_changed.check(
+            [new], "base", ux_changed.Sources(tree(head, base), list, lambda f: None), AREAS, renamed={new: old}
+        )
         self.assertEqual([], got[0])
         self.assertIn("new page, consistency: lang", run(head, base, [new])[0][0])
 
@@ -158,7 +160,8 @@ class Skip(unittest.TestCase):
     def test_a_link_to_a_file_the_build_writes_is_not_broken(self) -> None:
         page = GOOD.replace("../maps/index.html#yard", "../library/pipeline-map.html")
         disk = {"www/library/pipeline-map.html": "<html></html>"}.get
-        got = ux_changed.check(["www/crew/index.html"], "b", tree({"www/crew/index.html": page}, {}), list, AREAS, disk)
+        sources = ux_changed.Sources(tree({"www/crew/index.html": page}, {}), list, disk)
+        got = ux_changed.check(["www/crew/index.html"], "b", sources, AREAS)
         self.assertEqual([], got[0])
 
     def test_a_branch_with_no_www_change_skips_in_milliseconds(self) -> None:
