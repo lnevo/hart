@@ -164,6 +164,27 @@ class Window(unittest.TestCase):
         self.assertEqual(got["off"], 0)
         self.assertEqual(got["x1"] - got["now"], 3600e3)
 
+    def draw_disabled(self, started: str) -> dict[str, Any]:
+        js = hartlib.root.REPO_ROOT / "factory/status/site/work/gantt.js"
+        lanes = json.dumps([lane("A", "running", started=started)])
+        probe = (
+            "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
+            f"require({str(js)!r});"
+            "const rng={},btn={},gsvg={},gwin={};"
+            "const el={innerHTML:'',querySelector(q){return q=='input[type=range]'?rng:q=='.gwin'?gwin:gsvg},"
+            "querySelectorAll(){return [btn]}};"
+            f"const D={{built:'2026-12-11T15:00-05:00',projects:[{{id:'p',title:'p',status:'running',lanes:{lanes}}}]}};"
+            "window.Gantt.draw(el,{},D);"
+            "console.log(JSON.stringify({rng:rng.disabled,btn:btn.disabled}));"
+        )
+        return json.loads(run_node(probe))
+
+    def test_slider_and_buttons_are_disabled_together_on_a_quiet_day(self) -> None:
+        self.assertEqual(self.draw_disabled("2026-12-11T09:00:00-05:00"), {"rng": True, "btn": True})
+
+    def test_slider_and_buttons_are_live_when_earlier_bars_exist(self) -> None:
+        self.assertEqual(self.draw_disabled("2026-12-10T09:00:00-05:00"), {"rng": False, "btn": False})
+
 
 if __name__ == "__main__":
     unittest.main()

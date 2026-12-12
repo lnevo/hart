@@ -88,7 +88,8 @@ function draw(el,keyEl,D){
   if(!R.length){el.innerHTML='<p class="note">No running project has lanes.</p>';keyEl.innerHTML='';return}
   if(!el.querySelector('.gsvg')) el.innerHTML=CTL;
   const rng=el.querySelector('input[type=range]');
-  rng.max=max/STEP; rng.value=(max-off)/STEP;  // right end is now, left end the earliest bar rng.disabled=!max;
+  // right end is now, left end the earliest bar
+  rng.max=max/STEP; rng.value=(max-off)/STEP; rng.disabled=!max;
   el.querySelectorAll('[data-g]').forEach(b=>{b.disabled=!max});
   el.querySelector('.gwin').textContent=`${at(x0)} – ${hm(x1)}${off?'':' (last 12 h)'}`;
   const X=t=>PAD.l+(Math.min(Math.max(t,x0),x1)-x0)/Math.max(1,x1-x0)*(W-PAD.l-PAD.r);
