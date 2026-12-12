@@ -27,7 +27,7 @@ masts and Signal Mast Logic stay live.
 
 ### Parked site pages
 
-Owner, 2026-12-12: the three dispatcher guides came off the public site and are kept with the topic each one explains.
+The three dispatcher guides came off the public site on 2026-12-12, at the owner's request, and are kept with the topic each one explains.
 The CATS desks stay live; only their guide page is parked. The pages keep their site-relative links (`../css/`,
 `../js/`), so they show unstyled where they sit now; to put one back, move it to `www/guides/` and restore its
 `share-cards.json` entry and the links to it from git history.
