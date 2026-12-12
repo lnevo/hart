@@ -333,14 +333,25 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
 
 ## Next
 
-State at 20:45, 2026-12-11 (this session took over at 17:33 as clear1, since renamed repo-trim):
+State at 23:15, 2026-12-11 (lead "Free session dispatcher routing" since 21:29; before that repo-trim, which took over at 17:33 as clear1):
 
-- **Done since the hand-off:** M1 Layout (#2279), T1c (#2273), F2 (#2300).
+- **O merged (#2325, 23:01).** `make trim-score` after it:
+  - C1 12; C3 7 of 7.
+  - C4 8,157 counted, against 6,652 in the target text. The gap is not explained yet.
+  - C5 169 rows: 89 start in a test, 22 go from Control to Layout.
+  - C8 2 Site or data modules in Core.
+  - C14 52 of 52 kept, all younger than 60 days (re-measure 2027-01-25).
+- **O left for later lanes:**
+  - `hartlib/layout/tests/master_edit.py` is published by name until M-b moves the two Factory tests that import it.
+  - The baseline reason column is not required yet (K2).
+  - The `fewer_tests` reading, and `still_there`'s id resolution.
+- **Lanes now:** X3 is briefed and launches after U-venv313b's slot; F1a follows it.
+- **Done since the 17:33 hand-off:** M1 Layout (#2279), T1c (#2273), F2 (#2300), the replan (#2322), O (#2325).
 - **F2 as merged:** retired `digicon-disabled` (deploy gate G5 still runs it) and `mqtt-static`; merged `levels-svg` into `levels-page`, `devices-one-path` into `data-readers`, `goal-lines` into `coordinator-lines`; `check:portal` and `check:wiring-json` added to R26 and R47. **`phase02` kept:** its ISIS-sensor, secondary-OS-block and crossover-row checks have no other checker (verified); the seeded-fault test stays. Follow-ups in: timing rows from `guards.sh` and `docs_checks.sh` (runner `docs`), a worktree column, `trim_catches.py` reads main push runs (without `quiet_inputs`) and counts outputs. Real run: 4,865 runs, no catches for the six steps. Re-measure 2027-01-25.
 - **F2 left:** `www/behind/agents.html` still lists the retired names; `levels-page` logs `skipped` where the plan is missing (honest, not fixed).
 - **Measured, in `~/.cache/hart/trim/`:** `t0/` (coverage, `redundant.csv`, `mutants-0.json`, `redundant_killers.txt`), `f0/` (`catches.json`, `advisor-f2-verdicts.md`), `f2/catches.json`. Mutant replay on the box: `make remote CMD="python3 factory/ci/mutant_sample.py --replay $HOME/t0run/mutants-0.json --out $HOME/t0run/out"`.
 - **Desk rules (2026-12-11):** launch only on `make capacity` and a desk go; lanes that share files go one at a time; `make sync-main` right before `make land`; claim `checks.toml`, `check.sh` and `unit_decls.py` before editing them, and unclaim in the same step as `make land`; message the desk only for owner questions, blockers, shared-file collisions, project start or close. After a session rename, run `make takeover PROJECT=repo-trim` again so the Lead line carries the new name (until ML-L4).
-- **Next:** the waves in "Replan" above (O launched 21:10). Superseded order: M1's remaining PRs (Ops, Site, Control, Factory), X3; after M1: M2, M3, S1 (P-11's dead rows from the lone-scripts CSV; sweep the hosts' crontabs before deleting), F1, T2–T6 (each with the mutant replay), X1, X2, J1 (skip the four scripts P-11b handled), J2 (also `export_site_runs.py`), S3, W2, F3, S2.
+- **Next:** the waves in "Replan" above (O merged 23:01). Superseded order: M1's remaining PRs (Ops, Site, Control, Factory), X3; after M1: M2, M3, S1 (P-11's dead rows from the lone-scripts CSV; sweep the hosts' crontabs before deleting), F1, T2–T6 (each with the mutant replay), X1, X2, J1 (skip the four scripts P-11b handled), J2 (also `export_site_runs.py`), S3, W2, F3, S2.
 - **Close-out:** the report of criterion 18 before `make close-project`.
 - **T1c follow-ups (nits left out):** make the guards read the trim job's fall decision; `no-sysmon` hides coverage's slower-core warning on every run.
 - **Sessions:** hart-61 (pipeline-clarity; P-7 #2305 lands after F2). When the `sml_snapshot.py` move leaves `docs/wiring/scripts`, put the scopes of R27, R30, R32, R33, R35–R38, R40, R46 and R51 back to `docs/wiring/scripts/**`.
@@ -353,6 +364,7 @@ What worked:
 - **Measure before cutting.** T0 and F0 changed the plan. 137 tests on the "redundant" list kill a mutant, and most zero-catch checks were too young to judge, so F2 retires 3 checks, not 39.
 - **An advisor (Fable) for process calls.** R0's ruling classes, F2's verdicts and D10 came back fast and reasoned, so the owner got only the real choices.
 - **Verifying review findings before fixing them.** About half of the high-review findings were nits or wrong; the verified ones (T1's test-file counting, R1's scope edge cases, R3's zero-lamp pass) were real bugs.
+- **Replanning with the advisor once an ETA slipped by a day.** The 12-11 replan made the gaps measurable: each lane names the criterion it moves.
 
 What broke, and why:
 
@@ -362,6 +374,8 @@ What broke, and why:
 - **`boundaries_baseline.csv` conflicts on nearly every move.** M1 conflicted twice: with main and then with W1. Rebuild it from `check_boundaries.py --list` and keep only the rows that still cross; never merge it by hand.
 - **Moved test helpers.** M1 moved `master_edit.py` and its siblings, and three tests in other domains still loaded them through `hartlib.root.use("tools/hartlib/tests")`. `move_path.py` doesn't rewrite that string. Before moving a tests folder, grep for its path.
 - **Shared scratch files.** Two lane agents wrote their PR body to the same scratchpad `body.md`. Give each lane its own file name.
+- **Publishing whole folders.** It clears baseline rows cheaply but hides crossings into `tests/`. O published the files the deploy reads, by name.
+- **An owner note on a project page read as a ruling.** The rulings check took an owner-and-date note in parentheses for a new standing rule. Cite the replan's question instead.
 
 What I'd change:
 
