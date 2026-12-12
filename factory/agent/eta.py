@@ -183,13 +183,13 @@ class Coordination(NamedTuple):
     prs: list[dict[str, Any]] | None = None
 
 
-def nudge_lines(name: str, seen: Coordination, now: datetime, folder: Path) -> list[str]:
+def nudge_lines(name: str, seen: Coordination, now: datetime, folder: Path, session: str = "") -> list[str]:
     pages, evs, coordinator_evs, prs = seen
     out = []
     read = list(evs)
     for slug, p in sorted(lanes.open_etas(read, now, merged(read, prs)).items()):
         who = lanes.coordinator(slug, pages[slug], coordinator_evs) if slug in pages else None
-        line = lanes.late_line(p, now) if who is not None and who.name == name else ""
+        line = lanes.late_line(p, now) if who is not None and lanes.is_lead(who, name, session) else ""
         stamp = folder / f"{slug}.last"
         try:
             if not line or now.timestamp() - stamp.stat().st_mtime < NUDGE_EVERY.total_seconds():
@@ -212,7 +212,7 @@ def nudge() -> int:
         return 0  # why: a session with no name in the registry coordinates nothing
     now = events.now()
     seen = Coordination(lanes.active(), recent_events(now), lanes.coordinator_events())
-    lines = nudge_lines(name, seen, now, nudge_dir())
+    lines = nudge_lines(name, seen, now, nudge_dir(), lanes.session_of(name))
     print("\n".join(lines), end="\n" if lines else "")
     return 0
 
