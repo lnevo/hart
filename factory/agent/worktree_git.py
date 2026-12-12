@@ -45,7 +45,6 @@ def pr_owns(main: str, pr_head: str, head: str) -> bool:
         return False
 
 
-
 def owned(main: str, prs: list[dict], head: str) -> list[dict]:
     return [pr for pr in prs if pr_owns(main, pr["headRefOid"], head)]
 
