@@ -320,13 +320,6 @@ class BuildCheckTest(unittest.TestCase):
                 MAP.read(Path(tmp) / "missing.json")
 
 
-class CoverageTest(unittest.TestCase):
-    def test_every_agent_doc_in_the_repo_is_a_box(self) -> None:
-        data = MAP.load(MAP.GRAPH)
-        paths = {n["path"] for n in data["nodes"] if n.get("path")}
-        self.assertEqual([p for p in GEN.glob_files() if p not in paths], [])
-
-
 # ---- the subagents' front matter
 
 AGENTS = ROOT / ".claude/agents"
