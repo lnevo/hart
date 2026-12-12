@@ -1,7 +1,7 @@
 # Process follow-ups (2026-12-11)
 
 Status: active
-Lead: process-followups lead, since 2026-12-11 21:47
+Lead: Answered questions and previews, since 2026-12-12 01:37
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -164,10 +164,13 @@ Third lead (hart-f1, 2026-12-11 17:32 to 21:30):
 
 ## Next
 
-- Hand-off (2026-12-11, about 21:30): hart-f1 is near 75% context; "process-followups lead" takes over with `make takeover PROJECT=process-followups`. Files for the next lead: `~/.cache/hart/handoff/process-followups/`.
-- F30 #2319 first: the owner approved the preview with a 3 h window, now 1 h into the window (30 min when lanes run further ahead), and 3 h steps back to the earliest bar and forward to the latest ETA. The PR still holds the 12 h version: apply `f30-approved.diff` (against `gantt.js.preview-12h-base`; the approved file is `gantt.js.approved-3h`) to `factory/status/site/work/gantt.js` with a fix round (`apply: true`), keeping the review fix already on the PR, and update `test_status_lane_gantt.py` (3 h default, forward range, the 30 min case; `smoke.js` there runs `Gantt.scale` on a work.json). The preview is served by `python3 -m http.server 8791 --bind <Mac LAN address>` from the scratch build; the owner's link is `/work/index.html`, "Lanes by project". No LAN address in the PR body. Then land.
-- F25 #2315: its fix round (`f25-fix-brief.md`: clean-tree check, #2310 reconciliation, so the headline shows the latest measurement under R62) was running at hand-off; review its result, then land.
-- F17 #2302 is in the merge queue; check that it merged.
-- Then F31 (waves, above), F32 (context gauge fed automatically: the Claude Code statusline gets each session's context %; a statusline script or hook writes it as the `make note CONTEXT=` event for the project the session leads, matched by the session id `make takeover` logs (ML-L4); only process-followups posted CONTEXT on 2026-12-11), F24, F21 and F22. F21 also checks whether `/clear` changes a session's sessionId (ML-L4 #2293 matches leads by the id logged at `make takeover`); if so, session-lifecycle gets "after /clear, a lead reruns make takeover" (`f21-desk-notes.md`).
-- F26 to F29 moved to the clean-merges project (CM-1 to CM-4).
-- Dependabot #2312 merged at 20:51; if its 2 alerts close after 00:10, re-record the project card under R62.
+- Hand-off (2026-12-12, about 01:00): "process-followups lead" is past 70% context; the next lead runs `make takeover PROJECT=process-followups`. One lane at a time for this project, with a go from the desk before each launch (desk, 2026-12-12). The owner is asleep: owner questions and previews wait for the morning, with no deletions, deploys or live writes.
+- F31 #2346 (waves; the owner approved the preview as is): the first land stopped on a red `check` after CM-6 added `Flow.land_starts`; the test fix (head 83c3cca) is pushed and `make land` is running again. Check that it merged.
+- F36 row #2350 is landing; check that it merged.
+- F34 (lane.js honours a lane's `review` level; boundary files count as risky): built by a process-engineer subagent of the old lead; its PR (body "Lane F34 of ...") should be open. Run the lane workflow on it with high review, then land. Until F34 lands, pass `risky: true` in args.lanes: lane.js ignores `review`.
+- F32 #2355 (statusline context gauge; Windows run ALL PASSED): review high with the lane workflow, then land. Wiring the statusline in settings is the owner's step in the morning; the PR body has the snippet. No settings.json edit by an agent.
+- Then, one at a time: F36 (a report-card drop clears when a later full run beats it, R62; owner priority), F35 (lane.js fix round's TITLE "undefined"), F24, F21 (with the `/clear` sessionId check, `f21-desk-notes.md` in `~/.cache/hart/handoff/process-followups/`), F22.
+- ax drop "9.554 -> 9.358" in `make orient` is stale (the 2026-12-11 00:10 daily run; the 23:32 run d47e8aa scored 9.605, recorded in `docs/report-cards/measures/d47e8aa2ce8a-18e1803fbebc.json`). If it still shows before F36 lands, clear it the R62 way if the tool allows (`report_cards_v2.py record --card ax` with that run); otherwise leave it.
+- Parked for the owner: decision D1211-1847 (who takes the bin/cars switch to the car-cards plugin; the owner declined it on 2026-12-11 at night).
+- Repo-python leftovers (U-venv313, done): WSL `~/hart/.venv` is now a symlink to `~/.cache/hart/venv-3.15` so branches older than #2321 still run on Windows; remove it only once every open branch has merged main. WSL `~/.bashrc` line 120 still names `~/hart/.venv` on PATH (harmless; left as is).
+- F26 to F29 are in the clean-merges project (CM-1 to CM-4).
