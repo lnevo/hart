@@ -1184,10 +1184,11 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries in the shared git config (DRIVER, the driver .gitattributes names for the rulings and map TOML; one line when it set it). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
   { to = "factory/agent/toml_entry_merge.py", label = "sets it as the merge.toml-entries driver" },
+  { to = "factory/agent/csv_rows_merge.py", label = "sets it as the merge.csv-rows driver" },
   { to = "factory/agent/worktree_mirrors.py", label = "links mirrors" },
   { to = "factory/agent/progress_prune.py", label = "runs prune" },
   { to = "factory/agent/lanes.py", label = "runs status --short" },
@@ -1736,6 +1737,31 @@ path = "factory/agent/land_conflict.py"
 desc = "make land's conflict STOP text: when GitHub says a PR conflicts, it fetches main and the branch, merges the PR's head with origin/main in memory (git merge-tree --write-tree: no ref, no worktree touched) and names the conflicted files, or says the local merge is clean (GitHub's answer stale or main moved on), with the worktree that has the branch checked out and the commands to run there (make sync-main, CONTINUE=1, make ready). Never merges, commits or pushes; a git error leaves the plain STOP. land.py also logs the PR's head on the STOP event, so merge_flow.py counts one break per PR and head."
 links = [
   { to = "factory/agent/land.py", label = "conflict STOP text" },
+  { to = "factory/agent/land_resync.py", label = "in-memory merge and worktree lookup" },
+]
+
+[[node]]
+id = "factory/agent/land_resync.py"
+label = "land_resync.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/land_resync.py"
+desc = "make land's resync (ADR-042, 2026-12-11 amendment): when GitHub calls a PR CONFLICTING or DIRTY, it fetches main and the branch and merges the PR's head with origin/main in memory (land_conflict.conflicted). When that is clean and the branch has its own agent worktree on this Mac (not the main checkout, not main) at the PR head, with nothing uncommitted and no merge in progress, it runs sync_main.py there, ready_tools.CHECKS (make ready's fast checks) and a plain push of the merge to the PR's branch, never forced; land.py then arms the new head, at most LIMIT (2) resyncs in one run. Any other case gives the reason and land STOPs as before; a merge commit a check refused stays in the worktree, not pushed. land_resync.py --dry-run BRANCH HEAD prints the decision and changes nothing."
+links = [
+  { to = "factory/agent/sync_main.py", label = "runs it in the PR's worktree" },
+  { to = "factory/agent/land.py", label = "resync or the STOP reason" },
+]
+
+[[node]]
+id = "factory/agent/csv_rows_merge.py"
+label = "csv_rows_merge.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/csv_rows_merge.py"
+desc = "Git merge driver merge.csv-rows, named in .gitattributes for factory/audit/boundaries_baseline.csv and set in the shared git config by the session-start hook; called as csv_rows_merge.py %O %A %B %L %P. The header line stays first; the rows are both sides' rows less any row either side removed from the base, sorted by their fields (check_boundaries.write_list's order). The header changed on one side, a quoted field across lines, or two rows with the same from, to and kind (the reason changed on both sides) fall back to git merge-file: its clean result or its conflict and exit 1. Git without the setting (GitHub's update-branch) merges by line."
+links = [
+  { to = "factory/agent/sync_main.py", label = "merge driver in make sync-main" },
+  { to = "factory/agent/land_conflict.py", label = "merge driver in git merge-tree" },
 ]
 
 [[node]]

@@ -54,6 +54,7 @@ import land_conflict  # noqa: E402
 from land_job import job_pid  # noqa: E402,F401
 import land_main_red  # noqa: E402
 import land_queue  # noqa: E402
+import land_resync  # noqa: E402
 import pr_mix  # noqa: E402
 from land_wait import (  # noqa: E402,F401
     CHECK,
@@ -152,6 +153,15 @@ def unreviewed(pr: dict[str, Any], files: list[str], risky_prefixes: tuple[str, 
     return [] if any(line != REVIEWED_EXAMPLE for line in lines) else risky
 
 
+def check_open(number: int, pr: dict[str, Any]) -> None:
+    if pr.get("state") != "OPEN":
+        raise Refused(f"PR #{number} is {pr.get('state') or 'in no known state'}, not open")
+    if pr.get("baseRefName") != "main":
+        raise Refused(f"PR #{number} targets {pr.get('baseRefName')!r}, not main")
+    if not SHA.fullmatch(str(pr.get("headRefOid", ""))):
+        raise Refused(f"PR #{number} has no full head SHA ({pr.get('headRefOid')!r})")
+
+
 @dataclass
 class Lander(Waits):
     gh: Callable[[list[str]], str] = run_gh
@@ -174,6 +184,8 @@ class Lander(Waits):
     stop_head: str = ""  # why: merge_flow counts one break per PR and head, however often the STOP repeats
     diagnose: Callable[[str, str, int], str] | None = None
     merged_check: Callable[[int, str, str], land_conflict.GuardRun] | None = None  # why: None in tests; main sets it
+    resync: Callable[[str, str], land_resync.Outcome] | None = None  # why: None in tests; main sets it
+    resynced: list[str] = field(default_factory=list)
     method: str = "--merge"
     merges: int = 0
     moves: int = 0
@@ -235,19 +247,36 @@ class Lander(Waits):
                     raise Refused(f"PR #{number} could not be read for {MERGEABLE_WAIT} s")
                 self.sleep(self.poll)
                 continue
-            if pr.get("state") != "OPEN":
-                raise Refused(f"PR #{number} is {pr.get('state') or 'in no known state'}, not open")
-            if pr.get("baseRefName") != "main":
-                raise Refused(f"PR #{number} targets {pr.get('baseRefName')!r}, not main")
-            if not SHA.fullmatch(str(pr.get("headRefOid", ""))):
-                raise Refused(f"PR #{number} has no full head SHA ({pr.get('headRefOid')!r})")
-            if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
-                raise Refused(self.conflict(number, pr))
-            if pr.get("mergeable") == "MERGEABLE":
+            check_open(number, pr)
+            if pr.get("headRefOid") in self.resynced:  # why: GitHub has not yet read the resync's push
+                pass
+            elif pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
+                self.resync_or_stop(number, pr)
+                start = self.clock()
+            elif pr.get("mergeable") == "MERGEABLE":
                 return pr
             if self.clock() - start > MERGEABLE_WAIT:
                 raise Refused(f"GitHub has not said whether PR #{number} merges cleanly after {MERGEABLE_WAIT} s")
             self.sleep(self.poll)
+
+    def resync_or_stop(self, number: int, pr: dict[str, Any]) -> None:
+        head, self.branch = str(pr.get("headRefOid") or ""), str(pr.get("headRefName") or self.branch)
+        if self.resync is None:
+            raise Refused(self.conflict(number, pr))
+        if len(self.resynced) >= land_resync.LIMIT:
+            got = land_resync.Outcome(why=f"it was resynced {land_resync.LIMIT} times in this land run already")
+        else:
+            got = self.resync(self.branch, head)
+        if got.why:
+            text = f"{self.conflict(number, pr)}; land did not resync: {got.why}"
+            self.friction("conflict", text, pr=number, head=head, tool="land", once=False)
+            raise Refused(text)
+        self.resynced.append(head)
+        line = (
+            f"land resynced PR #{number}: merged origin/main at {got.main[:12]} in {got.where}, pushed {got.head[:12]}"
+        )
+        self.friction("resync", line, pr=number, head=head, new_head=got.head, main=got.main, once=False)
+        self.say(line)
 
     def check_reviewed(self, number: int, pr: dict[str, Any], *, waiting: bool = False) -> bool:
         call = ["api", "--paginate", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--jq", FILES_JQ]
@@ -605,6 +634,7 @@ def main(argv: list[str] | None = None) -> int:
         queue=land_queue.Queue(LOG_DIR / "queue"),
         diagnose=land_conflict.diagnose(ROOT),
         merged_check=land_conflict.MergedCheck(land_conflict.git_in(ROOT)),
+        resync=land_resync.Resync(land_conflict.git_in(ROOT)),
     )
     return run_job(lander, a.pr, squash=a.squash, watch_main=not a.no_watch_main)
 
