@@ -184,6 +184,8 @@ class Record(unittest.TestCase):
 
 class Ship(unittest.TestCase):
     def setUp(self) -> None:
+        # why: drop_lines reads no later runs from the real origin/main here (test_report_cards_cadence.LaterRuns)
+        self.enterContext(mock.patch.object(cadence, "later_runs", return_value=cadence.Later((), ())))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.main, self.out = Path(tmp.name) / "main", Path(tmp.name) / "out"
