@@ -21,9 +21,11 @@ def rows(text: str) -> tuple[str, dict[str, list[str]]] | None:
     for line in lines[1:]:
         if not line.strip():
             continue
+        if line.count('"') % 2:
+            return None  # why: a quoted field across lines; csv.reader on one of its lines returns a partial row
         parsed = next(csv.reader(io.StringIO(line)), None)
         if not parsed:
-            return None  # why: a quoted field across lines is not one row per line
+            return None
         body[line] = parsed
     return lines[0], body
 

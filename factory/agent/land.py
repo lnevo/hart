@@ -153,6 +153,10 @@ def unreviewed(pr: dict[str, Any], files: list[str], risky_prefixes: tuple[str, 
     return [] if any(line != REVIEWED_EXAMPLE for line in lines) else risky
 
 
+def conflicting(pr: dict[str, Any]) -> bool:
+    return pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY"
+
+
 def check_open(number: int, pr: dict[str, Any]) -> None:
     if pr.get("state") != "OPEN":
         raise Refused(f"PR #{number} is {pr.get('state') or 'in no known state'}, not open")
@@ -238,7 +242,7 @@ class Lander(Waits):
                 raise AlreadyMerged(oid) from e
             return e
 
-    def open_pr(self, number: int) -> dict[str, Any]:
+    def open_pr(self, number: int, *, resync: bool = True) -> dict[str, Any]:
         start = self.clock()
         while True:
             pr = self.view(number, waiting=True)
@@ -250,7 +254,9 @@ class Lander(Waits):
             check_open(number, pr)
             if pr.get("headRefOid") in self.resynced:  # why: GitHub has not yet read the resync's push
                 pass
-            elif pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
+            elif conflicting(pr):
+                if not resync:
+                    return pr
                 self.resync_or_stop(number, pr)
                 start = self.clock()
             elif pr.get("mergeable") == "MERGEABLE":
@@ -258,6 +264,13 @@ class Lander(Waits):
             if self.clock() - start > MERGEABLE_WAIT:
                 raise Refused(f"GitHub has not said whether PR #{number} merges cleanly after {MERGEABLE_WAIT} s")
             self.sleep(self.poll)
+
+    def resynced_pr(self, number: int, pr: dict[str, Any]) -> dict[str, Any]:
+        if not conflicting(pr):
+            return pr
+        pr = self.open_pr(number)
+        self.check_reviewed(number, pr)  # why: the resync's merge commit is a new head
+        return pr
 
     def resync_or_stop(self, number: int, pr: dict[str, Any]) -> None:
         head, self.branch = str(pr.get("headRefOid") or ""), str(pr.get("headRefName") or self.branch)
@@ -427,16 +440,18 @@ class Lander(Waits):
         """Steps 1 to 4 and the ships line; the exit code. Raises only what it did not expect."""
         try:
             self.join(number)
-            pr = self.open_pr(number)
+            pr = self.open_pr(number, resync=False)  # why: the gates run before a resync pushes to the PR
             self.check_reviewed(number, pr)
             self.branch, self.method = str(pr.get("headRefName", "")), "--squash" if squash else "--merge"
             self.check_eta(number, pr)
             self.check_main(number, pr)
+            pr = self.resynced_pr(number, pr)
             self.check_strict()
             if self.wait_turn(number):  # why: main and the PR moved while it waited
-                pr = self.open_pr(number)
+                pr = self.open_pr(number, resync=False)
                 self.check_reviewed(number, pr)
                 self.check_main(number, pr)
+                pr = self.resynced_pr(number, pr)
             if pr.get("isDraft") is True:
                 self.gh(["pr", "ready", str(number)])
                 self.say(f"PR #{number} marked ready")

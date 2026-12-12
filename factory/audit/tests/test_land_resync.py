@@ -163,7 +163,7 @@ class LandResync(unittest.TestCase):
         return code, buf.getvalue(), lander
 
     def test_behind_main_resyncs_and_arms_the_new_head(self) -> None:
-        gh = FakeGitHub(before=[{}, {"mergeable": "UNKNOWN"}, {"headRefOid": NEW_HEAD, "mergeable": "MERGEABLE"}])
+        gh = FakeGitHub(before=[{}, {}, {"mergeable": "UNKNOWN"}, {"headRefOid": NEW_HEAD, "mergeable": "MERGEABLE"}])
         gh.pr["mergeable"] = "CONFLICTING"
         code, out, _ = self.land(gh, [land_resync.Outcome(NEW_HEAD, "c" * 40, "/wt")])
         self.assertEqual(code, 0, out)
@@ -185,7 +185,7 @@ class LandResync(unittest.TestCase):
 
     def test_at_most_two_resyncs_in_one_run(self) -> None:
         moved = [{"headRefOid": h, "mergeable": "CONFLICTING"} for h in (NEW_HEAD, THIRD)]
-        gh = FakeGitHub(before=[{}, *moved])
+        gh = FakeGitHub(before=[{}, {}, *moved])
         gh.pr["mergeable"] = "CONFLICTING"
         outcomes = [land_resync.Outcome(h, "c" * 40, "/wt") for h in (NEW_HEAD, THIRD, FOURTH)]
         code, out, _ = self.land(gh, outcomes)
@@ -193,6 +193,23 @@ class LandResync(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
         self.assertIn("land did not resync: it was resynced 2 times in this land run already", out)
         self.assertEqual([e["sub"] for e in friction(self.tmp)], ["resync", "resync", "conflict"])
+
+    def test_a_gate_that_refuses_stops_before_any_resync_push(self) -> None:
+        gh = FakeGitHub()
+        gh.pr["mergeable"] = "CONFLICTING"
+        lander = land_case.lander(gh, resync=lambda branch, head: self.fail("resynced before the gates"))
+        lander.check_eta = lambda number, pr: None  # why: the ETA gate reads the real event log
+
+        def red(number: int, pr: Any) -> None:
+            raise LAND.Refused("main is red")
+
+        lander.check_main = red
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = lander.land(12)
+        self.assertEqual(code, LAND.REFUSED_EXIT, buf.getvalue())
+        self.assertIn("main is red", buf.getvalue())
+        self.assertIsNone(gh.merge_call())
 
     def test_without_a_resync_a_conflict_stops_as_before(self) -> None:
         gh = FakeGitHub()

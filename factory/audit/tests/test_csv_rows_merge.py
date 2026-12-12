@@ -62,6 +62,18 @@ class MergeRows(unittest.TestCase):
         base = csv("a.py,b.py,import,")
         self.assertIsNone(MERGE.merge_rows(base, csv("a.py,b.py,import,x"), csv("a.py,b.py,import,y")))
 
+    def test_a_quoted_reason_across_lines_is_no_row_merge(self) -> None:
+        base = csv('a.py,b.py,import,"x', 'y"')
+        ours = csv('a.py,b.py,import,"x', 'y"', "a.py,b.py,path,r")
+        theirs = csv('a.py,b.py,import,"x', 'y"', "a.py,b.py,assign,r")
+        self.assertIsNone(MERGE.rows(base))
+        self.assertIsNone(MERGE.merge_rows(base, ours, theirs))
+
+    def test_quotes_within_one_line_still_merge_by_row(self) -> None:
+        base = csv('a.py,b.py,import,"x, ""y"""')
+        ours = csv('a.py,b.py,import,"x, ""y"""', "c.py,d.py,path,")
+        self.assertEqual(MERGE.merge_rows(base, ours, base), ours)
+
     def test_a_header_changed_on_one_side_is_no_row_merge(self) -> None:
         self.assertIsNone(MERGE.merge_rows(csv(), csv(), "from,to,kind\n"))
 
