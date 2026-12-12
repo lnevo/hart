@@ -36,25 +36,37 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from importlib.abc import Loader
 from pathlib import Path
+from types import ModuleType
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[3]  # why: jmri/build/schematic/ is three folders below the root (W4 5b)
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root
+
+ROOT = hartlib.root.REPO_ROOT
 STORE = ROOT / ".cache" / "panel-stamps"
 PLUGIN = ROOT / "external" / "model-railroad-skills"
 
 
-def _load_traced():
-    """factory/audit/traced.py, by path (this script cannot import hartlib: the shell test runs a copy of it)."""
+def _module_at(name: str, path: Path) -> tuple[ModuleType, Loader]:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path} as {name}")
+    return importlib.util.module_from_spec(spec), spec.loader
+
+
+def _load_traced() -> ModuleType:
+    """factory/audit/traced.py, by path (the shell test runs a copy of this script with hartlib.root alone)."""
     if "_hart_traced" in sys.modules:
         return sys.modules["_hart_traced"]
-    path = ROOT / "factory" / "audit" / "traced.py"
-    spec = importlib.util.spec_from_file_location("_hart_traced", path)
-    mod = importlib.util.module_from_spec(spec)
+    mod, loader = _module_at("_hart_traced", ROOT / "factory" / "audit" / "traced.py")
     sys.modules["_hart_traced"] = mod
-    spec.loader.exec_module(mod)
+    loader.exec_module(mod)
     return mod
 
 
@@ -62,7 +74,7 @@ traced = _load_traced()
 
 DATA = "jmri/layouts/hart/data"
 # The device master's file names: the generated file the device-map and panel-items steps write, and the
-# owner's field file. This script cannot import hartlib (the shell test runs a copy of it alone), so the names are
+# owner's field file. The shell test runs a copy of this script with hartlib.root alone, so the names are
 # here, and test_devices_one_path pins them to hartlib.layout.devices.
 DEVICES_FILE = "devices_generated.csv"
 DEVICES_FIELD_FILE = "devices_field.csv"
@@ -89,17 +101,14 @@ class Step:
     programs: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
-def _load_manifest():
+def _load_manifest() -> ModuleType:
     """factory/pipeline/manifest.py, by path, under the name factory/ci/changed_kind.py and the map lane load it by: its
     dataclasses look their module up in sys.modules, so it is put there before it runs."""
     if "pipeline_manifest" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "pipeline_manifest", ROOT / "factory" / "pipeline" / "manifest.py"
-        )
-        mod = importlib.util.module_from_spec(spec)
+        mod, loader = _module_at("pipeline_manifest", ROOT / "factory" / "pipeline" / "manifest.py")
         sys.modules["pipeline_manifest"] = mod
         try:
-            spec.loader.exec_module(mod)
+            loader.exec_module(mod)
         except BaseException:
             del sys.modules["pipeline_manifest"]
             raise
@@ -135,7 +144,7 @@ def steps() -> dict[str, Step]:
     return _STEPS
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> dict[str, Step]:
     """STEPS, the module attribute, is steps()."""
     if name == "STEPS":
         return steps()
@@ -145,7 +154,7 @@ def __getattr__(name: str):
 SKIP_PARTS = {"__pycache__", ".DS_Store"}
 
 
-def expand(patterns, root: Path = ROOT) -> list[Path]:
+def expand(patterns: Iterable[str], root: Path = ROOT) -> list[Path]:
     """Every file under `root` the patterns name (** crosses folders), sorted, caches and Finder litter left out."""
     found: set[Path] = set()
     for pat in patterns:
@@ -268,7 +277,7 @@ def allowed(name: str, programs: list[str]) -> tuple[list[str], list[str]]:
     return ok, [p for p in programs if p not in ok]
 
 
-def key(name: str, cmd, root: Path, programs: list[str], gits: list) -> str:
+def key(name: str, cmd: Sequence[str], root: Path, programs: list[str], gits: list[list[str]]) -> str:
     """The stamp key: the step's command, outputs, code, plugin, interpreter and environment, the untraced programs it
     ran with the files STEPS says they read, and its git commands' output now."""
     step = steps()[name]
@@ -283,7 +292,7 @@ def _file(name: str, store: Path) -> Path:
     return store / f"{name}.json"
 
 
-def why_not_current(name: str, cmd=(), root: Path = ROOT, store: Path = STORE) -> str | None:
+def why_not_current(name: str, cmd: Sequence[str] = (), root: Path = ROOT, store: Path = STORE) -> str | None:
     """None when step `name` may be skipped, else why it must run."""
     reason = unstampable(root)
     if reason:
@@ -294,7 +303,7 @@ def why_not_current(name: str, cmd=(), root: Path = ROOT, store: Path = STORE) -
     return traced.mismatch(stamp, key(name, cmd, root, stamp.get("programs", []), stamp.get("git", [])), str(root))
 
 
-def is_current(name: str, cmd=(), root: Path = ROOT, store: Path = STORE) -> bool:
+def is_current(name: str, cmd: Sequence[str] = (), root: Path = ROOT, store: Path = STORE) -> bool:
     return why_not_current(name, cmd, root, store) is None
 
 
@@ -303,7 +312,13 @@ def snapshot(root: Path = ROOT) -> str:
     return traced.snapshot(root, plugin_state(root))
 
 
-def record(name: str, trace_log, cmd=(), place: Place = Place(), before: str | None = None) -> str | None:
+def record(
+    name: str,
+    trace_log: str | os.PathLike[str],
+    cmd: Sequence[str] = (),
+    place: Place = Place(),
+    before: str | None = None,
+) -> str | None:
     """Record `name`'s stamp from `trace_log` in `place`; None when recorded, else why not (and any old stamp is
     dropped). `before` is the snapshot() taken before the step ran: a different one now records nothing."""
     root, store = place

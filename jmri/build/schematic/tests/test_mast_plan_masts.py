@@ -353,7 +353,7 @@ class Plan(unittest.TestCase):
 
     def test_a_band_with_no_block_layer_stops(self):
         with self.assertRaisesRegex(MapError, r"no block layer for band\(s\) \['Staging level'\]"):
-            mp.plan(self.BANDS, {}, [], levels={"Staging level": 1}, cp_of={}, layer={}, cm={})
+            mp.plan(mp.Drawn(self.BANDS, {}, [], {"Staging level": 1}), mp.HomeRules({}), mp.Blocks({}, {}))
 
     def test_a_name_given_twice_stops(self):
         patch = unittest.mock.patch.object
@@ -365,7 +365,7 @@ class Plan(unittest.TestCase):
             patch(mp, "virtual_masts", lambda *a: []),
             self.assertRaisesRegex(MapError, "mast names given twice: 67"),
         ):
-            mp.plan(self.BANDS, {}, [], levels={"Staging level": 1}, cp_of={}, layer={0: {}}, cm={})
+            mp.plan(mp.Drawn(self.BANDS, {}, [], {"Staging level": 1}), mp.HomeRules({}), mp.Blocks({0: {}}, {}))
 
 
 # ---------------------------------------------------------------- the committed plan

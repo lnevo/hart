@@ -135,7 +135,7 @@ class Names(unittest.TestCase):
         ms = ms or [dict(home("202L"), band=0, node="n1", leg="B"), dict(home("204L"), band=0, node="n2", leg="B")]
         st = state(bands=bands)
         ids = [device_ids.home_mast_id(label, "B", "west") for label in ("201", "203")]
-        return ms, ids, lambda: lm.name_masts(st, ms, [], list(virtual), owner(ids), {})
+        return ms, ids, lambda: lm.name_masts(st, ms, [], list(virtual), lm.KnownNames(owner(ids), {}))
 
     def test_the_owners_name_goes_over_the_generated_one(self):
         ms, ids, run = self.named(lambda ids: {ids[0]: "Mast 300R", ids[1]: "Mast 204L"})
