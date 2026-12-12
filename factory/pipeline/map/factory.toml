@@ -162,7 +162,7 @@ status = "live"
 path = "factory/audit/factory_since_f0.csv"
 desc = "One row per Factory non-test .py file that is new or grew since F0 (the repo-trim page commit 03ab1888c): path, lines_at_f0, lines_now, project and a one-line reason. trim_score's criterion 12 subtracts the rows' growth, capped at each file's real growth, to get the F0-scope count against 45,000, and reports a row whose file is gone or whose claim exceeds the real growth; test_trim_score checks that every row names a Factory non-test .py file. Not an allowance for the ceiling check (factory_ceiling.csv)."
 links = [
-  { to = "factory/audit/trim_score.py", label = "reason rows since F0" },
+  { to = "factory/audit/trim_since_f0.py", label = "reason rows since F0" },
 ]
 
 [[node]]
@@ -1765,6 +1765,17 @@ kind = "generator"
 status = "live"
 path = "factory/audit/trim_factory.py"
 desc = "Criterion 14 of make trim-score (repo-trim F0): each checks.toml step with its catch count from ~/.cache/hart/trim/f0/catches.json and the rulings that name it (check:<step> or tool:<its script>), the retire candidates (no catch, no ruling, D9), each factory/ folder's change days in 28 (paths renamed since read under today's name) and the plugin candidates (at most 4 change days and no import of HART beyond hartlib.root)."
+links = [
+  { to = "factory/audit/trim_score.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/trim_since_f0.py"
+label = "trim_since_f0.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/trim_since_f0.py"
+desc = "Criterion 12 of make trim-score (repo-trim E1): reads factory_since_f0.csv and the F0 commit's line counts, sums each row's growth capped at the file's real growth, and reports a row whose file is gone, is not Factory non-test code, has a bad number or claims more than the real growth."
 links = [
   { to = "factory/audit/trim_score.py", label = "imported" },
 ]
