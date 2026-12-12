@@ -42,6 +42,5 @@ class CardsTest(unittest.TestCase):
             self.assertEqual(9.358, earlier["categories"][0]["current"]["value"])
 
 
-
 if __name__ == "__main__":
     unittest.main()
