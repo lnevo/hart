@@ -82,7 +82,8 @@ class Busy(unittest.TestCase):
         self.assertEqual(claude_busy.count(BEFORE, exited, 2.0, me=150), Count(busy=0, running=1))
 
     def test_a_failed_read_returns_none_and_two_reads_wait_the_window(self) -> None:
-        reads, slept = iter([BEFORE, self.after()]), []
+        reads = iter([BEFORE, self.after()])
+        slept: list[float] = []
         got = claude_busy.sample(lambda: next(reads), slept.append, window=3.0, me=150)
         self.assertEqual((got, slept), (Count(2, 3), [3.0]))
         self.assertIsNone(claude_busy.sample(lambda: None, slept.append, me=150))
@@ -90,7 +91,7 @@ class Busy(unittest.TestCase):
         self.assertIsNone(claude_busy.sample(lambda: next(second), slept.append, me=150))
 
 
-def snapshot(seen: Count | None, load1: float = 1.0) -> capacity.Snapshot:
+def snapshot(seen: claude_busy.ClaudeCount | None, load1: float = 1.0) -> capacity.Snapshot:
     with mock.patch.dict(os.environ, {"HART_CORES": "8", "HART_MAX_AGENTS": "8", "HART_HEAVY_SLOTS": "1"}):
         with mock.patch.object(capacity, "heavy_busy", return_value=0):
             return capacity.snapshot(load=lambda: (load1, load1, load1), claude=lambda: seen)
