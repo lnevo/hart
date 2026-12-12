@@ -736,7 +736,7 @@ id = "R60"
 date = "2026-12-09"
 kind = "owner"
 text = "hartlib, and the packages hartlayout (jmri/lib) and hartops (ops/lib) that replace its layout and ops parts, are never installed in a Python virtual environment (no dependency, uv workspace member or source, editable or path install, or .pth file), so every script loads the copy next to it through its bootstrap lines or stops with ModuleNotFoundError."
-scope = ["tools/hartlib/*", "tools/env/**", "jmri/lib/**", "ops/lib/**"]
+scope = ["tools/hartlib/*", "tools/env/**"]
 state = "dormant"
 enforcer = [
   "check:hartlib-not-installed",

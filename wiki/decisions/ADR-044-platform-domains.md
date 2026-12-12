@@ -85,7 +85,7 @@ The owner also ruled ([R60](../rulings.toml)) that `hartlib` is never installed 
 
 The owner ruled that `hartlib` has no `wiring` subpackage. `wiring.py` and `wiring_rows.py` read and write `wiring.csv`, which is Layout's master (`jmri/layouts/hart/data`, published by Layout); Layout's device-map build calls them and they import Layout's device modules. In a Wiring-owned subpackage Layout's device-map build would import Wiring's library, and Layout may use only Core (the table above; decision 4 lets other domains read only what an owner publishes). They go into `hartlib.layout`, and `tools/wiring` reads them as Layout's published library. Decision 5 has four subpackages: `core`, `layout`, `ops` and `control`.
 
-## Amendment 2026-12-12: Layout and Operations libraries become own packages
+## Amendment 2026-12-12: the Layout and Operations packages
 
 Decided in repo-trim Replan, Q3 and H0 (option A). The paper comes first; H1 and H2 of [repo-trim](../projects/repo-trim.md) move the code.
 
