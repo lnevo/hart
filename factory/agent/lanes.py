@@ -568,8 +568,19 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
     return ["Lanes (from the PRs' Lane lines):", *body] if body else []
 
 
+# why: statusline_context.py posts the lead's context % as a project note while the session is in use; not a lane event
+READING_SOURCES = ("statusline",)
+
+
 def last_activity(slug: str, lanes: list[Lane], evs: list[dict[str, Any]]) -> datetime:
-    times = [at for ev in evs if ev.get("project") == slug and ev.get("kind") in events.LANE_KINDS and (at := _at(ev))]
+    times = [
+        at
+        for ev in evs
+        if ev.get("project") == slug
+        and ev.get("kind") in events.LANE_KINDS
+        and ev.get("source") not in READING_SOURCES
+        and (at := _at(ev))
+    ]
     for ln in lanes:
         try:
             times.append(datetime.fromisoformat(ln.merged_at.replace("Z", "+00:00")))

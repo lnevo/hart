@@ -1308,6 +1308,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/statusline_context.py"
+label = "statusline_context.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/statusline_context.py"
+desc = "Lane F32 of process-followups. Claude Code's statusline command once the owner wires it in ~/.claude/settings.json: reads the statusline JSON on stdin and prints model, folder, ctx, 5h, 7d and spend %, the line the owner's jq statusline printed. When the session id is the one the latest make takeover of a project logged, it appends the note event make note CONTEXT= writes, for that project, at most once per 5-point change or 10 minutes and at once after a takeover; the last reading per session is in ~/.cache/hart/statusline. No git, no network; errors leave the line printed and exit 0."
+links = [
+  { to = "factory/agent/events.py", label = "coordinator events in, context notes out" },
+]
+
+[[node]]
 id = ".claude/hooks/eta_nudge.py"
 label = "eta_nudge.py"
 kind = "generator"
