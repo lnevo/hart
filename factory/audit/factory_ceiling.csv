@@ -1,2 +1,3 @@
 date,pr_or_branch,lines_added,reason
 2026-12-12,agent/claude/f3,152,"F3 ceiling check: check_factory_ceiling.py, the check this file feeds, and trim_score.py reporting it (repo-trim criterion 12)"
+2026-12-12,agent/claude/co-l4,142,"CO-L4 car-cards plugin sync check: check_card_plugin_sync.py, the owner-approved text-only check (car-cards-optimize answer 3) that keeps the ledger in ops/hart-ops/card_plugin_sync.csv honest; placed beside the other repo checks in factory/audit"
