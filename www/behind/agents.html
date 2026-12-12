@@ -305,7 +305,7 @@
         const m = P((T[5] + T[6]) / 2, 0);
         g += v ? `<text x="${m[0] - 14}" y="${m[1] + 5}" fill="var(--ag-label)" font-size="14" font-weight="600" text-anchor="end">main</text>` : `<text x="${m[0]}" y="${m[1] - 12}" fill="var(--ag-label)" font-size="14" font-weight="600" text-anchor="middle">main</text>`;
         const hk = [pad + .44 * (len - 2 * pad), mid - d - 22];
-        g += v ? `<text x="12" y="${pad + .28 * (len - 2 * pad)}" fill="var(--ag-yel)" font-size="14" transform="rotate(-90 12 ${pad + .28 * (len - 2 * pad)})" text-anchor="end">hooks check commands and edits</text>` : `<text x="${hk[0]}" y="${hk[1]}" fill="var(--ag-yel)" font-size="14" text-anchor="middle">hooks check commands and edits · one worktree per lane</text>`;
+        g += v ? `<text x="20" y="${pad + .28 * (len - 2 * pad)}" fill="var(--ag-yel)" font-size="14" transform="rotate(-90 20 ${pad + .28 * (len - 2 * pad)})" text-anchor="end">hooks check commands and edits</text>` : `<text x="${hk[0]}" y="${hk[1]}" fill="var(--ag-yel)" font-size="14" text-anchor="middle">hooks check commands and edits · one worktree per lane</text>`;
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) [0, 1, 2].forEach(i => g += `<g class="train"><rect x="-11" y="-5" width="22" height="10" rx="3" fill="var(--ag-red)" stroke="var(--ag-label)" stroke-width="1.5"/><animateMotion dur="${8 + i * 2.3}s" begin="0s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#ln${i}"/></animateMotion></g>`);
         s.innerHTML = g;
       };
