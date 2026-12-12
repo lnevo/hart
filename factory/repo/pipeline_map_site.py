@@ -27,7 +27,7 @@ main#main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
 #bar button:hover,.menu>summary:hover{border-color:var(--brand-2)}
 #strip2{border-top-color:var(--rule);color:var(--ink-soft)}
 #back,#crumbs .crumb,#rail .only,#info a,#tree a{color:var(--brand-2)}
-#view{color:var(--ink-soft)}
+#view,#about{color:var(--ink-soft)}
 #info h2{font:700 1.3rem/1.1 var(--font-display);letter-spacing:.03em;color:var(--brand)}
 #info .off{color:var(--muted)}
 #legend summary{cursor:pointer}
