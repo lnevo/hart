@@ -417,7 +417,9 @@ def measured(args: argparse.Namespace) -> dict[str, Any]:
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
-        "command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric")
+        "command",
+        choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric", "kept"),
+        help="kept: score the kept measures files given as JSON on stdin (report_cards_cadence.score_kept)",
     )
     ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument("file", nargs="?")
@@ -436,6 +438,17 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
+def score_kept(items: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    # why: R62: each item is a kept measures file with the rubric text its point names; a card with a measure
+    # why: missing scores None (a partial run), so it never clears a drop (report_cards_cadence.beaten)
+    out = {}
+    for item in items:
+        scored = score(flat(item["measures"]), tomllib.loads(item["rubric"]))
+        cards = {c: (None if s["incomplete"] else s["value"]) for c, s in scored.items()}
+        out[item["path"]] = {"commit": str(item["measures"].get("commit") or ""), "cards": cards}
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = parser()
     args = ap.parse_args(argv)
@@ -447,8 +460,9 @@ def main(argv: list[str] | None = None) -> int:
         done = tables.refresh(SCORES, scored_for, recent_for)
         print("area tables rebuilt: " + (", ".join(done) or "none changed"))
         return 0
-    if args.command == "handcheck":
-        handcheck()
+    plain = {"handcheck": handcheck, "kept": lambda: print(json.dumps(score_kept(json.loads(sys.stdin.read()))))}
+    if args.command in plain:
+        plain[args.command]()
         return 0
     if args.command == "rubric":
         wrote = keep_rubric()
