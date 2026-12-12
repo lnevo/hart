@@ -177,10 +177,21 @@ class G4TrustsCiPass(GateHarness):
 
 class OnlyMergedCommitsShip(GateHarness):
     """G0b (check_on_main, common.sh): a real deploy to a host ships a commit on origin/main, as a rollback does.
-    HART_MAIN_REF=HEAD~1 stands in for an origin/main the checkout's HEAD is not on (CI fetches two commits)."""
+    HART_MAIN_REF names an origin/main HEAD is not on: HEAD's tree with no parent, so no clone depth is needed."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        env = dict(git_env(), GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
+        self.off_main = subprocess.run(
+            ["git", "-C", str(ROOT), "commit-tree", "HEAD^{tree}", "-m", "a main HEAD is not on"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
 
     def test_a_commit_not_on_main_stops_before_any_ssh(self) -> None:
-        self.env["HART_MAIN_REF"] = "HEAD~1"
+        self.env["HART_MAIN_REF"] = self.off_main
         for flags in (("--pi",), ("--win",), ("--pi", "--win")):
             with self.subTest(flags=flags):
                 done = self.deploy(*flags)
@@ -196,7 +207,7 @@ class OnlyMergedCommitsShip(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_the_override_ships_and_says_so(self) -> None:
-        self.env.update(HART_MAIN_REF="HEAD~1", HART_ALLOW_UNMERGED="1")
+        self.env.update(HART_MAIN_REF=self.off_main, HART_ALLOW_UNMERGED="1")
         self.hosts_ok()
         done = self.deploy("--pi", "--win")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
@@ -222,7 +233,7 @@ class OnlyMergedCommitsShip(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_dry_run_and_check_only_get_past_it(self) -> None:
-        self.env["HART_MAIN_REF"] = "HEAD~1"
+        self.env["HART_MAIN_REF"] = self.off_main
         self.hosts_ok()
         for flags in (("--pi", "--win", "--dry-run"), ("--check-only", "--pi", "--win")):
             with self.subTest(flags=flags):
@@ -231,7 +242,7 @@ class OnlyMergedCommitsShip(GateHarness):
                 self.assertNotIn("origin/main", done.stderr)
 
     def test_a_ship_step_run_alone_checks_it_too(self) -> None:
-        self.env["HART_MAIN_REF"] = "HEAD~1"
+        self.env["HART_MAIN_REF"] = self.off_main
         self.hosts_ok()
         for script in ("ship_pi.sh", "ship_win.sh"):
             with self.subTest(script=script):

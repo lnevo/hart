@@ -40,6 +40,8 @@ OPS_PY = "ops/hart-ops/.venv/bin/python"
 # why: branch coverage on Python 3.13 uses coverage's slower core: factory/audit/tests ran past random_order.py's 1200 s
 SUITE_TIMEOUT = 3600
 SKIPPED = re.compile(r"^(\S+) skipped: ", re.M)
+# why: random_order.py heads each failed suite's output "--- <suite> (<n>s) FAILED (...)"
+FAILED = re.compile(r"^--- (\S+) \(\d+s\) FAILED", re.M)
 SHOWN = 8
 # why: what the suites read besides .py files; a change to one of them changes the content key
 CONFIG = frozenset({"pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", ".coveragerc", ".python-version"})
@@ -106,6 +108,21 @@ def find_record(root: Path, sha: str, folder: Path | None = None) -> Path:
     keyed = record_path(content_key(root, sha), folder)
     old = record_path(sha, folder)
     return old if not keyed.is_file() and old.is_file() else keyed
+
+
+def failed_log(sha: str, folder: Path | None = None) -> Path:
+    return record_path(sha, folder).with_name("failed.log")
+
+
+def no_record(sha: str, side: str, path: Path, folder: Path | None = None) -> str:
+    # why: CI downloads trim-measure's artifacts into one folder; a failed measure left only its failed.log there
+    log = failed_log(sha, folder)
+    if log.is_file():
+        return (
+            f"the {side} measure of {sha[:12]} failed, so it wrote no coverage record ({path}); why: {log} "
+            f"(CI: the trim-measure ({side}) job's summary and its trim-records-{side} artifact)"
+        )
+    return f"no coverage record of the {side} {sha[:12]}'s content ({path})"
 
 
 def _file(entry: dict) -> FileCov:
@@ -236,14 +253,15 @@ def held(root: Path, base: str, folder: Path | None = None, owner: Callable[[str
         )
     try:
         records = {}
-        for sha in (base, head):
+        for sha, side in ((base, "base"), (head, "head")):
             path = find_record(root, sha, folder)
             if not path.is_file():
                 return Verdict(
                     "unknown",
                     [
-                        f"no coverage record of {sha[:12]}'s content ({path}); make one with `python3 factory/ci/trim_coverage.py {base[:12]} "
-                        f"{head[:12]}` (every unit suite under coverage at each commit, heavy: `make capacity CAN=heavy`)"
+                        f"{no_record(sha, side, path, folder)}; make one with `python3 factory/ci/trim_coverage.py "
+                        f"{base[:12]} {head[:12]}` (every unit suite under coverage at each commit, heavy: "
+                        f"`make capacity CAN=heavy`)"
                     ],
                 )
             records[sha] = load_record(path)
@@ -391,7 +409,7 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
     key = content_key(root, sha)
     out = record_path(key, folder)
     # why: the failure log stays under the commit, where a reader of one run looks for it
-    log = record_path(sha, folder).with_name("failed.log")
+    log = failed_log(sha, folder)
     log.unlink(missing_ok=True)
     try:
         extra = _ops_coverage(root, folder)
@@ -409,7 +427,12 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
             log.parent.mkdir(parents=True, exist_ok=True)
             log.write_text(done.stdout + done.stderr, encoding="utf-8")
             tail = "\n".join(done.stdout.splitlines()[-15:])
-            why = "the unit suites failed" if done.returncode != 0 else f"suites were skipped ({', '.join(skipped)})"
+            failed = ", ".join(FAILED.findall(done.stdout)) or "no suite named; the log has the output"
+            why = (
+                f"the unit suites failed ({failed})"
+                if done.returncode
+                else f"suites were skipped ({', '.join(skipped)})"
+            )
             raise TrimError(f"{why} at {sha[:12]}, so no record (the whole log: {log}):\n{tail}")
         rc = f"--rcfile={data / 'coveragerc'}"
         # why: a subprocess run from a subfolder records paths relative to it (relative_files); json finds no source
@@ -464,8 +487,14 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
         return 0
     try:
         if args.table:
-            base, head = (load_record(find_record(root, _sha(root, r))) for r in args.table)
-            print(table(base, head, domain_owner(root)))
+            records = []
+            for rev, side in zip(args.table, ("base", "head"), strict=True):
+                sha = _sha(root, rev)
+                path = find_record(root, sha)
+                if not path.is_file():
+                    raise TrimError(no_record(sha, side, path, trim_dir()))
+                records.append(load_record(path))
+            print(table(*records, domain_owner(root)))
             return 0
         for rev in args.revs:
             sha = _sha(root, rev)
