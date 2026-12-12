@@ -22,14 +22,14 @@ The east end of Neville Island was one industrial machine.
 
 ## Overview
 
-At the turn of the 20th century, American Steel & Wire bought former farmland on the southern and eastern end of Neville Island, built a blast furnace, and built its own industrial railroad, the Pittsburgh & Ohio Valley. In 1929 Davison Coke & Iron bought that furnace property and built new coke ovens and a cement plant. Davison was reorganized out of bankruptcy in 1936 as **Pittsburgh Coke & Iron Company**. After chemicals were added around 1940, the firm took the name **Pittsburgh Coke & Chemical** (PC&C), commonly dated 1942.
+At the turn of the 20th century, American Steel & Wire bought former farmland on the southern and eastern end of Neville Island, built a blast furnace, and built its own industrial railroad, the Pittsburgh & Ohio Valley. Davison Coke & Iron, formed in 1928, built new coke ovens and a cement plant on that furnace property in 1929–30. Davison was reorganized out of bankruptcy in 1936 as **Pittsburgh Coke & Iron Company**. After chemicals were added around 1940, the firm took the name **Pittsburgh Coke & Chemical** (PC&C), dated c. 1942–44 by different sources.
 
 During the 1960s PC&C broke apart:
 
 | Branch | Sequence | HART name |
 | --- | --- | --- |
 | Coke & iron | PC&C → Shenango (1962) → DTE Energy (2008) → last coke 6 January 2016 | Shenango Coke Works |
-| Ingot molds | Shenango-Penn Mold (1939) at 3100 Grand Avenue, middle of the island → foundry closed in 1990. Hot metal came from the east-end furnaces. This is not the 1962 coke-and-iron purchase. | — |
+| Ingot molds | Shenango-Penn Mold (by the 1940s) at 3100 Grand Avenue, middle of the island → foundry closed in 1990. Hot metal came from the east-end furnaces. This is not the 1962 coke-and-iron purchase. | — |
 | Cement | Green Bag → Marquette (1961) → Lone Star (1982) → Kosmos (from 1988) → Eagle Materials (2020); now a terminal | Kosmos Cement |
 | Activated carbon | PC&C Activated Carbon → Pittsburgh Activated Carbon → Calgon (1965) | Calgon Carbon |
 | Industrial chemicals | PC&C chemicals → U.S. Steel / USS Chemicals (1966) → Aristech (1986) → Mitsubishi-backed buyout (1990) → Sunoco (1 Jan 2001) → plasticizer business to BASF (2004); plant to Ashland (2007) | Aristech Chemical |
@@ -45,14 +45,14 @@ During the 1960s PC&C broke apart:
 | 1901 | American Steel & Wire becomes a U.S. Steel subsidiary. |
 | 1918–1919 | The federal government buys out the island's farmers by eminent domain ($8.7 million) for what was to be the world's largest munitions plant. The Ordnance Department commandeers P&OV for the work; the project is abandoned after the Armistice and the property returned 1 July 1919. |
 | 1921 | In December 1921 the government land is sold at auction, and industrial buyers outbid the displaced farmers. |
-| 1928 | Davison Coke & Iron Company incorporated (Pennsylvania filing 29 August 1928). |
-| 1929 | Davison buys the old AS&W blast-furnace property and builds new coke ovens and a cement plant. |
+| 1928 | Davison Coke & Iron Company formed. |
+| 1929–1930 | Davison builds new coke ovens and a cement plant on the old AS&W blast-furnace site. |
 | ~1930 | Cement operations underway. The coke ovens and chemical works that later became Shenango date from about this time. |
 | 1932–1935 | Davison in financial distress. Creditors Hillman Coal & Coke and W.J. Rainey form Neville Coke & Chemical to hold claims. Davison files a 77B petition in 1935. |
 | 31 Jan 1936 | Bankruptcy reorganization consummated. Davison amends its charter and becomes **Pittsburgh Coke & Iron Company**. It remains a by-product coke plant and blast furnace, consuming about 1,650 tons of coal per day. |
-| 1939 | Shenango-Penn Mold buys the mid-island ingot-mold foundry (3100 Grand Avenue). It is running through the 1940s. It is not the east-end coke works, which is still Pittsburgh Coke & Iron. |
+| 1939 | A mid-island ingot-mold foundry (3100 Grand Avenue) is on the site; Shenango-Penn Mold has it by the 1940s and runs it through that decade. It is not the east-end coke works, which is still Pittsburgh Coke & Iron. |
 | 1940 | Chemical manufacture added to coke, iron, and cement. A 1940 annual report is still titled Pittsburgh Coke & Iron. |
-| ~1942 | The company operates as **Pittsburgh Coke & Chemical**. Wartime contract for coal-based granular activated carbon for gas masks. |
+| ~1942–1944 | The company operates as **Pittsburgh Coke & Chemical**. Wartime contract for coal-based granular activated carbon for gas masks. |
 | 1949–1955 | Agricultural Chemicals Division manufactures pesticides on Neville Island. |
 | 5 Jul 1951 | *New York Times* (published 6 July): PC&C registers 140,243 shares of common, rights offering one-for-four, not underwritten, Chemical Bank and Trust as subscription agent. Proceeds to finance construction doubling Neville Island pig-iron output from **300,000 to 600,000 net tons a year**. Scan on the portal: [Pittsburgh Coke & Chemical doubles pig iron](../library/pcc-pig-iron-1951.html). |
 | From 1952 | Industrial wastes (coking sludges, cement wastes, pesticides) buried in trenches on the west end — later the Ohio River Park Superfund site. |
@@ -60,17 +60,17 @@ During the 1960s PC&C broke apart:
 | 1956 | *Chemical & Engineering News*: new Lummus phthalic-anhydride plant on Neville Island, doubling PC&C capacity for plasticizer and alkyd-resin markets. |
 | 1959 | *Chemical Week* (24 Oct): 20-million-lb/year maleic-anhydride unit approved at the main Neville Island plant. |
 | 1960 | Activated Carbon Division pioneers granular activated carbon for drinking-water treatment. |
-| 1960–1961 | PC&C agrees to sell wholly owned Green Bag Cement Co. to Marquette Cement. |
+| 13 Dec 1960 | PC&C and Marquette Cement announce an agreement for Marquette to buy wholly owned Green Bag Cement Co. (completed 1961). |
 | 1962 | Shenango Furnace purchases the coke-and-iron operations. In 1963 Shenango Inc. is described as a 50% unconsolidated PC&C subsidiary. |
-| 1964–1966 | U.S. Steel buys the industrial-chemical business, by then Pittsburgh Chemical Company, in 1964. USS Chemicals Division formed 1966. |
+| 1964–1966 | U.S. Steel buys the industrial-chemical business, by then Pittsburgh Chemical Company, in 1964 (per a USS Chemicals ad). USS Chemicals Division formed 1966. |
 | 1965 | Calgon Corporation acquires Pittsburgh Activated Carbon Company. EPA cement survey lists Marquette at Neville Island, wet process, 1.75 million barrels. |
 | 1977 | Neville Land Co. donates the west-end dump to Allegheny County as Ohio River Park; toxins found 1979; land returned. Superfund listing 1990; cleanup 1998–1999. Robert Morris University Island Sports Center occupies the site today. |
-| 1982 | Lone Star Industries agrees to buy Marquette, then a Gulf & Western cement subsidiary. |
+| Mar–Apr 1982 | Lone Star Industries agrees in March to buy Marquette, then a Gulf & Western cement subsidiary, and completes the purchase in April. |
 | 1983 | New coke battery built, then the newest of its kind operating in the United States (*Post-Gazette*, 5 December 1990). |
 | 1986 | USX transfers USS Chemicals assets, including Neville Island, to newly formed **Aristech Chemical Corporation**. |
 | 1987 | Pennsylvania PUC records cement truck shipments originating at Lone Star Cement, Neville Island. |
 | 13 Jun 1988 | Shenango, Inc. pleads guilty to Clean Water Act discharges. EPA still describes the Neville Island plant as producing **coke and pig iron** with a blast furnace and coke ovens. |
-| 1990 | Shenango’s mid-island **ingot-mold foundry** (3100 Grand Avenue) closes; mold production had already moved to other Shenango plants. That foundry was a 1939 Shenango-Penn Mold plant, fed by hot metal from the east-end furnaces; it is not the coke works. TRI releases from the foundry division collapse in 1990. |
+| 1990 | Shenango’s mid-island **ingot-mold foundry** (3100 Grand Avenue) closes; mold production had already moved to other Shenango plants. That foundry was a Shenango-Penn Mold plant, there by the 1940s, fed by hot metal from the east-end furnaces; it is not the coke works. TRI releases from the foundry division collapse in 1990. |
 | Mar 1990 | Mitsubishi-backed management buyout takes Aristech private (about $877 million; tender completed 7 March 1990). |
 | Early Oct 1990 | Shenango Group, owned by the Aloe family, announces it will close the furnace and foundry, about 500 jobs, citing the cost of modernizing (up to $10 million to reline the furnace), a shrinking ingot-mold market, and Brazilian imports. |
 | 5–6 Dec 1990 | Last blast furnace expected to run dry when the ore runs out, leaving USX's Edgar Thomson as the only ironmaking left in the Pittsburgh area. |
@@ -83,7 +83,7 @@ During the 1960s PC&C broke apart:
 | By 31 Mar 2007 | Sunoco stops manufacturing plasticizers at Neville Island. |
 | Dec 2007 | **Ashland** buys the facility from Sunoco and uses it as a terminal for BASF product shipping. |
 | 2008 | DTE Energy acquires Shenango Incorporated. |
-| 6 Jan 2016 | Last **coke** produced at Shenango (the 56-oven battery); 173 jobs. Pig iron had already been gone about 25 years. Stacks imploded May 2018. Lindy Paving buys the site November 2020. |
+| 6 Jan 2016 | Last **coke** produced at Shenango (the 56-oven battery); 173 jobs. Pig iron had already been gone about 25 years. Stacks imploded May 2018. Lindy Paving buys the site on 6 November 2020 (about $5.5 million). |
 | 9 Mar 2018 | Kuraray completes acquisition of Calgon Carbon. |
 | 6 Mar 2020 | Eagle Materials closes on the Kosmos Cement business, including the Pittsburgh terminal at 200 Neville Road. At the sale Cemex held 75% of Kosmos and a Buzzi Unicem subsidiary the rest. Kosmos remains the terminal name. |
 | Today | Calgon Carbon remains a major activated-carbon company (now Kuraray). Kosmos/Eagle distributes cement at 200 Neville Road. The former Aristech/Sunoco plant is an Ashland terminal. The coke works is gone. |
@@ -104,7 +104,7 @@ By 1916 other firms on the island were making pig iron, scrapping steel, refinin
 
 ## 2. Davison Coke & Iron (1929–1936)
 
-Davison Coke & Iron Company was incorporated in 1928. In 1929 it bought the old American Steel & Wire blast furnace and built **new coke ovens and a cement plant** on the property. A Pittsburgh Coke & Chemical company history gives what Davison bought from U.S. Steel as a 550-ton-a-day furnace on 159 acres, fewer acres than AS&W bought in 1900 (quoted on the P&OV blog, p.116).
+Davison Coke & Iron Company was formed in 1928. It bought the old American Steel & Wire blast furnace site and, in 1929–30, built **new coke ovens and a cement plant** on the property. A Pittsburgh Coke & Chemical company history gives what Davison bought from U.S. Steel as a 550-ton-a-day furnace on 159 acres, fewer acres than AS&W bought in 1900 (quoted on the P&OV blog, p.116).
 
 The Tax Court and Third Circuit later described the company in the mid-1930s as a Pennsylvania corporation with a by-product coke plant and blast furnace on Neville Island, buying coal principally from W.J. Rainey, Inc. and Hillman Coal & Coke. The Hillman interest remains in this story through PC&C, the later park donation, and Calgon’s ancestry.
 
@@ -114,7 +114,7 @@ The Depression hit hard. A 1932 out-of-court plan failed. In 1935 Davison filed 
 
 ## 3. Pittsburgh Coke & Iron, then Pittsburgh Coke & Chemical
 
-Pittsburgh Coke & Iron is the company name from 1936 into the early 1940s. A 1940 annual report still uses it. Chemical products were added in 1940. University of Pittsburgh cataloging and Calgon’s corporate history treat **Pittsburgh Coke & Chemical** as the wartime identity, from about 1942. A later USS Chemicals advertisement gives 1944 as the year the Pittsburgh Coke & Chemical Company “was created”; this page keeps the earlier, more widely used date.
+Pittsburgh Coke & Iron is the company name from 1936 into the early 1940s. A 1940 annual report still uses it. Chemical products were added in 1940. University of Pittsburgh cataloging and Calgon’s corporate history treat **Pittsburgh Coke & Chemical** as the wartime identity, from about 1942 (Calgon uses the name for its 1942 gas-mask carbon). A company history and a later USS Chemicals advertisement give 1944 as the year the Pittsburgh Coke & Chemical Company “was created”. No record of the name change itself was found, so this page says c. 1942–44.
 
 By the 1950s PC&C was a diversified coal-chemicals company:
 
@@ -156,9 +156,9 @@ In December 1990 the two batteries employed about 350 people and burned Pennsylv
 
 This is the branch HART cards as Shenango Coke Works.
 
-### Ingot molds (Shenango-Penn, 1939–1990)
+### Ingot molds (Shenango-Penn, by the 1940s–1990)
 
-The ingot-mold foundry is a different company and a different part of the island. **Shenango-Penn Mold** bought it in **1939**, at **3100 Grand Avenue**, in the middle of the island. It was casting molds through the 1940s. In those years the east end was still Pittsburgh Coke & Iron, then Pittsburgh Coke & Chemical. Shenango Furnace did not buy the coke and iron until 1962.
+The ingot-mold foundry is a different company and a different part of the island. **Shenango-Penn Mold** had it by the **1940s**, at **3100 Grand Avenue**, in the middle of the island. It was casting molds through the 1940s. In those years the east end was still Pittsburgh Coke & Iron, then Pittsburgh Coke & Chemical. Shenango Furnace did not buy the coke and iron until 1962.
 
 Hot metal for the foundry came from the east-end furnaces. The *Post-Gazette* of 5 December 1990 says the foundry closed in 1990, with mold production already moved to other Shenango plants. Toxics Release Inventory reports for the foundry division drop from tens of thousands of pounds in 1989 to 5 pounds in 1990. HART does not switch this plant.
 
@@ -170,7 +170,7 @@ Ronald Meiss, who made molds at Sharpsville, recalled Shenango foundries there, 
 
 Green Bag cement used blast-furnace slag as its pozzolan, with limestone barged from a Green Bag mine near Morgantown. After Marquette took over, Bureau of Mines yearbooks still describe mostly slag portland cement by the wet process.
 
-In late 1960 and January 1961, PC&C agreed to sell wholly owned Green Bag Cement Co. to Marquette Cement Manufacturing Co. so PC&C could concentrate on other businesses. The FTC later recorded the 1961 acquisition and a Neville Island plant capacity of 1.5 million barrels, serving western Pennsylvania, northern West Virginia, and northeastern Ohio. EPA’s national cement survey lists Marquette at Neville Island, wet process, 1.75 million barrels.
+On 13 December 1960 PC&C agreed to sell wholly owned Green Bag Cement Co. to Marquette Cement Manufacturing Co. (completed in 1961) so PC&C could concentrate on other businesses. The FTC later recorded the 1961 acquisition and a Neville Island plant capacity of 1.5 million barrels, serving western Pennsylvania, northern West Virginia, and northeastern Ohio. EPA’s national cement survey lists Marquette at Neville Island, wet process, 1.75 million barrels.
 
 Marquette became a Gulf & Western subsidiary in 1976 and was sold to **Lone Star Industries** in 1982. Pennsylvania PUC records show truck shipments originating at **Lone Star Cement Company, Neville Island** in 1987.
 
@@ -235,14 +235,14 @@ PC&C made pesticides from 1949 to 1955. From 1952 into the 1960s, coking sludges
 
 ```
 American Steel & Wire blast furnace (c. 1900)
-        │  1929 sale of furnace property
+        │  furnace site to Davison
         ▼
 Davison Coke & Iron
   coke ovens + cement plant on the old furnace site
         │  1936 77B reorganization
         ▼
 Pittsburgh Coke & Iron
-        │  chemicals added ~1940; name PC&C ~1942
+        │  chemicals added ~1940; name PC&C ~1942–44
         ▼
 Pittsburgh Coke & Chemical
         │
@@ -252,7 +252,7 @@ Pittsburgh Coke & Chemical
         │
         │   (separate plant, not this split)
         │   Shenango-Penn Mold ingot foundry, 3100 Grand Avenue
-        │       1939 purchase → closed 1990
+        │       by the 1940s → closed 1990
         │
         ├── Cement (slag portland / Green Bag)
         │       ──► Marquette (1961) ──► Lone Star (1982)
@@ -279,14 +279,14 @@ Pittsburgh Coke & Chemical
 
 The island industries crews switch are the surviving trade names of this east-end complex:
 
-- **Shenango Coke Works** — the coke-and-iron remainder. Pig iron ended in December 1990; coke ran through 6 January 2016. The mid-island ingot-mold foundry (Shenango-Penn, 1939–1990) is a different plant and is not on the railroad.
+- **Shenango Coke Works** — the coke-and-iron remainder. Pig iron ended in December 1990; coke ran through 6 January 2016. The mid-island ingot-mold foundry (Shenango-Penn, by the 1940s–1990) is a different plant and is not on the railroad.
 - **Calgon Carbon** — the 1942 coal-carbon line, under the Calgon name from 1965.
 - **Kosmos Cement** — the slag-cement works, later a river terminal at 200 Neville Road.
 - **Aristech Chemical** — the plasticizer plant of the Aristech Chemical Corp. years (1986–2000).
 
 The island’s industrial railroad ancestor is American Steel & Wire’s **Pittsburgh & Ohio Valley**, interchanging with the **PC&Y** (later Pittsburgh Industrial / Ohio Central / **POHC**).
 
-HART operates in a freelanced December 2000–2016 setting. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line just before it; the layout opens with Ohio Central, which bought PIR in December 2000 and renamed it the Pittsburgh & Ohio Central (POHC) in February 2001. Inside the span, Aristech can appear only until Sunoco bought it at the start of 2001, LTV Steel’s Cleveland Works as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
+HART operates in a freelanced December 2000–2016 setting. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line just before it; the layout opens with Ohio Central, which bought PIR in December 2000 and merged it into the Pittsburgh & Ohio Central (POHC) effective 9 February 2001. Inside the span, Aristech can appear only until Sunoco bought it at the start of 2001, LTV Steel’s Cleveland Works as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
 
 Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley_Railroads.md) · [`POHC_Line_Industries_McKees_Rocks_to_Washington.md`](POHC_Line_Industries_McKees_Rocks_to_Washington.md)
 
@@ -294,7 +294,7 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 
 ## Sources
 
-1. ExplorePAHistory / TrailLink, “Ohio River Park Superfund Site” (AS&W 182 acres, 1900 furnace; Davison 1929 coke ovens and cement plant; 1940 chemicals; 1948 waste burial). Based on Hugh Gorman, “Manufacturing Brownfields: The Case of Neville Island, Pennsylvania,” *Technology and Culture* 38, no. 3 (July 1997).  
+1. ExplorePAHistory / TrailLink, “Ohio River Park Superfund Site” (AS&W 182 acres, 1900 furnace; Davison 1929–30 coke ovens and cement plant; 1940 chemicals; 1948 waste burial). Based on Hugh Gorman, “Manufacturing Brownfields: The Case of Neville Island, Pennsylvania,” *Technology and Culture* 38, no. 3 (July 1997).  
    https://www.traillink.com/historic-places/ohio-river-park-superfund-site/
 
 2. U.S. EPA, Ohio River Park Superfund site history / ROD (east-end coke and pig iron; cement 1930; pesticides 1949–1955; west-end trenches).  
@@ -303,7 +303,7 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 3. U.S. EPA NPL site description (owner Pittsburgh Coke & Iron, later PC&C).  
    https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=2000PJ0C.txt
 
-4. *Neville Coke & Chemical Co. v. Commissioner*, 148 F.2d 599 (3d Cir. 1945), and the Tax Court findings: Davison’s 1935–36 77B plan; charter change to **Pittsburgh Coke & Iron**; Neville Island by-product coke plant and blast furnace.
+4. *Neville Coke & Chemical Co. v. Commissioner*, 148 F.2d 599 (3d Cir. 1945), and the Tax Court findings: Davison’s 1935–36 77B plan (final decree 31 January 1936); charter change to **Pittsburgh Coke & Iron**; Neville Island by-product coke plant and blast furnace.
 
 5. ICC/Valuation, Pittsburgh & Ohio Valley Railway (incorporated 5 Dec 1899; AS&W-owned; built 1900–1902; PC&Y interchange; Ordnance commandeer 1918–19).  
    http://div11-mcr-nmra.info/PRRhist/p_ov.htm
@@ -426,3 +426,21 @@ Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley
 
 32. *Pittsburgh Post-Gazette*, 17 December 2015, DTE Energy to close Shenango coke plant on Neville Island.  
     https://www.post-gazette.com/powersource/companies/2015/12/17/dte-energy-close-shenango-coke-steel-plant-neville-island-pittsburgh/stories/201512170168/
+
+33. UPI, 4 Mar 1982, “Lone Star buys cement company” (Marquette a Gulf & Western subsidiary; agreement in March 1982); U.S. Bureau of Mines, *Minerals Yearbook* 1982, cement (Lone Star purchased Marquette in April).  
+    https://www.upi.com/Archives/1982/03/04/Lone-Star-buys-cement-company/7606384066000/
+
+34. *Commercial and Financial Chronicle*, 19 Dec 1960: Marquette and Pittsburgh Coke & Chemical announced on 13 December an agreement for all outstanding stock of Green Bag Cement Co.  
+    https://fraser.stlouisfed.org/title/commercial-financial-chronicle-1339/december-19-1960-556679/fulltext
+
+35. Metalico, Form 10-K for 2008: purchase of the Snyder Group (Heidelberg Metals, doing business as Neville Metals) closed 1 May 2008.  
+    https://www.sec.gov/Archives/edgar/data/0001048685/000095013709001906/c50017e10vk.htm
+
+36. West Hills Gazette, 24 Nov 2020, “Lindy Paving closes on former Shenango Coke Works” (closed 6 November, about $5.5 million).  
+    https://westhillsgazette.com/lindy-paving-closes-on-former-shenango-coke-works-plans-for-site-unknown
+
+37. Aristech Chemical Form 10-K (fiscal 1998), company background: incorporated in Delaware 14 October 1986 as a wholly owned subsidiary of USX, from USX’s USS Chemicals Division; taken private by Mitsubishi on 7 March 1990.  
+    https://www.sec.gov/Archives/edgar/data/804104/0000950128-99-000635.txt
+
+38. Calgon Carbon, History and Timeline (1942 gas-mask carbon, under the Pittsburgh Coke & Chemical name); Pittsburgh Coke & Chemical company history on the P&OV blog (Davison Coke & Iron 1928–36; Pittsburgh Coke & Iron 1936–44).  
+    https://www.calgoncarbon.com/about/history/

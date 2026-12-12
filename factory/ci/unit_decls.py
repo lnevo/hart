@@ -271,7 +271,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
         "www/ai/*.html",
         "www/library/*.html",
         "www/behind/*.html",
-        "www/guides/*.html",
         "www/ap/*.html",
         "www/exam/index.html",
         "www/exam/run.html",

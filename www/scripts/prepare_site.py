@@ -123,7 +123,6 @@ SKIP_DIRS = {Path("scripts"), Path("review"), Path("review-data"), Path("tools")
 SKIP_FILES = {
     Path("README.md"),
     Path("AGENTS.md"),
-    Path("guides/digicon-system.html"),
     Path("data/invites.json"),  # invitation drafts; author reference only
     Path("assets/media/hart-logo.png"),  # favicon source; the built icons are in assets/icons/
     Path("helix/build-status.html"),  # the helix build status is a working file, not published
