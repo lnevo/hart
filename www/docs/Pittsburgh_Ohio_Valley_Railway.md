@@ -26,7 +26,7 @@ The P&OV switched Neville Island for 94 years, from 1899 to 1994. It began as Am
 | 1950s | George B. Moser is P&OV president and also PC&Y trainmaster at McKees Rocks | [p.101](https://www.tumblr.com/pittsburghohiovalleyrailroad/45774618786) |
 | Undated | Stanley Quick remembers Tom Connley as P&OV president and, for a time, mayor of McKees Rocks. Date not given; spelling unconfirmed | [DeBruler](https://towns-and-nature.blogspot.com/2022/10/neville-island-pa-shenango-steel-works.html) |
 | 1940s | Photo of a P&OV crew | [p.113](https://www.tumblr.com/pittsburghohiovalleyrailroad/45277464492) |
-| Jul 1939 | Hunter Steel sells its Neville plant to Shenango | [p.83](https://www.tumblr.com/pittsburghohiovalleyrailroad/46524504852), [p.107](https://www.tumblr.com/pittsburghohiovalleyrailroad/45353898770) |
+| Jul 1939 | Hunter Steel sells its Neville plant to Shenango (per the blog) | [p.83](https://www.tumblr.com/pittsburghohiovalleyrailroad/46524504852), [p.107](https://www.tumblr.com/pittsburghohiovalleyrailroad/45353898770) |
 | 1928–29 | Davison Coke & Iron is formed (1928) and buys the upstream-end blast furnace from U.S. Steel (1929) | [p.116](https://www.tumblr.com/pittsburghohiovalleyrailroad/45275639824) |
 | 1923 | Owned by U.S. Steel: 2.04 mi, general freight, connects with P&LE and PC&Y, and through the PC&Y with the Pennsylvania System; no merchandise freight facilities | [p.120](https://www.tumblr.com/pittsburghohiovalleyrailroad/44862162553), [p.142](https://www.tumblr.com/pittsburghohiovalleyrailroad/44862162553) |
 | 1920 | Pennsylvania PUC decision on P&OV rates | [p.113](https://www.tumblr.com/pittsburghohiovalleyrailroad/45277464492) |
@@ -211,7 +211,7 @@ By the late 1970s the P&OV ran green diesel switchers numbered 3 to 6, with SW9s
 
 | Unit | Type | Notes | Source |
 |---|---|---|---|
-| #3 | Switcher (model not stated) | Fresh paint photo in East Yard with rerailers, armrests and awnings; scrapped at McDonald, Ohio | [p.33](https://www.tumblr.com/pittsburghohiovalleyrailroad/111864115670), [p.75](https://www.tumblr.com/pittsburghohiovalleyrailroad/47040497827), [p.124](https://www.tumblr.com/pittsburghohiovalleyrailroad/45201031743), [p.132](https://www.tumblr.com/pittsburghohiovalleyrailroad/44878996212) |
+| #3 | SW9 (photo, 1978) | Fresh paint photo in East Yard with rerailers, armrests and awnings; scrapped at McDonald, Ohio | [p.33](https://www.tumblr.com/pittsburghohiovalleyrailroad/111864115670), [p.75](https://www.tumblr.com/pittsburghohiovalleyrailroad/47040497827), [p.124](https://www.tumblr.com/pittsburghohiovalleyrailroad/45201031743), [p.132](https://www.tumblr.com/pittsburghohiovalleyrailroad/44878996212), [photo](https://www.railpictures.net/photo/655088) |
 | #4 | SW9 | Main daylight engine on #105 in the 1980s; fueled at South Yard; repaired at the P&LE. A 1978 Joe De Franco print calls it an SW8; unresolved | [p.25](https://www.tumblr.com/pittsburghohiovalleyrailroad/132876471975), [p.37](https://www.tumblr.com/pittsburghohiovalleyrailroad/87316678495), [p.55](https://www.tumblr.com/pittsburghohiovalleyrailroad/61494804614), [p.114](https://www.tumblr.com/pittsburghohiovalleyrailroad/45277028350), [p.121](https://www.tumblr.com/pittsburghohiovalleyrailroad/45202617518) |
 | #5 | Switcher (model not stated) | "A real dog in 1977. No power and just wore out"; repaired at the P&LE McKees Rocks shop | [p.102](https://www.tumblr.com/pittsburghohiovalleyrailroad/45768109674), [p.121](https://www.tumblr.com/pittsburghohiovalleyrailroad/45202617518), [p.124](https://www.tumblr.com/pittsburghohiovalleyrailroad/45201724802) |
 | #6 | SW9 | Worked #115 in 1979; East Yard 1980; repaired at the P&LE engine shop | [p.92](https://www.tumblr.com/pittsburghohiovalleyrailroad/46331275637), [p.101](https://www.tumblr.com/pittsburghohiovalleyrailroad/45768926479), [p.113](https://www.tumblr.com/pittsburghohiovalleyrailroad/45277464492), [p.126](https://www.tumblr.com/pittsburghohiovalleyrailroad/45196985396) |
@@ -233,10 +233,10 @@ By the late 1970s the P&OV ran green diesel switchers numbered 3 to 6, with SW9s
 ## Still unknown
 
 - When did control of the P&OV pass from U.S. Steel to Shenango?
-- What were the models of #3 and #5, and were there units before #3? An archive photo captioned “P&OV SW8, Neville Island PA, 1978” (Joe DeFranco) suggests one unit was an SW8, but the caption gives no number, so it is not known which engine it shows.
+- What was the model of #5, and were there units before #3? An archive photo captioned “P&OV SW8, Neville Island PA, 1978” (Joe DeFranco) suggests one unit was an SW8, but the caption gives no number, so it is not known which engine it shows.
 - Where exactly was S1 compared with S9, and how many S and E tracks were there?
 - What does the "C" in the C9 switch stand for?
-- [p.83](https://www.tumblr.com/pittsburghohiovalleyrailroad/46524504852) says Shenango sold the Neville plant to Dravo two years after buying it in 1939. Which plant was that? Shenango-Penn Mold bought its Neville Island foundry in 1939, so Hunter Steel was probably the foundry's earlier owner. Shenango-Penn ran that foundry until 1990, so any sale to Dravo was something else, perhaps land next to it. The blog itself doubted the sale, and the newspaper page it cites no longer opens.
+- [p.83](https://www.tumblr.com/pittsburghohiovalleyrailroad/46524504852) says Shenango sold the Neville plant to Dravo two years after buying it in 1939. Which plant was that? Shenango-Penn Mold had a Neville Island foundry by the 1940s, so Hunter Steel was probably the foundry's earlier owner. Shenango-Penn ran that foundry until 1990, so any sale to Dravo was something else, perhaps land next to it. The blog itself doubted the sale, and the newspaper page it cites no longer opens.
 - Is Calgon Carbon descended from Pittsburgh Coke & Chemical's 1942 activated-carbon plant? The blog does not say.
 - Did Kosmos Cement take over the Marquette Cement plant on the East Runner?
 - The *Post-Gazette* says the furnace still running in 1990 was built in 1952, which points to B. Which stack was adapted for ferromanganese in 1958? No hearth diameter or surveyed furnace-track map has turned up.
@@ -245,7 +245,8 @@ By the late 1970s the P&OV ran green diesel switchers numbered 3 to 6, with SW9s
 
 - [@pittsburghohiovalleyrailroad Tumblr blog](https://www.tumblr.com/pittsburghohiovalleyrailroad) by Mark Connolly, exported to PDF (142 pages); page numbers in this article refer to that PDF and link to the original posts.
 - Decisions of the Interstate Commerce Commission, Vol. 130, pp. 657–661: P&OV valuation as of Jun 30, 1919 ([scan](https://books.google.com/books?id=pQ1YIZz-eosC&pg=PA657); quoted on [p.136](https://www.tumblr.com/pittsburghohiovalleyrailroad/44867144403))
-- "Railroad History, Pittsburgh Plan," 1923: P&OV entry (quoted on [p.120](https://www.tumblr.com/pittsburghohiovalleyrailroad/45264764116) and [p.142](https://www.tumblr.com/pittsburghohiovalleyrailroad/45264764116))
+- ICC valuation, Pittsburgh & Ohio Valley Railway, on the Division 11 NMRA site: incorporated 5 Dec 1899, built Feb 1900 to Oct 1902, taken by the Ordnance Department 20 Sep 1918 to 1 Jul 1919. http://div11-mcr-nmra.info/PRRhist/p_ov.htm
+- "Railroad History, Pittsburgh Plan," 1923: P&OV entry (quoted on [p.120](https://www.tumblr.com/pittsburghohiovalleyrailroad/45264764116) and [p.142](https://www.tumblr.com/pittsburghohiovalleyrailroad/45264764116); 2.04 miles confirmed at [pghbridges.com](https://pghbridges.com/articles/railroads/RRhistory_pghplanreview5.htm))
 - Pittsburgh Coke & Chemical company history (quoted on [p.116](https://www.tumblr.com/pittsburghohiovalleyrailroad/45275639824))
 - Hugh Gorman, "Manufacturing Brownfields: The Case of Neville Island, Pennsylvania," *Technology and Culture* 38, no. 3 (Jul 1997): 539–574 (cited on [p.21](https://www.tumblr.com/pittsburghohiovalleyrailroad/135257663985))
 - Cia Tatone and Dan Holland, *Neville Island* (book; cited on [p.35](https://www.tumblr.com/pittsburghohiovalleyrailroad/96560242450))

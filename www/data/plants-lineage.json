@@ -1,7 +1,7 @@
 {
   "title": "Neville Island plants",
   "lede": [
-    "Around 1900 American Steel & Wire bought farmland at the east end of Neville Island, built a blast furnace, and laid the Pittsburgh & Ohio Valley to serve it. In 1929 Davison Coke & Iron bought the furnace site and added coke ovens and a cement plant. Davison went bankrupt in the Depression and came back in 1936 as Pittsburgh Coke & Iron.",
+    "Around 1900 American Steel & Wire bought farmland at the east end of Neville Island, built a blast furnace, and laid the Pittsburgh & Ohio Valley to serve it. Davison Coke & Iron, formed in 1928, built coke ovens and a cement plant on the furnace site in 1929–30. Davison went bankrupt in the Depression and came back in 1936 as Pittsburgh Coke & Iron.",
     "The plant worked as one system. Coal went into the ovens and came out as coke for the furnaces. Slag from the iron was ground into cement, with limestone barged down the Monongahela. Gas and tar from the ovens fed a chemical works, added around 1940. During the war the company, by then Pittsburgh Coke & Chemical, began making activated carbon from coal for gas masks, and about 1952 it added a second blast furnace.",
     "In the 1960s the company was broken up. Shenango took the coke and iron, Marquette the cement, Calgon the carbon, and U.S. Steel the chemicals. Pig iron stopped at the end of 1990 and the last coke came out in January 2016, but cement and carbon are still handled on the island today. Follow each branch down below, or use the slider to see who ran what in a given year."
   ],
@@ -18,7 +18,7 @@
       "note": "Built the P&OV to serve it"
     },
     {
-      "handoff": "1929 · furnace site sold"
+      "handoff": "1929–30 · Davison builds on the site"
     },
     {
       "name": "Davison Coke & Iron",
@@ -41,7 +41,7 @@
       "wordmark": "Pittsburgh Coke & Iron"
     },
     {
-      "handoff": "c. 1942 · renamed"
+      "handoff": "c. 1942–44 · renamed"
     },
     {
       "name": "Pittsburgh Coke & Chemical",
@@ -261,7 +261,7 @@
           "logo": "../ops/hart-ops/operator_logos/downloads/uss-chemicals-neville-island.png"
         },
         {
-          "handoff": "1986 · U.S. Steel forms Aristech"
+          "handoff": "1986 · USX (U.S. Steel) forms Aristech"
         },
         {
           "name": "Aristech Chemical",
@@ -462,7 +462,7 @@
           "Pittsburgh Coke & Iron: slag cement",
           "Not yet made",
           "Not yet made",
-          "Shenango-Penn Mold: ingot molds",
+          "Ingot-mold foundry (Shenango-Penn Mold by the 1940s)",
           "Pittsburgh & Ohio Valley: plant switcher",
           "Pittsburgh & Lake Erie",
           "PC&Y"
@@ -679,12 +679,27 @@
         ]
       },
       {
-        "years": "1986–1988",
+        "years": "1986–1987",
         "from": 1986,
-        "to": 1988,
+        "to": 1987,
         "cells": [
           "Shenango: coke and pig iron",
           "Lone Star Cement: portland cement",
+          "Calgon Carbon: activated carbon",
+          "Aristech: plasticizers and maleic anhydride",
+          "Shenango-Penn Mold: ingot molds",
+          "Pittsburgh & Ohio Valley: plant switcher",
+          "Pittsburgh & Lake Erie",
+          "PC&Y"
+        ]
+      },
+      {
+        "years": "1988",
+        "from": 1988,
+        "to": 1988,
+        "cells": [
+          "Shenango: coke and pig iron",
+          "Lone Star Cement to March, Kosmos Cement from 7 March: portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech: plasticizers and maleic anhydride",
           "Shenango-Penn Mold: ingot molds",
@@ -717,7 +732,7 @@
           "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech (Mitsubishi from March 1990): plasticizers",
-          "Foundry closed in January",
+          "Foundry closed in 1990",
           "Pittsburgh & Ohio Valley: plant switcher",
           "Pittsburgh & Lake Erie",
           "PC&Y"
@@ -792,7 +807,7 @@
           "Kosmos Cement (Southdown 75%, Lone Star 25%): portland cement",
           "Calgon Carbon: activated carbon",
           "Aristech: plasticizers. Ashland: polyester and maleic from April",
-          "Neville Metals name filed 30 Nov",
+          "Neville Metals (Heidelberg Metals): scrap, by the mid-1990s",
           "Gone",
           "CSX (former P&LE)",
           "PC&Y"
@@ -810,7 +825,7 @@
           "Neville Metals (Heidelberg Metals): scrap",
           "Gone",
           "CSX (former P&LE)",
-          "PC&Y; Pittsburgh Industrial Railroad from 6 Dec"
+          "PC&Y; Pittsburgh Industrial Railroad from December"
         ]
       },
       {
@@ -840,7 +855,7 @@
           "Neville Metals (Heidelberg Metals): scrap",
           "Gone",
           "CSX (former P&LE)",
-          "Pittsburgh Industrial until December, then Pittsburgh & Ohio Central"
+          "Pittsburgh Industrial Railroad (sold to Ohio Central in December)"
         ]
       },
       {
@@ -897,7 +912,7 @@
           "Kosmos Cement: portland cement",
           "Calgon Carbon: activated carbon",
           "Ashland: terminal shipping BASF plasticizers",
-          "Metalico Pittsburgh: Neville Metals scrap yard (bought May 2008)",
+          "Metalico Pittsburgh: Neville Metals scrap yard (bought 1 May 2008)",
           "Gone",
           "CSX (former P&LE)",
           "Pittsburgh & Ohio Central"
@@ -912,7 +927,7 @@
           "Kosmos Cement: portland cement",
           "Calgon Carbon: activated carbon",
           "Ashland: terminal shipping BASF plasticizers",
-          "Metalico Pittsburgh: Neville Metals scrap yard (bought May 2008)",
+          "Metalico Pittsburgh: Neville Metals scrap yard (bought 1 May 2008)",
           "Gone",
           "CSX (former P&LE)",
           "Pittsburgh & Ohio Central (Genesee & Wyoming)"
@@ -927,7 +942,7 @@
           "Kosmos Cement: portland cement",
           "Calgon Carbon: activated carbon",
           "Ashland: terminal shipping BASF plasticizers",
-          "Metalico Pittsburgh: Neville Metals scrap yard (bought May 2008)",
+          "Metalico Pittsburgh: Neville Metals scrap yard (bought 1 May 2008)",
           "Gone",
           "CSX (former P&LE)",
           "Pittsburgh & Ohio Central (Genesee & Wyoming)"

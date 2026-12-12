@@ -275,7 +275,7 @@ kind = "unstructured"
 status = "live"
 path = "ops/car-cards/Images"
 local = true
-desc = "The original photos the pipeline works from, copied from incoming/ by bin/cars review; process_car_images.py rewrites the repo from it (do not run)."
+desc = "The original photos the pipeline works from, copied from incoming/ by bin/cars review; the old batch script that rewrote the repo from it is deleted."
 links = [
   { to = "ops/car-cards/CarImages" },
 ]
@@ -359,6 +359,14 @@ desc = "Python: crop/OCR, intake_stages, publish_gate, cars.py, locos.py, card a
 links = [
   { to = "ops/hart-ops/card_pipeline/intake_stages.py" },
 ]
+
+[[node]]
+id = "ops/hart-ops/card_plugin_sync.csv"
+label = "card_plugin_sync.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/card_plugin_sync.csv"
+desc = "Sync ledger of card_pipeline and the car-cards plugin: each same-named function pair, its status (same, by-design, pending-upstream, pending-port) and each side's body hash."
 
 [[node]]
 id = "ops/hart-ops/card_pipeline/assets"
