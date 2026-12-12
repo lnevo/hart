@@ -167,7 +167,7 @@ date = "2026-11-17"
 kind = "owner"
 text = "The parked features (Entry/Exit, the Dispatcher System, the USS CTC machine) stay parked: never listed as pending or fixed, and unparking is the owner's call."
 scope = ["jmri/layouts/hart/parked/**", "docs/parked/**"]
-enforcer = ["check:parked"]
+enforcer = ["check:layout-runner"]
 motive = "owner"
 gap = "listing them as pending is judgment; wiki/not-pending.md holds the rule"
 
