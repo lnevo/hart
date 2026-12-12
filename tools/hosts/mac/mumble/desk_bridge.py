@@ -50,11 +50,15 @@ def declare_opus_ctl_fixed_args() -> None:
     opus_decoder.libopus_ctl.argtypes = (opus_decoder.DecoderPointer, ctypes.c_int)
 
 
+class BridgeError(Exception):
+    """A start-up problem the operator fixes; main() exits with its text."""
+
+
 def server_password(env_file: Path) -> str:
     for line in env_file.read_text().splitlines():
         if line.startswith("MUMBLE_CONFIG_SERVERPASSWORD="):
             return line.split("=", 1)[1]
-    raise SystemExit(f"no server password in {env_file}; run mumble.sh up")
+    raise BridgeError(f"no server password in {env_file}; run mumble.sh up")
 
 
 def find_device(name: str, kind: str) -> int:
@@ -62,7 +66,7 @@ def find_device(name: str, kind: str) -> int:
     for i, dev in enumerate(sd.query_devices()):
         if name.lower() in dev["name"].lower() and dev[key] > 0:
             return i
-    raise SystemExit(f"no {kind} device matching {name!r}; see --list-devices")
+    raise BridgeError(f"no {kind} device matching {name!r}; see --list-devices")
 
 
 class Bridge:
@@ -143,7 +147,7 @@ class Bridge:
         deadline = time.monotonic() + self.args.connect_timeout_s
         while self.mumble.connected != PYMUMBLE_CONN_STATE_CONNECTED:
             if time.monotonic() > deadline:
-                raise SystemExit(
+                raise BridgeError(
                     f"no answer from Mumble at {self.args.server}:{self.args.port} in "
                     f"{self.args.connect_timeout_s:.0f} s: is it up (mumble.sh status), is the password right?"
                 )
@@ -197,7 +201,10 @@ def main() -> None:
         print(sd.query_devices())
         return
     declare_opus_ctl_fixed_args()
-    Bridge(args).run()
+    try:
+        Bridge(args).run()
+    except BridgeError as err:
+        raise SystemExit(str(err)) from None
 
 
 if __name__ == "__main__":

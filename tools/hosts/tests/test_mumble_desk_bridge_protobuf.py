@@ -1,12 +1,16 @@
-"""desk_bridge.py selects the pure-Python protobuf backend before it imports pymumble (Dependabot #227, #228)."""
-
 from __future__ import annotations
 
 import ast
+import sys
 import unittest
 from pathlib import Path
 
-BRIDGE = Path(__file__).resolve().parents[1] / "mac/mumble/desk_bridge.py"
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import REPO_ROOT  # noqa: E402
+
+BRIDGE = REPO_ROOT / "tools/hosts/mac/mumble/desk_bridge.py"
 REQUIREMENTS = BRIDGE.with_name("requirements.txt")
 SETUP = BRIDGE.with_name("mumble.sh")
 VAR = "PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"
