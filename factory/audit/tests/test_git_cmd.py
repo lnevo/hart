@@ -102,6 +102,38 @@ class GitProcAndGitTry(unittest.TestCase):
                     git_cmd.git_proc("status", cwd="/r")
 
 
+class ANonZeroExitKeepsTheExceptionBeingHandled(unittest.TestCase):
+    def test_context_is_kept_and_no_cause_is_set(self) -> None:
+        first = KeyError("first")
+        caught: Boom | None = None
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                try:
+                    raise first
+                except KeyError:
+                    git_cmd.git("status", cwd=tmp, error=Boom)
+            except Boom as err:
+                caught = err
+        assert caught is not None
+        self.assertIs(caught.__context__, first)
+        self.assertIsNone(caught.__cause__)
+        self.assertFalse(caught.__suppress_context__)
+
+
+class RaisedGivesWhatSubprocessRunWithCheckRaised(unittest.TestCase):
+    def test_an_exit_is_a_called_process_error_and_a_hang_its_cause(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(subprocess.CalledProcessError) as caught:
+                git_cmd.git("status", cwd=tmp, say=git_cmd.raised)
+        self.assertEqual(caught.exception.cmd, ["git", "-C", tmp, "status"])
+        self.assertEqual(caught.exception.returncode, 128)
+        err = subprocess.TimeoutExpired("git", 7)
+        with mock.patch.object(git_cmd.subprocess, "run", side_effect=err):
+            with self.assertRaises(subprocess.TimeoutExpired) as hung:
+                git_cmd.git("status", cwd="/r", say=git_cmd.raised)
+        self.assertIs(hung.exception, err)
+
+
 class MainCheckoutFromThePath(unittest.TestCase):
     def test_a_worktree_folder_names_its_main_checkout(self) -> None:
         self.assertEqual(git_cmd.main_checkout(Path("/r/.claude/worktrees/w")), Path("/r"))

@@ -21,15 +21,8 @@ REFUSAL = (
 )
 
 
-def _git_failed(f: git_cmd.GitFailure) -> BaseException:
-    # why: the refusal quotes what subprocess.run(check=True) raised, so a failure raises that
-    if f.done is None:
-        return f.cause or RuntimeError(f.command)
-    argv = ["git", "-C", str(f.cwd), *f.args]
-    return subprocess.CalledProcessError(f.done.returncode, argv, f.done.stdout, f.done.stderr)
-
-
-git = functools.partial(git_cmd.git, say=_git_failed, timeout=10)
+# why: the refusal quotes what subprocess.run(check=True) raised, so a failure raises that
+git = functools.partial(git_cmd.git, say=git_cmd.raised, timeout=10)
 
 
 def problem(here: Path) -> str:

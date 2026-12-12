@@ -38,12 +38,18 @@ def resolve(root: Path) -> str:
     named = os.environ.get(ENV, "").strip()
     if named:
         out: bytes | None = _GIT(
-            "rev-parse", "--verify", "--quiet", f"{named}^{{commit}}", cwd=root, check=False, say=_said("")
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{named}^{{commit}}",
+            cwd=root,
+            check=False,
+            say=_said("git rev-parse failed"),
         )
         if out is None:
             raise BaseError(f"{ENV}={named} is not a commit in this clone")
         return out.decode().strip()
-    out = _GIT("merge-base", "HEAD", MAIN, cwd=root, check=False, say=_said(""))
+    out = _GIT("merge-base", "HEAD", MAIN, cwd=root, check=False, say=_said("git merge-base failed"))
     if out is None or not out.strip():
         raise BaseError(
             f"no base commit: {ENV} is not set and HEAD has no merge base with {MAIN} "

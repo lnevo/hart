@@ -62,6 +62,14 @@ def said(f: GitFailure) -> str | BaseException:
     return f"{f.command} failed in {f.cwd}: {f.stderr.strip() or f'exit {f.code}'}"
 
 
+def raised(f: GitFailure) -> BaseException:
+    # why: for a caller that catches what subprocess.run(check=True) raised: the cause, or CalledProcessError on an exit
+    if f.done is None:
+        return f.cause or RuntimeError(f.command)
+    argv = ["git", "-C", str(f.cwd), *f.args]
+    return subprocess.CalledProcessError(f.done.returncode, argv, f.done.stdout, f.done.stderr)
+
+
 Say = Callable[[GitFailure], "str | BaseException"]
 
 
@@ -92,9 +100,10 @@ def _raise(what: str | BaseException, error: type[Exception], cause: BaseExcepti
     # why: `say` may hand back the cause itself (raised unchanged) or the caller's own exception
     if what is cause:
         raise what
-    if isinstance(what, BaseException):
-        raise what from cause
-    raise error(what) from cause
+    err = what if isinstance(what, BaseException) else error(what)
+    if cause is None:
+        raise err  # why: `from None` would hide the exception being handled when git ran
+    raise err from cause
 
 
 def git_try(*args: str, cwd: str | Path, **run: Any) -> subprocess.CompletedProcess[Any] | None:

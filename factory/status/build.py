@@ -66,15 +66,8 @@ REF = (
 )  # why: make status-preview builds from main with branches merged
 
 
-def _git_failed(f: git_cmd.GitFailure) -> BaseException:
-    # why: callers catch subprocess.SubprocessError, so a failure raises what subprocess.run(check=True) raised
-    if f.done is None:
-        return f.cause or RuntimeError(f.command)
-    argv = ["git", "-C", str(REPO), *f.args]
-    return subprocess.CalledProcessError(f.done.returncode, argv, f.done.stdout, f.done.stderr)
-
-
-git = functools.partial(git_cmd.git, cwd=REPO, say=_git_failed, strip=False, timeout=60)
+# why: callers catch subprocess.SubprocessError, so a failure raises what subprocess.run(check=True) raised
+git = functools.partial(git_cmd.git, cwd=REPO, say=git_cmd.raised, strip=False, timeout=60)
 
 
 def fetch_if_due() -> None:
