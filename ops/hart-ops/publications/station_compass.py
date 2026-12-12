@@ -53,17 +53,27 @@ def _orientation(north: str) -> Orientation:
         raise ValueError(f"compass north must be one of {sorted(ORIENTATIONS)}, not {north!r}") from exc
 
 
+class Ring(NamedTuple):
+    cx: float
+    cy: float
+    r: float
+
+
+class NeedleShape(NamedTuple):
+    tip: float  # centre to point, px
+    half: float  # centre to the edge of each half, px
+    light_side: Vec
+
+
+Shades = tuple[tuple[int, int, int], tuple[int, int, int]]
+
+
 def _needle(
-    draw: ImageDraw.ImageDraw,
-    cx: float,
-    cy: float,
-    tip: float,
-    half: float,
-    direction: Vec,
-    light_side: Vec,
-    shades: tuple[tuple[int, int, int], tuple[int, int, int]],
+    draw: ImageDraw.ImageDraw, centre: tuple[float, float], shape: NeedleShape, direction: Vec, shades: Shades
 ) -> None:
-    """One needle as two triangles: the light half on ``light_side``, the dark half opposite."""
+    """One needle as two triangles: the light half on ``shape.light_side``, the dark half opposite."""
+    cx, cy = centre
+    tip, half, light_side = shape
     t = (cx + direction[0] * tip, cy + direction[1] * tip)
     light = (cx + light_side[0] * half, cy + light_side[1] * half)
     dark = (cx - light_side[0] * half, cy - light_side[1] * half)
@@ -102,11 +112,10 @@ def compass_rose(size: int = 180, north: str = "right", load_font: FontLoader | 
     draw.line([(cx, cy - r * 0.72), (cx, cy + r * 0.72)], fill=COMPASS_RING, width=thin)
     draw.line([(cx - r * 0.72), (cy), (cx + r * 0.72), (cy)], fill=COMPASS_RING, width=thin)
 
-    tip = r * 0.78
-    half = r * 0.16
+    shape = NeedleShape(tip=r * 0.78, half=r * 0.16, light_side=o.light_side)
     south = (-o.north[0], -o.north[1])
-    _needle(draw, cx, cy, tip, half, o.north, o.light_side, (COMPASS_GOLD_L, COMPASS_GOLD_D))
-    _needle(draw, cx, cy, tip, half, south, o.light_side, (COMPASS_BLUE_L, COMPASS_BLUE_D))
+    _needle(draw, (cx, cy), shape, o.north, (COMPASS_GOLD_L, COMPASS_GOLD_D))
+    _needle(draw, (cx, cy), shape, south, (COMPASS_BLUE_L, COMPASS_BLUE_D))
     pr = max(2, int(size * 0.025))
     draw.ellipse([cx - pr, cy - pr, cx + pr, cy + pr], fill=COMPASS_RING)
 
@@ -116,12 +125,17 @@ def compass_rose(size: int = 180, north: str = "right", load_font: FontLoader | 
     return img
 
 
-def paste_compass(
-    base: Image.Image, *, cx: float, cy: float, size: int, north: str = "right", load_font: FontLoader | None = None
-) -> None:
-    """Paste the rose centred on (cx, cy), its letters in a font from ``load_font``."""
-    rose = compass_rose(size, north, load_font)
-    base.paste(rose, (int(cx - size / 2), int(cy - size / 2)), rose)
+class RosePlace(NamedTuple):
+    cx: float
+    cy: float
+    size: int
+    north: str = "right"
+
+
+def paste_compass(base: Image.Image, place: RosePlace, load_font: FontLoader | None = None) -> None:
+    """Paste the rose centred on (place.cx, place.cy), its letters in a font from ``load_font``."""
+    rose = compass_rose(place.size, place.north, load_font)
+    base.paste(rose, (int(place.cx - place.size / 2), int(place.cy - place.size / 2)), rose)
 
 
 # The ring compasses of ops/station_maps/scripts (draw_sheet_compass).
@@ -140,8 +154,9 @@ SPLIT_LETTER_PX = 28
 SPLIT_NEEDLE = 58  # needle length in px, whatever the ring radius
 
 
-def _kite_compass(draw: ImageDraw.ImageDraw, cx: float, cy: float, r: float, letter_font: ImageFont.ImageFont) -> None:
+def _kite_compass(draw: ImageDraw.ImageDraw, ring: Ring, letter_font: ImageFont.ImageFont) -> None:
     """Two rings, a gold kite needle north (up) and a blue one south; letters outside the ring."""
+    cx, cy, r = ring
     draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=KITE_RING, width=3)
     draw.ellipse([cx - r + 8, cy - r + 8, cx + r - 8, cy + r - 8], outline=KITE_RING, width=2)
     needle = r - 14
@@ -153,13 +168,12 @@ def _kite_compass(draw: ImageDraw.ImageDraw, cx: float, cy: float, r: float, let
     draw.text((cx + r + 7, cy), "E", font=letter_font, fill=KITE_LETTERS, anchor="lm")
 
 
-def _split_compass(
-    draw: ImageDraw.ImageDraw, cx: float, cy: float, r: float, turned: bool, letter_font: ImageFont.ImageFont
-) -> None:
+def _split_compass(draw: ImageDraw.ImageDraw, ring: Ring, turned: bool, letter_font: ImageFont.ImageFont) -> None:
     """Two rings with an east-west bar and diagonal ticks, two-tone needles and a pivot.
 
     ``turned`` points north down, with the letters kept upright (S on top).
     """
+    cx, cy, r = ring
     k = -1 if turned else 1
     draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=SPLIT_RING, width=4)
     draw.ellipse([cx - r + 12, cy - r + 12, cx + r - 12, cy + r - 12], outline=SPLIT_RING, width=2)
@@ -190,23 +204,21 @@ def _split_compass(
 
 def draw_sheet_compass(
     draw: ImageDraw.ImageDraw,
-    cx: float,
-    cy: float,
-    r: float,
+    ring: Ring,
     *,
     style: SheetCompassStyle,
     load_font: FontLoader,
     turned: bool = False,
 ) -> None:
-    """Draw a ring compass of radius ``r`` centred on (cx, cy), its letters in Arial Bold from ``load_font``.
+    """Draw a ring compass on ``ring`` (centre and radius), its letters in Arial Bold from ``load_font``.
 
     ``turned`` (north down) exists for the ``"split"`` style only.
     """
     if style == "kite":
         if turned:
             raise ValueError("the kite compass has no turned form; north always points up")
-        _kite_compass(draw, cx, cy, r, load_font(ARIAL_BOLD, KITE_LETTER_PX))
+        _kite_compass(draw, ring, load_font(ARIAL_BOLD, KITE_LETTER_PX))
     elif style == "split":
-        _split_compass(draw, cx, cy, r, turned, load_font(ARIAL_BOLD, SPLIT_LETTER_PX))
+        _split_compass(draw, ring, turned, load_font(ARIAL_BOLD, SPLIT_LETTER_PX))
     else:
         raise ValueError(f"sheet compass style must be 'kite' or 'split', not {style!r}")

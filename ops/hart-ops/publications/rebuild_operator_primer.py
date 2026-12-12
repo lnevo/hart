@@ -46,6 +46,7 @@ from hart_pub_helpers import (  # noqa: E402
     BODY,
     MUTED,
     RULE,
+    PubIdentity,
     _set_run_font,
     add_horizontal_rule,
     add_publication_footer,
@@ -428,9 +429,7 @@ def build(text: PrimerText = PRIMER, out: Path = CANONICAL) -> Path:
     add_station_map_page(doc, page_break=True)
     add_publication_footer(
         doc,
-        pub_id=text.publication["pub_id"],
-        revision=text.publication["revision"],
-        effective=text.publication["effective"],
+        PubIdentity(text.publication["pub_id"], text.publication["revision"], text.publication["effective"]),
     )
 
     out.parent.mkdir(parents=True, exist_ok=True)

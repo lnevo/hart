@@ -74,6 +74,7 @@ class PrView(NamedTuple):
     draft: bool = False
     body: str = ""
     oid: str = ""
+    check: str = ""
 
 
 class PrText(NamedTuple):

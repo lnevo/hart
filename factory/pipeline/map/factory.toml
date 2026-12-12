@@ -769,9 +769,11 @@ label = "step_timings.sh"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/step_timings.sh"
-desc = "Sourced by check.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm) to the local step-timings log; a log it cannot write fails nothing."
+desc = "Sourced by check.sh, guards.sh, docs_checks.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm, the checkout's folder) to the local step-timings log; a log it cannot write fails nothing."
 links = [
   { to = "factory/check.sh", label = "sourced" },
+  { to = "factory/ci/guards.sh", label = "sourced" },
+  { to = "factory/ci/docs_checks.sh", label = "sourced" },
   { to = "jmri/build/schematic/build_panels.sh", label = "sourced" },
   { to = "ext:step-timings", label = "appends" },
 ]
@@ -783,7 +785,7 @@ kind = "output"
 status = "live"
 domain = "factory"
 path = ""
-desc = "The local step-timings log in the shared cache (gitignored): one line per make panels or check.sh step run."
+desc = "The local step-timings log in the shared cache (gitignored): one line per make panels, check.sh, guard or docs check step run."
 links = [
   { to = "factory/pipeline/timings.py", label = "reads" },
 ]
@@ -1533,9 +1535,9 @@ label = "ux_changed.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_changed.py"
-desc = "make ready step 5 when the branch changes www/: the ux-2 rules the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
+desc = "make ready step 5 when the branch changes www/: the rules of the card's rubric (ux_measure.py's default, ux-3) that the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
 links = [
-  { to = "factory/agent/ux_rubric_2.toml", label = "thresholds" },
+  { to = "factory/agent/ux_rubric_3.toml", label = "thresholds" },
 ]
 
 [[node]]
@@ -1618,6 +1620,19 @@ path = "factory/agent/ready_github.py"
 desc = "make ready's PR and gate steps: the branch's open PR (gh pr view; a PR whose head is another branch stops the run), the PR's base (main, or a kept base still on origin and not in main), the PR opened or its description edited through a temp body file (a new PR whose body does not open with a Lane line gets `Lane: U-<N> of unowned` through one gh pr edit), the title and body checked for the private name before any commit, the gate line (REMOTE=1, a docs or light change, process code as a draft gated on GitHub's check, else changed_kind.py's verdict) and make remote run to ALL PASSED with its failed jobs named. ready.py imports and re-exports them."
 
 [[node]]
+id = "factory/agent/ready_repeat.py"
+label = "ready_repeat.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/ready_repeat.py"
+desc = "make ready's repeat-red gate (lane CM-2 of wiki/projects/clean-merges.md), run after the checks and before the push. When the branch's open PR has a `check` rollup of FAILURE or TIMED_OUT, it reads the newest completed pull_request run of check.yml for the PR's head (gh api GET of the runs list, its jobs and each failed job's log, through ci_pass.run_gh; the text through ci_log.plain_log), takes unittest's FAIL and ERROR lines and runs each named test on the Mac (unittest discover -s <folder> -p <file> -k *.Class.method). A test that still fails refuses the push and is named. When all pass on the Mac they run on the Windows box's WSL (win_run.sh); a failure there refuses; no free remote slot, or a run that ends with no test named, refuses unless FORCE_PUSH_RED=1. Each refusal and each forced push writes a check_failed friction event (events.py). No failed check, a failure with no test names (a guard, a timeout) or a log it cannot read: one line, and make ready goes on. `ready_repeat.py --run RUN_ID` prints the tests one run's logs name."
+links = [
+  { to = "factory/agent/ready.py", label = "gate before the push" },
+  { to = "tools/hosts/deploy/ci_pass.py", label = "imports run_gh, repo_slug" },
+  { to = "tools/hosts/deploy/ci_log.py", label = "imports plain_log" },
+]
+
+[[node]]
 id = "factory/agent/sync_main.py"
 label = "sync_main.py"
 kind = "generator"
@@ -1683,7 +1698,7 @@ label = "trim_catches.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/trim_catches.py"
-desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
+desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run and every push run on main (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, outputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
 links = [
   { to = "factory/audit/trim_factory.py", label = "catches.json" },
 ]
@@ -1904,7 +1919,18 @@ label = "capacity.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/capacity.py"
-desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (1-minute load over HART_BUSY_LOAD, default 3/8 of the cores, or no heavy room) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and busy Claude processes (claude_busy.py; idle ones do not count against HART_MAX_AGENTS, and an unread process list holds at it), and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (1-minute load over HART_BUSY_LOAD, default 3/8 of the cores, or no heavy room) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
+
+[[node]]
+id = "factory/agent/claude_busy.py"
+label = "claude_busy.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/claude_busy.py"
+desc = "Busy and running Claude processes for capacity.py's agent ceiling: two `ps` reads 2 s apart; a Claude process (not the asking session or its ancestors) is busy when it and the processes under it used at least 5% of one core in between. Idle sessions read 0 to 2%, a tool or test run 50 to 200%; a session waiting on a model reply reads 1 to 5% and counts idle, since it loads neither the cores nor the load average until its next tool call. A failed read returns nothing, which capacity.py holds at the ceiling."
+links = [
+  { to = "factory/agent/capacity.py", label = "busy and running counts" },
+]
 
 [[node]]
 id = "factory/agent/run_tests.py"
@@ -2042,7 +2068,7 @@ label = "ux_measure.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_measure.py"
-desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-2 scores the same measurements by ux_rubric_2.toml (ux_strict.py, ux_contrast.py) and writes ux2-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores."
+desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-3 (ux_rubric_3.toml, ux-2 with tap targets by WCAG 2.5.8) scores the same measurements with ux_strict.py and ux_contrast.py and writes ux3-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); --rubric ux-2 writes ux2-*.json and --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores."
 links = [
   { to = "docs/report-cards/scores.json", label = "UX area scores, through the rescore workflow" },
 ]
@@ -2097,7 +2123,19 @@ label = "UX rubric ux-2"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_rubric_2.toml"
-desc = "Rubric ux-2, the stricter UX rules and the Website UX card's rubric (make ux-measure's default): its own ladders and areas, keeping ux_rubric.toml's run settings, axe pin and aliases. Adds arrival weight, LCP and CLS, a jump list at 3 h2s, 44 px targets 8 px apart, contrast from pixels where axe cannot decide, an opening paragraph, external links, redirect chains and alt text."
+desc = "Rubric ux-2, the stricter UX rules: its own ladders and areas, keeping ux_rubric.toml's run settings, axe pin and aliases. Adds arrival weight, LCP and CLS, a jump list at 3 h2s, 44 px targets 8 px apart, contrast from pixels where axe cannot decide, an opening paragraph, external links, redirect chains and alt text. Rubric ux-3 extends it."
+links = [
+  { to = "factory/agent/ux_measure.py" },
+  { to = "factory/agent/ux_rubric_3.toml", label = "ladders and areas ux-3 keeps" },
+]
+
+[[node]]
+id = "factory/agent/ux_rubric_3.toml"
+label = "UX rubric ux-3"
+kind = "structured"
+status = "live"
+path = "factory/agent/ux_rubric_3.toml"
+desc = "Rubric ux-3, the Website UX card's rubric (make ux-measure's default): ux-2 (extends) with the Mobile area measured by WCAG 2.5.8 Target Size (Minimum), level AA: a target under 24 px fails when the 24 px circle on its box meets another target or another small target's circle; a jump list at 4 h2s; 40 characters of opening prose; no on-arrival weight budget (wiki/projects/ux-aa.md). Every ladder and other area is ux-2's."
 links = [
   { to = "factory/agent/ux_measure.py" },
 ]
@@ -2108,7 +2146,7 @@ label = "ux_strict.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_strict.py"
-desc = "The rules rubric ux-2 adds to ux_measure.py: page faults for tap size and spacing, contrast, the opening paragraph, arrival weight and Chrome's LCP and CLS, external links and redirect chains (HEAD with redirects followed by hand, 10 s timeout, one retry) and alt text; the run's summary with the Flesch reading ease of each opening."
+desc = "The rules rubrics ux-2 and ux-3 add to ux_measure.py: page faults for tap size and spacing (ux-2: 44 px, 8 px apart; ux-3: WCAG 2.5.8's 24 px circle), contrast, the opening paragraph, arrival weight and Chrome's LCP and CLS, external links and redirect chains (HEAD with redirects followed by hand, 10 s timeout, one retry) and alt text; the run's summary with the Flesch reading ease of each opening."
 links = [
   { to = "factory/agent/ux_measure.py" },
 ]
@@ -2119,7 +2157,7 @@ label = "ux_contrast.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_contrast.py"
-desc = "Colour contrast for the nodes axe-core leaves undecided (rubric ux-2): the probe makes a node's text transparent, Chrome draws the box of its text, a small PNG decoder reads the pixels, and the WCAG ratio 95 percent of them meet against the text colour is kept with whether the text is large."
+desc = "Colour contrast for the nodes axe-core leaves undecided (rubrics ux-2 and ux-3): the probe makes a node's text and an ancestor's text decoration (a link's underline) transparent and skips logotypes (.wordmark, WCAG 1.4.3), Chrome draws the box of its text, a small PNG decoder reads the pixels, and the WCAG ratio 95 percent of them meet against the text colour is kept with whether the text is large."
 links = [
   { to = "factory/agent/ux_strict.py" },
   { to = "factory/agent/ux_measure.py" },
@@ -2287,7 +2325,7 @@ label = "close_rules.py"
 kind = "generator"
 status = "live"
 path = "factory/status/close_rules.py"
-desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs form the dependabot project's weekly lane, its ETA the next Monday 09:00; the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
+desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs wait for the next Monday 09:00 batch (waves.py makes their weekly lanes); the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
 links = [
   { to = "factory/agent/dependabot_batch.py", label = "imports" },
 ]
@@ -2306,7 +2344,18 @@ label = "unowned.py"
 kind = "generator"
 status = "live"
 path = "factory/status/unowned.py"
-desc = "The work page's Unowned project, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an open agent PR with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. The project shows only while a lane is open and is left out of work.json otherwise, never shown as done; it has no wiki page. work_check.py asks its lanes for no ETA."
+desc = "The work page's Unowned lanes, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an agent PR, open, merged or closed, with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. waves.py splits the lanes into waves; there is no wiki page. work_check.py asks its lanes for no ETA."
+
+[[node]]
+id = "factory/status/waves.py"
+label = "waves.py"
+kind = "generator"
+status = "live"
+path = "factory/status/waves.py"
+desc = "Unowned and Dependabot work as waves (lane F31 of process-followups), applied by work.py, so neither shows as one project whose bar spans the whole timeline. A wave opens when a lane starts while none of its kind is open and closes when its last lane ends; the next lane opens a new wave, even the same day. Waves are derived on each build from the lanes' spans, never stored: an Unowned lane runs from its start (PR createdAt, worktree folder time or first event) to its end (mergedAt, closedAt or the event that ended it), a Dependabot PR from createdAt to mergedAt or closedAt, and spans that overlap are one wave. Each wave is a project in work.json named by its local opening day and number that day ('Unowned · 11 Dec #2', id unowned-2026-12-11-2, field wave); events go to the wave of the lane they name, else the wave they fall in. An open wave runs; a closed wave is done and stays in work.json for the Activity tab, its own project page and the clean-merge counts, while the work page's Projects list and Gantt skip it (projects.js Work.listed, gantt.js rows). The open Dependabot wave's weekly lane takes the batch run's last lane state when logged since the wave opened, else waits for the next Monday 09:00 batch."
+links = [
+  { to = "factory/status/work.py", label = "imports" },
+]
 
 [[node]]
 id = "factory/status/lane_truth.py"
@@ -2422,3 +2471,40 @@ desc = "Reads a lane ETA written as HH:MM, a weekday and time, or a date and tim
 links = [
   { to = "factory/agent/lanes.py", label = "imported by" },
 ]
+
+[[node]]
+id = "factory/audit/check_sml_invariants.py"
+label = "check_sml_invariants"
+kind = "generator"
+status = "live"
+domain = "factory"
+path = "factory/audit/check_sml_invariants.py"
+desc = "Audit of signal mast logic invariants in tables.xml."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "factory/audit/check_wiring_crosswalk.py"
+label = "check_wiring_crosswalk"
+kind = "generator"
+status = "live"
+domain = "factory"
+path = "factory/audit/check_wiring_crosswalk.py"
+desc = "Audit: each physical mast head matches wiring.csv; staging and main/upper heads match mast csvs and tables.xml."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "factory/audit/check_layout_facts.py"
+label = "check_layout_facts"
+kind = "generator"
+status = "live"
+domain = "factory"
+path = "factory/audit/check_layout_facts.py"
+desc = "Audit: switches.csv, the device master (devices_generated.csv and devices_field.csv), tables.xml and CATS desk panels agree."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+

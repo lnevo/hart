@@ -12,8 +12,9 @@
 # every submodule checked out, so runs from several agents do not collide.
 # Every run's whole output is saved on the Mac in <cache>/remote-logs (the newest WIN_RUN_KEEP_LOGS, default 20),
 # with the remote's stderr merged into stdout; the run ends with its failed jobs, then "log: <path> (failed: <jobs>)".
+# --keep leaves that worktree for a look afterwards. Python is ~/.cache/hart/venv-<version> (the commit's .python-version,
+# built by tools/hosts/remote/setup_wsl_python.sh), kept at the commit's requirements.txt.
 # A long command is shown cut in the status lines; WIN_RUN_VERBOSE=1 shows it whole (WIN_RUN_SHOW_CHARS sets the cut, default 160).
-# --keep leaves that worktree for a look afterwards. Python is ~/hart/.venv (3.13, requirements.txt).
 #
 # Not for: make panelpro-test, screenshots, deploys, or anything that reads the Mac's
 # JMRI_UserFiles. Refuses while the operating flag is set: CATS runs on that box during a session.
@@ -164,7 +165,7 @@ remote_setup() {   # the shell options, the worktree for $sha and its links and 
   cat <<EOF
 set -euo pipefail
 trap 'echo "win_run.sh: setup on Windows failed; run the command on the Mac." >&2; exit 3' ERR
-export PATH="\$HOME/hart/.venv/bin:\$HOME/.local/bin:\$PATH"
+export PATH="\$HOME/.local/bin:\$PATH"
 main="\$HOME/hart" wt="\$HOME/wt/$run_id"
 mkdir -p "\$HOME/wt"
 # --- fetch (tests run this block alone)
@@ -230,22 +231,31 @@ fi
 # --- end ruff
 EOF
 }
-remote_venv() {   # ~/hart/.venv brought up to the commit's requirements.txt
+remote_venv() {   # the repo's venv-<version> brought up to the commit's requirements.txt, first on PATH
   cat <<EOF
 # --- venv (tests run this block alone)
-# ~/hart/.venv follows the requirements.txt of the commit being run: when that file's sha256 differs from the one the
-# venv last took, uv installs it (under a lock, so two runs never install at once) and records the sha256. A failed
-# install is a warning, not a setup failure: the job that needs a missing package then says which one.
+# The venv is ~/.cache/hart/venv-<version> for the version in the commit's .python-version, built by
+# tools/hosts/remote/setup_wsl_python.sh (make venv). A missing venv fails setup (exit 3). It follows the
+# requirements.txt of the commit being run: when that file's sha256 differs from the one the venv last took, the
+# venv's own python runs factory/agent/repo_python.py venv (what make venv runs: PyMuPDF without its dependencies,
+# which 3.15 cannot install) under a lock, so two runs never install at once, and records the sha256. A failed install is a
+# warning, not a setup failure: the job that needs a missing package then says which one.
+venv="\$HOME/.cache/hart/venv-\$(tr -d '[:space:]' < .python-version)"
+if [[ ! -x "\$venv/bin/python" ]]; then
+  echo "win_run.sh: no \$venv; run tools/hosts/win_run.sh -- tools/hosts/remote/setup_wsl_python.sh" >&2
+  exit 3
+fi
+export PATH="\$venv/bin:\$PATH"
 if [[ -f requirements.txt ]]; then
   want_req="\$(sha256sum requirements.txt | cut -d' ' -f1)"
-  req_stamp="\$HOME/hart/.venv/.requirements.sha256"
+  req_stamp="\$venv/.requirements.sha256"
   if [[ "\$(cat "\$req_stamp" 2>/dev/null || true)" != "\$want_req" ]]; then
     mkdir -p "\$HOME/.cache/hart"
-    if ( flock 8 && uv pip install -q --python "\$HOME/hart/.venv/bin/python" -r requirements.txt \
+    if ( flock 8 && "\$venv/bin/python" factory/agent/repo_python.py venv --venv "\$venv" \
            && echo "\$want_req" > "\$req_stamp" ) 8>"\$HOME/.cache/hart/venv.lock" >&2; then
-      echo "win_run.sh: ~/hart/.venv now has this commit's requirements.txt" >&2
+      echo "win_run.sh: \$venv now has this commit's requirements.txt" >&2
     else
-      echo "win_run.sh: warning: could not install requirements.txt into ~/hart/.venv; a job that needs a new package will fail" >&2
+      echo "win_run.sh: warning: could not install requirements.txt into \$venv; a job that needs a new package will fail" >&2
     fi
   fi
 fi
@@ -286,7 +296,7 @@ exit \$rc
 EOF
 }
 remote_script() {   # the whole script, its parts in order
-  remote_setup && remote_ruff && remote_venv && remote_slots && remote_command
+  remote_setup && remote_venv && remote_ruff && remote_slots && remote_command
 }
 
 if [[ $print_script -eq 1 ]]; then remote_script; exit 0; fi

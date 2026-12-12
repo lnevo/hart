@@ -31,7 +31,9 @@ ROOT = hartlib.root.REPO_ROOT
 BASELINE = "factory/audit/boundaries_baseline.csv"
 MANIFEST = "factory/pipeline/map/domains.toml"
 WRITES_MODULE = "factory/audit/boundary_writes.py"
-FIELDS = ["from", "to", "kind"]
+FIELDS = ["from", "to", "kind", "reason"]
+# why: a base commit from before the reason column holds the three-column form
+OLD_FIELDS = FIELDS[:3]
 KINDS = ("import", "path", "write")
 CORE = "core"
 # why: a base domains.toml from before free_reads (Factory's id was then "agents") let all of Factory read freely; the constant must stay "agents", because it names an id in old base files
@@ -99,7 +101,11 @@ class Repo:
         return None
 
     def published(self, target: str, domain: str) -> bool:
-        return any(target == e or target.startswith(e + "/") for e in self.publishes.get(domain, ()))
+        # why: a published folder shares its code and data, not its tests; a tests folder is published only by name
+        return any(
+            target == e or (target.startswith(e + "/") and "tests" not in target[len(e) + 1 :].split("/"))
+            for e in self.publishes.get(domain, ())
+        )
 
     def judge_mixed(self, reach: Reach, src: str) -> Crossing | None:
         # why: a reach of a shared folder names no file; it is foreign only when the source owns none of the folder
@@ -329,25 +335,37 @@ def crossings(repo: Repo, texts: dict[str, str]) -> tuple[list[Crossing], list[s
     return found, refused
 
 
-def read_list(text: str, label: str = BASELINE) -> list[Key]:
+def read_reasons(text: str, label: str = BASELINE) -> dict[Key, str]:
     reader = csv.DictReader(io.StringIO(text))
-    if reader.fieldnames != FIELDS:
+    if reader.fieldnames not in (FIELDS, OLD_FIELDS):
         raise BoundariesError(f"{label}: the header must be {','.join(FIELDS)}")
-    rows = [(r["from"], r["to"], r["kind"]) for r in reader]
-    bad = [r for r in rows if r[2] not in KINDS or not all(r)]
+    rows = [((r["from"], r["to"], r["kind"]), (r.get("reason") or "").strip()) for r in reader]
+    bad = [k for k, _ in rows if k[2] not in KINDS or not all(k)]
     if bad:
         raise BoundariesError(f"{label}: a row needs from, to and a kind of {' or '.join(KINDS)}: {bad[0]}")
-    if len(set(rows)) != len(rows):
+    out = dict(rows)
+    if len(out) != len(rows):
         raise BoundariesError(f"{label}: a row is listed twice")
-    return rows
+    return out
 
 
-def write_list(keys: Iterable[Key]) -> str:
+def read_list(text: str, label: str = BASELINE) -> list[Key]:
+    return list(read_reasons(text, label))
+
+
+def write_list(keys: Iterable[Key], reasons: Mapping[Key, str] | None = None) -> str:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(FIELDS)
-    writer.writerows(sorted(set(keys)))
+    writer.writerows((*k, (reasons or {}).get(k, "")) for k in sorted(set(keys)))
     return out.getvalue()
+
+
+def kept_reasons(path: Path) -> dict[Key, str]:
+    try:
+        return read_reasons(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
 
 
 def message(c: Crossing) -> str:
@@ -543,7 +561,11 @@ def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int,
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Imports and repo path strings that cross a domain of domains.toml")
-    ap.add_argument("--list", action="store_true", help=f"print today's crossings in the form of {BASELINE}")
+    ap.add_argument(
+        "--list",
+        action="store_true",
+        help=f"print today's crossings in the form of {BASELINE}, keeping the reasons it gives",
+    )
     args = ap.parse_args(argv)
     start = time.monotonic()
     try:
@@ -552,7 +574,7 @@ def main(argv: list[str] | None = None) -> int:
             manifest = domains.load()
             found, _ = crossings(build(tracked, manifest), sources(tracked))
             found += map_writes(tracked, manifest)
-            print(write_list(c.key for c in found), end="")
+            print(write_list((c.key for c in found), kept_reasons(ROOT / BASELINE)), end="")
             return 0
         listed = read_list((ROOT / BASELINE).read_text(encoding="utf-8"))
         bad, count, ruled = run(listed, base_keys(listed))

@@ -6,7 +6,6 @@ import contextlib
 import io
 import sys
 import time
-import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -20,7 +19,7 @@ hartlib.root.use("factory/agent")
 import ready  # noqa: E402
 import ux_changed  # noqa: E402
 
-AREAS = tomllib.loads(ux_changed.RUBRIC.read_text(encoding="utf-8"))["areas"]
+AREAS = ux_changed.card_areas()
 PROSE = "The Neville Island crew page says who works the yard, which trains they run and where each one goes. " * 5
 GOOD = (
     '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"></head><body>'
@@ -70,18 +69,25 @@ class Faults(unittest.TestCase):
         )
         self.assertEqual(["no id for ../maps/index.html#nvl"], self.faults(GOOD.replace("#yard", "#nvl"))["navigation"])
 
-    def test_three_h2s_need_a_jump_list(self) -> None:
+    def test_four_h2s_need_a_jump_list_and_three_do_not(self) -> None:
         three = GOOD.replace("</main>", "<h2>A</h2><h2>B</h2><h2>C</h2></main>")
-        self.assertEqual(["3 h2s and no jump list"], self.faults(three)["navigation"])
+        self.assertEqual([], self.faults(three)["navigation"])
+        four = three.replace("</main>", "<h2>D</h2></main>")
+        self.assertEqual(["4 h2s and no jump list"], self.faults(four)["navigation"])
         jump = '<nav aria-label="On this page"><a href="#a">A</a><a href="#b">B</a></nav>'
         with_jump = (
-            three.replace("<main>", "<main>" + jump).replace("<h2>A", '<h2 id="a">A').replace("<h2>B", '<h2 id="b">B')
+            four.replace("<main>", "<main>" + jump).replace("<h2>A", '<h2 id="a">A').replace("<h2>B", '<h2 id="b">B')
         )
         self.assertEqual([], self.faults(with_jump)["navigation"])
 
     def test_a_page_must_say_what_it_is_before_its_first_section(self) -> None:
         short = GOOD.replace(f"<p>{PROSE}</p>", "<h2>Crew</h2><p>" + PROSE + "</p>")
         self.assertIn("0 characters of prose before the first h2", self.faults(short)["clarity"])
+        # why: 40 characters, the ux-3 line: a short sentence that names the page passes
+        opener = "<p>" + "Guides for crews and visitors to a yard." + "</p>"
+        self.assertEqual([], self.faults(short.replace("<h2>", opener + "<h2>", 1))["clarity"])
+        label = short.replace("<h2>", "<p>Pipeline map.</p><h2>", 1)
+        self.assertIn("13 characters of prose before the first h2", self.faults(label)["clarity"])
 
     def test_two_h1s_and_no_lang_fail_consistency(self) -> None:
         bad = GOOD.replace(' lang="en"', "").replace("<h1>Crew</h1>", "<h1>Crew</h1><h1>Again</h1>")

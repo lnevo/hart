@@ -128,6 +128,12 @@ class Breaks(unittest.TestCase):
                {"at": at("09:30"), "kind": "remote", "text": "make remote exit 0", "branch": "b", "exit": 0}]  # fmt: skip
         self.assertEqual(kinds(evs), ["repeat"])
 
+    def test_a_remote_run_that_never_reached_windows_is_no_break(self) -> None:
+        evs = [{"at": at("08:00"), "kind": "remote", "text": "make remote exit 3", "branch": "b", "exit": 3},
+               {"at": at("09:00"), "kind": "remote", "text": "make remote exit 3", "branch": "b", "exit": 3}]  # fmt: skip
+        self.assertEqual(kinds(evs), [])
+        self.assertEqual(merge_flow.remote_breaks(evs), [])
+
     def test_stuck_needs_three_in_a_row(self) -> None:
         blocks = [
             block("s1", "r", "10:00"),
@@ -185,6 +191,79 @@ class Rate(unittest.TestCase):
         self.assertIsNone(f["rate_week"])
 
 
+class TimeToMerge(unittest.TestCase):
+    def start(self, hhmm: str, day: str = "2026-12-08") -> datetime:
+        return datetime.fromisoformat(at(hhmm, day))
+
+    def flow(self, merged, starts):
+        return merge_flow.build([], [], merged, [], DAY, 14, starts)[1]
+
+    def test_median_is_minutes_from_make_land_to_merge(self) -> None:
+        merged = [pr(1, "a", "10:30"), pr(2, "b", "11:00"), pr(3, "c", "12:00")]
+        starts = {1: [self.start("10:00")], 2: [self.start("10:40")], 3: [self.start("11:30")]}
+        f = self.flow(merged, starts)
+        self.assertEqual((f["median_today"], f["median_week"]), (30, 30))
+        self.assertEqual(f["days"][-1]["median_min"], 30)
+
+    def test_the_last_start_before_the_merge_counts(self) -> None:
+        f = self.flow([pr(1, "a", "10:30")], {1: [self.start("09:00"), self.start("10:20"), self.start("11:00")]})
+        self.assertEqual(f["median_today"], 10)
+
+    def test_an_empty_day_has_no_median_and_no_crash(self) -> None:
+        f = self.flow([], {})
+        self.assertIsNone(f["median_today"])
+        self.assertIsNone(f["median_week"])
+        self.assertTrue(all(d["median_min"] is None for d in f["days"]))
+
+    def test_a_pr_merged_without_make_land_is_left_out(self) -> None:
+        merged = [pr(1, "a", "10:30"), pr(2, "b", "10:45")]
+        f = self.flow(merged, {1: [self.start("10:00")]})
+        self.assertEqual(f["median_today"], 30)
+        self.assertEqual((f["days"][-1]["merges"], f["days"][-1]["clean"]), (2, 2))
+        self.assertIsNone(self.flow([pr(2, "b", "10:45")], {1: [self.start("10:00")]})["median_today"])
+
+    def test_a_land_across_midnight_counts_on_the_merge_day(self) -> None:
+        merged = [pr(1, "a", "00:10", commit="a1" * 20)]
+        merged[0]["mergedAt"] = utc("00:10", "2026-12-08")
+        f = self.flow(merged, {1: [self.start("23:50", "2026-12-07")]})
+        self.assertEqual(f["median_today"], 20)
+        self.assertIsNone(f["days"][-2]["median_min"])
+
+    def test_week_window_is_the_last_seven_days(self) -> None:
+        old = {**pr(1, "a", "10:30"), "mergedAt": utc("10:30", "2026-12-01")}
+        edge = {**pr(2, "b", "10:30"), "mergedAt": utc("10:30", "2026-12-02")}
+        today = pr(3, "c", "10:30")
+        starts = {
+            1: [self.start("09:30", "2026-12-01")],
+            2: [self.start("09:30", "2026-12-02")],
+            3: [self.start("10:10")],
+        }
+        f = self.flow([old, edge, today], starts)
+        self.assertEqual((f["median_today"], f["median_week"]), (20, 40))
+
+    def test_the_clean_count_ignores_timing(self) -> None:
+        merged = [pr(1, "a", "10:00"), pr(2, "b", "10:30")]
+        runs = [run("b", "f" * 40, "failure", "10:05"), run("b", "c" * 40, "failure", "10:10")]
+        base = merge_flow.build([], [], merged, runs, DAY, 14)[1]
+        timed = merge_flow.build([], [], merged, runs, DAY, 14, {1: [self.start("09:00")]})[1]
+        for k in ("rate_today", "rate_week"):
+            self.assertEqual(base[k], timed[k])
+        self.assertEqual(
+            [(d["merges"], d["clean"]) for d in base["days"]], [(d["merges"], d["clean"]) for d in timed["days"]]
+        )
+
+    def test_land_logs_give_the_start_times(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "7.log").write_text(
+                "2026-12-08 10:00:00 make land PR=7\n10:01 #7 waiting\n2026-12-08 10:20:00 make land PR=7\n"
+            )
+            (Path(d) / "8.log").write_text("not a start line\n")
+            got = merge_flow.read_land_starts(Path(d), datetime.fromisoformat(at("00:00", "2026-12-01")))
+            self.assertEqual(sorted(got), [7])
+            self.assertEqual(len(got[7]), 2)
+            self.assertEqual(merge_flow.read_land_starts(Path(d) / "none", datetime.now().astimezone()), {})
+
+
 class GitHubCache(unittest.TestCase):
     def fake(self, calls: list[list[str]], fail: bool = False):
         def run_(cmd, **_kw):
@@ -231,7 +310,7 @@ class WorkJson(unittest.TestCase):
     def test_merged_comes_from_the_flow_not_the_newest_prs(self) -> None:
         now = datetime.fromisoformat(at("15:00"))
         merged = [pr(n, f"b{n}", "10:00") for n in range(1, 151)]
-        logs = work.Logs([], [], {}, [], flow=work.Flow(merged, [], []))
+        logs = work.Logs([], [], {}, [], flow=work.Flow(merged, [], [], {}))
         data = work.build(logs, now, name_check=lambda _t: None)
         self.assertEqual((data["merged_today"], len(data["merged"]), data["friction"]["rate_today"]), (150, 150, 100))
 

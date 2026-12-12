@@ -118,6 +118,7 @@ path = ""
 desc = "Owner's private binary AnyRail plan in ~/Documents/Layout, never committed; the source of track geometry for every level."
 links = [
   { to = "jmri/build/anyrail/levels_svg.py", label = "reads" },
+  { to = "jmri/build/anyrail/levels_page.py", label = "--check reads it through levels_svg.py" },
   { to = "jmri/build/schematic/plan_lengths.py", label = "reads lengths" },
   { to = "external/model-railroad-skills/plugins/schematic-maps", label = "reads" },
   { to = "jmri/layouts/hart/anyrail/hart.xml", label = "JMRI export (snapshot)" },
@@ -135,7 +136,7 @@ links = [
   { to = "www/scripts/build_layout_index.py" },
   { to = "www/scripts/build_tables_browser.py" },
   { to = "www/scripts/jmri_additions_page.py" },
-  { to = "www/scripts/tables_page.py" },
+  { to = "www/scripts/tables_facts.py" },
   { to = "tools/hosts/panelpro_profile.py", label = "imports hartlib.layout.tables (jmri-running), hartlib.control.jmri_profile (Start Up)" },
   { to = "cats/scripts/patch_jmri_startup.py", label = "imports hartlib.control.jmri_profile" },
   { to = "tools/hosts/panel_window_sizes.py", label = "imports hartlib.control.jmri_profile" },
@@ -556,7 +557,7 @@ links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "ships; build_tables --check gate unless CI's full pass covers the commit" },
   { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py" },
   { to = "jmri/build/schematic/split_store.py", label = "repo side", side = "pull" },
-  { to = "www/scripts/tables_page.py" },
+  { to = "www/scripts/tables_facts.py" },
   { to = "jmri/layouts/hart/scripts/run_panelpro_smoke_test.sh", label = "loads" },
   { to = "jmri/build/schematic/template_edit.py", label = "memory use" },
   { to = "tools/hosts/panel_window_sizes.py", label = "reads the panel sizes" },
@@ -831,6 +832,27 @@ kind = "output"
 status = "live"
 path = "jmri/build/anyrail/levels"
 desc = "staging.svg, main.svg, upper.svg and levels_meta.json (plan, levels, helix, ramps, grade) committed in the repo."
+
+[[node]]
+id = "jmri/build/anyrail/levels_svg.py"
+label = "levels_svg.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/anyrail/levels_svg.py"
+desc = "Reads the .any plan and writes per-level SVGs and levels_meta.json; its --check runs inside the levels-page check (levels_page.py --check); skipped where the plan is absent."
+links = [
+  { to = "jmri/build/anyrail/levels", label = "writes" },
+  { to = "jmri/build/anyrail/levels_page.py", label = "imports, --check" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py"
+label = "disable_digicon_sml_in_tables.py"
+kind = "generator"
+status = "live"
+path = "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py"
+desc = "Deploy gate G5 (tools/hosts/deploy/gate.sh): --check that Digicon masts' logic is stored disabled in tables.xml."
+links = []
 
 [[node]]
 id = "tools/hartlib/src/hartlib/layout/store_split.py"
@@ -2332,6 +2354,11 @@ to = "tools/hartlib/src/hartlib/ops/map_revision.py"
 label = "revision/date"
 
 [[link]]
+from = "jmri/build/schematic/publish_draft.py"
+to = "www/scripts/site_views.py"
+label = "write_tracked: station map pages"
+
+[[link]]
 from = "jmri/build/schematic/panel_items.py"
 to = "jmri/build/schematic/build_layout_le.py"
 label = "placed items"
@@ -2609,7 +2636,8 @@ status = "live"
 path = "tools/hartlib/src/hartlib/layout/coordinator.py"
 desc = "Reads signal_coordinator.py's SIBLING_MODULES: the script's files for the checks that read its source and ship it."
 links = [
-  { to = "factory/audit/check_mqtt_no_static_lists.py", label = "imports" },
+  { to = "jmri/build/schematic/le_names.py", label = "imports" },
+  { to = "www/scripts/jmri_additions_page.py", label = "imports" },
 ]
 
 [[node]]
@@ -3085,3 +3113,52 @@ links = [
   { to = "jmri/layouts/hart/scripts/speedmatch", label = "logs, step speeds" },
   { to = "jmri/layouts/hart/scripts/speedmatch/speed_table.py", label = "results.csv, manual_laps.csv" },
 ]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/audit_panel_contracts.py"
+label = "audit_panel_contracts.py"
+kind = "generator"
+status = "live"
+domain = "layout"
+path = "jmri/layouts/hart/scripts/audit_panel_contracts.py"
+desc = "Audits tables.xml panel contracts; also run at deploy."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/layout/parked.py"
+label = "hartlib parked.py"
+kind = "generator"
+status = "live"
+domain = "layout"
+path = "tools/hartlib/src/hartlib/layout/parked.py"
+desc = "Defines the parked features (nx, dispatcher, uss); lists folders and jython the deploy skips; checks tables.xml against tables_parked.xml."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/layout/railroad.py"
+label = "hartlib railroad.py"
+kind = "generator"
+status = "live"
+domain = "layout"
+path = "tools/hartlib/src/hartlib/layout/railroad.py"
+desc = "The fact files against each other (the device master, switches.csv, masts.csv, the tables file); KNOWN in hartlib.layout.railroad lists what is reported and left."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/layout/devices.py"
+label = "hartlib devices.py (and railroad*, wiring, layer_files)"
+kind = "generator"
+status = "live"
+domain = "layout"
+path = "tools/hartlib/src/hartlib/layout/devices.py"
+desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.layout.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.layout.level_masts; python3 -m hartlib.layout.level_masts writes docs/jmri/MAST_NAMES.md)."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+

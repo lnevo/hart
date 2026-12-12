@@ -1,5 +1,4 @@
-pymumble @ git+https://github.com/azlux/pymumble@8755c7d
 sounddevice==0.5.6
 numpy==2.3.5
 opuslib==3.0.1
-protobuf==3.20.3
+protobuf==5.29.6

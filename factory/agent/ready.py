@@ -13,8 +13,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE) and the
    attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,
    so the same command runs again after a fix.
-3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` when main changed a file
-   the branch touches, or any file while the branch moves one (merging.md). A conflict aborts and stops.
+3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` whenever main has moved
+   past the branch's merge base (merging.md). A conflict aborts, stops and writes a friction event (events.py).
 4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
 5. Ratchets (mypy, habits, py sizes, ruff), `make static`, changed_tests.py, github_parity.py: on Windows when the
    Mac is busy and a slot is free (capacity.py, as make test), else here; public text and trim_coverage.py here only.
@@ -107,6 +107,7 @@ from ready_tools import (  # noqa: E402,F401
     default_pr_kind,
     default_private_gate,
     default_heavy_place,
+    default_mac_slot,
     default_remote,
     git,
     heavy_run,
@@ -121,6 +122,7 @@ from ready_tools import (  # noqa: E402,F401
 from ready_github import (  # noqa: E402,F401
     PASS_LINE,
     PROCESS_DIRS,
+    check_friction,
     check_text_first,
     choose_gate,
     edit_open_pr,
@@ -139,7 +141,7 @@ ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)"
 # why: make puts its command-line values (the Makefile ready target's) in a recipe's environment
 MAKE_VARS = frozenset(
     "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES BG ETA NEW_PR ONEOFF PR REMOTE REPLACE_BODY VERBOSE BODY BODY_FILE "
-    "BRANCH FILES MSG MSG_FILE TITLE TOPIC".split()
+    "BRANCH FILES FORCE_PUSH_RED MSG MSG_FILE TITLE TOPIC".split()
 )
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
 ATTRIBUTION_FILE = ".claude/ready-attribution.json"
@@ -318,12 +320,31 @@ def stage_and_commit(repo: Path, req: Request, attribution: Attribution) -> None
 
 
 def merge_main_if_needed(repo: Path, say: Callable[[str], None]) -> bool:
-    """Merge origin/main when main changed a file this branch touches since the merge base; True when merged."""
-    return bool(
-        load("style_merge.py").merge_if_needed(
-            repo, "origin/main", say, lambda paths, msg: commit(repo, paths, msg, read_attribution(repo)), ReadyError
+    """Merge origin/main whenever main has moved past the branch's merge base; True when merged."""
+    try:
+        return bool(
+            load("style_merge.py").merge_if_needed(
+                repo,
+                "origin/main",
+                say,
+                lambda paths, msg: commit(repo, paths, msg, read_attribution(repo)),
+                ReadyError,
+            )
         )
-    )
+    except ReadyError as e:
+        if "conflicts in:" in str(e):
+            conflict_friction(repo, "origin/main", str(e))
+        raise
+
+
+def conflict_friction(repo: Path, ref: str, text: str) -> None:
+    try:
+        import events
+
+        branch = git(repo, "branch", "--show-current")
+        events.friction("conflict", f"make ready: {text}", tool="ready", ref=ref, branch=branch)
+    except (ImportError, OSError, ValueError, ReadyError) as exc:  # why: a record; the conflict's stop stays the error
+        print(f"make ready: friction event not written: {exc}", file=sys.stderr)
 
 
 def merge_or_stop(repo: Path, ref: str, name: str) -> None:
@@ -332,6 +353,8 @@ def merge_or_stop(repo: Path, ref: str, name: str) -> None:
         conflicts = git_paths(repo, "diff", "--name-only", "--diff-filter=U")
         subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
         detail = f"; conflicts in: {' '.join(conflicts)}" if conflicts else f":\n{done.stdout}{done.stderr}"
+        if conflicts:
+            conflict_friction(repo, name, f"merging {name} failed and was aborted{detail}")
         raise ReadyError(f"merging {name} failed and was aborted" + detail)
 
 
@@ -435,6 +458,7 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
     own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
     view = None if req.new_pr else pr_view(repo, tools, str(req.pr or git(repo, "branch", "--show-current")))
+    check_friction(view)
     say = tools.say
     # why: a new PR's inferred Lane line is not in BODY yet; the gate must see it, or ETA= is dropped
     gate_req = req
@@ -517,6 +541,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     req = check_scope(repo, tools, req, branch, attribution)
     with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
         touched = commit_and_check(repo, tools, req, branch, attribution)
+    if tools.repeat_red is not None:  # why: CM-2; before the push and the body edit, so a refusal changes nothing
+        tools.repeat_red(repo, open_pr_of(repo, tools, branch), branch, tools.say)
     head = git(repo, "rev-parse", "HEAD")
     kind = tools.pr_kind(repo)
     tools.note(f"make pr-kind: {kind}")
@@ -535,6 +561,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     text = PrText(req, kind, attribution, name_check)
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
+    # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends either run to a free Mac heavy slot, one line
     if gate.startswith("remote"):
         log, not_sent = remote_run(repo, tools, branch, head), ""
     else:
@@ -612,6 +639,8 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         tools.say, tools.detail = tee.say, tee.detail
         tools.probes = check_probes(Path.cwd())
         tools.heavy_place = default_heavy_place
+        tools.mac_slot = default_mac_slot
+        tools.repeat_red = load("ready_repeat.py").gate
         shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
         tee.write(f"make ready: {exc}")

@@ -16,3 +16,5 @@ factory/pipeline/map/agents.toml,factory/pipeline/map/factory.toml,R2 2026-12-11
 factory/pipeline/map/hosts.toml,factory/pipeline/map/control.toml,R2 2026-12-11
 factory/pipeline/map/website.toml,factory/pipeline/map/site.toml,R2 2026-12-11
 factory/pipeline/map/wiring.toml,factory/pipeline/map/documents.toml,R2 2026-12-11
+factory/audit/check_mqtt_no_static_lists.py,wiki/projects/repo-trim.md,F2 2026-12-11
+www/scripts/portal_nojs_shelf.py,www/scripts/portal_nojs_photos.py,Q3 2026-12-11

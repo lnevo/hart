@@ -20,7 +20,8 @@ import build_layout_index as le_index  # noqa: E402
 
 
 def device(kind: str, public: str, block: str = "", comment: str = "") -> le_index.Item:
-    return le_index.item(f"id-{public}", kind, None, f"sys {public}", public, "Brick", "M2T1", "topic", comment, block)
+    fields = le_index.ItemNames(f"sys {public}", public, "Brick", "M2T1", "topic", comment, block)
+    return le_index.item(f"id-{public}", kind, None, fields)
 
 
 def signal(name: str, loc: str | None) -> ET.Element:

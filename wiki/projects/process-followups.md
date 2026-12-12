@@ -1,7 +1,7 @@
 # Process follow-ups (2026-12-11)
 
 Status: active
-Lead: hart-f1, since 2026-12-11 17:33
+Lead: process-followups lead, since 2026-12-11 21:47
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -30,20 +30,30 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F8 | `make claim` for any tracked file, with claims that cannot go stale ([detail](#f8)) | process-engineer, low priority, last | | #2225 | Done 2026-12-11 (high review: 5 confirmed, fixed); help text left (Next) |
 | F10b | Load chart capped at 200% of cores, dashed 100% "full" line, off-scale points marked (owner) | tool-fixer | F10 | #2222 | Done 2026-12-11 |
 | F11 | A "recent" value (24 h or last 20 samples) beside each windowed report-card measure; scores unchanged (owner) | tool-fixer, lander review | | #2230 | Done 2026-12-11 (5 findings, all wrong) |
-| F16 | `make ready` runs CI's checks or names those it skips; a parity test fails on drift ([detail](#f16)) | process-engineer, high review | F1 | #2257, #2275, #2276 | Stage 1 done (#2257); stage 2 (#2275: changed-file unit tests, public-text and trim_coverage on the Mac; unit and panels suites on Windows when a slot is free, else named as skipped) and F16c (#2276: unit jobs never inherit CHECK_ONLY) landing 2026-12-11 |
-| F13 | Multi-PR work becomes a project up front ([detail](#f13)) | process-engineer, high review | F16 (both gate make ready) | | Waiting |
+| F16 | `make ready` runs CI's checks or names those it skips; a parity test fails on drift ([detail](#f16)) | process-engineer, high review | F1 | #2257, #2275, #2276 | Done 2026-12-11; full make remote check.sh ALL PASSED on 2e4641a30 |
+| F13 | Multi-PR work becomes a project up front ([detail](#f13)) | process-engineer, high review | #2291, #2292 | Done 2026-12-11 (high review: 1 + 0 findings; #2292 refit under py-sizes) |
 | F14 | orient drops or marks a cached report-card drop warning once scores.json changed ([detail](#f14)) | tool-fixer | | #2258, #2266 | Done 2026-12-11; #2266 fixed its ValueError (git pathspec read from factory/agent) |
-| F15 | `make capacity CAN=heavy WAIT=1 HOST=mac` waits for the Mac slot; one brief-template line on remote test runs ([detail](#f15)) | tool-fixer | F1 | | Waiting |
-| F17 | A full `check.sh` that cannot reach Windows through `make remote` falls back to the Mac with one line saying so (F1 leftover) | process-engineer | F16 | | Waiting |
-| F18 | `make remote` output stops printing `win_run`'s long command line (F1 leftover) | tool-fixer | | | Waiting |
+| F15 | `make capacity CAN=heavy WAIT=1 HOST=mac` waits for the Mac slot; one brief-template line on remote test runs ([detail](#f15)) | tool-fixer | #2295 | Done 2026-12-11 |
+| F17 | A full `check.sh` that cannot reach Windows through `make remote` falls back to the Mac with one line saying so (F1 leftover) | process-engineer | #2302 | Landing 2026-12-11 (two fix rounds: remote event kept for merge_flow; test_eta_ship stand-in) |
+| F18 | `make remote` output stops printing `win_run`'s long command line (F1 leftover) | tool-fixer | #2309 | Done 2026-12-11 |
 | F19a | Status portal: a lane Gantt by project replaces "Last 5 runs"; merged lanes collapse; the clean-merges box opens the activity page (owner) ([detail](#f19)) | tool-fixer, high review | F14 | #2264 | Owner approved the preview 2026-12-11; landing |
 | F19b | Lead context: `make note CONTEXT=NN` and a fuel gauge beside each project's Lead (owner's pick, option 1) ([detail](#f19)) | tool-fixer, high review | F19a | #2270 | Owner approved the preview 2026-12-11; landing after its build and review |
-| F20 | AX card: orient's CPU time (`orient_cpu_seconds`, user+sys with children, median of 3) replaces wall-clock `orient_seconds`; wall time kept unscored; AX rebaselined (owner) | tool-fixer | | #2267 | Landing 2026-12-11 (high review: 0 findings) |
-| F25 | Best score of the day (ruling R62, owner): `report_cards_v2.py record` refreshes the daily cache for the cards it measured, so orient's drop line and the portal headline follow a same-day re-measure; drop lines name the way out; R62 row with its tests ([detail](#f25)) | process-engineer, high review | F18 | | Next |
+| F20 | AX card: orient's CPU time (`orient_cpu_seconds`, user+sys with children, median of 3) replaces wall-clock `orient_seconds`; wall time kept unscored; AX rebaselined (owner) | tool-fixer | #2267 | Done 2026-12-11 |
+| F25 | Best score of the day (ruling R62, owner): `report_cards_v2.py record` refreshes the daily cache for the cards it measured, so orient's drop line and the portal headline follow a same-day re-measure; drop lines name the way out; R62 row with its tests ([detail](#f25)) | process-engineer, high review | #2315 | Fix round 2026-12-11 (clean-tree check, #2310 reconciliation); next lead lands |
+| F32 | Context gauge fed automatically: the statusline script (or a hook) writes each session's context % to the events log, mapped to the project the session leads, so no lead posts `CONTEXT=` by hand (owner request, through the desk) | process-engineer, high review | | | Next |
 | F24 | Rescore reads current steps: drop the out-of-date measuring notes in `wiki/report-cards.md` (lines 63-64: the archived code-quality-wave card, the 11-22 count caveat) so the `rescore` workflow's reader takes the `report_cards_v2.py` path ([detail](#f24)) | docs-keeper | | | Next |
+| F30 | Status portal Gantt shows the last 12 hours by default, with a control to move the window through earlier time; Dependabot PRs no longer set the scale; owner previews first (owner, via the desk) | tool-fixer | #2319 | Owner approved the 3 h preview 2026-12-11; the approved change must go into the PR (Next), then land |
+| F26 | Merged-tree check: `make ready` merges origin/main whenever main moved; `make land` runs `guards.sh` on the in-memory merge before arming; friction events recorded, not shown (owner, retro) ([detail](#f26-to-f29)) | process-engineer, high review | F25 | | Moved to clean-merges (CM-1), 2026-12-11 |
+| F29 | Flaky Chrome step in CI: root cause fixed or a steadier check; a retry only as a logged fallback (owner, retro) ([detail](#f26-to-f29)) | tool-fixer | F26 | | Moved to clean-merges (CM-4), 2026-12-11 |
+| F27 | Repeat-red gate: after a first failed `check`, `make ready` reruns the failed tests (Linux via make remote if they pass on the Mac) before pushing (owner, retro) ([detail](#f26-to-f29)) | process-engineer, high review | F29 | | Moved to clean-merges (CM-2), 2026-12-11 |
+| F28 | Land resyncs: `make land` runs `make sync-main` in the PR's worktree on a clean merge (ADR-042 amended); merge drivers for `boundaries_baseline.csv` and the home.md lists (owner, retro) ([detail](#f26-to-f29)) | process-engineer, high review | F27 | | Moved to clean-merges (CM-3), 2026-12-11 |
+| F31 | Unowned and Dependabot as waves: a wave opens on first use, closes with its last PR, and leaves the Work page once closed (owner request) ([detail](#f31)) | process-engineer, high review | F30 | | Next |
+| F34 | `.claude/workflows/lane.js` honours a lane's `review` level and rates guard and boundary paths (`domains.toml`, `check_boundaries`) at least high; it ran a low review on P-10's map change and rated P-5A low (pipeline-clarity retro) | process-engineer, high review | | | Next |
+| F35 | `lane.js` fix round passes the lane's real title to `make ready` and pushes; P-5C's fix commits were titled "undefined" and left unpushed (pipeline-clarity retro) | process-engineer, high review | | | Next |
+| F36 | A report-card drop clears once a later full run on main beats its baseline (R62: the day's score is its best full run): `make orient` showed ax 9.554 -> 9.358 from the 2026-12-11 00:10 daily run long after the 23:32 run (d47e8aa) scored 9.605, because the daily job was "not due" and nothing else cleared it (desk triage, 2026-12-12) | process-engineer, high review | F25 | | Next, after F34 |
 | F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | | Next |
 | F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | | Next |
-| F23 | Project card's Privacy and security area scores CodeQL alerts and Pocket ID security; new rubric, 12-11 rebaselined, rescore (owner, via the desk) ([detail](#f23)) | tool-fixer | F15 | | Next |
+| F23 | Project card's Privacy and security area scores CodeQL alerts and Pocket ID security; new rubric, 12-11 rebaselined, rescore (owner, via the desk) ([detail](#f23)) | tool-fixer | #2296, #2303, #2306 | Done 2026-12-11 (owner approved the bands); project card A+ 9.723 |
 
 ## Lane detail
 
@@ -123,6 +133,14 @@ From the desk (2026-12-11). The project-card rescore after F23 wrote nothing: th
 
 Owner ruling R62, through the desk, 2026-12-11 (drafted with the Fable advisor): a card's point for a day is the best score measured on origin/main that day by a full run of that card; a drop is triaged into current or future work, and once its fix lands the card is measured again the same day. Owner decisions: the portal headline shows the latest measurement while the stored point stays the day's best; a full re-measure on main at or above the last point clears a drop with no fix row; no automatic re-measure. Build: `scores.json` is already best-of-day (`ratchet.decide` adds only a higher point); what goes stale is `~/.cache/hart/report-cards/daily.json`, written only by the 00:10 run. `report_cards_v2.py record` merges its result into it for the cards it measured (a `refresh()` in `report_cards_cadence.py`; not for a partial or off-main run; `at` per card); `ratchet.drop_line` ends with the way out; a `SameDay` test class; the R62 row after R61 in `wiki/rulings.toml` with those tests as enforcers (R59's accepted drop overrides best-of-day); one clause each in `wiki/report-cards.md` and `.claude/skills/dashboard/report-cards.md`.
 
+### F26 to F29
+
+Moved to the clean-merges project (CM-1 to CM-4) on 2026-12-11; kept here for the record. Owner-approved lanes from the clean-merge retro (desk, 2026-12-11): 139 of 154 merges clean that day (90%, 7-day 93%); the definition (`factory/status/merge_flow.py`) stays as is. F26 covers class C, a new test or size limit landing mid-flight (#2244, #2256; #2292 py-sizes, #2300 ruff): `make ready` always merges origin/main when main has moved, not only when main touched the branch's files, and `make land` runs `factory/ci/guards.sh` on the in-memory merge before arming; friction (conflicts caught by `make ready` or `sync-main`, a first CI failure, main red seen locally) becomes its own uncounted event series, not shown yet. F27 covers class D, the same test failing twice (#2175, #2195, #2196, #2204): after a first failed `check`, `make ready` reads the failed test names from the CI log (the reader from #2195) and refuses to push until they pass, on Linux through `make remote` when they pass on the Mac. F28 covers classes A and B, conflicts at land (#2155, #2290, #2279, #2248, part of #2270 and #2272): the owner approved amending ADR-042 so `make land` may run `make sync-main` and push in the PR's own worktree when the merge is clean, never on main, and a real conflict still stops; union-and-sort merge drivers for `factory/audit/boundaries_baseline.csv` and the home.md list sections. F29: the owner wants the flaky CI Chrome step (F20 #2267, attempt 2) fixed at its cause or replaced by a steadier check, with a retry only as a logged fallback. Later, no lane yet: generate the home.md project list from the pages, split the Makefile per domain, split `work.py`.
+
+### F31
+
+Owner request on 11 December, made directly while approving F30. Unowned and Dependabot are one long-lived project each, whose lane collects every PR it ever had (`factory/status/work.py` `batch_lane`, `close_rules.dependabot`, `close_rules.unowned`, `unowned.py`), so their bars span the whole timeline. Make them waves: a wave opens when a PR files under Unowned (or Dependabot opens PRs) and no wave is open, and is named by day and number ("Unowned · 11 Dec #2"); it closes when its last PR merges or closes; the next use opens a new wave, even the same day. A closed wave leaves the Work page (Projects list and Gantt) but stays on the activity and history pages and in the clean-merge counts (owner's pick). A new look: the owner sees a preview of the real page first (owner-preview skill).
+
 ## Lessons so far
 
 Notes for the closing retro (second lead, 2026-12-11 14:14 to 17:00).
@@ -135,16 +153,21 @@ Notes for the closing retro (second lead, 2026-12-11 14:14 to 17:00).
 - Broke: a lead's guess of its own context % is only an estimate; F19b makes it visible (`make note CONTEXT=`) so the desk can plan hand-offs.
 - Friction: new `.js` files lower `tested_share` though their Python side is tested (F22); a CI runner failing to start Chrome stopped a land once (rerun fixed it).
 
+Third lead (hart-f1, 2026-12-11 17:32 to 21:30):
+
+- Worked: the lane workflow and `apply: true` fix rounds; the second review on F25 found a real hole (a dirty worktree at the main tip counted as "on main"). Owner previews patched in the scratch build (12 h, 6 h, 3 h) got approval in minutes; the PR takes the approved diff after.
+- Broke: #2292's "cancelled" CI was a failed guard (py-sizes, `work.py` 802 of 800 after main moved), which cancels the run; a rerun repeats it. Change: read the guards log before a rerun; clean-merges CM-1 adds a merged-tree check.
+- Broke: F17's fix round restored the `remote` event and `test_eta_ship`'s stand-in kept only the last event. Change: a new event write is checked against every test that stubs the writer.
+- Broke: the `rescore` workflow wrote nothing after F23; its reader took stale steps from `wiki/report-cards.md` (F24). Until F24: `report_cards_v2.py record --card <id>` in a clean worktree at origin/main, then `make ready`.
+- Broke: `make takeover`'s background job lost a race for `.git/config.lock`; a rerun worked.
+- Friction: `make land` stops on a passed ETA (give `ETA=+Nm`); a lane's PR body carried the preview's LAN address and was edited out by hand (briefs: no LAN address in a PR body).
+
 ## Next
 
-- Hand-off (2026-12-11, about 16:55): the lead (process-followups lead) is near 70% context; hart-f1 takes over with `make takeover PROJECT=process-followups`. The old lead lands F19a #2264, F19b #2270, F16 stage 2 #2275 and F16c #2276 before it stops; check `make orient` for any still open. Desk: "New dispatch desk"; launch on its slot order and `make capacity CAN=edit`.
-- Order for the new lead: F13 first (it changes `make ready` and waited for F16), then F15, F17, F18, F21 and F22 as slots free. F17 builds on F16 stage 2's remote path (`factory/agent/ready.py`, `ready_tools.py`). Briefs follow `.claude/skills/coordinate/brief-reference.md`.
-- F16 owes one full `make remote CMD="./factory/check.sh"` on the final command once #2275 and #2276 are on main: stage 2's only remote run used `CHECK_ONLY`, which #2276 fixes. Run it before F17.
-- F19b brought `make note PROJECT=<slug> CONTEXT=NN`: leads add their context % to milestone notes; the work page shows it as a fuel gauge, the Lead context row (defrag grid) and the Claude now average.
-- Owner looks on the status portal (F19a/F19b) were approved in previews on 2026-12-11; a new look still needs a preview first (owner-preview skill).
-
-- F8 left: the Makefile help for claim/unclaim and the holds.py description in `factory/pipeline/map/agents.toml` still say "three shared files".
-- F2 left: the Makefile help for `ux-measure` and the dashboard report-card notes don't name `record --ux-file`.
-- F3 left: a takeover run inside a worktree does not check for an open takeover PR, and the Makefile help for takeover is unchanged.
-- F6: takeover PRs keep their own `Lane Takeover-<stamp>` line (read by `work.py` and `close_rules.py`), so they get no P0 line. 19 merged PRs were back-filled with P0 lines (14 page PRs, plus #2203, #2155, #2219, #2212, #2189).
-- `factory/audit/check_mypy.py` looks for mypy only in the main checkout's `.venv` (now a link to `~/.cache/hart/venv-3.13`); the proper fix (HART_VENV or sys.executable) is with repo-python (hart-61).
+- Hand-off (2026-12-11, about 21:30): hart-f1 is near 75% context; "process-followups lead" takes over with `make takeover PROJECT=process-followups`. Files for the next lead: `~/.cache/hart/handoff/process-followups/`.
+- F30 #2319 first: the owner approved the preview with a 3 h window, now 1 h into the window (30 min when lanes run further ahead), and 3 h steps back to the earliest bar and forward to the latest ETA. The PR still holds the 12 h version: apply `f30-approved.diff` (against `gantt.js.preview-12h-base`; the approved file is `gantt.js.approved-3h`) to `factory/status/site/work/gantt.js` with a fix round (`apply: true`), keeping the review fix already on the PR, and update `test_status_lane_gantt.py` (3 h default, forward range, the 30 min case; `smoke.js` there runs `Gantt.scale` on a work.json). The preview is served by `python3 -m http.server 8791 --bind <Mac LAN address>` from the scratch build; the owner's link is `/work/index.html`, "Lanes by project". No LAN address in the PR body. Then land.
+- F25 #2315: its fix round (`f25-fix-brief.md`: clean-tree check, #2310 reconciliation, so the headline shows the latest measurement under R62) was running at hand-off; review its result, then land.
+- F17 #2302 is in the merge queue; check that it merged.
+- Then F31 (waves, above), F32 (context gauge fed automatically: the Claude Code statusline gets each session's context %; a statusline script or hook writes it as the `make note CONTEXT=` event for the project the session leads, matched by the session id `make takeover` logs (ML-L4); only process-followups posted CONTEXT on 2026-12-11), F24, F21 and F22. F21 also checks whether `/clear` changes a session's sessionId (ML-L4 #2293 matches leads by the id logged at `make takeover`); if so, session-lifecycle gets "after /clear, a lead reruns make takeover" (`f21-desk-notes.md`).
+- F26 to F29 moved to the clean-merges project (CM-1 to CM-4).
+- Dependabot #2312 merged at 20:51; if its 2 alerts close after 00:10, re-record the project card under R62.

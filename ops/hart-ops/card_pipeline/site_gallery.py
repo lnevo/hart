@@ -31,6 +31,7 @@ sys.path[:0] = [
 from hartlib.core import paths  # noqa: E402
 
 HART_ROOT = paths.REPO_ROOT
+# why: a row of boundaries_baseline.csv: it appends to entries the site keeps, so site_views cannot rebuild the file, and moving it to Ops splits every www/** ruling scope
 GALLERY = HART_ROOT / "www/data/fleet-gallery.json"
 IMAGE_DIR = "../ops/car-cards/car-images/CarImagesFinal"
 DEFAULT_ALBUM = "freight"

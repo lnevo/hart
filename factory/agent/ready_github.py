@@ -22,9 +22,23 @@ from ready_text import (
     pr_text,
     without_unpushed_update,
 )
-from ready_tools import BASE_KEY, BRANCH, Step, Tools, git, is_ancestor, load
+from ready_tools import (
+    BASE_KEY,
+    BRANCH,
+    Step,
+    Tools,
+    box_down,
+    git,
+    is_ancestor,
+    load,
+    on_mac,
+    read_log,
+    remote_event,
+)
 
 PASS_LINE = "ALL PASSED"
+CHECK_NAME = "check"
+CHECK_FAILED = ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE")
 PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
 
 
@@ -33,19 +47,28 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     log = tools.log_dir / f"{branch.replace('/', '-')}-{head[:12]}.log"
     tools.say(f"{time.strftime('%H:%M')} make remote CMD=./factory/check.sh (it waits for the remote lock; log: {log})")
     code = tools.remote(repo, log)
-    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    remote_event(code, branch)
+    where = "the remote run"
+    if reason := box_down(code, log):
+        mac_code, why, log = on_mac(repo, tools, "the full check.sh", reason, log)
+        if mac_code is None:
+            # why: lane F17; this gate's checks read private files GitHub lacks, so a skip here would be a silent pass
+            raise ReadyError(f"the full check.sh did not run: {why}; run make ready again when either is free")
+        code, where = mac_code, "the full check.sh on the Mac"
+    text = read_log(log)
     if code != 0 or PASS_LINE not in (line.strip() for line in text.splitlines()):
         failed = dict.fromkeys(m[1] for m in re.finditer(r"^--- (.+?) FAILED", text, re.M))
         far = next((line[5:] for line in reversed(text.splitlines()) if line.startswith("log: ")), "(none printed)")
         raise ReadyError(
-            f"the remote run did not end {PASS_LINE} (exit {code}); failed jobs: "
+            f"{where} did not end {PASS_LINE} (exit {code}); failed jobs: "
             f"{', '.join(failed) or 'none named'}; log: {log}; remote log: {far}"
         )
     return log
 
 
 def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
-    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft,body,headRefOid"])
+    fields = "number,url,state,headRefName,isDraft,body,headRefOid,statusCheckRollup"
+    view = tools.gh(repo, ["pr", "view", branch, "--json", fields])
     if view.returncode != 0:
         return None
     try:
@@ -58,9 +81,35 @@ def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
             bool(data.get("isDraft", False)),
             str(data.get("body") or ""),
             str(data.get("headRefOid") or ""),
+            check_conclusion(data.get("statusCheckRollup")),
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise ReadyError(f"gh pr view gave no number, url and state: {view.stdout.strip()}") from exc
+
+
+def check_conclusion(rollup: object) -> str:
+    runs = (
+        [r for r in rollup if isinstance(r, dict) and r.get("name") == CHECK_NAME] if isinstance(rollup, list) else []
+    )
+    return str(runs[-1].get("conclusion") or "") if runs else ""
+
+
+def check_friction(view: PrView | None) -> None:
+    if view is None or view.state != "OPEN" or view.check not in CHECK_FAILED:
+        return
+    try:
+        import events
+
+        events.friction(
+            "check_failed",
+            f"PR #{view.number}: `check` ended {view.check.lower()}",
+            pr=view.number,
+            once=True,
+            head=view.oid,
+            tool="ready",
+        )
+    except (ImportError, ValueError) as exc:  # why: a record, never a reason make ready stops
+        print(f"make ready: friction event not written: {exc}", file=sys.stderr)
 
 
 def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:
@@ -179,7 +228,7 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
 
 
 CHECKS_PASSED = "READY CHECKS PASSED"
-# why: the Windows box's python3 is ~/hart/.venv's (win_run.sh puts it first on PATH); this Mac's path means nothing there
+# why: the Windows box's python3 is ~/.cache/hart/venv-<version>'s (win_run.sh puts it first on PATH); this Mac's path means nothing there
 WINDOWS_PY = "python3"
 
 
@@ -196,7 +245,7 @@ def check_probes(repo: Path) -> capacity.HeavyProbes:
 
 
 def portable(argv: Sequence[str]) -> list[str]:
-    # why: a step may name this Mac's interpreter (sys.executable); on Windows python3 is ~/hart/.venv's (win_run.sh)
+    # why: a step may name this Mac's interpreter (sys.executable); on Windows python3 is ~/.cache/hart/venv-<version>'s (win_run.sh)
     head = argv[0]
     return [WINDOWS_PY, *argv[1:]] if head == sys.executable or Path(head).name.startswith("python") else list(argv)
 

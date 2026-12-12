@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import tempfile
 import unittest
 from collections.abc import Mapping
 from dataclasses import replace
@@ -74,6 +75,15 @@ class Reaches(unittest.TestCase):
         self.assertEqual(found('P = ROOT / "b/pub.py"\nimport hartlib.root\nhartlib.root.use("b")\nimport pub\n'), [])
         self.assertEqual(found("from hartlib.core import files\nimport y\n"), [])
         self.assertEqual(found('P = "tools/hartlib/src/hartlib/core/files.py"\n'), [])
+
+    def test_a_published_folder_does_not_publish_the_tests_below_it(self) -> None:
+        repo = CB.Repo({}, {"b": ("b/sub", "b/sub/tests")})
+        self.assertTrue(repo.published("b/sub", "b"))
+        self.assertTrue(repo.published("b/sub/one.csv", "b"))
+        self.assertTrue(repo.published("b/sub/tests", "b"))
+        self.assertFalse(CB.Repo({}, {"b": ("b/sub",)}).published("b/sub/tests", "b"))
+        self.assertFalse(CB.Repo({}, {"b": ("b/sub",)}).published("b/sub/tests/fake.py", "b"))
+        self.assertTrue(repo.published("b/sub/tests/fake.py", "b"))
 
     def test_a_docstring_and_a_folder_of_two_domains_are_not_reaches(self) -> None:
         self.assertEqual(found('"""Reads b/data.csv."""\n'), [])
@@ -271,6 +281,24 @@ class StartingList(unittest.TestCase):
         for bad in ("from,to\n", "from,to,kind\na,b,copy\n", "from,to,kind\na,b,path\na,b,path\n"):
             with self.subTest(bad=bad), self.assertRaises(CB.BoundariesError):
                 CB.read_list(bad)
+
+    def test_the_list_keeps_each_reason_and_reads_the_old_form(self) -> None:
+        a, b = ("a/x.py", "b/data.csv", "path"), ("a/x.py", "b/mod.py", "import")
+        text = CB.write_list([b, a], {a: "the deploy reads it, until K2"})
+        self.assertEqual(text.splitlines()[0], "from,to,kind,reason")
+        self.assertEqual(CB.read_reasons(text), {a: "the deploy reads it, until K2", b: ""})
+        self.assertEqual(CB.read_list("from,to,kind\na/x.py,b/mod.py,import\n"), [b])
+        with self.assertRaisesRegex(CB.BoundariesError, "listed twice"):
+            CB.read_list("from,to,kind,reason\na/x.py,b/mod.py,import,one\na/x.py,b/mod.py,import,two\n")
+
+    def test_list_carries_the_reasons_of_rows_that_still_cross(self) -> None:
+        row, gone = ("a/x.py", "b/data.csv", "path"), ("a/y.py", "b/data.csv", "path")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "baseline.csv"
+            self.assertEqual(CB.kept_reasons(path), {})
+            path.write_text(CB.write_list([row, gone], {row: "kept", gone: "dropped"}), encoding="utf-8")
+            kept = CB.kept_reasons(path)
+        self.assertEqual(CB.write_list([row], kept).splitlines()[1], "a/x.py,b/data.csv,path,kept")
 
 
 class Checkout(unittest.TestCase):

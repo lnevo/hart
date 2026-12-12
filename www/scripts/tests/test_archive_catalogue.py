@@ -143,6 +143,29 @@ class EditTests(unittest.TestCase):
         self.assertEqual(self.files(), was)
         self.assertEqual(sorted(p.name for p in self.catalogue.parent.glob("*.tmp")), [])
 
+    def test_archive_edits_are_checked_before_anything_is_read(self) -> None:
+        self.assertEqual(
+            serve_portal._archive_changes({"bucket": "gone"})[1][1],
+            {"error": "bucket must be curated, review, or discard"},
+        )
+        self.assertEqual(serve_portal._archive_changes({"source_url": "ftp://x"})[1][0], 400)
+        self.assertEqual(serve_portal._archive_changes({})[1][1], {"error": "nothing to change"})
+        changes, refusal = serve_portal._archive_changes({"bucket": "review", "tags": "a, b,", "title": " T "})
+        self.assertIsNone(refusal)
+        self.assertEqual(changes, {"bucket": "review", "title": "T", "tags": ["a", "b"]})
+
+    def test_a_gallery_edit_names_a_known_album_and_moves_within_it(self) -> None:
+        gallery = {
+            "albums": [{"id": "layout"}],
+            "items": [{"album": "layout", "title": "a"}, {"album": "layout", "title": "b"}],
+        }
+        self.assertEqual(serve_portal._edit_gallery_item({"album": "none"}, gallery, 0)[1][0], 400)
+        self.assertEqual(serve_portal._edit_gallery_item({}, gallery, 0)[1][1], {"error": "nothing to change"})
+        after, refusal = serve_portal._edit_gallery_item({"move": "down", "title": "z"}, gallery, 0)
+        self.assertIsNone(refusal)
+        self.assertEqual(after, {"title": "z", "move": "down"})
+        self.assertEqual([g["title"] for g in gallery["items"]], ["b", "z"])
+
     def test_the_catalogue_is_replaced_before_archive_json_and_the_gallery(self) -> None:
         order: list[str] = []
         real = A.os.replace

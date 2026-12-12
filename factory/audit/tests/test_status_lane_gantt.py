@@ -18,6 +18,7 @@ import lane_waits  # noqa: E402
 import work  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
+GANTT = str(hartlib.root.REPO_ROOT / "factory/status/site/work/gantt.js")
 NOW = datetime(2026, 12, 11, 15, 0, tzinfo=TZ)
 PAGE = """## Lanes
 
@@ -102,10 +103,9 @@ class MergedSpan(unittest.TestCase):
         self.assertEqual(run([lane("H1", "running")])["merged_span"], {"n": 0, "start": "", "end": ""})
 
     def test_planned_lane_without_eta_is_drawn_at_its_planned_start(self) -> None:
-        js = hartlib.root.REPO_ROOT / "factory/status/site/work/gantt.js"
         probe = (
             "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
-            f"require({str(js)!r});"
+            f"require({GANTT!r});"
             "const now=Date.parse('2026-12-11T15:00-05:00');"
             "const l={status:'queued',prs:[],started:'',eta_at:'',planned_start:'2026-12-11T17:00-05:00'};"
             "console.log(JSON.stringify(window.Gantt.span(l,now)));"
@@ -114,6 +114,96 @@ class MergedSpan(unittest.TestCase):
         got = json.loads(out)
         start = datetime(2026, 12, 11, 17, 0, tzinfo=TZ).timestamp() * 1000
         self.assertEqual((got["a"], got["b"], got["late"]), (start, start, False))
+
+
+class Window(unittest.TestCase):
+    def scale(self, projects: list[dict[str, Any]], back_h: float = 0) -> dict[str, Any]:
+        probe = (
+            "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
+            f"require({GANTT!r});"
+            "const now=Date.parse('2026-12-11T15:00-05:00');"
+            f"const D={{built:'2026-12-11T15:00-05:00',projects:{json.dumps(projects)}}};"
+            f"const r=window.Gantt.scale(D,now,{back_h}*3600e3);"
+            "console.log(JSON.stringify({x0:r.x0,x1:r.x1,max:r.max,fwd:r.fwd,off:r.off,now}));"
+        )
+        return json.loads(run_node(probe))
+
+    @staticmethod
+    def proj(pid: str, *lanes: dict[str, Any]) -> dict[str, Any]:
+        return {"id": pid, "title": pid, "status": "running", "lanes": list(lanes)}
+
+    def test_default_is_3_hours_with_now_1_hour_in(self) -> None:
+        a = lane("A", "running", started="2026-12-11T14:30:00-05:00", eta_at="2026-12-11T16:00:00-05:00")
+        got = self.scale([self.proj("p", a)])
+        self.assertEqual(got["x1"] - got["x0"], 3 * 3600e3)
+        self.assertEqual(got["now"] - got["x0"], 3600e3)
+        self.assertEqual((got["max"], got["fwd"], got["off"]), (0, 0, 0))
+
+    def test_now_sits_30_minutes_in_when_a_lane_eta_is_past_the_window(self) -> None:
+        a = lane("A", "running", started="2026-12-11T14:30:00-05:00", eta_at="2026-12-11T18:30:00-05:00")
+        got = self.scale([self.proj("p", a)])
+        self.assertEqual(got["x1"] - got["x0"], 3 * 3600e3)
+        self.assertEqual(got["now"] - got["x0"], 1800e3)
+        self.assertGreater(got["fwd"], 0)
+
+    def test_moving_forward_reaches_the_latest_bar_and_stops_there(self) -> None:
+        a = lane("A", "running", started="2026-12-11T14:30:00-05:00", eta_at="2026-12-11T22:30:00-05:00")
+        p = [self.proj("p", a)]
+        got = self.scale(p, -3)
+        self.assertEqual(got["off"], -3 * 3600e3)
+        far = self.scale(p, -500)
+        self.assertEqual(far["off"], -far["fwd"])
+        late = datetime(2026, 12, 11, 22, 30, tzinfo=TZ).timestamp() * 1000
+        self.assertGreaterEqual(far["x1"], late)
+        self.assertLess(far["x1"], late + 3 * 3600e3)
+
+    def test_dependabot_bar_a_week_old_does_not_change_the_scale(self) -> None:
+        a = lane("A", "running", started="2026-12-11T14:30:00-05:00")
+        old = lane("weekly", "running", started="2026-12-04T09:00:00-05:00")
+        plain = self.scale([self.proj("p", a)])
+        both = self.scale([self.proj("p", a), self.proj("dependabot", old)])
+        self.assertEqual(plain, both)
+        wave = self.proj("dependabot-2026-12-04-1", old) | {"wave": "dependabot"}  # why: F31 names each wave
+        self.assertEqual(plain, self.scale([self.proj("p", a), wave]))
+
+    def test_moving_back_reaches_earlier_bars_and_stops_at_the_earliest(self) -> None:
+        old = lane("O", "running", started="2026-12-10T09:00:00-05:00")
+        p = [self.proj("p", old)]
+        got = self.scale(p, 3)
+        self.assertEqual(got["off"], 3 * 3600e3)
+        far = self.scale(p, 500)
+        self.assertEqual(far["off"], far["max"])
+        early = datetime(2026, 12, 10, 9, 0, tzinfo=TZ).timestamp() * 1000
+        self.assertLessEqual(far["x0"], early)
+        self.assertGreater(far["x0"], early - 3 * 3600e3)
+
+    def draw_disabled(self, started: str, eta: str = "") -> dict[str, Any]:
+        lanes = json.dumps([lane("A", "running", started=started, eta_at=eta)])
+        probe = (
+            "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
+            f"require({GANTT!r});"
+            "const rng={},o={},n={},w={},gwin={},gsvg={};"
+            "const el={innerHTML:'',querySelector(q){return q=='input[type=range]'?rng:q=='.gwin'?gwin:"
+            "q=='[data-g=older]'?o:q=='[data-g=newer]'?n:q=='[data-g=now]'?w:gsvg},"
+            "querySelectorAll(){return []}};"
+            f"const D={{built:'2026-12-11T15:00-05:00',projects:[{{id:'p',title:'p',status:'running',lanes:{lanes}}}]}};"
+            "window.Gantt.draw(el,{},D);"
+            "console.log(JSON.stringify({rng:rng.disabled,older:o.disabled,newer:n.disabled,now:w.disabled,win:gwin.textContent}));"
+        )
+        return json.loads(run_node(probe))
+
+    def test_everything_is_disabled_on_a_quiet_day(self) -> None:
+        got = self.draw_disabled("2026-12-11T14:30:00-05:00")
+        self.assertEqual({k: v for k, v in got.items() if k != "win"}, dict(rng=True, older=True, newer=True, now=True))
+        self.assertTrue(got["win"].endswith("(now)"))
+
+    def test_range_and_earlier_are_live_when_earlier_bars_exist(self) -> None:
+        got = self.draw_disabled("2026-12-10T09:00:00-05:00")
+        self.assertEqual((got["rng"], got["older"], got["newer"], got["now"]), (False, False, True, True))
+
+    def test_range_and_later_are_live_when_a_bar_ends_after_the_window(self) -> None:
+        got = self.draw_disabled("2026-12-11T14:30:00-05:00", "2026-12-11T22:30:00-05:00")
+        self.assertEqual((got["rng"], got["older"], got["newer"]), (False, True, False))
 
 
 if __name__ == "__main__":

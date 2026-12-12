@@ -452,7 +452,7 @@ class LaneNotesTest(NewYorkClock):
     def lane_status(self, notes, prs=()):
         start = {"at": at("07:00"), "kind": "worktree", "project": "process-reset", "lane": "L1", "branch": self.BRANCH}
         evs = [start] + [{"at": at(t), "kind": "note", "project": "process-reset", "lane": "L1", **n} for t, n in notes]
-        (p,) = work.build_projects(evs, list(prs), {"process-reset": PAGE})
+        (p,) = [x for x in work.build_projects(evs, list(prs), {"process-reset": PAGE}) if x.id == "process-reset"]
         return next(ln for ln in p.lanes if ln.id == "L1")
 
     def merged_pr(self, number=5):

@@ -978,7 +978,7 @@ label = "portal_nojs.py"
 kind = "generator"
 status = "live"
 path = "www/scripts/portal_nojs.py"
-desc = "Site build part, stage 7b: the static header (with skip link), footer and primer text a visitor without JavaScript sees, from data/site.json and data/briefing.json; the crew pages through portal_nojs_crew.py and the shelf through portal_nojs_shelf.py."
+desc = "Site build part, stage 7b: the static header (with skip link), footer and primer text a visitor without JavaScript sees, from data/site.json and data/briefing.json; the crew pages through portal_nojs_crew.py and the shelf through portal_nojs_photos.py."
 links = [
   { to = "www/scripts/prepare_github_pages.py", label = "no-JavaScript fallbacks (import)" },
 ]
@@ -992,17 +992,6 @@ path = "www/scripts/portal_nojs_crew.py"
 desc = "Site build part, stage 7b: the crew pages' content from data/crew.json as plain HTML, in the markup js/crew.js writes."
 links = [
   { to = "www/scripts/portal_nojs.py", label = "crew pages without JavaScript (import)" },
-]
-
-[[node]]
-id = "www/scripts/portal_nojs_shelf.py"
-label = "portal_nojs_shelf.py"
-kind = "generator"
-status = "live"
-path = "www/scripts/portal_nojs_shelf.py"
-desc = "Site build part, stage 7b: the Publications shelf from data/publications.json as plain HTML, in the markup the shelf script writes."
-links = [
-  { to = "www/scripts/portal_nojs.py", label = "shelf without JavaScript (import)" },
 ]
 
 [[node]]
@@ -1022,7 +1011,7 @@ label = "portal_nojs_photos.py"
 kind = "generator"
 status = "live"
 path = "www/scripts/portal_nojs_photos.py"
-desc = "Site build part, stage 7b: Photos (the archive, layout and rolling-stock items from data/archive.json, gallery.json and fleet-gallery.json) and the Device viewer table (data/layout-index.json) as plain HTML, in the markup js/archive.js, gallery.js, fleet.js and roster.js write."
+desc = "Site build part, stage 7b: Photos (the archive, layout and rolling-stock items from data/archive.json, gallery.json and fleet-gallery.json) and the Device viewer table (data/layout-index.json), and the Publications shelf (data/publications.json), as plain HTML, in the markup js/archive.js, gallery.js, fleet.js, roster.js and the shelf script write."
 links = [
   { to = "www/scripts/portal_nojs.py", label = "Photos and Device viewer without JavaScript (import)" },
 ]
@@ -1139,10 +1128,21 @@ label = "tables_page.py"
 kind = "generator"
 status = "live"
 path = "www/scripts/tables_page.py"
-desc = "Computes facts about tables.xml and fills marked regions of behind/tables-file.html; also run on every site build."
+desc = "Fills marked regions of behind/tables-file.html from the facts about tables.xml; also run on every site build."
 links = [
   { to = "www/behind/tables-file.html" },
   { to = "www/scripts/prepare_github_pages.py", label = "fills built copy" },
+]
+
+[[node]]
+id = "www/scripts/tables_facts.py"
+label = "tables_facts.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/tables_facts.py"
+desc = "Computes the facts about tables.xml that tables_page.py writes into behind/tables-file.html."
+links = [
+  { to = "www/scripts/tables_page.py", label = "facts" },
 ]
 
 [[node]]
@@ -1183,6 +1183,8 @@ links = [
   { to = "www/build/track-plan.html", label = "--tracked" },
   { to = "www/assets/behind/lcos-node-grid.svg", label = "--tracked" },
   { to = "www/data/crew.json", label = "--tracked (make publications): build_crew_json.build" },
+  { to = "www/data/publications.json", label = "--tracked, publish_draft.py: map_revision.site_files" },
+  { to = "www/crew", label = "--tracked, publish_draft.py: station map pages" },
 ]
 
 [[node]]
@@ -1212,6 +1214,11 @@ links = [
 from = "www/scripts/build_tables_browser.py"
 to = "www/scripts/tables_page.py"
 label = "calls fill"
+
+[[link]]
+from = "www/scripts/build_tables_browser.py"
+to = "www/scripts/tables_facts.py"
+label = "calls facts"
 
 [[link]]
 from = "www/scripts/check_portal_build.py"
