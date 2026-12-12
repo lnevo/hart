@@ -132,7 +132,15 @@
         fails.push({ target: label(el), w: Math.round(boxes[i].w), h: Math.round(boxes[i].h), small, covered, overlaps: overlaps[i] })
       }
       const gap = gaps[i] === Infinity ? null : tenth(gaps[i])
-      all.push({ target: label(el), w: tenth(boxes[i].w), h: tenth(boxes[i].h), covered, overlaps: overlaps[i], gap })
+      // Rubric ux-3 judges spacing from the boxes: x and y are the box's top left in page coordinates, pin the fixed
+      // or sticky bar that holds it (an index into this page's bars, or null), up the nearest target that holds it.
+      const pin = pinned[i] ? pins.indexOf(pinned[i]) : null
+      let up = null
+      for (let j = i - 1; j >= 0 && up === null; j--) if (els[j].contains(el)) up = j
+      all.push({
+        target: label(el), w: tenth(boxes[i].w), h: tenth(boxes[i].h), covered, overlaps: overlaps[i], gap,
+        x: tenth(boxes[i].l), y: tenth(boxes[i].t), pin, up,
+      })
     })
     scrollTo(0, 0)
     return { targets: els.length, fails, all }
@@ -307,6 +315,8 @@
   // For ux_contrast.py: the box of an element's text in page coordinates, its colour and font, with the text of it
   // and its descendants made transparent through the CSSOM until showText().
   const HIDDEN = []
+  // Logotypes: the site's wordmark, text that is part of a logo.
+  const LOGOTYPE = '.wordmark'
   const PLAIN = (s) => s.backgroundImage === 'none' && s.opacity === '1' && s.filter === 'none' &&
     s.mixBlendMode === 'normal' && (s.backdropFilter || 'none') === 'none' && s.boxShadow === 'none'
   const NO_PSEUDO = (e) => ['::before', '::after'].every((p) => /^(none|normal)$/.test(getComputedStyle(e, p).content))
@@ -378,6 +388,8 @@
     let el
     try { el = document.querySelector(sel) } catch (e) { return { why: 'selector' } }
     if (!el) return { why: 'not found' }
+    // why: WCAG 1.4.3 sets no contrast for text that is part of a logo or brand name
+    if (el.closest(LOGOTYPE)) return { why: 'logotype' }
     el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
     const range = document.createRange()
     range.selectNodeContents(el)
@@ -403,6 +415,13 @@
       const paint = e instanceof SVGElement ? ['fill', 'stroke'] : ['color', '-webkit-text-fill-color', 'text-decoration-color']
       for (const p of paint) e.style.setProperty(p, 'transparent', 'important')
       e.style.setProperty('text-shadow', 'none', 'important')
+    }
+    // why: an ancestor's text decoration (a link's underline) is drawn under this text in the ancestor's colour; left
+    // in, it reads as background and a link around code or cite scores near 1:1
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      if (getComputedStyle(a).textDecorationLine === 'none') continue
+      HIDDEN.push([a, a.getAttribute('style')])
+      a.style.setProperty('text-decoration-color', 'transparent', 'important')
     }
     const top = Math.max(r.top, 0)
     const bottom = Math.min(r.bottom, innerHeight)

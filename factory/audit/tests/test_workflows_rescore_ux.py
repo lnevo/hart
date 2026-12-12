@@ -81,6 +81,11 @@ class RescoreUx(unittest.TestCase):
         out = self.flow({**self.ux_answers()["measure ux script"], "path": path})
         self.assertEqual([], out["result"]["missing"])
 
+    def test_a_ux_3_run_file_is_taken(self) -> None:
+        path = "/Users/u/.cache/hart/ux-measure/ux3-0123456789ab-0123456789.json"
+        out = self.flow({**self.ux_answers()["measure ux script"], "path": path})
+        self.assertEqual([], out["result"]["missing"])
+
     def test_a_file_of_another_commit_is_not_measured(self) -> None:
         # why: the 9 December file has another commit in its name; a rescore of today's commit must not score it
         path = "/Users/u/.cache/hart/ux-measure/ux2-8d33d114d9d1-748e42b172.json"

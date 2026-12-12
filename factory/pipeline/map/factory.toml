@@ -1535,9 +1535,9 @@ label = "ux_changed.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_changed.py"
-desc = "make ready step 5 when the branch changes www/: the ux-2 rules the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
+desc = "make ready step 5 when the branch changes www/: the rules of the card's rubric (ux_measure.py's default, ux-3) that the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
 links = [
-  { to = "factory/agent/ux_rubric_2.toml", label = "thresholds" },
+  { to = "factory/agent/ux_rubric_3.toml", label = "thresholds" },
 ]
 
 [[node]]
@@ -2044,7 +2044,7 @@ label = "ux_measure.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_measure.py"
-desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-2 scores the same measurements by ux_rubric_2.toml (ux_strict.py, ux_contrast.py) and writes ux2-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores."
+desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-3 (ux_rubric_3.toml, ux-2 with tap targets by WCAG 2.5.8) scores the same measurements with ux_strict.py and ux_contrast.py and writes ux3-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); --rubric ux-2 writes ux2-*.json and --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores."
 links = [
   { to = "docs/report-cards/scores.json", label = "UX area scores, through the rescore workflow" },
 ]
@@ -2099,7 +2099,19 @@ label = "UX rubric ux-2"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_rubric_2.toml"
-desc = "Rubric ux-2, the stricter UX rules and the Website UX card's rubric (make ux-measure's default): its own ladders and areas, keeping ux_rubric.toml's run settings, axe pin and aliases. Adds arrival weight, LCP and CLS, a jump list at 3 h2s, 44 px targets 8 px apart, contrast from pixels where axe cannot decide, an opening paragraph, external links, redirect chains and alt text."
+desc = "Rubric ux-2, the stricter UX rules: its own ladders and areas, keeping ux_rubric.toml's run settings, axe pin and aliases. Adds arrival weight, LCP and CLS, a jump list at 3 h2s, 44 px targets 8 px apart, contrast from pixels where axe cannot decide, an opening paragraph, external links, redirect chains and alt text. Rubric ux-3 extends it."
+links = [
+  { to = "factory/agent/ux_measure.py" },
+  { to = "factory/agent/ux_rubric_3.toml", label = "ladders and areas ux-3 keeps" },
+]
+
+[[node]]
+id = "factory/agent/ux_rubric_3.toml"
+label = "UX rubric ux-3"
+kind = "structured"
+status = "live"
+path = "factory/agent/ux_rubric_3.toml"
+desc = "Rubric ux-3, the Website UX card's rubric (make ux-measure's default): ux-2 (extends) with the Mobile area measured by WCAG 2.5.8 Target Size (Minimum), level AA: a target under 24 px fails when the 24 px circle on its box meets another target or another small target's circle; a jump list at 4 h2s; 40 characters of opening prose; no on-arrival weight budget (owner, 2026-12-11). Every ladder and other area is ux-2's."
 links = [
   { to = "factory/agent/ux_measure.py" },
 ]
@@ -2110,7 +2122,7 @@ label = "ux_strict.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_strict.py"
-desc = "The rules rubric ux-2 adds to ux_measure.py: page faults for tap size and spacing, contrast, the opening paragraph, arrival weight and Chrome's LCP and CLS, external links and redirect chains (HEAD with redirects followed by hand, 10 s timeout, one retry) and alt text; the run's summary with the Flesch reading ease of each opening."
+desc = "The rules rubrics ux-2 and ux-3 add to ux_measure.py: page faults for tap size and spacing (ux-2: 44 px, 8 px apart; ux-3: WCAG 2.5.8's 24 px circle), contrast, the opening paragraph, arrival weight and Chrome's LCP and CLS, external links and redirect chains (HEAD with redirects followed by hand, 10 s timeout, one retry) and alt text; the run's summary with the Flesch reading ease of each opening."
 links = [
   { to = "factory/agent/ux_measure.py" },
 ]
@@ -2121,7 +2133,7 @@ label = "ux_contrast.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_contrast.py"
-desc = "Colour contrast for the nodes axe-core leaves undecided (rubric ux-2): the probe makes a node's text transparent, Chrome draws the box of its text, a small PNG decoder reads the pixels, and the WCAG ratio 95 percent of them meet against the text colour is kept with whether the text is large."
+desc = "Colour contrast for the nodes axe-core leaves undecided (rubrics ux-2 and ux-3): the probe makes a node's text and an ancestor's text decoration (a link's underline) transparent and skips logotypes (.wordmark, WCAG 1.4.3), Chrome draws the box of its text, a small PNG decoder reads the pixels, and the WCAG ratio 95 percent of them meet against the text colour is kept with whether the text is large."
 links = [
   { to = "factory/agent/ux_strict.py" },
   { to = "factory/agent/ux_measure.py" },
