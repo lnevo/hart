@@ -67,7 +67,7 @@ Worked his way through college checking and fixing cars on the P&OV in the 1980s
 Started in 1972, often on the #110 Furnace Job. Later ran for CSX until 2010. ([photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/44864748783), [Tumblr post](https://www.tumblr.com/pittsburghohiovalleyrailroad/44864448319), [photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/61492732149), [photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/45830765892))
 
 **Jack Burik** · *Engineer*  
-At the throttle of P&LE 1554 “with the throttle and enthusiasm both at notch 7.” In 1987 he found a Shenango track crane stuck with five loads on the East Runner Main. The grievance was an “easy win for UTU.” ([photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/45184819646), [photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/65065960371), [Tumblr post](https://www.tumblr.com/pittsburghohiovalleyrailroad/46440832243))
+At the throttle of P&LE 1554 “with the throttle and enthusiasm both at notch 7.” In 1987 he found a Shenango track crane stuck with five loads on the East Runner Main. It became a grievance the union won, an “easy win for UTU.” ([photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/45184819646), [photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/65065960371), [Tumblr post](https://www.tumblr.com/pittsburghohiovalleyrailroad/46440832243))
 
 **Scott Morrison** · *Engineer*  
 Usually third on the extra board, the list of spare crew. In 1988 he watered Loco #4 “the hard way” at the scale house. He boxed as a left-handed light heavyweight, and some of the crew went to watch. “He went the distance but lost the decision.” ([photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/47102644216))
@@ -76,10 +76,10 @@ Usually third on the extra board, the list of spare crew. In 1988 he watered Loc
 Ran Loco #3 as Santa Claus in December 1988. Also worked for the Union Railroad. ([photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/46585856333))
 
 **David Drost** · *Engineer*  
-Retired from Shenango after 40 years in the United Transportation Union. Died July 2015. ([Tumblr post](https://www.tumblr.com/pittsburghohiovalleyrailroad/183313584565))
+Retired from Shenango. He was a member of the United Transportation Union for 40 years. Died July 2015. ([Tumblr post](https://www.tumblr.com/pittsburghohiovalleyrailroad/183313584565))
 
 **Mike Britzki** · *Engineer, “of the Rocks”*  
-At the controls while Walter Cooper hitched a ride to the ore dumper: “10 shades of wrong here with conductor and engineer changing roles.” ([photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/87216028880), [photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/45185892762))
+Pictured on a break on the engineer’s side of the cab, and once at the controls while Walter Cooper hitched a ride to the ore dumper: “10 shades of wrong here with conductor and engineer changing roles.” ([photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/87216028880), [photo](https://www.tumblr.com/pittsburghohiovalleyrailroad/45185892762))
 
 ## Trainmasters and the yard office
 

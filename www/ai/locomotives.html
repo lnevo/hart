@@ -42,7 +42,7 @@
             <div><dt>Status</dt><dd>Public; in service</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>Each locomotive is listed in the DecoderPro roster (JMRI&rsquo;s list of locomotives) and in the command station. The command station is the box that sends commands to the locomotives. Here it is a TCS CS-105, which speaks LCC, the layout&rsquo;s control network.</p>
+          <p>Each locomotive is listed in the DecoderPro roster (JMRI&rsquo;s list of locomotives) and in the command station. The command station is the box that sends commands to the locomotives. Here it is a TCS CS-105, which speaks LCC, a standard network that the LCC throttles also use.</p>
           <p>People use two kinds of throttle. WiThrottle throttles on phones take their list from the JMRI roster. LCC throttles take theirs from the command station. Both should list every locomotive by name, with the function buttons labelled. Keeping the two lists in step by hand does not last.</p>
           <h3 class="ai-sub">What AI did</h3>
           <p>DecoderPro can copy a roster entry into the command station only if the command station already has a train for that address. It has no way to say &ldquo;create it&rdquo;. So the copy runs from inside JMRI instead. The script reads the roster and asks the command station to create any train it is missing. Then it writes the name and function labels into each one. It applies nothing when no CS-105 answers on the LCC bus.</p>

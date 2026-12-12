@@ -44,7 +44,7 @@ Brothers James J. and Joseph M. Flannery formed **Flannery Bolt Company in 1904*
 
 The Flannerys also started **Standard Chemical Company**, incorporated in Delaware in March **1911**. It was the first large-scale commercial radium producer in the United States. Carnotite ore from Colorado went to its mill in **Canonsburg**. Final refining was in Oakland, in Pittsburgh. Marie Curie visited the plants in May **1921**.
 
-**E. R. Shaw / Small Arms Manufacturing** makes gun barrels on Thoms Run Road in Bridgeville. NRA reporting dates the firm to the **1950s**.
+**E. R. Shaw / Small Arms Manufacturing** makes gun barrels on Thoms Run Road in Collier Township, near Bridgeville. NRA reporting dates the firm to the **1950s**.
 
 ### Silhol Builders Supply
 
@@ -74,7 +74,7 @@ W.E. Kerr and Samuel Horelick founded **Pennsylvania Transformer Company** in Pi
 
 ### Washington Steel
 
-**T. S. Fitch** founded **Washington Steel Corporation** in the **mid-1940s** (1945 per a company history). It began in 1947, rolling thin, accurate stainless sheet on a wide Sendzimir mill. The company’s own story includes stainless for the Atlas and Mercury programs (AISI 301 for Atlas).
+**T. S. Fitch** founded **Washington Steel Corporation** in the **mid-1940s** (1945 per a company history). Production began in 1947, rolling thin, accurate stainless sheet on a wide Sendzimir mill. The company’s own story includes stainless for the Atlas and Mercury programs (AISI 301 for Atlas).
 
 In **1979** **Blount, Inc.** offered to buy Washington Steel through its subsidiary WS-B (*New York Times*, 12 March 1979: $40 a share, about $57.6 million). **Lukens** agreed to buy the company in **early 1992** (March or April, depending on the source). **Bethlehem Steel** bought Lukens in **1998**. Bethlehem closed Washington’s stainless sheet and strip work in **1999**.
 

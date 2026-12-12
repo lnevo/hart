@@ -27,11 +27,11 @@ The Chartiers Valley Railroad was formed on **7 February 1853** to build from Pi
 
 A new Chartiers Railway Company, formed on **4 June 1867**, finished the line with PRR backing. Regular service to **Canonsburg December 1870**; formally opened to **Washington 18 May 1871**. It ran about 23 miles, crossed the creek many times and had two tunnels. On **8 December 1871** it was leased to the Pittsburgh, Cincinnati & St. Louis (the Panhandle) as its **Chartiers Branch**. PCC&StL acquired the company **21 November 1907** (some sources 20).
 
-By 1904 the line had two tracks from Carnegie to Houston. Coal branches reached new mines: Bridgeville toward Cecil (1890), from 1901 to Westland and Palanka (built by the Western Washington Railroad) and 1904 to Manifold. The Westland Branch left the main line at Houston, milepost 15.3. The branch met the PC&Y at Glenn and Woodville, the **Montour Railroad** at Hills, the **Pittsburgh & West Virginia** near Bridgeville, and the B&O at Washington over the Tylerdale Connecting.
+By 1904 the line had two tracks from Carnegie to Houston. Coal branches reached new mines: Bridgeville toward Cecil (1890), from 1901 to Westland and Palanka (built by the Western Washington Railroad) and 1904 to Manifold. The Westland Branch left the main line at Houston, milepost 15.3. The Chartiers Branch met the PC&Y at Glenn and Woodville, the **Montour Railroad** at Hills, the **Pittsburgh & West Virginia** near Bridgeville, and the B&O at Washington over the Tylerdale Connecting.
 
 Station buildings still stand at Bridgeville, Boyce, Canonsburg and Washington.
 
-In 1926 nine passenger round trips a day ran between Pittsburgh and Washington. By 1951 the line was down to one track, and the last passenger train ran in **July 1952**. Most mine branches were gone by 1972. Conrail abandoned track near Washington in 1982 and 1984 and sold the rest in **1996**. The standard-gauge track next to the Pennsylvania Trolley Museum at Washington is this line.
+In 1926 nine passenger round trips a day ran between Pittsburgh and Washington. By 1951 the line was down to one track, and the last scheduled passenger train ran in **July 1952**. Most mine branches were gone by 1972. Conrail abandoned track near Washington in 1982 and 1984 and sold the rest in **1996**. The standard-gauge track next to the Pennsylvania Trolley Museum at Washington is this line.
 
 ### Palanka
 
@@ -85,7 +85,7 @@ Pov Junction is CSX’s Neville interlocking, a signal-controlled junction at ab
 
 ### McKees Rocks and PAM
 
-The **Pittsburgh, Allegheny & McKees Rocks Railroad (PAM)** moves cars inside the Pressed Steel / industrial complex. The land later went to McKees Rocks Industrial Enterprises (MRIE), and PAM kept the track. In 2023 about 3.36 miles of it were sold to McKees Rocks Railroad LLC. Pressed Steel Car’s sternwheel boat *Steel Queen* (built 1901) worked on the Ohio here until she burned at Woods Run on 16 October 1926.
+The **Pittsburgh, Allegheny & McKees Rocks Railroad (PAM)** moves cars inside the Pressed Steel / industrial complex. The land later went to McKees Rocks Industrial Enterprises (MRIE), and PAM kept the track. A 2023 STB notice records the sale of about 3.36 miles of it to McKees Rocks Railroad LLC. Pressed Steel Car’s sternwheel boat *Steel Queen* (built 1901) worked on the Ohio here until she burned at Woods Run on 16 October 1926.
 
 ---
 

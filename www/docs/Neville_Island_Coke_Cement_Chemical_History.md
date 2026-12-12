@@ -40,7 +40,7 @@ The Depression hit Davison hard. A 1932 out-of-court plan failed. Hillman and Ra
 
 A 1940 annual report still uses the name Pittsburgh Coke & Iron. After chemicals were added around 1940, the firm took the name **Pittsburgh Coke & Chemical** (PC&C), dated c. 1942–44 by different sources. University of Pittsburgh cataloging and Calgon’s corporate history treat Pittsburgh Coke & Chemical as the wartime identity, from about 1942 (Calgon uses the name for its 1942 gas-mask carbon). A company history and a later USS Chemicals advertisement give 1944 as the year the Pittsburgh Coke & Chemical Company “was created”. No record of the name change itself was found, so this page says c. 1942–44.
 
-In 1942 the government asked PC&C to make gas-mask carbon from coal in place of coconut shells. That line became Calgon. In July 1951 PC&C sold 140,243 new shares to its owners to double pig iron from **300,000 to 600,000 net tons a year** (*New York Times*, 6 July 1951; [scan of the page](../library/pcc-pig-iron-1951.html)). A second furnace was in service about 1952. A Lummus phthalic plant followed in 1956 and a maleic-anhydride unit in 1959. PC&C also patented coal-tar epoxy coatings and made pesticides from 1949 to 1955.
+In 1942 the government asked PC&C to make gas-mask carbon from coal in place of coconut shells. That line became Calgon. In July 1951 PC&C offered 140,243 new shares to its stockholders to pay for doubling pig iron, from **300,000 to 600,000 net tons a year** (*New York Times*, 6 July 1951; [scan of the page](../library/pcc-pig-iron-1951.html)). A second furnace was in service about 1952. A Lummus phthalic plant followed in 1956 and a maleic-anhydride unit in 1959. PC&C also patented coal-tar epoxy coatings and made pesticides from 1949 to 1955.
 
 ---
 
@@ -62,9 +62,9 @@ In the 1960s PC&C split into parts, and each part was sold:
 
 ## Coke and iron: Shenango
 
-Shenango Furnace bought the coke and iron works in 1962. A 1963 *Commercial and Financial Chronicle* note calls the new owner, Shenango Inc., a 50% unconsolidated subsidiary of PC&C. A new coke battery (a row of ovens) was built in 1983, then the newest of its kind operating in the United States (*Post-Gazette*, 5 December 1990). Stanley Quick, 38 years at the plant, remembered the #1 battery going on line in 1980. The newspaper’s date is used here. On **13 June 1988** Shenango pleaded guilty to Clean Water Act discharges. EPA said the plant made **coke and pig iron** “using a blast furnace, coke ovens, and other ancillary equipment.”
+Shenango Furnace bought the coke and iron works in 1962. A 1963 *Commercial and Financial Chronicle* note says the coke and iron division was by then part of Shenango Inc., a 50% unconsolidated subsidiary of PC&C. A new coke battery (a row of ovens) was built in 1983, then the newest of its kind operating in the United States (*Post-Gazette*, 5 December 1990). Stanley Quick, 38 years at the plant, remembered the #1 battery going on line in 1980. The newspaper’s date is used here. On **13 June 1988** Shenango pleaded guilty to Clean Water Act discharges. EPA said the plant made **coke and pig iron** “using a blast furnace, coke ovens, and other ancillary equipment.”
 
-In October 1990 Shenango Group, owned by the Aloe family, said it would close the furnace and foundry, about 500 jobs. It named the cost of relining the furnace (up to $10 million), a shrinking market for ingot molds, and imports from Brazil. The furnace, built in 1952 and last relined in 1972, had made more than four million tons since. It cast 175 to 200 tons of iron every three hours. Half went to Shenango’s own foundry and the rest was sold. Gerry Owens, vice president of operations, called Shenango “the last of the merchant iron producers.” The company would keep two coke batteries, about 350 workers, and “a small connecting railroad” (*Post-Gazette*, 5 December 1990). That paper expected the furnace to run dry that night or the next day, leaving USX’s Edgar Thomson works as the only ironmaking in the Pittsburgh area.
+In October 1990 Shenango Group, owned by the Aloe family, said it would close the furnace and foundry, about 500 jobs. It named the cost of relining the furnace (up to $10 million), a shrinking market for ingot molds, and imports from Brazil. The furnace, built in 1952 and last relined in 1972, had made more than four million tons since. It cast 175 to 200 tons of iron every three hours. Half went to Shenango’s own foundry and the rest was sold. Gerry Owens, vice president of operations, called Shenango “the last of the merchant iron producers.” The company would keep its two coke batteries, which then employed about 350 people, and “a small connecting railroad” (*Post-Gazette*, 5 December 1990). That paper expected the furnace to run dry that night or the next day, leaving USX’s Edgar Thomson works as the only ironmaking in the Pittsburgh area.
 
 No company filing names the last cast. A 5 December 1990 *Pittsburgh Post-Gazette* mill-closure map is described, by someone who looked at that page, as accompanying an article on shuttering a Neville Island blast furnace; that page has not been transcribed here. The iron-department general foreman worked there through March 1991. After the department closed, National Material bought the pig-casting machine, and he rebuilt it at Bethlehem Steel’s Sparrows Point as Maryland Pig Services, where he was plant manager from July 1991. Plant veterans say the stacks were taken off in stages.
 
@@ -72,7 +72,7 @@ After that the plant made coke only, for sale. EPA later lists a single 56-oven,
 
 ### Furnaces A and B
 
-The two furnaces stood beside the coke battery, **A** at the pig machine and **B** beyond it. A was cut up first while B kept casting. Stanley Quick gives the same order. Mark Connolly's scrap photo shows A going out and B still up behind it. These are not Shenango Furnace’s Sharpsville stacks, which were banked (shut down) in 1968.
+The two furnaces stood beside the coke battery, **A** at the pig machine and **B** beyond it. A was cut up first while B kept casting. Stanley Quick gives the same order. Mark Connolly's scrap photo shows A going out and B still up behind it. These are not Shenango Furnace’s Sharpsville stacks, which were banked (idled) in 1968.
 
 In 1958 PC&C spent about $2.5 million so one furnace could also make ferromanganese and spiegeleisen, two iron alloys. Half of that was a gas-cleaning system. The note does not name the furnace (*Chemical & Engineering News*, 17 February 1958).
 
@@ -191,7 +191,7 @@ Pittsburgh Coke & Chemical
 | ~1952 | Second blast furnace in service. |
 | 1956 | Lummus phthalic-anhydride plant (*Chemical & Engineering News*). |
 | 1959 | 20-million-lb/year maleic-anhydride unit approved (*Chemical Week*, 24 Oct). |
-| 1960 | Activated carbon first used for drinking water. |
+| 1960 | The company’s granular carbon is first used for drinking water. |
 | 13 Dec 1960 | PC&C and Marquette Cement announce an agreement for Marquette to buy wholly owned Green Bag Cement Co. (completed 1961). |
 | 1962 | Shenango Furnace buys the coke and iron works. |
 | 1964–1966 | U.S. Steel buys the industrial-chemical business, by then Pittsburgh Chemical Company, in 1964 (per a USS Chemicals ad). USS Chemicals Division formed 1966. |
