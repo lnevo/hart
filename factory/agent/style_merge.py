@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import subprocess
 import sys
 import tempfile
@@ -14,8 +15,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("factory/audit", "factory/agent")
 import check_ruff  # noqa: E402
+import git_cmd  # noqa: E402
 
 USAGE = "merge origin/main into this worktree's branch across style(ruff) commits, run in the worktree"
 PREFIX = "style(ruff): "
@@ -30,19 +32,16 @@ class StyleMergeError(Exception):
     pass
 
 
-def git(repo: Path, *args: str, check: bool = True) -> str:
-    done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
-    if not check:
-        return "yes" if done.returncode == 0 else ""
-    if done.returncode != 0:
-        raise StyleMergeError(
-            f"git {' '.join(args)} failed ({done.returncode}):\n{(done.stdout + done.stderr).strip()}"
-        )
-    return done.stdout.strip()
+def _git_failed(f: git_cmd.GitFailure) -> str | BaseException:
+    # why: a git that cannot start raises its own OSError; a merge has no time limit
+    return f.cause or f"{f.command} failed ({f.code}):\n{(f.stdout + f.stderr).strip()}"
+
+
+git = functools.partial(git_cmd.git, error=StyleMergeError, say=_git_failed, timeout=None)
 
 
 def paths(repo: Path, *args: str) -> list[str]:
-    return [p for p in git(repo, *args, "-z").split("\0") if p]
+    return [p for p in git(*args, "-z", cwd=repo).split("\0") if p]
 
 
 def is_ancestor(repo: Path, older: str, newer: str) -> bool:
@@ -50,7 +49,7 @@ def is_ancestor(repo: Path, older: str, newer: str) -> bool:
 
 
 def style_commits(repo: Path, since: str, until: str) -> list[str]:
-    out = git(repo, "log", "--no-merges", "--reverse", "--format=%H %s", f"{since}..{until}")
+    out = git("log", "--no-merges", "--reverse", "--format=%H %s", f"{since}..{until}", cwd=repo)
     return [
         line.split(" ", 1)[0]
         for line in out.splitlines()
@@ -60,8 +59,8 @@ def style_commits(repo: Path, since: str, until: str) -> list[str]:
 
 def plain_commit(repo: Path) -> Commit:
     def commit(files: Sequence[str], message: str) -> None:
-        git(repo, "add", "--", *files)
-        git(repo, "commit", "-q", "-m", message, "--", *files)
+        git("add", "--", *files, cwd=repo)
+        git("commit", "-q", "-m", message, "--", *files, cwd=repo)
 
     return commit
 
@@ -72,7 +71,7 @@ def config_of(repo: Path, rev: str | None) -> Iterator[Path | None]:
         yield None
         return
     config = repo / TEMP_CONFIG
-    config.write_text(git(repo, "show", f"{rev}:{check_ruff.CONFIG}") + "\n", encoding="utf-8")
+    config.write_text(git("show", f"{rev}:{check_ruff.CONFIG}", cwd=repo) + "\n", encoding="utf-8")
     try:
         yield config
     finally:
@@ -85,7 +84,7 @@ def fix_files(repo: Path, files: Sequence[str], config_from: str | None = None, 
         return []
     with config_of(repo, config_from) as config:
         check_ruff.fix(repo, [str(repo / f) for f in names], config=config, passes=passes)
-    return [f for f in names if git(repo, "status", "--porcelain", "--", f)]
+    return [f for f in names if git("status", "--porcelain", "--", f, cwd=repo)]
 
 
 def show(repo: Path, rev: str, rel: str) -> str | None:
@@ -154,13 +153,13 @@ def stop(repo: Path, rev: str, conflicts: Sequence[str]) -> StyleMergeError:
 
 
 def cross(repo: Path, ref: str, say: Callable[[str], None], commit: Commit) -> None:
-    for sha in style_commits(repo, git(repo, "merge-base", "HEAD", ref), ref):
+    for sha in style_commits(repo, git("merge-base", "HEAD", ref, cwd=repo), ref):
         if is_ancestor(repo, sha, "HEAD"):
             continue
         before = f"{sha}^"
         if not is_ancestor(repo, before, "HEAD"):
             say(
-                f"style merge: merging {git(repo, 'rev-parse', '--short', before)}, the commit before style commit "
+                f"style merge: merging {git('rev-parse', '--short', before, cwd=repo)}, the commit before style commit "
                 f"{sha[:10]}"
             )
             conflicts = merge_rev(repo, before)
@@ -180,9 +179,9 @@ def cross(repo: Path, ref: str, say: Callable[[str], None], commit: Commit) -> N
         carried = carry(repo, sha, styled)
         if carried:
             say(f"style merge: carried {sha[:10]}'s changes beyond the fixer into {' '.join(carried)}")
-            git(repo, "add", "--", *carried)
-        if git(repo, "rev-parse", "-q", "--verify", "--no-revs", "MERGE_HEAD", check=False):
-            git(repo, "commit", "-q", "--no-edit")
+            git("add", "--", *carried, cwd=repo)
+        if git("rev-parse", "-q", "--verify", "--no-revs", "MERGE_HEAD", check=False, cwd=repo) is not None:
+            git("commit", "-q", "--no-edit", cwd=repo)
 
 
 def merge(
@@ -195,7 +194,7 @@ def merge(
     try:
         merge_across(repo, ref, say, commit or plain_commit(repo))
     except (StyleMergeError, check_ruff.RuffSetupError, check_ruff.RuffError) as err:
-        if git(repo, "rev-parse", "-q", "--verify", "--no-revs", "MERGE_HEAD", check=False):
+        if git("rev-parse", "-q", "--verify", "--no-revs", "MERGE_HEAD", check=False, cwd=repo) is not None:
             abort(repo)
         raise fail(str(err)) from err
 
@@ -204,11 +203,11 @@ def merge_if_needed(
     repo: Path, ref: str, say: Callable[[str], None], commit: Commit, fail: type[Exception] = StyleMergeError
 ) -> bool:
     try:
-        git(repo, "fetch", "-q", "origin")
+        git("fetch", "-q", "origin", cwd=repo)
         if is_ancestor(repo, ref, "HEAD"):
             say(f"{ref} has not moved past this branch's merge base; no merge")
             return False
-        base = git(repo, "merge-base", "HEAD", ref)
+        base = git("merge-base", "HEAD", ref, cwd=repo)
         theirs, mine = paths(repo, "diff", "--name-only", base, ref), paths(repo, "diff", "--name-only", base, "HEAD")
     except StyleMergeError as err:
         raise fail(str(err)) from err
@@ -222,7 +221,7 @@ def merge_if_needed(
 
 def merge_across(repo: Path, ref: str, say: Callable[[str], None], commit: Commit) -> None:
     cross(repo, ref, say, commit)
-    base = git(repo, "merge-base", "HEAD", ref)
+    base = git("merge-base", "HEAD", ref, cwd=repo)
     own = set(style_commits(repo, ref, "HEAD"))
     theirs = paths(repo, "diff", "--name-only", "--diff-filter=AMR", base, ref)
     conflicts = merge_rev(repo, ref)
@@ -232,15 +231,15 @@ def merge_across(repo: Path, ref: str, say: Callable[[str], None], commit: Commi
             for f in conflicts
             if not own
             or not f.endswith(".py")
-            or set(git(repo, "log", "--no-merges", "--format=%H", f"{base}..HEAD", "--", f).split()) - own
+            or set(git("log", "--no-merges", "--format=%H", f"{base}..HEAD", "--", f, cwd=repo).split()) - own
         ]
         if others:
             raise stop(repo, ref, others)
         say(f"style merge: {len(conflicts)} file(s) only this branch's style commits changed take {ref}'s text, fixed")
-        git(repo, "checkout", "--theirs", "--", *conflicts)
+        git("checkout", "--theirs", "--", *conflicts, cwd=repo)
         fix_files(repo, conflicts)
-        git(repo, "add", "--", *conflicts)
-        git(repo, "commit", "-q", "--no-edit")
+        git("add", "--", *conflicts, cwd=repo)
+        git("commit", "-q", "--no-edit", cwd=repo)
     if own:
         fixed = fix_files(repo, theirs)
         if fixed:
@@ -251,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=USAGE)
     ap.add_argument("--ref", default="origin/main", help="what to merge (default origin/main; fetch it first)")
     args = ap.parse_args(argv)
-    repo = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    repo = Path(git("rev-parse", "--show-toplevel", cwd=Path.cwd()))
     try:
         merge(repo, args.ref)
     except (StyleMergeError, check_ruff.RuffSetupError, check_ruff.RuffError) as err:
