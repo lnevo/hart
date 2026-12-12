@@ -118,11 +118,11 @@ def length_table(rows: list[TimedRow], total_label: str | None = None) -> str:
 def figure(svg: str, bbox: list[float], label: str) -> str:
     """The level's drawing, cropped to its bbox with a margin, and a 100 cm scale bar."""
     pad = 12
-    # why: a switch number sits where track lines run; it is drawn last, on a plate in the card colour, so no line crosses it
+    # why: a switch number sits where track lines run; it is drawn last, on a plate in the card colour covering the text's whole box, so no line crosses it
     found = list(TURNOUT_LABEL.finditer(svg))
     plates = "".join(
-        '<rect class="tp" x="%.1f" y="%.1f" width="%.1f" height="9.2" rx="1.5"/>'
-        % (float(m.group(1)) - 0.8, float(m.group(2)) - 7, 4.4 * len(m.group(3)) + 1.6)
+        '<rect class="tp" x="%.1f" y="%.1f" width="%.1f" height="10" rx="1.5"/>'
+        % (float(m.group(1)) - 0.8, float(m.group(2)) - 7.6, 4.4 * len(m.group(3)) + 1.6)
         for m in found
     )
     svg = TURNOUT_LABEL.sub("", svg) + plates + "".join(m.group(0) for m in found)
