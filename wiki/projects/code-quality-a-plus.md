@@ -1,9 +1,8 @@
 # Code quality to A+ (2026-12-11)
 
-Status: active (lanes written 2026-12-11). Lanes start as edit slots free up, in the Dispatch desk's slot order.
-Lead: code-quality, since 2026-12-12 07:35
+Status: done (2026-12-12)
 
-Goal: Lift the code card from A (9.558) to A+ (9.6, grade point 3.84) by fixing the penalties the grader names in files no other project changes, without gaming the grader. Q1 to Q6 have landed; Q7 and Q8 remain.
+Goal: Lift the code card from A (9.558) to A+ (9.6, grade point 3.84) by fixing the penalties the grader names in files no other project changes, without gaming the grader. Reached: A+ 9.702 at `104d139f97fa` (Q8). Q7 moved to repo-trim.
 
 ## Baseline (2026-12-11, `dbc7e9458`)
 
@@ -58,8 +57,8 @@ The worst files left out this way (`work.py` 2.20, `changed_kind.py` 2.75, `pom_
 | Q4 | Schematic files outside repo-trim's seams: `staging_device_map.py` (split, below), `mast_plan.py`, `panel_stamps.py`, `plan_lengths.py`, `pi_dialog.py`, `device_map_level_masts.py`, `jmri/build/anyrail/levels_page.py` (split, below; keep `check_site`'s `levels_svg --check` call working) | schematic-builder | not while X1 or X2 runs (shared folder) | 1,849 (7 at 3.557) | #2396 | merged: each file 3.89 or better (set 3.658 → 3.915 with its callers); `staging_device_map.py` split into `staging_keys.py` (pure keys, 216) and `staging_device_map.py` (readers and rows, 546); `levels_page.py` into `levels_facts.py` (reading and checking, 320) and `levels_page.py` (figures, HTML, CLI, 510); one `plan()` call in `device_map_masts.py` changed (repo-trim's lead agreed) |
 | Q5 | Factory files outside F1 and F2: `factory/status/build.py`, `ux_changed.py`, `ux_measure.py`, `factory/audit/traced.py`, `land.py` | process-engineer, high review for `land.py` | F2 (#2300) and CM-3, both merged | 1,529 (5 at 3.287) | #2386 | merged: 3.29 → 3.749; `build.py` 2.90 and `land.py` 3.71 accepted short (below) |
 | Q6 | Control: `tools/hosts/deploy/ci_pass.py` (the deploy gate), `hartlib/control/hosts.py` (habits), `tools/hosts/mac/dispatcher/route_table.py`; joins `tools/hosts/deploy/ci_log.py` into `ci_pass.py` (taken from repo-trim's S3) | tool-fixer, high review | desk's go | 1,070 (3 at 3.068) | #2354 | merged: 3.087 → 3.945 |
-| Q7 | The files repo-trim moved, graded where they now live: speedmatch, the CPython tools from `jmri/layouts/hart/scripts`, `signal_twin`, `work.py` if F1 leaves it low | brief written then | J1, J2, M2, F1 | about 8,000 | | |
-| Q8 | Rescore the code card on origin/main; this page's result | lead | Q1–Q6 | | | |
+| Q7 | The files repo-trim moved, graded where they now live: speedmatch, the CPython tools from `jmri/layouts/hart/scripts`, `signal_twin`, `work.py` if F1 leaves it low | moved to repo-trim (its page, wave 3) | J1, J2, M2, F1 | about 8,000 | | moved (desk, 2026-12-12) |
+| Q8 | Rescore the code card on origin/main; this page's result | lead | Q1–Q6 | | #2432 | A+ 9.702 (+0.159), recorded by `report_cards_v2.py record --card code` |
 
 Q1, Q3 and Q6 touch separate domains and can run together when slots allow. Q2 follows Q1 because both regenerate the publications in the snapshot. Only one lane runs while the Mac has one editing slot.
 
@@ -70,6 +69,9 @@ Q1, Q3 and Q6 touch separate domains and can run together when slots allow. Q2 f
 - tells the repo-trim lead when its PR lands, as the split counts toward both projects.
 
 ## Next
+
+**Closing (2026-12-12, lead code-quality).** Q8 recorded the result: the code card is **A+ 9.702** (grade point 3.881) at `104d139f97fa`, up from A 9.558 at the baseline. C and D files went from 24 to 12, and A-range files from 688 to 751 of 817 (#2432). Q7 moved to repo-trim's page as a wave-3 row after J1, J2, M2 and F1 (desk, 2026-12-12), so nothing of this project is left open. The text below is the hand-off history.
+
 
 Hand-off (2026-12-12, 07:05): lead hart-61 (context about 75%) hands over to the spare the desk named (the cleared session "process-followups lead"). Run `make takeover PROJECT=code-quality-a-plus`. Nothing of this project is running: no lane agent, no open PR, no background job.
 
@@ -144,3 +146,19 @@ Ship:
 - Run `make ready`. It now merges main itself and refuses to re-push a red. The body starts with "Lane Q2 of wiki/projects/code-quality-a-plus.md".
 - Review: run `/code-review medium`. Write the findings to a file and run `make triage PR=<n> FINDINGS=<file>`. Fix only what it confirms, push, and end the body "Ready: <the actual head sha>, review done". If triage cannot run, say so in the body, list the findings, and fix none.
 - Don't land. Report the PR number, both grade runs, the split's seam, the offline plan proof and the snapshot compare.
+
+## Retro
+
+Agent outcomes: 2026-12-11 to 2026-12-12, counted by time, not by project: 204 lane PRs closed, 203 merged (1 re-landed, 14 lanes in a series), 1 closed unmerged; first-time share 0.99; 287 guard blocks, 273 real and 14 false (7.0 a day); 24 review findings, 18 confirmed by finding-verifier (share 0.75); 0 turn-limit stops.
+
+What worked:
+
+- Lanes split by domain, each with a written brief, two grade runs and a snapshot compare, raised 36 files from about 3.3 to about 3.9 with no behaviour change found after merge (Q1–Q6). The code card went from A 9.558 to A+ 9.702 (#2432).
+- Taking the four oversized splits from repo-trim's waves (desk, 2026-12-11) let each split land together with its grade work, and each counted toward both projects.
+- Running the measure through `capacity.py heavy -- ...` queued it for the heavy slot. Polling `make capacity` lost the slot over and over to test runs.
+
+What to fix, each a lane, a PR or none:
+
+- #2425: the rescore workflow wrote the code point by hand on a 486-file subset, with no `method` or provenance. `.claude/workflows/rescore.js` should call `report_cards_v2.py record --card code` as it already does for ux (reported to the desk for process-followups).
+- #2336: `make triage` waited at the process ceiling and verified nothing on Q1, Q6 and Q8; F33 changed `make capacity` to count only busy sessions, and triage should count the same way.
+- The snapshot compare passed on Q5 while skipping the panels step on both sides; the briefs now say to read the step list, and Q7's brief on repo-trim's page carries the lesson: none.
