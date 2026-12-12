@@ -6,7 +6,7 @@ The status portal shows the agents' lanes, PRs, deploys and report cards on the 
 
 ## Inputs
 
-- The event log (`factory/agent/events.py`) and the lane records `factory/agent/lanes.py` keeps.
+- The event log (`factory/agent/events.py`) and the lane records `factory/agent/work_state.py` reads.
 - GitHub's open and recent PRs; each project's page under `wiki/projects/` on `origin/main`.
 - `docs/report-cards/scores.json`, `factory/status/shelf.json` and the panel lamps read from JMRI.
 
