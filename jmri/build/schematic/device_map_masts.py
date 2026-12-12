@@ -678,15 +678,13 @@ def plan(
     if len(bi) != 1 or set(bands[bi[0]][1]["strands"]) != set(band["strands"]):
         raise RuleError(f"the solved sheet has {len(bi)} staging band(s), or its staging band is not the device map's")
     return mast_plan.plan(
-        bands,
-        joined,
-        found,
-        levels=levels(),
-        cp_of=locks,
-        layer={bi[0]: names},
-        cm=layer.cm,
-        split=block_override_rows.read_block_splits(dms.block_overrides(), found, levels()),
-        no_train=no_train,
+        mast_plan.Drawn(bands, joined, found, levels()),
+        mast_plan.HomeRules(
+            locks,
+            split=block_override_rows.read_block_splits(dms.block_overrides(), found, levels()),
+            no_train=no_train,
+        ),
+        mast_plan.Blocks({bi[0]: names}, layer.cm),
     )
 
 

@@ -89,6 +89,7 @@ publishes = [
     "docs/jmri/TRACK_LENGTHS.md",
     "jmri/build/anyrail/levels_page.py",  # site_views.py reads its page builders (P-5B0)
     "jmri/build/anyrail/levels_svg.py",  # levels_page.py imports it
+    "jmri/build/anyrail/levels_facts.py",  # levels_page.py imports it
     # The deploy package's Layout reads: the files Control's stage.sh, gate.sh and common.sh copy or run (repo-trim
     # lane O). A folder is listed only where stage.sh takes it whole
     "cats/panels",  # why: stage.sh rewrites each live desk from it; it holds only the desks published above

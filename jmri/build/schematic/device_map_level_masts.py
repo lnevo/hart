@@ -53,6 +53,11 @@ class Head(NamedTuple):
     ports: str | None  # its board and pins, as the comment gives them
 
 
+class KnownNames(NamedTuple):
+    owner: Mapping[str, str]
+    old_virtual: VirtualNames
+
+
 class HeadWiring(NamedTuple):
     """A mast's heads on their node: `node` and `mast` (the physical mast's system name) empty with no board room."""
 
@@ -211,15 +216,14 @@ def name_masts(
     home: list[HomeMast],
     line: list[LineMast],
     virtual: list[VirtualMast],
-    owner: Mapping[str, str],
-    old_names: VirtualNames,
+    known: KnownNames,
 ) -> dict[str, str]:
     """Every mast's ID, then the owner's name by it (the field file): a mast and its heads take it, as on staging
     (owner_name, as device_map_masts.owner_names); a virtual mast's needed_by follows the renames. Returns {virtual mast name: its
-    system name}, each level's ordinals from its own thousand (hartlib.layout.level_masts); `old_names`: the virtual masts
+    system name}, each level's ordinals from its own thousand (hartlib.layout.level_masts); `known.old_virtual`: the virtual masts
     that have a name already (master_virtual_names). MapError on an owner's name out of the grammar or two masts
     with one name."""
-    renamed = owner_renames(mast_ids(st, home, line, virtual), owner)
+    renamed = owner_renames(mast_ids(st, home, line, virtual), known.owner)
     placed: list[PlacedMast] = [*home, *line, *virtual]
     taken = [m["name"] for m in placed]
     twice = sorted({x for x in taken if taken.count(x) > 1}, key=railroad.natural)
@@ -230,7 +234,7 @@ def name_masts(
         )
     for m in virtual:
         m["needed_by"] = [renamed.get(x, x) for x in m["needed_by"]]
-    old_virtual = virtual_memory(virtual, old_names)
+    old_virtual = virtual_memory(virtual, known.old_virtual)
     vnames: dict[str, str] = {}
     for lv in (2, 3):
         vnames |= mast_plan.virtual_system_names(
@@ -347,6 +351,6 @@ def plan_rows(
     `old_names` its), the home and intermediate masts with their heads (head_rows), then the virtual masts.
     MapError as those stop."""
     line = [line_mast(m) for m in planned["intermediates"]]
-    vnames = name_masts(st, planned["home"], line, planned["virtual"], owner, old_names)
+    vnames = name_masts(st, planned["home"], line, planned["virtual"], KnownNames(owner, old_names))
     head_rows(st, cps, [*planned["home"], *line])
     virtual_mast_rows(st, planned["virtual"], vnames)

@@ -627,7 +627,7 @@ class PiTextError(ValueError):
     pass
 
 
-def _table(size, bold):
+def _table(size: int, bold: bool) -> tuple[int, list[int]]:
     key = (1 if bold else 0, size)
     if key not in DIALOG:
         have = ", ".join(f"{s}{' bold' if b else ''}" for b, s in sorted(DIALOG))

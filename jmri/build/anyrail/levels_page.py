@@ -20,102 +20,44 @@ from __future__ import annotations
 import argparse
 import base64
 import collections
-import json
 import re
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
-from typing import NamedTuple, TypedDict, cast
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.layout import block_lengths, railroad  # noqa: E402
-from hartlib.layout import paths  # noqa: E402
-
-hartlib.root.use("speedmatch", root=paths.LAYOUT_SCRIPTS)
-import analyze  # noqa: E402  the test loop's blocks in running order (routes.json)
+from hartlib.layout import railroad as railroad
 
 hartlib.root.use("jmri/build/anyrail")
 import levels_svg  # noqa: E402
+from levels_facts import HELIX_SOURCE as HELIX_SOURCE
+from levels_facts import LEVEL_NAMES as LEVEL_NAMES
+from levels_facts import LOOP_START as LOOP_START
+from levels_facts import HelixRow as HelixRow
+from levels_facts import LevelMeta as LevelMeta
+from levels_facts import LevelsPageError as LevelsPageError
+from levels_facts import Meta as Meta
+from levels_facts import TimedRow as TimedRow
+from levels_facts import block_rows as block_rows
+from levels_facts import climb as climb
+from levels_facts import helix_rows as helix_rows
+from levels_facts import inches as inches
+from levels_facts import loop_fit_plan as loop_fit_plan
+from levels_facts import loop_names as loop_names
+from levels_facts import read_meta as read_meta
+from levels_facts import run_passes as run_passes
+from levels_facts import timed_groups as timed_groups
+from levels_facts import timed_rows as timed_rows
 from levels_svg import switch_key  # noqa: E402
 
-HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.layout.railroad.read_helix_tracks
-CM_PER_IN = 2.54
 TURNOUT_LABEL = re.compile(r'<text class="tl" x="([\d.-]+)" y="([\d.-]+)">([^<]*)</text>')
-FITTED = re.compile(r"AnyRail (\d+(?:\.\d+)*[a-z]?) loop")
-PASSES = re.compile(r"\(([^,()]+?), Switch 5 to Switch 15, steps (\d+) and (\d+)\)")
-PASSES_ANY = re.compile(r"\([^()]*\bsteps\b[^()]*\)")  # a note that names passes in any wording
-SPREAD = re.compile(r"\+-(\d+(?:\.\d+)?) in over (\d+) laps")
 PLAN_VERSION = re.compile(r"\d+(\.\d+)*[a-z]?")
-LOOP_START = "OS Switch 5"  # the page runs the test loop from here
-LEVEL_NAMES = {"staging": "Staging", "main": "Main", "upper": "Upper"}
 TERMINAL_SWITCHES = {"7", "9", "11", "13"}  # the staging text names these
-HELIX_PLAN_TOLERANCE_IN = 0.06  # block_lengths.csv holds one decimal
-META_KEYS = ("plan", "levels", "helix", "ramps", "max_grade_pct", "cut_cm")
-LEVEL_KEYS = ("bbox", "crossovers", "threeways", "flex_m", "ramp_m", "height_cm", "switches", "labels")
-
-
-class LevelMeta(TypedDict):
-    """One level of levels_meta.json (levels_svg.py)."""
-
-    bbox: list[float]
-    crossovers: int
-    threeways: int
-    flex_m: float
-    ramp_m: float
-    height_cm: float
-    switches: int
-    labels: list[str]
-
-
-class HelixRun(TypedDict):
-    """A helix track's run in levels_meta.json: its end switches, length and the length below the cut."""
-
-    foot: str
-    top: str
-    cm: float
-    below_cut_cm: float
-
-
-class Ramp(TypedDict):
-    foot: str
-    top: str
-    flex_m: float
-
-
-class Meta(TypedDict):
-    """levels_meta.json: what levels_svg.py measured on the plan."""
-
-    plan: str
-    levels: dict[str, LevelMeta]
-    helix: list[HelixRun]
-    ramps: list[Ramp]
-    max_grade_pct: float
-    cut_cm: float
-
-
-class TimedRow(NamedTuple):
-    """A timed block: its plan and timed lengths, and for a loop block the spread and laps its note gives."""
-
-    name: str
-    plan_in: float
-    timed_in: float
-    spread_in: float | None
-    laps: int | None
-
-
-class HelixRow(NamedTuple):
-    """A helix track by the name shown for it, its end switches, its run and the run's share either side of the cut."""
-
-    shown: str
-    foot: str
-    top: str
-    run_in: float
-    below_in: float
-    above_in: float
 
 
 class Sections(NamedTuple):
@@ -129,170 +71,9 @@ class Sections(NamedTuple):
     helix: str
 
 
-class LevelsPageError(Exception):
-    """The plan, the block tables or the drawings disagree with what the page says; the message names the source and the fix."""
-
-
-def inches(cm: float) -> float:
-    return cm / CM_PER_IN
-
-
 def height_text(cm: float) -> str:
     """ "15 in (38.1 cm)" for a height read from the plan."""
     return "%g in (%.1f cm)" % (round(inches(abs(cm)), 2), abs(cm))
-
-
-NUMBER = (int, float)
-LEVEL_TYPES: dict[str, type | tuple[type, ...]] = {
-    "bbox": list,
-    "crossovers": int,
-    "threeways": int,
-    "flex_m": NUMBER,
-    "ramp_m": NUMBER,
-    "height_cm": NUMBER,
-    "switches": int,
-    "labels": list,
-}
-HELIX_TYPES: dict[str, type | tuple[type, ...]] = {"foot": str, "top": str, "cm": NUMBER, "below_cut_cm": NUMBER}
-RAMP_TYPES: dict[str, type | tuple[type, ...]] = {"foot": str, "top": str, "flex_m": NUMBER}
-
-
-def _expect(path: Path, what: str, value: object, want: type | tuple[type, ...]) -> None:
-    """Raise LevelsPageError naming `path` and `what` unless `value` is a `want` (a bool is never a number)."""
-    ok = isinstance(value, want) and not isinstance(value, bool)
-    if not ok:
-        names = want if isinstance(want, tuple) else (want,)
-        raise LevelsPageError(
-            f"{path}: {what} is {type(value).__name__}, expected {' or '.join(t.__name__ for t in names)}; rerun levels_svg.py"
-        )
-
-
-def _expect_all(path: Path, what: str, values: list[object], want: type | tuple[type, ...]) -> None:
-    for i, v in enumerate(values):
-        _expect(path, f"{what}[{i}]", v, want)
-
-
-def read_meta(levels: Path) -> Meta:
-    """levels_meta.json in `levels`, with every key the page reads."""
-    path = levels / "levels_meta.json"
-    try:
-        meta = json.loads(path.read_text())
-    except OSError as exc:
-        raise LevelsPageError(f"cannot read {path} ({exc.strerror}); run levels_svg.py") from exc
-    except json.JSONDecodeError as exc:
-        raise LevelsPageError(f"{path} is not JSON ({exc}); rerun levels_svg.py") from exc
-    if not isinstance(meta, dict):
-        raise LevelsPageError(f"{path} is not an object; rerun levels_svg.py")
-    for need in META_KEYS:
-        if need not in meta:
-            raise LevelsPageError(f"{path} has no {need!r}; rerun levels_svg.py")
-    _expect(path, "plan", meta["plan"], str)
-    _expect(path, "max_grade_pct", meta["max_grade_pct"], NUMBER)
-    _expect(path, "cut_cm", meta["cut_cm"], NUMBER)
-    _expect(path, "levels", meta["levels"], dict)
-    for level in LEVEL_NAMES:
-        lv = meta["levels"].get(level)
-        if lv is None:
-            raise LevelsPageError(f"{path} has no {level} level; rerun levels_svg.py")
-        _expect(path, level + " level", lv, dict)
-        missing = [k for k in LEVEL_KEYS if k not in lv]
-        if missing:
-            raise LevelsPageError(f"{path}: the {level} level has no {', '.join(missing)}; rerun levels_svg.py")
-        for key, want in LEVEL_TYPES.items():
-            _expect(path, f"{level} level {key!r}", lv[key], want)
-        _expect_all(path, f"{level} level 'bbox'", lv["bbox"], NUMBER)
-        if len(lv["bbox"]) != 4:
-            raise LevelsPageError(
-                f"{path}: {level} level 'bbox' has {len(lv['bbox'])} values, expected 4 "
-                "(x0, y0, x1, y1); rerun levels_svg.py"
-            )
-        _expect_all(path, f"{level} level 'labels'", lv["labels"], str)
-    for key, rows in (("helix", HELIX_TYPES), ("ramps", RAMP_TYPES)):
-        _expect(path, key, meta[key], list)
-        for i, row in enumerate(meta[key]):
-            _expect(path, f"{key}[{i}]", row, dict)
-            for k, want in rows.items():
-                if k not in row:
-                    raise LevelsPageError(f"{path}: {key}[{i}] has no {k!r}; rerun levels_svg.py")
-                _expect(path, f"{key}[{i}] {k!r}", row[k], want)
-    return cast(Meta, meta)  # its keys are checked above
-
-
-def block_rows() -> tuple[dict[str, block_lengths.Block], dict[str, block_lengths.Measured]]:
-    """{user_name: Block} of block_lengths.csv (the plan lengths), and {user_name: Measured} of the timed blocks
-    (block_lengths_measured.csv), which the page prints beside them."""
-    try:
-        return block_lengths.plan_blocks(), block_lengths.measured_lengths()  # this checkout's files
-    except railroad.FactsError as exc:
-        raise LevelsPageError(str(exc)) from exc
-
-
-def timed_rows(
-    blocks: Mapping[str, block_lengths.Block], measured: Mapping[str, block_lengths.Measured], names: Iterable[str]
-) -> list[TimedRow]:
-    """The TimedRow of each block in `names`, each of which must be a timed block with a plan length. A loop
-    block's note gives its spread and laps ("+-0.4 in over 33 laps"); a run block's has none."""
-    out = []
-    for name in names:
-        if name not in measured:
-            raise LevelsPageError(f"block_lengths_measured.csv: {name} is not a timed block")
-        if name not in blocks:
-            raise LevelsPageError(f"block_lengths.csv has no plan length for the timed block {name}")
-        m = SPREAD.search(measured[name].note)
-        out.append(
-            TimedRow(
-                name,
-                blocks[name].plan_in,
-                measured[name].measured_in,
-                float(m.group(1)) if m else None,
-                int(m.group(2)) if m else None,
-            )
-        )
-    return out
-
-
-def loop_names() -> list[str]:
-    """The test loop's blocks in running order from LOOP_START."""
-    names = [name for _sensor, name in analyze.route_loop("loop1")]
-    if LOOP_START not in names:
-        raise LevelsPageError(f"{LOOP_START} is not in the test loop's blocks")
-    first = names.index(LOOP_START)
-    return names[first:] + names[:first]
-
-
-def loop_fit_plan(names: Iterable[str], notes: Mapping[str, str]) -> str:
-    """The plan version the loop timings were fitted to, from the blocks' notes ("timed share of the AnyRail 5.3b loop")."""
-    found = {m.group(1) for name in names for m in [FITTED.search(notes[name])] if m}
-    if len(found) != 1:
-        raise LevelsPageError(f"the loop blocks' notes name {sorted(found) or 'no'} plan versions; expected one")
-    return found.pop()
-
-
-def run_passes(names: Iterable[str], notes: Mapping[str, str]) -> tuple[str, str, str]:
-    """(loco, first step, second step) of the timed passes over the Switch 5 to Switch 15 run, as the run blocks' notes
-    in block_lengths_measured.csv give them ("timed passes of 2026-11-13 (CSX 2121, Switch 5 to Switch 15, steps 24 and 48)").
-    A note that names passes in other words, or two equal steps, stops the build."""
-    found: set[tuple[str, str, str]] = set()
-    for name in names:
-        for text in PASSES_ANY.findall(notes[name]):
-            m = PASSES.fullmatch(text)
-            if not m:
-                raise LevelsPageError(
-                    f"{name}'s note names passes as {text!r}; write it as "
-                    "'(LOCO, Switch 5 to Switch 15, steps N and M)'"
-                )
-            loco, a, b = m.groups()
-            found.add((loco, a, b))
-    if len(found) != 1:
-        raise LevelsPageError(
-            f"the run blocks' notes name {sorted(found) or 'no'} timed passes (loco and two steps); expected one"
-        )
-    loco, first, second = found.pop()
-    if first == second:
-        raise LevelsPageError(
-            f"the run's two timed passes are both at step {first}; the page says they ran at different speeds"
-        )
-    return loco, first, second
 
 
 def laps_note(rows: list[TimedRow]) -> str:
@@ -400,44 +181,6 @@ def _and(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def helix_rows(meta: Meta, blocks: Mapping[str, block_lengths.Block]) -> list[HelixRow]:
-    """The HelixRow of each helix track by the name shown for it (preferences.json track_labels), from the plan's
-    runs; every run must match its block's plan length."""
-    try:
-        helix = railroad.read_helix_tracks(HELIX_SOURCE)
-    except railroad.FactsError as exc:
-        raise LevelsPageError(str(exc)) from exc
-    named = {(h.staging_switch, h.level_switch): h for h in helix.values()}
-    rows = []
-    for t in meta["helix"]:
-        h = named.get((t["foot"], t["top"]))
-        if h is None:
-            raise LevelsPageError(
-                f"{HELIX_SOURCE.name} has no helix track from Switch {t['foot']} to Switch {t['top']}"
-            )
-        if h.block not in blocks:
-            raise LevelsPageError(f"block_lengths.csv has no plan length for the helix block {h.block}")
-        run = inches(t["cm"])
-        if abs(run - blocks[h.block].plan_in) > HELIX_PLAN_TOLERANCE_IN:
-            raise LevelsPageError(
-                f"the plan's run from Switch {t['foot']} to {t['top']} is {run:.1f} in; "
-                f"block_lengths.csv has {blocks[h.block].plan_in} in for {h.block}"
-            )
-        below = inches(t["below_cut_cm"])
-        rows.append(HelixRow(h.shown, t["foot"], t["top"], run, below, run - below))
-    return rows
-
-
-def climb(meta: Meta) -> Ramp:
-    """The one ramp from main to upper, once the plan's ramps are checked to be the two helix tracks and it."""
-    climbs = [r for r in meta["ramps"] if r["foot"] == "main" and r["top"] == "upper"]
-    if len(meta["helix"]) != 2 or len(climbs) != 1 or len(meta["ramps"]) != 3:
-        raise LevelsPageError(
-            "the plan's ramps are not two helix tracks and one climb from main to upper; the helix text needs a rewrite"
-        )
-    return climbs[0]
-
-
 def figures(levels: Path, meta: Meta) -> dict[str, str]:
     """{level: its drawing}, from the level's svg in `levels`."""
     out = {}
@@ -480,24 +223,6 @@ def staging_text(low: LevelMeta, fig: str) -> str:
         "The plan includes the Switch 7 crossover, Switches 9, 11 and 13, and the engine terminal tracks EH-1 to EH-3.%s</p>"
         % (low["switches"], low["flex_m"], low["ramp_m"], switch_note(low))
     )
-
-
-def timed_groups(
-    blocks: Mapping[str, block_lengths.Block], measured: Mapping[str, block_lengths.Measured]
-) -> tuple[list[TimedRow], list[TimedRow]]:
-    """(the test loop's rows, the Switch 5 to 15 run's rows), each in running order. Every timed block is on one."""
-    loop = timed_rows(blocks, measured, loop_names())
-    on_loop = {r.name for r in loop}
-    run_names = [
-        n for _sensor, n in analyze.route_loop("loop2") if n not in on_loop and n in measured
-    ]  # in running order
-    stray = sorted(n for n in measured if n not in on_loop and n not in run_names)
-    if stray:
-        raise LevelsPageError(
-            f"timed blocks on neither the test loop nor the Switch 5 to 15 run: {', '.join(stray)}; "
-            "the lengths section needs a row group for them"
-        )
-    return loop, timed_rows(blocks, measured, run_names)
 
 
 def lengths_text(plan: str, loop: list[TimedRow], run: list[TimedRow], notes: Mapping[str, str]) -> str:
