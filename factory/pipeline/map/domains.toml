@@ -239,7 +239,6 @@ publishes = [
     "tools/hartlib/src/hartlib/control",
     "tools/hosts/live_paths.txt",
     "tools/hosts/deploy/common.sh",
-    "tools/hosts/deploy/ci_log.py",
     "tools/hosts/deploy/ci_pass.py",
 ]
 

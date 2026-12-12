@@ -148,39 +148,45 @@ def _next_segment(panel: Panel, seg_id: str, node: str) -> str | None:
     return others[0] if others else None
 
 
+@dataclass(frozen=True)
+class Search:  # why: what stays fixed during one walk: the panel, the start, the way, and where moves are collected
+    panel: Panel
+    start: str
+    direction: Direction
+    out: list[Move]
+
+
+@dataclass(frozen=True)
+class Trail:  # why: the way so far: switches set, blocks passed, switches already crossed
+    steps: list[Step]
+    blocks: list[str]
+    seen: frozenset[str]
+
+
 def moves_from(panel: Panel, start: str, direction: Direction) -> list[Move]:
     out: list[Move] = []
+    search = Search(panel, start, direction, out)
     for seg in panel.segments.values():
         if seg.block != start:
             continue
         (n1, l1), (n2, l2) = seg.ends
         x1, x2 = _node_x(panel, n1, l1), _node_x(panel, n2, l2)
         ahead = (n2, l2) if (x2 > x1) == (direction == "east") else (n1, l1)
-        _walk(panel, start, direction, seg.ident, ahead, [], [], out, set())
+        _walk(search, seg.ident, ahead, Trail([], [], frozenset()))
     unique = {(m.end, m.switches): m for m in out}
     return sorted(unique.values(), key=lambda m: (m.end, len(m.switches)))
 
 
-def _walk(
-    panel: Panel,
-    start: str,
-    direction: Direction,
-    seg_id: str,
-    node: tuple[str, str],
-    steps: list[Step],
-    blocks: list[str],
-    out: list[Move],
-    seen: set[str],
-) -> None:
+def _walk(search: Search, seg_id: str, node: tuple[str, str], trail: Trail) -> None:
+    panel = search.panel
     name, leg = node
-    if name in seen:
+    if name in trail.seen:
         return
     if name not in panel.switches:
         nxt = _next_segment(panel, seg_id, name)
         if nxt is None:
             return
-        seg = panel.segments[nxt]
-        _arrive(panel, start, direction, seg, (name, ""), steps, blocks, out, seen)
+        _arrive(search, panel.segments[nxt], (name, ""), trail)
         return
     sw = panel.switches[name]
     for exit_leg, (seg_ref, _x) in sw.legs.items():
@@ -190,36 +196,17 @@ def _walk(
         if state is None or seg_ref not in panel.segments:
             continue
         step = Step(sw.name, sw.system, state)
-        _arrive(
-            panel,
-            start,
-            direction,
-            panel.segments[seg_ref],
-            (name, exit_leg),
-            [*steps, step],
-            blocks,
-            out,
-            seen | {name},
-        )
+        onward = Trail([*trail.steps, step], trail.blocks, trail.seen | {name})
+        _arrive(search, panel.segments[seg_ref], (name, exit_leg), onward)
 
 
-def _arrive(
-    panel: Panel,
-    start: str,
-    direction: Direction,
-    seg: Segment,
-    came_from: tuple[str, str],
-    steps: list[Step],
-    blocks: list[str],
-    out: list[Move],
-    seen: set[str],
-) -> None:
-    if seg.block != start and steps and not BETWEEN.match(seg.block):
-        out.append(Move(start, direction, seg.block, tuple(steps), tuple(blocks)))
+def _arrive(search: Search, seg: Segment, came_from: tuple[str, str], trail: Trail) -> None:
+    if seg.block != search.start and trail.steps and not BETWEEN.match(seg.block):
+        search.out.append(Move(search.start, search.direction, seg.block, tuple(trail.steps), tuple(trail.blocks)))
         return
-    if seg.block != start and seg.block not in blocks:
-        blocks = [*blocks, seg.block]
-    _walk(panel, start, direction, seg.ident, _onward(panel, seg, came_from), steps, blocks, out, seen)
+    if seg.block != search.start and seg.block not in trail.blocks:
+        trail = Trail(trail.steps, [*trail.blocks, seg.block], trail.seen)
+    _walk(search, seg.ident, _onward(search.panel, seg, came_from), trail)
 
 
 def occupancy_topics(tables: Path) -> dict[str, str]:
