@@ -62,7 +62,7 @@ Rescore (R62) done 2026-12-12 in #2391: Website UX 9.595 (A), up from 9.495; Mob
 Open for the owner:
 
 1. Does dark contrast join the card? The lead's advice: not yet; fix the build-sheet SVGs first.
-2. UA-7 (proposed, not approved): make the three UA-6 fixes pass the sampler (plywood labels 3.17-3.75:1, `/behind/agents.html` `text[x="12"]` 1.45:1 at 375 px, lcos-sheets SVG `text[x="166"]`/`text[x="282"]` 2.98:1); the near misses on pipeline-map (3.87-4.47:1), track-plan (3.61:1) and the foam sheet (2.69:1); the dark faults on the plywood and foam sheets, `/ai/`, `/ap/`, `/exam/run.html` `.jump-label` and the pipeline-map `.sep`; and a rubric change that skips `.brand` as a logotype, like `.wordmark` (8 light faults at 375 px), which is the owner's call.
+2. UA-7 (proposed, not approved): make the three UA-6 fixes pass the sampler (plywood labels 3.17-3.75:1, `/behind/agents.html` `text[x="12"]` 1.45:1 at 375 px, lcos-sheets SVG `text[x="166"]`/`text[x="282"]` 2.98:1); the near misses on pipeline-map (3.87-4.47:1), track-plan (3.61:1) and the foam sheet (2.69:1); the dark faults on the plywood and foam sheets, `/ai/`, `/ap/`, `/exam/run.html` `.jump-label` and the pipeline-map `.sep`; and a rubric change that skips `.brand` as a logotype, like `.wordmark` (8 light faults at 375 px); the rubric change is part of this open decision.
 3. `docs/pipeline-map/checks-and-remote.md` line 23 still says "ux-2 rules" (docs-keeper's file).
 4. The plywood cut plan and `/play/answers.html` are in no pipeline node; the plywood page's builder is in `archive/`, so UA-6 edited the page itself.
 5. Close the project when the definition of done holds (the contrast pages pass, or the owner has decided on each one left).
