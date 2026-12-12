@@ -177,8 +177,7 @@ def draw_plan(d: ImageDraw.ImageDraw) -> None:
         _badge_near(d, badge.frog, badge.number, f_num, badge.corner)
     for label in LABELS:
         d.text((label.x, label.y), label.text, font=fonts[label.size], fill=INK, anchor=label.anchor)
-    cx, cy, r = COMPASS
-    station_compass.draw_sheet_compass(d, cx, cy, r, style="kite", load_font=sheet_kit.load_font)
+    station_compass.draw_sheet_compass(d, station_compass.Ring(*COMPASS), style="kite", load_font=sheet_kit.load_font)
 
 
 def render(out: Path) -> None:
