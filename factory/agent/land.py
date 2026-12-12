@@ -386,6 +386,8 @@ class Lander(Waits):
             return
         head = str(pr["headRefOid"])
         got = self.merged_check(number, head, str(pr.get("body") or ""))
+        if got.note:
+            self.say(got.note)
         if not got.ok:
             self.friction("merged_tree", got.why, pr=number, head=head, guards=" ".join(got.failed), once=False)
             raise self.refuse(number, got.why)
