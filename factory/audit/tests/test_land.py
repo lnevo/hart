@@ -73,7 +73,8 @@ class Refusals(unittest.TestCase):
         gh = FakeGitHub(before=[{"mergeable": "UNKNOWN"}, {"mergeable": "UNKNOWN"}, {"mergeable": "CONFLICTING"}])
         gh.pr["mergeable"] = "UNKNOWN"
         self.assert_refused(gh, "conflicts with main")
-        self.assertEqual(sum(c[:2] == ["pr", "view"] for c in gh.calls), 3)
+        # why: three reads until known, then one more after the gates, where a resync would push
+        self.assertEqual(sum(c[:2] == ["pr", "view"] for c in gh.calls), 4)
 
     def test_mergeable_never_known(self) -> None:
         gh = FakeGitHub()

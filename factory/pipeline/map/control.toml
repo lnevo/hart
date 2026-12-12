@@ -689,20 +689,9 @@ label = "ci_pass.py"
 kind = "generator"
 status = "live"
 path = "tools/hosts/deploy/ci_pass.py"
-desc = "Says whether CI's full check.sh pass covers the commit a deploy ships, so the gate may skip build_tables --check; reads the GitHub run log."
+desc = "Says whether CI's full check.sh pass covers the commit a deploy ships, so the gate may skip build_tables --check; reads the GitHub run log, stripping terminal escape sequences and control characters first (an escape carrying SKIPPED or FAILED is refused)."
 links = [
   { to = "tools/hosts/deploy/gate.sh", label = "G4 skip verdict" },
-]
-
-[[node]]
-id = "tools/hosts/deploy/ci_log.py"
-label = "ci_log.py"
-kind = "generator"
-status = "live"
-path = "tools/hosts/deploy/ci_log.py"
-desc = "Strips terminal escape sequences and control characters from a GitHub job log before ci_pass.py reads it; an escape carrying SKIPPED or FAILED is refused."
-links = [
-  { to = "tools/hosts/deploy/ci_pass.py", label = "plain log text" },
 ]
 
 [[node]]

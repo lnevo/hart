@@ -55,7 +55,7 @@ Watch the progress folder with a Monitor that polls every `*.log` in it, tracks 
 
 ## Workflows
 
-When the owner has asked for workflows, run lanes with the saved `lane` workflow (`.claude/workflows/lane.js`; args: project page and lanes with brief and agent). It builds, reviews by the paths touched, sends each finding to `finding-verifier`, and has the fix agent continue the same PR (`make sync-main PR=N`, then `make ready PR=N`). It returns the PRs to land; subagents may not run `make land`. Report cards: the `rescore` workflow. Preview a portal change before it lands: `make status-preview BRANCHES=`.
+When the owner has asked for workflows, run lanes with the saved `lane` workflow (`.claude/workflows/lane.js`; args: project page and lanes with brief and agent; a lane's `review: "high"` gives the high review on any paths, `review: "low"` counts only where no risky path is touched, and a guard path always gets the high review). It builds, reviews by the paths touched and the lane's `review`, sends each finding to `finding-verifier`, and has the fix agent continue the same PR (`make sync-main PR=N`, then `make ready PR=N`). It returns the PRs to land; subagents may not run `make land`. Report cards: the `rescore` workflow. Preview a portal change before it lands: `make status-preview BRANCHES=`.
 
 ## Messages
 

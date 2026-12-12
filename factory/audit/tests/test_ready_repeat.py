@@ -242,7 +242,7 @@ class Gate(Case):
             self.gate()
 
     def test_an_unparsable_log_goes_on_with_one_line(self) -> None:
-        self.gh.log = "\x1b]0;FAILED\x07"  # why: an escape that hides a word (ci_log.HiddenWord)
+        self.gh.log = "\x1b]0;FAILED\x07"  # why: an escape that hides a word (ci_pass.HiddenWord)
         self.gate()
         self.assertEqual((self.ran, self.remote_argv, self.friction), ([], [], []))
         self.assertEqual(len(self.said), 1, self.said)
