@@ -66,6 +66,8 @@
       p.push(`<g class="bundle" data-from="${esc(a.from)}" data-to="${esc(a.to)}"${arcRole.replace("@@", esc(`${name(a.from)} to ${name(a.to)}: ${a.n} links. Open both lanes`))}>`,
         `<title>${esc(`${name(a.from)} → ${name(a.to)}: ${plural(a.n, "link")}${side}. Click to open both lanes.`)}</title>`,
         `<path class="bh" d="${a.d}"/><path class="bl" d="${a.d}" stroke="${c}" style="stroke-width:${a.w.toFixed(1)}px"/><path class="ah" d="${a.head}" fill="${c}"/>`,
+        // a plate in the page colour keeps the arrow's stroke out of the count's text box (the contrast check judges what is behind the text)
+        `<rect class="bnp" x="${(a.lx - (String(a.n).length * 7 + 6) / 2).toFixed(1)}" y="${(a.ly - 8).toFixed(1)}" width="${String(a.n).length * 7 + 6}" height="16.5" rx="4"/>`,
         `<text class="bn" x="${a.lx.toFixed(1)}" y="${(a.ly + 4).toFixed(1)}" text-anchor="middle">${a.n}</text></g>`);
     });
     for (const c of o.cards) {
