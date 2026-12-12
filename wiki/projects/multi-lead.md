@@ -69,5 +69,5 @@ What to fix, each a lane, a PR or none:
 
 - #2175: ML-L2 ran out of turns at 204 calls against 140 estimated; a lane with four stages is briefed as two lanes.
 - #2175: its deploy-lock change altered what the hosts tests saw (the HOME lock file), and only CI caught it; such a lane runs `tools/hosts/tests` before `make ready`.
-- A lead renamed in its own session showed as dead in orient, because the Lead line holds the old name; the desk queued process-followups' lead-liveness lane: none.
+- ML-L4: a lead renamed in its own session showed as dead in orient, because the Lead line holds the old name; this lane fixes it (#2293): `make takeover` logs the session id in its coordinator event, and orient matches the lead by that id, or by name when there is none.
 

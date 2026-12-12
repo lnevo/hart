@@ -769,9 +769,11 @@ label = "step_timings.sh"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/step_timings.sh"
-desc = "Sourced by check.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm) to the local step-timings log; a log it cannot write fails nothing."
+desc = "Sourced by check.sh, guards.sh, docs_checks.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm, the checkout's folder) to the local step-timings log; a log it cannot write fails nothing."
 links = [
   { to = "factory/check.sh", label = "sourced" },
+  { to = "factory/ci/guards.sh", label = "sourced" },
+  { to = "factory/ci/docs_checks.sh", label = "sourced" },
   { to = "jmri/build/schematic/build_panels.sh", label = "sourced" },
   { to = "ext:step-timings", label = "appends" },
 ]
@@ -783,7 +785,7 @@ kind = "output"
 status = "live"
 domain = "factory"
 path = ""
-desc = "The local step-timings log in the shared cache (gitignored): one line per make panels or check.sh step run."
+desc = "The local step-timings log in the shared cache (gitignored): one line per make panels, check.sh, guard or docs check step run."
 links = [
   { to = "factory/pipeline/timings.py", label = "reads" },
 ]
@@ -1200,7 +1202,7 @@ label = "lanes.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/lanes.py"
-desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (Lead line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions, matched by the session id its takeover event logs, else by name) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (Lead line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
 links = [
   { to = "factory/agent/events.py", label = "coordinator and note events" },
   { to = "factory/repo/orient.py", label = "lane lines" },
@@ -1208,6 +1210,17 @@ links = [
   { to = "factory/agent/takeover_ship.py", label = "starts from the main checkout" },
   { to = "factory/agent/eta.py", label = "open_etas" },
   { to = "factory/agent/project_idle.py", label = "open pages, close warnings" },
+]
+
+[[node]]
+id = "factory/agent/session_registry.py"
+label = "session_registry.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/session_registry.py"
+desc = "Reads Claude Code's session registry (~/.claude/sessions/<pid>.json, or HART_SESSIONS_DIR): live sessions keyed by name and by session id, and this session's name and id from CLAUDE_PID. lanes.py uses it for lead liveness (a lead renamed with /rename is still found by the id make takeover logged) and for make takeover's NAME and session id."
+links = [
+  { to = "factory/agent/lanes.py", label = "imports" },
 ]
 
 [[node]]
@@ -1672,7 +1685,7 @@ label = "trim_catches.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/trim_catches.py"
-desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
+desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run and every push run on main (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, outputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
 links = [
   { to = "factory/audit/trim_factory.py", label = "catches.json" },
 ]
@@ -2186,7 +2199,7 @@ label = "events.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/events.py"
-desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask, answer and owner notice in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer, owner_notify.py and the status build."
+desc = "The HART event log (ADR-040 amendment of 2026-11-30): one JSON line per worktree, merge, land, deploy, remote run, note, sample, ask, answer and owner notice in ~/.cache/hart/events/, appended by make wt, land.py, the deploy scripts, make remote, make note, make ask, make answer, owner_notify.py and the status build. A coordinator event (make takeover) holds project, name, previous and, when the takeover named its own session, session: that session's id, by which orient finds a renamed lead."
 links = [
   { to = "factory/status/work.py", label = "~/.cache/hart/events" },
   { to = "factory/agent/decisions.py", label = "ask and answer events" },

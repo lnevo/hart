@@ -12,6 +12,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/repo", "factory/audit")
+import check_goal_lines  # noqa: E402
 import orient_pages  # noqa: E402
 from ratchet_base import BaseError, changed, resolve  # noqa: E402
 
@@ -71,6 +72,10 @@ def report(found: list[Finding], touched: set[str]) -> int:
 
 
 def main(root: Path = ROOT) -> int:
+    goals = check_goal_lines.findings(root / "wiki" / "projects")
+    for line in goals:
+        print(f"warning: {line}")
+    print(f"check_goal_lines: {len(goals)} warning(s); never fails")
     found = findings(root / "wiki" / "projects")
     try:
         touched = set(changed(root, resolve(root), "wiki/projects")) if found else set()

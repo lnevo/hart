@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -19,6 +20,9 @@ FIELDS = (
     "number,title,state,headRefName,createdAt,updatedAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
 )
 SEARCH_CAP = 1000  # why: GitHub's search API answers at most this many results per query
+RAW = "Accept: application/vnd.github.raw"
+OID = re.compile(r"[0-9a-f]{40}")
+PAGE_PATH = re.compile(r"wiki/projects/[a-z0-9][\w-]*\.md")
 OVERLAP = timedelta(hours=1)  # why: GitHub's search index can trail a PR's update by some minutes
 
 
@@ -101,3 +105,28 @@ def read(run: Run, now: datetime, days: int, cwd: str, path: Path = CACHE) -> li
     done = [p for p in kept if p.get("state") != "OPEN"]
     save_cache(path, {"since": cut, "at": now.isoformat(timespec="seconds"), "prs": done})
     return sorted(kept, key=lambda p: int(p["number"]), reverse=True)
+
+
+def page_reader(cwd: str, run: Run = subprocess.run) -> Callable[[str, str], str]:
+    # why: lane F13: a project page that exists only in an open PR, read at the PR's head; "" when gh cannot answer
+    def page_at(path: str, oid: str) -> str:
+        if not OID.fullmatch(oid) or not PAGE_PATH.fullmatch(path):
+            return ""
+        try:
+            return str(
+                run(
+                    ["gh", "api", "-H", RAW, f"repos/{REPO_SLUG}/contents/{path}?ref={oid}"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    timeout=30,
+                    cwd=cwd,
+                ).stdout
+            )
+        except subprocess.CalledProcessError as e:
+            print(f"work: {path} at {oid[:12]} not read (gh exit {e.returncode})", file=sys.stderr)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"work: {path} at {oid[:12]} not read: {e}", file=sys.stderr)
+        return ""
+
+    return page_at

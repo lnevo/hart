@@ -12,12 +12,14 @@ step_timings.sh): step-timings.tsv in the shared cache (hartlib.core.paths.cache
 file HART_STEP_TIMINGS_LOG names (spaces trimmed, ~ expanded; set and empty or spaces: no log). Each line is
 tab-separated:
 
-    iso_time  runner  step  seconds  result  mode
+    iso_time  runner  step  seconds  result  mode  [worktree]
 
-runner is panels or check; step is the panels.toml step name (runner panels) or check.sh's job name (runner check:
-a checks.toml step's name, panels-<step> for the jobs the panels step expands into); result ok, failed or skipped
+runner is panels, check or docs; step is the panels.toml step name (runner panels), check.sh's job name (runner check:
+a checks.toml step's name, panels-<step> for the jobs the panels step expands into) or a docs_only step's name (runner
+docs: factory/ci/docs_checks.sh, the docs-only path, kept apart from check.sh's runs of it); result ok, failed or skipped
 (its stamp held, or it printed SKIPPED); mode cold (the schematic cache off or empty; make panels FULL=1 ignores only
-the stamps, so it can be warm), warm or empty. A line that does not read so is left out and counted.
+the stamps, so it can be warm), warm or empty; worktree, the checkout's folder name, is absent before 2026-12-11.
+A line that does not read so is left out and counted.
 
 The summary holds step names, counts, seconds and dates only, so it is safe to publish:
 
@@ -53,7 +55,7 @@ sys.path[:0] = [
 from hartlib.core import paths
 from hartlib.core import files
 
-Runner = Literal["panels", "check"]
+Runner = Literal["panels", "check", "docs"]
 Result = Literal["ok", "failed", "skipped"]
 Mode = Literal["warm", "cold", ""]
 RUNNERS: tuple[str, ...] = get_args(Runner)
@@ -111,6 +113,8 @@ def parse_line(line: str) -> Run | None:
     cols = line.rstrip("\r\n").split("\t")
     if len(cols) == 5:
         cols.append("")  # an empty mode at the end of a line some editor trimmed
+    if len(cols) == 7:
+        cols.pop()  # why: the worktree column (2026-12-11); a line from before it has six
     if len(cols) != 6:
         return None
     when, runner, step, secs, result, mode = cols
@@ -207,7 +211,8 @@ def _manifest():
 
 def known_from(checks: list[dict], panels: list[dict], runs_panels, prefix: str) -> set[str]:
     """The "<runner>:<step>" keys a run can have: each panels step's, and each check.sh job's (a checks.toml step's
-    name, or panels-<step> for each panels step when the step runs make panels)."""
+    name, or panels-<step> for each panels step when the step runs make panels), and each docs_only step's on the
+    quick docs path (runner docs)."""
     panel_names = [str(s.get("name", "")) for s in panels]
     keys = {f"panels:{n}" for n in panel_names}
     for step in checks:
@@ -215,6 +220,8 @@ def known_from(checks: list[dict], panels: list[dict], runs_panels, prefix: str)
             keys |= {f"check:{prefix}{n}" for n in panel_names}
         else:
             keys.add(f"check:{step.get('name', '')}")
+        if step.get("docs_only"):
+            keys.add(f"docs:{step.get('name', '')}")
     return keys
 
 
