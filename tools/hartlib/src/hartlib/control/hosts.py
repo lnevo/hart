@@ -25,7 +25,14 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
-DEFAULTS_FILE = Path(__file__).resolve().parent.parent.parent.parent.parent / "env" / "defaults.env"
+try:
+    from hartlib import root
+
+    REPO_ROOT: Path | None = root.REPO_ROOT
+except ImportError:  # why: hosts imports where only this file was copied, with no checkout around it
+    REPO_ROOT = None
+
+DEFAULTS_FILE = (REPO_ROOT or Path(__file__).resolve().parent) / "tools" / "env" / "defaults.env"
 
 BROKER_VARS = ("HART_MQTT_BROKER", "MQTT_HOST", "HART_MQTT_HOST")
 PORT_VARS = ("HART_MQTT_PORT",)
@@ -34,15 +41,18 @@ JMRI_JSON_VARS = ("HART_JMRI_JSON", "JMRI_JSON")
 _VAR = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 
 
+# why: the tools that read these settings exit with the message, and tests catch SystemExit; a subclass keeps both.
+class HostSettingError(SystemExit):
+    pass
+
+
 def env_file_path() -> Path:
     """HART_ENV_FILE, else <HART_REPO_ROOT or this repo>/tools/env/hart.env, as load_env.sh finds it."""
     override = os.environ.get("HART_ENV_FILE", "").strip()
     if override:
         return Path(override).expanduser()
-    root = os.environ.get("HART_REPO_ROOT", "").strip()
-    # Not hartlib.layout.paths: hosts must import even where there is no full checkout around it.
-    up = Path(__file__).resolve().parents  # src/hartlib/control/hosts.py -> repo is up[5]
-    base = Path(root).expanduser() if root else up[min(5, len(up) - 1)]
+    repo_root = os.environ.get("HART_REPO_ROOT", "").strip()
+    base = Path(repo_root).expanduser() if repo_root else (REPO_ROOT or Path(__file__).resolve().parent)
     path = base / "tools" / "env" / "hart.env"
     if path.exists():
         return path
@@ -103,7 +113,7 @@ def _defaults() -> dict[str, str]:
     """tools/env/defaults.env, the one copy of the defaults load_env.sh also reads."""
     values = read_env_file(DEFAULTS_FILE)
     if not values:
-        raise SystemExit(f"hartlib.control.hosts: cannot read the host defaults in {DEFAULTS_FILE}")
+        raise HostSettingError(f"hartlib.control.hosts: cannot read the host defaults in {DEFAULTS_FILE}")
     return dict(values)
 
 
@@ -111,7 +121,7 @@ def default(name: str) -> str:
     """The defaults.env value for NAME; stops with a clear message when it has none."""
     value = _defaults().get(name, "")
     if not value:
-        raise SystemExit(
+        raise HostSettingError(
             f"hartlib.control.hosts: {name} is not set and has no default in {DEFAULTS_FILE}; "
             "put it in tools/env/hart.env (hart.env.example lists it) or the environment"
         )
@@ -143,7 +153,7 @@ def mqtt_port(env: Mapping[str, str] | None = None, file_values: Mapping[str, st
     try:
         return int(raw)
     except ValueError as exc:
-        raise SystemExit(f"HART_MQTT_PORT must be a number, not {raw!r}") from exc
+        raise HostSettingError(f"HART_MQTT_PORT must be a number, not {raw!r}") from exc
 
 
 def jmri_json_url(env: Mapping[str, str] | None = None, file_values: Mapping[str, str] | None = None) -> str:
@@ -217,9 +227,7 @@ def sts_save(pasted: str, url: str) -> str:
 
 
 def sts_settings_path() -> Path:
-    from hartlib import root  # why: hosts imports without a full checkout; only this reader needs the repo root
-
-    return root.REPO_ROOT / "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
+    return (REPO_ROOT or Path(__file__).resolve().parent) / "jmri/layouts/hart/data/sts_jmri_ops_settings.json"
 
 
 def read_sts_settings() -> str:

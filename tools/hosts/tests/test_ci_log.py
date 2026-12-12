@@ -4,7 +4,6 @@ import re
 import unittest
 
 from ci_pass_fixtures import PIN, PLUGIN_LINE, ci_pass, fixture, sharded
-import ci_log  # noqa: E402, I001  (loaded by ci_pass_fixtures)
 
 ESC = "\x1b"
 STAMP = re.compile(r"(?m)^(\d{4}-\d\d-\d\dT[\d:.]+Z )")
@@ -27,12 +26,12 @@ class EscapesTest(unittest.TestCase):
 
     def test_the_plain_log_is_the_log_without_its_escapes(self) -> None:
         log = fixture("shard_pass.txt")
-        self.assertEqual(ci_log.plain_log(log), ci_log.plain_log(coloured(log)))
+        self.assertEqual(ci_pass.plain_log(log), ci_pass.plain_log(coloured(log)))
 
     def test_controls_go_and_newline_and_tab_stay(self) -> None:
-        self.assertEqual("a\tb\nc", ci_log.plain_log("a\t\x00b\x08\r\nc\x7f"))
-        self.assertEqual("ab", ci_log.plain_log(f"a{ESC}[1;31m{ESC}[2Kb"))
-        self.assertEqual("ab", ci_log.plain_log(f"a{ESC}]8;;http://x{ESC}\\b"))
+        self.assertEqual("a\tb\nc", ci_pass.plain_log("a\t\x00b\x08\r\nc\x7f"))
+        self.assertEqual("ab", ci_pass.plain_log(f"a{ESC}[1;31m{ESC}[2Kb"))
+        self.assertEqual("ab", ci_pass.plain_log(f"a{ESC}]8;;http://x{ESC}\\b"))
 
     def test_a_failing_log_with_colour_still_fails(self) -> None:
         log = fixture("shard_pass.txt").replace(PLUGIN_LINE, "FAILED tables check: x")
