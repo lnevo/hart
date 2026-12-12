@@ -31,12 +31,12 @@ This is a guardrail against mistakes, not a security boundary: it reads the comm
 so a script that publishes is not seen.
 """
 
+import functools
 import importlib.util
 import json
 import os
 import re
 import shlex
-import subprocess
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -49,6 +49,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")  # loaded by path from edit_guard.py, worktree_sweep.py and the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
+import hook_git  # noqa: E402
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
@@ -212,13 +213,8 @@ class LayoutEnv:
     private: bool = True
 
 
-def git(cwd: str, *args: str) -> str:
-    """git's output in `cwd`, or "" when git fails or cannot start."""
-    try:
-        done = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
+# why: hook_git.git, with the 5 s limit this guard has always given git
+git = functools.partial(hook_git.git, timeout=5)
 
 
 def operating() -> OperatingFlag | None:

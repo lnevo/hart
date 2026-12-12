@@ -196,15 +196,14 @@ class WorktreeError(ValueError):
     """A worktree cannot be made as asked: a topic that is no branch word, or a folder already there."""
 
 
-def git(*args: str, cwd: str | Path | None = None) -> str:
-    """git's stripped output, run in `cwd` (default the repo); worktree_git.git says when it raises."""
-    return worktree_git.git(*args, cwd=cwd or ROOT)
+# why: git_cmd.git, run in the repo unless a call names its folder
+git = functools.partial(worktree_git.git, cwd=ROOT)
 
 
 def worktrees(cwd: str | Path | None = None) -> list[Worktree]:
     """Every worktree of the repo; the first is the main checkout."""
     found, cur = [], None
-    for line in git("worktree", "list", "--porcelain", cwd=cwd).splitlines() + [""]:
+    for line in git("worktree", "list", "--porcelain", cwd=cwd or ROOT).splitlines() + [""]:
         if line.startswith("worktree "):
             cur = Worktree(line[9:], "", None)
         elif cur and line.startswith("HEAD "):
