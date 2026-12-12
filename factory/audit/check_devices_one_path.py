@@ -36,7 +36,13 @@ ROOT = hartlib.root.REPO_ROOT
 # What it reads, as git globs: every tracked .py (less SKIP, ALLOWED and CHECKS). The step's quiet_inputs in
 # factory/pipeline/checks.toml are these (factory/audit/tests/test_manifest_scans.py).
 SCAN_GLOBS = ("**/*.py",)
-SKIP = ("tools/hartlib/", "reference/", "archive/", "external/")  # hartlib and its tests; vendor and retired code
+SKIP = (
+    "tools/hartlib/",
+    "ops/lib/",
+    "reference/",
+    "archive/",
+    "external/",
+)  # hartlib, hartops and their tests; vendor and retired code
 ALLOWED = ("jmri/build/schematic/panel_stamps.py",)  # cannot import hartlib in its shell test; pinned by a hartlib test
 CHECKS = (
     "factory/audit/check_data_readers.py",  # the data-readers check: its table names the files it allows

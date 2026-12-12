@@ -4,13 +4,13 @@ The master holds the crew jobs (key: `code`, the train symbol for a crew job), t
 TT-23 timetable, the spot sheet, EQ-01 and the station map text. Two kinds of reader use it:
 
 - build() is the one writer of www/data/crew.json: build_crew_json.py (make publications, check.sh) and
-  hartlib.ops.map_revision (the schematic step of make panels, after a title block change) both call it. Its text is
+  hartops.map_revision (the schematic step of make panels, after a title block change) both call it. Its text is
   site_view(): the master less every `docx` object, with the spot
   sheet's industry names and anchors from ops/hart-ops/data/industries.csv, a job's `site_note` (a sentence only the
   site prints) and the yardmaster and dispatcher rules appended to their summaries, each industry's history, traffic
   and spots and each interchange yard's suppliers and customers from industry_facts (rulings 7 and 8 of 2026-11-28), each lineup row's route put before its action, and the schematic's revision and date
-  from the title block, which the caller passes in (hartlib.ops.map_revision.fields). The masters come through
-  hartlib.ops.operations only, which imports no hartlib.ops.map_revision, so hartlib.ops.map_revision can import this module.
+  from the title block, which the caller passes in (hartops.map_revision.fields). The masters come through
+  hartops.operations only, which imports no hartops.map_revision, so hartops.map_revision can import this module.
 - the rebuild_*.py docx scripts read the jobs, colors and timetable through the functions below. A `docx` object in
   the master holds what only the printed sheet uses (a photo) or wording the sheet prints differently from the site
   (a crew job's intro, engine line or steps, a sequence row's action, EQ-01's lead items); each such wording is an open
@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import industry_facts  # a sibling module: its folder is on sys.path for every caller; it puts hartlib there too
-from hartlib.ops import operations
+from hartops import operations
 from hartlib.root import REPO_ROOT
 
 PUB = Path(__file__).resolve().parent
@@ -45,7 +45,7 @@ def load(path: Path = MASTER) -> dict:
 
 
 def read_industries(path: Path = INDUSTRIES) -> dict[str, dict]:
-    """{industry_id: its industries.csv fields} through hartlib.ops.operations.read_industry_sheet. A missing file raises
+    """{industry_id: its industries.csv fields} through hartops.operations.read_industry_sheet. A missing file raises
     FileNotFoundError, as build() says."""
     if not Path(path).is_file():
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(path))
@@ -195,7 +195,7 @@ def site_view(master: dict, industries: dict[str, dict], schematic: tuple[str, s
 
 
 def dump(data) -> str:
-    """The file text: the format hartlib.ops.map_revision writes too."""
+    """The file text: the format hartops.map_revision writes too."""
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 

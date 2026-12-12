@@ -153,7 +153,7 @@ def _published(tracked: frozenset[str], manifest: Manifest) -> list[str]:
                 continue
             inside = [entry] if entry in tracked else [p for p in tracked if p.startswith(entry + "/")]
             # why: a file in no domain or in two is reported by _ownership; naming it here again would print "?"
-            # why: a folder may hold files another domain owns and publishes itself (hartlib.ops in hartlib)
+            # why: a folder may hold files another domain owns and publishes itself (hartops in hartlib)
             owners = {o for p in inside if (o := manifest.owner(p)) is not None and not _own_publish(manifest, o, p)}
             others = sorted(owners - {d.id})
             if others:

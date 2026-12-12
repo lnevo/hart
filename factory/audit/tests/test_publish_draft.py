@@ -18,6 +18,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("ops/lib")
+
 hartlib.root.use("factory/audit/tests")
 import publish_draft_case  # noqa: E402
 from publish_draft_case import PD, ROOT, TODAY, page_prefs, sheet  # noqa: E402
@@ -28,7 +30,7 @@ setUpModule = publish_draft_case.setUpModule
 
 class PageSheet(unittest.TestCase):
     def test_the_last_input_sets_the_page_that_map_revision_names(self) -> None:
-        from hartlib.ops import map_revision
+        from hartops import map_revision
 
         self.assertEqual(map_revision.PAGE_SHEET, PD.INPUTS[-1][1])
 
