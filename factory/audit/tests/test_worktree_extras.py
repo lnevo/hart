@@ -89,11 +89,15 @@ class Extras(unittest.TestCase):
     def prs(self) -> list[dict]:
         return [{"headRefOid": self.pr_head, "mergedAt": MERGED_AT}]
 
-    def sweep_lines(self, dry_run: bool = True) -> list[str]:
-        by_branch = {"agent/claude/x": self.prs()}
+    opened: frozenset[str] | None = frozenset()
+
+    def sweep_lines(self, dry_run: bool = True, gh_down: bool = False) -> list[str]:
+        by_branch = None if gh_down else {"agent/claude/x": self.prs()}
         with (
             mock.patch.object(WT, "ROOT", Path(self.main)),
             mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: by_branch),
+            mock.patch.object(WT, "open_branches", lambda main, limit=1000: self.opened),
+            mock.patch.object(WT.worktree_closed, "closed_by_branch", lambda main, limit=1000: None if gh_down else {}),
             mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh"),
         ):
             return WT.sweep(dry_run=dry_run)
@@ -172,6 +176,69 @@ class Extras(unittest.TestCase):
         lines = self.sweep_lines(dry_run=False)
         self.assertEqual(lines, [f"waiting {self.wt} (agent/claude/x): locked"])
         self.assertTrue(os.path.isdir(self.wt))
+
+
+class ReusedName(Extras):
+    """A new worktree from main under a branch name whose old PR merged (lane F38): the old PR does not judge it."""
+
+    def reuse(self, commits: int) -> None:
+        git("worktree", "remove", "-f", self.wt, cwd=self.main)
+        git("branch", "-D", "agent/claude/x", cwd=self.main)
+        git("worktree", "add", "-q", "-b", "agent/claude/x", self.wt, "main", cwd=self.main)
+        for n in range(commits):
+            self.commit(self.wt, f"new{n}.txt")
+
+    def assert_kept(self, lines: list[str], text: str) -> None:
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith(("kept", "waiting")), lines)
+        self.assertIn(text, lines[0])
+        self.assertNotIn("its PR is merged, but", lines[0])
+        self.assertTrue(os.path.isdir(self.wt))
+
+    def test_the_old_pr_does_not_own_a_worktree_made_from_main(self) -> None:
+        self.reuse(4)
+        head = git("rev-parse", "HEAD", cwd=self.wt)
+        self.assertFalse(WT.worktree_git.pr_owns(self.main, self.pr_head, head))
+        self.assertIsNone(WT.merged_at(self.tree(), self.main, self.prs(), base="origin/main"))
+
+    def test_work_on_top_of_the_merged_head_is_still_its_own(self) -> None:
+        later = self.commit(self.wt, "b.txt")
+        self.assertTrue(WT.worktree_git.pr_owns(self.main, self.pr_head, later))
+        self.commit(self.main, "c.txt")
+        self.sync()
+        git("merge", "-q", "origin/main", "-m", "merge main back", cwd=self.wt)
+        self.assertTrue(WT.worktree_git.pr_owns(self.main, self.pr_head, git("rev-parse", "HEAD", cwd=self.wt)))
+
+    def test_an_open_pr_on_the_reused_branch_keeps_it_as_open_work(self) -> None:
+        self.opened = frozenset({"agent/claude/x"})
+        self.reuse(4)
+        self.assert_kept(self.sweep_lines(dry_run=False), "its PR is open")
+
+    def test_an_open_pr_keeps_a_fresh_reused_worktree_with_no_commits_yet(self) -> None:
+        self.opened = frozenset({"agent/claude/x"})
+        self.reuse(0)  # why: before F38 its commit on main read as merged and the sweep removed it
+        self.assert_kept(self.sweep_lines(dry_run=False), "its PR is open")
+
+    def test_unpushed_commits_after_an_old_merge_are_kept(self) -> None:
+        self.reuse(4)
+        self.assert_kept(self.sweep_lines(dry_run=False), "earlier PR did not take this work")
+
+    def test_a_gh_error_keeps_a_reused_worktree(self) -> None:
+        self.opened = None
+        self.reuse(4)
+        self.assert_kept(self.sweep_lines(dry_run=False), "GitHub did not say")
+
+    def test_a_gh_error_on_the_merged_list_keeps_a_merged_worktree(self) -> None:
+        self.opened = None
+        with mock.patch.object(WT, "merged_prs", lambda branch, main: None):
+            lines = self.sweep_lines(dry_run=False, gh_down=True)
+        self.assertFalse(any(line.startswith("removed") for line in lines), lines)
+        self.assertTrue(os.path.isdir(self.wt))
+
+    def test_the_plain_merged_case_is_still_removed(self) -> None:
+        lines = self.sweep_lines(dry_run=False)
+        self.assertTrue(lines and lines[0].startswith("removed"), lines)
+        self.assertFalse(os.path.exists(self.wt))
 
 
 class DetachedWait(unittest.TestCase):

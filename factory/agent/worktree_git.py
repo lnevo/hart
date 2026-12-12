@@ -32,6 +32,25 @@ def commit_time(commit: str, cwd: str) -> datetime:
 
 
 @functools.cache
+def pr_owns(main: str, pr_head: str, head: str) -> bool:
+    # why: a worktree made from main under a reused branch name holds the old PR head only as a second parent
+    if pr_head == head or git_ok("merge-base", "--is-ancestor", head, pr_head, cwd=main):
+        return True
+    if not git_ok("merge-base", "--is-ancestor", pr_head, head, cwd=main):
+        return False
+    try:
+        own = git("rev-list", "--first-parent", "--reverse", head, f"^{pr_head}", cwd=main).splitlines()
+        return bool(own) and git("rev-parse", f"{own[0]}^1", cwd=main) == pr_head
+    except GitCommandError:
+        return False
+
+
+
+def owned(main: str, prs: list[dict], head: str) -> list[dict]:
+    return [pr for pr in prs if pr_owns(main, pr["headRefOid"], head)]
+
+
+@functools.cache
 def extras_on_base(main: str, merged: str, head: str, base: str) -> int | None:
     # why: a merge commit has no patch for git cherry; merge-tree giving base's own tree says it adds nothing
     if not git_ok("merge-base", "--is-ancestor", merged, head, cwd=main):
