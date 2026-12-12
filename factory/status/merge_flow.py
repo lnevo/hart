@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from statistics import median
 from typing import Any, Literal, TypedDict
 
 Run = Callable[..., Any]
@@ -34,6 +35,7 @@ LAND_KINDS: tuple[tuple[Kind, re.Pattern[str]], ...] = (
         re.compile(r"gh pr \w+ failed|GraphQL|internet connection|no `check` check .* registered|signal", re.I),
     ),
 )
+LAND_START = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) make land PR=(\d+)\b")
 REVERT = re.compile(r"^revert\b", re.I)
 
 
@@ -42,6 +44,9 @@ class DayRow(TypedDict):
     merges: int
     clean: int
     breaks: dict[Kind, int]
+    median_min: (
+        int | None
+    )  # why: median minutes from make land to merged, for the PRs merged that day through make land
 
 
 @dataclass(frozen=True)
@@ -302,7 +307,40 @@ def stuck_rules(breaks: Iterable[Break]) -> list[dict[str, Any]]:
     return [{"rule": r, "n": n} for r, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))]
 
 
-def summarize(merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int) -> dict[str, Any]:
+def read_land_starts(folder: Path, since: datetime) -> dict[int, list[datetime]]:
+    out: dict[int, list[datetime]] = {}
+    for path in folder.glob("*.log") if folder.is_dir() else []:
+        try:
+            if datetime.fromtimestamp(path.stat().st_mtime).astimezone() < since:
+                continue  # why: a log last written before the window holds no merge inside it
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            m = LAND_START.match(line)
+            if m:
+                out.setdefault(int(m.group(2)), []).append(datetime.fromisoformat(m.group(1)).astimezone())
+    return out
+
+
+def minutes_to_merge(merged: list[dict[str, Any]], starts: dict[int, list[datetime]]) -> dict[int, float]:
+    out: dict[int, float] = {}
+    for p in merged:
+        at = datetime.fromisoformat(p["at"])
+        before = [s for s in starts.get(p["number"], []) if s <= at]
+        if before:
+            out[p["number"]] = (at - max(before)).total_seconds() / 60
+    return out
+
+
+def median_minutes(values: list[float]) -> int | None:
+    return round(median(values)) if values else None
+
+
+def summarize(
+    merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int, mins: dict[int, float] | None = None
+) -> dict[str, Any]:
+    mins = mins or {}
     broke = {b.pr for b in breaks if b.pr is not None}
     rows: list[DayRow] = []
     for i in range(days - 1, -1, -1):
@@ -310,14 +348,19 @@ def summarize(merged: list[dict[str, Any]], breaks: list[Break], today: date, da
         day_merges = [p for p in merged if p["at"][:10] == d]
         kinds = {k: sum(1 for b in breaks if b.at[:10] == d and b.kind == k) for k in KINDS}
         clean = sum(1 for p in day_merges if p["number"] not in broke)
-        rows.append(DayRow(day=d, merges=len(day_merges), clean=clean, breaks=kinds))
+        timed = [mins[p["number"]] for p in day_merges if p["number"] in mins]
+        rows.append(DayRow(day=d, merges=len(day_merges), clean=clean, breaks=kinds, median_min=median_minutes(timed)))
     week = rows[-7:]
+    week_days = {r["day"] for r in week}
+    week_mins = [mins[p["number"]] for p in merged if p["at"][:10] in week_days and p["number"] in mins]
     wm, wc = sum(r["merges"] for r in week), sum(r["clean"] for r in week)
     t = rows[-1]
     return {
         "days": rows,
         "rate_today": round(100 * t["clean"] / t["merges"]) if t["merges"] else None,
         "rate_week": round(100 * wc / wm) if wm else None,
+        "median_today": t["median_min"],
+        "median_week": median_minutes(week_mins),
         "breaks": [asdict(b) for b in sorted(breaks, key=lambda b: b.at, reverse=True)[:BREAKS_SHOWN]],
         "stuck_rules": stuck_rules(breaks),
     }
@@ -330,6 +373,7 @@ def build(
     runs: list[dict[str, Any]],
     today: date,
     days: int,
+    starts: dict[int, list[datetime]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     merged = sorted((merge_record(p) for p in merged_raw if p.get("mergedAt")), key=lambda m: m["at"], reverse=True)
     found = [
@@ -342,4 +386,4 @@ def build(
     breaks = past_first_failure(attach(dedupe(found), merged))
     since = (today - timedelta(days=days - 1)).isoformat()
     breaks = [b for b in breaks if b.at[:10] >= since]
-    return merged, summarize(merged, breaks, today, days)
+    return merged, summarize(merged, breaks, today, days, minutes_to_merge(merged, starts or {}))
