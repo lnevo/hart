@@ -1,6 +1,6 @@
 """The Mac MQTT scripts take the broker from hartlib.control.hosts, not a literal.
 
-The lookup order itself is tested in tools/hartlib/tests/test_hosts.py.
+The lookup order itself is tested in tools/hosts/tests/test_hosts.py.
 """
 
 import re

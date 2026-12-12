@@ -97,6 +97,11 @@ class TrimPlan:
         )
 
 
+def count_fell(out: str) -> bool:
+    # why: one reader of TRIM_GATE's verdict for make ready and make land (land_conflict.py); only fell=true is a fall
+    return "fell=true" in lines(out)
+
+
 def default_trim(repo: Path, base: str, say: Callable[[str], None]) -> TrimPlan:
     # why: fails closed: a gate that fails stops make ready; a gate that prints no fell=true leaves habits running
     if not (repo / TRIM_GATE.argv[1]).is_file():
@@ -105,7 +110,7 @@ def default_trim(repo: Path, base: str, say: Callable[[str], None]) -> TrimPlan:
     out = run(repo, *TRIM_GATE.argv[:-1], base)
     if out.strip():
         say(out.strip())
-    if "fell=true" not in lines(out):
+    if not count_fell(out):
         return TrimPlan(base=base)
     table = subprocess.run(
         [PY, "factory/ci/trim_coverage.py", "--table", base, "HEAD"], cwd=repo, capture_output=True, text=True

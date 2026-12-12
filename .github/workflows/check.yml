@@ -189,7 +189,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          # why: 3, not 2: the measured base (HEAD^1) has its own parent then, as the head has; some suites read HEAD~1
+          fetch-depth: 3
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -210,9 +211,9 @@ jobs:
             schematic-
       # why: one unit run under coverage takes 12-14 min on a runner without branch data (nightly.yml); with --branch
       # coverage drops to its slower core, and on the Windows box factory/audit/tests alone ran past 20 min
+      # why: a failed measure is a red job (F45); habits then names the missing record and check names this job
       - name: Coverage at ${{ matrix.side }} (the test count fell)
         timeout-minutes: 110
-        continue-on-error: true
         env:
           HART_TRIM_DIR: ${{ runner.temp }}/trim
           SCHEMATIC_REQUIRED: "1"
@@ -221,9 +222,23 @@ jobs:
         run: |
           set -euo pipefail
           pip install -r ops/hart-ops/requirements-test.txt $(grep -E '^(coverage|mypy)==' requirements.txt)
-          python3 factory/ci/trim_coverage.py "${{ matrix.rev }}" ||
-            { echo "::warning title=trim coverage::not measured (the log above says why); habits holds the test-count rule"; exit 1; }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          err="$RUNNER_TEMP/trim-measure.err"
+          rc=0
+          python3 factory/ci/trim_coverage.py "${{ matrix.rev }}" 2> "$err" || rc=$?
+          cat "$err" >&2
+          if [ "$rc" != 0 ]; then
+            why="$(grep -m1 '^trim_coverage: ' "$err" || echo 'trim_coverage: exit '"$rc"'; the log above says why')"
+            why="${why#trim_coverage: }"
+            echo "::error title=trim-measure ${{ matrix.side }}::$why"
+            {
+              echo "### trim-measure (${{ matrix.side }}): no coverage record"
+              echo "$why"
+              echo "The suites' whole output is failed.log in the trim-records-${{ matrix.side }} artifact."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trim-records-${{ matrix.side }}
           path: ${{ runner.temp }}/trim
@@ -429,7 +444,7 @@ jobs:
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:
-    needs: [plan, shard, guards, report-cards, trim, habits]
+    needs: [plan, shard, guards, report-cards, trim, trim-measure, habits]
     if: always()
     runs-on: ubuntu-latest
     env:
@@ -506,14 +521,22 @@ jobs:
           GUARDS: ${{ needs.guards.result }}
           CARDS: ${{ needs.report-cards.result }}
           TRIM: ${{ needs.trim.result }}:${{ needs.trim.outputs.fell }}:${{ needs.habits.result }}
+          MEASURE: ${{ needs.trim-measure.result }}
         run: |
+          # first: a failed measure makes habits fail and cancel the run, so the guards job reads cancelled
+          if [ "$MEASURE" = failure ]; then
+            echo "::error::the trim-measure job failed: a base or head coverage measure wrote no record (its summary names the suite; failed.log is in its trim-records-<side> artifact)"
+            exit 1
+          fi
           if [ "$GUARDS" != success ]; then
             echo "::error::the guards job: $GUARDS (a failed guard cancels the run, its own job too; its log names the guard)"
             exit 1
           fi
           # a pull request whose test count fell needs the habits job's pass; any other skips that job
           case "${{ github.event_name }}:$TRIM" in
-            pull_request:success:true:success|pull_request:success:false:skipped) ;;
+            pull_request:success:true:success)
+              [ "$MEASURE" = success ] || { echo "::error::the trim-measure job: $MEASURE (habits passed without both records)"; exit 1; } ;;
+            pull_request:success:false:skipped) ;;
             # the gate printed nothing (it crashed): guards ran habits under the plain test-count rule
             pull_request:success::skipped) echo "::warning::the trim gate gave no answer; habits ran in guards on the plain rule" ;;
             push:skipped::skipped|schedule:skipped::skipped) ;;

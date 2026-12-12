@@ -132,6 +132,7 @@ def _mobile(tab: ux_cdp.Tab, job: Job) -> None:
     with phase("mobile after-scroll (sleep)"):
         time.sleep(run["after_scroll_settle_s"])
     out["weight"] = {"arrival": arrival, "after_scroll": ux_cdp.transferred(tab.network())}
+    out["origin"] = list(urllib.parse.urlsplit(url)[:2])
     out["bad_requests"] = [[u, s] for u, s, _ in ux_cdp.responses(tab.network()) if s >= 400]
     with phase("mobile probe rules"):
         for rule in ("layout", "nav", "links", "consistency", "keyboard", "taps", "opening", "images", "outbound"):
