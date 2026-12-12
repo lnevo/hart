@@ -63,6 +63,33 @@ How to measure again:
 
 ## Code quality
 
+2026-12-12 (after code-quality-a-plus Q1-Q6, measured at `505bcf530`): A+, 9.68 (grade point 3.872), 0.137 above 12-11's 9.543.
+
+| Area | 11 Dec | 12 Dec | Measured at `505bcf530` |
+|---|---|---|---|
+| Line-weighted grade | 9.54 | 9.68 | The grader over the 486 files graded by hand at `75d10992a` that could be followed to this commit (322 by path, 164 by git rename detection), 120,218 lines. All graded files (m1): 9.70, grade point 3.881, 817 files, 193,438 lines. |
+| Size: files over their limit | 9.46 | 9.46 | Costs 0.0672 points on the 486 files; all-files row 9.52. |
+| Habits | 9.37 | 9.52 | Costs 0.0597 points; all-files row 9.56. |
+| Untested modules | 9.94 | 9.95 | Costs 0.0068 points; all-files row 9.96. |
+| Long functions | 9.72 | 9.75 | Costs 0.0317 points; all-files row 9.79. |
+| Missing type hints | 9.65 | 9.56 | Costs 0.0545 points; all-files row 9.71. |
+| Complexity | 9.35 | 9.59 | Costs 0.0518 points; all-files row 9.63. |
+| Too many arguments | 9.03 | 9.73 | Costs 0.0335 points; all-files row 9.57. |
+| Swallowed exceptions | 9.82 | 9.88 | Costs 0.0154 points; all-files row 9.88. The eight rows average 9.68, the same as the line-weighted grade; no file is held at 0. |
+| C and D files | 24 | 6 | Under B- among the 486; 12 over all graded files. |
+| A-range files | 688 | 444 | Of the 486; 751 of 817 over all graded files. |
+| Files graded | 784 | 486 | 120,218 lines. Parked, not graded (7): `ctc_plan_edit.py`, `ctc_plan_icons.py`, `ctc_plan_xml.py`, `gen_ctc_track_plan.py`, `nx_contract.py`, `reconcile_dispatcher_stations.py`, `uss_switch_only_columns.py`, all under `jmri/layouts/hart/scripts/`. Lowest on all files: `factory/status/work.py` 2.50 (303 lines), `factory/ci/changed_kind.py` 2.75 (547), `speedmatch/pom_guard.py` 2.76 (549), `speedmatch/dashboard/publish_live.py` 2.79 (172), `render_le_layout.py` 2.80 (302). |
+
+The 12-09 to 12-11 points used all graded files (784 on 12-11); this one uses the 486 followable hand-graded files, so the basis changes, and the rows for counts (6, 444, 486) are not comparable with the earlier ones. The 534-file set of 12-08 could not be rebuilt: only 322 of the 552 files graded at `75d10992a` keep their path. Missing type hints fell from 9.65 to 9.56 on this set (all-files 9.71).
+
+Held back on 2026-12-12:
+- The grader's number, not a hand grade; no file was read by hand.
+- Measured at `505bcf530` (merge of #2416); origin/main had moved to `d962fe13`. 1,565 files came from the grader's cache and 67 were measured fresh.
+- The 486-file figure is not printed by `make report-cards`; it came from a scratch script outside the repo, since no list of the hand-graded files exists in the repo. The path-only set (322 files) gives 3.856 (9.64).
+- Calibration (`CALIBRATE=1`), for reference only: the grader runs about 0.058 above hand at the end (3.356 against 3.298); nothing is corrected (R57).
+- Slippage: no SLIP line.
+- The "Pages that describe the repo" check from `www/README.md` was not run.
+
 2026-12-09 (v2 at `08f5693832e5`): A, 9.495 (grade point 3.798), 0.005 under 12-08's 9.5.
 
 Line-weighted average over the graded source files, parked code left out. Owner, 2026-11-27: "leave parked code out of the report card. It shouldn't count against the grade: not in the line-weighted average, not in the C/D counts, not in 'files read'. Show parked files apart (listed, not graded) so they don't vanish from view." Parked means everything under `jmri/layouts/hart/parked/` plus scripts that serve only the parked features (`hartlib.layout.parked.PARKED`: nx, dispatcher, uss), such as `gen_ctc_track_plan.py`, `uss_switch_only_columns.py`, `nx_contract.py`, `reconcile_dispatcher_stations.py` and `ctc_logic_smoke.py`, each confirmed from its callers. A mixed file (`check_bean_comments.py`: live `main()` plus parked USS rules) is graded. Every card brief excludes parked files from the stats and adds a "Parked, not graded" list. Detail per wave, the owner's rulings and the files still at C+ are on [code-quality-wave](../archive/history/wiki/projects/code-quality-wave.md); the card with every file is https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE ("After wave 6 (final)").

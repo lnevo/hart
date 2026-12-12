@@ -65,23 +65,24 @@
         {"date": "2026-12-10", "value": 9.533, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}},
         {"date": "2026-12-10", "value": 9.537, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}},
         {"date": "2026-12-11", "value": 9.54, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}},
-        {"date": "2026-12-11", "value": 9.543, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}}
+        {"date": "2026-12-11", "value": 9.543, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}},
+        {"date": "2026-12-12", "value": 9.68, "label": "after code-quality-a-plus Q1-Q6"}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "10 Dec", "11 Dec", "Measured at d3f676a7d"],
+        "columns": ["Area", "10 Dec", "11 Dec", "12 Dec", "Measured at 505bcf530"],
         "rows": [
-          ["Line-weighted grade", 9.5, 9.54, 9.54, "code_grade_point 3.8 (9.5)"],
-          ["Size: files over their limit", "", 9.46, 9.46, "code_cost_size 0.0678 (9.5)"],
-          ["Habits", "", 9.36, 9.37, "code_cost_habits 0.0788 (9.4)"],
-          ["Untested modules", "", 9.93, 9.94, "code_cost_untested 0.0077 (9.9)"],
-          ["Long functions", "", 9.72, 9.72, "code_cost_longest_def 0.0352 (9.7)"],
-          ["Missing type hints", "", 9.65, 9.65, "code_cost_untyped 0.0438 (9.6)"],
-          ["Complexity", "", 9.35, 9.35, "code_cost_complex 0.081 (9.4)"],
-          ["Too many arguments", "", 9.02, 9.03, "code_cost_args 0.122 (9.0)"],
-          ["Swallowed exceptions", "", 9.82, 9.82, "code_cost_swallowed 0.022 (9.8)"],
-          ["C and D files", "", 24, 24, "code_c_and_d_files 24"],
-          ["A-range files", "", 692, 688, "code_a_range_files 688"],
-          ["Files graded", 735, 788, 784, "code_files 784"]
+          ["Line-weighted grade", 9.54, 9.54, 9.68, "m3: the grader at 505bcf530 over the files graded by hand at 75d10992a that could be followed to this commit: 486 files, 120,218 lines, grade point 3.872 x 2.5 = 9.68 (A+). The 534 of 12-08 could not be rebuilt. m1 on all graded files: 9.70 (grade point 3.881)."],
+          ["Size: files over their limit", 9.46, 9.46, 9.46, "m4 on the 486 files: size costs 0.0672 points (grade point 0.0269). All-files m1 row 9.52."],
+          ["Habits", 9.36, 9.37, 9.52, "m4 on the 486 files: habits cost 0.0597 points. All-files row 9.56."],
+          ["Untested modules", 9.93, 9.94, 9.95, "m4 on the 486 files: untested costs 0.0068 points. All-files row 9.96."],
+          ["Long functions", 9.72, 9.72, 9.75, "m4 on the 486 files: longest_def costs 0.0317 points. All-files row 9.79."],
+          ["Missing type hints", 9.65, 9.65, 9.56, "m4 on the 486 files: untyped costs 0.0545 points. All-files row 9.71."],
+          ["Complexity", 9.35, 9.35, 9.59, "m4 on the 486 files: complex costs 0.0518 points. All-files row 9.63."],
+          ["Too many arguments", 9.02, 9.03, 9.73, "m4 on the 486 files: args costs 0.0335 points. All-files row 9.57."],
+          ["Swallowed exceptions", 9.82, 9.82, 9.88, "m4 on the 486 files: swallowed costs 0.0154 points. All-files row 9.88. The eight rows average 9.68; no file held at 0."],
+          ["C and D files", 24, 24, 6, "6 files under B- among the 486 (m4). m1 over all graded files: 12."],
+          ["A-range files", 692, 688, 444, "444 of the 486 (m4). m1 over all graded files: 751 of 817."],
+          ["Files graded", 788, 784, 486, "486 files, 120,218 lines (m4 set). m1: 817 files, 193,438 lines, 0 clamped. Parked, not graded (7): ctc_plan_edit.py, ctc_plan_icons.py, ctc_plan_xml.py, gen_ctc_track_plan.py, nx_contract.py, reconcile_dispatcher_stations.py, uss_switch_only_columns.py. Lowest on m1: factory/status/work.py 2.50, factory/ci/changed_kind.py 2.75, speedmatch/pom_guard.py 2.76, speedmatch/dashboard/publish_live.py 2.79, render_le_layout.py 2.80."]
         ]
       },
       "notes": [
@@ -90,7 +91,9 @@
         "The automatic grader's 3.479 on all 656 files (12-07) and 3.771 on all 694 (12-08) cover more files than the 534 of the series, so they are not set beside it.",
         "One scope change on 12-08: vendored folders (vendor/, node_modules/) are not graded (#1886). None of the 534 files is vendored, so the series is the same either way.",
         "Rescored later on 2026-12-08 at 0956d3fd9, after the code sweep: grade point 3.798 on the 534 files (9.495, 9.5). The 534-file figure is not printed by make report-cards; it was computed with report_cards.py over the files graded at 75d10992a (551, 3.349, matching the series) that still exist (534; 17 deleted or renamed). No list of the hand-graded files exists in the repo to check the set against. Parked files went from 5 to 8.",
-        "Slippage on 2026-12-08: no SLIP line; 9.5 against 9.41 earlier the same day (+0.09)."
+        "Slippage on 2026-12-08: no SLIP line; 9.5 against 9.41 earlier the same day (+0.09).",
+        "Rescored on 2026-12-12 at 505bcf530 (after code-quality-a-plus Q1-Q6): grade point 3.872, 9.68 (A+), on the 486 of the 552 files graded at 75d10992a that could be followed to this commit (322 by path, 164 by git rename detection); the 534-file set of 12-08 could not be rebuilt and no list of the hand-graded files exists in the repo. The series values 12-09 to 12-11 were all-files grade points, so the basis changes; all-files m1 is 9.70 (3.881) over 817 files. The proposal was measured at 505bcf530; origin/main had moved to d962fe13.",
+        "Slippage on 2026-12-12: no SLIP line for the code card; 9.68 against 9.543 on 2026-12-11 (+0.137). The slippage run printed no SLIP line for any card."
       ]
     },
     {
