@@ -24,15 +24,15 @@ Neville Island was still farmland, known as Pittsburgh’s “market basket,” 
 
 AS&W also built its own railroad, the **Pittsburgh & Ohio Valley Railway** (P&OV). It was incorporated on 5 December 1899 and laid about 11 miles of track from February 1900 to October 1902. On the island it swapped cars with the Pittsburgh, Chartiers & Youghiogheny (**PC&Y**). In 1901 AS&W became part of the new United States Steel Corporation.
 
-In 1918 the government took the island’s farms for $8.7 million to build what was to be the world’s largest munitions plant. The Ordnance Department ran the P&OV from 20 September 1918. The project was dropped after the Armistice, and the railroad was handed back on 1 July 1919. In December 1921 the land was sold at auction, and industrial buyers outbid the farmers.
+In 1918 the government took the island’s farms for $8.7 million to build what was to be the world’s largest munitions plant. The Ordnance Department ran the P&OV, 20 September 1918–1 July 1919. The project was dropped after the Armistice, and the railroad was handed back. In December 1921 the land was sold at auction, and industrial buyers outbid the farmers.
 
 ---
 
 ## Davison Coke & Iron (1929–1936)
 
-Davison Coke & Iron Company was formed in 1928. It bought the old American Steel & Wire blast furnace site and, in 1929–30, built **new coke ovens and a cement plant** on the property. A Pittsburgh Coke & Chemical company history says Davison bought a 550-ton-a-day furnace on 159 acres from U.S. Steel (quoted on the P&OV blog, p.116). Davison bought most of its coal from W.J. Rainey, Inc. and Hillman Coal & Coke, the Tax Court and Third Circuit later found.
+Davison Coke & Iron, formed in 1928, bought the old American Steel & Wire blast furnace site. It built **new coke ovens and a cement plant** on that furnace property in 1929–30. A Pittsburgh Coke & Chemical company history says Davison bought a 550-ton-a-day furnace on 159 acres from U.S. Steel (quoted on the P&OV blog, p.116). Davison bought most of its coal from W.J. Rainey, Inc. and Hillman Coal & Coke, the Tax Court and Third Circuit later found.
 
-The Depression hit Davison hard. A 1932 out-of-court plan failed. Hillman and Rainey formed Neville Coke & Chemical to hold their claims. In 1935 Davison filed under Bankruptcy Act §77B, a form of court reorganization. Final decree 31 January 1936. The reorganized company issued new stock and bonds and **amended its charter to the name Pittsburgh Coke & Iron Company**.
+The Depression hit Davison hard. A 1932 out-of-court plan failed. Hillman and Rainey formed Neville Coke & Chemical to hold their claims. In 1935 Davison filed under Bankruptcy Act §77B, a form of court reorganization. Davison was reorganized out of bankruptcy in 1936 (final decree 31 January 1936). The reorganized company issued new stock and bonds and **amended its charter to the name Pittsburgh Coke & Iron Company**.
 
 ---
 
@@ -68,7 +68,7 @@ In October 1990 Shenango Group, owned by the Aloe family, said it would close th
 
 No company filing names the last cast. A 5 December 1990 *Pittsburgh Post-Gazette* mill-closure map is described, by someone who looked at that page, as accompanying an article on shuttering a Neville Island blast furnace; that page has not been transcribed here. The iron-department general foreman worked there through March 1991. After the department closed, National Material bought the pig-casting machine, and he rebuilt it at Bethlehem Steel’s Sparrows Point as Maryland Pig Services, where he was plant manager from July 1991. Plant veterans say the stacks were taken off in stages.
 
-After that the plant made coke only, for sale. EPA later lists a single 56-oven, four-meter coke battery. DTE Energy bought Shenango in 2008 and announced the closing on 17 December 2015, citing the North American steel downturn. **The last coke came off on 6 January 2016**. The stacks were imploded in May 2018. Lindy Paving closed on the site in November 2020.
+After that the plant made coke only, for sale. EPA later lists a single 56-oven, four-meter coke battery. DTE Energy bought Shenango in 2008. Citing the North American steel downturn, DTE announced closure on 17 December 2015. **The last coke came off on 6 January 2016**. The stacks were imploded in May 2018. Lindy Paving closed on the site in November 2020.
 
 ### Furnaces A and B
 
@@ -80,7 +80,7 @@ The P&OV shoved ore to the car dumper and took coke from the battery to track F1
 
 ### Ingot molds (Shenango-Penn, by the 1940s–1990)
 
-Steel mills pour steel into iron ingot molds. The mold foundry was a different plant, at **3100 Grand Avenue** in the middle of the island. A foundry was there in 1939. **Shenango-Penn Mold** had it by the **1940s**, long before Shenango Furnace bought the coke and iron works in 1962. The *Post-Gazette* of 5 December 1990 says the foundry closed in 1990, with mold making already moved to other Shenango plants. Its reported toxic releases fell from tens of thousands of pounds in 1989 to 5 pounds in 1990. HART does not switch this plant.
+Steel mills pour steel into iron ingot molds. The mold foundry was a different plant, at **3100 Grand Avenue** in the middle of the island. A foundry was there in 1939. **Shenango-Penn Mold** had it by the **1940s**. Shenango Furnace did not buy the coke and iron until 1962. The *Post-Gazette* of 5 December 1990 says the foundry closed in 1990, with mold making already moved to other Shenango plants. Its reported toxic releases fell from tens of thousands of pounds in 1989 to 5 pounds in 1990. HART does not switch this plant.
 
 Ronald Meiss recalled Shenango foundries at Sharpsville, Buffalo and Neville Island. Mike Laslo described a newer area there that made the stools the molds sat on. David Finch recalled Bollinger Corp. of Ambridge designing new molds. Stanley Quick placed Joe De Franco's 1978 photo of P&OV #4 at this foundry.
 
@@ -203,7 +203,7 @@ Pittsburgh Coke & Chemical
 | 1987 | PUC records cement trucked from Lone Star Cement, Neville Island. |
 | From 1988 | Kosmos Cement (Southdown 75% / Lone Star 25%) operates a Pittsburgh cement plant. Allegheny County (1996) names Kosmos owner/operator of Portland cement production at **200 Neville Road**. |
 | 13 Jun 1988 | Shenango pleads guilty under the Clean Water Act. EPA says it still makes **coke and pig iron**. |
-| Mar 1990 | Mitsubishi-backed buyout takes Aristech private. |
+| Mar 1990 | Mitsubishi-backed buyout takes Aristech private (tender completed 7 March 1990). |
 | 1990 | Shenango’s mid-island **ingot-mold foundry** (3100 Grand Avenue) closes; mold production had already moved to other Shenango plants. That foundry was a Shenango-Penn Mold plant, there by the 1940s, fed by hot metal from the east-end furnaces; it is not the coke works. TRI releases from the foundry division collapse in 1990. |
 | Early Oct 1990 | Shenango says it will close the furnace and foundry, about 500 jobs. |
 | 5–6 Dec 1990 | Last blast furnace expected to run dry. |
@@ -225,14 +225,14 @@ Pittsburgh Coke & Chemical
 
 Crews on HART switch four island industries named for pieces of this plant:
 
-- **Shenango Coke Works**, the coke works. The ingot-mold foundry is not on the railroad.
+- **Shenango Coke Works**, the coke works. Pig iron ended in December 1990; coke ran through 6 January 2016. The ingot-mold foundry is not on the railroad.
 - **Calgon Carbon**, the 1942 coal-carbon line.
 - **Kosmos Cement**, the slag-cement works, later a river terminal at 200 Neville Road.
 - **Aristech Chemical**, the plasticizer plant of the Aristech years (1986–2000).
 
 The island’s railroad goes back to American Steel & Wire’s **Pittsburgh & Ohio Valley**. It met the **PC&Y**, later Pittsburgh Industrial, Ohio Central and **POHC**.
 
-HART is a freelanced (invented) railroad set from December 2000 to 2016. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line just before. The layout opens with Ohio Central, which bought PIR in December 2000 and merged it into the Pittsburgh & Ohio Central (POHC) effective 9 February 2001. Within those years, Aristech can appear only until Sunoco bought it at the start of 2001. LTV Steel’s Cleveland Works can appear as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
+HART operates in a freelanced December 2000–2016 setting. Freelanced means the railroad is invented. The Pittsburgh Industrial Railroad (PIR, 1996–2000) ran the short line just before. The layout opens with Ohio Central, which bought PIR in December 2000 and merged it into the Pittsburgh & Ohio Central (POHC) effective 9 February 2001. Within those years, Aristech can appear only until Sunoco bought it at the start of 2001. LTV Steel’s Cleveland Works can appear as a coke customer into 2001–02, and Shenango coke until January 2016. A dated sheet only has to fit its own date.
 
 Related pages in this folder: [`Chartiers_Valley_Railroads.md`](Chartiers_Valley_Railroads.md) · [`POHC_Line_Industries_McKees_Rocks_to_Washington.md`](POHC_Line_Industries_McKees_Rocks_to_Washington.md)
 
