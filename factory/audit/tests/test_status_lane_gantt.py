@@ -117,8 +117,6 @@ class MergedSpan(unittest.TestCase):
 
 
 class Window(unittest.TestCase):
-    """The 12-hour window of factory/status/site/work/gantt.js (lane F30)."""
-
     def scale(self, projects: list[dict[str, Any]], back_h: float = 0) -> dict[str, Any]:
         js = hartlib.root.REPO_ROOT / "factory/status/site/work/gantt.js"
         probe = (
