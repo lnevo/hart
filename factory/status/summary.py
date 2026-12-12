@@ -185,7 +185,7 @@ def state_order(state: str) -> tuple[int, str]:
 
 
 def status_text(finished: int, total: int, blocked: int) -> str:
-    # why: derived from the lanes that have a PR or an event; a planned lane nobody started is not in the list
+    # why: total is the started lanes that are not closed plus the page rows nobody started
     if not total:
         return ""
     if finished == total:
@@ -203,7 +203,7 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
         if ln["status"] in ("merged", "done") and any(merged_at.get(n, "")[:10] == today for n in ln["prs"])
     ]
     finished = len(by_state.get("merged", [])) + len(by_state.get("done", []))
-    total = sum(len(ids) for state, ids in by_state.items() if state != "closed")
+    total = sum(len(ids) for state, ids in by_state.items() if state != "closed") + p.get("unstarted", 0)
     blocked = len(by_state.get("blocked", []))
     return {
         "id": p["id"],

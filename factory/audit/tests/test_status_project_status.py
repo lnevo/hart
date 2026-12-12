@@ -36,6 +36,31 @@ class ProjectStatusTest(unittest.TestCase):
         self.assertEqual((got["finished"], got["total"], got["status_text"]), (0, 0, ""))
         self.assertEqual(line("closed")["status_text"], "")
 
+    def test_unstarted_page_rows_count_in_the_total(self):
+        lanes = [{"id": "P-L1", "status": "merged", "prs": []}]
+        got = summary.project_line({"id": "p", "title": "P", "page": "p", "lanes": lanes, "unstarted": 2}, {}, "d")
+        self.assertEqual((got["finished"], got["total"], got["status_text"]), (1, 3, "1/3"))
+
+
+class UnstartedRowsTest(unittest.TestCase):
+    PAGE = (
+        "# P\n\nStatus: running\n\n| Lane | What | Who |\n|---|---|---|\n"
+        "| P-1 | First. | x |\n| P-2 | Second. | x |\n| P-3 | Third. | x |\n"
+    )
+
+    def finish(self):
+        import work_projects
+        from datetime import datetime, timezone
+
+        b = work_projects.ProjectBuilder([], [], {"p": self.PAGE}, {}, [])
+        p = b.project("p")
+        p.lanes.append(work_projects.Lane(id="P-1", status="merged"))
+        p.lanes.append(work_projects.Lane(id="P-2b-docs", status="running"))
+        return b.finish({}, datetime(2026, 12, 12, tzinfo=timezone.utc))[0]
+
+    def test_rows_without_a_lane_are_counted(self):
+        self.assertEqual(self.finish().unstarted, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
