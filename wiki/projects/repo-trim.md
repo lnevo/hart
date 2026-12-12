@@ -73,7 +73,7 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 9. **Size.** Files of 700 lines or more number at most 14 (from 28), and the code report card score is not lower.
 10. **Moves.** Every move PR shows the W0 snapshot byte-identical.
 11. **Scoreboard.** `make trim-score` prints each criterion above with its value and target.
-12. **Factory size.** Factory non-test Python is at most 45,000 lines (49,608 at F0; F0 found 42,000 out of reach, since F1 and F2 remove about 4,700), and a ceiling check fails a PR that raises it without a row giving the reason.
+12. **Factory size.** The Factory code that existed at F0 is at most 45,000 non-test Python lines (49,608 at F0). That count is Factory's lines less the growth of each file listed in `factory/audit/factory_since_f0.csv`, where every tool added or grown since F0 has a reason row (Q1 (1), E1). A ceiling check fails a PR that raises Factory's lines without a row giving the reason.
 13. **Factory helpers.** One `git()` wrapper, one `main_checkout()` and one PR-list reader in `factory/`, and one each in `.claude/hooks` (from 17, 10 and 16). `orient.py`, `work.py` and `lanes.py` read one work-state module.
 14. **Checks earn their place.** Every `checks.toml` step has a catch in the last 60 days, names a ruling it enforces, or is younger than the 60-day window (re-measured 2027-01-25; Replan, Q4); each retired step is listed with its count. `make trim-score` prints each Factory folder's change days in 28 and the plugin candidates.
 15. **Seams.** The seven files of the seam table are each at most 600 lines. Each PR names its seam and shows W0 byte-identical, or tests unedited and passing with the golden or replay compare.
@@ -334,11 +334,11 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | | **H1** then **H2** (tool-fixer, high): `hartlib.ops`, then `hartlib.layout`, out of `tools/` (H1 is the pilot) | C8 stray → 0 |
 | | **F3** (process-engineer, high): Factory ceiling check, moved ahead of S1-F (launched 12-12 07:5x) | C12 ceiling |
 | | **S1-Fa** (tool-fixer; schematic-builder reviews): Layout fact checks (`check_layout_*`, `layout_facts_*`, `check_sml_invariants`, `check_occupancy_lamps`, `check_wiring_crosswalk`, `check_name_copies`) to Layout, `check_train_symbols` to Ops; W0 byte-identical | C12 about −2,490 |
-| | **S1-Fb** (process-engineer, high): deletions approved through the desk on 12-12: `report_cards_rebaseline.py`, 14 dead functions, `mutant_sample.py` after T-A and T-B | C12 about −675 |
+| | **S1-Fb** (process-engineer, high): deletions approved through the desk on 12-12: `report_cards_rebaseline.py`, 14 dead functions, `mutant_sample.py` after T-A and T-B; merged #2439, `mutant_sample.py` still left | C12 about −675 |
 | | **S1-Fc** (process-engineer, high): report cards v1 out (`report_cards.py`, `report_cards_measure.py`), shared parts kept | C12 −400 to −600 |
 | | **S1-Fd** (process-engineer, high, after F1c): one shared entry point for the `check_*.py` mains | C12 −300 to −450 (estimate) |
 | | **S1-Fe** (site-builder; process-engineer reviews, after S1-Fa: one `domains.toml` lane at a time): UX measuring core (`ux_measure`, `ux_cdp`, `ux_page`, `ux_page_cache`, `ux_contrast`, `ux_dark`, `ux_strict`, `ux_timing`, `ux_pages`) and `screenshot.py` to Site; `ux_changed` and `ux_remote` stay | C12 about −2,150 |
-| | **E1** (process-engineer, after F3): a reason row in the ceiling file for each tool added since F0 | C12 ceiling |
+| | **E1** (process-engineer, after F3): a reason row for each tool added since F0; merged #2471 | C12 ceiling |
 | 6, 12-13 10:45 | **K2** (tool-fixer): baseline to ≤ 40 | C5 |
 | | **F4** (only if S1-F falls short; open, see the S1-F replan), close | C12; the close-out report |
 
@@ -376,6 +376,18 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
   - Each T PR needs a `trim_coverage.py` base/head run and the Windows mutant replay.
 
 ## Next
+
+**State at 17:30, 2026-12-12.** Lead: "repo-trim takeover". Still on hold: idle slots only, and web-page PRs land first.
+
+- **Merged since 11:45:**
+  - R0's page archived (#2449). Lane R1 (#2205) had used it.
+  - S1-Fb (#2439). Lines its deleted tests had covered got new tests, and the advisor accepted the `code_grade_point` drop (one file graded 4.0 deleted).
+  - E1 (#2471), with `factory/audit/factory_since_f0.csv` and `trim_since_f0.py`. The rows leave out the files split out of an F0 file (moved lines are F0 code).
+- **C12 now:** Factory 57,330; added since F0 with a reason row 7,696 (101 rows); F0-scope 49,634, against the bar of 45,000.
+- **Running:** S1-Fa (tool-fixer, high review; launched 16:42).
+- **Held:** S1-Fe and S1-Fc wait for ux-facts' UF-1 (shared UX measuring files and `report_cards_v2.py`; about 18:00 at the earliest). UF-1's lead messages when it merges.
+- **Then, on idle slots:** S1-Fd, the dead functions in `work_check.py` and `events.py`, `orient.py` back under 600 lines, P1, Q7, and the waves.
+- **Gap found:** a lane that grows a graded file can lower the code card by rounding (E1 did, 9.707 to 9.705). Check `report_cards_gate.py` before `make ready` on a lane that adds lines to a large file.
 
 **Hand-off at 11:45, 2026-12-12.** The lead "Free session dispatcher routing" is at about 84% context and hands off; the desk puts a fresh session on `make takeover PROJECT=repo-trim`. The idle rule (owner, through the desk): take a slot only when `make capacity` has one free and no closing project or site one-off is waiting; web-page PRs land first.
 
