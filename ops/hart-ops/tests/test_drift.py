@@ -251,7 +251,10 @@ class RegistryTests(unittest.TestCase):
 class MakeTargetTests(unittest.TestCase):
     def test_recipe_is_silent_so_json_on_stdout_parses(self) -> None:
         root = next(p for p in Path(__file__).resolve().parents if (p / "Makefile").is_file())
-        makefiles = [root / "Makefile", *sorted((root / "factory" / "mk").glob("*.mk"))]
+        top = (root / "Makefile").read_text(encoding="utf-8").splitlines()
+        makefiles = [root / "Makefile"] + [
+            root / name for line in top if line.startswith("include ") for name in line.split()[1:]
+        ]
         found = [
             lines
             for lines in (p.read_text(encoding="utf-8").splitlines() for p in makefiles)
