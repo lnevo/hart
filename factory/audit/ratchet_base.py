@@ -6,8 +6,12 @@ import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-if (_AGENT := str(Path(__file__).resolve().parents[1] / "agent")) not in sys.path:
-    sys.path.append(_AGENT)  # why: appended, so it shadows no module of the check that imports this one
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
 import git_cmd  # noqa: E402
 
 ENV = "CHECK_BASE"

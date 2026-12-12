@@ -32,10 +32,15 @@ import subprocess  # noqa: F401  # why: test_check_docs_only patches portal_inpu
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "factory" / "agent") not in sys.path:
-    sys.path.append(str(ROOT / "factory" / "agent"))  # why: appended, so it shadows no module of an importing tool
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
 import git_cmd  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
 
 MANIFEST = Path("www/scripts/published-files.json")
 SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/src/")
