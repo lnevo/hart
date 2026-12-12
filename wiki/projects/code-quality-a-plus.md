@@ -65,5 +65,5 @@ Q1, Q3 and Q6 touch separate domains and can run together when slots allow. Q2 f
 
 ## Next
 
-- Lead: write each lane's brief from the row above when it starts; launch on `make capacity` and the desk's go.
+- The lead writes each lane's brief from the row above when it starts and launches it on `make capacity` and the desk's go.
 - First in the queue: Q1, then Q3, then Q6.
