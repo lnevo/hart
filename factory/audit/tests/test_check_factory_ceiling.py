@@ -170,6 +170,29 @@ class Ceiling(unittest.TestCase):
         (self.root / CFC.REASONS).unlink()
         self.assertEqual(self.check()[0], 2)
 
+    def test_a_bad_count_or_date_names_the_file_row_and_value(self) -> None:
+        for bad, says in (
+            ("2026-12-12,x,²,why\n", "lines_added must be a whole number above 0, not '²'"),
+            ("2026-12-12,x,٣,why\n", "not '٣'"),
+            ("2026-13-45,x,3,why\n", "the date '2026-13-45' is not a real YYYY-MM-DD date"),
+            ("2026-02-30,x,3,why\n", "'2026-02-30'"),
+            ("٢026-12-12,x,3,why\n", "is not a real YYYY-MM-DD date"),
+        ):
+            with self.subTest(bad=bad):
+                self.put(CFC.REASONS, HEADER + ROW.format(n=1) + bad)
+                rc, out = self.check()
+                self.assertEqual(rc, 2, out)
+                self.assertIn(f"{CFC.REASONS} line 3: ", out)
+                self.assertIn(says, out)
+
+    def test_the_example_row_uses_today(self) -> None:
+        self.put("factory/agent/a.py", "a = 1\n" * 11)
+        with mock.patch.object(CFC.datetime, "date", wraps=CFC.datetime.date) as date:
+            date.today.return_value = CFC.datetime.date(2027, 3, 4)
+            rc, out = self.check()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("  2027-03-04,agent/claude/<topic>,1,", out)
+
     def test_a_base_that_is_no_commit_stops_with_2(self) -> None:
         os.environ["CHECK_BASE"] = "0" * 40
         rc, out = self.check()

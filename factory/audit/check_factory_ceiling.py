@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime
 import io
 import re
 import sys
@@ -25,7 +26,8 @@ import trim_score  # noqa: E402
 REASONS = "factory/audit/factory_ceiling.csv"
 MANIFEST = "factory/pipeline/map/domains.toml"
 COLUMNS = ["date", "pr_or_branch", "lines_added", "reason"]
-DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+COUNT = re.compile(r"[0-9]+")
 TOP = 10
 
 
@@ -56,6 +58,16 @@ def base_facts(root: Path, base: str, head: trim_score.Facts) -> trim_score.Fact
     return f
 
 
+def valid_date(text: str) -> bool:
+    if not DATE.fullmatch(text):
+        return False
+    try:
+        datetime.date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def read_rows(text: str, where: str) -> list[tuple[str, ...]]:
     reader = csv.reader(io.StringIO(text))
     header = next(reader, None)
@@ -67,9 +79,11 @@ def read_rows(text: str, where: str) -> list[tuple[str, ...]]:
             continue
         if len(row) != len(COLUMNS):
             raise CeilingError(f"{where} line {n}: {len(row)} fields, not {len(COLUMNS)}")
-        if not DATE.fullmatch(row[0]) or not row[1].strip() or not row[3].strip():
-            raise CeilingError(f"{where} line {n}: a row needs a YYYY-MM-DD date, a PR or branch and a reason")
-        if not row[2].isdigit() or int(row[2]) == 0:
+        if not valid_date(row[0]):
+            raise CeilingError(f"{where} line {n}: the date {row[0]!r} is not a real YYYY-MM-DD date")
+        if not row[1].strip() or not row[3].strip():
+            raise CeilingError(f"{where} line {n}: a row needs a PR or branch and a reason")
+        if not COUNT.fullmatch(row[2]) or int(row[2]) == 0:
             raise CeilingError(f"{where} line {n}: lines_added must be a whole number above 0, not {row[2]!r}")
         rows.append(tuple(row))
     return rows
@@ -92,7 +106,7 @@ def new_rows(root: Path, base: str) -> list[tuple[str, ...]]:
 def how_to_add(delta: int) -> str:
     return (
         f"To raise the ceiling, add a row to {REASONS} ({','.join(COLUMNS)}), lines_added at least {delta:,}, e.g.\n"
-        f'  2026-12-12,agent/claude/<topic>,{delta},"why Factory needs these lines and what was not cut instead"\n'
+        f'  {datetime.date.today().isoformat()},agent/claude/<topic>,{delta},"why Factory needs these lines and what was not cut instead"\n'
         "Or cut Factory lines elsewhere in the same change."
     )
 

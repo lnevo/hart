@@ -800,8 +800,9 @@ label = "check_factory_ceiling"
 desc = "Fails when Factory's non-test Python lines (trim_score.py's count by domains.toml, each side's own copy) are higher than at the base commit (CHECK_BASE, else the merge base with origin/main) and the rows the change adds to factory_ceiling.csv give fewer lines than the rise or no reason; a base row changed or removed stops it. Prints base, head, delta and the files that grew most."
 inputs = [
   { path = "factory/audit/factory_ceiling.csv", label = "reason rows", side = "check" },
+  { path = "factory/pipeline/map", label = "domains.toml, at head and base", side = "check" },
 ]
-# it counts the lines of every tracked .py (trim_score.load) and reads domains.toml at head and at base
+# it counts the lines of every tracked .py (trim_score.load)
 quiet_inputs = ["**/*.py"]
 
 # A binary file over 1 MB (factory/audit/binary_allow.toml) may not be added, or grow, against the base commit
