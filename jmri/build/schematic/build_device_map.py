@@ -392,15 +392,9 @@ def plan_masts(drawing: Drawing, found: list[Track], cp_of: Mapping[str, str]) -
     )
     lay = main_upper_layer(bands, runs, found, LayerMarks(split, corner_blocks, posts))
     got = mast_plan.plan(
-        bands,
-        joined,
-        found,
-        levels=LEVELS,
-        cp_of=cp_of,
-        layer=lay.bands,
-        cm=lay.cm,
-        corner_blocks=corner_blocks,
-        split=set(split.values()),
+        mast_plan.Drawn(bands, joined, found, LEVELS),
+        mast_plan.HomeRules(cp_of, corner_blocks, set(split.values())),
+        mast_plan.Blocks(lay.bands, lay.cm),
         home=home,
     )
     for m in got["home"]:

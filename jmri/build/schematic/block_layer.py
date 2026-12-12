@@ -181,7 +181,7 @@ def store_names(
     named: dict[int, Mapping[str, str]] = {}
     for bi, name in sheet.items():
         try:
-            named[bi] = sdm.strand_names(bands, joined, bi, whole[name], source.owner, folder)
+            named[bi] = sdm.strand_names(bands, joined, bi, sdm.NameStore(whole[name], source.owner, folder))
         except sdm.StagingMapError as exc:
             raise BlockError(f"the track names of {bands[bi][0]!r}: {exc}") from exc
     for t in found:

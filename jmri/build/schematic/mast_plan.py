@@ -569,38 +569,25 @@ def home_posts(home: Iterable[mr.HomeMast]) -> dict[tuple[int, str, str], str]:
     return out
 
 
-def plan(
-    bands: Bands,
-    joined: plan_tracks.Joined,
-    found: list[plan_tracks.Track],
-    *,
-    levels: Mapping[str, int],
-    cp_of: Mapping[str, str],
-    layer: Mapping[int, Mapping[str, dict]],
-    cm: Mapping[str, float],
-    corner_blocks: dict | None = None,
-    split: frozenset[str] | set[str] = frozenset(),
-    home: list[mr.HomeMast] | None = None,
-    no_train: frozenset[frozenset[str]] = frozenset(),
-) -> MastPlan:
-    """Every mast of `levels` ({band key: level}) by the one process (module text). `found`: the named tracks
-    (plan_tracks.tracks, track_names); `cp_of`: {switch: interlocking} of those levels; `layer`: {band index: {"os":
-    {switch node: OS block}, "blocks": {strand: [block]}}}, the level's block layer, for every band of `levels`; `cm`:
-    {block: cm}; `corner_blocks`: a double crossover's corner blocks (device_map_schematic.corner_blocks_of); `split`:
-    the owner's block splits (block_override_rows.read_block_splits); `no_train`: as home_masts'. `home`: home_masts'
-    masts when the caller has them already (the block layer reads where they stand: home_posts). MapError when a band of `levels` has no block layer or the
+def plan(drawn: Drawn, rules: HomeRules, blocks: Blocks, *, home: list[mr.HomeMast] | None = None) -> MastPlan:
+    """Every mast of `drawn.levels` ({band key: level}) by the one process (module text). `drawn.found`: the named tracks
+    (plan_tracks.tracks, track_names); `rules.cp_of`: {switch: interlocking} of those levels; `blocks.layer`: {band index: {"os":
+    {switch node: OS block}, "blocks": {strand: [block]}}}, the level's block layer, for every band of the levels; `blocks.cm`:
+    {block: cm}; `rules.corner_blocks`: a double crossover's corner blocks (device_map_schematic.corner_blocks_of); `rules.split`:
+    the owner's block splits (block_override_rows.read_block_splits); `rules.no_train`: as home_masts'. `home`: home_masts'
+    masts when the caller has them already (the block layer reads where they stand: home_posts). MapError when a band of the levels has no block layer or the
     masts' names are not all different."""
-    wanted = {bi for bi, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, levels)}
+    bands, layer = drawn.bands, blocks.layer
+    wanted = {bi for bi, (title, _b, _o) in enumerate(bands) if plan_bands.band_level(title, drawn.levels)}
     if wanted - set(layer):
         raise MapError(f"no block layer for band(s) {[bands[bi][0] for bi in sorted(wanted - set(layer))]}")
     runs_by_band = {bi: run_blocks(bands[bi][1], layer[bi]) for bi in sorted(wanted)}
-    running = mr.running_tracks(bands, found, cp_of)
-    drawn = Drawn(bands, joined, found, levels)
+    running = mr.running_tracks(bands, drawn.found, rules.cp_of)
     if home is None:
-        home = home_masts(drawn, HomeRules(cp_of, corner_blocks, split, no_train), running)
-    inter = intermediates(drawn, runs_by_band, Blocks(layer, cm), cp_of, running)
+        home = home_masts(drawn, rules, running)
+    inter = intermediates(drawn, runs_by_band, blocks, rules.cp_of, running)
     visible = [m["name"] for m in home] + [m["name"] for m in inter]
-    virtual = virtual_masts(drawn, home, runs_by_band, cm)
+    virtual = virtual_masts(drawn, home, runs_by_band, blocks.cm)
     names = visible + [m["name"] for m in virtual]
     twice = sorted({n for n in names if names.count(n) > 1}, key=mr.natural)
     if twice:
