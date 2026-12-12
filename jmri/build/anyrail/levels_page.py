@@ -338,12 +338,13 @@ def figure(svg: str, bbox: list[float], label: str) -> str:
     """The level's drawing, cropped to its bbox with a margin, and a 100 cm scale bar."""
     pad = 12
     # why: a switch number sits where track lines run; it is drawn last, on a plate in the card colour, so no line crosses it
-    labels = "".join(
-        '<rect class="tp" x="%.1f" y="%.1f" width="%.1f" height="9.2" rx="1.5"/>%s'
-        % (float(m.group(1)) - 0.8, float(m.group(2)) - 7, 4.4 * len(m.group(3)) + 1.6, m.group(0))
-        for m in TURNOUT_LABEL.finditer(svg)
+    found = list(TURNOUT_LABEL.finditer(svg))
+    plates = "".join(
+        '<rect class="tp" x="%.1f" y="%.1f" width="%.1f" height="9.2" rx="1.5"/>'
+        % (float(m.group(1)) - 0.8, float(m.group(2)) - 7, 4.4 * len(m.group(3)) + 1.6)
+        for m in found
     )
-    svg = TURNOUT_LABEL.sub("", svg) + labels
+    svg = TURNOUT_LABEL.sub("", svg) + plates + "".join(m.group(0) for m in found)
     x, y, w, hgt = bbox[0] - pad, bbox[1] - pad, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad
     bar = (
         '<rect class="tp" x="%.0f" y="%.0f" width="30" height="8" rx="1.5"/><line class="scale" x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f"/><text class="rl" x="%.0f" y="%.0f">100 cm</text>'

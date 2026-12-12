@@ -159,6 +159,14 @@ class TheTablesComeFromTheData(unittest.TestCase):
         meta = json.loads((LEVELS / "levels_meta.json").read_text())
         self.assertIn("%.1f m of helix below its top layer" % meta["levels"]["staging"]["ramp_m"], text_of(PAGE))
 
+    def test_switch_plates_are_all_drawn_before_any_switch_number(self) -> None:
+        svg = '<text class="tl" x="10.0" y="20.0">1A</text><text class="tl" x="12.0" y="20.0">1B</text>'
+        out = LP.figure(svg, [0, 0, 50, 50], "x")
+        self.assertEqual(out.count('class="tp"'), 3)  # two switch plates and the scale plate
+        first, last = out.index('<text class="tl"'), out.rindex('<text class="tl"')
+        self.assertNotIn("<rect", out[first:last])  # no plate between the numbers
+        self.assertEqual(out.count('<text class="tl"'), 2)
+
     def test_the_loop_fit_plan_comes_from_the_notes(self) -> None:
         blocks, measured = LP.block_rows()
         names = [r.name for r in LP.timed_rows(blocks, measured, LP.loop_names())]
