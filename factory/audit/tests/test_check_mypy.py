@@ -187,7 +187,7 @@ class Strict(Scratch):
         for path in ("tools/hartlib/src/hartlib/layout/paths.py", "factory/audit/check_mypy.py"):
             self.assertTrue(scope.holds(path), path)
         for path in (
-            "tools/hartlib/tests/test_paths.py",
+            "tools/hosts/tests/test_paths.py",
             "factory/audit/tests/test_check_mypy.py",
             "jmri/build/schematic/build.py",
         ):
