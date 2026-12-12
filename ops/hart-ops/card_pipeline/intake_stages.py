@@ -20,11 +20,14 @@ import csv
 import html
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 from typing import TypedDict
+
+from PIL import Image
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -33,6 +36,17 @@ from card_errors import CardPipelineError  # noqa: E402
 from car_records import CarRow, IntakeContext  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from photo_intake import take_in  # noqa: E402
+
+PHOTO_FAILURES = (
+    OSError,
+    ValueError,
+    LookupError,
+    ArithmeticError,
+    RuntimeError,
+    subprocess.SubprocessError,
+    CardPipelineError,
+    Image.DecompressionBombError,
+)
 
 HART_ROOT = paths.REPO_ROOT
 BATCH_ROOT = Path(os.environ.get("HART_INTAKE_ROOT", HART_ROOT / "ops/intake"))
@@ -129,6 +143,10 @@ def flag_row(
     seen: dict[str, str],
 ) -> list[str]:
     """The reasons a human should look at this photo before it is approved."""
+    return [*image_flags(row, known_roads), *roster_flags(row, repo_rows, find_car, seen), *text_flags(row)]
+
+
+def image_flags(row: ReviewRow, known_roads: set[str]) -> list[str]:
     flags: list[str] = []
     if row["crop_status"] not in ("ok", ""):
         flags.append(f"crop-{row['crop_status']}")
@@ -140,6 +158,16 @@ def flag_row(
         flags.append("road-not-in-fleet")
     if not row["road_number"]:
         flags.append("no-number")
+    return flags
+
+
+def roster_flags(
+    row: ReviewRow,
+    repo_rows: list[CarRow],
+    find_car: Callable[[list[CarRow], str], CarRow | None],
+    seen: dict[str, str],
+) -> list[str]:
+    flags: list[str] = []
     rid = row["roster_id"]
     if rid:
         if rid in seen:
@@ -148,6 +176,11 @@ def flag_row(
         existing = find_car(repo_rows, rid) if row["kind"] == "car" else None
         if existing is not None and existing.get("source_image"):
             flags.append("duplicate-has-photo")
+    return flags
+
+
+def text_flags(row: ReviewRow) -> list[str]:
+    flags: list[str] = []
     from private_name import contains_private_name
 
     if contains_private_name(row.get("full_name", "") + " " + row.get("ocr_text", "")):
@@ -274,6 +307,30 @@ def contact_sheet(path: Path, rows: list[ReviewRow]) -> None:
     )
 
 
+def known_road_marks(rows: list[CarRow]) -> set[str]:
+    from process_car_images import load_roster
+
+    known = {c["roster_road"] for c in load_roster()} | {c["reporting_marks"] for c in rows}
+    known.discard("")
+    return known
+
+
+def process_row(ctx: IntakeContext, photo: Path, kind: str) -> tuple[ReviewRow, bool]:
+    final = ctx.FINAL_DIR / f"{photo.stem}.png"
+    row: ReviewRow = dict.fromkeys(REVIEW_COLUMNS, "")
+    row.update(photo=photo.name, kind=kind, image=str(final), status=PENDING)
+    try:
+        fields = ctx.process_photo(ctx.to_png(photo))
+    except PHOTO_FAILURES as err:  # one bad photo must not stop the batch
+        row.update(image="", flags="process-failed", note=str(err)[:200])
+        print(f"  failed: {row['note']}")
+        return row, False
+    row.update({k: v for k, v in fields.items() if k in row})
+    row["blur"] = f"{blur_score(final):.0f}" if final.is_file() else ""
+    row["roster_id"] = ctx.guess_roster_id(row, kind)
+    return row, True
+
+
 def cmd_review(args: argparse.Namespace, ctx: IntakeContext) -> int:
     """Stage 1. ``ctx`` is the cars module: it supplies the photo processing and repository."""
     take_in(ctx.INCOMING_DIR, ctx.IMAGES_DIR, ctx.IMAGE_SUFFIXES)
@@ -287,28 +344,14 @@ def cmd_review(args: argparse.Namespace, ctx: IntakeContext) -> int:
     if (out / "review.csv").exists():
         raise CardPipelineError(f"Batch {name} already exists. Use --batch with another name.")
     out.mkdir(parents=True, exist_ok=True)
-    from process_car_images import load_roster
-
-    known_roads = {c["roster_road"] for c in load_roster()} | {c["reporting_marks"] for c in rows}
-    known_roads.discard("")
+    known_roads = known_road_marks(rows)
     review: list[ReviewRow] = []
     seen: dict[str, str] = {}
     for photo, kind in photos:
         print(f"{photo.name} ({kind})")
-        final = ctx.FINAL_DIR / f"{photo.stem}.png"
-        row: ReviewRow = dict.fromkeys(REVIEW_COLUMNS, "")
-        row.update(photo=photo.name, kind=kind, image=str(final), status=PENDING)
-        try:
-            fields = ctx.process_photo(ctx.to_png(photo))
-        except Exception as err:  # one bad photo must not stop the batch
-            row.update(image="", flags="process-failed", note=str(err)[:200])
-            print(f"  failed: {row['note']}")
-            review.append(row)
-            continue
-        row.update({k: v for k, v in fields.items() if k in row})
-        row["blur"] = f"{blur_score(final):.0f}" if final.is_file() else ""
-        row["roster_id"] = ctx.guess_roster_id(row, kind)
-        row["flags"] = ";".join(flag_row(row, known_roads, rows, ctx.find_car, seen))
+        row, processed = process_row(ctx, photo, kind)
+        if processed:
+            row["flags"] = ";".join(flag_row(row, known_roads, rows, ctx.find_car, seen))
         review.append(row)
     write_csv(out / "review.csv", REVIEW_COLUMNS, review)
     import crop_picker
@@ -485,11 +528,8 @@ DETAIL_FIELDS = [
 
 def refresh_rows(rows: list[ReviewRow], ctx: IntakeContext, only_pending: bool = True) -> None:
     """Work out roster ids and flags again after rows were edited."""
-    from process_car_images import load_roster
-
     repo_rows, _ = ctx.read_rows()
-    known_roads = {c["roster_road"] for c in load_roster()} | {c["reporting_marks"] for c in repo_rows}
-    known_roads.discard("")
+    known_roads = known_road_marks(repo_rows)
     seen: dict[str, str] = {}
     lengths = [len(r["road_number"]) for r in rows if r["road_number"]]
     usual = max(set(lengths), key=lengths.count) if lengths else 0

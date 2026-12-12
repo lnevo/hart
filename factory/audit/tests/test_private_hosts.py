@@ -14,7 +14,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
-from prepare_github_pages import PRIVATE_ADDRESS, PUBLISHED_ADDRESSES  # noqa: E402
+from prepare_site import PRIVATE_ADDRESS, PUBLISHED_ADDRESSES  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PUBLIC_MDNS = {"rpi-jmri.local"}

@@ -41,14 +41,13 @@ def master_rows(name: str) -> list[dict]:
 class TheMastersAgreeWithTheSnapshot(unittest.TestCase):
     def test_compare_shows_only_the_pending_push(self):
         out = io.StringIO()
-        code = sts_snapshot.compare(
-            SNAP,
+        masters = sts_snapshot.master_kinds(
             sts_snapshot.LOCATIONS_MASTER,
             sts_snapshot.SHIPMENTS_MASTER,
             sts_snapshot.STATIONS_MASTER,
             sts_snapshot.JOBS_MASTER,
-            out=out,
         )
+        code = sts_snapshot.compare(SNAP, masters, out=out)
         self.assertEqual(code, 1 if PENDING_PUSH else 0, out.getvalue())
         for kind in NOT_COMPARED:
             self.assertIn(f"{kind}: ", out.getvalue())

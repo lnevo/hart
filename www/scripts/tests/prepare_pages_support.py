@@ -14,7 +14,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
-import prepare_github_pages as build  # noqa: E402
+import prepare_site as build  # noqa: E402
 import portal_common  # noqa: E402
 import portal_photos as photos  # noqa: E402,F401
 import portal_search_index as search  # noqa: E402,F401

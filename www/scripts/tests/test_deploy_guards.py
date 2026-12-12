@@ -17,7 +17,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
 import check_portal_build as check  # noqa: E402
-import prepare_github_pages as build  # noqa: E402
+import prepare_site as build  # noqa: E402
 
 
 def _portal(tmp: str, items: dict[str, list[dict]]) -> Path:

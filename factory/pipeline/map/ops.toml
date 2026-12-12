@@ -84,7 +84,7 @@ status = "live"
 path = "external/sts-docker-data"
 desc = "STS data volume: database, backups, Rolling Stock photos, config, images, pi/ copies of live backups and dumps."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "fleet photos" },
+  { to = "www/scripts/prepare_site.py", label = "fleet photos" },
 ]
 
 [[node]]
@@ -240,7 +240,7 @@ desc = "Car card images and car photos, gitignored mirror in main checkout; orig
 links = [
   { to = "ops/hart-ops/card_pipeline/site_gallery.py", label = "new cars" },
   { to = "www/scripts/make_share_cards.py", label = "loco image" },
-  { to = "www/scripts/prepare_github_pages.py", label = "fleet originals" },
+  { to = "www/scripts/prepare_site.py", label = "fleet originals" },
   { to = "tools/hosts/backup_win_push.sh", label = "copied" },
 ]
 
@@ -503,7 +503,7 @@ path = "ops/hart-ops/card_pipeline/site_gallery.py"
 desc = "Stage 5 of the car-card pipeline: adds newly photographed cars and locos to fleet-gallery.json; also imported by site build."
 links = [
   { to = "www/data/fleet-gallery.json", label = "bin/cars site --apply; cars.py site --apply" },
-  { to = "www/scripts/prepare_github_pages.py", label = "imported by build" },
+  { to = "www/scripts/prepare_site.py", label = "imported by build" },
 ]
 
 [[node]]
@@ -729,7 +729,7 @@ desc = "Industry/operator logo images; deploy refuses to run without them since 
 links = [
   { to = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py", label = "logos" },
   { to = "www/scripts/deploy_hartrailroad.sh", label = "required guard", side = "check" },
-  { to = "www/scripts/prepare_github_pages.py", label = "logos" },
+  { to = "www/scripts/prepare_site.py", label = "logos" },
 ]
 
 [[node]]
@@ -972,8 +972,20 @@ status = "live"
 path = "ops/hart-ops/sts/sts_push.py"
 desc = "The push of the STS masters (sts_locations.csv, sts_shipments.csv, sts_stations.csv, sts_jobs.csv) to an STS stack through the sts-helpers client: diff (read-only, through sts_snapshot.py's pull and compare), apply (editor routes, one confirmed write at a time, the stack guard; lists the changes that need sts-docker #23 and sends none of them), review (make sts-review: a fresh snapshot of the live STS, then the diff)."
 links = [
+  { to = "ops/hart-ops/sts/sts_plan.py", label = "the plan: diff, apply and review build it" },
   { to = "ext:sts-live", label = "apply: editor routes, owner's yes per write" },
   { to = "ops/hart-ops/data/sts_snapshot", label = "review" },
+]
+
+[[node]]
+id = "ops/hart-ops/sts/sts_plan.py"
+label = "sts_plan.py"
+kind = "generator"
+status = "live"
+path = "ops/hart-ops/sts/sts_plan.py"
+desc = "The read-only half of sts_push.py: the changes that bring a snapshot of an STS stack to the masters (create, update and retire per record, with the request each makes or the reason none is sent), and the printed plan. It reads a snapshot folder and the master CSVs and writes nothing."
+links = [
+  { to = "ops/hart-ops/sts/sts_snapshot.py", label = "read_snapshot_kind and compare_kind" },
 ]
 
 [[node]]

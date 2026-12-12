@@ -22,10 +22,13 @@ Goal: More merged PRs land clean, with no change to how the owner works: the too
 | CM-4 | Flaky Chrome step: fixed or replaced, not only retried ([detail](#cm-4)) | process-engineer, high review | | #2326 | Done 2026-12-11 (0 findings); cause not found, so diagnostics plus one logged retry ([detail](#cm-4)) |
 | CM-6 | Merge-flow numbers in the clean-merges box: median `make land` to merged, today and 7 days (owner, via the desk) ([detail](#cm-6)) | tool-fixer, high review | CM-1 | #2345 | Done 2026-12-12 00:24 (0 findings); owner saw the preview and said "Ok" |
 | CM-2 | Repeat-red gate ([detail](#cm-2)) | process-engineer, high review | CM-1 (both change `ready.py`) | #2351 | Done 2026-12-12 01:18 (1 confirmed, fixed) |
-| CM-3 | `make land` resyncs a clean merge, and merge drivers for the hot list files; ADR-042 amended ([detail](#cm-3)) | process-engineer, high review | CM-2 | | Building since 01:19; PR ETA 02:33 |
-| CM-5 | Take lanes out of hot files: generate `wiki/home.md`'s project list, split the Makefile per domain, split `work.py` (751 lines) | | | | Later; no launch yet |
+| CM-3 | `make land` resyncs a clean merge, and merge drivers for the hot list files; ADR-042 amended ([detail](#cm-3)) | process-engineer, high review | CM-2 | #2364 | Done 2026-12-12 02:24 (2 confirmed, fixed; second review); `wiki/home.md` driver skipped: list items have no key, CM-5b replaces it |
+| CM-5a | Split `factory/status/work.py` (751 lines) with no change in behaviour | tool-fixer, high review | | #2371 | Done 2026-12-12 03:26 (0 findings) |
+| CM-5b | `wiki/home.md`'s Active projects line generated from the pages' Status lines: `make home-projects`, a drift check, rewritten by takeover and close-project | process-engineer, high review | | #2373 | Done 2026-12-12 03:28 (0 findings) |
+| CM-5c | Split the Makefile per domain | | | | Later; the Makefile was in flight in another worktree on 2026-12-12 |
+| CM-7 | Activity page: merges per day (clean and broken) beside the clean-% chart, and six stat tiles (requested via the desk; landed without a preview by request, 2026-12-12) ([detail](#cm-7)) | tool-fixer, high review | CM-5a | #2377 | Built, review 0 findings; `check` refused by the report-cards gate (code 9.668 to 9.665), fix round running |
 
-One lane at a time, on `make capacity` and a `make inflight` check before each launch (hart-f1 is changing `factory/status` and the score tooling; hart-61 has P-7 landing). Findings go through finding-verifier; the lead lands each PR with `make land`.
+One lane at a time (two once the Mac had room), on `make capacity` and a `make inflight` check before each launch (hart-f1 is changing `factory/status` and the score tooling; hart-61 has P-7 landing). Findings go through finding-verifier; the lead lands each PR with `make land`.
 
 ## Lane detail
 
@@ -47,6 +50,10 @@ The owner approved amending ADR-042 (2026-12-11): `make land` may run `make sync
 
 The clean-merges box on the Work page adds "median to merge N min today, M min 7-day": from the last `make land PR=N` line in the land log to GitHub's mergedAt. A PR merged without `make land` is left out of the median, not out of the clean count. CI `check` duration was not picked: the github cache keeps no run times for past days. On 12-11 the median was 22 min (the land queue that night); 5 min over 7 days.
 
+### CM-7
+
+Activity page: six tiles, each the 7-day value with today beside it: merges (broken count below), clean %, median to merge, repeated checks, main broken, friction events. Merges per day is a second chart of stacked bars beside the clean-% chart: one axis per chart, since count and percent differ in scale. Median CI duration and first-pass CI % were dropped because the data does not hold them. The Work page's clean-merges box now links to the tiles.
+
 ### CM-4
 
 The owner wants the CI Chrome failure fixed or replaced, not just retried. Find the root cause of the failure in F20's #2267 (run attempt 2) and fix it, or move to a steadier headless setup or a non-browser check. A retry inside the job, logged as a flake, is the fallback only.
@@ -55,9 +62,11 @@ Result (#2326): about 1 CI start in 300 hung past the 30 s wait, and the logs di
 
 ## Next
 
-1. Land CM-3 once its review and verify are done.
-2. Watch the friction series and the clean rate for a few days; then decide on CM-5.
-3. CM-4: when "Chrome start flake" or the new error appears in a CI log, fix the cause it names.
+1. Land CM-7 (#2377) once its fix round passes the report-cards gate. The owner looks at the Activity page in the morning; changes are a follow-up lane.
+2. Watch the friction series and the clean rate for a few days (Activity page tiles).
+3. CM-5c, the Makefile split, when the Makefile is not in flight.
+4. CM-4: when "Chrome start flake" or the new error appears in a CI log, fix the cause it names.
+5. Candidate: CM-1's merged-tree check runs guards.sh only. CM-7 passed it and still failed `check` on the report-cards gate after update-branch. Consider running the report-cards gate on the merged tree in `make land` too.
 
 ## Lessons so far (2026-12-12)
 
@@ -66,3 +75,5 @@ Result (#2326): about 1 CI start in 300 hung past the 30 s wait, and the logs di
 - **Check that the review ran.** The lane result says "0 findings" both for a real review and for an empty one. Read the reviewer's transcript (tool calls, tests run) before landing a guard change. CM-1's review was real: 44 calls, tests run in its own worktree.
 - **Send the preview link before the question.** A "Link me" reply carries no pick; ask for the pick once the page is open.
 - **One retry is not a fix.** CM-4 could not find the cause in the logs, so the lane made the next failure explain itself.
+- **Stop processes by PID, never by port.** CM-7's builder killed a listener on port 8765, thinking it was its own, and it may have been another session's. Briefs now say: stop only what you started, by the PID you recorded.
+- **Guards are not the whole check.** CM-7 passed the guards on the merged tree, and the report-cards gate still refused it on GitHub. A gate that judges the whole repo can fail on a merge that every test passes.

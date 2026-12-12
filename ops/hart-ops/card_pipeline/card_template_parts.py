@@ -19,6 +19,7 @@ from docx.table import Table, _Cell, _Row
 from docx.text.paragraph import Paragraph
 
 from card_template_docx import (
+    FrameBox,
     add_round_frame,
     borders,
     grid,
@@ -105,7 +106,7 @@ def card_frame(cell: _Cell, idx: int, *, advance_record: bool = False) -> None:
         next_record(lead)
     for r in lead.runs:
         r.font.size = Pt(1)
-    add_round_frame(lead, idx, width_pt=FRAME_W_PT, height_pt=FRAME_H_PT, left_pt=FRAME_LEFT_PT, top_pt=FRAME_TOP_PT)
+    add_round_frame(lead, idx, FrameBox(FRAME_W_PT, FRAME_H_PT, FRAME_LEFT_PT, FRAME_TOP_PT))
 
 
 def card_table(cell: _Cell, rows: int) -> Table:

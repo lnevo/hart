@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish the public portal build to www.hartrailroad.com. Server details are in the owner's private notes
 # (private/web-server/ in the main checkout, gitignored), not in the repo.
-# Builds with prepare_github_pages.py, smoke-tests links (check_portal_build.py), and stops
+# Builds with prepare_site.py, smoke-tests links (check_portal_build.py), and stops
 # if a count (files, pages, share cards, archive, logos, gallery, fleet) fell more than 10%
 # since the last deploy (--force overrides). ADR-040: one deploy at a time (a lock in the
 # shared git dir), never from a checkout behind origin/main (--allow-behind overrides), and
@@ -180,7 +180,7 @@ STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 WORK="$(mktemp -d)"
 DIST="$WORK/hart-dist"
-python3 "$ROOT/scripts/prepare_github_pages.py" "$DIST" --require-mirrors
+python3 "$ROOT/scripts/prepare_site.py" "$DIST" --require-mirrors
 python3 "$ROOT/scripts/check_portal_build.py" --dist "$DIST" \
   --manifest "$WORK/manifest.json" --previous "$MANIFEST" $FORCE
 chmod -R u+rwX,go+rX,go-w "$DIST"

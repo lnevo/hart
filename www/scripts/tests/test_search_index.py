@@ -15,7 +15,7 @@ SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
 hartlib.root.use("www/scripts/tests")
 import check_portal_build as check  # noqa: E402
-import prepare_github_pages as build  # noqa: E402
+import prepare_site as build  # noqa: E402
 import portal_search_index as search  # noqa: E402  (a patch goes on the module that holds the name)
 from search_index_support import INTRO, _index, _page, _site  # noqa: E402
 

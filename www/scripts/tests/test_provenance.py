@@ -141,7 +141,7 @@ class BuildPass(unittest.TestCase):
 
     def test_tags_pages_and_writes_root_files(self):
         hartlib.root.use("www/scripts")
-        import prepare_github_pages as pgp
+        import prepare_site as pgp
 
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -167,7 +167,7 @@ class BuildPass(unittest.TestCase):
 
     def test_unclassified_page_is_reported(self):
         hartlib.root.use("www/scripts")
-        import prepare_github_pages as pgp
+        import prepare_site as pgp
 
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -186,7 +186,7 @@ class RealMap(unittest.TestCase):
             ["git", "-C", str(PORTAL), "ls-files", "*.html"], capture_output=True, text=True, check=True
         )
         hartlib.root.use("www/scripts")
-        import prepare_github_pages as pgp
+        import prepare_site as pgp
 
         pages = {}
         for name in out.stdout.split():

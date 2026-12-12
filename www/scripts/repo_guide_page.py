@@ -16,7 +16,7 @@ around the regions is still written by hand and checked by the repo audits
     python3 www/scripts/repo_guide_page.py           # rewrite the page
     python3 www/scripts/repo_guide_page.py --check   # exit 1 when the page is stale (factory/check.sh)
 
-prepare_github_pages.py fills the built copy on every site build.
+prepare_site.py fills the built copy on every site build.
 """
 
 from __future__ import annotations

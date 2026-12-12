@@ -7,7 +7,7 @@ tables.xml with a region:
 
 fill() replaces each region's contents with the value worked out from the file,
 so the page cannot drift from it. build_tables_browser.py writes the page with
-the browser data and checks both in factory/check.sh; prepare_github_pages.py
+the browser data and checks both in factory/check.sh; prepare_site.py
 fills the built copy on every site build.
 
 A region the code does not know, or a known region missing from the page,

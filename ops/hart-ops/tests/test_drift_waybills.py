@@ -58,7 +58,7 @@ class WaybillDriftTests(unittest.TestCase):
             "inventory": FIXTURES / "inventory.csv",
             "car_codes": FIXTURES / "car_codes.csv",
         }
-        return waybill.waybill_sides(**(args | paths))
+        return waybill.waybill_sides(waybill.WaybillPaths(**(args | paths)))
 
     def test_cards_match_shipments_on_shipper_receiver_and_commodity(self) -> None:
         side = self.sides()[0]

@@ -394,7 +394,7 @@ class PageTest(unittest.TestCase):
             MAP.check_public_page("<p>see localhost:8760</p>")
 
     def test_public_copy_passes_the_site_leak_check(self) -> None:
-        spec = importlib.util.spec_from_file_location("prep", ROOT / "www/scripts/prepare_github_pages.py")
+        spec = importlib.util.spec_from_file_location("prep", ROOT / "www/scripts/prepare_site.py")
         prep = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(prep)
         page = MAP.render(MAP.public_copy(MAP.load(MAP.GRAPH)), "../library/repository-guide.html")

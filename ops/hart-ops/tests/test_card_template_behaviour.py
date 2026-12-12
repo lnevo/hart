@@ -32,6 +32,7 @@ from docx.oxml.ns import qn  # noqa: E402
 
 import card_template_docx as ctd  # noqa: E402
 import card_template_layout as ctl  # noqa: E402
+import card_template_parts as ctparts  # noqa: E402
 import card_template_sheet as cts  # noqa: E402
 import card_template_cc_label as ctcc  # noqa: E402
 import generate_card_template as gct  # noqa: E402
@@ -263,10 +264,18 @@ class OoxmlHelpers(unittest.TestCase):
         self.assertEqual(vals, {"left": "nil", "right": "nil", "top": "single", "bottom": "single"})
         self.assertEqual(len(cell._tc.tcPr.findall(qn("w:tcBorders"))), 1)
 
+    def test_card_frame_anchors_the_frame_box_on_the_lead_paragraph(self):
+        _, cell = fresh_cell()
+        ctparts.card_frame(cell, 3)
+        xml = cell.paragraphs[0]._p.xml
+        self.assertIn('id="cardframe3"', xml)
+        self.assertIn(f"width:{ctparts.FRAME_W_PT:.2f}pt;height:{ctparts.FRAME_H_PT:.2f}pt", xml)
+        self.assertIn(f"margin-left:{ctparts.FRAME_LEFT_PT:.2f}pt;margin-top:{ctparts.FRAME_TOP_PT:.2f}pt", xml)
+
     def test_add_round_frame_embeds_unique_z_index(self):
         doc = Document()
         p = doc.add_paragraph()
-        ctd.add_round_frame(p, 7, width_pt=100, height_pt=200, left_pt=1.5, top_pt=2)
+        ctd.add_round_frame(p, 7, ctd.FrameBox(width_pt=100, height_pt=200, left_pt=1.5, top_pt=2))
         xml = p._p.xml
         self.assertIn('id="cardframe7"', xml)
         self.assertIn("z-index:-251650007", xml)
