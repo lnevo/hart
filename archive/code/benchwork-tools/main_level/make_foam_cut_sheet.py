@@ -90,6 +90,19 @@ def _pts(g: Polygon, f) -> str:
     return " ".join(f(x, y) for x, y in g.exterior.coords)
 
 
+# why: the contrast check hides a label and judges what is behind its box, so track lines and cut lines under it
+# count; a plate in the piece colour keeps the box clear (font size, glyph width as a share of it)
+PLATE = {"pl": (20, 0.62), "pls": (15, 0.62), "dim": (13, 0.56)}
+
+
+def plate(x: float, y: float, text: str, cls: str, kind: str, anchor: str = "middle") -> str:
+    fs, cw = PLATE[cls]
+    w = len(text) * cw * fs + 6
+    x0 = x - w / 2 if anchor == "middle" else x - w if anchor == "end" else x - 3
+    return (f'<rect x="{x0:.1f}" y="{y - fs:.1f}" width="{w:.1f}" height="{fs * 1.3:.1f}" rx="2" '
+            f'class="lb {kind}"/>')
+
+
 def sheet_svg(n: int, ps: list[Part], cross: float) -> str:
     s, pad = 7.0, 26.0
     p = lambda x, y: f"{pad + x * s:.1f},{pad + y * s:.1f}"
@@ -108,8 +121,11 @@ def sheet_svg(n: int, ps: list[Part], cross: float) -> str:
         a, b, c, d = part.on_sheet.bounds
         mx, my = pad + (a + c) / 2 * s, pad + (b + d) / 2 * s
         big = part.kind != "fillet"
-        out.append(f'<text x="{mx:.1f}" y="{my - 2:.1f}" class="{"pl" if big else "pls"}" text-anchor="middle">{part.name}</text>')
+        cls = "pl" if big else "pls"
+        out.append(plate(mx, my - 2, part.name, cls, part.kind))
+        out.append(f'<text x="{mx:.1f}" y="{my - 2:.1f}" class="{cls}" text-anchor="middle">{part.name}</text>')
         if big:
+            out.append(plate(mx, my + 16, size(part.room), "dim", part.kind))
             out.append(f'<text x="{mx:.1f}" y="{my + 16:.1f}" class="dim" text-anchor="middle">{size(part.room)}</text>')
     out.append(f'<text x="{pad}" y="{pad - 9}" class="dim">96 in</text>'
                f'<text x="{pad + SHEET_L * s + 6:.1f}" y="{pad + 24 * s:.1f}" class="dim">48</text>'
@@ -148,8 +164,10 @@ def plan_svg(ps: list[Part], lines: list[LineString]) -> str:
 
     for part in ps:
         a, b, c, d = part.room.bounds
-        label((a + c) / 2 + (2.5 if part.kind == "fillet" else 0), (b + d) / 2 + (2 if part.kind == "fillet" else 3),
-              part.name, "pl" if part.kind != "fillet" else "pls")
+        lx, ly = (a + c) / 2 + (2.5 if part.kind == "fillet" else 0), (b + d) / 2 + (2 if part.kind == "fillet" else 3)
+        cls = "pl" if part.kind != "fillet" else "pls"
+        out.append(plate((lx - x0) * s, (ly - y0) * s, part.name, cls, part.kind))
+        label(lx, ly, part.name, cls)
     label(104, 215.5, "peninsula north girder", "dim", "start")
     label(80, 240, "upper's peninsula top (dashed)", "dim", "start")
     label(22, 286, "closet strip: no foam,", "dim", "start")
@@ -192,11 +210,11 @@ TEMPLATE = """<!doctype html>
 }}
 @media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{
   --bg: #16191b; --panel: #1e2225; --cp-ink: #e9e7e1; --cp-muted: #a2a8ab; --cp-rule: #33393d;
-  --board: #4a2c36; --north: #b85776; --west: #3f7ea3; --fillet: #a98329; --deck: #2a2a22; --wallc: #555;
+  --board: #4a2c36; --north: #8f3f5c; --west: #2f6685; --fillet: #7c5f1b; --deck: #2a2a22; --wallc: #555;
   --river: #16384a; --cp-accent: #e08a5f; color-scheme: dark; }} }}
 :root[data-theme="dark"] {{
   --bg: #16191b; --panel: #1e2225; --cp-ink: #e9e7e1; --cp-muted: #a2a8ab; --cp-rule: #33393d;
-  --board: #4a2c36; --north: #b85776; --west: #3f7ea3; --fillet: #a98329; --deck: #2a2a22; --wallc: #555;
+  --board: #4a2c36; --north: #8f3f5c; --west: #2f6685; --fillet: #7c5f1b; --deck: #2a2a22; --wallc: #555;
   --river: #16384a; --cp-accent: #e08a5f; color-scheme: dark; }}
 body {{ background: var(--bg); color: var(--cp-ink); font: 16px/1.5 var(--f-body); margin: 0; }}
 .wrap {{ max-width: 1120px; margin: 0 auto; padding-block: 28px 64px;
@@ -216,6 +234,7 @@ figcaption {{ font-size: .9rem; color: var(--cp-muted); margin-top: 6px; }}
 .cut {{ stroke: var(--cp-ink); stroke-width: 1.5; stroke-dasharray: 6 4; }}
 .pc {{ stroke: var(--cp-ink); stroke-width: 1.2; }}
 .pc.north {{ fill: var(--north); }} .pc.west {{ fill: var(--west); }} .pc.fillet {{ fill: var(--fillet); }}
+.lb {{ stroke: none; }} .lb.north {{ fill: var(--north); }} .lb.west {{ fill: var(--west); }} .lb.fillet {{ fill: var(--fillet); }}
 .wall {{ fill: var(--wallc); }} .deck {{ fill: var(--deck); stroke: var(--cp-muted); stroke-width: .8; }}
 .river {{ fill: var(--river); stroke: var(--cp-muted); stroke-width: .8; }}
 .top {{ fill: none; stroke: var(--cp-ink); stroke-width: 1.6; stroke-dasharray: 7 5; }}
