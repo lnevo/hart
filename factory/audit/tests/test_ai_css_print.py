@@ -1,5 +1,3 @@
-"""www/css/ai.css dark-theme burst ink is screen only (ops.css keeps print light)."""
-
 from __future__ import annotations
 
 import re
@@ -16,7 +14,6 @@ CSS = re.sub(r"/\*.*?\*/", "", (hartlib.root.REPO_ROOT / "www/css/ai.css").read_
 
 
 def _depth_at(text: str, pos: int) -> list[str]:
-    """The rule preludes open at pos, outermost first."""
     stack: list[str] = []
     start = 0
     for i, ch in enumerate(text[:pos]):
