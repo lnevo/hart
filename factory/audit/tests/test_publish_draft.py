@@ -476,18 +476,51 @@ class StationMapRevision(unittest.TestCase):
 
 
 class StationMapWrite(unittest.TestCase):
-    def test_the_site_writes_the_station_map_files(self) -> None:
-        views = mock.Mock(write_tracked=mock.Mock(return_value=[]))
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            PD.write_station_map_pages(views)
-        views.write_tracked.assert_called_once_with(only=["data/publications.json", "crew/maps", "data/crew.json"])
-        self.assertIn("www/crew/maps", out.getvalue())
+    def test_the_site_writes_the_station_map_files_and_names_the_changed_ones(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "www/crew/maps/barn/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text("old")
 
-    def test_a_file_the_site_cannot_build_is_a_warning(self) -> None:
-        views = mock.Mock(write_tracked=mock.Mock(return_value=["Cannot build data/crew.json:\nbad master"]))
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            def write_tracked(only):
+                self.assertEqual(only, ["data/publications.json", "crew/maps", "data/crew.json"])
+                page.write_text("new")
+                return []
+
+            views = mock.Mock(write_tracked=write_tracked)
+            with mock.patch.object(PD, "REPO", Path(tmp)), contextlib.redirect_stdout(io.StringIO()) as out:
+                PD.write_station_map_pages(views)
+            self.assertEqual(
+                out.getvalue(), "set www/crew/maps/barn/index.html to the title block's revision and date\n"
+            )
+            with mock.patch.object(PD, "REPO", Path(tmp)), contextlib.redirect_stdout(io.StringIO()) as out:
+                PD.write_station_map_pages(views)
+            self.assertIn("already carry", out.getvalue())
+
+    def test_a_file_the_site_cannot_build_stops_publishing(self) -> None:
+        views = mock.Mock(write_tracked=mock.Mock(return_value=["Cannot build crew/maps:\nno page"]))
+        with self.assertRaisesRegex(PD.PublishError, "not all written:\nCannot build crew/maps"):
             PD.write_station_map_pages(views)
-        self.assertIn("warning: Cannot build data/crew.json", err.getvalue())
+
+    def test_a_crew_master_that_does_not_build_stops_before_any_write(self) -> None:
+        views = PD._site_views()
+        broken = mock.Mock(side_effect=SystemExit("build_crew_json: the crew master has problems"))
+        with (
+            mock.patch.object(PD, "_site_views", return_value=views),
+            mock.patch.dict(views.TRACKED, {"data/crew.json": lambda: views._crew_json()}),
+            mock.patch.object(views, "_load_tool", return_value=mock.Mock(build=broken)),
+            self.assertRaisesRegex(PD.PublishError, "the crew master has problems; nothing written"),
+        ):
+            PD.site_views_that_build()
+
+    def test_a_site_views_that_does_not_load_stops_before_any_write(self) -> None:
+        with (
+            mock.patch.object(PD, "_site_views", side_effect=ImportError("no module x")),
+            self.assertRaisesRegex(
+                PD.PublishError, "cannot load www/scripts/site_views.py: no module x; nothing written"
+            ),
+        ):
+            PD.site_views_that_build()
 
     def test_the_site_views_it_loads_are_the_sites(self) -> None:
         self.assertTrue({"data/publications.json", "crew/maps", "data/crew.json"} <= set(PD._site_views().TRACKED))
