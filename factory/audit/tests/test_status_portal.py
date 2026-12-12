@@ -407,20 +407,30 @@ class WorkTest(unittest.TestCase):
             want = ("factory/agent/lanes.py", "factory/repo/orient_pages.py", "factory/agent/events.py")
             self.assertEqual(done.stdout.split(), [str(copy / f) for f in want], done.stderr)
 
-    def test_a_tree_extracted_without_lanes_helpers_gives_no_lane_status(self):
+    def test_a_tree_extracted_without_hartlib_stops_work_with_the_reason(self):
+        # why: work.py takes its root from hartlib; build.complete() extracts a tree again when hartlib is missing
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d).resolve()
             copy_tracked(OLD_CODE_PATHS, copy)
             env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
+            probe = f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import work"
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual(done.returncode, 1, done.stderr)
+            self.assertIn(f"no tools/hartlib/src above {copy / 'factory/status/work.py'}", done.stderr)
+
+    def test_a_code_copy_takes_its_folders_from_the_copy_and_hartlib_from_hart_repo(self):
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d).resolve()
+            copy_tracked(build.CODE_PATHS, copy)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
             probe = (
-                f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import work; "
-                "pr = {'state': 'OPEN', 'body': 'Lane P-L1 of process-reset'}; "
-                "print(work.lanes_module(), work.pr_lane(pr))"
+                f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import build, hartlib.root; "
+                "print(build.CODE, build.work.CODE, build.REPO, hartlib.root.REPO_ROOT, build.git_cmd.__file__)"
             )
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
             self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertEqual(done.stdout.split(), ["None", "None"])
-            self.assertIn("lane status not read", done.stderr)
+            want = [str(copy), str(copy), str(ROOT), str(ROOT), str(copy / "factory/agent/git_cmd.py")]
+            self.assertEqual(done.stdout.split(), want)
 
     def test_a_cached_tree_missing_a_code_path_is_extracted_again(self):
         tar = io.BytesIO()
