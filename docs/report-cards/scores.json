@@ -19,18 +19,19 @@
         {"date": "2026-12-09", "value": 9.399, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
         {"date": "2026-12-10", "value": 9.487, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}},
         {"date": "2026-12-10", "value": 9.509, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}},
-        {"date": "2026-12-11", "value": 9.589, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "db488889ce54", "measures": "4a1c82e7791e"}, "rebaseline": {"from": 9.665, "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}, "method": "codeql_high_alerts, codeql_other_alerts, passkey_checks_failed and passkey_repo_checks_failed added to Privacy and security (F23), taken on 2026-12-11 and added to this point with their bands"}}
+        {"date": "2026-12-11", "value": 9.589, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "db488889ce54", "measures": "4a1c82e7791e"}, "rebaseline": {"from": 9.665, "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}, "method": "codeql_high_alerts, codeql_other_alerts, passkey_checks_failed and passkey_repo_checks_failed added to Privacy and security (F23), taken on 2026-12-11 and added to this point with their bands"}},
+        {"date": "2026-12-11", "value": 9.659, "label": "after F23: CodeQL and passkey checks", "method": "v2", "provenance": {"commit": "3b5e45af882a", "rubric": "15b4de1c6932", "measures": "708c2a9a685d"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "10 Dec", "11 Dec", "Measured at c8a9a0a4d"],
+        "columns": ["Area", "9 Dec", "10 Dec", "11 Dec", "Measured at 3b5e45af8"],
         "rows": [
           ["Knowledge and decisions", 10.0, 10.0, 10.0, "broken_md_links 0 (10.0), stale_project_pages 0 (10.0)"],
-          ["AI instructions", 9.34, 9.41, 9.41, "root_agents_words 487 (9.6), rulings_judgment_share 35.1% (9.2)"],
-          ["Workflow", 9.79, 9.26, 9.58, "ci_fail_share 2.2% (9.6), ci_median_green_minutes 4.6 (9.2), reverts_per_100_merges 0 (10.0)"],
-          ["Verification", 8.66, 9.4, 9.43, "tested_share 85.0% (9.0), test_functions_per_kloc 57.1 (9.9)"],
-          ["Organization", 9.62, 9.66, 9.66, "files_over_1000_lines 0 (10.0), c_and_d_share 3.1% (9.3)"],
-          ["Subagents", 8.68, 9.13, 9.89, "general_purpose_share 3.0% (10.0), stops_per_100_launches 0.23 (9.8)"],
-          ["Privacy and security", 9.7, 9.7, 9.17, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0), codeql_high_alerts 2 (4.0), codeql_other_alerts 0 (10.0), passkey_checks_failed 0 (10.0), passkey_repo_checks_failed 0 (10.0)"]
+          ["AI instructions", 9.34, 9.41, 9.58, "root_agents_words 481 (9.6), rulings_judgment_share 28.6% (9.6)"],
+          ["Workflow", 9.79, 9.26, 9.53, "ci_fail_share 0.0% (10.0), ci_median_green_minutes 6.3 (8.6), reverts_per_100_merges 0 (window) · 0 recent (10.0)"],
+          ["Verification", 8.66, 9.4, 9.53, "tested_share 85.8% (9.1), test_functions_per_kloc 59.4 (10.0)"],
+          ["Organization", 9.62, 9.66, 9.67, "files_over_1000_lines 0 (10.0), c_and_d_share 3.0% (9.3)"],
+          ["Subagents", 8.68, 9.13, 9.92, "general_purpose_share 3.4% (window) · 2.9% recent (10.0), stops_per_100_launches 0.168 (window) · 0 recent (9.8)"],
+          ["Privacy and security", 9.7, 9.7, 9.39, "dependabot_open_alerts 2 (8.5), secret_scanning_open_alerts 0 (10.0), codeql_high_alerts 1 (6.0), codeql_other_alerts 0 (10.0), passkey_checks_failed 0 (10.0), passkey_repo_checks_failed 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"]
         ]
       },
       "notes": [
@@ -189,7 +190,7 @@
           ["Skills and agents", 9.42, 9.84, 9.85, "largest_skill_words 984 (9.5), skills_over_1000_words 0 (10.0), agents_without_max_turns 0 (10.0)"],
           ["Memory", 9.11, 9.11, 9.63, "memory_dead_refs 0 (10.0), memory_words 4479 (9.3)"],
           ["Session start", 10.0, 10.0, 10.0, "orient_cpu_seconds 4.2 (10.0)"],
-          ["Shipping and merging", 8.93, 8.37, 9.15, "lane_first_time_share 98.0% (9.8), refused_per_100_lands 0.714 (9.6), main_red_days 1 (9.0), false_block_share 6.0% (8.8), findings_confirmed_share 66.0% (8.5)"],
+          ["Shipping and merging", 8.93, 8.37, 9.15, "lane_first_time_share 98.0% (window) · 100.0% recent (9.8), refused_per_100_lands 0.714 (window) · 0.69 recent (9.6), main_red_days 1 (window) · 2 recent (9.0), false_block_share 6.0% (window) · 3.1% recent (8.8), findings_confirmed_share 66.0% (window) · 79.2% recent (8.5)"],
           ["Housekeeping", 9.5, 10.0, 9.4, "worktree_leftovers 3 (7.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"]
         ]
       },
