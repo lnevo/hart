@@ -8,14 +8,16 @@ is hart_ooxml.shade_cell, shared with the card pipeline.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import NamedTuple
 
-from docx import Document
 from docx.document import Document as DocxDocument
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Length, Pt, RGBColor
-from docx.table import Table, _Row
+from docx.table import Table, _Cell, _Row
+from docx.text.paragraph import Paragraph
+from docx.text.run import Run
 
 from hart_ooxml import set_cell_margins, set_row_height
 from hart_ooxml import shade_cell as set_cell_shading
@@ -28,8 +30,16 @@ MUTED = RGBColor(0x4A, 0x4A, 0x4A)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
 
+HEADER_FILL = "0F4761"  # the header bar of the timetable and the colour key
+
+
+def _spacing(paragraph: Paragraph, *, before: float = 0, after: float = 0) -> None:
+    paragraph.paragraph_format.space_before = Pt(before)
+    paragraph.paragraph_format.space_after = Pt(after)
+
+
 def _set_run_font(
-    run, *, size_pt: float, bold: bool = False, color: RGBColor | None = None, name: str = "Georgia"
+    run: Run, *, size_pt: float, bold: bool = False, color: RGBColor | None = None, name: str = "Georgia"
 ) -> None:
     run.font.name = name
     run._element.rPr.rFonts.set(qn("w:ascii"), name)
@@ -40,7 +50,7 @@ def _set_run_font(
         run.font.color.rgb = color
 
 
-def add_horizontal_rule(paragraph, color: RGBColor = RULE) -> None:
+def add_horizontal_rule(paragraph: Paragraph, color: RGBColor = RULE) -> None:
     """Bottom border on the paragraph as a heavy rule."""
     pPr = paragraph._p.get_or_add_pPr()
     pBdr = OxmlElement("w:pBdr")
@@ -53,55 +63,47 @@ def add_horizontal_rule(paragraph, color: RGBColor = RULE) -> None:
     pPr.append(pBdr)
 
 
-def add_masthead(
-    doc: Document,
-    *,
-    title: str,
-    subtitle: str,
-    pub_id: str,
-    revision: str = "D",
-    effective: str = "21 July 2026",
-) -> None:
-    """Typography-led HART publication block (no decorative drawings)."""
-    brand = doc.add_paragraph()
-    brand.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    brand.paragraph_format.space_before = Pt(0)
-    brand.paragraph_format.space_after = Pt(2)
-    r = brand.add_run("HART Railroad")
-    _set_run_font(r, size_pt=22, bold=True, color=ACCENT)
+class Masthead(NamedTuple):
+    title: str
+    subtitle: str
+    pub_id: str
+    revision: str = "D"
+    effective: str = "21 July 2026"
 
-    div = doc.add_paragraph()
-    div.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    div.paragraph_format.space_before = Pt(0)
-    div.paragraph_format.space_after = Pt(8)
-    r = div.add_run("Pittsburgh & Chartiers Valley Division")
-    _set_run_font(r, size_pt=11, color=MUTED)
+
+def _centred_paragraph(doc: DocxDocument, space_after: float) -> Paragraph:
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(space_after)
+    return p
+
+
+def _add_masthead_title(doc: DocxDocument, masthead: Masthead) -> None:
+    brand = _centred_paragraph(doc, 2)
+    _set_run_font(brand.add_run("HART Railroad"), size_pt=22, bold=True, color=ACCENT)
+
+    div = _centred_paragraph(doc, 8)
+    _set_run_font(div.add_run("Pittsburgh & Chartiers Valley Division"), size_pt=11, color=MUTED)
 
     rule = doc.add_paragraph()
     rule.paragraph_format.space_before = Pt(0)
     rule.paragraph_format.space_after = Pt(8)
     add_horizontal_rule(rule)
 
-    t = doc.add_paragraph()
-    t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    t.paragraph_format.space_before = Pt(0)
-    t.paragraph_format.space_after = Pt(2)
-    r = t.add_run(f"{title}  ·  Revision {revision}")
-    _set_run_font(r, size_pt=14, bold=True, color=BODY)
+    t = _centred_paragraph(doc, 2)
+    _set_run_font(t.add_run(f"{masthead.title}  ·  Revision {masthead.revision}"), size_pt=14, bold=True, color=BODY)
 
-    ops = doc.add_paragraph()
-    ops.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    ops.paragraph_format.space_before = Pt(0)
-    ops.paragraph_format.space_after = Pt(10)
-    r = ops.add_run(subtitle)
-    _set_run_font(r, size_pt=10, color=MUTED)
+    ops = _centred_paragraph(doc, 10)
+    _set_run_font(ops.add_run(masthead.subtitle), size_pt=10, color=MUTED)
 
-    # Publication block — left-aligned compact lines
+
+def _add_masthead_block(doc: DocxDocument, masthead: Masthead) -> None:
     block_lines = [
         "Issuing Authority: Office of the Superintendent",
-        f"Publication {pub_id}",
-        f"Effective {effective}",
-        f"Revision {revision}",
+        f"Publication {masthead.pub_id}",
+        f"Effective {masthead.effective}",
+        f"Revision {masthead.revision}",
         "Official Publication",
     ]
     for i, line in enumerate(block_lines):
@@ -109,8 +111,7 @@ def add_masthead(
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0 if i < len(block_lines) - 1 else 4)
         p.paragraph_format.line_spacing = 1.05
-        r = p.add_run(line)
-        _set_run_font(r, size_pt=9, color=MUTED, name="Calibri")
+        _set_run_font(p.add_run(line), size_pt=9, color=MUTED, name="Calibri")
 
     rule2 = doc.add_paragraph()
     rule2.paragraph_format.space_before = Pt(2)
@@ -118,7 +119,13 @@ def add_masthead(
     add_horizontal_rule(rule2)
 
 
-def add_heading(doc: Document, text: str, *, level: int = 1) -> None:
+def add_masthead(doc: DocxDocument, masthead: Masthead) -> None:
+    """Typography-led HART publication block (no decorative drawings)."""
+    _add_masthead_title(doc, masthead)
+    _add_masthead_block(doc, masthead)
+
+
+def add_heading(doc: DocxDocument, text: str, *, level: int = 1) -> None:
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(12 if level == 1 else 8)
     p.paragraph_format.space_after = Pt(4)
@@ -129,24 +136,26 @@ def add_heading(doc: Document, text: str, *, level: int = 1) -> None:
         add_horizontal_rule(p, ACCENT)
 
 
-def add_body(
-    doc: Document,
-    text: str,
-    *,
-    space_before: float = 0,
-    space_after: float = 6,
-    size_pt: float = 10,
-    line_spacing: float = 1.15,
-) -> None:
+class BodySpacing(NamedTuple):
+    space_before: float = 0
+    space_after: float = 6
+    size_pt: float = 10
+    line_spacing: float = 1.15
+
+
+DEFAULT_BODY = BodySpacing()
+
+
+def add_body(doc: DocxDocument, text: str, spacing: BodySpacing = DEFAULT_BODY) -> None:
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(space_before)
-    p.paragraph_format.space_after = Pt(space_after)
-    p.paragraph_format.line_spacing = line_spacing
+    p.paragraph_format.space_before = Pt(spacing.space_before)
+    p.paragraph_format.space_after = Pt(spacing.space_after)
+    p.paragraph_format.line_spacing = spacing.line_spacing
     r = p.add_run(text)
-    _set_run_font(r, size_pt=size_pt, color=BODY, name="Calibri")
+    _set_run_font(r, size_pt=spacing.size_pt, color=BODY, name="Calibri")
 
 
-def add_numbered_items(doc: Document, items: list[str]) -> None:
+def add_numbered_items(doc: DocxDocument, items: list[str]) -> None:
     for i, item in enumerate(items, start=1):
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(0)
@@ -156,7 +165,7 @@ def add_numbered_items(doc: Document, items: list[str]) -> None:
         _set_run_font(r, size_pt=10, color=BODY, name="Calibri")
 
 
-def add_bullet_items(doc: Document, items: list[str]) -> None:
+def add_bullet_items(doc: DocxDocument, items: list[str]) -> None:
     for item in items:
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(0)
@@ -166,7 +175,7 @@ def add_bullet_items(doc: Document, items: list[str]) -> None:
         _set_run_font(r, size_pt=10, color=BODY, name="Calibri")
 
 
-def style_table(table) -> None:
+def style_table(table: Table) -> None:
     """Compact operational table: header bar, hairline borders, no spreadsheet look."""
     tbl = table._tbl
     tblPr = tbl.tblPr if tbl.tblPr is not None else OxmlElement("w:tblPr")
@@ -204,7 +213,7 @@ def style_table(table) -> None:
                 set_cell_shading(cell, "0F4761")
 
 
-def fill_header_row(row, texts: list[str]) -> None:
+def fill_header_row(row: _Row, texts: list[str]) -> None:
     for i, text in enumerate(texts):
         cell = row.cells[i]
         cell.text = ""
@@ -213,7 +222,7 @@ def fill_header_row(row, texts: list[str]) -> None:
         _set_run_font(r, size_pt=9, bold=True, color=WHITE, name="Calibri")
 
 
-def fill_row(row, texts: list[str]) -> None:
+def fill_row(row: _Row, texts: list[str]) -> None:
     for i, text in enumerate(texts):
         cell = row.cells[i]
         cell.text = ""
@@ -222,13 +231,7 @@ def fill_row(row, texts: list[str]) -> None:
         _set_run_font(r, size_pt=8.5, color=BODY, name="Calibri")
 
 
-def fill_swatch_cell(
-    cell,
-    label: str,
-    *,
-    fill_hex: str,
-    text_hex: str = "000000",
-) -> None:
+def fill_swatch_cell(cell: _Cell, label: str, *, fill_hex: str, text_hex: str = "000000") -> None:
     """Colored legend swatch cell (STS destination color)."""
     cell.text = ""
     set_cell_shading(cell, fill_hex)

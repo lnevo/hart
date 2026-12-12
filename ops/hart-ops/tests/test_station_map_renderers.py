@@ -52,9 +52,7 @@ class SheetCompass(unittest.TestCase):
         img = Image.new("RGB", (300, 300), WHITE)
         station_compass.draw_sheet_compass(
             ImageDraw.Draw(img),
-            150,
-            150,
-            74,
+            station_compass.Ring(150, 150, 74),
             style=style,  # type: ignore[arg-type]
             turned=turned,
             load_font=default_font,
@@ -83,8 +81,8 @@ class SheetCompass(unittest.TestCase):
             return ImageFont.load_default()
 
         d = ImageDraw.Draw(Image.new("RGB", (300, 300), WHITE))
-        station_compass.draw_sheet_compass(d, 150, 150, 50, style="kite", load_font=loader)
-        station_compass.draw_sheet_compass(d, 150, 150, 74, style="split", load_font=loader)
+        station_compass.draw_sheet_compass(d, station_compass.Ring(150, 150, 50), style="kite", load_font=loader)
+        station_compass.draw_sheet_compass(d, station_compass.Ring(150, 150, 74), style="split", load_font=loader)
         self.assertEqual(
             sizes,
             [
@@ -96,9 +94,11 @@ class SheetCompass(unittest.TestCase):
     def test_kite_has_no_turned_form_and_styles_are_checked(self) -> None:
         d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
         with self.assertRaises(ValueError):
-            station_compass.draw_sheet_compass(d, 5, 5, 4, style="kite", turned=True, load_font=default_font)
+            station_compass.draw_sheet_compass(
+                d, station_compass.Ring(5, 5, 4), style="kite", turned=True, load_font=default_font
+            )
         with self.assertRaises(ValueError) as cm:
-            station_compass.draw_sheet_compass(d, 5, 5, 4, style="rose", load_font=default_font)  # type: ignore[arg-type]
+            station_compass.draw_sheet_compass(d, station_compass.Ring(5, 5, 4), style="rose", load_font=default_font)  # type: ignore[arg-type]
         self.assertIn("rose", str(cm.exception))
 
 

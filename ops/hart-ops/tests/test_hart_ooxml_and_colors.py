@@ -27,6 +27,7 @@ from PIL import Image  # noqa: E402
 import card_template_cc_label as ctcc  # noqa: E402
 import crew_master  # noqa: E402
 import hart_ooxml  # noqa: E402
+import hart_pub_colorkey  # noqa: E402
 import hart_pub_helpers as hph  # noqa: E402
 import rebuild_operator_primer as primer  # noqa: E402
 
@@ -141,7 +142,7 @@ class PubHelpers(unittest.TestCase):
 
     def test_pinned_color_key_floats_to_the_page_bottom(self):
         doc = Document()
-        hph.add_abridged_color_key(doc, pin_to_bottom=True, compact=True, page_height_in=8.0)
+        hph.add_abridged_color_key(doc, compact=True, pin=hph.KeyPin(page_height_in=8.0))
         tbl_pr = doc.tables[0]._tbl.tblPr
         tblp = tbl_pr.find(qn("w:tblpPr"))
         expected = int((8.0 - 0.42 - hph.abridged_color_key_height_in(compact=True)) * 1440)
@@ -173,6 +174,61 @@ class PubHelpers(unittest.TestCase):
         with mock.patch.object(crew_master, "color_key", lambda m: groups):
             with self.assertRaisesRegex(hph.ColorKeyError, "2 interchange colours and 1 island"):
                 hph.add_abridged_color_key(Document())
+
+
+class PubHelperGroups(unittest.TestCase):
+    def test_masthead_prints_its_words(self):
+        doc = Document()
+        hph.add_masthead(doc, hph.Masthead("Crew Sheet", "Sub line", "CI-9", revision="B", effective="1 May 2026"))
+        texts = [p.text for p in doc.paragraphs]
+        self.assertIn("Crew Sheet  ·  Revision B", texts)
+        self.assertIn("Sub line", texts)
+        self.assertIn("Publication CI-9", texts)
+        self.assertIn("Effective 1 May 2026", texts)
+        self.assertEqual(texts.count("Revision B"), 1)
+
+    def test_body_takes_its_spacing_from_the_group(self):
+        doc = Document()
+        hph.add_body(doc, "plain")
+        hph.add_body(doc, "tight", hph.BodySpacing(space_before=2, space_after=3, size_pt=8, line_spacing=1.0))
+        plain, tight = doc.paragraphs
+        self.assertEqual((plain.paragraph_format.space_after.pt, plain.paragraph_format.line_spacing), (6, 1.15))
+        self.assertEqual((tight.paragraph_format.space_before.pt, tight.paragraph_format.space_after.pt), (2, 3))
+        self.assertEqual(tight.runs[0].font.size.pt, 8)
+
+    def test_page_geometry_sets_size_and_margins(self):
+        doc = Document()
+        hph.set_page_size(doc, hph.PageGeometry(5.0, 8.0, margin_in=0.3, top_margin_in=0.62, bottom_margin_in=0.38))
+        sec = doc.sections[0]
+        self.assertEqual((sec.page_width.inches, sec.page_height.inches), (5.0, 8.0))
+        for got, want in zip((sec.top_margin, sec.bottom_margin, sec.left_margin), (0.62, 0.38, 0.3)):
+            self.assertAlmostEqual(got.inches, want, places=2)
+
+    def test_page_geometry_defaults_the_top_clear_of_clipboard_clips(self):
+        doc = Document()
+        hph.set_page_size(doc, hph.PageGeometry(8.0, 5.0, margin_in=0.3))
+        sec = doc.sections[0]
+        self.assertAlmostEqual(sec.top_margin.inches, 0.55, places=2)
+        self.assertAlmostEqual(sec.bottom_margin.inches, 0.3, places=2)
+
+    def test_footer_prints_the_identity(self):
+        doc = Document()
+        hph.add_publication_footer(doc, hph.PubIdentity("X-1", "B", "2 May 2026"), compact=True)
+        self.assertEqual(
+            doc.sections[0].footer.paragraphs[0].text, "X-1  ·  Rev B  ·  Eff. 2 May 2026  ·  Neville Island Ops"
+        )
+        full = Document()
+        hph.add_publication_footer(full, hph.PubIdentity("X-1"))
+        self.assertIn(
+            "Publication X-1  ·  Effective 21 July 2026  ·  Revision D", full.sections[0].footer.paragraphs[0].text
+        )
+
+    def test_the_colour_key_lives_in_its_module_and_helpers_re_export_it(self):
+        self.assertIs(hph.add_abridged_color_key, hart_pub_colorkey.add_abridged_color_key)
+        self.assertIs(hph._master, hart_pub_colorkey._master)
+        self.assertIs(hph.ColorKeyError, hart_pub_colorkey.ColorKeyError)
+        self.assertIs(hph.float_table_to_page_y, hart_ooxml.float_table_to_page_y)
+        self.assertEqual(hart_pub_colorkey.KeyPin(), (8.0, 0.42))
 
 
 if __name__ == "__main__":
