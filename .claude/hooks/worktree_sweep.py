@@ -58,6 +58,16 @@ DRIVER = (
     'f=factory/agent/toml_entry_merge.py; if [ -f "$f" ]; then python3 "$f" %O %A %B %L %P; '
     "else git merge-file --marker-size=%L %A %O %B; fi"
 )
+# why: merge by CSV row (union, sorted, header first) for the files .gitattributes names; same fallback as above
+CSV_DRIVER_NAME = "csv-rows"
+CSV_DRIVER = (
+    'f=factory/agent/csv_rows_merge.py; if [ -f "$f" ]; then python3 "$f" %O %A %B %L %P; '
+    "else git merge-file --marker-size=%L %A %O %B; fi"
+)
+DRIVERS = (
+    (DRIVER_NAME, "merge by TOML [[table]] entry", DRIVER, "factory/agent/toml_entry_merge.py"),
+    (CSV_DRIVER_NAME, "merge by CSV row, sorted", CSV_DRIVER, "factory/agent/csv_rows_merge.py"),
+)
 CONFIG_TIMEOUT = 5  # seconds for each git config call
 SEPARATORS = ";&|()<>\n"  # shell punctuation that ends one command and starts the next
 MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")  # fallback for a command shlex cannot split
@@ -192,10 +202,16 @@ def old_drivers_line(project: str) -> list[str]:
 
 
 def driver_line(project: str) -> list[str]:
-    want = {"name": "merge by TOML [[table]] entry", "driver": DRIVER}
+    return [
+        line for name, label, command, script in DRIVERS for line in set_driver(project, name, label, command, script)
+    ]
+
+
+def set_driver(project: str, driver: str, label: str, command: str, script: str) -> list[str]:
+    want = {"name": label, "driver": command}
     changed = False
     for key, value in want.items():
-        name = f"merge.{DRIVER_NAME}.{key}"
+        name = f"merge.{driver}.{key}"
         try:
             have = subprocess.run(
                 ["git", "-C", project, "config", "--get", name], capture_output=True, text=True, timeout=CONFIG_TIMEOUT
@@ -208,7 +224,7 @@ def driver_line(project: str) -> list[str]:
         except (OSError, subprocess.SubprocessError):
             continue
         changed = changed or done.returncode == 0
-    return [f"Set merge.{DRIVER_NAME} in git config (factory/agent/toml_entry_merge.py)"] if changed else []
+    return [f"Set merge.{driver} in git config ({script})"] if changed else []
 
 
 def main_checkout_line(cwd: str) -> list[str]:
