@@ -64,7 +64,7 @@ class Lane(unittest.TestCase):
     LANE = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
 
     def built(self, files: list[str]) -> dict:
-        return {"pr": 5, "head": "abc", "files": files, "summary": "s", "left": ""}
+        return {"pr": 5, "head": "a" * 40, "files": files, "summary": "s", "left": ""}
 
     def test_a_low_risk_lane_gets_a_low_review_and_nits_are_dropped(self) -> None:
         out = self.run_flow(
@@ -113,7 +113,7 @@ class Lane(unittest.TestCase):
                 "build": self.built(["factory/agent/x.py"]),
                 "review": {"findings": [finding]},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
-                "fix": self.built(["factory/agent/x.py"]),
+                "fix": {**self.built(["factory/agent/x.py"]), "head": "b" * 40},
                 "re-review": {"findings": []},
             },
             {"lanes": [self.LANE]},
@@ -192,7 +192,7 @@ class Lane(unittest.TestCase):
                 "build": self.built(["factory/agent/x.py"]),
                 "review": {"findings": [finding]},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
-                "fix": self.built(["factory/agent/x.py"]),
+                "fix": {**self.built(["factory/agent/x.py"]), "head": "b" * 40},
                 "re-review": {"findings": []},
             },
             {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
@@ -210,7 +210,7 @@ class Lane(unittest.TestCase):
                 "build": self.built(["wiki/x.md"]),
                 "review": {"findings": [{**finding, "file": "wiki/x.md"}]},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.md:3"},
-                "fix": self.built(["wiki/x.md"]),
+                "fix": {**self.built(["wiki/x.md"]), "head": "b" * 40},
             },
             {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
         )
@@ -249,7 +249,7 @@ class Lane(unittest.TestCase):
                 self.assertIn('"Lane P-L99 of" in:body', find["prompt"])
                 self.assertIn("--head agent/claude/p-l99", find["prompt"])
                 self.assertTrue(out["result"][0]["ready"])
-                self.assertEqual("abc", out["result"][0]["head"])
+                self.assertEqual("a" * 40, out["result"][0]["head"])
                 self.assertIn("build agent returned no result", out["result"][0]["left"])
 
     def test_a_build_with_no_result_and_no_pr_on_github_stops(self) -> None:
@@ -338,11 +338,11 @@ class Lane(unittest.TestCase):
         finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         prebuilt = {**self.LANE, "pr": 5, "files": ["factory/agent/x.py"]}
         cases = (
-            (self.OLD[:7], self.LANE, self.OLD),
-            (self.OLD[:12].upper(), self.LANE, self.OLD),
-            (None, prebuilt, self.NEW),
+            (self.OLD[:7], self.LANE, self.OLD, "head did not move"),
+            (self.OLD[:12].upper(), self.LANE, self.OLD, "head did not move"),
+            (None, prebuilt, self.NEW, "head could not be read"),
         )
-        for built, lane, now in cases:
+        for built, lane, now, words in cases:
             with self.subTest(built=built):
                 out = self.run_flow(
                     "lane",
@@ -355,7 +355,7 @@ class Lane(unittest.TestCase):
                     {"lanes": [lane]},
                 )
                 self.assertFalse(out["result"][0]["ready"])
-                self.assertIn("head did not move", out["result"][0]["stop"])
+                self.assertIn(words, out["result"][0]["stop"])
 
     def test_every_editing_prompt_asks_for_the_full_head(self) -> None:
         out = self.fix_round(None)
