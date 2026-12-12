@@ -29,7 +29,8 @@ from typing import TYPE_CHECKING, Literal, TypedDict
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.root import REPO_ROOT  # noqa: E402
+from hartlib.root import REPO_ROOT, use  # noqa: E402
+use("ops/lib")
 
 from card_errors import CardPipelineError  # noqa: E402
 
@@ -99,11 +100,11 @@ class RosterEntry(TypedDict):
 
 
 def read_locos() -> list[LocoRow]:
-    """The rows of locos.csv as text, through hartlib.ops.operations.read_locos; [] when there is no file."""
+    """The rows of locos.csv as text, through hartops.operations.read_locos; [] when there is no file."""
     if not LOCOS.is_file():
         return []
     # here: every caller has hartlib on sys.path by now, and car_paths must come last
-    from hartlib.ops import operations
+    from hartops import operations
 
     return [dataclasses.asdict(loco) for loco in operations.read_locos(LOCOS).values()]
 
@@ -116,10 +117,10 @@ def write_table(path: Path, columns: list[str], rows: list[LocoRow]) -> None:
 
 
 def read_queue() -> list[LocoRow]:
-    """The rows of loco_queue.csv as text, through hartlib.ops.operations.read_loco_queue; [] when there is no file."""
+    """The rows of loco_queue.csv as text, through hartops.operations.read_loco_queue; [] when there is no file."""
     if not LOCO_QUEUE.is_file():
         return []
-    from hartlib.ops import operations
+    from hartops import operations
 
     return [operations.queue_row(q, QUEUE_COLUMNS) for q in operations.read_loco_queue(LOCO_QUEUE).values()]
 

@@ -1,6 +1,6 @@
 """Operations Pro roster files, read: the cars, engines and trains of an Operations*Roster.xml.
 
-    from hartlib.ops import operations
+    from hartops import operations
     for car in operations.cars(operations.ROSTERS["cars"]):    # <car> elements, attributes as JMRI wrote them
         car.get("id"), car.get("roadName"), car.get("outOfService")
 
@@ -44,8 +44,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..core import paths
-from ..core.errors import HartlibError
+from hartlib.core import paths
+from hartlib.core.errors import HartlibError
 from .sts_rows import StsJob, StsLocation, StsMasters, StsShipment, StsStation
 
 OPERATIONS_DIR = paths.REPO_ROOT / "jmri" / "layouts" / "hart" / "operations"
@@ -112,7 +112,7 @@ class Roads:
 
 def _rows(path: Path, required: list[str], optional: tuple[str, ...] = ()) -> list[tuple[int, dict[str, str]]]:
     """(line, row) of a CSV: the `required` columns, then `optional` and notes ("" when the header has none)."""
-    from ..layout.railroad_facts import FactsError, read_rows  # here, so reading a roster loads no layout modules
+    from hartlib.layout.railroad_facts import FactsError, read_rows  # here, so reading a roster loads no layout modules
 
     try:
         return read_rows(path, required, optional=[*optional, "notes"])
@@ -685,7 +685,7 @@ STS_SHIPMENT_COLUMNS = [
 STS_JOB_COLUMNS = ["name", "description"]
 SHIPMENT_WHOLE = ("min_amount", "max_amount", "consignment_id")
 SHIPMENT_TIMES = ("min_load_time", "max_load_time", "min_unload_time", "max_unload_time")  # blank: STS holds none
-# The rows (hartlib.ops.sts_rows). StsStation: name is the key (South Yard, Mckeesport-PA), two stations may share a
+# The rows (hartops.sts_rows). StsStation: name is the key (South Yard, Mckeesport-PA), two stations may share a
 # station_nbr, instructions may run over several lines. StsLocation: code is the key (ARIS-PELLETS), station_name an
 # sts_stations.csv name, rpt_station the shipper or receiver STS prints on a waybill, color a CSS colour name or "".
 # StsShipment: code is the key (interchange shipments start IX-), the two locations are sts_locations.csv codes, a

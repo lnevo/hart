@@ -9,6 +9,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
+use("ops/lib")
 
 use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications", "cats/scripts")
 
@@ -19,7 +20,7 @@ from drift_kinds.industry import industry_sides, staging_towns, town  # noqa: E4
 from drift_kinds.output import report  # noqa: E402
 from drift_kinds.spot import spot_sides  # noqa: E402
 from drift_kinds.train import train_sides  # noqa: E402
-from hartlib.ops import operations  # noqa: E402
+from hartops import operations  # noqa: E402
 
 TRAINS = """train_symbol,train_name,road_name,card_number,engine,font,runs_job,on_desks,opspro,opspro_name,notes
 D749,D749,CSX,D749,CR 1993,East,true,yes,yes,,CSX turn

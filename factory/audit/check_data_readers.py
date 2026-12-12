@@ -8,7 +8,7 @@ jmri/layouts/hart/data/ (its schematic/ folder included) and of the masters of M
 
 A script names a data file when a string in it (a name, a path, a glob, one part of an f-string, with no whitespace)
 is the file's name or ends in "/<name>": every file git tracks under the data folder counts. The scripts are the
-tracked .py files outside tools/hartlib/ (hartlib, its tests and master_edit.py), reference/, archive/ and
+tracked .py files outside tools/hartlib/ and ops/lib/ (hartlib, hartops, their tests and master_edit.py), reference/, archive/ and
 external/ (vendor and retired code), and this check (its table names the files); test files (a tests/ folder, test_*.py) are left out, as they copy data files
 into fixtures. A script that names a data file fails unless ALLOWED lists that script and file, with the reason it
 may; an ALLOWED pair no longer named fails too, so the list stays honest.
@@ -45,7 +45,7 @@ import check_devices_one_path  # noqa: E402
 REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data/"
 MASTER_DIRS = ("ops/", "docs/wiring/", "www/scripts/")  # their masters count too: a .csv beside its .columns.csv
-SKIP = ("tools/hartlib/", "reference/", "archive/", "external/")
+SKIP = ("tools/hartlib/", "ops/lib/", "reference/", "archive/", "external/")
 # What it reads, as git globs: every tracked .py (less SKIP, the tests and itself). The step's quiet_inputs in
 # factory/pipeline/checks.toml are these (factory/audit/tests/test_manifest_scans.py).
 SCAN_GLOBS = ("**/*.py",)

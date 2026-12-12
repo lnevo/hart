@@ -97,7 +97,7 @@ class OldNamesTest(unittest.TestCase):
         ):
             with self.subTest(old=old):
                 self.assertIsNone(importlib.util.find_spec(old))
-        self.assertEqual(hartlib.__all__, ["control", "core", "layout", "ops"])
+        self.assertEqual(hartlib.__all__, ["control", "core", "layout"])
         self.assertFalse(any(type(f).__module__ == "hartlib" for f in sys.meta_path))
 
     def test_python_m_runs_a_moved_module_by_its_new_name(self):

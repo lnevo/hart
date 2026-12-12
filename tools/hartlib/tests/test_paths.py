@@ -15,11 +15,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 import hartlib.root  # noqa: E402
+hartlib.root.use("ops/lib")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.control import paths as K  # noqa: E402
 from hartlib.core import paths as C  # noqa: E402
 from hartlib.layout import paths as L  # noqa: E402
-from hartlib.ops import paths as O  # noqa: E402
+from hartops import paths as O  # noqa: E402
 
 CHECKOUT = hartlib.root.find_root(__file__)
 
@@ -99,9 +100,9 @@ class ShimsGoneTest(unittest.TestCase):
         self.assertFalse((hartlib.root.REPO_ROOT / "tools/hartlib/src/hartlib/paths.py").exists())
 
     def test_every_paths_module_holds_the_one_repo_root(self):
-        for owner in ("core", "layout", "control", "ops"):
-            with self.subTest(owner=owner):
-                self.assertEqual(importlib.import_module(f"hartlib.{owner}.paths").REPO_ROOT, hartlib.root.REPO_ROOT)
+        for module in ("hartlib.core.paths", "hartlib.layout.paths", "hartlib.control.paths", "hartops.paths"):
+            with self.subTest(module=module):
+                self.assertEqual(importlib.import_module(module).REPO_ROOT, hartlib.root.REPO_ROOT)
 
 
 class BootstrapTest(unittest.TestCase):

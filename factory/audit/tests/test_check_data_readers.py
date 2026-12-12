@@ -189,7 +189,7 @@ class Problems(unittest.TestCase):
             "docs/wiring/scripts/write_inventory.py",
             "jmri/scripts/check_hart_phase02.py",
             "jmri/build/schematic/mast_rule.py",
-            # data review R7b moved these onto hartlib.ops.operations' readers and paths
+            # data review R7b moved these onto hartops.operations' readers and paths
             "factory/audit/check_train_symbols.py",
             "www/scripts/check_fleet_gallery.py",
             "ops/hart-ops/bin/check_locos.py",

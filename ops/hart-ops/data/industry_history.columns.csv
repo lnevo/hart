@@ -2,7 +2,7 @@ column,description,type,required,key,refs,values
 industry_id,"The industry (industries.csv). With line, the key.",str,yes,yes,ops/hart-ops/data/industries.csv:industry_id,
 line,"The row's place under the industry, oldest era first (1 first). With industry_id, the key.",int,yes,yes,,
 era_from,"The first year the text describes.",int,yes,,,
-era_to,"The last year the text describes, not before era_from (hartlib.ops.operations.read_industry_history stops on one that is). Empty: to the present.",int,,,,
+era_to,"The last year the text describes, not before era_from (hartops.operations.read_industry_history stops on one that is). Empty: to the present.",int,,,,
 owner_name,"Who owned or ran the plant or company in that era.",str,yes,,,
 text,"The history paragraph. The texts of crew.json's spot sheet history and industry_notes.csv are kept word for word (ruling 7 of 2026-11-28). Where two texts or a text and a source disagree, each text is its own row and the row a source contradicts is unverified, so the site and the operator sheet pick the row they print.",str,yes,,,
 source,"Where the text comes from (crew.json spotsheet history N, industry_notes.csv line N, or docs/data/industry-history-research-2026-11-29.md) and the outside sources that support it; a source that contradicts the text follows ""against it:"".",str,yes,,,

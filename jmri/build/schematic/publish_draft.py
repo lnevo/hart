@@ -26,7 +26,7 @@ Main is where this branch left origin/main (`git merge-base HEAD origin/main`). 
 (no origin/main, a shallow clone), publishing stops before it writes anything and names the git command that
 brings it in; it also stops if git fails to read a file there. --check and --preview never need it.
 The station map pages are drawn from this sheet, so publishing then copies the title block's revision and date to
-them through www/scripts/site_views.py (hartlib.ops.map_revision rebuilds www/data/crew.json), and --check fails while any differs.
+them through www/scripts/site_views.py (hartops.map_revision rebuilds www/data/crew.json), and --check fails while any differs.
 After a commit that changes the drawing, run jmri/build/schematic/evolution.py.
 
 The plugin's solved-sheet cache (SCHEMATIC_CACHE, default <main checkout>/.cache/hart/schematic, shared by every worktree; HART_CACHE_DIR moves the base; a folder only this user can open)
@@ -57,10 +57,11 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+hartlib.root.use("ops/lib")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import layer_files  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from hartlib.ops import map_revision  # noqa: E402
+from hartops import map_revision  # noqa: E402
 
 REPO = paths.REPO_ROOT
 CACHE = paths.cache_dir("schematic")  # <main checkout>/.cache/hart/schematic, shared by every worktree
@@ -96,12 +97,12 @@ class DrawFailed(PublishError):
         self.returncode = returncode
 
 
-# hartlib.ops.map_revision.PAGE_SHEET must name the last input, which sets the page: a test pins it
+# hartops.map_revision.PAGE_SHEET must name the last input, which sets the page: a test pins it
 # (test_publish_draft.PageSheet), so no importer stops at import.
 
 
 def page_prefs():
-    """The preferences section that sets the page: the last input's in preferences.json (hartlib.ops.map_revision)."""
+    """The preferences section that sets the page: the last input's in preferences.json (hartops.map_revision)."""
     return map_revision.page_prefs(DATA)
 
 

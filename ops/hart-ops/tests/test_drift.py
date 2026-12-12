@@ -17,6 +17,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
+use("ops/lib")
 
 use("ops/hart-ops/card_pipeline")
 
@@ -25,7 +26,7 @@ import drift  # noqa: E402
 from drift_kinds import registry  # noqa: E402
 from drift_kinds.core import Kind  # noqa: E402
 from car_records import CarRow  # noqa: E402
-from hartlib.ops import operations  # noqa: E402
+from hartops import operations  # noqa: E402
 
 LOCOS = [
     {"roster_id": "BO 2235", "road_name": "BO", "road_number": "2235", "dcc_address": "2235", "loco_type": "Diesel"},

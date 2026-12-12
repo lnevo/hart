@@ -3,10 +3,10 @@
 
     python3 ops/hart-ops/publications/build_crew_json.py --check   exit 1 when it differs from a build
 
-The text is crew_master.build(), the one writer of www/data/crew.json (hartlib.ops.map_revision calls it too, when a
+The text is crew_master.build(), the one writer of www/data/crew.json (hartops.map_revision calls it too, when a
 title block change reaches the station maps in make panels): the master less its docx-only fields, the spot sheet's industry names and
 anchors from ops/hart-ops/data/industries.csv, and the schematic's revision and date from the title block
-(hartlib.ops.map_revision.fields). It first runs crew_schema.problems() and
+(hartops.map_revision.fields). It first runs crew_schema.problems() and
 stops on any. Edit the master, never www/data/crew.json.
 """
 
@@ -20,10 +20,11 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
+use("ops/lib")
 
 use("ops/hart-ops/publications")
 import crew_master  # noqa: E402
-from hartlib.ops.map_revision import fields  # noqa: E402
+from hartops.map_revision import fields  # noqa: E402
 
 OUT = crew_master.SITE
 

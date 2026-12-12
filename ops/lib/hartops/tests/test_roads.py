@@ -1,4 +1,4 @@
-"""hartlib.ops.operations.read_roads and read_loco_models, the one reader of roads.csv and loco_models.csv: the lookups
+"""hartops.operations.read_roads and read_loco_models, the one reader of roads.csv and loco_models.csv: the lookups
 the car pipeline used to type in engine_lookup.py and process_car_images.py, built from the rows, with a bad row
 stopped at its line."""
 
@@ -12,8 +12,10 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.ops import operations as roads  # noqa: E402
-from hartlib.ops.operations import OpsDataError  # noqa: E402
+import hartlib.root  # noqa: E402
+hartlib.root.use("ops/lib")
+from hartops import operations as roads  # noqa: E402
+from hartops.operations import OpsDataError  # noqa: E402
 
 HEADER = "road,marks,car_spellings,engine_spellings,notes\n"
 

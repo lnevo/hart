@@ -362,7 +362,7 @@ label = "crew.json"
 kind = "output"
 status = "live"
 path = "www/data/crew.json"
-desc = "Crew pages and spot sheet data, built from the crew master by crew_master.build, its one writer: build_crew_json.py calls it, and hartlib.ops.map_revision calls it when the title block's revision or date changes."
+desc = "Crew pages and spot sheet data, built from the crew master by crew_master.build, its one writer: build_crew_json.py calls it, and hartops.map_revision calls it when the title block's revision or date changes."
 links = [
   { to = "www/crew", label = "crew.js" },
   { to = "www/index.html" },
@@ -467,7 +467,7 @@ label = "www publications.json"
 kind = "structured"
 status = "live"
 path = "www/data/publications.json"
-desc = "Publication list with docs/ops sources and station-map revisions (hartlib.ops.map_revision)."
+desc = "Publication list with docs/ops sources and station-map revisions (hartops.map_revision)."
 links = [
   { to = "www/about-briefing-tools-plants-railroads", label = "docs/tools" },
   { to = "www/crew" },

@@ -1,4 +1,4 @@
-"""Callers of hartlib.ops read through the subpackage (wiki/decisions/ADR-044-platform-domains.md)."""
+"""Callers of hartops read through the subpackage (wiki/decisions/ADR-044-platform-domains.md)."""
 
 import sys
 import unittest
@@ -8,17 +8,18 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
+use("ops/lib")
 
 use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications")
 
 import operator_sheet_data  # noqa: E402
 from drift_kinds import loco  # noqa: E402
-from hartlib.ops import operations  # noqa: E402
+from hartops import operations  # noqa: E402
 
 
 class OpsLibraryCallersTest(unittest.TestCase):
     def test_the_library_is_the_subpackage_module(self) -> None:
-        self.assertEqual(operations.__name__, "hartlib.ops.operations")
+        self.assertEqual(operations.__name__, "hartops.operations")
 
     def test_loco_drift_reads_the_loco_master_and_engine_roster_through_operations(self) -> None:
         self.assertIs(loco.operations, operations)

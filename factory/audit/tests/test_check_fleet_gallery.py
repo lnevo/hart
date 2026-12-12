@@ -17,12 +17,13 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+hartlib.root.use("ops/lib")
 
 ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("check_fleet_gallery", ROOT / "www/scripts/check_fleet_gallery.py")
 F = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(F)
-from hartlib.ops import operations  # noqa: E402  (on sys.path once the check is loaded)
+from hartops import operations  # noqa: E402  (on sys.path once the check is loaded)
 
 
 def car(photo: str, number: str, kind: str = "Hopper", rid: str = "") -> dict:

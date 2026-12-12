@@ -1,6 +1,6 @@
 #!/usr/bin/env hart-python
 # why: the import links of the pipeline map (ADR-037): from each Python file a script imports to the script, "gen": "imports"
-# why: modules are looked up under the repo root, tools/hartlib/src, the script folder and each folder above it
+# why: modules are looked up under the repo root, tools/hartlib/src, ops/lib, the script folder and each folder above it
 # why: "quiet": true marks an import link the page draws only beside a focused box; map_imports_drawn.csv lists the ones drawn always (they replaced hand links)
 # why: importlib, sys.path edits, Jython 2 sources and child-process calls stay hand-kept links, and so does a pair a hand link draws
 
@@ -21,6 +21,8 @@ ROOT = hartlib.root.REPO_ROOT
 GEN = "imports"
 LABEL = "imports"
 HARTLIB_SRC = "tools/hartlib/src"
+# why: the domain libraries a script reaches with hartlib.root.use("ops/lib"); H2 adds "jmri/lib"
+LIB_FOLDERS = ("ops/lib",)
 
 
 class MapImportsError(Exception):
@@ -48,7 +50,7 @@ def _roots(script: str, level: int) -> list[str]:
             up = up.parent
         return [up.as_posix().removeprefix(".")]
     near = [p.as_posix() for p in [folder, *folder.parents] if p.as_posix() != "."]
-    return [*near, "", HARTLIB_SRC]
+    return [*near, "", HARTLIB_SRC, *LIB_FOLDERS]
 
 
 def _candidates(root: str, module: str, names: tuple[str, ...]) -> list[str]:
