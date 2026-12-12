@@ -141,7 +141,7 @@ ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)"
 # why: make puts its command-line values (the Makefile ready target's) in a recipe's environment
 MAKE_VARS = frozenset(
     "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES BG ETA NEW_PR ONEOFF PR REMOTE REPLACE_BODY VERBOSE BODY BODY_FILE "
-    "BRANCH FILES MSG MSG_FILE TITLE TOPIC".split()
+    "BRANCH FILES FORCE_PUSH_RED MSG MSG_FILE TITLE TOPIC".split()
 )
 ATTRIBUTION_ENV = "HART_READY_ATTRIBUTION"
 ATTRIBUTION_FILE = ".claude/ready-attribution.json"
@@ -541,6 +541,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     req = check_scope(repo, tools, req, branch, attribution)
     with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
         touched = commit_and_check(repo, tools, req, branch, attribution)
+    if tools.repeat_red is not None:  # why: CM-2; before the push and the body edit, so a refusal changes nothing
+        tools.repeat_red(repo, open_pr_of(repo, tools, branch), branch, tools.say)
     head = git(repo, "rev-parse", "HEAD")
     kind = tools.pr_kind(repo)
     tools.note(f"make pr-kind: {kind}")
@@ -638,6 +640,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         tools.probes = check_probes(Path.cwd())
         tools.heavy_place = default_heavy_place
         tools.mac_slot = default_mac_slot
+        tools.repeat_red = load("ready_repeat.py").gate
         shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
         tee.write(f"make ready: {exc}")

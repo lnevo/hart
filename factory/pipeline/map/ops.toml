@@ -275,7 +275,7 @@ kind = "unstructured"
 status = "live"
 path = "ops/car-cards/Images"
 local = true
-desc = "The original photos the pipeline works from, copied from incoming/ by bin/cars review and intake; process_car_images.py rewrites the repo from it (do not run)."
+desc = "The original photos the pipeline works from, copied from incoming/ by bin/cars review; process_car_images.py rewrites the repo from it (do not run)."
 links = [
   { to = "ops/car-cards/CarImages" },
 ]
@@ -313,7 +313,7 @@ kind = "unstructured"
 status = "live"
 path = "ops/car-cards/incoming"
 local = true
-desc = "Gitignored drop folder for raw phone photos of cars and locos (stage 1 intake); review and intake copy each into Images and move the original to incoming/added/, which nothing reads."
+desc = "Gitignored drop folder for raw phone photos of cars and locos (stage 1 intake); review copies each into Images and moves the original to incoming/added/, which nothing reads."
 links = [
   { to = "ops/hart-ops/card_pipeline/intake_stages.py", label = "bin/cars review" },
   { to = "ops/car-cards/Images", label = "copied in" },
