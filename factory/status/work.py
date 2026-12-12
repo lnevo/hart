@@ -75,7 +75,6 @@ from work_projects import (
     apply_lane_event as apply_lane_event,
     apply_lane_note as apply_lane_note,
     apply_lane_prs as apply_lane_prs,
-    build_projects as build_projects,
     eta_at as eta_at,
     lane_branches as lane_branches,
     lane_in as lane_in,
@@ -95,6 +94,26 @@ EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
 LAND_LOGS = Path.home() / ".cache" / "hart" / "land"
+
+
+def build_projects(
+    evs: list[dict[str, Any]],
+    prs: list[dict[str, Any]],
+    pages: dict[str, str],
+    archived: dict[str, str] | None = None,
+    coordinators: list[dict[str, Any]] | None = None,
+    now: datetime | None = None,
+    trees: list[unowned.Tree] | None = None,
+) -> list[Project]:
+    # why: Every project with an event, plus every page whose Status is active; an archived page is done.
+    builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
+    live = unowned.claim(builder.branch_lane, prs, evs, trees, pr_lane)
+    for ev in evs:
+        builder.add_event(ev)
+    projects = builder.finish(builder.add_prs(), now or events.now())
+    unowned.finish(projects, live, prs, Project, Lane)
+    waves.split_unowned(projects, now or events.now())
+    return projects
 
 
 # ---- hook blocks ----

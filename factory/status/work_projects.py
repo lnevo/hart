@@ -13,7 +13,6 @@ from lane_table import first_sentence, lane_what, lane_whats, plain
 import lead_context
 import summary
 import unowned
-import waves
 from work_github import local
 from work_model import ARCHIVED, PROJECTS, Lane, Project
 
@@ -193,14 +192,20 @@ class ProjectBuilder:
         p.started = p.started or ev["at"]
         lead_context.note_context(p, ev)
         if ev["kind"] == "project":
-            if ev.get("status") == "done":
-                p.ended = ev["at"]
-            if ev.get("status") and pid_status_from_events(self.pages, self.archived, own[0]):
-                p.status = "done" if ev["status"] == "done" else "running"
+            self.project_event(p, ev, own[0])
         if not own[1]:
             if ev["kind"] == "note" and "eta" in ev:
                 p.eta, p.eta_at = ev["eta"], eta_at(ev["eta"], ev["at"])
             return
+        self.lane_event(p, ev, own)
+
+    def project_event(self, p: Project, ev: dict[str, Any], pid: str) -> None:
+        if ev.get("status") == "done":
+            p.ended = ev["at"]
+        if ev.get("status") and pid_status_from_events(self.pages, self.archived, pid):
+            p.status = "done" if ev["status"] == "done" else "running"
+
+    def lane_event(self, p: Project, ev: dict[str, Any], own: tuple[str, str]) -> None:
         ln = lane_in(p, own[1])
         ln.started = ln.started or ev["at"]
         ln.updated = ev["at"]
@@ -249,26 +254,6 @@ class ProjectBuilder:
             self.projects.values(),
             key=lambda p: (p.status != "running", -(ms(p.timeline[-1]["at"]) if p.timeline else 0)),
         )
-
-
-def build_projects(
-    evs: list[dict[str, Any]],
-    prs: list[dict[str, Any]],
-    pages: dict[str, str],
-    archived: dict[str, str] | None = None,
-    coordinators: list[dict[str, Any]] | None = None,
-    now: datetime | None = None,
-    trees: list[unowned.Tree] | None = None,
-) -> list[Project]:
-    # why: Every project with an event, plus every page whose Status is active; an archived page is done.
-    builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
-    live = unowned.claim(builder.branch_lane, prs, evs, trees, pr_lane)
-    for ev in evs:
-        builder.add_event(ev)
-    projects = builder.finish(builder.add_prs(), now or events.now())
-    unowned.finish(projects, live, prs, Project, Lane)
-    waves.split_unowned(projects, now or events.now())
-    return projects
 
 
 def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
