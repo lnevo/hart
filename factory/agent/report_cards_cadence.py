@@ -21,6 +21,7 @@ from typing import Any
 import report_cards_ratchet as ratchet
 
 Run = Callable[..., subprocess.CompletedProcess[str]]
+Hold = Mapping[str, float | None]
 
 CACHE = Path.home() / ".cache/hart/report-cards"
 PENDING = "daily-pr.json"  # why: the PR the daily run opened and has not yet handed to make land
@@ -176,14 +177,9 @@ def held(out: Path, cards: Mapping[str, Any], drops: Sequence[Any] = ()) -> dict
 
 
 def below_point(scores: Path, cards: Mapping[str, Any]) -> list[dict[str, str]]:
-    # why: R62: the drops record_points would find (a full card below its last point in scores.json), as held() reads
-    # why: them, so record and refresh hold the same cards when daily.json has no day value
+    # why: R62: the drops record_points would find (a full card below its last point), in the form held() reads
     last = {c["id"]: c["scores"][-1]["value"] for c in json.loads(scores.read_text(encoding="utf-8"))["categories"]}
-    return [
-        {"card": card}
-        for card, c in full_cards(cards).items()
-        if isinstance(last.get(card), (int, float)) and round(c["value"], 3) < last[card]
-    ]
+    return [{"card": k} for k, c in full_cards(cards).items() if round(c["value"], 3) < last.get(k, float("-inf"))]
 
 
 def held_line(card: str, value: float, day: float | None) -> str:
@@ -192,18 +188,13 @@ def held_line(card: str, value: float, day: float | None) -> str:
 
 
 def refresh(
-    out: Path,
-    rec: Mapping[str, Any],
-    off: str | None,
-    now: datetime | None = None,
-    hold: Mapping[str, float | None] | None = None,
+    out: Path, rec: Mapping[str, Any], off: str | None, now: datetime | None = None, hold: Hold | None = None
 ) -> str:
     # why: R62: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
     # why: a partial card (a measure missing) or a run off origin/main (off_main's reason) changes nothing;
     # why: other cards keep their entries. A run that is not the scheduled daily one and scores below a card's day
-    # why: value leaves that card's value and drops as they are and prints one line for the lead (held);
-    # why: record passes the cards it held from record_points (none for the daily run), so the two hold the same
-    # why: cards; with no hold given, the cards held() finds from the record's drops are held
+    # why: value leaves that card's value and drops as they are and prints one line for the lead (held); record
+    # why: passes hold, the cards it kept from record_points ({} for the daily run), so the two hold the same cards
     commit = str((rec.get("provenance") or {}).get("commit", ""))
     if off:
         return f"daily cache: not refreshed, {off} (R62 counts full runs on main only)"
@@ -211,9 +202,7 @@ def refresh(
     if not full:
         return "daily cache: not refreshed, no card was measured in full"
     try:
-        if hold is None:
-            hold = held(out, full, rec.get("drops") or [])
-        hold = {c: d for c, d in hold.items() if c in full}
+        hold = held(out, full, rec.get("drops") or []) if hold is None else hold
     except (TypeError, AttributeError) as exc:
         return f"daily cache: not refreshed, {out / 'daily.json'} could not be read ({type(exc).__name__}: {exc})"
     said = [held_line(card, full[card]["value"], day) for card, day in sorted(hold.items())]
@@ -354,6 +343,19 @@ def read_memo(memo: Path) -> dict[str, Any]:
     return known if isinstance(known, dict) else {}
 
 
+def write_memo(memo: Path, known: Mapping[str, Any]) -> None:
+    try:
+        memo.parent.mkdir(parents=True, exist_ok=True)
+        memo.write_text(json.dumps(known, indent=1, sort_keys=True), encoding="utf-8")
+    except OSError:
+        pass  # why: the memo only saves time; the runs are already scored
+
+
+def aware(at: object) -> datetime:
+    cached = datetime.fromisoformat(str(at))
+    return cached.astimezone() if cached.tzinfo is None else cached
+
+
 def later_runs(
     repo: Path,
     scores_text: str,
@@ -387,11 +389,7 @@ def later_runs(
                          "rubric": git("show", f"origin/main:docs/report-cards/rubrics/{rubric}.toml")})  # fmt: skip
     if todo:
         known.update(score(todo))
-        try:
-            memo.parent.mkdir(parents=True, exist_ok=True)
-            memo.write_text(json.dumps(known, indent=1, sort_keys=True), encoding="utf-8")
-        except OSError:
-            pass  # why: the memo only saves time; the runs are already scored
+        write_memo(memo, known)
     runs = []
     for path, when in files:
         got = known.get(path)
@@ -429,10 +427,7 @@ def current_daily(
         return None
     # why: a card a same-day record refreshed carries its own 'at' (R62) and is judged by it; the others by the run's
     try:
-        whens = {}
-        for card, c in got["cards"].items():
-            cached = datetime.fromisoformat(str((c.get("at") if isinstance(c, dict) else None) or got["at"]))
-            whens[card] = cached.astimezone() if cached.tzinfo is None else cached
+        whens = {k: aware((c.get("at") if isinstance(c, dict) else None) or got["at"]) for k, c in got["cards"].items()}
         _, changed = read_scores(repo or Path(__file__).parent)
     except (KeyError, ValueError, TypeError, OSError, subprocess.CalledProcessError):
         return got
@@ -459,22 +454,18 @@ def drop_lines(
     # why: a drop a same-day record wrote (refresh) carries its own 'at'; the others take the daily run's
     try:
         text, changed = read_scores(repo or Path(__file__).parent)
-        whens = []
-        for d in drops:
-            cached = datetime.fromisoformat(str(d.get("at") or got["at"]))
-            whens.append(cached.astimezone() if cached.tzinfo is None else cached)
+        whens = [aware(d.get("at") or got["at"]) for d in drops]
         points = {d["card"]: stored_point(text, d["card"]) for d, when in zip(drops, whens) if changed > when}
     except (KeyError, ValueError, TypeError, OSError, subprocess.CalledProcessError) as exc:
         note = f"Report cards: could not check the cached drops against {SCORES} on origin/main ({type(exc).__name__})"
         return [ratchet.drop_line(d) for d in drops] + [note]
+    note = ""
     try:
         later = (read_runs or later_runs)(repo or Path(__file__).parent, text, min(whens))
     # why: SubprocessError covers a git failure and the v2 scorer's timeout (score_kept)
     except (KeyError, ValueError, TypeError, OSError, ImportError, subprocess.SubprocessError) as exc:
         later = Later((), ())
         note = f"Report cards: could not read the later runs under {MEASURES} on origin/main ({type(exc).__name__})"
-    else:
-        note = ""
     lines = []
     for d, cached in zip(drops, whens):
         if beaten(d, cached, str(d.get("commit") or got.get("commit") or ""), later):
@@ -548,17 +539,8 @@ def measure_and_ship(main: Path, out: Path, flags: Sequence[str], run: Run = sub
     sh([sys.executable, "factory/agent/worktrees.py", "new", topic, "--what", "daily report-card points"], main, run)
     tree, result, pr = main / ".claude" / "worktrees" / topic, out / "daily-record.json", None
     try:
-        record = [
-            sys.executable,
-            "factory/agent/report_cards_v2.py",
-            "record",
-            "--label",
-            "daily run",
-            "--daily",
-            "--result",
-            str(result),
-        ]
-        sh([*record, *flags], tree, run)
+        record = [sys.executable, "factory/agent/report_cards_v2.py", "record", "--label", "daily run", "--daily"]
+        sh([*record, "--result", str(result), *flags], tree, run)
         rec = json.loads(result.read_text(encoding="utf-8"))
         if rec["points"]:
             body = tree / "cards-daily-body.md"
@@ -576,14 +558,9 @@ def measure_and_ship(main: Path, out: Path, flags: Sequence[str], run: Run = sub
         return rec
     finally:
         if pr is None:  # why: with no PR the worktree holds nothing to keep; with one, the sweep removes it once landed
-            run(
-                ["git", "worktree", "remove", "--force", str(tree)],
-                cwd=main,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            run(["git", "branch", "-D", f"agent/claude/{topic}"], cwd=main, capture_output=True, text=True, check=False)
+            quiet: dict[str, Any] = {"cwd": main, "capture_output": True, "text": True, "check": False}
+            run(["git", "worktree", "remove", "--force", str(tree)], **quiet)
+            run(["git", "branch", "-D", f"agent/claude/{topic}"], **quiet)
 
 
 def hand_sample(grades: Mapping[str, float], seed: str, n: int = HAND_FILES) -> list[tuple[str, float]]:
