@@ -2,8 +2,8 @@
    A bar runs from the lane's start to its ETA, or to its merge time once merged. A planned lane (no start, no PR)
    starts at `planned_start` (work.py: the ETA of the lane its page's "Starts after" cell names, else now). A lane
    whose ETA passed or was cleared draws to now, the last stretch hatched. A project's merged lanes are one thin
-   summary row (`merged_span`) with a control to open them. Lane F30: the chart shows a 12-hour window, the last 12 hours
-   (to one hour past now) by default; a slider moves it back through earlier time to the earliest bar. The Dependabot
+   summary row (`merged_span`) with a control to open them. Lane F30: the chart shows a 3-hour window, the last 3 hours
+   with now 1 hour in (30 minutes when lanes run further ahead); a slider moves it back to the earliest bar or forward to the latest. The Dependabot
    batch never sets the slider's reach; its bars stay on the chart, clipped at the window's edges. */
 (function () {
 'use strict';
@@ -12,8 +12,8 @@ const at=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour
 const ROW=14, HEAD=16, PAD={l:300,r:16,t:22,b:8}, COL={lane:8,state:112,eta:196}, W=1100, MIN_W=4, HATCH=14;
 const MERGED=['merged','done'], OPEN=['queued','running','remote','review','ci','blocked'];
 const expanded=new Set();
-const WIN=12*3600e3, AHEAD=3600e3, STEP=3600e3, DEP='dependabot';
-let back=0;  // how far the window is moved back from the default, in ms
+const WIN=3*3600e3, LEAD=3600e3, LEAD_SOON=1800e3, STEP=3*3600e3, DEP='dependabot';
+let back=0, lastMax=0;  // how far the window is moved back from the default, in ms
 /** The status column's words for a bar class (owner, F19a preview: statuses in their own column). */
 const STATE={merged:'merged',running:'running',landing:'in review',waiting:'waiting',planned:'planned'};
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -67,37 +67,43 @@ function rows(D,now){
   }
   return out;
 }
-/** The rows with their spans, and the window: {R,x0,x1,max}. `max` is how far back the window can go, from the
-    earliest bar of any project but Dependabot to the window's start, in whole steps. */
+/** The rows with their spans, and the window: {R,x0,x1,max,fwd,off}. By default "now" sits 1 hour into the window,
+    or 30 minutes in when lanes run past the window's end (owner, 2026-12-11). `max` is how far back the window can go
+    (to the earliest bar of any project but Dependabot) and `fwd` how far forward (to the latest bar end), in whole
+    steps; `off` is the window's shift back from the default, negative when moved forward. */
 function scale(D,now,off){
   const R=rows(D,now);
   R.filter(r=>r.t==='lane').forEach(r=>{r.s=span(r.l,now)});
   const own=R.filter(r=>r.p.id!==DEP);
   const all=[...own.filter(r=>r.t==='lane').flatMap(r=>[r.s.a,r.s.b]),
     ...own.filter(r=>r.t==='sum'&&r.m.start).flatMap(r=>[ms(r.m.start),ms(r.m.end||r.m.start)])].filter(Number.isFinite);
-  const end0=now+AHEAD, early=all.length?Math.min(...all):end0-WIN;
-  const max=Math.max(0,Math.ceil((end0-WIN-early)/STEP)*STEP), e=Math.min(Math.max(off,0),max);
-  return {R,x0:end0-e-WIN,x1:end0-e,max,off:e};
+  const late=all.length?Math.max(...all):now, lead=late>now-LEAD+WIN?LEAD_SOON:LEAD;
+  const start0=now-lead, early=all.length?Math.min(...all,start0):start0;
+  const max=Math.max(0,Math.ceil((start0-early)/STEP)*STEP), fwd=Math.max(0,Math.ceil((late-(start0+WIN))/STEP)*STEP);
+  const e=Math.min(Math.max(off,-fwd),max);
+  return {R,x0:start0-e,x1:start0-e+WIN,max,fwd,off:e};
 }
-const CTL='<div class="gctl"><button type="button" data-g="older" title="Move the window 12 hours earlier">◂ earlier</button>'+
-  '<input type="range" min="0" step="1" value="0" aria-label="Move the 12-hour window back through earlier time">'+
-  '<button type="button" data-g="newer" title="Move the window 12 hours later">later ▸</button>'+
-  '<button type="button" data-g="now" title="Back to the last 12 hours">now</button><span class="gwin"></span></div><div class="gsvg"></div>';
+const CTL='<div class="gctl"><button type="button" data-g="older" title="Move the window 3 hours earlier">◂ earlier</button>'+
+  '<input type="range" min="0" step="1" value="0" aria-label="Move the 3-hour window through earlier or later time">'+
+  '<button type="button" data-g="newer" title="Move the window 3 hours later">later ▸</button>'+
+  '<button type="button" data-g="now" title="Back to the window around now">now</button><span class="gwin"></span></div><div class="gsvg"></div>';
 function draw(el,keyEl,D){
-  const now=ms(D.built), {R,x0,x1,max,off}=scale(D,now,back); back=off;
+  const now=ms(D.built), {R,x0,x1,max,fwd,off}=scale(D,now,back); back=off; lastMax=max;
   if(!R.length){el.innerHTML='<p class="note">No running project has lanes.</p>';keyEl.innerHTML='';return}
   if(!el.querySelector('.gsvg')) el.innerHTML=CTL;
   const rng=el.querySelector('input[type=range]');
-  // right end is now, left end the earliest bar
-  rng.max=max/STEP; rng.value=(max-off)/STEP; rng.disabled=!max;
-  el.querySelectorAll('[data-g]').forEach(b=>{b.disabled=!max});
-  el.querySelector('.gwin').textContent=`${at(x0)} – ${hm(x1)}${off?'':' (last 12 h)'}`;
+  rng.max=(max+fwd)/STEP; rng.value=(max-off)/STEP;  // left end the earliest bar, right end the latest; default is now
+  rng.disabled=!(max+fwd);
+  el.querySelector('[data-g=older]').disabled=off>=max;
+  el.querySelector('[data-g=newer]').disabled=off<=-fwd;
+  el.querySelector('[data-g=now]').disabled=!off;
+  el.querySelector('.gwin').textContent=`${at(x0)} – ${hm(x1)}${off?'':' (now)'}`;
   const X=t=>PAD.l+(Math.min(Math.max(t,x0),x1)-x0)/Math.max(1,x1-x0)*(W-PAD.l-PAD.r);
   const edge=(a,b)=>b<x0?'l':a>x1?'r':'';  // a bar wholly outside the window is marked at the edge it lies beyond
   const mark=(side,y,cls)=>{const x=side==='l'?PAD.l:W-PAD.r, d=side==='l'?-1:1;
     return `<polygon class="gedge ${cls}" points="${x},${y} ${x-d*7},${y-4} ${x-d*7},${y+4}"/>`};
   const H=PAD.t+R.reduce((h,r)=>h+(r.t==='head'?HEAD:ROW),0)+PAD.b;
-  const step=2;
+  const step=1;
   let g=`<defs><pattern id="gh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--panel)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--mute)" stroke-width="2"/></pattern></defs>`;
   for(let t=Math.ceil(x0/3600e3)*3600e3;t<=x1;t+=3600e3){const d=new Date(t);if(d.getHours()%step)continue;const mid=d.getHours()===0;
     g+=`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${PAD.t-6}" y2="${H-PAD.b}" ${mid?'':'stroke-dasharray="2 4"'}/><text class="ax" x="${X(t)}" y="12" text-anchor="middle">${mid?`${d.getDate()} ${d.toLocaleString('en-US',{month:'short'})}`:String(d.getHours()).padStart(2,'0')+':00'}</text>`}
@@ -133,9 +139,9 @@ function bind(el,redraw){
   const toggle=e=>{const g=e.target.closest('[data-p]'); if(!g) return; if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ') return;
     e.preventDefault(); const id=g.dataset.p; expanded.has(id)?expanded.delete(id):expanded.add(id); redraw()};
   const go=e=>{const c=e.target.closest('[data-g]'); if(!c) return;
-    back=c.dataset.g==='now'?0:Math.max(0,back+(c.dataset.g==='older'?WIN:-WIN)); redraw()};
+    back=c.dataset.g==='now'?0:back+(c.dataset.g==='older'?STEP:-STEP); redraw()};
   el.addEventListener('click',e=>{toggle(e);go(e)}); el.addEventListener('keydown',toggle);
-  el.addEventListener('input',e=>{if(e.target.matches('input[type=range]')){back=(e.target.max-e.target.value)*STEP; redraw()}});
+  el.addEventListener('input',e=>{if(e.target.matches('input[type=range]')){back=(lastMax/STEP-e.target.value)*STEP; redraw()}});
 }
 window.Gantt={draw,scale,bind,kind,span,rows,etaCell,laneHref};
 })();
