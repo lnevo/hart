@@ -35,6 +35,8 @@ FORCE_ON = {"1", "yes", "true"}
 WORKFLOW = "check.yml"
 RED = ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE")
 JOB_RED = ("failure", "timed_out")
+# why: win_run.sh sends an unpushed commit only from a checkout with no untracked file; a BODY_FILE in the worktree is one
+UNSENT_HINT = "; an untracked file here (a BODY_FILE in the worktree) keeps the commit from Windows: put it under /tmp"
 GH_TIMEOUT = 30
 LOG_TIMEOUT = 90
 TEST_TIMEOUT = 600
@@ -265,7 +267,7 @@ class Case:
         if not self.forced():
             raise ReadyError(
                 f"{GATE}: no Linux run of the tests that failed in {self.red.url}: {why}; run make ready again "
-                f"when a remote slot is free, or make ready {FORCE_ENV}=1 to push anyway (logged)"
+                f"when a remote slot is free, or make ready {FORCE_ENV}=1 to push anyway (logged){UNSENT_HINT if 'untracked' in why else ''}"
             )
         self.say(f"{GATE}: {FORCE_ENV}=1: pushing without a Linux pass ({why}); written to the friction log")
         self.record(f"{FORCE_ENV}=1 pushed without a Linux pass ({why})", forced=1)

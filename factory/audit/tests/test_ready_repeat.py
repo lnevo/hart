@@ -211,6 +211,11 @@ class Gate(Case):
             self.gate()
         self.assertEqual(self.remote_argv, [])
 
+    def test_an_untracked_file_that_keeps_the_commit_from_windows_is_named(self) -> None:
+        self.busy = "this checkout cannot go to Windows (uncommitted or untracked changes here would not be sent)"
+        with self.assertRaisesRegex(ReadyError, "BODY_FILE in the worktree.*under /tmp"):
+            self.gate()
+
     def test_force_push_red_goes_on_and_is_logged(self) -> None:
         self.busy, self.env = "no Windows slot (2 of 2 busy)", {RR.FORCE_ENV: "1"}
         self.gate()
