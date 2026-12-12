@@ -1,7 +1,7 @@
 # Clean merges (2026-12-11)
 
 Status: active
-Lead: passkey-login lead., since 2026-12-11 20:45
+Lead: clean-merges, since 2026-12-11 21:12
 
 Goal: More merged PRs land clean, with no change to how the owner works: the tools absorb it. A merged PR is clean when no collision, repeat, main or tooling break carries its number (`factory/status/merge_flow.py`, `LAND_KINDS` and the day rows). The definition stays (owner).
 

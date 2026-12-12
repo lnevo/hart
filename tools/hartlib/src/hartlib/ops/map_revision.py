@@ -2,8 +2,8 @@
 
 The station maps are drawn from the system schematic, so the site gives them the schematic's revision and date.
 The title block's `revision` and `date` in the page's preferences (page_prefs: the main_upper section of
-preferences.json, the last input's; hartlib.layout.layer_files) are the only source. planned() works out, and apply()
-writes, these files:
+preferences.json, the last input's; hartlib.layout.layer_files) are the only source. planned() works out these
+files, and site_files() returns them for www/scripts/site_views.py to write (this module writes nothing):
 
 - www/data/crew.json, the whole file, rebuilt through the crew master's one writer
   (ops/hart-ops/publications/crew_master.build, which build_crew_json.py calls too) with the title block's values for
@@ -15,7 +15,7 @@ writes, these files:
 The archive pages (www/crew/maps/archive/) and the archive fields of each map in crew.json (`revision`,
 `effective`) describe the earlier hand-drawn sheets and come from the crew master unchanged.
 
-jmri/build/schematic/publish_draft.py calls it after it publishes, and in its --check. crew_master imports only
+jmri/build/schematic/publish_draft.py has site_views write them after it publishes, and checks drift() in its --check. crew_master imports only
 hartlib.ops.operations from hartlib (its callers pass the title block's values in), so importing it here makes no cycle; it is ops code and stays
 in ops/hart-ops/publications, loaded from there when planned() runs.
 """
@@ -91,7 +91,7 @@ def _crew_master() -> ModuleType:
 def crew_text(crew_path: Path, rev: str, effective: str) -> str:
     """crew.json's text: crew_master.build() from the repo's crew master. When the master cannot be built (a schema
     problem, a missing master or industries.csv), the existing file with only the title block's revision and date
-    set, and a one-line warning; check.sh's crew-json job still fails on it."""
+    set, and a one-line warning; check.sh's crew-json job fails and publish_draft.py's publish stops before a write."""
     try:
         return str(_crew_master().build((rev, effective)))
     except (ValueError, OSError) as e:
@@ -101,8 +101,9 @@ def crew_text(crew_path: Path, rev: str, effective: str) -> str:
             head, *rest = [line.strip() for line in str(e).splitlines() if line.strip()] or [type(e).__name__]
             problem = " ".join([head, "; ".join(rest)]) if rest else head
         print(
-            f"map_revision: warning: the crew master does not build: {problem}. Setting only the revision and date "
-            f"in {crew_path.name}; build_crew_json.py --check (check.sh crew-json) fails until it is fixed",
+            f"map_revision: warning: the crew master does not build: {problem}. Comparing only the revision and date "
+            f"in {crew_path.name}; build_crew_json.py --check (check.sh crew-json) fails and publish_draft.py "
+            f"publishes nothing until it is fixed",
             file=sys.stderr,
         )
         crew = _load(crew_path)
@@ -153,13 +154,3 @@ def drift(www: Path = WWW, prefs: layer_files.Section | None = None) -> list[Pat
     """Files that differ from what planned() gives: a revision or date that is not the title block's, or a crew.json
     that is not a build of the crew master ([] when they all match)."""
     return [p for p, text in planned(www, prefs).items() if _differs(p, text)]
-
-
-def apply(www: Path = WWW, prefs: layer_files.Section | None = None) -> list[Path]:
-    """Write every file that differs from planned(): the title block's revision and date, and crew.json rebuilt from
-    the crew master; returns those files."""
-    plan = planned(www, prefs)
-    changed = [p for p, text in plan.items() if _differs(p, text)]
-    for p in changed:
-        p.write_text(plan[p], encoding="utf-8")
-    return changed
