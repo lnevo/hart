@@ -15,7 +15,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/anyrail")
 import levels_facts as LF  # noqa: E402
 
-LEVELS = Path(__file__).resolve().parent.parent / "levels"
+LEVELS = hartlib.root.REPO_ROOT / "jmri/build/anyrail/levels"
 COMMITTED = json.loads((LEVELS / "levels_meta.json").read_text())
 
 
