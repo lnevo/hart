@@ -4,90 +4,33 @@
 from __future__ import annotations
 
 import argparse
-import json
-import os
 import re
-import subprocess
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Literal, NamedTuple
+from typing import Any, NamedTuple
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
+import work_state  # why: first, since it puts hartlib, factory/repo and factory/status on sys.path (a build copy too)
+import events
+from lane_eta import ETA, WEEKDAYS, eta_at, eta_ok  # noqa: F401
+import lane_truth
+from lead_takeover import Takeover, main_checkout, set_coordinator_line, takeover  # noqa: F401
+import orient_pages  # noqa: F401
+import project_idle
+import session_registry
+from session_registry import alive, running_sessions, session_of, sessions_dir  # noqa: F401
+from work_state import ARCHIVED, ENDED, GH_TIMEOUT, ID, LANE_ROW, LANES_HEADING, MERGED_LIMIT, OPEN_LIMIT  # noqa: F401
+from work_state import PROJECTS, RECENT, ROOT, Coordinator, Lane, LaneError, active, apply_lane_event  # noqa: F401
+from work_state import cached_prs, coordinator, coordinator_events, done_slugs, gh_list, is_lead  # noqa: F401
+from work_state import lane_key, lane_prs, lane_states, lead_running, limit_notes, merged_lanes  # noqa: F401
+from work_state import page_coordinator, page_lane_ids, page_text, pr_lane, pr_lanes, project_page  # noqa: F401
+from work_state import pull_requests, read_prs, save_prs, slugs  # noqa: F401
 
-hartlib.root.use(
-    "factory/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__)
-)  # why: build copy
-import events  # noqa: E402
-import home_projects  # noqa: E402
-import lane_truth  # noqa: E402
-from lane_eta import ETA, WEEKDAYS, eta_at, eta_ok  # noqa: E402,F401
-import orient_pages  # noqa: E402
-import project_idle  # noqa: E402
-import session_registry  # noqa: E402
-from session_registry import alive, running_sessions, session_of, sessions_dir  # noqa: E402,F401
-
-ROOT = hartlib.root.REPO_ROOT
-PROJECTS = Path("wiki/projects")
-ARCHIVED = Path("archive/history/wiki/projects")
-# why: P-L16 and U-fix-forward have hyphens; data-phase2's G7 and G6b have none but a digit, so "Lane changes" is prose
-ID = r"(?:[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z](?=[A-Za-z]*\d)[A-Za-z0-9]+)"
-LANE_LINE = re.compile(
-    r"\ALane:?[ \t]+(" + ID + r")\b(?:(?!\bof\b)[^\n])*\bof "
-    r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
-)
-LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\b(?!-)")
 LANE_ID = events.LANE_ID
 RELATIVE = re.compile(r"^\+(\d{1,4})m$")
-BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
-NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
-LANES_HEADING = re.compile(r"^## Lanes\b")
-# why: a row may put a title after the id, "| G1 Catalogue fix |"
-LANE_ROW = re.compile(r"^\|\s*(" + ID + r")(?![\w-])[^|]*\|", re.I)
-GH_TIMEOUT = 30
-OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
-MERGED_LIMIT = 200
-PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
-RECENT = timedelta(days=1)
 NO_ETA = ("open", "running")
-ENDED = lane_truth.ENDED
-
-
-class LaneError(Exception):
-    pass
-
-
-State = Literal["running", "blocked", "open", "in review", "merged"]
-
-
-@dataclass
-class Lane:
-    project: str
-    id: str
-    state: State = "running"
-    prs: list[int] = field(default_factory=list)
-    merged_at: str = ""
-    eta: str = ""
-
-
-@dataclass(frozen=True)
-class Coordinator:
-    name: str
-    since: datetime
-    source: Literal["page", "event"]
-    session: str = ""
-
-
-class Takeover(NamedTuple):
-    slug: str
-    name: str
-    now: datetime | None = None
-    session: str = ""
 
 
 class Snapshot(NamedTuple):
@@ -117,10 +60,6 @@ def parse_context(raw: str) -> int | None:
     return int(text)
 
 
-def slugs(root: Path = ROOT) -> list[str]:
-    return sorted(p.stem for p in (root / PROJECTS).glob("*.md"))
-
-
 def require_project(name: str, root: Path = ROOT, unowned: bool = False) -> str:
     slug = events.project_slug(name.strip()) if name.strip() else ""
     known = slugs(root)
@@ -129,411 +68,11 @@ def require_project(name: str, root: Path = ROOT, unowned: bool = False) -> str:
     raise LaneError(f"no project page {PROJECTS}/{slug or '<empty>'}.md; the projects are: {', '.join(known)}")
 
 
-def page_text(slug: str, root: Path = ROOT) -> str:
-    return (root / PROJECTS / f"{slug}.md").read_text(encoding="utf-8")
-
-
-def pages_with_status(status: str, root: Path = ROOT) -> dict[str, str]:
-    out = {}
-    for slug in slugs(root):
-        try:
-            text = page_text(slug, root)
-        except (OSError, UnicodeDecodeError):
-            continue
-        if orient_pages.parse_page(f"{slug}.md", text).status == status:
-            out[slug] = text
-    return out
-
-
-def active(root: Path = ROOT) -> dict[str, str]:
-    return pages_with_status("active", root)
-
-
-def done_slugs(root: Path = ROOT) -> set[str]:
-    return set(pages_with_status("done", root))
-
-
-def next_items(text: str) -> list[str]:
-    out: list[str] = []
-    inside = False
-    for line in text.splitlines():
-        if line.startswith("## "):
-            inside = bool(NEXT_HEADING.match(line))
-        if inside and line.strip():
-            out.append(line)
-    return out
-
-
-def page_lane_ids(text: str) -> set[str]:
-    out: set[str] = set()  # why: casefolded like lane_key, so a page row matches its PR's Lane line
-    inside = False
-    for line in text.splitlines():
-        if line.startswith("## "):
-            inside = bool(LANES_HEADING.match(line))
-        elif inside and (m := LANE_ROW.match(line)):
-            out.add(m.group(1).casefold())
-    return out
-
-
 def own_name(folder: Path | None = None) -> str:
     try:
         return session_registry.own_name(folder)
     except session_registry.RegistryError as err:
         raise LaneError(str(err)) from err
-
-
-def lead_running(coord: Coordinator, running: Mapping[str, int]) -> bool:
-    # why: by the event's session id alone, since /rename changes a name and a later session may reuse it
-    return coord.session in running if coord.session else coord.name in running
-
-
-def is_lead(coord: Coordinator, name: str, session: str) -> bool:
-    return coord.session in session_registry.lineage(session) if coord.session else coord.name == name
-
-
-def page_coordinator(text: str, slug: str) -> Coordinator | None:
-    page = orient_pages.parse_page(f"{slug}.md", text)
-    if not page.coordinators:
-        return None
-    c = page.coordinators[0]
-    return Coordinator(c.name, datetime.strptime(c.since, "%Y-%m-%d %H:%M").astimezone(), "page")
-
-
-def coordinator(slug: str, text: str, evs: Iterable[dict[str, Any]]) -> Coordinator | None:
-    best = page_coordinator(text, slug)
-    for ev in evs:
-        if ev.get("kind") != "coordinator" or ev.get("project") != slug or not ev.get("name"):
-            continue
-        try:
-            at = datetime.fromisoformat(ev["at"]).astimezone()
-        except (TypeError, ValueError):
-            continue
-        if best is None or at >= best.since:
-            best = Coordinator(str(ev["name"]), at, "event", str(ev.get("session") or ""))
-    return best
-
-
-def coordinator_events(folder: Path | None = None) -> list[dict[str, Any]]:
-    # why: every age, since a takeover from the main checkout is recorded only in its event
-    return list(events.read(date.min, folder, kinds=("coordinator",)))
-
-
-def set_coordinator_line(text: str, name: str, when: datetime) -> str:
-    lines = text.splitlines(keepends=True)
-    new = f"Lead: {name}, since {when:%Y-%m-%d %H:%M}\n"
-    page = orient_pages.parse_page("page.md", text)
-    if page.status_line is None:
-        raise LaneError("the page has no Status line to put the Lead line under")
-    bad = {no for no, why in page.queue_problems if why.startswith("malformed")}
-    old = sorted({c.line for c in page.coordinators} | bad) or [page.status_line + 1]
-    for no in old[:0:-1]:  # why: two Lead lines on one page leave one line, the new lead's
-        del lines[no - 1]
-    lines[old[0] - 1 : old[0] - (0 if page.coordinators or bad else 1)] = [new]
-    return "".join(lines)
-
-
-def main_checkout(top: Path) -> bool:
-    try:
-        common = subprocess.run(
-            ["git", "-C", str(top), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError) as err:
-        raise LaneError(f"git cannot say which checkout {top} is: {err}") from err
-    return Path(common).resolve().parent == top.resolve()
-
-
-def ship_from_main(slug: str, name: str, when: datetime) -> str:
-    import takeover_ship  # why: only the main checkout's takeover starts its job; it imports this module
-
-    return takeover_ship.start(slug, name, when)
-
-
-def write_page(root: Path, slug: str, new_text: str) -> list[str]:
-    try:
-        (root / PROJECTS / f"{slug}.md").write_text(new_text, encoding="utf-8")
-    except OSError as err:
-        raise LaneError(f"the event is logged but {PROJECTS}/{slug}.md was not written: {err}") from err
-    out = [f"  wrote the Lead line in {PROJECTS}/{slug}.md; it ships with this worktree's PR"]
-    try:  # why: clean-merges CM-5b; the line is generated, so no PR edits it by hand
-        if home_projects.write(root):
-            out.append(f"  rewrote {home_projects.HOME}'s Active projects line from the pages; it ships with the PR")
-    except (OSError, home_projects.HomeError) as err:
-        raise LaneError(f"the Lead line is written but {home_projects.HOME} was not: {err}") from err
-    return out
-
-
-def takeover(
-    change: Takeover,
-    root: Path = ROOT,
-    prs: list[dict[str, Any]] | str | None = None,
-    ship: Callable[[str, str, datetime], str] = ship_from_main,
-) -> list[str]:
-    slug, name, now, session = change
-    if not name.strip() or BAD_NAME.search(name):
-        raise LaneError(f"session name {name!r} is empty or holds a comma or a control character")
-    now = now or events.now()
-    text = page_text(slug, root)
-    status = orient_pages.parse_page(f"{slug}.md", text).status
-    if status != "active":
-        raise LaneError(f"{PROJECTS}/{slug}.md is {status or 'without a Status line'}, not active: it has no lanes")
-    before = coordinator(slug, text, coordinator_events())
-    out = [f"{slug}: lead {name} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
-    on_main = main_checkout(root)
-    new_text = text if on_main else set_coordinator_line(text, name, now)
-    try:  # why: the event first, so a failed write never leaves a page line the log does not hold
-        events.append(
-            "coordinator",
-            f"{name} takes over {slug}",
-            at=now,
-            project=slug,
-            name=name,
-            previous=before.name if before else "",
-            session=session,
-        )
-    except OSError as err:
-        raise LaneError(f"the lead's takeover event was not logged, so nothing changed: {err}") from err
-    if on_main:
-        try:
-            out.append(ship(slug, name, now))
-        except OSError as err:
-            raise LaneError(f"the event is logged but the job that ships the page line did not start: {err}") from err
-    else:
-        out += write_page(root, slug, new_text)
-    if not session:
-        out.append(f"  no session id logged: orient finds the lead by the name {name} only, so a /rename reads as gone")
-    out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]
-    found = pull_requests() if prs is None else prs
-    if prs is None:
-        save_prs(found)
-    if isinstance(found, str):
-        out.append(f"Open lane PRs: not read ({found})")
-    else:
-        mine = [ln for ln in lane_states(found, []).get(slug, []) if ln.state in ("open", "in review")]
-        out += limit_notes(found)
-        out.append(f"Open lane PRs ({len(mine)})" + (":" if mine else ": none"))
-        out += [f"  {ln.id} {ln.state} " + ", ".join(f"#{n}" for n in ln.prs) for ln in mine]
-    return out
-
-
-def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
-    body = str(pr.get("body") or "").lstrip()
-    if m := LANE_LINE.match(body):
-        return m.group(2) or m.group(3), m.group(1)
-    m = LANE_SLUG_FIRST.match(body)  # why: lane briefs give "Lane: <slug> <id>" as the Lane line
-    return (m.group(1), m.group(2)) if m and project_page(m.group(1)) else None
-
-
-def project_page(name: str, root: Path = ROOT) -> bool:
-    if not (root / PROJECTS).is_dir():
-        return True  # why: the status build's code-only copy has no wiki; its lanes come from the pages it reads
-    slug = events.project_slug(name)
-    return any((root / folder / f"{slug}.md").is_file() for folder in (PROJECTS, ARCHIVED))
-
-
-def gh_list(state: str, limit: int) -> list[str]:
-    return ["gh", "pr", "list", "--state", state, "--limit", str(limit), "--json", PR_FIELDS]
-
-
-class PRList(list):  # type: ignore[type-arg]
-    notes: list[str]
-
-    def __init__(self, prs: list[dict[str, Any]], notes: list[str]) -> None:
-        super().__init__(prs)
-        self.notes = notes
-
-
-def pull_requests(run: Callable[..., Any] = subprocess.run) -> list[dict[str, Any]] | str:
-    found: list[dict[str, Any]] = []
-    notes: list[str] = []
-    for state, limit in (("open", OPEN_LIMIT), ("merged", MERGED_LIMIT)):
-        try:
-            done = run(gh_list(state, limit), cwd=ROOT, capture_output=True, text=True, timeout=GH_TIMEOUT)
-        except (OSError, subprocess.SubprocessError) as err:
-            return f"gh did not run: {err}"
-        prs = read_prs(done.returncode, done.stdout, done.stderr)
-        if isinstance(prs, str):
-            return prs
-        if len(prs) >= limit:
-            notes.append(f"Lanes: only the newest {limit} {state} PRs were read; older {state} lanes are not shown")
-        found += prs
-    return PRList(found, notes)
-
-
-def prs_cache() -> Path:
-    return Path(os.environ.get("HART_LANE_PRS") or Path.home() / ".cache" / "hart" / "lanes" / "prs.json")
-
-
-def lane_prs(prs: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    out = []
-    for pr in prs:
-        named = pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
-        if named:
-            merged = str(pr.get("mergedAt") or "")
-            out.append({"number": pr["number"], "state": pr["state"], "merged_at": merged, "lane": list(named)})
-    return out
-
-
-def save_prs(prs: list[dict[str, Any]] | str, now: datetime | None = None) -> None:
-    # why: the ETA hook and orient --short read lane PRs from this file, since they make no network call
-    if isinstance(prs, str):
-        return
-    path = prs_cache()
-    data = {"at": (now or events.now()).isoformat(timespec="seconds"), "prs": lane_prs(prs)}
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f".{path.name}.{os.getpid()}")
-        tmp.write_text(json.dumps(data), encoding="utf-8")
-        tmp.replace(path)
-    except OSError:
-        pass  # why: a lost cache only leaves an ETA warning standing until the next read
-
-
-def cached_prs() -> list[dict[str, Any]]:
-    try:
-        prs = json.loads(prs_cache().read_text(encoding="utf-8"))["prs"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
-    return [p for p in prs if isinstance(p, dict)] if isinstance(prs, list) else []
-
-
-def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -> dict[tuple[str, str], datetime]:
-    landed: dict[int, datetime] = {}  # why: a PR the saved list holds as open may have merged since
-    for ev in evs:
-        if ev.get("kind") == "merge" and isinstance(ev.get("pr"), int) and (at := _at(ev)) is not None:
-            landed[ev["pr"]] = max(at, landed.get(ev["pr"], at))
-    opened: set[tuple[str, str]] = set()
-    out: dict[tuple[str, str], datetime] = {}
-    for pr in prs:
-        try:
-            key, number, state = lane_key(*pr["lane"]), pr["number"], pr["state"]
-        except (KeyError, TypeError, ValueError, AttributeError):
-            continue
-        at = landed.get(number) if isinstance(number, int) else None
-        if at is None and state == "MERGED":
-            try:
-                at = datetime.fromisoformat(str(pr.get("merged_at")).replace("Z", "+00:00")).astimezone()
-            except ValueError:
-                at = None
-        if at is None:
-            opened.add(key)
-        else:
-            out[key] = max(at, out.get(key, at))
-    return {k: at for k, at in out.items() if k not in opened}
-
-
-def limit_notes(prs: list[dict[str, Any]] | str) -> list[str]:
-    return list(getattr(prs, "notes", []))
-
-
-def read_prs(code: int | None, stdout: str, stderr: str) -> list[dict[str, Any]] | str:
-    if code != 0:
-        last = (stderr or "").strip().splitlines()
-        return f"gh pr list failed: {last[-1] if last else f'exit {code}'}"
-    try:
-        prs = json.loads(stdout or "[]")
-    except ValueError:
-        return "gh pr list printed something that is not JSON"
-    if not isinstance(prs, list) or any(not isinstance(p, dict) or "number" not in p for p in prs):
-        return "gh pr list printed an unexpected shape"
-    return prs
-
-
-def pr_lanes(prs: list[dict[str, Any]]) -> dict[tuple[str, str], Lane]:
-    lanes: dict[tuple[str, str], Lane] = {}  # why: keyed by lane_key, so P-L28 and p-l28 are one lane
-    for pr in sorted(prs, key=lambda p: p["number"]):
-        named = pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
-        if not named:
-            continue
-        ln = lanes.setdefault(lane_key(*named), Lane(*named))
-        ln.prs.append(pr["number"])
-        if pr["state"] == "OPEN":
-            ln.state = "open" if pr.get("isDraft") else "in review"
-        elif ln.state not in ("open", "in review"):
-            ln.state, ln.merged_at = "merged", str(pr.get("mergedAt") or "")
-    return lanes
-
-
-def event_key(ev: dict[str, Any], branches: dict[str, tuple[str, str]]) -> tuple[str, str] | None:
-    lane = str(ev.get("lane") or "")
-    named = (str(ev.get("project") or ""), lane if events.plain_lane(lane) else "")  # why: an old "S1b 2" is no lane
-    branch = str(ev.get("branch") or "")
-    kind = ev.get("kind")
-    if all(named):
-        key = lane_key(*named)
-        if kind == "worktree" and branch:
-            branches[branch] = key
-        return key
-    if kind in ("worktree", "lane") and branch in branches:
-        return branches[branch]
-    return None
-
-
-def apply_lane_event(lanes: dict[tuple[str, str], Lane], key: tuple[str, str], ev: dict[str, Any]) -> None:
-    named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
-    status = str(ev.get("status") or "running")
-    known = lanes.get(key)
-    if known is not None and known.prs:
-        return
-    if status in ENDED:
-        lanes.pop(key, None)
-    elif status in ("running", "blocked") and all(named) and events.plain_lane(named[1]):
-        lanes.setdefault(key, Lane(*named)).state = "blocked" if status == "blocked" else "running"
-
-
-def lane_states(
-    prs: list[dict[str, Any]], evs: list[dict[str, Any]], now: datetime | None = None
-) -> dict[str, list[Lane]]:
-    now = now or events.now()
-    lanes = pr_lanes(prs)
-    etas: dict[tuple[str, str], tuple[str, str]] = {}  # why: the ETA and the time of its note
-    branches: dict[str, tuple[str, str]] = {}  # why: the sweep logs a removal by branch only
-    ended, logged = set[tuple[str, str]](), dict[tuple[str, str], set[int]]()  # why: logged, a lane's PR numbers
-    timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
-    for _, ev in sorted(timed, key=lambda t: t[0]):
-        key = event_key(ev, branches)
-        if key is None:
-            continue
-        kind = ev.get("kind")
-        if kind == "note" and ev.get("eta"):
-            etas[key] = (str(ev["eta"]), str(ev["at"]))  # why: a note may come before the lane's first event
-            # why: a lane workflow agent's harness worktree logs no make wt event; its build note starts the lane
-            if key not in lanes and key not in ended and events.note_starts_lane(ev):
-                lanes[key] = Lane(str(ev["project"]), str(ev["lane"]))
-        if lane_truth.clears_eta(ev):
-            etas.pop(key, None)
-        if kind in ("worktree", "lane"):
-            apply_lane_event(lanes, key, ev)
-            if str(ev.get("status") or "") in ENDED:
-                ended.add(key)
-        logged.setdefault(key, set()).update([ev["pr"]] if isinstance(ev.get("pr"), int) else [])
-        own = lane_truth.gh_own(prs, key, branches, logged[key], pr_lane) if kind == "note" else None
-        if kind in ("merge", "note") and lane_truth.ends(ev, own) and not (key in lanes and lanes[key].prs):
-            # why: land.py's merge event or a note naming the lane's own merged PR ends a lane the PR list does not show
-            lanes.pop(key, None)
-            ended.add(key)
-    # why: a lane only a build note started ends by reconcile.py's lane event (lane_truth.judge), not at its ETA
-    for key, (eta, _) in etas.items():
-        if key in lanes:
-            lanes[key].eta = eta
-    out: dict[str, list[Lane]] = {}
-    for ln in lanes.values():
-        out.setdefault(ln.project, []).append(ln)
-    return out
-
-
-def lane_key(project: str, lane: str) -> tuple[str, str]:
-    return project, lane.casefold()
-
-
-def _at(ev: dict[str, Any]) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(ev.get("at"))).astimezone()
-    except ValueError:
-        return None
 
 
 def lane_word(ln: Lane) -> str:
@@ -590,21 +129,14 @@ def last_activity(slug: str, lanes: list[Lane], evs: list[dict[str, Any]]) -> da
         if ev.get("project") == slug
         and ev.get("kind") in events.LANE_KINDS
         and ev.get("source") not in READING_SOURCES
-        and (at := _at(ev))
+        and (at := work_state.event_at(ev))
     ]
-    for ln in lanes:
-        try:
-            times.append(datetime.fromisoformat(ln.merged_at.replace("Z", "+00:00")))
-        except ValueError:
-            continue
+    times += [at for ln in lanes if (at := work_state.gh_time(ln.merged_at)) is not None]
     return max(times, default=datetime.min.replace(tzinfo=timezone.utc))
 
 
 def _recent(iso: str, now: datetime) -> bool:
-    try:
-        return now - datetime.fromisoformat(iso.replace("Z", "+00:00")) <= RECENT
-    except ValueError:
-        return False
+    return (at := work_state.gh_time(iso)) is not None and now - at <= RECENT
 
 
 def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -> list[str]:
@@ -658,7 +190,7 @@ def open_etas(
     out: dict[str, ProjectEtas] = {}
     gone = merged or {}
     noted_at: dict[tuple[str, str], datetime] = {}
-    timed = [(at, ev) for ev in evs if (at := _at(ev)) is not None and now - at <= RECENT]
+    timed = [(at, ev) for ev in evs if (at := work_state.event_at(ev)) is not None and now - at <= RECENT]
     for at, ev in sorted(timed, key=lambda t: t[0]):
         slug, lane = events.eta_lane(ev)
         if not slug:

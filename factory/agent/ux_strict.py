@@ -1,4 +1,4 @@
-"""Rules UX rubrics ux-2 and ux-3 add to ux_measure.py (ux_rubric_2.toml, ux_rubric_3.toml): wiki/projects/kpi-v2.md."""
+"""Rules UX rubrics ux-2 to ux-4 add to ux_measure.py (ux_rubric_2.toml to ux_rubric_4.toml): wiki/projects/kpi-v2.md."""
 
 from __future__ import annotations
 
@@ -134,6 +134,17 @@ def tap_faults(taps: Sequence[Mapping[str, Any]], m: Mapping[str, Any]) -> list[
     return out
 
 
+def dark_faults(d: Mapping[str, Any], acc: Mapping[str, Any]) -> list[str]:
+    # why: rubric ux-4; a page with no dark pass fails, so a run that skipped it never scores as if it passed
+    if "dark" not in d:
+        return ["dark theme not measured"]
+    return [
+        f"dark theme contrast {f['ratio']}:1 under {f['need']}:1 at {width} px: {f['target']}"
+        for width, got in d["dark"].get("contrast", {}).items()
+        for f in ux_contrast.fails(got, acc["contrast"], acc["contrast_large"])
+    ]
+
+
 def add_faults(
     d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapping[str, Any], out: dict[str, list[str]]
 ) -> None:
@@ -145,6 +156,8 @@ def add_faults(
             f"contrast {f['ratio']}:1 under {f['need']}:1 at {width} px: {f['target']}"
             for f in ux_contrast.fails(got, acc["contrast"], acc["contrast_large"])
         ]
+    if acc.get("dark"):
+        out["accessibility"] += dark_faults(d, acc)
     c = a["clarity"]
     if d.get("opening", {}).get("chars", 0) < c["opening_chars"]:
         out["clarity"].append(f"{d.get('opening', {}).get('chars', 0)} characters of prose before the first h2")

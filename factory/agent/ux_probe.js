@@ -91,7 +91,9 @@
 
   const taps = () => {
     // why: boxes are read in page coordinates, which hold for a sticky bar only at the top of the page
-    scrollTo(0, 0)
+    // why: the scrolls to the top are instant; the site's scroll-behavior: smooth would go on animating through the later rules and
+    // contrast, so a text box read at one scroll position was screenshotted at another (UA-8)
+    scrollTo({ top: 0, left: 0, behavior: 'instant' })
     const pins = [...document.querySelectorAll('body *')].filter((e) => /^(fixed|sticky)$/.test(getComputedStyle(e).position))
     const els = [...document.querySelectorAll(TARGETS)].filter((el) => shown(el) && !inText(el))
     const pinned = els.map((el) => pins.find((p) => p.contains(el)) || null)
@@ -142,7 +144,7 @@
         x: tenth(boxes[i].l), y: tenth(boxes[i].t), pin, up,
       })
     })
-    scrollTo(0, 0)
+    scrollTo({ top: 0, left: 0, behavior: 'instant' })
     return { targets: els.length, fails, all }
   }
 
@@ -240,7 +242,21 @@
       await pause(250)
     }
     await pause(250)
-    scrollTo(0, 0)
+    // why: the last smooth scrollBy can still be running; an instant scrollTo(0, 0) while it runs is followed by the rest of it
+    // and the page ends at the bottom, so the top is set once the position has held for 300 ms, and again until it holds
+    const still = async () => {
+      for (let held = 0, last = -1, i = 0; held < 3 && i < 100; i++) {
+        await pause(100)
+        held = scrollY === last ? held + 1 : 0
+        last = scrollY
+      }
+    }
+    await still()
+    for (let i = 0; i < 5; i++) {
+      scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      await still()
+      if (scrollY === 0) break
+    }
     return document.documentElement.scrollHeight
   }
 

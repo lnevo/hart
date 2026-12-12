@@ -1,0 +1,391 @@
+"""The work state make orient, make lanes and the status portal render (wiki/projects/repo-trim.md, seam 1)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use(
+    "factory/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__)
+)  # why: build copy
+from decisions import PROJECT_FOLDERS  # noqa: E402
+import events  # noqa: E402
+import lane_truth  # noqa: E402
+from lane_eta import eta_at  # noqa: E402,F401  # why: the one ETA reader, which the portal reads through this module
+import orient_pages  # noqa: E402
+import session_registry  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+PROJECTS = Path("wiki/projects")
+ARCHIVED = Path(PROJECT_FOLDERS[1])  # why: decisions.py names the archive folder, so one file reaches into archive/
+# why: P-L16 and U-fix-forward have hyphens; data-phase2's G7 and G6b have none but a digit, so "Lane changes" is prose
+ID = r"(?:[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z](?=[A-Za-z]*\d)[A-Za-z0-9]+)"
+LANE_LINE = re.compile(
+    r"\ALane:?[ \t]+(" + ID + r")\b(?:(?!\bof\b)[^\n])*\bof "
+    r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
+)
+LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\b(?!-)")
+LANES_HEADING = re.compile(r"^## Lanes\b")
+# why: a row may put a title after the id, "| G1 Catalogue fix |"
+LANE_ROW = re.compile(r"^\|\s*(" + ID + r")(?![\w-])[^|]*\|", re.I)
+GH_TIMEOUT = 30
+OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
+MERGED_LIMIT = 200
+PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
+RECENT = timedelta(days=1)
+ENDED = lane_truth.ENDED
+
+
+class LaneError(Exception):
+    pass
+
+
+State = Literal["running", "blocked", "open", "in review", "merged"]
+
+
+@dataclass
+class Lane:
+    project: str
+    id: str
+    state: State = "running"
+    prs: list[int] = field(default_factory=list)
+    merged_at: str = ""
+    eta: str = ""
+
+
+@dataclass(frozen=True)
+class Coordinator:
+    name: str
+    since: datetime
+    source: Literal["page", "event"]
+    session: str = ""
+
+
+def slugs(root: Path = ROOT) -> list[str]:
+    return sorted(p.stem for p in (root / PROJECTS).glob("*.md"))
+
+
+def page_text(slug: str, root: Path = ROOT) -> str:
+    return (root / PROJECTS / f"{slug}.md").read_text(encoding="utf-8")
+
+
+def pages_with_status(status: str, root: Path = ROOT) -> dict[str, str]:
+    out = {}
+    for slug in slugs(root):
+        try:
+            text = page_text(slug, root)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if orient_pages.parse_page(f"{slug}.md", text).status == status:
+            out[slug] = text
+    return out
+
+
+def active(root: Path = ROOT) -> dict[str, str]:
+    return pages_with_status("active", root)
+
+
+def done_slugs(root: Path = ROOT) -> set[str]:
+    return set(pages_with_status("done", root))
+
+
+def page_lane_ids(text: str) -> set[str]:
+    out: set[str] = set()  # why: casefolded like lane_key, so a page row matches its PR's Lane line
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = bool(LANES_HEADING.match(line))
+        elif inside and (m := LANE_ROW.match(line)):
+            out.add(m.group(1).casefold())
+    return out
+
+
+def project_page(name: str, root: Path = ROOT) -> bool:
+    if not (root / PROJECTS).is_dir():
+        return True  # why: the status build's code-only copy has no wiki; its lanes come from the pages it reads
+    slug = events.project_slug(name)
+    return any((root / folder / f"{slug}.md").is_file() for folder in (PROJECTS, ARCHIVED))
+
+
+def lead_running(coord: Coordinator, running: Mapping[str, int]) -> bool:
+    # why: by the event's session id alone, since /rename changes a name and a later session may reuse it
+    return coord.session in running if coord.session else coord.name in running
+
+
+def is_lead(coord: Coordinator, name: str, session: str) -> bool:
+    return coord.session in session_registry.lineage(session) if coord.session else coord.name == name
+
+
+def page_coordinator(text: str, slug: str) -> Coordinator | None:
+    page = orient_pages.parse_page(f"{slug}.md", text)
+    if not page.coordinators:
+        return None
+    c = page.coordinators[0]
+    return Coordinator(c.name, datetime.strptime(c.since, "%Y-%m-%d %H:%M").astimezone(), "page")
+
+
+def coordinator(slug: str, text: str, evs: Iterable[dict[str, Any]]) -> Coordinator | None:
+    best = page_coordinator(text, slug)
+    for ev in evs:
+        if ev.get("kind") != "coordinator" or ev.get("project") != slug or not ev.get("name"):
+            continue
+        try:
+            at = datetime.fromisoformat(ev["at"]).astimezone()
+        except (TypeError, ValueError):
+            continue
+        if best is None or at >= best.since:
+            best = Coordinator(str(ev["name"]), at, "event", str(ev.get("session") or ""))
+    return best
+
+
+def coordinator_events(folder: Path | None = None) -> list[dict[str, Any]]:
+    # why: every age, since a takeover from the main checkout is recorded only in its event
+    return list(events.read(date.min, folder, kinds=("coordinator",)))
+
+
+def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
+    body = str(pr.get("body") or "").lstrip()
+    if m := LANE_LINE.match(body):
+        return m.group(2) or m.group(3), m.group(1)
+    m = LANE_SLUG_FIRST.match(body)  # why: lane briefs give "Lane: <slug> <id>" as the Lane line
+    return (m.group(1), m.group(2)) if m and project_page(m.group(1)) else None
+
+
+def listed_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
+    # why: a closed PR names no lane
+    return pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
+
+
+def gh_list(state: str, limit: int, fields: str = PR_FIELDS) -> list[str]:
+    return ["gh", "pr", "list", "--state", state, "--limit", str(limit), "--json", fields]
+
+
+class PRList(list):  # type: ignore[type-arg]
+    notes: list[str]
+
+    def __init__(self, prs: list[dict[str, Any]], notes: list[str]) -> None:
+        super().__init__(prs)
+        self.notes = notes
+
+
+def pull_requests(run: Callable[..., Any] = subprocess.run) -> list[dict[str, Any]] | str:
+    found: list[dict[str, Any]] = []
+    notes: list[str] = []
+    for state, limit in (("open", OPEN_LIMIT), ("merged", MERGED_LIMIT)):
+        try:
+            done = run(gh_list(state, limit), cwd=ROOT, capture_output=True, text=True, timeout=GH_TIMEOUT)
+        except (OSError, subprocess.SubprocessError) as err:
+            return f"gh did not run: {err}"
+        prs = read_prs(done.returncode, done.stdout, done.stderr)
+        if isinstance(prs, str):
+            return prs
+        if len(prs) >= limit:
+            notes.append(f"Lanes: only the newest {limit} {state} PRs were read; older {state} lanes are not shown")
+        found += prs
+    return PRList(found, notes)
+
+
+def read_prs(code: int | None, stdout: str, stderr: str) -> list[dict[str, Any]] | str:
+    if code != 0:
+        last = (stderr or "").strip().splitlines()
+        return f"gh pr list failed: {last[-1] if last else f'exit {code}'}"
+    return pr_json(stdout)
+
+
+def pr_json(stdout: str) -> list[dict[str, Any]] | str:
+    # why: gh pr list's JSON, or why it is not a PR list
+    try:
+        prs = json.loads(stdout or "[]")
+    except ValueError:
+        return "gh pr list printed something that is not JSON"
+    if not isinstance(prs, list) or any(not isinstance(p, dict) or "number" not in p for p in prs):
+        return "gh pr list printed an unexpected shape"
+    return prs
+
+
+def limit_notes(prs: list[dict[str, Any]] | str) -> list[str]:
+    return list(getattr(prs, "notes", []))
+
+
+def prs_cache() -> Path:
+    return Path(os.environ.get("HART_LANE_PRS") or Path.home() / ".cache" / "hart" / "lanes" / "prs.json")
+
+
+def lane_prs(prs: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for pr in prs:
+        if named := listed_lane(pr):
+            merged = str(pr.get("mergedAt") or "")
+            out.append({"number": pr["number"], "state": pr["state"], "merged_at": merged, "lane": list(named)})
+    return out
+
+
+def save_prs(prs: list[dict[str, Any]] | str, now: datetime | None = None) -> None:
+    # why: the ETA hook and orient --short read lane PRs from this file, since they make no network call
+    if isinstance(prs, str):
+        return
+    path = prs_cache()
+    data = {"at": (now or events.now()).isoformat(timespec="seconds"), "prs": lane_prs(prs)}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass  # why: a lost cache only leaves an ETA warning standing until the next read
+
+
+def cached_prs() -> list[dict[str, Any]]:
+    try:
+        prs = json.loads(prs_cache().read_text(encoding="utf-8"))["prs"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return [p for p in prs if isinstance(p, dict)] if isinstance(prs, list) else []
+
+
+def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -> dict[tuple[str, str], datetime]:
+    landed: dict[int, datetime] = {}  # why: a PR the saved list holds as open may have merged since
+    for ev in evs:
+        if ev.get("kind") == "merge" and isinstance(ev.get("pr"), int) and (at := event_at(ev)) is not None:
+            landed[ev["pr"]] = max(at, landed.get(ev["pr"], at))
+    opened: set[tuple[str, str]] = set()
+    out: dict[tuple[str, str], datetime] = {}
+    for pr in prs:
+        try:
+            key, number, state = lane_key(*pr["lane"]), pr["number"], pr["state"]
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        at = landed.get(number) if isinstance(number, int) else None
+        if at is None and state == "MERGED" and (merged := gh_time(str(pr.get("merged_at")))) is not None:
+            at = merged.astimezone()
+        if at is None:
+            opened.add(key)
+        else:
+            out[key] = max(at, out.get(key, at))
+    return {k: at for k, at in out.items() if k not in opened}
+
+
+def pr_lanes(prs: list[dict[str, Any]]) -> dict[tuple[str, str], Lane]:
+    lanes: dict[tuple[str, str], Lane] = {}  # why: keyed by lane_key, so P-L28 and p-l28 are one lane
+    for pr in sorted(prs, key=lambda p: p["number"]):
+        named = listed_lane(pr)
+        if not named:
+            continue
+        ln = lanes.setdefault(lane_key(*named), Lane(*named))
+        ln.prs.append(pr["number"])
+        if pr["state"] == "OPEN":
+            ln.state = "open" if pr.get("isDraft") else "in review"
+        elif ln.state not in ("open", "in review"):
+            ln.state, ln.merged_at = "merged", str(pr.get("mergedAt") or "")
+    return lanes
+
+
+def event_key(ev: dict[str, Any], branches: dict[str, tuple[str, str]]) -> tuple[str, str] | None:
+    lane = str(ev.get("lane") or "")
+    named = (str(ev.get("project") or ""), lane if events.plain_lane(lane) else "")  # why: an old "S1b 2" is no lane
+    branch = str(ev.get("branch") or "")
+    kind = ev.get("kind")
+    if all(named):
+        key = lane_key(*named)
+        if kind == "worktree" and branch:
+            branches[branch] = key
+        return key
+    if kind in ("worktree", "lane") and branch in branches:
+        return branches[branch]
+    return None
+
+
+def apply_lane_event(lanes: dict[tuple[str, str], Lane], key: tuple[str, str], ev: dict[str, Any]) -> None:
+    named = (str(ev.get("project") or ""), str(ev.get("lane") or ""))
+    status = str(ev.get("status") or "running")
+    known = lanes.get(key)
+    if known is not None and known.prs:
+        return
+    if status in ENDED:
+        lanes.pop(key, None)
+    elif status in ("running", "blocked") and all(named) and events.plain_lane(named[1]):
+        lanes.setdefault(key, Lane(*named)).state = "blocked" if status == "blocked" else "running"
+
+
+@dataclass
+class LaneWalk:
+    prs: list[dict[str, Any]]
+    lanes: dict[tuple[str, str], Lane]
+    etas: dict[tuple[str, str], tuple[str, str]] = field(default_factory=dict)  # why: the ETA and its note's time
+    branches: dict[str, tuple[str, str]] = field(default_factory=dict)  # why: the sweep logs a removal by branch only
+    ended: set[tuple[str, str]] = field(default_factory=set)
+    logged: dict[tuple[str, str], set[int]] = field(default_factory=dict)  # why: a lane's PR numbers
+
+    def take(self, key: tuple[str, str], ev: dict[str, Any]) -> None:
+        kind = ev.get("kind")
+        if kind == "note" and ev.get("eta"):
+            self.etas[key] = (str(ev["eta"]), str(ev["at"]))  # why: a note may come before the lane's first event
+            # why: a lane workflow agent's harness worktree logs no make wt event; its build note starts the lane
+            if key not in self.lanes and key not in self.ended and events.note_starts_lane(ev):
+                self.lanes[key] = Lane(str(ev["project"]), str(ev["lane"]))
+        if lane_truth.clears_eta(ev):
+            self.etas.pop(key, None)
+        if kind in ("worktree", "lane"):
+            apply_lane_event(self.lanes, key, ev)
+            if str(ev.get("status") or "") in ENDED:
+                self.ended.add(key)
+        self.logged.setdefault(key, set()).update([ev["pr"]] if isinstance(ev.get("pr"), int) else [])
+        self.end(key, ev)
+
+    def end(self, key: tuple[str, str], ev: dict[str, Any]) -> None:
+        kind = ev.get("kind")
+        own = lane_truth.gh_own(self.prs, key, self.branches, self.logged[key], pr_lane) if kind == "note" else None
+        if kind in ("merge", "note") and lane_truth.ends(ev, own) and not (key in self.lanes and self.lanes[key].prs):
+            # why: land.py's merge event or a note naming the lane's own merged PR ends a lane the PR list does not show
+            self.lanes.pop(key, None)
+            self.ended.add(key)
+
+
+def lane_states(
+    prs: list[dict[str, Any]], evs: list[dict[str, Any]], now: datetime | None = None
+) -> dict[str, list[Lane]]:
+    now = now or events.now()
+    walk = LaneWalk(prs, pr_lanes(prs))
+    timed = [(at, ev) for ev in evs if (at := event_at(ev)) is not None and now - at <= RECENT]
+    for _, ev in sorted(timed, key=lambda t: t[0]):
+        if (key := event_key(ev, walk.branches)) is not None:
+            walk.take(key, ev)
+    # why: a lane only a build note started ends by reconcile.py's lane event (lane_truth.judge), not at its ETA
+    for key, (eta, _) in walk.etas.items():
+        if key in walk.lanes:
+            walk.lanes[key].eta = eta
+    out: dict[str, list[Lane]] = {}
+    for ln in walk.lanes.values():
+        out.setdefault(ln.project, []).append(ln)
+    return out
+
+
+def lane_key(project: str, lane: str) -> tuple[str, str]:
+    return project, lane.casefold()
+
+
+def event_at(ev: dict[str, Any]) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(ev.get("at"))).astimezone()
+    except ValueError:
+        return None
+
+
+def gh_time(iso: str) -> datetime | None:
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    except ValueError:
+        return None

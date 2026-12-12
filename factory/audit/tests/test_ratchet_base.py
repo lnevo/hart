@@ -89,5 +89,17 @@ class Scratch(unittest.TestCase):
         self.assertEqual(sorted(RB.changed(self.root, base, "*.py")), ["keep.py", "new.py", "old.py"])
 
 
+class GitThatCannotRunIsABaseError(unittest.TestCase):
+    def test_a_hang_or_missing_git_says_could_not_run(self) -> None:
+        for err in (subprocess.TimeoutExpired("git", 120), FileNotFoundError("git")):
+            with mock.patch.object(RB.git_cmd.subprocess, "run", side_effect=err):
+                with self.assertRaisesRegex(RB.BaseError, "git diff could not run") as caught:
+                    RB.changed(Path("/r"), "abc")
+                self.assertIs(caught.exception.__cause__, err)
+                with mock.patch.dict(os.environ, {RB.ENV: "abc"}):
+                    with self.assertRaisesRegex(RB.BaseError, "git rev-parse could not run"):
+                        RB.resolve(Path("/r"))
+
+
 if __name__ == "__main__":
     unittest.main()

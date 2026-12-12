@@ -45,7 +45,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import json
 import os
 import re
 import subprocess
@@ -66,7 +65,11 @@ hartlib.root.use("factory/repo", "factory/agent")
 from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs  # noqa: E402
 from orient_overlap import short_line, statuses_cached, worktree_status  # noqa: E402
 from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders  # noqa: E402
-from orient_deploy import first_line, summarize_deploy  # noqa: E402
+import orient_claims  # noqa: E402
+import orient_deploy  # noqa: E402
+from orient_deploy import BASE, GIT_TIMEOUT, first_line, summarize_deploy  # noqa: E402
+import git_cmd  # noqa: E402
+import work_state  # noqa: E402
 from orient_grabs import desk_lines, grab_lines  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 from housekeeping import main_state  # noqa: E402
@@ -90,8 +93,6 @@ from orient_claims import (  # noqa: E402,F401
 
 ROOT = hartlib.root.REPO_ROOT
 WORKTREES = Path(".claude/worktrees")  # under the main checkout: where make wt and Claude Code put worktrees
-BASE = "origin/main"
-GIT_TIMEOUT = 20
 FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
@@ -109,22 +110,14 @@ class Tree:
     last: datetime | None = None
 
 
-# ---------------------------------------------------------------- git
-
-
 def git(*args: str, cwd: str | Path | None = None, timeout: int = GIT_TIMEOUT) -> str:
     """git's output (in cwd, default the repo); an OrientError naming the command when it fails or hangs."""
-    cwd = cwd or ROOT
-    cmd = ["git", "-C", str(cwd), *args]
-    try:
-        done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-    except subprocess.TimeoutExpired as err:
-        raise OrientError(f"git {' '.join(args)} took over {timeout} s (in {cwd})") from err
-    except OSError as err:
-        raise OrientError(f"git {' '.join(args)} could not run in {cwd}: {err}") from err
-    if done.returncode != 0:
-        raise OrientError(f"git {' '.join(args)} failed in {cwd}: {done.stderr.strip() or f'exit {done.returncode}'}")
-    return done.stdout.strip()
+    say: git_cmd.Say = lambda f: (  # why: orient's timeout text, as before git_cmd
+        f"{f.command} took over {f.cause.timeout:g} s (in {f.cwd})"
+        if isinstance(f.cause, subprocess.TimeoutExpired)
+        else git_cmd.said(f)
+    )
+    return str(git_cmd.git(*args, cwd=cwd or ROOT, error=OrientError, say=say, timeout=timeout))
 
 
 def load_worktrees_module() -> ModuleType:
@@ -176,9 +169,8 @@ def read_trees(wt: ModuleType) -> list[Tree]:
 def base_exists() -> bool:
     """Whether origin/main is in the repo. A fresh or CI clone may lack it: that is a stated case (commits ahead
     unknown), not an error; any other git failure is."""
-    cmd = ["git", "-C", str(ROOT), "rev-parse", "--verify", "--quiet", f"{BASE}^{{commit}}"]
     try:
-        done = subprocess.run(cmd, capture_output=True, text=True, timeout=GIT_TIMEOUT)
+        done = git_cmd.git_proc("rev-parse", "--verify", "--quiet", f"{BASE}^{{commit}}", cwd=ROOT, timeout=GIT_TIMEOUT)
     except subprocess.TimeoutExpired:
         raise OrientError(f"git rev-parse {BASE} took over {GIT_TIMEOUT} s") from None
     except OSError as err:
@@ -201,9 +193,6 @@ def in_progress(trees: list[Tree]) -> list[Tree]:
     else:
         busy = [t for t in trees if (t.ahead is not None and t.ahead > 0) or t.lock == "session running"]
     return sorted(busy, key=lambda t: t.last or datetime.min, reverse=True)
-
-
-# ---------------------------------------------------------------- claims
 
 
 def read_claims(trees: list[Tree], wt: ModuleType) -> tuple[list[tuple[Claim, str]], list[str]]:
@@ -367,9 +356,6 @@ def short_path(path: str) -> str:
 ROOT_MAIN = ROOT  # the main checkout, set in main() once the worktree list is read
 
 
-# ---------------------------------------------------------------- the network parts (full view only)
-
-
 def run(cmd: list[str], timeout: int) -> tuple[int | None, str, str]:
     """(exit code, stdout, stderr) of cmd run in the repo; exit code None when it could not start or timed out, with
     the reason in stderr."""
@@ -401,17 +387,8 @@ PR_FIELDS = "number,title,headRefName,isDraft,updatedAt,files,body"
 
 
 def open_prs() -> list[dict] | str:
-    cmd = ["gh", "pr", "list", "--state", "open", "--limit", str(PR_LIMIT), "--json", PR_FIELDS]
-    code, out, err = run(cmd, NET_TIMEOUT)
-    if code != 0:
-        return f"gh pr list failed ({first_line(err or out)})"
-    try:
-        prs = json.loads(out or "[]")
-    except ValueError:
-        return "gh pr list printed something that is not JSON"
-    if not isinstance(prs, list) or any(not isinstance(p, dict) or "number" not in p for p in prs):
-        return "gh pr list printed an unexpected shape"
-    return prs
+    code, out, err = run(work_state.gh_list("open", PR_LIMIT, PR_FIELDS), NET_TIMEOUT)
+    return f"gh pr list failed ({first_line(err or out)})" if code != 0 else work_state.pr_json(out)
 
 
 def lane_lines() -> list[str]:
@@ -426,39 +403,11 @@ def deploy_summary() -> list[str]:
 
 
 def site_deploy_lines() -> list[str]:
-    """The website's last deploy from the main checkout's .deploy-manifest.json (ADR-040): commit, branch, time, and
-    whether origin/main has commits under www/ that the site lacks."""
-    path = ROOT_MAIN / ".deploy-manifest.json"
-    try:
-        record = json.loads(path.read_text(encoding="utf-8")).get("deploy")
-    except FileNotFoundError:
-        return ["website: no deploy record"]
-    except (OSError, ValueError) as exc:
-        return [f"website: cannot read {path.name} ({exc})"]
-    if not isinstance(record, dict) or not record.get("commit"):
-        return ["website: the last deploy kept counts only (before ADR-040)"]
-    commit = str(record["commit"])
-    where = short_path(str(record.get("worktree", "?")))
-    dirty = ", uncommitted changes" if record.get("dirty") else ""
-    lines = [f"website: {commit[:8]} at {record.get('finished', '?')} ({record.get('branch', '?')}, {where}{dirty})"]
-    code, out, err = run(["git", "rev-list", "--count", f"{commit}..{BASE}", "--", "www"], GIT_TIMEOUT)
-    if code != 0:
-        return lines + [f"  cannot compare the deployed commit with {BASE} ({first_line(err)})"]
-    if out.strip() not in ("", "0"):
-        lines.append(f"  {BASE} has {out.strip()} commit(s) under www/ that the site lacks")
-    code, _, err = run(["git", "merge-base", "--is-ancestor", commit, BASE], GIT_TIMEOUT)
-    if code == 1:
-        lines.append(f"  NOTE: the deployed commit is not on {BASE}")
-    elif code != 0:
-        lines.append(f"  cannot tell whether the deployed commit is on {BASE} ({first_line(err)})")
-    return lines
+    return list(orient_deploy.site_deploy_lines(run, ROOT_MAIN, short_path))
 
-
-# ---------------------------------------------------------------- waiting to ingest (full view only)
 
 PI_UNPULLED = "tools/hosts/deploy/pi_unpulled.sh"
 MAC_TABLES = "jmri/scripts/pull_tables.sh"
-SSH_DOWN = 255  # ssh's own status when the host did not answer (or refused the key)
 
 
 def pi_unpulled() -> tuple[int | None, str, str]:
@@ -469,121 +418,17 @@ def mac_tables() -> tuple[int | None, str, str]:
     return run([str(ROOT / MAC_TABLES), "--status"], NET_TIMEOUT)
 
 
-def not_checked(result: tuple[int | None, str, str], host: str) -> str | None:
-    """Why a check gave no answer ("Pi unreachable, not checked (...)"), or None when it answered."""
-    code, out, err = result
-    if code == 0:
-        return None
-    if code is None:
-        return f"{host} check {err}, not checked"
-    if code == SSH_DOWN:
-        return f"{host} unreachable, not checked ({first_line(err)})"
-    return f"cannot check (exit {code}: {first_line(err or out)})"
-
-
-# What the Pi and Mac checks compare a host with: the Store splits, the generated tables.xml, the Operations files and
-# the DecoderPro roster master.
-INGEST_REFS = (
-    "jmri/layouts/hart/data/store_splits.csv",
-    "jmri/layouts/hart/output/tables.xml",
-    "jmri/layouts/hart/operations",
-    "jmri/layouts/hart/roster",
-)
-
-
 def ingest_base_note() -> str | None:
-    """A note when this checkout's copies of INGEST_REFS differ from origin/main's: the checks compare a host with
-    this checkout, so a split or an Operations pull merged since would still show as waiting."""
-    code, out, err = run(["git", "diff", "--quiet", BASE, "--", *INGEST_REFS], GIT_TIMEOUT)
-    if code == 0:
-        return None
-    if code == 1:
-        return (
-            f"NOTE: compared with this checkout, whose Store splits, tables.xml or Operations files differ from "
-            f"{BASE}; merge it in for exact answers"
-        )
-    return f"NOTE: compared with this checkout; cannot tell whether it matches {BASE} ({first_line(err)})"
+    note: str | None = orient_deploy.ingest_base_note(run)
+    return note
 
 
 def ingest_lines(pi: tuple[int | None, str, str], mac: tuple[int | None, str, str]) -> list[str]:
-    """One line per source: what a host holds that the repo lacks, and the command that brings it in."""
-    lines = []
-    why = not_checked(pi, "Pi")
-    words = set(pi[1].split()) if why is None else set()
-    if why is None and words - {"ops", "tables", "roster"}:
-        why = f"cannot read the check's answer {pi[1].strip()!r}"
-    lines.append(
-        "JMRI tables, Pi: "
-        + (why or ("a PanelPro Store not yet split in (pulled or not)" if "tables" in words else "nothing waiting"))
-        + " (make tables-pull-pi)"
-    )
-    code, out, err = mac
-    answer = out.strip()
-    if code == 0 and answer in ("waiting", "nothing", "absent"):
-        state = {
-            "waiting": "a PanelPro Store not yet split in (pulled or not)",
-            "nothing": "nothing waiting",
-            "absent": "nothing waiting (no ~/JMRI_UserFiles/tables.xml)",
-        }[answer]
-    else:
-        state = not_checked(mac, "Mac") or f"cannot read the check's answer {answer!r}"
-    lines.append(f"JMRI tables, Mac: {state} (make tables-pull)")
-    lines.append(
-        "Operations Pro, Pi: "
-        + (
-            why
-            or (
-                "the Pi's session changed the Operations files since the last deploy or pull"
-                if "ops" in words
-                else "nothing waiting"
-            )
-        )
-        + " (make ops-pull)"
-    )
-    lines.append(
-        f"STS, Pi: not checked: the live database keeps no change marker, only a dump shows a change; "
-        f"{last_sts_pull()} (make sts-pull)"
-    )
-    lines.append(
-        "DecoderPro roster, Pi: "
-        + (
-            why
-            or (
-                "DecoderPro changed the roster since the last deploy (a programming session or a new loco)"
-                if "roster" in words
-                else "nothing waiting"
-            )
-        )
-        + " (make roster-pull)"
-    )
-    return lines
-
-
-STS_DUMP = re.compile(r"^sts_db3_(\d{8}-\d{6})\.sql\.gz$")
+    return list(orient_deploy.ingest_lines(pi, mac, last_sts_pull()))
 
 
 def last_sts_pull() -> str:
-    """When make sts-pull last kept a dump of the live database (tools/hosts/pi_sts_pull_backups.sh writes
-    sts_db3_<time>.sql.gz into STS_PI_COPY/db, else the main checkout's external/sts-docker-data/pi/db)."""
-    folder = Path(os.environ.get("STS_PI_COPY") or ROOT_MAIN / "external/sts-docker-data/pi") / "db"
-    try:
-        stamps = [m.group(1) for m in (STS_DUMP.match(p.name) for p in folder.iterdir()) if m]
-    except FileNotFoundError:
-        return "no dump pulled to this Mac yet"
-    except OSError as err:
-        return f"cannot read {folder} ({err})"
-    if not stamps:
-        return "no dump pulled to this Mac yet"
-    times = []
-    for stamp in stamps:
-        try:
-            times.append(datetime.strptime(stamp, "%Y%m%d-%H%M%S"))
-        except ValueError:  # a hand-named file with digits that are no date
-            continue
-    return f"last dump {max(times):%Y-%m-%d %H:%M}" if times else "no dump pulled to this Mac yet"
-
-
-# ---------------------------------------------------------------- output
+    return str(orient_deploy.last_sts_pull(ROOT_MAIN))
 
 
 def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
@@ -708,53 +553,13 @@ def open_pr_lines(prs: list[dict] | str) -> list[str]:
     ]
 
 
-# ---------------------------------------------------------------- claim / unclaim
-
-
-def toplevel(cwd: str) -> Path:
-    return Path(git("rev-parse", "--show-toplevel", cwd=cwd))
-
-
 def current_branch(top: Path) -> str:
-    branch = git("branch", "--show-current", cwd=top)
-    if not branch:
-        raise OrientError("this worktree has a detached HEAD; claim from a branch")
-    if branch == "main":
-        raise OrientError("claims name a task branch, not main; work in a worktree (make wt)")
-    if not BRANCH.match(branch):
-        raise OrientError(f"branch {branch!r} cannot be written in a Claimed line")
-    return branch
+    return str(orient_claims.current_branch(top, git))
 
 
 def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:
-    """Remove each Claimed line whose worktree is gone from the worktree copies of its page, as unclaim writes: in
-    the file, never a commit. A copy in the main checkout, or one whose committed page holds the line, needs a
-    commit, so it gives an "action" line and stays."""
-    out = []
-    for c, state in read_claims(trees, wt)[0]:
-        if not state.startswith("STALE: no worktree"):
-            continue
-        line = f"Claimed: {c.branch}, {c.path}, since {c.since}"
-        for t in trees:
-            path = Path(t.path) / PROJECTS / c.page
-            text = path.read_text(encoding="utf-8") if path.is_file() else ""
-            if line not in text.splitlines():
-                continue
-            try:
-                committed = line in git("show", f"HEAD:{PROJECTS / c.page}", cwd=t.path).splitlines()
-            except OrientError:
-                committed = False
-            if t is trees[0] or committed:
-                out.append(f"action: remove the stale claim line '{line}' from {path} and commit it")
-                continue
-            path.write_text(
-                "".join(x for x in text.splitlines(keepends=True) if x.rstrip("\n") != line), encoding="utf-8"
-            )
-            out.append(f"removed the stale claim line '{line}' from {path}")
-    return out
-
-
-# ---------------------------------------------------------------- main
+    """Remove each Claimed line whose worktree is gone from the worktree copies of its page (orient_claims)."""
+    return list(orient_claims.drop_stale([t.path for t in trees], read_claims(trees, wt)[0], git))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -777,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd in ("claim", "unclaim"):
             if args.short:
                 raise OrientError("--short is for the report, not for claim or unclaim")
-            top = toplevel(cwd)
+            top = Path(git("rev-parse", "--show-toplevel", cwd=cwd))
             page = resolve_page(args.page, top, cwd)
             if args.cmd == "claim":
                 print(claim(page, current_branch(top), top, datetime.now()))

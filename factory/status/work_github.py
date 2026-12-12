@@ -41,7 +41,7 @@ def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
     return out
 
 
-def pull_requests(run: Run = subprocess.run, now: datetime | None = None) -> list[dict[str, Any]] | None:
+def portal_prs(run: Run = subprocess.run, now: datetime | None = None) -> list[dict[str, Any]] | None:
     # why: Open PRs and PRs updated in the last DAYS, newest first; None when gh fails (the page then says GitHub was not read).
     return github_prs.read(run, now or events.now(), DAYS, str(work_model.REPO))
 

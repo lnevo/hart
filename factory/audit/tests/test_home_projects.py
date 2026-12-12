@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,7 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import home_projects as hp  # noqa: E402
-import lanes  # noqa: E402
+import lead_takeover as lanes  # noqa: E402
 
 NOW = datetime(2026, 12, 12, 2, 0).astimezone()
 HOME = "# Home\n\n| a | b |\n\n**Active projects:** [Old](projects/old.md)  \n**Open work**\n- hand-written\n"
@@ -113,6 +114,20 @@ class Takeover(unittest.TestCase):
         self.assertIn("**Active projects:** [Clean merges](projects/clean-merges.md)  \n", self.read(root))
         self.assertIn("  rewrote wiki/home.md's Active projects line from the pages; it ships with the PR", out)
         self.assertIn("Lead: hart-a7, since 2026-12-12 02:00", (root / hp.PROJECTS / "clean-merges.md").read_text())
+
+    def test_main_checkout_says_why_git_could_not_tell(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(lanes.LaneError) as caught:
+                lanes.main_checkout(Path(tmp))  # why: no repo there, so rev-parse exits non-zero
+            # why: a fresh repo is its own main checkout on any host; the real checkout is laid out differently on WSL
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            self.assertTrue(lanes.main_checkout(repo))
+        text = str(caught.exception)
+        self.assertTrue(text.startswith(f"git cannot say which checkout {tmp} is: Command "), text)
+        self.assertIn("'rev-parse', '--path-format=absolute', '--git-common-dir']", text)
+        self.assertIn("returned non-zero exit status 128", text)
 
     def read(self, root: Path) -> str:
         return (root / hp.HOME).read_text(encoding="utf-8")

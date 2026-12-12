@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -71,6 +72,21 @@ class WtPlace(unittest.TestCase):
     def test_a_folder_git_cannot_read_refuses(self) -> None:
         with tempfile.TemporaryDirectory() as bare:
             self.assertIn("git cannot say", wt_place.problem(Path(bare)))
+
+
+class GitFailuresRaiseWhatSubprocessRunRaised(unittest.TestCase):
+    def test_an_exit_is_a_called_process_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(subprocess.CalledProcessError) as caught:
+                wt_place.git("status", cwd=tmp)
+        self.assertEqual(caught.exception.cmd, ["git", "-C", tmp, "status"])
+
+    def test_a_hang_or_missing_git_raises_its_cause(self) -> None:
+        for err in (subprocess.TimeoutExpired("git", 10), FileNotFoundError("git")):
+            with mock.patch.object(wt_place.git_cmd.subprocess, "run", side_effect=err):
+                with self.assertRaises(type(err)) as caught:
+                    wt_place.git("status", cwd="/r")
+            self.assertIs(caught.exception, err)
 
 
 if __name__ == "__main__":

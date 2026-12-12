@@ -420,8 +420,9 @@ class ReportTest(Repo):
             with self.assertRaisesRegex(OR.OrientError, "worktree list"):
                 OR.read_trees(WT)
         with mock.patch.object(OR.subprocess, "run", side_effect=OR.subprocess.TimeoutExpired("git", 1)):
-            with self.assertRaisesRegex(OR.OrientError, "took over"):
-                OR.git("status")
+            with self.assertRaises(OR.OrientError) as late:
+                OR.git("status", cwd="/x")
+        self.assertEqual(str(late.exception), "git status took over 1 s (in /x)")  # why: orient's text as before F1b
         with mock.patch.object(OR.subprocess, "run", side_effect=FileNotFoundError("git")):
             with self.assertRaisesRegex(OR.OrientError, "git status could not run in") as caught:
                 OR.git("status")

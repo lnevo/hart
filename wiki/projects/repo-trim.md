@@ -108,6 +108,8 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 | X3 | `shell_parse.py`: the scanner apart from wrapper unwrapping (seam 5) | process-engineer, high review | R3 | | |
 | J1 | CPython tools out of `jmri/layouts/hart/scripts` to `jmri/build/<area>/`, their tests with them, callers rewritten (`factory/repo/move_path.py`), `retired_paths.csv` rows, a test that the folder holds only Jython and `run_*.sh` | tool-fixer; schematic-builder reviews | S1, M2 | | |
 | J2 | Speedmatch to `jmri/speedmatch/`; `stage.sh`'s source path; `docs/jmri/speedmatching` links | tool-fixer | J1 | | |
+| Q7 | Raise the code grade of the files repo-trim moved, graded where they now live: speedmatch (`jmri/speedmatch/`), the CPython tools J1 moved to `jmri/build/<area>/`, `signal_twin` (M2), and `work.py` if F1 leaves it low; about 8,000 grade-point-lines. Added at code-quality-a-plus's request when it closed (12-12); brief below | tool-fixer; schematic-builder reviews the `jmri/build` parts | J1, J2, M2, F1 | | |
+| P1 | Live progress on long checks: step N of M, percent done and an ETA in the logs of `make ready`, `make test` and the coverage runs (brief below). Added at the owner's request through the desk (12-12) | process-engineer, high review | F42, F43 (same files: `ready.py`, `ready_tools.py`, `lane.js`) | | |
 | W1 | `domains.toml` paths by subject (D13), the ADR-044 table corrected, the Wiring domain's ADR-044 name set to Documents (D10), the root files named in `wiki/platform.md`; R2's leftover wording (ADR-044 decision 1's ids, the map page's "hosts lane" note, the comment that `FACTORY` in `check_boundaries.py` stays `agents`) | docs-keeper | R2, P-5A | | |
 | W2 | `docs/data` to `factory/data/` and Layout's data folder; `hand_tables.py` to Factory (its only caller is `check_hand_tables.py`); ADR-039 decision 2's path line; baseline rows removed | data-lane | W1, M2 | | |
 | S3 | The `merge`-marked rows outside Factory in `wiki/projects/pipeline-clarity-lone-scripts.csv` (cats, docs/wiring, schematic, jmri scripts, hosts, mimic, www), each joined to its one importer; the desk found 8 with no owner after P-12 closed. Not `tools/hosts/deploy/ci_log.py` (code-quality-a-plus Q6) or `portal_nojs_shelf.py` (its Q3) (desk, 2026-12-11) | tool-fixer; schematic-builder for the schematic row | S1, X1, J1 | | |
@@ -256,6 +258,22 @@ After M1 and T1, briefs written when they start:
 - **T2–T6:** one domain each, by the cut criteria below and the T0 redundant list.
 - **S1:** D5's criteria, with the hosts sweep from W7 (Pi, Windows, the Mac's cron, LaunchAgents and desktop) for callers.
 
+**Q7** (from code-quality-a-plus, with the rules of its "How lanes work"):
+
+- Re-measure at origin/main: `~/.cache/hart/venv-3.15/bin/python factory/agent/report_cards.py files <files> <their tests>`, naming the test files in both runs (untested files grade low). Target each file 3.8 or better. Paste the before and after runs in the PR body; the tool exits 1 on any drop, and a drop never lands.
+- Fixes make the code better to read: arguments that travel together become a frozen dataclass or NamedTuple (never `**kwargs`, a dict bag or `*args`); long or complex functions split into named steps (never a table of lambdas); swallowed errors narrowed or reported. No `noqa`, ruff config, rubric or threshold change, and no new habits from `tools/AGENTS.md`.
+- Proof of no change: existing tests pass unedited, and `make snapshot` at base (`REV=origin/main`) and at the pushed head compare byte-identical (heavy slot); the panels step ran on both sides when the files feed the panels.
+- Speedmatch and Jython: no runs on the layout and no MQTT (R2, R3).
+- Review: `/code-review` medium; every finding goes through `make triage` or finding-verifier before it is fixed.
+- Lessons from Q1–Q6: a snapshot compare proves only pushed commits; compare a lane's test failures with the merge base before blaming the PR; each lane gets its own PR body file and the real head sha in its Ready line.
+
+**P1** (live progress on long checks):
+
+- `make ready`, `make test` and the coverage runs print a progress line at each step into their logs (`~/.cache/hart/jobs/ready-<wt>.log` and the full log): step N of M, percent done (tests run of total for the unit and coverage runs) and an ETA from past run times.
+- A lead quotes the percent in its notes; the owner can `tail -f` the log.
+- Inside the existing runners: no wrappers, no new daemons.
+- The owner previews the log output before it lands.
+
 ## Cut criteria for tests (D4)
 
 A test may be cut when one of these holds, in this order:
@@ -305,6 +323,8 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | 3, 15:15 | **J** = J1 + J2 (tool-fixer; schematic-builder reviews) | C16 157 → 0 |
 | | **M-a** (tool-fixer): M1 Site + M2, also `film_pace.py` | C8 stray −30; C4 |
 | | **X1**, **X2** (schematic-builder) | C15, C9 |
+| | **Q7** (tool-fixer), after J1, J2, M2 and F1: code grade of the moved files | code card |
+| | **P1** (process-engineer, high), after F42 and F43: progress lines in long runs; the owner previews the log | none (asked for by the owner) |
 | | **T-A** (tool-fixer): Factory trim, 1,919 listed tests | C6 |
 | 4, 21:15 | **T-B** (tool-fixer): the other domains' trim, 2,065 listed | C6 |
 | | **W2** (data-lane): `docs/data` → `factory/data` and Layout's data folder, `hand_tables.py` out of Core | C17 10 → 0; C8 |
@@ -357,18 +377,33 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
 
 ## Next
 
-State at 05:50, 2026-12-12 (lead "Free session dispatcher routing" since 21:29 on 12-11; before that repo-trim, which took over at 17:33 as clear1):
+State at 10:05, 2026-12-12: **on hold** at the owner's request through the desk, so that the other projects can close first. No new lanes, and no heavy or Windows slots, until the desk sends "go: repo-trim". Lead: "Free session dispatcher routing", since 21:29 on 12-11.
 
-- **Merged overnight:**
-  - X3 (#2353): `shell_parse.py` 800 → 2 files, at most 600 lines each; the replay of every logged command gave 0 diffs.
-  - H0 (#2368): ADR-044 amendment (option A). R60's scope waits for each folder: H1 added `ops/lib/**`; H2 adds `jmri/lib/**`.
-  - F1a (#2376): `hook_git.py` and one shared reader per side; one PLAUSIBLE review finding fixed (the PR-list reader failed open on empty output).
-  - H1 (#2380): `hartlib.ops` → `ops/lib/hartops/` (`hartlib.root.use("ops/lib")`, the pattern H2 reuses). W0: same content; only `pipeline-map.html` (new box) and the package's `hartlib/__init__.py` `__all__` line differ. A conflict with CO-L1 (`road_names.py`) was resolved on the PR.
-- **F1a left (C13 at 05:00):** `git()` 15 in `factory/`, 1 in hooks; `main_checkout()` 7 and 2; PR-list readers 13 and 0 (target 1 per side). The copies have their own error texts that tests check, or exact argv allow-lists (`ready`, `land`). F1a's PR body lists each. A follow-up lane F1c takes them after F1b.
-- **Blocked until the owner rules on two old worktrees:** F1b (`factory/agent/lanes.py` in `wf_7b32c1af-793-3`) and OS1 (`ops/hart-ops/publications/` in `agent-a14bf7e8938f80ec2`). Both hold commits not on main.
-- **Waits on others:** M-b waits for code-quality's Q4 (`domains.toml`).
-- **C12 Factory size is 56,263** (was 53,856 at the replan): the new process tools of the night (clean-merges and process-followups) outgrow the trims. Replanned: see the S1-F replan above.
-- **Owner's morning list:** the branch `agent/claude/repo-trim-page` (its worktree was removed at 04:05; work merged in #2317) and the two blocking worktrees above.
+- **Merged since 05:50:**
+  - OS1 (#2404): the operator sheet scripts moved to `ops/hart-ops/publications/`; the `.docx` is content-identical.
+  - F1c (#2400): C13 `git()` copies 15 → 9. Five review findings were verified: 3 confirmed and fixed, 2 wrong.
+  - F1b (#2417): C13 "one work-state module" is now yes, through `work_state.py`, with `lead_takeover.py` split out of `lanes.py`. C12 is +39. `orient.py` is 605 lines, still 5 over seam C15.
+  - Page PRs: the S1-F replan (#2405), Q1 (#2407), Q7 (#2418) and P1 (#2422).
+- **Open, and what each needs on "go":**
+  - **F3 #2412** (the ceiling check): the one exception to the hold. Two findings were verified and fixed (row parsing, and the example date); 3 were wrong and 1 pre-existing. It lands once `make ready` passes, before clean-merges' CM-5c.
+  - **M-b #2429** (tests to their domain): review done, with 0 important findings and 2 nits that won't be fixed. It needs the W0 snapshot, base `f506ba1ef` against head `9bd52736b` (script: `mb-snap.sh` in the lead's scratchpad; `make snapshot` twice, then `make snapshot-compare`). Eight tests stay where they are, because moving them would add crossings; see the PR.
+  - **S1-Fb** (the approved deletions; branch `agent/claude/s1-fb`, worktree `wf_5c278826-6dd-1`, no PR yet): `make ready` stops at the habits ratchet when tests are deleted. If F42 (#2423) has landed, run `make ready` again. Otherwise build the trim records on Windows with `make remote CMD="python3 factory/ci/trim_coverage.py <base> <head>"` (python3: the script isn't executable on WSL), then `make ready`. The PR body is in the lead's scratchpad, `s1fb-body.md`. Kept: `graph_file`, since tests use it.
+- **Queue after "go":**
+  - S1-Fc: after S1-Fb, since both touch `report_cards_v2.py`.
+  - S1-Fa: `domains.toml`, after M-b.
+  - S1-Fe: after S1-Fa, and on the desk's go once ux-aa closes.
+  - S1-Fd: a shared `main()` helper; the in-process runner was measured, and saves under 1 s of wall time and 5 to 7 s of CPU.
+  - E1: after F3.
+  - The dead functions in `work_check.py` and `events.py`: after F1b, which has now merged.
+  - P1: after F42 and F43; the owner previews the log.
+  - H2, J1, J2, M-a, X1, X2, T-A and T-B, Q7: as in the waves above.
+- **Process gaps found today:**
+  - The lane workflow reported "0 findings" when triage starved at the 8-process cap. Filed as F43. Until it lands, read each lane's `left` text and verify findings with in-session finding-verifier agents.
+  - `make ready` with deleted tests: filed as F42.
+- **Measures (`make trim-score`, 09:30):**
+  - C12: 56,848.
+  - C13: `git()` 9 and 1; `main_checkout()` 7 and 2; PR-list readers 12 and 0; work-state yes.
+  - C15: 4 seam files over 600 lines.
 
 - **O merged (#2325, 23:01).** `make trim-score` after it:
   - C1 12; C3 7 of 7.

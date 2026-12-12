@@ -186,6 +186,44 @@ class Counts(Fixture):
         self.assertEqual(docs["Wiring paths outside docs/wiring, docs/ap, docs/benchwork"], "1")
         self.assertEqual(self.values(ts.c8(self.f))["files under tools/ outside Core and Control"], "2")
 
+    def test_the_ceiling_check_is_yes_when_its_step_is_in_checks_toml(self) -> None:
+        self.assertEqual(self.values(ts.c12(self.f))["ceiling check"], "no")
+        steps = self.root / "factory/pipeline/checks.toml"
+        steps.write_text(f'[[step]]\nname = "{ts.CEILING_STEP}"\n', encoding="utf-8")
+        self.assertEqual(self.values(ts.c12(self.f))["ceiling check"], "yes")
+
+
+class WorkState(Fixture):
+    NAME = "orient, work and lanes read one work-state module"
+
+    def read(self, files: dict[str, str]) -> str:
+        for rel, text in files.items():
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text(text, encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        return self.values(ts.c13(ts.load(self.root, self.cache)))[self.NAME]
+
+    def test_no_module_is_no(self) -> None:
+        self.assertEqual(self.values(ts.c13(self.f))[self.NAME], "no: factory/agent/work_state.py is missing")
+
+    def test_three_readers_and_no_copy_is_yes(self) -> None:
+        files = {
+            ts.WORK_STATE: "def pr_lane(pr):\n    pass\n",
+            "factory/repo/orient.py": "import work_state\n",
+            "factory/status/work_projects.py": "def lane_of(pr):\n    import work_state\n",
+            "factory/agent/lanes.py": "from work_state import pr_lane\n",
+        }
+        self.assertEqual(self.read(files), "yes")
+
+    def test_a_renderer_that_does_not_import_it_or_keeps_a_copy_is_no(self) -> None:
+        files = {
+            ts.WORK_STATE: "def lane_states(prs):\n    pass\n",
+            "factory/repo/orient.py": "import work_state\n\n\ndef lane_states(prs):\n    pass\n",
+            "factory/status/work_github.py": "import work_state\n\n\ndef pull_requests():\n    pass\n",
+        }
+        want = "no: lanes does not import it; orient.py defines lane_states; work_github.py defines pull_requests"
+        self.assertEqual(self.read(files), want)
+
 
 class Cache(Fixture):
     def test_an_empty_cache_is_not_measured(self) -> None:

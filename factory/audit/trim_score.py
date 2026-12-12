@@ -29,6 +29,7 @@ import trim_factory
 CACHE = Path.home() / ".cache/hart/trim/t0"
 NOT = "not measured"
 FACTORY = "factory"
+CEILING_STEP = "factory-ceiling"
 CONTROL = "control"
 ADR_IDS = {"layout", "documents", "ops", "site", "control", "factory", "core"}
 NEW_AGENTS_MD = ("www/AGENTS.md", "tools/hosts/AGENTS.md", "docs/wiring/AGENTS.md")
@@ -45,6 +46,13 @@ HELPERS = {
     "main_checkout() copies": re.compile(r"^\s*def _?main_checkout\(", re.M),
     "PR-list readers": re.compile(r'"pr",\s*"list"'),
 }
+WORK_STATE = "factory/agent/work_state.py"
+# why: work.py reads the state through work_projects.py, its part that builds the lanes
+WORK_PARTS = ("factory/status/work.py", "factory/status/work_projects.py", "factory/status/work_github.py")
+RENDERERS = {"orient": ("factory/repo/orient.py",), "work": WORK_PARTS, "lanes": ("factory/agent/lanes.py",)}
+READS_STATE = re.compile(r"^\s*(?:import work_state\b|from work_state import )", re.M)
+TOP_DEF = re.compile(r"^def (\w+)\(", re.M)
+F0_COPIES = {"apply_lane_event", "pr_lane", "eta_at", "pull_requests"}  # why: the names F0 found defined twice
 JYTHON = re.compile(r"^\s*(?:from|import)\s+(?:jmri|java|javax|apps)\b", re.M)
 CORE = "core"
 # why: the owner's answer Q3 (2026-12-11): Site and data-master modules in Core, which M-a and W2 move out
@@ -349,9 +357,10 @@ def c11(f: Facts) -> Criterion:
 
 def c12(f: Facts) -> Criterion:
     lines = sum(v[0] for d, v in sums(f).items() if d == FACTORY)
+    ceiling = any(s.get("name") == CEILING_STEP for s in toml(f, "factory/pipeline/checks.toml", "step"))
     items = [
         Item("Factory non-test Python lines", f"{lines:,}", "<= 45,000 (F0: from 49,608; D9 said 42,000)"),
-        Item("ceiling check", NOT, "fails a PR that raises it without a reason row"),
+        Item("ceiling check", "yes" if ceiling else "no", "fails a PR that raises it without a reason row"),
     ]
     return Criterion(12, "Factory size", tuple(items))
 
@@ -362,8 +371,22 @@ def c13(f: Facts) -> Criterion:
         where = [p for p in f.lines if not is_test(p) and rx.search(f.text(p))]
         counts = [sum(p.startswith(top) for p in where) for top in ("factory/", ".claude/hooks/")]
         items.append(Item(f"{name} (factory/, .claude/hooks)", f"{counts[0]}, {counts[1]}", "1, 1"))
-    items.append(Item("orient, work and lanes read one work-state module", NOT, "yes"))
+    items.append(Item("orient, work and lanes read one work-state module", work_state_read(f), "yes"))
     return Criterion(13, "Factory helpers", tuple(items))
+
+
+def work_state_read(f: Facts) -> str:
+    if WORK_STATE not in f.lines:
+        return f"no: {WORK_STATE} is missing"
+    shared = set(TOP_DEF.findall(f.text(WORK_STATE))) | F0_COPIES
+    why = [
+        f"{name} does not import it"
+        for name, paths in RENDERERS.items()
+        if not any(READS_STATE.search(f.text(p)) for p in paths)
+    ]
+    for p in (p for paths in RENDERERS.values() for p in paths):
+        why += [f"{Path(p).name} defines {n}" for n in TOP_DEF.findall(f.text(p)) if n in shared]
+    return f"no: {'; '.join(why)}" if why else "yes"
 
 
 def git_text(root: Path, *args: str) -> str | None:

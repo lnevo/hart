@@ -3,10 +3,11 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from orient_pages import parse_page
+from orient_pages import BRANCH, Claim, parse_page
 
 PROJECTS = Path("wiki/projects")
 SCORES = Path("docs/report-cards/scores.json")  # the report cards' master; its `dashboards` feed the master page
@@ -112,3 +113,40 @@ def unclaim(page_path: Path, branch: str) -> str:
         raise OrientError(f"removing the claim did not leave the other claims in {page_path} intact; nothing written")
     page_path.write_text(new, encoding="utf-8")
     return f"unclaimed {page_path.name} ({len(drop)} line{'s' if len(drop) > 1 else ''} by {branch})"
+
+
+def current_branch(top: Path, git: Callable[..., str]) -> str:
+    branch = git("branch", "--show-current", cwd=top)
+    if not branch:
+        raise OrientError("this worktree has a detached HEAD; claim from a branch")
+    if branch == "main":
+        raise OrientError("claims name a task branch, not main; work in a worktree (make wt)")
+    if not BRANCH.match(branch):
+        raise OrientError(f"branch {branch!r} cannot be written in a Claimed line")
+    return branch
+
+
+def drop_stale(paths: list[str], claims: list[tuple[Claim, str]], git: Callable[..., str]) -> list[str]:
+    # why: unclaim writes the file, never a commit; a main checkout or committed copy needs a commit, so it stays
+    out = []
+    for c, state in claims:
+        if not state.startswith("STALE: no worktree"):
+            continue
+        line = f"Claimed: {c.branch}, {c.path}, since {c.since}"
+        for i, tree in enumerate(paths):
+            path = Path(tree) / PROJECTS / c.page
+            text = path.read_text(encoding="utf-8") if path.is_file() else ""
+            if line not in text.splitlines():
+                continue
+            try:
+                committed = line in git("show", f"HEAD:{PROJECTS / c.page}", cwd=tree).splitlines()
+            except OrientError:
+                committed = False
+            if i == 0 or committed:
+                out.append(f"action: remove the stale claim line '{line}' from {path} and commit it")
+                continue
+            path.write_text(
+                "".join(x for x in text.splitlines(keepends=True) if x.rstrip("\n") != line), encoding="utf-8"
+            )
+            out.append(f"removed the stale claim line '{line}' from {path}")
+    return out

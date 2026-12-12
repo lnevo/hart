@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -84,6 +85,20 @@ class Preview(unittest.TestCase):
         with self.assertRaisesRegex(P.PreviewError, "agent/claude/other does not merge cleanly"):
             P.merged_ref(["clash", "other"])
         self.assertEqual(1, len(sh("git", "worktree", "list", cwd=self.repo).splitlines()))
+
+
+class GitFailures(unittest.TestCase):
+    def test_an_exit_is_a_preview_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(P.PreviewError, "git status: .*not a git repository"):
+                P.git("status", cwd=Path(tmp))
+
+    def test_a_hang_or_missing_git_raises_its_cause(self) -> None:
+        for err in (subprocess.TimeoutExpired("git", 120), FileNotFoundError("git")):
+            with mock.patch.object(P.git_cmd.subprocess, "run", side_effect=err):
+                with self.assertRaises(type(err)) as caught:
+                    P.git("status", cwd=Path("/r"))
+            self.assertIs(caught.exception, err)
 
 
 if __name__ == "__main__":

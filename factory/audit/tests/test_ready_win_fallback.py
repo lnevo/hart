@@ -42,8 +42,8 @@ class Fallback(ReadyCase):
         log.write_text(self.win_text)
         return self.win_code
 
-    def remote(self, repo: Path, log: Path) -> int:  # why: ReadyCase.tools passes it as Tools.remote
-        return self.windows(repo, ready_tools.win_run_argv(), log)
+    def remote(self, repo: Path, log: Path, cmd: tuple[str, ...] = ()) -> int:  # why: ReadyCase.tools passes it
+        return self.windows(repo, ready_tools.win_run_argv(tuple(cmd) not in ((), (ready_tools.HEAVY_CMD,))), log)
 
     def mac_run(self, repo: Path, argv: list[str], log: Path) -> int:
         self.mac.append(list(argv))
