@@ -1,7 +1,4 @@
-"""Reads a project page's Lanes table: the lane ids, their work sentences and their start-after cells.
-
-Split out of work.py (ADR-040 amendment of 2026-11-30) to keep it under its size limit; work.py re-exports these names.
-"""
+"""Lane F13b of wiki/projects/process-followups.md: the Lanes table reader split out of work.py."""
 
 from __future__ import annotations
 

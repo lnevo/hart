@@ -1,12 +1,17 @@
-"""lane_table: the Lanes table reader split out of work.py keeps its names there."""
+# why: lane F13b of wiki/projects/process-followups.md split the Lanes table reader out of work.py
 
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "status"))
-import lane_table
-import work
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/status", "factory/agent")
+import lane_table  # noqa: E402
+import work  # noqa: E402
 
 PAGE = "| Lane | What | Starts after |\n|---|---|---|\n| A1 | First thing. More. | B1 |\n"
 
