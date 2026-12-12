@@ -39,6 +39,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F19a | Status portal: a lane Gantt by project replaces "Last 5 runs"; merged lanes collapse; the clean-merges box opens the activity page (owner) ([detail](#f19)) | tool-fixer, high review | F14 | #2264 | Owner approved the preview 2026-12-11; landing |
 | F19b | Lead context: `make note CONTEXT=NN` and a fuel gauge beside each project's Lead (owner's pick, option 1) ([detail](#f19)) | tool-fixer, high review | F19a | #2270 | Owner approved the preview 2026-12-11; landing after its build and review |
 | F20 | AX card: orient's CPU time (`orient_cpu_seconds`, user+sys with children, median of 3) replaces wall-clock `orient_seconds`; wall time kept unscored; AX rebaselined (owner) | tool-fixer | | #2267 | Landing 2026-12-11 (high review: 0 findings) |
+| F25 | Best score of the day (ruling R62, owner): `report_cards_v2.py record` refreshes the daily cache for the cards it measured, so orient's drop line and the portal headline follow a same-day re-measure; drop lines name the way out; R62 row with its tests ([detail](#f25)) | process-engineer, high review | F18 | | Next |
 | F24 | Rescore reads current steps: drop the out-of-date measuring notes in `wiki/report-cards.md` (lines 63-64: the archived code-quality-wave card, the 11-22 count caveat) so the `rescore` workflow's reader takes the `report_cards_v2.py` path ([detail](#f24)) | docs-keeper | | | Next |
 | F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | | Next |
 | F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | | Next |
@@ -117,6 +118,10 @@ Owner, through the desk, 2026-12-11. The project card's Privacy and security are
 ### F24
 
 From the desk (2026-12-11). The project-card rescore after F23 wrote nothing: the `rescore` workflow's reader took two steps from `wiki/report-cards.md` (lines 63-64, "Take the report card from code-quality-wave", "counts not taken exactly as on 11-22"), and the measurer declined both, as neither is a measure of today's card. Remove or archive those notes and check that the reader's step list for each card comes from `report_cards_v2.py`; a dry run of `.claude/workflows/rescore.js`'s read phase names only current measures. Until it lands, rescore a card with `python3 factory/agent/report_cards_v2.py record --card <id> --label "..."` in a worktree, then `make ready` (how #2303 was made).
+
+### F25
+
+Owner ruling R62, through the desk, 2026-12-11 (drafted with the Fable advisor): a card's point for a day is the best score measured on origin/main that day by a full run of that card; a drop is triaged into current or future work, and once its fix lands the card is measured again the same day. Owner decisions: the portal headline shows the latest measurement while the stored point stays the day's best; a full re-measure on main at or above the last point clears a drop with no fix row; no automatic re-measure. Build: `scores.json` is already best-of-day (`ratchet.decide` adds only a higher point); what goes stale is `~/.cache/hart/report-cards/daily.json`, written only by the 00:10 run. `report_cards_v2.py record` merges its result into it for the cards it measured (a `refresh()` in `report_cards_cadence.py`; not for a partial or off-main run; `at` per card); `ratchet.drop_line` ends with the way out; a `SameDay` test class; the R62 row after R61 in `wiki/rulings.toml` with those tests as enforcers (R59's accepted drop overrides best-of-day); one clause each in `wiki/report-cards.md` and `.claude/skills/dashboard/report-cards.md`.
 
 ## Lessons so far
 

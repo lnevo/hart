@@ -717,5 +717,70 @@ class WinRunMacLock(unittest.TestCase):
         self.assertEqual(fresh, (self.slot(2) / "owner").read_text().strip())
 
 
+class WinRunLongCommand(unittest.TestCase):
+    # why: F18: the status line named the whole bash -c script; only the line is cut, the command that runs is not
+
+    LONG = "echo " + "x" * 400 + "; true"
+
+    def render(self, *, verbose: bool = False) -> str:
+        env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid")
+        env.pop("WIN_RUN_VERBOSE", None)
+        if verbose:
+            env["WIN_RUN_VERBOSE"] = "1"
+        return subprocess.run(
+            ["bash", str(WIN_RUN), "--print-script", "--", "bash", "-c", self.LONG],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        ).stdout
+
+    def status_line(self, script: str) -> str:
+        return next(ln for ln in script.splitlines() if ln.startswith('echo "win_run.sh: ') and "jobs):" in ln)
+
+    def test_the_long_command_is_cut_by_default_and_still_runs_whole(self) -> None:
+        script = self.render()
+        line = self.status_line(script)
+        self.assertLess(len(line), 400)
+        self.assertIn("WIN_RUN_VERBOSE=1 shows all", line)
+        self.assertIn("x" * 400, script.split(line, 1)[1])
+
+    def test_verbose_shows_it_whole(self) -> None:
+        self.assertIn("x" * 400, self.status_line(self.render(verbose=True)))
+
+    def test_a_short_command_is_shown_as_before(self) -> None:
+        env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid")
+        script = subprocess.run(
+            ["bash", str(WIN_RUN), "--print-script", "--", "true"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        ).stdout
+        self.assertTrue(self.status_line(script).endswith("jobs): true " + '" >&2'))
+
+    def test_a_newline_command_with_substitution_is_not_expanded_by_the_echo(self) -> None:
+        # why: %q writes a newline as $'..\n..' and leaves $( bare there, so the double-quoted echo would run it
+        for verbose in ("0", "1"):
+            env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid", WIN_RUN_VERBOSE=verbose)
+            script = subprocess.run(
+                ["bash", str(WIN_RUN), "--print-script", "--", "bash", "-c", "echo hi\necho $(touch /x) `id`"],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=True,
+            ).stdout
+            line = self.status_line(script)
+            self.assertNotIn("$(touch", line)
+            self.assertNotIn("`id`", line)
+            self.assertIn("touch /x", script.split(line, 1)[1])
+
+
 if __name__ == "__main__":
     unittest.main()
