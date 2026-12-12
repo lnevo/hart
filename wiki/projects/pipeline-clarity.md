@@ -1,7 +1,6 @@
 # Pipeline clarity (2026-12-11)
 
-Status: active (every planned lane merged by 2026-12-11 22:00; what is left is under Next). Lanes start as edit slots free up (Dispatch priority 3, after multi-lead and platform-modularity-retro).
-Lead: hart-61, since 2026-12-11 16:56
+Status: done (2026-12-12)
 
 The owner asked the advisor (Fable) for a first impression of what would make the architecture, and our view of it, simpler and clearer. Two further advisor passes followed: one on the architecture (domains, overlapping pipelines, dead code) and one on the map page and the pipeline pages, read as a first-time reader would. Their findings are added here before the lanes are written.
 
@@ -155,7 +154,7 @@ State: every planned lane has merged (P-1 to P-11, P-5C #2307, AX-0 to AX-4), an
 2. **Close-out**, after P-7b merges: `make close-project PROJECT=pipeline-clarity`, with a `## Retro`. The command prints the agent outcomes and a template. Carry these into "What to fix", each naming a lane:
    - The lane workflow ignored a lane's `review: "high"` and ran a low review on P-10's map change.
    - In P-5C's fix round, the lane workflow passed `TITLE="undefined"` to `make ready`. The fix commits were titled "undefined" and left unpushed, and the lead squashed and shipped them.
-   - Switch `bin/cars` over to the car-cards plugin. The conversion is done as of 2026-12-11, but `bin/cars review` and `card_pipeline/intake_stages.py` still run the old pipeline. The owner places this lane.
+   - ~~Switch `bin/cars` over to the car-cards plugin.~~ Superseded: the owner chose no switch (2026-12-11); see P-13.
    - P-10's three nits go to whichever project next touches the map: a library fold can be named after a host that isn't live, the drawn-count test sets limits on live data, and an opened fold can't be re-closed on its own.
    - "none": two crossings are kept with a reason. `fleet-gallery.json` appends, and moving it to Ops would split the `www/**` scopes of R15, R25 and R34. `panel-evolution` isn't byte-stable.
 3. **Done in this hand-off's PR:** the "convert first" banner is gone from `wiki/pipelines/intake-stages.md`, because the conversion is done.
@@ -218,6 +217,7 @@ Each lane is its own worktree and PR, and this session lands it. Before launchin
 | P-11 | Audit of the about 150 scripts with one drawn link or none: each marked dead, merge or keep, with evidence. Read-only; deletions go to the owner. Repo-trim is told first, since it overlaps | repo-auditor | none | half a day | done: [pipeline-clarity-lone-scripts.csv](pipeline-clarity-lone-scripts.csv), 152 scripts: 1 dead, 3 unknown, 26 merge, 52 alive but missing map links, 70 keep. Most are helper modules imported by one parent; the dead row goes to repo-trim S1 | |
 | P-12 | Small Factory scripts merged into fewer modules (agent, audit, status), led by P-11's merge list. One PR per area, with no behaviour change | tool-fixer | P-11 | 2–3 days |  | closed: repo-trim F1, F2 and J1 own 15 of the 26 merge rows; the layout-facts rows went with P-7; the rest are outside Factory |
 | P-5C | P-5 leftovers: `map_revision.py`'s 3 `www/` rows through `publish_draft`, `site_gallery` appends, `evolution.py` | tool-fixer | P-5B | half a day | #2307 | merged #2307: 193 to 189 crossings |
+| P-13 | `bin/cars` on the car-cards plugin (owner, 2026-12-11, through the desk): the conversion is done, but `bin/cars review` and `ops/hart-ops/card_pipeline/intake_stages.py` still run the old intake. First a read-only plan for the owner (where the converted pipeline lives, what still calls `card_pipeline/`, what goes and what replaces it); deletions wait for the owner's yes. Then retire the old intake path or point it at the plugin, update `wiki/pipelines/intake-stages.md`, tests green; tell repo-trim's lead when it lands (code-size target). Files: `ops/hart-ops/bin/cars`, `ops/hart-ops/card_pipeline/`, its tests, the page | repo-auditor (plan), then data-lane, high review | plan: none; build: P-7b and the owner's yes | plan 1 h; build 2–3 h | | ended: no switch; optimization planned (owner, 2026-12-11: `card_pipeline` stays HART's source of truth, the plugin is a generic export) |
 | P-7b | `phase02` folded into the Layout runner as an 8th check; its step leaves `checks.toml` | tool-fixer | P-7, F2 | 2–3 h | | running (`agent/claude/p-7b`), ETA 2026-12-12 01:46 |
 
 Order: P-1 first; then P-2 and P-4 can run side by side; P-3, P-6 and P-8 after P-2; P-5 after P-4 (P-5A after repo-trim R2, then P-10, because both touch `factory/pipeline/map/`); P-7 after P-6; P-9 last. P-10 after P-3 and P-8; P-11 any time; P-12 after P-11. At most one lane at a time touches `factory/pipeline/map/`.
@@ -225,3 +225,29 @@ Order: P-1 first; then P-2 and P-4 can run side by side; P-3, P-6 and P-8 after 
 ### P-5 plan
 
 Writers moved to their owners, shrinking P-4's list (36 write rows). No `git mv`: each crossing is fixed by ownership in `factory/pipeline/map/domains.toml` (paths, exclude, publishes) or by a map edge, and writes into `www/` go through `www/scripts/site_views.py`. Each PR regenerates `check_boundaries.py --list`, and the new list must be a subset of the old. Lanes: **P-5A**, ownership and map edges, 23 rows, one generated PR with a high review. **P-5B0**, `site_views.py` writes the tracked files and folders, with a byte-identical site test. **P-5B1**, Ops, 5 rows. **P-5B2**, Layout 3, Documents 3 (including `map_revision.py`, whose design is settled in the brief) and Control 1. Untracked outputs (`media/**`, `.deploy-manifest.json`, 9 rows) get an `outputs` key per domain. `sml_snapshot.py` changes owner now; repo-trim moves the file. The speed-match row (`export_site_runs.py`) goes to repo-trim J2
+
+## Retro
+
+Agent outcomes: 144 lane PRs closed: 144 merged (0 re-landed, 12 lanes in a series), 0 closed unmerged; first-time share 1.0; 197 guard blocks (subagent_guard: interpreter-code 50, subagent_guard: git-write 47, subagent_guard: expansion-program 22): 188 real, 9 false (9.0 a day), 0 not sorted, 0 from tests; 24 review findings, 18 confirmed by finding-verifier (share 0.75), 10 lines with no count; 0 turn-limit stops. (Counted by time across the factory, not by project.)
+
+What worked:
+
+- Advisor replans: P-5 went from about 20 serial PRs to 4 by fixing crossings through ownership in `domains.toml` instead of moving files.
+- One lane at a time on `factory/pipeline/map/`, in an order agreed in messages, kept the shared map files clean.
+- Package proof before a deploy change (P-6b: 278 identical files), so the parked move needed no Pi change.
+- A finding-verifier on every review finding; only confirmed findings were fixed.
+- The Layout fact checks ended as one runner with one parse: P-7 (#2305) took 7, P-7b (#2341) folded in `phase02`, 8 checks with nothing lost.
+- Hand-off by the project page's Next list: the successor took over and closed from it with no other notes.
+
+Close-out decisions (owner, through the desk):
+
+- The intake "convert first" banner came out in the hand-off (#2340); the conversion is done.
+- `schematic-panels.md` keeps its steps table as the one list of the build steps, and its test (`test_build_panels.py`) is unchanged. No other page restates the list: P-9 cut it from `wiring-docs.md`, and the rest name a single step.
+
+What to fix, each a lane, a PR or none:
+
+- F34 (process-followups, #2344): the lane workflow ignored a lane's `review: "high"` and ran a low review on P-10's map change; path-based risk also rated P-5A's `domains.toml` change "low".
+- F35 (process-followups, #2344): in P-5C's fix round the lane workflow passed `TITLE="undefined"` to `make ready`; the fix commits were titled "undefined" and left unpushed.
+- P-13: no switch (owner, 2026-12-11). `card_pipeline/` stays HART's source of truth and the car-cards plugin is a generic export for other layouts; the intake page says so. The advisor's optimization plan became [car-cards-optimize](car-cards-optimize.md), lanes CO-L1 to CO-L5.
+- P-10's nits, for the next project that touches the map (a library fold can be named after a host that isn't live; the drawn-count test sets limits on live data; an opened fold can't be re-closed on its own): none
+- Crossings kept with a reason (`fleet-gallery.json` appends, so moving it would split the `www/**` scopes of R15, R25 and R34; `panel-evolution` isn't byte-stable): none
