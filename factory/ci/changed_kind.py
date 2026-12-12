@@ -48,8 +48,13 @@ from pathlib import Path
 from types import ModuleType
 from typing import Literal, NamedTuple, TypedDict
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "factory" / "audit"))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("factory/audit")
 from portal_inputs import ChangedFilesError, changed_files, git_lines
 
 # Rules for agents: factory/audit/check_agent_docs.py reads these and the rest of check.sh follows from them.
