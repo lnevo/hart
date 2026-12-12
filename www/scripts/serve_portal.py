@@ -178,7 +178,6 @@ def _log_archive(entry: dict) -> None:
 
 
 def _archive_changes(body: dict) -> tuple[dict, Reply | None]:
-    """The fields of an archive edit to apply, checked: (changes, None), or ({}, the 400 reply)."""
     changes: dict = {}
     for field, allowed, message in ARCHIVE_ENUMS:
         if field in body:
@@ -294,7 +293,6 @@ def _count_albums(gallery: dict) -> None:
 
 
 def _send_back_to_archive(gallery: dict, idx: int, src: str) -> tuple[dict, str]:
-    """Take gallery item idx out of the gallery and return (archive data with it appended for review, its new id)."""
     items = gallery["items"]
     item = items[idx]
     data = json.loads(ARCHIVE_PATH.read_text(encoding="utf-8"))
@@ -326,7 +324,6 @@ def _send_back_to_archive(gallery: dict, idx: int, src: str) -> tuple[dict, str]
 
 
 def _edit_gallery_item(body: dict, gallery: dict, idx: int) -> tuple[dict, Reply | None]:
-    """Apply an album, text or order edit to gallery item idx: (what changed, None), or ({}, the 400 reply)."""
     items = gallery["items"]
     item = items[idx]
     after: dict = {}

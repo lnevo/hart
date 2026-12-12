@@ -316,8 +316,6 @@ def _flat(*items: object) -> list[str]:
 
 
 class CrewEntry(NamedTuple):
-    """One crew record's title, page, snippet and the display values its text is built from."""
-
     title: str
     url: str
     snippet: str

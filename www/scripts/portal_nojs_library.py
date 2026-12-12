@@ -309,7 +309,6 @@ _RULE = re.compile(r"^-{3,}\s*$")
 
 
 def _md_heading(m: re.Match, ids: dict[str, int]) -> str | None:
-    """The heading's HTML with a unique id; None for a level 1 heading (the page has its own)."""
     level, t = len(m.group(1)), m.group(2).strip()
     if level == 1:
         return None
@@ -324,7 +323,6 @@ def _table_at(lines: list[str], i: int) -> bool:
 
 
 def _md_table(lines: list[str], i: int) -> tuple[str, int]:
-    """The table starting at line i (header row, separator, body rows) as HTML, and the line after it."""
     head, rows = _cells(lines[i]), []
     i += 2
     while i < len(lines) and _is_row(lines[i]):
@@ -341,7 +339,6 @@ def _md_table(lines: list[str], i: int) -> tuple[str, int]:
 
 
 def _md_list(lines: list[str], i: int) -> tuple[str, int]:
-    """The list starting at line i as HTML (continuation lines join their item), and the line after it."""
     ordered = bool(re.match(r"^\s*\d+\.", lines[i]))
     items: list[str] = []
     while i < len(lines) and _ITEM.match(lines[i]):
@@ -355,7 +352,6 @@ def _md_list(lines: list[str], i: int) -> tuple[str, int]:
 
 
 def _md_paragraphs(lines: list[str], i: int) -> tuple[list[str], int]:
-    """The paragraphs of the run of plain lines at i (a line starting in bold starts a new one), and the line after."""
     para: list[str] = []
     while (
         i < len(lines)

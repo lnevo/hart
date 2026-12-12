@@ -313,20 +313,15 @@ def _vendor_archive_images(
 
 
 def _archive_shown(item: dict) -> bool:
-    """False for an item with rights not cleared (local review only) or not curated (review and discard stay on the
-    engineering desk)."""
     return item.get("public") is not False and item.get("bucket", "curated") == "curated"
 
 
 class _WebSizes(NamedTuple):
-    """The long side of an archive item's web copy, and of its "full" copy (larger only when the item asks)."""
-
     web: int
     full: int
 
 
 def _archive_web_copies(item: dict, src: Path, slug: str, dest_root: Path, px: _WebSizes) -> None:
-    """The web copy of a mirror-only original, and the larger "full" copy when the item asks for one."""
     rel = Path("assets") / "archive" / f"{slug}.jpg"
     _web_jpeg(src, dest_root / rel, px.web)
     item["src"] = rel.as_posix()
@@ -337,7 +332,6 @@ def _archive_web_copies(item: dict, src: Path, slug: str, dest_root: Path, px: _
 
 
 def _archive_thumb(item: dict, src: Path, slug: str, dest_root: Path, thumb_px: int) -> None:
-    """The item's grid thumbnail, and the original's width and height."""
     thumb = Path("assets") / "archive" / "thumbs" / f"{slug}.jpg"
     _web_jpeg(src, dest_root / thumb, thumb_px)
     item["thumb"] = thumb.as_posix()
@@ -352,7 +346,6 @@ def _archive_thumb(item: dict, src: Path, slug: str, dest_root: Path, thumb_px: 
 
 
 def _vendor_archive_item(item: dict, dest_root: Path, max_px: int, thumb_px: int, resize: bool) -> bool:
-    """Make one archive item's web files and strip its local-only fields; False when the item is dropped."""
     src_rel = str(item.get("src") or "")
     src = _source(src_rel)
     if not src_rel or not src.is_file():

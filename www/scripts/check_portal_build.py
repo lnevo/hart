@@ -222,7 +222,6 @@ def fleet_id_problems(root: Path) -> list[str]:
 
 
 def _load_index(root: Path) -> tuple[dict | None, list[str]]:
-    """search-index.json read and shape-checked: (index, []) or (None, what is wrong)."""
     path = root / "search-index.json"
     if not path.is_file():
         return None, ["search-index.json is missing from the build"]
@@ -377,7 +376,6 @@ def theme_head_problems(root: Path) -> list[str]:
 
 
 def _report(found: list[str], header: str, ok: str | None) -> int:
-    """Print one check's problems to stderr under header (1), or its ok line (0)."""
     if found:
         print(f"{len(found)} {header}", file=sys.stderr)
         print("\n".join("  " + b for b in found), file=sys.stderr)

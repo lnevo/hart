@@ -1,12 +1,4 @@
-"""What the JMRI tables file says about itself: the facts behind behind/tables-file.html.
-
-facts() reads tables.xml (as bytes and parsed) into the sections table, the layout blocks and detectors, the
-hand-picked examples the page quotes and the LogixNGs. tables_page.py turns them into the page's regions.
-
-A section or panel the page does not describe, or a named example that no longer exists in the file in the form the
-prose describes, stops the build with a PageError (build_tables_browser.page_text gives it as a BrowserDataError).
-Fix the page text or the example name.
-"""
+"""The facts about the JMRI tables file that behind/tables-file.html states; tables_page.py writes them out."""
 
 from __future__ import annotations
 

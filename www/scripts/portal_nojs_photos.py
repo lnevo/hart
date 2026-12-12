@@ -208,8 +208,6 @@ def shelf_html(data: dict, base: str) -> str:
 
 
 def add_shelf(dest: Path) -> bool:
-    """Fill the built shelf; False, with a WARNING, when its Loading line or publications.json is missing or the data
-    does not fit."""
     page = dest / DOCS_REL
     if not page.is_file():
         return False
