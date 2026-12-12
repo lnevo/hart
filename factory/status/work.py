@@ -782,8 +782,10 @@ def main(argv: list[str] | None = None) -> int:
     archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
     ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
     asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
+    prs = pull_requests()
+    pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
-        evs, pull_requests(), pages, hook_blocks(since=now - timedelta(days=1)), main_ci(now=now), archived,
+        evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main_ci(now=now), archived,
         asked=asked,
         coordinators=list(events.read(date.min, kinds=("coordinator",))),  # why: a takeover holds at any age
         flow=read_flow(now), trees=unowned.live_trees(REPO),
