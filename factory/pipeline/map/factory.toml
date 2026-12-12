@@ -2312,7 +2312,7 @@ label = "close_rules.py"
 kind = "generator"
 status = "live"
 path = "factory/status/close_rules.py"
-desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs form the dependabot project's weekly lane, its ETA the next Monday 09:00; the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
+desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs wait for the next Monday 09:00 batch (waves.py makes their weekly lanes); the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
 links = [
   { to = "factory/agent/dependabot_batch.py", label = "imports" },
 ]
@@ -2331,7 +2331,18 @@ label = "unowned.py"
 kind = "generator"
 status = "live"
 path = "factory/status/unowned.py"
-desc = "The work page's Unowned project, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an open agent PR with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. The project shows only while a lane is open and is left out of work.json otherwise, never shown as done; it has no wiki page. work_check.py asks its lanes for no ETA."
+desc = "The work page's Unowned lanes, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an agent PR, open, merged or closed, with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. waves.py splits the lanes into waves; there is no wiki page. work_check.py asks its lanes for no ETA."
+
+[[node]]
+id = "factory/status/waves.py"
+label = "waves.py"
+kind = "generator"
+status = "live"
+path = "factory/status/waves.py"
+desc = "Unowned and Dependabot work as waves (lane F31 of process-followups), applied by work.py, so neither shows as one project whose bar spans the whole timeline. A wave opens when a lane starts while none of its kind is open and closes when its last lane ends; the next lane opens a new wave, even the same day. Waves are derived on each build from the lanes' spans, never stored: an Unowned lane runs from its start (PR createdAt, worktree folder time or first event) to its end (mergedAt, closedAt or the event that ended it), a Dependabot PR from createdAt to mergedAt or closedAt, and spans that overlap are one wave. Each wave is a project in work.json named by its local opening day and number that day ('Unowned · 11 Dec #2', id unowned-2026-12-11-2, field wave); events go to the wave of the lane they name, else the wave they fall in. An open wave runs; a closed wave is done and stays in work.json for the Activity tab, its own project page and the clean-merge counts, while the work page's Projects list and Gantt skip it (projects.js Work.listed, gantt.js rows). The open Dependabot wave's weekly lane takes the batch run's last lane state when logged since the wave opened, else waits for the next Monday 09:00 batch."
+links = [
+  { to = "factory/status/work.py", label = "imports" },
+]
 
 [[node]]
 id = "factory/status/lane_truth.py"

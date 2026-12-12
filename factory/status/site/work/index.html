@@ -273,12 +273,12 @@ const etaCell=(p,built)=>p.status!=='running'?'<span class="m x"></span>':p.lane
   :p.eta?`<span class="m x${ms(p.eta)<ms(built)?' warn-t':''}">ETA ${esc(Portal.hm(p.eta))}</span>`:'<span class="m x warn-t">no ETA</span>';
 function projects(D){
   const recent=ms(D.built)-RECENT_DAYS*864e5;
-  const P=D.projects.map(p=>({...p,...runSummary(p,D.built)}))
+  const L=D.projects.filter(Work.listed), P=L.map(p=>({...p,...runSummary(p,D.built)}))
     .filter(p=>allProjects||p.status==='running'||(p.timeline.length&&ms(p.z)>=recent));
   const shown=allProjects?P:P.slice(0,PROJECTS_SHOWN);
   $('#plist').innerHTML=(shown.length?'<div class="prow ph"><span>Project</span><span>Status</span><span>Running</span><span class="x">Lanes</span><span class="x">ETA</span></div>':'')+shown.map(p=>`<div class="prow"><span><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${p.status==='running'?contextGauge(p,D.built):''}</span>${pill(p.status)}
     <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span>${etaCell(p,D.built)}</div>`).join('')||'<p class="note">Nothing running.</p>';
-  $('#pmore').hidden=allProjects||D.projects.length<=shown.length;
+  $('#pmore').hidden=allProjects||L.length<=shown.length;
 }
 $('#pmore').onclick=()=>{allProjects=true;S.work&&projects(S.work)};
 
