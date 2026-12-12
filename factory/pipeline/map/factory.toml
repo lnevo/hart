@@ -147,6 +147,14 @@ path = "factory/audit/binary_allow.toml"
 desc = "The size limit for binary files a change adds or grows (1 MB) and the folders allowed larger ones, each with its cap and why; check_binary_sizes reads it."
 
 [[node]]
+id = "factory/audit/factory_ceiling.csv"
+label = "factory_ceiling.csv"
+kind = "structured"
+status = "live"
+path = "factory/audit/factory_ceiling.csv"
+desc = "The reasons Factory's non-test Python lines rose (date, pr_or_branch, lines_added, reason), one row per change that raised them; check_factory_ceiling fails a rise against the base commit unless the change adds rows giving at least that many lines, and refuses a base row changed or removed."
+
+[[node]]
 id = "factory/audit/boundaries_baseline.csv"
 label = "boundaries_baseline.csv"
 kind = "structured"
