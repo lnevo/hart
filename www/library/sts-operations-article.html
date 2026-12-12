@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Setting up car movement on the HART Railroad — HART</title>
-  <meta name="description" content="Building repeatable session traffic with STS on a Pittsburgh-area ops layout: car cards and waybills, a track scale for the coke hoppers, a session recipe, and hundreds of simulated sessions to tune the traffic.">
+  <meta name="description" content="How traffic for an operating session is made with STS on a Pittsburgh-area layout: car cards and waybills, a track scale for the coke hoppers, a saved session recipe, and hundreds of simulated sessions to tune the traffic.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -15,7 +15,7 @@
     <article class="feature">
       <header class="feature-head">
         <h1>Setting up car movement on the HART Railroad</h1>
-        <p class="standfirst">Building repeatable session traffic with STS on a Pittsburgh-area ops layout: from Post-it flags and paper cards, through a track scale and a saved session recipe, to hundreds of simulated sessions that tuned the traffic.</p>
+        <p class="standfirst">How I set up repeatable traffic with STS on a Pittsburgh-area layout. It began with Post-it flags and paper cards. It grew to include a track scale, a saved session recipe, and hundreds of simulated sessions that tuned the traffic.</p>
         <p class="byline">Operations · July 2026 · Published in <a href="https://sunrisetraildiv.org/CannonBalls/5602Summer2026.pdf"><cite>The Cannon Ball</cite>, Summer 2026</a><sup><a href="#ref-5" aria-label="Reference 5">5</a></sup></p>
       </header>
 
@@ -35,20 +35,20 @@
 
       <div class="feature-body">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">My layout is the HART Railroad, Pittsburgh &amp; Chartiers Valley Division — a Pittsburgh-area shortline centered on Neville Island. It interchanges with CSX and the Pittsburgh &amp; Ohio Central (POHC) and works mainland staging and yards at Scully, Demmler, McKees Rocks, and McKeesport.</p>
-          <p>On the island are the industries crews switch — Aristech Chemical, Calgon Carbon, A. Stucki Company, Ferrellgas, and Kosmos Cement — plus South Yard for classification and interchange. Nearby, Shenango Coke Works loads coke for steel customers such as U.S. Steel.</p>
+          <p class="lede">My layout is the HART Railroad, Pittsburgh &amp; Chartiers Valley Division. It is a Pittsburgh-area shortline centered on Neville Island. It connects with CSX and the Pittsburgh &amp; Ohio Central (POHC). It works mainland staging and yards at Scully, Demmler, McKees Rocks, and McKeesport.</p>
+          <p>Crews switch these industries on the island: Aristech Chemical, Calgon Carbon, A. Stucki Company, Ferrellgas, and Kosmos Cement. South Yard handles classification and interchange. Nearby, Shenango Coke Works loads coke for steel customers such as U.S. Steel.</p>
           <blockquote class="pull"><p>The goal was simple: operations that feel like a real railroad, not a pile of car cards.</p></blockquote>
         </section>
 
         <section id="post-its" aria-labelledby="h-post-its">
           <h2 id="h-post-its"><span class="num">01</span>From Post-its to STS</h2>
-          <p>Before any traffic software, the first problem was physical: I needed car cards and waybills for HART. For the first session we used Post-it flags — obviously temporary.</p>
-          <p>I already had roster data for the fleet, and I used AI to help build the cards, matching photos to that roster by running OCR on the images and comparing reporting marks. The same pass also pulled stencil data off the cars — built dates and weights among them — and drafted waybill-side information for the industries and moves on the layout: rolling stock, locations, commodities, and the shipments that tie them together.</p>
+          <p>First I needed car cards and waybills for HART. A waybill tells a crew where a car came from and where it goes. The first session used temporary Post-it flags.</p>
+          <p>I already had roster data for the fleet. I used AI to help build the cards. It read the photos with OCR (software that reads text in images) and matched the reporting marks to the roster. The same pass pulled stencil data off the cars, such as built dates and weights. It also drafted waybill details for the industries and moves on the layout: rolling stock, locations, commodities, and the shipments that tie them together.</p>
           <figure>
             <img src="../assets/behind/sts/car-nw-32800.jpg" alt="Black N&amp;W flatcar number 32800 on a length of track, with capacity, light weight and build-date stencils on the side sill" width="1400" height="421" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2rem), 704px" loading="lazy" decoding="async">
-            <figcaption><strong>N&amp;W 32800</strong>, one of the HART roster photos. The reporting marks identify the car; the small stencils beside the number carry its capacity, weights and build date.</figcaption>
+            <figcaption><strong>N&amp;W 32800</strong>, one of the HART roster photos. The reporting marks identify the car. The small stencils beside the number give its capacity, weights and build date.</figcaption>
           </figure>
-          <p>When it came time to pick a traffic system, the choice was STS — the Shipper-driven Traffic Simulator<sup><a href="#ref-1" aria-label="Reference 1">1</a></sup> — rather than JMRI Operations Pro. STS matched how the prototype moves cars: shippers create demand, the railroad fills it with cars, and the paperwork follows the move.</p>
+          <p>For traffic I chose STS, the Shipper-driven Traffic Simulator<sup><a href="#ref-1" aria-label="Reference 1">1</a></sup>, over JMRI Operations Pro. STS moves cars the way the prototype does. Shippers create demand, the railroad fills it with cars, and the paperwork follows the move.</p>
           <div class="aside-box">
             <h3>How STS moves a car</h3>
             <ol class="stages" aria-label="How STS moves a car">
@@ -57,35 +57,35 @@
               <li><b>The paperwork</b><span>follows the move</span></li>
             </ol>
           </div>
-          <p>It could already generate traffic, build lists, and support a multi-session railroad, so HART could build on that foundation instead of starting from scratch. The card and waybill data became the seed — shipments, commodities, locations, and the car roster — so the digital railroad matched the paper we had started.</p>
-          <p>That work carried forward: today we still use the refined data coming back out of STS to manage our waybills.</p>
+          <p>STS could already generate traffic, build lists, and support a multi-session railroad. HART could build on that. The card and waybill data became the seed: shipments, commodities, locations, and the car roster. The digital railroad matched the paper we had started.</p>
+          <p>That work carried forward. We still use the refined data from STS to manage our waybills.</p>
         </section>
 
         <section id="ops-desk" aria-labelledby="h-ops-desk">
           <h2 id="h-ops-desk"><span class="num">02</span>An ops desk you can read</h2>
-          <p>Once STS held the HART data, the next gaps showed up at the desk.</p>
+          <p>Once STS held the HART data, three gaps showed up at the desk.</p>
           <div class="aside-box">
             <h3>The gaps</h3>
             <ol class="step-list">
-              <li>I needed to know what was going on as I went through a session, and it was hard to tell without digging through screens.</li>
-              <li>Filling car orders still meant too much manual assignment when the matches were obvious.</li>
-              <li>Generate, fill, pick up, and set out took too many clicks — more like four separate clipboards than one train sheet.</li>
+              <li>I needed to know what was going on during a session. It was hard to tell without digging through screens.</li>
+              <li>Filling car orders took too much manual assignment, even when the matches were obvious.</li>
+              <li>Generate, fill, pick up, and set out took too many clicks. It was like working from four separate clipboards instead of one train sheet.</li>
             </ol>
           </div>
           <p>So I put live session stats on the operations menu and cleaned up the ops dashboard.</p>
           <blockquote class="pull"><p>The biggest day-to-day win was auto-assign on Fill Car Orders: STS can match cars to open orders in bulk, including reposition empties that used to get skipped.</p></blockquote>
-          <p>Around that, I reworked the operations layout and menu navigation so those pages flowed better, with filtering and counts added in the dropdowns. The Cars database page got a matching overhaul.</p>
+          <p>I also reworked the operations layout and menu so the pages flow better, with filtering and counts in the dropdowns. The Cars database page got a matching overhaul.</p>
         </section>
 
         <section id="track-scale" aria-labelledby="h-track-scale">
           <h2 id="h-track-scale"><span class="num">03</span>Building the track scale</h2>
-          <p>I wanted something unique on HART: weighing cars mid-move, not just at origin or destination. The stencil weights we had already pulled for the car cards suddenly had somewhere to go. The first session tried dice on the aisle to simulate a scale — random enough, but it never caught on with the operators.</p>
+          <p>I wanted something unique on HART: weighing cars in the middle of a move, not just at the start or end. The stencil weights we had pulled for the car cards now had a use. In the first session we rolled dice on the aisle to stand in for a scale. It was random enough, but the operators never took to it.</p>
           <figure class="fig-pair">
             <img src="../assets/behind/sts/scale-instructions.jpg" alt="The HART Railroad Scale Operating Instructions v1.0 on the bare deck, with two dice on top and a scale-house mockup beside them" width="640" height="480" loading="lazy">
             <img src="../assets/behind/sts/scale-track.jpg" alt="Two tracks across the deck, one marked Scale on a paper label, with buildings and a farm backdrop behind" width="640" height="480" loading="lazy">
             <figcaption><strong>The scale on the layout.</strong> The Scale Operating Instructions beside a scale-house mockup, with a pair of dice on top; and the scale track, marked on the deck, with the plant buildings behind it.</figcaption>
           </figure>
-          <p>What I wanted in STS was that mid-shipment decision: coke leaves Shenango, hits the South Yard scale on the west lead, and either continues outbound or comes back to reload.</p>
+          <p>In STS I wanted a decision partway through a shipment. Coke leaves Shenango and hits the South Yard scale on the west lead. It either continues outbound or comes back to reload.</p>
           <div class="aside-box">
             <h3>The mid-shipment decision</h3>
             <div class="decision">
@@ -97,26 +97,26 @@
               </div>
             </div>
           </div>
-          <p>STS had no native way to do that, and I did not want a HART-only feature hard-wired into core, so I built it as a plugin<sup><a href="#ref-2" aria-label="Reference 2">2</a></sup>.</p>
+          <p>STS had no built-in way to do that. I did not want a HART-only feature built into its core, so I wrote it as a plugin<sup><a href="#ref-2" aria-label="Reference 2">2</a></sup>.</p>
           <figure>
             <img src="../assets/behind/sts/coke-hopper-bo-133007.jpg" alt="Black Baltimore &amp; Ohio coke hopper 133007, loaded with coke, with capacity and weight stencils on the side" width="1400" height="470" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2rem), 704px" loading="lazy" decoding="async">
             <figcaption><strong>B&amp;O 133007</strong>, a loaded coke hopper from the HART roster. Stencilled weights like these, pulled for the car cards, are what the scale put to use.</figcaption>
           </figure>
-          <p>Calibration became its own step in the recipe, and that mattered more than I expected. The scale drifts between sessions unless you recalibrate.</p>
+          <p>Calibration became its own step in the recipe, and it mattered more than I expected. The scale drifts between sessions unless you recalibrate.</p>
           <div class="contrast">
             <div><b>Skip it</b>and more cars fall out of tolerance and route to reload.</div>
             <div><b>Calibrate every session</b>and weighing stays steady, so reload work stays intentional.</div>
           </div>
-          <p style="margin-top:1.2rem">We did not have AAR General Information Bulletin No. 5 on proper hopper balance<sup><a href="#ref-3" aria-label="Reference 3">3</a></sup> when we built this. Finding it later confirmed the same idea: overloaded and unbalanced cars are unsafe, railroads catch them on the scale, and bad loads get switched out to reload.</p>
+          <p style="margin-top:1.2rem">We did not have AAR General Information Bulletin No. 5 on proper hopper balance<sup><a href="#ref-3" aria-label="Reference 3">3</a></sup> when we built this. When I found it later, it described the same idea. Overloaded and unbalanced cars are unsafe. Railroads catch them on the scale and switch bad loads out to reload.</p>
           <blockquote class="pull"><p>What we put on HART was not just a layout novelty — it represents a real-world operation.</p></blockquote>
         </section>
 
         <section id="session-recipe" aria-labelledby="h-session-recipe">
           <h2 id="h-session-recipe"><span class="num">04</span>After Session #2: a session recipe</h2>
-          <p>We ran STS on the layout for the first time during Session #2. On paper and in the simulator, things went well. In the aisle we learned choreography the virtual railroad could not fully capture — which jobs overlap, who waits on whom, when a train can leave South Yard or clear the bridge, and how Island locals and mainland staging actually share the railroad.</p>
-          <p>On a still-new layout, that made it clear: the next session could not depend on remembering every click and timing cue.</p>
-          <p>Reproducing a session in STS still meant working through generate, fill, assign, switch lists, and reports by hand. Miss a step and the paperwork diverged. Fine for occasional play; not fine for tuning traffic or handing someone else a repeatable ops package.</p>
-          <p>So I built a workflow editor and paired it with a Session Browser. The editor saves the session as a recipe — generate, fill, assign, cancel, switch lists, reports, and optional scale steps — with parameters I can see and reorder.</p>
+          <p>We first ran STS on the layout in Session #2. On paper and in the simulator, things went well. In the aisle we learned things the virtual railroad could not show. Some jobs overlap. Some crews wait on others. A train can leave South Yard or clear the bridge only at certain times. Island locals and mainland staging share the railroad in ways we had not planned for.</p>
+          <p>The next session could not depend on anyone remembering every click and timing cue.</p>
+          <p>Repeating a session in STS still meant doing generate, fill, assign, switch lists, and reports by hand. Miss a step and the paperwork no longer matched. That was fine for occasional play. It was not fine for tuning traffic or handing someone else a repeatable ops package.</p>
+          <p>So I built a workflow editor and paired it with a Session Browser. The editor saves the session as a recipe. The recipe holds generate, fill, assign, cancel, switch lists, reports, and optional scale steps. I can see and reorder the settings.</p>
           <div class="aside-box">
             <h3>What goes in a recipe</h3>
             <ul class="chips" aria-label="Recipe steps">
@@ -136,27 +136,27 @@
               <li>and the if/then gates for coke.</li>
             </ul>
           </div>
-          <p>That recipe was key for choreography: jobs overlap where they share the railroad, yet each can still run independently when the crew board or schedule calls for it.</p>
-          <p>The Session Browser is where I open what the recipe produced — overview, trains, switch lists, waybills, and reports — including printing filters and locked backups so a good baseline does not get restarted by accident.</p>
+          <p>The recipe handles the overlap. Jobs overlap where they share the railroad, and each can still run alone when the crew board or schedule calls for it.</p>
+          <p>The Session Browser is where I open what the recipe produced: overview, trains, switch lists, waybills, and reports. It has printing filters and locked backups, so a good baseline does not get restarted by accident.</p>
         </section>
 
         <section id="balance" aria-labelledby="h-balance">
           <h2 id="h-balance"><span class="num">05</span>Proper balance of cars</h2>
-          <p>Even with a saved recipe, the traffic still had to feel right — and for a while it did not. We were seeing too many orders, yards that got stuck, and cars that were not moving the way we expected.</p>
-          <p>The roster is slim; there was no spare fleet to throw at every industry. Tuning meant maximizing what we own: cars earning their keep, work spread across jobs, and steady movement instead of a few cars bouncing back and forth.</p>
-          <p>That meant watching the whole cycle — empty reassignments, pending orders, loads and unloads — not just how many new orders appeared.</p>
+          <p>Even with a saved recipe, the traffic did not feel right for a while. We saw too many orders, stuck yards, and cars that did not move the way we expected.</p>
+          <p>The roster is slim. There was no spare fleet for every industry. Tuning meant getting the most from the cars we own: each car earning its keep, work spread across jobs, and steady movement instead of a few cars bouncing back and forth.</p>
+          <p>That meant watching the whole cycle, not just how many new orders appeared. The cycle covers empty reassignments, pending orders, loads and unloads.</p>
           <div class="contrast">
             <div><b>Flood the railroad</b>and the yardmaster drowns.</div>
             <div><b>Starve it</b>and crews stand around with thin lists.</div>
             <div class="mid"><b>Operator interest lives in the middle</b>— every job still has a reason to be there.</div>
           </div>
-          <p style="margin-top:1.2rem">Coke was the sharp case: run wild and it crowds everything else; starve it and the Island and Shenango story goes flat.</p>
+          <p style="margin-top:1.2rem">Coke was the hard case. Left alone it crowds out everything else. Starved, it leaves the Island and Shenango story flat.</p>
         </section>
 
         <section id="simulate" aria-labelledby="h-simulate">
           <h2 id="h-simulate"><span class="num">06</span>Simulate, score, adjust</h2>
-          <p>Comparing settings by hand was never going to work. Each idea needed many simulated sessions, a fair starting point, and a way to see whether the railroad got better or quietly worse somewhere else.</p>
-          <p>The workflow became a partnership: I set the goals and judged what felt right for HART; an AI coding assistant ran the heavy iteration — restoring locked baselines, replaying recipes, sweeping gates and intervals, scoring results, and looping again when a fix for one commodity pushed pressure onto another — using the HART simulation and seed tooling we keep alongside STS<sup><a href="#ref-4" aria-label="Reference 4">4</a></sup>.</p>
+          <p>Comparing settings by hand would not work. Each idea needed many simulated sessions and a fair starting point. I also needed to see whether the railroad got better, or quietly worse somewhere else.</p>
+          <p>I set the goals and judged what felt right for HART. An AI coding assistant did the heavy repeat work. It restored locked baselines, replayed recipes, swept gates and intervals, and scored results. It looped again when a fix for one commodity pushed pressure onto another. It used the HART simulation and seed tools we keep alongside STS<sup><a href="#ref-4" aria-label="Reference 4">4</a></sup>.</p>
           <div class="aside-box">
             <h3>The loop</h3>
             <ol class="stages loop" aria-label="Simulate, score, adjust loop">
@@ -167,14 +167,14 @@
               <li><b>Loop again</b><span>when a fix for one commodity pushed pressure onto another</span></li>
             </ol>
           </div>
-          <p>We did not chase maximum volume. After each multi-session sweep we asked:</p>
+          <p>We did not chase maximum volume. After each sweep of several sessions we asked:</p>
           <ul>
             <li>whether backlog stayed stable;</li>
             <li>whether coke and other priority moves still worked when gated;</li>
             <li>whether empties and scale work dried up;</li>
             <li>and whether later sessions still looked operable.</li>
           </ul>
-          <p>When two settings looked similar on counts, we kept the one closer to how HART clears.</p>
+          <p>When two settings looked alike on counts, we kept the one closer to how HART clears.</p>
           <div class="aside-box">
             <h3>Priority stayed practical</h3>
             <ol class="step-list">
@@ -185,24 +185,24 @@
               <li>and <strong>job order</strong></li>
             </ol>
           </div>
-          <p>The campaign was large — many scenarios of ten to twenty sessions each, often across several random seeds. That adds up to hundreds of simulated operating sessions, and likely past a thousand with re-runs: more than a person can fairly compare at the keyboard, but a natural fit for a simulate–score–adjust loop.</p>
+          <p>The campaign was large. It ran many scenarios of ten to twenty sessions each, often across several random seeds. That adds up to hundreds of simulated operating sessions, and likely more than a thousand with re-runs. A person could not fairly compare that many at the keyboard.</p>
           <dl class="stats">
             <div><dt>10–20</dt><dd>sessions in each scenario</dd></div>
             <div><dt>Several</dt><dd>random seeds, often, per scenario</dd></div>
             <div><dt>Hundreds</dt><dd>of simulated sessions, likely past a thousand with re-runs</dd></div>
           </dl>
-          <p style="margin-top:1.2rem">The saved recipe and locked baselines made those comparisons honest.</p>
+          <p style="margin-top:1.2rem">The saved recipe and locked baselines kept those comparisons fair.</p>
         </section>
 
         <section id="where-we-stand" aria-labelledby="h-where">
           <h2 id="h-where"><span class="num">07</span>Where we stand</h2>
-          <p>The through-line was never the software for its own sake. It was turning a new railroad and a slim roster into sessions crews want to work — from Post-it flags and paper cards, through STS and the tools we built around it, to traffic that stays interesting without flooding the aisle.</p>
-          <p>Along the way I have learned a lot — about railroading, about operations, and about AI. What we achieved here took a few weeks of focused work; without these tools it could easily have taken months, if not longer. I am amazed at what I can do with them, and I look forward to how they will keep improving the work I do for the layout.</p>
+          <p>The aim was never the software for its own sake. It was to turn a new railroad and a slim roster into sessions crews want to work. The path ran from Post-it flags and paper cards, through STS and the tools built around it, to traffic that stays interesting without flooding the aisle.</p>
+          <p>Along the way I learned a lot about railroading, operations, and AI. This took a few weeks of focused work. Without these tools it could easily have taken months or longer. I am amazed at what I can do with them, and I look forward to how they keep improving the work I do for the layout.</p>
           <figure class="crop-wide">
             <img src="../assets/behind/sts/crew-sheets.jpg" alt="Four clipboards with crew sheets and pencils hung along the layout fascia" width="640" height="480" data-webp-widths="640,960,1280" data-sizes="(max-width: 760px) calc(100vw - 2rem), 704px" loading="lazy" decoding="async">
             <figcaption><strong>Ready for a session.</strong> Crew sheets on clipboards along the fascia.</figcaption>
           </figure>
-          <p>Ahead, the job is still to keep operating and keep listening. Future sessions will show what still snags a crew and where the traffic still needs a nudge. The measure of success stays simple:</p>
+          <p>The job now is to keep operating and keep listening. Future sessions will show what still snags a crew and where the traffic needs a nudge. The measure of success stays simple:</p>
           <blockquote class="pull"><p>Every operator who shows up should find interesting work, clear paper, and a railroad that feels a little more real than the session before.</p></blockquote>
         </section>
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How the dispatcher panels grew — HART</title>
-  <meta name="description" content="Screenshots showing how the Layout Editor panel, the two CTC panels, the CATS desks and the generated system schematic grew step by step.">
+  <meta name="description" content="Screenshots of how the track drawing, the two dispatcher panels and the system schematic grew, step by step.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <style>
@@ -18,7 +18,7 @@
   <main>
     <div class="page-head">
       <h1>How the dispatcher panels grew</h1>
-      <p class="section-note">The JMRI (Java Model Railroad Interface) Layout Editor panel, the two Centralized Traffic Control (CTC) panels built over it, CATS (Crandic Automated Traffic System) and the JMRI lever machine, and the generated system schematic, each shown a step at a time.</p>
+      <p class="section-note">Four short films of the track drawing in JMRI, the two dispatcher panels built on it, and the system schematic, each shown a step at a time.</p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
@@ -33,21 +33,22 @@
     <article class="explainer prose">
       <p>
         HART has two dispatcher panels over the same railroad (see <a href="signals.html">How the signals work</a>).
-        Neither was drawn in one go. Each grew from a few track pieces and station names into the full plant, and
-        the screenshots taken along the way make a short film. Underneath both is JMRI's Layout Editor panel, the
-        drawing of the track that JMRI itself works from, so its film comes first. A fourth film, the system
-        schematic, closes the page. All four loop, with no sound.
+        Neither was drawn in one go. Each grew from a few track pieces and station names into the full layout.
+        Screenshots taken along the way make a short film for each. Under both is the Layout Editor panel in JMRI
+        (Java Model Railroad Interface, the free software that runs the layout). It is the drawing of the track that
+        JMRI works from, so its film comes first. The system schematic, a printed map made by a tool, closes the page.
+        All four films loop and have no sound.
       </p>
 
       <h2 id="the-layout-editor-panel">The Layout Editor panel</h2>
       <p>
-        The Layout Editor panel is JMRI's own drawing of the track: every block, turnout and
-        signal mast the software knows about sits on it, and the dispatcher panels are built on top of it. It began
-        in May 2026 as one long, flat schematic with the switches numbered 100 to 115, and was redrawn in June with
-        named tracks and the loop at the east end. By the end of August it carried the signals, the occupancy and the
-        labels. Until November it was drawn by hand as a picture of the real layout. On 16 November 2026 it was replaced
-        by a panel generated from the system schematic, with the staging, main and upper levels on one panel and the
-        same blocks, turnouts and signals.
+        The Layout Editor panel is JMRI's own drawing of the track. Every block, turnout and signal mast the software
+        knows about sits on it, and the dispatcher panels are built on top of it. It began in May 2026 as one long,
+        flat schematic with the switches numbered 100 to 115. In June it was redrawn with named tracks and the loop
+        at the east end. By the end of August it showed signals, occupancy and labels. Until November it was drawn by
+        hand as a picture of the real layout. On 16 November 2026 a panel generated from the system schematic replaced
+        it. The new panel has the staging, main and upper levels on one sheet, with the same blocks, turnouts and
+        signals.
       </p>
       <figure>
         <video controls muted loop playsinline preload="none" poster="../assets/behind/panel-evolution/le-poster.jpg"
@@ -57,22 +58,23 @@
         <figcaption>The Layout Editor panel, 20 May to 16 November 2026. Full size: <a href="../assets/behind/panel-evolution/le-2026-11-15-hand-drawn.jpg">the last hand-drawn panel (15 November)</a> and <a href="../assets/behind/panel-evolution/le-2026-11-16-generated.jpg">the generated panel (16 November)</a>.</figcaption>
       </figure>
       <ol class="stages">
-        <li>20 May: the first panel, one long schematic with switch numbers 100 to 115</li>
-        <li>7 June: redrawn with named tracks, the loop, and Brick, Plane, East End and Princess</li>
+        <li>20 May: the first panel, one long schematic, switches 100 to 115</li>
+        <li>7 June: named tracks, the loop, and Brick, Plane, East End and Princess</li>
         <li>20 August: signals and occupancy; Barn and Switches 116 to 119</li>
         <li>31 August: SW numbers, block labels and status lamps</li>
         <li>15 November: the last hand-drawn panel</li>
-        <li>16 November: generated from the system schematic, with the staging, main and upper levels</li>
+        <li>16 November: generated from the system schematic, three levels</li>
       </ol>
 
       <h2 id="the-cats-digicon-panel">The CATS Digicon panel</h2>
       <p>
-        The CATS panel is the mouse-driven one. Until November it was drawn in CATS Designer, so the pictures show a
-        diagram being redrawn: station names first, then the track grows, then the route labels. The set below
-        starts on the night of 8 August 2026 and runs to the titled Rev A drawing of 26 August. Only the cleaner
-        screenshots were used. On 16 November 2026 the hand-drawn desks were replaced by desks generated from the
-        system schematic, with the staging, main and upper levels; the last frame is the generated ABS desk. The
-        panel's look with lined routes is on the <a href="signals.html">signals page</a>.
+        CATS (Crandic Automated Traffic System) is dispatching software, and its panel is run with a mouse. Until
+        November it was drawn in CATS Designer. The pictures show the diagram being redrawn. Station names come
+        first, then the track grows, then the route labels. The set starts on the night of 8 August 2026 and runs to
+        the titled Rev A drawing of 26 August. Only the cleaner screenshots were used. On 16 November 2026 desks
+        generated from the system schematic replaced the hand-drawn ones. They cover the staging, main and upper
+        levels, and the last frame is the generated ABS desk. The panel with its routes lined is on the
+        <a href="signals.html">signals page</a>.
       </p>
       <figure>
         <video controls muted loop playsinline preload="none" poster="../assets/behind/panel-evolution/cats-poster.jpg"
@@ -84,27 +86,28 @@
       <ol class="stages">
         <li>First draft: station names and bare track</li>
         <li>The yard ladder grows; Barn and Main East appear</li>
-        <li>Some labels renamed as control points: CP Brick, CP Plane, CP 112</li>
-        <li>The main runs through to Shenango and the yard ladder is redrawn</li>
-        <li>Route labels added along the diagram</li>
-        <li>Live: West Yard, Brick and the yard tracks S-1 to S-5</li>
+        <li>Control points named: CP Brick, CP Plane, CP 112</li>
+        <li>The main runs through to Shenango; yard ladder redrawn</li>
+        <li>Route labels added</li>
+        <li>Live: West Yard, Brick and yard tracks S-1 to S-5</li>
         <li>Yard tracks T9 to T11 and the West Lead added</li>
         <li>Redrawn on straight mains, with engine house tracks EH-1 to EH-3</li>
         <li>Title block: Neville Island Operations, CTC Digicon</li>
         <li>Retitled ABS Digicon; Brick-Plane, Scale and Barn labelled</li>
         <li>Routes lined in green on the CTC Digicon</li>
         <li>Rev A, effective 26 August</li>
-        <li>16 November: generated from the system schematic, with the staging, main and upper levels (ABS desk)</li>
+        <li>16 November: generated from the system schematic, three levels (ABS desk)</li>
       </ol>
 
       <h2 id="the-jmri-lever-machine">The JMRI lever machine</h2>
       <p>
-        This is the stock JMRI CTC machine, a Union Switch &amp; Signal style panel of levers and code buttons over a gold
-        track board. It was built by scripts rather than by hand: Python code running inside JMRI creates the fifteen
-        control points and their locking, and a separate generator draws the track diagram. The pilot was only two
-        locations, Brick and Plane, three columns wide. The rest followed over a single long session, from the evening of 19 August into the early hours of 20 August, and the finished
-        panel carries the railroad's name across the top. It kept changing after that: it was redrawn by the generator,
-        straightened out with the OS track names, and by late September it was twenty columns wide and used the public track names.
+        This is the stock JMRI machine for Centralized Traffic Control (CTC). It is a Union Switch &amp; Signal style
+        panel of levers and code buttons over a gold track board. Scripts built it. Python code
+        running inside JMRI creates the fifteen control points and their locking. A separate generator draws the
+        track diagram. The pilot had only two locations, Brick and Plane, in three columns. The rest followed in one
+        long session, from the evening of 19 August into the early hours of 20 August. The finished panel carries the
+        railroad's name across the top. It kept changing after that. The generator redrew it, and the OS track names
+        straightened it out. By late September it was twenty columns wide and used the public track names.
       </p>
       <figure>
         <video controls muted loop playsinline preload="none" poster="../assets/behind/panel-evolution/uss-poster.jpg"
@@ -120,7 +123,7 @@
         <li>Main West and South Yard routing</li>
         <li>Engine Terminal and the yard ladders</li>
         <li>West Yard stubs, W-1 and W-2</li>
-        <li>The full plant geometry</li>
+        <li>The full track geometry</li>
         <li>Engine House and the McKees Rocks stubs</li>
         <li>Title banner and the lever art</li>
         <li>Connected: occupancy and signal aspects live</li>
@@ -135,13 +138,13 @@
       <p>
         The system schematic is the newest panel. It draws staging, the main level and the upper level on one
         Letter-landscape sheet, one band per level. Lettered connectors join the levels and the helix. The main line
-        runs straight through every switch, the yard ladders step down diagonally, and the signal masts on staging are
-        drawn in the NYAMR Physical Characteristics Book style.
+        runs straight through every switch, and the yard ladders step down diagonally. The signal masts on staging
+        follow the NYAMR Physical Characteristics Book style.
       </p>
       <p>
-        It is generated from the layout data. A tool reads the track plan's AnyRail JMRI export (track only), applies a
-        short file of as-built facts, and lays out the sheet by rules. It then checks the drawing for crossing lines
-        and overlapping labels, and the sheet passes both checks. The tool is a public plugin and skill,
+        A tool generates it from the layout data. The tool reads the track plan's AnyRail JMRI export (track only)
+        and applies a short file of as-built facts. It lays out the sheet by rules, then checks the drawing for
+        crossing lines and overlapping labels. The sheet passes both checks. The tool is a public plugin and skill,
         <a href="https://github.com/lnevo/model-railroad-skills/tree/main/plugins/schematic-maps">schematic-maps</a>,
         in the model-railroad-skills repository.
       </p>
@@ -158,11 +161,11 @@
       </p>
 
       <p>
-        The wider story of how these panels fit into the rest of the project is in
+        The wider story of how these panels fit into the project is in
         <a href="../library/how-it-was-built-article.html#desks">Bringing the Railroad Together</a>.
-        The technical write-up of the Digicon panels, covering the panel files, how they bind to JMRI and how the
-        field signal heads are addressed, is in the repository as
+        The technical write-up of the Digicon panels is in the repository as
         <a href="https://github.com/lnevo/hart/blob/main/docs/ctc/HART_DIGICON_SYSTEM.md">HART_DIGICON_SYSTEM.md</a>.
+        It covers the panel files, how they bind to JMRI and how the field signal heads are addressed.
       </p>
     </article>
   </main>

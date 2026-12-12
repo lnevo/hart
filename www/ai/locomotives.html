@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI and locomotives — HART</title>
-  <meta name="description" content="How AI helped with the HART Railroad's locomotives: the roster on the TCS CS-105 command station and on both WiThrottle and LCC throttles, consistent roster photos, and speed matching CSX 2121 and 2738 to run as a pair.">
+  <meta name="description" content="How AI helped with the HART Railroad's locomotives: the roster on every throttle, matching roster photos, and speed matching CSX 2121 and 2738 so they can run as a pair.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -16,7 +16,7 @@
     <article class="feature">
       <header class="feature-head">
         <h1>Locomotives</h1>
-        <p class="standfirst">A locomotive has to be known in several places that do not talk to each other, and two locomotives have to agree on speed before they can work together.</p>
+        <p class="standfirst">Each locomotive is listed in several places that do not share data. Two locomotives must also run at the same speed before they can work as a pair.</p>
         <p class="byline">Locomotives · updated November 2026</p>
       </header>
 
@@ -31,7 +31,7 @@
 
       <div class="feature-body">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">This is the newest topic, and the one I find most satisfying, because the result is in my hand: a throttle that lists every locomotive by name, and two locomotives matched in speed.</p>
+          <p class="lede">This page covers three jobs: a throttle that lists every locomotive by name, photos that look like a set, and two locomotives matched in speed.</p>
         </section>
 
         <section id="roster" aria-labelledby="h-roster">
@@ -42,17 +42,24 @@
             <div><dt>Status</dt><dd>Public; in service</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>A locomotive has to be known in the DecoderPro roster and in the command station, and there are two kinds of throttle in people&rsquo;s hands. WiThrottle throttles on phones take their list from the JMRI roster. LCC throttles take theirs from the command station, a TCS CS-105, which speaks LCC. Both should list every locomotive by name with the function buttons labelled. Keeping the command station in step with the roster by hand does not last.</p>
+          <p>Each locomotive is listed in the DecoderPro roster (JMRI&rsquo;s list of locomotives) and in the command station. The command station is the box that sends commands to the locomotives. Here it is a TCS CS-105, which speaks LCC, the layout&rsquo;s control network.</p>
+          <p>People use two kinds of throttle. WiThrottle throttles on phones take their list from the JMRI roster. LCC throttles take theirs from the command station. Both should list every locomotive by name, with the function buttons labelled. Keeping the two lists in step by hand does not last.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>DecoderPro can copy a roster entry into the command station only if the command station already has a train for that address, and there is no way to say &ldquo;create it&rdquo;. So the copy runs from inside JMRI instead: it reads the roster, asks the command station to create any train it is missing, and writes the name and function labels into each one. It refuses to apply anything when no CS-105 answers on the LCC bus. A small tool restarts the command station over LCC, and a helper builds a consist, with CSX 2121 leading and 2738 following in reverse, headlight linked.</p>
+          <p>DecoderPro can copy a roster entry into the command station only if the command station already has a train for that address. It has no way to say &ldquo;create it&rdquo;. So the copy runs from inside JMRI instead. The script reads the roster and asks the command station to create any train it is missing. Then it writes the name and function labels into each one. It applies nothing when no CS-105 answers on the LCC bus.</p>
+          <p>A small tool restarts the command station over LCC. A helper builds a consist, which is a group of locomotives run as one, with CSX 2121 leading and 2738 following in reverse, headlight linked.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>Every roster locomotive on the CS-105 by name, with the right buttons, so the LCC throttles list the same locomotives as the WiThrottle ones. The script is now its own public project so other modelers can use it.</p>
-          <p>Some things only showed up by trying. The command station keeps a train through a restart only once the train has a name; four came back blank the first time. The roster IDs became road and number, such as CSX 2121, because that is what the WiThrottle phone throttles show, and the CS-105 train names were matched to them. And the script that copies the roster to the Windows computer reported success for a while and delivered nothing, because the files were packed with absolute paths. Now the copy checks the files afterwards and stops with an error if one is missing.</p>
+          <p>Every roster locomotive is on the CS-105 by name, with the right buttons. The LCC throttles now list the same locomotives as the WiThrottle ones. The script is now its own public project so other modelers can use it.</p>
+          <p>Some problems only showed up by trying:</p>
+          <ul>
+            <li>The command station keeps a train through a restart only once the train has a name. Four came back blank the first time.</li>
+            <li>The roster IDs became road and number, such as CSX 2121, because that is what the WiThrottle phone throttles show. The CS-105 train names were matched to them.</li>
+            <li>The script that copies the roster to the Windows computer reported success for a while and delivered nothing. The files were packed with absolute paths. Now the copy checks the files afterwards and stops with an error if one is missing.</li>
+          </ul>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
               <li><span class="k">Worked well:</span> a script inside JMRI that creates the missing command-station trains and copies the roster into them.</li>
-              <li><span class="k">Lesson:</span> a script that says it worked is not proof. Check the far end.</li>
+              <li><span class="k">Lesson:</span> a script that says it worked is not proof. Check the result at the far end.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="https://github.com/lnevo/jmri-cs105-roster-sync">jmri-cs105-roster-sync on GitHub</a></p>
@@ -66,16 +73,16 @@
             <div><dt>Status</dt><dd>Thirteen locomotives so far</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>The roster, the cards and the website all want a picture of each locomotive, and they should look like a set.</p>
+          <p>The roster, the cards and the website each need a picture of each locomotive. The pictures should look like a set.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>A small tool cleans each photo the same way: level, a loose crop with room round the locomotive and track, color and exposure left alone, a smooth grey backdrop and a soft shadow under the track. The two halves of a consist face opposite ways.</p>
+          <p>A small tool cleans each photo the same way. It levels the photo and crops loosely, with room around the locomotive and track. Color and exposure stay as shot. It adds a smooth grey backdrop and a soft shadow under the track. The two halves of a consist face opposite ways.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>Thirteen locomotives with a photo in the roster, installed on every computer; the newest are on the site too.</p>
+          <p>Thirteen locomotives have a photo in the roster, installed on every computer. The newest are on the site too.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> a consistent look once the style was fixed.</li>
-              <li><span class="k">Needed me:</span> the style. The car-photo tool, tried first, cropped too tight, tilted a level photo and blew out the exposure, and a pure white backdrop was rejected. I approve the sheet before anything is recorded.</li>
+              <li><span class="k">Worked well:</span> the photos look consistent once the style was fixed.</li>
+              <li><span class="k">Needed me:</span> the style. The car-photo tool, tried first, cropped too tight, tilted a level photo and blew out the exposure. A pure white backdrop was rejected. I approve the sheet before anything is recorded.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="../photos/index.html#rolling-stock">Rolling stock photos</a></p>
@@ -89,16 +96,16 @@
             <div><dt>Status</dt><dd>2738 matched to 2121 in both directions; first coupled run to come</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>CSX 2121 and 2738 run as a pair, so 2738&rsquo;s decoder had to match 2121&rsquo;s speeds.</p>
+          <p>CSX 2121 and 2738 run as a pair. The decoder in 2738 (the chip that controls the motor) had to match the speeds of 2121.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>A program inside JMRI ran each locomotive through the block sensors at one throttle step after another, with no hands on the throttle, and timed every block. From the numbers it corrected 2738&rsquo;s decoder settings to match 2121.</p>
+          <p>A program inside JMRI ran each locomotive past the block sensors at one throttle step after another, with no hands on the throttle. It timed every block. From the times it corrected the decoder settings in 2738 to match 2121.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>2738 now runs within 4 per cent of 2121 from step 24 up, in both directions, and the two stop together. The pair is ready to be tried coupled.</p>
+          <p>2738 now runs within 4 per cent of 2121 from step 24 up, in both directions. The two stop together. The pair is ready to be tried coupled.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> hours of unattended, repeatable measuring, and one trim setting that matched both directions.</li>
-              <li><span class="k">Be honest about:</span> the slowest steps stay apart, and the coupled stop test has not run cleanly.</li>
+              <li><span class="k">Worked well:</span> hours of repeatable measuring with nobody at the throttle, and one trim setting that matched both directions.</li>
+              <li><span class="k">Be honest about:</span> the slowest steps stay apart. The coupled stop test has not run cleanly.</li>
             </ul>
           </div>
           <a class="ai-linkcard" href="speed-runs.html"><b>Read the article: speed matching CSX 2121 and 2738 &rarr;</b>The results, the method and every recorded run.</a>
