@@ -50,6 +50,44 @@ class GitRaisesTheCallersErrorNamingCommandAndFolder(unittest.TestCase):
             self.assertIs(caught.exception.__cause__, err)
 
 
+class SayKeepsTheCallersTextAndCheckFalseReadsAnExitAsNone(unittest.TestCase):
+    def test_say_gives_the_text_for_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(Boom, r"^mine: status exit 128$"):
+                git_cmd.git("status", cwd=tmp, error=Boom, say=lambda f: f"mine: {f.args[0]} exit {f.code}")
+
+    def test_say_may_raise_its_own_exception_or_the_cause_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(KeyError, "own"):
+                git_cmd.git("status", cwd=tmp, say=lambda f: KeyError("own"))
+        err = FileNotFoundError("git")
+        with mock.patch.object(git_cmd.subprocess, "run", side_effect=err):
+            with self.assertRaises(FileNotFoundError) as caught:
+                git_cmd.git("status", cwd="/r", say=lambda f: f.cause or "")
+        self.assertIs(caught.exception, err)
+
+    def test_a_decode_error_passes_through_by_default(self) -> None:
+        err = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad")
+        with mock.patch.object(git_cmd.subprocess, "run", side_effect=err):
+            with self.assertRaises(UnicodeDecodeError):
+                git_cmd.git("status", cwd="/r")
+
+    def test_check_false_returns_none_on_exit_but_raises_when_git_cannot_start(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(git_cmd.git("status", cwd=tmp, check=False))
+        self.assertTrue(git_cmd.git("rev-parse", "HEAD", cwd=ROOT, check=False))
+        with mock.patch.object(git_cmd.subprocess, "run", side_effect=FileNotFoundError("git")):
+            with self.assertRaises(git_cmd.GitCommandError):
+                git_cmd.git("status", cwd="/r", check=False)
+
+    def test_a_failure_reads_bytes_output_as_text(self) -> None:
+        done = subprocess.CompletedProcess(["git"], 1, b"out", b"err\n")
+        failure = git_cmd.GitFailure(("log",), "/r", done=done)
+        self.assertEqual(
+            (failure.command, failure.code, failure.stdout, failure.stderr), ("git log", 1, "out", "err\n")
+        )
+
+
 class GitProcAndGitTry(unittest.TestCase):
     def test_the_exit_code_is_the_callers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -62,6 +100,38 @@ class GitProcAndGitTry(unittest.TestCase):
                 self.assertIsNone(git_cmd.git_try("status", cwd="/r"))
                 with self.assertRaises(type(err)):
                     git_cmd.git_proc("status", cwd="/r")
+
+
+class ANonZeroExitKeepsTheExceptionBeingHandled(unittest.TestCase):
+    def test_context_is_kept_and_no_cause_is_set(self) -> None:
+        first = KeyError("first")
+        caught: Boom | None = None
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                try:
+                    raise first
+                except KeyError:
+                    git_cmd.git("status", cwd=tmp, error=Boom)
+            except Boom as err:
+                caught = err
+        assert caught is not None
+        self.assertIs(caught.__context__, first)
+        self.assertIsNone(caught.__cause__)
+        self.assertFalse(caught.__suppress_context__)
+
+
+class RaisedGivesWhatSubprocessRunWithCheckRaised(unittest.TestCase):
+    def test_an_exit_is_a_called_process_error_and_a_hang_its_cause(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(subprocess.CalledProcessError) as caught:
+                git_cmd.git("status", cwd=tmp, say=git_cmd.raised)
+        self.assertEqual(caught.exception.cmd, ["git", "-C", tmp, "status"])
+        self.assertEqual(caught.exception.returncode, 128)
+        err = subprocess.TimeoutExpired("git", 7)
+        with mock.patch.object(git_cmd.subprocess, "run", side_effect=err):
+            with self.assertRaises(subprocess.TimeoutExpired) as hung:
+                git_cmd.git("status", cwd="/r", say=git_cmd.raised)
+        self.assertIs(hung.exception, err)
 
 
 class MainCheckoutFromThePath(unittest.TestCase):
