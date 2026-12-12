@@ -86,3 +86,26 @@ def clear_table_borders(table: Table) -> None:
         el.set(qn("w:color"), "auto")
         borders.append(el)
     table._tbl.tblPr.append(borders)
+
+
+def float_table_to_page_y(table: Table, y_twips: int) -> None:
+    """Position the table absolutely, y_twips from the page top, centred in the margins, never overlapped."""
+    tbl = table._tbl
+    tbl_pr = tbl.tblPr
+    if tbl_pr is None:
+        tbl_pr = OxmlElement("w:tblPr")
+        tbl.insert(0, tbl_pr)
+    for tag in ("w:tblpPr", "w:tblOverlap"):
+        old = tbl_pr.find(qn(tag))
+        if old is not None:
+            tbl_pr.remove(old)
+    tblp = OxmlElement("w:tblpPr")
+    tblp.set(qn("w:horzAnchor"), "margin")
+    tblp.set(qn("w:vertAnchor"), "page")
+    tblp.set(qn("w:tblpX"), "0")
+    tblp.set(qn("w:tblpY"), str(max(y_twips, 0)))
+    tblp.set(qn("w:tblpXSpec"), "center")
+    tbl_pr.append(tblp)
+    ov = OxmlElement("w:tblOverlap")
+    ov.set(qn("w:val"), "never")
+    tbl_pr.append(ov)

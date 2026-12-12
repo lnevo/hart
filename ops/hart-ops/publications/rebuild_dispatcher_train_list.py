@@ -43,6 +43,8 @@ use("ops/hart-ops/publications")
 
 from hart_pub_helpers import (  # noqa: E402
     BODY,
+    PageGeometry,
+    PubIdentity,
     _set_run_font,
     add_abridged_color_key,
     add_compact_title,
@@ -132,28 +134,11 @@ def _add_priority(doc: DocxDocument) -> None:
 def rebuild(out: Path = CANONICAL) -> Path:
     """Write DS-01 to ``out`` and return it."""
     doc = Document()
-    set_page_size(
-        doc,
-        width_in=5.0,
-        height_in=8.0,
-        margin_in=0.3,
-        top_margin_in=0.62,
-        bottom_margin_in=0.38,
-    )
+    set_page_size(doc, PageGeometry(5.0, 8.0, margin_in=0.3, top_margin_in=0.62, bottom_margin_in=0.38))
     add_publication_footer(
-        doc,
-        pub_id=PUBLICATION["pub_id"],
-        revision=PUBLICATION["revision"],
-        effective=PUBLICATION["effective"],
-        compact=True,
+        doc, PubIdentity(PUBLICATION["pub_id"], PUBLICATION["revision"], PUBLICATION["effective"]), compact=True
     )
-    add_compact_title(
-        doc,
-        PUBLICATION["title"],
-        revision=PUBLICATION["revision"],
-        size_pt=12,
-        rule_after=6,
-    )
+    add_compact_title(doc, PUBLICATION["title"], size_pt=12, rule_after=6)
 
     _add_lineup(doc)
     _add_priority(doc)
