@@ -47,7 +47,7 @@ KINDS = (
 )
 # why: CM-1 of clean-merges; its own folder, so events.read and merge_flow's clean-merge count never see it
 FRICTION_DIR = "friction"
-FRICTION_KINDS = ("conflict", "check_failed", "main_red", "merged_tree")
+FRICTION_KINDS = ("conflict", "check_failed", "main_red", "merged_tree", "resync")
 
 
 def events_dir() -> Path:
