@@ -4340,7 +4340,7 @@ html.zoomer-open body {
   background: var(--media-bg);
 }
 
-/* —— Backstage explainers: full width of main —— */
+/* —— Backshop explainers: full width of main —— */
 .explainer {
   max-width: none;
 }
@@ -4416,7 +4416,7 @@ html.zoomer-open body {
   color: var(--muted);
 }
 
-/* —— Homepage: smaller doors into Backstage and The Diverging Route —— */
+/* —— Homepage: smaller doors into Backshop and The Diverging Route —— */
 .mini-doors {
   display: grid;
   gap: 1rem;
@@ -5073,7 +5073,7 @@ html.zoomer-open body {
 }
 
 /* Home hero buttons stay on one row on a phone: they share the row evenly, with the type and side padding
-   scaled to the width (Prototype, Operations, Backstage, Rerouted need about 450px at full size). */
+   scaled to the width (Prototype, Operations, Backshop, Rerouted need about 450px at full size). */
 @media screen and (max-width: 640px) {
   .hero-actions {
     flex-wrap: nowrap;
@@ -5087,4 +5087,9 @@ html.zoomer-open body {
     font-size: clamp(0.7rem, 3.5vw, 0.95rem);
     white-space: nowrap;
   }
+}
+
+/* The home hero's four section buttons, repeated at the top of each section page; the current one is filled. */
+.hub-switch {
+  margin: 0 0 1rem;
 }

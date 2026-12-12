@@ -1,7 +1,6 @@
 # Process follow-ups (2026-12-11)
 
-Status: active
-Lead: process-followups, since 2026-12-12 08:01
+Status: done (2026-12-12)
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -54,13 +53,15 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | #2388 | Done 2026-12-12 (high review: 0 findings); recommendation (b): the desk checks ListAgents, no hello, no hook change; /clear changes the sessionId |
 | F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | #2392 | Done 2026-12-12 (high review: 0 findings); .js tested 3 -> 37 of 64; code card unchanged |
 | F23 | Project card's Privacy and security area scores CodeQL alerts and Pocket ID security; new rubric, 12-11 rebaselined, rescore (owner, via the desk) ([detail](#f23)) | tool-fixer | #2296, #2303, #2306 | Done 2026-12-11 (owner approved the bands); project card A+ 9.723 |
-| F37 | Rename `www/scripts/prepare_github_pages.py` to `prepare_site.py` with its callers; brief line "When a hook or harness check refuses a command, stop and report it; never wrap it in a script" (owner's pick (a), through the desk, 2026-12-12) | process-engineer, high review | | #2381 | Done 2026-12-12; one comment at `factory/pipeline/checks.toml:1026` still names the old file (claim held elsewhere until 10:58) |
+| F37 | Rename `www/scripts/prepare_github_pages.py` to `prepare_site.py` with its callers; brief line "When a hook or harness check refuses a command, stop and report it; never wrap it in a script" (owner's pick (a), through the desk, 2026-12-12) | process-engineer, high review | | #2381 | Done 2026-12-12; the last comment naming the old file, in `factory/pipeline/checks.toml`, fixed in the same day's follow-up |
 | F38 | The worktree sweep matches a PR by head SHA or the newest PR, not by a reused branch name (it matched merged #1931 on `agent/claude/h1` for live #2380), or `make wt` refuses a branch name with a merged PR (desk, 2026-12-12) | process-engineer | F35 | #2394 | Done 2026-12-12 (high review: 0 findings) |
 | F39 | `make wt-rm` treats known regenerable gitignored outputs (`docs/pipeline-map/index.html`, `www/library/pipeline-map.html`) as safe to drop, so a finished worktree is not left behind or cleaned by hand (desk, 2026-12-12) | process-engineer | | #2399 | Done 2026-12-12 (high review: 0 findings); list in `factory/agent/regenerable_outputs.csv` |
 | F40 | A lead keeps its match after `/clear`: `session_registry.lineage()` follows the transcripts' derived-from (via clear) records; `make orient`'s lead match and F32's statusline gauge use it (desk, after F21) | process-engineer, high review | F21 | #2402 | Done 2026-12-12 (high review: 0 findings); checked on a real cleared session: a 5-id chain in 6 ms |
-| F41 | The habits ratchet's coverage compare is keyed to the base commit, so `make ready`'s merge of main (CM-1) voids a compare that just passed (CO-L2 needed a second heavy compare): key it by content (the merged tree, or the diff against main), or have `make ready` merge before the ratchet asks for a compare. Coordinate with clean-merges, which owns CM-1 (desk, 2026-12-12) | process-engineer, high review | | | Next, medium priority |
-| F42 | `make ready` runs habits on Windows when the Mac is busy; a PR that deletes tests then needs a trim_coverage record ready never builds, and ready ignores its own `--fewer` fell=true. Do what CI does: on fell=true drop habits from CHECKS and leave the verdict to CI, or build the record on that host. Files: `factory/agent/ready.py`, `ready_tools.py` (desk, 2026-12-12) | process-engineer, high review | | | Next, after F41 |
-| F43 | The lane workflow reports "high review, 0 findings" when the review found things but `make triage`'s verifiers never ran (cap of 8 Claude processes, 1800 s timeout per finding) or the review returned nothing; F1c, F3 and F1b hit it. Report the review's count as unverified then, fail the lane on an empty review, and keep the verifiers off the process cap. File: `.claude/workflows/lane.js` (after CM-5c #2415) (repo-trim, 2026-12-12) | process-engineer, high review | | | Next, after F42 |
+| F41 | The habits ratchet's coverage compare is keyed to the base commit, so `make ready`'s merge of main (CM-1) voids a compare that just passed (CO-L2 needed a second heavy compare): key it by content (the merged tree, or the diff against main), or have `make ready` merge before the ratchet asks for a compare. Coordinate with clean-merges, which owns CM-1 (desk, 2026-12-12) | process-engineer, high review | | #2413 | Done 2026-12-12 (high review: 0 findings); records keyed by the .py and test-config content; R62 accepts a clean ancestor of origin/main within 30 minutes |
+| F42 | `make ready` runs habits on Windows when the Mac is busy; a PR that deletes tests then needs a trim_coverage record ready never builds, and ready ignores its own `--fewer` fell=true. Do what CI does: on fell=true drop habits from CHECKS and leave the verdict to CI, or build the record on that host. Files: `factory/agent/ready.py`, `ready_tools.py` (desk, 2026-12-12) | process-engineer, high review | | #2423 | Done 2026-12-12 (high review: 1 finding, confirmed and fixed) |
+| F43 | The lane workflow reports "high review, 0 findings" when the review found things but `make triage`'s verifiers never ran (cap of 8 Claude processes, 1800 s timeout per finding) or the review returned nothing; F1c, F3 and F1b hit it. Report the review's count as unverified then, fail the lane on an empty review, and keep the verifiers off the process cap. File: `.claude/workflows/lane.js` (after CM-5c #2415) (repo-trim, 2026-12-12) | process-engineer, high review | | #2450 | Done 2026-12-12 (high review, three fix rounds: each second review found one more hole in triage's wait budget, all confirmed and fixed: the cross-run queue uncounted, an exhausted run still queuing, a zero budget polling forever) |
+| F44 | `make land`'s merged-tree guards failed habits on a PR whose test count fell (CO-L2 #2436, S1-Fb #2439): F42 covered only ready. Land runs `trim_coverage.py --fewer` on the merge and, on fell=true, every guard but habits, as CI does; CI's habits job still gates the merge (hart-b1 and repo-trim, 2026-12-12) | process-engineer, high review | F42 | #2445 | Done 2026-12-12 (high review: 0 findings) |
+| F45 | CI's trim-measure checked out with depth 2, so the measured base had no parent; `test_deploy_gates` failed there, no base record was written, the job stayed green (continue-on-error) and habits failed every test-deleting PR (#2436, #2439). Depth 3, a failed measure is a red job naming the suite, and `check` names trim-measure (found by the lead from the base artifact's failed.log, 2026-12-12) | process-engineer, high review | F44 | #2457 | Done 2026-12-12 (high review: 0 findings) |
 
 ## Lane detail
 
@@ -174,14 +175,34 @@ Third lead (hart-f1, 2026-12-11 17:32 to 21:30):
 - Broke: a page edit by script split rows on ` | `, which merged empty cells and dropped "Starts after" values; the lead caught it by counting each row's `|` against origin/main. Change: edit a row's last cell only, and compare the cell counts before shipping.
 - Broke: a full ax record took 5 minutes, main moved meanwhile, and the daily cache stayed stale twice ("not on origin/main"). See Next.
 
+- Worked (fourth lead, 2026-12-12 08:01 to about 14:30): F37's follow-up and F41 to F45 merged, each on a desk go. Three of them (F42, F44, F45) were one bug met in three places: a PR that deletes tests failed habits in `make ready`, then in `make land`, then in CI. Each fix exposed the next stop. The CI cause came from reading the base artifact's `failed.log`, not the habits message.
+- Worked: the lead read the reviewer's transcript whenever a lane said "0 findings" with an empty agent result (F41, F44, F45). Each was a real review, which is what F43 now makes the workflow say for itself.
+- Broke: a job with `continue-on-error` showed green while it wrote no record, so the failure surfaced two jobs later as "no coverage record" (F45 makes it red).
+- Broke: F43's second review found a new hole in the triage wait budget after each fix round (three rounds). The desk capped it at the third: another hole would have split the budget out as a follow-up.
+
 ## Next
 
-- Hand-off (2026-12-12, about 08:10): lead "Answered questions and previews" (3aed78) is at about 60% context and hands over at the desk's request. The next lead runs `make takeover PROJECT=process-followups`. One lane at a time for this project, each launched on a go from the desk, with `make capacity` and `make inflight` first.
-- F41 is next (see the row); talk to clean-merges before you build it.
-- F37 follow-up: once the claim on `factory/pipeline/checks.toml` ends (10:58; `make claim` names the holder), change the comment at line 1026 so it names `prepare_site.py`. A one-word PR.
-- Until repo-trim's F1b lands (ETA 10:30), keep this project's lanes off `factory/agent/lanes.py`, `factory/repo/orient.py` and `factory/status/work.py`. The repo-trim lead ("Free session dispatcher routing") asked for this.
-- AX: re-measured on main at 953054c7c after the worktree clean-up: A+ 9.716 (worktree_leftovers 4.3 -> 9.0), recorded in scores.json; the old lead's PR for it is landing. If it is still open, land it. The daily cache was not refreshed: main moved during the 5-minute run, so the commit was "not on origin/main". R62's on-main check needs the tip, not an ancestor, so any slow full run will hit it. That may be worth a lane.
-- Owner's step: connect the statusline (F32) with the snippet in #2355's body. Recording context needs it.
-- Not filed yet: `rescore.js` reads each card's steps as prose from `wiki/report-cards.md`. It should take the measures from `report_cards_v2.py` (F24's PR body names this). This would be a process-engineer lane.
+The project closed on 2026-12-12 at the desk's request, so repo-trim can have the Mac. What is left is follow-ups for whichever lead picks them up; none is a lane of this page.
+
+- `rescore.js` writes code-card points by hand: the write agent in `.claude/workflows/rescore.js` adds them to `scores.json` with no v2 provenance (Q8's #2425 was closed for this). It should call `report_cards_v2.py record`, as it already does for ux. It also reads each card's steps as prose from `wiki/report-cards.md` instead of taking the measures from `report_cards_v2.py` (F24's PR body). Wait for ux-aa's UA-9, which edits `rescore.js`. A process-engineer lane.
 - Gated, owner-approved 2026-12-12: remove the WSL `~/hart/.venv` symlink (to `~/.cache/hart/venv-3.15`) only once every open branch has merged a main with #2321 and #2339. First check `git branch -r --no-merged`, each open PR's base and the operating flag. WSL `~/.bashrc` line 120 still puts `~/hart/.venv` on PATH (harmless; left as is).
+- Owner's step: connect the statusline (F32) with the snippet in #2355's body. Recording context needs it.
+- Not checked on a real PR yet: F44's skip of habits in `make land` (CO-L2 #2436 and S1-Fb #2439 are the first cases), and F42's skip on the Windows check host.
 - F26 to F29 are in the clean-merges project (CM-1 to CM-4).
+
+## Retro
+
+Agent outcomes: 214 lane PRs closed: 212 merged (1 re-landed, 16 lanes in a series), 2 closed unmerged; first-time share 0.99; 289 guard blocks (subagent_guard: git-write 66, subagent_guard: interpreter-code 65, subagent_guard: expansion-program 42): 275 real, 14 false (7.0 a day), 0 not sorted, 0 from tests; 24 review findings, 18 confirmed by finding-verifier (share 0.75), 10 lines with no count; 0 turn-limit stops.
+
+What worked:
+
+- The lane workflow with a high review and finding-verifier on every guard or CI change: 45 lanes over two days, and every review finding was verified before it was fixed.
+- One lane at a time on a desk go, with `make capacity` and `make inflight` first. No two lanes edited the same file without saying so, even with repo-trim, clean-merges and car-cards working on the same files.
+- Reading the artifact or transcript behind a surprising result (a green job, "0 findings") before acting on it.
+
+What to fix, each a lane, a PR or none:
+
+- The `rescore.js` follow-up in Next goes to whichever project owns report cards next, after ux-aa's UA-9: none
+- The trim path is proven only by tests and fake gates until CO-L2 and S1-Fb land through it; whoever sees either stop files the lane: none
+- #2450: triage's wait budget took three fix rounds. If a fourth hole shows up in use, split the budget out as its own lane rather than patching it again.
+

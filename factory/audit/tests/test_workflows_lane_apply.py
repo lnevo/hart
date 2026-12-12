@@ -109,8 +109,11 @@ class ApplyLane(unittest.TestCase):
 
     def test_a_stop_before_the_apply_round_says_the_brief_was_not_applied(self) -> None:
         out = self.run_lane({}, APPLY)
-        self.assertEqual("review returned nothing", out["result"][0]["stop"])
-        self.assertIn("The brief's work was not applied to PR #7 (review returned nothing).", out["result"][0]["left"])
+        self.assertEqual("review incomplete: review returned nothing", out["result"][0]["stop"])
+        self.assertIn(
+            "The brief's work was not applied to PR #7 (review incomplete: review returned nothing).",
+            out["result"][0]["left"],
+        )
 
     def test_a_plain_review_of_a_finished_pr_stays_a_review_and_reports_no_change(self) -> None:
         for apply in (None, False, "yes"):
