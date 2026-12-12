@@ -162,9 +162,9 @@ class TheTablesComeFromTheData(unittest.TestCase):
     def test_switch_plates_are_all_drawn_before_any_switch_number(self) -> None:
         svg = '<text class="tl" x="10.0" y="20.0">1A</text><text class="tl" x="12.0" y="20.0">1B</text>'
         out = LP.figure(svg, [0, 0, 50, 50], "x")
-        self.assertEqual(out.count('class="tp"'), 3)  # two switch plates and the scale plate
+        self.assertEqual(out.count('class="tp"'), 3)
         first, last = out.index('<text class="tl"'), out.rindex('<text class="tl"')
-        self.assertNotIn("<rect", out[first:last])  # no plate between the numbers
+        self.assertNotIn("<rect", out[first:last])
         self.assertEqual(out.count('<text class="tl"'), 2)
 
     def test_the_loop_fit_plan_comes_from_the_notes(self) -> None:
