@@ -257,14 +257,20 @@ class Concurrency(unittest.TestCase):
         self.assertEqual(slept, [15] * 4)
 
     def queued_run(
-        self, queue: float | None, counts: list[int], names: tuple[str, ...] = ("a",), poll: float = 15
+        self,
+        queue: float | None,
+        counts: list[int],
+        names: tuple[str, ...] = ("a",),
+        poll: float = 15,
+        budget: float = 60,
     ) -> tuple[list[triage.Result], list[float], list[str], int]:
         clock, slept, ran = [0.0], list[float](), list[str]()
         busy = iter(counts)
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp) / "start.lock"
             other = open(lock, "a")
-            fcntl.flock(other, fcntl.LOCK_EX)
+            if queue != 0:
+                fcntl.flock(other, fcntl.LOCK_EX)
 
             def sleep(s: float) -> None:
                 slept.append(s)
@@ -280,7 +286,7 @@ class Concurrency(unittest.TestCase):
                 10,
                 count=lambda: next(busy),
                 clock=Clock(sleep, lambda: clock[0]),
-                waits=triage.CapWaits(poll, 0, 60),
+                waits=triage.CapWaits(poll, 0, budget),
                 shared=lock,
             )
             with mock.patch.object(triage, "held", wraps=triage.held) as spy:
@@ -306,6 +312,17 @@ class Concurrency(unittest.TestCase):
         self.assertEqual(slept, [25, 25, 10])
         self.assertEqual(results[0].verdict, triage.NOT_VERIFIED)
         self.assertIn("queued 60 s behind another triage run's start", results[0].reason)
+
+    def test_a_zero_budget_gives_up_at_once_while_another_run_holds_the_lock(self) -> None:
+        # why: HART_TRIAGE_MAX_WAIT=0 polled the held start.lock without end
+        results, slept, ran, shared = self.queued_run(None, [], budget=0)
+        self.assertEqual((ran, slept, shared), ([], [], 1))
+        self.assertEqual(results[0].verdict, triage.NOT_VERIFIED)
+
+    def test_a_zero_budget_verifies_when_the_lock_and_the_cap_are_free(self) -> None:
+        results, slept, ran, _ = self.queued_run(0, [0, 0], names=("a", "b"), budget=0)
+        self.assertEqual((ran, slept), (["a", "b"], []))
+        self.assertEqual([r.verdict for r in results], ["WRONG"] * 2)
 
     def test_an_exhausted_run_does_not_queue_on_the_shared_lock_again(self) -> None:
         results, slept, ran, shared = self.queued_run(None, [], names=("a", "b", "c"))

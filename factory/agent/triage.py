@@ -334,9 +334,9 @@ def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: in
 
             def queue_on() -> bool:  # why: a blocking flock waited past the budget behind another run's cap.wait
                 left = cap.max_wait - spent[0] - (cap.clock() - queued_from)
-                if cap.max_wait > 0 >= left:
+                if left <= 0:  # why: a budget of 0 or less tries the lock once and never polls it
                     return False
-                cap.sleep(min(cap.poll, left) if cap.max_wait > 0 else cap.poll)
+                cap.sleep(min(cap.poll, left))
                 return True
 
             exhausted = 0 < cap.max_wait <= spent[0]
