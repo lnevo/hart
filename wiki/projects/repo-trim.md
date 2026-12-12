@@ -345,7 +345,18 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
 
 ## Next
 
-State at 23:15, 2026-12-11 (lead "Free session dispatcher routing" since 21:29; before that repo-trim, which took over at 17:33 as clear1):
+State at 05:50, 2026-12-12 (lead "Free session dispatcher routing" since 21:29 on 12-11; before that repo-trim, which took over at 17:33 as clear1):
+
+- **Merged overnight:**
+  - X3 (#2353): `shell_parse.py` 800 → 2 files, at most 600 lines each; the replay of every logged command gave 0 diffs.
+  - H0 (#2368): ADR-044 amendment (option A). R60's scope waits for each folder: H1 added `ops/lib/**`; H2 adds `jmri/lib/**`.
+  - F1a (#2376): `hook_git.py` and one shared reader per side; one PLAUSIBLE review finding fixed (the PR-list reader failed open on empty output).
+  - H1 (#2380): `hartlib.ops` → `ops/lib/hartops/` (`hartlib.root.use("ops/lib")`, the pattern H2 reuses). W0: same content; only `pipeline-map.html` (new box) and the package's `hartlib/__init__.py` `__all__` line differ. A conflict with CO-L1 (`road_names.py`) was resolved on the PR.
+- **F1a left (C13 at 05:00):** `git()` 15 in `factory/`, 1 in hooks; `main_checkout()` 7 and 2; PR-list readers 13 and 0 (target 1 per side). The copies have their own error texts that tests check, or exact argv allow-lists (`ready`, `land`). F1a's PR body lists each. A follow-up lane F1c takes them after F1b.
+- **Blocked until the owner rules on two old worktrees:** F1b (`factory/agent/lanes.py` in `wf_7b32c1af-793-3`) and OS1 (`ops/hart-ops/publications/` in `agent-a14bf7e8938f80ec2`). Both hold commits not on main.
+- **Waits on others:** M-b waits for code-quality's Q4 (`domains.toml`).
+- **C12 Factory size is 56,263** (was 53,856 at the replan): the new process tools of the night (clean-merges and process-followups) outgrow the trims. S1-F's 45,000 target needs a replan.
+- **Owner's morning list:** the branch `agent/claude/repo-trim-page` (its worktree was removed at 04:05; work merged in #2317) and the two blocking worktrees above.
 
 - **O merged (#2325, 23:01).** `make trim-score` after it:
   - C1 12; C3 7 of 7.
@@ -357,7 +368,6 @@ State at 23:15, 2026-12-11 (lead "Free session dispatcher routing" since 21:29; 
   - `hartlib/layout/tests/master_edit.py` is published by name until M-b moves the two Factory tests that import it.
   - The baseline reason column is not required yet (K2).
   - The `fewer_tests` reading, and `still_there`'s id resolution.
-- **Lanes now:** X3 is briefed and launches after U-venv313b's slot; F1a follows it.
 - **Done since the 17:33 hand-off:** M1 Layout (#2279), T1c (#2273), F2 (#2300), the replan (#2322), O (#2325).
 - **F2 as merged:** retired `digicon-disabled` (deploy gate G5 still runs it) and `mqtt-static`; merged `levels-svg` into `levels-page`, `devices-one-path` into `data-readers`, `goal-lines` into `coordinator-lines`; `check:portal` and `check:wiring-json` added to R26 and R47. **`phase02` kept:** its ISIS-sensor, secondary-OS-block and crossover-row checks have no other checker (verified); the seeded-fault test stays. Follow-ups in: timing rows from `guards.sh` and `docs_checks.sh` (runner `docs`), a worktree column, `trim_catches.py` reads main push runs (without `quiet_inputs`) and counts outputs. Real run: 4,865 runs, no catches for the six steps. Re-measure 2027-01-25.
 - **F2 left:** `www/behind/agents.html` still lists the retired names; `levels-page` logs `skipped` where the plan is missing (honest, not fixed).

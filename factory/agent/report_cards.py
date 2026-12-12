@@ -162,25 +162,38 @@ def file_grade(path: str, m: Mapping[str, Any], seen: Mapping[str, set[str]], ru
     return max(4.0 - sum(file_penalties(path, m, seen, rubric).values()), 0.0)
 
 
+def _named_by_tests(meas: Mapping[str, Mapping[str, Any]], key: str, suffix: str) -> set[str]:
+    named: set[str] = set()
+    for path, m in meas.items():
+        if check_habits.is_test(path):
+            named |= set(m.get(key, ()))
+    names = Counter(Path(p).name for p in meas if p.endswith(suffix))
+    return {n for n in named if "/" in n or names[n] < 2}
+
+
 def stems_seen(meas: Mapping[str, Mapping[str, Any]]) -> dict[str, set[str]]:
     imported: set[str] = set()
     tested: set[str] = set()
-    tested_sh: set[str] = set()
     for path, m in meas.items():
         stems = set(m.get("stems", ()))
         imported |= stems - {Path(path).stem}
         if check_habits.is_test(path):
             tested |= stems
-            tested_sh |= set(m.get("sh_names", ()))
-    names = Counter(Path(p).name for p in meas if p.endswith(".sh"))
-    tested_sh = {n for n in tested_sh if "/" in n or names[n] < 2}
-    return {"imported": imported, "tested": tested, "tested_sh": tested_sh}
+    return {
+        "imported": imported,
+        "tested": tested,
+        "tested_sh": _named_by_tests(meas, "sh_names", ".sh"),
+        "tested_js": _named_by_tests(meas, "js_names", ".js"),
+    }
 
 
 def is_tested(path: str, seen: Mapping[str, set[str]]) -> bool:
     if Path(path).stem in seen["tested"]:
         return True
-    return path.endswith(".sh") and any(path == n or path.endswith("/" + n) for n in seen.get("tested_sh", ()))
+    for suffix, key in ((".sh", "tested_sh"), (".js", "tested_js")):
+        if path.endswith(suffix) and any(path == n or path.endswith("/" + n) for n in seen.get(key, ())):
+            return True
+    return False
 
 
 def code_card(meas: Mapping[str, Mapping[str, Any]], rubric: Mapping[str, Any]) -> dict[str, Any]:
