@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import io
 import json
 import subprocess
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+import unittest.mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -197,6 +199,76 @@ class Counts(Fixture):
         steps = self.root / "factory/pipeline/checks.toml"
         steps.write_text(f'[[step]]\nname = "{ts.CEILING_STEP}"\n', encoding="utf-8")
         self.assertEqual(self.values(ts.c12(self.f))["ceiling check"], "yes")
+
+
+class SinceF0(Fixture):
+    GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"]
+    ADDED = "lines added since F0 with a reason row, capped at each file's growth"
+    SCOPE = "F0-scope lines (Factory less the lines above)"
+    REPORTED = "reason rows reported (file gone, or claim above real growth)"
+
+    def setUp(self) -> None:
+        super().setUp()
+        subprocess.run(self.GIT, cwd=self.root, check=True)
+        self.f0 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, capture_output=True, text=True).stdout
+        # why: lanes.py grows 601 -> 604; new.py is 4 lines new since F0
+        (self.root / "factory/agent/lanes.py").write_text("x = 1\n" * 604, encoding="utf-8")
+        (self.root / "factory/agent/new.py").write_text("n = 1\n" * 4, encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+
+    def since(self, *rows: str) -> ts.SinceF0 | None:
+        text = ",".join(ts.SINCE_COLUMNS) + "\n" + "".join(f"{r},repo-trim,why\n" for r in rows)
+        (self.root / ts.SINCE_F0).write_text(text, encoding="utf-8")
+        self.f = ts.load(self.root, self.cache)
+        return ts.since_f0(self.f, self.f0.strip())
+
+    def test_rows_that_match_the_real_growth_all_count(self) -> None:
+        got = self.since("factory/agent/lanes.py,601,604", "factory/agent/new.py,0,4")
+        self.assertEqual(got, ts.SinceF0(7, 2, ()))
+
+    def test_a_claim_above_the_real_growth_is_capped_and_reported(self) -> None:
+        got = self.since("factory/agent/lanes.py,590,604")
+        self.assertEqual(got, ts.SinceF0(3, 1, ("factory/agent/lanes.py: claims +14, grew +3",)))
+
+    def test_a_row_whose_file_is_gone_is_reported_and_counts_nothing(self) -> None:
+        got = self.since("factory/agent/gone.py,0,50", "factory/agent/new.py,0,4")
+        self.assertEqual(got, ts.SinceF0(4, 2, ("factory/agent/gone.py: gone",)))
+
+    def test_a_row_outside_factory_code_or_with_a_bad_number_is_reported(self) -> None:
+        got = self.since("jmri/a.py,0,1", "factory/audit/tests/test_x.py,0,3", "factory/agent/new.py,0,four")
+        self.assertIsNotNone(got)
+        assert got is not None
+        self.assertEqual(got.counted, 0)
+        self.assertEqual(len(got.reported), 3)
+        self.assertIn("not a whole number", got.reported[2])
+
+    def test_criterion_12_prints_lines_now_the_reasoned_lines_and_the_f0_scope(self) -> None:
+        self.since("factory/agent/lanes.py,601,604", "factory/agent/new.py,0,4")
+        with unittest.mock.patch.object(ts, "F0_COMMIT", self.f0.strip()):
+            got = self.values(ts.c12(self.f))
+        now = int(got["Factory non-test Python lines"].replace(",", ""))
+        self.assertEqual(got[self.ADDED], "7 (2 rows)")
+        self.assertEqual(got[self.SCOPE], f"{now - 7:,}")
+        self.assertEqual(got[self.REPORTED], "none")
+
+    def test_no_f0_commit_or_no_file_is_not_measured(self) -> None:
+        self.since("factory/agent/new.py,0,4")
+        self.assertIsNone(ts.since_f0(self.f, "0" * 40))
+        (self.root / ts.SINCE_F0).unlink(missing_ok=True)
+        self.assertIsNone(ts.since_f0(ts.load(self.root, self.cache), self.f0.strip()))
+        self.assertEqual(self.values(ts.c12(self.f))[self.SCOPE], ts.NOT)
+
+
+class SinceF0Rows(unittest.TestCase):
+    def test_every_row_names_a_factory_non_test_python_file(self) -> None:
+        man = ts.domains.load(hartlib.root.REPO_ROOT / "factory/pipeline/map/domains.toml")
+        text = (hartlib.root.REPO_ROOT / ts.SINCE_F0).read_text(encoding="utf-8")
+        rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertTrue(rows)
+        bad = [r["path"] for r in rows if not r["path"].endswith(".py") or ts.is_test(r["path"])]
+        bad += [r["path"] for r in rows if man.owner(r["path"]) != ts.FACTORY]
+        self.assertEqual(bad, [], f"rows in {ts.SINCE_F0} must name Factory non-test .py files")
+        self.assertTrue(all(r["reason"].strip() and r["project"].strip() for r in rows))
 
 
 class WorkState(Fixture):

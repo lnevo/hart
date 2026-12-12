@@ -155,6 +155,17 @@ path = "factory/audit/factory_ceiling.csv"
 desc = "The reasons Factory's non-test Python lines rose (date, pr_or_branch, lines_added, reason), one row per change that raised them; check_factory_ceiling fails a rise against the base commit unless the change adds rows giving at least that many lines, and refuses a base row changed or removed."
 
 [[node]]
+id = "factory/audit/factory_since_f0.csv"
+label = "factory_since_f0.csv"
+kind = "structured"
+status = "live"
+path = "factory/audit/factory_since_f0.csv"
+desc = "One row per Factory non-test .py file that is new or grew since F0 (the repo-trim page commit 03ab1888c): path, lines_at_f0, lines_now, project and a one-line reason. trim_score's criterion 12 subtracts the rows' growth, capped at each file's real growth, to get the F0-scope count against 45,000, and reports a row whose file is gone or whose claim exceeds the real growth; test_trim_score checks that every row names a Factory non-test .py file. Not an allowance for the ceiling check (factory_ceiling.csv)."
+links = [
+  { to = "factory/audit/trim_score.py", label = "reason rows since F0" },
+]
+
+[[node]]
 id = "factory/audit/boundaries_baseline.csv"
 label = "boundaries_baseline.csv"
 kind = "structured"
@@ -1745,7 +1756,7 @@ label = "trim_score.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/trim_score.py"
-desc = "make trim-score: the 17 definition-of-done criteria of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card and git log; and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv, mutants-*.json). A criterion with no data prints not measured; writes nothing."
+desc = "make trim-score: the 17 definition-of-done criteria of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card, git log, factory_since_f0.csv with the F0 commit's line counts (criterion 12); and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv, mutants-*.json). A criterion with no data prints not measured; writes nothing."
 
 [[node]]
 id = "factory/audit/trim_factory.py"
