@@ -27,6 +27,10 @@ export const meta = {
 // the lane returns ready: false with a `left` that says the brief's work was not applied; a moved head gets the
 // second review. Without `apply` a `pr` lane's brief is not work: the lane is a plain review, as before.
 // A `pr` lane that returns ready with the head it started from carries unchanged: true and says so in `left`.
+// A plain fix round (verified findings, no `apply`) must move the head too (lane F35: P-5C's fix commits stayed
+// unpushed and the lane read as fixed). A start head that is not a SHA is read from GitHub before the fix agent runs.
+// A lane given only `pr` has no title: prompts use laneTitle (title, what or the brief's first sentence), and the fix
+// round passes MSG= and no TITLE= (make ready PR=N keeps the PR's title; TITLE= there is only the commit message).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
 // Landing stays with the lead: the subagent guard refuses make land to every subagent (rule make-target).
 
@@ -109,7 +113,10 @@ const etaNote = (l, minutes, text, what = '') => `make note PROJECT=${slug} LANE
 // Quotes, backticks, $ and backslashes are dropped: the line goes into a shell command in double quotes.
 const WHAT_CHARS = 140
 const firstSentence = (t) => { const m = String(t || '').match(/^\s*(.+?[.!?])(?=\s|$)/s); return m ? m[1] : String(t || '') }
-const laneWhat = (l) => String(l.what || l.title || firstSentence(l.brief)).replace(/[`"$\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, WHAT_CHARS)
+const shellText = (t) => String(t || '').replace(/[`"$\\]/g, '').replace(/\s+/g, ' ').trim()
+const laneWhat = (l) => shellText(l.what || l.title || firstSentence(l.brief)).slice(0, WHAT_CHARS)
+// The PR title a build ships with and the name a review prompt gives (lane F35): never the literal "undefined".
+const laneTitle = (l) => shellText(l.title) || laneWhat(l) || `Lane ${l.id}`
 // A lane whose brief is work to apply on its existing PR (see the header): the field is explicit, never read from prose.
 const applies = (l) => !!(l && l.pr && l.apply === true)
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
@@ -157,7 +164,7 @@ ${INFLIGHT}`
 const STANDING = (l) => `
 
 Standing for this lane:
-- The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${l.title}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
+- The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${laneTitle(l)}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
 ${RULES(l)}
 - The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
@@ -200,7 +207,7 @@ Return each finding with file, line (a line that exists in the file at the PR's 
 // Each step moves the lane's ETA itself (lane U-L13): review start, each fix round, the CI wait and the land, so a
 // hand note is left for a real blocker.
 const reviewPrompt = (l, r, deep, again = false) => `First run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review started')}.
-Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${l.title}. ${deep
+Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${laneTitle(l)}. ${deep
   ? 'It touches process or layout code: read the changed functions whole and their callers.'
   : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'}
 ${FINDING_RULE}
@@ -224,7 +231,8 @@ const fixPrompt = (l, r, real, deep, apply, fixEta = (deep ? REVIEW_ROUND_MIN : 
 First run ${etaNote(l, REVIEW_ROUND_MIN + fixEta, apply ? `apply round: the brief and ${real.length} finding(s)` : `fix round: ${real.length} finding(s)`)}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 ${RULES({ ...l, files: l.files || r.files })}
-In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} TITLE="${l.title}" BODY_FILE=<file> ETA=+${fixEta}m (the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
+In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> ETA=+${fixEta}m (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
+The round is done only when make ready PR=${r.pr} has pushed: gh pr view ${r.pr} --json headRefOid shows a head other than ${r.head || 'the one you started from'}. A commit left in your worktree is not a fix, and a head that did not move stops the lane. When make ready stops, fix what it names and run it again; when you cannot, say what stopped it in "left".
 ${apply ? applyBody(l, real) : findingList(real)}
 Return pr, head (the full 40-character headRefOid), every changed path, a short summary and what is left.`
 
@@ -238,8 +246,8 @@ Take a PR only if its body's first line starts "Lane ${l.id} of" (a longer id su
 Return pr, head (the full headRefOid), every changed path (gh pr diff <pr> --name-only), the summary from its body and left. No such PR: return pr 0 and head "".`
 const headPrompt = (l, pr) => `Lane ${l.id}'s fix agent on PR #${pr} ended without returning its result. ${READ_ONLY}
 Run gh pr view ${pr} --json number,headRefOid,state,body and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), every changed path, a short summary of the last Update in its body, and left.`
-const startHeadPrompt = (l) => `Lane ${l.id} applies its brief to PR #${l.pr}; the workflow needs the PR's head before any change. ${READ_ONLY}
-Run gh pr view ${l.pr} --json number,headRefOid,state and gh pr diff ${l.pr} --name-only. Return pr ${l.pr}, head (the full headRefOid), every changed path, a one-line summary and left.`
+const startHeadPrompt = (l, pr = l.pr) => `Lane ${l.id} ${applies(l) ? 'applies its brief' : 'fixes verified findings'} on PR #${pr}; the workflow needs the PR's head before any change. ${READ_ONLY}
+Run gh pr view ${pr} --json number,headRefOid,state and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), every changed path, a one-line summary and left.`
 const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema: PR_SCHEMA })
 
 // The launch note comes first, ahead of the brief (lane HK-L5): it records the project and lane with the harness
@@ -281,11 +289,11 @@ const reviewed = (rev) => !!(rev && Array.isArray(rev.findings) && rev.findings.
 // The fix agent's PR: its own result, or the head read from GitHub when it returned nothing. A head that did not move
 // means no fix reached the PR. A head that moved may be another pusher or a partial fix, so `fromGithub` sends the PR
 // to a second review that checks each verified finding, on every lane (deep or not).
-// On an apply lane the agent's own result must also show a head that moved: a result with the start head (or a head
-// that is not a SHA) means the brief's work never reached the PR.
+// The agent's own result must also show a head that moved, on an apply lane and a plain fix round alike (lane F35): a
+// result with the start head (or a head that is not a SHA) means the brief's work or the fixes never reached the PR.
 const fixed = async (s, r2) => {
   if (shipped(r2) && r2.pr !== s.r.pr) return { stop: `fix agent did not update PR #${s.r.pr}` }
-  if (shipped(r2) && applies(s.l) && sameHead(r2.head, s.r.head)) return { stop: `apply agent's result shows PR #${s.r.pr}'s head did not move` }
+  if (shipped(r2) && sameHead(r2.head, s.r.head)) return { stop: `${applies(s.l) ? 'apply' : 'fix'} agent's result shows PR #${s.r.pr}'s head did not move` }
   if (shipped(r2)) return { r: r2 }
   const got = await readPr(headPrompt(s.l, s.r.pr), `read PR ${s.l.id}`)
   if (!shipped(got) || got.pr !== s.r.pr) return { stop: `fix agent returned nothing and PR #${s.r.pr} could not be read` }
@@ -355,6 +363,12 @@ const results = await pipeline(
     // An apply lane runs this round with no finding left too: the brief is the work (see the header).
     const apply = applies(s.l)
     if (s.stop || (!s.real.length && !apply)) return s
+    // The head the round starts from, so a move can be checked (lane F35); one that cannot be read stops the lane.
+    if (!isSha(s.r.head)) {
+      const got = await readPr(startHeadPrompt(s.l, s.r.pr), `head PR ${s.l.id}`)
+      if (!shipped(got) || got.pr !== s.r.pr || !isSha(got.head)) return { ...s, stop: `PR #${s.r.pr}'s head could not be read, so a move could not be checked` }
+      s = { ...s, r: { ...s.r, head: got.head } }
+    }
     const out = await fixed(s, await agent(fixPrompt(s.l, s.r, s.real, s.deep || apply, apply), {
       label: `${apply ? 'apply' : 'fix'} ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: PR_SCHEMA,
     }))
