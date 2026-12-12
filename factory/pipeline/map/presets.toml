@@ -139,7 +139,7 @@ line = [
   "ops/hart-ops/publications/build_crew_json.py",
   "www/scripts/site_views.py",
   "www/data/crew.json",
-  "www/scripts/prepare_github_pages.py",
+  "www/scripts/prepare_site.py",
   "ext:site-dist",
   "www/scripts/deploy_hartrailroad.sh",
   "host:web-server",

@@ -193,7 +193,7 @@ def _image_size(path: Path) -> tuple[int, int] | None:
 
 @functools.cache
 def built_pages() -> frozenset[str]:
-    """The files the site build writes from their sources instead of copying (prepare_github_pages.BUILT_PAGES,
+    """The files the site build writes from their sources instead of copying (prepare_site.BUILT_PAGES,
     site_views.VIEWS, ADR-036): not in www/ unless someone built a local copy, yet published. Read from site_views,
     the one list, which loads the builders (hartlib and the map tool) but not the site build itself."""
     import site_views
@@ -233,7 +233,7 @@ def tracked_pages(portal: Path = PORTAL) -> list[Path]:
     out = subprocess.run(
         ["git", "-C", str(portal), "ls-files", "-z", "--", "*.html"], check=True, capture_output=True
     ).stdout.decode("utf-8")
-    import prepare_github_pages as build  # the build's own list of what stays off the site
+    import prepare_site as build  # the build's own list of what stays off the site
 
     pages = [Path(n) for n in filter(None, out.split("\0"))]
     return [p for p in pages if p not in build.SKIP_FILES and not any(d in p.parents for d in build.SKIP_DIRS)]

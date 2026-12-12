@@ -8,10 +8,9 @@ rolling-stock, and historical-archive photos that live in gitignored
 mirrors (or Pillow) they drop out, unless --require-mirrors is passed: then a
 missing mirror or Pillow stops the build (deploy_hartrailroad.sh passes it, so a
 deploy from a worktree without media/ cannot strip the photos). The build fails
-if the output still names local hosts or paths. (The file name predates the move
-off GitHub Pages.)
+if the output still names local hosts or paths.
 
-Usage: prepare_github_pages.py [DEST] [--site-url URL] [--require-mirrors] [--full]
+Usage: prepare_site.py [DEST] [--site-url URL] [--require-mirrors] [--full]
 
 The photo stages are reused from the last full run when their inputs are unchanged (see PHOTO_CODE_VERSION);
 --full runs them anyway.

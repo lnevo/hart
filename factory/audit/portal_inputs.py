@@ -12,7 +12,7 @@ check, with its count comparison.
 Changed means: committed since the merge base with origin/main, staged, unstaged or untracked,
 with renames listed under both paths. A submodule checked out at another commit than the one
 recorded is not a change; a commit or a staged change that moves a submodule is.
-The site inputs are SITE_PREFIXES (www/, the folders prepare_github_pages.py copies from through
+The site inputs are SITE_PREFIXES (www/, the folders prepare_site.py copies from through
 MIRROR_PREFIXES, and the folders the www/scripts modules import from: ops/hart-ops/card_pipeline,
 tools/hartlib/src), the tools outside them it loads to write a page (SITE_TOOLS: the pipeline map, the
 layout renderer the layout index loads, ADR-036; the wiring model's scripts are under docs/) plus every source
@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path("www/scripts/published-files.json")
 SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/src/")
-# Tools outside SITE_PREFIXES that the build loads to write a page it publishes (prepare_github_pages.BUILT_PAGES)
+# Tools outside SITE_PREFIXES that the build loads to write a page it publishes (prepare_site.BUILT_PAGES)
 SITE_TOOLS = (
     "factory/repo/build_pipeline_map.py",
     "factory/repo/pipeline_map_page.html",

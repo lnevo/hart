@@ -6,7 +6,7 @@
 
 Writes www/data/tables-browser.json (the browser's rows) and fills the marked
 regions of www/behind/tables-file.html (its numbers, version and excerpts; see
-tables_page.py). prepare_github_pages.py runs the same fill on every site build.
+tables_page.py). prepare_site.py runs the same fill on every site build.
 
 The page is committed; the JSON is not (ADR-036): the site build and the local preview build it with
 data_text() (site_views.py), and --check builds it in memory and checks it (problems()).

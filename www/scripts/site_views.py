@@ -5,7 +5,7 @@
     python3 www/scripts/site_views.py --list    # the views' paths under www/, one a line
 
 VIEWS maps each view's path in the site to the builder that returns its checked text or raises one of ERRORS. The
-site build (prepare_github_pages.py, stage 1b) writes each into the build it uploads and stops when one cannot be
+site build (prepare_site.py, stage 1b) writes each into the build it uploads and stops when one cannot be
 built; the local preview (serve_portal.py) builds them all into www/ when it starts, and removes the local copy of
 one that cannot be built, so a page there never reads a missing or stale file without saying so. The files are
 gitignored; factory/check.sh builds each in memory and runs its checks (its own step in factory/pipeline/checks.toml).

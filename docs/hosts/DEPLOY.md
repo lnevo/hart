@@ -62,7 +62,7 @@ The gate's `tables.xml` regeneration (`build_tables.py --check`, G4) is skipped 
 
 ## Website deploy details
 
-`www/scripts/deploy_hartrailroad.sh` builds with `prepare_github_pages.py`, checks links with `check_portal_build.py`, then rsyncs with `--delete`. The build needs the gitignored originals in `media/` and `ops/car-cards/`; only the main checkout has them, and `make wt` links both into a new worktree. Without them photos are stripped and the run stops at the `--require-mirrors` check, which `--force` does not skip. It also needs `ops/hart-ops/operator_logos/`, a real rsync on the Mac (`brew install rsync`) or `HART_WEB_HOST` and `HART_WEB_DOCROOT` (values in the owner's private notes, `private/web-server/` in the main checkout only). It has the G0c main-red check before the build and the upload. Untracked files are not published; uncommitted changes only give a warning.
+`www/scripts/deploy_hartrailroad.sh` builds with `prepare_site.py`, checks links with `check_portal_build.py`, then rsyncs with `--delete`. The build needs the gitignored originals in `media/` and `ops/car-cards/`; only the main checkout has them, and `make wt` links both into a new worktree. Without them photos are stripped and the run stops at the `--require-mirrors` check, which `--force` does not skip. It also needs `ops/hart-ops/operator_logos/`, a real rsync on the Mac (`brew install rsync`) or `HART_WEB_HOST` and `HART_WEB_DOCROOT` (values in the owner's private notes, `private/web-server/` in the main checkout only). It has the G0c main-red check before the build and the upload. Untracked files are not published; uncommitted changes only give a warning.
 
 ## Sources
 
