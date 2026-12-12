@@ -25,7 +25,6 @@ import portal_nojs_crew
 import portal_nojs_library
 import portal_nojs_pages
 import portal_nojs_photos
-import portal_nojs_shelf
 import portal_nojs_wiring
 
 _MAIN = re.compile(r"<main\b([^>]*)>")
@@ -236,7 +235,7 @@ def nojs_stage(dest: Path) -> None:
     n = add_static_chrome(dest)
     primer = add_primer_text(dest)
     crew = portal_nojs_crew.add_crew_pages(dest)
-    shelf = portal_nojs_shelf.add_shelf(dest)
+    shelf = portal_nojs_photos.add_shelf(dest)
     pages = (
         portal_nojs_pages.add_pages(dest)
         + portal_nojs_photos.add_pages(dest)

@@ -41,6 +41,10 @@ def at(hhmm: str) -> str:
     return f"2026-12-07T{hhmm}:00-05:00"
 
 
+def waves(data: dict[str, Any], kind: str = unowned.ID) -> list[dict[str, Any]]:
+    return sorted((p for p in data["projects"] if p.get("wave") == kind), key=lambda p: p["started"])
+
+
 def lane_ev(hhmm: str, lane: str, status: str, **more: Any) -> dict[str, Any]:
     return {"at": at(hhmm), "kind": "lane", "project": "p", "lane": lane, "status": status, "what": "x"} | more
 
@@ -209,9 +213,11 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
     def test_dependabot_prs_go_to_the_weekly_lane_and_the_rest_to_unowned(self) -> None:
         prs = [pr(1, "dependabot/pip/x"), pr(2, "someone/else"), pr(3, "dependabot/pip/y", "MERGED")]
         data = work.build(work.Logs([], prs, {}, []), NOW, name_check=lambda _t: None)
-        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
+        (dep,) = waves(data, "dependabot")
         (lane,) = dep["lanes"]
-        self.assertEqual((lane["id"], lane["status"], lane["prs"]), ("weekly", "queued", [1]))
+        self.assertEqual(
+            (lane["id"], lane["status"], lane["prs"]), ("weekly", "queued", [1, 3]), "one wave: they overlap"
+        )
         self.assertEqual(lane["eta_at"], "2026-12-14T09:00:00-05:00")  # why: Monday noon is past this Monday's 09:00
         self.assertEqual(data["unowned"], [2])
         self.assertEqual(work_check.gaps(data)["unowned"], [])
@@ -223,9 +229,9 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual(data["unowned"], [2])
 
     def test_a_running_batch_with_no_eta_note_ends_by_the_next_batch(self) -> None:
-        evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
+        evs = [{"at": at("10:30"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
         data = work.build(work.Logs(evs, [pr(1, "dependabot/pip/x")], {}, []), NOW, name_check=lambda _t: None)
-        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
+        (dep,) = waves(data, "dependabot")
         self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("running", "Mon 09:00"))
 
     def test_a_running_batch_ends_once_no_dependabot_pr_is_open(self) -> None:
@@ -233,26 +239,20 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         data = work.build(
             work.Logs(evs, [pr(1, "dependabot/pip/x", "MERGED")], {}, []), NOW, name_check=lambda _t: None
         )
-        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
-        self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("done", ""))
-        self.assertEqual(dep["status"], "done", "every lane finished with no PR open closes the batch project")
+        (dep,) = waves(data, "dependabot")
+        self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("merged", ""))
+        self.assertEqual(dep["status"], "done", "no Dependabot PR left open closes the wave")
         found = work_check.gaps(data)
         self.assertEqual((found["all_merged"], found["done_shows"]), ([], []))
 
-    def test_with_no_dependabot_pr_the_batch_keeps_its_own_status(self) -> None:
+    def test_with_no_dependabot_pr_a_batch_event_opens_no_wave(self) -> None:
         evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "blocked"}]
         data = work.build(work.Logs(evs, [], {}, []), NOW, name_check=lambda _t: None)
-        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
-        self.assertEqual((dep["status"], dep["lanes"][0]["status"]), ("running", "blocked"))
-        evs.append({"at": at("08:01"), "kind": "project", "project": "dependabot", "status": "done"})
-        data = work.build(work.Logs(evs, [], {}, []), NOW, name_check=lambda _t: None)
-        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
-        self.assertEqual((dep["status"], dep["lanes"][0]["status"]), ("done", "closed"))
-        self.assertEqual(work_check.gaps(data)["done_shows"], [])
+        self.assertEqual(waves(data, "dependabot"), [])
         data = work.build(work.Logs(evs, [pr(4, "dependabot/pip/z")], {}, []), NOW, name_check=lambda _t: None)
-        (dep,) = [p for p in data["projects"] if p["id"] == "dependabot"]
+        (dep,) = waves(data, "dependabot")
         self.assertEqual(
-            (dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next batch"
+            (dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next wave"
         )
 
     def test_next_batch_is_this_monday_when_still_ahead(self) -> None:
@@ -414,24 +414,24 @@ class UnownedProject(unittest.TestCase):
         return work.build(logs, NOW, name_check=lambda _t: None)
 
     def unowned(self, data: dict[str, Any]) -> dict[str, Any]:
-        (p,) = [p for p in data["projects"] if p["id"] == unowned.ID]
+        (p,) = [p for p in waves(data) if p["status"] == "running"]
         return p
 
     def test_an_open_agent_pr_with_no_lane_line_is_an_unowned_lane_and_others_stay_out(self) -> None:
         prs = [pr(5, "agent/claude/audit"), pr(6, "lnevo/mine"), pr(7, "dependabot/pip/x")]
         data = self.built(work.Logs([], prs, {}, []))
         p = self.unowned(data)
-        self.assertEqual((p["title"], p["status"], p["page"]), ("Unowned 2026-12-07", "running", ""))
+        self.assertEqual((p["title"], p["status"], p["page"]), ("Unowned · 7 Dec #1", "running", ""))
         self.assertEqual([(ln["id"], ln["status"], ln["prs"], ln["what"]) for ln in p["lanes"]],
                          [("U-5", "review", [5], "PR 5")])  # fmt: skip
         self.assertEqual(data["unowned"], [6])  # why: the owner's own branch is not agent work
         self.assertFalse(any(work_check.gaps(data).values()), work_check.gaps(data))
 
-    def test_with_no_open_unowned_work_the_project_is_absent_not_done(self) -> None:
+    def test_with_no_open_unowned_work_no_wave_runs(self) -> None:
         evs = [{"at": at("08:00"), "kind": "worktree", "branch": "agent/claude/gone", "topic": "gone", "text": "w"}]
         prs = [pr(5, "agent/claude/old", "MERGED"), pr(8, "agent/claude/gone", "MERGED")]
         data = self.built(work.Logs(evs, prs, {}, [], trees=[]))
-        self.assertNotIn(unowned.ID, [p["id"] for p in data["projects"]])
+        self.assertEqual([p["status"] for p in waves(data)], ["done"], "F31: the closed wave keeps both merges")
 
     def test_a_live_agent_worktree_no_project_names_is_a_running_lane(self) -> None:
         trees = [
@@ -464,7 +464,7 @@ class UnownedProject(unittest.TestCase):
         for name, (evs, prs) in cases.items():
             with self.subTest(name):
                 data = self.built(work.Logs(evs, prs, {"p": page("active")}, [], trees=[tree]))
-                self.assertNotIn(unowned.ID, [p["id"] for p in data["projects"]])
+                self.assertEqual(waves(data), [])
                 (p,) = [p for p in data["projects"] if p["id"] == "p"]
                 self.assertEqual(p["lanes"], [], "a takeover is no lane row")
 
@@ -499,11 +499,11 @@ class UnownedProject(unittest.TestCase):
         lanes = [
             (ln["id"], ln["status"], ln["prs"]) for ln in self.unowned(self.built(work.Logs(evs, prs, {}, [])))["lanes"]
         ]
-        self.assertEqual(lanes, [("U-9", "review", [9])])  # why: an un-noted merged PR is no lane
+        self.assertEqual(sorted(lanes), [("U-5", "merged", [5]), ("U-9", "review", [9])])  # why: F31: same wave
         for state in ("MERGED", "CLOSED"):
             with self.subTest(state=state):
                 data = self.built(work.Logs(evs, [pr(9, "agent/claude/x", state)], {}, []))
-                self.assertNotIn(unowned.ID, [p["id"] for p in data["projects"]])
+                self.assertEqual([p["status"] for p in waves(data)], ["done"])
 
     def test_a_note_only_lane_whose_eta_was_cleared_ends_and_closes_the_project(self) -> None:
         # why: a lane id cut short before #2018 ("U-growth" for #2009) had only an ETA note, later cleared by hand
@@ -513,7 +513,7 @@ class UnownedProject(unittest.TestCase):
              "text": "ETA 09:00 cleared", "source": "hand-clear"},
         ]  # fmt: skip
         data = self.built(work.Logs(evs, [], {}, [], trees=[]))
-        self.assertNotIn(unowned.ID, [p["id"] for p in data["projects"]], "no open lane keeps it running")
+        self.assertEqual([p["status"] for p in waves(data)], ["done"], "no open lane keeps it running")
         kept = self.built(work.Logs(evs[:1], [], {}, [], trees=[]))
         self.assertEqual([ln["status"] for ln in self.unowned(kept)["lanes"]], ["queued"], "an ETA still set stays")
 
@@ -527,16 +527,13 @@ class UnownedProject(unittest.TestCase):
         ]
         return evs, [pr(9, "agent/claude/x", "MERGED", "Lane U-9 of unowned")]
 
-    def test_a_closed_unowned_project_shows_done_with_its_episode_until_the_day_ends(self) -> None:
-        # why: decision 3 of wiki/projects/housekeeping-rest.md (lane HK-L5)
+    def test_each_closed_episode_is_a_closed_wave_kept_after_the_day_ends(self) -> None:
+        # why: F31 replaces decision 3 of wiki/projects/housekeeping-rest.md: a closed wave stays in work.json
         evs, prs = self.closed_episode()
-        p = self.unowned(self.built(work.Logs(evs, prs, {}, [], trees=[])))
-        self.assertEqual(p["status"], "done", "done, not blue (running)")
-        self.assertEqual([(ln["id"], ln["status"]) for ln in p["lanes"]], [("U-9", "merged")], "U-3 was the last one")
-        tomorrow = work.build(
-            work.Logs(evs, prs, {}, [], trees=[]), NOW + timedelta(hours=13), name_check=lambda _: None
-        )
-        self.assertNotIn(unowned.ID, [x["id"] for x in tomorrow["projects"]], "hidden once the local day ended")
+        for now in (NOW, NOW + timedelta(hours=13)):
+            data = work.build(work.Logs(evs, prs, {}, [], trees=[]), now, name_check=lambda _: None)
+            got = [(p["title"], p["status"], [ln["id"] for ln in p["lanes"]]) for p in waves(data)]
+            self.assertEqual(got, [("Unowned · 7 Dec #1", "done", ["U-3"]), ("Unowned · 7 Dec #2", "done", ["U-9"])])
 
     def test_an_eta_the_reconciler_cleared_leaves_the_portal(self) -> None:
         evs = [
@@ -565,7 +562,7 @@ class UnownedProject(unittest.TestCase):
         data = self.built(
             work.Logs([], prs, {"p": page("active")}, [], trees=[unowned.Tree("p-l1", "agent/claude/p-l1")])
         )
-        self.assertNotIn(unowned.ID, [p["id"] for p in data["projects"]])
+        self.assertEqual(waves(data), [])
         (p,) = data["projects"]
         self.assertEqual([(ln.get("id"), ln.get("prs")) for ln in p["lanes"]], [("P-L1", [3])])
 

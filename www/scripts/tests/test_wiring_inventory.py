@@ -81,6 +81,14 @@ class Boards(unittest.TestCase):
         self.assertIn("Nodes: C1 declares DNIN8 ['IN1', 'IN2'] but the DNIN8 sheet has ['IN1']", self.inv.log.warnings)
         self.assertNotIn("declared", self.inv.nodes["C1"])
 
+    def test_an_output_pin_row_keeps_its_place_and_lifts_a_lamp_note_onto_the_head(self) -> None:
+        row = {"Connected Device": "Head 12", "Board Location": "Fascia", "Notes": "route x"}
+        rec, kind = WI.output_pin(3, "C1-OU1-3", row)
+        self.assertEqual((rec["pin"], rec["port"], rec["place"]), (3, "C1-OU1-3", "Fascia"))
+        self.assertEqual(rec["kind"], kind)
+        self.assertEqual("_note" in rec, kind == "lamp")
+        self.assertEqual("note" in rec, kind != "lamp")
+
     def test_data_drops_the_working_fields(self) -> None:
         data = self.inv.data()
         self.assertEqual(data["source"], {"file": "test_v7.xlsx", "version": "v7"})
