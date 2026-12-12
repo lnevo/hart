@@ -80,7 +80,12 @@ VIEWS = {
 
 
 def _crew_json() -> str:
-    return _load_tool("ops/hart-ops/publications/build_crew_json.py").build()
+    try:
+        return _load_tool("ops/hart-ops/publications/build_crew_json.py").build()
+    except (
+        SystemExit
+    ) as err:  # why: build() exits on a crew master that fails its schema; a caller gets it as a problem
+        raise ViewError(str(err)) from err
 
 
 @functools.cache
@@ -184,7 +189,7 @@ def refresh(root: Path = PORTAL, views: dict | None = None) -> list[str]:
 def build_tracked(rel: str) -> dict[str, bytes]:
     try:
         got = TRACKED[rel]()
-    except ERRORS as err:
+    except (*ERRORS, ViewError) as err:
         raise ViewError(f"Cannot build {rel}:\n{err}") from err
     if isinstance(got, dict):
         return got
