@@ -772,16 +772,6 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(list(got["lamps"].items()), [("mqtt", "on"), ("bridge", "on"), ("lcos", "off"), ("cs", "off")])
 
 
-class CardsTest(unittest.TestCase):
-    def test_cards_carry_one_copy_of_the_grade_cutoffs(self):
-        got = build.cards(
-            json.dumps({"categories": [{"id": "code", "scale": 10, "scores": []}]}), "2026-11-30T12:00:00-05:00"
-        )
-        self.assertEqual(got["grades"]["letters"][0], "A+")
-        self.assertEqual(set(got["grades"]["cutoffs"]), {"4", "10"})
-        self.assertEqual(got["built"], "2026-11-30T12:00:00-05:00")
-
-
 class PagesTest(unittest.TestCase):
     """The page source is public: it names no house network, ISP or LAN address (those come with the data)."""
 

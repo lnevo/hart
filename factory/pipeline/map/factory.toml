@@ -769,9 +769,11 @@ label = "step_timings.sh"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/step_timings.sh"
-desc = "Sourced by check.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm) to the local step-timings log; a log it cannot write fails nothing."
+desc = "Sourced by check.sh, guards.sh, docs_checks.sh and build_panels.sh: appends one line per step run (seconds, ok/failed/skipped, cold/warm, the checkout's folder) to the local step-timings log; a log it cannot write fails nothing."
 links = [
   { to = "factory/check.sh", label = "sourced" },
+  { to = "factory/ci/guards.sh", label = "sourced" },
+  { to = "factory/ci/docs_checks.sh", label = "sourced" },
   { to = "jmri/build/schematic/build_panels.sh", label = "sourced" },
   { to = "ext:step-timings", label = "appends" },
 ]
@@ -783,7 +785,7 @@ kind = "output"
 status = "live"
 domain = "factory"
 path = ""
-desc = "The local step-timings log in the shared cache (gitignored): one line per make panels or check.sh step run."
+desc = "The local step-timings log in the shared cache (gitignored): one line per make panels, check.sh, guard or docs check step run."
 links = [
   { to = "factory/pipeline/timings.py", label = "reads" },
 ]
@@ -1683,7 +1685,7 @@ label = "trim_catches.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/trim_catches.py"
-desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
+desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run and every push run on main (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, outputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
 links = [
   { to = "factory/audit/trim_factory.py", label = "catches.json" },
 ]
