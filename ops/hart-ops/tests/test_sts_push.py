@@ -275,9 +275,7 @@ class TheLocationRetireConflict(PushCase):
                 self.masters,
                 self.fake.helpers,
                 lambda: None,
-                confirm=lambda _p: next(replies),
-                interactive=True,
-                out=io.StringIO(),
+                console=sts_push.Console(confirm=lambda _p: next(replies), interactive=True, out=io.StringIO()),
             )
         self.assertIn(
             "Applied (1): jobs D749 update. Not applied (2): locations SCULLY-YARD retire; shipments COKE-OUT update",

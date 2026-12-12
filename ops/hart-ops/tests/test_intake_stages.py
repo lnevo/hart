@@ -8,6 +8,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 
+from PIL import Image
+
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -491,6 +493,30 @@ class LocoTests(unittest.TestCase):
         self.assertEqual(after, before)
         self.assertFalse(locos.IMPORT_LIST.is_file())
         self.assertFalse(locos.read_queue()[0]["published"])
+
+
+class ProcessRowTests(unittest.TestCase):
+    def ctx(self, error):
+        def process_photo(_png):
+            raise error
+
+        return SimpleNamespace(
+            FINAL_DIR=Path("final"), to_png=lambda p: p, process_photo=process_photo, guess_roster_id=lambda r, k: ""
+        )
+
+    def test_a_failure_of_the_photo_flags_the_row(self):
+        row, processed = st.process_row(self.ctx(ValueError("bad crop")), Path("a.png"), "car")
+        self.assertFalse(processed)
+        self.assertEqual((row["flags"], row["note"], row["image"]), ("process-failed", "bad crop", ""))
+
+    def test_an_oversized_photo_flags_the_row(self):
+        row, processed = st.process_row(self.ctx(Image.DecompressionBombError("too big")), Path("a.png"), "car")
+        self.assertFalse(processed)
+        self.assertEqual(row["flags"], "process-failed")
+
+    def test_a_bug_in_the_code_is_not_swallowed(self):
+        with self.assertRaises(TypeError):
+            st.process_row(self.ctx(TypeError("bug")), Path("a.png"), "car")
 
 
 if __name__ == "__main__":

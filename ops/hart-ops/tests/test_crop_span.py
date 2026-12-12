@@ -177,15 +177,15 @@ class TooNarrowSteps(unittest.TestCase):
 
 class Widen(unittest.TestCase):
     def test_wider_candidate_in_range_is_taken(self):
-        self.assertEqual(span._maybe_widen_span(450, 550, 100, 300, 700, W), (300, 700, 400))
+        self.assertEqual(span._maybe_widen_span((450, 550), (300, 700), W), (300, 700))
 
     def test_too_wide_or_narrower_candidate_is_refused(self):
-        self.assertEqual(span._maybe_widen_span(450, 550, 100, 0, 999, W), (450, 550, 100))
-        self.assertEqual(span._maybe_widen_span(400, 600, 200, 450, 550, W), (400, 600, 200))
+        self.assertEqual(span._maybe_widen_span((450, 550), (0, 999), W), (450, 550))
+        self.assertEqual(span._maybe_widen_span((400, 600), (450, 550), W), (400, 600))
 
     def test_ratio_cap_applies_once_the_span_is_a_quarter_wide(self):
-        self.assertEqual(span._maybe_widen_span(300, 600, 300, 200, 700, W), (300, 600, 300))  # 500 > 1.35 x 300
-        self.assertEqual(span._maybe_widen_span(300, 600, 300, 250, 640, W), (250, 640, 390))
+        self.assertEqual(span._maybe_widen_span((300, 600), (200, 700), W), (300, 600))  # 500 > 1.35 x 300
+        self.assertEqual(span._maybe_widen_span((300, 600), (250, 640), W), (250, 640))
 
 
 class Bridge(unittest.TestCase):
@@ -210,7 +210,7 @@ class EdgeSteps(unittest.TestCase):
         deck[300:700] = 1.0
         # Left: rail (0.2) is peeled and trucks (0.5) stop it. Right: trucks peel too, up to the
         # 80-column cap (track_peel_max_frac of the width).
-        self.assertEqual(span._peel_bare_track(band(), 150, 849, deck, lower, upper), (200, 769))
+        self.assertEqual(span._peel_bare_track(band(), 150, 849, span.ColumnFracs(deck, lower, upper)), (200, 769))
 
     def test_crane_boom_columns_are_added_within_reach(self):
         b = band()

@@ -23,6 +23,12 @@ from crop_settings import CROP
 Span = tuple[int, int]  # first and last column
 
 
+class ColumnFracs(NamedTuple):
+    body: np.ndarray
+    lower: np.ndarray
+    upper: np.ndarray
+
+
 class BodyRead(NamedTuple):
     """What the body-span steps read from one row band."""
 
@@ -74,21 +80,15 @@ def _strong_horizontal_span(band: np.ndarray) -> Span:
     return _shrink_shadow_edges(band, lo, hi)
 
 
-def _maybe_widen_span(
-    lo: int,
-    hi: int,
-    span: int,
-    nlo: int,
-    nhi: int,
-    width: int,
-) -> tuple[int, int, int]:
+def _maybe_widen_span(current: Span, candidate: Span, width: int) -> Span:
     """Adopt a wider candidate span only if it beats the current span and is not too wide."""
-    new_span = nhi - nlo
+    span = current[1] - current[0]
+    new_span = candidate[1] - candidate[0]
     if new_span > span and new_span < width * CROP.span.body_span_max_frac:
         if span >= width * CROP.span.widen_cap_min_frac and new_span > span * CROP.span.widen_span_max_ratio:
-            return lo, hi, span
-        return nlo, nhi, new_span
-    return lo, hi, span
+            return current
+        return candidate
+    return current
 
 
 def _bridge_outboard_runs(
@@ -115,28 +115,28 @@ def _bridge_outboard_runs(
     if idx is None:
         return None
     max_gap = max(gap_min, int(width * CROP.span.hopper_bridge_gap_frac))
-    base_lo, base_hi = significant[idx]
 
     # Left-only before right-only: loco hoods vs hopper end caps.
     for bridge_left, bridge_right in ((True, False), (False, True), (True, True)):
-        lo, hi = base_lo, base_hi
-        if bridge_right:
-            for j in range(idx + 1, len(significant)):
-                nlo, nhi = significant[j]
-                if nlo - hi <= max_gap:
-                    hi = nhi
-                else:
-                    break
-        if bridge_left:
-            for j in range(idx - 1, -1, -1):
-                nlo, nhi = significant[j]
-                if lo - nhi <= max_gap:
-                    lo = nlo
-                else:
-                    break
+        lo, hi = _bridge_neighbours(significant, idx, max_gap, bridge_left, bridge_right)
         if _in_body_range(hi - lo, width):
             return lo, hi
     return None
+
+
+def _bridge_neighbours(runs: list[Span], idx: int, max_gap: int, bridge_left: bool, bridge_right: bool) -> Span:
+    lo, hi = runs[idx]
+    if bridge_right:
+        for nlo, nhi in runs[idx + 1 :]:
+            if nlo - hi > max_gap:
+                break
+            hi = nhi
+    if bridge_left:
+        for nlo, nhi in reversed(runs[:idx]):
+            if lo - nhi > max_gap:
+                break
+            lo = nlo
+    return lo, hi
 
 
 def _clamp_truck_edges(
@@ -276,7 +276,8 @@ def _widen_narrow_span(band: np.ndarray, read: BodyRead, lo: int, hi: int, used_
 
     if span < too_narrow and not used_umean:
         lo2, hi2 = _deck_core_span(band, _deck_fractions(band))
-        lo, hi, span = _maybe_widen_span(lo, hi, span, lo2, hi2, W)
+        lo, hi = _maybe_widen_span((lo, hi), (lo2, hi2), W)
+        span = hi - lo
 
     bridge_below = W * (CROP.span.body_span_min_frac - CROP.span.bridge_span_slack)
     if span < bridge_below and not used_umean and not trust_silhouette:
@@ -290,16 +291,18 @@ def _widen_narrow_span(band: np.ndarray, read: BodyRead, lo: int, hi: int, used_
 
     if span < too_narrow:
         lo_e, hi_e = _span_from_flags(read.umean < read.edge_med - CROP.tone.edge_umean_delta)
-        lo, hi, span = _maybe_widen_span(lo, hi, span, lo_e, hi_e, W)
+        lo, hi = _maybe_widen_span((lo, hi), (lo_e, hi_e), W)
+        span = hi - lo
 
     if span < too_narrow:
         dark_frac = (band < CROP.tone.body_thresh).mean(axis=0)
         lo_d, hi_d = _span_from_flags(dark_frac > CROP.span.full_dark_frac)
-        lo, hi, span = _maybe_widen_span(lo, hi, span, lo_d, hi_d, W)
+        lo, hi = _maybe_widen_span((lo, hi), (lo_d, hi_d), W)
+        span = hi - lo
 
     if span < too_narrow and read.light_car:
         lo_p, hi_p = _umean_cut_span(read.umean, W, CROP.tone.light_umean_pctile, CROP.tone.light_umean_pad)
-        lo, hi, span = _maybe_widen_span(lo, hi, span, lo_p, hi_p, W)
+        lo, hi = _maybe_widen_span((lo, hi), (lo_p, hi_p), W)
 
     return lo, hi
 
@@ -334,25 +337,22 @@ def _extend_to_couplers(
     return max(0, lo), min(W - 1, hi)
 
 
-def _peel_bare_track(
-    band: np.ndarray,
-    lo: int,
-    hi: int,
-    deck_frac: np.ndarray,
-    lfrac: np.ndarray,
-    ufrac: np.ndarray,
-) -> Span:
+def _peel_bare_track(band: np.ndarray, lo: int, hi: int, fracs: ColumnFracs) -> Span:
     """Drop track-only columns outside the rolling stock (dead space past couplers)."""
     W = band.shape[1]
     span = CROP.span
     max_peel = max(span.track_peel_min_px, int(W * span.track_peel_max_frac))
 
     def bare(c: int) -> bool:
-        return deck_frac[c] < span.peel_deck_max and ufrac[c] < span.peel_upper_max and lfrac[c] > span.peel_lfrac_min
+        return (
+            fracs.body[c] < span.peel_deck_max
+            and fracs.upper[c] < span.peel_upper_max
+            and fracs.lower[c] > span.peel_lfrac_min
+        )
 
     peeled = 0
     # Left end only: trucks and couplers read darker than bare rail stubs.
-    while lo < hi and peeled < max_peel and bare(lo) and lfrac[lo] < span.track_peel_lfrac_max:
+    while lo < hi and peeled < max_peel and bare(lo) and fracs.lower[lo] < span.track_peel_lfrac_max:
         lo += 1
         peeled += 1
     peeled = 0
@@ -367,16 +367,16 @@ def _extend_crane_arms(
     lo: int,
     hi: int,
     body_frac: np.ndarray,
-    anchor_lo: int | None = None,
-    anchor_hi: int | None = None,
+    anchor: Span | None = None,
 ) -> Span:
     """Include crane booms / high outboard gear that sit above the deck line."""
     W = band.shape[1]
     span = CROP.span
     crane = _rows(band, CROP.rows.crane_band)
     reach = max(span.crane_reach_min_px, int(W * span.crane_reach_frac))
-    min_lo = max(0, (anchor_lo if anchor_lo is not None else lo) - reach)
-    max_hi = min(W - 1, (anchor_hi if anchor_hi is not None else hi) + reach)
+    anchor_lo, anchor_hi = (lo, hi) if anchor is None else anchor
+    min_lo = max(0, anchor_lo - reach)
+    max_hi = min(W - 1, anchor_hi + reach)
 
     def boom(c: int) -> bool:
         return bool(
@@ -401,6 +401,7 @@ def _horizontal_span(band: np.ndarray) -> Span:
     lfrac = (lower < CROP.tone.track_thresh).mean(axis=0)
     ufrac = (upper < CROP.tone.body_thresh).mean(axis=0)
     body_frac = (mid < CROP.tone.body_thresh).mean(axis=0)
+    fracs = ColumnFracs(body_frac, lfrac, ufrac)
 
     body_lo, body_hi = _core_body_span(band)
     body_span = body_hi - body_lo
@@ -414,11 +415,11 @@ def _horizontal_span(band: np.ndarray) -> Span:
     if body_span < W * CROP.span.small_car_span_frac:
         lo_ext, _ = _extend_to_couplers(band, body_lo, body_hi, lfrac)
         lo = min(lo, lo_ext)
-        lo, hi = _peel_bare_track(band, lo, hi, body_frac, lfrac, ufrac)
+        lo, hi = _peel_bare_track(band, lo, hi, fracs)
 
     lo, hi = _clamp_truck_edges(lo, hi, lfrac, W)
-    lo, hi = _extend_crane_arms(band, lo, hi, body_frac, anchor_lo=tip_lo, anchor_hi=tip_hi)
-    lo, hi = _peel_bare_track(band, lo, hi, body_frac, lfrac, ufrac)
+    lo, hi = _extend_crane_arms(band, lo, hi, body_frac, anchor=(tip_lo, tip_hi))
+    lo, hi = _peel_bare_track(band, lo, hi, fracs)
     return _shrink_shadow_edges(band, lo, hi)
 
 
