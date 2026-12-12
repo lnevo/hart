@@ -263,14 +263,16 @@ def signal_item(sig: ET.Element, name: str, cell: Cell, origin: tuple[float, flo
         f"cats-sig-{re.sub(r'[^a-zA-Z0-9]+', '-', name).strip('-')}",
         "signal",
         (px, py),
-        m["systemName"],
-        m["publicName"],
-        m["cp"],
-        m["hardware"],
-        m["mqtt"],
-        # the layout index has no comment for most masts: say where on the desk it is
-        m["comment"] or f"Digicon SECSIGNAL @ cell ({cell[0]},{cell[1]}) {loc}",
-        m["block"],
+        build_layout_index.ItemNames(
+            m["systemName"],
+            m["publicName"],
+            m["cp"],
+            m["hardware"],
+            m["mqtt"],
+            # the layout index has no comment for most masts: say where on the desk it is
+            m["comment"] or f"Digicon SECSIGNAL @ cell ({cell[0]},{cell[1]}) {loc}",
+            m["block"],
+        ),
     )
 
 
@@ -296,13 +298,9 @@ def plant_item(
         f"cats-to-{x}-{y}",
         "turnout",
         (origin[0] + CELL / 2, origin[1] + CELL / 2),
-        m["systemName"],
-        m["publicName"],
-        m["cp"],
-        m["hardware"],
-        m["mqtt"],
-        m["comment"] or where,
-        m["block"],
+        build_layout_index.ItemNames(
+            m["systemName"], m["publicName"], m["cp"], m["hardware"], m["mqtt"], m["comment"] or where, m["block"]
+        ),
     )
 
 

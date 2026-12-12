@@ -1,4 +1,4 @@
-"""portal_nojs_crew.py and portal_nojs_shelf.py (stage 7b): the crew pages and the publications shelf on a fixture
+"""portal_nojs_crew.py and portal_nojs_photos.py (stage 7b): the crew pages and the publications shelf on a fixture
 tree, and the chip ink rule against js/crew.js and the real pages."""
 
 import contextlib
@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import portal_nojs_crew  # noqa: E402
-import portal_nojs_shelf  # noqa: E402
+import portal_nojs_photos  # noqa: E402
 
 WWW = hartlib.root.REPO_ROOT / "www"
 
@@ -160,7 +160,7 @@ class CrewPages(unittest.TestCase):
             )
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                self.assertFalse(portal_nojs_shelf.add_shelf(dest))
+                self.assertFalse(portal_nojs_photos.add_shelf(dest))
             self.assertIn("publications.json is missing", out.getvalue())
             (dest / "data" / "publications.json").write_text(
                 json.dumps({"groups": [{"id": "g", "label": "G"}], "items": [{"group": "g", "revision": 3}]}),
@@ -171,7 +171,7 @@ class CrewPages(unittest.TestCase):
                 '<div id="pub-shelf"><p class="muted">Loading…</p></div>',
                 encoding="utf-8",
             )
-            self.assertTrue(portal_nojs_shelf.add_shelf(dest))  # a numeric revision is fine
+            self.assertTrue(portal_nojs_photos.add_shelf(dest))  # a numeric revision is fine
             self.assertIn('<li><a href="#g">G</a></li>', (dest / "docs" / "index.html").read_text(encoding="utf-8"))
             self.assertIn("<small>Rev 3</small>", (dest / "docs" / "index.html").read_text(encoding="utf-8"))
 
@@ -192,7 +192,7 @@ class CrewPages(unittest.TestCase):
                 }
             ],
         }
-        out = portal_nojs_shelf.shelf_html(data, "../")
+        out = portal_nojs_photos.shelf_html(data, "../")
         self.assertIn('<p class="pub-no">SM-01<small>Rev 19</small></p>', out)
         self.assertIn('href="../a%20b.pdf">Download PDF</a>', out)
         self.assertNotIn("x.docx", out)
