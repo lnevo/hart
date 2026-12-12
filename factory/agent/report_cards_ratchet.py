@@ -161,5 +161,6 @@ def drop_line(d: Mapping[str, Any]) -> str:
     return (
         f"Report cards: {d['card']} fell {d['last']} -> {d['value']} against {d['baseline']} "
         f"(measures fell: {measures}; {'code' if d.get('code') else 'not code'}; first seen {d['seen']}{why}): "
-        "fix it, or add a row to docs/report-cards/drops.csv (accept, fix or reject)"
+        "triage it into a lane by priority (or add a row to docs/report-cards/drops.csv: accept, fix or reject); "
+        f'once fixed: python3 factory/agent/report_cards_v2.py record --card {d["card"]} --label "after <fix>" (R62)'
     )
