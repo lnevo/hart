@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from process_car_images import ROAD_ALIASES, norm_text
+from road_names import ROAD_ALIASES, norm_text
 
 
 def road_code(row: dict) -> str:
