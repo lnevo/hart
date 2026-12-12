@@ -32,7 +32,7 @@
   let clean = false;
   const DARK_KEY = "pipelineMapDark", darkBox = document.getElementById("dark");
   const isDark = () => document.documentElement.classList.contains("dark");
-  const tagInk = c => (isDark() ? lighten(c) : c);
+  const tagInk = c => (isDark() ? lighten(c) : /^#[0-9a-f]{6}$/i.test(c) ? `color-mix(in srgb, ${c} 65%, black)` : c);
   function setDark(on, remember) {
     document.documentElement.classList.toggle("dark", on);
     darkBox.checked = on;
