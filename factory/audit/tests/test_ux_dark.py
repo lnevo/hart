@@ -55,8 +55,8 @@ def chrome_found() -> bool:
 
 class Untouched(unittest.TestCase):
     def test_the_card_reads_only_its_own_prefix_and_the_default_names_stay(self) -> None:
-        self.assertEqual({"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4"}, ux_measure.PREFIX)
-        self.assertEqual("ux-4", ux_measure.DEFAULT)
+        self.assertEqual({"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5"}, ux_measure.PREFIX)
+        self.assertEqual("ux-5", ux_measure.DEFAULT)
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
             name = ux_dark.out_name("0123456789abcdef", "0123456789")
@@ -71,6 +71,7 @@ class Untouched(unittest.TestCase):
             "uxdark-0123456789ab-0123456789.json",
             "ux3-0123456789ab-0123456789.json",
             "ux4-0123456789ab-0123456789.json",
+            "ux5-0123456789ab-0123456789.json",
             "ux-0123456789ab-0123456789.json",
         ):
             self.assertTrue(ux_remote.NAME.fullmatch(name), name)

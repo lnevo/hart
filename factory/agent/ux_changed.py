@@ -20,6 +20,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
+import ux_facts  # noqa: E402
 import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -256,11 +257,35 @@ def card_areas() -> dict[str, Any]:
     return ux_measure.rubric_for(ux_measure.DEFAULT)["areas"]
 
 
+def site_path(page: str) -> str:
+    return "/" + page[len(WWW) :].removesuffix("index.html")
+
+
+def facts_check(reg: ux_facts.Register) -> Callable[[str, str], list[str]]:
+    # why: rubric ux-5 scores the register's facts on the served page; the HTML in git is what a deploy serves
+    def run(page: str, html: str) -> list[str]:
+        path = site_path(page)
+        got = ux_facts.read_page(html, path)
+        return [
+            f"fact {f.id}: {why}" for f in reg.facts if path in f.pages for why in ux_facts.misses(reg, f, path, got)
+        ]
+
+    return run
+
+
+def card_facts() -> Callable[[str, str], list[str]] | None:
+    # why: before the register lands a rubric with a facts pass has nothing to check here; ux_measure refuses to score
+    if "facts" not in ux_measure.rubric_for(ux_measure.DEFAULT) or not (ROOT / ux_facts.FACTS).is_file():
+        return None
+    return facts_check(ux_facts.load())
+
+
 @dataclass(frozen=True)
 class Sources:
     show: Show
     all_pages: Callable[[], list[str]]
     disk: Callable[[str], str | None] = on_disk
+    facts: Callable[[str, str], list[str]] | None = None
 
 
 def check(
@@ -285,7 +310,7 @@ def check(
         if loaders:
             notes.append(
                 f"{len(loaders)} pages load the changed CSS or JS; these rules read HTML only, so measure them with "
-                f'make ux-measure PAGES="{" ".join("/" + p[len(WWW) :].removesuffix("index.html") for p in loaders[:8])}" '
+                f'make ux-measure PAGES="{" ".join(site_path(p) for p in loaders[:8])}" '
                 "BASE=<a local server>"
             )
     failures = []
@@ -297,15 +322,24 @@ def check(
         # why: a moved page is compared with its old path, so faults it already had do not count as new
         was = show(base, (renamed or {}).get(page, page))
         before = faults(page, was, target_of(base), areas) if was is not None else None
-        for area in AREAS:
-            if before is None and head[area]:
-                failures.append(f"{page}: new page, {area}: " + "; ".join(head[area][:4]))
-            elif before is not None and len(head[area]) > len(before[area]):
-                added = [f for f in head[area] if f not in before[area]] or head[area]
-                failures.append(
-                    f"{page}: {area} {len(before[area])} -> {len(head[area])} faults: " + "; ".join(added[:4])
-                )
+        if sources.facts:
+            # why: both sides are judged against HEAD's register, so only the page's change can add a fault
+            head["facts"] = sources.facts(page, now)
+            if before is not None and was is not None:
+                before["facts"] = sources.facts(page, was)
+        failures += worse(page, head, before)
     return failures, notes
+
+
+def worse(page: str, head: Mapping[str, list[str]], before: Mapping[str, list[str]] | None) -> list[str]:
+    out = []
+    for area in head:
+        if before is None and head[area]:
+            out.append(f"{page}: new page, {area}: " + "; ".join(head[area][:4]))
+        elif before is not None and len(head[area]) > len(before[area]):
+            added = [f for f in head[area] if f not in before[area]] or head[area]
+            out.append(f"{page}: {area} {len(before[area])} -> {len(head[area])} faults: " + "; ".join(added[:4]))
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -324,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         failures, notes = check(
             changed,
             base,
-            Sources(git_show, lambda: git_lines("ls-files", "www/*.html", "www/**/*.html")),
+            Sources(git_show, lambda: git_lines("ls-files", "www/*.html", "www/**/*.html"), facts=card_facts()),
             areas,
             renamed=renamed,
         )

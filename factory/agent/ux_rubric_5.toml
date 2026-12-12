@@ -1,0 +1,25 @@
+# Rubric ux-5: rubric ux-4 (ux_rubric_4.toml) with the card's two content areas, Facts sourced and Value to readers,
+# scored by script from the facts register (project ux-facts, 2026-12-12), chosen with `ux_measure.py --rubric ux-5`.
+# The eight measured areas are ux-4's, read from that file through `extends`. A change here is a new rubric and is
+# named in the rescore that uses it. Each `why` is the reason for the rule.
+version = "ux-5"
+extends = "ux-4"
+
+[facts]
+why = """The same ux-measure run reads every page the register names (docs/data/site_facts.csv, `pages`) from the
+measured base with one GET each (ux_page_cache.served, the measurer's visitor agent), as served, with no script run.
+A page's text is its visible text: head, script, style, template and noscript left out, entities decoded, every
+typographic dash folded to "-", curly quotes to straight ones, soft hyphens and zero-width characters dropped and
+whitespace collapsed; the register's `text` is folded the same way. A page's citations are the links and text of
+its Sources section (the part under a heading whose id is "sources" or whose text starts "Sources", to the next
+heading of the same or a higher level); a page with no such section cites the links of its own text outside nav,
+header and footer, and its whole text. A link on the measured base counts as the same path on the public site.
+A fact is sourced when each of its source ids is in docs/data/site_sources.csv and every page in `pages` cites
+that source: its url among the page's citations (scheme, trailing slash, index.html and fragment aside), or for a
+source with no url its exact title in the cited text; a page that is the source's own url cites it. Facts sourced
+(content_answered_share) is the share of the register's facts that are sourced and whose text is on every named
+page. Value to readers (audience_answered_share) is the share of the [[question]] ids of factory/agent/ux_content.toml
+whose register facts all have their text on every named page; a question with no fact counts 0. Any source kind
+counts (option A of the ux-aa hand-off, chosen for project ux-facts). Both shares are
+scored on the v2 card by report_cards_v2.toml's own tables; no agent answer and no ux_content_answers.csv row feeds
+them. A page that does not answer 200 after a retry leaves the run not measured."""

@@ -102,6 +102,8 @@ class SameDay(unittest.TestCase):
         # why: no later runs on main here; the LaterRuns class tests those
         self.enterContext(mock.patch.object(cadence, "later_runs", return_value=cadence.Later((), ())))
         self.out = Path(tempfile.mkdtemp(prefix="cards-same-day-"))
+        (self.out / "scores.json").write_text(SCORES_TEXT)
+        self.enterContext(mock.patch.object(v2, "SCORES", self.out / "scores.json"))
         cached = {
             "at": NIGHT.isoformat(),
             "commit": "night",
@@ -135,9 +137,47 @@ class SameDay(unittest.TestCase):
         head = summary.card_now(self.cat, cadence.daily_cards(self.out))
         self.assertEqual(head, {"value": 9.0, "date": "2026-12-11", "measured": True})
 
-    def test_a_later_lower_measure_shows_a_drop_and_the_point_stays(self) -> None:
+    def test_a_later_lower_measure_during_work_is_shown_to_the_lead_and_not_recorded(self) -> None:
+        # why: R62 (2026-12-12): the 13:58 ux run on 9c13fc96 scored below the day value and showed as a drop
         self.record(9.2, [])
-        self.record(8.5, [drop("code", 8.5, 9.0)])
+        before = (self.out / "daily.json").read_bytes()
+        said = self.record(8.5, [drop("code", 8.5, 9.0)])
+        self.assertEqual(
+            said.splitlines(),
+            [
+                "code measured 8.5 < 9.2 (its day value): shown here only (R62), not recorded",
+                "daily cache: not refreshed, each card measured lower (R62: only the daily run records it)",
+            ],
+        )
+        self.assertEqual((self.out / "daily.json").read_bytes(), before)
+        self.assertEqual([x for x in self.lines() if "code fell" in x], [])
+        self.assertEqual(summary.card_now(self.cat, cadence.daily_cards(self.out))["value"], 9.2)
+
+    def test_a_lower_card_with_no_day_value_and_a_drop_is_held_too(self) -> None:
+        (self.out / "daily.json").unlink()
+        said = cadence.refresh(self.out, {"provenance": {"commit": "fix1"}, "cards": {"code": {"value": 8.5}},
+                                          "drops": [drop("code", 8.5, 9.0)]}, None)  # fmt: skip
+        self.assertIn("code measured 8.5 below its stored point: shown here only (R62), not recorded", said)
+        self.assertFalse((self.out / "daily.json").exists())
+
+    def test_a_higher_or_equal_measure_during_work_still_updates_and_clears(self) -> None:
+        self.assertIn("refreshed code", self.record(8.0, []))
+        self.assertEqual([x for x in self.lines() if "code fell" in x], [])
+        said = self.record(8.5, [drop("code", 8.5, 9.0)])
+        self.assertEqual(said, "daily cache: refreshed code from fix1")
+        self.assertIn("9.0 -> 8.5", next(x for x in self.lines() if "code fell" in x))
+        self.assertIn("refreshed code", self.record(9.0, []))
+        self.assertEqual([x for x in self.lines() if "code fell" in x], [])
+        self.assertEqual(summary.card_now(self.cat, cadence.daily_cards(self.out))["value"], 9.0)
+
+    def test_the_daily_run_still_records_a_lower_value_as_a_drop(self) -> None:
+        self.record(9.2, [])
+        body = {
+            "provenance": {"commit": "night2"},
+            "cards": {"code": {"value": 8.5, "letter": "B", "incomplete": []}},
+            "drops": [drop("code", 8.5, 9.0)],
+        }
+        self.assertEqual(cadence.refresh(self.out, body, None, hold={}), "daily cache: refreshed code from night2")
         lines = [x for x in self.lines() if "code fell" in x]
         self.assertEqual(len(lines), 1)
         self.assertIn("9.0 -> 8.5", lines[0])
@@ -147,6 +187,65 @@ class SameDay(unittest.TestCase):
         ledger = ratchet.Ledger([], TODAY)
         got = ratchet.decide(ratchet.Measured("code", 8.5, (), True), {"value": 9.0}, ledger, "after fix")
         self.assertIsInstance(got, ratchet.Drop)
+
+    def test_record_during_work_passes_no_lower_card_to_record_points_and_the_daily_run_does(self) -> None:
+        cards = {
+            "code": {"value": 7.5, "letter": "C", "incomplete": []},
+            "data": {"value": 6.5, "letter": "C", "incomplete": []},
+        }
+        rec = {"provenance": {"commit": "fix1"}, "cards": cards}
+        for daily, want in ((False, ["data"]), (True, ["code", "data"])):
+            with (
+                mock.patch.object(v2, "OUT", self.out),
+                mock.patch.object(v2, "record_points", return_value=v2.Recorded([], [])) as points,
+                mock.patch.object(cadence, "off_main", return_value=None),
+                mock.patch.object(cadence, "_write_day", return_value="daily cache: refreshed"),
+                contextlib.redirect_stdout(io.StringIO()) as said,
+            ):
+                v2.record(rec, "after fix", None, daily=daily)
+            self.assertEqual(sorted(points.call_args.args[1]), want)
+            self.assertEqual("code measured 7.5 < 8.0" in said.getvalue(), not daily)
+
+    def test_record_with_no_day_value_holds_a_card_below_its_point_as_refresh_does(self) -> None:
+        # why: R62 (F47 review): with no day value, record held nothing and passed the lower card to record_points,
+        # why: which set its drops-seen date, while refresh said it was held and not recorded
+        (self.out / "daily.json").unlink()
+        cards = {
+            "code": {"value": 8.5, "letter": "B", "incomplete": []},
+            "data": {"value": 7.5, "letter": "B", "incomplete": []},
+        }
+        rec = {"provenance": {"commit": "fix1"}, "cards": cards}
+        for daily, want in ((False, ["data"]), (True, ["code", "data"])):
+            (self.out / "daily.json").unlink(missing_ok=True)
+            with (
+                mock.patch.object(v2, "OUT", self.out),
+                mock.patch.object(v2, "record_points", return_value=v2.Recorded([], [])) as points,
+                mock.patch.object(cadence, "off_main", return_value=None),
+                contextlib.redirect_stdout(io.StringIO()) as said,
+            ):
+                v2.record(rec, "after fix", None, daily=daily)
+            self.assertEqual(sorted(points.call_args.args[1]), want)
+            line = "code measured 8.5 below its stored point: shown here only (R62), not recorded"
+            self.assertEqual(line in said.getvalue(), not daily)
+            got = cadence.daily_cards(self.out)
+            assert got is not None
+            self.assertEqual(sorted(got["cards"]), want)
+        self.assertEqual(cadence.below_point(self.out / "scores.json", cards), [{"card": "code"}])
+
+    def test_the_scheduled_run_records_with_the_daily_flag(self) -> None:
+        calls: list[list[str]] = []
+
+        def run(cmd: list[str], cwd: Path, **_kw: object) -> subprocess.CompletedProcess[str]:
+            calls.append(cmd)
+            if "--result" in cmd:
+                rec = {"provenance": {"commit": "abc"}, "cards": {}, "points": [], "drops": []}
+                Path(cmd[cmd.index("--result") + 1]).write_text(json.dumps(rec))
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        cadence.measure_and_ship(self.out / "main", self.out, [], run)
+        record = next(c for c in calls if "record" in c)
+        self.assertIn("--daily", record)
+        self.assertIn("--daily", [a.option_strings[0] for a in v2.parser()._actions if a.option_strings])
 
     def test_a_partial_or_off_main_run_changes_nothing(self) -> None:
         before = (self.out / "daily.json").read_bytes()

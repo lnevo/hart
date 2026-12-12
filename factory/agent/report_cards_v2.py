@@ -102,10 +102,12 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
             **passkey.http_checks(),
         }
     machine: dict[str, float] = {}
+    ux_rubric = rubric["options"]["ux_rubric"]
     if not args.skip_machine:
-        ux_rubric = rubric["options"]["ux_rubric"]
         machine = {**m2.machine(ROOT), **ux_measures(args, ux_rubric)}
-    answers = m2.content(Path(args.content) if args.content else CONTENT, CHECKLIST)
+    # why: a rubric with a facts register pass (ux-5) takes both content shares from its run, never from agent answers
+    scripted = "facts" in ux_measure.rubric_for(ux_rubric)
+    answers = {} if scripted else m2.content(Path(args.content) if args.content else CONTENT, CHECKLIST)
     return {
         "commit": commit,
         "window": {"since": since.isoformat(), "until": date.today().isoformat()} if window else None,
@@ -421,6 +423,9 @@ def parser() -> argparse.ArgumentParser:
         help="kept: score the kept measures files given as JSON on stdin (report_cards_cadence.score_kept)",
     )
     ap.add_argument("--label", help="record: what changed, for the score's label")
+    ap.add_argument(
+        "--daily", action="store_true", help="record: the scheduled daily run, the one run that records a drop (R62)"
+    )
     ap.add_argument("file", nargs="?")
     ap.add_argument("--skip-window", action="store_true")
     ap.add_argument("--skip-machine", action="store_true")
@@ -486,17 +491,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"report_cards_v2: --ux-file {err}", file=sys.stderr)
         return 2
     if args.command == "record":
-        record(rec, args.label, Path(args.result) if args.result else None, args.card or ())
+        record(rec, args.label, Path(args.result) if args.result else None, args.card or (), args.daily)
     return 0
 
 
-def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequence[str] = ()) -> None:
+def record(
+    rec: Mapping[str, Any], label: str, result: Path | None, only: Sequence[str] = (), daily: bool = False
+) -> None:
     got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
     # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
     cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
     # why: R62: the tree is checked before record_points writes scores.json into it, so its own point is not a change
     off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
-    done = record_points(got, cards, rec["provenance"], label)
+    # why: R62: a run during work below its day value (or, with none, its last point) records nothing (cadence.held)
+    held = {} if daily else cadence.held(OUT, cards, cadence.below_point(SCORES, cards))
+    done = record_points(got, {c: v for c, v in cards.items() if c not in held}, rec["provenance"], label)
     if done.points:
         keep(got, RUBRIC, rec["provenance"], KEPT, on_main=off is None)
         tables.refresh(SCORES, scored_for, recent_for)
@@ -509,7 +518,7 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     if result:
         result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
     # why: R62: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
-    print(cadence.refresh(OUT, body, off))
+    print(cadence.refresh(OUT, body, off, hold=held))
 
 
 if __name__ == "__main__":

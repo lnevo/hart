@@ -51,6 +51,12 @@ def _open(url: str, method: str) -> tuple[int, bytes, dict[str, str]] | None:
         return None
 
 
+def served(url: str) -> tuple[int, bytes] | None:
+    # why: ux_facts.py reads the pages it checks with the measurer's own GET (same visitor agent and timeout)
+    got = _open(url, "GET")
+    return None if got is None else (got[0], got[1])
+
+
 def body_digest(url: str) -> str | None:
     got = _open(url, "GET")
     if got is None or not 200 <= got[0] < 300:
