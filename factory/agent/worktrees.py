@@ -83,6 +83,7 @@ from worktree_git import (
     ignored_why,
     inside,
     is_dirty,
+    owned,
     submodule_risk,
     under,
 )
@@ -267,8 +268,7 @@ def merged_at(
             return None
         touched = last_touched(tree.path)
         return touched if (now or datetime.now(timezone.utc)) - touched >= idle_limit(tree.path) else None
-    if prs is None:
-        prs = merged_prs(tree.branch, main) or []
+    prs = owned(main, (merged_prs(tree.branch, main) or []) if prs is None else prs, tree.head)
     times = [
         datetime.fromisoformat(pr["mergedAt"].replace("Z", "+00:00"))
         for pr in prs
@@ -463,6 +463,7 @@ class RepoJudge:
             self.by_branch[scope.landed] = merged_prs(scope.landed, main) or self.by_branch.get(scope.landed, [])
         warm(main, [t.head for t in candidates], self.base, _ON_BASE, _ON_REMOTE)
         self.opened = functools.cache(lambda: open_branches(main))  # why: search lags a new PR
+        self.searched_open = lists.opened if lists else frozenset()
         self.closed = functools.cache(lambda: lists.closed if lists else worktree_closed.closed_by_branch(main))
         self.idle: dict[str, str] = {}
         self.verdicts: dict[str, worktree_closed.Verdict] = {}
@@ -498,9 +499,13 @@ class RepoJudge:
             lambda: on_remote(t, main),
         )
 
+    def merged_prs_of(self, branch: str | None) -> list[dict] | None:
+        prs = None if self.by_branch is None else self.by_branch.get(branch or "", [])
+        return worktree_rules.unless_open(branch, prs, self.searched_open, self.opened)
+
     def merged(self, t: Worktree) -> datetime | None:  # with no batch (GitHub refused it) merged_at asks per branch
         main, base = self.main, self.base
-        prs = None if self.by_branch is None else self.by_branch.get(t.branch or "", [])
+        prs = self.merged_prs_of(t.branch)
         when = merged_at(t, main, prs, base=base)
         if when is not None and not t.branch:  # why: no PR merged it, so a live agent lock still binds (released)
             self.idle[t.path] = f"detached, commit on origin, untouched {idle_words(t.path)}"
@@ -532,10 +537,10 @@ class RepoJudge:
                 return self.coded(tree, "stopped", "detached, with a rebase, bisect or merge stopped part way")
             why = Waiting(f"detached, its commit is on origin; removed once untouched for {idle_words(tree.path)}")
             return self.coded(tree, "idle", why)
-        by_branch = self.by_branch
-        prs = by_branch.get(tree.branch, []) if by_branch is not None else (merged_prs(tree.branch, main) or [])
-        # Commits after the merge: some merged head is an ancestor of this worktree's commit. A new worktree that
-        # reuses an old topic name starts from main instead, and is plain open work.
+        prs = self.merged_prs_of(tree.branch)
+        # Commits after the merge: some merged head is on this worktree's own line of commits (pr_owns). A new
+        # worktree that reuses an old topic name starts from main instead, and is plain open work.
+        prs = owned(main, (merged_prs(tree.branch, main) or []) if prs is None else prs, tree.head)
         counts = [n for pr in prs if base and (n := extras_on_base(main, pr["headRefOid"], tree.head, base))]
         if counts:
             why = f"its PR is merged, but {min(counts)} commit(s) after the merged head are not on {base}"

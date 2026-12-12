@@ -38,7 +38,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
    | Core | `hartlib.core`: paths, root, files, errors, XML round-trip, host settings; `tools/env` | the library | nothing of HART |
    | Layout | `jmri/`, `cats/`, `tools/schematic`, `tools/anyrail`, `tools/signal_twin`, `docs/jmri`, `docs/ctc` (not `history`), `docs/parked`; `jmri/lib/hartlayout` (target; H2 moves `hartlib.layout`) | `tables.xml`, panels, the device and switch masters, signal plans | Core |
    | Control | `tools/hosts`, `tools/mqtt`, `tools/mqtt-mimic`, `external/lcos-bridge`; `hartlib.control` | the deploy package and stamp | Core; Layout's published files |
-   | Operations | `ops/` (it takes in `tools/ops`), `external/sts-*`, `external/crew-call`; `ops/lib/hartops` (target; H1 moves `hartlib.ops` there) | car inventory, waybills, publications, STS data | Core; Layout's published files |
+   | Operations | `ops/` (it takes in `tools/ops`), `external/sts-*`, `external/crew-call`; `ops/lib/hartops` (moved by H1, #2380) | car inventory, waybills, publications, STS data | Core; Layout's published files |
    | Documents | `docs/wiring`, `docs/ap`, `docs/benchwork`, `tools/wiring` | wiring documents | Core; Layout's published files |
    | Site | `www/`, `docs/website`, `docs/ctc/history`, `tools/promo`, `tools/ctc_history` | the public website | any domain's published files; nothing imports from it |
    | Factory | `factory/` (from `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status`), `.claude/`, `.cursor/`, `.github/`, `wiki/` | checks, the PR flow, dashboards | Core; its checks and tests (the `free_reads` globs) may read anything, its other files are judged like any domain's (amendment 2026-12-09); no product code imports it |
@@ -89,7 +89,7 @@ The owner ruled that `hartlib` has no `wiring` subpackage. `wiring.py` and `wiri
 
 Decided in repo-trim Replan, Q3 and H0 (option A). The paper comes first; H1 and H2 of [repo-trim](../projects/repo-trim.md) move the code.
 
-- **Where.** `hartlib.layout` becomes the package `hartlayout` in `jmri/lib/hartlayout/`. `hartlib.ops` becomes `hartops` in `ops/lib/hartops/`. Callers import `hartlayout.x` and `hartops.x`. `hartlib` keeps `core` and `control`. Until H1 (Operations, the pilot) and H2 (Layout) land, the domain table names these paths as the target.
+- **Where.** `hartlib.layout` becomes the package `hartlayout` in `jmri/lib/hartlayout/`. `hartlib.ops` becomes `hartops` in `ops/lib/hartops/`. Callers import `hartlayout.x` and `hartops.x`. `hartlib` keeps `core` and `control`. H1 (Operations, the pilot) moved `hartops` in #2380; until H2 (Layout) lands, the domain table names `jmri/lib/hartlayout` as the target.
 - **Why.** Criterion 8 of repo-trim says `tools/` holds only Core and Control. Decision 5 left the Layout and Operations libraries in `tools/hartlib`, which put each domain's code in Core's folder.
 - **How they load.** Nothing is installed (R60). A script's bootstrap lines add `tools/hartlib/src` and, where it imports them, `jmri/lib` and `ops/lib` to `sys.path`. A missing folder gives `ModuleNotFoundError`, as `hartlib` does.
 - **Deploy package.** Unchanged. `tools/hosts/deploy/stage.sh` copies only `hartlib.control`, so neither move changes what reaches the Pi.
