@@ -7,7 +7,7 @@ Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site 
 
 ## Why
 
-- Mobile is 8.0 because rubric ux-2 (PR #1992, 2026-12-09) measures tap targets at 44 px with an 8 px gap: 1931 of 2467 targets fail on 97 of 98 pages. An agent chose 44 px from WCAG 2.5.5, which is AAA; the owner's rule had been 40 px, and the card's axe check runs at AA. The owner's decision (2026-12-11): use WCAG 2.5.8 AA, 24 px or the 24 px spacing circle.
+- Mobile is 8.0 because rubric ux-2 (PR #1992, 2026-12-09) measures tap targets at 44 px with an 8 px gap: 1931 of 2467 targets fail on 97 of 98 pages. An agent chose 44 px from WCAG 2.5.5, which is AAA; ux-1 had used 40 px (ux-eight.md), and the card's axe check runs at AA. This project moves it to WCAG 2.5.8 AA, 24 px or the 24 px spacing circle.
 - An advisor (Fable) review found no measure worth making stricter. It found four ux-2 rules that fail pages with no harm to readers. The owner approved relaxing all four: the jump list at 4 h2s, 40 characters before the first h2, no 300 KB on-arrival budget, and a contrast sampler that ignores a link's underline and skips logotypes.
 - Real contrast faults remain on 13 pages (for example `/ai/speed-runs.html` at 2.14:1, `/play/answers.html` at 1.14:1).
 - The four home hero buttons have wrapped onto two rows below about 480 px since 2026-11-09 (97db2f1af).
