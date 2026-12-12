@@ -42,8 +42,8 @@ LOG_TIMEOUT = 90
 TEST_TIMEOUT = 600
 TRACE_LINES = 40
 HOPS = HOPS_PY.partition(".venv/")[0]  # why: that folder's tests run with its own venv, as check.sh's unit-hart-ops
-# why: unittest's header of a failed test is "FAIL: test_x (module.Class.test_x)"; a subtest adds " (params)"
-HEAD = re.compile(r"(?:##\[error\])?(?P<kind>FAIL|ERROR): (?P<name>\S+) \((?P<id>[\w.]+)\)(?: \(.*\))?")
+# why: unittest's header of a failed test is "FAIL: test_x (module.Class.test_x)"; a subtest adds " [msg]", " (params)" or both
+HEAD = re.compile(r"(?:##\[error\])?(?P<kind>FAIL|ERROR): (?P<name>\S+) \((?P<id>[\w.]+)\)(?: \[.*?\])?(?: \(.*\))?")
 TRACE_FILE = re.compile(r'\s*File "(?P<path>[^"]+\.py)", line \d+')
 FIXTURES = ("setUpClass", "tearDownClass", "setUpModule", "tearDownModule")
 LOADER = (["unittest", "loader"], ["unittest", "suite"])

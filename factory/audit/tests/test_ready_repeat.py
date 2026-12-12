@@ -141,6 +141,19 @@ class LogReader(unittest.TestCase):
         )
         self.assertEqual(unmatched, ["test_removed.T.test_gone"])
 
+    def test_a_subtest_header_with_a_message_or_params_names_its_test(self) -> None:
+        log = (
+            "FAIL: test_a (test_x.C.test_a) [y]\n"
+            "FAIL: test_b (test_x.C.test_b) [lbl x] (k=1)\n"
+            "ERROR: test_c (test_x.C.test_c) (k=2)\n"
+        )
+        tests, unmatched = RR.failed_tests(log, TRACKED)
+        self.assertEqual(
+            tests,
+            [RR.FailedTest("tools/hosts/tests/test_x.py", f"*.C.{n}") for n in ("test_a", "test_b", "test_c")],
+        )
+        self.assertEqual(unmatched, [])
+
     def test_the_argv_runs_exactly_that_test(self) -> None:
         self.assertEqual(
             GH_ERROR.argv("py"),
