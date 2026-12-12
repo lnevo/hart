@@ -36,12 +36,12 @@ dl.exec .spread.cards{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));ga
 dl.exec .spread.cards .grade{display:flex;align-items:baseline;gap:8px;padding:0 12px;border-left:1px solid var(--line)}
 dl.exec .spread.cards .grade:first-child{padding-left:0;border-left:0}
 dl.exec .spread.cards .grade b{margin-left:auto}
-dl.exec ul.cols li{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,4.4rem);gap:4px 6px;align-items:baseline}
+dl.exec ul.cols li{display:grid;grid-template-columns:minmax(0,1fr) 9.5rem repeat(4,4.4rem);gap:4px 6px;align-items:baseline}
 dl.exec ul.cols li .n{text-align:right} dl.exec ul.cols li.h span:not(:first-child){text-align:right}
-dl.exec ul.cols .n.run{color:var(--warn)} dl.exec ul.cols .n.rev{color:var(--blue)} dl.exec ul.cols .n.blk{color:var(--bad)} dl.exec ul.cols .n.mrg{color:var(--good)} dl.exec ul.cols .n.zero{color:var(--mute);opacity:.45}
+dl.exec ul.cols .n.st .blk{color:var(--bad)} dl.exec ul.cols .n.run{color:var(--warn)} dl.exec ul.cols .n.rev{color:var(--blue)} dl.exec ul.cols .n.blk{color:var(--bad)} dl.exec ul.cols .n.mrg{color:var(--good)} dl.exec ul.cols .n.zero{color:var(--mute);opacity:.45}
 dl.exec ul.cols li.h span{font-family:var(--f-mono);font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 dl.exec ul.cols li .n{font-family:var(--f-mono);font-size:.86rem}
-@media (max-width:620px){dl.exec ul.cols li{grid-template-columns:minmax(0,1fr) repeat(2,4.4rem)} dl.exec ul.cols li .x{display:none}}
+@media (max-width:620px){dl.exec ul.cols li{grid-template-columns:minmax(0,1fr) 6.6rem repeat(2,4.4rem)} dl.exec ul.cols li .x{display:none}}
 .grade{font-family:var(--f-mono);font-size:.86rem;white-space:nowrap;color:var(--fg);text-decoration:none}
 .grade b{font-family:var(--f-head);font-size:1.05rem;margin-left:4px}
 .trend{margin-left:3px} .trend.up{color:var(--good)} .trend.down{color:var(--bad)} .trend.flat,.trend.first{color:var(--mute)}
@@ -204,6 +204,12 @@ function dfHover(e){
 document.addEventListener('mouseover',dfHover); document.addEventListener('focusin',dfHover);
 /** A count in the Active projects table: coloured by kind, a dim dash for none (owner, 2026-12-11). */
 const num=(n,cls)=>`<span class="n ${n?cls:cls.replace(/^\S+/,'zero')}">${n||'–'}</span>`;
+/** The Status cell: lanes finished / lanes counted, "waiting" when a lane is blocked, a dim dash with no lanes. */
+const stat=p=>{
+  if(!p.status_text) return '<span class="n zero">–</span>';
+  const [c,w]=p.status_text.split(' \u00b7 ');
+  return `<span class="n st">${esc(c)}${w?` <span class="blk">\u00b7 ${esc(w)}</span>`:''}</span>`;
+};
 function execSummary(X){
   const m=X.main, rows=[];
   const mainTxt=m.state==='unknown'?'<span class="pill">unknown</span> <span class="note">GitHub was not read</span>'
@@ -215,7 +221,7 @@ function execSummary(X){
   if(T.blocked) parts.push(`<span class="bad">${T.blocked} blocked</span>`);
   if(X.next_eta) parts.push(`next ETA ${esc(when(X.next_eta.slice(0,16)))}`);
   rows.push(['In progress',`<div class="spread mono">${parts.map(x=>`<span>${x}</span>`).join('')}</div>`]);
-  rows.push(['Active projects',X.projects.length?'<ul class="cols"><li class="h"><span>Project</span><span>Running</span><span>Review</span><span class="x">Blocked</span><span class="x" title="Merged today">Merged</span></li>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a>${num(p.running,'run')}${num(p.review,'rev')}${num(p.blocked,'blk x')}${num(p.merged_today.length,'mrg x')}</li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
+  rows.push(['Active projects',X.projects.length?'<ul class="cols"><li class="h"><span>Project</span><span>Status</span><span>Running</span><span>Review</span><span class="x">Blocked</span><span class="x" title="Merged today">Merged</span></li>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a>${stat(p)}${num(p.running,'run')}${num(p.review,'rev')}${num(p.blocked,'blk x')}${num(p.merged_today.length,'mrg x')}</li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
   // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06; decision 4 of
   // housekeeping-rest); problems agents work on (red main, failed checks, stopped lands, GitHub not read) are the
   // muted "Agents are handling" row.
