@@ -1,7 +1,7 @@
 # Repo trim (2026-12-11)
 
 Status: active
-Lead: repo-trim, since 2026-12-11 17:46
+Lead: Free session dispatcher routing, since 2026-12-11 21:29
 
 Goal: A slimmer, cleaner repo after platform-modularity: rules printed by domain, tests in their domain and cut on proof, Factory consolidated under a ceiling, files split at seams, and docs and Layout scripts sorted by subject. Planned; T0a measuring.
 
