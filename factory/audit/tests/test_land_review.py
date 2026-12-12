@@ -216,6 +216,7 @@ class Warned(unittest.TestCase):
             "factory/pipeline/map/domains.toml",
             "factory/audit/boundaries_baseline.csv",
             "factory/check.sh",
+            "factory/mk/work.mk",
         ):
             with self.subTest(path=path):
                 self.assert_warned(fake([path]), f"changes {path} and")

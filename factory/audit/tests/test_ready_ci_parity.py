@@ -41,7 +41,7 @@ NOT_CHECKS = {
 }
 # why: check.sh queues `later "portal skipped in CI" true` in place of the portal step when CI is set
 NOT_IN_CI = {"portal": 'later "portal skipped in CI" true'}
-# why: the Makefile's static target drops the panels jobs this way
+# why: the static target (factory/mk/checks.mk) drops the panels jobs this way
 STATIC_SOURCE = "grep -v '^panels-'"
 
 
@@ -186,7 +186,7 @@ class Parity(unittest.TestCase):
         check_sh = (ROOT / CHECK_SH).read_text(encoding="utf-8")
         for name, line in NOT_IN_CI.items():
             self.assertIn(line, check_sh, f"check.sh runs {name} in CI now: drop it from NOT_IN_CI")
-        self.assertIn(STATIC_SOURCE, (ROOT / "Makefile").read_text(encoding="utf-8"))
+        self.assertIn(STATIC_SOURCE, (ROOT / "factory/mk/checks.mk").read_text(encoding="utf-8"))
         queued = set(re.findall(r'^\s*unit "?(unit-[\w-]+)', check_sh, re.M))
         queued |= set(re.findall(r"kind=(unit-[\w-]+)", check_sh))
         self.assertEqual(set(), queued - unit_kinds(), "check.sh unit jobs missing from unit_folders.csv")
