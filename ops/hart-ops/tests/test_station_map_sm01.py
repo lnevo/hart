@@ -73,7 +73,7 @@ class Compass(unittest.TestCase):
         from PIL import Image
 
         base = Image.new("RGB", (300, 300), (255, 255, 255))
-        station_compass.paste_compass(base, cx=150, cy=150, size=100, north="up")
+        station_compass.paste_compass(base, station_compass.RosePlace(150, 150, 100, "up"))
         self.assertEqual(base.getpixel((150, 150)), station_compass.COMPASS_RING)
         self.assertEqual(base.getpixel((10, 10)), (255, 255, 255))
 
@@ -139,7 +139,7 @@ class Drawing(unittest.TestCase):
                 self.assertEqual(img.getpixel((int(sp.mx), int(sp.y[key]))), rsm.INK)
 
     def test_diagram_only_has_no_footer_rule(self):
-        img = rsm.draw_subdivision_map(width=1000, height=2400, include_title=False, include_footer=False, fill=True)
+        img = rsm.draw_subdivision_map(rsm.MapSheet(1000, 2400, include_title=False, include_footer=False, fill=True))
         self.assertEqual(img.getpixel((500, 2400 - 160)), rsm.BG)
 
 
@@ -170,7 +170,7 @@ class Outputs(unittest.TestCase):
         from docx import Document
 
         png = self.dir / "map.png"
-        rsm.draw_subdivision_map(width=140, height=245).save(png, "PNG")
+        rsm.draw_subdivision_map(rsm.MapSheet(width=140, height=245)).save(png, "PNG")
         out = rsm.rebuild_docx(png, self.dir / "sm01.docx")
         texts = [p.text for p in Document(str(out)).paragraphs if p.text]
         self.assertEqual(
@@ -192,7 +192,9 @@ class CompassFontLoader(unittest.TestCase):
             return ImageFont.load_default()
 
         with mock.patch.object(station_compass, "font", side_effect=AssertionError("strict loader used")):
-            station_compass.paste_compass(Image.new("RGB", (300, 300)), cx=150, cy=150, size=200, load_font=loader)
+            station_compass.paste_compass(
+                Image.new("RGB", (300, 300)), station_compass.RosePlace(150, 150, 200), load_font=loader
+            )
         self.assertEqual(calls, [pub_fonts.ARIAL_BOLD])
 
     def test_local_maps_hand_their_fallback_loader_to_the_compass(self):

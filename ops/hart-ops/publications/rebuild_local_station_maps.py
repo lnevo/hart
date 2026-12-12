@@ -45,6 +45,8 @@ use("ops/hart-ops/publications")
 from hart_pub_helpers import (  # noqa: E402
     ACCENT,
     MUTED,
+    PageGeometry,
+    PubIdentity,
     _set_run_font,
     add_publication_footer,
     set_letter_portrait,
@@ -200,7 +202,7 @@ MAPS: list[StationMap] = [
 
 def _paste_compass(base: Image.Image, *, cx: float, cy: float, size: int, north: str = "right") -> None:
     """The station compass, its letters in this module's fallback font loader (_font, read at call time)."""
-    station_compass.paste_compass(base, cx=cx, cy=cy, size=size, north=north, load_font=_font)
+    station_compass.paste_compass(base, station_compass.RosePlace(cx, cy, size, north), load_font=_font)
 
 
 def _hooks() -> Hooks:
@@ -243,7 +245,7 @@ def _centred_paragraph(doc: DocxDocument, *, before: float, after: float) -> Par
 
 def _add_desk_sheet(doc: DocxDocument, png: Path) -> None:
     """8×5 landscape desk sheet: the PNG full bleed, its margins drawn in the PNG."""
-    set_page_size(doc, width_in=8.0, height_in=5.0, margin_in=0.0, top_margin_in=0.0, bottom_margin_in=0.0)
+    set_page_size(doc, PageGeometry(8.0, 5.0, margin_in=0.0, top_margin_in=0.0, bottom_margin_in=0.0))
     section = doc.sections[0]
     section.header_distance = Inches(0)
     section.footer_distance = Inches(0)
@@ -274,13 +276,7 @@ def _add_letter_page(doc: DocxDocument, meta: StationMap, png: Path) -> None:
     section.left_margin = Inches(0.55)
     section.right_margin = Inches(0.55)
     if not meta.minimal_chrome:
-        add_publication_footer(
-            doc,
-            pub_id=meta.pub_id,
-            revision=meta.revision.letter,
-            effective=meta.revision.effective,
-            compact=False,
-        )
+        add_publication_footer(doc, PubIdentity(meta.pub_id, meta.revision.letter, meta.revision.effective))
     _add_letter_title_block(doc, meta)
     _centred_paragraph(doc, before=0, after=0).add_run().add_picture(str(png), width=Inches(7.4))
 

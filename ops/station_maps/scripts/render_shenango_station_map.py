@@ -172,9 +172,7 @@ class Sheet:
         # Turned with the plan; the letters stay upright, so S is on top.
         station_compass.draw_sheet_compass(
             self.d,
-            COMPASS_X_ROT if self.rotated else COMPASS_X,
-            COMPASS_Y,
-            COMPASS_R,
+            station_compass.Ring(COMPASS_X_ROT if self.rotated else COMPASS_X, COMPASS_Y, COMPASS_R),
             style="split",
             turned=self.rotated,
             load_font=sheet_kit.load_font,

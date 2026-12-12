@@ -43,6 +43,8 @@ use("ops/hart-ops/publications")
 from hart_ooxml import set_cell_margins  # noqa: E402
 from hart_pub_helpers import (  # noqa: E402
     BODY,
+    PageGeometry,
+    PubIdentity,
     _set_run_font,
     add_compact_title,
     add_diagram_and_timetable_page,
@@ -183,28 +185,11 @@ def _add_yard_rules(doc: DocxDocument) -> None:
 def rebuild(out: Path = CANONICAL) -> Path:
     """Write YM-01 to ``out`` and return it."""
     doc = Document()
-    set_page_size(
-        doc,
-        width_in=5.0,
-        height_in=8.0,
-        margin_in=0.3,
-        top_margin_in=0.48,
-        bottom_margin_in=0.36,
-    )
+    set_page_size(doc, PageGeometry(5.0, 8.0, margin_in=0.3, top_margin_in=0.48, bottom_margin_in=0.36))
     add_publication_footer(
-        doc,
-        pub_id=PUBLICATION["pub_id"],
-        revision=PUBLICATION["revision"],
-        effective=PUBLICATION["effective"],
-        compact=True,
+        doc, PubIdentity(PUBLICATION["pub_id"], PUBLICATION["revision"], PUBLICATION["effective"]), compact=True
     )
-    add_compact_title(
-        doc,
-        PUBLICATION["title"],
-        revision=PUBLICATION["revision"],
-        size_pt=13,
-        rule_after=3,
-    )
+    add_compact_title(doc, PUBLICATION["title"], size_pt=13, rule_after=3)
     add_soft_pad(doc, before=4, after=2)
 
     _add_sequence(doc)
