@@ -285,17 +285,14 @@ class SessionCap:
         self.poll, self.settle, self.max_wait = waits
         self.lock = threading.Lock()
 
-    def wait(self, label: str, allowance: float | None = None) -> tuple[bool, float]:
-        """(free, seconds waited): not free once `allowance` (default max_wait) seconds pass with the cap busy."""
-        allowance = self.max_wait if allowance is None else allowance
+    def wait(self, label: str, allowance: float) -> tuple[bool, float]:
+        """(free, seconds waited): not free once `allowance` seconds pass with the cap busy."""
         began = self.clock()
         while True:
             now = self.count()
             waited = self.clock() - began
-            if now < self.cap and self.room():
-                return True, waited
-            if waited >= allowance:
-                return False, waited
+            if (free := now < self.cap and self.room()) or waited >= allowance:
+                return free, waited
             print(f"triage: {now} Claude processes running, cap {self.cap}; {label} waits", flush=True)
             self.sleep(self.poll)
 
@@ -326,14 +323,9 @@ def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: in
             free, waited = cap.wait(label, max(0.0, cap.max_wait - spent[0]))
             spent[0] += waited
             if not free:
-                result = Result(
-                    finding,
-                    NOT_VERIFIED,
-                    reason=(
-                        f"waited {waited:.0f} s at the capacity ceiling of {cap.cap} Claude processes; "
-                        f"the run's starts waited {spent[0]:.0f} s of the {cap.max_wait:.0f} s allowed"
-                    ),
-                )
+                total = f"the run's starts waited {spent[0]:.0f} s of the {cap.max_wait:.0f} s allowed"
+                reason = f"waited {waited:.0f} s at the capacity ceiling of {cap.cap} Claude processes; {total}"
+                result = Result(finding, NOT_VERIFIED, reason=reason)
                 print(f"triage: {label}: {result.verdict} - {result.reason}", flush=True)
                 return result
             started = threading.Event()

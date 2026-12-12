@@ -281,7 +281,7 @@ class Concurrency(unittest.TestCase):
         cap = triage.SessionCap(
             10, count=lambda: 0, clock=Clock(slept.append), waits=triage.CapWaits(15, 0), room=lambda: next(rooms)
         )
-        self.assertTrue(cap.wait("f1")[0])
+        self.assertTrue(cap.wait("f1", 1800)[0])
         self.assertEqual(slept, [15, 15])
 
     def test_the_count_leaves_out_this_run_and_its_ancestors(self) -> None:
