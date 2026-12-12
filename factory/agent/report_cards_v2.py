@@ -484,10 +484,13 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     drops = [asdict(d) for d in done.drops]
     for d in drops:
         print(ratchet.drop_line(d))
+    short = {c: {k: v.get(k) for k in ("value", "letter", "incomplete")} for c, v in cards.items()}
+    body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": drops}
     if result:
-        short = {c: {k: v[k] for k in ("value", "letter", "incomplete")} for c, v in cards.items()}
-        body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": drops}
         result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
+    # why: R62: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
+    commit = str(rec["provenance"].get("commit") or "")
+    print(cadence.refresh(OUT, body, bool(commit) and cadence.on_main(ROOT, commit)))
 
 
 if __name__ == "__main__":
