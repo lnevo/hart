@@ -488,6 +488,37 @@ class OffMainRealTree(unittest.TestCase):
         (self.tree / "a.txt").write_text("edited\n")
         self.assertIn("uncommitted or untracked", cadence.off_main(self.tree, self.head) or "")
 
+    def commit_on(self, cwd: Path, name: str) -> str:
+        (cwd / name).write_text(f"{name}\n")
+        self.git(cwd, "add", name)
+        self.git(cwd, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", name)
+        return self.git(cwd, "rev-parse", "HEAD")
+
+    def merge_on_main(self, branch_file: str) -> str:
+        self.git(self.src, "checkout", "-q", "-b", f"lane-{branch_file}")
+        side = self.commit_on(self.src, branch_file)
+        self.git(self.src, "checkout", "-q", "main")
+        self.git(self.src, "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-m", "m", side)
+        return side
+
+    def test_a_main_commit_that_main_moved_past_during_the_run_counts(self) -> None:
+        self.merge_on_main("b.txt")
+        self.assertIsNone(cadence.off_main(self.tree, self.head))
+        self.assertNotEqual(self.git(self.tree, "rev-parse", "origin/main"), self.head)
+
+    def test_a_main_commit_main_moved_past_longer_ago_than_the_bound_does_not_count(self) -> None:
+        self.merge_on_main("b.txt")
+        later = time.time() + cadence.MAIN_MOVED_S + 60
+        got = cadence.off_main(self.tree, self.head, now=later) or ""
+        self.assertIn("1 main commit(s) behind origin/main", got)
+
+    def test_a_worktree_commit_does_not_count_even_once_merged_into_main(self) -> None:
+        own = self.commit_on(self.tree, "own.txt")
+        self.assertIn("is not on origin/main", cadence.off_main(self.tree, own) or "")
+        side = self.merge_on_main("c.txt")
+        self.git(self.tree, "fetch", "-q", "origin", "main")
+        self.assertIn("first-parent line", cadence.off_main(self.tree, side) or "")
+
 
 class HandCheck(unittest.TestCase):
     GRADES = {f"tools/f{i}.py": i / 10 for i in range(40)}
