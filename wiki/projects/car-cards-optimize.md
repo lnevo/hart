@@ -1,7 +1,7 @@
 # Car cards optimize (2026-12-12)
 
 Status: active (2026-12-12; one lane at a time in the round-robin: CO-L3, then CO-L1, CO-L2 and CO-L4 after code-quality-a-plus Q2, then CO-L5)
-Lead: pipeline-clarity, since 2026-12-12 00:20
+Lead: hart-b1, since 2026-12-12 04:56
 
 Goal: `ops/hart-ops/card_pipeline/` (about 10,900 lines, run by `bin/cars`) stays HART's source of truth and gets smaller and simpler, and it stays aligned with the car-cards plugin without HART depending on it.
 
