@@ -284,6 +284,8 @@ class Tools:
     # why: lane F17; None (the tests' default) has no Mac heavy slot to fall back on; ship() sets default_mac_slot
     mac_slot: Callable[[], str] | None = None
     mac_run: Callable[[Path, Sequence[str], Path], int] = default_mac_run
+    # why: lane CM-2; None (the tests' default) skips the repeat-red gate; ship() sets ready_repeat.gate
+    repeat_red: Callable[..., None] | None = None
     say: Callable[[str], None] = field(default=say_line)
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
