@@ -37,7 +37,15 @@ import decisions
 import events
 import github_prs
 import lane_truth
-from lane_table import STARTS_COLUMNS, WHAT_CHARS as WHAT_CHARS, first_sentence, lane_cells, lane_what, lane_whats, plain
+from lane_table import (
+    STARTS_COLUMNS,
+    WHAT_CHARS as WHAT_CHARS,
+    first_sentence,
+    lane_cells,
+    lane_what,
+    lane_whats,
+    plain,
+)
 import lane_waits
 import lead_context
 import merge_flow

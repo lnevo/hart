@@ -22,7 +22,15 @@ class LaneTableTest(unittest.TestCase):
         self.assertEqual(lane_table.lane_cells(PAGE, lane_table.STARTS_COLUMNS), {"A1": "B1"})
 
     def test_work_keeps_the_names(self):
-        for name in ("plain", "first_sentence", "lane_cells", "lane_whats", "lane_what", "STARTS_COLUMNS", "WHAT_CHARS"):
+        for name in (
+            "plain",
+            "first_sentence",
+            "lane_cells",
+            "lane_whats",
+            "lane_what",
+            "STARTS_COLUMNS",
+            "WHAT_CHARS",
+        ):
             self.assertIs(getattr(work, name), getattr(lane_table, name))
 
 
