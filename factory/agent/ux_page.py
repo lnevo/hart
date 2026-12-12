@@ -88,7 +88,7 @@ def run_axe(tab: ux_cdp.Tab, axe: str, tags: list[str]) -> dict[str, Any]:
 
 
 def contrast(tab: ux_cdp.Tab, got: dict[str, Any]) -> dict[str, Any]:
-    # why: the pixels are read whichever rubric scores the run, so one cached run serves ux-1 and ux-2
+    # why: the pixels are read whichever rubric scores the run, so one cached run serves every rubric (ux-1 to ux-3)
     return ux_contrast.sample(tab, got.pop("nodes"))
 
 

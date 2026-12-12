@@ -334,10 +334,12 @@ def main(argv: list[str] | None = None) -> int:
     for line in notes:
         print(f"ux-changed: {line}")
     if failures:
-        print("ux-changed: a changed page got worse on the ux-2 rules that read HTML (factory/agent/ux_changed.py):")
+        print(
+            f"ux-changed: a changed page got worse on the {ux_measure.DEFAULT} rules that read HTML (factory/agent/ux_changed.py):"
+        )
         print("\n".join(f"  {f}" for f in failures))
         return 1
-    print(f"ux-changed: changed pages no worse than {base[:12]} on the ux-2 rules that read HTML")
+    print(f"ux-changed: changed pages no worse than {base[:12]} on the {ux_measure.DEFAULT} rules that read HTML")
     return 0
 
 

@@ -420,17 +420,22 @@ def measure_changed(
     return dict(sorted(pages.items())), ux_page_cache.site_key(html, deps)
 
 
-def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | None, dict[str, Any]]:
-    version = getattr(args, "rubric", DEFAULT)
-    rubric = rubric_for(version)
+def resolve_commit(ref: str) -> str:
     commit = subprocess.run(
-        ["git", "-C", str(REPO), "rev-parse", "--verify", f"{args.commit}^{{commit}}"],
+        ["git", "-C", str(REPO), "rev-parse", "--verify", f"{ref}^{{commit}}"],
         capture_output=True,
         text=True,
         check=False,
     ).stdout.strip()
     if not commit:
-        raise UxError(f"unknown commit {args.commit}")
+        raise UxError(f"unknown commit {ref}")
+    return commit
+
+
+def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | None, dict[str, Any]]:
+    version = getattr(args, "rubric", DEFAULT)
+    rubric = rubric_for(version)
+    commit = resolve_commit(args.commit)
     slices = {0: sorted(args.pages)} if args.pages else slice_pages(commit, args.base, rubric)
     every = sorted({p for ps in slices.values() for p in ps})
     pages, site = measure_changed(every, args, rubric, log)
@@ -514,6 +519,19 @@ def print_areas(result: Mapping[str, Any]) -> None:
         print(f"not measured: {p}: {e}")
 
 
+def main_dark(a: argparse.Namespace) -> int:
+    import ux_dark  # noqa: PLC0415  # why: ux_dark imports this module
+
+    try:
+        path, result = ux_dark.run(a, lambda m: print(m, file=sys.stderr, flush=True))
+    except (UxError, ux_cdp.CdpError) as err:
+        print(f"ux_measure: {err}", file=sys.stderr)
+        return 1
+    ux_dark.print_report(result)
+    print(f"wrote {path}" if path else "not cached: a page was not measured; the next run measures again")
+    return 2 if result["errors"] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_3.toml)")
     ap.add_argument("--commit", default="HEAD", help="read the slice lists from this commit (default HEAD)")
@@ -527,7 +545,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--rubric", choices=sorted(VERSIONS), default=DEFAULT, help=f"score by this rubric (default {DEFAULT})"
     )
+    ap.add_argument(
+        "--dark", action="store_true", help="contrast only with the dark theme set, written to uxdark-*.json"
+    )
     a = ap.parse_args(argv)
+    if a.dark:
+        return main_dark(a)
     try:
         path, result = run(a, lambda m: print(m, file=sys.stderr, flush=True))
     except (UxError, ux_cdp.CdpError) as err:
