@@ -245,7 +245,8 @@ class Concurrency(unittest.TestCase):
         self.assertEqual(ran, [])
         self.assertEqual([r.verdict for r in results], [triage.NOT_VERIFIED] * 2)
         self.assertEqual(results[0].reason, "waited 60 s at the capacity ceiling of 10 Claude processes")
-        self.assertEqual(slept, [15] * 8)  # 4 polls each, then the deadline
+        # why: one deadline for the run; the second finding no longer waits its own 60 s (Q8: 40 min, nothing verified)
+        self.assertEqual(slept, [15] * 4)
 
     def test_a_start_waits_while_capacity_has_no_room(self) -> None:
         rooms = iter([False, False, True])
