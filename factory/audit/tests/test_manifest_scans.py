@@ -74,7 +74,7 @@ PORTAL_PAGES = (
     "layout-index-cats",
     "wiring-json",
 )
-# what the site's data names outside www/ and the build copies in (prepare_github_pages._vendor_logo, MIRROR_PREFIXES)
+# what the site's data names outside www/ and the build copies in (prepare_site._vendor_logo, MIRROR_PREFIXES)
 PORTAL_VENDORED = ("ops/hart-ops/operator_logos/**", "external/sts-docker-data/Rolling Stock photos/*.jpg")
 # what the site build's own views read that no step in PORTAL_PAGES declares (site_views: the LCOS mast sheets,
 # docs/wiring/scripts/lcos_head_rules.py, read masts.csv, the SML snapshot and the staging plan)
@@ -156,8 +156,7 @@ class ScanListsTest(unittest.TestCase):
     def test_the_portal_pages_are_the_ones_the_site_build_makes(self) -> None:
         # the site build imports the page fills itself and its built files' builders through site_views (ADR-036)
         sources = [
-            (ROOT / f"www/scripts/{f}").read_text(encoding="utf-8")
-            for f in ("prepare_github_pages.py", "site_views.py")
+            (ROOT / f"www/scripts/{f}").read_text(encoding="utf-8") for f in ("prepare_site.py", "site_views.py")
         ]
         imported = {
             a.name

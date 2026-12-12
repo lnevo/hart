@@ -20,7 +20,7 @@ try:
 except ImportError:  # the step raises PillowMissing without Pillow
     Image = None
 
-import prepare_github_pages as pgp
+import prepare_site as pgp
 
 
 def _noisy_jpeg(path: Path, size=(900, 600), orientation=None) -> None:

@@ -2,7 +2,7 @@
 and 5), hub card thumbnails and WebP companions (stages 10 and 11), the cache of resized JPEGs, and the saved run
 of the whole group that a later build reuses when its inputs are unchanged.
 
-Part of the site build, prepare_github_pages.py, which re-exports these names.
+Part of the site build, prepare_site.py, which re-exports these names.
 """
 
 from __future__ import annotations

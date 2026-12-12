@@ -43,7 +43,7 @@ class DeployScriptTest(unittest.TestCase):
         scripts = self.repo / "www" / "scripts"
         scripts.mkdir(parents=True)
         shutil.copy(SCRIPT, scripts / SCRIPT.name)
-        (scripts / "prepare_github_pages.py").write_text(
+        (scripts / "prepare_site.py").write_text(
             f"import sys\nopen({str(self.tmp / 'built')!r}, 'w').close()\nsys.exit(7)\n"
         )
         (self.repo / "tools/hosts/deploy").mkdir(parents=True)

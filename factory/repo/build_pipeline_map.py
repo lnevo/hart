@@ -16,7 +16,7 @@ used, not committed either (ADR-036).
     python3 factory/repo/build_pipeline_map.py --public --out FILE [--back HREF]   the website copy to FILE
 --graph takes another declarations folder, or a graph as one JSON file (the tests' fixtures); nothing is written back.
 
-The website build (www/scripts/prepare_github_pages.py) calls site_page(). Every page is checked after it is drawn
+The website build (www/scripts/prepare_site.py) calls site_page(). Every page is checked after it is drawn
 (check_page) and read back after it is written. The website copy renames the gitignored mirrors (PUBLIC_NAMES), passes
 the site's leak check, and can link back.
 
@@ -420,13 +420,13 @@ def public_copy(data: Graph) -> Graph:
 
 @functools.cache
 def _site_build() -> ModuleType:
-    """www/scripts/prepare_github_pages.py, loaded once, for its leak patterns and private-name check."""
-    path = ROOT / "www/scripts/prepare_github_pages.py"
-    for name in ("prepare_github_pages", "__main__"):
+    """www/scripts/prepare_site.py, loaded once, for its leak patterns and private-name check."""
+    path = ROOT / "www/scripts/prepare_site.py"
+    for name in ("prepare_site", "__main__"):
         loaded = sys.modules.get(name)
         if loaded is not None and Path(getattr(loaded, "__file__", "") or ".").resolve() == path.resolve():
             return loaded  # the site build itself is running: use it, do not load a second copy
-    spec = importlib.util.spec_from_file_location("prepare_github_pages", path)
+    spec = importlib.util.spec_from_file_location("prepare_site", path)
     if spec is None or spec.loader is None:
         raise GraphError(f"cannot load the website's checks from {path.relative_to(ROOT)}")
     site = importlib.util.module_from_spec(spec)
@@ -439,7 +439,7 @@ def _site_build() -> ModuleType:
 
 def check_public_page(page: str) -> None:
     """Fail on text in the finished public page that the website build would reject: its leak patterns and the
-    private name (www/scripts/prepare_github_pages.py), over the graph, the template and the inlined script."""
+    private name (www/scripts/prepare_site.py), over the graph, the template and the inlined script."""
     site = _site_build()
     leaks = sorted({m.group() for m in site.LEAK_PATTERNS.finditer(page)})
     if leaks:
@@ -680,7 +680,7 @@ def check_untracked() -> None:
 
 
 def site_page(graph: Path = GRAPH) -> str:
-    """The website copy for the site build (prepare_github_pages.py), as the page at SITE_REL with its back link.
+    """The website copy for the site build (prepare_site.py), as the page at SITE_REL with its back link.
     GraphError when the graph cannot be derived or the page fails a check: a deploy never publishes a broken map."""
     return build(load(graph), public=True, back=SITE_BACK)
 

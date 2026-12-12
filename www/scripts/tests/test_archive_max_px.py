@@ -1,4 +1,4 @@
-"""prepare_github_pages: an archive item's "max_px" sets the size of its web copy, within limits."""
+"""prepare_site: an archive item's "max_px" sets the size of its web copy, within limits."""
 
 import io
 import json
@@ -16,7 +16,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
-import prepare_github_pages as build  # noqa: E402
+import prepare_site as build  # noqa: E402
 import portal_photos as photos  # noqa: E402  (a patch goes on the module that holds the name)
 
 try:

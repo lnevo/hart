@@ -19,7 +19,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit")
 import portal_inputs  # noqa: E402
 
-# The site build (www/scripts/prepare_github_pages.py) keeps its mirror list with its other shared settings.
+# The site build (www/scripts/prepare_site.py) keeps its mirror list with its other shared settings.
 COMMON = ROOT / "www/scripts/portal_common.py"
 
 

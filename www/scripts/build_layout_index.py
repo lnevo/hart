@@ -8,7 +8,7 @@ Uses the same LE geometry + overview transform as jmri/layouts/hart/scripts/rend
 so hotspot pixels align with assets/layout/HART_le_schematic.png.
 
 www/data/layout-index.json is built where it is used, not committed (ADR-036): the site build
-(prepare_github_pages.py, through site_views.py) and the local preview (serve_portal.py, make site-data) call
+(prepare_site.py, through site_views.py) and the local preview (serve_portal.py, make site-data) call
 index_text(). The PNG stays committed; it carries the hash of what it is drawn from (png_stamp.py), so --check
 finds a PNG that needs re-rendering without drawing it.
 """

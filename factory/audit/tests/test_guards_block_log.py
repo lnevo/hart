@@ -4,6 +4,8 @@ factory/agent/friction.py counts the lines."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -138,8 +140,19 @@ class Hooks(LogCase):
         self.assertEqual(lines[3], BLOCK_LOG.VARIANT)
         self.assertEqual(
             lines[4],
-            "If this blocks legitimate work, report it and stop; never rebuild the command to get around a guard.",
+            "If this blocks legitimate work, report it and stop; never rebuild the command or wrap it in a script to "
+            "get around a guard.",
         )
+
+    def test_a_refusal_whose_message_breaks_still_closes_with_stop_and_no_script(self) -> None:
+        guard = BLOCK_LOG.Guard("subagent_guard", {})
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"HART_BLOCK_LOG": str(self.log)}), contextlib.redirect_stderr(err):
+            self.assertEqual(BLOCK_LOG.refuse({}, guard, "no-such-rule", "scp a host:b", "why"), 2)
+        text = err.getvalue()
+        self.assertEqual(text.splitlines()[0], "BLOCKED [no-such-rule] scp a host:b")
+        self.assertTrue(text.rstrip("\n").endswith(BLOCK_LOG.NO_WORKAROUND))
+        self.assertIn("never rebuild the command or wrap it in a script", BLOCK_LOG.NO_WORKAROUND)
 
     def test_a_second_block_on_a_rule_within_ten_minutes_says_stop(self) -> None:
         self.assertEqual(self.hook("subagent_guard.py", {"command": "scp a host:b"}, self.tmp.name), 2)
