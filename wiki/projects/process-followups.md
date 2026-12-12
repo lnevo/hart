@@ -1,6 +1,7 @@
 # Process follow-ups (2026-12-11)
 
 Status: active
+Lead: process-followups, since 2026-12-12 08:01
 
 Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a test: heavy checks go to Windows when the Mac is loaded, remote UX results reach the shared cache, `make takeover` is safe to run twice, and a lane with no PR can be ended.
 
@@ -58,6 +59,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F39 | `make wt-rm` treats known regenerable gitignored outputs (`docs/pipeline-map/index.html`, `www/library/pipeline-map.html`) as safe to drop, so a finished worktree is not left behind or cleaned by hand (desk, 2026-12-12) | process-engineer | | #2399 | Done 2026-12-12 (high review: 0 findings); list in `factory/agent/regenerable_outputs.csv` |
 | F40 | A lead keeps its match after `/clear`: `session_registry.lineage()` follows the transcripts' derived-from (via clear) records; `make orient`'s lead match and F32's statusline gauge use it (desk, after F21) | process-engineer, high review | F21 | #2402 | Done 2026-12-12 (high review: 0 findings); checked on a real cleared session: a 5-id chain in 6 ms |
 | F41 | The habits ratchet's coverage compare is keyed to the base commit, so `make ready`'s merge of main (CM-1) voids a compare that just passed (CO-L2 needed a second heavy compare): key it by content (the merged tree, or the diff against main), or have `make ready` merge before the ratchet asks for a compare. Coordinate with clean-merges, which owns CM-1 (desk, 2026-12-12) | process-engineer, high review | | | Next, medium priority |
+| F42 | `make ready` runs habits on Windows when the Mac is busy; a PR that deletes tests then needs a trim_coverage record ready never builds, and ready ignores its own `--fewer` fell=true. Do what CI does: on fell=true drop habits from CHECKS and leave the verdict to CI, or build the record on that host. Files: `factory/agent/ready.py`, `ready_tools.py` (desk, 2026-12-12) | process-engineer, high review | | | Next, after F41 |
 
 ## Lane detail
 
