@@ -98,6 +98,10 @@ class ReadSetTest(unittest.TestCase):
                 (self.root / "data/later.csv").write_text("x\n")
                 self.assertFalse(self.current(stamp))
 
+    def test_a_stat_the_hook_cannot_place_leaves_the_job_running(self) -> None:
+        code = "import os, tempfile\ngone = tempfile.mkdtemp()\nos.chdir(gone)\nos.rmdir(gone)\nos.stat('.')\n"
+        self.assertEqual(run_traced(self.root, code, self.log), 0)
+
     def test_a_file_stated_and_then_removed_misses(self) -> None:
         stamp = self.record("import os\nos.path.isfile('data/b.csv')\n")
         (self.root / "data/b.csv").unlink()
