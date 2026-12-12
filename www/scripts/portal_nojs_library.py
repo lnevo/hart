@@ -304,6 +304,77 @@ def _is_sep(line: str) -> bool:
 _ITEM = re.compile(r"^\s*(\d+\.|-)\s+")
 
 
+_HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
+_RULE = re.compile(r"^-{3,}\s*$")
+
+
+def _md_heading(m: re.Match, ids: dict[str, int]) -> str | None:
+    level, t = len(m.group(1)), m.group(2).strip()
+    if level == 1:
+        return None
+    slug = re.sub(r"[^a-z0-9]+", "-", t.replace("`", "").lower()).strip("-")
+    ids[slug] = ids.get(slug, 0) + 1
+    ident = "md-" + slug + (f"-{ids[slug]}" if ids[slug] > 1 else "")
+    return f'<h{level} id="{ident}">{_inline(t)}</h{level}>'
+
+
+def _table_at(lines: list[str], i: int) -> bool:
+    return _is_row(lines[i]) and i + 1 < len(lines) and _is_sep(lines[i + 1])
+
+
+def _md_table(lines: list[str], i: int) -> tuple[str, int]:
+    head, rows = _cells(lines[i]), []
+    i += 2
+    while i < len(lines) and _is_row(lines[i]):
+        rows.append(_cells(lines[i]))
+        i += 1
+    html = (
+        '<div class="table-wrap"><table class="roster"><thead><tr>'
+        + "".join(f"<th>{_inline(c)}</th>" for c in head)
+        + "</tr></thead><tbody>"
+        + "".join("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>" for r in rows)
+        + "</tbody></table></div>"
+    )
+    return html, i
+
+
+def _md_list(lines: list[str], i: int) -> tuple[str, int]:
+    ordered = bool(re.match(r"^\s*\d+\.", lines[i]))
+    items: list[str] = []
+    while i < len(lines) and _ITEM.match(lines[i]):
+        items.append(_ITEM.sub("", lines[i], count=1))
+        i += 1
+        while i < len(lines) and lines[i].strip() and re.match(r"^\s{2,}\S", lines[i]) and not _ITEM.match(lines[i]):
+            items[-1] += " " + lines[i].strip()
+            i += 1
+    tag = "ol" if ordered else "ul"
+    return f"<{tag}>" + "".join(f"<li>{_inline(x)}</li>" for x in items) + f"</{tag}>", i
+
+
+def _md_paragraphs(lines: list[str], i: int) -> tuple[list[str], int]:
+    para: list[str] = []
+    while (
+        i < len(lines)
+        and lines[i].strip()
+        and not re.match(r"^#{1,3}\s", lines[i])
+        and not _RULE.match(lines[i])
+        and not _ITEM.match(lines[i])
+        and not _table_at(lines, i)
+    ):
+        para.append(lines[i].strip())
+        i += 1
+    out: list[str] = []
+    cur: list[str] = []
+    for p in para:
+        if re.match(r"^\*\*[^*]+\*\*", p) and cur:
+            out.append(f"<p>{_inline(' '.join(cur))}</p>")
+            cur = []
+        cur.append(p)
+    if cur:
+        out.append(f"<p>{_inline(' '.join(cur))}</p>")
+    return out, i
+
+
 def md_to_html(text: str) -> str:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out: list[str] = []
@@ -313,69 +384,22 @@ def md_to_html(text: str) -> str:
         ln = lines[i]
         if not ln.strip():
             i += 1
-            continue
-        m = re.match(r"^(#{1,3})\s+(.*)$", ln)
-        if m:
-            level, t = len(m.group(1)), m.group(2).strip()
+        elif m := _HEADING.match(ln):
             i += 1
-            if level == 1:
-                continue
-            slug = re.sub(r"[^a-z0-9]+", "-", t.replace("`", "").lower()).strip("-")
-            ids[slug] = ids.get(slug, 0) + 1
-            ident = "md-" + slug + (f"-{ids[slug]}" if ids[slug] > 1 else "")
-            out.append(f'<h{level} id="{ident}">{_inline(t)}</h{level}>')
-        elif re.match(r"^-{3,}\s*$", ln):
+            if heading := _md_heading(m, ids):
+                out.append(heading)
+        elif _RULE.match(ln):
             out.append("<hr>")
             i += 1
-        elif _is_row(ln) and i + 1 < len(lines) and _is_sep(lines[i + 1]):
-            head, rows = _cells(ln), []
-            i += 2
-            while i < len(lines) and _is_row(lines[i]):
-                rows.append(_cells(lines[i]))
-                i += 1
-            out.append(
-                '<div class="table-wrap"><table class="roster"><thead><tr>'
-                + "".join(f"<th>{_inline(c)}</th>" for c in head)
-                + "</tr></thead><tbody>"
-                + "".join("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>" for r in rows)
-                + "</tbody></table></div>"
-            )
+        elif _table_at(lines, i):
+            table, i = _md_table(lines, i)
+            out.append(table)
         elif _ITEM.match(ln):
-            ordered = bool(re.match(r"^\s*\d+\.", ln))
-            items: list[str] = []
-            while i < len(lines) and _ITEM.match(lines[i]):
-                items.append(_ITEM.sub("", lines[i], count=1))
-                i += 1
-                while (
-                    i < len(lines)
-                    and lines[i].strip()
-                    and re.match(r"^\s{2,}\S", lines[i])
-                    and not _ITEM.match(lines[i])
-                ):
-                    items[-1] += " " + lines[i].strip()
-                    i += 1
-            tag = "ol" if ordered else "ul"
-            out.append(f"<{tag}>" + "".join(f"<li>{_inline(x)}</li>" for x in items) + f"</{tag}>")
+            listing, i = _md_list(lines, i)
+            out.append(listing)
         else:
-            para: list[str] = []
-            while (
-                i < len(lines)
-                and lines[i].strip()
-                and not re.match(r"^#{1,3}\s", lines[i])
-                and not re.match(r"^-{3,}\s*$", lines[i])
-                and not _ITEM.match(lines[i])
-                and not (_is_row(lines[i]) and i + 1 < len(lines) and _is_sep(lines[i + 1]))
-            ):
-                para.append(lines[i].strip())
-                i += 1
-            cur: list[str] = []
-            for p in para:
-                if re.match(r"^\*\*[^*]+\*\*", p) and cur:
-                    out.append(f"<p>{_inline(' '.join(cur))}</p>")
-                    cur = []
-                cur.append(p)
-            if cur:
-                out.append(f"<p>{_inline(' '.join(cur))}</p>")
+            paras, i = _md_paragraphs(lines, i)
+            out += paras
     return "\n".join(out)
 
 
