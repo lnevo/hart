@@ -19,6 +19,8 @@
   --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b;}
 
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+/* why: the owner asked for the layout's track schematic, toned sepia, behind the dashboard (2026-12-12); dark theme only, under a scrim so the panels read as before */
+:root:not([data-theme="light"]) body{background:linear-gradient(rgba(18,22,28,.80),rgba(18,22,28,.90)),url("schematic-bg.jpg") center top/cover fixed,var(--bg)}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
 h1,h2,h3{font-family:var(--f-head);text-wrap:balance;margin:0;letter-spacing:.01em}
 h1{font-size:2rem;font-weight:700} h2{font-size:1.45rem;font-weight:600} h3{font-size:1.1rem;font-weight:600}
@@ -63,6 +65,7 @@ summary{cursor:pointer;padding:6px 0}
 .chart svg .mark{stroke:var(--mute);stroke-width:1;stroke-dasharray:5 4}
 .chart svg .marklabel{font-size:10px}
 .chart svg .val{fill:var(--fg);font-family:var(--f-body);font-size:14px;font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.chart svg .linelab,.chart svg .linetitle{font-size:13px;font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 .chart svg .grid{stroke:var(--line);stroke-width:1}
 .chart .ckey{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--fg);margin:0 0 4px}
 .chart .ckey i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
