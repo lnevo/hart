@@ -271,8 +271,8 @@ def stream_logged(
 
 
 def default_remote(repo: Path, log: Path, cmd: Sequence[str] = (HEAVY_CMD,)) -> int:
-    """win_run.sh -- bash -c ./factory/check.sh (what make remote runs), with win_run.sh's exit code (3: box not used).
-    `cmd` is heavy_cmd()'s tuple: with CHECK_GUARDS=elsewhere check.sh skips the guards make ready's CHECKS ran."""
+    """win_run.sh -- bash -c ./factory/check.sh (what make remote runs), with win_run.sh's exit code (3: box not used)."""
+    # why: F42; cmd is heavy_cmd()'s tuple, and CHECK_GUARDS=elsewhere skips the guards make ready's CHECKS ran
     return stream_logged(repo, win_run_argv(tuple(cmd) != (HEAVY_CMD,)), log, None)
 
 
