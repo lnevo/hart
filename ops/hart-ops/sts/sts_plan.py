@@ -1,8 +1,4 @@
-"""The plan half of sts_push.py: the changes that bring a snapshot of an STS stack to the masters.
-
-Everything here is read-only: it reads a snapshot folder and the master CSVs and returns a Plan, or prints one.
-The writes and the stack checks are in sts_push.py. The caller puts this folder on sys.path, as sts_push.py does.
-"""
+"""The read-only plan half of sts_push.py (docs/agent/folder-rules-background.md)."""
 
 from __future__ import annotations
 

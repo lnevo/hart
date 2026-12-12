@@ -98,8 +98,6 @@ def tbl_width_dxa(table: Table, twips: int, *, center: bool = True) -> None:
 
 
 class FrameBox(NamedTuple):
-    """Size and offset of a card frame, in points."""
-
     width_pt: float
     height_pt: float
     left_pt: float

@@ -106,8 +106,6 @@ def match(
 
 
 class StsLookup(NamedTuple):
-    """The STS rows a shipment is read against: its locations by code and the car type of each car code."""
-
     locations: Mapping[str, Mapping[str, str]]
     car_types: Mapping[str, str]
 
@@ -169,8 +167,6 @@ def inventory_side(path: Path, shipments: Mapping[str, Mapping[str, str]]) -> Si
 
 
 class WaybillPaths(NamedTuple):
-    """The files the waybill drift reads."""
-
     master: Path = spot_waybills.PATH
     sts_shipments: Path = operations.STS_SHIPMENTS
     sts_locations: Path = operations.STS_LOCATIONS

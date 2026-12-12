@@ -80,7 +80,7 @@ from sts_plan import (  # noqa: E402
 )
 from sts_snapshot import SnapshotError  # noqa: E402
 
-__all__ = [  # the plan half's names stay importable from here
+__all__ = [
     "NO_ROUTE",
     "Change",
     "PlanState",
@@ -173,8 +173,6 @@ def ask(prompt: str) -> bool:
 
 @dataclass(frozen=True)
 class Console:
-    """How apply asks and reports: the confirm function, whether stdin is a terminal (None: ask it) and the output."""
-
     confirm: Callable[[str], bool] = ask
     interactive: bool | None = None
     out: Any = sys.stdout
@@ -301,13 +299,11 @@ def skip_write(
 
 
 class WriteRun:
-    """What one apply has done so far."""
-
     def __init__(self, todo: list[Change]) -> None:
         self.todo = todo
         self.sent = 0
         self.skipped = 0
-        self.done: set[tuple[str, str]] = set()  # the creates sent, for the changes that need them
+        self.done: set[tuple[str, str]] = set()
         self.applied: list[Change] = []
 
 
@@ -326,7 +322,6 @@ def retire_refused(err: Exception, change: Change) -> bool:
 
 
 def write_changes(api: Any, run: WriteRun, admin: str, stack: str, console: Console) -> bool:
-    """Send each change in run.todo, asking first. False when a write failed and the run stopped."""
     out = console.out
     for n, change in enumerate(run.todo):
         if skip_write(change, run.done, stack, console.confirm, out):

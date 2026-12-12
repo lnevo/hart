@@ -24,8 +24,6 @@ Span = tuple[int, int]  # first and last column
 
 
 class ColumnFracs(NamedTuple):
-    """Per-column fractions of dark pixels: in the body band, the track band and the upper band."""
-
     body: np.ndarray
     lower: np.ndarray
     upper: np.ndarray
@@ -127,7 +125,6 @@ def _bridge_outboard_runs(
 
 
 def _bridge_neighbours(runs: list[Span], idx: int, max_gap: int, bridge_left: bool, bridge_right: bool) -> Span:
-    """The run at idx joined to the runs beside it on the chosen sides, while each gap is at most max_gap."""
     lo, hi = runs[idx]
     if bridge_right:
         for nlo, nhi in runs[idx + 1 :]:
@@ -372,10 +369,7 @@ def _extend_crane_arms(
     body_frac: np.ndarray,
     anchor: Span | None = None,
 ) -> Span:
-    """Include crane booms / high outboard gear that sit above the deck line.
-
-    anchor is the span the reach is measured from; None measures it from lo and hi.
-    """
+    """Include crane booms / high outboard gear that sit above the deck line."""
     W = band.shape[1]
     span = CROP.span
     crane = _rows(band, CROP.rows.crane_band)
