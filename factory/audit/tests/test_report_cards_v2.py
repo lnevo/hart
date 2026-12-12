@@ -128,7 +128,12 @@ class UxRuns(unittest.TestCase):
             self.assertEqual({"ux_links": 9.0, "ux_pages": 1}, m2.ux(cache, "ux2", "ux-2"))
             self.assertEqual({"ux_links": 10.0, "ux_pages": 0}, m2.ux(cache, "ux", "ux-1"))
             self.assertEqual({}, m2.ux(cache, "ux", "ux-2"))
-            newer = {"rubric": "ux-3", "areas": [{"key": "links", "score": 9.5}], "pages": {"/a/": {}}, "slices": {"1": ["/a/"]}}
+            newer = {
+                "rubric": "ux-3",
+                "areas": [{"key": "links", "score": 9.5}],
+                "pages": {"/a/": {}},
+                "slices": {"1": ["/a/"]},
+            }
             (cache / "ux3-newer.json").write_text(json.dumps(newer))
             self.assertEqual({"ux_links": 9.5, "ux_pages": 1}, m2.ux(cache, "ux3", "ux-3"))
 
