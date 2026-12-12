@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -69,6 +70,59 @@ class Logs(unittest.TestCase):
             )
 
 
+class Fetch(unittest.TestCase):
+    def test_runs_come_from_pull_requests_and_pushes_to_main(self) -> None:
+        asked: list[str] = []
+
+        def answer(path: str, _root: Path, raw: bool = False) -> str:
+            asked.append(path)
+            main = "event=push&branch=main" in path
+            row = {"id": 2 if main else 1, "name": "check", "head_branch": "main" if main else "b", "head_sha": "s"}
+            return json.dumps({"workflow_runs": [row | {"created_at": f"2026-12-0{row['id']}T00:00:00Z"}]})
+
+        with mock.patch.object(tc, "gh", answer), mock.patch.object(tc, "date", FixedDate):
+            got = tc.fetch_runs(Path("."), 3)
+        self.assertEqual([(r["id"], r["branch"]) for r in got], [(1, "b"), (2, "main")])
+        self.assertEqual(len(asked), 2)
+        self.assertIn("event=pull_request&created=2026-12-08..2026-12-11", asked[0])
+        self.assertIn("event=push&branch=main&created=2026-12-08..2026-12-11", asked[1])
+
+    def test_a_red_run_on_main_fixed_by_the_next_push_is_a_catch(self) -> None:
+        runs = [
+            tc.Run(1, "main", "m1", "2026-12-01T00:00:00Z", "failure", ()),
+            tc.Run(2, "main", "m2", "2026-12-02T00:00:00Z", "success", ()),
+        ]
+        got = tc.catches(runs, {1: {"ruff"}}.get, {"ruff": ["ruff.toml"]}, lambda a, b: ["ruff.toml"], {})
+        self.assertEqual(got["steps"]["ruff"], {"failures": 1, "catches": 1, "prs": ["main"]})
+
+
+class MainRuns(unittest.TestCase):
+    def test_on_main_a_step_reads_its_script_inputs_and_outputs_not_its_quiet_inputs(self) -> None:
+        step = {"cmd": ["python3", "factory/audit/scan.py"], "outputs": ["www/x.html"], "quiet_inputs": ["**/*.py"]}
+        steps = {"scan": tc.step_reads(step)}
+        on_main = {"scan": tc.step_reads(step, quiet=False)}
+        self.assertNotIn("**/*.py", on_main["scan"])
+        self.assertIn("www/x.html", on_main["scan"])
+
+        def count(branch: str, files: list[str]) -> int:
+            runs = [
+                tc.Run(1, branch, "a1", "2026-12-01T00:00:00Z", "failure", ()),
+                tc.Run(2, branch, "a2", "2026-12-02T00:00:00Z", "success", ()),
+            ]
+            got = tc.catches(runs, {1: {"scan"}}.get, tc.Steps(steps, on_main), lambda a, b: files, {})
+            return got["steps"]["scan"]["catches"]
+
+        self.assertEqual(count("main", ["ops/other.py"]), 0)
+        self.assertEqual(count("agent/claude/x", ["ops/other.py"]), 1)
+        self.assertEqual(count("main", ["www/x.html"]), 1)
+
+
+class FixedDate(date):
+    @classmethod
+    def today(cls) -> FixedDate:
+        return cls(2026, 12, 11)
+
+
 class Windows(unittest.TestCase):
     def test_the_window_is_cut_into_weeks_that_cover_every_day(self) -> None:
         got = tc.windows(date(2026, 12, 11), 10)
@@ -79,12 +133,13 @@ class Reads(unittest.TestCase):
     STEP = {
         "cmd": ["python3", "factory/audit/x.py", "--check"],
         "inputs": ["a/b.csv", {"path": "c/", "label": "l"}],
+        "outputs": ["www/x.html"],
         "quiet_inputs": ["d/**/*.py"],
         "programs": {"ruff": ["ruff.toml"]},
     }
 
-    def test_script_inputs_quiet_inputs_and_programs_are_read(self) -> None:
-        want = ["factory/audit/x.py", "factory/audit/*", "a/b.csv", "c/", "d/**/*.py", "ruff.toml"]
+    def test_script_inputs_outputs_quiet_inputs_and_programs_are_read(self) -> None:
+        want = ["factory/audit/x.py", "factory/audit/*", "a/b.csv", "c/", "www/x.html", "d/**/*.py", "ruff.toml"]
         self.assertEqual(tc.step_reads(self.STEP), want)
 
     def test_a_glob_or_a_folder_matches_the_files_under_it(self) -> None:

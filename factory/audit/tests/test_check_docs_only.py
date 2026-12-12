@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -276,10 +277,27 @@ class OneList(unittest.TestCase):
     def test_docs_checks_runs_every_check_and_fails_when_one_did(self) -> None:
         """Every check it runs is a docs-only step of the manifest (asked for with exactly those arguments) or one of
         its unit test lines: a check listed by hand would be one heading more."""
+        self.run_docs_checks(None)
+
+    def test_off_ci_each_docs_step_writes_a_timing_row_and_the_unit_tests_none(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "t.tsv"
+            docs, repo = self.run_docs_checks(log)
+            rows = [line.split("\t") for line in log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([s.name for s in docs], [r[2] for r in rows])
+        self.assertEqual({"docs"}, {r[1] for r in rows})
+        self.assertEqual({repo.name}, {r[6] for r in rows})
+        self.assertEqual(["ai-speak"], [r[2] for r in rows if r[4] == "failed"])
+        self.assertEqual({"ok", "failed"}, {r[4] for r in rows})
+
+    def run_docs_checks(self, timings: Path | None) -> tuple[list[Any], Path]:
         docs = manifest.select(manifest.load(), "check", docs_only=True)
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)
             (repo / "factory/ci").mkdir(parents=True)
+            if timings is not None:
+                (repo / "factory/pipeline").mkdir(parents=True)
+                shutil.copy(ROOT / "factory/pipeline/step_timings.sh", repo / "factory/pipeline/step_timings.sh")
             shutil.copy(ROOT / "factory/ci/docs_checks.sh", repo / "factory/ci/docs_checks.sh")
             (repo / "tools/env").mkdir(parents=True)
             shutil.copy(ROOT / "tools/env/repo_python.sh", repo / "tools/env/repo_python.sh")
@@ -298,8 +316,11 @@ class OneList(unittest.TestCase):
                 'echo "ran $1"\n[[ "$1" != *check_ai_speak.py ]]\n'
             )
             (bin_dir / "python3").chmod(0o755)
-            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "PY": "python3"}
+            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "PY": "python3", "SCHEMATIC_CACHE": ""}
             env.pop("HOPS_PY", None)
+            env.pop("CI", None)
+            if timings is not None:
+                env["HART_STEP_TIMINGS_LOG"] = str(timings)
             done = subprocess.run(
                 ["bash", str(repo / "factory/ci/docs_checks.sh")], env=env, capture_output=True, text=True, timeout=30
             )
@@ -307,6 +328,7 @@ class OneList(unittest.TestCase):
             self.assertEqual(len(docs) + len(units), len(re.findall(r"^ran ", done.stdout, re.M)), done.stdout)
             self.assertEqual(len(docs) + len(units), len(re.findall(r"^--- ", done.stdout, re.M)), done.stdout)
             self.assertIn("quick docs checks FAILED: ai-speak", done.stdout)
+        return docs, repo
 
 
 def check_sh_list(name: str) -> set[str]:

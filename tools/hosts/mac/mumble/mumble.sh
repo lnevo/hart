@@ -40,6 +40,8 @@ case "${1:-status}" in
       || { echo "libopus not found: brew install opus" >&2; exit 1; }
     [[ -x "${venv}/bin/python" ]] || python3 -m venv "${venv}"
     "${venv}/bin/pip" install -q -r "${here}/requirements.txt"
+    # pymumble pins protobuf==3.20.3; its dependencies are in requirements.txt
+    "${venv}/bin/pip" install -q --no-deps "pymumble @ git+https://github.com/azlux/pymumble@8755c7d"
     ;;
   bridge)
     shift

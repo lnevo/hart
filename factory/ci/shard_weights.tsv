@@ -33,13 +33,10 @@ wiring-json	1
 track-lengths	0
 speedmatch-routes	0
 panel-contracts	1
-digicon-disabled	0
-levels-svg	0
 levels-page	0
 wiring-v86	1
 sml-invariants	0
 parked	0
-mqtt-static	0
 data-readers	2
 hand-tables	1
 wiring-crosswalk	0
@@ -61,7 +58,6 @@ ai-speak	0
 tracked-policy	0
 py-sizes	0
 habits	13
-devices-one-path	2
 agent-docs	0
 rulings	0
 docs-index	0
@@ -163,7 +159,6 @@ unit-guards test_check_habits	12
 unit-guards test_check_hand_tables	2
 unit-guards test_check_json	0
 unit-guards test_check_locos	1
-unit-guards test_check_mqtt_no_static_lists	0
 unit-guards test_check_mypy	2
 unit-guards test_check_py_sizes	1
 unit-guards test_check_roster	1

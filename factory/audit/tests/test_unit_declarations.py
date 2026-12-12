@@ -211,13 +211,17 @@ class NarrowedDeclarations(unittest.TestCase):
 
     def test_with_the_real_declarations_the_plan_readers_send_their_inputs_to_the_remote(self) -> None:
         # the AnyRail plan is on the remote box and the Mac, never in CI: make ready runs make remote for these
-        for path, job in (
-            ("jmri/build/anyrail/levels_svg.py", "levels-svg"),
-            ("jmri/build/schematic/plan_lengths.py", "panels-plan-lengths"),
+        for path, what, job in (
+            (
+                "jmri/build/anyrail/levels_svg.py",
+                "jmri/build/anyrail/levels_svg.py feeds jmri/build/anyrail/levels_page.py, which",
+                "levels-page",
+            ),
+            ("jmri/build/schematic/plan_lengths.py", "jmri/build/schematic/plan_lengths.py", "panels-plan-lengths"),
         ):
             with self.subTest(path):
                 line = changed_kind.private_line([path], load=lambda _root: self.d)
-                self.assertEqual(f"remote: {path} reads ext:anyrail-plan (check {job})", line)
+                self.assertEqual(f"remote: {what} reads ext:anyrail-plan (check {job})", line)
         line = changed_kind.private_line(["factory/agent/ready.py", "wiki/home.md"], load=lambda _root: self.d)
         self.assertTrue(line.startswith("github: "), line)
         self.assertIn("ext:anyrail-plan", line)
