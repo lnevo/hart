@@ -172,6 +172,23 @@ class Logs:
     trees: list[unowned.Tree] | None = None  # why: live worktrees, for the Unowned project's worktree-only lanes
 
 
+def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "number": p["number"],
+            "title": p["title"],
+            "branch": p["headRefName"],
+            "draft": p.get("isDraft", False),
+            "checks": summary.checks_state(p.get("statusCheckRollup")),
+            "warned": summary.checks_warned(p.get("statusCheckRollup")),
+            "at": local(p["createdAt"]),
+            "url": p["url"],
+        }
+        for p in prs
+        if p["state"] == "OPEN"
+    ]
+
+
 def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = None) -> dict[str, Any]:
     evs, prs = logs.evs, logs.prs
     since = (now - timedelta(days=DAYS)).date()
@@ -216,20 +233,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "projects": lane_waits.annotate([asdict(p) for p in projects], prs, starts, now),
-        "open_prs": [
-            {
-                "number": p["number"],
-                "title": p["title"],
-                "branch": p["headRefName"],
-                "draft": p.get("isDraft", False),
-                "checks": summary.checks_state(p.get("statusCheckRollup")),
-                "warned": summary.checks_warned(p.get("statusCheckRollup")),
-                "at": local(p["createdAt"]),
-                "url": p["url"],
-            }
-            for p in prs
-            if p["state"] == "OPEN"
-        ],
+        "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),

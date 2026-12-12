@@ -354,29 +354,32 @@ def add_friction(flow: dict[str, Any], by_day: dict[str, int]) -> dict[str, Any]
     return flow
 
 
+def day_row(
+    d: str, merged: list[dict[str, Any]], breaks: list[Break], broke: set[int], mins: dict[int, float]
+) -> DayRow:
+    day_merges = [p for p in merged if p["at"][:10] == d]
+    kinds = {k: sum(1 for b in breaks if b.at[:10] == d and b.kind == k) for k in KINDS}
+    clean = sum(1 for p in day_merges if p["number"] not in broke)
+    timed = [mins[p["number"]] for p in day_merges if p["number"] in mins]
+    return DayRow(
+        day=d,
+        merges=len(day_merges),
+        clean=clean,
+        broken=len(day_merges) - clean,
+        friction=0,
+        breaks=kinds,
+        median_min=median_minutes(timed),
+    )
+
+
 def summarize(
     merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int, mins: dict[int, float] | None = None
 ) -> dict[str, Any]:
     mins = mins or {}
     broke = {b.pr for b in breaks if b.pr is not None}
-    rows: list[DayRow] = []
-    for i in range(days - 1, -1, -1):
-        d = (today - timedelta(days=i)).isoformat()
-        day_merges = [p for p in merged if p["at"][:10] == d]
-        kinds = {k: sum(1 for b in breaks if b.at[:10] == d and b.kind == k) for k in KINDS}
-        clean = sum(1 for p in day_merges if p["number"] not in broke)
-        timed = [mins[p["number"]] for p in day_merges if p["number"] in mins]
-        rows.append(
-            DayRow(
-                day=d,
-                merges=len(day_merges),
-                clean=clean,
-                broken=len(day_merges) - clean,
-                friction=0,
-                breaks=kinds,
-                median_min=median_minutes(timed),
-            )
-        )
+    rows = [
+        day_row((today - timedelta(days=i)).isoformat(), merged, breaks, broke, mins) for i in range(days - 1, -1, -1)
+    ]
     week = rows[-7:]
     week_days = {r["day"] for r in week}
     week_mins = [mins[p["number"]] for p in merged if p["at"][:10] in week_days and p["number"] in mins]
