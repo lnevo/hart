@@ -139,10 +139,11 @@ stamps="$(stamp_name "$ROOT" "$ref" "$sha")" || exit 2
 cmd="$(printf '%q ' "$@")"
 # The command as the status lines show it: a long one (a bash -c script, a base64 bundle) is cut to its first
 # WIN_RUN_SHOW_CHARS (default 160) characters and a count; WIN_RUN_VERBOSE=1 shows all of it. The cut text
-# loses its \ " $ and backtick, so it is safe inside the remote script's double-quoted echo. What runs is $cmd, whole.
+# loses its \ " $ and backtick, so it is safe inside the remote script's double-quoted echo (%q leaves $( bare inside
+# a $'...' section, so a short or verbose command needs this too). What runs is $cmd, whole.
 show_max="${WIN_RUN_SHOW_CHARS:-160}"
 if [[ "${WIN_RUN_VERBOSE:-0}" == 1 || ${#cmd} -le $show_max ]]; then
-  cmd_shown="$cmd"
+  cmd_shown="$(printf '%s' "$cmd" | tr -d '\\"$`')"
 else
   cmd_shown="$(printf '%s' "${cmd:0:$show_max}" | tr -d '\\"$`') ... (+$(( ${#cmd} - show_max )) characters; WIN_RUN_VERBOSE=1 shows all)"
 fi

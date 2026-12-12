@@ -763,6 +763,24 @@ class WinRunLongCommand(unittest.TestCase):
         ).stdout
         self.assertTrue(self.status_line(script).endswith("jobs): true " + '" >&2'))
 
+    def test_a_newline_command_with_substitution_is_not_expanded_by_the_echo(self) -> None:
+        # why: %q writes a newline as $'..\n..' and leaves $( bare there, so the double-quoted echo would run it
+        for verbose in ("0", "1"):
+            env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid", WIN_RUN_VERBOSE=verbose)
+            script = subprocess.run(
+                ["bash", str(WIN_RUN), "--print-script", "--", "bash", "-c", "echo hi\necho $(touch /x) `id`"],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=True,
+            ).stdout
+            line = self.status_line(script)
+            self.assertNotIn("$(touch", line)
+            self.assertNotIn("`id`", line)
+            self.assertIn("touch /x", script.split(line, 1)[1])
+
 
 if __name__ == "__main__":
     unittest.main()
