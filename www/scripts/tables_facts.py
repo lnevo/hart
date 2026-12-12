@@ -4,7 +4,8 @@ facts() reads tables.xml (as bytes and parsed) into the sections table, the layo
 hand-picked examples the page quotes and the LogixNGs. tables_page.py turns them into the page's regions.
 
 A section or panel the page does not describe, or a named example that no longer exists in the file in the form the
-prose describes, stops the build with a PageError. Fix the page text or the example name.
+prose describes, stops the build with a PageError (build_tables_browser.page_text gives it as a BrowserDataError).
+Fix the page text or the example name.
 """
 
 from __future__ import annotations
@@ -96,13 +97,10 @@ PANELS = {
 
 
 class PageError(Exception):
-    """The page and the file disagree in a way only a person can fix. build_tables_browser.page_text gives it as a
-    BrowserDataError, which its main and the site build turn into the exit."""
+    pass
 
 
 class Row(TypedDict):
-    """One row of the sections table: a group of top-level sections, a panel, or a parked section."""
-
     group: str
     label: str
     note: str | None  # None: the Logix row, whose note is the count
@@ -111,8 +109,6 @@ class Row(TypedDict):
 
 
 class Block(TypedDict):
-    """The example block, its sensor, and the legs its switch leads to."""
-
     name: str
     sensor: str
     turnout: str
@@ -121,8 +117,6 @@ class Block(TypedDict):
 
 
 class Clear(TypedDict):
-    """The LogixNG that sets the main and upper block sensors clear."""
-
     name: str
     count: int
     turnouts: int
@@ -130,15 +124,11 @@ class Clear(TypedDict):
 
 
 class LogixNG(TypedDict):
-    """The Initialization Table's LogixNG: (ConditionalNG, action kind, what it does, script name or "")."""
-
     name: str
     rows: list[tuple[str, str, str, str]]
 
 
 class Facts(TypedDict):
-    """Everything the page says about the file (facts()); regions() turns it into the page's text."""
-
     version: str
     bytes: int
     lines: int
@@ -164,7 +154,6 @@ class Facts(TypedDict):
 
 
 def _sections(raw: bytes) -> list[tuple[str, int, str]]:
-    """Top-level sections in file order: (tag, bytes, panel name or "")."""
     found = [
         (m.start(), m.group(1).decode(), m.group(2)) for m in re.finditer(rb"\n  <([A-Za-z]+)((?:\s[^>]*)?)/?>", raw)
     ]
@@ -185,7 +174,6 @@ def _one(items: list[ET.Element], what: str) -> ET.Element:
 
 
 def facts(raw: bytes, root: ET.Element) -> Facts:
-    """Everything the page says about the file, worked out from it."""
     f: dict = {
         "version": _version(root),
         "bytes": len(raw),
@@ -207,7 +195,6 @@ def facts(raw: bytes, root: ET.Element) -> Facts:
 
 
 def _version(root: ET.Element) -> str:
-    """The JMRI version the file was stored by, such as 5.13.1."""
     jv = root.find("jmriversion")
     if jv is None:
         raise PageError("tables.xml: no <jmriversion>")
@@ -221,7 +208,6 @@ def _version(root: ET.Element) -> str:
 
 
 def _layout(raw: bytes, root: ET.Element) -> dict:
-    """The table of the file's top-level sections by group, with their shares of the file and the parked rows."""
     f: dict = {}
     secs = _sections(raw)
     if len(secs) != len(list(root)):
@@ -259,7 +245,6 @@ def _layout(raw: bytes, root: ET.Element) -> dict:
 
 
 def _detectors(root: ET.Element) -> dict:
-    """Layout blocks and the detectors they share; the file stores no block paths."""
     f: dict = {}
     blocks = tables.blocks(root)
     lbs = tables.layout_blocks(root)
@@ -373,7 +358,6 @@ def _example_turnout(root: ET.Element) -> tuple[str, str | None, str | None]:
 
 
 def _examples(root: ET.Element) -> dict:
-    """The example sensor, block, Signal Mast Logic and turnout the page quotes."""
     return {
         "sensor": _example_sensor(root),
         "block": _example_block(root),
@@ -383,7 +367,6 @@ def _examples(root: ET.Element) -> dict:
 
 
 def _clear_logixng(root: ET.Element, ngs: list[ET.Element], ng: ET.Element, cng: dict) -> dict:
-    """The LogixNG that sets the main and upper virtual block sensors clear, checked to still do so."""
     clear = _one([n for n in ngs if n is not ng], "LogixNG besides the Initialization Table's")
     cs = [cng.get(x.text) for x in clear.findall("ConditionalNGs/systemName")]
     try:
@@ -421,7 +404,6 @@ def _clear_logixng(root: ET.Element, ngs: list[ET.Element], ng: ET.Element, cng:
 
 
 def _action_row(c: ET.Element, sysname: str, a: ET.Element | None) -> tuple[str, str, str, str]:
-    """(ConditionalNG, action kind, what it does, script name or "") for ConditionalNG c and its connected action a."""
     if a is None:
         raise PageError(f"tables.xml: ConditionalNG {sysname} has no connected action; the page lists one")
     if a.tag == "DisplayActionWindowManagement" and a.findtext("hideOrShow/enum") == "Hide":
@@ -434,7 +416,6 @@ def _action_row(c: ET.Element, sysname: str, a: ET.Element | None) -> tuple[str,
 
 
 def _init_logixng(ng: ET.Element, cng: dict, acts: dict) -> dict:
-    """The Initialization Table's LogixNG with a row for each of its ConditionalNGs and their single action."""
     ng_sys = ng.findtext("systemName")
     rows = []
     listed = ng.find("ConditionalNGs")
@@ -452,8 +433,6 @@ def _init_logixng(ng: ET.Element, cng: dict, acts: dict) -> dict:
 
 
 def _logixng(root: ET.Element) -> dict:
-    """Two LogixNGs: the one in the Initialization Table, its ConditionalNGs and their single actions; and the one
-    that sets the main and upper virtual block sensors clear (hartlib.layout.startup_logixng.start_logixng)."""
     init = [
         x.text
         for m in root.findall("LogixNGs")
@@ -469,8 +448,6 @@ def _logixng(root: ET.Element) -> dict:
 
 
 def _add_parked_rows(rows: list[Row], features: Iterable[str], tags: set[str], panel_names: set[str]) -> None:
-    """Put a row for each parked section and panel the file no longer holds in its place among `rows` (GROUPS and
-    PANELS order), marked Parked, with no share of the file."""
     order = list(GROUPS)
     panel_order = list(PANELS)
 
@@ -503,7 +480,6 @@ def _add_parked_rows(rows: list[Row], features: Iterable[str], tags: set[str], p
 
 
 def _parked_section(src: str, dst: str) -> str:
-    """The section the parked file names for the Signal Mast Logic pair src -> dst."""
     for b in parked.read().iter("binding"):
         if (b.get("element"), b.get("ident"), b.get("destination"), b.get("child")) == (
             "signalmastlogic",

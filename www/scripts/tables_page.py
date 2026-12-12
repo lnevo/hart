@@ -150,7 +150,6 @@ def _logixng_rows(ng: LogixNG) -> str:
 
 
 def _size_regions(f: Facts) -> dict[str, str]:
-    """The file's size, its sections table and the bar."""
     obj, pan = f["share"].get("objects", 0), f["share"].get("panels", 0)
     return {
         "version": _e(f["version"]),
@@ -169,7 +168,6 @@ def _size_regions(f: Facts) -> dict[str, str]:
 
 
 def _example_regions(f: Facts) -> dict[str, str]:
-    """The quoted sensor, block, Signal Mast Logic and turnout, and the layout blocks and detectors."""
     e = _e
     blk, s = f["block"], f["sml"]
     sys_name, user, comment = f["sensor"]

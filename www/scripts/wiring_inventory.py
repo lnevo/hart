@@ -210,7 +210,6 @@ class WorkBoard(TypedDict):
 
 
 def output_pin(pin: int, pid: str, r: Row) -> tuple[Pin, str]:
-    """One DNOU8 pin row as a published pin, and its device kind."""
     device = r.get("Connected Device", "")
     kind, color, head = out_kind(device, r.get("Device Type", ""))
     rec: Pin = {"pin": pin, "port": pid, "device": device, "kind": kind}
