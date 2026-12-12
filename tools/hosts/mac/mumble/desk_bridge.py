@@ -5,10 +5,14 @@ from __future__ import annotations
 import argparse
 import collections
 import ctypes
+import os
 import sys
 import threading
 import time
 from pathlib import Path
+
+# why: pymumble ships old generated protobuf code; protobuf 5 loads it only with the pure-Python backend.
+os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
 import numpy as np
 import opuslib.api.decoder as opus_decoder
@@ -46,11 +50,15 @@ def declare_opus_ctl_fixed_args() -> None:
     opus_decoder.libopus_ctl.argtypes = (opus_decoder.DecoderPointer, ctypes.c_int)
 
 
+class BridgeError(Exception):  # why: helpers raise it and main() turns its text into the exit
+    pass
+
+
 def server_password(env_file: Path) -> str:
     for line in env_file.read_text().splitlines():
         if line.startswith("MUMBLE_CONFIG_SERVERPASSWORD="):
             return line.split("=", 1)[1]
-    raise SystemExit(f"no server password in {env_file}; run mumble.sh up")
+    raise BridgeError(f"no server password in {env_file}; run mumble.sh up")
 
 
 def find_device(name: str, kind: str) -> int:
@@ -58,7 +66,7 @@ def find_device(name: str, kind: str) -> int:
     for i, dev in enumerate(sd.query_devices()):
         if name.lower() in dev["name"].lower() and dev[key] > 0:
             return i
-    raise SystemExit(f"no {kind} device matching {name!r}; see --list-devices")
+    raise BridgeError(f"no {kind} device matching {name!r}; see --list-devices")
 
 
 class Bridge:
@@ -139,7 +147,7 @@ class Bridge:
         deadline = time.monotonic() + self.args.connect_timeout_s
         while self.mumble.connected != PYMUMBLE_CONN_STATE_CONNECTED:
             if time.monotonic() > deadline:
-                raise SystemExit(
+                raise BridgeError(
                     f"no answer from Mumble at {self.args.server}:{self.args.port} in "
                     f"{self.args.connect_timeout_s:.0f} s: is it up (mumble.sh status), is the password right?"
                 )
@@ -193,7 +201,10 @@ def main() -> None:
         print(sd.query_devices())
         return
     declare_opus_ctl_fixed_args()
-    Bridge(args).run()
+    try:
+        Bridge(args).run()
+    except BridgeError as err:
+        raise SystemExit(str(err)) from err
 
 
 if __name__ == "__main__":
