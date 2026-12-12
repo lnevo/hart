@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_2.toml."""
+"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_3.toml."""
 
 from __future__ import annotations
 
@@ -35,10 +35,10 @@ from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # no
 REPO = hartlib.root.REPO_ROOT
 HERE = REPO / "factory/agent"
 RUBRIC = HERE / "ux_rubric.toml"
-VERSIONS = {"ux-1": RUBRIC, "ux-2": HERE / "ux_rubric_2.toml"}
-PREFIX = {"ux-1": "ux", "ux-2": "ux2"}
-# why: the Website UX card is scored with ux-2 (wiki/report-cards.md); ux-1 stays runnable for its history
-DEFAULT = "ux-2"
+VERSIONS = {"ux-1": RUBRIC, "ux-2": HERE / "ux_rubric_2.toml", "ux-3": HERE / "ux_rubric_3.toml"}
+PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3"}
+# why: the Website UX card is scored with ux-3 (report_cards_v2.toml); ux-1 and ux-2 stay runnable for their history
+DEFAULT = "ux-3"
 HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
 BASE = "https://www.hartrailroad.com"
 AREAS = ("navigation", "layout", "mobile", "accessibility", "clarity", "consistency", "weight", "links")
@@ -83,6 +83,16 @@ def rubric_for(version: str) -> dict[str, Any]:
     if version == base["version"]:
         return base
     over = load_rubric(VERSIONS[version])
+    if "extends" in over:
+        if over["extends"] == version:
+            raise UxError(f"rubric {version} extends itself")
+        parent = rubric_for(over["extends"])
+        return {
+            **parent,
+            "version": over["version"],
+            "ladders": {**parent["ladders"], **over.get("ladders", {})},
+            "areas": {**parent["areas"], **over.get("areas", {})},
+        }
     return {**base, "version": over["version"], "ladders": over["ladders"], "areas": over["areas"]}
 
 
@@ -246,7 +256,7 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
     if d["status"] != 200:
         out["links"].append(f"page status {d['status']}")
     out["links"] += [f"{s} {u}" for u, s in d["bad_requests"]] + [f"broken link {b}" for b in broken]
-    if rubric["version"] == "ux-2":
+    if rubric["version"] != "ux-1":
         ux_strict.add_faults(d, linked, rubric, out)
     return out
 
@@ -440,7 +450,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_2.toml)")
+    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_3.toml)")
     ap.add_argument("--commit", default="HEAD", help="read the slice lists from this commit (default HEAD)")
     ap.add_argument("--base", default=BASE, help=f"site to measure (default {BASE})")
     ap.add_argument("--pages", nargs="*", help="measure these paths instead of the slices")

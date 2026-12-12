@@ -8,7 +8,6 @@ import posixpath
 import re
 import subprocess
 import sys
-import tomllib
 from collections.abc import Callable, Iterable, Mapping
 from html.parser import HTMLParser
 from pathlib import Path
@@ -19,8 +18,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/agent")
+import ux_measure  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
-RUBRIC = ROOT / "factory/agent/ux_rubric_2.toml"
 WWW = "www/"
 PAGE = re.compile(r"\.html?$")
 ASSET = re.compile(r"\.(css|js)$")
@@ -226,6 +227,10 @@ def pages_loading(assets: set[str], pages: Iterable[str], show: Callable[[str], 
     return out
 
 
+def card_areas() -> dict[str, Any]:
+    return ux_measure.rubric_for(ux_measure.DEFAULT)["areas"]
+
+
 def check(
     changed: Iterable[str],
     base: str,
@@ -283,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
         if not any(p.startswith(WWW) and (PAGE.search(p) or ASSET.search(p)) for p in changed):
             print("ux-changed: no www/ page, CSS or JS changed; skipped")
             return 0
-        areas = tomllib.loads(RUBRIC.read_text(encoding="utf-8"))["areas"]
+        areas = card_areas()
         failures, notes = check(
             changed,
             base,
@@ -292,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
             areas,
             renamed=renamed,
         )
-    except (GitError, OSError, tomllib.TOMLDecodeError, KeyError, IndexError) as err:
+    except (GitError, OSError, ux_measure.UxError, KeyError, IndexError) as err:
         print(f"ux-changed: {err}", file=sys.stderr)
         return 2
     for line in notes:

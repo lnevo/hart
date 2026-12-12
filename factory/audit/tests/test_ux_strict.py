@@ -30,6 +30,7 @@ import ux_strict  # noqa: E402
 
 STRICT = ux_measure.rubric_for("ux-2")
 OLD = ux_measure.rubric_for("ux-1")
+WCAG = ux_measure.rubric_for("ux-3")
 
 
 def png(rows: Sequence[Sequence[tuple[int, ...]]], filt: int, alpha: bool = False) -> bytes:
@@ -73,6 +74,111 @@ class Rubric(unittest.TestCase):
     def test_an_unknown_rubric_is_refused(self) -> None:
         with self.assertRaises(ux_measure.UxError):
             ux_measure.rubric_for("ux-9")
+
+    def test_ux_3_is_ux_2_with_mobile_by_wcag_2_5_8_and_three_rules_relaxed(self) -> None:
+        changed = ("mobile", "navigation", "clarity", "weight")
+        self.assertEqual("ux-3", WCAG["version"])
+        self.assertEqual(
+            {k: v for k, v in STRICT.items() if k not in ("version", "areas")},
+            {k: v for k, v in WCAG.items() if k not in ("version", "areas")},
+        )
+        self.assertEqual(
+            {k: v for k, v in STRICT["areas"].items() if k not in changed},
+            {k: v for k, v in WCAG["areas"].items() if k not in changed},
+        )
+        mobile = WCAG["areas"]["mobile"]
+        self.assertEqual(("targets", 24), (mobile["ladder"], mobile["target_px"]))
+        self.assertNotIn("min_px", mobile)
+        self.assertNotIn("gap_px", mobile)
+        self.assertIn("2.5.8", mobile["why"])
+        self.assertEqual((4, 40), (WCAG["areas"]["navigation"]["jump_h2"], WCAG["areas"]["clarity"]["opening_chars"]))
+        old_w, new_w = STRICT["areas"]["weight"], WCAG["areas"]["weight"]
+        self.assertEqual(
+            {k: v for k, v in old_w.items() if k not in ("arrival_kb", "why")},
+            {k: v for k, v in new_w.items() if k != "why"},
+        )
+        old_c, new_c = STRICT["areas"]["clarity"], WCAG["areas"]["clarity"]
+        self.assertEqual(
+            {k: v for k, v in old_c.items() if k not in ("opening_chars", "why")},
+            {k: v for k, v in new_c.items() if k not in ("opening_chars", "why")},
+        )
+        for key in changed:
+            self.assertIn("2026-12-11", WCAG["areas"][key]["why"], key)
+
+    def test_ux_3_needs_a_jump_list_at_4_h2s_an_opener_of_40_and_no_arrival_budget(self) -> None:
+        def got(**over: Any) -> dict[str, list[str]]:
+            return ux_measure.faults("/p/", Faults().page(**over), {"status": {}, "ids": {}}, WCAG)
+
+        self.assertEqual([], got(nav={"h2": 3})["navigation"])
+        self.assertEqual(["4 h2s and no jump list"], got(nav={"h2": 4})["navigation"])
+        self.assertEqual(
+            ["39 characters of prose before the first h2"], got(opening={"chars": 39, "text": ""})["clarity"]
+        )
+        self.assertEqual([], got(opening={"chars": 40, "text": ""})["clarity"])
+        heavy = got(weight={"arrival": 450_000, "after_scroll": 450_000}, vitals={"lcp_ms": 2600, "cls": 0.2})
+        self.assertEqual(["LCP 2600 ms", "CLS 0.2"], heavy["weight"])
+        self.assertEqual(
+            ["600 KB after scroll (450 KB on arrival)"],
+            got(weight={"arrival": 450_000, "after_scroll": 600_000})["weight"],
+        )
+
+
+def tap(name: str, x: float, y: float, w: float = 20, h: float = 20, **over: Any) -> dict[str, Any]:
+    got = {"target": name, "x": x, "y": y, "w": w, "h": h, "covered": False, "overlaps": False, "gap": None}
+    return {**got, "pin": None, "up": None, **over}
+
+
+class TargetSize(unittest.TestCase):
+    def mobile(self, *taps: dict[str, Any]) -> list[str]:
+        d = Faults().page(taps={"targets": len(taps), "fails": [], "all": list(taps)})
+        return ux_measure.faults("/p/", d, {"status": {}, "ids": {}}, WCAG)["mobile"]
+
+    def test_24_by_24_targets_that_touch_pass(self) -> None:
+        self.assertEqual([], self.mobile(tap("a", 0, 0, 24, 24), tap("b", 24, 0, 24, 24)))
+
+    def test_a_20_by_20_target_alone_passes(self) -> None:
+        self.assertEqual([], self.mobile(tap("a", 0, 0)))
+
+    def test_two_20_by_20_targets_with_centres_20_px_apart_fail(self) -> None:
+        self.assertEqual(
+            ["a 20x20 under 24 px and its circle meets b", "b 20x20 under 24 px and its circle meets a"],
+            self.mobile(tap("a", 0, 0), tap("b", 20, 0)),
+        )
+
+    def test_two_20_by_20_targets_with_centres_24_px_apart_pass(self) -> None:
+        # why: the circles touch and do not cross; each circle stays 2 px off the other box
+        self.assertEqual([], self.mobile(tap("a", 0, 0), tap("b", 24, 0)))
+
+    def test_a_small_target_30_px_from_a_large_one_fails_when_its_circle_meets_the_box(self) -> None:
+        # why: a at centre (10, 10); a 48 px box centred 30 px away starts 6 px from that centre, inside the 12 px radius
+        self.assertEqual(
+            ["a 20x20 under 24 px and its circle meets big"], self.mobile(tap("a", 0, 0), tap("big", 16, -14, 48, 48))
+        )
+        # why: a 24 px box centred 30 px away starts 18 px from the centre, outside the radius
+        self.assertEqual([], self.mobile(tap("a", 0, 0), tap("box", 28, -2, 24, 24)))
+
+    def test_a_thin_target_fails_on_the_box_even_when_the_centres_are_far(self) -> None:
+        # why: c's centre is 55 px from a's, but its 100 px wide box comes within 5 px of a's centre
+        self.assertEqual(
+            ["a 20x20 under 24 px and its circle meets c"], self.mobile(tap("a", 0, 0), tap("c", 15, 15, 100, 10))
+        )
+
+    def test_a_holder_or_a_target_in_another_bar_does_not_count(self) -> None:
+        self.assertEqual([], self.mobile(tap("card", 0, 0, 300, 100), tap("a", 10, 10, up=0)))
+        self.assertEqual([], self.mobile(tap("a", 0, 0), tap("bar", 20, 0, pin=0)))
+        self.assertEqual(
+            ["a 20x20 under 24 px and its circle meets bar"],
+            self.mobile(tap("a", 0, 0, pin=0), tap("bar", 20, 0, 40, 40, pin=0)),
+        )
+
+    def test_covered_and_overlapping_targets_still_fail(self) -> None:
+        self.assertEqual(
+            ["a 48x48 covered", "b 48x48 overlaps"],
+            self.mobile(tap("a", 0, 0, 48, 48, covered=True), tap("b", 0, 100, 48, 48, overlaps=True)),
+        )
+
+    def test_ux_3_ignores_the_44_px_and_8_px_rules(self) -> None:
+        self.assertEqual([], self.mobile(tap("a", 0, 0, 40, 40, gap=2), tap("b", 42, 0, 40, 40, gap=2)))
 
 
 class Faults(unittest.TestCase):
@@ -305,6 +411,13 @@ FIXTURES = {
         '<main><button style="left:0;top:0">A</button><button style="left:52px;top:0">B</button>'
         '<button style="left:0;top:100px">C</button></main>'
     ),
+    # why: B sits in a fixed bar; I sits inside the card target K
+    "held.html": base.page(
+        "<style>a{display:block;width:20px;height:20px}</style>"
+        '<div style="position:fixed;top:0;left:0;width:100%;height:30px"><a href="/bar">B</a></div>'
+        '<main style="position:absolute;left:10px;top:50px">'
+        '<div role="button" style="width:200px;height:60px"><a href="/in">I</a>K</div></main>'
+    ),
     "opening.html": base.page(
         "<main><h1>T</h1><nav><p>" + "nav " * 50 + "</p></nav><p>" + "Words about the page. " * 4 + "</p>"
         "<h2>One</h2><p>" + "Later text. " * 20 + "</p></main>"
@@ -315,6 +428,12 @@ FIXTURES = {
         '<a href="https://example.org/x#y">out</a><a href="/in">in</a>'
         '<a href="/card"><img src="card.jpg" alt=""><span>Build index</span></a>'
         '<a href="/bare"><img src="bare.jpg" alt=""></a></main>'
+    ),
+    # why: dark code inside a dark link with a thick underline, on white; a wordmark in pale grey
+    "underline.html": base.page(
+        '<main style="background:#fff;padding:20px"><p><a href="/x" style="color:#111;text-decoration-thickness:4px">'
+        'see <code id="code" style="color:#111;font-size:16px">a_code_name</code></a></p>'
+        '<p class="wordmark" style="color:#eee">Logo<span id="logo">type</span></p></main>'
     ),
     "contrast.html": base.page(
         f'<main style="{GRADIENT};padding:20px"><p id="pale" style="color:#c8c8c8">Pale grey words on the page.</p>'
@@ -383,6 +502,20 @@ class Chrome(unittest.TestCase):
         got = {t["target"]: t["gap"] for t in self.probe("spacing.html", "taps")["all"]}
         self.assertEqual({'button "A"': 4, 'button "B"': 4, 'button "C"': 52}, got)
 
+    def test_each_target_gives_its_box_its_bar_and_its_holder(self) -> None:
+        got = [
+            (t["target"], t["x"], t["y"], t["w"], t["h"], t["pin"], t["up"])
+            for t in self.probe("held.html", "taps")["all"]
+        ]
+        self.assertEqual(
+            [
+                ('a "B"', 0, 0, 20, 20, 0, None),
+                ('div "I K"', 10, 50, 200, 60, None, None),
+                ('a "I"', 10, 50, 20, 20, None, 1),
+            ],
+            got,
+        )
+
     def test_the_opening_is_the_prose_before_the_first_h2_outside_nav(self) -> None:
         got = self.probe("opening.html", "opening")
         self.assertEqual(len(("Words about the page. " * 4).strip()), got["chars"])
@@ -438,6 +571,17 @@ class Chrome(unittest.TestCase):
         ratios = {j["target"]: j["ratio"] for j in got["judged"]}
         self.assertGreater(ratios["#light"], 15)
         self.assertLess(ratios["#dim"], 2.5)
+
+    def test_a_link_underline_is_hidden_and_a_logotype_is_skipped(self) -> None:
+        tab = self.tab("underline.html")
+        try:
+            got = ux_contrast.sample(tab, [["#code"], ["#logo"]])
+            after = tab.eval("getComputedStyle(document.querySelector('a')).textDecorationColor")
+        finally:
+            tab.close()
+        self.assertEqual({"logotype": 1}, got["undecided"])
+        self.assertGreater({j["target"]: j["ratio"] for j in got["judged"]}["#code"], 15)
+        self.assertEqual("rgb(17, 17, 17)", after)
 
     def test_text_under_a_fixed_bar_stays_undecided(self) -> None:
         tab = self.tab("under-bar.html")
