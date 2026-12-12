@@ -8,7 +8,8 @@ only, Python 3.9 or newer.
 **Never import hartlib from a Jython script that runs inside JMRI** (JMRI runs Jython 2.7).
 That covers `jmri/scripts/signal_coordinator.py`, `jmri/layouts/hart/scripts/panel_status.py`
 and every other script that does `import jmri` or `import java` (about 20 of them sit among
-the CPython scripts in `jmri/layouts/hart/scripts/`).
+the CPython scripts in `jmri/layouts/hart/scripts/`). Leave `jmri/scripts/check_hart_phase02.py`
+alone too.
 
 ## How a script finds it
 

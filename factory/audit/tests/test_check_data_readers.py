@@ -187,6 +187,7 @@ class Problems(unittest.TestCase):
         for path in (
             "jmri/layouts/hart/scripts/layout_facts.py",
             "docs/wiring/scripts/write_inventory.py",
+            "jmri/scripts/check_hart_phase02.py",
             "jmri/build/schematic/mast_rule.py",
             # data review R7b moved these onto hartlib.ops.operations' readers and paths
             "factory/audit/check_train_symbols.py",
@@ -234,6 +235,19 @@ class TheJobAlsoRunsDevicesOnePathOnTests(unittest.TestCase):
             with mock.patch.object(CDR, "problems", return_value=[]), contextlib.redirect_stdout(out):
                 self.assertEqual(CDR.main([]), 1)
         self.assertIn("FAIL no git", out.getvalue())
+
+    def test_a_failure_to_list_either_scan_fails_the_job(self):
+        for err in (CDR.subprocess.CalledProcessError(128, ["git"]), OSError("no git")):
+            with self.subTest(err=err):
+                out = io.StringIO()
+                with (
+                    mock.patch.object(CDR, "problems", side_effect=err),
+                    mock.patch.object(CDR.check_devices_one_path, "problems", side_effect=err),
+                    contextlib.redirect_stdout(out),
+                ):
+                    self.assertEqual(CDR.main([]), 1)
+                self.assertIn("FAIL cannot list or read the scripts", out.getvalue())
+                self.assertEqual(out.getvalue().count("FAIL "), 3, out.getvalue())
 
     def test_a_clean_scan_passes(self):
         code, out = self.run_main([])

@@ -85,7 +85,7 @@ class CheckSh(unittest.TestCase):
         for env in (
             {"FULL": "1"},
             {"CI": "true"},
-            {"CHECK_ONLY": "parked"},
+            {"CHECK_ONLY": "phase02"},
             {"PORTAL_CHECK": "1"},
             {"CHECK_SHARD": "1/1"},
         ):

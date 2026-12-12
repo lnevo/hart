@@ -1,4 +1,4 @@
-"""The retired phase02 faults fail panel-contracts and panels-device-master (wiki/projects/repo-trim.md)."""
+"""Two phase02 faults also fail panel-contracts and panels-device-master (wiki/projects/repo-trim.md)."""
 
 from __future__ import annotations
 

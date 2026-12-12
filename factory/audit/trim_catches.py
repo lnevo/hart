@@ -12,7 +12,8 @@ import time
 import tomllib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from typing import NamedTuple
+from datetime import date, datetime, timedelta, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -85,7 +86,8 @@ def slim(r: dict) -> dict:
 
 
 # why: a red run on main is a catch too when the next push to main fixes a file the step reads (F2)
-QUERIES = ("event=pull_request", "event=push&branch=main")
+MAIN = "main"
+QUERIES = ("event=pull_request", f"event=push&branch={MAIN}")
 
 
 def fetch_runs(root: Path, days: int) -> list[dict]:
@@ -179,14 +181,15 @@ def run_failures(cache: Path, run_id: int) -> set[str] | None:
 
 
 # why: checks.toml leaves out the code a script imports, so the files beside the script stand for it
-def step_reads(step: dict) -> list[str]:
+def step_reads(step: dict, quiet: bool = True) -> list[str]:
     cmd = [w for w in step.get("cmd", []) if isinstance(w, str) and "/" in w and w.endswith((".py", ".sh"))]
     inputs = [
         i if isinstance(i, str) else i.get("path", "") for i in (*step.get("inputs", []), *step.get("outputs", []))
     ]
     programs = [g for v in (step.get("programs") or {}).values() for g in v]
     near = [w.rsplit("/", 1)[0] + "/*" for w in cmd]
-    return [p for p in (*cmd, *near, *inputs, *step.get("quiet_inputs", []), *programs) if p]
+    hidden = step.get("quiet_inputs", []) if quiet else []
+    return [p for p in (*cmd, *near, *inputs, *hidden, *programs) if p]
 
 
 def reads(globs: Iterable[str], path: str) -> bool:
@@ -203,13 +206,19 @@ def branch_changes(root: Path, a: str, b: str) -> list[str] | None:
     return [p for p in out.splitlines() if p]
 
 
+class Steps(NamedTuple):
+    pr: dict[str, list[str]]
+    main: dict[str, list[str]]
+
+
 def catches(
     runs: list[Run],
     failures: Callable[[int], set[str] | None],
-    steps: dict[str, list[str]],
+    reads_by_step: dict[str, list[str]] | Steps,
     changes: Callable[[str, str], list[str] | None],
     moved: dict[str, str],
 ) -> dict:
+    steps, main_steps = reads_by_step if isinstance(reads_by_step, Steps) else (reads_by_step, reads_by_step)
     by_branch: dict[str, list[Run]] = {}
     for r in sorted(runs, key=lambda r: r.created):
         by_branch.setdefault(r.branch, []).append(r)
@@ -217,6 +226,8 @@ def catches(
     unread: list[int] = []
     for branch, rs in by_branch.items():
         done: set[tuple[str, str]] = set()
+        # why: the next run on main follows any later merge, so a scanner's quiet_inputs (every .py) would match it
+        own = main_steps if branch == MAIN else steps
         for i, r in enumerate(rs):
             if r.conclusion != "failure":
                 continue
@@ -231,15 +242,15 @@ def catches(
                 done.add((r.sha, n))
                 row = out.setdefault(n, {"failures": 0, "catches": 0, "prs": []})
                 row["failures"] += 1
-                if n in steps and files and any(reads(steps[n], p) for p in files):
+                if n in own and files and any(reads(own[n], p) for p in files):
                     row["catches"] += 1
                     row["prs"].append(r.prs[0] if r.prs else branch)
     return {"steps": out, "unread_runs": sorted(unread)}
 
 
-def load_steps(root: Path) -> dict[str, list[str]]:
+def load_steps(root: Path, quiet: bool = True) -> dict[str, list[str]]:
     rows = tomllib.loads((root / "factory/pipeline/checks.toml").read_text(encoding="utf-8")).get("step", [])
-    return {s["name"]: step_reads(s) for s in rows}
+    return {s["name"]: step_reads(s, quiet) for s in rows}
 
 
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
@@ -253,10 +264,10 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     rows = json.loads((args.cache / "runs.json").read_text(encoding="utf-8"))
     runs = [Run(r["id"], r["branch"], r["sha"], r["created"], r["conclusion"], tuple(r["prs"]))
             for r in rows if r["name"] == "check"]  # fmt: skip
-    result = catches(runs, lambda i: run_failures(args.cache, i), load_steps(root),
+    result = catches(runs, lambda i: run_failures(args.cache, i), Steps(load_steps(root), load_steps(root, quiet=False)),
                      lambda a, b: branch_changes(root, a, b), trim_factory.renames(root, args.days + 7))  # fmt: skip
     result |= {
-        "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "days": args.days,
+        "generated": datetime.now(UTC).isoformat(timespec="seconds"), "days": args.days,
         "runs": len(runs), "failed_runs": sum(r.conclusion == "failure" for r in runs),
     }  # fmt: skip
     (args.cache / "catches.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8")

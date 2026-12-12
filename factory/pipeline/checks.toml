@@ -33,6 +33,24 @@
 # and a map node with no repo path (ext:...) is named in a comment instead.
 
 [[step]]
+name = "phase02"
+runner = "check"
+group = "static"
+after_edit = true
+cmd = ["python3", "jmri/scripts/check_hart_phase02.py"]
+domain = "layout"
+label = "check_hart_phase02.py"
+desc = "Acceptance checks for phases 0-2: tables.xml against the device master (devices_generated.csv and devices_field.csv) and switches.csv (check.sh phase02)."
+inputs = [
+  { path = "jmri/layouts/hart/data/devices_field.csv", label = "device master", side = "check" },
+  { path = "jmri/layouts/hart/data/devices_generated.csv", label = "device master", side = "check" },
+  { path = "jmri/layouts/hart/data/switches.csv", label = "staging rows, via hartlib.layout.railroad" },
+  { path = "jmri/layouts/hart/output/tables.xml", label = "checks", side = "check" },
+]
+quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
+                "jmri/layouts/hart/data/schematic/stations.csv"]
+
+[[step]]
 name = "tables-browser"
 runner = "check"
 group = "static"

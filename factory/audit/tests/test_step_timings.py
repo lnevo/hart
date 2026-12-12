@@ -172,6 +172,19 @@ class Check(unittest.TestCase):
         )
         self.assertEqual(known, {"panels:hands", "check:ruff", "check:panels-hands"})
 
+    def test_a_docs_only_step_also_runs_as_runner_docs_apart_from_check(self):
+        known = T.known_from(
+            [{"name": "ai-speak", "cmd": ["python3", "x"], "docs_only": True}], [], lambda c: False, ""
+        )
+        self.assertEqual(known, {"check:ai-speak", "docs:ai-speak"})
+        self.assertIn("docs:ai-speak", T.known_steps())
+        s = T.summarize(
+            T.parse_log(
+                "\n".join([line(runner="docs", step="ai-speak", secs="2"), line(runner="check", step="ai-speak")])
+            )[0]
+        )["steps"]
+        self.assertEqual((s["docs:ai-speak"]["warm_s"], s["check:ai-speak"]["warm_s"]), (2.0, 4.0))
+
     def test_a_step_no_manifest_names_fails(self):
         entry = {"runner": "panels", "step": "renamed-away"}
         rc, err = self.run_check({"steps": {"panels:renamed-away": entry}})

@@ -295,10 +295,13 @@ def main(argv: list[str] | None = None) -> int:
             for name, why in sorted(files.items()):
                 print(f"{path}: {name}: {why}")
         return 0
-    bad = problems()
+    try:
+        bad = problems()
+    except (GitError, subprocess.CalledProcessError, OSError) as err:
+        bad = [f"cannot list or read the scripts: {err}"]
     try:
         one_path = check_devices_one_path.problems(REPO)
-    except GitError as err:
+    except (GitError, subprocess.CalledProcessError, OSError) as err:
         one_path = [str(err)]
     for line in bad + one_path:
         print(f"FAIL {line}")

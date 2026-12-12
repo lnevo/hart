@@ -171,6 +171,6 @@ Windows box). Normal runs print none of these as a warning.
 | 29 | `jmri/layouts/hart/parked/apply_nx_layer.py`, `run_nx_discover.sh` | write `tables.xml` directly | NX | rebuild (section 2) |
 | 30 | `jmri/layouts/hart/parked/discover_nx.py`, `parked/polish_hart_layout_editor.py` | read block sensors by the `BS ` prefix | NX, Dispatcher | Jython may keep it; CPython takes the role from the device master (ADR-030) |
 
-Checked and clean: `make panels CHECK=1`
+Checked and clean: `jmri/scripts/check_hart_phase02.py` prints nothing from a parked feature. `make panels CHECK=1`
 prints no parked line. The portal build prints no parked line; the tables page shows the parked features as a note
 (`www/scripts/tables_page.py` `PARKED_NOTE`), which is content, not a warning.

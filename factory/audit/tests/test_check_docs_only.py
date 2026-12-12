@@ -285,7 +285,7 @@ class OneList(unittest.TestCase):
             docs, repo = self.run_docs_checks(log)
             rows = [line.split("\t") for line in log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([s.name for s in docs], [r[2] for r in rows])
-        self.assertEqual({"check"}, {r[1] for r in rows})
+        self.assertEqual({"docs"}, {r[1] for r in rows})
         self.assertEqual({repo.name}, {r[6] for r in rows})
         self.assertEqual(["ai-speak"], [r[2] for r in rows if r[4] == "failed"])
         self.assertEqual({"ok", "failed"}, {r[4] for r in rows})

@@ -15,11 +15,11 @@ cd "$ROOT" || exit 2
 HOPS_PY="${HOPS_PY:-python3}"
 source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 failed=()
-# Off CI each manifest check's run goes to the local timings log (factory/pipeline/step_timings.sh), as check.sh's
-# jobs do; the unit tests are not steps and are not logged. Nothing here changes the run.
+# Off CI each manifest check's run goes to the local timings log (factory/pipeline/step_timings.sh) under runner docs,
+# apart from check.sh's runs of the same steps; the unit tests are not steps and are not logged. Nothing here changes the run.
 TIMED=""
 if [[ -z "${CI:-}" ]] && source factory/pipeline/step_timings.sh 2>/dev/null; then
-  step_timings_open "$ROOT" check
+  step_timings_open "$ROOT" docs
   TIMED="$(step_timings_mode "${SCHEMATIC_CACHE:-}")"
 fi
 LOG_STEPS=""
@@ -29,7 +29,7 @@ check() {   # check NAME WORD...: a line's python3 runs on PY, as check.sh's run
   [[ "$1" != python3 ]] || set -- "$PY" "${@:2}"
   echo "--- $name"
   "$@" || { res=failed; failed+=("$name"); }
-  [[ -z "$TIMED" || -z "$LOG_STEPS" ]] || step_timing check "$name" "$((SECONDS - start))" "$res" "$TIMED"
+  [[ -z "$TIMED" || -z "$LOG_STEPS" ]] || step_timing docs "$name" "$((SECONDS - start))" "$res" "$TIMED"
 }
 if ! lines="$("$PY" factory/pipeline/manifest.py jobs check --docs-only)"; then
   echo "STOP: factory/pipeline/manifest.py jobs check --docs-only failed (its error is above); no docs check ran"

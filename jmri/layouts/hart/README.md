@@ -31,6 +31,7 @@ contains the Layout Editor and native SML. The Dispatcher System, Entry/Exit (NX
 ## Maintenance scripts
 
 ```bash
+python3 jmri/scripts/check_hart_phase02.py
 python3 jmri/layouts/hart/scripts/audit_panel_contracts.py
 PYTHONPATH=tools/hartlib/src python3 -m hartlib.layout.devices check   # the device master and the files it generates agree
 
