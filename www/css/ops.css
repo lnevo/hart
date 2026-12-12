@@ -5088,3 +5088,8 @@ html.zoomer-open body {
     white-space: nowrap;
   }
 }
+
+/* The home hero's four section buttons, repeated at the top of each section page; the current one is filled. */
+.hub-switch {
+  margin: 0 0 1rem;
+}
