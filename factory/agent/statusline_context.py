@@ -13,6 +13,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, TextIO
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent", root=hartlib.root.find_root(__file__))
+import events  # noqa: E402
+
 UNREADABLE = "statusline: no data"
 STEP = 5  # why: the owner's throttle: a new reading only when it moved this many points
 EVERY = timedelta(minutes=10)  # why: or when this long passed since the last one
@@ -137,18 +145,6 @@ def record(data: dict[str, Any], now: datetime) -> list[str]:
         return []
     if os.environ.get("HART_EVENTS_DIR") == "off":
         return []
-    sys.path[:0] = [
-        s
-        for s in [
-            str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-        ][:1]
-        if s not in sys.path
-    ]
-    import hartlib.root  # why: imported here, so the printed line never waits on or fails with the repo's modules
-
-    hartlib.root.use("factory/agent", root=hartlib.root.find_root(__file__))
-    import events
-
     led = led_projects(session, coordinator_events(events.events_dir()))
     if not led:
         return []
