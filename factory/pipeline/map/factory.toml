@@ -238,6 +238,39 @@ links = [
 ]
 
 [[node]]
+id = "factory/repo/pipeline_map_fold.py"
+label = "pipeline_map_fold.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/pipeline_map_fold.py"
+desc = "Works out the boxes the map page folds into one dashed box each when it opens on the whole map: Factory in a few folds (checks, agents and skills, CI, status, repo and pipeline tools, wiki and docs), and each library module into the script that imports it. A click opens a fold."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "the page's folds" },
+]
+
+[[node]]
+id = "factory/repo/pipeline_map_folds.csv"
+label = "pipeline_map_folds.csv"
+kind = "structured"
+status = "live"
+path = "factory/repo/pipeline_map_folds.csv"
+desc = "The path prefixes of the Factory folds on the map page: checks, agents and skills, CI, status and reports, repo and pipeline tools, wiki and docs."
+links = [
+  { to = "factory/repo/pipeline_map_fold.py", label = "Factory folds" },
+]
+
+[[node]]
+id = "factory/repo/pipeline_map_site.py"
+label = "pipeline_map_site.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/pipeline_map_site.py"
+desc = "The head, header, main wrapper, script and style of the website copy of the map page."
+links = [
+  { to = "factory/repo/build_pipeline_map.py", label = "site copy's wrapper" },
+]
+
+[[node]]
 id = "factory/repo/pipeline_map_page.html"
 label = "pipeline_map_page.html"
 kind = "unstructured"
@@ -2356,3 +2389,14 @@ status = "live"
 path = "factory/agent/worktree_sweep_types.py"
 desc = "The types the worktree sweep passes between its steps: the run's settings and time budget (Clock, SweepRun), which worktrees of one repository it judges (Scope), and the questions plan asks of each worktree (Rules)."
 
+
+[[node]]
+id = "factory/agent/lane_eta.py"
+label = "lane_eta.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/lane_eta.py"
+desc = "Reads a lane ETA written as HH:MM, a weekday and time, or a date and time, and gives the time it names; lanes.py imports it for make note and the lane warnings."
+links = [
+  { to = "factory/agent/lanes.py", label = "imported by" },
+]

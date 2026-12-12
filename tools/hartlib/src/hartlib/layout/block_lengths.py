@@ -19,7 +19,7 @@ A reader takes one of two lengths:
   detector's whole measured length.
 
 measured_lengths gives the measured rows themselves, for the pages that print them beside the plan length.
-tools/hartlib/tests/test_block_lengths.py lists the readers on each side and fails one that calls the other side's
+tools/hartlib/src/hartlib/layout/tests/test_block_lengths.py lists the readers on each side and fails one that calls the other side's
 reader.
 
 The files hold no names. A block's user name and occupancy sensor come from the device master (hartlib.layout.devices):

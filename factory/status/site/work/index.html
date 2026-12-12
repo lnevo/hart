@@ -144,7 +144,7 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
 <script src="gantt.js"></script>
 <script>
 const {$,esc,short,hm,ms,when,dayLabel}=Portal;
-const {prLink,pill,dur,exitCls,runSummary,projectLink}=Work;
+const {prLink,pill,dur,exitCls,runSummary,projectLink,contextGauge}=Work;
 const SCHEMA=1;  // the work.json schema this page reads (factory/status/work.py)
 const REPO=Portal.REPO;
 const PROJECTS_SHOWN=5, RECENT_DAYS=3, FEED_SHOWN=10, MERGED_SHOWN=5, UPDATES_SHOWN=40;  // owner and site-reviewer, 2026-11-30
@@ -164,6 +164,34 @@ window.addEventListener('hashchange',route);
 
 // ---- Executive summary (factory/status/summary.py writes data/summary.json) ----
 const SUMMARY_SCHEMA=1, ARROW={up:'↑',down:'↓',flat:'→',first:'new'};
+/** Lead context, defrag style (owner, 2026-12-11): every session's 20 blocks (5% each) in one grid, a colour per
+    session, a tick at 70%, and a legend below. One session fills the row with large blocks; more sessions give
+    smaller blocks over more lines. */
+const DF_COLORS=['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--s5)','var(--blue)','var(--accent)','var(--good)'];
+function ctxRow(W){
+  const run=W.projects.filter(p=>p.status==='running'); if(!run.length) return '';
+  const live=run.map(p=>({p,r:Work.contextReading(p,W.built)})), on=live.filter(x=>x.r), off=live.filter(x=>!x.r);
+  if(!on.length) return '<span class="note">No lead has posted a context estimate in the last 3 hours.</span>';
+  const cols=Math.min(20*on.length,60), col=i=>DF_COLORS[i%DF_COLORS.length];
+  // why: defragmented: each session's used blocks together, sessions in order, then all the free space at the end
+  const used=on.flatMap(({p,r},k)=>{const n=Math.ceil(r.pct/5), href=esc(projectLink(p)),
+      tip=esc(`${p.title}: ${r.pct}%${r.pct>70?' (over 70%: hand off)':''}${r.old?' (older than 45 minutes)':''}`);
+    return [...Array(n)].map((_,i)=>`<a class="b u${i>=14?' hot':''}${r.old?' old':''}" style="--c:${col(k)}" href="${href}" data-p="${k}" data-tip="${tip}" aria-label="${tip}"></a>`)});
+  const free=20*on.length-used.length, blocks=used.join('')+'<i class="b f"></i>'.repeat(free);
+  const legend=on.map(({p,r},k)=>`<span class="dfkey${r.old?' old':''}" title="Lead's own context estimate, ${esc(when(r.at.slice(0,16)))}; hand off near 70%${r.old?' (older than 45 minutes)':''}"><i style="background:color-mix(in srgb,${col(k)} 62%,var(--panel2))"></i><a href="${esc(projectLink(p))}">${esc(p.id)}</a> <b class="${r.cls}">${r.pct}%</b> · ${r.ago}</span>`).join('');
+  return `<div class="dftip" id="dftip" hidden></div><div class="dfrag" style="grid-template-columns:repeat(${cols},1fr)" role="img" aria-label="Lead context: ${on.map(({p,r})=>`${esc(p.id)} ${r.pct}%`).join(', ')}">${blocks}</div><div class="dflegend">${legend}${off.length?`<span class="note">No reading: ${off.map(x=>esc(x.p.id)).join(', ')}</span>`:''}</div>`;
+}
+/** The Lead context row's hover: every block of the project under the mouse lights up and its tooltip shows at once. */
+function dfHover(e){
+  const b=e.target.closest?.('.dfrag .u'), tip=$('#dftip'); if(!tip) return;
+  document.querySelectorAll('.dfrag .u.on').forEach(x=>x.classList.remove('on'));
+  if(!b||e.type==='mouseleave'){tip.hidden=true;return}
+  document.querySelectorAll(`.dfrag .u[data-p="${b.dataset.p}"]`).forEach(x=>x.classList.add('on'));
+  const box=b.closest('dd').getBoundingClientRect(), r=b.getBoundingClientRect();
+  tip.textContent=b.dataset.tip; tip.hidden=false;
+  tip.style.left=Math.min(r.left-box.left,box.width-tip.offsetWidth)+'px'; tip.style.top=(r.top-box.top-tip.offsetHeight-6)+'px';
+}
+document.addEventListener('mouseover',dfHover); document.addEventListener('focusin',dfHover);
 /** A count in the Active projects table: coloured by kind, a dim dash for none (owner, 2026-12-11). */
 const num=(n,cls)=>`<span class="n ${n?cls:cls.replace(/^\S+/,'zero')}">${n||'–'}</span>`;
 function execSummary(X){
@@ -181,6 +209,7 @@ function execSummary(X){
   // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06; decision 4 of
   // housekeeping-rest); problems agents work on (red main, failed checks, stopped lands, GitHub not read) are the
   // muted "Agents are handling" row.
+  if(S.work){const c=ctxRow(S.work); if(c) rows.push(['Lead context',c]);}
   rows.push(['Needs attention',X.decisions?.length?decisionsList(X.decisions):'<span class="ok">Nothing waits for you.</span>']);
   if(X.waiting.length) rows.push(['Waiting on the owner','<ul>'+X.waiting.map(q=>`<li><span class="mute">${esc(q.title)}:</span> ${esc(q.text)}</li>`).join('')+'</ul>']);
   const H=X.handling||[];
@@ -212,6 +241,13 @@ document.addEventListener('click',async e=>{
 });
 
 // ---- Runs tab ----
+/** The leads' average context (live readings only, as the Lead context row), for the Claude now tile (owner, 2026-12-11). */
+function ctxAvg(D){
+  const R=D.projects.filter(p=>p.status==='running').map(p=>Work.contextReading(p,D.built)).filter(Boolean);
+  if(!R.length) return '';
+  const a=Math.round(R.reduce((t,r)=>t+r.pct,0)/R.length), c=a>70?'bad':a>=50?'warn':'good';
+  return ` · context avg <b class="ctxavg ${c}">${a}%</b> of ${R.length}`;
+}
 function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
   const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0], fl=Work.flow(D);
@@ -221,7 +257,7 @@ function tiles(D){
     fl?{k:'Clean merges',v:fl.rate??'—',u:'%',sub:`${esc(fl.sub)} · ${D.merged.length} merges in 14 days`,cls:fl.cls,href:'#activity',to:'the activity page'}
       :{k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
     {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):'',href:'#activity-deploys',to:'the deploys'},
-    {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}`,cls:'',href:'#runs-hostload',to:'the host load'},
+    {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}${ctxAvg(D)}`,cls:'',href:'#runs-hostload',to:'the host load'},
   ];
   $('#tiles').innerHTML=T.map(t=>`<${t.href?`a href="${t.href}" title="Open ${t.to}"`:'div'} class="tile ${t.cls}${t.href?' link':''}"><span class="eyebrow">${t.k}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></${t.href?'a':'div'}>`).join('');
 }
@@ -240,7 +276,7 @@ function projects(D){
   const P=D.projects.map(p=>({...p,...runSummary(p,D.built)}))
     .filter(p=>allProjects||p.status==='running'||(p.timeline.length&&ms(p.z)>=recent));
   const shown=allProjects?P:P.slice(0,PROJECTS_SHOWN);
-  $('#plist').innerHTML=(shown.length?'<div class="prow ph"><span>Project</span><span>Status</span><span>Running</span><span class="x">Lanes</span><span class="x">ETA</span></div>':'')+shown.map(p=>`<div class="prow"><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${pill(p.status)}
+  $('#plist').innerHTML=(shown.length?'<div class="prow ph"><span>Project</span><span>Status</span><span>Running</span><span class="x">Lanes</span><span class="x">ETA</span></div>':'')+shown.map(p=>`<div class="prow"><span><a class="t" href="${esc(projectLink(p))}">${esc(p.title)}</a>${p.status==='running'?contextGauge(p,D.built):''}</span>${pill(p.status)}
     <span class="m">${p.timeline.length?dur(p.min):'—'}</span><span class="m x">${p.lanes?`${p.done}/${p.lanes} lanes`:'no lanes logged'}</span>${etaCell(p,D.built)}</div>`).join('')||'<p class="note">Nothing running.</p>';
   $('#pmore').hidden=allProjects||D.projects.length<=shown.length;
 }
@@ -369,7 +405,7 @@ function drawWork(){const D=S.work; if(!D) return;
 function drawRuns(){run('runs',()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work)); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');
 route();
-Portal.every(async()=>{const D=await Portal.data('work'); if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`); S.work=D; drawWork(); drawRuns();},e=>Portal.fail($('#tiles'),'The work data',e));
+Portal.every(async()=>{const D=await Portal.data('work'); if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`); S.work=D; drawWork(); drawRuns(); if(S.summary) run('exec',()=>execSummary(S.summary));},e=>Portal.fail($('#tiles'),'The work data',e));
 Portal.every(async()=>{const X=await Portal.data('summary'); if(X.schema!==SUMMARY_SCHEMA) throw new Error(`summary.json is schema ${X.schema}, this page reads schema ${SUMMARY_SCHEMA}`); S.summary=X; run('exec',()=>execSummary(X));},e=>Portal.fail($('#execrows'),'The executive summary',e));
 Portal.every(async()=>{S.hist=await Portal.data('history'); drawRuns();},e=>Portal.fail($('#mlog'),'The earlier runs',e),10);
 Portal.every(async()=>{const C=await Portal.data('cards'); S.cards=C; cards(C); drawRuns(); route();},e=>Portal.fail($('#cardlist'),'The report cards',e),10);

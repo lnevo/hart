@@ -13,7 +13,7 @@ write_field). Tests count as code here: a test that needs a devices file builds 
 Limits. A message sentence that names devices.csv holds whitespace, so it is allowed; a path built from pieces
 ("dev" + "ices.csv") or read from a config is not seen; a master path passed through a variable with another name
 into open() is not seen; Python 2 files (Jython) get a text scan for the quoted name only. ALLOWED lists the one
-file that may name them (tools/hartlib/tests/test_devices_one_path.py pins its copies to hartlib); CHECKS the checks
+file that may name them (tools/hartlib/src/hartlib/layout/tests/test_devices_one_path.py pins its copies to hartlib); CHECKS the checks
 whose own tables or patterns name the files (factory/audit/check_data_readers.py holds every layout data file the same
 way, and lists panel_stamps' two names too).
 """

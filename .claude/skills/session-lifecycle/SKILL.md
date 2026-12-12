@@ -41,4 +41,4 @@ Then answer in one line: "Ready to clear: nothing running, handed off to hart-xx
 
 On "how is your context": when the session has run several hours or many long jobs, say so and offer a hand-off (above) before the next big step, rather than starting it.
 
-A lead tells Dispatch when its context passes about 70%. From then it launches no new lanes and keeps its project page's handoff current, so a fresh session can run `make takeover`. Asked its context, a lead answers with the percentage. Dispatch itself is a foreground session and hands off the same way; its launch queue goes in its message to the next Dispatch.
+A lead tells Dispatch when its context passes about 70%. From then it launches no new lanes and keeps its project page's handoff current, so a fresh session can run `make takeover`. Asked its context, a lead answers with the percentage. A lead adds `CONTEXT=NN` (its own estimate, 0-100) to its milestone `make note` lines; the Work page draws it as a gauge beside the project. Dispatch itself is a foreground session and hands off the same way; its launch queue goes in its message to the next Dispatch.

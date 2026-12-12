@@ -1,7 +1,7 @@
 """build_masts.py: masts.csv from the device master's mast and head rows, with staging's plan facts. main() on
 temporary files, and, as data checks under a guard that fails any write into the repo (repo_read_only.py), the repo's
 committed data. Staging's masts by the rule (part 1 of this script until naming-layers step 12) are tested in
-test_device_map_masts.py, the wired heads in factory/audit/tests/test_staging_wired_heads.py, file_rows in
+test_device_map_masts.py, the wired heads in jmri/build/schematic/tests/test_staging_wired_heads.py, file_rows in
 test_masts_file.py."""
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """device_map_masts.py: staging's masts by rule, which build_device_map.py writes as mast and head rows (naming-layers
 step 12; build_masts.py part 1 until then). The rule functions on small hand-written inputs (names, numbers, control
 points, IDs, the owner's names, the rows they make), and, as data checks that write nothing, the repo's committed
-data. The wired heads have their own tests (factory/audit/tests/test_staging_wired_heads.py)."""
+data. The wired heads have their own tests (jmri/build/schematic/tests/test_staging_wired_heads.py)."""
 
 from __future__ import annotations
 

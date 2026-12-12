@@ -300,7 +300,7 @@ class LayoutFactsTest(unittest.TestCase):
         patcher = mock.patch.object(sys, "path", list(sys.path))
         patcher.start()
         self.addCleanup(patcher.stop)
-        hartlib.root.use("tools/hartlib/tests")
+        hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
         from master_edit import change
 
         data = self.data_copy()

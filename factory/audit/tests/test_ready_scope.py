@@ -133,6 +133,12 @@ class OneOff(unittest.TestCase):
         got, _ = gate(FakeGh([pr(2234)]), oneoff=True)
         self.assertIn("#2234", got)
 
+    def test_oneoff_with_no_body_still_needs_a_body(self) -> None:
+        for body in ("", "  \n"):
+            with self.subTest(body=body), self.assertRaises(RT.ReadyError) as caught:
+                gate(FakeGh([pr(2234)]), body=body, added=(ADR,), oneoff=True)
+            self.assertEqual(str(caught.exception), RT.BODY_NEEDED)
+
 
 class GhFailure(unittest.TestCase):
     def test_a_gh_failure_says_one_line_and_never_refuses(self) -> None:

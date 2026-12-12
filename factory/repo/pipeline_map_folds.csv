@@ -1,0 +1,21 @@
+name,label,prefix
+checks,Checks,factory/audit/
+checks,Checks,factory/check.sh
+agents,Agents and skills,factory/agent/
+agents,Agents and skills,.claude/
+agents,Agents and skills,.cursor
+agents,Agents and skills,AGENTS.md
+agents,Agents and skills,factory/AGENTS.md
+agents,Agents and skills,tools/AGENTS.md
+agents,Agents and skills,wiki/AGENTS_GIT.md
+ci,CI,factory/ci/
+ci,CI,ext:github-ci
+status,Status and reports,factory/status/
+status,Status and reports,ext:step-timings
+status,Status and reports,docs/report-cards/
+status,Status and reports,docs/pipeline-map/
+tools,Repo and pipeline tools,factory/repo/
+tools,Repo and pipeline tools,factory/pipeline/
+tools,Repo and pipeline tools,factory/bin/
+docs,Wiki and docs,wiki/
+docs,Wiki and docs,docs/INDEX.md

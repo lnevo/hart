@@ -1,6 +1,6 @@
 """staging_device_map.py's key grammar and load()'s drawn names, and staging_mast_rows.py's checks of masts.csv's
 staging rows, over small fakes. None needs the schematic plugin; the band-level tests are in
-factory/audit/tests/test_staging_device_map.py."""
+jmri/build/schematic/tests/test_staging_device_map.py."""
 
 from __future__ import annotations
 

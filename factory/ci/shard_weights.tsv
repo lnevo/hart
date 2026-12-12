@@ -152,10 +152,10 @@ unit-guards test_agent_docs_map	2
 unit-guards test_agent_launch_count	0
 unit-guards test_ai_speak	0
 unit-guards test_build_device_map	1
-unit-guards test_build_hands	0
+unit-schematic test_build_hands	0
 unit-guards test_check_data	1
 unit-guards test_check_data_readers	1
-unit-guards test_check_device_master	2
+unit-schematic test_check_device_master	2
 unit-guards test_check_devices_one_path	1
 unit-guards test_check_docs_only	16
 unit-guards test_check_fleet_gallery	0
@@ -189,7 +189,7 @@ unit-guards test_guards_names	1
 unit-guards test_guards_shell_parse	1
 unit-guards test_hart_hosts	0
 unit-guards test_hart_tables_writers	2
-unit-guards test_helix_blocks	1
+unit-schematic test_helix_blocks	1
 unit-guards test_helix_stl_index	0
 unit-guards test_housekeeping	3
 unit-guards test_jmri_process_patterns	0
@@ -200,7 +200,7 @@ unit-guards test_layout_facts_errors	1
 unit-guards test_layout_facts_xml	0
 unit-guards test_lcos_signal_manager_plan	1
 unit-guards test_le_build_steps	1
-unit-guards test_level_signal_comments	0
+unit-schematic test_level_signal_comments	0
 unit-guards test_manifest_scans	1
 unit-guards test_manifest_writers	0
 unit-guards test_map_lane	3
@@ -210,7 +210,7 @@ unit-guards test_move_path	2
 unit-guards test_name_copies	1
 unit-guards test_orient	2
 unit-guards test_orient_overlap	2
-unit-guards test_panel_items	0
+unit-schematic test_panel_items	0
 unit-guards test_panels_jobs	1
 unit-guards test_pipeline_manifest	2
 unit-guards test_pipeline_manifest_check_sh	7
@@ -235,8 +235,8 @@ unit-guards test_ready	8
 unit-guards test_report_cards_page	0
 unit-guards test_schematic_required_default	1
 unit-guards test_site_device_names	0
-unit-guards test_staging_device_map	2
-unit-guards test_staging_wired_heads	0
+unit-schematic test_staging_device_map	2
+unit-schematic test_staging_wired_heads	0
 unit-guards test_step_timings	0
 unit-guards test_sync_main	1
 unit-guards test_sync_mqtt_turnouts	0
@@ -244,7 +244,7 @@ unit-guards test_test_classes	0
 unit-guards test_traced	2
 unit-guards test_tracked_policy	0
 unit-guards test_triage	4
-unit-guards test_turnout_startup	1
+unit-schematic test_turnout_startup	1
 unit-guards test_unit_declarations	3
 unit-guards test_unit_imports	6
 unit-guards test_watch_discard	0

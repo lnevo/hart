@@ -25,6 +25,7 @@ hartlib.root.use(
 )  # why: build copy
 import events  # noqa: E402
 import lane_truth  # noqa: E402
+from lane_eta import ETA, WEEKDAYS, eta_at, eta_ok  # noqa: E402,F401
 import orient_pages  # noqa: E402
 import project_idle  # noqa: E402
 
@@ -39,9 +40,7 @@ LANE_LINE = re.compile(
 )
 LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\b(?!-)")
 LANE_ID = events.LANE_ID
-ETA = re.compile(r"^(?:([A-Za-z]{3,9}) |(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):?(\d{2})$")
 RELATIVE = re.compile(r"^\+(\d{1,4})m$")
-WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 BAD_NAME = re.compile(r"[,\x00-\x1f\x7f]")
 NEXT_HEADING = re.compile(r"^## Next\b(?! projects)")
 LANES_HEADING = re.compile(r"^## Lanes\b")
@@ -101,6 +100,16 @@ class Note(NamedTuple):
     eta: str = ""
     blocker: str = ""
     what: str = ""
+    context: str = ""
+
+
+def parse_context(raw: str) -> int | None:
+    text = raw.strip()
+    if not text:
+        return None
+    if not text.isdigit() or not 0 <= int(text) <= 100:
+        raise LaneError(f"CONTEXT={raw!r} is not a percent: a whole number from 0 to 100")
+    return int(text)
 
 
 def slugs(root: Path = ROOT) -> list[str]:
@@ -606,39 +615,6 @@ def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -
     return status_lines(Snapshot(pages, found, evs, running_sessions()), limit=10 if short else None)
 
 
-def eta_ok(eta: str) -> bool:
-    m = ETA.match(eta.strip())
-    if not m or int(m.group(3)) > 23 or int(m.group(4)) > 59:
-        return False
-    if m.group(1) and not any(m.group(1).lower() in (d, d[:3]) for d in WEEKDAYS):
-        return False
-    try:
-        return not m.group(2) or bool(date.fromisoformat(m.group(2)))
-    except ValueError:
-        return False
-
-
-def eta_at(eta: str, given: str) -> str:
-    text = str(eta or "").strip()
-    if not eta_ok(text):
-        return ""
-    m = ETA.match(text)
-    if m is None:
-        return ""
-    hour, minute = int(m.group(3)), int(m.group(4))
-    if m.group(2):
-        return datetime.fromisoformat(f"{m.group(2)}T{hour:02d}:{minute:02d}").astimezone().isoformat("T", "seconds")
-    start = datetime.fromisoformat(given).astimezone().replace(tzinfo=None) - timedelta(hours=1)
-    t = start.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if m.group(1):
-        day = next(i for i, name in enumerate(WEEKDAYS) if m.group(1).lower() in (name, name[:3]))
-        t += timedelta(days=(day - t.weekday()) % 7)
-        t += timedelta(days=7) if t < start else timedelta()
-    elif t < start:
-        t += timedelta(days=1)
-    return t.astimezone().isoformat(timespec="seconds")
-
-
 def resolve_eta(eta: str, now: datetime | None = None) -> str:
     text = eta.strip()
     if m := RELATIVE.match(text):
@@ -740,10 +716,15 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
 
 
 def post_note(note: Note) -> list[str]:
-    text, project, lane, eta, blocker, what = note
+    text, project, lane, eta, blocker, what, context_raw = note
+    context = parse_context(context_raw)
+    if context is None and not (text.strip() or eta.strip() or blocker.strip()):
+        raise LaneError('give TEXT="...", ETA=, BLOCKED= or CONTEXT=NN')
     lane = lane.strip()
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
+    if context is not None and not project.strip():
+        raise LaneError("CONTEXT needs PROJECT=<wiki/projects page>: a context reading with no project shows nowhere")
     if lane and not LANE_ID.match(lane):
         raise LaneError(f"LANE={lane!r} is not a lane id: one word such as P-L16, G7 or S1b, no spaces")
     slug = require_project(project, unowned=True) if project.strip() else ""
@@ -751,11 +732,22 @@ def post_note(note: Note) -> list[str]:
     where = events.lane_worktree() if lane else ""  # why: events.note_starts_lane reads it
     try:
         events.append(
-            "note", text, project=slug, lane=lane, eta=when, blocker=blocker, what=what.strip(), worktree=where
+            "note",
+            text,
+            project=slug,
+            lane=lane,
+            eta=when,
+            blocker=blocker,
+            what=what.strip(),
+            worktree=where,
+            context=context,
         )
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         return [f"note not written: {err}"]
-    return [f"noted{f' {slug}' if slug else ''}{f' {lane}' if lane else ''}: ETA {when}"] if when else []
+    tail = ", ".join(
+        x for x in (f"ETA {when}" if when else "", f"context {context}%" if context is not None else "") if x
+    )
+    return [f"noted{f' {slug}' if slug else ''}{f' {lane}' if lane else ''}: {tail}"] if tail else []
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -770,8 +762,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--lanes", required=True, help='lane ids, space separated: "P-L1 P-L2"')
     e.add_argument("--eta", required=True)
     n = sub.add_parser("note", help="make note: an ETA (HH:MM or +Nm), a blocker or a ruling on the portal")
-    n.add_argument("text")
-    for name in ("project", "lane", "eta", "blocker", "what"):
+    n.add_argument("text", nargs="?", default="")
+    for name in ("project", "lane", "eta", "blocker", "what", "context"):
         n.add_argument(f"--{name}", default="")
     s = sub.add_parser("status", help="lane states and warnings")
     s.add_argument("--short", action="store_true", help="at most 10 lines (the session-start hook)")
@@ -786,7 +778,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project, unowned=True), args.lanes.split(), args.eta)
         elif args.cmd == "note":
-            lines = post_note(Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what))
+            lines = post_note(Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what, args.context))
         else:
             lines = report(args.short)
     except LaneError as err:

@@ -141,3 +141,20 @@ button.more{margin-top:8px;font:inherit;font-size:.85rem;background:var(--panel2
 .key i.gbar.late{background:repeating-linear-gradient(45deg,var(--mute) 0 2px,transparent 2px 4px);border:1px solid var(--bad);width:12px;height:6px}
 .key .nowkey{color:var(--bad)}
 a.tile{text-decoration:none;color:inherit} a.tile.link:hover{border-color:var(--accent)}
+/* The lead's context gauge (F19b) */
+.ctx{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;font-size:.78rem;color:var(--mute)} .ctx.old{opacity:.45}
+.ctx svg{flex:none} .ctx .ctxbg{fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round}
+.ctx .ctxfill{fill:none;stroke-width:3;stroke-linecap:round} .ctx .ctxfill.good{stroke:var(--good)} .ctx .ctxfill.warn{stroke:var(--warn)} .ctx .ctxfill.bad{stroke:var(--bad)}
+.ctx .ctxtick{stroke:var(--fg);stroke-width:1.5}
+.prow .ctx{margin-left:10px} #meta .ctx{margin-left:6px}
+dl.exec .dfrag{display:grid;gap:2px;width:100%}
+dl.exec .dfrag .b{aspect-ratio:1;display:block}
+dl.exec .dfrag .f{background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line)}
+dl.exec .dfrag .u{background:color-mix(in srgb,var(--c) 62%,var(--panel2))}
+dl.exec .dfrag .u.hot{box-shadow:inset 0 0 0 2px var(--bad)}
+dl.exec .dfrag .u.on{background:var(--c)}
+dl.exec dd{position:relative} dl.exec .dftip{position:absolute;z-index:5;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-family:var(--f-mono);font-size:.74rem;color:var(--fg);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.35)} dl.exec .dfrag .old{opacity:.45}
+.tile .ctxavg.good{color:var(--good)} .tile .ctxavg.warn{color:var(--warn)} .tile .ctxavg.bad{color:var(--bad)}
+dl.exec .dflegend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;width:100%;font-family:var(--f-mono);font-size:.74rem;color:var(--mute)}
+dl.exec .dfkey i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+dl.exec .dfkey.old{opacity:.5} dl.exec .dfkey b.good{color:var(--good)} dl.exec .dfkey b.warn{color:var(--warn)} dl.exec .dfkey b.bad{color:var(--bad)}

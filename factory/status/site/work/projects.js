@@ -195,6 +195,33 @@ function flow(D){
     sub:`${t.clean} of ${t.merges} merges today · 7-day ${F.rate_week??'—'}%${kinds.length?' · '+kinds.join(' · '):' · no breaks'}`};
 }
 
+// The lead's context gauge (F19b): an arc filled to the lead's own estimate, a tick at the 70% hand-off line.
+const GAUGE_FADE=45*60e3, GAUGE_HIDE=3*3600e3, GAUGE_R=11;
+/** A lead's live context reading, or null: the gauge, the Lead context row and the Claude now average share these rules
+    (older than 45 minutes is faded, older than 3 hours is dropped, over 70% is red). */
+function contextReading(p, built){
+  const pct=p.lead_context, at=p.lead_context_at;
+  if(!Number.isInteger(pct)||pct<0||pct>100||!at||!built) return null;
+  const age=ms(built)-ms(at); if(isNaN(age)||age>GAUGE_HIDE) return null;
+  const mins=Math.max(0,Math.round(age/60000));
+  return {pct,at,cls:pct>70?'bad':pct>=50?'warn':'good',old:age>GAUGE_FADE,
+    ago:mins<60?`${mins}m`:`${Math.floor(mins/60)}h${mins%60?String(mins%60).padStart(2,'0'):''}`};
+}
+/** The gauge for a project's lead as HTML, or '' when there is no estimate or it is older than 3 hours. */
+function contextGauge(p, built){
+  const r=contextReading(p,built); if(!r) return '';
+  const {pct,at,cls,ago}=r;
+  const pt=f=>{const a=(135+270*f)*Math.PI/180; return [14+GAUGE_R*Math.cos(a),14+GAUGE_R*Math.sin(a)];};
+  const arc=f=>{const [x0,y0]=pt(0),[x1,y1]=pt(f); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${GAUGE_R} ${GAUGE_R} 0 ${f>2/3?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;};
+  const [tx0,ty0]=[14+(GAUGE_R-4)*Math.cos((135+270*.7)*Math.PI/180),14+(GAUGE_R-4)*Math.sin((135+270*.7)*Math.PI/180)];
+  const [tx1,ty1]=[14+(GAUGE_R+3)*Math.cos((135+270*.7)*Math.PI/180),14+(GAUGE_R+3)*Math.sin((135+270*.7)*Math.PI/180)];
+  const tip=`Lead's own context estimate, ${when(at.slice(0,16))}; hand off near 70%`;
+  return `<span class="ctx${r.old?' old':''}" title="${esc(tip)}"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">`+
+    `<path class="ctxbg" d="${arc(1)}"/>${pct?`<path class="ctxfill ${cls}" d="${arc(pct/100)}"/>`:''}`+
+    `<line class="ctxtick" x1="${tx0.toFixed(2)}" y1="${ty0.toFixed(2)}" x2="${tx1.toFixed(2)}" y2="${ty1.toFixed(2)}"/></svg>`+
+    `<span class="mono">${pct}% · ${ago}</span></span>`;
+}
+
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
 // Mac load is sampled every minute and Windows every fifth, so the hover box takes each host's nearest sample within 6 minutes
@@ -212,5 +239,5 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={LOAD_TOP,loadRows,loadTip,flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={LOAD_TOP,loadRows,loadTip,flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();

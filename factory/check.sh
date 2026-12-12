@@ -396,6 +396,7 @@ unit unit-wiring "$PY" -m unittest discover -b -q -s docs/wiring/scripts/tests
 unit unit-mimic "$PY" -m unittest discover -b -q -s tools/mqtt-mimic/tests
 unit "unit-mimic signal_twin" "$PY" -m unittest discover -b -q -s tools/signal_twin/tests
 unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
+unit "unit-hartlib layout" "$PY" -m unittest discover -b -q -s tools/hartlib/src/hartlib/layout/tests
 unit unit-anyrail "$PY" -m unittest discover -b -q -s jmri/build/anyrail/tests
 unit unit-portal "$PY" -m unittest discover -b -q -s www/scripts/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
