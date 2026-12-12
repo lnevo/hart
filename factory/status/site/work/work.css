@@ -11,6 +11,7 @@ main{display:grid;gap:22px;margin-top:22px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
 .tile{display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:12px 14px}
 .tile.good{border-left-color:var(--good)} .tile.warn{border-left-color:var(--warn)} .tile.bad{border-left-color:var(--bad)}
+.tiles.flowtiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 .tile .v{font-family:var(--f-head);font-size:1.9rem;font-weight:700;line-height:1.05}
 .tile .v small{font-size:.95rem;color:var(--mute);font-weight:500;margin-left:4px}
 .tile .sub{font-size:.82rem;color:var(--mute)}

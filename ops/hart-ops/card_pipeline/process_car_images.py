@@ -31,6 +31,7 @@ from PIL import Image, ImageFilter, ImageOps  # noqa: E402
 from car_paths import DATA, IMAGES_DIR, OCR_DIR, ROOT as BASE  # noqa: E402
 from car_records import CarRow  # noqa: E402
 from crop_car_image import detect_car_bbox, process_image  # noqa: E402
+from road_names import ROAD_ALIASES, norm_text  # noqa: E402
 
 CAR_IMAGES_DIR = BASE / "CarImages"
 ROSTER_XML = DATA / "OperationsCarRoster.xml"
@@ -62,9 +63,6 @@ CSV_COLUMNS = [
     "notes",
     "out_of_service",
 ]
-
-# A road's spellings on a car photo -> its roster road code: ops/hart-ops/data/roads.csv (hartlib.ops.operations).
-ROAD_ALIASES: dict[str, str] = operations.read_roads().car_aliases
 
 WEIGHT_LABELS = re.compile(
     r"(CAPY|LD\s*LMT|LT\s*WT|LY\s*WT|LIGHT\s*WT|LOAD\s*LIMIT|CU\s*FT|CUFT|CAPACITY)\s*",
@@ -118,11 +116,6 @@ class PhotoRead(NamedTuple):
     number: str
     roster_car: RosterCar | None
     confidence: str  # how the roster car was matched; "none" when it was not
-
-
-def norm_text(s: str) -> str:
-    """``s`` in capitals with everything but letters and digits removed."""
-    return re.sub(r"[^A-Z0-9]", "", s.upper())
 
 
 def _is_weight_context(text: str, number: str) -> bool:
