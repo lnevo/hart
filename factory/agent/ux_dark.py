@@ -1,4 +1,4 @@
-"""Contrast only in the dark theme, written to uxdark-*.json: wiki/projects/ux-aa.md (UA-4)."""
+"""Contrast only in the dark theme: uxdark-*.json (UA-4) and rubric ux-4's dark pass (UA-9), wiki/projects/ux-aa.md."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import ux_measure
 import ux_page
 import ux_timing
 
-PREFIX = "uxdark"  # why: report_cards_v2 reads ux3-*.json by prefix, so this file is never a card input
+PREFIX = "uxdark"  # why: report_cards_v2 reads the card rubric's file (ux4-*.json) by prefix, so this file is never a card input
 # why: theme.js's storage key and value; a page that sets data-theme-default still honours a stored choice
 INIT = "try { localStorage.setItem('hart-theme', 'dark'); } catch (e) {}"
 THEME = "document.documentElement.getAttribute('data-theme')"
@@ -69,6 +69,33 @@ def measure(
 
         with ThreadPoolExecutor(workers) as pool:
             return dict(pool.map(one, sorted(set(paths))))
+
+
+def add_dark(
+    pages: Mapping[str, dict[str, Any]], base: str, rubric: Mapping[str, Any], workers: int, log: Callable[[str], None]
+) -> dict[str, dict[str, Any]]:
+    # why: rubric ux-4's Accessibility reads the dark theme from the card's own run; the page cache keeps light only
+    todo = [p for p, d in pages.items() if "error" not in d]
+    with ux_timing.phase("dark theme (wall)"):
+        got = measure(todo, base, rubric, workers, lambda m: log(f"dark {m}"))
+    out = dict(pages)
+    for path, dark in got.items():
+        out[path] = (
+            {**pages[path], "error": f"dark theme: {dark['error']}"}
+            if "error" in dark
+            else {**pages[path], "dark": dark}
+        )
+    return out
+
+
+def tally(pages: Mapping[str, dict[str, Any]], rubric: Mapping[str, Any]) -> dict[str, Any]:
+    darks = {p: d["dark"] for p, d in pages.items() if "dark" in d}
+    bad = failing(darks, rubric)
+    return {
+        "decided": sum(len(g["judged"]) for d in darks.values() for g in d.get("contrast", {}).values()),
+        "failed": sum(len(v) for w in bad.values() for v in w.values()),
+        "not_dark": sorted(p for p, d in darks.items() if any(t != "dark" for t in d.get("theme", {}).values())),
+    }
 
 
 def failing(
