@@ -470,6 +470,17 @@ class Nudge(unittest.TestCase):
         evs = [note("11:00", "P-L1")] if evs is None else evs
         return eta.nudge_lines(name, eta.Coordination({"process-reset": PAGE}, evs, []), now, self.folder)
 
+    def test_a_renamed_lead_is_reminded_by_its_session_id(self) -> None:
+        took = {"at": NOW.isoformat(), "kind": "coordinator", "project": "process-reset", "name": "hart-a7"}
+        coord = [took | {"session": "sid-a7"}]
+
+        def nudge(name: str, session: str) -> list[str]:
+            seen = eta.Coordination({"process-reset": PAGE}, [note("11:00", "P-L1")], coord)
+            return eta.nudge_lines(name, seen, NOW, self.folder / name / session, session)
+
+        self.assertIn("ETA reminder", nudge("passkey lead", "sid-a7")[0])
+        self.assertEqual([], nudge("hart-a7", "sid-other"), "a later session with the old name")
+
     def test_only_the_coordinator_is_reminded_and_at_most_every_half_hour(self) -> None:
         self.assertEqual([], self.nudge("hart-7"))
         first = self.nudge("hart-43")
