@@ -68,6 +68,19 @@ class Ledger(unittest.TestCase):
         sync.problems(self.rows, self.sides, write=True)
         self.assertEqual(sync.problems(self.rows, self.sides), [])
 
+    def test_a_changed_default_or_signature_fails(self):
+        for old, new in [("(text: str)", "(text: str, keep=1)"), ("def norm(text", "@cache\ndef norm(text")]:
+            with self.subTest(new=new):
+                (self.plugin / "batch.py").write_text(textwrap.dedent(PLUGIN).replace(old, new))
+                found = sync.problems(self.rows, self.sides)
+                self.assertTrue(any("plugin function batch.norm changed" in line for line in found), found)
+        (self.plugin / "batch.py").write_text("def norm(text, keep=1):\n    return text\n")
+        sync.problems(self.rows, self.sides, write=True)
+        (self.plugin / "batch.py").write_text("def norm(text, keep=2):\n    return text\n")
+        self.assertTrue(
+            any("plugin function batch.norm changed" in line for line in sync.problems(self.rows, self.sides))
+        )
+
     def test_a_method_is_found_by_class_and_name(self):
         (self.hart / "intake_stages.py").write_text(textwrap.dedent(HART).replace("self.x1 - self.x0", "0"))
         found = sync.problems(self.rows, self.sides)

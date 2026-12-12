@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import copy
 import csv
 import hashlib
 import io
@@ -24,7 +25,8 @@ COLUMNS = ["hart_function", "plugin_function", "status", "hart_hash", "plugin_ha
 STATUSES = frozenset({"same", "by-design", "pending-upstream", "pending-port"})
 DESCRIPTION = (
     f"Fail when a function {LEDGER} lists changed in HART's card_pipeline or in the car-cards plugin without its row "
-    "changing. Each side is read as text (ast, never imported) and the function's body, docstring left out, is hashed. "
+    "changing. Each side is read as text (ast, never imported) and the whole function is hashed: decorators, argument "
+    "names, defaults and body, with the docstring, name and type annotations left out. "
     "The plugin side is skipped when the submodule is not checked out. --write sets the hashes of every row."
 )
 
@@ -35,12 +37,20 @@ class Side:
     folder: Path
 
 
-def body_hash(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+def function_text_hash(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    fn = copy.deepcopy(fn)
     body = fn.body
     if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
         if isinstance(body[0].value.value, str):
             body = body[1:]
-    text = "\n".join(ast.unparse(stmt) for stmt in body)
+    fn.body = body or [ast.Pass()]
+    fn.name = "f"
+    fn.returns = None
+    a = fn.args
+    for arg in [*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg]:
+        if arg is not None:
+            arg.annotation = None
+    text = ast.unparse(fn)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
@@ -63,7 +73,7 @@ def function_hash(folder: Path, ref: str, cache: dict[Path, ast.Module]) -> str 
     if path not in cache:
         cache[path] = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     fn = find_function(cache[path], dotted)
-    return None if fn is None else body_hash(fn)
+    return None if fn is None else function_text_hash(fn)
 
 
 def read_ledger(path: Path) -> list[dict[str, str]]:
