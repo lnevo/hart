@@ -13,8 +13,7 @@ from work_model import ARCHIVED as ARCHIVED, DAYS, PROJECTS, REF, Run
 
 
 def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
-    # why: {slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot
-    # answer.
+    # why: {slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot answer.
     try:
         return read_pages(run, folder, only)
     except (OSError, subprocess.SubprocessError):
@@ -42,12 +41,8 @@ def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
     return out
 
 
-# ---- GitHub ----
-
-
 def pull_requests(run: Run = subprocess.run, now: datetime | None = None) -> list[dict[str, Any]] | None:
-    # why: Open PRs and PRs updated in the last DAYS, newest first; None when gh fails (the page then says
-    # GitHub was not read).
+    # why: Open PRs and PRs updated in the last DAYS, newest first; None when gh fails (the page then says GitHub was not read).
     return github_prs.read(run, now or events.now(), DAYS, str(work_model.REPO))
 
 
@@ -63,8 +58,7 @@ NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
 
 
 def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str, Any] | None:
-    # why: Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot
-    # answer.
+    # why: Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer.
     try:
         out = run(
             [

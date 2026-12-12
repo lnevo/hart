@@ -11,7 +11,7 @@ REPO = Path(
 )  # why: work.py sets the checkout git runs in (HART_REPO or its own tree)
 
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"  # why: make status-preview reads a merge of branches
-DAYS = 14  # how far back the page looks
+DAYS = 14  # why: how far back the page looks
 PROJECTS = "wiki/projects/"
 ARCHIVED = "archive/history/wiki/projects/"
 Run = Callable[..., Any]
@@ -26,7 +26,7 @@ class Lane:
     branch: str = ""
     prs: list[int] = field(default_factory=list)
     eta: str = ""
-    eta_at: str = ""  # the ETA as a full time: its next HH:MM after the note that gave it
+    eta_at: str = ""  # why: the ETA as a full time: its next HH:MM after the note that gave it
     eta_cleared: bool = False  # why: reconcile.py cleared a passed ETA; work_check does not count the blank as a gap
     blocker: str = ""
     started: str = ""
@@ -38,16 +38,16 @@ class Lane:
 class Project:
     id: str
     title: str
-    status: str  # running | done | proposed, from the wiki Status line, else from project events
-    page: str  # the wiki page's path in the repo
+    status: str  # why: running | done | proposed, from the wiki Status line, else from project events
+    page: str  # why: the wiki page's path in the repo
     coordinator: str = ""
-    claims: list[str] = field(default_factory=list)  # the page's Claimed: lines, as written
+    claims: list[str] = field(default_factory=list)  # why: the page's Claimed: lines, as written
     goal: str = ""
     questions: list[str] = field(default_factory=list)
     started: str = ""
     ended: str = ""
     lanes: list[Lane] = field(default_factory=list)
-    eta: str = ""  # the project's own ETA (a note with no lane); the page shows it while it is ahead
+    eta: str = ""  # why: the project's own ETA (a note with no lane); the page shows it while it is ahead
     eta_at: str = ""
     waits: str = ""
     lead_context: int | None = None

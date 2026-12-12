@@ -34,8 +34,7 @@ def lanes_module() -> ModuleType | None:
 
 
 def wiki_status(text: str) -> tuple[str, str, str]:
-    # why: (title, status, coordinator) of a wiki/projects page; status is running, done or the Status word
-    # itself.
+    # why: (title, status, coordinator) of a wiki/projects page; status is running, done or the Status word itself.
     title = next((ln[2:].strip() for ln in text.splitlines() if ln.startswith("# ")), "")
     m = re.search(r"^Status:\s*(\w+)", text, re.M)
     word = m.group(1).lower() if m else ""
@@ -87,7 +86,7 @@ def lane_in(p: Project, lid: str) -> Lane:
 def apply_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
     ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
     if ln.status != "blocked":
-        ln.blocker = ""  # a lane that moves on is no longer waiting
+        ln.blocker = ""  # why: a lane that moves on is no longer waiting
     if ev["kind"] == "lane" or not ln.text:  # why: a worktree event's text is only a fallback
         ln.text = ev.get("text", ln.text)
     ln.branch = ev.get("branch", ln.branch)
@@ -122,7 +121,7 @@ def apply_lane_prs(ln: Lane, found: list[dict[str, Any]]) -> bool:
     if ln.status in ("blocked", "failed") or (ln.status == "done" and not is_open):
         return is_open  # why: a sweep logs "removed <worktree>" as done while the lane's PR still waits for review
     if is_open:
-        ln.status = "review"  # one PR still waits, whatever the others did
+        ln.status = "review"  # why: one PR still waits, whatever the others did
     elif any(pr["state"] == "MERGED" for pr in branch_prs):
         if ln.status == "running" and ln.branch and all(pr.get("headRefName") != ln.branch for pr in branch_prs):
             return is_open  # why: a worktree started after the lane's last merge; its branch has no PR yet
@@ -178,7 +177,7 @@ class ProjectBuilder:
         by_branch = self.branch_lane.get(branch)
         if took := unowned.moved(ev, by_branch, self.pages, self.pr_branch, self.branch_lane):
             return took
-        if ev.get("project"):  # no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
+        if ev.get("project"):  # why: no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
             lid = ev.get("lane") or branch_lane_id
             # why: an old event with lane "S1b 2" (a shell word-split) counts for its project, never as a lane
@@ -298,14 +297,12 @@ def lands_stopped(evs: list[dict[str, Any]], prs: list[dict[str, Any]]) -> list[
 
 
 def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid: str) -> bool:
-    # why: Project events set the status only for a project with no wiki Status line of its own and no
-    # archived page.
+    # why: Project events set the status only for a project with no wiki Status line of its own and no archived page.
     return not wiki_status(pages.get(pid, ""))[1] and (pid in pages or pid not in archived)
 
 
 def eta_at(eta: str, given: str) -> str:
-    # why: An ETA as a local ISO time, read at `given` (the note's time): lanes.eta_at, the one ETA reader; ''
-    # when it is no time or lanes.py did not load.
+    # why: An ETA as a local ISO time, read at `given` (the note's time): lanes.eta_at, the one ETA reader; '' when it is no time or lanes.py did not load.
     lanes = lanes_module()
     return str(lanes.eta_at(eta, given)) if lanes is not None else ""
 
