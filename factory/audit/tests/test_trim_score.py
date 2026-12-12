@@ -186,6 +186,12 @@ class Counts(Fixture):
         self.assertEqual(docs["Wiring paths outside docs/wiring, docs/ap, docs/benchwork"], "1")
         self.assertEqual(self.values(ts.c8(self.f))["files under tools/ outside Core and Control"], "2")
 
+    def test_the_ceiling_check_is_yes_when_its_step_is_in_checks_toml(self) -> None:
+        self.assertEqual(self.values(ts.c12(self.f))["ceiling check"], "no")
+        steps = self.root / "factory/pipeline/checks.toml"
+        steps.write_text(f'[[step]]\nname = "{ts.CEILING_STEP}"\n', encoding="utf-8")
+        self.assertEqual(self.values(ts.c12(self.f))["ceiling check"], "yes")
+
 
 class Cache(Fixture):
     def test_an_empty_cache_is_not_measured(self) -> None:
