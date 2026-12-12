@@ -23,6 +23,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+from git_cmd import git_proc  # noqa: E402
 
 CLAIM_HOURS = 8.0  # why: a claim ends after a working day at most, so it cannot go stale (F8); a new claim renews it
 MAX_HOURS = 168.0  # why: a week; a longer claim is a stale one, and a huge value overflows the date sum
@@ -225,20 +226,16 @@ def deploy_take(pid: int, what: str, where: str, wait: float, sleep: Callable[[f
         sleep(min(POLL, max(end - time.monotonic(), 0.1)))
 
 
-def git(top: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    try:
-        return subprocess.run(
-            ["git", "-C", str(top), *args], capture_output=True, text=True, timeout=PS_TIMEOUT, check=False
-        )
-    except (OSError, subprocess.SubprocessError) as err:
-        raise HoldError(f"git {args[0]} in {top} failed ({err}), so the path cannot be checked") from err
-
-
 def tracked(top: Path, rel: str) -> bool:
-    if git(top, "rev-parse", "--show-superproject-working-tree").stdout.strip():
-        # why: the edit guard keys a file by its nearest checkout, so a submodule's file could share a repo file's claim
-        raise HoldError(f"{top} is a submodule; claims are for files of the repo itself")
-    return git(top, "ls-files", "--error-unmatch", "--", rel).returncode == 0
+    step = "rev-parse"
+    try:
+        if git_proc("rev-parse", "--show-superproject-working-tree", cwd=top, timeout=PS_TIMEOUT).stdout.strip():
+            # why: the edit guard keys a file by its nearest checkout, so a submodule's file could share a repo file's claim
+            raise HoldError(f"{top} is a submodule; claims are for files of the repo itself")
+        step = "ls-files"
+        return git_proc("ls-files", "--error-unmatch", "--", rel, cwd=top, timeout=PS_TIMEOUT).returncode == 0
+    except (OSError, subprocess.SubprocessError) as err:
+        raise HoldError(f"git {step} in {top} failed ({err}), so the path cannot be checked") from err
 
 
 def checkout_paths(file: str, cwd: str) -> list[tuple[str, Path]]:

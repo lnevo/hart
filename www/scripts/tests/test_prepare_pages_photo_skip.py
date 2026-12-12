@@ -1,4 +1,4 @@
-"""prepare_github_pages.py: the photo group is reused from the last full run when its inputs are unchanged.
+"""prepare_site.py: the photo group is reused from the last full run when its inputs are unchanged.
 
 A skipped build must give the same files and bytes as a full one, read no original, and fall back to a full run
 (saying so in one line) whenever the stamp is missing, unreadable, or no longer fits.

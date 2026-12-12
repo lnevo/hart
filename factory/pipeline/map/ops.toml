@@ -84,7 +84,7 @@ status = "live"
 path = "external/sts-docker-data"
 desc = "STS data volume: database, backups, Rolling Stock photos, config, images, pi/ copies of live backups and dumps."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "fleet photos" },
+  { to = "www/scripts/prepare_site.py", label = "fleet photos" },
 ]
 
 [[node]]
@@ -240,7 +240,7 @@ desc = "Car card images and car photos, gitignored mirror in main checkout; orig
 links = [
   { to = "ops/hart-ops/card_pipeline/site_gallery.py", label = "new cars" },
   { to = "www/scripts/make_share_cards.py", label = "loco image" },
-  { to = "www/scripts/prepare_github_pages.py", label = "fleet originals" },
+  { to = "www/scripts/prepare_site.py", label = "fleet originals" },
   { to = "tools/hosts/backup_win_push.sh", label = "copied" },
 ]
 
@@ -503,7 +503,7 @@ path = "ops/hart-ops/card_pipeline/site_gallery.py"
 desc = "Stage 5 of the car-card pipeline: adds newly photographed cars and locos to fleet-gallery.json; also imported by site build."
 links = [
   { to = "www/data/fleet-gallery.json", label = "bin/cars site --apply; cars.py site --apply" },
-  { to = "www/scripts/prepare_github_pages.py", label = "imported by build" },
+  { to = "www/scripts/prepare_site.py", label = "imported by build" },
 ]
 
 [[node]]
@@ -729,7 +729,7 @@ desc = "Industry/operator logo images; deploy refuses to run without them since 
 links = [
   { to = "ops/hart-ops/card_pipeline/generate_cc_waybill_labels.py", label = "logos" },
   { to = "www/scripts/deploy_hartrailroad.sh", label = "required guard", side = "check" },
-  { to = "www/scripts/prepare_github_pages.py", label = "logos" },
+  { to = "www/scripts/prepare_site.py", label = "logos" },
 ]
 
 [[node]]

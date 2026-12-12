@@ -8,6 +8,14 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use(".claude/hooks")  # why: the tests load this file by path, with no hooks folder on sys.path
+from hook_git import git  # noqa: E402
+
 DOCS_CHECKS = "factory/ci/docs_checks.sh"
 DOCS_CHECKS_BEFORE = "tools/ci/docs_checks.sh"  # why: W5 of ADR-044 moved it; a checkout from before has it here
 CACHE = Path(os.environ.get("HART_PUSH_GATE_CACHE") or Path.home() / ".cache/hart/docs-checks-passed")
@@ -18,14 +26,6 @@ GH_VALUE_OPTS = {"-R", "--repo"}
 CHECK_TIMEOUT = 240
 BASH = "/bin/bash" if os.path.exists("/bin/bash") else "bash"
 TAIL_LINES = 15
-
-
-def git(cwd: str | Path, *args: str) -> str:
-    try:
-        done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
 
 
 def pushed_revs(args: Sequence[str]) -> list[str]:

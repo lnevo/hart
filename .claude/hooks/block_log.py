@@ -30,7 +30,10 @@ SHOWN_CHARS = 120
 REPEAT_WINDOW = 600
 TAIL_BYTES = 262144  # why: a row holds up to COMMAND_CHARS of command; the tail must reach back REPEAT_WINDOW
 VARIANT = "A variant of this command is blocked the same way."
-NO_WORKAROUND = "If this blocks legitimate work, report it and stop; never rebuild the command to get around a guard."
+NO_WORKAROUND = (
+    "If this blocks legitimate work, report it and stop; never rebuild the command or wrap it in a script to get "
+    "around a guard."
+)
 SECRET = re.compile(
     r"gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}"
     r"|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)"

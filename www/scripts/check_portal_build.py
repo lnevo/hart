@@ -1,11 +1,11 @@
 #!/usr/bin/env hart-python
 """Smoke-test the public portal build: every internal link and asset resolves to a file.
 
-Builds with prepare_github_pages.py into a temp folder (or checks an existing
+Builds with prepare_site.py into a temp folder (or checks an existing
 build with --dist), then checks href/src in every built HTML page and the asset
 and link fields of every built data/*.json. External links and #fragments are
 skipped; "/x" resolves from the site root. A link to a file the build leaves out on purpose
-(prepare_github_pages.py SKIP_FILES, or a folder in SKIP_DIRS) is reported apart, by that name.
+(prepare_site.py SKIP_FILES, or a folder in SKIP_DIRS) is reported apart, by that name.
 
 --manifest writes a summary of the build (files, HTML pages, share cards, archive
 items, industry logos, gallery and fleet items); with --previous it also stops when a count dropped by
@@ -417,9 +417,9 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(args.dist) if args.dist else Path(tmp) / "dist"
         if not args.dist:
-            subprocess.run([sys.executable, str(SCRIPTS / "prepare_github_pages.py"), str(root)], check=True)
+            subprocess.run([sys.executable, str(SCRIPTS / "prepare_site.py"), str(root)], check=True)
         bad = broken_links(root)
-        import prepare_github_pages as build  # only here: it loads the whole build
+        import prepare_site as build  # only here: it loads the whole build
 
         skipped = skipped_links(root, build.SKIP_FILES, build.SKIP_DIRS)
         index_bad = index_problems(root)

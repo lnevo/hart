@@ -7,16 +7,11 @@ import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from git_cmd import git
+
 Gh = Callable[[Path, Sequence[str]], "subprocess.CompletedProcess[str]"]
 MAIN_REFSPEC = "+refs/heads/main:refs/remotes/origin/main"
 BINDING = "hart-continues-pr"
-
-
-def git(repo: Path, *args: str) -> str:
-    done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
-    if done.returncode != 0:
-        raise ValueError(f"git {' '.join(args)} failed: {(done.stdout + done.stderr).strip()}")
-    return done.stdout.strip()
 
 
 def open_head(repo: Path, gh: Gh, number: int, valid: Callable[[str], object]) -> str:
@@ -36,9 +31,18 @@ def open_head(repo: Path, gh: Gh, number: int, valid: Callable[[str], object]) -
 
 
 def fetch(repo: Path, head: str) -> str:
-    if not git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{head}"):
+    if not git("ls-remote", "--heads", "origin", f"refs/heads/{head}", cwd=repo, error=ValueError, timeout=None):
         raise ValueError(f"{head} is not on origin")
-    git(repo, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/origin/{head}", MAIN_REFSPEC)
+    git(
+        "fetch",
+        "-q",
+        "origin",
+        f"+refs/heads/{head}:refs/remotes/origin/{head}",
+        MAIN_REFSPEC,
+        cwd=repo,
+        error=ValueError,
+        timeout=None,
+    )
     return f"origin/{head}"
 
 
@@ -58,11 +62,16 @@ def on_main(repo: Path, commit: str) -> bool:
 
 
 def binding_path(repo: Path) -> Path:
-    return Path(git(repo, "rev-parse", "--path-format=absolute", "--git-dir")) / BINDING
+    return (
+        Path(git("rev-parse", "--path-format=absolute", "--git-dir", cwd=repo, error=ValueError, timeout=None))
+        / BINDING
+    )
 
 
 def bind(repo: Path, number: int, ref: str) -> None:
-    binding_path(repo).write_text(json.dumps({"pr": number, "tip": git(repo, "rev-parse", ref)}))
+    binding_path(repo).write_text(
+        json.dumps({"pr": number, "tip": git("rev-parse", ref, cwd=repo, error=ValueError, timeout=None)})
+    )
 
 
 def bound(repo: Path) -> int:
@@ -76,7 +85,7 @@ def bound(repo: Path) -> int:
         raise ValueError(f"{path} names no PR and tip ({exc}): this folder may hold another PR's work") from exc
     if not is_ancestor(repo, tip, "HEAD"):
         return 0
-    git(repo, "fetch", "-q", "origin", MAIN_REFSPEC)
+    git("fetch", "-q", "origin", MAIN_REFSPEC, cwd=repo, error=ValueError, timeout=None)
     return 0 if on_main(repo, tip) else number
 
 
@@ -94,18 +103,20 @@ def check_bound(repo: Path, number: int) -> None:
 
 def foreign(repo: Path, ref: str) -> list[str]:
     # why: a commit on neither main nor the PR, made before HEAD took in the PR, is another PR's work (#1723)
-    listed = lines(git(repo, "rev-list", "--no-merges", "HEAD", "^origin/main", f"^{ref}"))
+    listed = lines(
+        git("rev-list", "--no-merges", "HEAD", "^origin/main", f"^{ref}", cwd=repo, error=ValueError, timeout=None)
+    )
     found = subprocess.run(["git", "merge-base", "HEAD", ref], cwd=repo, capture_output=True, text=True)
     base = found.stdout.strip() if found.returncode == 0 else ""
     if not listed or not base or on_main(repo, base):
         return listed
-    after = set(lines(git(repo, "rev-list", "--ancestry-path", f"{base}..HEAD")))
+    after = set(lines(git("rev-list", "--ancestry-path", f"{base}..HEAD", cwd=repo, error=ValueError, timeout=None)))
     return [c for c in listed if c not in after]
 
 
 def holder(repo: Path, head: str) -> str:
     folder = ""
-    for line in lines(git(repo, "worktree", "list", "--porcelain")):
+    for line in lines(git("worktree", "list", "--porcelain", cwd=repo, error=ValueError, timeout=None)):
         if line.startswith("worktree "):
             folder = line.removeprefix("worktree ")
         elif line == f"branch refs/heads/{head}":
@@ -117,8 +128,10 @@ def check_own(repo: Path, number: int, head: str, ref: str) -> None:
     extra = foreign(repo, ref)
     if not extra:
         return
-    branch = git(repo, "branch", "--show-current") or "a detached HEAD"
-    shown = "; ".join(git(repo, "log", "-1", "--format=%h %s", c) for c in extra[:3])
+    branch = git("branch", "--show-current", cwd=repo, error=ValueError, timeout=None) or "a detached HEAD"
+    shown = "; ".join(
+        git("log", "-1", "--format=%h %s", c, cwd=repo, error=ValueError, timeout=None) for c in extra[:3]
+    )
     more = f" and {len(extra) - 3} more" if len(extra) > 3 else ""
     there = holder(repo, head)
     where = f"; {head} is checked out in {there}" if there else ""
@@ -135,7 +148,7 @@ def continued(repo: Path, gh: Gh, number: int, valid: Callable[[str], object]) -
         return ""
     head = open_head(repo, gh, number, valid)
     ref = fetch(repo, head)
-    if on_main(repo, git(repo, "merge-base", "HEAD", ref)):
+    if on_main(repo, git("merge-base", "HEAD", ref, cwd=repo, error=ValueError, timeout=None)):
         raise ValueError(f"HEAD holds no commit of PR #{number}: run make sync-main PR={number} before editing")
     check_own(repo, number, head, ref)
     check_bound(repo, number)

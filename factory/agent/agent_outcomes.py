@@ -19,8 +19,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/status")
 import block_split  # noqa: E402
+from github_prs import PrListError, pr_list  # noqa: E402
 import friction  # noqa: E402
 import lanes  # noqa: E402
 
@@ -59,17 +60,11 @@ def gh_prs(since: str, limit: int = LIMIT, until: datetime.date | None = None) -
 
 
 def _gh_day(day: datetime.date, limit: int) -> list[dict[str, Any]]:
-    argv = ["gh", "pr", "list", "--state", "closed", "--limit", str(limit + 1), "--search", f"closed:{day}..{day}"]
+    search = ("--state", "closed", "--limit", str(limit + 1), "--search", f"closed:{day}..{day}")
     try:
-        done = subprocess.run([*argv, "--json", PR_FIELDS], capture_output=True, text=True, check=False, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as err:
-        raise OutcomeError(f"gh pr list: {err}") from err
-    if done.returncode != 0:
-        raise OutcomeError(f"gh pr list: {done.stderr.strip()[:300]}")
-    try:
-        rows = json.loads(done.stdout or "[]")
-    except ValueError as err:
-        raise OutcomeError(f"gh pr list answered no JSON: {err}") from err
+        rows = pr_list(*search, fields=PR_FIELDS, timeout=120, run=subprocess.run)
+    except PrListError as err:
+        raise OutcomeError(str(err)) from err
     if len(rows) > limit:
         raise OutcomeError(f"gh pr list: more than {limit} PRs closed on {day}; a day's search holds {limit}")
     return [r for r in rows if isinstance(r, dict)]

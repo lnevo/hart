@@ -2,7 +2,7 @@
 term, industry, crew sheet and public photo, written last from the finished tree. It fails on a leak pattern or the
 private name in any record.
 
-Part of the site build, prepare_github_pages.py, which re-exports these names.
+Part of the site build, prepare_site.py, which re-exports these names.
 """
 
 from __future__ import annotations

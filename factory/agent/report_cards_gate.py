@@ -26,6 +26,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit")
 
+from git_cmd import git  # noqa: E402
 import report_cards as rc  # noqa: E402
 import report_cards_measure as rm  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
@@ -94,19 +95,23 @@ class Result:
 Measurer = Callable[[Path, str, Mapping[str, Any], int], dict[str, float]]
 
 
-def git(root: Path, *args: str) -> str:
-    done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
-    if done.returncode != 0:
-        raise GateError(f"git {' '.join(args)} failed: {(done.stdout + done.stderr).strip()[-400:]}")
-    return done.stdout
-
-
 @contextmanager
 def checkout(root: Path, commit: str) -> Iterator[Path]:
     tmp = Path(tempfile.mkdtemp(prefix="hart-rc-gate-"))
     tree = tmp / "tree"
     try:
-        git(root, "worktree", "add", "--detach", "--quiet", str(tree), commit)
+        git(
+            "worktree",
+            "add",
+            "--detach",
+            "--quiet",
+            str(tree),
+            commit,
+            cwd=root,
+            error=GateError,
+            strip=False,
+            timeout=None,
+        )
         yield tree
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=root, capture_output=True)
@@ -201,16 +206,16 @@ def judge(
 
 
 def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side) -> Result:
-    read_head = lambda path: git(root, "show", f"{head}:{path}")  # noqa: E731
+    read_head = lambda path: git("show", f"{head}:{path}", cwd=root, error=GateError, strip=False, timeout=None)  # noqa: E731
     try:
-        base_drops = git(root, "show", f"{base}:{DROPS}")
+        base_drops = git("show", f"{base}:{DROPS}", cwd=root, error=GateError, strip=False, timeout=None)
     except GateError:
         base_drops = ""  # why: a base from before drops.csv existed has no rows
     rubric = tomllib.loads(read_head(RUBRIC))
     scores = json.loads(read_head(SCORES))
     rows = ratchet.parse_rows(read_head(DROPS))
     base_rows = ratchet.parse_rows(base_drops) if base_drops else []
-    clock = int(git(root, "log", "-1", "--format=%ct", head).strip())
+    clock = int(git("log", "-1", "--format=%ct", head, cwd=root, error=GateError, strip=False, timeout=None).strip())
     fill = kept_fill(scores, read_head)
     # why: most of a side's time is its checks' own processes (check_public_text), so both sides run at once
     with ThreadPoolExecutor(2) as pool:
@@ -277,9 +282,16 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
         args = ap.parse_args([*CI_ARGS])
     started = time.monotonic()
     try:
-        head = git(root, "rev-parse", "--verify", f"{args.head}^{{commit}}").strip()
-        base_ref = args.base or git(root, "merge-base", head, "origin/main").strip()
-        base = git(root, "rev-parse", "--verify", f"{base_ref}^{{commit}}").strip()
+        head = git(
+            "rev-parse", "--verify", f"{args.head}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None
+        ).strip()
+        base_ref = (
+            args.base
+            or git("merge-base", head, "origin/main", cwd=root, error=GateError, strip=False, timeout=None).strip()
+        )
+        base = git(
+            "rev-parse", "--verify", f"{base_ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None
+        ).strip()
         result = gate(root, base, head, measurer)
     except CANNOT_RUN as err:
         print(f"report cards gate: could not run, so it refuses: {type(err).__name__}: {err}")
