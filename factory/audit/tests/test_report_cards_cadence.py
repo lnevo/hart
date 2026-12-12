@@ -258,7 +258,7 @@ class LaterRuns(unittest.TestCase):
     # why: no fix row; the 2026-12-11 ax drop (9.554 -> 9.358 at 00:10) stayed after d47e8aa scored 9.605 at 23:32
     def setUp(self) -> None:
         self.out = Path(tempfile.mkdtemp(prefix="cards-later-"))
-        ax = {"card": "ax", "value": 9.358, "last": 9.554, "measures_fell": ["orient_seconds"], "code": False,
+        ax = {"card": "ax", "value": 9.358, "last": 9.554, "measures_fell": ["memory_dead_refs"], "code": False,
               "baseline": "21af5f2873e2/cc2033869116/22e9dce0d83d", "seen": "2026-12-11", "verdict": ""}  # fmt: skip
         cached = {"at": CACHED_AT.isoformat(), "commit": NIGHT_SHA[:12], "cards": {}, "drops": [ax]}
         (self.out / "daily.json").write_text(json.dumps(cached))
