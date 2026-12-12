@@ -82,6 +82,44 @@ class Untouched(unittest.TestCase):
         self.assertIn(f"setItem('{key.group(1)}', 'dark')" if key else "", ux_dark.INIT)
 
 
+class VisitorInit(unittest.TestCase):
+    def _tab(self, scripts: bool = True) -> list[str]:
+        calls: list[tuple[str, dict[str, Any]]] = []
+
+        class Fake:
+            def send(
+                self, method: str, params: dict[str, Any] | None = None, session: str = "", timeout: float = 60
+            ) -> Any:
+                calls.append((method, params or {}))
+                return {"targetId": "t", "sessionId": "s"}
+
+        ux_cdp.Tab(Fake(), 375, True, scripts)  # type: ignore[arg-type]
+        return [p["source"] for m, p in calls if m == "Page.addScriptToEvaluateOnNewDocument"]
+
+    def test_a_measuring_tab_loads_as_a_visitor_beside_the_dark_init(self) -> None:
+        sources = self._tab()
+        self.assertEqual([ux_cdp.VISITOR_INIT], sources)
+        self.assertIn("sessionStorage.setItem('hart-admin-link', '0:' + Date.now())", ux_cdp.VISITOR_INIT)
+        nav_js = (hartlib.root.REPO_ROOT / "www/js/nav.js").read_text(encoding="utf-8")
+        self.assertIn('var KEY = "hart-admin-link";', nav_js)
+
+        class Fake:
+            def __init__(self) -> None:
+                self.calls: list[dict[str, Any]] = []
+
+            def send(
+                self, method: str, params: dict[str, Any] | None = None, session: str = "", timeout: float = 60
+            ) -> Any:
+                if method == "Page.addScriptToEvaluateOnNewDocument":
+                    self.calls.append(params or {})
+                return {"targetId": "t", "sessionId": "s"}
+
+        fake = Fake()
+        tab = ux_cdp.Tab(fake, 1280, False, True)  # type: ignore[arg-type]
+        tab.send("Page.addScriptToEvaluateOnNewDocument", {"source": ux_dark.INIT})
+        self.assertEqual([ux_cdp.VISITOR_INIT, ux_dark.INIT], [c["source"] for c in fake.calls])
+
+
 class Switch(unittest.TestCase):
     def test_dark_runs_the_dark_module_and_the_default_does_not(self) -> None:
         with (

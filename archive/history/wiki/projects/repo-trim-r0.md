@@ -1,7 +1,7 @@
 # Repo trim R0: ruling scopes and drafts (2026-12-11)
 
-Status: proposal
-Parent: [repo-trim](repo-trim.md), lane R0
+Status: archived 2026-12-12; lane R1 (#2205) used it
+Parent: [repo-trim](../../../../wiki/projects/repo-trim.md), lane R0
 
 Goal: Paper proposal for lane R1 of repo-trim: a class and `scope` for each of the 57 rows in `wiki/rulings.toml`, the restatements that can be cut to an id, and drafts of three folder `AGENTS.md` files. The coordinator folds it into R1's brief, then archives it.
 
