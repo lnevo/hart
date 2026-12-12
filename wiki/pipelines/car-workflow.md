@@ -4,12 +4,12 @@ Add a car once, then feed the cards, STS and Operations Pro from it. Decision: [
 
 Run everything from `ops/hart-ops`.
 
-For a batch of new photos (cars and locomotives) use the staged flow in [intake-stages.md](intake-stages.md). `bin/cars intake` below is the older one-step path.
+New photos (cars and locomotives) go through the staged flow in [intake-stages.md](intake-stages.md): `bin/cars review`, `approve`, then `records`. The one-step `bin/cars intake` was retired on 2026-12-12.
 
 ## Add cars
 
-1. **With a photo:** put the photos in `ops/car-cards/incoming/`, then run `bin/cars intake`. It copies each photo into `ops/car-cards/Images/` and moves the original to `incoming/added/` (nothing reads it, so it can be emptied), crops the photo, reads what it can with OCR, and asks about the rest. Press Enter to keep a value. Check the cropped image it names.
-2. **Without a photo:** run `bin/cars add` and answer the questions. When a photo arrives later, `intake` attaches it to the same car and queues a new card.
+1. **With a photo:** put the photos in `ops/car-cards/incoming/` and follow [intake-stages.md](intake-stages.md). `bin/cars review` copies each photo into `ops/car-cards/Images/` and moves the original to `incoming/added/` (nothing reads it, so it can be emptied); `records` writes the approved rows into the repository.
+2. **Without a photo:** run `bin/cars add` and answer the questions. When a photo arrives later, `records` attaches it to the same car and queues a new card.
 
 `bin/cars status` shows the queue at any time.
 

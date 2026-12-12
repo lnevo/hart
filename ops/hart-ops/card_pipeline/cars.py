@@ -2,7 +2,6 @@
 """HART car workflow: one car repository feeding cards, STS and Operations Pro.
 
     cars.py import-legacy   Add roster cars with no photo to the repository (once)
-    cars.py intake          Process new photos in ops/car-cards/incoming/ (copied to Images/, originals to incoming/added/)
     cars.py add             Add a car with no photo by answering questions
     cars.py status          Show the queue of cars still working through the steps
     cars.py review          Stage 1: crop and read new photos, write a review sheet
@@ -61,7 +60,7 @@ from car_repo import (
 )
 from car_compare import cmd_compare
 from car_fields import NOT_CARS
-from car_intake import cmd_add, cmd_import_legacy, cmd_intake, stage
+from car_intake import cmd_add, cmd_import_legacy, stage
 from car_ops_roster import merge_ops, ops_ids, ops_out_of_service
 from car_paths import FINAL_DIR, CardPipelineError
 from car_records import QueueItem
@@ -310,13 +309,12 @@ def cmd_fix_ops(args: argparse.Namespace) -> int:
 
 
 def add_repository_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """import-legacy, intake and add: cars into the repository."""
+    """import-legacy and add: cars into the repository."""
     sub.add_parser("import-legacy").set_defaults(run=cmd_import_legacy)
-    for name, run in (("intake", cmd_intake), ("add", cmd_add)):
-        p = sub.add_parser(name)
-        p.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE")
-        p.add_argument("--yes", action="store_true", help="Do not ask questions")
-        p.set_defaults(run=run)
+    p = sub.add_parser("add")
+    p.add_argument("--set", action="append", default=[], metavar="FIELD=VALUE")
+    p.add_argument("--yes", action="store_true", help="Do not ask questions")
+    p.set_defaults(run=cmd_add)
 
 
 def add_stage_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
