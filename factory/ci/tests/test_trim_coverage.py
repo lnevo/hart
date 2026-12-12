@@ -149,6 +149,28 @@ class Held(unittest.TestCase):
         self.assertEqual(got.state, "unknown")
         self.assertIn(f"trim_coverage.py {self.repo.base[:12]} {self.repo.head[:12]}", got.lines[0])
 
+    def test_a_record_lost_to_a_failed_measure_names_the_side_and_its_log(self) -> None:
+        self.head(self.files)
+        log = tc.failed_log(self.repo.base, self.repo.records)
+        tc.record_path(tc.content_key(self.repo.root, self.repo.base), self.repo.records).unlink()
+        got = self.repo.held()
+        self.assertIn("no coverage record of the base", got.lines[0])
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("--- tools/hosts (3s) FAILED (exit 1)\n", encoding="utf-8")
+        got = self.repo.held()
+        self.assertEqual(got.state, "unknown")
+        self.assertIn(f"the base measure of {self.repo.base[:12]} failed", got.lines[0])
+        self.assertIn(str(log), got.lines[0])
+        self.assertIn("trim-records-base artifact", got.lines[0])
+
+    def test_the_table_of_a_failed_measure_names_the_side_that_failed(self) -> None:
+        tc.failed_log(self.repo.head, self.repo.records).parent.mkdir(parents=True)
+        tc.failed_log(self.repo.head, self.repo.records).write_text("x\n", encoding="utf-8")
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {tc.TRIM_ENV: str(self.repo.records)}), redirect_stderr(err):
+            self.assertEqual(tc.main(["--table", self.repo.base, self.repo.head], self.repo.root), 1)
+        self.assertIn(f"the head measure of {self.repo.head[:12]} failed", err.getvalue())
+
     def test_an_unreadable_record_is_unknown(self) -> None:
         path = tc.record_path(self.repo.head, self.repo.records)
         path.parent.mkdir(parents=True)
@@ -382,7 +404,10 @@ class Measure(unittest.TestCase):
             repo = Repo(Path(tmp))
             runner = repo.root / "factory/ci/random_order.py"
             runner.parent.mkdir(parents=True)
-            runner.write_text("import sys\nprint('1 failed')\nsys.exit(1)\n", encoding="utf-8")
+            runner.write_text(
+                "import sys\nprint('--- tools/hosts (3s) FAILED (exit 1)')\nprint('1 failed')\nsys.exit(1)\n",
+                encoding="utf-8",
+            )
             git(repo.root, "add", ".")
             git(repo.root, "commit", "-qm", "runner")
             sha = git(repo.root, "rev-parse", "HEAD")
@@ -399,7 +424,7 @@ class Measure(unittest.TestCase):
                 self.assertRaises(tc.TrimError) as err,
             ):
                 tc.measure(repo.root, sha, (), repo.records)
-            self.assertIn("the unit suites failed", str(err.exception))
+            self.assertIn("the unit suites failed (tools/hosts)", str(err.exception))
             self.assertFalse(tc.record_path(sha, repo.records).exists())
             self.assertIn("1 failed", tc.record_path(sha, repo.records).with_name("failed.log").read_text())
             self.assertNotIn("hart-trim-", git(repo.root, "worktree", "list"))
