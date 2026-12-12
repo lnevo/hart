@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import ux_cdp  # noqa: E402
+import ux_contrast  # noqa: E402
 import ux_measure  # noqa: E402
 import ux_pages  # noqa: E402
 
@@ -43,6 +44,14 @@ FIXTURES = {
     ),
     "nav-hidden.html": page(
         f'<main><nav class="jump" aria-label="On this page" hidden><a href="#s0">S0</a><a href="#s1">S1</a></nav>{H2S}</main>'
+    ),
+    # why: ops.css sets html{scroll-behavior:smooth}; the sticky header's logo is dark on a light bar (UA-8)
+    "smooth.html": page(
+        "<style>html{scroll-behavior:smooth}header{position:sticky;top:0;background:#f3f6f8;padding:8px 16px}"
+        ".brand{color:#0a3d4a;font-size:27px;text-decoration:none}section{height:500px;background:#223;color:#fff}</style>"
+        '<header><a class="brand" href="/">Logo</a></header><main>'
+        + "".join(f'<section><h2>Part {i}</h2><a href="/p{i}">Link {i}</a></section>' for i in range(14))
+        + "</main>"
     ),
     "wide.html": page('<main><div style="width:600px">wide</div></main>'),
     "narrow.html": page("<main><p>fits</p></main>"),
@@ -671,6 +680,24 @@ class Chrome(unittest.TestCase):
         self.assertEqual(2, self.probe("h1-noscript.html", "clarity", scripts=False)["h1"])
         got = self.probe("consistent.html", "consistency")
         self.assertEqual({"description": True, "viewport": True, "lang": True, "canonical": True, "h1": 1}, got)
+
+    def test_a_logo_in_a_sticky_header_is_sampled_where_it_is_drawn_after_the_rules(self) -> None:
+        tab = self.browser.tab(375, True, True)
+        try:
+            tab.goto(self.base + "smooth.html")
+            tab.eval(ux_measure.PROBE.read_text(encoding="utf-8"))
+            tab.eval("__ux.scrollThrough()", wait=True)
+            for rule in ("layout", "nav", "links", "consistency", "keyboard", "taps"):
+                tab.eval(f"__ux.{rule}()")
+            at = tab.eval(
+                "new Promise((ok) => { const a = scrollY; setTimeout(() => ok([a, scrollY]), 800) })", wait=True
+            )
+            self.assertEqual([0, 0], at)
+            got = ux_contrast.sample(tab, [[".brand"]])
+        finally:
+            tab.close()
+        self.assertEqual({}, got["undecided"])
+        self.assertGreater(got["judged"][0]["ratio"], 9)
 
     def test_a_whole_page_run_scores_axe_weight_and_a_failed_request(self) -> None:
         try:

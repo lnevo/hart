@@ -65,26 +65,26 @@ from work_github import (
     local,
     main_ci,
     nightly_ci as nightly_ci,
-    pull_requests,
+    portal_prs as pull_requests,
     read_pages as read_pages,
     wiki_pages,
 )
 from work_projects import (
     ProjectBuilder as ProjectBuilder,
     _LANES as _LANES,
-    apply_lane_event as apply_lane_event,
     apply_lane_note as apply_lane_note,
     apply_lane_prs as apply_lane_prs,
-    eta_at as eta_at,
+    eta_time as eta_at,  # noqa: F401  # why: the old names other modules and tests import
     lane_branches as lane_branches,
     lane_in as lane_in,
-    lanes_module as lanes_module,
+    lane_of as pr_lane,
     lands_stopped,
     ms,
     old_head as old_head,
     pid_status_from_events as pid_status_from_events,
-    pr_lane,
+    portal_lane_event as apply_lane_event,  # noqa: F401
     wiki_status as wiki_status,
+    work_state_module as lanes_module,  # noqa: F401
 )
 
 SCHEMA = 1
