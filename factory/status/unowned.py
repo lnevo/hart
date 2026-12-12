@@ -113,13 +113,12 @@ def claim(
 ) -> dict[str, Tree]:
     evs = list(evs)
     named = named_places(evs)
-    noted = {str(e.get("lane", "")).casefold() for e in evs if e.get("project") == ID}
     for pr in prs:
         branch, lane = str(pr.get("headRefName", "")), f"U-{pr.get('number')}"
         if not agent_branch(branch) or branch in branch_lane or branch in named:
             continue
-        # why: a merged or closed one-off PR ends the lane its review notes started; others stay out of the list
-        if (pr.get("state") == "OPEN" or lane.casefold() in noted) and lane_line(dict(pr)) is None:
+        # why: F31: a merged or closed one-off PR stays a lane, so its closed wave keeps it; any PR's Lane line counts
+        if lane_line({**pr, "state": "OPEN"}) is None:
             branch_lane[branch] = (ID, lane)
     live: dict[str, Tree] = {}  # why: by lane id, for finish() to fill the lanes no event or PR describes
     for t in trees or ():
@@ -161,66 +160,25 @@ def finish(
         ln.text = ln.text or f"worktree {tree.folder}, no PR yet"
     prs = list(prs)
     titles = {int(pr["number"]): str(pr.get("title", "")) for pr in prs if "number" in pr}
-    shut = {int(pr["number"]) for pr in prs if "number" in pr and pr.get("state") == "CLOSED"}
+    shut = {
+        int(pr["number"]): str(pr.get("closedAt") or "") for pr in prs if "number" in pr and pr.get("state") == "CLOSED"
+    }
     for ln in p.lanes:
         ln.what = lane_what(ln, titles)
-        if ln.status == "queued" and ln.prs and set(ln.prs) <= shut:
-            ln.status = "done"  # why: a one-off PR closed unmerged ends its lane; work.apply_lane_prs leaves it queued
+        if ln.prs and set(ln.prs) <= shut.keys():
+            ln.updated = latest([ln.updated, *(shut[n] for n in ln.prs)])  # why: its wave ends when it closed
+            # why: a PR closed unmerged ends its lane unless a live worktree still works on it (#1630, F31)
+            if ln.status in OPEN and ln.id not in live:
+                ln.status = "done"
         elif ln.status == "queued" and not ln.prs and not ln.branch and ln.eta_cleared:
             # why: a note-only lane whose ETA was cleared has nothing left to carry it (U-growth, #2009)
             ln.status = "done"
 
 
-def settle(projects: list[Any], now: datetime) -> None:
-    # why: decision 3: running while a lane is open; done with that episode's lanes until the local day ends
-    # why: a day view (F7b of wiki/projects/process-followups.md): only lanes open now or ended today show
-    p = next((x for x in projects if x.id == ID), None)
-    if p is None:
-        return
-    lanes = [ln for ln in p.lanes if shown(ln, now)]
-    if any(ln.status in OPEN for ln in lanes):
-        p.status = "running"  # why: the next carrier reopens it (reconcile.py writes the project event too)
-    elif closed_today(p, now) and (lanes := [ln for ln in episode_lanes(p) if shown(ln, now)]):
-        p.status = "done"
-    else:
-        projects.remove(p)  # why: decision 3 of wiki/projects/housekeeping-rest.md: hidden after the day it closed
-        return
-    today = now.date()
-    for ln in lanes:
-        start = local_day(ln.started, now)
-        ln.carried = start is not None and start < today
-    p.lanes, p.timeline = lanes, day_timeline(p.timeline, lanes, now)
-    p.started = min((ln.started for ln in lanes if ln.started), default="") or next(
-        (str(e["at"]) for e in p.timeline), p.started
-    )
-    p.day = today.isoformat()
-    p.title, p.page, p.goal = f"{TITLE} {p.day}", "", GOAL
-    p.coordinator, p.claims, p.questions, p.waits = "", [], [], ""
-
-
 def local_day(ts: str, now: datetime) -> date | None:
-    # why: the Mac's local date, as closed_today; a lane's day is never the UTC date
+    # why: the Mac's local date; a lane's day is never the UTC date
     at = when(ts) if ts else None
     return at.astimezone(now.tzinfo).date() if at is not None else None
-
-
-def shown(ln: LaneLike, now: datetime) -> bool:
-    # why: an ended lane stays with its day: shown while its end (or, with none, its start) is today
-    return ln.status in OPEN or now.date() in (local_day(ln.updated, now), local_day(ln.started, now))
-
-
-def day_timeline(evs: list[dict[str, Any]], lanes: list[Any], now: datetime) -> list[dict[str, Any]]:
-    ids = {ln.id.casefold() for ln in lanes}
-    branches = {ln.branch for ln in lanes if ln.branch}
-    prs = {n for ln in lanes for n in ln.prs}
-    return [
-        e
-        for e in evs
-        if local_day(str(e.get("at", "")), now) == now.date()
-        or str(e.get("lane", "")).casefold() in ids
-        or e.get("branch") in branches
-        or e.get("pr") in prs
-    ]
 
 
 def name_lane(
@@ -274,16 +232,6 @@ def when(ts: str) -> datetime | None:
         return None
 
 
-def closed_today(p: Any, now: datetime) -> bool:
-    # why: reconcile.py writes "project unowned status=done" when the last lane loses its carrier
-    ended = when(p.ended) if p.status == "done" else None
-    return ended is not None and ended.astimezone(now.tzinfo).date() == now.date()
-
-
-def episode_lanes(p: Any) -> list[Any]:
-    # why: the lanes since the project last opened, the episode that closed; earlier ones are history
-    opened = [
-        at for e in p.timeline if e.get("kind") == "project" and e.get("status") == "running" if (at := when(e["at"]))
-    ]
-    start = max(opened, default=None)
-    return [ln for ln in p.lanes if start is None or ((at := when(ln.updated)) is not None and at >= start)]
+def latest(times: Iterable[str]) -> str:
+    found = [at for ts in times if ts and (at := when(ts)) is not None]
+    return max(found).isoformat(timespec="seconds") if found else ""

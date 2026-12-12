@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 import unittest
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,7 @@ hartlib.root.use("factory/agent", "factory/status")
 import lane_truth  # noqa: E402
 import lanes  # noqa: E402
 import reconcile  # noqa: E402
-import unowned  # noqa: E402
+import waves  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
 
@@ -226,88 +226,24 @@ class Known(unittest.TestCase):
             lanes.require_project("no-such-page-here", unowned=True)
 
 
-@dataclass
-class Ln:
-    id: str
-    status: str = "merged"
-    updated: str = ""
-    started: str = ""
-    branch: str = ""
-    prs: list[int] = field(default_factory=list)
-    carried: bool = False
+def t(hhmm: str, day: int = 9) -> datetime:
+    return datetime.fromisoformat(at(hhmm, day))
 
 
-@dataclass
-class Proj:
-    id: str = unowned.ID
-    status: str = "running"
-    ended: str = ""
-    title: str = ""
-    page: str = ""
-    goal: str = ""
-    coordinator: str = "x"
-    claims: list[str] = field(default_factory=list)
-    questions: list[str] = field(default_factory=list)
-    waits: str = ""
-    lanes: list[Ln] = field(default_factory=list)
-    timeline: list[dict[str, Any]] = field(default_factory=list)
-    started: str = ""
-    day: str = ""
+class Group(unittest.TestCase):
+    # why: F31 of wiki/projects/process-followups.md replaced the Unowned day view (unowned.settle) with waves
+    def test_overlapping_spans_are_one_wave_and_a_start_after_the_end_opens_the_next(self) -> None:
+        spans = [(t("08:00"), t("09:00"), "a"), (t("08:30"), t("10:00"), "b"), (t("10:00"), None, "c")]
+        got = waves.group([*spans, (t("11:00"), t("11:30"), "d")], NOW)
+        self.assertEqual([(w.items, w.n, w.end) for w in got], [(["a", "b"], 1, t("10:00")), (["c", "d"], 2, None)])
 
+    def test_numbers_restart_on_each_local_day(self) -> None:
+        got = waves.group([(t("23:00", 8), t("23:30", 8), "a"), (t("08:00"), t("08:10"), "b")], NOW)
+        self.assertEqual([(w.day.isoformat(), w.n) for w in got], [("2026-12-08", 1), ("2026-12-09", 1)])
+        self.assertEqual([waves.title("Unowned", w) for w in got], ["Unowned · 8 Dec #1", "Unowned · 9 Dec #1"])
 
-def closed(ended: str = at("11:00"), opened: str = at("09:00")) -> Proj:
-    timeline = [
-        {"kind": "project", "status": "running", "at": opened},
-        {"kind": "project", "status": "done", "at": ended},
-    ]
-    lanes_ = [Ln("U-1", updated=at("08:00")), Ln("U-2", updated=at("10:00")), Ln("U-3", "closed", at("10:30"))]
-    return Proj(status="done", ended=ended, lanes=lanes_, timeline=timeline)
-
-
-class Settle(unittest.TestCase):
-    def settle(self, p: Proj, now: datetime = NOW) -> list[Proj]:
-        projects = [p]
-        unowned.settle(projects, now)
-        return projects
-
-    def test_closed_today_it_shows_done_with_the_episodes_lanes(self) -> None:
-        (p,) = self.settle(closed())
-        self.assertEqual((p.status, [ln.id for ln in p.lanes]), ("done", ["U-2", "U-3"]))
-        self.assertEqual((p.title, p.day, p.coordinator), (f"{unowned.TITLE} 2026-12-09", "2026-12-09", ""))
-
-    def test_closed_yesterday_it_is_hidden(self) -> None:
-        self.assertEqual(self.settle(closed(at("23:00", 8), at("20:00", 8))), [])
-
-    def test_the_local_day_decides_not_the_utc_day(self) -> None:
-        late = closed(at("22:00"), at("21:00"))  # why: 03:00 UTC on the 10th, still the 9th here
-        late.lanes.append(Ln("U-4", updated=at("21:30")))  # why: a done day with no lane of its own has no entry
-        (p,) = self.settle(late, datetime(2026, 12, 9, 23, 30, tzinfo=TZ))
-        self.assertEqual(p.status, "done")
-
-    def test_an_open_lane_makes_it_running_whatever_its_last_event(self) -> None:
-        p = closed()
-        p.lanes.append(Ln("U-4", "review", at("14:00")))
-        (p,) = self.settle(p)
-        self.assertEqual(p.status, "running")
-
-    def test_no_done_event_and_no_open_lane_hides_it(self) -> None:
-        self.assertEqual(self.settle(Proj(lanes=[Ln("U-1", updated=at("10:00"))])), [])
-
-    def test_with_no_running_event_every_lane_is_the_episode(self) -> None:
-        p = closed()
-        p.timeline = p.timeline[1:]
-        (p,) = self.settle(p)
-        self.assertEqual([ln.id for ln in p.lanes], ["U-1", "U-2", "U-3"])
-
-    def test_a_lane_with_no_time_is_left_out_of_a_closed_episode(self) -> None:
-        p = closed()
-        p.lanes.append(Ln("U-5", updated=""))
-        (p,) = self.settle(p)
-        self.assertNotIn("U-5", [ln.id for ln in p.lanes])
-
-    def test_no_unowned_project_is_left_alone(self) -> None:
-        other = Proj(id="p")
-        self.assertEqual(self.settle(other), [other])
+    def test_no_spans_is_no_wave(self) -> None:
+        self.assertEqual(waves.group([], NOW), [])
 
 
 if __name__ == "__main__":

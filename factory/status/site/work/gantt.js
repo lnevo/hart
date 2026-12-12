@@ -74,7 +74,7 @@ function rows(D,now){
 function scale(D,now,off){
   const R=rows(D,now);
   R.filter(r=>r.t==='lane').forEach(r=>{r.s=span(r.l,now)});
-  const own=R.filter(r=>r.p.id!==DEP);
+  const own=R.filter(r=>(r.p.wave||r.p.id)!==DEP);  // why: a Dependabot wave is wave 'dependabot' (waves.py)
   const all=[...own.filter(r=>r.t==='lane').flatMap(r=>[r.s.a,r.s.b]),
     ...own.filter(r=>r.t==='sum'&&r.m.start).flatMap(r=>[ms(r.m.start),ms(r.m.end||r.m.start)])].filter(Number.isFinite);
   const late=all.length?Math.max(...all):now, lead=late>now-LEAD+WIN?LEAD_SOON:LEAD;
