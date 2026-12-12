@@ -230,12 +230,16 @@ class TimeToMerge(unittest.TestCase):
         self.assertIsNone(f["days"][-2]["median_min"])
 
     def test_week_window_is_the_last_seven_days(self) -> None:
-        old = {**pr(1, "a", "10:30"), "mergedAt": utc("10:30", "2026-12-01")}  # 7 days before: outside the week
-        edge = {**pr(2, "b", "10:30"), "mergedAt": utc("10:30", "2026-12-02")}  # the week's first day
+        old = {**pr(1, "a", "10:30"), "mergedAt": utc("10:30", "2026-12-01")}
+        edge = {**pr(2, "b", "10:30"), "mergedAt": utc("10:30", "2026-12-02")}
         today = pr(3, "c", "10:30")
-        starts = {1: [self.start("09:30", "2026-12-01")], 2: [self.start("09:30", "2026-12-02")], 3: [self.start("10:10")]}
+        starts = {
+            1: [self.start("09:30", "2026-12-01")],
+            2: [self.start("09:30", "2026-12-02")],
+            3: [self.start("10:10")],
+        }
         f = self.flow([old, edge, today], starts)
-        self.assertEqual((f["median_today"], f["median_week"]), (20, 40))  # median of 60 and 20
+        self.assertEqual((f["median_today"], f["median_week"]), (20, 40))
 
     def test_the_clean_count_ignores_timing(self) -> None:
         merged = [pr(1, "a", "10:00"), pr(2, "b", "10:30")]
@@ -244,11 +248,15 @@ class TimeToMerge(unittest.TestCase):
         timed = merge_flow.build([], [], merged, runs, DAY, 14, {1: [self.start("09:00")]})[1]
         for k in ("rate_today", "rate_week"):
             self.assertEqual(base[k], timed[k])
-        self.assertEqual([(d["merges"], d["clean"]) for d in base["days"]], [(d["merges"], d["clean"]) for d in timed["days"]])
+        self.assertEqual(
+            [(d["merges"], d["clean"]) for d in base["days"]], [(d["merges"], d["clean"]) for d in timed["days"]]
+        )
 
     def test_land_logs_give_the_start_times(self) -> None:
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "7.log").write_text("2026-12-08 10:00:00 make land PR=7\n10:01 #7 waiting\n2026-12-08 10:20:00 make land PR=7\n")
+            (Path(d) / "7.log").write_text(
+                "2026-12-08 10:00:00 make land PR=7\n10:01 #7 waiting\n2026-12-08 10:20:00 make land PR=7\n"
+            )
             (Path(d) / "8.log").write_text("not a start line\n")
             got = merge_flow.read_land_starts(Path(d), datetime.fromisoformat(at("00:00", "2026-12-01")))
             self.assertEqual(sorted(got), [7])

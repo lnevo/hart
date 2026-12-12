@@ -44,7 +44,9 @@ class DayRow(TypedDict):
     merges: int
     clean: int
     breaks: dict[Kind, int]
-    median_min: int | None  # why: median minutes from make land to merged, for the PRs merged that day through make land
+    median_min: (
+        int | None
+    )  # why: median minutes from make land to merged, for the PRs merged that day through make land
 
 
 @dataclass(frozen=True)
@@ -306,7 +308,6 @@ def stuck_rules(breaks: Iterable[Break]) -> list[dict[str, Any]]:
 
 
 def read_land_starts(folder: Path, since: datetime) -> dict[int, list[datetime]]:
-    """Each PR's `make land` start times from the first words of its land log (~/.cache/hart/land/N.log)."""
     out: dict[int, list[datetime]] = {}
     for path in folder.glob("*.log") if folder.is_dir() else []:
         try:
@@ -323,7 +324,6 @@ def read_land_starts(folder: Path, since: datetime) -> dict[int, list[datetime]]
 
 
 def minutes_to_merge(merged: list[dict[str, Any]], starts: dict[int, list[datetime]]) -> dict[int, float]:
-    """Minutes from a PR's last `make land` start before its merge to the merge. A PR merged another way has none."""
     out: dict[int, float] = {}
     for p in merged:
         at = datetime.fromisoformat(p["at"])
