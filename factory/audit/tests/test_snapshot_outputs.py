@@ -431,5 +431,28 @@ class SnapshotTest(unittest.TestCase):
             S.snapshot(self.repo, self.tmp / "full", build=S.Build((), lambda copy: []))
 
 
+class GitAdapter(unittest.TestCase):
+    def test_env_is_read_at_each_call_without_git_variables(self) -> None:
+        done = subprocess.CompletedProcess([], 0, "out\n", "")
+        with (
+            mock.patch.dict(os.environ, {"GIT_DIR": "/x", "HART_SNAPSHOT_T": "1"}),
+            mock.patch.object(S.git_cmd.subprocess, "run", return_value=done) as run,
+        ):
+            self.assertEqual(S.git("status", cwd=Path("/r")), "out\n")
+        env = run.call_args.kwargs["env"]
+        self.assertEqual(env.get("HART_SNAPSHOT_T"), "1")
+        self.assertNotIn("GIT_DIR", env)
+
+    def test_an_exit_is_a_snapshot_error_and_a_hang_or_missing_git_its_cause(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(S.SnapshotError, "git status in .* failed"):
+                S.git("status", cwd=Path(tmp))
+        for err in (subprocess.TimeoutExpired("git", 1), FileNotFoundError("git")):
+            with mock.patch.object(S.git_cmd.subprocess, "run", side_effect=err):
+                with self.assertRaises(type(err)) as caught:
+                    S.git("status", cwd=Path("/r"))
+            self.assertIs(caught.exception, err)
+
+
 if __name__ == "__main__":
     unittest.main()
