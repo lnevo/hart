@@ -204,7 +204,7 @@ def main() -> None:
     try:
         Bridge(args).run()
     except BridgeError as err:
-        raise SystemExit(str(err)) from None
+        raise SystemExit(str(err)) from err
 
 
 if __name__ == "__main__":
