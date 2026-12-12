@@ -24,6 +24,7 @@ hartlib.root.use(
     "factory/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__)
 )  # why: build copy
 import events  # noqa: E402
+import home_projects  # noqa: E402
 import lane_truth  # noqa: E402
 from lane_eta import ETA, WEEKDAYS, eta_at, eta_ok  # noqa: E402,F401
 import orient_pages  # noqa: E402
@@ -251,6 +252,20 @@ def ship_from_main(slug: str, name: str, when: datetime) -> str:
     return takeover_ship.start(slug, name, when)
 
 
+def write_page(root: Path, slug: str, new_text: str) -> list[str]:
+    try:
+        (root / PROJECTS / f"{slug}.md").write_text(new_text, encoding="utf-8")
+    except OSError as err:
+        raise LaneError(f"the event is logged but {PROJECTS}/{slug}.md was not written: {err}") from err
+    out = [f"  wrote the Lead line in {PROJECTS}/{slug}.md; it ships with this worktree's PR"]
+    try:  # why: clean-merges CM-5b; the line is generated, so no PR edits it by hand
+        if home_projects.write(root):
+            out.append(f"  rewrote {home_projects.HOME}'s Active projects line from the pages; it ships with the PR")
+    except (OSError, home_projects.HomeError) as err:
+        raise LaneError(f"the Lead line is written but {home_projects.HOME} was not: {err}") from err
+    return out
+
+
 def takeover(
     change: Takeover,
     root: Path = ROOT,
@@ -287,11 +302,7 @@ def takeover(
         except OSError as err:
             raise LaneError(f"the event is logged but the job that ships the page line did not start: {err}") from err
     else:
-        try:
-            (root / PROJECTS / f"{slug}.md").write_text(new_text, encoding="utf-8")
-        except OSError as err:
-            raise LaneError(f"the event is logged but {PROJECTS}/{slug}.md was not written: {err}") from err
-        out.append(f"  wrote the Lead line in {PROJECTS}/{slug}.md; it ships with this worktree's PR")
+        out += write_page(root, slug, new_text)
     if not session:
         out.append(f"  no session id logged: orient finds the lead by the name {name} only, so a /rename reads as gone")
     out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]

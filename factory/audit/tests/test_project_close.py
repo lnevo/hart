@@ -80,27 +80,6 @@ HOME = (
 )
 
 
-class HomeText(unittest.TestCase):
-    def test_the_projects_link_leaves_the_active_projects_line(self) -> None:
-        self.assertEqual(
-            "# Home\n\n**Active projects:** [LCOS](projects/lcos.md) · [UX eight](projects/ux-eight.md)  \n**Open work**\n",
-            project_close.home_text(HOME, "process-reset"),
-        )
-
-    def test_the_first_and_last_links_go_without_a_stray_separator(self) -> None:
-        self.assertIn("**Active projects:** [Process reset]", project_close.home_text(HOME, "lcos"))
-        self.assertIn("[Process reset](projects/process-reset.md)  \n", project_close.home_text(HOME, "ux-eight"))
-
-    def test_the_last_project_leaves_none(self) -> None:
-        one = "**Active projects:** [P](projects/process-reset.md)  \n"
-        self.assertEqual("**Active projects:** none  \n", project_close.home_text(one, "process-reset"))
-
-    def test_an_absent_link_or_line_changes_nothing(self) -> None:
-        self.assertEqual(HOME, project_close.home_text(HOME, "slim-down"))
-        self.assertEqual(HOME, project_close.home_text(HOME, "ux"))  # why: a slug that prefixes another is no match
-        self.assertEqual("# Home\n", project_close.home_text("# Home\n", "process-reset"))
-
-
 class Close(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -114,19 +93,20 @@ class Close(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def test_a_close_removes_the_home_link_and_a_second_close_finds_none(self) -> None:
+    def test_a_close_rewrites_the_home_line_from_the_pages_and_a_second_close_finds_it_current(self) -> None:
         with mock.patch.object(lanes, "main_checkout", return_value=False):
             out = project_close.close("process-reset", self.root, NOW)
             again = project_close.close("process-reset", self.root, NOW)
-        self.assertIn("  wiki/home.md: link removed from Active projects", out)
-        self.assertNotIn("process-reset.md", (self.root / project_close.HOME).read_text(encoding="utf-8"))
-        self.assertIn("  wiki/home.md: no Active projects link to remove", again)
+        self.assertIn("  wiki/home.md: Active projects line rewritten from the pages", out)
+        home = (self.root / project_close.HOME).read_text(encoding="utf-8")
+        self.assertIn("**Active projects:** none  \n**Open work**", home)  # why: the trailing line break is kept
+        self.assertIn("  wiki/home.md: Active projects line already current", again)
 
     def test_a_tree_with_no_home_page_still_closes(self) -> None:
         (self.root / project_close.HOME).unlink()
         with mock.patch.object(lanes, "main_checkout", return_value=False):
             out = project_close.close("process-reset", self.root, NOW)
-        self.assertIn("  wiki/home.md: no Active projects link to remove", out)
+        self.assertIn("  wiki/home.md: Active projects line already current", out)
         self.assertFalse((self.root / project_close.HOME).exists())
 
     def test_a_worktree_close_writes_the_page_and_logs_the_done_event(self) -> None:

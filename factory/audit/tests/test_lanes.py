@@ -690,6 +690,14 @@ class Takeover(Repo):
         self.assertEqual(out[1], "  page line: log /x.log")
         self.assertEqual(out[-1], "Open lane PRs: not read (gh pr list failed: offline)")
 
+    def test_in_a_worktree_the_takeover_rewrites_the_home_active_projects_line(self) -> None:
+        self.git_worktree()
+        (self.tree / "wiki/home.md").write_text("# Home\n\n**Active projects:** [Old](projects/old.md)\n", "utf-8")
+        out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.tree, [])
+        home = (self.tree / "wiki/home.md").read_text(encoding="utf-8")
+        self.assertIn("**Active projects:** [Process reset](projects/process-reset.md)\n", home)
+        self.assertIn("  rewrote wiki/home.md's Active projects line from the pages; it ships with the PR", out)
+
     def test_in_a_worktree_no_job_starts(self) -> None:
         self.git_worktree()
         lanes.takeover(
