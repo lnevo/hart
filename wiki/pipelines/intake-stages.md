@@ -1,6 +1,6 @@
 # Intake stages
 
-Cars and locomotives go in through six stages. Nothing moves to the next stage until the owner approves the one before. Decision: [ADR-018](../decisions/ADR-018-staged-intake-workflow.md). Car commands: [car-workflow.md](car-workflow.md). HART runs `bin/cars` over `ops/hart-ops/card_pipeline/`; the car-cards plugin (`external/model-railroad-skills`) is a generic export of this workflow for other layouts, and HART doesn't switch to it (owner, 2026-12-11).
+Cars and locomotives go in through six stages. Nothing moves to the next stage until the owner approves the one before. Decision: [ADR-018](../decisions/ADR-018-staged-intake-workflow.md). Car commands: [car-workflow.md](car-workflow.md). HART runs `bin/cars` over `ops/hart-ops/card_pipeline/`; the car-cards plugin (`external/model-railroad-skills`) is a generic export of this workflow for other layouts, and HART doesn't switch to it ([ADR-018 amendment of 2026-12-11](../decisions/ADR-018-staged-intake-workflow.md#amendment-2026-12-11)).
 
 Each stage ends with a review sheet and an entry in the batch manifest (`ops/intake/<date>/manifest.csv`, committed).
 
