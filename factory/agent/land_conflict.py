@@ -1,11 +1,16 @@
 #!/usr/bin/env hart-python
-"""make land's conflict STOP text (wiki/decisions/ADR-042-strict-off-main-push-run-watched.md)."""
+"""make land's conflict STOP text and merged-tree guards (wiki/decisions/ADR-042-strict-off-main-push-run-watched.md)."""
 
 from __future__ import annotations
 
+import os
+import re
+import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path[:0] = [
@@ -17,6 +22,14 @@ ROOT = hartlib.root.REPO_ROOT
 UPSTREAM = "origin/main"
 TIMEOUT = 60
 SHOWN = 6
+GUARDS_TIMEOUT = 300
+MERGED_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land") / "merged"
+FAILED_GUARD = re.compile(r"^--- (\S+) FAILED", re.M)
+
+
+class MergedTreeError(Exception):
+    pass
+
 
 Git = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
 
@@ -84,10 +97,120 @@ def diagnose(root: Path = ROOT) -> Callable[[str, str, int], str]:
     return lambda branch, head, number: explain(branch, head, number, git_in(root))
 
 
+@dataclass(frozen=True)
+class GuardRun:
+    ok: bool
+    why: str = ""
+    failed: tuple[str, ...] = ()
+    seconds: float = 0.0
+    log: str = ""
+
+
+RunGuards = Callable[[Path, dict[str, str], Path], int]
+
+
+def run_guards(tree: Path, env: dict[str, str], log: Path) -> int:
+    with log.open("w", encoding="utf-8") as out:
+        done = subprocess.run(
+            ["bash", "factory/ci/guards.sh"],
+            cwd=tree,
+            env=env,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            timeout=GUARDS_TIMEOUT,
+        )
+    return done.returncode
+
+
+def failed_guards(text: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(m.group(1) for m in FAILED_GUARD.finditer(text)))
+
+
+def merged_tree(git: Git, number: int, head: str) -> tuple[str, str]:
+    for ref in ("main", f"refs/pull/{number}/head"):
+        if git(["fetch", "--quiet", "origin", ref]).returncode != 0:
+            raise MergedTreeError(f"git fetch origin {ref} failed")
+    if git(["cat-file", "-e", f"{head}^{{commit}}"]).returncode != 0:
+        raise MergedTreeError(f"the PR head {head[:12]} is not in the local repository after the fetch")
+    main = git(["rev-parse", "--verify", "--quiet", f"{UPSTREAM}^{{commit}}"]).stdout.strip()
+    tree = git(["merge-tree", "--write-tree", "--name-only", "--no-messages", main or UPSTREAM, head])
+    lines = tree.stdout.splitlines()
+    if tree.returncode != 0 or not main or not lines:
+        more = f": {', '.join(lines[1 : SHOWN + 1])}" if tree.returncode == 1 else ""
+        raise MergedTreeError(f"git merge-tree of {head[:12]} with {UPSTREAM} did not give a clean tree{more}")
+    made = git(["commit-tree", lines[0], "-p", main, "-p", head, "-m", f"make land: merged-tree guards of #{number}"])
+    if made.returncode != 0 or not made.stdout.strip():
+        raise MergedTreeError(f"git commit-tree failed: {made.stderr.strip()}")
+    return main, made.stdout.strip()
+
+
+def drop_worktree(git: Git, place: Path) -> None:
+    git(["worktree", "remove", "--force", str(place)])
+    shutil.rmtree(place, ignore_errors=True)
+    git(["worktree", "prune"])
+
+
+@dataclass(frozen=True)
+class MergedCheck:
+    git: Git
+    guards: RunGuards = run_guards
+    folder: Path = MERGED_DIR
+    clock: Callable[[], float] = time.monotonic
+
+    def __call__(self, number: int, head: str, body: str = "") -> GuardRun:
+        return merged_guards(self, number, head, body)
+
+
+def merged_guards(check: MergedCheck, number: int, head: str, body: str = "") -> GuardRun:
+    git, guards, folder, clock = check.git, check.guards, check.folder, check.clock
+    start, place, log = clock(), folder / f"pr-{number}", folder / f"pr-{number}.log"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        main, merge = merged_tree(git, number, head)
+        drop_worktree(git, place)
+        added = git(["worktree", "add", "--detach", "--quiet", str(place), merge])
+        if added.returncode != 0:
+            raise MergedTreeError(f"git worktree add failed: {added.stderr.strip()}")
+        env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS", "CHECK_ONLY")}
+        env.update(CHECK_BASE=main, HART_PR_BODY=body)
+        code = guards(place, env, log)
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    except (OSError, subprocess.SubprocessError, MergedTreeError) as e:
+        return GuardRun(
+            False,
+            f"the guards could not run on the merge of {head[:12]} with {UPSTREAM}: {e}",
+            seconds=clock() - start,
+            log=str(log),
+        )
+    finally:
+        try:
+            drop_worktree(git, place)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    seconds = clock() - start
+    if code == 0:
+        return GuardRun(True, seconds=seconds, log=str(log))
+    failed = failed_guards(text)
+    names = ", ".join(failed) or f"none named, guards.sh exit {code}"
+    return GuardRun(
+        False,
+        f"guard(s) failed on the merge of {head[:12]} with {UPSTREAM} at {main[:12]}: {names} (log: {log}). "
+        "In the PR's worktree: make sync-main, fix what the guard names, make ready",
+        failed,
+        seconds,
+        str(log),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if len(args) == 3 and args[0] == "--guards":
+        got = MergedCheck(git_in(ROOT))(int(args[1]), args[2])
+        print(f"merged-tree guards of #{args[1]}: {'passed' if got.ok else got.why} ({got.seconds:.0f} s)")
+        return 0 if got.ok else 1
     if len(args) not in (2, 3):
-        print("usage: land_conflict.py BRANCH HEAD [PR]", file=sys.stderr)
+        print("usage: land_conflict.py BRANCH HEAD [PR] | --guards PR HEAD", file=sys.stderr)
         return 2
     number = int(args[2]) if len(args) == 3 else 0
     print(explain(args[0], args[1], number, git_in(ROOT)) or "git could not say")
