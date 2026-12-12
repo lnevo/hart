@@ -1,6 +1,7 @@
 """Backdrop clean-up for loco photos: neutral gradient, loco kept, stray wedge dropped."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -58,6 +59,42 @@ class MaskTests(unittest.TestCase):
         self.assertFalse(keep[20 // 3, 700 // 3])  # the backdrop
         self.assertTrue(backdrop[20 // 3, 700 // 3])
         self.assertFalse(keep[150 // 3, 30 // 3])  # the corner wedge is not kept
+
+
+class AutoBoxTests(unittest.TestCase):
+    def test_auto_box_holds_the_loco_and_leaves_out_the_corner_wedge(self):
+        x0, y0, x1, y1 = loco_backdrop.auto_box(synthetic())
+        self.assertTrue(200 < x0 <= 300 and 1100 <= x1 < 1200, (x0, x1))
+        self.assertTrue(400 < y0 <= 500 and 760 <= y1 < 850, (y0, y1))
+
+    def test_auto_box_is_measured_on_the_1400_wide_copy(self):
+        big = synthetic().resize((2800, 2100))
+        self.assertEqual(
+            [round(v / 10) for v in loco_backdrop.auto_box(big)],
+            [round(v / 10) for v in loco_backdrop.auto_box(synthetic())],
+        )
+
+    def test_no_loco_gives_no_box(self):
+        self.assertIsNone(loco_backdrop.auto_box(Image.new("RGB", (1400, 1050), (200, 198, 195))))
+
+
+class LocoPictureTests(unittest.TestCase):
+    def test_picture_is_cut_round_the_loco_and_a_stale_print_copy_is_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            png, final, printed = Path(tmp) / "loco.png", Path(tmp) / "final" / "loco.png", Path(tmp) / "print.png"
+            synthetic().save(png)
+            printed.write_bytes(b"stale")
+            self.assertEqual(loco_backdrop.loco_picture(png, final, printed), "ok")
+            w, h = Image.open(final).size
+            self.assertFalse(printed.exists())
+        self.assertTrue(800 < w < 1000 and 300 < h < 450, (w, h))
+
+    def test_no_loco_gives_the_whole_photo_for_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            png, final = Path(tmp) / "blank.png", Path(tmp) / "final.png"
+            Image.new("RGB", (1400, 1050), (200, 198, 195)).save(png)
+            self.assertEqual(loco_backdrop.loco_picture(png, final, Path(tmp) / "none.png"), "review")
+            self.assertEqual(Image.open(final).size, (1400, 1050))
 
 
 if __name__ == "__main__":

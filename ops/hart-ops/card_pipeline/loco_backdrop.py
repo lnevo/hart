@@ -23,7 +23,7 @@ use the same value for photos that must match. Check the result by eye before us
 from __future__ import annotations
 
 import argparse
-
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -101,6 +101,45 @@ def clean(
     body = np.clip(np.asarray(img, float) * gain, 0, 255)
     out = alpha * body + (1 - alpha) * back * shade[..., None]
     return Image.fromarray(np.uint8(np.clip(out, 0, 255)))
+
+
+# why: the mask holds loco and track; the track is a thin band across the photo, so the loco is where the mask stands tall
+def auto_box(photo: Image.Image) -> tuple[int, int, int, int] | None:
+    ref_h = round(photo.height * REF_WIDTH / photo.width)
+    small = np.asarray(photo.convert("RGB").resize((REF_WIDTH // SMALL, ref_h // SMALL), Image.LANCZOS), float)
+    sh, sw, _ = small.shape
+    bg = np.median(small[: int(sh * 0.07), int(sw * 0.35) : int(sw * 0.65)].reshape(-1, 3), 0)
+    keep, _ = loco_mask(small, bg)
+    cols = keep.sum(0)
+    if cols.max() < sh * 0.08:
+        return None
+    xs = np.flatnonzero(cols > 0.35 * cols.max())
+    x0, x1 = xs.min(), xs.max()
+    rows = keep[:, x0 : x1 + 1].sum(1)
+    ys = np.flatnonzero(rows > 0.2 * (x1 - x0))
+    if x1 - x0 < sw * 0.15 or len(ys) == 0:
+        return None
+    y0, y1 = ys.min(), ys.max()
+    pad_x, top, bottom = 0.05 * (x1 - x0), 0.25 * (y1 - y0), 0.2 * (y1 - y0)
+    box = (max(0, x0 - pad_x), max(0, y0 - top), min(sw, x1 + pad_x), min(sh, y1 + bottom))
+    return tuple(int(round(v * SMALL)) for v in box)
+
+
+def whole_box(photo: Image.Image) -> tuple[int, int, int, int]:
+    return (0, 0, REF_WIDTH, round(photo.height * REF_WIDTH / photo.width))
+
+
+# why: the review stage's freight crop tilts and over-exposes a loco; no loco found -> the whole photo, for review
+def loco_picture(png: Path, final: Path, print_copy: Path) -> str:
+    with Image.open(png) as im:
+        photo = im.convert("RGB")
+    box, status = auto_box(photo), "ok"
+    if box is None:
+        box, status = whole_box(photo), "review"
+    final.parent.mkdir(parents=True, exist_ok=True)
+    clean(photo, box).save(final)
+    print_copy.unlink(missing_ok=True)
+    return status
 
 
 def main() -> None:

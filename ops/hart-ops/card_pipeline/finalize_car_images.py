@@ -15,7 +15,7 @@ from crop_car_image import (
     _centered_crop_box,
     _crop_at_fixed_size,
     _level_image,
-    detect_car_bbox,
+    car_box,
     match_lightbox_white_balance,
 )
 
@@ -206,7 +206,7 @@ def _locate_on_source(
     """Find where CarImages sits on the leveled source photo."""
     tw, th = crop_img.size
     gray = np.asarray(ImageOps.grayscale(leveled), dtype=np.uint8)
-    bx0, by0, bx1, by1 = detect_car_bbox(leveled)
+    bx0, by0, bx1, by1 = car_box(leveled, gray)
     sl, st, sr, sb = _centered_crop_box(gray, bx0, by0, bx1, by1)
 
     if (sr - sl) == tw and (sb - st) == th:

@@ -1,0 +1,34 @@
+hart_function,plugin_function,status,hart_hash,plugin_hash,note
+process_car_images._is_weight_context,ocr._is_weight_context,same,c219ffb63551,c219ffb63551,
+crop_level._backdrop_color,_img_detect._backdrop_color,same,920a0dc2ec1d,920a0dc2ec1d,
+crop_runs._merge_close_runs,_img_detect._merge_close_runs,same,aa6c5eecde5c,aa6c5eecde5c,
+crop_runs._runs_from_flags,_img_detect._runs_from_flags,same,9763925d2536,9763925d2536,
+crop_runs._span,_img_detect._span,same,0ebc1411a0a2,0ebc1411a0a2,
+finalize_car_images._card_box_height,image._card_box_height,same,9b86396d7f6a,9b86396d7f6a,
+finalize_car_images._horizontal_shift,image._horizontal_shift,same,79ab69e33a32,79ab69e33a32,
+finalize_car_images._is_flatcar_crop,image._is_flatcar_crop,same,f2dbf244d269,f2dbf244d269,
+crop_car_image._drop_stray_dark,image._drop_stray_dark,same,457e6cc74ea0,b59745fd99d0,ported in CO-L4; HART reads the thresholds from crop_settings.CROP
+crop_car_image.process_image,image.plan_crop,by-design,8bad7d62d2d6,fcb93c5c3e61,HART crops in process_image and finalize_car_images (one-pass crop is CO-L5); both cut from car_box
+crop_picker.read_data,picker.read_data,same,d1d9ba3399ca,d1d9ba3399ca,
+crop_picker.write_data,picker.write_data,same,1c5e5dab78e1,1c5e5dab78e1,
+crop_picker.view_image,picker._view,by-design,ad4b659b9b68,ef2b12835e26,a loco gets auto_box as in the plugin (CO-L4); a car's box comes from finalize_car_images.finalize_box
+intake_stages.best_row,batch.best_row,same,65cbd7eebd74,65cbd7eebd74,
+intake_stages.norm,batch.norm,same,374bbd5ce7a4,374bbd5ce7a4,
+intake_stages.photo_kind,batch.photo_kind,same,fb511b187594,fb511b187594,
+intake_stages._digits,batch._digits,same,d03ca864a048,d03ca864a048,ported in CO-L4
+intake_stages.usual_lengths,batch.usual_lengths,same,ca94d6f40bc1,32b29f8b5d0a,ported in CO-L4; HART's road code is roster_id.road_code
+intake_stages.flag_row,batch.flag_row,pending-port,ea7df49a470d,bb4b086c2708,number-length is per road in refresh_rows (CO-L4); the plugin also flags it at the first review
+loco_backdrop._basis,loco._basis,same,db14c65041fc,db14c65041fc,
+loco_backdrop.smooth_backdrop,loco.smooth_backdrop,same,bde16963756d,bde16963756d,
+loco_backdrop.clean,loco.clean,same,351beac04f0f,351beac04f0f,
+loco_backdrop.loco_mask,loco.loco_mask,by-design,b4583190ca40,530880759dcb,HART returns the LocoMask named tuple
+loco_backdrop.auto_box,loco.auto_box,same,8605a407e7a3,8605a407e7a3,ported in CO-L4
+loco_backdrop.loco_picture,loco.loco_picture,by-design,689ba5225eca,a0e312944738,ported in CO-L4 with HART's paths; a picked box goes through crop_picker.cut
+card_template_docx.borders,layout.borders,same,96f74206213d,96f74206213d,
+card_template_docx.grid,layout.grid,same,e506dcbcf830,e506dcbcf830,
+card_template_docx.hrule,layout.hrule,same,bab923730176,bab923730176,
+card_template_docx.para,layout.para,same,df2f5c26a149,df2f5c26a149,
+card_template_docx.row_h,layout.row_h,same,688f0614695b,688f0614695b,
+card_template_docx.tbl_width_dxa,layout.tbl_width_dxa,same,368f23b34e47,368f23b34e47,
+card_template_docx.text,layout.text,same,ca5a072a9bdb,ca5a072a9bdb,
+car_repo.today,fleet.today,same,936cdb9b2b23,936cdb9b2b23,

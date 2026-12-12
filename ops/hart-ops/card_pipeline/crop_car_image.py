@@ -20,7 +20,7 @@ from card_errors import CardPipelineError  # sibling modules, on sys.path with t
 # CROP, _backdrop_color, _level_image and match_lightbox_white_balance are also imported
 # from here by finalize_car_images and crop_picker.
 from crop_level import _backdrop_color, _level_image, match_lightbox_white_balance  # noqa: F401
-from crop_runs import _span, _trim_foreground
+from crop_runs import _merge_close_runs, _runs_from_flags, _span, _trim_foreground
 from crop_settings import CROP
 from crop_span import _horizontal_span
 
@@ -165,6 +165,28 @@ def detect_car_bbox(img: Image.Image) -> tuple[int, int, int, int]:
     return (max(0, bx0), max(0, by0 - pad), min(W, bx1), min(H, by1 + pad))
 
 
+# why: a dark run apart from the car (a shadowed backdrop corner) pulled the box off-centre; card_plugin_sync.csv
+def _drop_stray_dark(gray: np.ndarray, bbox: Box) -> Box:
+    x0, y0, x1, y1 = bbox
+    upper = gray[y0 : y0 + int(0.6 * (y1 - y0)), x0:x1] < CROP.tone.body_thresh
+    cols = upper.sum(0) > max(2, 0.04 * upper.shape[0])
+    runs = _merge_close_runs(_runs_from_flags(cols), int(CROP.span.run_merge_gap_frac * gray.shape[1]))
+    if len(runs) < 2:
+        return bbox
+    mass = [int(upper[:, a:b].sum()) for a, b in runs]
+    a, b = runs[int(np.argmax(mass))]
+    return (x0 + a, y0, x0 + b, y1)
+
+
+# why: process_image and finalize_car_images cut from one box; the whole band (nothing found) is not narrowed
+def car_box(img: Image.Image, gray: np.ndarray) -> Box:
+    bbox = detect_car_bbox(img)
+    H, W = gray.shape
+    if bbox[0] == 0 and bbox[2] == W and bbox[1] == int(CROP.frame.y0 * H):
+        return bbox
+    return _drop_stray_dark(gray, bbox)
+
+
 def _centered_crop_box(
     gray: np.ndarray,
     bx0: int,
@@ -260,7 +282,7 @@ def process_image(src: Path, dst: Path | None = None) -> Crop:
     W, H = img.size
     gray = np.asarray(ImageOps.grayscale(img), dtype=np.uint8)
 
-    bx0, by0, bx1, by1 = detect_car_bbox(img)
+    bx0, by0, bx1, by1 = car_box(img, gray)
     src_left, src_top, src_right, src_bottom = _centered_crop_box(gray, bx0, by0, bx1, by1)
     canvas = img.crop((src_left, src_top, src_right, src_bottom))
 

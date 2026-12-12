@@ -3,6 +3,7 @@
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import numpy as np
@@ -184,6 +185,37 @@ class CenteredCropBox(unittest.TestCase):
         left, _, right, _ = crop._centered_crop_box(gray, 0, 400, 300, 600)
         self.assertEqual(left, 0)
         self.assertLessEqual(right, 1200)
+
+
+class StrayDark(unittest.TestCase):
+    def test_one_dark_run_is_kept_whole_and_a_lettering_gap_is_bridged(self):
+        gray = np.full((200, 400), 220, np.uint8)
+        gray[60:120, 50:350] = 30
+        gray[60:120, 180:190] = 220
+        self.assertEqual(crop._drop_stray_dark(gray, (0, 50, 400, 150)), (0, 50, 400, 150))
+
+    def test_a_dark_corner_far_to_the_left_is_dropped(self):
+        gray = np.full((200, 400), 220, np.uint8)
+        gray[60:120, 50:350] = 30
+        gray[60:90, 5:20] = 30
+        self.assertEqual(crop._drop_stray_dark(gray, (0, 50, 400, 150))[0], 50)
+
+    def test_car_box_narrows_a_box_that_took_in_a_backdrop_corner(self):
+        img = photo()
+        ImageDraw.Draw(img).rectangle([20, 380, 70, 470], fill=(25, 25, 25))
+        gray = np.asarray(img.convert("L"), dtype=np.uint8)
+        with mock.patch.object(crop, "detect_car_bbox", return_value=(20, 370, 900, 620)):
+            x0, y0, x1, y1 = crop.car_box(img, gray)
+        self.assertEqual((y0, y1), (370, 620))
+        self.assertGreaterEqual(x0, CAR_X[0] - 5)
+        self.assertGreaterEqual(x1, CAR_X[1] - 5)
+
+    def test_car_box_keeps_the_whole_band_when_nothing_was_found(self):
+        img = photo()
+        gray = np.asarray(img.convert("L"), dtype=np.uint8)
+        band = (0, int(CROP.frame.y0 * 800), 1200, 700)
+        with mock.patch.object(crop, "detect_car_bbox", return_value=band):
+            self.assertEqual(crop.car_box(img, gray), band)
 
 
 class Settings(unittest.TestCase):
