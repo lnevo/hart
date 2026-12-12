@@ -46,8 +46,9 @@ PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/ho
 def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     tools.log_dir.mkdir(parents=True, exist_ok=True)
     log = tools.log_dir / f"{branch.replace('/', '-')}-{head[:12]}.log"
-    tools.say(f"{time.strftime('%H:%M')} make remote CMD=./factory/check.sh (it waits for the remote lock; log: {log})")
-    code = tools.remote(repo, log)
+    cmd = shlex.join(tools.heavy_cmd)
+    tools.say(f"{time.strftime('%H:%M')} make remote CMD={cmd} (it waits for the remote lock; log: {log})")
+    code = tools.remote(repo, log, tools.heavy_cmd)
     remote_event(code, branch)
     where = "the remote run"
     if reason := box_down(code, log):

@@ -270,9 +270,10 @@ def stream_logged(
         return code
 
 
-def default_remote(repo: Path, log: Path) -> int:
-    """win_run.sh -- bash -c ./factory/check.sh (what make remote runs), with win_run.sh's exit code (3: box not used)."""
-    return stream_logged(repo, win_run_argv(), log, None)
+def default_remote(repo: Path, log: Path, cmd: Sequence[str] = (HEAVY_CMD,)) -> int:
+    """win_run.sh -- bash -c ./factory/check.sh (what make remote runs), with win_run.sh's exit code (3: box not used).
+    `cmd` is heavy_cmd()'s tuple: with CHECK_GUARDS=elsewhere check.sh skips the guards make ready's CHECKS ran."""
+    return stream_logged(repo, win_run_argv(tuple(cmd) != (HEAVY_CMD,)), log, None)
 
 
 def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: float = REMOTE_CHECKS_TIMEOUT) -> int:
@@ -331,7 +332,7 @@ def load(path: str | Path) -> ModuleType:
 class Tools:
     """The parts the tests replace: GitHub, the remote run, the check commands and where logs go."""
 
-    remote: Callable[[Path, Path], int] = default_remote
+    remote: Callable[[Path, Path, Sequence[str]], int] = default_remote  # why: F42; the third is tools.heavy_cmd
     gh_run: GhRun = default_gh
     pr_kind: Callable[[Path], str] = default_pr_kind
     private_gate: Callable[[Path], str] = default_private_gate

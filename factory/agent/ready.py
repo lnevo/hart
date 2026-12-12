@@ -573,10 +573,12 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
     # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends either run to a free Mac heavy slot, one line
+    # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
+    placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
     if gate.startswith("remote"):
-        log, not_sent = remote_run(repo, tools, branch, head), ""
+        log, not_sent = remote_run(repo, placed, branch, head), ""
     else:
-        log, not_sent = heavy_run(repo, replace(tools, heavy_cmd=heavy_cmd(trim.fell)), kind, branch, head)
+        log, not_sent = heavy_run(repo, placed, kind, branch, head)
     # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)
     to_ci = [CiSkip(HABITS_JOB, habits.partition("; ")[2], False)] if habits else []
     tools.say(ci_skip_line(log is not None and kind.startswith("full"), not_sent=not_sent, left_to_ci=to_ci))

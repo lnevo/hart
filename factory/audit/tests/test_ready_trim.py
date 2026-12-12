@@ -169,6 +169,54 @@ class ReadyLeavesHabitsToCi(ReadyCase):
         self.assertEqual([ready_tools.win_run_argv(guards_ran=True)], sent)
         self.assertIn("CHECK_GUARDS=elsewhere ./factory/check.sh", sent[0][-1])
 
+    def test_the_remote_gate_skips_the_guards_on_a_fall(self) -> None:
+        said: list[str] = []
+        self.change()
+        self.ship(
+            say=said.append,
+            checks=(R.Step(ready_tools.HABITS_STEP, ("false",)), R.Step("ok", ("true",))),
+            trim=lambda repo, base, say: ready_tools.TrimPlan(True, False, base),
+        )
+        self.assertEqual([ready_tools.heavy_cmd(True)], self.remote_cmds)
+        self.assertTrue(any("make remote CMD=env CHECK_GUARDS=elsewhere ./factory/check.sh" in s for s in said), said)
+        line = next(s for s in said if s.startswith("CI checks make ready skipped"))
+        self.assertIn("habits: the test count fell against", line)
+
+    def test_the_remote_gate_keeps_the_guards_without_a_fall(self) -> None:
+        self.change()
+        self.ship(trim=lambda repo, base, say: ready_tools.TrimPlan(base=base))
+        self.assertEqual([(ready_tools.HEAVY_CMD,)], self.remote_cmds)
+
+    def test_default_remote_sends_the_command_it_is_given(self) -> None:
+        sent: list[list[str]] = []
+        stream = lambda repo, argv, log, timeout: sent.append(list(argv)) or 0  # noqa: E731
+        with mock.patch.object(ready_tools, "stream_logged", stream):
+            ready_tools.default_remote(Path("."), self.tmp / "a.log", ready_tools.heavy_cmd(True))
+            ready_tools.default_remote(Path("."), self.tmp / "b.log")
+        self.assertEqual([ready_tools.win_run_argv(True), ready_tools.win_run_argv()], sent)
+
+    def test_the_mac_fallback_of_the_remote_gate_skips_the_guards(self) -> None:
+        ran: list[list[str]] = []
+
+        def mac_run(_repo: Path, argv: Sequence[str], log: Path) -> int:
+            ran.append(list(argv))
+            log.write_text("ALL PASSED\n")
+            return 0
+
+        def box_down(_repo: Path, log: Path, _cmd: Sequence[str]) -> int:
+            log.write_text("win_run.sh: could not reach the box; run the command on the Mac.\n")
+            return ready_tools.EXIT_BOX_DOWN
+
+        self.remote = box_down  # type: ignore[method-assign]
+        self.change()
+        self.ship(
+            mac_slot=lambda: "",
+            mac_run=mac_run,
+            checks=(R.Step("ok", ("true",)),),
+            trim=lambda repo, base, say: ready_tools.TrimPlan(True, True, base),
+        )
+        self.assertEqual([list(ready_tools.heavy_cmd(True))], ran)
+
     def test_no_fall_keeps_the_habits_step(self) -> None:
         self.change()
         with self.assertRaisesRegex(R.ReadyError, "habits ratchet failed"):
