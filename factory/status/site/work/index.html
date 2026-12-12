@@ -102,17 +102,9 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
       <section class="panel" id="flowwrap" hidden>
         <div class="head"><h2>Clean merges</h2><span class="note" id="flownote"></span></div>
         <div class="tiles flowtiles" id="flowtiles"></div>
-        <div class="grid2" style="margin-top:14px">
-          <div>
-            <h3>Share of each day's merges no break touched</h3>
-            <div class="chart" id="c-clean"></div>
-          </div>
-          <div>
-            <h3>Merges per day, clean and broken</h3>
-            <div class="key" id="mergekey"></div>
-            <div class="chart" id="c-merges"></div>
-          </div>
-        </div>
+        <h3 style="margin-top:14px">Merges per day, and the share that were clean</h3>
+        <div class="key" id="mergekey"></div>
+        <div class="chart" id="c-merges"></div>
         <h3 style="margin-top:14px">Breaks per day, by kind</h3>
         <div class="key" id="breakkey"></div>
         <div class="chart" id="c-breaks"></div>
@@ -381,15 +373,13 @@ function flowCharts(D){
   const iso=(d,h)=>{const t=day(d); t.setHours(h); return t.toISOString();};
   const total=r=>K.reduce((a,k)=>a+(r[k]||0),0);
   $('#flowtiles').innerHTML=Work.flowTiles(F).map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${esc(t.k)}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${esc(t.sub)}</span></div>`).join('');
-  $('#mergekey').innerHTML=Work.MERGE_SERIES.map(m=>`<span><i style="background:${m.color}"></i>${esc(m.label)}</span>`).join('');
-  Portal.chart($('#c-merges'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,clean:d.clean,broken:d.broken})),
-    x0,x1,height:170,unit:'merges',kind:'bars',step:864e5,label:'Merges per day, clean and broken',empty:'No merges yet.',
-    series:Work.MERGE_SERIES.map(m=>({key:m.key,color:m.color,label:m.label})),
-    tip:r=>`${esc(dayLabel(r.day))} · <b>${r.clean+r.broken}</b> merges<br>`+Work.MERGE_SERIES.map(m=>`<i class="sw" style="background:${m.color}"></i>${esc(m.label)} ${r[m.key]}`).join('<br>')});
+  const CLEAN_LINE={key:'pct',color:'var(--blue)',label:'Clean %',top:100,unit:'%',labels:true,fade:.6};
+  $('#mergekey').innerHTML=Work.MERGE_SERIES.map(m=>`<span><i style="background:${m.color};opacity:${CLEAN_LINE.fade}"></i>${esc(m.label)} merges</span>`).join('')+`<span><i style="background:${CLEAN_LINE.color};height:3px;vertical-align:3px"></i>${esc(CLEAN_LINE.label)} (right axis)</span>`;
+  Portal.chart($('#c-merges'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,clean:d.clean,broken:d.broken,m:d.merges,pct:d.merges?Math.round(100*d.clean/d.merges):null})),
+    x0,x1,height:190,unit:'merges',kind:'bars',step:864e5,label:'Merges per day, clean and broken, with the clean share of each day',empty:'No merges yet.',
+    series:Work.MERGE_SERIES.map(m=>({key:m.key,color:m.color,label:m.label})),line:CLEAN_LINE,
+    tip:r=>`${esc(dayLabel(r.day))} · <b>${r.clean+r.broken}</b> merges<br>`+Work.MERGE_SERIES.map(m=>`<i class="sw" style="background:${m.color}"></i>${esc(m.label)} ${r[m.key]}`).join('<br>')+`<br><i class="sw" style="background:${CLEAN_LINE.color}"></i>${r.pct==null?'No merges, no %':`<b>${r.pct}%</b> clean`}`});
   $('#flownote').textContent=`Last ${F.days.length} days. A break is the process failing; a single guard redirect and a PR's first failed check are routine.`;
-  Portal.chart($('#c-clean'),{rows:F.days.map(d=>({t:iso(d.day,12),day:d.day,v:d.merges?Math.round(100*d.clean/d.merges):null,m:d.merges,c:d.clean})),
-    x0,x1,height:170,unit:'%',top:100,kind:'line',label:'Clean-merge rate per day',empty:'No merges yet.',series:[{key:'v',color:'var(--good)'}],values:v=>String(v),
-    tip:r=>`${esc(dayLabel(r.day))} · <b>${r.v}%</b> clean<br>${r.c} of ${r.m} merges`});
   const SR=F.stuck_rules||[]; $('#stucknote').hidden=!SR.length;
   $('#stucknote').innerHTML=`<b>Stuck on guard, by rule</b> (14 days): `+SR.map(x=>`${esc(x.rule)} ${x.n}`).join(' · ');
   $('#breakkey').innerHTML=K.map(k=>`<span><i style="background:${Work.BREAK_COLORS[k]}"></i>${esc(Work.BREAK_KINDS[k])}</span>`).join('');
