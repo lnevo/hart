@@ -13,6 +13,7 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().p
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
+from hartlib.layout import tables  # noqa: E402
 
 JMRI_ROOT = hartlib.root.REPO_ROOT / "jmri"
 HART = JMRI_ROOT / "layouts" / "hart"
@@ -73,7 +74,8 @@ def _check() -> int:
         print("\n".join(errors))
         return 1
 
-    root = ET.parse(PANEL).getroot()
+    # tables.read: the Layout runner (factory/audit/check_layout_runner.py) shares one parse across its checks
+    root = tables.read(PANEL)
 
     # No leftover ISIS sensors
     for s in root.iter("sensor"):
