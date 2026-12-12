@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How the signals work — HART</title>
-  <meta name="description" content="How HART's signals work: mast placement by prototype rules, how JMRI works out routes, and how control passes between the radio nodes and JMRI.">
+  <meta name="description" content="How HART's signals work: where the signals stand, how JMRI works out routes, and how control passes between the radio nodes and JMRI.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
 </head>
@@ -13,17 +13,17 @@
   <main>
     <div class="page-head">
       <h1>How the signals work</h1>
-      <p class="section-note">HART's signals have two controllers: the LCOS (Layout Control Operating System) radio nodes under the layout and JMRI (Java Model Railroad Interface) on the computer. This page covers how the masts are placed by prototype rules, how JMRI works out the routes between them, and how control passes between the two.</p>
+      <p class="section-note">HART's signals have two controllers: the LCOS (Layout Control Operating System) radio nodes under the layout, and JMRI (Java Model Railroad Interface), the railroad software on the computer. This page covers where the signals stand, how JMRI finds the routes between them, and how control passes between the two.</p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
           <li><a href="#two-signal-systems">Two signal systems</a></li>
           <li><a href="#lcos-signals-on-the-nodes">LCOS signals on the nodes</a></li>
           <li><a href="#jmri-signals">JMRI signals</a></li>
-          <li><a href="#placed-by-prototype-rules">Placed by prototype rules</a></li>
-          <li><a href="#discovering-the-routes">Discovering the routes</a></li>
-          <li><a href="#the-hand-off-between-lcos-and-jmri">The hand-off between LCOS and JMRI</a></li>
-          <li><a href="#dispatching-on-top">Dispatching on top</a></li>
+          <li><a href="#placed-by-prototype-rules">Where the signals stand</a></li>
+          <li><a href="#discovering-the-routes">How JMRI finds the routes</a></li>
+          <li><a href="#the-hand-off-between-lcos-and-jmri">Passing control between LCOS and JMRI</a></li>
+          <li><a href="#dispatching-on-top">The dispatcher's panels</a></li>
         </ul>
       </nav>
     </div>
@@ -31,117 +31,119 @@
     <article class="explainer prose">
       <h2 id="two-signal-systems">Two signal systems</h2>
       <p>
-        Each signal head is a searchlight with a red, yellow and green LED, wired to three outputs on the
-        nearest LCOS radio node (<a href="bridge.html">LCOS and the Arduino bridge</a>). The node can run
-        the head by itself, from its own logic. JMRI, on the computer, can also run it, from Signal Mast
-        Logic built out of the track plan. Only one of them drives a head at a time. The node's logic works
-        with no computer running. JMRI's covers the whole railroad, and the dispatcher's panels work
-        through it.
+        Each signal head is a searchlight with red, yellow and green LEDs, wired to three outputs on the
+        nearest LCOS radio node (<a href="bridge.html">LCOS and the Arduino bridge</a>). The node
+        can run the head from its own logic. JMRI can also run it, from Signal Mast Logic built from the
+        track plan. Only one of them drives a head at a time. The node's logic needs no computer.
+        JMRI's covers the whole railroad, and the dispatcher's panels work through it.
       </p>
       <p>
-        Today one head is in the field: Mast 6LB at Switch 5, device 432. Every other
-        mast exists in JMRI and on the panels, with internal heads that send nothing to the layout. The
-        rest are wired control point by control point.
+        Today one head is in the field: Mast 6LB at Switch 5, device 432. A signal mast is one signal,
+        with one or more heads. Every other mast exists in JMRI and on the panels, with heads that send
+        nothing to the layout. The rest are wired control point by control point.
       </p>
 
       <h2 id="lcos-signals-on-the-nodes">LCOS signals on the nodes</h2>
       <p>
-        LCOS has a Signal Manager on each node. Each head is one object with a Stop, Approach and Clear
-        output, set up with one rule: Clear when the switch it governs is lined for its route (Main for a
-        head on the straight route, Diverged for one on the diverging route), otherwise Stop. An occupied
-        block in front of it forces Stop. The rule uses only the switch and detectors the node can see.
+        Each LCOS node has a Signal Manager. Each head there has a Stop, Approach and Clear output and
+        one rule: Clear when the switch it governs is lined for its route, otherwise Stop. That is Main for a head on the straight route and Diverged for one on the
+        diverging route. An occupied block (a stretch of track where trains are detected) in front of it
+        forces Stop. The rule uses only the switch and detectors the node can see.
       </p>
       <p>
-        A head has two states in LCOS. Unheld, it follows the Signal Manager rule. Held, it shows whatever
-        color it was last sent and ignores the rule until it is released. JMRI uses Held to take over a
-        head, and releasing it hands the head back.
+        In LCOS a head is Held or Unheld. Unheld, it follows the rule. Held, it shows the last
+        color it was sent and ignores the rule until released. JMRI holds a head to take it over and
+        releases it to hand it back.
       </p>
 
       <h2 id="jmri-signals">JMRI signals</h2>
       <p>
-        In JMRI every signal is a stock signal mast on the Basic signal system. A home signal with two
-        heads (two searchlights, one above the other) shows Clear (green over red), Approach (yellow over
-        red), Diverging Clear (red over green), Diverging Approach (red over yellow) and Stop (red over red).
-        A one-head mast or dwarf shows Clear, Approach and Stop. JMRI picks the aspect from the track ahead:
-        Stop when the block is occupied or a switch is against the train, Approach when the next signal is
-        at Stop, Clear when the next signal is showing a proceed aspect.
+        In JMRI every signal is a stock signal mast on the Basic signal system. A two-head home signal
+        (two searchlights, one above the other) shows Clear (green over red), Approach (yellow
+        over red), Diverging Clear (red over green), Diverging Approach (red over yellow) and Stop (red over
+        red). A one-head mast or dwarf shows Clear, Approach and Stop. JMRI picks the aspect (what the
+        signal shows) from the track ahead: Stop when the block is occupied or a switch is against the
+        train, Approach when the next signal is at Stop, Clear when the next signal shows a proceed
+        aspect.
       </p>
       <p>
-        There are 98 masts on the three levels. 69 are real signals that appear on the panels. The other
-        29 are hidden masts at buffer stops: a route that ends at a bumper needs a mast there for JMRI to
-        have somewhere to end it.
+        There are 98 masts on the three levels. 69 are real signals on the panels. The other
+        29 are hidden masts at buffer stops, so a route that ends at a bumper has a mast for JMRI to end
+        it at.
       </p>
 
-      <h2 id="placed-by-prototype-rules">Placed by prototype rules</h2>
+      <h2 id="placed-by-prototype-rules">Where the signals stand</h2>
       <p>
         No mast is placed by hand. A script reads the track plan and places each one by the rules a
-        prototype signal engineer would use, and the same rules apply on every level:
+        prototype signal engineer would use, the same on every level. An interlocking is a group of
+        switches and signals worked together.
       </p>
       <ul>
         <li><strong>Home signals</strong> stand where a track from outside an interlocking meets one of its switches.</li>
-        <li><strong>Two heads</strong> where a route the mast governs reaches facing points inside the interlocking before the next signal, so the signal can show which way the train will go. Otherwise one head.</li>
+        <li><strong>Two heads</strong> where a route the mast governs reaches facing points (a switch that splits ahead of the train) inside the interlocking before the next signal, so the signal can show which way the train will go. Otherwise one head.</li>
         <li><strong>High or dwarf.</strong> A searchlight on a mast faces trains on running track: the main route, a long track inside an interlocking, or a track joining two interlockings. A dwarf faces trains coming off a yard, lead or industry track.</li>
         <li><strong>Long tracks</strong> inside an interlocking that can hold a train (over 150 cm) get signals at both ends. A track ending at a bumper gets a dwarf only if it can hold a train.</li>
         <li><strong>No signal where it would lead nowhere.</strong> If every route from a switch leg ends at a bumper or on track with no signal, no home signal is placed there.</li>
-        <li><strong>Intermediate signals</strong> (automatic permissive block) come in pairs at a block boundary on running track where both blocks can hold a train. No signal stands in the helix; the home signals at its top and foot govern it.</li>
+        <li><strong>Intermediate signals</strong> (automatic permissive block) come in pairs at a block boundary on running track where both blocks can hold a train. No signal stands in the helix. The home signals at its top and foot govern it.</li>
       </ul>
       <p>
-        The names follow the lever numbering of the Centralized Traffic Control (CTC) machine. Switches have odd numbers and signals even
-        ones, so the signals at Switch 5 are Mast 6LA and Mast 6LB. L is westbound and R eastbound, and A and B tell two
-        masts on the same lever apart: Mast 6LB is the second westbound signal at Switch 5.
+        The names follow the lever numbers of the Centralized Traffic Control (CTC) machine. Switches have
+        odd numbers and signals even ones, so the signals at Switch 5 are Mast 6LA and Mast 6LB. L is
+        westbound and R eastbound. A and B tell two masts on the same lever apart, so Mast 6LB is the second
+        westbound signal at Switch 5.
       </p>
       <p>
-        Intermediate signals are named from their milepost, in tenths, odd westbound and even eastbound,
-        as prototype railroads number them. Mileposts start at MP 5.7 at staging Switch 1, where the Pittsburgh &amp; Ohio Valley (P&amp;OV) met
-        the P&amp;LE at Neville interlocking, and count up through the helix and along each level. Main-level
-        signals carry the line code A and upper-level ones B. The pair inside the Princess loop in staging
-        is Mast 67 and 68; the main level has A83 and A84 on 107 Loop, and the upper level B92 and B93.
+        Intermediate signals are named from their milepost in tenths, odd westbound and even eastbound,
+        as prototype railroads number them. Mileposts start at MP 5.7 at staging Switch 1, where
+        the Pittsburgh &amp; Ohio Valley (P&amp;OV) met the P&amp;LE at Neville interlocking, and
+        count up through the helix and along each level. Main-level signals carry the line code A and
+        upper-level ones B. The pair inside the Princess loop in staging is Mast 67 and 68. The main
+        level has A83 and A84 on 107 Loop, and the upper level B92 and B93.
       </p>
 
-      <h2 id="discovering-the-routes">Discovering the routes</h2>
+      <h2 id="discovering-the-routes">How JMRI finds the routes</h2>
       <p>
         Signal Mast Logic is the list of routes from each mast to the next one it can reach, with the
-        switches each route needs and the blocks it crosses. They are not written by hand. JMRI's Layout Editor has
-        a Discover function that walks the drawn track from each mast to the masts it can reach in the
-        direction it faces, and writes the logic itself. The masts are drawn at block boundaries on the
-        Layout Editor panel, so Discover needs only the panel drawing.
+        switches and blocks on each route. Nobody writes it by hand. A Discover function in JMRI's Layout
+        Editor walks the drawn track from each mast to the masts ahead of it and writes the logic. The masts are drawn at
+        block boundaries on the Layout Editor panel, so Discover needs only the panel drawing.
       </p>
       <p>
-        Discover runs on a copy of the JMRI setup, never on a host the layout uses, and its result goes
-        into the generated tables file. Each run is compared with the last one's routes, so a changed
-        route shows up before it is deployed. The current set is 69 source masts with 168 routes between
-        them. JMRI also marks which masts are intermediate signals as it goes; the railroad takes its
-        answer as it is and does not set it by hand.
+        Discover runs on a copy of the JMRI setup, away from the layout's computers, and its result goes
+        into the generated tables file. Each run is compared with the last one, so a changed route shows up
+        before it is deployed. The current set is 69 source masts with 168 routes. JMRI also marks
+        which masts are intermediate signals, and the railroad keeps its answer as it is.
       </p>
 
-      <h2 id="the-hand-off-between-lcos-and-jmri">The hand-off between LCOS and JMRI</h2>
+      <h2 id="the-hand-off-between-lcos-and-jmri">Passing control between LCOS and JMRI</h2>
       <p>
         A button in JMRI's main window, <em>SML Enabled</em> or <em>SML Disabled</em>, says who has the
-        signals. JMRI takes them when it starts, unless another JMRI host already has them.
+        signals. JMRI takes them when it starts unless another JMRI computer has them.
       </p>
       <ul>
         <li><strong>Enabled.</strong> JMRI sends each head's color as a message (device 432 is <code>track/signalhead/432</code>). The bridge passes it to the node by radio, and the node holds the head at that color.</li>
-        <li><strong>Disabled.</strong> JMRI releases every head it holds. Each one goes back to its node's Signal Manager rule, and JMRI copies what the field reports onto its own heads, so the panels still show what the layout shows.</li>
+        <li><strong>Disabled.</strong> JMRI releases every head it holds. Each one goes back to its node's Signal Manager rule. JMRI copies what the field reports onto its own heads, so the panels still show what the layout shows.</li>
       </ul>
       <p>
-        The bridge on the PC keeps a record of who has the signals, as a retained message both sides
-        read. If JMRI disappears while it had them, the bridge asks for it. With no answer it releases
-        every head itself: red for three seconds, then back to the node's rule, and records that nobody
-        has the signals. A JMRI that is still running answers, and the
-        bridge leaves the layout alone.
+        The bridge on the PC records who has the signals in a retained message (one that stays posted for
+        later readers) that both sides read. If JMRI disappears while it has the
+        signals, the bridge asks for it. With no answer, it releases every head itself: red for three
+        seconds, then back to the node's rule. It records that nobody has the signals. A
+        JMRI that is still running answers, and the bridge leaves the layout alone.
       </p>
       <p>
         JMRI runs on the Raspberry Pi and on a Windows PC, and both can start at once. Each one that takes
         the signals posts a claim with its name and the time. When two claim together, the earlier claim
-        wins and the other steps back, so the layout never has two JMRI hosts driving the same heads.
+        wins and the other steps back, so the layout never has two JMRI computers driving the same heads.
       </p>
 
-      <h2 id="dispatching-on-top">Dispatching on top</h2>
+      <h2 id="dispatching-on-top">The dispatcher's panels</h2>
       <p>
-        The dispatcher works from a CATS (Crandic Automated Traffic System) panel on screen, which sits on top of JMRI and uses its masts as
-        they are. On the CTC desk every home signal is held at Stop until the dispatcher lines a route.
-        Then CATS releases that signal and JMRI's logic picks the aspect. The ABS desk runs every signal
-        as an automatic block signal, and with no desk open JMRI's logic runs them the same way.
+        The dispatcher works from a CATS (Crandic Automated Traffic System) panel on screen, which sits
+        on top of JMRI and uses its masts as they are. On the CTC desk every home signal is held at Stop until
+        the dispatcher lines a route. Then CATS releases that signal and JMRI's logic picks the aspect. The
+        ABS desk runs every signal as an automatic block signal. With no desk open, JMRI's logic runs them
+        the same way.
       </p>
       <figure>
         <img width="1024" height="216" src="../assets/panels/digicon-ctc.png" alt="The Digicon CTC panel: a dark track schematic with signals and switches for Neville Island" loading="lazy">

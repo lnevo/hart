@@ -86,7 +86,12 @@ class UxFile(unittest.TestCase):
             seen.append(sorted(cards))
             return v2.Recorded([], [])
 
-        with mock.patch.object(v2, "record_points", fake), contextlib.redirect_stdout(io.StringIO()):
+        # why: R62's hold (cadence.held) reads this machine's daily.json and scores.json; test_report_cards_cadence tests it
+        with (
+            mock.patch.object(v2, "record_points", fake),
+            mock.patch.object(v2.cadence, "held", return_value={}),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             v2.record(rec, "x", None, ["ux"])
             v2.record(rec, "x", None)
         self.assertEqual([["ux"], ["ax", "code", "ux"]], seen)

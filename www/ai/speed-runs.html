@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI and speed matching CSX 2121 and 2738 — HART</title>
-  <meta name="description" content="How AI speed matched CSX 2121 and CSX 2738 to run as a pair: the timing program, the decoder settings changed, the results by throttle step, and every recorded run in a viewer.">
+  <meta name="description" content="How AI matched the speeds of CSX 2121 and CSX 2738 so they can run as a pair: the timing program, the decoder changes, the results by throttle step, and every recorded run.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -39,7 +39,7 @@
     <article class="feature">
       <header class="feature-head">
         <h1>Speed matching CSX 2121 and 2738</h1>
-        <p class="standfirst">Two locomotives running as a pair need the same speed at each throttle step. This is how AI timed both over the detection blocks and corrected 2738&rsquo;s decoder to match 2121.</p>
+        <p class="standfirst">Two locomotives that run as a pair need the same speed at each throttle step. AI timed both locomotives over the track blocks and changed 2738&rsquo;s decoder to match 2121.</p>
         <p class="byline">Locomotives · updated November 2026</p>
       </header>
 
@@ -57,16 +57,16 @@
       <div class="feature-body">
         <section id="job" aria-labelledby="h-job">
           <h2 id="h-job">The job</h2>
-          <p>CSX 2121 and 2738 run as a pair, so 2738&rsquo;s decoder had to match 2121&rsquo;s speeds.</p>
+          <p>CSX 2121 and 2738 run as a pair, so 2738&rsquo;s decoder (the chip that controls the motor) had to match 2121&rsquo;s speeds.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>A program running inside JMRI (Java Model Railroad Interface) sets a locomotive to a throttle step, lets it run through the block sensors and times each block, step after step, with no hands on the throttle. Block lengths now come from the track plan and were checked against timed passes. Both locomotives were measured in both directions on 13 November 2026, 2738 was adjusted to match 2121, and the two were compared stopping.</p>
+          <p>A program inside JMRI (Java Model Railroad Interface, the software that runs the layout) sets a locomotive to a throttle step. The locomotive runs through the track blocks, and the program times each block. It repeats this for step after step with no hands on the throttle. Block lengths now come from the track plan, and timed passes checked them. On 13 November 2026 both locomotives were measured in both directions. 2738 was adjusted to match 2121, and the two were compared stopping.</p>
           <h3 class="ai-sub">Try it on your layout</h3>
-          <p>Two prompts to paste into an AI coding agent such as Claude Code are on the <a href="https://github.com/lnevo/hart/blob/main/docs/jmri/speedmatching/prompts/README.md">speed matching prompts page</a>. One works out block lengths you do not know from timed runs and one known loop length, which is how the lengths here were found. The other starts a speed-matching job: what you need first, the decoder checks, the safety rules for programming on the main, and the steps.</p>
+          <p>The <a href="https://github.com/lnevo/hart/blob/main/docs/jmri/speedmatching/prompts/README.md">speed matching prompts page</a> has two prompts to paste into an AI coding agent such as Claude Code. One works out unknown block lengths from timed runs and one known loop length. That is how the lengths here were found. The other starts a speed-matching job. It lists what you need first, the decoder checks, the safety rules for programming on the main track, and the steps.</p>
                   </section>
 
         <section id="results" aria-labelledby="h-results">
           <h2 id="h-results">The 13 November 2026 runs</h2>
-          <p>2738 now runs within 4 per cent of 2121 at every step from 24 up, in both pairings of the two locomotives (most steps within 2 to 3 per cent). Step 16 is 2 per cent fast in one pairing and 6 per cent fast in the other. The locomotives face away from each other in a consist, so 2121 forward runs with 2738 reverse and the other way round.</p>
+          <p>2738 now runs within 4 per cent of 2121 at every step from 24 up, in both pairings (most steps within 2 to 3 per cent). Step 16 is 2 per cent fast in one pairing and 6 per cent fast in the other. In a consist (locomotives coupled to run together) the two face away from each other. So 2121 forward runs with 2738 reverse, and the other way round.</p>
           <div class="table-wrap">
             <table class="data-table tt-table">
               <caption class="sr-only">Speed in mm/s by throttle step, and 2738 against 2121</caption>
@@ -85,8 +85,8 @@
               </tbody>
             </table>
           </div>
-          <p>Speeds are in mm/s, as written to the roster. The viewer flags a step outside 3 per cent, and a step within 5 per cent is accepted: one step repeats to about 2 per cent between runs, and to 6 per cent at the slowest steps. Step 8 is creep, where 2738 is about 20 per cent fast and stays so.</p>
-          <p>2121 ran 3 to 10 per cent faster in reverse than forward, while 2738 ran evenly both ways. Raising only 2738&rsquo;s forward trim brought 2738 forward up to 2121 reverse; the other pairing already matched.</p>
+          <p>Speeds are in mm/s, as written to the roster. The viewer flags a step outside 3 per cent. A step within 5 per cent is accepted. One step repeats to about 2 per cent between runs, and to 6 per cent at the slowest steps. Step 8 is creep speed. There 2738 is about 20 per cent fast and stays that way.</p>
+          <p>2121 ran 3 to 10 per cent faster in reverse than forward. 2738 ran evenly both ways. Raising only 2738&rsquo;s forward trim brought 2738 forward up to 2121 reverse. The other pairing already matched.</p>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
@@ -99,14 +99,14 @@
               </tbody>
             </table>
           </div>
-          <p>Stopping from step 32 and from step 96 on the same track, with the same trigger, every block lit within 0.2 seconds of the other locomotive, and both came to rest in the same block. 2121 slows more gently than its settings predict, and 2738 matches it. The test of the coupled pair did not run cleanly, so the solo match stands for it.</p>
+          <p>Both locomotives stopped from step 32 and from step 96 on the same track with the same trigger. Every block lit within 0.2 seconds of the other locomotive, and both came to rest in the same block. 2121 slows more gently than its settings predict, and 2738 matches it. The test of the coupled pair did not run cleanly, so the solo match stands for it.</p>
           <p>Both roster entries now hold the measured speed profile, eight points each. 2121 was not changed.</p>
                   </section>
 
         <section id="first" aria-labelledby="h-first">
           <h2 id="h-first">The first run, 8 November 2026</h2>
-          <p>The first program set each locomotive to a throttle step and timed laps of the whole loop. Both topped out at about the same speed, but 2738 ran at only 47 to 74 per cent of 2121&rsquo;s speed through the lower steps. Its settings explained why: the speed table was switched off and it had no momentum.</p>
-          <p>2738 was matched to 2121, momentum included, with a calculated speed table programmed on the programming track; every value read back correctly. Measured again at steps 24, 48 and 126 it ran within 1.2 per cent of 2121, and about 5 per cent fast at step 12. At step 96 the two stopped within a tenth of a second of each other and started within three tenths. The two were timed running in opposite directions then, which the 13 November runs corrected.</p>
+          <p>The first program set each locomotive to a throttle step and timed laps of the whole loop. Both topped out at about the same speed. At the lower steps 2738 ran at only 47 to 74 per cent of 2121&rsquo;s speed. Its settings showed why: the speed table was switched off and it had no momentum.</p>
+          <p>2738 was matched to 2121, momentum included. A calculated speed table was programmed on the programming track, and every value read back correctly. Measured again at steps 24, 48 and 126, it ran within 1.2 per cent of 2121. At step 12 it was about 5 per cent fast. At step 96 the two stopped within a tenth of a second of each other and started within three tenths. The two were timed running in opposite directions then. The 13 November runs corrected that.</p>
           <figure>
             <svg class="speed-svg" viewBox="0 0 480 300" role="img" aria-labelledby="speed-t speed-d">
               <title id="speed-t">CSX 2738 against CSX 2121, by throttle step</title>
@@ -142,7 +142,7 @@
 
         <section id="recorded" aria-labelledby="h-recorded">
           <h2 id="h-recorded">Every recorded run</h2>
-          <p>Every recorded run of the two locomotives on 13 November 2026, newest first. Pick a run to see its readings, the speed curve and the comparison, as the live dashboard drew them while the run was under way. Replay plays the run back as it happened, sped up, and Show the result returns to the finished run. Each run says whether the final profile used it. Two are marked: the 11:43 run of 2738 forward is not used, because before a fix the locomotive ran the opposite way to the one asked, and the 12:51 run of 2738 forward is superseded by the run after the CV66 change.</p>
+          <p>This viewer holds every recorded run of the two locomotives on 13 November 2026, newest first. Pick a run to see its readings, the speed curve and the comparison, as the live dashboard drew them during the run. Replay plays the run back as it happened, sped up. Show the result returns to the finished run. Each run says whether the final profile used it. Two are marked. The 11:43 run of 2738 forward is not used, because before a fix the locomotive ran the opposite way to the one asked. The 12:51 run of 2738 forward is superseded by the run after the CV66 change.</p>
     <div class="sm-wrap">
       <div class="smd embed" id="sm">
         <noscript><p>This viewer needs JavaScript. The results are in the <a href="speed-runs.html">speed-matching article</a>.</p></noscript>
@@ -186,7 +186,7 @@
         </div>
       </div>
     </div>
-    <p class="muted">The chart and the comparison show the latest run of each loco and direction up to the one picked, as the live page would have at that moment. The faint dotted lines are the 2026-11-08 result scaled to the corrected loop length. Times are Eastern. The raw logs are not published.</p>
+    <p class="muted">The chart and the comparison show the latest run of each loco and direction up to the one picked, as the live page showed it then. The faint dotted lines are the 2026-11-08 result scaled to the corrected loop length. Times are Eastern. The raw logs are not published.</p>
         </section>
 
         <section id="verdict" aria-labelledby="h-verdict">
@@ -197,7 +197,7 @@
             <b>Verdict</b>
             <ul>
               <li><span class="k">Worked well:</span> hours of unattended, repeatable measuring, a speed table worked out from the measured numbers, and one trim setting that matched both directions.</li>
-              <li><span class="k">Be honest about:</span> step 8 stays about 20 per cent apart, and step 16 is 6 per cent apart in one pairing. Block lengths now come from the track plan and were checked against timed passes; both directions were measured. Some loop 2 lengths are still estimates, so scale miles an hour is approximate. A block lighting again behind the locomotive can be taken as the next block, which is not fixed. The coupled stop test has not run cleanly.</li>
+              <li><span class="k">Be honest about:</span> step 8 stays about 20 per cent apart, and step 16 is 6 per cent apart in one pairing. Some loop 2 lengths are still estimates, so scale miles an hour is approximate. A block that lights again behind the locomotive can be mistaken for the next block. This is not fixed. The coupled stop test has not run cleanly.</li>
             </ul>
           </div>
                     <p class="ai-see"><b>See it:</b> <a href="../docs/STRR_Speed_Match_Measure_Table_SOP_Rev2.pdf">Speed matching and the measure table</a> (the Short Track Rail Road club&rsquo;s procedure, PDF, 37 pp, which HART is adapting for HO) · <a href="https://github.com/lnevo/hart/blob/main/docs/jmri/speedmatching/prompts/README.md">Speed matching prompts (GitHub)</a></p>
