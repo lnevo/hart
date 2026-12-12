@@ -7,26 +7,9 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+from git_cmd import GitCommandError, git
 from progress_keep import PROGRESS
 from worktree_mirrors import MIRRORS
-
-
-class GitCommandError(RuntimeError):
-    pass
-
-
-def git(*args: str, cwd: str | Path) -> str:
-    # why: a caller that expects a failure (an unset ref, an offline fetch) catches GitCommandError
-    command = f"git {' '.join(args)}"
-    try:
-        done = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=60)
-    except subprocess.TimeoutExpired as err:
-        raise GitCommandError(f"{command} took over 60 s in {cwd}") from err
-    except OSError as err:
-        raise GitCommandError(f"{command} could not run in {cwd}: {err}") from err
-    if done.returncode != 0:
-        raise GitCommandError(f"{command} failed in {cwd}: {done.stderr.strip() or f'exit {done.returncode}'}")
-    return done.stdout.strip()
 
 
 def git_run(*args: str, cwd: str | Path) -> subprocess.CompletedProcess:

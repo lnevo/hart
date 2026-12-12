@@ -148,6 +148,17 @@ class ByDate(unittest.TestCase):
         self.assertIn("work: gh pr list exit 1: HTTP 502", err.getvalue())
         self.assertFalse(self.cache.exists())
 
+    def test_empty_gh_output_returns_none_and_says_why(self) -> None:
+        def empty(argv: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        err = io.StringIO()
+        with unittest.mock.patch.object(sys, "stderr", err):
+            self.assertIsNone(github_prs.gh_list(empty, ["--state", "open"], "/repo"))
+            self.assertIsNone(github_prs.read(empty, NOW, work.DAYS, "/repo", self.cache))
+        self.assertIn("work: gh pr list gave no output", err.getvalue())
+        self.assertFalse(self.cache.exists())
+
     def test_a_search_that_hits_the_cap_is_named_on_stderr(self) -> None:
         many = [pr(3000 + i, "2026-12-10T10:00:00Z") for i in range(github_prs.SEARCH_CAP)]
         err = io.StringIO()
