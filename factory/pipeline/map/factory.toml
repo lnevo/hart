@@ -1143,7 +1143,7 @@ label = "shell_scan.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/shell_scan.py"
-desc = "The scanner under shell_parse.py: one pass over a shell line that splits it into parts (words between separators, heredoc bodies) and the texts of its $(…), backtick and <(…) substitutions, past quotes and heredocs. It raises ParseError on an unbalanced quote, $( or backtick and sets the $ and backtick marks of marked=True; shell_parse re-exports both and does the wrapper, keyword and shell unwrapping. Tests: factory/audit/tests/test_guards_shell_parse.py."
+desc = "The scanner under shell_parse.py: one pass over a shell line that splits it into parts (words between separators, heredoc bodies) and the texts of its $(…), backtick and <(…) substitutions, past quotes and heredocs. It raises ParseError on an unbalanced quote, $( or backtick and sets the $ and backtick marks of marked=True; shell_parse re-exports both and does the wrapper, keyword and shell unwrapping. Tests: factory/audit/tests/test_guards_shell_scan.py."
 
 [[node]]
 id = ".claude/hooks/shell_loops.py"
