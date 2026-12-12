@@ -18,6 +18,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/agent")
+from ready_tools import TRIM_GATE, count_fell, lines  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 UPSTREAM = "origin/main"
 TIMEOUT = 60
@@ -25,6 +28,7 @@ SHOWN = 6
 GUARDS_TIMEOUT = 300
 MERGED_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land") / "merged"
 FAILED_GUARD = re.compile(r"^--- (\S+) FAILED", re.M)
+HABITS = "habits"
 
 
 class MergedTreeError(Exception):
@@ -104,9 +108,28 @@ class GuardRun:
     failed: tuple[str, ...] = ()
     seconds: float = 0.0
     log: str = ""
+    note: str = ""
 
 
 RunGuards = Callable[[Path, dict[str, str], Path], int]
+TrimOnly = Callable[[Path, dict[str, str], str], str]
+
+
+def trim_only(tree: Path, env: dict[str, str], base: str) -> str:
+    # why: F44, CI's guards step: fell=true leaves habits to CI's habits job; an error or no fell=true runs them all
+    def out(*argv: str) -> str:
+        done = subprocess.run(argv, cwd=tree, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                              timeout=GUARDS_TIMEOUT)  # fmt: skip
+        return done.stdout if done.returncode == 0 else ""
+
+    try:
+        if not count_fell(out(*TRIM_GATE.argv[:-1], base)):
+            return ""
+        names = lines(out("bash", "factory/ci/guards.sh", "--names"))
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    kept = [n for n in names if n != HABITS]
+    return "^(" + "|".join(kept) + ")$" if kept and len(kept) < len(names) else ""
 
 
 def run_guards(tree: Path, env: dict[str, str], log: Path) -> int:
@@ -155,6 +178,7 @@ def drop_worktree(git: Git, place: Path) -> None:
 class MergedCheck:
     git: Git
     guards: RunGuards = run_guards
+    trim: TrimOnly = trim_only
     folder: Path = MERGED_DIR
     clock: Callable[[], float] = time.monotonic
 
@@ -164,7 +188,7 @@ class MergedCheck:
 
 def merged_guards(check: MergedCheck, number: int, head: str, body: str = "") -> GuardRun:
     git, guards, folder, clock = check.git, check.guards, check.folder, check.clock
-    start, place, log = clock(), folder / f"pr-{number}", folder / f"pr-{number}.log"
+    start, place, log, note = clock(), folder / f"pr-{number}", folder / f"pr-{number}.log", ""
     try:
         folder.mkdir(parents=True, exist_ok=True)
         main, merge = merged_tree(git, number, head)
@@ -174,7 +198,16 @@ def merged_guards(check: MergedCheck, number: int, head: str, body: str = "") ->
             raise MergedTreeError(f"git worktree add failed: {added.stderr.strip()}")
         env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS", "CHECK_ONLY")}
         env.update(CHECK_BASE=main, HART_PR_BODY=body)
+        if only := check.trim(place, env, main):
+            env["CHECK_ONLY"] = only
+            note = (
+                f"habits: not run on the merged tree; the test count fell against {main[:12]}, so habits is left to "
+                "CI's habits job, which the check job requires (as CI's guards step does)"
+            )
         code = guards(place, env, log)
+        if note:
+            with log.open("a", encoding="utf-8") as out:
+                out.write(note + "\n")
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
     except (OSError, subprocess.SubprocessError, MergedTreeError) as e:
         return GuardRun(
@@ -190,7 +223,7 @@ def merged_guards(check: MergedCheck, number: int, head: str, body: str = "") ->
             pass
     seconds = clock() - start
     if code == 0:
-        return GuardRun(True, seconds=seconds, log=str(log))
+        return GuardRun(True, seconds=seconds, log=str(log), note=note)
     failed = failed_guards(text)
     names = ", ".join(failed) or f"none named, guards.sh exit {code}"
     return GuardRun(
@@ -200,6 +233,7 @@ def merged_guards(check: MergedCheck, number: int, head: str, body: str = "") ->
         failed,
         seconds,
         str(log),
+        note,
     )
 
 

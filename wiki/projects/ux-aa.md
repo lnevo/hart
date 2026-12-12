@@ -22,6 +22,10 @@ Goal: The Website UX card measures what hurts readers, at WCAG AA, and the site 
 | UA-4 | One unscored contrast run in the dark theme, reported to the owner ([detail](#ua-4)) | tool-fixer | UA-6 landed, and the next ux-aa turn | #2397 | Merged 2026-12-12; reported to the owner (dark: 133 nodes under the bar on 9 pages, mostly inline SVG on the plywood and foam sheets; light: 25 on 14) |
 | UA-5 | Contrast faults on 18 pages, the pipeline-map back arrow and opener, moved and dead links, crew chips option A, two content fixes and one Sources entry ([detail](#ua-5)) | site-builder | UA-3 | #2360 | Merged 2026-12-12 02:39; deployed to the site at f16b83eab |
 | UA-6 | Six small contrast fixes, all approved by the owner ([detail](#ua-6)) | site-builder | UA-5 landed, and the next ux-aa turn | #2372 | Merged 2026-12-12 03:12, high review 0 findings; deployed to the site at 0e3689489 |
+| UA-7 | The contrast faults left after UA-6 and the dark run, both themes (plywood and foam sheets, agents, lcos, pipeline-map, track plan, /ai/, /ap/, exam) | site-builder, high review | UA-6 | #2410 | Merged 2026-12-12 08:11; deployed at d6cd0c282; dark rerun 0 of 13103 under the bar |
+| UA-8 | The contrast sampler waits for smooth scroll to settle (the `.brand` false fails at 375 px) | tool-fixer, high review | | #2421 | Merged 2026-12-12 (104d139f9) |
+| UA-9 | Rubric ux-4: dark contrast counts in Accessibility; ux-4 is the card's rubric | process-engineer, high review | UA-7, UA-8 | #2430 | Merged 2026-12-12 (105a4aeed); not yet recorded on the card |
+| UA-10 | ux-4: the UX check ignores the expected 401 from the Admin link's sign-in check (`/oauth2/userinfo`, and `/_home`) | process-engineer or tool-fixer, high review | UA-9 | | Waiting for an edit slot (desk go given) |
 
 One lane at a time on `make capacity` and a `make inflight` check, in the desk's slot order. Findings go through finding-verifier; the lead lands each PR with `make land`.
 
@@ -57,17 +61,18 @@ From the owner's review of the faults UA-5 left (screenshots in the hand-off): `
 
 ## Next
 
-Rescore (R62) done 2026-12-12 in #2391: Website UX 9.595 (A), up from 9.495; Mobile 10, Clarity 10, Accessibility 9.0 (14 of 98 pages fail contrast). UA-4's dark run is in `~/.cache/hart/ux-measure/uxdark-da0137dbea34-5c1247b460.json`; run it again with `python3 factory/agent/ux_remote.py --local -- --dark`.
+Decisions (project ux-aa, 2026-12-12): dark contrast joins the card once the site passes in dark (done: UA-7, then UA-9's ux-4); the Admin link's sign-in check (`www/js/nav.js` asks `/oauth2/userinfo` on every page; 401 for anyone not signed in) is exempt in the UX check, not counted as a failed request.
 
-Open for the owner:
-
-1. Does dark contrast join the card? The lead's advice: not yet; fix the build-sheet SVGs first.
-2. UA-7 (proposed, not approved): make the three UA-6 fixes pass the sampler (plywood labels 3.17-3.75:1, `/behind/agents.html` `text[x="12"]` 1.45:1 at 375 px, lcos-sheets SVG `text[x="166"]`/`text[x="282"]` 2.98:1); the near misses on pipeline-map (3.87-4.47:1), track-plan (3.61:1) and the foam sheet (2.69:1); the dark faults on the plywood and foam sheets, `/ai/`, `/ap/`, `/exam/run.html` `.jump-label` and the pipeline-map `.sep`; and a rubric change that skips `.brand` as a logotype, like `.wordmark` (8 light faults at 375 px); the rubric change is part of this open decision.
-3. `docs/pipeline-map/checks-and-remote.md` line 23 still says "ux-2 rules" (docs-keeper's file).
-4. The plywood cut plan and `/play/answers.html` are in no pipeline node; the plywood page's builder is in `archive/`, so UA-6 edited the page itself.
-5. Close the project when the definition of done holds (the contrast pages pass, or the owner has decided on each one left).
+1. UA-10 on the next edit slot (desk go given; repo-trim's S1-Fe waits for it, since it moves the UX measuring core). Brief: put the exemption in `factory/agent/ux_rubric_4.toml` (ux-4 has not been recorded yet, so no new rubric version) and filter it where `bad_requests` is built or scored (`ux_page.py:135`, `ux_measure.py:233`); only a 401 from same-origin `/oauth2/userinfo` and the `/_home` answer, nothing else; a test that the probe's 401 does not fail a page and that another 401 still does. No site change.
+2. Rescore (R62) under ux-4 after UA-10 lands: `Workflow rescore {"categories":["ux"],"date":"<today>"}` with the heavy slot. First `git pull --ff-only` in the main checkout: the workflow runs the main checkout's code, and a stale checkout measured ux-3 once today (record refused it). The ux-4 run at 7fb4d2c (`~/.cache/hart/ux-measure/ux4-7fb4d2cef675-34a6c07f18.json`) had every scripted area at 10 except Weight 9.5 and Links 6.0 (all the 401). Expected card: about 9.70 (A), 9.75 if Links reaches 10. Risk: the content reviewer judged Facts sourced 7.94 against the script's 9.12; if its rows go into `factory/agent/ux_content_answers.csv`, about 9.58.
+3. Close the project (`make close-project PROJECT=ux-aa`) once the rescore lands; tell Dispatch.
+4. Left for others, not ux-aa: the Makefile `ux-measure` help still says ux-3 (after CM-5c's Makefile split); `docs/pipeline-map/checks-and-remote.md` line 23 says "ux-2 rules" (docs-keeper); the Admin link's 401 shows as a console error for every visitor (pipeline-clarity, told by the desk); the plywood cut plan and `/play/answers.html` are in no pipeline node (the plywood builder is in `archive/`).
 
 ## Lessons so far
+
+- A contrast fix checked by computed colour can still fail the sampler: it hides the text and screenshots what is behind, so a halo drawn as the text's stroke is hidden with it. UA-6's halo did nothing; UA-7's plates did. Check a fix with the sampler itself (`make ux-measure BASE=<local> PAGES=...`).
+- The site's `scroll-behavior: smooth` made the probe sample while the page still moved (UA-8). A measuring script that scrolls needs `behavior: 'instant'` and a wait for the position to hold.
+- A site change from another project can move the card on the day it is recorded (the Admin link's 401). Read the rescore's measured lines before trusting the number.
 
 - Archive research that OCRs scans can load the Mac past 30: cap OCR at `-P 2`, narrow it to the pages it needs, and check `make capacity CAN=heavy` first.
 - A screenshot crop in Chrome needs page coordinates (add `scrollX` and `scrollY`); `factory/agent/ux_cdp.py` can outline an element and crop to it.
