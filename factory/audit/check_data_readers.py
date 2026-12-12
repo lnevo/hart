@@ -85,7 +85,6 @@ ALLOWED: dict[str, dict[str, str]] = {
         "new_locos.json": WRITES + "; the card pipeline adds to the import list",
         **dict.fromkeys(("locos.csv", "loco_queue.csv"), THROUGH + "; writes it back"),
     },
-    "ops/hart-ops/card_pipeline/process_car_images.py": {"image_metadata.csv": WRITES},
     "ops/hart-ops/publications/crew_schema.py": {"sts_shipments.csv": MESSAGE},
     "ops/hart-ops/publications/industry_facts.py": {"spot_assignments.csv": OWN},
     "ops/hart-ops/sts/sts_snapshot.py": dict.fromkeys(

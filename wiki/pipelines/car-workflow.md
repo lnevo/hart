@@ -56,5 +56,4 @@ Change it in the repository, not in STS or JMRI. The next publish overwrites a c
 
 ## Do not
 
-- Run `process_car_images.py`. It rewrites the repository from `Images/`.
 - Regenerate or restore the retired STS seed (`archive/history/wiki/pipelines/sts-seed.md`). It drops the cars added since, and the live STS backups are the restore path.

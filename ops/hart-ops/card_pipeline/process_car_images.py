@@ -1,23 +1,15 @@
-#!/usr/bin/env python3
-"""Batch-process light-box car photos for HART car cards.
+"""Read the lettering on a light-box car photo and match it to the roster.
 
-For every PNG in ``Images/``:
-  1. Detect and crop the full car (``crop_car_image.process_image``)
-  2. Save card-ready PNGs to ``CarImages/{stem}.png``
-  3. Save OCR zoom bands to ``OcrZoom/OCR_{stem}.png`` (easy to filter out)
-  4. OCR stencilled markings from the original-resolution car band
-  5. Match to ``OperationsCarRoster.xml`` when possible
-  6. Flag duplicate cars (same roster id or same marks+number)
-  7. Write ``image_metadata.csv``
+``bin/cars`` intake calls ``ocr_lettering``, ``load_roster`` and the road-mark finders here.
+The batch run that wrote ``image_metadata.csv`` from ``Images/`` is gone; ``car_repo.write_rows`` is the writer.
 """
 
 from __future__ import annotations
 
-import csv
 import re
 import sys
 from pathlib import Path
-from typing import NamedTuple, TypedDict
+from typing import TypedDict
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -28,41 +20,10 @@ import numpy as np  # noqa: E402
 import pytesseract  # noqa: E402
 from PIL import Image, ImageFilter, ImageOps  # noqa: E402
 
-from car_paths import DATA, IMAGES_DIR, OCR_DIR, ROOT as BASE  # noqa: E402
-from car_records import CarRow  # noqa: E402
-from crop_car_image import detect_car_bbox, process_image  # noqa: E402
+from car_paths import DATA  # noqa: E402
 from road_names import ROAD_ALIASES, norm_text  # noqa: E402
 
-CAR_IMAGES_DIR = BASE / "CarImages"
 ROSTER_XML = DATA / "OperationsCarRoster.xml"
-METADATA_CSV = DATA / "image_metadata.csv"
-
-CSV_COLUMNS = [
-    "source_image",
-    "cropped_image",
-    "ocr_zoom_image",
-    "crop_status",
-    "duplicate_of",
-    "reporting_marks",
-    "road_number",
-    "full_name",
-    "car_type",
-    "car_class",
-    "color",
-    "capy_lbs",
-    "ld_lmt_lbs",
-    "lt_wt_lbs",
-    "built",
-    "roster_id",
-    "roster_road",
-    "roster_length_ft",
-    "roster_weight_oz",
-    "roster_weight_tons",
-    "ocr_text",
-    "match_confidence",
-    "notes",
-    "out_of_service",
-]
 
 WEIGHT_LABELS = re.compile(
     r"(CAPY|LD\s*LMT|LT\s*WT|LY\s*WT|LIGHT\s*WT|LOAD\s*LIMIT|CU\s*FT|CUFT|CAPACITY)\s*",
@@ -106,18 +67,6 @@ class RosterCar(TypedDict):
     roster_weight_tons: str
 
 
-class PhotoRead(NamedTuple):
-    """What OCR and the roster match read from one photo."""
-
-    ocr_text: str
-    ocr_zoom: Image.Image
-    parsed: dict[str, str]  # weights, build date, class and type read from the lettering
-    marks: str
-    number: str
-    roster_car: RosterCar | None
-    confidence: str  # how the roster car was matched; "none" when it was not
-
-
 def _is_weight_context(text: str, number: str) -> bool:
     for m in re.finditer(re.escape(number), text):
         start = max(0, m.start() - 35)
@@ -146,10 +95,6 @@ def load_roster() -> list[RosterCar]:
         )
         for el in operations.cars(ROSTER_XML)
     ]
-
-
-def _source_images() -> list[Path]:
-    return sorted(IMAGES_DIR.glob("*.png"))
 
 
 def _ocr_band(img: Image.Image, bbox: tuple[int, int, int, int]) -> tuple[str, Image.Image]:
@@ -358,18 +303,6 @@ def _find_road_mark(text: str, roster: list[RosterCar]) -> tuple[str, str]:
     )
 
 
-def _excluded_numbers(parsed: dict[str, str]) -> set[str]:
-    return {
-        v
-        for v in (
-            parsed.get("capy_lbs", ""),
-            parsed.get("ld_lmt_lbs", ""),
-            parsed.get("lt_wt_lbs", ""),
-        )
-        if v
-    }
-
-
 def _match_by_number(text: str, roster: list[RosterCar], marks: str, number: str) -> tuple[RosterCar, str] | None:
     if not number or _is_weight_context(text, number):
         return None
@@ -399,156 +332,3 @@ def _match_in_text(text: str, roster: list[RosterCar], excluded: set[str]) -> tu
         if len(num) >= 5 and norm_text(num) in text_compact:
             return car, "road_number_in_text"
     return None
-
-
-def _match_roster(
-    text: str, roster: list[RosterCar], marks: str, number: str, parsed: dict[str, str]
-) -> tuple[RosterCar | None, str]:
-    return (
-        _match_by_number(text, roster, marks, number)
-        or _match_in_text(text, roster, _excluded_numbers(parsed))
-        or (None, "none")
-    )
-
-
-def _analysis_notes(ocr_text: str, marks: str, number: str) -> str:
-    notes: list[str] = []
-    if "NOW" in ocr_text and "32500" in ocr_text:
-        notes.append("OCR likely misread N&W 32800 as NOW 32500")
-    if "NORFOLK" in ocr_text and "WESTERN" in ocr_text and not marks:
-        notes.append("Norfolk & Western car — verify road number in OCR zoom")
-    if re.search(r"UN\s*ION", ocr_text):
-        notes.append("Union hopper — check road number in OCR zoom")
-    if "KOSMOS" in ocr_text or "KSMX" in ocr_text:
-        notes.append("Kosmos cement hopper")
-    if "SCALE TEST" in ocr_text:
-        notes.append("C&O scale test car ST-1")
-    if marks and number and not notes:
-        return ""
-    return "; ".join(notes)
-
-
-def _identity_key(row: CarRow) -> str:
-    if row.get("roster_id") and row.get("match_confidence") != "none":
-        return f"roster:{row['roster_id']}"
-    marks = row.get("reporting_marks", "").strip()
-    number = row.get("road_number", "").strip()
-    if marks and number and len(number) >= 5 and _valid_marks(marks):
-        alias = ROAD_ALIASES.get(norm_text(marks), norm_text(marks))
-        return f"marks:{alias}:{number}"
-    return ""
-
-
-def _read_photo(img: Image.Image, roster: list[RosterCar]) -> PhotoRead:
-    """OCR the car band of ``img`` and match the lettering to a roster car."""
-    ocr_text, ocr_zoom = _ocr_band(img, detect_car_bbox(img))
-    parsed = _parse_markings(ocr_text)
-    marks, number = _find_road_mark(ocr_text, roster)
-    roster_car, confidence = _match_roster(ocr_text, roster, marks, number, parsed)
-    return PhotoRead(ocr_text, ocr_zoom, parsed, marks, number, roster_car, confidence)
-
-
-def _metadata_row(src: Path, read: PhotoRead, crop_status: str) -> CarRow:
-    """The image_metadata.csv row of one photo; roster columns come from the matched car."""
-    parsed = read.parsed
-    row = CarRow(
-        source_image=src.name,
-        cropped_image=f"CarImages/{src.stem}.png",
-        ocr_zoom_image=f"OcrZoom/OCR_{src.stem}.png",
-        crop_status=crop_status,
-        duplicate_of="",
-        reporting_marks=read.marks,
-        road_number=read.number,
-        full_name="",
-        car_type=parsed.get("car_type", ""),
-        car_class=parsed.get("car_class", ""),
-        color="",
-        capy_lbs=parsed.get("capy_lbs", ""),
-        ld_lmt_lbs=parsed.get("ld_lmt_lbs", ""),
-        lt_wt_lbs=parsed.get("lt_wt_lbs", ""),
-        built=parsed.get("built", ""),
-        roster_id="",
-        roster_road="",
-        roster_length_ft="",
-        roster_weight_oz="",
-        roster_weight_tons="",
-        ocr_text=read.ocr_text[:400].replace("\n", " "),
-        match_confidence=read.confidence,
-        notes=_analysis_notes(read.ocr_text, read.marks, read.number),
-    )
-    car = read.roster_car
-    if car:
-        row["road_number"] = car["road_number"] or read.number
-        row["car_type"] = car["car_type"] or row["car_type"]
-        row["roster_id"] = car["roster_id"]
-        row["roster_road"] = car["roster_road"]
-        row["roster_length_ft"] = car["roster_length_ft"]
-        row["roster_weight_oz"] = car["roster_weight_oz"]
-        row["roster_weight_tons"] = car["roster_weight_tons"]
-    return row
-
-
-def _flag_duplicate(row: CarRow, seen: dict[str, str]) -> None:
-    """Mark ``row`` a duplicate of the first photo with the same identity, or record its identity in ``seen``."""
-    key = _identity_key(row)
-    if not key:
-        return
-    if key in seen:
-        row["duplicate_of"] = seen[key]
-        row["notes"] = f"{row['notes']}; duplicate photo of same car".strip("; ")
-    else:
-        seen[key] = row["source_image"]
-
-
-def process_all() -> list[CarRow]:
-    """Crop, OCR and match every photo in Images/; the rows are in photo-name order."""
-    roster = load_roster()
-    CAR_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
-    OCR_DIR.mkdir(parents=True, exist_ok=True)
-    rows: list[CarRow] = []
-    seen: dict[str, str] = {}
-
-    for src in _source_images():
-        read = _read_photo(Image.open(src).convert("RGB"), roster)
-        cropped_name = f"{src.stem}.png"
-        meta = process_image(src, CAR_IMAGES_DIR / cropped_name)
-        read.ocr_zoom.save(OCR_DIR / f"OCR_{src.stem}.png")
-
-        row = _metadata_row(src, read, meta["crop_status"])
-        _flag_duplicate(row, seen)
-        rows.append(row)
-        dup = f" DUP->{row['duplicate_of']}" if row["duplicate_of"] else ""
-        tag = row["roster_id"] or read.number or "?"
-        print(f"{src.name} -> {cropped_name}  [{row['crop_status']}] [{read.confidence}] {tag}{dup}")
-
-    return rows
-
-
-def write_csv(rows: list[CarRow]) -> None:
-    with METADATA_CSV.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=CSV_COLUMNS, extrasaction="ignore")
-        w.writeheader()
-        for row in rows:
-            w.writerow({c: row.get(c, "") for c in CSV_COLUMNS})
-    matched = sum(1 for r in rows if r.get("roster_id"))
-    dups = sum(1 for r in rows if r.get("duplicate_of"))
-    review = sum(1 for r in rows if r.get("crop_status") == "review")
-    print(f"\nWrote {METADATA_CSV}  ({len(rows)} rows)")
-    print(f"  {matched} roster matches · {dups} duplicates · {review} crop review")
-    print(f"  OCR zooms:   {OCR_DIR}/  (filter with OCR_ prefix)")
-
-
-def main() -> None:
-    if not ROSTER_XML.exists():
-        raise FileNotFoundError(ROSTER_XML)
-    if "--rebuild-repository" not in sys.argv:
-        raise SystemExit(
-            "This rewrites image_metadata.csv from Images/ and loses every other car. "
-            "Use cars.py intake. Pass --rebuild-repository only to start over."
-        )
-    rows = process_all()
-    write_csv(rows)
-
-
-if __name__ == "__main__":
-    main()
