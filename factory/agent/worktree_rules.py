@@ -150,6 +150,15 @@ def nothing_unique_since(
     return None if probe.dirty() else touched
 
 
+def unless_open(
+    branch: str | None, prs: list[dict] | None, searched: frozenset[str], opened: Callable[[], frozenset[str] | None]
+) -> list[dict] | None:
+    # why: while the branch has an open PR, its merged PRs are an earlier task's under a reused name (F38)
+    if branch and prs != [] and (branch in searched or branch in (opened() or ())):
+        return []
+    return prs
+
+
 def pr_state(
     branch: str, merged: list[dict] | None, closed: dict[str, list[dict]] | None, opened: frozenset[str] | None
 ) -> str | None:
