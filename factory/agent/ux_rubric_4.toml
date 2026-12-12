@@ -20,3 +20,13 @@ site pass in the dark theme (13103 nodes judged, 0 under the bar): a reader who 
 text, so its contrast counts on the card as the light theme's does. A page that does not take the dark theme is
 judged as it shows. Only contrast is judged in the dark theme; the other checks
 do not depend on the theme."""
+
+# A same-origin request that answers with `status` on one of `paths` is not a failed request: js/nav.js asks
+# /oauth2/userinfo on every page (the Admin link's sign-in check), and /_home is part of that check. Any other status
+# on those paths, the same paths on another origin, and a 401 from any other URL still count in Links.
+[[exempt_requests]]
+status = 401
+paths = ["/oauth2/userinfo", "/_home"]
+why = """The Admin link's sign-in check asks /oauth2/userinfo (and /_home) on every page and gets 401 for anyone who is
+not signed in: the answer is how the page learns there is no session, not a broken file. Decided in project ux-aa,
+2026-12-12, before ux-4 was recorded on the card, so this is part of ux-4 and not a new rubric version."""

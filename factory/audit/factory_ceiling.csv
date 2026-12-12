@@ -2,3 +2,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-12,agent/claude/f3,152,"F3 ceiling check: check_factory_ceiling.py, the check this file feeds, and trim_score.py reporting it (repo-trim criterion 12)"
 2026-12-12,agent/claude/cm-5c,2,"trim_score c1 reads the make rules target from the Makefile and its factory/mk/*.mk includes after the Makefile split (CM-5c); the split itself moves lines out of the top Makefile and adds no Python"
 2026-12-12,agent/claude/f44,41,"make land's merged-tree guards run CI's trim gate and leave habits to CI's habits job when the test count fell (F44); the gate's reader is shared with make ready, so nothing to cut"
+2026-12-12,agent/claude/ua-10,11,"ux-4 exempts the Admin link sign-in 401 (project ux-aa): the rubric-driven filter in ux_measure.faults and the page origin ux_page stores; the cut is the 401s scoring as Links faults, so nothing to trim instead"

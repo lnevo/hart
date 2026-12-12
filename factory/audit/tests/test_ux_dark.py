@@ -117,8 +117,10 @@ class Rubric4(unittest.TestCase):
         self.assertEqual(("ux-4", "ux-3"), (UX4["version"], UX3["version"]))
         self.assertEqual(
             {k: v for k, v in UX3.items() if k not in ("version", "areas")},
-            {k: v for k, v in UX4.items() if k not in ("version", "areas")},
+            {k: v for k, v in UX4.items() if k not in ("version", "areas", "exempt_requests")},
         )
+        # why: the sign-in probe's 401 exemption (project ux-aa, 2026-12-12) is ux-4's only other key
+        self.assertEqual([401], [r["status"] for r in UX4["exempt_requests"]])
         self.assertEqual(
             {k: v for k, v in UX3["areas"].items() if k != "accessibility"},
             {k: v for k, v in UX4["areas"].items() if k != "accessibility"},
