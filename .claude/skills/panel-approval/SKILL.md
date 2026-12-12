@@ -25,7 +25,7 @@ description: Use before asking the owner to approve a panel, CATS desk, schemati
 - Panel or `tables.xml`: first check that `~/JMRI_UserFiles/tables.xml` on the Mac matches main's (no unpulled Store) and keep a dated backup beside it. Install the exact file the approval covers, plus any new resources, then quit and relaunch PanelPro yourself (`panelpro` skill). For `le-panel` that is the live `tables.xml` after sandbox SML discovery, not the discovery base. Say if it is view-only (no discovery run yet) and that it must not be Stored.
 - Never ask the owner to quit PanelPro between review rounds; they reload the panel without a Store.
 - A desk or panel look or fit on a layout host: offer to copy the built files to the host the owner uses, with backups of the old ones, how to roll back, and a warning that a deploy from main overwrites them. Copy only after a yes, and the operating flag still applies. Tests, reviews, the PR and a normal deploy follow the owner's verdict. The owner judges a look on the real screen, not from tests or renders.
-- Site pages and mockups: build with `python3 www/scripts/prepare_github_pages.py`, serve the output with `python3 -m http.server`, and open the URL in the browser. Screenshots are for your own checks only. Stop the server when done.
+- Site pages and mockups: build with `python3 www/scripts/prepare_site.py`, serve the output with `python3 -m http.server`, and open the URL in the browser. Screenshots are for your own checks only. Stop the server when done.
 
 ## Ask
 

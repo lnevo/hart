@@ -11,7 +11,7 @@ reader still makes its own deeper checks (an XML snippet that parses, a track ID
                                                            host_screen.py, track_names.pref_section, build_staging_sets
     jmri/layouts/hart/data/schematic/panel_items.json      hartlib.layout.hand_lists.read_panel_items, panel_items.load
     www/scripts/published-files.json                       portal_common, make_share_cards, serve_portal,
-                                                           prepare_github_pages, factory/audit/portal_inputs
+                                                           prepare_site, factory/audit/portal_inputs
     gallery.json, invites.json, share-cards.json, provenance.json, party_logo_map.json: the hand-kept site and logo maps
 
 A schema node is a dict with a `type`:
@@ -551,7 +551,7 @@ def _repo_path(rel: str) -> str | None:
     return None
 
 
-# {site path: the one repo file the build copies there}; prepare_github_pages stops on a missing source
+# {site path: the one repo file the build copies there}; prepare_site stops on a missing source
 PUBLISHED_FILES = obj(other=with_rule(text(file=True), _repo_path), key=with_rule(text(nonempty=True), _site_path))
 
 

@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
 import build_tables_browser as btb  # noqa: E402
-import prepare_github_pages  # noqa: E402
+import prepare_site  # noqa: E402
 import tables_facts  # noqa: E402
 import tables_page  # noqa: E402
 
@@ -245,7 +245,7 @@ class SiteBuild(Copy):
         (self.www / btb.PAGE_REL).write_text(
             re.sub(r"(<!--tf:lines-->)(.*?)(<!--/tf-->)", r"\g<1>1\3", self.page()), encoding="utf-8"
         )
-        prepare_github_pages._refresh_tables_page(self.www)
+        prepare_site._refresh_tables_page(self.www)
         self.assertEqual(btb.stale(self.www), [])
         self.assertFalse((self.www / btb.OUT_REL).exists(), "the data is a built page (_build_pages), written once")
 
@@ -285,7 +285,7 @@ class BrowserData(Copy):
 
     def test_site_build_skips_a_tree_without_the_page(self):
         (self.www / btb.PAGE_REL).unlink()
-        prepare_github_pages._refresh_tables_page(self.www)
+        prepare_site._refresh_tables_page(self.www)
         self.assertFalse((self.www / btb.PAGE_REL).exists())
 
 

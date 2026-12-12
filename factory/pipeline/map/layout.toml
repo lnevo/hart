@@ -94,7 +94,7 @@ status = "live"
 path = "docs/ops/schematic-system-draft.pdf"
 desc = "Letter landscape PDF of the system schematic."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "published-files.json" },
+  { to = "www/scripts/prepare_site.py", label = "published-files.json" },
 ]
 
 [[node]]

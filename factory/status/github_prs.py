@@ -30,25 +30,49 @@ def stamp(t: datetime) -> str:
     return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+class PrListError(RuntimeError):
+    pass
+
+
+def pr_list(
+    *args: str, fields: str, cwd: str | Path | None = None, timeout: float = 90, run: Run | None = None
+) -> list[Any]:
+    # why: the factory's one reader of gh pr list; PrListError says why GitHub gave no list
+    try:
+        done = (run or subprocess.run)(
+            ["gh", "pr", "list", *args, "--json", fields],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+            cwd=cwd,
+        )
+        code, err, out = done.returncode, done.stderr, done.stdout
+    except subprocess.CalledProcessError as e:
+        code, err, out = e.returncode, e.stderr, ""
+    except (OSError, subprocess.SubprocessError) as e:
+        raise PrListError(f"gh pr list failed: {e}") from e
+    if code != 0:
+        raise PrListError(f"gh pr list exit {code}: {(err or '').strip()[:300]}")
+    # why: gh prints [] for no PRs, so empty output is a failed read; callers would close a lane whose PR is missing
+    if not (out or "").strip():
+        raise PrListError("gh pr list gave no output")
+    try:
+        prs = json.loads(out)
+    except ValueError as e:
+        raise PrListError(f"gh pr list failed: {e}") from e
+    if not isinstance(prs, list):
+        raise PrListError("gh pr list gave no list")
+    return prs
+
+
 def gh_list(run: Run, args: list[str], cwd: str) -> list[dict[str, Any]] | None:
     # why: None on failure, the reason on stderr, which cron keeps in its log
     try:
-        out = run(
-            ["gh", "pr", "list", "--repo", REPO_SLUG, *args, "--json", FIELDS],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=90,
-            cwd=cwd,
-        ).stdout
-        prs = json.loads(out)
-    except subprocess.CalledProcessError as e:
-        print(f"work: gh pr list exit {e.returncode}: {(e.stderr or '').strip()[:300]}", file=sys.stderr)
+        return pr_list("--repo", REPO_SLUG, *args, fields=FIELDS, cwd=cwd, run=run)
+    except PrListError as e:
+        print(f"work: {e}", file=sys.stderr)
         return None
-    except (OSError, subprocess.SubprocessError, ValueError) as e:
-        print(f"work: gh pr list failed: {e}", file=sys.stderr)
-        return None
-    return prs if isinstance(prs, list) else None
 
 
 def searches(start: datetime, now: datetime) -> list[str]:

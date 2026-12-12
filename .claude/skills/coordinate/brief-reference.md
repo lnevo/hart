@@ -51,6 +51,7 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - A cleanup or fix lane checks its changed files against the grade habits in `AGENTS.md` (Scripts) before `make ready`; a lane that lowers the report card is not done. Parked code is not graded (`wiki/report-cards.md`, Code quality).
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
 - Review agents report to the lead that launched them, not to `main`.
+- When a hook or harness check refuses a command, stop and report it; never wrap it in a script.
 
 ## Brief template
 

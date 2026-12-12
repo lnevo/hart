@@ -46,7 +46,7 @@ domain = "site"
 path = ""
 desc = "Cache of resized photos keyed on original bytes, size and JPEG settings, pruned after 60 days, plus the photo-group folder that holds the photo stages' outputs with a stamp of their inputs (#861). In the main checkout, shared by every worktree (#876)."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "cached resizes; photo stages reused when the stamp fits" },
+  { to = "www/scripts/prepare_site.py", label = "cached resizes; photo stages reused when the stamp fits" },
 ]
 
 [[node]]
@@ -83,7 +83,7 @@ status = "live"
 path = "www/404.html"
 desc = "Train-order styled not-found page served by nginx for 403/404."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -110,7 +110,7 @@ status = "live"
 path = "www/assets"
 desc = "Hand-placed images in about, ai, behind, briefing, cards, crew, gallery, history, icons, logos, media."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -168,7 +168,7 @@ path = "www/assets/layout"
 desc = "HART_le_schematic.png and HART_cats_digicon.png rendered by index builders, plus published dispatcher panel image."
 links = [
   { to = "www/layout/ and www/roster" },
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -191,7 +191,7 @@ path = "www/assets/panels"
 desc = "Panel images: classic-ctc, digicon-abs, digicon-ctc, neville-island-le (panel evolution)."
 links = [
   { to = "www/behind", label = "panel-evolution" },
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -202,7 +202,7 @@ status = "live"
 path = "www/assets/share"
 desc = "1200x630 share thumbnails per page, plus build-time small thumbs for hub cards."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "OG tags, hub thumbs" },
+  { to = "www/scripts/prepare_site.py", label = "OG tags, hub thumbs" },
 ]
 
 [[node]]
@@ -271,7 +271,7 @@ status = "live"
 path = "www/css"
 desc = "Stylesheets (ops, archive, wiring, article, etc.)."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -297,7 +297,7 @@ links = [
   { to = "www/build", label = "build/index reads" },
   { to = "www/index.html" },
   { to = "www/photos/index.html", label = "archive.js" },
-  { to = "www/scripts/prepare_github_pages.py", label = "vendor images" },
+  { to = "www/scripts/prepare_site.py", label = "vendor images" },
   { to = "www/scripts/serve_portal.py", label = "read" },
 ]
 
@@ -327,7 +327,7 @@ desc = "Hand-edited article list for Articles and History pages and search recor
 links = [
   { to = "www/history/ and www/articles" },
   { to = "www/index.html" },
-  { to = "www/scripts/prepare_github_pages.py", label = "search records" },
+  { to = "www/scripts/prepare_site.py", label = "search records" },
 ]
 
 [[node]]
@@ -353,7 +353,7 @@ desc = "Who-became-who lineage chart data (Chartiers); each logo cites an archiv
 links = [
   { to = "www/about-briefing-tools-plants-railroads", label = "lineage.js railroads" },
   { to = "www/index.html" },
-  { to = "www/scripts/prepare_github_pages.py", label = "strip external" },
+  { to = "www/scripts/prepare_site.py", label = "strip external" },
 ]
 
 [[node]]
@@ -366,7 +366,7 @@ desc = "Crew pages and spot sheet data, built from the crew master by crew_maste
 links = [
   { to = "www/crew", label = "crew.js" },
   { to = "www/index.html" },
-  { to = "www/scripts/prepare_github_pages.py", label = "search records" },
+  { to = "www/scripts/prepare_site.py", label = "search records" },
 ]
 
 [[node]]
@@ -381,7 +381,7 @@ links = [
   { to = "www/build" },
   { to = "www/index.html" },
   { to = "www/photos/index.html", label = "fleet.js" },
-  { to = "www/scripts/prepare_github_pages.py", label = "thumbs" },
+  { to = "www/scripts/prepare_site.py", label = "thumbs" },
 ]
 
 [[node]]
@@ -395,7 +395,7 @@ links = [
   { to = "www/build" },
   { to = "www/index.html" },
   { to = "www/photos/index.html", label = "gallery.js" },
-  { to = "www/scripts/prepare_github_pages.py", label = "thumbs" },
+  { to = "www/scripts/prepare_site.py", label = "thumbs" },
   { to = "www/scripts/serve_portal.py", label = "read" },
 ]
 
@@ -409,7 +409,7 @@ desc = "Industry cards with logos from operator_logos; logos vendored at build."
 links = [
   { to = "www/index.html" },
   { to = "www/industries/ and www/operators/ and www/fleet/ and www/gallery" },
-  { to = "www/scripts/prepare_github_pages.py", label = "search records, logos" },
+  { to = "www/scripts/prepare_site.py", label = "search records, logos" },
 ]
 
 [[node]]
@@ -420,7 +420,7 @@ status = "live"
 path = "www/data/invites.json"
 desc = "Invitation drafts, author reference only; skipped from build."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "skipped" },
+  { to = "www/scripts/prepare_site.py", label = "skipped" },
 ]
 
 [[node]]
@@ -458,7 +458,7 @@ desc = "Who-became-who lineage chart data (plants); each logo cites an archive c
 links = [
   { to = "www/about-briefing-tools-plants-railroads", label = "lineage.js plants" },
   { to = "www/index.html" },
-  { to = "www/scripts/prepare_github_pages.py", label = "strip external" },
+  { to = "www/scripts/prepare_site.py", label = "strip external" },
 ]
 
 [[node]]
@@ -484,7 +484,7 @@ desc = "Site settings, nav, local tools list (stripped on build); read by nav.js
 links = [
   { to = "www/index.html" },
   { to = "www/js", label = "nav.js" },
-  { to = "www/scripts/prepare_github_pages.py", label = "strip tools" },
+  { to = "www/scripts/prepare_site.py", label = "strip tools" },
 ]
 
 [[node]]
@@ -497,7 +497,7 @@ desc = "index.json plus runs/*.json and frames from exported speed-match runs; r
 links = [
   { to = "www/ai", label = "speed-runs.html" },
   { to = "www/scripts/make_share_cards.py", label = "run pick" },
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -567,7 +567,7 @@ status = "live"
 path = "www/docs"
 desc = "Markdown docs viewer (view.html) and markdown sources; *.md skipped from build."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -579,7 +579,7 @@ path = "www/exam"
 desc = "Extra East exam game: deck-data.js, run.js and the run files, answers.html (generated by build_exam_answers.js). Data lives in www, not detailed here."
 links = [
   { to = "www/scripts/build_exam_answers.js", label = "run.js asks" },
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -601,7 +601,7 @@ status = "live"
 path = "www/exam/answers.html"
 desc = "Answer key generated from the ask() calls in the run files and the tables in run-data.js."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -612,7 +612,7 @@ status = "live"
 path = "www/helix"
 desc = "Generated helix package pages, STL viewers and docs."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -651,7 +651,7 @@ status = "live"
 path = "www/js"
 desc = "Page scripts: nav, search, archive, gallery, fleet, crew, roster, layout-explorer, wiring, tables-browser, video, lineage, md-view, map-view; fetch data JSON with no-cache."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -670,7 +670,7 @@ status = "live"
 path = "www/library/opspro-showcase-guide.html"
 desc = "Page that fetches the copied GUIDE.md and draws it with md-view.js."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
 ]
 
 [[node]]
@@ -919,15 +919,15 @@ status = "live"
 path = "www/scripts/photo_tabs.py"
 desc = "Reads photos/index.html tab-to-chip sub-hash map for the search index builder and portal check."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "search slugs" },
+  { to = "www/scripts/prepare_site.py", label = "search slugs" },
 ]
 
 [[node]]
-id = "www/scripts/prepare_github_pages.py"
-label = "prepare_github_pages.py"
+id = "www/scripts/prepare_site.py"
+label = "prepare_site.py"
 kind = "generator"
 status = "live"
-path = "www/scripts/prepare_github_pages.py"
+path = "www/scripts/prepare_site.py"
 desc = "Site build: tracked files only, skip lists, WebP and thumbs, mirror photo resize with cache, photo stages reused while their inputs are unchanged (--full runs them), logo vendoring, data scrubbing, search index, leak check, and the files built instead of committed (site_views.py, ADR-036)."
 links = [
   { to = "ext:site-dist", label = "WebP, leak check" },
@@ -947,7 +947,7 @@ status = "live"
 path = "www/scripts/portal_common.py"
 desc = "Site build part: the portal folder, site URL, share text, leak patterns, mirror prefixes and the published-files.json lookup the other parts share."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "shared settings (import)" },
+  { to = "www/scripts/prepare_site.py", label = "shared settings (import)" },
 ]
 
 [[node]]
@@ -958,7 +958,7 @@ status = "live"
 path = "www/scripts/portal_search_index.py"
 desc = "Site build part, stage 13: search-index.json from the built pages, glossary, industries, crew sheets and photos, with 80 px search thumbs; fails on a leak or the private name."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "search index (import)" },
+  { to = "www/scripts/prepare_site.py", label = "search index (import)" },
 ]
 
 [[node]]
@@ -969,7 +969,7 @@ status = "live"
 path = "www/scripts/portal_head.py"
 desc = "Site build part, stages 8 and 9: icon and share tags in every page head, provenance JSON-LD, llms.txt, robots.txt and sitemap.xml."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "head tags, provenance (import)" },
+  { to = "www/scripts/prepare_site.py", label = "head tags, provenance (import)" },
 ]
 
 [[node]]
@@ -980,7 +980,7 @@ status = "live"
 path = "www/scripts/portal_nojs.py"
 desc = "Site build part, stage 7b: the static header (with skip link), footer and primer text a visitor without JavaScript sees, from data/site.json and data/briefing.json; the crew pages through portal_nojs_crew.py and the shelf through portal_nojs_photos.py."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "no-JavaScript fallbacks (import)" },
+  { to = "www/scripts/prepare_site.py", label = "no-JavaScript fallbacks (import)" },
 ]
 
 [[node]]
@@ -1024,7 +1024,7 @@ status = "live"
 path = "www/scripts/portal_photos.py"
 desc = "Site build part, stages 4, 5, 10 and 11: logo and mirror photo vendoring, resizes through the JPEG cache, hub card thumbs, WebP companions, and the photo group's saved run."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "photo stages (import)" },
+  { to = "www/scripts/prepare_site.py", label = "photo stages (import)" },
 ]
 
 [[node]]
@@ -1046,7 +1046,7 @@ status = "live"
 path = "www/scripts/provenance.py"
 desc = "Writes schema.org JSON-LD, llms.txt, robots.txt and sitemap.xml from page classification; fails on unclassified pages."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "JSON-LD, llms, sitemap" },
+  { to = "www/scripts/prepare_site.py", label = "JSON-LD, llms, sitemap" },
 ]
 
 [[node]]
@@ -1058,7 +1058,7 @@ path = "www/scripts/published-files.json"
 desc = "Map of site file path to single repo source (docs/ops, ops publications, helix, benchwork) copied into the build."
 links = [
   { to = "www/scripts/make_share_cards.py" },
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
   { to = "www/scripts/serve_portal.py", label = "serves mapped files" },
 ]
 
@@ -1106,7 +1106,7 @@ status = "live"
 path = "www/scripts/share-cards.json"
 desc = "Per-page share thumbnail map: image, alt, from, shared flag, and hub-card links table."
 links = [
-  { to = "www/scripts/prepare_github_pages.py" },
+  { to = "www/scripts/prepare_site.py" },
   { to = "www/scripts/share_cards.py" },
 ]
 
@@ -1119,7 +1119,7 @@ path = "www/scripts/share_cards.py"
 desc = "Crops pictures to 1200x630 share cards (make) and checks card gaps and repeats (check)."
 links = [
   { to = "www/assets/share", label = "crop (make, by hand)" },
-  { to = "www/scripts/prepare_github_pages.py", label = "card_for, add_card_thumbs (import)" },
+  { to = "www/scripts/prepare_site.py", label = "card_for, add_card_thumbs (import)" },
 ]
 
 [[node]]
@@ -1131,7 +1131,7 @@ path = "www/scripts/tables_page.py"
 desc = "Fills marked regions of behind/tables-file.html from the facts about tables.xml; also run on every site build."
 links = [
   { to = "www/behind/tables-file.html" },
-  { to = "www/scripts/prepare_github_pages.py", label = "fills built copy" },
+  { to = "www/scripts/prepare_site.py", label = "fills built copy" },
 ]
 
 [[node]]
@@ -1173,7 +1173,7 @@ status = "live"
 path = "www/scripts/site_views.py"
 desc = "The files the site publishes that are built, not committed (ADR-036): the pipeline map page and the generated JSON, each with the builder that returns its checked text. The site build writes them into the build; --tracked writes the committed files it builds (the track plan, the LCOS node grid); make site-data and serve_portal.py write them into www/ for the local preview, removing one that cannot be built."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "VIEWS: built into the site (stage 1b)" },
+  { to = "www/scripts/prepare_site.py", label = "VIEWS: built into the site (stage 1b)" },
   { to = "www/scripts/serve_portal.py", label = "built into www/ at start" },
   { to = "www/data/tables-browser.json", label = "make site-data, local preview" },
   { to = "www/data/layout-index.json", label = "make site-data, local preview" },
@@ -1228,12 +1228,12 @@ side = "check"
 
 [[link]]
 from = "www/scripts/jmri_additions_page.py"
-to = "www/scripts/prepare_github_pages.py"
+to = "www/scripts/prepare_site.py"
 label = "fills built copy"
 
 [[link]]
 from = "www/scripts/repo_guide_page.py"
-to = "www/scripts/prepare_github_pages.py"
+to = "www/scripts/prepare_site.py"
 label = "fills built copy"
 
 [[link]]
@@ -1301,7 +1301,7 @@ status = "live"
 path = "www/scripts/portal_sessions.py"
 desc = "Site build part: Crew Call at /sessions/. Copies external/crew-call's public folder, lays ops/crew-call/ (config, theme) over it and puts the app's PHP code in sessions/_app/, which nginx refuses to serve. A deploy build (--require-mirrors) stops when the submodule is missing, so /sessions/ cannot vanish."
 links = [
-  { to = "www/scripts/prepare_github_pages.py", label = "sessions stage (import)" },
+  { to = "www/scripts/prepare_site.py", label = "sessions stage (import)" },
 ]
 
 [[node]]
@@ -1324,7 +1324,7 @@ links = [
   { to = "media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx", label = "mirror", side = "mirror" },
   { to = "media/promo/voice/ref.wav", label = "mirror", side = "mirror" },
   { to = "tools/promo/tiktok_promo.py", label = "clips" },
-  { to = "www/scripts/prepare_github_pages.py", label = "gallery/archive originals" },
+  { to = "www/scripts/prepare_site.py", label = "gallery/archive originals" },
   { to = "tools/hosts/backup_win_push.sh", label = "copied" },
 ]
 
