@@ -22,7 +22,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
    --private`) or with REMOTE=1, logged to LOG_DIR; it must end ALL PASSED, else no PR opens. Else a full change's unit
-   and panels jobs run on a free Windows slot (heavy_run), the PR opens as a draft and a line names CI's skipped checks.8. Open the PR with TITLE (default: MSG's first line), BODY or BODY_FILE, the Overlap lines (ready_overlap.py) and the
+   and panels jobs run on a free Windows slot (heavy_run), the PR opens as a draft and a line names CI's skipped checks.
+8. Open the PR with TITLE (default: MSG's first line), BODY or BODY_FILE, the Overlap lines (ready_overlap.py) and the
    footer. With the PR open, the body goes under `## Update <date time>` at the end of its description (or replaces it,
    REPLACE_BODY=1); the title stays. An untracked BODY_FILE in the worktree is then removed. Print number, head, log.
 

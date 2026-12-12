@@ -22,7 +22,19 @@ from ready_text import (
     pr_text,
     without_unpushed_update,
 )
-from ready_tools import BASE_KEY, BRANCH, Step, Tools, box_down, git, is_ancestor, load, on_mac, read_log
+from ready_tools import (
+    BASE_KEY,
+    BRANCH,
+    Step,
+    Tools,
+    box_down,
+    git,
+    is_ancestor,
+    load,
+    on_mac,
+    read_log,
+    remote_event,
+)
 
 PASS_LINE = "ALL PASSED"
 PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
@@ -33,6 +45,7 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     log = tools.log_dir / f"{branch.replace('/', '-')}-{head[:12]}.log"
     tools.say(f"{time.strftime('%H:%M')} make remote CMD=./factory/check.sh (it waits for the remote lock; log: {log})")
     code = tools.remote(repo, log)
+    remote_event(code, branch)
     where = "the remote run"
     if reason := box_down(code, log):
         mac_code, why, log = on_mac(repo, tools, "the full check.sh", reason, log)

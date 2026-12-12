@@ -365,6 +365,7 @@ def heavy_run(repo: Path, tools: Tools, kind: str, branch: str, head: str) -> tu
     argv = win_run_argv()
     tools.say(f"{time.strftime('%H:%M')} unit and panels jobs on Windows: {shlex.join(argv)} (log: {log})")
     code = tools.remote_checks(repo, argv, log)
+    remote_event(code, branch)
     where = "on Windows"
     if reason := box_down(code, log):
         mac_code, why, log = on_mac(repo, tools, "the unit and panels jobs", reason, log)
@@ -378,6 +379,16 @@ def heavy_run(repo: Path, tools: Tools, kind: str, branch: str, head: str) -> tu
             f"{', '.join(dict.fromkeys(FAILED_JOB.findall(text))) or 'none named'}; log: {log}"
         )
     return log, ""
+
+
+def remote_event(code: int, branch: str) -> None:
+    # why: lane F17; the event the Makefile's remote recipe writes, which merge_flow.remote_breaks counts on the portal
+    try:
+        import events
+
+        events.append("remote", f"make remote exit {code}", branch=branch, exit=code)
+    except (ImportError, OSError, ValueError) as exc:  # why: the log is a record, never a reason make ready stops
+        print(f"make ready: remote event not written: {exc}", file=sys.stderr)
 
 
 def read_log(log: Path) -> str:

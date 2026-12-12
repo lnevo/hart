@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import contextlib
+import io
+import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -12,6 +17,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
+import events  # noqa: E402
 import ready_tools  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
@@ -61,6 +67,11 @@ class Fallback(ReadyCase):
 
     def opened(self) -> bool:
         return any(c[:2] == ["pr", "create"] for c in self.gh.calls)
+
+    def remote_exits(self) -> list[tuple[str, int]]:
+        folder = Path(os.environ["HART_EVENTS_DIR"])
+        found = [json.loads(line) for f in sorted(folder.glob("*.jsonl")) for line in f.read_text().splitlines()]
+        return [(e["text"], e["exit"]) for e in found if e["kind"] == "remote" and e.get("branch")]
 
 
 class HeavyJobs(Fallback):
@@ -125,6 +136,28 @@ class HeavyJobs(Fallback):
             self.run_ship()
         self.assertFalse(self.opened())
 
+    def test_each_windows_run_logs_the_remote_event_with_its_exit(self) -> None:
+        self.run_ship()
+        self.assertEqual(self.remote_exits(), [("make remote exit 0", 0)])
+
+    def test_a_test_failure_logs_the_remote_event_with_exit_one(self) -> None:
+        self.win_text, self.win_code = "--- unit-portal FAILED (2s)\n", 1
+        with self.assertRaises(R.ReadyError):
+            self.run_ship()
+        self.assertEqual(self.remote_exits(), [("make remote exit 1", 1)])
+
+    def test_an_unreachable_box_logs_exit_three_and_the_mac_run_logs_none(self) -> None:
+        self.win_text, self.win_code = UNREACHABLE, 3
+        self.run_ship()
+        self.assertEqual(self.remote_exits(), [("make remote exit 3", 3)])
+
+    def test_a_failing_event_write_does_not_stop_make_ready(self) -> None:
+        err = io.StringIO()
+        with mock.patch.object(events, "append", side_effect=OSError("disk full")), contextlib.redirect_stderr(err):
+            self.run_ship()
+        self.assertTrue(self.opened())
+        self.assertIn("make ready: remote event not written: disk full", err.getvalue())
+
 
 class FullRun(Fallback):
     def test_unreachable_windows_runs_the_full_check_on_the_mac_with_one_line(self) -> None:
@@ -155,6 +188,23 @@ class FullRun(Fallback):
         shipped = self.run_ship()
         self.assertEqual((len(self.win), self.mac, self.unreachable_lines()), (1, [], []))
         self.assertFalse(shipped.log.name.endswith("-mac.log"))
+
+    def test_a_full_run_that_passes_logs_exit_zero(self) -> None:
+        self.run_ship()
+        self.assertEqual(self.remote_exits(), [("make remote exit 0", 0)])
+
+    def test_a_full_run_failure_logs_exit_one(self) -> None:
+        self.win_text, self.win_code = "--- unit-a FAILED (3s)\nFAILED\n", 1
+        with self.assertRaises(R.ReadyError):
+            self.run_ship()
+        self.assertEqual(self.remote_exits(), [("make remote exit 1", 1)])
+
+    def test_a_full_run_that_never_reached_windows_logs_exit_three(self) -> None:
+        self.win_text, self.win_code = UNREACHABLE, 3
+        self.mac_busy = "hold: all 1 heavy slot(s) taken"
+        with self.assertRaises(R.ReadyError):
+            self.run_ship()
+        self.assertEqual(self.remote_exits(), [("make remote exit 3", 3)])
 
 
 class BoxDown(unittest.TestCase):
