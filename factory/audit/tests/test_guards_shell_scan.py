@@ -10,6 +10,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+import guards_case  # noqa: E402, F401  # why: it points the block log at a temporary file before a hook module loads
+
 hartlib.root.use(".claude/hooks")
 import shell_parse  # noqa: E402
 import shell_scan  # noqa: E402
