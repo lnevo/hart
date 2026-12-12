@@ -162,7 +162,9 @@ class Parse(unittest.TestCase):
         rubric = tomllib.loads(rcm.read(None, rcm.RUBRIC))
         checklist = tomllib.loads(rcm.read(None, rcm.CHECKLIST))
         self.assertEqual(list(rubric["ux"]), ux["areas"])
-        self.assertEqual(["Facts sourced", "Value to readers"], sorted(ux["site_wide"]))
+        # why: under ux-5 the run scores both content areas (options.ux_scripted), so no area is judged site-wide
+        self.assertEqual({}, ux["site_wide"])
+        self.assertEqual(["Facts sourced", "Value to readers"], ux["scripted"])
         self.assertEqual([q["id"] for q in checklist["question"]], ux["questions"])
 
     def test_every_card_on_this_commit_has_measures(self) -> None:

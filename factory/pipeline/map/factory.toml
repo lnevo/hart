@@ -155,6 +155,17 @@ path = "factory/audit/factory_ceiling.csv"
 desc = "The reasons Factory's non-test Python lines rose (date, pr_or_branch, lines_added, reason), one row per change that raised them; check_factory_ceiling fails a rise against the base commit unless the change adds rows giving at least that many lines, and refuses a base row changed or removed."
 
 [[node]]
+id = "factory/audit/factory_since_f0.csv"
+label = "factory_since_f0.csv"
+kind = "structured"
+status = "live"
+path = "factory/audit/factory_since_f0.csv"
+desc = "One row per Factory non-test .py file that is new or grew since F0 (the repo-trim page commit 03ab1888c): path, lines_at_f0, lines_now, project and a one-line reason. trim_score's criterion 12 subtracts the rows' growth, capped at each file's real growth, to get the F0-scope count against 45,000, and reports a row whose file is gone or whose claim exceeds the real growth; test_trim_score checks that every row names a Factory non-test .py file. Not an allowance for the ceiling check (factory_ceiling.csv)."
+links = [
+  { to = "factory/audit/trim_since_f0.py", label = "reason rows since F0" },
+]
+
+[[node]]
 id = "factory/audit/boundaries_baseline.csv"
 label = "boundaries_baseline.csv"
 kind = "structured"
@@ -1601,10 +1612,11 @@ label = "ux_changed.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_changed.py"
-desc = "make ready step 5 when the branch changes www/: the rules of the card's rubric (ux_measure.py's default, ux-4) that the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
+desc = "make ready step 5 when the branch changes www/: the rules of the card's rubric (ux_measure.py's default, ux-5) that the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text, and the facts register's facts named for the page, by ux_facts.py against HEAD's register) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
 links = [
   { to = "factory/agent/ux_rubric_3.toml", label = "thresholds" },
   { to = "factory/agent/ux_rubric_4.toml", label = "thresholds" },
+  { to = "factory/agent/ux_rubric_5.toml", label = "thresholds" },
 ]
 
 [[node]]
@@ -1745,7 +1757,7 @@ label = "trim_score.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/trim_score.py"
-desc = "make trim-score: the 17 definition-of-done criteria of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card and git log; and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv, mutants-*.json). A criterion with no data prints not measured; writes nothing."
+desc = "make trim-score: the 17 definition-of-done criteria of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card, git log, factory_since_f0.csv with the F0 commit's line counts (criterion 12); and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv, mutants-*.json). A criterion with no data prints not measured; writes nothing."
 
 [[node]]
 id = "factory/audit/trim_factory.py"
@@ -1754,6 +1766,17 @@ kind = "generator"
 status = "live"
 path = "factory/audit/trim_factory.py"
 desc = "Criterion 14 of make trim-score (repo-trim F0): each checks.toml step with its catch count from ~/.cache/hart/trim/f0/catches.json and the rulings that name it (check:<step> or tool:<its script>), the retire candidates (no catch, no ruling, D9), each factory/ folder's change days in 28 (paths renamed since read under today's name) and the plugin candidates (at most 4 change days and no import of HART beyond hartlib.root)."
+links = [
+  { to = "factory/audit/trim_score.py", label = "imported" },
+]
+
+[[node]]
+id = "factory/audit/trim_since_f0.py"
+label = "trim_since_f0.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/trim_since_f0.py"
+desc = "Criterion 12 of make trim-score (repo-trim E1): reads factory_since_f0.csv and the F0 commit's line counts, sums each row's growth capped at the file's real growth, and reports a row whose file is gone, is not Factory non-test code, has a bad number or claims more than the real growth."
 links = [
   { to = "factory/audit/trim_score.py", label = "imported" },
 ]
@@ -2148,7 +2171,7 @@ label = "ux_measure.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_measure.py"
-desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-4 (ux_rubric_4.toml, ux-3 with dark-theme contrast in Accessibility, measured in the same run by ux_dark.py) scores the same measurements with ux_strict.py and ux_contrast.py and writes ux4-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); --rubric ux-3 (ux-2 with tap targets by WCAG 2.5.8) writes ux3-*.json, --rubric ux-2 writes ux2-*.json and --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores."
+desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-5 (ux_rubric_5.toml: ux-4 with Facts sourced and Value to readers from the facts register by ux_facts.py) writes ux5-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); rubric ux-4 (ux_rubric_4.toml, ux-3 with dark-theme contrast in Accessibility, measured in the same run by ux_dark.py) scores the same measurements with ux_strict.py and ux_contrast.py and writes ux4-*.json; --rubric ux-3 (ux-2 with tap targets by WCAG 2.5.8) writes ux3-*.json, --rubric ux-2 writes ux2-*.json and --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores."
 links = [
   { to = "docs/report-cards/scores.json", label = "UX area scores, through the rescore workflow" },
 ]
@@ -2227,9 +2250,33 @@ label = "UX rubric ux-4"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_rubric_4.toml"
-desc = "Rubric ux-4, the Website UX card's rubric (make ux-measure's default): ux-3 (extends) with the Accessibility area also failing a page when any colour-contrast node is under 4.5:1 (3:1 for large text) in the dark theme at 375 or 1280 px, measured in the same run by ux_dark.py (wiki/projects/ux-aa.md, UA-9). Every ladder and other area is ux-3's."
+desc = "Rubric ux-4, the Website UX card's rubric before ux-5 (which extends it): ux-3 (extends) with the Accessibility area also failing a page when any colour-contrast node is under 4.5:1 (3:1 for large text) in the dark theme at 375 or 1280 px, measured in the same run by ux_dark.py (wiki/projects/ux-aa.md, UA-9). Every ladder and other area is ux-3's."
 links = [
   { to = "factory/agent/ux_measure.py" },
+  { to = "factory/agent/ux_rubric_5.toml", label = "ladders and areas ux-5 keeps" },
+]
+
+[[node]]
+id = "factory/agent/ux_rubric_5.toml"
+label = "UX rubric ux-5"
+kind = "structured"
+status = "live"
+path = "factory/agent/ux_rubric_5.toml"
+desc = "Rubric ux-5, the Website UX card's rubric (make ux-measure's default): ux-4 (extends) with Facts sourced and Value to readers scored in the same run by ux_facts.py from the facts register (docs/data/site_facts.csv, site_sources.csv) and the [[question]] ids of ux_content.toml, no agent answers (wiki/projects/ux-facts.md, UF-1). Every ladder and other area is ux-4's."
+links = [
+  { to = "factory/agent/ux_measure.py" },
+]
+
+[[node]]
+id = "factory/agent/ux_facts.py"
+label = "ux_facts.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/ux_facts.py"
+desc = "Rubric ux-5's facts register pass: GETs each page docs/data/site_facts.csv names from the measured base (ux_page_cache.served), folds its visible text and reads its Sources section, and gives content_answered_share (facts sourced and on every named page) and audience_answered_share (ux_content.toml questions whose facts are all present), with each failing fact and question by id, page and why. Run by ux_measure.py in the card run, by ux_changed.py on changed pages, or alone: python3 factory/agent/ux_facts.py [--base URL] [--json]."
+links = [
+  { to = "factory/agent/ux_measure.py", label = "Facts sourced and Value to readers" },
+  { to = "factory/agent/ux_changed.py", label = "facts on changed pages" },
 ]
 
 [[node]]

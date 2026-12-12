@@ -559,8 +559,15 @@ def ux(cache: Path, prefix: str, version: str) -> dict[str, float]:
 
 
 def ux_areas(got: Mapping[str, Any]) -> dict[str, float]:
-    out = {f"ux_{a['key']}": float(a["score"]) for a in got["areas"]}
+    # why: under ux-5 the run's facts register pass gives the two content shares; the card scores them by its own tables
+    facts = got.get("facts")
+    out = {f"ux_{a['key']}": float(a["score"]) for a in got["areas"] if not (facts and a["key"] in ("facts", "value"))}
     out["ux_pages"] = len(got["pages"])
+    if facts:
+        out["content_answered_share"] = float(facts["content_answered_share"])
+        out["audience_answered_share"] = float(facts["audience_answered_share"])
+        out["content_items"] = float(facts["facts"])
+        out["audience_items"] = float(facts["questions"])
     return out
 
 

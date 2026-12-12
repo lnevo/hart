@@ -102,10 +102,12 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
             **passkey.http_checks(),
         }
     machine: dict[str, float] = {}
+    ux_rubric = rubric["options"]["ux_rubric"]
     if not args.skip_machine:
-        ux_rubric = rubric["options"]["ux_rubric"]
         machine = {**m2.machine(ROOT), **ux_measures(args, ux_rubric)}
-    answers = m2.content(Path(args.content) if args.content else CONTENT, CHECKLIST)
+    # why: a rubric with a facts register pass (ux-5) takes both content shares from its run, never from agent answers
+    scripted = "facts" in ux_measure.rubric_for(ux_rubric)
+    answers = {} if scripted else m2.content(Path(args.content) if args.content else CONTENT, CHECKLIST)
     return {
         "commit": commit,
         "window": {"since": since.isoformat(), "until": date.today().isoformat()} if window else None,
