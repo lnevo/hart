@@ -5,10 +5,14 @@ from __future__ import annotations
 import argparse
 import collections
 import ctypes
+import os
 import sys
 import threading
 import time
 from pathlib import Path
+
+# pymumble ships old generated protobuf code; protobuf 5 loads it only with the pure-Python backend.
+os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
 import numpy as np
 import opuslib.api.decoder as opus_decoder
