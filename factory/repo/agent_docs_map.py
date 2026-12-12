@@ -116,11 +116,6 @@ def _ls(*pathspecs: str, others: bool = False) -> list[str]:
         raise AgentDocsMapError(str(err)) from err
 
 
-def glob_files(others: bool = False) -> list[str]:
-    """The files matching GLOBS: tracked ones, or with others=True the new ones git does not ignore."""
-    return sorted(set(_ls(*(f":(glob){g}" for g in GLOBS), others=others)))
-
-
 def matches(path: str, pattern: str) -> bool:
     """Whether a repo path matches a GLOBS pattern, folder by folder (a * never crosses a /)."""
     parts, want = path.split("/"), pattern.split("/")

@@ -158,7 +158,7 @@ page = "/behind/signals.html"
 id = "modeller-dispatch"
 audience = "model railroader"
 question = "How does the dispatcher line routes and clear signals?"
-page = "/guides/cats-ctc.html"
+page = "/behind/signals.html"
 
 [[question]]
 id = "modeller-traffic"

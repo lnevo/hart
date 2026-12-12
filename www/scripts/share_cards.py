@@ -46,7 +46,7 @@ _TITLE = re.compile(r"<title>(.*?)</title>", re.S)
 
 
 def load(path: Path = CARDS) -> dict[str, dict]:
-    """Cards by site-relative page path ("guides/cats-ctc.html")."""
+    """Cards by site-relative page path ("behind/signals.html")."""
     if not path.is_file():
         return {}
     return json.loads(path.read_text(encoding="utf-8")).get("cards") or {}
