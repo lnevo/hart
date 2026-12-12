@@ -15,8 +15,10 @@ import os
 import re
 import shutil
 import sys
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 import portal_common
 import portal_thumb_webp
@@ -270,7 +272,7 @@ def _gallery_thumbs(path: Path, dest_root: Path, subdir: str, thumb_px: int = 64
 ARCHIVE_MAX_PX = 6000  # the largest web copy an archive item may ask for
 
 
-def _archive_px(asked, default: int, name: str = "") -> int:
+def _archive_px(asked: object, default: int, name: str = "") -> int:
     """An item's own "max_px", kept between the default and ARCHIVE_MAX_PX; the default when unset.
     A value that is not a whole number, or falls outside those limits, is reported on stderr."""
     if asked is None:
@@ -302,46 +304,71 @@ def _vendor_archive_images(
     if not path.is_file():
         return
     data = json.loads(path.read_text(encoding="utf-8"))
-    kept = []
-    for item in data.get("items") or []:
-        if item.get("public") is False:  # rights not cleared; local review only
-            continue
-        if item.get("bucket", "curated") != "curated":  # review/discard stay on the engineering desk
-            continue
-        src_rel = str(item.get("src") or "")
-        src = _source(src_rel)
-        if not src_rel or not src.is_file():
-            continue
-        slug = re.sub(r"[^a-z0-9]+", "-", str(item.get("id") or src.stem).lower()).strip("-")
-        size = _archive_px(item.pop("max_px", None), max_px, slug)
-        if src_rel.startswith("../"):
-            if not resize:
-                continue
-            rel = Path("assets") / "archive" / f"{slug}.jpg"
-            _web_jpeg(src, dest_root / rel, max_px)
-            item["src"] = rel.as_posix()
-            if size > max_px:
-                full = Path("assets") / "archive" / "full" / f"{slug}.jpg"
-                _web_jpeg(src, dest_root / full, size)
-                item["full"] = full.as_posix()
-        if resize:
-            thumb = Path("assets") / "archive" / "thumbs" / f"{slug}.jpg"
-            _web_jpeg(src, dest_root / thumb, thumb_px)
-            item["thumb"] = thumb.as_posix()
-            _record_thumb_webp(item, dest_root, thumb)
-            from PIL import Image  # _web_jpeg above has required Pillow
-
-            try:  # the original's size, for the grid to reserve the thumbnail's space before it loads
-                with Image.open(src) as im:
-                    item["width"], item["height"] = im.size
-            except OSError:
-                pass
-        if str(item.get("pdf") or "").startswith("../"):
-            item.pop("pdf")
-        item.pop("origin", None)
-        kept.append(item)
-    data["items"] = kept
+    data["items"] = [
+        item
+        for item in data.get("items") or []
+        if _archive_shown(item) and _vendor_archive_item(item, dest_root, max_px, thumb_px, resize)
+    ]
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _archive_shown(item: dict) -> bool:
+    """False for an item with rights not cleared (local review only) or not curated (review and discard stay on the
+    engineering desk)."""
+    return item.get("public") is not False and item.get("bucket", "curated") == "curated"
+
+
+class _WebSizes(NamedTuple):
+    """The long side of an archive item's web copy, and of its "full" copy (larger only when the item asks)."""
+
+    web: int
+    full: int
+
+
+def _archive_web_copies(item: dict, src: Path, slug: str, dest_root: Path, px: _WebSizes) -> None:
+    """The web copy of a mirror-only original, and the larger "full" copy when the item asks for one."""
+    rel = Path("assets") / "archive" / f"{slug}.jpg"
+    _web_jpeg(src, dest_root / rel, px.web)
+    item["src"] = rel.as_posix()
+    if px.full > px.web:
+        full = Path("assets") / "archive" / "full" / f"{slug}.jpg"
+        _web_jpeg(src, dest_root / full, px.full)
+        item["full"] = full.as_posix()
+
+
+def _archive_thumb(item: dict, src: Path, slug: str, dest_root: Path, thumb_px: int) -> None:
+    """The item's grid thumbnail, and the original's width and height."""
+    thumb = Path("assets") / "archive" / "thumbs" / f"{slug}.jpg"
+    _web_jpeg(src, dest_root / thumb, thumb_px)
+    item["thumb"] = thumb.as_posix()
+    _record_thumb_webp(item, dest_root, thumb)
+    from PIL import Image  # _web_jpeg above has required Pillow
+
+    try:  # the original's size, for the grid to reserve the thumbnail's space before it loads
+        with Image.open(src) as im:
+            item["width"], item["height"] = im.size
+    except OSError:
+        pass
+
+
+def _vendor_archive_item(item: dict, dest_root: Path, max_px: int, thumb_px: int, resize: bool) -> bool:
+    """Make one archive item's web files and strip its local-only fields; False when the item is dropped."""
+    src_rel = str(item.get("src") or "")
+    src = _source(src_rel)
+    if not src_rel or not src.is_file():
+        return False
+    slug = re.sub(r"[^a-z0-9]+", "-", str(item.get("id") or src.stem).lower()).strip("-")
+    size = _archive_px(item.pop("max_px", None), max_px, slug)
+    if src_rel.startswith("../"):
+        if not resize:
+            return False
+        _archive_web_copies(item, src, slug, dest_root, _WebSizes(max_px, size))
+    if resize:
+        _archive_thumb(item, src, slug, dest_root, thumb_px)
+    if str(item.get("pdf") or "").startswith("../"):
+        item.pop("pdf")
+    item.pop("origin", None)
+    return True
 
 
 def _vendor_logo(logo: str, dest_root: Path) -> str:
@@ -509,7 +536,7 @@ def _photo_code_key() -> str:
     return h.hexdigest()
 
 
-def _named_sources(node: object):
+def _named_sources(node: object) -> Iterator[str]:
     """Every source file a data file names: src, thumb and pdf (mirror or site-local, not a URL) and logo ("../")."""
     if isinstance(node, dict):
         for key, value in node.items():

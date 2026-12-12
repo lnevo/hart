@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Iterator
 from datetime import datetime, UTC
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import NamedTuple
 
 from photo_tabs import tab_subs
 from portal_common import LEAK_PATTERNS, SHARE_DESCRIPTION, PortalBuildError
@@ -75,7 +77,7 @@ class _PageText(HTMLParser):
         self._in_title = False
         self._title_done = False  # inline SVGs carry their own <title>; only the page's counts
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = dict(attrs)
         if tag == "title" and not self._title_done:
             self._in_title = True
@@ -91,7 +93,7 @@ class _PageText(HTMLParser):
         elif not self._skip and self._cur is None and tag in _INDEX_TEXT_TAGS:
             self._cur, self._buf = tag, []
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: str) -> None:
         if tag == "title" and self._in_title:
             self._in_title, self._title_done = False, True
         if tag in _INDEX_SKIP_TAGS:
@@ -102,7 +104,7 @@ class _PageText(HTMLParser):
                 {"h1": self.h1, "h2": self.h2, "p": self.paras}.get(tag, self.other).append(text)
             self._cur = None
 
-    def handle_data(self, data):
+    def handle_data(self, data: str) -> None:
         if self._in_title:
             self.title += data
         elif self._cur is not None and not self._skip:
@@ -200,13 +202,13 @@ class _Terms(HTMLParser):
         self._buf: list[str] = []
         self._id = ""
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in ("dt", "dd"):
             self._tag, self._buf = tag, []
             if tag == "dt":
                 self._id = dict(attrs).get("id") or ""
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: str) -> None:
         if tag != self._tag:
             return
         text = re.sub(r"\s+", " ", "".join(self._buf)).strip()
@@ -216,23 +218,26 @@ class _Terms(HTMLParser):
             self.terms[-1]["defn"] = text
         self._tag = None
 
-    def handle_data(self, data):
+    def handle_data(self, data: str) -> None:
         if self._tag:
             self._buf.append(data)
 
 
-def _read_json(path: Path):
+def _read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
-def _record(title: str, url: str, kind: str, snippet: str, text: str, thumb: str = "") -> dict:
-    rec = {
+def _record(title: str, url: str, kind: str, snippet: str, text: str) -> dict:
+    return {
         "title": title,
         "url": url,
         "kind": kind,
         "snippet": _clip(snippet or title, SNIPPET_MAX),
         "text": _clip(text, TEXT_MAX),
     }
+
+
+def _with_thumb(rec: dict, thumb: str) -> dict:
     if thumb:
         rec["thumb"] = thumb  # the one optional field: a small built image, for photo-like kinds only
     return rec
@@ -297,7 +302,7 @@ def _industry(card: dict, s: dict, sid: str) -> dict:
     return _record(name, f"{SPOT_SHEETS}#{sid}", "industry", blurb, " ".join(p for p in parts if p))
 
 
-def _flat(*items) -> list[str]:
+def _flat(*items: object) -> list[str]:
     """Strings from nested lists and dicts of display values, in order."""
     out: list[str] = []
     for it in items:
@@ -310,76 +315,99 @@ def _flat(*items) -> list[str]:
     return out
 
 
+class CrewEntry(NamedTuple):
+    """One crew record's title, page, snippet and the display values its text is built from."""
+
+    title: str
+    url: str
+    snippet: str
+    parts: tuple[object, ...]
+
+
+def _job_entries(crew: dict) -> Iterator[CrewEntry]:
+    for j in crew.get("jobs") or []:
+        yield CrewEntry(
+            f"{j['code']} {j['name']}",
+            f"crew/{j['id']}/index.html",
+            j.get("summary", ""),
+            (
+                j.get("title"),
+                j.get("pub"),
+                (j.get("engine") or {}).get("label"),
+                j.get("summary"),
+                j.get("steps"),
+                j.get("sequence"),
+                j.get("priority"),
+                j.get("lineup"),
+                j.get("talk"),
+                [link.get("label") for link in j.get("links") or [] if isinstance(link, dict)],
+            ),
+        )
+
+
+def _publication_entries(crew: dict) -> Iterator[CrewEntry]:
+    tt = crew.get("timetable")
+    if tt:
+        yield CrewEntry(
+            f"{tt['pub']} {tt['title']}",
+            "crew/tt23/index.html",
+            tt.get("summary", ""),
+            (
+                tt.get("name"),
+                tt.get("subtitle"),
+                tt.get("summary"),
+                tt.get("columns"),
+                tt.get("rows"),
+                tt.get("note"),
+                tt.get("instructions"),
+                tt.get("bulletin"),
+            ),
+        )
+    sc = crew.get("scale")
+    if sc:
+        yield CrewEntry(
+            f"{sc['pub']} {sc['title']}",
+            "crew/scale/index.html",
+            sc.get("summary", ""),
+            (sc.get("summary"), sc.get("sections")),
+        )
+    colors = crew.get("colors") or []
+    if colors:
+        rows = [f"{c['label']} {c.get('dest', '')} {c.get('train', '')}" for c in colors]
+        yield CrewEntry(
+            "Color board",
+            "crew/colors/index.html",
+            "Which color goes to which destination and train.",
+            ("Colors", rows),
+        )
+
+
+def _map_entries(crew: dict) -> Iterator[CrewEntry]:
+    ov = crew.get("overview")
+    if ov:
+        yield CrewEntry(
+            f"{ov['pub']} {ov['title']}", "crew/maps/index.html", ov.get("what", ""), (ov.get("what"), ov.get("alt"))
+        )
+    for m in crew.get("maps") or []:
+        yield CrewEntry(
+            f"{m['pub']} {m['title']} station map",
+            f"crew/maps/{m['id']}/index.html",
+            m.get("what", ""),
+            (m.get("what"), m.get("alt"), m.get("tracks"), m.get("switches"), m.get("connects")),
+        )
+
+
 def _crew_records(dest_root: Path) -> list[dict]:
     """One "crew" record per job or publication in crew.json: jobs, TT-23, EQ-01, colors, station maps.
     Each links to its own crew page (a single sheet, so no anchor). Fields are listed, not walked,
     so source paths, image paths and engine photos never reach the index."""
     crew = _read_json(dest_root / "data" / "crew.json")
-    out: list[dict] = []
-
-    def add(title, url, snippet, *parts):
-        if (dest_root / url).is_file():
-            out.append(_record(title, url, "crew", snippet, " ".join(_flat(*parts))))
-
-    for j in crew.get("jobs") or []:
-        add(
-            f"{j['code']} {j['name']}",
-            f"crew/{j['id']}/index.html",
-            j.get("summary", ""),
-            j.get("title"),
-            j.get("pub"),
-            (j.get("engine") or {}).get("label"),
-            j.get("summary"),
-            j.get("steps"),
-            j.get("sequence"),
-            j.get("priority"),
-            j.get("lineup"),
-            j.get("talk"),
-            [link.get("label") for link in j.get("links") or [] if isinstance(link, dict)],
-        )
-    tt = crew.get("timetable")
-    if tt:
-        add(
-            f"{tt['pub']} {tt['title']}",
-            "crew/tt23/index.html",
-            tt.get("summary", ""),
-            tt.get("name"),
-            tt.get("subtitle"),
-            tt.get("summary"),
-            tt.get("columns"),
-            tt.get("rows"),
-            tt.get("note"),
-            tt.get("instructions"),
-            tt.get("bulletin"),
-        )
-    sc = crew.get("scale")
-    if sc:
-        add(
-            f"{sc['pub']} {sc['title']}",
-            "crew/scale/index.html",
-            sc.get("summary", ""),
-            sc.get("summary"),
-            sc.get("sections"),
-        )
-    colors = crew.get("colors") or []
-    if colors:
-        rows = [f"{c['label']} {c.get('dest', '')} {c.get('train', '')}" for c in colors]
-        add("Color board", "crew/colors/index.html", "Which color goes to which destination and train.", "Colors", rows)
-    ov = crew.get("overview")
-    if ov:
-        add(f"{ov['pub']} {ov['title']}", "crew/maps/index.html", ov.get("what", ""), ov.get("what"), ov.get("alt"))
-    for m in crew.get("maps") or []:
-        add(
-            f"{m['pub']} {m['title']} station map",
-            f"crew/maps/{m['id']}/index.html",
-            m.get("what", ""),
-            m.get("what"),
-            m.get("alt"),
-            m.get("tracks"),
-            m.get("switches"),
-            m.get("connects"),
-        )
-    return out
+    entries = [*_job_entries(crew), *_publication_entries(crew), *_map_entries(crew)]
+    return [
+        _record(e.title, e.url, "crew", e.snippet, " ".join(_flat(*e.parts)))
+        for e in entries
+        if (dest_root / e.url).is_file()
+    ]
 
 
 FLEET_PAGE = "photos/index.html"
@@ -404,12 +432,8 @@ def _fleet_records(dest_root: Path) -> list[dict]:
         kind = FLEET_KINDS.get(item.get("album"), "locomotive" if item.get("type") == "Locomotive" else "car")
         words = [str(item.get(k) or "") for k in ("road", "number", "type")] + [caption]
         records.append(
-            _record(
-                title,
-                f"{FLEET_PAGE}#rolling-stock/{fid}",
-                kind,
-                caption,
-                " ".join(w for w in words if w),
+            _with_thumb(
+                _record(title, f"{FLEET_PAGE}#rolling-stock/{fid}", kind, caption, " ".join(w for w in words if w)),
                 _thumb(dest_root, item),
             )
         )
@@ -441,12 +465,14 @@ def _archive_records(dest_root: Path) -> list[dict]:
         words = [str(item.get("date") or ""), labels.get(item.get("kind"), ""), *tags, credit]
         caption = str(item.get("caption") or "")
         records.append(
-            _record(
-                title,
-                f"{FLEET_PAGE}#historical/{aid}",
-                "archive",
-                caption,
-                " ".join(w for w in [caption, *words] if w),
+            _with_thumb(
+                _record(
+                    title,
+                    f"{FLEET_PAGE}#historical/{aid}",
+                    "archive",
+                    caption,
+                    " ".join(w for w in [caption, *words] if w),
+                ),
                 _thumb(dest_root, item),
             )
         )
@@ -470,12 +496,8 @@ def _photo_records(dest_root: Path) -> list[dict]:
         caption = str(item.get("caption") or "")
         words = [caption, labels.get(item.get("album"), ""), str(item.get("date") or ""), str(item.get("credit") or "")]
         records.append(
-            _record(
-                title,
-                f"{FLEET_PAGE}#layout/{pid}",
-                "photo",
-                caption,
-                " ".join(w for w in words if w),
+            _with_thumb(
+                _record(title, f"{FLEET_PAGE}#layout/{pid}", "photo", caption, " ".join(w for w in words if w)),
                 _thumb(dest_root, item),
             )
         )
