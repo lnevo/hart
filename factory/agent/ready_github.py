@@ -37,6 +37,8 @@ from ready_tools import (
 )
 
 PASS_LINE = "ALL PASSED"
+CHECK_NAME = "check"
+CHECK_FAILED = ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE")
 PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
 
 
@@ -65,7 +67,8 @@ def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
 
 
 def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
-    view = tools.gh(repo, ["pr", "view", branch, "--json", "number,url,state,headRefName,isDraft,body,headRefOid"])
+    fields = "number,url,state,headRefName,isDraft,body,headRefOid,statusCheckRollup"
+    view = tools.gh(repo, ["pr", "view", branch, "--json", fields])
     if view.returncode != 0:
         return None
     try:
@@ -78,9 +81,35 @@ def pr_view(repo: Path, tools: Tools, branch: str) -> PrView | None:
             bool(data.get("isDraft", False)),
             str(data.get("body") or ""),
             str(data.get("headRefOid") or ""),
+            check_conclusion(data.get("statusCheckRollup")),
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise ReadyError(f"gh pr view gave no number, url and state: {view.stdout.strip()}") from exc
+
+
+def check_conclusion(rollup: object) -> str:
+    runs = (
+        [r for r in rollup if isinstance(r, dict) and r.get("name") == CHECK_NAME] if isinstance(rollup, list) else []
+    )
+    return str(runs[-1].get("conclusion") or "") if runs else ""
+
+
+def check_friction(view: PrView | None) -> None:
+    if view is None or view.state != "OPEN" or view.check not in CHECK_FAILED:
+        return
+    try:
+        import events
+
+        events.friction(
+            "check_failed",
+            f"PR #{view.number}: `check` ended {view.check.lower()}",
+            pr=view.number,
+            once=True,
+            head=view.oid,
+            tool="ready",
+        )
+    except (ImportError, ValueError) as exc:  # why: a record, never a reason make ready stops
+        print(f"make ready: friction event not written: {exc}", file=sys.stderr)
 
 
 def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:

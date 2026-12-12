@@ -1914,7 +1914,18 @@ label = "capacity.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/capacity.py"
-desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and running Claude processes, and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (1-minute load over HART_BUSY_LOAD, default 3/8 of the cores, or no heavy room) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and busy Claude processes (claude_busy.py; idle ones do not count against HART_MAX_AGENTS, and an unread process list holds at it), and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (1-minute load over HART_BUSY_LOAD, default 3/8 of the cores, or no heavy room) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
+
+[[node]]
+id = "factory/agent/claude_busy.py"
+label = "claude_busy.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/claude_busy.py"
+desc = "Busy and running Claude processes for capacity.py's agent ceiling: two `ps` reads 2 s apart; a Claude process (not the asking session or its ancestors) is busy when it and the processes under it used at least 5% of one core in between. Idle sessions read 0 to 2%, a tool or test run 50 to 200%; a session waiting on a model reply reads 1 to 5% and counts idle, since it loads neither the cores nor the load average until its next tool call. A failed read returns nothing, which capacity.py holds at the ceiling."
+links = [
+  { to = "factory/agent/capacity.py", label = "busy and running counts" },
+]
 
 [[node]]
 id = "factory/agent/run_tests.py"

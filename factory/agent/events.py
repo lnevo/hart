@@ -43,7 +43,11 @@ KINDS = (
     "answer",
     "notice",
     "coordinator",
+    "friction",
 )
+# why: CM-1 of clean-merges; its own folder, so events.read and merge_flow's clean-merge count never see it
+FRICTION_DIR = "friction"
+FRICTION_KINDS = ("conflict", "check_failed", "main_red", "merged_tree")
 
 
 def events_dir() -> Path:
@@ -129,6 +133,32 @@ def append(
     finally:
         os.close(fd)
     return event
+
+
+def friction_dir(folder: Path | None = None) -> Path:
+    return (folder or events_dir()) / FRICTION_DIR
+
+
+def friction(
+    sub: str, text: str = "", *, pr: int | None = None, folder: Path | None = None, once: bool = False, **fields: Any
+) -> dict[str, Any] | None:
+    # why: a record, never a reason for the calling tool to fail; None when not written
+    if sub not in FRICTION_KINDS:
+        raise ValueError(f"unknown friction kind {sub!r}; one of {', '.join(FRICTION_KINDS)}")
+    if folder is None and os.environ.get("HART_EVENTS_DIR") == "off":
+        return None
+    where = friction_dir(folder)
+    try:
+        if (
+            once
+            and pr is not None
+            and any(e.get("sub") == sub and e.get("pr") == pr for e in read(date.min, where, ("friction",)))
+        ):
+            return None
+        return append("friction", text, folder=where, sub=sub, pr=pr, **fields)
+    except (OSError, ValueError) as e:
+        print(f"events: friction not written: {e}", file=sys.stderr)
+        return None
 
 
 def read(since: date, folder: Path | None = None, kinds: tuple[str, ...] = ()) -> Iterator[dict[str, Any]]:
