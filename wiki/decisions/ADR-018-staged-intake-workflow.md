@@ -29,3 +29,6 @@ ADR-013 gave cars one repository and one intake. Locomotives had none: the Decod
 
 At the next intake of new cars or locomotives, convert stage 1 (photo intake and review) and the card part of stage 5 to the public car-cards plugin (`external/model-railroad-skills/plugins/car-cards`, 0.1.0) instead of `ops/hart-ops/card_pipeline`. The owner decided this after approving the plugin. Hart's settings go in a `cards.toml` (road display names, known marks, logo, form number `HART-CC-001`, description rules). Stages 2 to 4 (repository, STS, Operations Pro, JMRI) stay in hart-ops and take their input from the plugin's `data/cars.csv` and `data/locos.csv`. Working out that hand-off is part of the conversion.
 
+## Amendment 2026-12-11
+
+Supersedes the amendment of 2026-11-12: HART doesn't convert any stage to the car-cards plugin (owner). The plugin is a generic export of this workflow for other layouts; `ops/hart-ops/card_pipeline` stays HART's source of truth for every stage. The two are kept aligned without HART depending on the plugin ([car-cards-optimize](../projects/car-cards-optimize.md)).
