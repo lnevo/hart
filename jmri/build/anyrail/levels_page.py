@@ -44,6 +44,7 @@ from levels_svg import switch_key  # noqa: E402
 
 HELIX_SOURCE = railroad.Sources.under().plan_overrides  # the helix tracks: hartlib.layout.railroad.read_helix_tracks
 CM_PER_IN = 2.54
+TURNOUT_LABEL = re.compile(r'<text class="tl" x="([\d.-]+)" y="([\d.-]+)">([^<]*)</text>')
 FITTED = re.compile(r"AnyRail (\d+(?:\.\d+)*[a-z]?) loop")
 PASSES = re.compile(r"\(([^,()]+?), Switch 5 to Switch 15, steps (\d+) and (\d+)\)")
 PASSES_ANY = re.compile(r"\([^()]*\bsteps\b[^()]*\)")  # a note that names passes in any wording
@@ -336,10 +337,17 @@ def length_table(rows: list[TimedRow], total_label: str | None = None) -> str:
 def figure(svg: str, bbox: list[float], label: str) -> str:
     """The level's drawing, cropped to its bbox with a margin, and a 100 cm scale bar."""
     pad = 12
+    # why: a switch number sits where track lines run; it is drawn last, on a plate in the card colour, so no line crosses it
+    labels = "".join(
+        '<rect class="tp" x="%.1f" y="%.1f" width="%.1f" height="9.2" rx="1.5"/>%s'
+        % (float(m.group(1)) - 0.8, float(m.group(2)) - 7, 4.4 * len(m.group(3)) + 1.6, m.group(0))
+        for m in TURNOUT_LABEL.finditer(svg)
+    )
+    svg = TURNOUT_LABEL.sub("", svg) + labels
     x, y, w, hgt = bbox[0] - pad, bbox[1] - pad, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad
     bar = (
-        '<line class="scale" x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f"/><text class="rl" x="%.0f" y="%.0f">100 cm</text>'
-        % (x + 6, y + hgt - 8, x + 106, y + hgt - 8, x + 6, y + hgt - 11)
+        '<rect class="tp" x="%.0f" y="%.0f" width="30" height="8" rx="1.5"/><line class="scale" x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f"/><text class="rl" x="%.0f" y="%.0f">100 cm</text>'
+        % (x + 5, y + hgt - 19, x + 6, y + hgt - 8, x + 106, y + hgt - 8, x + 6, y + hgt - 13)
     )
     return '<div class="plan"><svg viewBox="%.0f %.0f %.0f %.0f" role="img" aria-label="%s">%s%s</svg></div>' % (
         x,
@@ -593,8 +601,9 @@ polyline,line,circle{fill:none;stroke-linecap:round}
 .trk{stroke:var(--track);stroke-width:1.6}
 .ramp{stroke:var(--sw7);stroke-width:1.5;stroke-dasharray:2 2.4}
 .to{stroke:var(--fg);stroke-width:2}
-.rl{font:5.5px var(--body);fill:var(--muted)}
-.tl{font:600 5px var(--display);fill:var(--muted)}
+.rl{font:5.5px var(--body);fill:var(--fg)}
+.tl{font:600 7px var(--display);fill:var(--fg)}
+.tp{fill:var(--card);stroke:none}
 .scale{stroke:var(--fg);stroke-width:1.4}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;color:var(--muted);margin-bottom:8px}
 .key span::before{content:"";display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
