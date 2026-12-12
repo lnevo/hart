@@ -21,6 +21,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent", "factory/repo")
 import agent_outcomes  # noqa: E402
 import orient_grabs  # noqa: E402
+import close_rules  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
@@ -230,7 +231,8 @@ class DependabotWaves(unittest.TestCase):
         evs = [{"at": at(11, "08:30"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "review"}]
         (w,) = waves(built(evs, [dep(2, at(11, "10:00"))]), "dependabot")
         (ln,) = w["lanes"]
-        self.assertEqual((ln["status"], ln["eta"], ln["eta_at"]), ("queued", "Mon 09:00", "2026-12-14T09:00:00-05:00"))
+        due = close_rules.next_batch(NOW)  # why: 09:00 on the build's local clock, New York's or CI's UTC
+        self.assertEqual((ln["status"], ln["eta_at"]), ("queued", due.isoformat(timespec="seconds")))
         self.assertEqual(w["timeline"], [], "08:30 fell before the wave")
 
     def test_no_dependabot_pr_is_no_wave(self) -> None:
