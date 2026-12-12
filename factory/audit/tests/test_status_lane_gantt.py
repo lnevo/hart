@@ -163,6 +163,8 @@ class Window(unittest.TestCase):
         plain = self.scale([self.proj("p", a)])
         both = self.scale([self.proj("p", a), self.proj("dependabot", old)])
         self.assertEqual(plain, both)
+        wave = self.proj("dependabot-2026-12-04-1", old) | {"wave": "dependabot"}  # why: F31 names each wave
+        self.assertEqual(plain, self.scale([self.proj("p", a), wave]))
 
     def test_moving_back_reaches_earlier_bars_and_stops_at_the_earliest(self) -> None:
         old = lane("O", "running", started="2026-12-10T09:00:00-05:00")

@@ -177,7 +177,7 @@ function statusLine(p, built){
   parts.push(s.blocked.length?`<span class="warn-t">blocked: ${esc(s.blocked.join(', '))}</span>`:'no blockers');
   if(s.lanes&&!s.open) parts.push('closing out');
   else if(s.eta) parts.push(`ETA ${esc(hm(s.eta))}${ms(s.eta)<ms(built)?' <span class="warn-t">(passed)</span>':''}`);
-  else parts.push(NO_ETA.includes(p.id)?'no ETA logged':'<span class="warn-t">no ETA logged</span>');
+  else parts.push(NO_ETA.includes(p.wave||p.id)?'no ETA logged':'<span class="warn-t">no ETA logged</span>');
   return parts.join(' · ');
 }
 
@@ -222,6 +222,9 @@ function contextGauge(p, built){
     `<span class="mono">${pct}% · ${ago}</span></span>`;
 }
 
+/** Whether the Projects list shows a project: a closed Unowned or Dependabot wave (work.json `wave`, factory/status/waves.py)
+    stays on the Activity tab and its own page only (owner, F31). */
+const listed=p=>!(p.wave&&p.status!=='running');
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
 const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
 // Mac load is sampled every minute and Windows every fifth, so the hover box takes each host's nearest sample within 6 minutes
@@ -239,5 +242,5 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={LOAD_TOP,loadRows,loadTip,flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={listed,LOAD_TOP,loadRows,loadTip,flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
