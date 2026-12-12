@@ -269,39 +269,39 @@ class LaterRuns(unittest.TestCase):
         return cadence.drop_lines(self.out, lambda _: (SCORES_TEXT, changed), Path("."), lambda *_: later)
 
     @staticmethod
-    def run(ax: float | None, commit: str = LATER_SHA, at: str = "2026-12-11T23:32:52-05:00") -> cadence.LaterRun:
+    def later(ax: float | None, commit: str = LATER_SHA, at: str = "2026-12-11T23:32:52-05:00") -> cadence.LaterRun:
         return cadence.LaterRun(commit, datetime.fromisoformat(at), {"ax": ax, "code": 9.0})
 
     def test_a_later_full_main_run_above_the_baseline_clears_the_drop(self) -> None:
         self.assertEqual(len(self.lines()), 1)
-        self.assertEqual(self.lines(self.run(9.7)), [])
-        self.assertEqual(self.lines(self.run(9.554)), [])
+        self.assertEqual(self.lines(self.later(9.7)), [])
+        self.assertEqual(self.lines(self.later(9.554)), [])
 
     def test_a_later_run_below_the_baseline_keeps_the_drop(self) -> None:
-        lines = self.lines(self.run(9.5))
+        lines = self.lines(self.later(9.5))
         self.assertEqual(len(lines), 1)
         self.assertIn("ax fell 9.554 -> 9.358", lines[0])
 
     def test_a_partial_run_keeps_the_drop(self) -> None:
-        self.assertEqual(len(self.lines(self.run(None))), 1)
+        self.assertEqual(len(self.lines(self.later(None))), 1)
         other = cadence.LaterRun(LATER_SHA, datetime.fromisoformat("2026-12-11T23:32:52-05:00"), {"code": 9.9})
         self.assertEqual(len(self.lines(other)), 1)
 
     def test_an_off_main_run_keeps_the_drop(self) -> None:
-        self.assertEqual(len(self.lines(self.run(9.7, commit="d3f676a7d004"))), 1)
+        self.assertEqual(len(self.lines(self.later(9.7, commit="d3f676a7d004"))), 1)
 
     def test_a_run_recorded_before_the_cache_or_of_an_older_commit_keeps_the_drop(self) -> None:
-        self.assertEqual(len(self.lines(self.run(9.7, at="2026-12-10T23:00:00-05:00"))), 1)
+        self.assertEqual(len(self.lines(self.later(9.7, at="2026-12-10T23:00:00-05:00"))), 1)
         # why: an older run's measures file that a merge added again after the cache is not a later run
-        self.assertEqual(len(self.lines(self.run(9.7, commit=OLDER_SHA))), 1)
+        self.assertEqual(len(self.lines(self.later(9.7, commit=OLDER_SHA))), 1)
 
     def test_the_2026_12_11_ax_case_clears(self) -> None:
-        self.assertEqual(self.lines(self.run(9.605403062265372)), [])
+        self.assertEqual(self.lines(self.later(9.605403062265372)), [])
 
     def test_a_beaten_drop_clears_after_a_scores_change_and_an_unbeaten_one_keeps_its_mark(self) -> None:
         later = CACHED_AT + timedelta(hours=12)
-        self.assertEqual(self.lines(self.run(9.605), scores_at=later), [])
-        lines = self.lines(self.run(9.5), scores_at=later)
+        self.assertEqual(self.lines(self.later(9.605), scores_at=later), [])
+        lines = self.lines(self.later(9.5), scores_at=later)
         self.assertEqual(len(lines), 1)
         self.assertTrue(lines[0].endswith("(cached 00:10, scores changed since)"))
 
