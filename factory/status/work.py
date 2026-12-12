@@ -24,10 +24,15 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-CODE = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root
+
+CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is HART_REPO's checkout there
 # the checkout git runs in; build.py sets it when it runs origin/main's code
 REPO = Path(os.environ.get("HART_REPO") or CODE)
-sys.path.insert(0, str(CODE / "factory" / "agent"))
+hartlib.root.use("factory/agent", root=CODE)
 import work_model
 
 work_model.REPO = REPO

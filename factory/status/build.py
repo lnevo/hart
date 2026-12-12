@@ -35,13 +35,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-CODE = Path(__file__).resolve().parents[2]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import layout  # why: first, so hartlib comes from HART_REPO's checkout, which has the jmri/ a code copy lacks
+import hartlib.root
+
+CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is HART_REPO's checkout there
 REPO = Path(os.environ.get("HART_REPO") or CODE)
-sys.path.insert(0, str(CODE / "factory" / "status"))
-sys.path.insert(0, str(CODE / "factory" / "agent"))
+hartlib.root.use("factory/agent", "factory/status", root=CODE)
 import git_cmd
 import history
-import layout
 import report_cards_cadence
 import report_cards_page
 import summary
