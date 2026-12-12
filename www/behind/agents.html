@@ -124,7 +124,7 @@
     .lang-menu button[aria-checked="true"] { box-shadow: inset 3px 0 0 var(--brand); }
     .lang-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--brand); }
     .lang-flag { width: 1.6rem; height: 1.6rem; border-radius: 50%; box-shadow: 0 0 0 1.3px var(--sign-black); }
-    .lang-xbuck { width: 1.6rem; height: 1.6rem; }
+    .lang-xbuck, .lang-tldr { width: 1.6rem; height: 1.6rem; }
     .lang-bar { margin: 0.6rem 0 0.9rem; padding: 0.45rem 0.8rem; font-size: 0.92rem; background: var(--note-bg); border-left: 4px solid var(--brand-2); }
     .lang-bar button { font: inherit; font-weight: 600; color: var(--link, var(--brand)); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
     .rr-term { border-bottom: 1.5px dotted currentColor; cursor: help; position: relative; }
@@ -138,12 +138,13 @@
     <div class="lang-menu" id="lang-menu" role="menu" aria-label="Language" hidden>
       <button type="button" role="menuitemradio" data-lang="en" aria-checked="true"><svg class="lang-flag" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="24" height="16" fill="var(--flag-white)"/><path d="M0 0h24v1.23H0zM0 2.46h24v1.23H0zM0 4.92h24v1.23H0zM0 7.38h24v1.23H0zM0 9.85h24v1.23H0zM0 12.31h24v1.23H0zM0 14.77h24V16H0z" fill="var(--flag-red)"/><rect width="10.4" height="8.6" fill="var(--flag-blue)"/><g fill="var(--flag-white)"><circle cx="1.8" cy="1.6" r=".55"/><circle cx="4.4" cy="1.6" r=".55"/><circle cx="7" cy="1.6" r=".55"/><circle cx="9.2" cy="1.6" r=".55"/><circle cx="3.1" cy="3.4" r=".55"/><circle cx="5.7" cy="3.4" r=".55"/><circle cx="8.2" cy="3.4" r=".55"/><circle cx="1.8" cy="5.2" r=".55"/><circle cx="4.4" cy="5.2" r=".55"/><circle cx="7" cy="5.2" r=".55"/><circle cx="9.2" cy="5.2" r=".55"/><circle cx="3.1" cy="7" r=".55"/><circle cx="5.7" cy="7" r=".55"/><circle cx="8.2" cy="7" r=".55"/></g></svg><span>English</span></button>
       <button type="button" role="menuitemradio" data-lang="rr" aria-checked="false"><svg class="lang-xbuck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--sign-yellow)" stroke="var(--sign-black)" stroke-width="1.3"/><circle cx="12" cy="12" r="9.6" fill="none" stroke="var(--sign-black)" stroke-width=".7"/><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke="var(--sign-black)" stroke-width="2.1"/><text x="5.3" y="14.6" font-size="6.6" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--sign-black)" text-anchor="middle">R</text><text x="18.7" y="14.6" font-size="6.6" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--sign-black)" text-anchor="middle">R</text></svg><span>Railroadese</span></button>
+      <button type="button" role="menuitemradio" data-lang="tldr" aria-checked="false"><svg class="lang-tldr" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--brand)" stroke="var(--sign-black)" stroke-width="1.3"/><text x="12" y="14.4" font-size="6.4" font-weight="700" font-family="Arial, Helvetica, sans-serif" fill="var(--flag-white)" text-anchor="middle">TL;DR</text></svg><span>TL;DR</span></button>
     </div>
   </div>
   <main>
     <div class="page-head">
-      <h1 data-en="How agents work on HART" data-rr="How the crews work on HART">How agents work on HART</h1>
-      <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> Translated from English to Railroadese · <button type="button" data-lang="en">Show original</button></p>
+      <h1 data-en="How agents work on HART" data-rr="How the crews work on HART" data-tldr="How agents work on HART: TL;DR">How agents work on HART</h1>
+      <p class="lang-bar" hidden><span aria-hidden="true">🌐</span> <span class="lang-bar-text">Translated from English to Railroadese</span> · <button type="button" data-lang="en">Show original</button></p>
       <div data-lang-zone="nav"><nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
@@ -403,6 +404,66 @@
       <p class="ag-sources">This is the Railroadese translation. The <a href="?lang=en" data-lang="en">English version</a> uses the technical names and lists its sources. Both show the setup on 10 December 2026.</p>
     </article></template>
   <footer class="site-footer" data-ops-footer></footer>
+  <template data-tldr-zone="nav"><nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#words">Terms</a></li>
+          <li><a href="#rules">Rules</a></li>
+          <li><a href="#hooks">Hooks</a></li>
+          <li><a href="#checks">Checks</a></li>
+          <li><a href="#agents">Agents</a></li>
+          <li><a href="#skills">Skills</a></li>
+          <li><a href="#workflows">Workflows</a></li>
+          <li><a href="#github">GitHub</a></li>
+          <li><a href="#wiki">Wiki</a></li>
+          <li><a href="#owner">Owner</a></li>
+        </ul>
+      </nav></template>
+  <template data-tldr-zone="note"><p class="section-note">Agents build, checks test, the owner decides.</p></template>
+  <template data-tldr-zone="figs"><div class="ag-figs"><div><b>13</b><span>named agents</span></div><div><b>15</b><span>skills, with /done</span></div><div><b>2</b><span>saved workflows</span></div><div><b>13</b><span>hooks</span></div><div><b>60</b><span>checks</span></div><div><b>56</b><span>rulings</span></div><div><b>3</b><span>projects in flight</span></div></div></template>
+  <template data-tldr-zone="article"><article class="explainer prose">
+      <section class="ag-sec" id="words">
+        <h2>Terms</h2>
+        <p>An agent is an AI worker. It works in its own copy (a worktree), proposes changes as pull requests, and main holds the finished work. Each agent runs as a Claude Code session or subagent, in a git worktree under <code>.claude/worktrees/</code>.</p>
+      </section>
+      <section class="ag-sec" id="rules">
+        <h2>Rules</h2>
+        <p>If code can enforce a rule, code does. The owner's standing calls are 56 numbered rulings. Each ruling is a row in <code>wiki/rulings.toml</code> that names its enforcer: a hook, check, test or tool.</p>
+      </section>
+      <section class="ag-sec" id="hooks">
+        <h2>Hooks</h2>
+        <p>13 hooks stop a bad move as it happens and say what to do instead. Claude Code runs them before and after commands and edits; <code>main_guard</code> blocks pushes to main, force-pushes and MQTT publishing.</p>
+      </section>
+      <section class="ag-sec" id="checks">
+        <h2>Checks</h2>
+        <p>60 checks must pass before anything merges. They are listed in <code>factory/pipeline/checks.toml</code>; <code>factory/check.sh</code> runs them locally and GitHub runs the same list on each pull request.</p>
+      </section>
+      <section class="ag-sec" id="agents">
+        <h2>Agents</h2>
+        <p>13 kinds of agent, each built for one kind of job. Each is a file in <code>.claude/agents/</code> that sets its tools, its model and the folders it may edit.</p>
+      </section>
+      <section class="ag-sec" id="skills">
+        <h2>Skills</h2>
+        <p>15 short how-tos, loaded only when the job needs one. Each skill is a <code>SKILL.md</code> whose description says when it applies; Claude Code loads it when a request matches.</p>
+      </section>
+      <section class="ag-sec" id="workflows">
+        <h2>Workflows</h2>
+        <p>2 saved scripts run several agents at once. They are JavaScript files in <code>.claude/workflows/</code> that start agents in parallel and collect what they return.</p>
+      </section>
+      <section class="ag-sec" id="github">
+        <h2>GitHub</h2>
+        <p>Every change is a pull request. Nothing goes straight to main. <code>make ready</code> commits, checks and opens the pull request; <code>make land</code> merges it once the <code>check</code> job passes.</p>
+      </section>
+      <section class="ag-sec" id="wiki">
+        <h2>Wiki</h2>
+        <p>Plans, decisions and open work live in the wiki. It is Markdown in <code>wiki/</code>: project pages, ADRs in <code>wiki/decisions/</code>, and open work in <code>wiki/home.md</code>.</p>
+      </section>
+      <section class="ag-sec" id="owner">
+        <h2>Owner</h2>
+        <p>The owner decides safety, live changes, new looks and deletions. Agents do the rest. Questions reach the owner as multiple choice, and agents carry out reviewed plans without asking (R21).</p>
+      </section>
+      <p class="ag-sources">This is the TL;DR. The <a href="?lang=en" data-lang="en">English version</a> has the details.</p>
+    </article></template>
   <script src="../js/nav.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
@@ -477,7 +538,7 @@
     }
   </script>
   <script>
-    /* English or Railroadese. One language is in the page at a time, so section links work in both; the choice is
+    /* English, Railroadese or TL;DR. One language is in the page at a time, so section links work in both; the choice is
        kept for the next visit, and ?lang=rr or ?lang=en opens that one. */
     {
       const root = document.documentElement, KEY = "hart-agents-lang";
@@ -495,6 +556,9 @@
         }
       });
       const h1 = document.querySelector(".page-head h1");
+      const NAMES = { en: "English", rr: "Railroadese", tldr: "TL;DR" };
+      const TITLES = { en: "How agents work on HART", rr: "How the crews work on HART, in Railroadese", tldr: "How agents work on HART: TL;DR" };
+      const BARS = { rr: "Translated from English to Railroadese", tldr: "Shortened from English to TL;DR" };
       const saved = {};
       const TERMS = [
         ["job briefings", "skills"], ["job briefing", "skill"], ["general orders", "rulings"], ["general order", "ruling"],
@@ -530,27 +594,28 @@
         });
       });
       const set = (lang, remember) => {
-        lang = lang === "rr" ? "rr" : "en";
-        if ((root.dataset.agLang || "en") !== lang) {
+        lang = NAMES[lang] ? lang : "en";
+        const was = root.dataset.agLang || "en";
+        if (was !== lang) {
           document.querySelectorAll("[data-lang-zone]").forEach(zone => {
             const k = zone.dataset.langZone;
-            if (lang === "rr") {
+            if (was === "en") {
               saved[k] = document.createDocumentFragment();
               while (zone.firstChild) saved[k].appendChild(zone.firstChild);
-              zone.appendChild(document.querySelector(`template[data-rr-zone="${k}"]`).content.cloneNode(true));
-              if (k === "article") markTerms(zone);
-            } else if (saved[k]) {
-              zone.replaceChildren(saved[k]);
             }
+            if (lang === "en") zone.replaceChildren(saved[k]);
+            else zone.replaceChildren(document.querySelector(`template[data-${lang}-zone="${k}"]`).content.cloneNode(true));
+            if (lang === "rr" && k === "article") markTerms(zone);
           });
           root.dataset.agLang = lang;
         }
         h1.textContent = h1.dataset[lang];
-        document.title = (lang === "rr" ? "How the crews work on HART, in Railroadese" : "How agents work on HART") + " — HART";
+        document.title = TITLES[lang] + " — HART";
         menu.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.lang === lang)));
         cur.querySelector(".lang-icon").innerHTML = menu.querySelector(`[data-lang="${lang}"] svg`).outerHTML;
-        cur.setAttribute("aria-label", "Language: " + (lang === "rr" ? "Railroadese" : "English"));
-        bar.hidden = lang !== "rr";
+        cur.setAttribute("aria-label", "Language: " + NAMES[lang]);
+        bar.querySelector(".lang-bar-text").textContent = BARS[lang] || "";
+        bar.hidden = lang === "en";
         if (window.agRedraw) window.agRedraw();
         if (remember) {
           try { localStorage.setItem(KEY, lang); } catch (e) { /* private mode: the choice lasts this visit */ }
