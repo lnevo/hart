@@ -147,24 +147,9 @@ def prompt_for(finding: Finding, head: Head) -> str:
 
 
 def claude_command(prompt: str) -> list[str]:
-    return [
-        "claude",
-        "-p",
-        prompt,
-        "--agent",
-        "finding-verifier",
-        "--output-format",
-        "json",
-        "--permission-mode",
-        "dontAsk",
-        "--allowedTools",
-        *VERIFIER_TOOLS,
-        "--max-turns",
-        str(MAX_TURNS),
-        "--max-budget-usd",
-        str(MAX_BUDGET_USD),
-        "--no-session-persistence",
-    ]
+    agent = ["--agent", "finding-verifier", "--output-format", "json", "--permission-mode", "dontAsk"]
+    limits = ["--max-turns", str(MAX_TURNS), "--max-budget-usd", str(MAX_BUDGET_USD), "--no-session-persistence"]
+    return ["claude", "-p", prompt, *agent, "--allowedTools", *VERIFIER_TOOLS, *limits]
 
 
 def run_process(argv: list[str], timeout: float, cwd: Path = ROOT) -> Run:
@@ -223,17 +208,8 @@ def parse_verdict(finding: Finding, run: Run, elapsed: float, timeout: float) ->
             finding, NOT_VERIFIED, text=text, reason=reason, cost_usd=cost, duration_s=duration, num_turns=turns
         )
     match = VERDICT_WORD.match(first_line(text))
-    if not match:
-        return Result(
-            finding,
-            NOT_VERIFIED,
-            text=text,
-            reason="no verdict on the first line",
-            cost_usd=cost,
-            duration_s=duration,
-            num_turns=turns,
-        )
-    return Result(finding, VERDICTS[match.group(1)], text=text, cost_usd=cost, duration_s=duration, num_turns=turns)
+    verdict, reason = (VERDICTS[match.group(1)], "") if match else (NOT_VERIFIED, "no verdict on the first line")
+    return Result(finding, verdict, text=text, reason=reason, cost_usd=cost, duration_s=duration, num_turns=turns)
 
 
 def verify(
@@ -296,6 +272,21 @@ class SessionCap:
             print(f"triage: {now} Claude processes running, cap {self.cap}; {label} waits", flush=True)
             self.sleep(self.poll)
 
+    def queue_on(self, spent: list[float], since: float) -> Callable[[], bool]:
+        def retry() -> bool:  # why: a blocking flock waited past the budget behind another run's cap.wait
+            left = self.max_wait - spent[0] - (self.clock() - since)
+            if left <= 0:  # why: a budget of 0 or less tries the lock once and never polls it
+                return False
+            self.sleep(min(self.poll, left))
+            return True
+
+        return retry
+
+    def gave_up(self, queued: float, waited: float, spent: float) -> str:
+        queue = f"queued {queued:.0f} s behind another triage run's start, " if queued >= 1 else ""
+        total = f"the run's starts waited {spent:.0f} s of the {self.max_wait:.0f} s allowed"
+        return f"{queue}waited {waited:.0f} s at the capacity ceiling of {self.cap} Claude processes; {total}"
+
 
 @contextmanager
 def held(path: Path | None, retry: Callable[[], bool] | None = None) -> Iterator[bool]:
@@ -331,16 +322,8 @@ def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: in
         free, queued, waited = False, 0.0, 0.0
         with cap.lock:
             queued_from = cap.clock()  # why: queue behind another run counts; waits behind cap.lock are in spent
-
-            def queue_on() -> bool:  # why: a blocking flock waited past the budget behind another run's cap.wait
-                left = cap.max_wait - spent[0] - (cap.clock() - queued_from)
-                if left <= 0:  # why: a budget of 0 or less tries the lock once and never polls it
-                    return False
-                cap.sleep(min(cap.poll, left))
-                return True
-
             exhausted = 0 < cap.max_wait <= spent[0]
-            with held(None if exhausted else cap.shared, queue_on) as got:
+            with held(None if exhausted else cap.shared, cap.queue_on(spent, queued_from)) as got:
                 if not exhausted:
                     spent[0] += (queued := cap.clock() - queued_from)
                 exhausted = not got or 0 < cap.max_wait <= spent[0]
@@ -360,10 +343,7 @@ def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: in
             thread.join()
             result = box[0] if box else Result(finding, NOT_VERIFIED, reason="the verifier raised an error")
         else:
-            queue = f"queued {queued:.0f} s behind another triage run's start, " if queued >= 1 else ""
-            total = f"the run's starts waited {spent[0]:.0f} s of the {cap.max_wait:.0f} s allowed"
-            reason = f"{queue}waited {waited:.0f} s at the capacity ceiling of {cap.cap} Claude processes; {total}"
-            result = Result(finding, NOT_VERIFIED, reason=reason)
+            result = Result(finding, NOT_VERIFIED, reason=cap.gave_up(queued, waited, spent[0]))
         print(f"triage: {label}: {result.verdict}{' - ' + result.reason if result.reason else ''}", flush=True)
         return result
 
