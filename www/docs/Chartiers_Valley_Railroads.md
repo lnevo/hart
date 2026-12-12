@@ -2,7 +2,7 @@
 
 **Prototype reference for HART** · September 2026
 
-Two railroads ran along Chartiers Creek. The **Chartiers Branch** was the Pennsylvania Railroad (PRR) line from Carnegie (Mansfield) to Washington. The **Pittsburgh, Chartiers & Youghiogheny (PC&Y)** was a shorter industrial line from McKees Rocks toward Woodville, with a branch onto Neville Island. Pieces of both make up today’s **Pittsburgh & Ohio Central (POHC)**, a short line (a small local railroad).
+Two railroads ran along Chartiers Creek. The **Chartiers Branch** was the Pennsylvania Railroad (PRR) line from Carnegie (Mansfield) to Washington. The **Pittsburgh, Chartiers & Youghiogheny (PC&Y)** was a shorter industrial line from McKees Rocks toward Woodville, with a branch onto Neville Island. Today’s **Pittsburgh & Ohio Central (POHC)** is a short line (a small local railroad) that began in December 1996 as the Pittsburgh Industrial Railroad (PIR), made from pieces of both. The Ohio Central system bought PIR in December 2000 and merged it into the POHC in 2001.
 
 Related pages: [`Neville_Island_Coke_Cement_Chemical_History.md`](Neville_Island_Coke_Cement_Chemical_History.md) · [`POHC_Line_Industries_McKees_Rocks_to_Washington.md`](POHC_Line_Industries_McKees_Rocks_to_Washington.md)
 
@@ -25,7 +25,7 @@ In **1831** the Washington & Pittsburgh Railroad got a charter and surveyed a ro
 
 The Chartiers Valley Railroad was formed on **7 February 1853** to build from Pittsburgh through Canonsburg to Washington. Work began, but the money ran out in the Panic of 1857. The company was sold at foreclosure **30 October 1866** to trustees. Pennsylvania Railroad interests took over the assets (Bridgeville Area Historical Society: about $45,100). They wanted it mainly for the route from Mansfield into Pittsburgh.
 
-A new Chartiers Railway Company, formed on **4 June 1867**, finished the line with PRR backing. Regular service to **Canonsburg December 1870**; formally opened to **Washington 18 May 1871**. It ran about 23 miles, crossed the creek many times and had two tunnels. On **8 December 1871** it was leased to the Pittsburgh, Cincinnati & St. Louis (the Panhandle) as its **Chartiers Branch**. PCC&StL acquired the company **21 November 1907** (some sources 20).
+A new Chartiers Railway Company, formed on **4 June 1867**, finished the line with PRR backing. Regular service to Canonsburg **Dec 1870**; formally opened to **Washington 18 May 1871**. It ran about 23 miles, crossed the creek many times and had two tunnels. On **8 December 1871** it was leased to the Pittsburgh, Cincinnati & St. Louis (the Panhandle) as its **Chartiers Branch**. PCC&StL acquired the company **21 November 1907** (some sources 20).
 
 By 1904 the line had two tracks from Carnegie to Houston. Coal branches reached new mines: Bridgeville toward Cecil (1890), from 1901 to Westland and Palanka (built by the Western Washington Railroad) and 1904 to Manifold. The Westland Branch left the main line at Houston, milepost 15.3. The Chartiers Branch met the PC&Y at Glenn and Woodville, the **Montour Railroad** at Hills, the **Pittsburgh & West Virginia** near Bridgeville, and the B&O at Washington over the Tylerdale Connecting.
 
@@ -49,13 +49,13 @@ On **26 May 1892** the P&LE bought a half interest. The P&LE was a New York Cent
 
 ## Pittsburgh & Ohio Valley Railway (Neville Island)
 
-American Steel & Wire formed this island railroad on **5 December 1899** and built it from 1900 to 1902. It moved cars for the island’s plants and traded them with the PC&Y, which crossed the back channel to **Neville Island** on the Fleming Park bridge. The Ordnance Department took it over from 20 September 1918 to 1 July 1919. A 1923 note lists about 2.04 miles, owned by U.S. Steel.
+American Steel & Wire formed this island railroad on **5 December 1899** and built it from 1900 to 1902. It moved cars for the island’s plants and traded them with the PC&Y, which crossed the back channel to **Neville Island** on the Fleming Park bridge. The Ordnance Department took it over, 20 September 1918–1 July 1919. A 1923 note lists about 2.04 miles, owned by U.S. Steel.
 
 ---
 
 ## Baltimore & Ohio nearby
 
-The B&O met the Chartiers Branch at **Washington**. In **1934** it got **trackage rights over the P&LE between McKeesport and New Castle**, meaning it could run its own trains on P&LE track. Passenger trains such as the *Capitol Limited* used them.
+The B&O met the Chartiers Branch at **Washington**. In **1934** B&O obtained **trackage rights over the P&LE between McKeesport and New Castle**, meaning it could run its own trains on P&LE track. Passenger trains such as the *Capitol Limited* used them.
 
 The CSX main line along the Ohio through McKees Rocks is the former **P&LE**. The Neville Island branch and its bridge were PC&Y. CSX reaches the island on trackage rights.
 
@@ -65,7 +65,7 @@ The CSX main line along the Ohio through McKees Rocks is the former **P&LE**. Th
 
 In **December 1996** (STB notice: the parties intended to close on 6 December) the **Pittsburgh Industrial Railroad (PIR)**, owned by RailTex, bought about **32.7 miles from Conrail** and about **16.0 miles from the PC&Y**.
 
-RailAmerica bought RailTex in February 2000. It sold PIR in **December 2000** to Summit View, the holding company of the Ohio Central system. PIR merged into the **Pittsburgh & Ohio Central Railroad (POHC, also styled P&OHC)** effective 9 February 2001. The STB approved the sale of Ohio Central to Genesee & Wyoming (G&W) on **30 December 2008**.
+RailAmerica bought RailTex in February 2000. It sold PIR in **December 2000** to Summit View, the holding company of the Ohio Central system. PIR merged into the **Pittsburgh & Ohio Central Railroad (POHC, also styled P&OHC)** effective 9 February 2001. Genesee & Wyoming (G&W) announced it would buy the Ohio Central system on 4 August 2008; the STB approved **30 December 2008**.
 
 POHC runs from Neville Island south toward Arden, with its office at McKees Rocks. It carries chemicals, plastics, metals, minerals and petroleum products. On **11 November 2026** G&W announced it will split into three companies. POHC goes to **Atlantic & Great Lakes Transportation Inc.** of Rochester, from **1 January 2027**, subject to regulatory approval.
 
@@ -91,7 +91,7 @@ The **Pittsburgh, Allegheny & McKees Rocks Railroad (PAM)** moves cars inside th
 
 ## Other railroads nearby
 
-The **Pittsburgh & West Virginia** began as the Wabash Pittsburgh Terminal, sold at foreclosure in August 1916 and reorganized as the P&WV in 1917. **Rook Yard** is its yard near Carnegie. Bridgeville local history says the Nickel Plate leased it in 1950. The P&WV was leased directly to the N&W (lease dated 12 July 1962, effective 16 October 1964, the day the N&W absorbed the Nickel Plate). The **Wheeling & Lake Erie** has run it since 1990.
+The **Pittsburgh & West Virginia** began as the Wabash Pittsburgh Terminal, sold at foreclosure in August 1916 and reorganized as the P&WV in 1917. **Rook Yard** is its yard near Carnegie. Bridgeville local history says the Nickel Plate leased it in 1950. The P&WV was leased directly to the N&W (lease dated 12 July 1962, effective 16 October 1964, the day the N&W absorbed the Nickel Plate). The N&W became part of Norfolk Southern (NS) in 1982. In 1990 NS passed the P&WV lease to the newly formed **Wheeling & Lake Erie**, which runs it today.
 
 ---
 
