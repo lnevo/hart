@@ -143,15 +143,16 @@
         {"date": "2026-12-09", "value": 9.125, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
         {"date": "2026-12-11", "value": 9.195, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}},
         {"date": "2026-12-11", "value": 9.495, "label": "rescore", "method": "v2", "provenance": {"commit": "d47e8aa2ce8a", "rubric": "ae51066fc0e7", "measures": "18e1803fbebc"}},
-        {"date": "2026-12-12", "value": 9.595, "label": "rescore", "method": "v2", "provenance": {"commit": "1266af00f298", "rubric": "ae51066fc0e7", "measures": "5b6792d34a47"}}
+        {"date": "2026-12-12", "value": 9.595, "label": "rescore", "method": "v2", "provenance": {"commit": "1266af00f298", "rubric": "ae51066fc0e7", "measures": "5b6792d34a47"}},
+        {"date": "2026-12-12", "value": 9.645, "label": "rescore", "method": "v2", "provenance": {"commit": "d43b04a62063", "rubric": "c1b35b0b9d0c", "measures": "969ad9288de3"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "11 Dec", "12 Dec", "Measured at 1266af00f"],
+        "columns": ["Area", "9 Dec", "11 Dec", "12 Dec", "Measured at d43b04a62"],
         "rows": [
           ["Navigation and wayfinding", 9.5, 10.0, 10.0, "ux_navigation 10 (10.0)"],
           ["Layout and readability", 10.0, 10.0, 10.0, "ux_layout 10 (10.0)"],
           ["Mobile", 8.0, 9.5, 10.0, "ux_mobile 10 (10.0)"],
-          ["Accessibility", 8.5, 9.0, 9.0, "ux_accessibility 9 (9.0)"],
+          ["Accessibility", 8.5, 9.0, 9.5, "ux_accessibility 9.5 (9.5)"],
           ["Clarity for a first-time reader", 9.5, 9.5, 10.0, "ux_clarity 10 (10.0)"],
           ["Consistency across pages", 10.0, 10.0, 10.0, "ux_consistency 10 (10.0)"],
           ["Weight and speed", 9.0, 9.5, 9.5, "ux_weight 9.5 (9.5)"],
