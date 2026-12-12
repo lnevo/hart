@@ -1,6 +1,6 @@
 # ADR-044 — The platform is seven domains, each with its own home
 
-- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no; four subpackages)
+- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no; four subpackages), amended 2026-12-12 (Layout and Operations libraries become own packages)
 - **Date:** 2026-12-09
 - **Deciders:** lnevo
 - **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../projects/platform-modularity.md)
@@ -36,9 +36,9 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
    | Domain | Home | Publishes | May use |
    |---|---|---|---|
    | Core | `hartlib.core`: paths, root, files, errors, XML round-trip, host settings; `tools/env` | the library | nothing of HART |
-   | Layout | `jmri/`, `cats/`, `tools/schematic`, `tools/anyrail`, `tools/signal_twin`, `docs/jmri`, `docs/ctc` (not `history`), `docs/parked`; `hartlib.layout` | `tables.xml`, panels, the device and switch masters, signal plans | Core |
+   | Layout | `jmri/`, `cats/`, `tools/schematic`, `tools/anyrail`, `tools/signal_twin`, `docs/jmri`, `docs/ctc` (not `history`), `docs/parked`; `jmri/lib/hartlayout` (target; H2 moves `hartlib.layout`) | `tables.xml`, panels, the device and switch masters, signal plans | Core |
    | Control | `tools/hosts`, `tools/mqtt`, `tools/mqtt-mimic`, `external/lcos-bridge`; `hartlib.control` | the deploy package and stamp | Core; Layout's published files |
-   | Operations | `ops/` (it takes in `tools/ops`), `external/sts-*`, `external/crew-call`; `hartlib.ops` | car inventory, waybills, publications, STS data | Core; Layout's published files |
+   | Operations | `ops/` (it takes in `tools/ops`), `external/sts-*`, `external/crew-call`; `ops/lib/hartops` (target; H1 moves `hartlib.ops` there) | car inventory, waybills, publications, STS data | Core; Layout's published files |
    | Documents | `docs/wiring`, `docs/ap`, `docs/benchwork`, `tools/wiring` | wiring documents | Core; Layout's published files |
    | Site | `www/`, `docs/website`, `docs/ctc/history`, `tools/promo`, `tools/ctc_history` | the public website | any domain's published files; nothing imports from it |
    | Factory | `factory/` (from `tools/agent`, `tools/ci`, `tools/audit`, `tools/pipeline`, `tools/status`), `.claude/`, `.cursor/`, `.github/`, `wiki/` | checks, the PR flow, dashboards | Core; its checks and tests (the `free_reads` globs) may read anything, its other files are judged like any domain's (amendment 2026-12-09); no product code imports it |
@@ -84,3 +84,15 @@ The owner also ruled ([R60](../rulings.toml)) that `hartlib` is never installed 
 ## Amendment 2026-12-09: four subpackages
 
 The owner ruled that `hartlib` has no `wiring` subpackage. `wiring.py` and `wiring_rows.py` read and write `wiring.csv`, which is Layout's master (`jmri/layouts/hart/data`, published by Layout); Layout's device-map build calls them and they import Layout's device modules. In a Wiring-owned subpackage Layout's device-map build would import Wiring's library, and Layout may use only Core (the table above; decision 4 lets other domains read only what an owner publishes). They go into `hartlib.layout`, and `tools/wiring` reads them as Layout's published library. Decision 5 has four subpackages: `core`, `layout`, `ops` and `control`.
+
+## Amendment 2026-12-12: Layout and Operations libraries become own packages
+
+Decided in repo-trim Replan, Q3 and H0 (option A). The paper comes first; H1 and H2 of [repo-trim](../projects/repo-trim.md) move the code.
+
+- **Where.** `hartlib.layout` becomes the package `hartlayout` in `jmri/lib/hartlayout/`. `hartlib.ops` becomes `hartops` in `ops/lib/hartops/`. Callers import `hartlayout.x` and `hartops.x`. `hartlib` keeps `core` and `control`. Until H1 (Operations, the pilot) and H2 (Layout) land, the domain table names these paths as the target.
+- **Why.** Criterion 8 of repo-trim says `tools/` holds only Core and Control. Decision 5 left the Layout and Operations libraries in `tools/hartlib`, which put each domain's code in Core's folder.
+- **How they load.** Nothing is installed (R60). A script's bootstrap lines add `tools/hartlib/src` and, where it imports them, `jmri/lib` and `ops/lib` to `sys.path`. A missing folder gives `ModuleNotFoundError`, as `hartlib` does.
+- **Deploy package.** Unchanged. `tools/hosts/deploy/stage.sh` copies only `hartlib.control`, so neither move changes what reaches the Pi.
+- **Imports.** Decision 3 holds: `hartlayout` and `hartops` import Core and no other domain's library.
+- **Not chosen.** B: keep the `hartlib.layout` and `hartlib.ops` names as a namespace package spread over three folders. It hides where a module lives and makes a stray copy in another checkout easy to load. C: leave the code in `tools/` and reword criterion 8, which keeps the cause of the problem.
+- **R60's scope.** The ruling's text now names the two packages. `check_rulings.py` accepts only scope globs that match a tracked file, so H1 adds `ops/lib/**` and H2 adds `jmri/lib/**` to R60's `scope` in the PR that creates the folder.
