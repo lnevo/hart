@@ -77,7 +77,7 @@ def smooth_backdrop(small: np.ndarray, backdrop: np.ndarray, keep: np.ndarray, g
 
 
 def clean(
-    photo: Image.Image, box: tuple[int, int, int, int], target: float = 175.0, shadow: float = 0.55, lift: float = 10.0
+    photo: Image.Image, box: tuple[int, ...], target: float = 175.0, shadow: float = 0.55, lift: float = 10.0
 ) -> Image.Image:
     scale = photo.width / REF_WIDTH
     img = photo.convert("RGB").crop(tuple(int(v * scale) for v in box))
@@ -104,7 +104,7 @@ def clean(
 
 
 # why: the mask holds loco and track; the track is a thin band across the photo, so the loco is where the mask stands tall
-def auto_box(photo: Image.Image) -> tuple[int, int, int, int] | None:
+def auto_box(photo: Image.Image) -> tuple[int, ...] | None:
     ref_h = round(photo.height * REF_WIDTH / photo.width)
     small = np.asarray(photo.convert("RGB").resize((REF_WIDTH // SMALL, ref_h // SMALL), Image.LANCZOS), float)
     sh, sw, _ = small.shape
@@ -125,7 +125,7 @@ def auto_box(photo: Image.Image) -> tuple[int, int, int, int] | None:
     return tuple(int(round(v * SMALL)) for v in box)
 
 
-def whole_box(photo: Image.Image) -> tuple[int, int, int, int]:
+def whole_box(photo: Image.Image) -> tuple[int, ...]:
     return (0, 0, REF_WIDTH, round(photo.height * REF_WIDTH / photo.width))
 
 
