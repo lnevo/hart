@@ -1,7 +1,7 @@
 /* Extra East: HART Railroad. Extra East's layout (exam/run.css): steel-grey paper inside the coke works at dusk, with rust and sodium-light accents. Own classes (xw-*) to stay clear of ops.css. */
 .xw{
   --fig-ink:#1d2733; --fig-edge:transparent;
-  --sheet:#e8eaee; --sheet-2:#d7dbe2; --line:#a9b0bc; --ink:#1c1b22; --muted:#545b67;
+  --sheet:#e8eaee; --sheet-2:#d7dbe2; --line:#a9b0bc; --ink:#1c1b22; --muted:#474e5a;
   --red:#a4472b; --rust:#a4472b; --blue:#2f4a6b; --green:#2f6b3f; --flimsy:#f0f2f6; --stamp:#a4472b; --glow:#e8913a; --pcy:#c8641e; --bo:#233f93; --pcy-ink:#111; --bo-ink:#f2c94c;
   --river:#3b4459; --land:#c9ced7;
   --desk-1:#2c2142; --desk-2:#4a2a48; --desk-3:#26232b; --desk-4:#1f1d24;

@@ -92,7 +92,7 @@ body.smd { margin: 0; background: var(--bg); }
 .smd .seg .nm { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .78rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-height: 0; }
 .smd .seg .in { font-size: .68rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .smd .seg .sp { font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; min-height: 1.1em; }
-.smd .seg .tr { font-size: .8rem; line-height: 1; min-height: .8em; color: var(--loco); }
+.smd .seg .tr { font-size: .8rem; line-height: 1; min-height: .8em; color: color-mix(in srgb, var(--loco) 35%, var(--ink)); }
 .smd .strip-wrap { overflow-x: auto; }
 .smd .strip { min-width: 640px; }
 
