@@ -100,4 +100,6 @@ class BarsLineTest(unittest.TestCase):
         self.assertIn('style="fill:blue">50</text>', got)
         self.assertEqual(got.count('r="3" fill="blue"'), 2, "the null day has no point")
         self.assertEqual(got.count('stroke="blue" stroke-width="2"'), 1)
-        self.assertEqual(got.split('stroke="blue" stroke-width="2"')[0].rsplit('<path d="', 1)[1].count("M"), 2, "two line pieces")
+        self.assertEqual(
+            got.split('stroke="blue" stroke-width="2"')[0].rsplit('<path d="', 1)[1].count("M"), 2, "two line pieces"
+        )
