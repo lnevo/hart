@@ -191,6 +191,37 @@ class Rate(unittest.TestCase):
         self.assertIsNone(f["rate_week"])
 
 
+class MergeCounts(unittest.TestCase):
+    def friction(self, hhmm: str, day: str = "2026-12-08") -> dict:
+        return {"at": at(hhmm, day), "kind": "friction", "sub": "conflict"}
+
+    def test_an_empty_day_counts_zero(self) -> None:
+        f = merge_flow.build([], [], [], [], DAY, 14)[1]
+        t = f["days"][-1]
+        self.assertEqual((t["merges"], t["clean"], t["broken"], t["friction"]), (0, 0, 0, 0))
+        for k in ("merges", "broken", "repeat", "main", "friction"):
+            self.assertEqual((f[f"{k}_today"], f[f"{k}_week"]), (0, 0))
+
+    def test_a_day_of_only_broken_merges(self) -> None:
+        merged = [pr(1, "a", "10:00"), pr(2, "b", "11:00")]
+        runs = [run("a", "a" * 40, "failure", "09:00"), run("a", "b" * 40, "failure", "09:10"),
+                run("b", "c" * 40, "failure", "10:00"), run("b", "d" * 40, "failure", "10:10")]  # fmt: skip
+        f = merge_flow.build([], [], merged, runs, DAY, 14)[1]
+        t = f["days"][-1]
+        self.assertEqual((t["merges"], t["clean"], t["broken"]), (2, 0, 2))
+        self.assertEqual((f["rate_today"], f["broken_today"], f["repeat_today"]), (0, 2, 2))
+
+    def test_week_totals_cover_seven_days_and_friction_is_counted(self) -> None:
+        old = {**pr(1, "a", "10:00"), "mergedAt": utc("10:00", "2026-12-01")}
+        edge = {**pr(2, "b", "10:00"), "mergedAt": utc("10:00", "2026-12-02")}
+        today = pr(3, "c", "10:00")
+        evs = [self.friction("09:00", "2026-12-01"), self.friction("09:00", "2026-12-02"), self.friction("09:00")]
+        f = merge_flow.build([], [], [old, edge, today], [], DAY, 14, friction=evs)[1]
+        self.assertEqual((f["merges_today"], f["merges_week"]), (1, 2))
+        self.assertEqual((f["friction_today"], f["friction_week"]), (1, 2))
+        self.assertEqual((f["rate_today"], f["rate_week"]), (100, 100))
+
+
 class TimeToMerge(unittest.TestCase):
     def start(self, hhmm: str, day: str = "2026-12-08") -> datetime:
         return datetime.fromisoformat(at(hhmm, day))

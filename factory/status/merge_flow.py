@@ -43,6 +43,8 @@ class DayRow(TypedDict):
     day: str
     merges: int
     clean: int
+    broken: int  # why: merges a break touched; merges - clean
+    friction: int  # why: CM-1's friction events logged that day, counted only
     breaks: dict[Kind, int]
     median_min: (
         int | None
@@ -337,10 +339,23 @@ def median_minutes(values: list[float]) -> int | None:
     return round(median(values)) if values else None
 
 
+def friction_days(evs: Iterable[dict[str, Any]]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for e in evs:
+        out[str(e["at"])[:10]] = out.get(str(e["at"])[:10], 0) + 1
+    return out
+
+
 def summarize(
-    merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int, mins: dict[int, float] | None = None
+    merged: list[dict[str, Any]],
+    breaks: list[Break],
+    today: date,
+    days: int,
+    mins: dict[int, float] | None = None,
+    friction: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     mins = mins or {}
+    friction = friction or {}
     broke = {b.pr for b in breaks if b.pr is not None}
     rows: list[DayRow] = []
     for i in range(days - 1, -1, -1):
@@ -349,7 +364,17 @@ def summarize(
         kinds = {k: sum(1 for b in breaks if b.at[:10] == d and b.kind == k) for k in KINDS}
         clean = sum(1 for p in day_merges if p["number"] not in broke)
         timed = [mins[p["number"]] for p in day_merges if p["number"] in mins]
-        rows.append(DayRow(day=d, merges=len(day_merges), clean=clean, breaks=kinds, median_min=median_minutes(timed)))
+        rows.append(
+            DayRow(
+                day=d,
+                merges=len(day_merges),
+                clean=clean,
+                broken=len(day_merges) - clean,
+                friction=friction.get(d, 0),
+                breaks=kinds,
+                median_min=median_minutes(timed),
+            )
+        )
     week = rows[-7:]
     week_days = {r["day"] for r in week}
     week_mins = [mins[p["number"]] for p in merged if p["at"][:10] in week_days and p["number"] in mins]
@@ -361,6 +386,16 @@ def summarize(
         "rate_week": round(100 * wc / wm) if wm else None,
         "median_today": t["median_min"],
         "median_week": median_minutes(week_mins),
+        "merges_today": t["merges"],
+        "merges_week": wm,
+        "broken_today": t["broken"],
+        "broken_week": sum(r["broken"] for r in week),
+        "repeat_today": t["breaks"]["repeat"],
+        "repeat_week": sum(r["breaks"]["repeat"] for r in week),
+        "main_today": t["breaks"]["main"],
+        "main_week": sum(r["breaks"]["main"] for r in week),
+        "friction_today": t["friction"],
+        "friction_week": sum(r["friction"] for r in week),
         "breaks": [asdict(b) for b in sorted(breaks, key=lambda b: b.at, reverse=True)[:BREAKS_SHOWN]],
         "stuck_rules": stuck_rules(breaks),
     }
@@ -374,6 +409,7 @@ def build(
     today: date,
     days: int,
     starts: dict[int, list[datetime]] | None = None,
+    friction: Iterable[dict[str, Any]] = (),
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     merged = sorted((merge_record(p) for p in merged_raw if p.get("mergedAt")), key=lambda m: m["at"], reverse=True)
     found = [
@@ -386,4 +422,4 @@ def build(
     breaks = past_first_failure(attach(dedupe(found), merged))
     since = (today - timedelta(days=days - 1)).isoformat()
     breaks = [b for b in breaks if b.at[:10] >= since]
-    return merged, summarize(merged, breaks, today, days, minutes_to_merge(merged, starts or {}))
+    return merged, summarize(merged, breaks, today, days, minutes_to_merge(merged, starts or {}), friction_days(friction))

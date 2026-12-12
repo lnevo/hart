@@ -19,7 +19,7 @@ import argparse
 import json
 import os
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -155,6 +155,7 @@ class Flow:
     runs: list[dict[str, Any]]
     blocks: list[dict[str, Any]]
     land_starts: dict[int, list[datetime]]
+    friction: list[dict[str, Any]] = field(default_factory=list)  # why: CM-1's friction events, counted on the portal
 
 
 @dataclass(frozen=True)
@@ -198,7 +199,14 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     flow = None
     if logs.flow is not None:
         merged, flow = merge_flow.build(
-            evs, logs.flow.blocks, logs.flow.merged, logs.flow.runs, now.date(), DAYS, logs.flow.land_starts
+            evs,
+            logs.flow.blocks,
+            logs.flow.merged,
+            logs.flow.runs,
+            now.date(),
+            DAYS,
+            logs.flow.land_starts,
+            logs.flow.friction,
         )
     else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
@@ -245,7 +253,14 @@ def read_flow(now: datetime) -> Flow | None:
     if not ok and not merged:
         return None
     since = now - timedelta(days=DAYS)
-    return Flow(merged, runs, merge_flow.read_blocks(HOOK_BLOCKS, since), merge_flow.read_land_starts(LAND_LOGS, since))
+    friction = list(events.read(since.date(), events.friction_dir(), ("friction",)))
+    return Flow(
+        merged,
+        runs,
+        merge_flow.read_blocks(HOOK_BLOCKS, since),
+        merge_flow.read_land_starts(LAND_LOGS, since),
+        friction,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
