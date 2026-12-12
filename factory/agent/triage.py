@@ -320,40 +320,31 @@ def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: in
     def one(index: int, finding: Finding) -> Result:
         label = f"finding {index} ({finding.file}:{finding.line})"
         with cap.lock:
-            # why: time queued behind another run's start counts; this run's own waits behind cap.lock are in spent
-            queued_from = cap.clock()
+            queued_from = cap.clock()  # why: queue behind another run counts; waits behind cap.lock are in spent
             with held(cap.shared):
-                queued = cap.clock() - queued_from
-                spent[0] += queued
-                if 0 < cap.max_wait <= spent[0]:
-                    free, waited = False, 0.0
-                else:
-                    free, waited = cap.wait(label, max(0.0, cap.max_wait - spent[0]))
-                    spent[0] += waited
-                if not free:
-                    return give_up(finding, label, queued, waited)
-                started = threading.Event()
-                box: list[Result] = []
+                spent[0] += (queued := cap.clock() - queued_from)
+                exhausted = 0 < cap.max_wait <= spent[0]
+                free, waited = (False, 0.0) if exhausted else cap.wait(label, cap.max_wait - spent[0])
+                spent[0] += waited
+                if free:
+                    started, box = threading.Event(), list[Result]()
 
-                def go() -> None:
-                    started.set()
-                    box.append(work(finding))
+                    def go() -> None:
+                        started.set()
+                        box.append(work(finding))
 
-                thread = threading.Thread(target=go)
-                thread.start()
-                started.wait()
-                time.sleep(cap.settle)  # give the process time to show in ps before the next count
-        thread.join()
-        result = box[0] if box else Result(finding, NOT_VERIFIED, reason="the verifier raised an error")
+                    (thread := threading.Thread(target=go)).start()
+                    started.wait()
+                    time.sleep(cap.settle)  # give the process time to show in ps before the next count
+        if free:
+            thread.join()
+            result = box[0] if box else Result(finding, NOT_VERIFIED, reason="the verifier raised an error")
+        else:
+            queue = f"queued {queued:.0f} s behind another triage run's start, " if queued >= 1 else ""
+            total = f"the run's starts waited {spent[0]:.0f} s of the {cap.max_wait:.0f} s allowed"
+            reason = f"{queue}waited {waited:.0f} s at the capacity ceiling of {cap.cap} Claude processes; {total}"
+            result = Result(finding, NOT_VERIFIED, reason=reason)
         print(f"triage: {label}: {result.verdict}{' - ' + result.reason if result.reason else ''}", flush=True)
-        return result
-
-    def give_up(finding: Finding, label: str, queued: float, waited: float) -> Result:
-        total = f"the run's starts waited {spent[0]:.0f} s of the {cap.max_wait:.0f} s allowed"
-        queue = f"queued {queued:.0f} s behind another triage run's start, " if queued >= 1 else ""
-        reason = f"{queue}waited {waited:.0f} s at the capacity ceiling of {cap.cap} Claude processes; {total}"
-        result = Result(finding, NOT_VERIFIED, reason=reason)
-        print(f"triage: {label}: {result.verdict} - {result.reason}", flush=True)
         return result
 
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
