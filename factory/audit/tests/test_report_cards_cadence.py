@@ -215,11 +215,19 @@ class SameDay(unittest.TestCase):
 
     def test_record_checks_the_tree_before_it_writes_a_point_into_it(self) -> None:
         order: list[str] = []
+
+        def write(*_a: object) -> v2.Recorded:
+            order.append("write")
+            return v2.Recorded([], [])
+
+        def check(*_a: object) -> None:
+            order.append("check")
+
         rec = {"provenance": {"commit": "fix1"}, "cards": {"code": {"value": 9.5, "letter": "A", "incomplete": []}}}
         with (
             mock.patch.object(v2, "OUT", self.out),
-            mock.patch.object(v2, "record_points", side_effect=lambda *a: order.append("write") or v2.Recorded([], [])),
-            mock.patch.object(cadence, "off_main", side_effect=lambda *a: order.append("check")),
+            mock.patch.object(v2, "record_points", side_effect=write),
+            mock.patch.object(cadence, "off_main", side_effect=check),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             v2.record(rec, "after fix", None)
