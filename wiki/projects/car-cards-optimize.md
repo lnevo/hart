@@ -1,6 +1,7 @@
 # Car cards optimize (2026-12-12)
 
-Status: planned (no lead yet; lanes start through Dispatch)
+Status: active (2026-12-12; one lane at a time in the round-robin: CO-L3, then CO-L1, CO-L2 and CO-L4 after code-quality-a-plus Q2, then CO-L5)
+Lead: pipeline-clarity, since 2026-12-12 00:20
 
 Goal: `ops/hart-ops/card_pipeline/` (about 10,900 lines, run by `bin/cars`) stays HART's source of truth and gets smaller and simpler, and it stays aligned with the car-cards plugin without HART depending on it.
 
@@ -28,15 +29,15 @@ C1, C2 and C4 touch files in code-quality-a-plus Q2 (`process_car_images.py`, `i
 |---|---|---|---|---|---|---|
 | CO-L1 | Move `ROAD_ALIASES` and `norm_text` out of `process_car_images.py`, so `roster_id` no longer loads the OCR stack | tool-fixer, low review | code-quality-a-plus Q2 | about 20 lines | | Next |
 | CO-L2 | Delete `process_car_images`' batch half and its test; drop the "do not run" line in `ops/hart-ops/AGENTS.md`, the `check_data_readers.py` row and the map node | tool-fixer | CO-L1 | about −320 lines | | Next |
-| CO-L3 | Retire `bin/cars intake` (owner question 1): `car_intake.py`, `cars.py`, `car-workflow.md`, `test_cars_modules.py` | data-lane | owner | small | | waits on the owner |
-| CO-L4 | Port the plugin's three fixes; add the sync ledger and its check (owner question 3) | data-lane, high review (crop goldens) | Q2, owner | medium | | waits on the owner |
+| CO-L3 | Retire `bin/cars intake` (owner question 1): `car_intake.py`, `cars.py`, `car-workflow.md`, `test_cars_modules.py` | data-lane | owner | small | | Next |
+| CO-L4 | Port the plugin's three fixes; add the sync ledger and its check (owner question 3) | data-lane, high review (crop goldens) | Q2, owner | medium | | Next |
 | CO-L5 | `bin/cars review --redo BATCH`; later a one-pass crop with `finalize_car_images`' per-photo tables retired (owner question 2) | data-lane, high review | CO-L4 | large; crop half deferred | | Next |
 
 Also: `intake-stages.md`'s last line says no stage has run on a real batch, which contradicts its own "State on 2026-11-08"; fix it with CO-L3 or CO-L5.
 
-## Open questions for the owner (recommended first)
+## Owner's answers (2026-12-12, through the desk)
 
-1. `bin/cars intake`: (a) retire it; (b) keep it for single cars.
-2. `finalize_car_images.py`'s per-photo tables: (a) keep them until a one-pass crop is proven on the first fleet's photos; (b) turn them into `crop` boxes now.
-3. Does a text-only check that reads the submodule count as depending on the plugin? (a) No, and it skips when the submodule is absent; (b) yes, so a hand-kept ledger only.
-4. `generate_operator_sheet.py`: (a) leave it; (b) move it to `publications/` under repo-trim.
+1. `bin/cars intake` is retired (CO-L3).
+2. `finalize_car_images.py`'s per-photo tables stay until a one-pass crop is proven on the first fleet's photos (CO-L5).
+3. A text-only check that reads the submodule is allowed; it skips when the submodule is absent (CO-L4).
+4. `generate_operator_sheet.py` and `operator_sheet_data.py` move to `ops/hart-ops/publications/` as repo-trim lane OS1, which doesn't collide with these lanes.

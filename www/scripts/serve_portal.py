@@ -13,9 +13,11 @@ import json
 import os
 import re
 import sys
+from collections.abc import Callable
 from datetime import datetime, UTC
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote, urlsplit
 
 sys.path[:0] = [
@@ -48,7 +50,7 @@ SERVED_ROOTS = {"www", "external", "media", "ops", "docs"}
 
 
 class PortalHandler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def translate_path(self, path: str) -> str:
@@ -154,44 +156,58 @@ class PortalHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def log_message(self, format: str, *args) -> None:
+    def log_message(self, format: str, *args: object) -> None:
         req = args[0] if args else ""
         if "/api/archive/" in str(req):
             return
         super().log_message(format, *args)
 
 
-def _update_archive_item(body: dict) -> tuple[int, dict]:
-    """Apply an owner edit (bucket move, caption fix) to data/archive.json and log it."""
-    item_id = str(body.get("id") or "")
-    if not item_id:
-        return 400, {"error": "id required"}
+Reply = tuple[int, dict]
+ARCHIVE_ENUMS = (
+    ("bucket", ARCHIVE_BUCKETS, "bucket must be curated, review, or discard"),
+    ("kind", ARCHIVE_KINDS, "unknown kind"),
+    ("credit_confidence", ARCHIVE_CONFIDENCE, "credit_confidence must be verified, likely, or none"),
+)
+
+
+def _log_archive(entry: dict) -> None:
+    ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"ts": datetime.now(UTC).isoformat(), **entry}, ensure_ascii=False) + "\n")
+
+
+def _archive_changes(body: dict) -> tuple[dict, Reply | None]:
     changes: dict = {}
-    if "bucket" in body:
-        if body["bucket"] not in ARCHIVE_BUCKETS:
-            return 400, {"error": "bucket must be curated, review, or discard"}
-        changes["bucket"] = body["bucket"]
-    if "kind" in body:
-        if body["kind"] not in ARCHIVE_KINDS:
-            return 400, {"error": "unknown kind"}
-        changes["kind"] = body["kind"]
-    if "credit_confidence" in body:
-        if body["credit_confidence"] not in ARCHIVE_CONFIDENCE:
-            return 400, {"error": "credit_confidence must be verified, likely, or none"}
-        changes["credit_confidence"] = body["credit_confidence"]
+    for field, allowed, message in ARCHIVE_ENUMS:
+        if field in body:
+            if body[field] not in allowed:
+                return {}, (400, {"error": message})
+            changes[field] = body[field]
     for field in ARCHIVE_TEXT_FIELDS:
         if field in body:
             changes[field] = str(body[field] or "").strip()
     url = changes.get("source_url")
     if url and urlsplit(url).scheme not in ("http", "https"):
-        return 400, {"error": "source_url must be an http(s) link"}
+        return {}, (400, {"error": "source_url must be an http(s) link"})
     if "tags" in body:
         tags = body["tags"]
         if isinstance(tags, str):
             tags = tags.split(",")
         changes["tags"] = [str(t).strip() for t in tags if str(t).strip()]
     if not changes:
-        return 400, {"error": "nothing to change"}
+        return {}, (400, {"error": "nothing to change"})
+    return changes, None
+
+
+def _update_archive_item(body: dict) -> Reply:
+    """Apply an owner edit (bucket move, caption fix) to data/archive.json and log it."""
+    item_id = str(body.get("id") or "")
+    if not item_id:
+        return 400, {"error": "id required"}
+    changes, refusal = _archive_changes(body)
+    if refusal:
+        return refusal
 
     # HTTPServer is single-threaded, so read-modify-write here cannot interleave.
     data = json.loads(ARCHIVE_PATH.read_text(encoding="utf-8"))
@@ -204,14 +220,13 @@ def _update_archive_item(body: dict) -> tuple[int, dict]:
     refused = _save_archive(lambda rows: archive_catalogue.synced(rows, item), data)
     if refused:
         return refused
-    ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
-        entry = {"ts": datetime.now(UTC).isoformat(), "id": item_id, "before": before, "after": changes}
-        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    _log_archive({"id": item_id, "before": before, "after": changes})
     return 200, {"item": item}
 
 
-def _save_archive(change, data: dict, also: dict[Path, object] | None = None) -> tuple[int, dict] | None:
+def _save_archive(
+    change: Callable[[list[dict]], list[dict]], data: dict, also: dict[Path, object] | None = None
+) -> Reply | None:
     """archive_catalogue.save of `change`(catalogue rows), `data` and `also`: None when saved, else a 409 refusal."""
     try:
         rows = change(archive_catalogue.read(CATALOGUE_PATH))
@@ -239,7 +254,7 @@ def _gallery_id(album: str, title: str, taken: set) -> str:
     return new
 
 
-def _move_archive_item_to_layout(body: dict) -> tuple[int, dict]:
+def _move_archive_item_to_layout(body: dict) -> Reply:
     """Move an archive item into the Layout photos gallery (data/gallery.json, album "layout")."""
     item_id = str(body.get("id") or "")
     if not item_id:
@@ -262,25 +277,80 @@ def _move_archive_item_to_layout(body: dict) -> tuple[int, dict]:
                 "credit": item.get("credit") or "HART layout photos",
             }
         )
-    for album in gallery.get("albums", []):
-        album["count"] = sum(1 for g in g_items if g.get("album") == album.get("id"))
+    _count_albums(gallery)
     data["items"] = [it for it in items if it.get("id") != item_id]
     refused = _save_archive(lambda rows: archive_catalogue.dropped(rows, item_id), data, {GALLERY_PATH: gallery})
     if refused:
         return refused
-    ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
-        entry = {
-            "ts": datetime.now(UTC).isoformat(),
-            "id": item_id,
-            "before": {"bucket": item.get("bucket")},
-            "after": {"moved_to": "layout-photos"},
-        }
-        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    _log_archive({"id": item_id, "before": {"bucket": item.get("bucket")}, "after": {"moved_to": "layout-photos"}})
     return 200, {"moved": item_id}
 
 
-def _update_gallery_item(body: dict) -> tuple[int, dict]:
+def _count_albums(gallery: dict) -> None:
+    items = gallery.get("items", [])
+    for album in gallery.get("albums", []):
+        album["count"] = sum(1 for g in items if g.get("album") == album.get("id"))
+
+
+def _send_back_to_archive(gallery: dict, idx: int, src: str) -> tuple[dict, str]:
+    items = gallery["items"]
+    item = items[idx]
+    data = json.loads(ARCHIVE_PATH.read_text(encoding="utf-8"))
+    # why: the id must be new to the catalogue too, where logo rows share the id space with archive items
+    ids = {it.get("id") for it in data.get("items", [])} | {r["id"] for r in archive_catalogue.read(CATALOGUE_PATH)}
+    base = "layout-" + "".join(c if c.isalnum() else "-" for c in Path(src).stem.lower()).strip("-")
+    new_id, n = base, 2
+    while new_id in ids:
+        new_id, n = f"{base}-{n}", n + 1
+    data.setdefault("items", []).append(
+        {
+            "id": new_id,
+            "src": src,
+            "bucket": "review",
+            "kind": "photo",
+            "title": item.get("title") or "",
+            "caption": item.get("caption") or "",
+            "date": "",
+            "tags": [],
+            "credit": item.get("credit") or "",
+            "source_url": "",
+            "credit_confidence": "none",
+            "rights": "",
+            "reason": "Sent back from the layout room gallery.",
+        }
+    )
+    del items[idx]
+    return data, new_id
+
+
+def _edit_gallery_item(body: dict, gallery: dict, idx: int) -> tuple[dict, Reply | None]:
+    items = gallery["items"]
+    item = items[idx]
+    after: dict = {}
+    albums = {a.get("id") for a in gallery.get("albums", [])}
+    if "album" in body:
+        if body["album"] not in albums:
+            return {}, (400, {"error": "unknown album"})
+        item["album"] = after["album"] = body["album"]
+    for field in ("title", "caption"):
+        if field in body:
+            item[field] = after[field] = str(body[field] or "").strip()
+    move = body.get("move")
+    if move in ("up", "down"):
+        # Swap with the neighbouring item in the same album.
+        same = [i for i, it in enumerate(items) if it.get("album") == item.get("album")]
+        pos = same.index(idx)
+        other = pos - 1 if move == "up" else pos + 1
+        if 0 <= other < len(same):
+            j = same[other]
+            items[idx], items[j] = items[j], items[idx]
+        after["move"] = move
+    if not after:
+        return {}, (400, {"error": "nothing to change"})
+    return after, None
+
+
+def _update_gallery_item(body: dict) -> Reply:
     """Curate the layout-room gallery (data/gallery.json): album, text, order, or send back to Photos."""
     src = str(body.get("src") or "")
     if not src:
@@ -290,62 +360,18 @@ def _update_gallery_item(body: dict) -> tuple[int, dict]:
     idx = next((i for i, it in enumerate(items) if it.get("src") == src), None)
     if idx is None:
         return 404, {"error": f"no gallery item {src}"}
-    item = items[idx]
-    before = {k: item.get(k) for k in ("album", "title", "caption")}
-    after: dict = {}
+    before = {k: items[idx].get(k) for k in ("album", "title", "caption")}
 
     if body.get("to_archive"):
         # Back to the Photos archive's To review tab, where it can be curated or discarded.
-        data = json.loads(ARCHIVE_PATH.read_text(encoding="utf-8"))
-        # why: the id must be new to the catalogue too, where logo rows share the id space with archive items
-        ids = {it.get("id") for it in data.get("items", [])} | {r["id"] for r in archive_catalogue.read(CATALOGUE_PATH)}
-        base = "layout-" + "".join(c if c.isalnum() else "-" for c in Path(src).stem.lower()).strip("-")
-        new_id, n = base, 2
-        while new_id in ids:
-            new_id, n = f"{base}-{n}", n + 1
-        data.setdefault("items", []).append(
-            {
-                "id": new_id,
-                "src": src,
-                "bucket": "review",
-                "kind": "photo",
-                "title": item.get("title") or "",
-                "caption": item.get("caption") or "",
-                "date": "",
-                "tags": [],
-                "credit": item.get("credit") or "",
-                "source_url": "",
-                "credit_confidence": "none",
-                "rights": "",
-                "reason": "Sent back from the layout room gallery.",
-            }
-        )
-        del items[idx]
+        data, new_id = _send_back_to_archive(gallery, idx, src)
         after = {"moved_to": "photos-review", "id": new_id}
     else:
-        albums = {a.get("id") for a in gallery.get("albums", [])}
-        if "album" in body:
-            if body["album"] not in albums:
-                return 400, {"error": "unknown album"}
-            item["album"] = after["album"] = body["album"]
-        for field in ("title", "caption"):
-            if field in body:
-                item[field] = after[field] = str(body[field] or "").strip()
-        move = body.get("move")
-        if move in ("up", "down"):
-            # Swap with the neighbouring item in the same album.
-            same = [i for i, it in enumerate(items) if it.get("album") == item.get("album")]
-            pos = same.index(idx)
-            other = pos - 1 if move == "up" else pos + 1
-            if 0 <= other < len(same):
-                j = same[other]
-                items[idx], items[j] = items[j], items[idx]
-            after["move"] = move
-        if not after:
-            return 400, {"error": "nothing to change"}
+        after, refusal = _edit_gallery_item(body, gallery, idx)
+        if refusal:
+            return refusal
 
-    for album in gallery.get("albums", []):
-        album["count"] = sum(1 for g in items if g.get("album") == album.get("id"))
+    _count_albums(gallery)
     if body.get("to_archive"):
         new_item = data["items"][-1]
         refused = _save_archive(lambda rows: archive_catalogue.synced(rows, new_item), data, {GALLERY_PATH: gallery})
@@ -353,10 +379,7 @@ def _update_gallery_item(body: dict) -> tuple[int, dict]:
             return refused
     else:
         _write_json_atomic(GALLERY_PATH, gallery)
-    ARCHIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
-    with ARCHIVE_LOG.open("a", encoding="utf-8") as fh:
-        entry = {"ts": datetime.now(UTC).isoformat(), "gallery_src": src, "before": before, "after": after}
-        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    _log_archive({"gallery_src": src, "before": before, "after": after})
     return 200, {"gallery": gallery}
 
 

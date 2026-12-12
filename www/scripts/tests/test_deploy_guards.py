@@ -93,6 +93,17 @@ class ManifestTest(unittest.TestCase):
             summary = check.manifest(root)
             self.assertEqual((summary["files"], summary["html_pages"], summary["share_cards"]), (3, 2, 1))
 
+    def test_a_missing_previous_manifest_or_a_drop_stops_unless_allowed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "old.json"
+            old.write_text(json.dumps({"html_pages": 100}), encoding="utf-8")
+            args = mock.Mock(previous=str(old), allow_drop=False)
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(check._drop_status(args, {"html_pages": 80}), 3)
+                self.assertEqual(check._drop_status(args, {"html_pages": 100}), 0)
+                self.assertEqual(check._drop_status(mock.Mock(previous=str(old) + "x", allow_drop=False), {}), 3)
+                self.assertEqual(check._drop_status(mock.Mock(previous=str(old) + "x", allow_drop=True), {}), 0)
+
     def test_the_deploy_record_is_not_a_count(self):
         old = {"html_pages": 100, "deploy": {"commit": "abc"}}
         self.assertEqual(check.drops({"html_pages": 95}, old), [])

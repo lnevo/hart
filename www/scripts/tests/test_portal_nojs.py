@@ -20,7 +20,6 @@ import portal_nojs  # noqa: E402
 import portal_nojs_crew  # noqa: E402
 import portal_nojs_pages  # noqa: E402
 import portal_nojs_photos  # noqa: E402
-import portal_nojs_shelf  # noqa: E402
 
 WWW = hartlib.root.REPO_ROOT / "www"
 
@@ -537,8 +536,8 @@ class RealTree(unittest.TestCase):
                 self.assertNotIn("Loading…", out or "", p)
 
     def test_docs_shelf_has_its_loading_line(self) -> None:
-        self.assertRegex((WWW / portal_nojs_shelf.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_shelf._PUB_ROOT)
-        self.assertRegex((WWW / portal_nojs_shelf.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_shelf._PUB_NOTE)
+        self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_ROOT)
+        self.assertRegex((WWW / portal_nojs_photos.DOCS_REL).read_text(encoding="utf-8"), portal_nojs_photos._PUB_NOTE)
 
     def test_every_page_with_chrome_has_the_empty_header_and_footer(self) -> None:
         for p in WWW.rglob("*.html"):
