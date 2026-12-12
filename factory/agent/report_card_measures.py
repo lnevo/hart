@@ -78,7 +78,9 @@ def slices(lines: list[str]) -> list[dict[str, Any]]:
     return [found[n] for n in sorted(found)]
 
 
-def parse(wiki: str, cards: list[dict[str, Any]], areas: list[str], questions: list[str]) -> dict[str, Any]:
+def parse(
+    wiki: str, cards: list[dict[str, Any]], areas: list[str], questions: list[str], scripted: tuple[str, ...] = ()
+) -> dict[str, Any]:
     secs = sections(wiki)
     out: dict[str, Any] = {"measures": {}}
     # why: a UX section fault goes in ux_error, so the other categories are still read and measured
@@ -91,7 +93,7 @@ def parse(wiki: str, cards: list[dict[str, Any]], areas: list[str], questions: l
             try:
                 if lines is None:
                     raise CardError(missing)
-                out[UX] = ux(card["title"], lines, areas, questions)
+                out[UX] = ux(card["title"], lines, areas, questions, scripted)
             except CardError as e:
                 out[f"{UX}_error"] = str(e)
                 continue
@@ -103,7 +105,9 @@ def parse(wiki: str, cards: list[dict[str, Any]], areas: list[str], questions: l
     return out
 
 
-def ux(title: str, lines: list[str], names: list[str], questions: list[str]) -> dict[str, Any]:
+def ux(
+    title: str, lines: list[str], names: list[str], questions: list[str], scripted: tuple[str, ...] = ()
+) -> dict[str, Any]:
     how = measure_lines(lines)
     found = slices(how)
     if not found:
@@ -115,9 +119,18 @@ def ux(title: str, lines: list[str], names: list[str], questions: list[str]) -> 
     tops = bullets(how)
     first = next(i for i, line in enumerate(how) if SLICE.match(line))
     brief = bullets(how[:first])[-1:]
-    site_wide = {name: b for name in names for b in tops if b.startswith(f"{name}: ")}
-    per_slice = [b for b in tops if b not in brief and b not in site_wide.values()]
-    return {"slices": found, "areas": names, "site_wide": site_wide, "per_slice": per_slice, "questions": questions}
+    named = {name: b for name in names for b in tops if b.startswith(f"{name}: ")}
+    # why: an area the ux-measure run scores (options.ux_scripted, rubric ux-5) gets no judged pass, so it is not site_wide
+    site_wide = {name: b for name, b in named.items() if name not in scripted}
+    per_slice = [b for b in tops if b not in brief and b not in named.values()]
+    return {
+        "slices": found,
+        "areas": names,
+        "site_wide": site_wide,
+        "per_slice": per_slice,
+        "questions": questions,
+        "scripted": [n for n in names if n in scripted],
+    }
 
 
 def read(commit: str | None, path: str) -> str:
@@ -134,9 +147,11 @@ def read(commit: str | None, path: str) -> str:
 def load(commit: str | None) -> dict[str, Any]:
     # why: the UX areas are the v2 rubric's and the question ids the checklist's (UC-L4), so the rescore and the v2 card agree
     cards = json.loads(read(commit, SCORES))["categories"]
-    areas = list(tomllib.loads(read(commit, RUBRIC)).get(UX, {}))
+    rubric = tomllib.loads(read(commit, RUBRIC))
+    areas = list(rubric.get(UX, {}))
+    scripted = tuple(rubric.get("options", {}).get("ux_scripted", ()))
     questions = [q["id"] for q in tomllib.loads(read(commit, CHECKLIST)).get("question", [])]
-    return parse(read(commit, WIKI), cards, areas, questions)
+    return parse(read(commit, WIKI), cards, areas, questions, scripted)
 
 
 def main(argv: list[str] | None = None) -> int:

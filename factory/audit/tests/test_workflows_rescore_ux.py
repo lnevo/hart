@@ -96,6 +96,43 @@ class RescoreUx(unittest.TestCase):
         )
         self.assertNotIn("write scores", [c["label"] for c in out["calls"]])
 
+    def scripted_flow(self, facts: float = 8.84) -> dict[str, Any]:
+        # why: under ux-5 the read step lists Facts and Value in scripted, not site_wide (report_card_measures.py)
+        cards = {**self.CARDS, "ux": {**self.CARDS["ux"], "site_wide": {}, "scripted": ["Facts", "Value"]}}
+        script = self.ux_answers()["measure ux script"]
+        areas = [
+            *script["areas"],
+            *({"area": a, "score": s, "measured": f"{a} m"} for a, s in (("Facts", facts), ("Value", 9))),
+        ]
+        path = "/Users/u/.cache/hart/ux-measure/ux5-0123456789ab-0123456789.json"
+        answers = {"read cards": cards, "measure ux script": {**script, "areas": areas, "path": path}, "write": WRITE}
+        return self.run_flow("rescore", answers, ARGS)
+
+    def test_under_ux_5_the_script_scores_both_content_areas_and_no_reviewer_answers(self) -> None:
+        out = self.flow_checked(self.scripted_flow())
+        labels = [c["label"] for c in out["calls"]]
+        self.assertEqual(["read cards", "measure ux script", "write scores"], labels)
+        script = self.prompts(out)["measure ux script"]
+        self.assertIn("These 4 areas: Nav, Mobile, Facts, Value.", script)
+        write = self.prompts(out)["write scores"]
+        self.assertIn("leave factory/agent/ux_content_answers.csv as it is", write)
+        self.assertNotIn("as the row id,question,<answer>", write)
+        got = json.loads(write.split("\n", 2)[2].rsplit("\nReturn", 1)[0])
+        self.assertNotIn("questions", got[0])
+        self.assertEqual(
+            {"Nav": 7.5, "Mobile": 6.5, "Facts": 8.84, "Value": 9}, {a["area"]: a["score"] for a in got[0]["areas"]}
+        )
+
+    def test_a_scripted_area_off_the_half_is_taken_and_one_outside_0_to_10_is_not(self) -> None:
+        self.assertEqual([], self.scripted_flow(8.84)["result"]["missing"])
+        out = self.scripted_flow(11)
+        self.assertEqual(["ux"], out["result"]["missing"])
+        self.assertIn("Facts 11 is not a score the script gives", out["result"]["not_measured"]["ux"])
+
+    def flow_checked(self, out: dict[str, Any]) -> dict[str, Any]:
+        self.assertEqual([], out["result"]["missing"], out["result"].get("not_measured"))
+        return out
+
     def test_the_script_schema_requires_the_path(self) -> None:
         out = self.flow()
         call = next(c for c in out["calls"] if c["label"] == "measure ux script")

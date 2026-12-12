@@ -132,6 +132,10 @@ window_days = 7
 # report_cards_v2_measures.py holds the search pattern itself
 spreadsheet_readers_left_out = ["docs/wiring/scripts/write_inventory.py", "tools/wiring/write_inventory.py", "factory/agent/report_cards_v2_measures.py"]
 # why: the eight measured UX areas come from the newest make ux-measure run under this UX rubric (ux_measure.py
-# VERSIONS); ux-4 is ux-3 (ux-2 with Mobile by WCAG 2.5.8) with dark-theme contrast in Accessibility; the points
-# scored before ux-2 are scaled to it (wiki/report-cards.md)
-ux_rubric = "ux-4"
+# VERSIONS); ux-4 is ux-3 (ux-2 with Mobile by WCAG 2.5.8) with dark-theme contrast in Accessibility; ux-5 is ux-4
+# with Facts sourced and Value to readers taken from the same run's facts register pass (ux_rubric_5.toml), no
+# agent answers; the points scored before ux-2 are scaled to it (wiki/report-cards.md)
+ux_rubric = "ux-5"
+# why: the ux areas the ux-measure run scores although wiki/report-cards.md lists how to judge them site-wide; the
+# rescore workflow sends no content reviewer for them (report_card_measures.py leaves them out of site_wide)
+ux_scripted = ["Facts sourced", "Value to readers"]
