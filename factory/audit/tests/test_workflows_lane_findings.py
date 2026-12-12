@@ -158,6 +158,69 @@ class LaneFindings(unittest.TestCase):
         self.assertIn("0 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier", line)
         self.assertEqual((0, 0), agent_outcomes.review_counts(line))
 
+    # why: lane F43: on F1c, F3 and F1b the builder's own findings were never verified and the line said 0 findings
+    BUILD_LANE = {k: v for k, v in RISKY.items() if k not in ("pr", "head")}
+
+    def built(self, own: object) -> dict:
+        return {"pr": 5, "head": "a" * 40, "files": RISKY["files"], "summary": "s", "left": "", "review_findings": own}
+
+    def test_the_builder_is_told_the_workflow_reviews_and_verifies(self) -> None:
+        out = self.run_lane({"build": self.built([]), "review": {"findings": []}}, self.BUILD_LANE)
+        build = out["calls"][0]
+        self.assertIn("Do not run /code-review or make triage", build["prompt"])
+        self.assertIn("review_findings", build["schema"]["properties"])
+        fix = self.run_lane(
+            {"review": {"findings": [FINDING]}, "verify": verdict("CONFIRMED"), "fix": None, "read": None}, RISKY
+        )
+        self.assertIn(
+            "Do not run /code-review or make triage",
+            next(c for c in fix["calls"] if c["label"].startswith("fix"))["prompt"],
+        )
+
+    def test_builder_findings_a_verifier_did_not_judge_stop_the_lane(self) -> None:
+        out = self.run_lane({"build": self.built([FINDING]), "review": {"findings": []}}, self.BUILD_LANE)
+        lane = out["result"][0]
+        self.assertFalse(lane["ready"])
+        self.assertEqual("review incomplete: 1 finding(s) not verified (verifier returned nothing)", lane["stop"])
+        self.assertNotIn("reviewed", lane)
+        self.assertEqual(["bad"], [f["summary"] for f in lane["open"]])
+
+    def test_builder_findings_are_verified_in_the_lane_and_counted(self) -> None:
+        out = self.run_lane(
+            {"build": self.built([FINDING]), "review": {"findings": [FINDING]}, "verify": verdict("WRONG")},
+            self.BUILD_LANE,
+        )
+        lane = out["result"][0]
+        self.assertTrue(lane["ready"], lane)
+        self.assertEqual(2, sum(c["label"].startswith("verify") for c in out["calls"]))
+        self.assertIn("2 finding(s): 0 confirmed, 0 plausible, 2 wrong by finding-verifier", lane["reviewed"])
+
+    def test_builder_findings_that_are_not_a_list_stop_the_lane(self) -> None:
+        for own in ("none", [None], {"x": 1}):
+            with self.subTest(own=own):
+                lane = self.run_lane({"build": self.built(own), "review": {"findings": []}}, self.BUILD_LANE)["result"][
+                    0
+                ]
+                self.assertFalse(lane["ready"])
+                self.assertTrue(lane["stop"].startswith("review incomplete:"), lane["stop"])
+
+    def test_a_fix_agent_with_its_own_unverified_findings_stops_the_lane(self) -> None:
+        fixed = {**self.built([FINDING]), "head": "b" * 40}
+        out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("CONFIRMED"), "fix": fixed}, RISKY)
+        lane = out["result"][0]
+        self.assertFalse(lane["ready"])
+        self.assertEqual("review incomplete: 1 finding(s) from the fix agent's own review not verified", lane["stop"])
+
+    def test_a_low_review_counts_the_nits_it_did_not_verify(self) -> None:
+        nit = {**FINDING, "severity": "nit"}
+        low = {**LANE, "files": ["wiki/x.md"]}
+        lane = self.run_lane({"review": {"findings": [nit, nit]}}, low)["result"][0]
+        self.assertTrue(lane["ready"], lane)
+        self.assertIn(
+            "2 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier, 2 nits not verified", lane["reviewed"]
+        )
+        self.assertEqual((2, 0), agent_outcomes.review_counts(lane["reviewed"]))
+
 
 if __name__ == "__main__":
     unittest.main()

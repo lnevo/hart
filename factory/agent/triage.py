@@ -14,8 +14,8 @@ JSON list of {file, line, summary, failure_scenario, severity}. The run:
    Glob: no Bash, so text from the PR's findings cannot make a verifier write a file or run a command. Before each
    start it counts the `claude` processes on the Mac, leaving out this run's own ancestors (the session that
    started it), and waits, with a line, while they are at or above HART_SESSION_CAP (default: the agent ceiling from
-   factory/agent/capacity.py) or capacity.py has no free light slot. A finding that waits longer than
-   HART_TRIAGE_MAX_WAIT seconds (default 1800) is not verified.
+   factory/agent/capacity.py) or capacity.py has no free light slot. Once the run's starts have waited there
+   HART_TRIAGE_MAX_WAIT seconds in all (default 1800; verifying time not counted), a finding is not verified.
 3. Writes to DIR (default ~/.cache/hart/triage/<PR>/): one JSON per finding (the finding, the verdict, the evidence
    text, cost and duration), summary.json, and fix-brief.md: CONFIRMED findings with evidence and fix, PLAUSIBLE ones
    marked "check against the code", WRONG ones with a one-line reason, the verifiers that errored or timed out as
@@ -285,15 +285,14 @@ class SessionCap:
         self.poll, self.settle, self.max_wait = waits
         self.lock = threading.Lock()
 
-    def wait(self, label: str, since: float | None = None) -> bool:
-        """True when a place is free; False once max_wait seconds have passed since `since` (default: now)."""
-        began = self.clock() if since is None else since
+    def wait(self, label: str, allowance: float) -> tuple[bool, float]:
+        """(free, seconds waited): not free once `allowance` seconds pass with the cap busy."""
+        began = self.clock()
         while True:
             now = self.count()
-            if now < self.cap and self.room():
-                return True
-            if self.clock() - began >= self.max_wait:
-                return False
+            waited = self.clock() - began
+            if (free := now < self.cap and self.room()) or waited >= allowance:
+                return free, waited
             print(f"triage: {now} Claude processes running, cap {self.cap}; {label} waits", flush=True)
             self.sleep(self.poll)
 
@@ -316,17 +315,17 @@ def held(path: Path | None) -> Iterator[None]:
 
 def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: int, cap: SessionCap) -> list[Result]:
     """Run work on each finding, at most `jobs` at once, each start held behind capacity."""
+    spent = [0.0]  # why: one wait budget per run (Q8 hung 40 min); verifying time is not waiting, so it is not counted
 
     def one(index: int, finding: Finding) -> Result:
         label = f"finding {index} ({finding.file}:{finding.line})"
-        since = cap.clock()  # time queued behind another worker's wait counts too
         with cap.lock, held(cap.shared):
-            if not cap.wait(label, since):
-                result = Result(
-                    finding,
-                    NOT_VERIFIED,
-                    reason=f"waited {cap.max_wait:.0f} s at the capacity ceiling of {cap.cap} Claude processes",
-                )
+            free, waited = cap.wait(label, max(0.0, cap.max_wait - spent[0]))
+            spent[0] += waited
+            if not free:
+                total = f"the run's starts waited {spent[0]:.0f} s of the {cap.max_wait:.0f} s allowed"
+                reason = f"waited {waited:.0f} s at the capacity ceiling of {cap.cap} Claude processes; {total}"
+                result = Result(finding, NOT_VERIFIED, reason=reason)
                 print(f"triage: {label}: {result.verdict} - {result.reason}", flush=True)
                 return result
             started = threading.Event()
