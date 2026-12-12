@@ -97,38 +97,17 @@ jobs:
           set -euo pipefail
           pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
-      # why: habits lets a pull request lower the test count only when coverage holds (wiki/projects/repo-trim.md,
-      # T1b); the gate takes about 2 s, and only a fall pays for the measuring
+      # why: when the test count fell, habits waits for the trim job's coverage records (the habits job below)
       - id: trim
         if: github.event_name == 'pull_request'
         continue-on-error: true
         run: python3 factory/ci/trim_coverage.py --fewer HEAD^1 >> "$GITHUB_OUTPUT"
-      - if: steps.trim.outputs.fell == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/hart/schematic
-          key: schematic-trim-${{ github.sha }}
-          restore-keys: schematic-
-      # why: one full unit run under coverage takes 12-14 min on a runner (nightly.yml), so two take about 30
-      - name: Coverage at the base and the head (the test count fell)
-        if: steps.trim.outputs.fell == 'true'
-        timeout-minutes: 50
-        continue-on-error: true
-        env:
-          HART_TRIM_DIR: ${{ runner.temp }}/trim
-          SCHEMATIC_REQUIRED: "1"
-          SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic
-          HART_CHECK_SH_CI: "1"
-        run: |
-          set -euo pipefail
-          pip install -r ops/hart-ops/requirements-test.txt $(grep -E '^(coverage|mypy)==' requirements.txt)
-          python3 factory/ci/trim_coverage.py HEAD^1 HEAD ||
-            { echo "::warning title=trim coverage::not measured (the log above says why); habits holds the test-count rule"; exit 1; }
-          python3 factory/ci/trim_coverage.py --table HEAD^1 HEAD
       - id: guards
         env:
-          HART_TRIM_DIR: ${{ runner.temp }}/trim
-        run: bash factory/ci/guards.sh
+          SKIP_HABITS: ${{ steps.trim.outputs.fell }}
+        run: |
+          [ "$SKIP_HABITS" != true ] || export CHECK_ONLY="^($(bash factory/ci/guards.sh --names | grep -vx habits | paste -sd '|' -))$"
+          bash factory/ci/guards.sh
       - name: Cancel the run (a guard failed)
         if: failure() && steps.guards.conclusion == 'failure' && github.event_name == 'pull_request'
         env:
@@ -172,6 +151,125 @@ jobs:
       - run: python3 factory/agent/report_cards_gate.py --ci
         env:
           HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards
+  # habits lets a pull request lower the test count only when coverage holds (wiki/projects/repo-trim.md, T1b, T1c).
+  # The gate takes about 2 s; only a fall measures the base and the head (trim-measure, side by side), and the habits
+  # job reads their records.
+  trim:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      fell: ${{ steps.fewer.outputs.fell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      - id: fewer
+        continue-on-error: true
+        run: python3 factory/ci/trim_coverage.py --fewer HEAD^1 >> "$GITHUB_OUTPUT"
+  trim-measure:
+    needs: trim
+    if: needs.trim.outputs.fell == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: base
+            rev: HEAD^1
+          - side: head
+            rev: HEAD
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: ops/hart-ops/requirements-test.txt
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      - name: Plugin pin
+        id: pin
+        run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hart/schematic
+          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          restore-keys: |
+            schematic-${{ steps.pin.outputs.pin }}-
+            schematic-
+      # why: one unit run under coverage takes 12-14 min on a runner without branch data (nightly.yml); with --branch
+      # coverage drops to its slower core, and on the Windows box factory/audit/tests alone ran past 20 min
+      - name: Coverage at ${{ matrix.side }} (the test count fell)
+        timeout-minutes: 110
+        continue-on-error: true
+        env:
+          HART_TRIM_DIR: ${{ runner.temp }}/trim
+          SCHEMATIC_REQUIRED: "1"
+          SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic
+          HART_CHECK_SH_CI: "1"
+        run: |
+          set -euo pipefail
+          pip install -r ops/hart-ops/requirements-test.txt $(grep -E '^(coverage|mypy)==' requirements.txt)
+          python3 factory/ci/trim_coverage.py "${{ matrix.rev }}" ||
+            { echo "::warning title=trim coverage::not measured (the log above says why); habits holds the test-count rule"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trim-records-${{ matrix.side }}
+          path: ${{ runner.temp }}/trim
+          retention-days: 7
+          if-no-files-found: warn
+  # habits when the test count fell, on trim-measure's records; a missing record keeps the plain test-count rule
+  habits:
+    needs: [trim, trim-measure]
+    if: always() && needs.trim.outputs.fell == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write        # gh run cancel, this run only
+    env:
+      CHECK_BASE: HEAD^1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: trim-records-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/trim
+      - name: Coverage by domain, base and head
+        continue-on-error: true
+        env:
+          HART_TRIM_DIR: ${{ runner.temp }}/trim
+        run: python3 factory/ci/trim_coverage.py --table HEAD^1 HEAD
+      - id: habits
+        env:
+          HART_TRIM_DIR: ${{ runner.temp }}/trim
+          CHECK_ONLY: "^habits$"
+        run: bash factory/ci/guards.sh
+      - name: Cancel the run (habits failed)
+        if: failure() && steps.habits.conclusion == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" || echo "::warning::the run could not be cancelled; it goes on, and check fails on habits"
   shard:
     # "check shard <i>/3", then ": <label>" when plan gave one; tools/hosts/deploy/ci_pass.py matches the prefix
     name: "${{ matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard) }}"
@@ -331,7 +429,7 @@ jobs:
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:
-    needs: [plan, shard, guards, report-cards]
+    needs: [plan, shard, guards, report-cards, trim, habits]
     if: always()
     runs-on: ubuntu-latest
     env:
@@ -407,11 +505,20 @@ jobs:
           SHARDS: ${{ needs.shard.result }}
           GUARDS: ${{ needs.guards.result }}
           CARDS: ${{ needs.report-cards.result }}
+          TRIM: ${{ needs.trim.result }}:${{ needs.trim.outputs.fell }}:${{ needs.habits.result }}
         run: |
           if [ "$GUARDS" != success ]; then
             echo "::error::the guards job: $GUARDS (a failed guard cancels the run, its own job too; its log names the guard)"
             exit 1
           fi
+          # a pull request whose test count fell needs the habits job's pass; any other skips that job
+          case "${{ github.event_name }}:$TRIM" in
+            pull_request:success:true:success|pull_request:success:false:skipped) ;;
+            # the gate printed nothing (it crashed): guards ran habits under the plain test-count rule
+            pull_request:success::skipped) echo "::warning::the trim gate gave no answer; habits ran in guards on the plain rule" ;;
+            push:skipped::skipped|schedule:skipped::skipped) ;;
+            *) echo "::error::the trim and habits jobs: $TRIM (trim result, the count fell, habits result)"; exit 1 ;;
+          esac
           # a pull request needs the report cards gate's pass; a push or scheduled run skips that job
           case "${{ github.event_name }}:$CARDS" in
             pull_request:success|push:skipped|schedule:skipped) ;;

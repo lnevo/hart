@@ -1,8 +1,8 @@
-# Pipeline 13 — Waybills
+# Waybills
 
 The waybills the owner prints are HART-CCWB-001 labels, filled from STS shipments (`generate_cc_waybill_labels.py`). The spot waybill deck HART-WB-001 is retired (data review ruling 4, 2026-11-28).
 
-**Status:** Live in `ops/hart-ops/`, same tree as car cards. `data/HART_Spot_Waybills.csv` stays as the frozen input of the STS seed (pipeline 14).
+**Status:** Live in `ops/hart-ops/`, same tree as car cards. `data/HART_Spot_Waybills.csv` stays as the frozen input of the STS seed ([sts.md](sts.md)).
 
 ## Waybills to print
 

@@ -1,4 +1,4 @@
-# Pipeline 15 — Ops publications
+# Ops publications
 
 Rebuild official HART crew/dispatcher paperwork from Python content dicts.
 

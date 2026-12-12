@@ -1,20 +1,23 @@
-# Pipeline 11 — Speed matching
+# Speed matching
 
-Measured DecoderPro speed profiles so Dispatcher System station stops are realistic.
+Measured DecoderPro speed profiles, written into each matched loco's roster entry so Dispatcher System station stops are realistic.
 
-**Status:** Parked. Every live roster loco currently has the same **synthetic** 10-step / 400 mm/s profile (`ensure_dispatcher_roster_profiles.py`). Replace with measured tables when the circle is ready.
+**Status:** Live. The re-run on 2026-11-13 profiled both locos (2121 and 2738) in both directions and wrote their roster profiles; the record is in [`docs/jmri/speedmatching/profile-2026-11-13/`](../../docs/jmri/speedmatching/profile-2026-11-13/README.md). Every other live roster loco still has the synthetic 10-step / 400 mm/s profile (`ensure_dispatcher_roster_profiles.py`). Two things are left:
+
+1. Read both decoders back on the programming track and update the roster; until then the roster holds 2738's old CV66, CV69 and CV70.
+2. Track S-R, OS Switch 31, OS Switch 23b and OS Switch 7 on loop 2 are still timed from the plan, with no measured length.
 
 ## Inputs
 
-- Club SOP + scripts under [`docs/jmri/speedmatching/`](../../docs/jmri/speedmatching/)
-- Detected loop (scripts are N-scale Kato 19″ / BDL168 `LS1`–`LS12` — **adapt** for HART)
+- A job made on the Mac (`speedmatch/make_job.py`) from the club procedure in [`docs/jmri/speedmatching/`](../../docs/jmri/speedmatching/) and the routes in `speedmatch/routes.json`
+- The measured block lengths (`block_lengths_measured.csv`, else the plan's)
 
 ## Outputs
 
-- Roster speed profile on each DecoderPro loco
+- The roster speed profile on each matched DecoderPro loco, written by `speedmatch/jython/write_profile.py` and pulled back with `ops/hart-ops/bin/pull_roster.sh` (`make roster-pull`) into `jmri/layouts/hart/roster`
 
 ## Run
 
-Project notes: [`wiki/projects/speedmatching.md`](../projects/speedmatching.md). Load **Matching**, then **Measuring** (reverse order errors).
+`speedmatch.py` makes the job, `drop_job.sh` puts it on the Pi and `jmri_cmd_watcher.py` runs it in JMRI. This is the one place an agent may command the layout (R2), and only with the operating flag clear. Procedure, ledger and limits: [`RUNBOOK.md`](../../docs/jmri/speedmatching/RUNBOOK.md); project notes: [`wiki/projects/speedmatching.md`](../projects/speedmatching.md). Load **Matching**, then **Measuring** (reverse order errors).
 
 Do not run the stock STRR geometry against HART without changing sensors, piece count, radius, and scale.
