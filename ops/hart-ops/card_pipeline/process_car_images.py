@@ -288,7 +288,6 @@ def _find_in_road_context(
 SPELLED_MARKS = (
     ("N&W", r"N\s*[&]?\s*W\s*(\d{4,6})"),
     ("KSMX", r"K\s*S\s*M\s*X?\s*(\d{2,4})"),
-    ("KSMX", r"KSMX\s*(\d{2,4})"),
 )
 LETTERING_PATTERNS = (
     r"\b(UN\s*ION|UNION|PENNSYLVANIA(?:\s*LINES)?)\s+(\d{3}\s*\d{3}|\d{4,6})\b",

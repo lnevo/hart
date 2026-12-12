@@ -36,6 +36,7 @@ from card_errors import CardPipelineError  # noqa: E402
 from car_records import CarRow, IntakeContext  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from photo_intake import take_in  # noqa: E402
+from roster_id import road_code  # noqa: E402
 
 PHOTO_FAILURES = (
     OSError,
@@ -320,7 +321,13 @@ def process_row(ctx: IntakeContext, photo: Path, kind: str) -> tuple[ReviewRow, 
     row: ReviewRow = dict.fromkeys(REVIEW_COLUMNS, "")
     row.update(photo=photo.name, kind=kind, image=str(final), status=PENDING)
     try:
-        fields = ctx.process_photo(ctx.to_png(photo))
+        png = ctx.to_png(photo)
+        fields = ctx.process_photo(png)
+        if kind == "loco":
+            from car_paths import CARD_FILL_PRINT_DIR
+            from loco_backdrop import loco_picture
+
+            fields["crop_status"] = loco_picture(png, final, CARD_FILL_PRINT_DIR / f"{photo.stem}.png")
     except PHOTO_FAILURES as err:  # one bad photo must not stop the batch
         row.update(image="", flags="process-failed", note=str(err)[:200])
         print(f"  failed: {row['note']}")
@@ -531,8 +538,7 @@ def refresh_rows(rows: list[ReviewRow], ctx: IntakeContext, only_pending: bool =
     repo_rows, _ = ctx.read_rows()
     known_roads = known_road_marks(repo_rows)
     seen: dict[str, str] = {}
-    lengths = [len(r["road_number"]) for r in rows if r["road_number"]]
-    usual = max(set(lengths), key=lengths.count) if lengths else 0
+    usual = usual_lengths(rows)
     for r in rows:
         if only_pending and r["status"] != PENDING:
             continue
@@ -542,9 +548,28 @@ def refresh_rows(rows: list[ReviewRow], ctx: IntakeContext, only_pending: bool =
             for f in flag_row(r, known_roads, repo_rows, ctx.find_car, seen)
             if not f.startswith("ai-") or f in r["flags"]
         ]
-        if r["road_number"] and len(r["road_number"]) != usual and lengths.count(usual) > len(rows) / 2:
-            flags.append("number-length")  # most of the batch has the same digit count
+        want = usual.get(road_code(r)) if r["kind"] == "car" and r["road_number"] else None
+        if want and len(_digits(r["road_number"])) != want:
+            flags.append("number-length")
         r["flags"] = ";".join(flags)
+
+
+def _digits(text: str) -> str:
+    return re.sub(r"\D", "", text or "")
+
+
+# why: a batch mixes roads whose numbers differ in length, so a car is held only to its own road's cars
+def usual_lengths(rows: list[ReviewRow]) -> dict[str, int]:
+    groups: dict[str, list[int]] = {}
+    for r in rows:
+        if r["kind"] == "car" and _digits(r["road_number"]):
+            groups.setdefault(road_code(r), []).append(len(_digits(r["road_number"])))
+    usual = {}
+    for code, lengths in groups.items():
+        best = max(set(lengths), key=lengths.count)
+        if len(lengths) > 1 and lengths.count(best) > len(lengths) / 2:
+            usual[code] = best
+    return usual
 
 
 def best_row(rows: list[ReviewRow]) -> ReviewRow:

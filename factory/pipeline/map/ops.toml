@@ -361,6 +361,14 @@ links = [
 ]
 
 [[node]]
+id = "ops/hart-ops/card_plugin_sync.csv"
+label = "card_plugin_sync.csv"
+kind = "structured"
+status = "live"
+path = "ops/hart-ops/card_plugin_sync.csv"
+desc = "Sync ledger of card_pipeline and the car-cards plugin: each same-named function pair, its status (same, by-design, pending-upstream, pending-port) and each side's body hash."
+
+[[node]]
 id = "ops/hart-ops/card_pipeline/assets"
 label = "card assets"
 kind = "unstructured"
