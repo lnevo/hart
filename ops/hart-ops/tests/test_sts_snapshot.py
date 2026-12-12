@@ -289,9 +289,9 @@ class CompareTests(unittest.TestCase):
         self.assertIn("make sts-snapshot", err.getvalue())
 
     def test_out_is_keyword_only(self):
-        """A stream passed fourth would be taken for the stations master; compare refuses it instead."""
+        """A stream passed third would be taken for the output; compare refuses it instead."""
         with self.assertRaises(TypeError):
-            sts_snapshot.compare(self.snap, self.loc, self.ship, io.StringIO(), None, io.StringIO())
+            sts_snapshot.compare(self.snap, sts_snapshot.master_kinds(self.loc, self.ship, None, None), io.StringIO())
 
     def test_stations_and_jobs_by_name(self):
         (self.snap / "stations.json").write_text(json.dumps([{"name": "South Yard", "instructions": "Hub"}]))

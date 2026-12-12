@@ -8,6 +8,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 
+from PIL import Image
+
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -506,6 +508,11 @@ class ProcessRowTests(unittest.TestCase):
         row, processed = st.process_row(self.ctx(ValueError("bad crop")), Path("a.png"), "car")
         self.assertFalse(processed)
         self.assertEqual((row["flags"], row["note"], row["image"]), ("process-failed", "bad crop", ""))
+
+    def test_an_oversized_photo_flags_the_row(self):
+        row, processed = st.process_row(self.ctx(Image.DecompressionBombError("too big")), Path("a.png"), "car")
+        self.assertFalse(processed)
+        self.assertEqual(row["flags"], "process-failed")
 
     def test_a_bug_in_the_code_is_not_swallowed(self):
         with self.assertRaises(TypeError):
