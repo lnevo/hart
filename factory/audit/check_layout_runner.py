@@ -98,11 +98,11 @@ def shared_tables_read() -> Iterator[dict[Path, ET.Element]]:
             cache[key] = original(key)
         return cache[key]
 
-    tables.read = read  # type: ignore[assignment]
+    tables.read = read
     try:
         yield cache
     finally:
-        tables.read = original  # type: ignore[assignment]
+        tables.read = original
 
 
 def run_one(name: str, check: Callable[[], int]) -> int:
