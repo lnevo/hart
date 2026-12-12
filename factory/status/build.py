@@ -146,6 +146,15 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
     if sample:  # why: only cron's minute build samples; a scratch or preview build raises no owner notice
         warnings += portal_notice(data / "work.json")
+    scores, warnings_cards = cards_and_history(data, built, from_checkout)
+    warnings += warnings_cards
+    warnings += summary_json(data, scores)
+    warnings += shelf_json(data, from_checkout)
+    warnings += network_and_layout(data, built, netdata or NETDATA)
+    return warnings
+
+
+def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any, list[str]]:
     scores = None
     try:
         scores_text = read(SCORES, from_checkout)
@@ -153,7 +162,11 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
         scores = json.loads(scores_text)
         write(data / "history.json", history.build(scores))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
-        warnings.append(f"cards.json or history.json not built: {e}")
+        return scores, [f"cards.json or history.json not built: {e}"]
+    return scores, []
+
+
+def summary_json(data: Path, scores: Any) -> list[str]:
     try:
         work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
         write(
@@ -161,12 +174,20 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
             summary.build(work_data, scores, work.events.now(), report_cards_cadence.current_daily(DAILY, repo=REPO)),
         )
     except (OSError, ValueError, KeyError) as e:
-        warnings.append(f"summary.json not built: {e}")
+        return [f"summary.json not built: {e}"]
+    return []
+
+
+def shelf_json(data: Path, from_checkout: bool) -> list[str]:
     try:
         write(data / "shelf.json", json.loads(read(SHELF, from_checkout)))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
-        warnings.append(f"shelf.json not built: {e}")
-    src = netdata or NETDATA
+        return [f"shelf.json not built: {e}"]
+    return []
+
+
+def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
+    warnings = []
     try:
         shutil.copyfile(src, data / "netdata.json")
     except OSError as e:

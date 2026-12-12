@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -59,6 +60,12 @@ class Page(HTMLParser):
         for key in ("id", "name") if tag == "a" else ("id",):
             if a.get(key):
                 self.ids.add(a[key])
+        self.note_tag(tag, a)
+        self.count_heading(tag, a)
+        if tag not in VOID:
+            self.stack.append((tag, a))
+
+    def note_tag(self, tag: str, a: dict[str, str]) -> None:
         if tag == "html" and a.get("lang"):
             self.lang = True
         elif tag == "meta" and a.get("name", "").lower() in ("description", "viewport") and a.get("content"):
@@ -73,20 +80,22 @@ class Page(HTMLParser):
             decorative = a.get("role") in ("presentation", "none") or a.get("aria-hidden") == "true"
             self.imgs.append((a.get("alt") if "alt" in a else None, a.get("src", ""), decorative or self.inside("a")))
         elif tag == "a" and a.get("href"):
-            self.links.append(a["href"])
-            href = a["href"]
-            for i, (name, at) in enumerate(self.stack):
-                jump = (name == "nav" and at.get("aria-label")) or "jump" in at.get("class", "").split()
-                if jump and href.startswith("#") and len(href) > 1:
-                    self.jump_links[i] = self.jump_links.get(i, 0) + 1
+            self.note_link(a["href"])
+
+    def note_link(self, href: str) -> None:
+        self.links.append(href)
+        for i, (name, at) in enumerate(self.stack):
+            jump = (name == "nav" and at.get("aria-label")) or "jump" in at.get("class", "").split()
+            if jump and href.startswith("#") and len(href) > 1:
+                self.jump_links[i] = self.jump_links.get(i, 0) + 1
+
+    def count_heading(self, tag: str, a: dict[str, str]) -> None:
         hidden = "hidden" in a
         if tag == "h1" and not hidden:
             self.h1 += 1
         if tag == "h2" and not hidden:
             self.h2 += 1
             self.seen_h2 = True
-        if tag not in VOID:
-            self.stack.append((tag, a))
 
     def handle_endtag(self, tag: str) -> None:
         for i in range(len(self.stack) - 1, -1, -1):
@@ -132,9 +141,16 @@ def target(page: str, href: str) -> tuple[str, str] | None:
 def faults(path: str, html: str, show: Callable[[str], str | None], areas: Mapping[str, Any]) -> dict[str, list[str]]:
     p = Page()
     p.feed(html)
-    out: dict[str, list[str]] = {k: [] for k in AREAS}
-    if p.h2 >= areas["navigation"]["jump_h2"] and not p.has_jump:
-        out["navigation"].append(f"{p.h2} h2s and no jump list")
+    return {
+        "navigation": navigation_faults(p, path, html, show, areas["navigation"]["jump_h2"]),
+        "clarity": clarity_faults(p, areas["clarity"]),
+        "consistency": consistency_faults(p),
+        "links": [line for img in p.imgs if (line := alt_fault(*img))],
+    }
+
+
+def navigation_faults(p: Page, path: str, html: str, show: Callable[[str], str | None], jump_h2: int) -> list[str]:
+    out = [f"{p.h2} h2s and no jump list"] if p.h2 >= jump_h2 and not p.has_jump else []
     for href in sorted(set(p.links)):
         got = target(path, href)
         if got is None or not got[0].startswith(WWW):
@@ -142,35 +158,44 @@ def faults(path: str, html: str, show: Callable[[str], str | None], areas: Mappi
         file, fragment = got
         text = html if file == path else show(file)
         if text is None:
-            out["navigation"].append(f"broken link {href}")
+            out.append(f"broken link {href}")
         elif fragment.lower() not in ("", "top") and file.endswith((".html", ".htm")):
             ids = p.ids if file == path else page_of(text).ids
             if fragment not in ids:
-                out["navigation"].append(f"no id for {href}")
-    c = areas["clarity"]
-    if len(rest := squash(p.text)) < c["min_chars"]:
-        out["clarity"].append(f"{len(rest)} characters with JS off")
-    if len(opening := squash(p.opening)) < c["opening_chars"]:
-        out["clarity"].append(f"{len(opening)} characters of prose before the first h2")
-    # why: the site build (www/scripts/portal_head.py) adds the description and canonical link, so only the built page has them
-    out["consistency"] = [k for k, ok in (("viewport", "viewport" in p.meta), ("lang", p.lang)) if not ok]
-    if p.h1 != 1:
-        out["consistency"].append(f"{p.h1} h1 without JS")
-    for alt, src, named in p.imgs:
-        name = posixpath.basename(src.split("?")[0])
-        stem = posixpath.splitext(name)[0]
-        alt = " ".join((alt or "").split()) if alt is not None else None
-        if alt is None:
-            why = "missing"
-        elif not alt:
-            why = "" if named else "empty"
-        elif FILE.search(alt) or (stem and alt.lower() == stem.lower() and re.search(r"[-_.]|\d{3}", stem)):
-            why = "file name"
-        else:
-            why = "generic" if GENERIC.match(alt) else ""
-        if why:
-            out["links"].append(f"alt {why} {alt!r} on {name}")
+                out.append(f"no id for {href}")
     return out
+
+
+def clarity_faults(p: Page, c: Mapping[str, Any]) -> list[str]:
+    out = []
+    if len(rest := squash(p.text)) < c["min_chars"]:
+        out.append(f"{len(rest)} characters with JS off")
+    if len(opening := squash(p.opening)) < c["opening_chars"]:
+        out.append(f"{len(opening)} characters of prose before the first h2")
+    return out
+
+
+def consistency_faults(p: Page) -> list[str]:
+    # why: the site build (www/scripts/portal_head.py) adds the description and canonical link, so only the built page has them
+    out = [k for k, ok in (("viewport", "viewport" in p.meta), ("lang", p.lang)) if not ok]
+    if p.h1 != 1:
+        out.append(f"{p.h1} h1 without JS")
+    return out
+
+
+def alt_fault(alt: str | None, src: str, named: bool) -> str | None:
+    name = posixpath.basename(src.split("?")[0])
+    stem = posixpath.splitext(name)[0]
+    alt = " ".join((alt or "").split()) if alt is not None else None
+    if alt is None:
+        why = "missing"
+    elif not alt:
+        why = "" if named else "empty"
+    elif FILE.search(alt) or (stem and alt.lower() == stem.lower() and re.search(r"[-_.]|\d{3}", stem)):
+        why = "file name"
+    else:
+        why = "generic" if GENERIC.match(alt) else ""
+    return f"alt {why} {alt!r} on {name}" if why else None
 
 
 def page_of(html: str) -> Page:
@@ -231,15 +256,22 @@ def card_areas() -> dict[str, Any]:
     return ux_measure.rubric_for(ux_measure.DEFAULT)["areas"]
 
 
+@dataclass(frozen=True)
+class Sources:
+    show: Show
+    all_pages: Callable[[], list[str]]
+    disk: Callable[[str], str | None] = on_disk
+
+
 def check(
     changed: Iterable[str],
     base: str,
-    show: Show,
-    all_pages: Callable[[], list[str]],
+    sources: Sources,
     areas: Mapping[str, Any],
-    disk: Callable[[str], str | None] = on_disk,
     renamed: Mapping[str, str] | None = None,
 ) -> tuple[list[str], list[str]]:
+    show, disk = sources.show, sources.disk
+
     # why: the build writes some link targets (pipeline-map.html, media); a page is read from git only, so a new one has no base
     def target_of(commit: str) -> Callable[[str], str | None]:
         return lambda f: show(commit, f) or disk(f)
@@ -249,7 +281,7 @@ def check(
     assets = {p for p in www if ASSET.search(p)}
     notes = []
     if assets:
-        loaders = sorted(pages_loading(assets, all_pages(), lambda f: show("HEAD", f)) - pages)
+        loaders = sorted(pages_loading(assets, sources.all_pages(), lambda f: show("HEAD", f)) - pages)
         if loaders:
             notes.append(
                 f"{len(loaders)} pages load the changed CSS or JS; these rules read HTML only, so measure them with "
@@ -292,8 +324,7 @@ def main(argv: list[str] | None = None) -> int:
         failures, notes = check(
             changed,
             base,
-            git_show,
-            lambda: git_lines("ls-files", "www/*.html", "www/**/*.html"),
+            Sources(git_show, lambda: git_lines("ls-files", "www/*.html", "www/**/*.html")),
             areas,
             renamed=renamed,
         )

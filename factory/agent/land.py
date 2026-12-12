@@ -623,18 +623,25 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if e.code == 0 else 2
     if a.wait:
         return wait(a.pr)
-    if a.eta.strip():
-        tool = load_tool(ROOT / "factory/agent/eta.py", "eta")
-        if tool is None:
-            print("make land: factory/agent/eta.py is missing, so ETA= cannot be posted; nothing was started")
-            return 2
-        try:
-            a.eta = tool.resolve(a.eta, tool.events.now(), dated=True)  # why: +Nm counts from make land, not the job
-        except tool.EtaError as e:
-            print(f"make land: {e}; nothing was started", file=sys.stderr)
-            return 2
-    if not a.watch:
-        return detach(a)
+    if a.eta.strip() and not resolve_eta(a):
+        return 2
+    return foreground(a) if a.watch else detach(a)
+
+
+def resolve_eta(a: argparse.Namespace) -> bool:
+    tool = load_tool(ROOT / "factory/agent/eta.py", "eta")
+    if tool is None:
+        print("make land: factory/agent/eta.py is missing, so ETA= cannot be posted; nothing was started")
+        return False
+    try:
+        a.eta = tool.resolve(a.eta, tool.events.now(), dated=True)  # why: +Nm counts from make land, not the job
+    except tool.EtaError as e:
+        print(f"make land: {e}; nothing was started", file=sys.stderr)
+        return False
+    return True
+
+
+def foreground(a: argparse.Namespace) -> int:
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(sig, on_signal)
     housekeeping = load_tool(ROOT / "factory/agent/housekeeping.py", "housekeeping")

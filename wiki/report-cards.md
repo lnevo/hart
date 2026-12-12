@@ -60,8 +60,6 @@ How to measure again:
 - Count test functions with `git grep -c "def test_"`, outside `archive/`, `external/` and `reference/`.
 - Get CI outcomes from `gh run list --limit 100`.
 - Run `agent_launch_count.py --since … --until …` and use its first count.
-- Take the report card from [code-quality-wave](../archive/history/wiki/projects/code-quality-wave.md).
-- The Python file and test counts were not taken exactly as on 11-22, so treat those as approximate.
 
 ## Code quality
 
@@ -201,6 +199,8 @@ How to measure again:
 - `make drift` for what the drift reports cover.
 
 ## Website UX
+
+2026-12-12 (v2 at `1266af00f298`, ux-2, label "rescore"; `make ux-measure` of `926510a80b35`): A, 9.595, up from 9.495. Areas: Navigation 10, Layout 10, Mobile 10 (0 of 2467 tap targets fail), Accessibility 9 (14 of 98 pages fail contrast, mostly SVG drawings: /build/files/main-level-plywood-cut-plan.html 7, /library/pipeline-map.html 5, /library/lcos-sheets.html 2, and the .brand logotype on /about/ and /behind/tables-file.html at 375 px), Clarity 10, Consistency 10, Weight and speed 9.5 (7 pages load more after scroll: /behind/, /behind/layout-docs.html, /briefing/, /build/, /library/schematic-maps-article.html, /operators/cards/, /photos/), Links 9.5 (1 page: 2 redirects on /library/neville-island-coke-cement-chemical-history.html), Facts sourced 9.12 (17 ids all answered; partly: pohc-2000, csx-ple-date, pov-island) and Value to readers 8.83 by the script (16 questions, 12 yes and 4 partly: visitor-era, visitor-size, crew-jobs, historian-sources; the reviewer's hand count was 14/16 = 0.875, 8.75). Held back: axe could not decide some contrast checks (bgGradient 10686, bgOverlap 1194, elmPartiallyObscured 89, imgNode 506, pseudoContent 333, shortTextContent 406, and others); ten external links refused with 403 were not judged (nepis.epa.gov x2, loc.gov, sec.gov x6, tiktok.com); no page was viewed by eye; pages were read as static HTML. Sources not opened: the RailAmerica 2000 annual report, STB FD 33994, STB/ICC FD 32055, the 1923 Pittsburgh Plan note. Slippage: no SLIP line.
 
 2026-12-11 (v2 at `d47e8aa2ce8a`, ux-2, label "rescore"): A, 9.495, up from 9.195. Areas: Navigation 10, Layout 10, Mobile 9.5 (2 of 2467 tap targets fail, `a#back` on /library/pipeline-map.html), Accessibility 9 (18 of 98 pages fail contrast at 375 px, mostly in SVG drawings and the crew chips on /crew/ck1/ and /crew/d749/), Clarity 9.5 (/library/pipeline-map.html has no prose before its first h2), Consistency 10, Weight and speed 9.5 (8 pages load more after scroll, /crew/d749/ LCP 2620 ms), Links 9.5 (7 pages: external 404s on github.com ctc files, a 400 on railroad.net, redirects), Facts sourced 9.12 and Value to readers 8.83 (16 questions, 12 yes and 4 partly: visitor-era, visitor-size, crew-jobs, historian-sources). Held back: axe could not decide some contrast checks (bgGradient 10717, bgOverlap 1061, elmPartiallyObscured 89, pseudoContent 333, shortTextContent 407, and others); ten external links refused with 403 were not judged (nepis.epa.gov x2, loc.gov, sec.gov x6, tiktok.com); no page was viewed by eye; the run went to the Windows box. The reviewer read the facts by hand and judged Facts sourced at 14.0 of 17 (8.2), partly on pcy-purchase, pir-1996, pohc-2000, csx-ple-date, shenango-dates and pov-island; the script's 9.12 reads `ux_content_answers.csv`, where pcy-purchase is fixed and pir-1996 and shenango-dates are confirmed, so the two differ until those rows are changed. Slippage: no SLIP line.
 
