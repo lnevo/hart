@@ -144,23 +144,22 @@ The agent-experience card fell from 9.554 to 9.358, mostly on `lane_first_time_s
 | AX-4 | Review findings that come back WRONG (`findings_confirmed_share` 66%, score 8.5). Today's WRONG verdicts were mostly: design stated in a comment, test or project page flagged as a bug; a stale reading of an earlier commit; work a later lane already owns. Tighten the review brief so a finding must quote the head line and check stated intent first. Estimate: to about 80%, score about 9.3, ax about +0.03 as reviews run | process-engineer | AX-2 merged | merged #2226 |
 
 
-## Next (hart-61, 2026-12-11 22:00)
+## Next (hand-off from hart-61, 2026-12-11 23:30)
 
-State: every planned lane has merged: P-1 to P-11, P-5C (#2307) and AX-0 to AX-4. P-12 is closed as covered. Crossings (`check_boundaries.py --list`) are 189.
+State: every planned lane has merged (P-1 to P-11, P-5C #2307, AX-0 to AX-4), and P-12 is closed as covered. Crossings are 189. The owner asked for a hand-off to the cleared session named "repo-trim" (d2ece7), which takes over with `make takeover PROJECT=pipeline-clarity`.
 
-Left:
-1. **phase02 into the Layout runner.** repo-trim F2 kept `phase02` as its own step in `factory/pipeline/checks.toml`, so P-7 (#2305) left it out. It is the one Layout fact check not yet in `check_layout_runner.py`.
-2. **Owner questions from P-9:**
-   - Is the car-cards plugin conversion done? The `intake-stages.md` banner says to convert first. `bin/cars review` still runs the old pipeline, and the plugin is off by default.
-   - `schematic-panels.md` keeps its steps table, because `jmri/build/schematic/tests/test_build_panels.py` reads it. Cutting rows needs that test changed by the schematic owner.
-3. **Nits left from P-10:**
-   - A library fold can be named after a host that isn't live.
-   - The drawn-count test sets limits on live data.
-   - An opened fold can't be re-closed on its own.
-4. **Crossings kept with a reason:**
-   - `fleet-gallery.json` appends. Moving it to Ops would split the `www/**` scopes of R15, R25 and R34.
-   - `panel-evolution`, which isn't byte-stable.
-   - The speed-match row stays with repo-trim J2.
+1. **P-7b: fold `phase02` into the Layout runner.** It is running in the lane workflow, which hart-61 leaves to finish: branch `agent/claude/p-7b`, worktree `.claude/worktrees/wf_00e78c5e-ce4-1`, no PR yet when this was written, ETA 2026-12-12 01:46.
+   - It removes the `phase02` step from `factory/pipeline/checks.toml`, which is shared, and adds an 8th check to `factory/audit/check_layout_runner.py`.
+   - Its PR body starts "Lane P-7b of wiki/projects/pipeline-clarity.md". The successor lands it.
+   - Before landing, apply the interim merge rules: `make sync-main` whenever main has moved, then `factory/ci/guards.sh` in the PR's worktree. After a red `check`, rerun the failed tests before pushing again. Rebuild `boundaries_baseline.csv` with `check_boundaries.py --list` rather than hand-merging it.
+2. **Close-out**, after P-7b merges: `make close-project PROJECT=pipeline-clarity`, with a `## Retro`. The command prints the agent outcomes and a template. Carry these into "What to fix", each naming a lane:
+   - The lane workflow ignored a lane's `review: "high"` and ran a low review on P-10's map change.
+   - In P-5C's fix round, the lane workflow passed `TITLE="undefined"` to `make ready`. The fix commits were titled "undefined" and left unpushed, and the lead squashed and shipped them.
+   - Switch `bin/cars` over to the car-cards plugin. The owner said the conversion is done (2026-12-11), but `bin/cars review` and `card_pipeline/intake_stages.py` still run the old pipeline. The owner places this lane.
+   - P-10's three nits go to whichever project next touches the map: a library fold can be named after a host that isn't live, the drawn-count test sets limits on live data, and an opened fold can't be re-closed on its own.
+   - "none": two crossings are kept with a reason. `fleet-gallery.json` appends, and moving it to Ops would split the `www/**` scopes of R15, R25 and R34. `panel-evolution` isn't byte-stable.
+3. **Done in this hand-off's PR:** the "convert first" banner is gone from `wiki/pipelines/intake-stages.md`, because the owner said the conversion is done.
+4. **Q2, decided by the desk as a docs call:** `schematic-panels.md` keeps its steps table as the one list of the build steps, because `jmri/build/schematic/tests/test_build_panels.py` reads it. Restated steps elsewhere get cut (P-9 cut them from `wiring-docs.md`). The test doesn't change.
 
 Watch-outs:
 - The ruling scopes for `docs/wiring/scripts` are listed by prefix, because `sml_snapshot.py` belongs to layout and still sits there. repo-trim restores the single glob when it moves the file.
@@ -186,6 +185,11 @@ What broke, and why:
 - **Heavy tests on the Mac.** One lane held the heavy slot for over 20 minutes at load 15. Run them with `make remote`.
 - **`make ready` blocked by the machine.** The `.venv` removal broke mypy and ruff lookups for every session for a while.
 - **A done agent can loop notifications.** It flooded the lead after its PR was pushed. Stop it with TaskStop.
+
+- **A browser check catches what a review misses.** P-10's lane review rated it low and found nothing. Opening the built map in Chrome found an "undefined" badge on every folded box.
+- **Check a lane's list against other projects' lanes before launching it.** P-12's merge list was almost all already owned by repo-trim F1, F2 and J1 and by P-7, so it closed with no PR.
+- **A planned deletion can change.** F2 was expected to delete `phase02` and kept it instead. P-7, briefed to leave it out, then left a gap, which P-7b fills.
+- **The project page check wants the Status's first word to be exactly `active`.** "active," and "active." fail `coordinator-lines`; "active (...)" passes.
 
 What I'd change:
 - Brief crossing lanes to edit code and map edges together, and to regenerate the baseline after `make sync-main`.
@@ -214,6 +218,7 @@ Each lane is its own worktree and PR, and this session lands it. Before launchin
 | P-11 | Audit of the about 150 scripts with one drawn link or none: each marked dead, merge or keep, with evidence. Read-only; deletions go to the owner. Repo-trim is told first, since it overlaps | repo-auditor | none | half a day | done: [pipeline-clarity-lone-scripts.csv](pipeline-clarity-lone-scripts.csv), 152 scripts: 1 dead, 3 unknown, 26 merge, 52 alive but missing map links, 70 keep. Most are helper modules imported by one parent; the dead row goes to repo-trim S1 | |
 | P-12 | Small Factory scripts merged into fewer modules (agent, audit, status), led by P-11's merge list. One PR per area, with no behaviour change | tool-fixer | P-11 | 2–3 days |  | closed: repo-trim F1, F2 and J1 own 15 of the 26 merge rows; the layout-facts rows went with P-7; the rest are outside Factory |
 | P-5C | P-5 leftovers: `map_revision.py`'s 3 `www/` rows through `publish_draft`, `site_gallery` appends, `evolution.py` | tool-fixer | P-5B | half a day | #2307 | merged #2307: 193 to 189 crossings |
+| P-7b | `phase02` folded into the Layout runner as an 8th check; its step leaves `checks.toml` | tool-fixer | P-7, F2 | 2–3 h | | running (`agent/claude/p-7b`), ETA 2026-12-12 01:46 |
 
 Order: P-1 first; then P-2 and P-4 can run side by side; P-3, P-6 and P-8 after P-2; P-5 after P-4 (P-5A after repo-trim R2, then P-10, because both touch `factory/pipeline/map/`); P-7 after P-6; P-9 last. P-10 after P-3 and P-8; P-11 any time; P-12 after P-11. At most one lane at a time touches `factory/pipeline/map/`.
 
