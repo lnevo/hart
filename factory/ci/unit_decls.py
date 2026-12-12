@@ -151,6 +151,8 @@ SIDECAR_MASTERS = (
     "docs/data/entities.csv",
     "docs/data/prototype_tracks.csv",
     "docs/data/retired_keys.csv",
+    "docs/data/site_facts.csv",
+    "docs/data/site_sources.csv",
     "docs/wiring/lcos/lcos_signal_logic.csv",
     "docs/wiring/lcos/lcos_signal_plan_notes.csv",
     "ops/hart-ops/data/HART_Spot_Waybills.csv",
