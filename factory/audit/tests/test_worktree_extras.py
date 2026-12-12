@@ -178,9 +178,7 @@ class Extras(unittest.TestCase):
         self.assertTrue(os.path.isdir(self.wt))
 
 
-class ReusedName(Extras):
-    """A new worktree from main under a branch name whose old PR merged (lane F38): the old PR does not judge it."""
-
+class ReusedName(Extras):  # why: lane F38, a new worktree from main under a branch name whose old PR merged
     def reuse(self, commits: int) -> None:
         git("worktree", "remove", "-f", self.wt, cwd=self.main)
         git("branch", "-D", "agent/claude/x", cwd=self.main)
