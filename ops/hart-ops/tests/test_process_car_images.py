@@ -108,5 +108,79 @@ class Command(unittest.TestCase):
         run.assert_not_called()
 
 
+def roster_car(roster_id, road, number):
+    return proc.RosterCar(
+        roster_id=roster_id,
+        roster_road=road,
+        road_number=number,
+        car_type="Hopper",
+        roster_length_ft="",
+        roster_weight_oz="",
+        roster_weight_tons="",
+    )
+
+
+FLEET = [
+    roster_car("NW32800", "NW", "32800"),
+    roster_car("BO600409", "BO", "600409"),
+    roster_car("KR7777", "KR", "7777"),
+    roster_car("PRR1234", "PRR", "123456"),
+]
+
+
+class FindRoadMark(unittest.TestCase):
+    def test_lettering_read_as_text(self):
+        cases = {
+            "N W 32800": ("N&W", "32800"),
+            "KSMX 123": ("KSMX", "123"),
+            "K S M 45": ("KSMX", "45"),
+            "UNION 123456": ("UNION", "123456"),
+            "UNION 123 456": ("UNION", "123456"),
+            "ABC D 4567": ("ABC D", "4567"),
+            "XX 12": ("XX", "12"),
+            "ABC 123 456": ("ABC", "123"),
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(proc._find_road_mark(text, []), want)
+
+    def test_a_road_name_in_the_text_picks_the_roster_number(self):
+        self.assertEqual(proc._find_road_mark("BALTIMORE x 600409", FLEET), ("B&O", "600409"))
+        self.assertEqual(proc._find_road_mark("PENNSY 123456", FLEET), ("PRR", "123456"))
+
+    def test_marks_and_number_run_together_are_found_in_the_roster(self):
+        self.assertEqual(proc._find_road_mark("KR7777", FLEET), ("KR", "7777"))
+
+    def test_weights_and_invalid_marks_are_not_a_road(self):
+        for text in ("CHESAPEAKE", "B&O LT WT 600409", "B & X 123", "LD LMT 100000 AB 99", "LTWT 1234"):
+            with self.subTest(text=text):
+                self.assertEqual(proc._find_road_mark(text, FLEET), ("", ""))
+
+
+class MatchRoster(unittest.TestCase):
+    PARSED = {"capy_lbs": "70000"}
+
+    def match(self, text, marks="", number="", fleet=FLEET):
+        car, how = proc._match_roster(text, fleet, marks, number, self.PARSED)
+        return (car["roster_id"] if car else None), how
+
+    def test_a_number_that_names_one_car(self):
+        self.assertEqual(self.match("N&W 32800", "N&W", "32800"), ("NW32800", "road_number"))
+
+    def test_a_number_in_a_weight_line_is_not_a_car(self):
+        self.assertEqual(self.match("LT WT 32800", "N&W", "32800"), (None, "none"))
+
+    def test_a_number_on_two_cars_is_settled_by_the_marks(self):
+        fleet = [*FLEET, roster_car("NW600409", "NW", "600409")]
+        self.assertEqual(self.match("x", "B&O", "600409", fleet), ("BO600409", "road_number+marks"))
+        self.assertEqual(self.match("x", "ZZZ", "600409", fleet), ("BO600409", "road_number_ambiguous"))
+        self.assertEqual(self.match("x", "", "600409", fleet), (None, "none"))
+
+    def test_a_roster_number_found_in_the_text(self):
+        self.assertEqual(self.match("KR 7777 and 600409"), ("BO600409", "road_number_in_text"))
+        self.assertEqual(self.match("NW32800", number="1"), ("NW32800", "road_number_in_text"))
+        self.assertEqual(self.match("xx", number="99999"), (None, "none"))
+
+
 if __name__ == "__main__":
     unittest.main()

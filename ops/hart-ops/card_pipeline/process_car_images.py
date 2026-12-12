@@ -289,19 +289,28 @@ def _find_in_road_context(
     return "", ""
 
 
-def _find_road_mark(text: str, roster: list[RosterCar]) -> tuple[str, str]:
-    compact = norm_text(text)
+SPELLED_MARKS = (
+    ("N&W", r"N\s*[&]?\s*W\s*(\d{4,6})"),
+    ("KSMX", r"K\s*S\s*M\s*X?\s*(\d{2,4})"),
+    ("KSMX", r"KSMX\s*(\d{2,4})"),
+)
+LETTERING_PATTERNS = (
+    r"\b(UN\s*ION|UNION|PENNSYLVANIA(?:\s*LINES)?)\s+(\d{3}\s*\d{3}|\d{4,6})\b",
+    r"\b([A-Z]{1,4})\s+([A-Z]{1,2})\s+(\d{2,6})\b",
+    r"\b([A-Z&]{2,6})\s+(\d{2,6})\b",
+    r"\b([A-Z&]{2,4})\s+(\d{3})\s+(\d{3})\b",  # B&O 600 409
+)
 
-    m = re.search(r"N\s*[&]?\s*W\s*(\d{4,6})", text)
-    if m:
-        return "N&W", m.group(1)
-    m = re.search(r"K\s*S\s*M\s*X?\s*(\d{2,4})", text)
-    if m:
-        return "KSMX", m.group(1)
-    m = re.search(r"KSMX\s*(\d{2,4})", text)
-    if m:
-        return "KSMX", m.group(1)
 
+def _spelled_road_mark(text: str) -> tuple[str, str] | None:
+    for marks, pat in SPELLED_MARKS:
+        m = re.search(pat, text)
+        if m:
+            return marks, m.group(1)
+    return None
+
+
+def _road_context_mark(text: str, roster: list[RosterCar]) -> tuple[str, str] | None:
     for road_code, marks, pat in (
         ("BO", "B&O", r"BALTIMORE|B\s*&?\s*O"),
         ("PRR", "PRR", r"PENNSY|PEN\s*NSY|PRR"),
@@ -312,7 +321,10 @@ def _find_road_mark(text: str, roster: list[RosterCar]) -> tuple[str, str]:
         found = _find_in_road_context(text, roster, road_code, marks, pat)
         if found[1]:
             return found
+    return None
 
+
+def _roster_mark_in_text(compact: str, roster: list[RosterCar]) -> tuple[str, str] | None:
     for car in sorted(roster, key=lambda c: len(c["road_number"]), reverse=True):
         num = norm_text(car["road_number"])
         if not num:
@@ -321,34 +333,36 @@ def _find_road_mark(text: str, roster: list[RosterCar]) -> tuple[str, str]:
         for mark in (road, "N&W" if road == "NW" else road, "B&O" if road == "BO" else road):
             if norm_text(f"{mark}{num}") in compact:
                 return mark, car["road_number"]
+    return None
 
-    patterns = [
-        r"\b(UN\s*ION|UNION|PENNSYLVANIA(?:\s*LINES)?)\s+(\d{3}\s*\d{3}|\d{4,6})\b",
-        r"\b([A-Z]{1,4})\s+([A-Z]{1,2})\s+(\d{2,6})\b",
-        r"\b([A-Z&]{2,6})\s+(\d{2,6})\b",
-        r"\b([A-Z&]{2,4})\s+(\d{3})\s+(\d{3})\b",  # B&O 600 409
-    ]
-    for pat in patterns:
+
+def _lettering_match_mark(pat: str, m: re.Match[str]) -> tuple[str, str] | None:
+    if pat.startswith(r"\b(UN"):
+        return "UNION", m.group(2).replace(" ", "")
+    if len(m.groups()) == 3:
+        marks = f"{m.group(1)} {m.group(2)}"
+        spaced_number = m.group(3).isdigit() and len(m.group(2)) == 3
+        return (marks, f"{m.group(2)}{m.group(3)}" if spaced_number else m.group(3)) if _valid_marks(marks) else None
+    return (m.group(1), m.group(2)) if _valid_marks(m.group(1)) else None
+
+
+def _lettering_pattern_mark(text: str) -> tuple[str, str] | None:
+    for pat in LETTERING_PATTERNS:
         m = re.search(pat, text)
-        if not m:
-            continue
-        if pat.startswith(r"\b(UN"):
-            return "UNION", m.group(2).replace(" ", "")
-        if len(m.groups()) == 3 and m.group(3).isdigit() and len(m.group(2)) == 3:
-            marks = f"{m.group(1)} {m.group(2)}"
-            if not _valid_marks(marks):
-                continue
-            return marks, f"{m.group(2)}{m.group(3)}"
-        if len(m.groups()) == 3:
-            marks = f"{m.group(1)} {m.group(2)}"
-            if not _valid_marks(marks):
-                continue
-            return marks, m.group(3)
-        marks = m.group(1)
-        if not _valid_marks(marks):
-            continue
-        return marks, m.group(2)
-    return "", ""
+        found = _lettering_match_mark(pat, m) if m else None
+        if found:
+            return found
+    return None
+
+
+def _find_road_mark(text: str, roster: list[RosterCar]) -> tuple[str, str]:
+    return (
+        _spelled_road_mark(text)
+        or _road_context_mark(text, roster)
+        or _roster_mark_in_text(norm_text(text), roster)
+        or _lettering_pattern_mark(text)
+        or ("", "")
+    )
 
 
 def _excluded_numbers(parsed: dict[str, str]) -> set[str]:
@@ -363,26 +377,23 @@ def _excluded_numbers(parsed: dict[str, str]) -> set[str]:
     }
 
 
-def _match_roster(
-    text: str, roster: list[RosterCar], marks: str, number: str, parsed: dict[str, str]
-) -> tuple[RosterCar | None, str]:
-    if number:
-        if _is_weight_context(text, number):
-            number = ""
-        else:
-            hits = [c for c in roster if c["road_number"] == number]
-            if len(hits) == 1:
-                return hits[0], "road_number"
-            if len(hits) > 1 and marks and _valid_marks(marks):
-                mk = norm_text(marks)
-                alias = ROAD_ALIASES.get(mk) or ROAD_ALIASES.get(mk.replace("AND", ""))
-                if alias:
-                    for c in hits:
-                        if c["roster_road"] == alias:
-                            return c, "road_number+marks"
-                return hits[0], "road_number_ambiguous"
+def _match_by_number(text: str, roster: list[RosterCar], marks: str, number: str) -> tuple[RosterCar, str] | None:
+    if not number or _is_weight_context(text, number):
+        return None
+    hits = [c for c in roster if c["road_number"] == number]
+    if len(hits) == 1:
+        return hits[0], "road_number"
+    if len(hits) > 1 and marks and _valid_marks(marks):
+        mk = norm_text(marks)
+        alias = ROAD_ALIASES.get(mk) or ROAD_ALIASES.get(mk.replace("AND", ""))
+        for c in hits:
+            if alias and c["roster_road"] == alias:
+                return c, "road_number+marks"
+        return hits[0], "road_number_ambiguous"
+    return None
 
-    excluded = _excluded_numbers(parsed)
+
+def _match_in_text(text: str, roster: list[RosterCar], excluded: set[str]) -> tuple[RosterCar, str] | None:
     text_compact = norm_text(text)
     for car in sorted(roster, key=lambda c: len(c["road_number"]), reverse=True):
         num = car["road_number"]
@@ -394,7 +405,17 @@ def _match_roster(
             return car, "road_number_in_text"
         if len(num) >= 5 and norm_text(num) in text_compact:
             return car, "road_number_in_text"
-    return None, "none"
+    return None
+
+
+def _match_roster(
+    text: str, roster: list[RosterCar], marks: str, number: str, parsed: dict[str, str]
+) -> tuple[RosterCar | None, str]:
+    return (
+        _match_by_number(text, roster, marks, number)
+        or _match_in_text(text, roster, _excluded_numbers(parsed))
+        or (None, "none")
+    )
 
 
 def _analysis_notes(ocr_text: str, marks: str, number: str) -> str:

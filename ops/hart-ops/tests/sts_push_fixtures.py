@@ -315,9 +315,11 @@ class PushCase(unittest.TestCase):
             self.masters,
             self.fake.helpers,
             operating,
-            confirm=(lambda _p: True) if replies is None else (lambda _p: next(replies)),
-            interactive=interactive,
-            out=out,
+            console=sts_push.Console(
+                confirm=(lambda _p: True) if replies is None else (lambda _p: next(replies)),
+                interactive=interactive,
+                out=out,
+            ),
         )
         return code, out.getvalue()
 

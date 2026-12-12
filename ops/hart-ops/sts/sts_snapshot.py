@@ -356,16 +356,8 @@ def master_kinds(
     return [(kind, master, key) for kind, master, key in kinds if master is not None]
 
 
-def compare(
-    snapshot: Path,
-    locations: Path,
-    shipments: Path,
-    stations: Path | None = None,
-    jobs: Path | None = None,
-    *,
-    out: Any = sys.stdout,
-) -> int:
-    """The snapshot against each master given; stations and jobs only when their master is passed."""
+def compare(snapshot: Path, masters: list[tuple[str, Path, str]], *, out: Any = sys.stdout) -> int:
+    """The snapshot against each master in masters (master_kinds)."""
     meta_path = snapshot / "meta.json"
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -374,10 +366,7 @@ def compare(
     print(
         f"snapshot of {meta.get('source', '?')} ({meta.get('stack', '?')}), taken {meta.get('taken_at', '?')}", file=out
     )
-    reports = [
-        compare_kind(kind, master, read_snapshot_kind(snapshot, kind), key)
-        for kind, master, key in master_kinds(locations, shipments, stations, jobs)
-    ]
+    reports = [compare_kind(kind, master, read_snapshot_kind(snapshot, kind), key) for kind, master, key in masters]
     for report in reports:
         print_report(report, out)
     return 1 if any(r.differs for r in reports) else 0
@@ -400,7 +389,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             counts = pull(args.out)
             print(f"wrote {args.out}: " + ", ".join(f"{k} {n}" for k, n in counts.items()))
             return 0
-        return compare(args.snapshot, args.locations, args.shipments, args.stations, args.jobs)
+        masters = master_kinds(args.locations, args.shipments, args.stations, args.jobs)
+        return compare(args.snapshot, masters)
     except SnapshotError as err:
         print(f"sts_snapshot: {err}", file=sys.stderr)
         return 2
