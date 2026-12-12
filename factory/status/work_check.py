@@ -56,7 +56,7 @@ def closed(p: Item, ln: Item) -> bool:
 
 def lacks_eta(p: Item, ln: Item) -> bool:
     # why: a blank ETA that reconcile.py cleared (lane_truth.clears_eta) is a judged lane, not missing data
-    return not ln.get("eta_at") and not ln.get("eta_cleared") and p.get("id") not in NO_ETA_PROJECTS
+    return not ln.get("eta_at") and not ln.get("eta_cleared") and (p.get("wave") or p.get("id")) not in NO_ETA_PROJECTS
 
 
 @check("what", "no description", "lane")

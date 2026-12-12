@@ -1620,6 +1620,19 @@ path = "factory/agent/ready_github.py"
 desc = "make ready's PR and gate steps: the branch's open PR (gh pr view; a PR whose head is another branch stops the run), the PR's base (main, or a kept base still on origin and not in main), the PR opened or its description edited through a temp body file (a new PR whose body does not open with a Lane line gets `Lane: U-<N> of unowned` through one gh pr edit), the title and body checked for the private name before any commit, the gate line (REMOTE=1, a docs or light change, process code as a draft gated on GitHub's check, else changed_kind.py's verdict) and make remote run to ALL PASSED with its failed jobs named. ready.py imports and re-exports them."
 
 [[node]]
+id = "factory/agent/ready_repeat.py"
+label = "ready_repeat.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/ready_repeat.py"
+desc = "make ready's repeat-red gate (lane CM-2 of wiki/projects/clean-merges.md), run after the checks and before the push. When the branch's open PR has a `check` rollup of FAILURE or TIMED_OUT, it reads the newest completed pull_request run of check.yml for the PR's head (gh api GET of the runs list, its jobs and each failed job's log, through ci_pass.run_gh; the text through ci_log.plain_log), takes unittest's FAIL and ERROR lines and runs each named test on the Mac (unittest discover -s <folder> -p <file> -k *.Class.method). A test that still fails refuses the push and is named. When all pass on the Mac they run on the Windows box's WSL (win_run.sh); a failure there refuses; no free remote slot, or a run that ends with no test named, refuses unless FORCE_PUSH_RED=1. Each refusal and each forced push writes a check_failed friction event (events.py). No failed check, a failure with no test names (a guard, a timeout) or a log it cannot read: one line, and make ready goes on. `ready_repeat.py --run RUN_ID` prints the tests one run's logs name."
+links = [
+  { to = "factory/agent/ready.py", label = "gate before the push" },
+  { to = "tools/hosts/deploy/ci_pass.py", label = "imports run_gh, repo_slug" },
+  { to = "tools/hosts/deploy/ci_log.py", label = "imports plain_log" },
+]
+
+[[node]]
 id = "factory/agent/sync_main.py"
 label = "sync_main.py"
 kind = "generator"
@@ -2312,7 +2325,7 @@ label = "close_rules.py"
 kind = "generator"
 status = "live"
 path = "factory/status/close_rules.py"
-desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs form the dependabot project's weekly lane, its ETA the next Monday 09:00; the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
+desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs wait for the next Monday 09:00 batch (waves.py makes their weekly lanes); the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
 links = [
   { to = "factory/agent/dependabot_batch.py", label = "imports" },
 ]
@@ -2331,7 +2344,18 @@ label = "unowned.py"
 kind = "generator"
 status = "live"
 path = "factory/status/unowned.py"
-desc = "The work page's Unowned project, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an open agent PR with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. The project shows only while a lane is open and is left out of work.json otherwise, never shown as done; it has no wiki page. work_check.py asks its lanes for no ETA."
+desc = "The work page's Unowned lanes, so one-off work shows on the dashboard without a project page, applied by work.py. Agent work no wiki/projects page or lane takes becomes its lanes: an agent PR, open, merged or closed, with no Lane line (lane U-<pr>); a live worktree, from git worktree list in the main checkout, that no project event names by branch or worktree folder (lane U-<folder>); a lane whose PR body says 'Lane <id> of unowned' (the lane workflow run with no project, lane U-<pr>), with its make note PROJECT=unowned ETAs. Agent work is a branch named agent/* or a harness worktree's worktree-agent-* or worktree-wf_* branch; the owner's own branches, Dependabot's and the STS and vendor repos stay out. waves.py splits the lanes into waves; there is no wiki page. work_check.py asks its lanes for no ETA."
+
+[[node]]
+id = "factory/status/waves.py"
+label = "waves.py"
+kind = "generator"
+status = "live"
+path = "factory/status/waves.py"
+desc = "Unowned and Dependabot work as waves (lane F31 of process-followups), applied by work.py, so neither shows as one project whose bar spans the whole timeline. A wave opens when a lane starts while none of its kind is open and closes when its last lane ends; the next lane opens a new wave, even the same day. Waves are derived on each build from the lanes' spans, never stored: an Unowned lane runs from its start (PR createdAt, worktree folder time or first event) to its end (mergedAt, closedAt or the event that ended it), a Dependabot PR from createdAt to mergedAt or closedAt, and spans that overlap are one wave. Each wave is a project in work.json named by its local opening day and number that day ('Unowned · 11 Dec #2', id unowned-2026-12-11-2, field wave); events go to the wave of the lane they name, else the wave they fall in. An open wave runs; a closed wave is done and stays in work.json for the Activity tab, its own project page and the clean-merge counts, while the work page's Projects list and Gantt skip it (projects.js Work.listed, gantt.js rows). The open Dependabot wave's weekly lane takes the batch run's last lane state when logged since the wave opened, else waits for the next Monday 09:00 batch."
+links = [
+  { to = "factory/status/work.py", label = "imports" },
+]
 
 [[node]]
 id = "factory/status/lane_truth.py"

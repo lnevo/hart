@@ -51,6 +51,7 @@ import lead_context
 import merge_flow
 import summary
 import unowned
+import waves
 import work_load
 
 SCHEMA = 1
@@ -93,7 +94,7 @@ class Lane:
     blocker: str = ""
     started: str = ""
     updated: str = ""
-    carried: bool = False  # why: the Unowned day view's lane open since an earlier day (unowned.settle)
+    carried: bool = False  # why: an Unowned lane that started on another day than its wave (waves.split_unowned)
 
 
 @dataclass
@@ -115,7 +116,8 @@ class Project:
     lead_context: int | None = None
     lead_context_at: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
-    day: str = ""  # why: the Unowned project's local date (unowned.settle); "" for every other project
+    day: str = ""  # why: a wave's local date (waves.py); "" for every other project
+    wave: str = ""  # why: unowned or dependabot for a wave (waves.py); the Projects list and Gantt skip a closed one
     # host load over the project's span, at most SAMPLES_SHOWN
     samples: list[dict[str, Any]] = field(default_factory=list)
 
@@ -515,7 +517,7 @@ def build_projects(
         builder.add_event(ev)
     projects = builder.finish(builder.add_prs(), now or events.now())
     unowned.finish(projects, live, prs, Project, Lane)
-    unowned.settle(projects, now or events.now())
+    waves.split_unowned(projects, now or events.now())
     return projects
 
 
@@ -593,34 +595,6 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
     return [s for i, s in enumerate(inside) if i % step == 0 or "win_load1" in s]
 
 
-def batch_lane(projects: list[Project], prs: list[dict[str, Any]], now: datetime) -> None:
-    b = close_rules.dependabot(prs, now)
-    p = next((x for x in projects if x.id == close_rules.DEPENDABOT_ID), None)
-    if p is None and not b.prs:  # why: with no Dependabot PR open and no batch run logged there is nothing to show
-        return
-    if p is None:
-        p = Project(close_rules.DEPENDABOT_ID, close_rules.DEPENDABOT_TITLE, "running", close_rules.DEPENDABOT_PAGE)
-        projects.append(p)
-    p.title, p.page, p.goal = close_rules.DEPENDABOT_TITLE, close_rules.DEPENDABOT_PAGE, close_rules.DEPENDABOT_WHAT
-    if b.prs:  # why: an open Dependabot PR runs the batch; with none the project keeps the status its events gave
-        p.status = "running"
-    ln = next((x for x in p.lanes if x.id == close_rules.DEPENDABOT_LANE), None)
-    if ln is None:
-        ln = Lane(close_rules.DEPENDABOT_LANE)
-        p.lanes.append(ln)
-    ln.what = close_rules.DEPENDABOT_WHAT
-    ln.prs = sorted({*ln.prs, *b.prs})
-    if not b.prs and ln.status in ("running", "remote", "review", "ci"):
-        ln.status, ln.eta, ln.eta_at = "done", "", ""  # why: no Dependabot PR left open is a landed batch
-    elif ln.status not in ("running", "remote", "review", "ci", "blocked"):
-        ln.status, ln.eta, ln.eta_at = "queued", b.eta, b.eta_at
-    elif not ln.eta_at:  # why: a batch with no ETA note of its own ends by the next one
-        ln.eta, ln.eta_at = b.eta, b.eta_at
-    if not b.prs and all(x.status in ("merged", "done") for x in p.lanes):  # why: work_check.FINISHED
-        p.status = "done"
-    close_rules.close(p)  # why: build_projects closed the projects before this lane was set
-
-
 @dataclass(frozen=True)
 class Flow:
     merged: list[dict[str, Any]]
@@ -662,7 +636,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     # why: the 'Starts after' cells place a planned lane (lane_waits.planned_start); a closed project's page is archived
     starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
     projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees)
-    batch_lane(projects, prs, now)
+    waves.split_dependabot(projects, prs, now, Project, Lane)
     for p in projects:
         p.samples = project_samples(p, samples, now)
     owned = {n for p in projects for ln in p.lanes for n in ln.prs}
