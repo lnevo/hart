@@ -327,6 +327,43 @@
     head.insertBefore(nav, head.firstChild);
   }
 
+  // The menu's Admin link, only for the owner (2026-12-12): shown when the visit is signed in to the passkey login
+  // (oauth2-proxy's /oauth2/userinfo answers 200) or comes from the owner's home network or VPN (the server's /_home
+  // answers 204; the address lives only in the server's config). The answer is kept for ten minutes this session.
+  function mountAdminLink(header) {
+    if (window.location.hostname !== "www.hartrailroad.com" || !window.fetch) return;
+    var panel = header.querySelector(".nav-panel");
+    if (!panel) return;
+    var KEY = "hart-admin-link";
+    function show() {
+      if (panel.querySelector(".nav-admin")) return;
+      var rule = document.createElement("hr");
+      rule.className = "nav-rule";
+      var a = document.createElement("a");
+      a.className = "nav-admin";
+      a.href = "/admin/";
+      a.textContent = "Admin";
+      if (/^\/admin\/?/.test(window.location.pathname)) a.setAttribute("aria-current", "page");
+      var at = panel.querySelector(".theme-choice");
+      panel.insertBefore(rule, at);
+      panel.insertBefore(a, at);
+    }
+    function remember(yes) {
+      try { sessionStorage.setItem(KEY, (yes ? "1:" : "0:") + Date.now()); } catch (e) { /* private mode: ask again next page */ }
+      if (yes) show();
+    }
+    var kept = null;
+    try { kept = sessionStorage.getItem(KEY); } catch (e) { kept = null; }
+    if (kept && Date.now() - Number(kept.slice(2)) < 600000) {
+      if (kept.charAt(0) === "1") show();
+      return;
+    }
+    var opts = { credentials: "same-origin", cache: "no-store" };
+    fetch("/oauth2/userinfo", opts)
+      .then(function (r) { return r.ok || fetch("/_home", opts).then(function (h) { return h.status === 204; }); })
+      .then(remember, function () { remember(false); });
+  }
+
   // Target for the skip link: the page's <main>, focusable so keyboard users land in it.
   function mountSkipTarget() {
     var main = document.querySelector("main");
@@ -474,6 +511,7 @@
       mountMenu(header);
       mountTheme(header);
       mountSearch(header);
+      mountAdminLink(header);
     }
     mountSkipTarget();
     mountCrumb(site, pageId);
