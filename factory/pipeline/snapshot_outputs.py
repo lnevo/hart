@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import functools
 import hashlib
 import json
 import os
@@ -24,7 +25,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
 
-hartlib.root.use("factory/pipeline")
+hartlib.root.use("factory/pipeline", "factory/agent")
+import git_cmd
 import manifest
 
 ROOT = hartlib.root.REPO_ROOT
@@ -108,11 +110,12 @@ def clean_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def git(*args: str, cwd: Path) -> str:
-    done = subprocess.run(["git", *args], cwd=cwd, env=clean_env(), capture_output=True, text=True, check=False)
-    if done.returncode != 0:
-        raise SnapshotError(f"git {' '.join(args)} in {cwd} failed: {done.stderr.strip() or done.returncode}")
-    return done.stdout
+def _git_failed(f: git_cmd.GitFailure) -> str | BaseException:
+    # why: a git that cannot start raises its own OSError; a clone has no time limit
+    return f.cause or f"{f.command} in {f.cwd} failed: {f.stderr.strip() or f.code}"
+
+
+git = functools.partial(git_cmd.git, error=SnapshotError, say=_git_failed, strip=False, timeout=None, env=clean_env)
 
 
 def file_digest(path: Path) -> tuple[int, str]:
