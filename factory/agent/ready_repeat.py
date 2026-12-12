@@ -23,8 +23,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/ci", "tools/hosts/deploy")
-from ci_log import HiddenWord, plain_log  # noqa: E402
-from ci_pass import LOG_TIME, CiPassError, repo_slug, run_gh  # noqa: E402
+from ci_pass import LOG_TIME, CiPassError, HiddenWord, plain_log, repo_slug, run_gh  # noqa: E402
 from ready_text import PrView, ReadyError  # noqa: E402
 from ready_tools import HOPS_PY  # noqa: E402
 from unit_env import unit_env  # noqa: E402
@@ -105,7 +104,7 @@ def _traced(lines: list[str], known: set[str]) -> list[str]:
 
 
 def failed_tests(text: str, tracked: Sequence[str]) -> tuple[list[FailedTest], list[str]]:
-    # why: (the tests one job log names, the ids no file here matches); HiddenWord from ci_log.plain_log
+    # why: (the tests one job log names, the ids no file here matches); HiddenWord from ci_pass.plain_log
     lines = [LOG_TIME.sub("", raw) for raw in plain_log(text).splitlines()]
     known = set(tracked)
     found: set[FailedTest] = set()

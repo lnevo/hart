@@ -55,11 +55,11 @@ from collections.abc import Callable
 from contextlib import redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
+from subprocess import SubprocessError
 from typing import NoReturn
 
-from ci_log import HiddenWord, plain_log
-
-ROOT = Path(__file__).resolve().parents[3]
+# why: the checkout this script sits in; a copy in another repo checks that repo, and hartlib may not be beside it
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / ".git").exists()), Path(__file__).resolve().parent)
 WORKFLOW = ".github/workflows/check.yml"
 JOB = "check"
 # check.yml's check.sh shards: "check shard <i>/<n>", with ": <label>" when its plan job gave one (the matrix job's name)
@@ -108,6 +108,44 @@ MAIN_RED = 4
 # answering, a failure of this script); the deploy scripts' tests import it.
 NOT_BLOCKING = "not blocking"
 LOG_TIMEOUT = 90
+# why: every way this script's own code fails on an odd answer; a handler reports it and the gate goes on
+BUGS = (
+    ArithmeticError,
+    AssertionError,
+    AttributeError,
+    BufferError,
+    EOFError,
+    ImportError,
+    LookupError,
+    NameError,
+    OSError,
+    RuntimeError,
+    SubprocessError,
+    SyntaxError,
+    TypeError,
+    ValueError,
+)
+OSC = re.compile(r"\x1b\](?P<payload>[^\x07\x1b]*)(?:\x07|\x1b\\)")
+ESCAPES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]")
+CONTROLS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+OFF_WORDS = re.compile(r"SKIPPED|skipped|FAILED")
+
+
+class HiddenWord(ValueError):
+    pass
+
+
+def plain_log(text: str) -> str:
+    # why: an OSC payload with a refused word raises, so no escape hides it; a split word rejoins once escapes go
+    text = text.replace("\r\n", "\n")
+
+    def osc(m: re.Match[str]) -> str:
+        word = OFF_WORDS.search(m.group("payload"))
+        if word:
+            raise HiddenWord(f"an escape sequence in the job log hides {word[0]!r}")
+        return ""
+
+    return CONTROLS.sub("", ESCAPES.sub("", OSC.sub(osc, text)))
 
 
 class CiPassError(Exception):
@@ -138,7 +176,7 @@ Gh = Callable[[list[str], int], str]
 def git(root: Path, *args: str) -> str:
     try:
         done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=GH_TIMEOUT)
-    except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as e:
+    except (OSError, SubprocessError, UnicodeDecodeError) as e:
         raise CheckoutUnreadable(f"git {args[0]} could not run: {e}") from e
     if done.returncode != 0:
         tail = (done.stderr.strip().splitlines() or ["no message"])[-1]
@@ -316,30 +354,16 @@ class Job:
         )
 
 
+def _get(gh: Gh, path: str, *fields: str) -> str:
+    return gh(["api", "-X", "GET", path, *(arg for field in fields for arg in ("-f", field))], GH_TIMEOUT)
+
+
 def newest_run(slug: str, sha: str, gh: Gh) -> WorkflowRun:
     """The newest push run of check.yml on main for `sha`; NoPass when GitHub has none. Only the newest matching run is
     read as a record: an older run's other fields never decide, so they cannot turn a red main into "unreadable"."""
     what = "the check.yml runs"
-    data = _json(
-        gh(
-            [
-                "api",
-                "-X",
-                "GET",
-                f"repos/{slug}/actions/workflows/check.yml/runs",
-                "-f",
-                f"head_sha={sha}",
-                "-f",
-                "event=push",
-                "-f",
-                "branch=main",
-                "-f",
-                "per_page=100",
-            ],
-            GH_TIMEOUT,
-        ),
-        what,
-    )
+    runs_path = f"repos/{slug}/actions/workflows/check.yml/runs"
+    data = _json(_get(gh, runs_path, f"head_sha={sha}", "event=push", "branch=main", "per_page=100"), what)
     listed = _list(data, "workflow_runs", what)
     total = _int(data, "total_count", what)
     if total > len(listed):
@@ -376,26 +400,27 @@ def find_jobs(slug: str, sha: str, run_id: int, gh: Gh) -> list[tuple[str, int]]
     """The run's check.sh shards as (their CHECK_SHARD "<i>/<n>", job id), in shard order: every shard passed with its
     check.sh step, and so did the one "check" job that needs them."""
     what = f"run {run_id}'s jobs"
-    data = _json(
-        gh(
-            [
-                "api",
-                "-X",
-                "GET",
-                f"repos/{slug}/actions/runs/{run_id}/jobs",
-                "-f",
-                "filter=latest",
-                "-f",
-                "per_page=100",
-            ],
-            GH_TIMEOUT,
-        ),
-        what,
-    )
+    data = _json(_get(gh, f"repos/{slug}/actions/runs/{run_id}/jobs", "filter=latest", "per_page=100"), what)
     entries = _entries(data, "jobs", what)
     checks = [Job.parse(j, run_id) for j in entries if j.get("name") == JOB]
     if len(checks) != 1:
         raise Unreadable(f"{what} hold {len(checks)} jobs named {JOB!r}, not one")
+    shards = _shard_jobs(entries, run_id)
+    _passed_job(checks[0], sha)
+    out = []
+    for (i, n), job in sorted(shards.items()):
+        _passed_job(job, sha)
+        steps = [step for step in job.steps if step.name == CHECK_STEP]
+        if len(steps) != 1:
+            raise Unreadable(f"job {job.id} has {len(steps)} steps named {CHECK_STEP!r}, not one")
+        if steps[0].conclusion != "success":
+            raise NoPass(f"CI's check.sh step in job {job.id} ended {steps[0].conclusion}")
+        out.append((f"{i}/{n}", job.id))
+    return out
+
+
+def _shard_jobs(entries: list[Json], run_id: int) -> dict[tuple[int, int], Job]:
+    what = f"run {run_id}'s jobs"
     shards: dict[tuple[int, int], Job] = {}
     for j in entries:
         m = SHARD_JOB.fullmatch(str(j.get("name")))
@@ -412,17 +437,7 @@ def find_jobs(slug: str, sha: str, run_id: int, gh: Gh) -> list[tuple[str, int]]
             f"{what} hold the shards {', '.join(f'{i}/{n}' for i, n in sorted(shards))}: one is missing "
             "or counted another way"
         )
-    _passed_job(checks[0], sha)
-    out = []
-    for (i, n), job in sorted(shards.items()):
-        _passed_job(job, sha)
-        steps = [step for step in job.steps if step.name == CHECK_STEP]
-        if len(steps) != 1:
-            raise Unreadable(f"job {job.id} has {len(steps)} steps named {CHECK_STEP!r}, not one")
-        if steps[0].conclusion != "success":
-            raise NoPass(f"CI's check.sh step in job {job.id} ended {steps[0].conclusion}")
-        out.append((f"{i}/{n}", job.id))
-    return out
+    return shards
 
 
 def _tables_job(out: list[str]) -> list[str]:
@@ -599,7 +614,7 @@ def main_red_verdict(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> int:
         return 0
     try:
         red, line = main_red(sha, root, gh)
-    except Exception as e:  # a bug here: say so, and the deploy goes on
+    except BUGS as e:  # a bug here: say so, and the deploy goes on
         print(f"main red check: failed for {sha[:12]}: {type(e).__name__}: {e}; {NOT_BLOCKING}")
         return 0
     print(line)
@@ -643,7 +658,7 @@ def g4_verdict(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> int:
     except CiPassError as e:
         print(f"ran G4: {e.lead} for {sha[:12]}: {e}")
         return 1
-    except Exception as e:  # a bug here: say so in the gate's line (exit 3), never as exit 1 with no reason
+    except BUGS as e:  # a bug here: say so in the gate's line (exit 3), never as exit 1 with no reason
         print(f"ran G4: the CI pass check failed for {sha[:12]}: {type(e).__name__}: {e}")
         return 3
     print(f"skipped G4: CI full pass for {sha[:12]} (check.yml run {run_id})")
@@ -669,7 +684,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, gh: Gh = run_gh) -> i
     except SystemExit:  # --help: argparse printed it and asked to exit
         print(f"main red check: help only, no check; {NOT_BLOCKING}")
         return 0
-    except Exception as e:  # a bug before the check's own handler: say so, and the deploy goes on
+    except BUGS as e:  # a bug before the check's own handler: say so, and the deploy goes on
         print(f"main red check: failed before the check: {type(e).__name__}: {e}; {NOT_BLOCKING}")
         return 0
     return main_red_verdict(a.commit, root, gh)

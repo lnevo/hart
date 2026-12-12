@@ -47,7 +47,7 @@ class DeployScriptTest(unittest.TestCase):
             f"import sys\nopen({str(self.tmp / 'built')!r}, 'w').close()\nsys.exit(7)\n"
         )
         (self.repo / "tools/hosts/deploy").mkdir(parents=True)
-        for name in ("ci_pass.py", "ci_log.py"):  # why: ci_pass imports ci_log from its own folder
+        for name in ("ci_pass.py",):
             shutil.copy(CI_PASS.parent / name, self.repo / "tools/hosts/deploy" / name)
         link = self.repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
         link.parent.mkdir(parents=True)
