@@ -57,6 +57,8 @@ import re
 import sys
 from collections import defaultdict
 from collections.abc import Iterator
+from types import ModuleType
+from typing import TYPE_CHECKING
 from pathlib import Path
 
 sys.path[:0] = [
@@ -70,8 +72,12 @@ import staging_device_map as sdm  # noqa: E402  the staging band and its blocks
 from hartlib.layout import block_lengths, railroad  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
+if TYPE_CHECKING:
+    from hartlib.layout import devices
+    from plan_bands import Bands
 
-def anyplan():
+
+def anyplan() -> ModuleType:
     """The plan reader: the schematic-maps plugin's schematic.anyplan (le_common.plugin_module, the pinned plugin)."""
     return sdm.lc.plugin_module("anyplan")
 
@@ -153,10 +159,11 @@ def part_index(label: str) -> int:
     return int(label[1:])
 
 
-def os_lengths(band, names: dict, graph: dict, parts: list) -> dict:
+def os_lengths(band: dict, names: dict, graph: dict, parts: list) -> dict:
     """{OS block: inches}: each OS block's turnout product length (turnout_inches), by the part at its switch node.
     LengthError on an OS block given to two switch nodes."""
-    out, seen = {}, {}
+    out: dict[str, float] = {}
+    seen: dict[str, str] = {}
     for node, block in names["os"].items():
         if block in seen:
             raise LengthError(f"{block} stands at switch nodes {seen[block]} and {node}; an OS block is one turnout")
@@ -223,7 +230,7 @@ def edge_runs(graph: dict, runs: dict) -> dict:
     return out
 
 
-def track_lengths(band, names: dict, runs: dict, os_blocks: set, parts: dict) -> dict:
+def track_lengths(band: dict, names: dict, runs: dict, os_blocks: set, parts: dict) -> dict:
     """{track block: inches} from `runs` ({plan edge id: inches}, edge_runs): each strand of the band takes its
     edge's run, split evenly over the strands the schematic draws it as (a balloon loop folded at its turnback). On a
     strand, OS blocks take nothing (the run leaves the turnouts out); one track block takes the rest; parts only
@@ -237,7 +244,8 @@ def track_lengths(band, names: dict, runs: dict, os_blocks: set, parts: dict) ->
     for sid, s in strands.items():
         if names["blocks"].get(sid):
             by_edge[s["edge"].split(".")[0]].append(sid)
-    out, bad = defaultdict(float), []
+    out: defaultdict[str, float] = defaultdict(float)
+    bad: list[str] = []
     for edge, sids in sorted(by_edge.items()):
         if edge not in runs:
             bad.append(f"track {edge}: no run in the plan file")
@@ -350,40 +358,31 @@ def threeway_bumper_inches(plan_parts: list) -> float | None:
     return got[0] / CM
 
 
-def main_upper_os(bands, graph: dict, parts: list, threeways: list[int]) -> dict:
+def main_upper_os(bands: Bands, graph: dict, parts: list, threeways: list[int]) -> dict[str, float]:
     """{OS block: inches} of main and upper (module text), from the solved `bands` (a switch node's number, the graph
     node it is) and the corner blocks of the double crossover (device_map_schematic.corner_blocks_of). `threeways`: the plan
     file's three-way parts (their graph nodes carry no part number)."""
     import build_device_map as bdm
-
-    out, bad = defaultdict(float), []
-    three = defaultdict(list)
-    corners = None
     from device_map_schematic import half_blocks
 
+    out: defaultdict[str, float] = defaultdict(float)
+    bad: list[str] = []
+    three = defaultdict(list)
+    corners = None
     halves = half_blocks()
     for level, n, d in switch_nodes(bands):
         number = bdm.base(d["label"])
-        label = graph["nodes"].get(n, {}).get("label") or ""
         if n.startswith("TO_3W"):
             three[re.sub(r"-\d+$", "", n)].append(f"OS Switch {number}")
             continue
-        try:
-            part = parts[part_index(label)]
-        except (LengthError, IndexError):
-            bad.append(f"switch {d['label']} ({n}): graph label {label!r} names no part in {PARTS.name}")
+        part = _switch_part(graph, parts, n, d, bad)
+        if part is None:
             continue
-        if d["kind"] == "dx":
-            if corners is None:
-                _b, _j, _r, dxc = bdm.solve()
-                corners = bdm.corner_blocks_of(bands, dxc)
-            blocks = sorted(corners[number].values())
-            for b in blocks:
-                out[b] += part_span_inches(part) / len(blocks)
-        elif (level, d["label"]) in halves:  # a crossover half with a block of its own
-            out[halves[(level, d["label"])]] += turnout_inches(part)
-        else:
-            out[f"OS Switch {number}"] += turnout_inches(part)
+        if d["kind"] == "dx" and corners is None:
+            _b, _j, _r, dxc = bdm.solve()
+            corners = bdm.corner_blocks_of(bands, dxc)
+        for block, inches in _switch_os(part, number, (level, d), halves, corners or {}):
+            out[block] += inches
     if len(three) != len(threeways):
         bad.append(f"{len(three)} three-way(s) drawn on main and upper, {len(threeways)} in {PLAN.name}")
     for (_key, blocks), index in zip(sorted(three.items()), sorted(threeways)):
@@ -394,7 +393,26 @@ def main_upper_os(bands, graph: dict, parts: list, threeways: list[int]) -> dict
     return dict(out)
 
 
-def switch_nodes(bands) -> Iterator[tuple[int, str, dict]]:
+def _switch_part(graph: dict, parts: list, n: str, d: dict, bad: list[str]) -> dict | None:
+    label = graph["nodes"].get(n, {}).get("label") or ""
+    try:
+        return parts[part_index(label)]
+    except (LengthError, IndexError):
+        bad.append(f"switch {d['label']} ({n}): graph label {label!r} names no part in {PARTS.name}")
+        return None
+
+
+def _switch_os(part: dict, number: str, node: tuple[int, dict], halves: dict, corners: dict) -> list[tuple[str, float]]:
+    level, d = node
+    if d["kind"] == "dx":
+        blocks = sorted(corners[number].values())
+        return [(b, part_span_inches(part) / len(blocks)) for b in blocks]
+    if (level, d["label"]) in halves:  # a crossover half with a block of its own
+        return [(halves[(level, d["label"])], turnout_inches(part))]
+    return [(f"OS Switch {number}", turnout_inches(part))]
+
+
+def switch_nodes(bands: Bands) -> Iterator[tuple[int, str, dict]]:
     import build_device_map as bdm
 
     for title, band, _o in bands:
@@ -409,7 +427,8 @@ def piece_edges(strands: dict, refs: dict) -> dict[str, dict[str, float]]:
     without "Track " or a k/n (staging_device_map.piece_of reads a trial name back to it). A piece's share of an edge
     is its strands of that edge over all the edge's strands (a balloon loop half: one of two; a track cut by a
     connector: both of its pieces), the edge its strand's with a connector's x/y piece letter dropped."""
-    held, count = defaultdict(lambda: defaultdict(int)), defaultdict(int)
+    held: defaultdict[str, defaultdict[str, int]] = defaultdict(lambda: defaultdict(int))
+    count: defaultdict[str, int] = defaultdict(int)
     for bi, band_refs in refs.items():
         for sid, (piece, _against) in band_refs.items():
             edge = re.sub(r"(?<=\d)[xy]$", "", strands[bi][sid]["edge"])
@@ -494,7 +513,7 @@ def main_upper_lengths(plan: Path) -> dict:
     return out
 
 
-def block_ids(files=None) -> dict[tuple[str, str], str]:
+def block_ids(files: devices.Files | Path | str | None = None) -> dict[tuple[str, str], str]:
     """{(level, block name): device ID} of every block row of the device master (the name store's names): how a
     length worked out by name finds its block_lengths.csv row, which is keyed by (level, id)."""
     from hartlib.layout import devices
@@ -592,7 +611,7 @@ def check_os_rows(lengths: dict) -> int:
     return 1 if bad else 0
 
 
-def main(argv=None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--check", action="store_true", help="exit 1 if plan_in is stale")
@@ -612,10 +631,10 @@ def main(argv=None) -> int:
         return 2
     try:
         lengths, whole = compute(plan)
-        main_upper = main_upper_lengths(plan) if whole else None
+        main_upper = main_upper_lengths(plan) if plan is not None and whole else None
         if args.show:
             return show(lengths, main_upper)
-        if not whole:
+        if main_upper is None:
             return check_os_rows(lengths)
         text = csv_with(lengths, main_upper, parts={r["user_name"]: r["part_of"] for _n, r in sdm.part_lines()})
     except (LengthError, sdm.StagingMapError, sdm.lc.BuildError, reader.PlanError, railroad.FactsError) as exc:

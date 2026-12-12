@@ -415,6 +415,53 @@ class SwitchNodes(unittest.TestCase):
         self.assertEqual(got, [(2, "a", nodes["a"]), (2, "c", nodes["c"])])
 
 
+class MainUpperOs(unittest.TestCase):
+    FOUR = [{"x": 0, "y": 0}, {"x": 10 * CM, "y": 0}, {"x": 0, "y": 1 * CM}, {"x": 10 * CM, "y": 1 * CM}]
+    PARTS = [turnout("Acme 6", 9.2), {"name": "X", "eps": FOUR}]
+    GRAPH = {"nodes": {"n1": {"label": "T0"}, "n2": {"label": "T0"}, "n3": {"label": "T1"}, "n4": {"label": "X"}}}
+
+    def os(self, nodes, threeways=(1,)):
+        bands = [("Main", {"nodes": nodes}, {})]
+        with (
+            mock.patch("build_device_map.band_level", side_effect={"Main": 2}.get),
+            mock.patch("build_device_map.base", side_effect=lambda label: label),
+            mock.patch("build_device_map.solve", return_value=(None, None, None, None)),
+            mock.patch("build_device_map.corner_blocks_of", return_value={"205": {"w": "OS 205 W", "e": "OS 205 E"}}),
+            mock.patch("device_map_schematic.half_blocks", return_value={(2, "203"): "OS Switch 203 A"}),
+        ):
+            return PL.main_upper_os(bands, self.GRAPH, self.PARTS, list(threeways))
+
+    def test_each_kind_of_switch_puts_its_part_on_its_os_blocks(self):
+        nodes = {
+            "n1": {"kind": "switch", "label": "201"},
+            "n2": {"kind": "switch", "label": "203"},
+            "n3": {"kind": "dx", "label": "205"},
+            "TO_3W-1": {"kind": "switch", "label": "207"},
+            "TO_3W-2": {"kind": "switch", "label": "208"},
+        }
+        six, span = PL.turnout_inches(self.PARTS[0]), PL.part_span_inches(self.PARTS[1])
+        self.assertEqual(
+            self.os(nodes),
+            {
+                "OS Switch 201": six,
+                "OS Switch 203 A": six,
+                "OS 205 E": span / 2,
+                "OS 205 W": span / 2,
+                "OS Switch 207": span / 2,
+                "OS Switch 208": span / 2,
+            },
+        )
+
+    def test_a_switch_with_no_part_and_a_three_way_count_that_differs_stop(self):
+        nodes = {"n4": {"kind": "switch", "label": "209"}}
+        with self.assertRaisesRegex(
+            PL.LengthError,
+            r"switch 209 \(n4\): graph label 'X' names no part in parts.json; "
+            r"0 three-way\(s\) drawn on main and upper, 1 in ",
+        ):
+            self.os(nodes)
+
+
 class OsRowsOnly(unittest.TestCase):
     def test_a_stale_or_missing_os_row_fails_naming_it(self):
         with tempfile.TemporaryDirectory() as tmp:

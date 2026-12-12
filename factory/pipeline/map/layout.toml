@@ -846,6 +846,17 @@ links = [
 ]
 
 [[node]]
+id = "jmri/build/anyrail/levels_facts.py"
+label = "levels_facts.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/anyrail/levels_facts.py"
+desc = "Module of levels_page.py: reads and checks what the track-plan article states (levels_meta.json, the plan and timed block lengths, the test loop's blocks from the speedmatch routes, the helix tracks), which levels_page re-exports."
+links = [
+  { to = "jmri/build/anyrail/levels_page.py", label = "imports" },
+]
+
+[[node]]
 id = "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py"
 label = "disable_digicon_sml_in_tables.py"
 kind = "generator"
@@ -1926,6 +1937,14 @@ kind = "generator"
 status = "live"
 path = "jmri/build/schematic/staging_records.py"
 desc = "Module of staging_device_map.py: its typed records (StagingNames, StagingMast, SignalMast, MastFact), which staging_device_map re-exports."
+
+[[node]]
+id = "jmri/build/schematic/staging_keys.py"
+label = "staging_keys.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/staging_keys.py"
+desc = "Module of staging_device_map.py: the trial keys of a solved band's switches, OS blocks and track pieces (placeholders, os_keys, piece_refs, band_refs) and the strands' names from the name store (strand_names, staging_names), which staging_device_map re-exports."
 
 [[node]]
 id = "jmri/build/schematic/staging_mast_rows.py"
