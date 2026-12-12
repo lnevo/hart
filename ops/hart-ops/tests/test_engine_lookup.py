@@ -7,6 +7,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
+
 use("ops/lib")
 from hartops import operations  # noqa: E402
 
@@ -71,7 +72,7 @@ class LoadEngineRoster(unittest.TestCase):
         self.assertIsNone(E.match_engine({"reporting_marks": "B&O", "road_number": ""}, by_key))
 
     def test_card_row_uses_the_same_record(self) -> None:
-        row = {c: "" for c in operations.LOCO_COLUMNS}
+        row = dict.fromkeys(operations.LOCO_COLUMNS, "")
         row.update(roster_id="CO 8216", road_name="CO", road_number="8216", model="U30B", length_ft="60")
         _, engine = locos.card_row(row)
         self.assertEqual(engine, E.engine_record(row))

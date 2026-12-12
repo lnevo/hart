@@ -15,6 +15,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
 import hartlib.root  # noqa: E402
+
 hartlib.root.use("ops/lib")
 from hartlib.layout import devices  # noqa: E402
 from hartlib.control import paths as K  # noqa: E402
