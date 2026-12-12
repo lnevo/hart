@@ -301,6 +301,7 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | | **M-b** (tool-fixer): M1 Control, Ops, Core tests that really cross | C4, C5 |
 | | **S1-P** (tool-fixer): dead product code, measured and reported before cutting | C8 |
 | | **H0** (docs-keeper, light; owner approves): ADR-044 amendment for the hartlib moves | Q3 |
+| | **CC1** (data-lane, high; added 23:50 at the owner's request through the desk): `bin/cars` switches to the car-cards plugin, and the old pipeline goes. See "CC1" below | C8 (about 10,900 lines in `card_pipeline/`) |
 | 3, 15:15 | **J** = J1 + J2 (tool-fixer; schematic-builder reviews) | C16 157 → 0 |
 | | **M-a** (tool-fixer): M1 Site + M2, also `film_pace.py` | C8 stray −30; C4 |
 | | **X1**, **X2** (schematic-builder) | C15, C9 |
@@ -317,12 +318,19 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 
 About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with round-robin waits; review adds about 20%.
 
-- **With a second slot:** X1, X2, X3, X5 and H0 run beside any move; X4 after F1a; T-A beside T-B. Never two lanes on `domains.toml` at once: O, M-b, M-a, J, W2, L12, K1, H1 and H2 go one at a time.
+- **With a second slot:** X1, X2, X3, X5 and H0 run beside any move; X4 after F1a; T-A beside T-B. Never two lanes on `domains.toml` at once: O, M-b, CC1, M-a, J, W2, L12, K1, H1 and H2 go one at a time.
 - **Dropped:** M1 Factory's split into `factory/{agent,status,repo,pipeline}/tests` (same domain; no criterion moves); T5 Ops (no Ops rows in `redundant.csv`).
 - **Deferred:** S3 and S2 (no criterion moves). S1's open-ended function scan becomes S1-P and S1-F, measured first.
 - **To code-quality-a-plus (desk, 21:05):** four 700+ line files go to its Q2–Q4, split at a real seam to at most 600 lines: `sts_push.py`, `tables_page.py`, `staging_device_map.py`, `levels_page.py`. X4 and X5 skip them.
+- **CC1 (car-cards switch):** the car-cards conversion is done, but `bin/cars review` and `card_pipeline/intake_stages.py` still run the old pipeline, and the plugin is off by default (`ops/hart-ops/AGENTS.md`). The core of the lane is removing the old pipeline:
+  - First, list each `bin/cars` subcommand and what the plugin replaces it with.
+  - Then switch `bin/cars` to the plugin, and delete the `card_pipeline/` modules nothing imports any more, with their tests.
+  - Keep what the plugin or another caller still imports, and name it in the PR body.
+  - No `sync`, `publish` or live STS call runs in the lane (R1, R2).
+  - It touches `domains.toml` and the baseline, so it goes one at a time with the other moves.
+  - It runs in wave 2, after M-b, and before S1-P measures what is left.
 - **Gaps:**
-  - code: 167,133 now; Factory at 45,000 gives 8,856 of the 12,133, so S1-P must find 3,277.
+  - code: 167,133 now; Factory at 45,000 gives 8,856 of the 12,133, so S1-P must find 3,277. If CC1 removes most of `card_pipeline/`'s 10,900 lines, S1-P's share falls to about 0.
   - Factory: 53,856 now.
   - baseline: about 56 after K1 (estimated), K2 takes the rest.
 - **Risks:**
