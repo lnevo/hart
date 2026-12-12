@@ -90,7 +90,7 @@ const box5Key=box5Q("[varies]","[varies]","You took the main before Box 5's time
 
 const run={group:"chartiers",covers:["def","sig","yl","twc","gcor"],code:"PIR Local",name:"the south turn",year:"1997",
   dateLine:"a weekday in 1997",start:360,end:840,endPlace:"POV Junction",tieUp:"The cut for CSX is on the interchange track at POV Junction at {t}.",
-  coda:`The Pittsburgh Industrial Railroad, a RailTex company, bought about 32.7 miles of the Chartiers industrial track from Conrail and about 16.0 miles from the PC&amp;Y in December 1996, with incidental CSX trackage rights on Neville Island. RailAmerica bought RailTex in February 2000 and sold the PIR that December to Ohio Central, which renamed it the Pittsburgh &amp; Ohio Central. Norfolk Southern took over Conrail's Pittsburgh lines, and the Duff Junction interchange, on 1 June 1999 (${lib("Railroads of the Chartiers Valley")}).`,
+  coda:`The Pittsburgh Industrial Railroad, a RailTex company, bought about 32.7 miles of the Chartiers industrial track from Conrail and about 16.0 miles from the PC&amp;Y in December 1996, with incidental CSX trackage rights on Neville Island. RailAmerica bought RailTex in February 2000 and sold the PIR that December to Summit View, the Ohio Central system’s holding company, and it merged into the Pittsburgh &amp; Ohio Central in February 2001. Norfolk Southern took over Conrail's Pittsburgh lines, and the Duff Junction interchange, on 1 June 1999 (${lib("Railroads of the Chartiers Valley")}).`,
   /* The warrants the run can give, for the answer key: a box to a line, as the dispatcher reads it. */
   warrants:[
     {no:"114",at:"Duff Junction",note:"Box 5 reads the next 5-minute mark at least 12 minutes after the call.",
