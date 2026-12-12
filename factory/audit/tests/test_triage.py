@@ -254,6 +254,53 @@ class Concurrency(unittest.TestCase):
         # why: one deadline for the run; the second finding no longer waits its own 60 s (Q8: 40 min, nothing verified)
         self.assertEqual(slept, [15] * 4)
 
+    def queued_run(self, queue: float, counts: list[int]) -> tuple[list[triage.Result], list[float], list[str]]:
+        clock, slept, ran, asked = [0.0], list[float](), list[str](), threading.Event()
+        busy = iter(counts)
+
+        def now() -> float:
+            asked.set()
+            return clock[0]
+
+        def sleep(s: float) -> None:
+            slept.append(s)
+            clock[0] += s
+
+        def verify(f: triage.Finding) -> triage.Result:
+            ran.append(f.summary)
+            return triage.Result(f, "WRONG")
+
+        results: list[triage.Result] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp) / "start.lock"
+            cap = triage.SessionCap(
+                10, count=lambda: next(busy), clock=Clock(sleep, now), waits=triage.CapWaits(15, 0, 60), shared=lock
+            )
+            other = threading.Thread(target=lambda: results.extend(triage.run_all([finding("a")], verify, 1, cap)))
+            with contextlib.redirect_stdout(io.StringIO()):
+                with triage.held(lock):
+                    other.start()
+                    self.assertTrue(asked.wait(5))
+                    clock[0] += queue
+                other.join(5)
+        return results, slept, ran
+
+    def test_time_queued_behind_another_run_counts_against_the_wait(self) -> None:
+        results, slept, ran = self.queued_run(40, [12, 12, 12])
+        self.assertEqual(ran, [])
+        self.assertEqual(slept, [15, 15])
+        self.assertEqual(
+            results[0].reason,
+            "queued 40 s behind another triage run's start, waited 30 s at the capacity ceiling of 10 Claude"
+            " processes; the run's starts waited 70 s of the 60 s allowed",
+        )
+
+    def test_a_queue_past_the_budget_is_not_verified_without_waiting(self) -> None:
+        results, slept, ran = self.queued_run(1800, [0])
+        self.assertEqual((ran, slept), ([], []))
+        self.assertEqual(results[0].verdict, triage.NOT_VERIFIED)
+        self.assertIn("queued 1800 s behind another triage run's start", results[0].reason)
+
     def test_time_spent_verifying_does_not_count_against_the_wait(self) -> None:
         clock, slept = [0.0], list[float]()
         busy = iter([0, 12, 12, 0])
