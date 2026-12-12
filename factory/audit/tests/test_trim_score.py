@@ -232,19 +232,7 @@ class Cache(Fixture):
         self.assertEqual(got[GRACE], ts.NOT)
 
     def test_a_step_younger_than_the_window_is_kept_and_named(self) -> None:
-        steps = '[[step]]\nname = "old"\ncmd = ["python3", "jmri/a.py"]\n'
-        steps += '[[step]]\nname = "young"\ncmd = ["env", "x=1", "python3", "-m", "hartlib.root", "check"]\n'
-        (self.root / "factory/pipeline/checks.toml").write_text(steps, encoding="utf-8")
-        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"]
-        for day, rel in (("2026-09-01", "jmri/a.py"), ("2026-12-01", "tools/hartlib/src/hartlib/root.py")):
-            subprocess.run(["git", "reset", "-q"], cwd=self.root, check=True)
-            subprocess.run(["git", "add", rel], cwd=self.root, check=True)
-            subprocess.run([*git, f"--date={day}T12:00:00"], cwd=self.root, check=True)
-        self.f = ts.load(self.root, self.cache)
-        f0 = self.cache.parent / "f0"
-        f0.mkdir()
-        catches = {"generated": "2026-12-11T13:31:35+00:00", "days": 60, "steps": {}}
-        (f0 / "catches.json").write_text(json.dumps(catches), "utf-8")
+        self.commit_steps()
         got = self.values(ts.c14(self.f))
         self.assertEqual(
             got["check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)"], "1 of 2"
@@ -252,6 +240,33 @@ class Cache(Fixture):
         self.assertEqual(got["retire candidates (no catch, no ruling, older than 60 days)"], "old")
         self.assertEqual(got[GRACE], "young")
         self.assertIn("re-measure 2027-01-25", ts.c14(self.f).items[2].target)
+
+    def test_a_shallow_clone_dates_no_step(self) -> None:
+        self.commit_steps()
+        clone = self.root.parent / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", self.root.as_uri(), str(clone)], check=True)
+        self.assertIsNone(ts.step_dates(clone))
+        self.assertEqual(ts.step_dates(self.root), {"old": "2026-09-01", "young": "2026-12-01"})
+
+    def commit_steps(self) -> None:
+        # why: the old step entered check.sh before the window and checks.toml after it; the young one only after
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"]
+        steps = '[[step]]\nname = "old"\ncmd = ["python3", "jmri/a.py"]\n'
+        steps += '[[step]]\nname = "young"\ncmd = ["python3", "jmri/a.py"]\n'
+        for day, rel, text in (
+            ("2026-09-01", "tools/check.sh", "run old python3 jmri/a.py\n"),
+            ("2026-12-01", "factory/pipeline/checks.toml", steps),
+        ):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text(text, encoding="utf-8")
+            subprocess.run(["git", "reset", "-q"], cwd=self.root, check=True)
+            subprocess.run(["git", "add", rel], cwd=self.root, check=True)
+            subprocess.run([*git, f"--date={day}T12:00:00"], cwd=self.root, check=True)
+        self.f = ts.load(self.root, self.cache)
+        f0 = self.cache.parent / "f0"
+        f0.mkdir(exist_ok=True)
+        catches = {"generated": "2026-12-11T13:31:35+00:00", "days": 60, "steps": {}}
+        (f0 / "catches.json").write_text(json.dumps(catches), "utf-8")
 
 
 class Main(Fixture):

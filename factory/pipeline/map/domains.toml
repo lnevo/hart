@@ -89,19 +89,26 @@ publishes = [
     "docs/jmri/TRACK_LENGTHS.md",
     "jmri/build/anyrail/levels_page.py",  # site_views.py reads its page builders (P-5B0)
     "jmri/build/anyrail/levels_svg.py",  # levels_page.py imports it
-    # The deploy package's Layout reads: Control's stage.sh, gate.sh and the PanelPro wrappers ship or run these, and
-    # their tests name them (repo-trim lane O)
-    "cats/panels",  # why: stage.sh rewrites the CATS desks into the package
-    "cats/scripts",  # why: stage.sh copies the CATS launch and install scripts into the package
-    "jmri/scripts",  # why: stage.sh ships the Jython coordinator and its sibling modules
-    "jmri/layouts/hart/scripts",  # why: stage.sh ships the Jython scripts the hosts install (mimic_relay, cs105, speedmatch)
-    "jmri/layouts/hart/output",  # why: the PanelPro wrappers launch tables.xml from it; the package ships it
-    "jmri/layouts/hart/data/schematic",  # why: the PanelPro wrappers read the discovery stamp before a launch
-    "jmri/resources/jmri-web",  # why: stage.sh copies the JMRI web override; the Mac mimic serves its shared page files
-    "jmri/build/schematic/build_tables.py",  # why: deploy gate G4 and the PanelPro wrappers rebuild tables.xml with it
+    # The deploy package's Layout reads: the files Control's stage.sh, gate.sh and common.sh copy or run (repo-trim
+    # lane O). A folder is listed only where stage.sh takes it whole
+    "cats/panels",  # why: stage.sh rewrites each live desk from it; it holds only the desks published above
+    "cats/scripts/install_jmri_web_override.sh",  # why: stage.sh copies it into the package
+    "cats/scripts/install_ops_files.sh",  # why: stage.sh copies it into the package
+    "cats/scripts/patch_jmri_startup.py",  # why: stage.sh copies it into the package
+    "cats/scripts/rewrite_button_icon_paths.py",  # why: stage.sh copies it into the package
+    "jmri/scripts/signal_coordinator.py",  # why: stage.sh copies it into the package
+    "jmri/scripts/sml_beans.py",  # why: a sibling row of jython_scripts.txt; stage.sh copies it
+    "jmri/scripts/sml_lcos.py",  # why: a sibling row of jython_scripts.txt; stage.sh copies it
+    "jmri/layouts/hart/scripts/hide_cats_desk_windows.py",  # why: common.sh's Jython list; stage.sh copies it
+    "jmri/layouts/hart/scripts/mimic_relay.py",  # why: a row of jython_scripts.txt; stage.sh copies it
+    "jmri/layouts/hart/scripts/sts_car_sync.py",  # why: a row of jython_scripts.txt; stage.sh copies it
+    "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py",  # why: stage.sh runs it and copies it
+    "jmri/resources/jmri-web",  # why: stage.sh copies the folder whole (rsync) as the JMRI web override
+    "jmri/build/schematic/build_tables.py",  # why: deploy gate G4 rebuilds tables.xml with it
     "jmri/build/schematic/check_approved.py",  # why: deploy gate G4b checks the approved panel and desks
-    "jmri/build/schematic/le_common.py",  # why: the PanelPro wrappers' test reads its level prefixes
-    "docs/jmri",  # why: deploy preflight counts docs/jmri as a deploy tree
+    # why: a published folder no longer covers its tests; Factory's test_layout_facts and test_name_copies import this
+    # helper, as they did before, until M-b moves those tests to Layout
+    "tools/hartlib/src/hartlib/layout/tests/master_edit.py",
 ]
 
 [[domain]]

@@ -101,7 +101,11 @@ class Repo:
         return None
 
     def published(self, target: str, domain: str) -> bool:
-        return any(target == e or target.startswith(e + "/") for e in self.publishes.get(domain, ()))
+        # why: a published folder shares its code and data, not its tests; a tests folder is published only by name
+        return any(
+            target == e or (target.startswith(e + "/") and "tests" not in target[len(e) + 1 :].split("/"))
+            for e in self.publishes.get(domain, ())
+        )
 
     def judge_mixed(self, reach: Reach, src: str) -> Crossing | None:
         # why: a reach of a shared folder names no file; it is foreign only when the source owns none of the folder

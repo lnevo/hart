@@ -53,6 +53,9 @@ NOT_CORE = ("tools/hartlib/src/hartlib/film_pace.py", "tools/hartlib/src/hartlib
 FOREIGN_T0 = 6652
 # why: the owner's answer Q4 (2026-12-11): a step younger than F0's 60-day window is kept until that date
 REMEASURE = "2027-01-25"
+# why: a step's age is when it entered the check list: check.sh's run lines until 2026-11-25, then checks.toml
+STEP_FILES = ("tools/check.sh", "factory/check.sh", "tools/pipeline/checks.toml", "factory/pipeline/checks.toml")
+STEP_LINE = re.compile(r'^\+(?:name = "([\w-]+)"|run ([\w-]+) )')
 
 
 @dataclass(frozen=True)
@@ -363,34 +366,27 @@ def c13(f: Facts) -> Criterion:
     return Criterion(13, "Factory helpers", tuple(items))
 
 
-def added_dates(root: Path) -> dict[str, str] | None:
-    cmd = ["git", "log", "--reverse", "-M", "--diff-filter=AR", "--name-status", "--format=D %ad", "--date=short"]
-    run = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=False)
-    if run.returncode != 0:
+def git_text(root: Path, *args: str) -> str | None:
+    run = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False)
+    return run.stdout if run.returncode == 0 else None
+
+
+def step_dates(root: Path) -> dict[str, str] | None:
+    # why: a shallow clone lacks the commits that added the steps, so every step would look young
+    if (git_text(root, "rev-parse", "--is-shallow-repository") or "true").strip() != "false":
         return None
-    log = run.stdout
+    log = git_text(root, "log", "--reverse", "-p", "--format=D %ad", "--date=short", "--", *STEP_FILES)
+    if log is None:
+        return None
     first: dict[str, str] = {}
     day = ""
     for line in log.splitlines():
-        cols = line.split("\t")
+        hit = STEP_LINE.match(line)
         if line.startswith("D "):
             day = line[2:]
-        elif cols[0] == "A" and len(cols) == 2:
-            first.setdefault(cols[1], day)
-        elif cols[0].startswith("R") and len(cols) == 3:
-            first[cols[2]] = first.get(cols[1], day)
+        elif hit:
+            first.setdefault(hit.group(1) or hit.group(2), day)
     return first
-
-
-def step_script(step: dict, tracked: set[str]) -> str | None:
-    cmd = [str(c) for c in step.get("cmd", [])]
-    for i, arg in enumerate(cmd):
-        if arg in tracked:
-            return arg
-        if arg == "-m" and i + 1 < len(cmd):
-            mod = "tools/hartlib/src/" + cmd[i + 1].replace(".", "/") + ".py"
-            return mod if mod in tracked else None
-    return None
 
 
 def window_start(f0: Path) -> date | None:
@@ -403,12 +399,10 @@ def window_start(f0: Path) -> date | None:
 
 def young_steps(f: Facts, steps: list[dict]) -> set[str] | None:
     start = window_start(f.cache.parent / "f0")
-    added = None if start is None else added_dates(f.root)
+    added = None if start is None else step_dates(f.root)
     if start is None or added is None:
         return None
-    tracked = set(f.tracked)
-    scripts = {str(s.get("name")): step_script(s, tracked) for s in steps}
-    return {n for n, p in scripts.items() if p and added.get(p, "") > start.isoformat()}
+    return {n for s in steps if (n := str(s.get("name"))) in added and added[n] > start.isoformat()}
 
 
 def c14(f: Facts) -> Criterion:

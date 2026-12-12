@@ -76,6 +76,15 @@ class Reaches(unittest.TestCase):
         self.assertEqual(found("from hartlib.core import files\nimport y\n"), [])
         self.assertEqual(found('P = "tools/hartlib/src/hartlib/core/files.py"\n'), [])
 
+    def test_a_published_folder_does_not_publish_the_tests_below_it(self) -> None:
+        repo = CB.Repo({}, {"b": ("b/sub", "b/sub/tests")})
+        self.assertTrue(repo.published("b/sub", "b"))
+        self.assertTrue(repo.published("b/sub/one.csv", "b"))
+        self.assertTrue(repo.published("b/sub/tests", "b"))
+        self.assertFalse(CB.Repo({}, {"b": ("b/sub",)}).published("b/sub/tests", "b"))
+        self.assertFalse(CB.Repo({}, {"b": ("b/sub",)}).published("b/sub/tests/fake.py", "b"))
+        self.assertTrue(repo.published("b/sub/tests/fake.py", "b"))
+
     def test_a_docstring_and_a_folder_of_two_domains_are_not_reaches(self) -> None:
         self.assertEqual(found('"""Reads b/data.csv."""\n'), [])
         self.assertEqual(found('P = "s/t"\n'), [])
