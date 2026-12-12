@@ -50,8 +50,8 @@ def declare_opus_ctl_fixed_args() -> None:
     opus_decoder.libopus_ctl.argtypes = (opus_decoder.DecoderPointer, ctypes.c_int)
 
 
-class BridgeError(Exception):
-    """A start-up problem the operator fixes; main() exits with its text."""
+class BridgeError(Exception):  # why: helpers raise it and main() turns its text into the exit
+    pass
 
 
 def server_password(env_file: Path) -> str:
