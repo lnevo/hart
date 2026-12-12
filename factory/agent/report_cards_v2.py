@@ -8,7 +8,6 @@ import hashlib
 import json
 import sys
 import tomllib
-import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
@@ -22,8 +21,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit")
 
-import report_cards as rc  # noqa: E402
 import report_cards_cadence as cadence  # noqa: E402
+import report_cards_code as cc  # noqa: E402
+import report_cards_page  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_recent as recent  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
@@ -47,7 +47,7 @@ def load(path: Path = RUBRIC) -> tuple[dict[str, Any], str]:
 
 
 def table_score(x: float, points: list[list[float]]) -> float:
-    return min(max(rc.interp(x, points, flat_start=False), 0.0), 10.0)
+    return min(max(cc.interp(x, points, flat_start=False), 0.0), 10.0)
 
 
 def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str, Any]:
@@ -63,7 +63,7 @@ def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str,
         # why: a measure that did not run must not lift the card by leaving its area out of the mean
         incomplete = sorted(k for a in areas for k in a["not_measured"])
         value = sum(scored) / len(scored) if scored and not incomplete else None
-        letter = rc.report_cards_page.letter(value, 10) if value is not None else "incomplete"
+        letter = report_cards_page.letter(value, 10) if value is not None else "incomplete"
         cards[card] = {"value": value, "letter": letter, "areas": areas, "incomplete": incomplete}
     return cards
 
@@ -373,18 +373,13 @@ def show(cards: Mapping[str, Any]) -> None:
 
 
 def file_grades(root: Path) -> dict[str, tuple[float, dict[str, float]]]:
-    rubric = rc.load_rubric()
-    ruff = rc.rm.ruff_binary(root)
-    version = rc.rm.check_ruff.version_of(ruff) if ruff else "none"
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", SyntaxWarning)
-        meas, _ = rc.rm.measure_tree(root, rc.rm.tree(root, rc.rm.resolve(root, "HEAD")), ruff,
-                                     rc.rm.cache_dir(version, rc.rm.CACHE))  # fmt: skip
-    seen = rc.stems_seen(meas)
+    rubric = cc.load_rubric()
+    meas = cc.commit_files(root, "HEAD", cc.ruff_binary(root))
+    seen = cc.stems_seen(meas)
     return {
-        p: (rc.file_grade(p, m, seen, rubric), rc.file_penalties(p, m, seen, rubric))
+        p: (cc.file_grade(p, m, seen, rubric), cc.file_penalties(p, m, seen, rubric))
         for p, m in meas.items()
-        if rc.is_graded(p, rubric)
+        if cc.is_graded(p, rubric)
     }
 
 

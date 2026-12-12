@@ -123,10 +123,9 @@ def instructions(root: Path) -> dict[str, float]:
 
 
 def code(root: Path, commit: str) -> dict[str, float]:
-    import report_cards as rc
+    import report_cards_code as cc
 
-    got = rc.measure(root, commit, rc.load_rubric())
-    card, m = got["cards"]["code"], got["measurements"]
+    card = cc.code_card(cc.commit_files(root, commit, cc.ruff_binary(root)), cc.load_rubric())
     meas = card["measurements"]
     graded = max(meas["files_graded"], 1)
     lines = max(meas["lines_graded"], 1)
@@ -134,8 +133,8 @@ def code(root: Path, commit: str) -> dict[str, float]:
         "code_grade_point": card["grade_point"],
         "code_files": meas["files_graded"],
         "c_and_d_share": meas["c_and_d_files"] / graded,
-        "files_over_1000_lines": m["files_over_1000_lines"],
-        "test_functions_per_kloc": m["test_functions"] / (lines / 1000),
+        "files_over_1000_lines": meas["files_over_1000_lines"],
+        "test_functions_per_kloc": meas["test_functions"] / (lines / 1000),
         **{f"code_{k}": meas[k] for k in ("c_and_d_files", "a_range_files")},
         # why: the grade points each penalty costs on the 10-point scale; table rows only, never scored
         **{f"code_cost_{k}": round(v * 2.5, 4) for k, v in card["costs"].items()},
@@ -143,15 +142,13 @@ def code(root: Path, commit: str) -> dict[str, float]:
 
 
 def tested_share(root: Path) -> float:
-    import report_cards as rc
-    import report_cards_measure as rm
+    import report_cards_code as cc
 
-    rubric = rc.load_rubric()
-    entries = rm.tree(root, rm.resolve(root, "HEAD"))
-    meas, _ = rm.measure_tree(root, entries, None, rm.cache_dir("none", rm.CACHE))
-    seen = rc.stems_seen(meas)
-    graded = [p for p in meas if rc.is_graded(p, rubric)]
-    return sum(1 for p in graded if rc.is_tested(p, seen)) / max(len(graded), 1)
+    rubric = cc.load_rubric()
+    meas = cc.commit_files(root, "HEAD", None)
+    seen = cc.stems_seen(meas)
+    graded = [p for p in meas if cc.is_graded(p, rubric)]
+    return sum(1 for p in graded if cc.is_tested(p, seen)) / max(len(graded), 1)
 
 
 def data(root: Path, live: bool = True) -> dict[str, float]:

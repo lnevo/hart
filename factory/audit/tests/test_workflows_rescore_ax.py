@@ -66,7 +66,7 @@ class RescoreAx(unittest.TestCase):
         self.assertIn("- m1: Run the agent audit.", prompt)
         self.assertIn("with the Read tool, MEMORY.md first", prompt)
         self.assertIn("the three largest .claude/skills/*/SKILL.md by wc -w", prompt)
-        self.assertIn("cards.ax.outcomes.blocks", prompt)
+        self.assertIn('from "blocks" in the output of python3 factory/agent/agent_outcomes.py --json', prompt)
         self.assertIn("never carry a last score forward", prompt)
         required = call["schema"]["required"]
         for key in ("memory", "skills", "guard_split", "not_run"):
@@ -147,6 +147,18 @@ class RescoreAx(unittest.TestCase):
         self.assertEqual(["data"], [m["id"] for m in out["result"]["measured"]])
         write = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
         self.assertIn("Not measured, so not scored: ax (not three skill reads)", write)
+
+    def test_measure_prompts_run_the_v2_script_not_the_removed_proposal(self) -> None:
+        # why: lane S1-Fc removed make report-cards and its proposal file; a prompt naming them cannot run
+        args = {"categories": ["data", "ax"], "date": "2026-12-08"}
+        out = self.run_flow("rescore", {"read cards": self.CARDS}, args)
+        for label in ("measure data", "measure ax"):
+            prompt = next(c["prompt"] for c in out["calls"] if c["label"] == label)
+            self.assertIn("python3 factory/agent/report_cards_v2.py measure", prompt)
+            for gone in ("make report-cards", "proposal", "proposed", "judgment notes", "report_cards_rubric.toml"):
+                self.assertNotIn(gone, prompt)
+        ax = next(c["prompt"] for c in out["calls"] if c["label"] == "measure ax")
+        self.assertIn("agent_outcomes.py --json", ax)
 
 
 if __name__ == "__main__":
