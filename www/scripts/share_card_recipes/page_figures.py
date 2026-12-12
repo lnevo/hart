@@ -170,7 +170,10 @@ def agents_route() -> Image.Image:
     text = (PORTAL / page).read_text(encoding="utf-8")
     # the route script reads its labels from the page's ag-langs JSON block, so the card carries both
     script = next(m for m in re.findall(r"<script>(.*?)</script>", text, re.S) if 'getElementById("rs")' in m)
-    langs = re.search(r'<script type="application/json" id="ag-langs">.*?</script>', text, re.S).group(0)
+    found = re.search(r'<script type="application/json" id="ag-langs">.*?</script>', text, re.S)
+    if found is None:
+        raise ValueError(f"{page}: no ag-langs JSON block for the route script")
+    langs = found.group(0)
     style = (
         _page_style(page)
         + "body{background:#163128;font-family:var(--font-body);color:#fff}"
