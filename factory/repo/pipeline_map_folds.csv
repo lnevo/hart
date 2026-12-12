@@ -6,7 +6,6 @@ agents,Agents and skills,.claude/
 agents,Agents and skills,.cursor
 agents,Agents and skills,AGENTS.md
 agents,Agents and skills,factory/AGENTS.md
-agents,Agents and skills,tools/AGENTS.md
 agents,Agents and skills,wiki/AGENTS_GIT.md
 ci,CI,factory/ci/
 ci,CI,ext:github-ci
