@@ -1,11 +1,14 @@
-"""roster_id and road_names load without the photo stack (pytesseract, numpy, cv2, process_car_images)."""
-
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 
-PIPELINE = Path(__file__).resolve().parents[1] / "card_pipeline"
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import find_root  # noqa: E402
+
+PIPELINE = find_root(__file__) / "ops/hart-ops/card_pipeline"
 HEAVY = ("process_car_images", "pytesseract", "numpy", "cv2")
 
 PROBE = f"""

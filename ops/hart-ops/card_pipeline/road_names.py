@@ -1,5 +1,3 @@
-"""A road's spellings on a car photo and the text normaliser the road matching shares (no image libraries)."""
-
 from __future__ import annotations
 
 import re
@@ -16,5 +14,4 @@ ROAD_ALIASES: dict[str, str] = operations.read_roads().car_aliases
 
 
 def norm_text(s: str) -> str:
-    """``s`` in capitals with everything but letters and digits removed."""
     return re.sub(r"[^A-Z0-9]", "", s.upper())
