@@ -262,12 +262,6 @@
   overflow: visible;
 }
 
-.hub-banner .route-tall {
-  display: none;
-  max-width: 24rem;
-  margin: 0 auto;
-}
-
 .route-ties {
   fill: none;
   stroke: var(--ink-soft);
@@ -351,15 +345,6 @@
   stroke-linejoin: round;
 }
 
-@media (max-width: 700px) {
-  .hub-banner .route-wide {
-    display: none;
-  }
-
-  .hub-banner .route-tall {
-    display: block;
-  }
-}
 
 /* Getting started: a sub-heading and a plain bulleted list under the habits list. */
 .hub-group .hub-sub {
