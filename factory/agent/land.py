@@ -10,8 +10,8 @@ for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job s
 1. The PR is open, its base is main, its head has a full SHA, no commit is on another open PR (pr_mix.py); main is not red (G0c)
    unless the PR fixes forward, one per red run (land_main_red.py); a RISKY path with no Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
 2. Main's strict setting is read (a WARNING when off, ADR-042). It waits its turn (land_queue.py). A draft is marked
-   ready, the PR read again. `gh pr merge N --auto --merge --match-head-commit <head>` arms it on the head read
-   (`--squash` only when asked; never --admin); a moved branch is read again. GitHub merges once it holds main and `check` passed.
+   ready. factory/ci/guards.sh runs on the head merged with origin/main (land_conflict.py; a failed guard STOPs), then
+   `gh pr merge N --auto --merge --match-head-commit <head>` arms it (`--squash` if asked; never --admin). Friction events: events.py.
 3. The job polls, a line every HEARTBEAT seconds. A PR behind main gets `gh pr update-branch N`. `check` ending in
    STOPPING, a conflict, a closed PR or auto-merge off on two reads stops it with exit 1 (auto-merge off first).
    READ_FAILS failed gh calls in a row or STALL s with no change stop it with exit 5, auto-merge left as is. A PR clean
@@ -95,6 +95,7 @@ REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b.*$", re.I | re
 # why: the REST list has no 100-file cap; a rename lists its old path too, so moving a file out of a prefix counts.
 FILES_JQ = ".[] | .filename, (.previous_filename // empty)"
 REVIEWED_EXAMPLE = "Reviewed: /code-review high, 3 findings, 2 fixed after finding-verifier"
+CHECK_FAILED = re.compile(rf"`{CHECK}` on ([0-9a-f]{{7,40}}) ended \w+: not merged")
 DEPENDABOT = ("app/dependabot", "dependabot[bot]")  # why: gh says app/dependabot, the REST API dependabot[bot]
 
 
@@ -172,6 +173,7 @@ class Lander(Waits):
     branch: str = ""
     stop_head: str = ""  # why: merge_flow counts one break per PR and head, however often the STOP repeats
     diagnose: Callable[[str, str, int], str] | None = None
+    merged_check: Callable[[int, str, str], land_conflict.GuardRun] | None = None  # why: None in tests; main sets it
     method: str = "--merge"
     merges: int = 0
     moves: int = 0
@@ -331,8 +333,29 @@ class Lander(Waits):
                 ci, self.root, self.gh, LandError, land_main_red.Pr(number, str(pr.get("body") or ""))
             )
         except land_main_red.Refusal as e:
+            self.friction("main_red", f"main is red; PR #{number} refused: {e}", pr=number)
             raise Refused(f"main is red: only a fix-forward PR lands, and {e}. {MAIN_RED_RULE}") from e
+        if self.fixes:
+            self.friction("main_red", line, pr=number, run=self.fixes)
         self.say(line)
+
+    def check_merged(self, number: int, pr: dict[str, Any]) -> None:
+        if self.merged_check is None:
+            return
+        head = str(pr["headRefOid"])
+        got = self.merged_check(number, head, str(pr.get("body") or ""))
+        if not got.ok:
+            self.friction("merged_tree", got.why, pr=number, head=head, guards=" ".join(got.failed), once=False)
+            raise self.refuse(number, got.why)
+        self.say(f"guards passed on the merge of {head[:12]} with origin/main ({got.seconds:.0f} s)")
+
+    def friction(self, sub: str, text: str, *, pr: int, once: bool = True, **fields: Any) -> None:
+        try:
+            events = load_tool(self.root / "factory/agent/events.py", "events") if self.events else None
+            if events is not None:
+                events.friction(sub, f"make land: {text}", pr=pr, folder=self.events_folder, once=once, **fields)
+        except (OSError, ValueError, ImportError) as e:
+            self.say(f"friction event not written: {e}")
 
     def check_strict(self) -> None:
         call = ["api", f"repos/{self.slug}/branches/main/protection/required_status_checks"]
@@ -389,11 +412,14 @@ class Lander(Waits):
                 self.gh(["pr", "ready", str(number)])
                 self.say(f"PR #{number} marked ready")
                 self.check_reviewed(number, pr := self.open_pr(number))  # why: a push may land at `gh pr ready`
+            self.check_merged(number, pr)
             self.arm(number, str(pr["headRefOid"]))
             self.merged_sha = self.wait_merged(number, str(pr["headRefOid"]))
         except AlreadyMerged as e:
             self.merged_sha = str(e)
         except LandError as e:
+            if failed := CHECK_FAILED.search(str(e)):
+                self.friction("check_failed", str(e), pr=number, head=failed.group(1))
             unsure = self.armed or isinstance(e, Unwatched)
             tail = f" Auto-merge may be armed: check PR #{number} on GitHub." if unsure else " Nothing was merged."
             self.say(f"STOP: {e}.{tail}")
@@ -578,6 +604,7 @@ def main(argv: list[str] | None = None) -> int:
         eta=a.eta,
         queue=land_queue.Queue(LOG_DIR / "queue"),
         diagnose=land_conflict.diagnose(ROOT),
+        merged_check=land_conflict.MergedCheck(land_conflict.git_in(ROOT)),
     )
     return run_job(lander, a.pr, squash=a.squash, watch_main=not a.no_watch_main)
 
