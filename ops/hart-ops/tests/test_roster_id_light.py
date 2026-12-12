@@ -24,7 +24,9 @@ print(road_names.norm_text("n&w 32-800"))
 
 class RosterIdLightTest(unittest.TestCase):
     def test_import_loads_no_photo_stack(self):
-        out = subprocess.run([sys.executable, "-c", PROBE], capture_output=True, text=True, check=True).stdout.splitlines()
+        out = subprocess.run(
+            [sys.executable, "-c", PROBE], capture_output=True, text=True, check=True
+        ).stdout.splitlines()
         self.assertEqual(out[0], "", f"heavy modules loaded: {out[0]}")
         self.assertEqual(out[1], "NW32800")
 
