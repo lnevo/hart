@@ -2,7 +2,7 @@
   "title": "Chartiers Valley railroads",
   "lede": [
     "Two railroads came up Chartiers Creek. The Chartiers Valley Railroad was chartered in 1853 to run from Pittsburgh to Washington, ran out of money in the Panic of 1857, and was finished by the Chartiers Railway of the Pennsylvania Railroad (PRR) in 1871. As the PRR's Chartiers Branch it carried coal from the valley's mine branches and ran passenger trains to Washington until 1952, meeting the Montour, the Pittsburgh & West Virginia (P&WV) and the Baltimore & Ohio (B&O) along the way. The Pittsburgh, Chartiers & Youghiogheny was chartered in 1881 to reach the Youghiogheny and never did. It ran from McKees Rocks up the valley, crossed the back channel onto Neville Island, and from 1892 was owned half by the Pittsburgh & Lake Erie (P&LE) and half by the Pennsylvania's Panhandle.",
-    "The bigger roads ran around them. The P&LE, a New York Central property, held the Ohio River main through McKees Rocks; the B&O ran over it from 1934 and CSX took it over in two steps, in 1991 and September 1992. The Panhandle ran west from Pittsburgh past Scully Yard, and the P&WV crossed the south hills to Rook Yard. On the island, American Steel & Wire's Pittsburgh & Ohio Valley switched the plants from 1899 until 1994.",
+    "The bigger roads ran around them. The P&LE, a New York Central property, held the Ohio River main through McKees Rocks; the B&O ran over it from 1934 and CSX took it over in two steps, in 1991 and September 1992 (some sources say 1993). The Panhandle ran west from Pittsburgh past Scully Yard, and the P&WV crossed the south hills to Rook Yard. On the island, American Steel & Wire's Pittsburgh & Ohio Valley switched the plants from 1899 until 1994.",
     "In December 1996 the Chartiers Branch and the PC&Y were sold together to the Pittsburgh Industrial Railroad, which became today's Pittsburgh & Ohio Central. Genesee & Wyoming has owned it since 2008; on 1 January 2027, subject to regulatory approval, it moves to Atlantic & Great Lakes Transportation, one of three companies G&W is splitting into. It still meets Norfolk Southern at Duff Junction and CSX at POV Junction. Use the buttons to compare a few lines side by side, or the slider to see who ran each one in a given year."
   ],
   "article": "library/chartiers-valley-railroads.html",
@@ -26,7 +26,7 @@
           "wordmark": "Wabash Pittsburgh Terminal"
         },
         {
-          "handoff": "1917 · reorganized"
+          "handoff": "1916–17 · foreclosed, reorganized"
         },
         {
           "name": "Pittsburgh & West Virginia",
@@ -124,7 +124,7 @@
           "wordmark": "PCC&StL"
         },
         {
-          "handoff": "1 Jan 1921 · leased to the PRR"
+          "handoff": "1921 · leased to the PRR"
         },
         {
           "name": "Pennsylvania Railroad",
@@ -155,7 +155,7 @@
           "years": "1976–1999",
           "from": 1976,
           "to": 1998,
-          "made": "Cut the line back; west of Walkers Mill removed 1996",
+          "made": "Cut the line back; west of Walkers Mill removed 1995–96",
           "logo_id": "logo-conrail",
           "logo": "../ops/hart-ops/operator_logos/downloads/conrail.png"
         },
@@ -197,7 +197,7 @@
           "note": "Money ran out in 1856–57"
         },
         {
-          "handoff": "30 Oct 1866 · foreclosure; PRR buys the assets"
+          "handoff": "30 Oct 1866 · foreclosure; PRR interests take over the assets"
         },
         {
           "name": "Chartiers Railway",
@@ -247,7 +247,7 @@
           "note": "Cut back from Washington, 1982–84"
         },
         {
-          "handoff": "6 Dec 1996 · 32.7 miles sold to PIR"
+          "handoff": "Dec 1996 · 32.7 miles sold to PIR"
         }
       ]
     },
@@ -282,7 +282,7 @@
           "note": "Kept its own crews into the Conrail era"
         },
         {
-          "handoff": "6 Dec 1996 · 16 miles sold to PIR"
+          "handoff": "Dec 1996 · 16 miles sold to PIR"
         }
       ]
     },
@@ -306,7 +306,7 @@
           "note": "A New York Central property. B&O trains ran over it from 1934"
         },
         {
-          "handoff": "1991 and Sept 1992 · CSX takes over the P&LE"
+          "handoff": "1991 and Sept 1992 · CSX takes over the P&LE (some sources say 1993)"
         },
         {
           "name": "CSX",
@@ -370,7 +370,7 @@
         }
       ],
       "end": {
-        "text": "The B&O's Pittsburgh lines are CSX today, along with the P&LE main, which CSX took over in 1991 and September 1992.",
+        "text": "The B&O's Pittsburgh lines are CSX today, along with the P&LE main, which CSX took over in 1991 and September 1992 (some sources say 1993).",
         "state": "open"
       }
     },
@@ -466,8 +466,8 @@
       },
       {
         "name": "Pittsburgh & Ohio Central",
-        "years": "2000–2008",
-        "from": 2000,
+        "years": "2001–2008",
+        "from": 2001,
         "to": 2008,
         "made": "Neville Island south to Arden",
         "logo_id": "logo-pohc-trim",
