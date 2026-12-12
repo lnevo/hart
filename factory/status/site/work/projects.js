@@ -194,7 +194,23 @@ function flow(D){
   return {rate:r, week:F.rate_week, cls:ref==null?'':ref>=85?'good':ref>=70?'warn':'bad',
     rates:F.days.map(d=>d.merges?Math.round(100*d.clean/d.merges):null),
     short:`${t.clean} of ${t.merges} today · 7-day ${F.rate_week??'—'}%`,
-    sub:`${t.clean} of ${t.merges} merges today · 7-day ${F.rate_week??'—'}% · median to merge ${mins(F.median_today)} today, ${mins(F.median_week)} 7-day${kinds.length?' · '+kinds.join(' · '):' · no breaks'}`};
+    sub:`${t.clean} of ${t.merges} merges today · 7-day ${F.rate_week??'—'}%${kinds.length?' · '+kinds.join(' · '):' · no breaks'} · all the numbers on the activity page`};
+}
+/** The two stacked-bar series of the merges-per-day chart: clean and broken, on one axis. */
+const MERGE_SERIES=[{key:'clean',label:'Clean',color:'var(--good)'},{key:'broken',label:'Broken',color:'var(--bad)'}];
+/** The tiles above the clean-merges charts: each shows the 7-day value, today beside it. Dropped: median CI duration
+ *  (the github cache keeps no run durations for past days) and first-pass CI % (it needs per-PR run history). */
+function flowTiles(F){
+  const wk=F.rate_week, cls=wk==null?'':wk>=85?'good':wk>=70?'warn':'bad';
+  const zero=(n,c)=>n?c:'good';
+  return [
+    {k:'Merges',v:F.merges_week,u:'in 7 days',sub:`today ${F.merges_today} · broken ${F.broken_week} in 7 days`,cls:''},
+    {k:'Clean merges',v:wk??'—',u:'%',sub:`today ${F.rate_today==null?'—':F.rate_today+'%'}`,cls:cls},
+    {k:'Median to merge',v:F.median_week==null?'—':F.median_week,u:F.median_week==null?'':'min',sub:`today ${mins(F.median_today)} · make land to merged`,cls:''},
+    {k:'Repeated checks',v:F.repeat_week,u:'in 7 days',sub:`today ${F.repeat_today}`,cls:zero(F.repeat_week,'warn')},
+    {k:'Main broken',v:F.main_week,u:'in 7 days',sub:`today ${F.main_today}`,cls:zero(F.main_week,'bad')},
+    {k:'Friction events',v:F.friction_week,u:'in 7 days',sub:`today ${F.friction_today} · the process logged a snag`,cls:''},
+  ];
 }
 
 // The lead's context gauge (F19b): an arc filled to the lead's own estimate, a tick at the 70% hand-off line.
@@ -244,5 +260,5 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={listed,LOAD_TOP,loadRows,loadTip,flow,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={listed,LOAD_TOP,loadRows,loadTip,flow,flowTiles,MERGE_SERIES,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
