@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -40,6 +41,10 @@ OPS_PY = "ops/hart-ops/.venv/bin/python"
 SUITE_TIMEOUT = 3600
 SKIPPED = re.compile(r"^(\S+) skipped: ", re.M)
 SHOWN = 8
+# why: what the suites read besides .py files; a change to one of them changes the content key
+CONFIG = frozenset({"pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", ".coveragerc", ".python-version"})
+REQUIREMENTS = re.compile(r"^requirements[\w.-]*\.txt$")
+KEY_PREFIX = "tree-"
 State = Literal["held", "fell", "unknown"]
 Arc = tuple[int, int]
 
@@ -73,8 +78,34 @@ def trim_dir() -> Path:
     return Path(named) if named else Path.home() / ".cache/hart/trim"
 
 
-def record_path(sha: str, folder: Path | None = None) -> Path:
-    return (folder or trim_dir()) / sha / RECORD
+def record_path(name: str, folder: Path | None = None) -> Path:
+    return (folder or trim_dir()) / name / RECORD
+
+
+def _keyed(path: str, mode: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return mode == "160000" or path.endswith(".py") or name in CONFIG or bool(REQUIREMENTS.match(name))
+
+
+def content_key(root: Path, sha: str) -> str:
+    # why: make ready merges main and make land updates the branch; both move HEAD but a record measured the same
+    # why: .py files, test config and submodule pins measures the same coverage, so it is found by that content
+    done = git_proc("ls-tree", "-r", "-z", "--full-tree", sha, cwd=root, timeout=None, binary=True)
+    if done.returncode != 0:
+        raise TrimError(f"git ls-tree {sha[:12]} failed: {done.stderr.decode(errors='replace').strip()}")
+    digest = hashlib.sha256()
+    for entry in done.stdout.decode("utf-8", "replace").split("\0"):
+        meta, _, path = entry.partition("\t")
+        if path and _keyed(path, meta.split(" ", 1)[0]):
+            digest.update(f"{meta}\t{path}\0".encode())
+    return KEY_PREFIX + digest.hexdigest()[:40]
+
+
+def find_record(root: Path, sha: str, folder: Path | None = None) -> Path:
+    # why: a record written before content keys sits under its commit; the content key's path is where a new one goes
+    keyed = record_path(content_key(root, sha), folder)
+    old = record_path(sha, folder)
+    return old if not keyed.is_file() and old.is_file() else keyed
 
 
 def _file(entry: dict) -> FileCov:
@@ -201,17 +232,17 @@ def held(root: Path, base: str, folder: Path | None = None, owner: Callable[[str
         return Verdict("unknown", ["git cannot name HEAD"])
     if git_proc("diff", "--quiet", "HEAD", "--", "*.py", cwd=root, timeout=None, binary=True).returncode != 0:
         return Verdict(
-            "unknown", [f"the working tree's .py files differ from HEAD {head[:12]}; a record names a commit"]
+            "unknown", [f"the working tree's .py files differ from HEAD {head[:12]}; a record names a commit's content"]
         )
     try:
         records = {}
         for sha in (base, head):
-            path = record_path(sha, folder)
+            path = find_record(root, sha, folder)
             if not path.is_file():
                 return Verdict(
                     "unknown",
                     [
-                        f"no coverage record {path}; make one with `python3 factory/ci/trim_coverage.py {base[:12]} "
+                        f"no coverage record of {sha[:12]}'s content ({path}); make one with `python3 factory/ci/trim_coverage.py {base[:12]} "
                         f"{head[:12]}` (every unit suite under coverage at each commit, heavy: `make capacity CAN=heavy`)"
                     ],
                 )
@@ -357,8 +388,11 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
     # why: the coverage data stays outside the checkout, where an untracked folder would change git status for tests
     tree, data, report = work / "tree", work / "coverage", work / "coverage.json"
     env = dict(os.environ)
-    out = record_path(sha, folder)
-    out.with_name("failed.log").unlink(missing_ok=True)
+    key = content_key(root, sha)
+    out = record_path(key, folder)
+    # why: the failure log stays under the commit, where a reader of one run looks for it
+    log = record_path(sha, folder).with_name("failed.log")
+    log.unlink(missing_ok=True)
     try:
         extra = _ops_coverage(root, folder)
         if extra:
@@ -372,7 +406,6 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
         done = subprocess.run(argv, cwd=tree, env=env, capture_output=True, text=True, check=False)
         skipped = sorted(SKIPPED.findall(done.stdout))
         if done.returncode != 0 or skipped:
-            log = out.with_name("failed.log")
             log.parent.mkdir(parents=True, exist_ok=True)
             log.write_text(done.stdout + done.stderr, encoding="utf-8")
             tail = "\n".join(done.stdout.splitlines()[-15:])
@@ -386,7 +419,7 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
                 raise TrimError(f"coverage {step[0]} failed at {sha[:12]}: {ran.stderr.strip() or ran.stdout.strip()}")
         files = _files(json.loads(report.read_text(encoding="utf-8")), tree)
         out.parent.mkdir(parents=True, exist_ok=True)
-        record = {"sha": sha, "suites": list(suites), "skipped": skipped, "branch": branch, "files": files}
+        record = {"sha": sha, "key": key, "suites": list(suites), "skipped": skipped, "branch": branch, "files": files}
         out.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
         return out
     finally:
@@ -431,12 +464,12 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
         return 0
     try:
         if args.table:
-            base, head = (load_record(record_path(_sha(root, r))) for r in args.table)
+            base, head = (load_record(find_record(root, _sha(root, r))) for r in args.table)
             print(table(base, head, domain_owner(root)))
             return 0
         for rev in args.revs:
             sha = _sha(root, rev)
-            path = record_path(sha)
+            path = find_record(root, sha)
             if path.is_file() and not args.force:
                 print(f"{sha[:12]}: kept {path} (--force measures again)")
                 continue

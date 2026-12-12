@@ -25,6 +25,8 @@ Run = Callable[..., subprocess.CompletedProcess[str]]
 CACHE = Path.home() / ".cache/hart/report-cards"
 PENDING = "daily-pr.json"  # why: the PR the daily run opened and has not yet handed to make land
 RETRY_S = 3 * 3600  # why: a failed daily run is tried again after 3 hours, not every minute of the cron
+# why: R62: a run of a main commit counts when main moved past it at most this long ago (a run takes about 5 minutes)
+MAIN_MOVED_S = 30 * 60
 HAND_EVERY_DAYS = 31
 # why: the owner set the first hand check for the end of December; with none logged it is due from then
 HAND_FIRST_DUE = date(2026, 12, 31)
@@ -102,9 +104,11 @@ def daily_cards(out: Path) -> dict[str, Any] | None:
     return got if isinstance(got, dict) and isinstance(got.get("cards"), dict) else None
 
 
-def off_main(repo: Path, commit: str, run: Run = subprocess.run) -> str | None:
-    # why: R62 counts only a run of the current origin/main; a worktree's own commits and an older main commit
-    # why: (a stale tree) do not count. The measures read the working tree, so uncommitted or untracked files
+def off_main(repo: Path, commit: str, run: Run = subprocess.run, now: float | None = None) -> str | None:
+    # why: R62 counts only a run of main: the origin/main tip, or a commit on origin/main's first-parent line that
+    # why: main moved past less than MAIN_MOVED_S ago, so a run of about 5 minutes is not voided by a merge during it.
+    # why: a worktree's own commits (also once merged: they are not on the first-parent line) and an older main
+    # why: commit (a stale tree) do not count. The measures read the working tree, so uncommitted or untracked files
     # why: make it not a run of main either. Returns why the run is off main, or None; a git failure is a reason.
     def git(*args: str) -> str | None:
         try:
@@ -123,8 +127,25 @@ def off_main(repo: Path, commit: str, run: Run = subprocess.run) -> str | None:
     if git("fetch", "--quiet", "origin", "main") is None:
         return "git fetch origin main failed"
     tip = git("rev-parse", "--verify", "origin/main^{commit}")
-    if not tip or tip != git("rev-parse", "--verify", f"{commit}^{{commit}}"):
+    full = git("rev-parse", "--verify", f"{commit}^{{commit}}")
+    if not tip or not full:
         return f"{commit} is not on origin/main"
+    if tip == full:
+        return None
+    if git("merge-base", "--is-ancestor", full, tip) is None:
+        return f"{commit} is not on origin/main"
+    log = git("log", "--first-parent", "--format=%H %P %ct", f"{full}..{tip}")
+    return _moved_past(commit, full, (log or "").splitlines(), time.time() if now is None else now)
+
+
+def _moved_past(commit: str, full: str, after: Sequence[str], now: float) -> str | None:
+    # why: the oldest first-parent commit after it is the merge that moved main past it; its first parent must be it
+    moved = after[-1].split() if after else []
+    if len(moved) < 3 or moved[1] != full or not moved[-1].isdigit():
+        return f"{commit} is not on origin/main's first-parent line (a branch commit merged into main)"
+    ago = now - int(moved[-1])
+    if ago > MAIN_MOVED_S:
+        return f"{commit} is {len(after)} main commit(s) behind origin/main, moved past {int(ago // 60)} min ago"
     return None
 
 

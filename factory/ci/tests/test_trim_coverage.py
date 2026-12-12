@@ -72,7 +72,7 @@ class Repo:
         self.head = git(self.root, "rev-parse", "HEAD")
 
     def write(self, sha: str, data: dict) -> None:
-        path = tc.record_path(sha, self.records)
+        path = tc.record_path(tc.content_key(self.root, sha), self.records)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data), encoding="utf-8")
 
@@ -169,6 +169,48 @@ class Held(unittest.TestCase):
         got = self.repo.held()
         self.assertEqual(got.state, "unknown")
         self.assertIn("differ from HEAD", got.lines[0])
+
+    def commit(self, rel: str, text: str) -> str:
+        (self.repo.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.repo.root / rel).write_text(text, encoding="utf-8")
+        git(self.repo.root, "add", rel)
+        git(self.repo.root, "commit", "-qm", f"edit {rel}")
+        return git(self.repo.root, "rev-parse", "HEAD")
+
+    def test_a_record_is_reused_after_a_merge_of_main_that_changed_no_python_or_config(self) -> None:
+        self.head(self.files)
+        measured = self.repo.head
+        git(self.repo.root, "checkout", "-q", "-b", "main-moved", self.repo.base)
+        self.commit("docs/note.md", "main moved\n")
+        git(self.repo.root, "checkout", "-q", "-")
+        git(self.repo.root, "merge", "-q", "--no-edit", "main-moved")
+        merged = git(self.repo.root, "rev-parse", "HEAD")
+        self.assertNotEqual(merged, measured)
+        self.assertEqual(tc.content_key(self.repo.root, merged), tc.content_key(self.repo.root, measured))
+        got = self.repo.held()
+        self.assertEqual(got.state, "held")
+
+    def test_a_record_is_not_reused_when_a_python_or_test_config_file_changed(self) -> None:
+        self.head(self.files)
+        for rel in ("core/a.py", "tests/conftest.py", "pytest.ini", "pyproject.toml", "requirements-test.txt"):
+            was = tc.content_key(self.repo.root, git(self.repo.root, "rev-parse", "HEAD"))
+            now = tc.content_key(self.repo.root, self.commit(rel, f"# {rel}\n"))
+            self.assertNotEqual(was, now, rel)
+            got = self.repo.held()
+            self.assertEqual(got.state, "unknown", rel)
+            self.assertIn("no coverage record", got.lines[0])
+
+    def test_a_data_file_leaves_the_key_alone(self) -> None:
+        was = tc.content_key(self.repo.root, self.repo.head)
+        self.assertEqual(tc.content_key(self.repo.root, self.commit("data/x.toml", "x = 1\n")), was)
+        self.assertTrue(was.startswith(tc.KEY_PREFIX))
+
+    def test_a_record_under_its_commit_from_before_content_keys_is_still_read(self) -> None:
+        path = tc.record_path(self.repo.head, self.repo.records)
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(record(self.repo.head, self.files)), encoding="utf-8")
+        self.assertEqual(tc.find_record(self.repo.root, self.repo.head, self.repo.records), path)
+        self.assertEqual(self.repo.held().state, "held")
 
     def test_the_record_folder_follows_the_environment(self) -> None:
         with mock.patch.dict(os.environ, {tc.TRIM_ENV: "/somewhere"}):
@@ -297,6 +339,8 @@ class Measure(unittest.TestCase):
             sha = git(repo.root, "rev-parse", "HEAD")
             with mock.patch.object(tc, "LINKS", ()):
                 path = tc.measure(repo.root, sha, (), repo.records)
+            self.assertEqual(path, tc.record_path(tc.content_key(repo.root, sha), repo.records))
+            self.assertEqual(tc.load_record(path).sha, sha)
             files = tc.load_record(path).files
             self.assertEqual(files["core/a.py"].lines, frozenset({1, 2, 3, 4}))
             self.assertNotIn("inner.py", files)
