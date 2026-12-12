@@ -149,21 +149,66 @@ def _moved_past(commit: str, full: str, after: Sequence[str], now: float) -> str
     return None
 
 
-def refresh(out: Path, rec: Mapping[str, Any], off: str | None, now: datetime | None = None) -> str:
-    # why: R62: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
-    # why: a partial card (a measure missing) or a run off origin/main (off_main's reason) changes nothing;
-    # why: other cards keep their entries
-    commit = str((rec.get("provenance") or {}).get("commit", ""))
-    if off:
-        return f"daily cache: not refreshed, {off} (R62 counts full runs on main only)"
-    cards = rec.get("cards") or {}
-    full = {
+def full_cards(cards: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    # why: the cards a run measured in full: a number and no measure missing
+    return {
         c: v
         for c, v in cards.items()
         if isinstance(v, dict) and isinstance(v.get("value"), (int, float)) and not v.get("incomplete")
     }
+
+
+def held(out: Path, cards: Mapping[str, Any], drops: Sequence[Any] = ()) -> dict[str, float | None]:
+    # why: R62: only the scheduled daily run records a drop. A run during work that scores below the card's day
+    # why: value in daily.json is shown to the lead only. With no day value, a run that found a drop (below the stored
+    # why: point) is held too. Maps each held card to its day value (None when there is none).
+    day = (daily_cards(out) or {}).get("cards") or {}
+    dropped = {d.get("card") for d in drops if isinstance(d, dict)}
+    out_cards: dict[str, float | None] = {}
+    for card, c in full_cards(cards).items():
+        was = (day.get(card) or {}).get("value") if isinstance(day.get(card), dict) else None
+        if isinstance(was, (int, float)):
+            if round(c["value"], 3) < round(was, 3):
+                out_cards[card] = float(was)
+        elif card in dropped:
+            out_cards[card] = None
+    return out_cards
+
+
+def held_line(card: str, value: float, day: float | None) -> str:
+    against = f"< {round(day, 3)} (its day value)" if day is not None else "below its stored point"
+    return f"{card} measured {round(value, 3)} {against}: shown here only (R62), not recorded"
+
+
+def refresh(
+    out: Path, rec: Mapping[str, Any], off: str | None, now: datetime | None = None, daily: bool = False
+) -> str:
+    # why: R62: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
+    # why: a partial card (a measure missing) or a run off origin/main (off_main's reason) changes nothing;
+    # why: other cards keep their entries. A run that is not the scheduled daily one and scores below a card's day
+    # why: value leaves that card's value and drops as they are and prints one line for the lead (held)
+    commit = str((rec.get("provenance") or {}).get("commit", ""))
+    if off:
+        return f"daily cache: not refreshed, {off} (R62 counts full runs on main only)"
+    full = full_cards(rec.get("cards") or {})
     if not full:
         return "daily cache: not refreshed, no card was measured in full"
+    try:
+        hold = {} if daily else held(out, full, rec.get("drops") or [])
+    except (TypeError, AttributeError) as exc:
+        return f"daily cache: not refreshed, {out / 'daily.json'} could not be read ({type(exc).__name__}: {exc})"
+    said = [held_line(card, full[card]["value"], day) for card, day in sorted(hold.items())]
+    full = {c: v for c, v in full.items() if c not in hold}
+    if not full:
+        return "\n".join(
+            [*said, "daily cache: not refreshed, each card measured lower (R62: only the daily run records it)"]
+        )
+    return "\n".join([*said, _write_day(out, rec, full, commit, now)])
+
+
+def _write_day(
+    out: Path, rec: Mapping[str, Any], full: Mapping[str, Mapping[str, Any]], commit: str, now: datetime | None
+) -> str:
     at = (now or datetime.now().astimezone()).isoformat(timespec="seconds")
     path = out / "daily.json"
     try:
@@ -490,6 +535,7 @@ def measure_and_ship(main: Path, out: Path, flags: Sequence[str], run: Run = sub
             "record",
             "--label",
             "daily run",
+            "--daily",
             "--result",
             str(result),
         ]
