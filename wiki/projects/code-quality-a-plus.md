@@ -3,7 +3,7 @@
 Status: active (lanes written 2026-12-11). Lanes start as edit slots free up, in the Dispatch desk's slot order.
 Lead: hart-61, since 2026-12-12 02:37
 
-Goal: Lift the code card from A (9.558) to A+ (9.6, grade point 3.84) by fixing the penalties the grader names in files no other project changes, without gaming the grader. Q1, Q2, Q3, Q5 and Q6 have landed; Q4, Q7 and Q8 remain.
+Goal: Lift the code card from A (9.558) to A+ (9.6, grade point 3.84) by fixing the penalties the grader names in files no other project changes, without gaming the grader. Q1 to Q6 have landed; Q7 and Q8 remain.
 
 ## Baseline (2026-12-11, `dbc7e9458`)
 
@@ -55,7 +55,7 @@ The worst files left out this way (`work.py` 2.20, `changed_kind.py` 2.75, `pom_
 | Q1 | Ops publications: `hart_pub_helpers.py`, `rebuild_station_map.py`, `hart_pub_styles.py`, `station_compass.py`, `rebuild_crew_instructions.py` (mostly too many arguments) | tool-fixer | desk's go | 1,828 (5 files at 3.043) | #2331 | merged: 3.044 → 3.996 |
 | Q2 | Ops card pipeline and STS: `crop_span.py`, `process_car_images.py`, `card_template_docx.py`, `intake_stages.py`, `drift_kinds/waybill.py`, `sts/sts_push.py` (split, below), `sts/sts_snapshot.py` | tool-fixer | Q1 (same domain's outputs) | 2,108 (7 at 3.366) | #2370 | merged: 3.371 → 3.934; `sts_push.py` split into `sts_plan.py` (read-only plan, 397) and `sts_push.py` (live apply, 438) |
 | Q3 | Site build scripts: `build_layout_index.py`, `portal_search_index.py`, `check_portal_build.py`, `serve_portal.py`, `tables_page.py` (split, below), `portal_nojs_library.py`, `portal_photos.py`, `portal_nojs_crew.py`, `wiring_inventory.py`; folds `portal_nojs_shelf.py` with `portal_nojs_photos.py` (taken from repo-trim's S3) | site-builder | desk's go | 2,412 (9 at 3.528) | #2338 | merged: 3.548 → 3.939; `tables_page.py` split into `tables_facts.py` (readers, 517) and `tables_page.py` (writers, 254) |
-| Q4 | Schematic files outside repo-trim's seams: `staging_device_map.py` (split, below), `mast_plan.py`, `panel_stamps.py`, `plan_lengths.py`, `pi_dialog.py`, `device_map_level_masts.py`, `jmri/build/anyrail/levels_page.py` (split, below; keep `check_site`'s `levels_svg --check` call working) | schematic-builder | not while X1 or X2 runs (shared folder) | 1,849 (7 at 3.557) | | running since 04:40; one `plan()` call in `device_map_masts.py` changes too (repo-trim's lead agreed) |
+| Q4 | Schematic files outside repo-trim's seams: `staging_device_map.py` (split, below), `mast_plan.py`, `panel_stamps.py`, `plan_lengths.py`, `pi_dialog.py`, `device_map_level_masts.py`, `jmri/build/anyrail/levels_page.py` (split, below; keep `check_site`'s `levels_svg --check` call working) | schematic-builder | not while X1 or X2 runs (shared folder) | 1,849 (7 at 3.557) | #2396 | merged: each file 3.89 or better (set 3.658 → 3.915 with its callers); `staging_device_map.py` split into `staging_keys.py` (pure keys, 216) and `staging_device_map.py` (readers and rows, 546); `levels_page.py` into `levels_facts.py` (reading and checking, 320) and `levels_page.py` (figures, HTML, CLI, 510); one `plan()` call in `device_map_masts.py` changed (repo-trim's lead agreed) |
 | Q5 | Factory files outside F1 and F2: `factory/status/build.py`, `ux_changed.py`, `ux_measure.py`, `factory/audit/traced.py`, `land.py` | process-engineer, high review for `land.py` | F2 (#2300) and CM-3, both merged | 1,529 (5 at 3.287) | #2386 | merged: 3.29 → 3.749; `build.py` 2.90 and `land.py` 3.71 accepted short (below) |
 | Q6 | Control: `tools/hosts/deploy/ci_pass.py` (the deploy gate), `hartlib/control/hosts.py` (habits), `tools/hosts/mac/dispatcher/route_table.py`; joins `tools/hosts/deploy/ci_log.py` into `ci_pass.py` (taken from repo-trim's S3) | tool-fixer, high review | desk's go | 1,070 (3 at 3.068) | #2354 | merged: 3.087 → 3.945 |
 | Q7 | The files repo-trim moved, graded where they now live: speedmatch, the CPython tools from `jmri/layouts/hart/scripts`, `signal_twin`, `work.py` if F1 leaves it low | brief written then | J1, J2, M2, F1 | about 8,000 | | |
@@ -71,14 +71,15 @@ Q1, Q3 and Q6 touch separate domains and can run together when slots allow. Q2 f
 
 ## Next
 
-Hand-off (2026-12-12, 02:20): the lead (session "Code quality project planning", context about 65%) hands over to a spare the desk sends. Run `make takeover PROJECT=code-quality-a-plus`.
+Hand-off (2026-12-12, 07:05): lead hart-61 (context about 75%) hands over to the spare the desk named (the cleared session "process-followups lead"). Run `make takeover PROJECT=code-quality-a-plus`. Nothing of this project is running: no lane agent, no open PR, no background job.
 
 - **Done:** Q1 #2331, Q3 #2338, Q6 #2354, and this page (#2314, #2320). The three lanes raised 21 files from about 3.3 to about 3.96. Repo-trim's lead ("Free session dispatcher routing") has had the `tables_page` split and the dead code the lanes found, for its S1: `add_masthead`, `add_numbered_items`, `add_bullet_items`, `add_heading` and `fill_row` in `hart_pub_helpers.py`; `PARKED_NOTE` and `SETTINGS` in `tables_page.py`; `route_table._onward`'s unused `panel` argument.
-- **Q2 merged** (#2370, 03:53). The lead verified the review, fixed two confirmed findings on the PR and compared snapshots from pushed commits. pipeline-clarity (CO-L1, CO-L2, CO-L4) and repo-trim (the split, two dead patterns for S1) were told.
+- **Merged under hart-61:** Q2 #2370, Q5 #2386, Q4 #2396 (07:00), and this page (#2378, #2393). The two splits counted for repo-trim; its lead knows. Dead code for its S1 from Q4: `panel_stamps.PLUGIN`.
+- **Q2 detail** (#2370, 03:53). The lead verified the review, fixed two confirmed findings on the PR and compared snapshots from pushed commits. pipeline-clarity (CO-L1, CO-L2, CO-L4) and repo-trim (the split, two dead patterns for S1) were told.
 - **Next, one at a time on this project's round-robin turn** (the desk's queue, `~/.cache/hart/desk-queue.md`; launch when `make capacity` passes and `make inflight` shows no overlap, with no separate go):
-  1. Q4: running (schematic-builder, launched 04:40 from lead hart-61's session). Land it after a high-enough review (`/code-review medium`, each finding through `finding-verifier`) and a snapshot whose panels step ran on both sides (see Lessons).
+  1. Q4: merged (#2396); the panels step ran on both sides of its snapshot.
   2. Q5: merged (#2386). Left for a later lane: `build.py`'s root-climb and two `sys.path.insert` habits. The portal build runs origin/main's code from `~/.cache/hart/status-code/<sha>`, which has no `jmri/`, so hartlib must come from the checkout; which hartlib the extracted build uses is a design choice. `land.py`'s two broad catches and `build.py`'s `portal_notice` catch are pinned by tests.
-  3. Q7: after repo-trim's J1, J2, M2 and F1.
+  3. Q7: after repo-trim's J1, J2, M2 and F1 (check its page; write the brief then). The desk said to launch nothing new before the hand-off.
   4. Q8: the rescore.
 - **Overnight (desk, 00:50):** the owner is asleep. Park owner questions and previews, and make no deletions, deploys or live writes. Hand off near 70% context.
 
