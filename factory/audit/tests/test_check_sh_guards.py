@@ -199,6 +199,30 @@ class CheckShGuardsTest(unittest.TestCase):
             in_ci = self.run_check(**env, CI="true", FAIL_GUARDS="habits")
             self.assertIn("--- habits FAILED", in_ci.stdout)
 
+    def guard_rows(self, log: Path, **env: str) -> list[list[str]]:
+        done = self.run_check(HART_STEP_TIMINGS_LOG=str(log), CHECK_ONLY="^(habits|ruff|one)$", **env)
+        self.assertIn("--- ruff", done.stdout, done.stdout + done.stderr)
+        rows = [line.split("\t") for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
+        log.unlink(missing_ok=True)
+        return [r[1:3] + r[4:] for r in rows if r[2] in ("habits", "ruff")]
+
+    def test_off_ci_each_guard_writes_a_timing_row_with_its_result_and_worktree(self) -> None:
+        self.s.write("factory/pipeline/step_timings.sh", (ROOT / "factory/pipeline/step_timings.sh").read_text())
+        try:
+            with tempfile.TemporaryDirectory() as cache:
+                log, folder = Path(cache) / "t.tsv", self.s.repo.name
+                stamps = {"GUARD_STAMPS": "1", "HART_CACHE_DIR": cache, "SCHEMATIC_CACHE": ""}
+                self.assertEqual(
+                    [["check", "ruff", "ok", "cold", folder], ["check", "habits", "failed", "cold", folder]],
+                    self.guard_rows(log, FAIL_GUARDS="habits", **stamps),
+                )
+                self.assertEqual(
+                    ["skipped", "cold", folder], self.guard_rows(log, **stamps)[0][2:], "ruff passed on this tree"
+                )
+                self.assertEqual([], self.guard_rows(log, CI="true"))
+        finally:
+            (self.s.repo / "factory/pipeline/step_timings.sh").unlink()
+
 
 if __name__ == "__main__":
     unittest.main()
