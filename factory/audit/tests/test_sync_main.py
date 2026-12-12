@@ -61,6 +61,13 @@ class SyncCase(unittest.TestCase):
         sh("git", "worktree", "add", "-q", "-b", "worktree-agent-abc", str(self.wt), "origin/main", cwd=self.main)
         self.configure(self.wt)
         self.out: list[str] = []
+        env = unittest.mock.patch.dict("os.environ", {"HART_EVENTS_DIR": str(self.tmp / "events")})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def friction(self) -> list[dict[str, Any]]:
+        folder = self.tmp / "events" / "friction"
+        return [json.loads(x) for f in folder.glob("*.jsonl") for x in f.read_text().splitlines()]
 
     @staticmethod
     def configure(repo: Path) -> None:
@@ -117,6 +124,14 @@ class SyncMain(SyncCase):
         self.assertIn("a.txt: changed on both sides, 1 hunk(s) at lines 2-6", self.text())
         self.assertEqual(self.sync(), 2)  # a second plain run refuses the merge in progress
         self.assertIn("merge is in progress", self.text())
+        got = self.friction()
+        self.assertEqual([(e["kind"], e["sub"], e["tool"], e["ref"]) for e in got],
+                         [("friction", "conflict", "sync-main", "origin/main")])  # fmt: skip
+
+    def test_a_clean_merge_is_no_friction(self) -> None:
+        self.main_commit("b.txt", "bee main\n")
+        self.assertEqual(self.sync(), 0, self.text())
+        self.assertEqual(self.friction(), [])
 
     def test_continue_refuses_markers_then_stages_by_name_and_commits(self) -> None:
         self.conflict()
