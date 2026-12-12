@@ -66,9 +66,15 @@ def view_image(row: dict, ctx):
 
     stem = Path(row["photo"]).stem
     if row.get("kind") == "loco":
+        from loco_backdrop import REF_WIDTH, auto_box
+
         img = Image.open(source_png(row, ctx))
         img.load()
+        box = auto_box(img.convert("RGB"))
         auto = None
+        if box is not None:
+            x0, y0, x1, y1 = (v * img.width / REF_WIDTH for v in box)
+            auto = [x0, y0, x1 - x0, y1 - y0]
     else:
         import finalize_car_images as final
 
