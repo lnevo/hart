@@ -91,7 +91,7 @@ def _crew_master() -> ModuleType:
 def crew_text(crew_path: Path, rev: str, effective: str) -> str:
     """crew.json's text: crew_master.build() from the repo's crew master. When the master cannot be built (a schema
     problem, a missing master or industries.csv), the existing file with only the title block's revision and date
-    set, and a one-line warning; check.sh's crew-json job still fails on it."""
+    set, and a one-line warning; check.sh's crew-json job fails and publish_draft.py's publish stops before a write."""
     try:
         return str(_crew_master().build((rev, effective)))
     except (ValueError, OSError) as e:
@@ -101,8 +101,9 @@ def crew_text(crew_path: Path, rev: str, effective: str) -> str:
             head, *rest = [line.strip() for line in str(e).splitlines() if line.strip()] or [type(e).__name__]
             problem = " ".join([head, "; ".join(rest)]) if rest else head
         print(
-            f"map_revision: warning: the crew master does not build: {problem}. Setting only the revision and date "
-            f"in {crew_path.name}; build_crew_json.py --check (check.sh crew-json) fails until it is fixed",
+            f"map_revision: warning: the crew master does not build: {problem}. Comparing only the revision and date "
+            f"in {crew_path.name}; build_crew_json.py --check (check.sh crew-json) fails and publish_draft.py "
+            f"publishes nothing until it is fixed",
             file=sys.stderr,
         )
         crew = _load(crew_path)

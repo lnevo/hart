@@ -177,7 +177,7 @@ class MapRevisionCopy(unittest.TestCase):
         before = json.loads((self.www / "data/crew.json").read_text())
         err = io.StringIO()
         with mock.patch.multiple(crew_master, **patch), contextlib.redirect_stderr(err):
-            changed = self.apply()  # the schematic step still publishes
+            changed = self.apply()  # the map pages and publications.json still build
         self.assertEqual(len(changed), 2 + len(CREW["maps"]))
         crew = json.loads((self.www / "data/crew.json").read_text())
         before["schematic"].update(revision="99", effective="1 December 2026")
@@ -193,6 +193,7 @@ class MapRevisionCopy(unittest.TestCase):
         self.assertIn("map_revision: warning: the crew master does not build: " + str(master.resolve()), warning)
         self.assertIn("the crew master has problems", warning)
         self.assertIn("crew-json", warning)
+        self.assertIn("publish_draft.py publishes nothing", warning)
         self.assertEqual(warning.count("\n"), 1)  # one line
 
     def test_a_master_that_is_not_json_falls_back(self):
