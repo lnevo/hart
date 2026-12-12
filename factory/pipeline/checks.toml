@@ -992,7 +992,7 @@ domain = "factory"
 label = "home_projects.py"
 desc = "make home-projects (clean-merges CM-5b): writes wiki/home.md's Active projects line, and only that line, from the wiki/projects pages whose Status line starts with active: one link per page, the H1 title without a trailing (YYYY-MM-DD) as its text, oldest title date first, then by file name, an undated title last. The title date is the page's start and never changes, so a takeover leaves the order alone. make takeover (lanes.py in a worktree, takeover_ship.py from the main checkout) and make close-project run the writer, so the line ships in their PR and no PR edits it by hand. --check fails when the line differs from the pages, and names make home-projects."
 docs_only = true
-inputs = ["wiki/projects/*.md"]
+quiet_inputs = ["wiki/projects/*.md"]
 outputs = ["wiki/home.md"]
 
 [[step]]
