@@ -312,9 +312,13 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | | **K1** (tool-fixer, high): Site's reads published, archive reads not counted | C5 about −22 |
 | 5, 12-13 04:45 | **X4** (process-engineer, high), **X5** (schematic-builder) | C9 20 → 14 |
 | | **H1** then **H2** (tool-fixer, high): `hartlib.ops`, then `hartlib.layout`, out of `tools/` (H1 is the pilot) | C8 stray → 0 |
-| | **S1-F** (process-engineer, high): Factory down to 45,000 | C12, C8 |
+| | **F3** (process-engineer, high): Factory ceiling check, moved ahead of S1-F (launched 12-12 07:5x) | C12 ceiling |
+| | **S1-Fa** (tool-fixer; schematic-builder reviews): Layout fact checks (`check_layout_*`, `layout_facts_*`, `check_sml_invariants`, `check_occupancy_lamps`, `check_wiring_crosswalk`) to Layout, `check_train_symbols` to Ops; W0 byte-identical | C12 about −2,150 |
+| | **S1-Fb** (process-engineer, high): deletions approved through the desk on 12-12: `report_cards_rebaseline.py`, 14 dead functions, `mutant_sample.py` after T-A and T-B | C12 about −675 |
+| | **S1-Fc** (process-engineer, high): report cards v1 out (`report_cards.py`, `report_cards_measure.py`), shared parts kept | C12 −400 to −600 |
+| | **S1-Fd** (process-engineer, high, after F1c): one entry point for the `check_*.py` mains; `check_json.py` schema tables to data or Layout | C12 −650 to −1,250 (estimate) |
 | 6, 12-13 10:45 | **K2** (tool-fixer): baseline to ≤ 40 | C5 |
-| | **F4** (only if S1-F falls short), **F3** + close | C12 ceiling; the close-out report |
+| | **F4** (only if S1-F falls short; open, see the S1-F replan), close | C12; the close-out report |
 
 About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with round-robin waits; review adds about 20%.
 
@@ -326,6 +330,11 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
   - The script still imports `car_paths`, `car_repo` and `card_errors` from `card_pipeline/`. pipeline-clarity's car-cards lanes keep all three (its lead, 12-12), so OS1 keeps the imports and can run any time. Only `factory/pipeline/map/ops.toml` is shared with its CO-L2: whichever lands second regenerates it.
   - `publications/` is also being edited by another worktree: run `make inflight` before launching.
   - The PR shows the operator sheet `.docx` built byte-identical, or text-identical, before and after the move.
+- **S1-F replan (12-12, advisor; answers through the desk):**
+  - Factory is 56,658 at `d9b7fd7da` (50,119 at F0's page commit): about 45 new process files of 60 to 365 lines in a day, not one big tool. Dead code is 2 modules (523 lines); duplication about 135 lines.
+  - Q2 answered (a): the Layout and Ops checks move to their domains (S1-Fa). Q3 answered (a): the four deletions are approved (S1-Fb, S1-Fc).
+  - The lanes above reach about 50,500 to 52,000 (advisor, about 70%); the gap to 45,000 is 5,500 to 7,300 lines.
+  - Q1 is open: keep 45,000 as the long-run target with the ceiling only moving down, retire live tool families (F4), or stay open until 45,000. The lead is listing what each family does before it is answered.
 - **Gaps:**
   - code: 167,133 now; Factory at 45,000 gives 8,856 of the 12,133, so S1-P must find 3,277.
   - Factory: 53,856 now.
@@ -355,7 +364,7 @@ State at 05:50, 2026-12-12 (lead "Free session dispatcher routing" since 21:29 o
 - **F1a left (C13 at 05:00):** `git()` 15 in `factory/`, 1 in hooks; `main_checkout()` 7 and 2; PR-list readers 13 and 0 (target 1 per side). The copies have their own error texts that tests check, or exact argv allow-lists (`ready`, `land`). F1a's PR body lists each. A follow-up lane F1c takes them after F1b.
 - **Blocked until the owner rules on two old worktrees:** F1b (`factory/agent/lanes.py` in `wf_7b32c1af-793-3`) and OS1 (`ops/hart-ops/publications/` in `agent-a14bf7e8938f80ec2`). Both hold commits not on main.
 - **Waits on others:** M-b waits for code-quality's Q4 (`domains.toml`).
-- **C12 Factory size is 56,263** (was 53,856 at the replan): the new process tools of the night (clean-merges and process-followups) outgrow the trims. S1-F's 45,000 target needs a replan.
+- **C12 Factory size is 56,263** (was 53,856 at the replan): the new process tools of the night (clean-merges and process-followups) outgrow the trims. Replanned: see the S1-F replan above.
 - **Owner's morning list:** the branch `agent/claude/repo-trim-page` (its worktree was removed at 04:05; work merged in #2317) and the two blocking worktrees above.
 
 - **O merged (#2325, 23:01).** `make trim-score` after it:
