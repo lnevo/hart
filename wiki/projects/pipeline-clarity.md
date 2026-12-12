@@ -1,6 +1,6 @@
 # Pipeline clarity (2026-12-11)
 
-Status: active, wrapping up (every planned lane merged by 2026-12-11 22:00; see Next). Lanes start as edit slots free up (Dispatch priority 3, after multi-lead and platform-modularity-retro).
+Status: active. Every planned lane merged by 2026-12-11 22:00; what is left is under Next. Lanes start as edit slots free up (Dispatch priority 3, after multi-lead and platform-modularity-retro).
 Lead: hart-61, since 2026-12-11 16:56
 
 The owner asked the advisor (Fable) for a first impression of what would make the architecture, and our view of it, simpler and clearer. Two further advisor passes followed: one on the architecture (domains, overlapping pipelines, dead code) and one on the map page and the pipeline pages, read as a first-time reader would. Their findings are added here before the lanes are written.
