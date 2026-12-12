@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import events  # noqa: E402
+from git_cmd import main_checkout  # noqa: E402
 import pr_owner  # noqa: E402
 
 CHECK_WORKFLOW = "check"
@@ -217,13 +218,6 @@ def check(dry_run: bool, now: datetime, run: Run = run_cmd) -> list[str]:
 def shown_file(session: str, folder: Path | None = None) -> Path:
     base = folder or Path.home() / ".cache" / "hart" / "owner-alarms" / "shown"
     return base / (re.sub(r"[^\w.-]", "_", session)[:120].lstrip(".") or "unknown")
-
-
-def main_checkout(here: Path = hartlib.root.REPO_ROOT) -> Path:
-    # why: the sweep lists the main checkout's .claude/worktrees/; this file may run from a worktree inside it
-    parts = here.parts
-    cut = next((i for i in range(len(parts) - 1) if parts[i : i + 2] == (".claude", "worktrees")), len(parts))
-    return Path(*parts[:cut])
 
 
 def resolved_file(shown: Path | None = None) -> Path:

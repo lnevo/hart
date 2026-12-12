@@ -23,6 +23,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/status")
 import close_rules  # noqa: E402
 import events  # noqa: E402
+from github_prs import PrListError, pr_list  # noqa: E402
 import lane_truth  # noqa: E402
 import lanes  # noqa: E402
 import unowned  # noqa: E402
@@ -323,14 +324,12 @@ def pr_reads(today: date) -> list[list[str]]:
 def read_prs(timeout: float, run: Run = subprocess.run, today: date | None = None) -> list[lane_truth.Pr] | None:
     found: dict[int, lane_truth.Pr] = {}
     for read in pr_reads(today or datetime.now().astimezone().date()):
-        cmd = ["gh", "pr", "list", *read, "--limit", str(PR_LIMIT), "--json", PR_FIELDS]
         try:
-            done = run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
-            data = json.loads(done.stdout or "") if done.returncode == 0 else None
-        except (OSError, subprocess.SubprocessError, ValueError):
+            data = pr_list(*read, "--limit", str(PR_LIMIT), fields=PR_FIELDS, cwd=ROOT, timeout=timeout, run=run)
+        except PrListError:
             return None
         # why: a full page means PRs were cut off, and a row whose PR is missing would close as done, not merged
-        if not isinstance(data, list) or len(data) >= PR_LIMIT:
+        if len(data) >= PR_LIMIT:
             return None
         for pr in data:
             if isinstance(pr, dict) and isinstance(pr.get("number"), int):

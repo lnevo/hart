@@ -34,7 +34,6 @@ import importlib.util
 import json
 import os
 import re
-import subprocess
 import sys
 from collections.abc import Callable, Set as AbstractSet
 from dataclasses import dataclass
@@ -44,6 +43,7 @@ from types import ModuleType
 from typing import NamedTuple
 
 from worktrees import GitCommandError, Worktree, worktrees  # on sys.path when the script runs; the tests add it
+from github_prs import PrListError, pr_list  # noqa: E402  (worktrees puts factory/status on sys.path)
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -231,40 +231,25 @@ def kept_by_page(topic: str, pages: Pages, merged: Callable[[], Merged | None]) 
 def merged_prs(main: str, limit: int = MERGED_LIMIT, state: str = "merged") -> Merged | None:
     """The newest `limit` merged (or closed, with merged) PRs' numbers and head branches; None when gh cannot say."""
     try:
-        listed = subprocess.run(
-            ["gh", "pr", "list", "--state", state, "--limit", str(limit), "--json", "number,headRefName"],
-            cwd=main,
-            capture_output=True,
-            text=True,
-            timeout=GH_TIMEOUT * 3,
+        prs = pr_list(
+            "--state", state, "--limit", str(limit), fields="number,headRefName", cwd=main, timeout=GH_TIMEOUT * 3
         )
-        prs = json.loads(listed.stdout or "[]") if listed.returncode == 0 else None
-        if not isinstance(prs, list):
-            return None
         return Merged(
             frozenset(last_part(str(p["headRefName"])).lower() for p in prs), frozenset(int(p["number"]) for p in prs)
         )
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+    except (PrListError, ValueError, KeyError, TypeError):
         return None
 
 
 def open_pr_branches(main: str) -> set[str]:
     """The head branch of each open PR, last part only. PruneError when gh cannot say."""
     try:
-        listed = subprocess.run(
-            ["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "headRefName"],
-            cwd=main,
-            capture_output=True,
-            text=True,
-            timeout=GH_TIMEOUT,
-        )
-    except (OSError, subprocess.SubprocessError) as err:
-        raise PruneError(f"gh pr list did not run: {err}") from err
-    if listed.returncode != 0:
-        raise PruneError(f"gh pr list failed: {listed.stderr.strip() or f'exit {listed.returncode}'}")
+        prs = pr_list("--state", "open", "--limit", "200", fields="headRefName", cwd=main, timeout=GH_TIMEOUT)
+    except PrListError as err:
+        raise PruneError(str(err)) from err
     try:
-        return {last_part(pr["headRefName"]) for pr in json.loads(listed.stdout or "[]")}
-    except (ValueError, KeyError, TypeError) as err:
+        return {last_part(pr["headRefName"]) for pr in prs}
+    except (KeyError, TypeError) as err:
         raise PruneError(f"gh pr list gave unreadable output: {err}") from err
 
 

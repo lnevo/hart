@@ -46,6 +46,7 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/agent", ".claude/hooks")  # block_log.py: the hooks folder is no package
+from git_cmd import main_checkout  # noqa: E402
 from block_log import COMMAND_CHARS, redact  # noqa: E402
 from block_log import log_path as block_log_path  # noqa: E402
 from land import LOG_DIR, MAIN_RED_EXIT, UNWATCHED_EXIT  # noqa: E402
@@ -71,11 +72,6 @@ ASSIGNMENT = re.compile(r"\w+=")
 UNKNOWN_WORD = re.compile(r"[$`]|^\d*[<>&]")
 UNKNOWN_WORDS = re.compile(r"\S*[$`]\S*")
 RULE_ID = re.compile(r"BLOCKED \[([^\]]+)\]")
-
-
-def main_checkout(root: Path = ROOT) -> Path:
-    """The main checkout of `root`, which may be one of its worktrees under .claude/worktrees/."""
-    return root.parents[2] if root.parent.name == "worktrees" and root.parents[1].name == ".claude" else root
 
 
 def transcript_folders(projects: Path = PROJECTS, checkout: Path | None = None) -> list[Path]:

@@ -19,6 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
+from git_cmd import main_checkout  # noqa: E402
 import lane_truth  # noqa: E402
 import lanes  # noqa: E402
 
@@ -28,11 +29,6 @@ UNOWNED_PREFIX = "U-"
 
 class LaneEndError(Exception):
     pass
-
-
-def main_checkout(root: Path) -> Path:
-    # why: a lane runs in .claude/worktrees/<folder>; the harness worktrees sit under the main checkout
-    return root.parents[2] if root.parent.name == "worktrees" and root.parent.parent.name == ".claude" else root
 
 
 def worktree_lanes(root: Path) -> set[str]:

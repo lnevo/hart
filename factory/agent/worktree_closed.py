@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import json
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
+
+from git_cmd import git_try
+from github_prs import PrListError, pr_list
 
 GH_TIMEOUT = 60
 GIT_TIMEOUT = 60
@@ -16,23 +18,16 @@ PR_LIMIT = 1000
 
 def closed_by_branch(main: str, limit: int = PR_LIMIT) -> dict[str, list[dict]] | None:
     try:
-        done = subprocess.run(
-            ["gh", "pr", "list", "--state", "closed", "--search", "is:unmerged", "--limit", str(limit), "--json"]
-            + ["headRefName,headRefOid,number,closedAt,state"],
+        prs = pr_list(
+            *("--state", "closed", "--search", "is:unmerged", "--limit", str(limit)),
+            fields="headRefName,headRefOid,number,closedAt,state",
             cwd=main,
-            capture_output=True,
-            text=True,
             timeout=GH_TIMEOUT,
         )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if done.returncode != 0:
+    except PrListError:
         return None
     grouped: dict[str, list[dict]] = {}
     try:
-        prs = json.loads(done.stdout or "[]")
-        if not isinstance(prs, list):
-            return None
         for pr in prs:
             if pr["state"] == "CLOSED":  # why: gh's closed state also lists merged PRs
                 grouped.setdefault(pr["headRefName"], []).append(pr)
@@ -41,33 +36,32 @@ def closed_by_branch(main: str, limit: int = PR_LIMIT) -> dict[str, list[dict]] 
     return grouped
 
 
-def git(main: str, *args: str) -> subprocess.CompletedProcess[str] | None:
-    try:
-        return subprocess.run(["git", "-C", main, *args], capture_output=True, text=True, timeout=GIT_TIMEOUT)
-    except (OSError, subprocess.SubprocessError):
-        return None
-
-
 def ok(done: subprocess.CompletedProcess[str] | None) -> bool:
     return done is not None and done.returncode == 0
 
 
 def origin_refs(main: str, branch: str, number: int) -> dict[str, str] | None:
-    done = git(main, "ls-remote", "origin", f"refs/heads/{branch}", f"refs/pull/{number}/head")
+    done = git_try(
+        "ls-remote", "origin", f"refs/heads/{branch}", f"refs/pull/{number}/head", cwd=main, timeout=GIT_TIMEOUT
+    )
     if done is None or done.returncode != 0:
         return None
     return {name: oid for oid, _, name in (l.partition("\t") for l in done.stdout.splitlines()) if name}
 
 
 def from_pr(main: str, pr_head: str | None, head: str) -> bool:
-    return bool(pr_head) and ok(git(main, "merge-base", "--is-ancestor", str(pr_head), head))
+    return bool(pr_head) and ok(
+        git_try("merge-base", "--is-ancestor", str(pr_head), head, cwd=main, timeout=GIT_TIMEOUT)
+    )
 
 
 def on_a_remote(main: str, head: str, pull_head: str | None) -> bool:
     # why: GitHub keeps a closed PR's head as refs/pull/<N>/head after its branch is deleted
-    if pull_head and (head == pull_head or ok(git(main, "merge-base", "--is-ancestor", head, pull_head))):
+    if pull_head and (
+        head == pull_head or ok(git_try("merge-base", "--is-ancestor", head, pull_head, cwd=main, timeout=GIT_TIMEOUT))
+    ):
         return True
-    done = git(main, "rev-list", "-n1", head, "--not", "--remotes")
+    done = git_try("rev-list", "-n1", head, "--not", "--remotes", cwd=main, timeout=GIT_TIMEOUT)
     return done is not None and done.returncode == 0 and not done.stdout.strip()
 
 
