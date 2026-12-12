@@ -236,6 +236,71 @@ class AiNotesTests(unittest.TestCase):
         self.assertEqual(rows[0]["ai_number"], "")
 
 
+class NumberLengthTests(unittest.TestCase):
+    def refresh(self, rows):
+        from unittest import mock
+
+        ctx = SimpleNamespace(read_rows=lambda: ([], []), guess_roster_id=lambda row, kind: "", find_car=find)
+        fake_roster = SimpleNamespace(load_roster=lambda: [{"roster_road": "N&W"}, {"roster_road": "CSXT"}])
+        with mock.patch.dict(sys.modules, {"process_car_images": fake_roster}):
+            st.refresh_rows(rows, ctx)
+        return [r["flags"] for r in rows]
+
+    def test_number_length_differs_from_the_same_road(self):
+        rows = [review_row(photo=f"{i}.png", road_number=n) for i, n in enumerate(["32800", "32801", "3280"])]
+        self.assertEqual(st.usual_lengths(rows), {"NW": 5})
+        self.assertEqual(self.refresh(rows), ["", "", "number-length"])
+
+    def test_number_length_needs_a_majority_and_two_cars_of_the_road(self):
+        rows = [
+            review_row(photo="a", road_number="1234"),
+            review_row(photo="b", road_number="12345"),
+            review_row(photo="c", reporting_marks="B&O", road_number="1"),
+        ]
+        self.assertEqual(st.usual_lengths(rows), {})
+
+    def test_a_road_seen_once_is_not_held_to_the_batch(self):
+        rows = [
+            review_row(photo=f"{i}.png", reporting_marks="CSXT", road_number=n)
+            for i, n in enumerate(["379808", "379738", "379824"])
+        ]
+        rows.append(review_row(photo="flat.png", reporting_marks="N&W", road_number="32800"))
+        self.assertEqual(st.usual_lengths(rows), {"CSXT": 6})
+        self.assertNotIn("number-length", self.refresh(rows)[3])
+
+    def test_locos_are_not_counted_or_flagged(self):
+        rows = [review_row(photo=f"{i}.png", road_number=n) for i, n in enumerate(["32800", "32801"])]
+        rows.append(review_row(photo="loco.png", kind="loco", road_number="2121"))
+        self.assertEqual(st.usual_lengths(rows), {"NW": 5})
+        self.assertNotIn("number-length", self.refresh(rows)[2])
+
+
+class LocoPictureTests(unittest.TestCase):
+    def test_a_loco_row_gets_the_loco_picture_not_the_freight_crop(self):
+        from unittest import mock
+
+        import car_paths
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            png, printed = root / "loco_x.png", root / "print"
+            Image.new("RGB", (1400, 1050), (200, 198, 195)).save(png)
+            printed.mkdir()
+            (printed / "loco_x.png").write_bytes(b"stale freight crop")
+            ctx = SimpleNamespace(
+                FINAL_DIR=root / "final",
+                to_png=lambda p: p,
+                process_photo=lambda p: {"crop_status": "ok", "road_number": "2121"},
+                guess_roster_id=lambda row, kind: "CSX2121",
+            )
+            with mock.patch.object(car_paths, "CARD_FILL_PRINT_DIR", printed):
+                row, done = st.process_row(ctx, png, "loco")
+            self.assertTrue(done)
+            self.assertEqual(row["crop_status"], "review")
+            self.assertEqual(Image.open(root / "final" / "loco_x.png").size, (1400, 1050))
+            self.assertFalse((printed / "loco_x.png").exists())
+
+
 class ReviewStageTests(unittest.TestCase):
     def test_a_photo_that_fails_is_flagged_and_the_batch_goes_on(self):
         from unittest import mock
