@@ -73,7 +73,7 @@ def main() -> int:
             build = tempfile.TemporaryDirectory()
             site = Path(build.name) / "dist"
             subprocess.run(
-                [sys.executable, str(ROOT / "www/scripts/prepare_github_pages.py"), str(site)],
+                [sys.executable, str(ROOT / "www/scripts/prepare_site.py"), str(site)],
                 check=True,
                 capture_output=True,
             )

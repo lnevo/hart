@@ -1,4 +1,4 @@
-"""Stage 7b of the site build (prepare_github_pages.py): what a page shows when JavaScript is off or fails.
+"""Stage 7b of the site build (prepare_site.py): what a page shows when JavaScript is off or fails.
 
 Every portal page carries an empty <header data-ops-header> and <footer data-ops-footer> that js/nav.js
 (mountChrome) fills. In the built copy the header gets the skip link and the brand link home, as nav.js draws them,

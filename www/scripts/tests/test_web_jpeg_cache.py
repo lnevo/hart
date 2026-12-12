@@ -1,4 +1,4 @@
-"""prepare_github_pages._web_jpeg: resized photos come from the cache when the source, size and settings match."""
+"""prepare_site._web_jpeg: resized photos come from the cache when the source, size and settings match."""
 
 import os
 import sys
@@ -15,7 +15,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
-import prepare_github_pages as build  # noqa: E402
+import prepare_site as build  # noqa: E402
 import portal_photos as photos  # noqa: E402  (a patch goes on the module that holds the name)
 
 try:

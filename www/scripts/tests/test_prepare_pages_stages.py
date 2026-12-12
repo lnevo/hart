@@ -1,6 +1,6 @@
-"""prepare_github_pages.py, stage by stage: the behaviour a split of the build could break.
+"""prepare_site.py, stage by stage: the behaviour a split of the build could break.
 
-STAGE MAP (functions of prepare_github_pages.py; main() runs 1 to 14 in this order)
+STAGE MAP (functions of prepare_site.py; main() runs 1 to 14 in this order)
 
  1. Copy         _published_files, _copy_published. Reads: git ls-files of www/,
                  scripts/published-files.json and the files it names outside www/. Skip lists
@@ -48,8 +48,8 @@ Split point noted while writing these tests: stage 3 is inline in main(), so it 
 main() on a fixture tree (FullBuild below); the rest are called directly. The .cache/hart/web-jpeg path and SITE_URL are module state, patched here.
 
 The stages 4, 5, 10 and 11 and the photo cache live in portal_photos.py, 8 and 9 in portal_head.py, 13 in
-portal_search_index.py, and PORTAL, SITE_URL and the manifest lookups in portal_common.py; prepare_github_pages.py
-re-exports them. A patch goes on the module that holds the name (PORTAL on both prepare_github_pages and
+portal_search_index.py, and PORTAL, SITE_URL and the manifest lookups in portal_common.py; prepare_site.py
+re-exports them. A patch goes on the module that holds the name (PORTAL on both prepare_site and
 portal_common, which each read it).
 """
 
