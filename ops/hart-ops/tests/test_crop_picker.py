@@ -20,6 +20,7 @@ use("ops/hart-ops/card_pipeline")
 import crop_picker as cp  # noqa: E402
 import finalize_car_images as final  # noqa: E402
 import intake_stages as stages  # noqa: E402
+import loco_backdrop  # noqa: E402
 
 
 def row(photo, **fields):
@@ -63,6 +64,34 @@ class Cut(unittest.TestCase):
             out = cp.cut(row("p.jpg", crop="-50,0,200,100"), ctx)
         self.assertEqual(out.size, (200, 100))
         self.assertEqual(out.getpixel((50, 0))[:2], (0, 0))  # photo column 0 lands 50 px in
+
+
+def loco_photo():
+    a = np.zeros((1050, 1400, 3))
+    a[...] = (185, 178, 160)
+    a[500:700, 300:1100, :] = (60, 70, 120)
+    a[700:760, :, :] = (70, 55, 45)
+    return Image.fromarray(np.uint8(a))
+
+
+class LocoView(unittest.TestCase):
+    def view(self, img):
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "IMG_1.png"
+            img.save(png)
+            with mock.patch.object(cp, "source_png", return_value=png):
+                return cp.view_image(row("IMG_1.jpg", kind="loco"), None)
+
+    def test_loco_view_box_is_the_auto_box_on_the_photo_as_taken(self):
+        img = loco_photo().resize((2800, 2100))
+        view, auto = self.view(img)
+        self.assertEqual(view.size, (2800, 2100))
+        x0, y0, x1, y1 = loco_backdrop.auto_box(img)
+        self.assertEqual(auto, [x0 * 2, y0 * 2, (x1 - x0) * 2, (y1 - y0) * 2])
+
+    def test_loco_view_without_a_loco_gets_the_loose_box(self):
+        _, auto = self.view(Image.new("RGB", (1400, 1050), (200, 198, 195)))
+        self.assertEqual(auto, [140, 341, 1120, 368])
 
 
 class Page(unittest.TestCase):

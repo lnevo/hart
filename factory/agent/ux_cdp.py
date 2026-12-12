@@ -25,6 +25,8 @@ CHROME_PATHS = (
     "/opt/google/chrome/chrome",
 )
 CHROME_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome")
+# why: nav.js adds the owner-only Admin link on the home network (the measurer's), and the link checker follows it to sign-in
+VISITOR_INIT = "try { sessionStorage.setItem('hart-admin-link', '0:' + Date.now()); } catch (e) {}"
 MOBILE_HEIGHT = 812
 DESKTOP_HEIGHT = 900
 QUIET_S = 2.0
@@ -327,6 +329,7 @@ class Tab:
         self.session = browser.send("Target.attachToTarget", {"targetId": self.target, "flatten": True})["sessionId"]
         for domain in ("Page", "Network", "Runtime"):
             self.send(f"{domain}.enable")
+        self.send("Page.addScriptToEvaluateOnNewDocument", {"source": VISITOR_INIT})
         self.send("Network.setCacheDisabled", {"cacheDisabled": True})
         self.send("Network.setBypassServiceWorker", {"bypass": True})
         height = MOBILE_HEIGHT if mobile else DESKTOP_HEIGHT
