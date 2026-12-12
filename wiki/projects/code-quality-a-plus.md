@@ -1,7 +1,7 @@
 # Code quality to A+ (2026-12-11)
 
 Status: active (lanes written 2026-12-11). Lanes start as edit slots free up, in the Dispatch desk's slot order.
-Lead: Code quality project planning, since 2026-12-11 20:37
+Lead: hart-61, since 2026-12-12 02:37
 
 Goal: Lift the code card from A (9.558) to A+ (9.6 or more, grade point 3.84) by fixing the penalties the grader names in the files no other project is changing, without gaming the grader. The card is the scoreboard: R62 records the day's best full run on origin/main, so each landed lane shows up the same day.
 

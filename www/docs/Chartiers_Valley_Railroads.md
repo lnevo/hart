@@ -15,7 +15,7 @@ Related pages: [`Neville_Island_Coke_Cement_Chemical_History.md`](Neville_Island
 | Purpose | Pittsburgh–Washington through the valley | McKees Rocks industrial line, Neville Island, and a connection into the PRR at Mansfield/Woodville |
 | Incorporated | Chartiers Valley Railroad, 7 February 1853 | PC&Y, 26 October 1881 (from two 1880–81 companies) |
 | Opened | Carnegie–Canonsburg 19 Dec 1870; to Washington 18 May 1871 | Built in the 1880s from McKees Rocks up the valley |
-| Controlling roads | PRR / Panhandle (PC&StL, then PCC&StL) | Jointly owned 50/50 by P&LE and the PRR’s PCC&StL from 1892–93 |
+| Controlling roads | PRR / Panhandle (PC&StL, then PCC&StL) | Jointly owned 50/50 by P&LE and the PRR’s PCC&StL from 1892 (some sources 1893) |
 | Later owners | Penn Central, Conrail, then the 1996 short-line sale | Operated under its own name into the Conrail era; 16 miles sold to PIR in 1996 |
 | Today | South end of POHC, through Arden | Neville Island branch and McKees Rocks connections on POHC |
 
@@ -80,7 +80,7 @@ Incorporated **5 December 1899**, owned by American Steel & Wire. Built February
 
 ## Short-line era: PIR, then POHC
 
-**6 December 1996** (STB notices) — **Pittsburgh Industrial Railroad (PIR)**, a RailTex company, acquired:
+**December 1996** (STB notice: the parties intended to close on 6 December) — **Pittsburgh Industrial Railroad (PIR)**, a RailTex company, acquired:
 
 - about **32.7 miles from Conrail** (Chartiers industrial track, including Carnegie–South Strabane / Arden)
 - about **16.0 miles from PC&Y** (including McKees Rocks–Neville Island)
@@ -144,8 +144,8 @@ The **Pittsburgh, Allegheny & McKees Rocks Railroad (PAM)** is the switching roa
 | 1867–18 May 1871 | Chartiers Railway completes Mansfield–Washington |
 | 8 Dec 1871 | Leased to PC&StL as Chartiers Branch |
 | 26 Oct 1881 | PC&Y incorporated |
-| 5 Dec 1899 | Pittsburgh & Ohio Valley Railway (Neville Island) |
 | 1892 (some sources 1893) | P&LE and PCC&StL each 50% of PC&Y |
+| 5 Dec 1899 | Pittsburgh & Ohio Valley Railway (Neville Island) |
 | 1907 | Chartiers Railway consolidated into PCC&StL |
 | 1934 | B&O trackage rights on P&LE McKeesport–New Castle |
 | Jul 1952 | Last Chartiers Branch passenger train |

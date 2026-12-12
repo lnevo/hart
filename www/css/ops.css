@@ -10,7 +10,7 @@
   --surface-raised: #f3f6f8;
   --text: #121a22;
   --text-soft: #3a4652;
-  --text-muted: #52616d;
+  --text-muted: #4a5964;
   --border: #b7c4cf;
   --border-ui: #66788a;
   --brand: #0a3d4a;
@@ -1924,6 +1924,7 @@ main:not(.full-bleed) .btn-ghost:hover {
 
 .map-hint {
   margin: 0.4rem 0 0;
+  color: var(--ink-soft); /* --muted is 4.45:1 on the page gradient */
 }
 
 .zoom-controls {
@@ -2830,8 +2831,9 @@ table.roster th {
 }
 
 .cchip.is-dim {
-  opacity: 0.28;
-  filter: saturate(0.5);
+  background: color-mix(in srgb, var(--chip) 30%, var(--paper));
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--chip) 55%, var(--rule));
 }
 
 .cchip[role="img"] {
@@ -4020,7 +4022,8 @@ html.zoomer-open body {
   }
 
   body.crew-sheet .cchip.is-dim {
-    opacity: 0.35;
+    background: color-mix(in srgb, var(--chip) 30%, var(--paper-sheet));
+    color: var(--ink);
   }
 
   body.crew-sheet a {
