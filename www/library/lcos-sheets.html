@@ -75,6 +75,9 @@
     .lcs-form td .addr { font-family: var(--mono, monospace); font-size: 0.78rem; color: var(--muted); }
     .lcs-form td.w { font-family: var(--mono, monospace); font-size: 0.78rem; color: var(--muted); }
     .lcs-form .lcs-foot { margin: 0.35rem 0 0; }
+    /* The table scrolls inside .fbody on a phone; a foot line stays in view at the card's width instead of running off its edge. */
+    .lcs-form .fbody { container-type: inline-size; }
+    .lcs-form tr.ft .lcs-foot { position: sticky; left: 0; width: min(100%, 100cqw); }
     .lcs-set.Clear, .lcs-set.Main, .lcs-set.Divergent { background: color-mix(in srgb, var(--lamp-g) 22%, transparent); color: var(--lamp-g); }
     .lcs-tag { font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--rule); border-radius: 99px; padding: 0 0.4rem; margin-left: 0.25rem; white-space: nowrap; }
     .lcs-list { list-style: none; margin: 0; padding: 0; font-size: 0.95rem; }
@@ -241,7 +244,7 @@
         function dotsOf(lamps) { return '<span class="dots">' + lamps.map(function (l) { return '<span class="dot" style="background:' + (LAMP[l] || "var(--lamp-off)") + '"></span>'; }).join("") + "</span>"; }
         var head = '<tr><th class="row"><span class="sr-only">Route</span></th>' + cols.map(function (c, i) {
           var dots = dotsOf(c.lamps);
-          return '<th class="asp" data-t="' + id + '" data-i="' + i + '" tabindex="0" title="Light the drawing">' + dots + esc(c.asp) +
+          return '<th class="asp" data-t="' + id + '" data-i="' + i + '" tabindex="0" title="Light the drawing">' + dots + "<span>" + esc(c.asp) + "</span>" +
             (c.route ? '<span class="route">' + esc(c.route) + "</span>" : "") +
             (c.cant ? '<span class="cant">' + esc(c.cant) + "</span>" : "") + "</th>";
         }).join("") + "</tr>";

@@ -159,9 +159,15 @@ def provenance(got: Mapping[str, Any], rubric_hash: str) -> dict[str, str]:
     return {"commit": got["commit"][:12], "rubric": rubric_hash, "measures": hashlib.sha256(body).hexdigest()[:12]}
 
 
-def keep(got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT) -> None:
+def keep(
+    got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT, on_main: bool = False
+) -> None:
     (kept / "measures").mkdir(parents=True, exist_ok=True)
-    body = {k: got[k] for k in ("commit", "window", "measures", "recent") if k in got}
+    body: dict[str, Any] = {k: got[k] for k in ("commit", "window", "measures", "recent") if k in got}
+    # why: R62: only a clean-tree run at the origin/main tip clears a cached drop (report_cards_cadence.beaten);
+    # why: provenance hashes the commit and measures alone, so the mark leaves the file name and verify as they were
+    if on_main:
+        body["on_main"] = True
     (kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").write_text(
         json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -417,7 +423,9 @@ def measured(args: argparse.Namespace) -> dict[str, Any]:
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
-        "command", choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric")
+        "command",
+        choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric", "kept"),
+        help="kept: score the kept measures files given as JSON on stdin (report_cards_cadence.score_kept)",
     )
     ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument("file", nargs="?")
@@ -436,6 +444,22 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
+def score_kept(items: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    # why: R62: each item is a kept measures file with the rubric text its point names; a card with a measure
+    # why: missing scores None (a partial run), so it never clears a drop (report_cards_cadence.beaten)
+    out = {}
+    for item in items:
+        scored = score(flat(item["measures"]), tomllib.loads(item["rubric"]))
+        cards = {c: (None if s["incomplete"] else s["value"]) for c, s in scored.items()}
+        kept = item["measures"]
+        out[item["path"]] = {
+            "commit": str(kept.get("commit") or ""),
+            "cards": cards,
+            "on_main": kept.get("on_main") is True,
+        }
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = parser()
     args = ap.parse_args(argv)
@@ -447,8 +471,9 @@ def main(argv: list[str] | None = None) -> int:
         done = tables.refresh(SCORES, scored_for, recent_for)
         print("area tables rebuilt: " + (", ".join(done) or "none changed"))
         return 0
-    if args.command == "handcheck":
-        handcheck()
+    plain = {"handcheck": handcheck, "kept": lambda: print(json.dumps(score_kept(json.loads(sys.stdin.read()))))}
+    if args.command in plain:
+        plain[args.command]()
         return 0
     if args.command == "rubric":
         wrote = keep_rubric()
@@ -480,7 +505,7 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
-        keep(got, RUBRIC, rec["provenance"], KEPT)
+        keep(got, RUBRIC, rec["provenance"], KEPT, on_main=off is None)
         tables.refresh(SCORES, scored_for, recent_for)
     print("recorded in scores.json: " + (", ".join(done.points) or "no point (none complete, or none higher)"))
     drops = [asdict(d) for d in done.drops]
