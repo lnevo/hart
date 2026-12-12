@@ -1620,6 +1620,18 @@ path = "factory/agent/ready_github.py"
 desc = "make ready's PR and gate steps: the branch's open PR (gh pr view; a PR whose head is another branch stops the run), the PR's base (main, or a kept base still on origin and not in main), the PR opened or its description edited through a temp body file (a new PR whose body does not open with a Lane line gets `Lane: U-<N> of unowned` through one gh pr edit), the title and body checked for the private name before any commit, the gate line (REMOTE=1, a docs or light change, process code as a draft gated on GitHub's check, else changed_kind.py's verdict) and make remote run to ALL PASSED with its failed jobs named. ready.py imports and re-exports them."
 
 [[node]]
+id = "factory/agent/ready_repeat.py"
+label = "ready_repeat.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/ready_repeat.py"
+desc = "make ready's repeat-red gate (lane CM-2 of wiki/projects/clean-merges.md), run after the checks and before the push. When the branch's open PR has a `check` rollup of FAILURE or TIMED_OUT, it reads the newest completed pull_request run of check.yml for the PR's head (gh api GET of the runs list, its jobs and each failed job's log, through ci_pass.run_gh; the text through ci_pass.plain_log), takes unittest's FAIL and ERROR lines and runs each named test on the Mac (unittest discover -s <folder> -p <file> -k *.Class.method). A test that still fails refuses the push and is named. When all pass on the Mac they run on the Windows box's WSL (win_run.sh); a failure there refuses; no free remote slot, or a run that ends with no test named, refuses unless FORCE_PUSH_RED=1. Each refusal and each forced push writes a check_failed friction event (events.py). No failed check, a failure with no test names (a guard, a timeout) or a log it cannot read: one line, and make ready goes on. `ready_repeat.py --run RUN_ID` prints the tests one run's logs name."
+links = [
+  { to = "factory/agent/ready.py", label = "gate before the push" },
+  { to = "tools/hosts/deploy/ci_pass.py", label = "imports run_gh, repo_slug, plain_log" },
+]
+
+[[node]]
 id = "factory/agent/sync_main.py"
 label = "sync_main.py"
 kind = "generator"

@@ -1,4 +1,4 @@
-"""Cars into the repository: new photos (intake), the questionnaire (add), the roster import, and the stage dispatcher.
+"""Cars into the repository: the questionnaire (add), the roster import, stage 2 records, and the stage dispatcher.
 
 The intake stage modules (intake_stages, crop_picker, site_gallery) get the repository reads and the
 per-photo steps through ``intake_context``, built at call time.
@@ -31,7 +31,6 @@ from car_repo import (
 )
 from car_paths import FINAL_DIR, IMAGES_DIR, INCOMING_DIR, CardPipelineError
 from car_records import CarRow, IntakeContext, MergeOutcome, QueueItem
-from photo_intake import take_in
 from hartlib.ops import operations
 
 # Repository columns a stage 2 car row copies from the review sheet as they are.
@@ -154,38 +153,6 @@ def new_photos(rows: list[CarRow]) -> list[Path]:
     )
 
 
-def merge_message(roster_id: str, outcome: MergeOutcome, existing_image: str) -> str:
-    """The intake line for one merged photo."""
-    if outcome is MergeOutcome.NEW_CAR:
-        return f"  Added {roster_id}"
-    if outcome is MergeOutcome.SKIPPED:
-        return f"  {roster_id} already has {existing_image}; skipped."
-    return f"  Added the photo to {roster_id}"
-
-
-def cmd_intake(args: argparse.Namespace) -> int:
-    take_in(INCOMING_DIR, IMAGES_DIR, IMAGE_SUFFIXES)
-    rows, columns = read_rows()
-    queue = read_queue()
-    photos = new_photos(rows)
-    if not photos:
-        print(f"No new photos in {IMAGES_DIR}")
-        return 0
-    values = parse_sets(args.set)
-    for photo in photos:
-        print(f"\n{photo.name}")
-        fields = process_photo(to_png(photo))
-        print(f"  Crop: {fields['crop_status']}. Check {FINAL_DIR / (photo.stem + '.png')}")
-        row = blank_row(columns)
-        as_fields(row).update(fields)
-        ask(row, values, args.yes)
-        merged = merge_car(row, rows, columns, queue, dry_run=False)
-        print(merge_message(*merged))
-        write_rows(rows, columns)
-        write_queue(queue)
-    return 0
-
-
 def cmd_add(args: argparse.Namespace) -> int:
     rows, columns = read_rows()
     queue = read_queue()
@@ -223,7 +190,7 @@ def guess_roster_id(review_row: Mapping[str, str], kind: str) -> str:
 def record_car(
     r: Mapping[str, str], rows: list[CarRow], columns: list[str], queue: list[QueueItem], dry_run: bool
 ) -> str:
-    """Stage 2 for one approved car row, the same writes as ``intake`` makes."""
+    """Stage 2 for one approved car row: the photo fields from the review sheet, merged with ``merge_car``."""
     row = blank_row(columns)
     photo = Path(r["photo"])
     fields = as_fields(row)

@@ -300,7 +300,7 @@ Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no cr
 | 2, 07:45 | **F1b** (process-engineer, high): the work-state reader | C15, C9, C12 |
 | | **M-b** (tool-fixer): M1 Control, Ops, Core tests that really cross | C4, C5 |
 | | **S1-P** (tool-fixer): dead product code, measured and reported before cutting | C8 |
-| | **H0** (docs-keeper, light; owner approves): ADR-044 amendment for the hartlib moves | Q3 |
+| | **H0** (docs-keeper, high review for `rulings.toml`): ADR-044 amendment for the hartlib moves, as answered on 12-12 (option A, below) | Q3 |
 | | **OS1** (tool-fixer; added at the desk's request on 12-12): `generate_operator_sheet.py` and `operator_sheet_data.py` from `ops/hart-ops/card_pipeline/` to `ops/hart-ops/publications/`, with `tests/test_operator_sheet.py`'s path and `test_ops_library_callers.py` | A move by subject; no criterion counts it |
 | 3, 15:15 | **J** = J1 + J2 (tool-fixer; schematic-builder reviews) | C16 157 → 0 |
 | | **M-a** (tool-fixer): M1 Site + M2, also `film_pace.py` | C8 stray −30; C4 |
@@ -323,7 +323,7 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
 - **Deferred:** S3 and S2 (no criterion moves). S1's open-ended function scan becomes S1-P and S1-F, measured first.
 - **To code-quality-a-plus (desk, 21:05):** four 700+ line files go to its Q2–Q4, split at a real seam to at most 600 lines: `sts_push.py`, `tables_page.py`, `staging_device_map.py`, `levels_page.py`. X4 and X5 skip them.
 - **OS1 (operator sheet):**
-  - The script still imports `car_paths`, `car_repo` and `card_errors` from `card_pipeline/`. pipeline-clarity's car-cards work is changing that folder, so OS1 waits until it knows which of the three stay. It either keeps the imports or folds the few names it needs into `publications/`.
+  - The script still imports `car_paths`, `car_repo` and `card_errors` from `card_pipeline/`. pipeline-clarity's car-cards lanes keep all three (its lead, 12-12), so OS1 keeps the imports and can run any time. Only `factory/pipeline/map/ops.toml` is shared with its CO-L2: whichever lands second regenerates it.
   - `publications/` is also being edited by another worktree: run `make inflight` before launching.
   - The PR shows the operator sheet `.docx` built byte-identical, or text-identical, before and after the move.
 - **Gaps:**
@@ -331,7 +331,14 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
   - Factory: 53,856 now.
   - baseline: about 56 after K1 (estimated), K2 takes the rest.
 - **Risks:**
-  - H2 is the hardest lane (how `hartlib.layout` resolves outside `tools/` without installing it, R60, and the deploy package copy; H0 settles it).
+  - H2 is the hardest lane: `hartlib.layout` is 114 modules (about 28k lines with tests) imported by 387 files.
+- **H0, answered 12-12 (option A):**
+  - `hartlib.layout` becomes its own package, `jmri/lib/hartlayout/`, and `hartlib.ops` becomes `ops/lib/hartops/`.
+  - Callers import `hartlayout.x` and `hartops.x`. The bootstrap lines add those folders beside `tools/hartlib/src`. Nothing is installed (R60).
+  - H0 writes the ADR-044 amendment and R60's new scope.
+  - H1 (ops: 8 modules, 56 importers) is the pilot, then H2 (layout). Each rename is scripted, with W0 byte-identical.
+  - The deploy package copies only `hartlib.control` (`stage.sh`), so neither move changes what reaches the Pi.
+  - Not chosen: keeping the `hartlib.*` names as a namespace package over three folders (B), or leaving the code in `tools/` and rewording criterion 8 (C).
   - S1's yield is unknown: if it falls short, more lanes and a later date.
   - F1 changes `orient`, `lanes` and `work` under five live projects: its golden compare gates it.
   - Each T PR needs a `trim_coverage.py` base/head run and the Windows mutant replay.

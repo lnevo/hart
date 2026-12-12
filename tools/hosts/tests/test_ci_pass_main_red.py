@@ -225,6 +225,25 @@ class MainRedTest(GhRepoCase):
         self.assertIn("unrecognized arguments: --main", out.getvalue())
         self.assertEqual([], self.gh.calls)
 
+    def test_a_bug_in_the_check_is_named_and_does_not_block(self) -> None:
+        for bug in (TypeError("boom"), KeyError("k"), OSError("disk")):
+            with unittest.mock.patch.object(ci_pass, "main_red", side_effect=bug):
+                rc, out = self.red()
+            self.assertEqual(0, rc, out)
+            self.assertEqual(
+                f"main red check: failed for {self.sha[:12]}: {type(bug).__name__}: {bug}; {self.NOT_BLOCKING}\n", out
+            )
+
+    def test_a_bug_in_the_g4_check_exits_3_with_its_reason(self) -> None:
+        out = io.StringIO()
+        with unittest.mock.patch.object(ci_pass, "decide", side_effect=ValueError("odd")), redirect_stdout(out):
+            rc = ci_pass.main(["--commit", self.sha], root=self.repo, gh=self.gh)
+        self.assertEqual(3, rc)
+        self.assertEqual(f"ran G4: the CI pass check failed for {self.sha[:12]}: ValueError: odd\n", out.getvalue())
+
+    def test_the_root_is_the_checkout_the_script_sits_in(self) -> None:
+        self.assertEqual(ROOT.resolve(), ci_pass.ROOT)
+
     def test_a_crash_before_the_checks_handler_does_not_block(self) -> None:
         """A failure while the call is read, before main_red_verdict's own handler, still ends in the line."""
         out = io.StringIO()

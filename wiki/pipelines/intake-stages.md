@@ -112,4 +112,4 @@ State on 2026-11-08: all stages ran once on a real batch (ten CSX hoppers, cars 
 - Program the decoder and set the real decoder type in the roster entry (stage 6).
 - Reading a loco's details from the photo. Locos get road name and number from OCR and the AI review only.
 
-Status: stages 1 to 5 are built (hart-ops PRs 12 and 13). None has run on a real batch; the Pi import has never run live.
+Status: stages 1 to 5 are built (hart-ops PRs 12 and 13). Stages 1 to 3 and 5 have run on a real batch (2026-11-08); the Pi import has never run live.
