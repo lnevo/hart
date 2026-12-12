@@ -189,7 +189,11 @@ class ReadyLeavesHabitsToCi(ReadyCase):
 
     def test_default_remote_sends_the_command_it_is_given(self) -> None:
         sent: list[list[str]] = []
-        stream = lambda repo, argv, log, timeout: sent.append(list(argv)) or 0  # noqa: E731
+
+        def stream(_repo: Path, argv: Sequence[str], _log: Path, _timeout: float | None) -> int:
+            sent.append(list(argv))
+            return 0
+
         with mock.patch.object(ready_tools, "stream_logged", stream):
             ready_tools.default_remote(Path("."), self.tmp / "a.log", ready_tools.heavy_cmd(True))
             ready_tools.default_remote(Path("."), self.tmp / "b.log")
