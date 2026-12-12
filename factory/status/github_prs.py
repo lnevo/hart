@@ -54,8 +54,11 @@ def pr_list(
         raise PrListError(f"gh pr list failed: {e}") from e
     if code != 0:
         raise PrListError(f"gh pr list exit {code}: {(err or '').strip()[:300]}")
+    # why: gh prints [] for no PRs, so empty output is a failed read; callers would close a lane whose PR is missing
+    if not (out or "").strip():
+        raise PrListError("gh pr list gave no output")
     try:
-        prs = json.loads(out or "[]")
+        prs = json.loads(out)
     except ValueError as e:
         raise PrListError(f"gh pr list failed: {e}") from e
     if not isinstance(prs, list):
