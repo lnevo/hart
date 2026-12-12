@@ -689,7 +689,9 @@ class Chrome(unittest.TestCase):
             tab.eval("__ux.scrollThrough()", wait=True)
             for rule in ("layout", "nav", "links", "consistency", "keyboard", "taps"):
                 tab.eval(f"__ux.{rule}()")
-            at = tab.eval("new Promise((ok) => { const a = scrollY; setTimeout(() => ok([a, scrollY]), 800) })", wait=True)
+            at = tab.eval(
+                "new Promise((ok) => { const a = scrollY; setTimeout(() => ok([a, scrollY]), 800) })", wait=True
+            )
             self.assertEqual([0, 0], at)
             got = ux_contrast.sample(tab, [[".brand"]])
         finally:
