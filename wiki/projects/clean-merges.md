@@ -26,7 +26,7 @@ Goal: More merged PRs land clean, with no change to how the owner works: the too
 | CM-5a | Split `factory/status/work.py` (751 lines) with no change in behaviour | tool-fixer, high review | | #2371 | Done 2026-12-12 03:26 (0 findings) |
 | CM-5b | `wiki/home.md`'s Active projects line generated from the pages' Status lines: `make home-projects`, a drift check, rewritten by takeover and close-project | process-engineer, high review | | #2373 | Done 2026-12-12 03:28 (0 findings) |
 | CM-5c | Split the Makefile per domain | | | | Later; the Makefile was in flight in another worktree on 2026-12-12 |
-| CM-7 | Activity page: merges per day (clean and broken) beside the clean-% chart, and six stat tiles (owner, via the desk; land without a preview, owner 2026-12-12) ([detail](#cm-7)) | tool-fixer, high review | CM-5a | #2377 | Built, review 0 findings; `check` refused by the report-cards gate (code 9.668 to 9.665), fix round running |
+| CM-7 | Activity page: merges per day (clean and broken) beside the clean-% chart, and six stat tiles (requested via the desk; landed without a preview by request, 2026-12-12) ([detail](#cm-7)) | tool-fixer, high review | CM-5a | #2377 | Built, review 0 findings; `check` refused by the report-cards gate (code 9.668 to 9.665), fix round running |
 
 One lane at a time (two once the Mac had room), on `make capacity` and a `make inflight` check before each launch (hart-f1 is changing `factory/status` and the score tooling; hart-61 has P-7 landing). Findings go through finding-verifier; the lead lands each PR with `make land`.
 
