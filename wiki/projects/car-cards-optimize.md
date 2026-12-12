@@ -43,6 +43,6 @@ C1, C2 and C4 touch files in code-quality-a-plus Q2 (`process_car_images.py`, `i
 
 ## Next (pipeline-clarity, 2026-12-12 01:50)
 
-- CO-L3 merged (#2352). Next in order: CO-L1, CO-L2 and CO-L4, one at a time, after code-quality-a-plus Q2 merges (shared files), then CO-L5. CO-L2 deletes code: it waits for the owner's go, as the desk asked overnight.
+- CO-L3 merged (#2352). Next in order: CO-L1, CO-L2 and CO-L4, one at a time, after code-quality-a-plus Q2 merges (shared files), then CO-L5. The owner approved CO-L2's deletion (the dead batch half of `process_car_images` and its test) on 2026-12-12, through the desk.
 - The lane workflow ignores `review: "high"` until process-followups F34 lands; pass `risky: true` for a deep review.
 - Repo-trim's OS1 moves `generate_operator_sheet.py` to `publications/`; it doesn't touch these lanes' files. If both edit `factory/pipeline/map/ops.toml`, the second regenerates it.
