@@ -102,6 +102,8 @@ class SameDay(unittest.TestCase):
         # why: no later runs on main here; the LaterRuns class tests those
         self.enterContext(mock.patch.object(cadence, "later_runs", return_value=cadence.Later((), ())))
         self.out = Path(tempfile.mkdtemp(prefix="cards-same-day-"))
+        (self.out / "scores.json").write_text(SCORES_TEXT)
+        self.enterContext(mock.patch.object(v2, "SCORES", self.out / "scores.json"))
         cached = {
             "at": NIGHT.isoformat(),
             "commit": "night",
@@ -203,6 +205,32 @@ class SameDay(unittest.TestCase):
                 v2.record(rec, "after fix", None, daily=daily)
             self.assertEqual(sorted(points.call_args.args[1]), want)
             self.assertEqual("code measured 7.5 < 8.0" in said.getvalue(), not daily)
+
+    def test_record_with_no_day_value_holds_a_card_below_its_point_as_refresh_does(self) -> None:
+        # why: R62 (F47 review): with no day value, record held nothing and passed the lower card to record_points,
+        # why: which set its drops-seen date, while refresh said it was held and not recorded
+        (self.out / "daily.json").unlink()
+        cards = {
+            "code": {"value": 8.5, "letter": "B", "incomplete": []},
+            "data": {"value": 7.5, "letter": "B", "incomplete": []},
+        }
+        rec = {"provenance": {"commit": "fix1"}, "cards": cards}
+        for daily, want in ((False, ["data"]), (True, ["code", "data"])):
+            (self.out / "daily.json").unlink(missing_ok=True)
+            with (
+                mock.patch.object(v2, "OUT", self.out),
+                mock.patch.object(v2, "record_points", return_value=v2.Recorded([], [])) as points,
+                mock.patch.object(cadence, "off_main", return_value=None),
+                contextlib.redirect_stdout(io.StringIO()) as said,
+            ):
+                v2.record(rec, "after fix", None, daily=daily)
+            self.assertEqual(sorted(points.call_args.args[1]), want)
+            line = "code measured 8.5 below its stored point: shown here only (R62), not recorded"
+            self.assertEqual(line in said.getvalue(), not daily)
+            got = cadence.daily_cards(self.out)
+            assert got is not None
+            self.assertEqual(sorted(got["cards"]), want)
+        self.assertEqual(cadence.below_point(self.out / "scores.json", cards), [{"card": "code"}])
 
     def test_the_scheduled_run_records_with_the_daily_flag(self) -> None:
         calls: list[list[str]] = []

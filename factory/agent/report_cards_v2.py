@@ -501,8 +501,9 @@ def record(
     cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
     # why: R62: the tree is checked before record_points writes scores.json into it, so its own point is not a change
     off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
-    # why: R62: a run during work that scores below a card's day value records nothing for it (cadence.held)
-    held = {} if daily else cadence.held(OUT, cards)
+    # why: R62: a run during work that scores below a card's day value, or below its last point when there is no day
+    # why: value, records nothing for it (cadence.held); refresh holds the same cards
+    held = {} if daily else cadence.held(OUT, cards, cadence.below_point(SCORES, cards))
     done = record_points(got, {c: v for c, v in cards.items() if c not in held}, rec["provenance"], label)
     if done.points:
         keep(got, RUBRIC, rec["provenance"], KEPT, on_main=off is None)
@@ -516,7 +517,7 @@ def record(
     if result:
         result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
     # why: R62: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
-    print(cadence.refresh(OUT, body, off, daily=daily))
+    print(cadence.refresh(OUT, body, off, daily=daily, hold=held))
 
 
 if __name__ == "__main__":

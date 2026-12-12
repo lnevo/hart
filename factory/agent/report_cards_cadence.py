@@ -175,18 +175,35 @@ def held(out: Path, cards: Mapping[str, Any], drops: Sequence[Any] = ()) -> dict
     return out_cards
 
 
+def below_point(scores: Path, cards: Mapping[str, Any]) -> list[dict[str, str]]:
+    # why: R62: the drops record_points would find (a full card below its last point in scores.json), as held() reads
+    # why: them, so record and refresh hold the same cards when daily.json has no day value
+    last = {c["id"]: c["scores"][-1]["value"] for c in json.loads(scores.read_text(encoding="utf-8"))["categories"]}
+    return [
+        {"card": card}
+        for card, c in full_cards(cards).items()
+        if isinstance(last.get(card), (int, float)) and round(c["value"], 3) < last[card]
+    ]
+
+
 def held_line(card: str, value: float, day: float | None) -> str:
     against = f"< {round(day, 3)} (its day value)" if day is not None else "below its stored point"
     return f"{card} measured {round(value, 3)} {against}: shown here only (R62), not recorded"
 
 
 def refresh(
-    out: Path, rec: Mapping[str, Any], off: str | None, now: datetime | None = None, daily: bool = False
+    out: Path,
+    rec: Mapping[str, Any],
+    off: str | None,
+    now: datetime | None = None,
+    daily: bool = False,
+    hold: Mapping[str, float | None] | None = None,
 ) -> str:
     # why: R62: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
     # why: a partial card (a measure missing) or a run off origin/main (off_main's reason) changes nothing;
     # why: other cards keep their entries. A run that is not the scheduled daily one and scores below a card's day
-    # why: value leaves that card's value and drops as they are and prints one line for the lead (held)
+    # why: value leaves that card's value and drops as they are and prints one line for the lead (held);
+    # why: record passes the cards it held from record_points, so the two hold the same cards
     commit = str((rec.get("provenance") or {}).get("commit", ""))
     if off:
         return f"daily cache: not refreshed, {off} (R62 counts full runs on main only)"
@@ -194,7 +211,9 @@ def refresh(
     if not full:
         return "daily cache: not refreshed, no card was measured in full"
     try:
-        hold = {} if daily else held(out, full, rec.get("drops") or [])
+        if hold is None:
+            hold = {} if daily else held(out, full, rec.get("drops") or [])
+        hold = {c: d for c, d in hold.items() if c in full}
     except (TypeError, AttributeError) as exc:
         return f"daily cache: not refreshed, {out / 'daily.json'} could not be read ({type(exc).__name__}: {exc})"
     said = [held_line(card, full[card]["value"], day) for card, day in sorted(hold.items())]
