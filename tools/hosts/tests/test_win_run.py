@@ -232,7 +232,7 @@ def block_of(text: str, marker: str) -> str:
 
 class WinRunVenv(unittest.TestCase):
     """The block that brings ~/.cache/hart/venv-<version> up to the commit's requirements.txt when the file changed. Rendered with
-    --print-script and run alone in a fake checkout, with a fake uv (the install)."""
+    --print-script and run alone in a fake checkout, with a fake venv python (the install)."""
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
@@ -248,11 +248,11 @@ class WinRunVenv(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         self.uv_log = self.tmp / "uv.log"
+        (venv / "bin/python").write_text(f'#!/bin/sh\necho "$@" >> {self.tmp / "uv.log"}; exit "${{FAKE_UV_RC:-0}}"\n')
         if not FLOCK:
             self.fake("flock", "exit 0")
         if not shutil.which("sha256sum"):  # the Mac has shasum only
             self.fake("sha256sum", 'shasum -a 256 "$@"')
-        self.fake("uv", f'echo "$@" >> {self.uv_log}; exit "${{FAKE_UV_RC:-0}}"')
         env = dict(os.environ, HART_WIN_SSH="nobody@example.invalid")
         script = subprocess.run(
             ["bash", str(WIN_RUN), "--print-script", "--", "true"],
@@ -293,7 +293,7 @@ class WinRunVenv(unittest.TestCase):
         want = hashlib.sha256(b"mypy==1.0\n").hexdigest()
         self.assertEqual(want, self.stamp.read_text().strip())
         self.assertIn(
-            f"--python {self.tmp}/home/.cache/hart/venv-3.15/bin/python -r requirements.txt", self.uv_log.read_text()
+            f"factory/agent/repo_python.py venv --venv {self.tmp}/home/.cache/hart/venv-3.15", self.uv_log.read_text()
         )
         (self.wt / "requirements.txt").write_text("mypy==2.0\n")
         self.assertEqual(0, self.run_block().returncode)
