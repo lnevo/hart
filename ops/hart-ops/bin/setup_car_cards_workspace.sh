@@ -12,7 +12,7 @@ HOPS="$HART_OPS_ROOT"
 FINAL="$HART_CAR_IMAGES_FINAL"
 
 # Images holds the copies the pipeline works from; incoming/ is only the drop box (bin/cars review
-# copies each new photo into Images and move the original to incoming/added/, which nothing reads).
+# copies each new photo into Images and moves the original to incoming/added/, which nothing reads).
 if [[ -L "$CAR/Images" ]]; then
   rm "$CAR/Images"
   mkdir -p "$CAR/Images"
