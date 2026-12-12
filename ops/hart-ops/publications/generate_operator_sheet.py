@@ -9,6 +9,7 @@ in operator_sheet_data.py.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import TypedDict
 
@@ -23,14 +24,21 @@ from docx.shared import Inches, Pt, RGBColor
 from docx.table import Table, _Cell, _Row
 from docx.text.paragraph import Paragraph
 
-# why: car_paths first, since it puts ops/hart-ops/publications on sys.path.
-import car_paths
-import car_repo
-import crew_master
-import industry_facts
-from card_errors import CardPipelineError
-from hart_ooxml import shade_cell
-from operator_sheet_data import (
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.root import use  # noqa: E402
+
+# why: car_paths, car_repo and card_errors stay in card_pipeline; car_paths also puts publications on sys.path.
+use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications")
+
+import car_paths  # noqa: E402
+import car_repo  # noqa: E402
+import crew_master  # noqa: E402
+import industry_facts  # noqa: E402
+from card_errors import CardPipelineError  # noqa: E402
+from hart_ooxml import shade_cell  # noqa: E402
+from operator_sheet_data import (  # noqa: E402
     INDUSTRY_LOGOS,
     INDUSTRY_SUMMARIES,
     SHEET_INDUSTRY_IDS,
