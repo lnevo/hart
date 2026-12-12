@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
 import events  # noqa: E402
+import lanes  # noqa: E402
 import lead_context  # noqa: E402
 import statusline_context as sl  # noqa: E402
 
@@ -134,6 +135,16 @@ class LeadReading(unittest.TestCase):
         for e in events.read(T0.date()):
             lead_context.note_context(p, e)
         self.assertEqual(p.lead_context, 42)
+
+    def test_a_reading_is_no_lane_activity_for_the_close_project_warning(self) -> None:
+        self.takeover("pf", LEAD, T0)
+        merged = T0 - timedelta(hours=7)
+        done = [lanes.Lane("pf", "P-L1", "merged", [1], merged.isoformat())]
+        self.assertEqual(sl.record(payload(42), T0), ["pf"])
+        evs = self.notes()
+        self.assertEqual(lanes.last_activity("pf", done, evs), merged)
+        evs.append({"kind": "note", "project": "pf", "lane": "P-L2", "at": T0.isoformat(), "text": "started"})
+        self.assertEqual(lanes.last_activity("pf", done, evs), T0, "a lane's own note still counts")
 
     def test_a_session_that_leads_nothing_writes_nothing(self) -> None:
         self.takeover("pf", OTHER, T0)
