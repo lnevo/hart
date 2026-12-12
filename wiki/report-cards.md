@@ -10,6 +10,8 @@ Every card shows its score as a letter with + or -, the number beside it (owner,
 
 2026-12-09 (v2 at `08f5693832e5`): A, 9.399, up from 9.305, with the new Privacy and security area at 9.70 (2 open Dependabot alerts).
 
+2026-12-11 (F23, process-followups): Privacy and security also scores open CodeQL alerts (`codeql_high_alerts`, `codeql_other_alerts`) and the passkey sign-in (`passkey_checks_failed`: five single GETs of the public login; `passkey_repo_checks_failed`: greps for secrets in tracked files). A check with no answer leaves the measure out and the card incomplete. The 12-11 point was rebaselined to carry them (9.665 to 9.589, two open high CodeQL alerts).
+
 The scores are a reviewer's judgment, and each one rests on the measurements in the table. Overall: C, 7.5 (2026-10-31, first pass), B-, 8 (2026-10-31, after the gates), B, 8.5 (2026-11-22), A-, 9 (2026-11-27, after the six code-quality waves), A-, 9.2 (2026-12-07 at `05b351e0`, after the process reset, P-L0 to P-L51; the mean of the six areas, 9.17), A-, 9.2 (2026-12-08 at `0956d3fd9`, after the code sweep, S1 to S4; the mean of the six areas, 55.3 / 6 = 9.22).
 
 | Area | 10-31 | 11-22 | 11-27 | 12-07 | 12-08 | Measured on 2026-12-08 at `0956d3fd9` |
