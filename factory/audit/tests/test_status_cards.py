@@ -1,5 +1,4 @@
-"""The status portal's cards data (factory/status/build.py, ADR-040 amendment of 2026-11-30): the grade cutoffs and which
-value each card shows, the daily run's or the stored point. Nothing reads GitHub or a host."""
+"""Status portal cards data: ADR-040 amendment of 2026-11-30."""
 
 import json
 import sys
