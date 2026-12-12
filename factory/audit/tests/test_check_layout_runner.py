@@ -16,7 +16,16 @@ hartlib.root.use("factory/audit")
 import check_layout_runner as runner  # noqa: E402
 from hartlib.layout import paths, tables  # noqa: E402
 
-NAMES = ["panel-contracts", "sml-invariants", "wiring-crosswalk", "layout-facts", "railroad-facts", "devices", "parked", "phase02"]
+NAMES = [
+    "panel-contracts",
+    "sml-invariants",
+    "wiring-crosswalk",
+    "layout-facts",
+    "railroad-facts",
+    "devices",
+    "parked",
+    "phase02",
+]
 
 
 def quiet(func, *args):  # type: ignore[no-untyped-def]
