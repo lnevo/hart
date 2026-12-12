@@ -124,10 +124,11 @@ class Command(unittest.TestCase):
 
 class Makefile(unittest.TestCase):
     def test_no_recipe_runs_a_bare_python3(self) -> None:
-        text = (repo_python.ROOT / "Makefile").read_text(encoding="utf-8")
+        root = repo_python.ROOT
         bare = [
-            f"Makefile:{n}: {line.strip()[:80]}"
-            for n, line in enumerate(text.splitlines(), 1)
+            f"{path.relative_to(root)}:{n}: {line.strip()[:80]}"
+            for path in (root / "Makefile", *sorted((root / "mk").glob("*.mk")))
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
             if re.search(r"(^|[\s@;(|&])python3\s", line) and not line.lstrip().startswith("#")
         ]
         self.assertEqual(bare, [], "use $(PY), the repo's Python (make venv)")

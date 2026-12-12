@@ -277,7 +277,7 @@ class Source(unittest.TestCase):
         self.assertIn('env -i "${CHILD_ENV[@]}"', REDEPLOY.read_text(encoding="utf-8"))
 
     def test_make_target(self) -> None:
-        text = (ROOT / "Makefile").read_text(encoding="utf-8")
+        text = (ROOT / "mk/hosts.mk").read_text(encoding="utf-8")
         self.assertIn("tools/hosts/redeploy_commit.sh $(call sh_arg,COMMIT) $(call sh_args,HOSTS)", text)
 
 
