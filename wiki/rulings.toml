@@ -579,13 +579,16 @@ adr = "ADR-033"
 id = "R52"
 date = "2026-11-25"
 kind = "owner"
-text = "A PR merges into main only when its branch is up to date with main and its check passed on that head, enforced by the strict setting on main's branch protection (re-confirmed 2026-12-05)."
+text = "A PR merges into main only when its branch is up to date with main and its check passed on that head, enforced by the strict setting on main's branch protection (re-confirmed 2026-12-05). make land may bring a PR up to date itself: when the merge with main is clean, it runs make sync-main and pushes in the PR's own worktree, never on the main checkout and never with a forced push; a real conflict stops it (ADR-042, amended 2026-12-11)."
 scope = ["factory/agent/**"]
 state = "dormant"
 enforcer = [
   "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_behind_is_updated_and_merged_only_once_up_to_date_and_passed",
   "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_a_failing_conclusion_stops",
   "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_strict_off_is_a_warning_and_the_land_goes_on",
+  "test:factory/audit/tests/test_land_resync.py::LandResync::test_behind_main_resyncs_and_arms_the_new_head",
+  "test:factory/audit/tests/test_land_resync.py::Resync::test_a_real_conflict_stops_and_changes_nothing",
+  "test:factory/audit/tests/test_land_resync.py::Resync::test_never_in_the_main_checkout",
 ]
 motive = "owner"
 adr = "ADR-042"
