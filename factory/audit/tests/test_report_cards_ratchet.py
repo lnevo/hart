@@ -298,6 +298,30 @@ class Ship(unittest.TestCase):
         (self.out / "daily.json").write_text(json.dumps({"at": at.isoformat(), "cards": {}, "drops": [drop]}))
         return at
 
+    def test_current_daily_keeps_the_measured_cards_while_scores_are_unchanged(self) -> None:
+        self.write_cache()
+        got = cadence.current_daily(self.out, self.scores_at(None))
+        self.assertEqual({}, got["cards"])
+        self.assertNotIn("superseded", got)
+
+    def test_current_daily_leaves_the_cards_out_when_scores_changed_after_the_run(self) -> None:
+        at = self.write_cache()
+        cards = {"ax": {"value": 9.358, "letter": "A", "incomplete": []}}
+        data = json.loads((self.out / "daily.json").read_text())
+        (self.out / "daily.json").write_text(json.dumps({**data, "cards": cards}))
+        self.assertEqual(cards, cadence.current_daily(self.out, self.scores_at(None))["cards"])
+        got = cadence.current_daily(self.out, self.scores_at(at.replace(hour=12)))
+        self.assertEqual({}, got["cards"])
+        self.assertTrue(got["superseded"].startswith("2026-12-11T12:10"))
+
+    def test_current_daily_keeps_the_cache_when_scores_cannot_be_read(self) -> None:
+        self.write_cache()
+
+        def broken(_repo: Path) -> tuple[str, datetime]:
+            raise subprocess.CalledProcessError(128, ["git", "show"])
+
+        self.assertNotIn("superseded", cadence.current_daily(self.out, broken))
+
     def test_scores_unchanged_since_the_cache_keeps_the_warning_as_is(self) -> None:
         self.write_cache()
         lines = cadence.drop_lines(self.out, self.scores_at(None))
