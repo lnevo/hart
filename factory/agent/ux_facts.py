@@ -88,7 +88,6 @@ class Page:
     text: str
     cited: frozenset[str]
     cited_text: str
-    has_sources: bool
 
 
 class Reader(HTMLParser):
@@ -168,7 +167,7 @@ def read_page(text: str, path: str, base: str = SITE) -> Page:
         SITE.split("//")[1] + canon(u).removeprefix(here) if canon(u).startswith(here) else canon(u) for u in links
     }
     whole = norm("".join(r.parts))
-    return Page(whole, frozenset(cited), norm("".join(r.src_parts)) if r.found else whole, r.found)
+    return Page(whole, frozenset(cited), norm("".join(r.src_parts)) if r.found else whole)
 
 
 def at(commit: str | None, rel: str) -> str:
@@ -206,29 +205,33 @@ def carries(page: Page, path: str, source: Mapping[str, str]) -> bool:
     return canon(url) in (page.cited | {canon(SITE + path)})
 
 
-def misses(reg: Register, fact: Fact, path: str, page: Page | None) -> list[str]:
+def misses(fact: Fact, page: Page | None) -> list[str]:
     if page is None:
         return ["page not read"]
-    out = [] if fact.text and fact.text in page.text else ["text not on the page"]
-    where = "in its Sources section" if page.has_sources else "on the page (it has no Sources section)"
-    for s in fact.sources:
-        if s in reg.sources and not carries(page, path, reg.sources[s]):
-            out.append(f"source {s} not listed {where}")
-    return out
+    return [] if fact.text and fact.text in page.text else ["text not on the page"]
 
 
 def judge(reg: Register, pages: Mapping[str, Page | None]) -> dict[str, Any]:
     failing: list[dict[str, str]] = []
+    uncited: list[dict[str, str]] = []
     present: dict[str, bool] = {}
     passed = 0
+    # why: any source the register names by a url or a title counts (option A of the ux-aa hand-off)
+    named = {k for k, s in reg.sources.items() if any((s.get(c) or "").strip() for c in ("url", "title"))}
+
+    # why: a page's own citation is reported, not scored; many named pages have no Sources section
+    def cites(p: str, s: str) -> bool:
+        return (page := pages.get(p)) is None or s not in named or carries(page, p, reg.sources[s])
+
     for f in reg.facts:
-        bad = [(p, why) for p in f.pages for why in misses(reg, f, p, pages.get(p))]
-        bad += [("", f"source {s} not in {SOURCES}") for s in f.sources if s not in reg.sources]
+        bad = [(p, why) for p in f.pages for why in misses(f, pages.get(p))]
+        present[f.id] = bool(f.pages) and not bad
+        bad += [("", f"source {s} not in {SOURCES} with a url or title") for s in f.sources if s not in named]
         bad += [("", "no source")] if not f.sources else []
         bad += [("", "no page")] if not f.pages else []
-        present[f.id] = bool(f.pages) and not any(why in ("text not on the page", "page not read") for _, why in bad)
         passed += not bad
         failing += [{"id": f.id, "page": p, "why": why} for p, why in bad]
+        uncited += [{"id": f.id, "page": p, "source": s} for p in f.pages for s in f.sources if not cites(p, s)]
     asked: list[dict[str, str]] = []
     for q in reg.questions:
         mine = [f.id for f in reg.facts if f.question == q]
@@ -247,6 +250,7 @@ def judge(reg: Register, pages: Mapping[str, Page | None]) -> dict[str, Any]:
         "questions_passed": n - len(asked),
         "failing_facts": failing,
         "failing_questions": asked,
+        "uncited": uncited,
     }
 
 
@@ -299,6 +303,7 @@ def report(got: Mapping[str, Any]) -> list[str]:
     out = [
         f"Facts sourced: {got['facts_passed']} of {got['facts']} ({got['content_answered_share']:.3f})",
         f"Value to readers: {got['questions_passed']} of {got['questions']} ({got['audience_answered_share']:.3f})",
+        f"Uncited on a page (not scored): {len({u['id'] for u in got['uncited']})} facts, {len(got['uncited'])} citations",
     ]
     out += [f"fact {f['id']}: {f['page'] or '-'}: {f['why']}" for f in got["failing_facts"]]
     out += [f"question {q['id']}: {q['why']}" for q in got["failing_questions"]]

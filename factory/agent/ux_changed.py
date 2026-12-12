@@ -266,9 +266,7 @@ def facts_check(reg: ux_facts.Register) -> Callable[[str, str], list[str]]:
     def run(page: str, html: str) -> list[str]:
         path = site_path(page)
         got = ux_facts.read_page(html, path)
-        return [
-            f"fact {f.id}: {why}" for f in reg.facts if path in f.pages for why in ux_facts.misses(reg, f, path, got)
-        ]
+        return [f"fact {f.id}: {why}" for f in reg.facts if path in f.pages for why in ux_facts.misses(f, got)]
 
     return run
 

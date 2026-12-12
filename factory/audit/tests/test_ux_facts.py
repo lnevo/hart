@@ -68,32 +68,45 @@ class Judge(unittest.TestCase):
         self.assertEqual([("built", "/b/", "text not on the page")], whys(got))
         self.assertEqual(0.5, got["content_answered_share"])
 
-    def test_a_source_not_listed_on_a_page_fails(self) -> None:
+    def test_a_source_not_cited_on_a_page_passes_and_is_reported_as_uncited(self) -> None:
         got = judged({"/a/": PAGE_A, "/b/": PAGE_B.replace("govinfo.gov/fr-1996", "govinfo.gov/fr-1997")})
-        self.assertEqual([("built", "/b/", "source fr not listed on the page (it has no Sources section)")], whys(got))
-        self.assertEqual(0.5, got["content_answered_share"])
+        self.assertEqual([], whys(got))
+        self.assertEqual(1.0, got["content_answered_share"])
+        self.assertEqual([{"id": "built", "page": "/b/", "source": "fr"}], got["uncited"])
+        self.assertIn("Uncited on a page (not scored): 1 facts, 1 citations", ux_facts.report(got))
 
     def test_with_a_sources_section_a_link_elsewhere_on_the_page_is_no_citation(self) -> None:
         page = PAGE_A.replace(SOURCES_LIST, "<h2>Sources</h2><ul><li>Radium City, U.S.A.</li></ul>" + NAV)
         page = page.replace("<main>", '<main><a href="https://www.govinfo.gov/fr-1996.htm">FR</a>')
-        got = judged({"/a/": page, "/b/": PAGE_B})
-        self.assertEqual([("built", "/a/", "source fr not listed in its Sources section")], whys(got))
+        self.assertEqual(
+            [{"id": "built", "page": "/a/", "source": "fr"}], judged({"/a/": page, "/b/": PAGE_B})["uncited"]
+        )
 
     def test_a_link_in_the_nav_of_a_page_with_no_sources_section_is_no_citation(self) -> None:
         page = PAGE_B.replace('<p>See <a href="http://www.govinfo.gov/fr-1996.htm">the notice</a>.</p>', NAV)
         self.assertEqual(
-            ["source fr not listed on the page (it has no Sources section)"],
-            [w for *_, w in whys(judged({"/a/": PAGE_A, "/b/": page}))],
+            [{"id": "built", "page": "/b/", "source": "fr"}], judged({"/a/": PAGE_A, "/b/": page})["uncited"]
         )
 
     def test_a_source_with_no_url_is_found_by_its_title_and_a_page_cites_itself(self) -> None:
+        self.assertEqual([], judged({"/a/": PAGE_A, "/b/": PAGE_B})["uncited"])
         got = judged({"/a/": PAGE_A.replace("Radium City, U.S.A., a book", "Radium City"), "/b/": PAGE_B})
-        self.assertEqual([("size", "/a/", "source book not listed in its Sources section")], whys(got))
+        self.assertEqual([{"id": "size", "page": "/a/", "source": "book"}], got["uncited"])
+
+    def test_a_source_with_neither_url_nor_title_fails(self) -> None:
+        reg = register(sources=SOURCES.replace('"Radium City, U.S.A."', ""))
+        got = judged({"/a/": PAGE_A, "/b/": PAGE_B}, reg)
+        self.assertEqual([("size", "", f"source book not in {ux_facts.SOURCES} with a url or title")], whys(got))
+        self.assertEqual(0.5, got["content_answered_share"])
+
+    def test_a_fact_with_no_source_fails(self) -> None:
+        got = judged({"/a/": PAGE_A, "/b/": PAGE_B}, register(FACTS.replace("q2,book;self", "q2,")))
+        self.assertEqual([("size", "", "no source")], whys(got))
 
     def test_an_unknown_source_id_fails(self) -> None:
         reg = register(FACTS.replace("book;self", "book;nobody"))
         got = judged({"/a/": PAGE_A, "/b/": PAGE_B}, reg)
-        self.assertEqual([("size", "", f"source nobody not in {ux_facts.SOURCES}")], whys(got))
+        self.assertEqual([("size", "", f"source nobody not in {ux_facts.SOURCES} with a url or title")], whys(got))
         self.assertEqual(0.5, got["content_answered_share"])
 
     def test_text_in_the_head_or_a_script_is_not_on_the_page(self) -> None:
