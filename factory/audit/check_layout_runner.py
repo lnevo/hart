@@ -72,6 +72,11 @@ def _parked() -> int:
     return parked.main(["check"])
 
 
+def _phase02() -> int:
+    code: int = load_script(REPO / "jmri/scripts/check_hart_phase02.py").main()
+    return code
+
+
 CHECKS: tuple[tuple[str, Callable[[], int]], ...] = (
     ("panel-contracts", _panel_contracts),
     ("sml-invariants", _sml_invariants),
@@ -80,6 +85,7 @@ CHECKS: tuple[tuple[str, Callable[[], int]], ...] = (
     ("railroad-facts", _railroad_facts),
     ("devices", _devices),
     ("parked", _parked),
+    ("phase02", _phase02),
 )
 
 

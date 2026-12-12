@@ -140,18 +140,19 @@
         {"date": "2026-12-07", "value": 9.057, "scaled": {"factor": 0.9478, "from": 9.556}, "label": "after UX follow-ups (F-L2 #1872, F-L3 #1873)"},
         {"date": "2026-12-08", "value": 9.07, "scaled": {"factor": 0.9478, "from": 9.57}, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}},
         {"date": "2026-12-09", "value": 9.125, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}},
-        {"date": "2026-12-11", "value": 9.195, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}}
+        {"date": "2026-12-11", "value": 9.195, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}},
+        {"date": "2026-12-11", "value": 9.495, "label": "rescore", "method": "v2", "provenance": {"commit": "d47e8aa2ce8a", "rubric": "ae51066fc0e7", "measures": "18e1803fbebc"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "11 Dec", "Measured at d3f676a7d"],
+        "columns": ["Area", "9 Dec", "11 Dec", "Measured at d47e8aa2c"],
         "rows": [
-          ["Navigation and wayfinding", 9.5, 9.5, "ux_navigation 9.5 (9.5)"],
-          ["Layout and readability", 10.0, 9.5, "ux_layout 9.5 (9.5)"],
-          ["Mobile", 8.0, 8.0, "ux_mobile 8 (8.0)"],
+          ["Navigation and wayfinding", 9.5, 10.0, "ux_navigation 10 (10.0)"],
+          ["Layout and readability", 10.0, 10.0, "ux_layout 10 (10.0)"],
+          ["Mobile", 8.0, 9.5, "ux_mobile 9.5 (9.5)"],
           ["Accessibility", 8.5, 9.0, "ux_accessibility 9 (9.0)"],
           ["Clarity for a first-time reader", 9.5, 9.5, "ux_clarity 9.5 (9.5)"],
           ["Consistency across pages", 10.0, 10.0, "ux_consistency 10 (10.0)"],
-          ["Weight and speed", 9.0, 9.0, "ux_weight 9 (9.0)"],
+          ["Weight and speed", 9.0, 9.5, "ux_weight 9.5 (9.5)"],
           ["Links and errors", 9.5, 9.5, "ux_links 9.5 (9.5)"],
           ["Facts sourced", "", 9.12, "content_answered_share 91.2% (9.1)"],
           ["Value to readers", "", 8.83, "audience_answered_share 87.5% (8.8)"]

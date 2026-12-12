@@ -33,24 +33,6 @@
 # and a map node with no repo path (ext:...) is named in a comment instead.
 
 [[step]]
-name = "phase02"
-runner = "check"
-group = "static"
-after_edit = true
-cmd = ["python3", "jmri/scripts/check_hart_phase02.py"]
-domain = "layout"
-label = "check_hart_phase02.py"
-desc = "Acceptance checks for phases 0-2: tables.xml against the device master (devices_generated.csv and devices_field.csv) and switches.csv (check.sh phase02)."
-inputs = [
-  { path = "jmri/layouts/hart/data/devices_field.csv", label = "device master", side = "check" },
-  { path = "jmri/layouts/hart/data/devices_generated.csv", label = "device master", side = "check" },
-  { path = "jmri/layouts/hart/data/switches.csv", label = "staging rows, via hartlib.layout.railroad" },
-  { path = "jmri/layouts/hart/output/tables.xml", label = "checks", side = "check" },
-]
-quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
-                "jmri/layouts/hart/data/schematic/stations.csv"]
-
-[[step]]
 name = "tables-browser"
 runner = "check"
 group = "static"
@@ -305,7 +287,7 @@ after_edit = true
 cmd = ["python3", "factory/audit/check_layout_runner.py"]
 domain = "factory"
 label = "check_layout_runner"
-desc = "The Layout fact checks in one run with one parse of tables.xml: panel contracts (--strict), SML invariants, wiring crosswalk, layout facts (switches, desks, USS), railroad facts, the device master and the parked file. Each keeps its own messages; a header line names it."
+desc = "The Layout fact checks in one run with one parse of tables.xml: panel contracts (--strict), SML invariants, wiring crosswalk, layout facts (switches, desks, USS), railroad facts, the device master, the parked file and the phase 0-2 acceptance checks (check_hart_phase02.py: tables.xml against the device master and switches.csv). Each keeps its own messages; a header line names it."
 inputs = [
   { path = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "audit", side = "check" },
   { path = "jmri/layouts/hart/scripts/panel_counts.json", label = "expected counts", side = "check" },

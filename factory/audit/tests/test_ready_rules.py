@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import shutil
 import subprocess
 import sys
@@ -233,12 +234,14 @@ class Merges(ReadyCase):
             "the regeneration runs after the merge and is committed on top",
         )
 
-    def test_main_changing_another_file_is_not_merged(self) -> None:
+    def test_main_changing_another_file_is_merged(self) -> None:
         self.main_commit("b.txt", "b2\n")
         self.change()
         self.ship()
-        merges = sh("git", "log", "--merges", "--format=%H", "origin/main..HEAD", cwd=self.wt)
-        self.assertEqual("", merges)
+        merges = sh("git", "log", "--merges", "--format=%H", "origin/main..HEAD", cwd=self.wt).split()
+        self.assertEqual(1, len(merges), "CI checks the merged tree, so make ready does too")
+        self.assertEqual("b2\n", (self.wt / "b.txt").read_text())
+        self.assertEqual([], list((self.tmp / "events" / "friction").glob("*.jsonl")), "a clean merge is no friction")
 
     def test_a_conflict_aborts_the_merge_and_stops(self) -> None:
         self.main_commit("a.txt", "theirs\n")
@@ -246,6 +249,14 @@ class Merges(ReadyCase):
         with self.assertRaisesRegex(R.ReadyError, "conflicts in: a.txt"):
             self.ship()
         self.assertFalse((Path(sh("git", "rev-parse", "--git-dir", cwd=self.wt)) / "MERGE_HEAD").exists())
+        got = [
+            json.loads(x)
+            for f in (self.tmp / "events" / "friction").glob("*.jsonl")
+            for x in f.read_text().splitlines()
+        ]
+        self.assertEqual([(e["kind"], e["sub"], e["tool"], e["ref"]) for e in got],
+                         [("friction", "conflict", "ready", "origin/main")])  # fmt: skip
+        self.assertIn("conflicts in: a.txt", got[0]["text"])
 
 
 class Refuses(ReadyCase):

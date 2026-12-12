@@ -185,6 +185,8 @@ function statusLine(p, built){
 const BREAK_KINDS={main:'main broken',collision:'collision',repeat:'repeated check',tooling:'tooling',stuck:'stuck on guard'};
 /** Each kind's chart colour, fixed whatever the counts (portal.css --s1 to --s5). */
 const BREAK_COLORS={repeat:'var(--s1)',stuck:'var(--s2)',tooling:'var(--s3)',collision:'var(--s4)',main:'var(--s5)'};
+/** Median minutes from make land to merged, or a dash when no merge that day went through make land. */
+const mins=m=>m==null?'—':`${m} min`;
 function flow(D){
   const F=D.friction; if(!F) return null;
   const t=F.days[F.days.length-1], r=F.rate_today, ref=r??F.rate_week;
@@ -192,7 +194,7 @@ function flow(D){
   return {rate:r, week:F.rate_week, cls:ref==null?'':ref>=85?'good':ref>=70?'warn':'bad',
     rates:F.days.map(d=>d.merges?Math.round(100*d.clean/d.merges):null),
     short:`${t.clean} of ${t.merges} today · 7-day ${F.rate_week??'—'}%`,
-    sub:`${t.clean} of ${t.merges} merges today · 7-day ${F.rate_week??'—'}%${kinds.length?' · '+kinds.join(' · '):' · no breaks'}`};
+    sub:`${t.clean} of ${t.merges} merges today · 7-day ${F.rate_week??'—'}% · median to merge ${mins(F.median_today)} today, ${mins(F.median_week)} 7-day${kinds.length?' · '+kinds.join(' · '):' · no breaks'}`};
 }
 
 // The lead's context gauge (F19b): an arc filled to the lead's own estimate, a tick at the 70% hand-off line.
