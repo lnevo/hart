@@ -60,8 +60,6 @@ How to measure again:
 - Count test functions with `git grep -c "def test_"`, outside `archive/`, `external/` and `reference/`.
 - Get CI outcomes from `gh run list --limit 100`.
 - Run `agent_launch_count.py --since … --until …` and use its first count.
-- Take the report card from [code-quality-wave](../archive/history/wiki/projects/code-quality-wave.md).
-- The Python file and test counts were not taken exactly as on 11-22, so treat those as approximate.
 
 ## Code quality
 
