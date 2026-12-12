@@ -197,14 +197,6 @@ def load(commit: str | None = None, read: Callable[[str | None, str], str] = at)
     return Register(facts, sources, tuple(q["id"] for q in listed))
 
 
-def carries(page: Page, path: str, source: Mapping[str, str]) -> bool:
-    url = (source.get("url") or "").strip()
-    if not url:
-        return norm(source.get("title", "")) in page.cited_text
-    # why: a page that is its own record (the build page for the build's sizes) carries itself
-    return canon(url) in (page.cited | {canon(SITE + path)})
-
-
 def misses(fact: Fact, page: Page | None) -> list[str]:
     if page is None:
         return ["page not read"]
@@ -219,9 +211,12 @@ def judge(reg: Register, pages: Mapping[str, Page | None]) -> dict[str, Any]:
     # why: any source the register names by a url or a title counts (option A of the ux-aa hand-off)
     named = {k for k, s in reg.sources.items() if any((s.get(c) or "").strip() for c in ("url", "title"))}
 
-    # why: a page's own citation is reported, not scored; many named pages have no Sources section
+    # why: a page's citation is reported, not scored (many have no Sources section); a page cites its own url
     def cites(p: str, s: str) -> bool:
-        return (page := pages.get(p)) is None or s not in named or carries(page, p, reg.sources[s])
+        if (page := pages.get(p)) is None or s not in named:
+            return True
+        url = canon(reg.sources[s].get("url") or "")
+        return url in page.cited | {canon(SITE + p)} if url else norm(reg.sources[s]["title"]) in page.cited_text
 
     for f in reg.facts:
         bad = [(p, why) for p in f.pages for why in misses(f, pages.get(p))]
