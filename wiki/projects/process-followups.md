@@ -39,6 +39,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 | F19a | Status portal: a lane Gantt by project replaces "Last 5 runs"; merged lanes collapse; the clean-merges box opens the activity page (owner) ([detail](#f19)) | tool-fixer, high review | F14 | #2264 | Owner approved the preview 2026-12-11; landing |
 | F19b | Lead context: `make note CONTEXT=NN` and a fuel gauge beside each project's Lead (owner's pick, option 1) ([detail](#f19)) | tool-fixer, high review | F19a | #2270 | Owner approved the preview 2026-12-11; landing after its build and review |
 | F20 | AX card: orient's CPU time (`orient_cpu_seconds`, user+sys with children, median of 3) replaces wall-clock `orient_seconds`; wall time kept unscored; AX rebaselined (owner) | tool-fixer | | #2267 | Landing 2026-12-11 (high review: 0 findings) |
+| F24 | Rescore reads current steps: drop the out-of-date measuring notes in `wiki/report-cards.md` (lines 63-64: the archived code-quality-wave card, the 11-22 count caveat) so the `rescore` workflow's reader takes the `report_cards_v2.py` path ([detail](#f24)) | docs-keeper | | | Next |
 | F21 | Desk hello: how a new session makes itself known to the desk with flat startup cost ([detail](#f21)) | process-engineer | | | Next |
 | F22 | `tested_share` learns `.js` names, as it learned `.sh` names ([detail](#f22)) | tool-fixer | | | Next |
 | F23 | Project card's Privacy and security area scores CodeQL alerts and Pocket ID security; new rubric, 12-11 rebaselined, rescore (owner, via the desk) ([detail](#f23)) | tool-fixer | F15 | | Next |
@@ -112,6 +113,10 @@ From the advisor's verdict on F19a's `drops.csv` row (2026-12-11). `tested_share
 ### F23
 
 Owner, through the desk, 2026-12-11. The project card's Privacy and security area scores only `dependabot_open_alerts` and the secret and private-name findings today. (a) A CodeQL measure: open code-scanning alerts by severity from the GitHub API, read the way Dependabot alerts are (CodeQL is on; 2 open, high, at 18:40). (b) Pocket ID security for the passkey sign-in (PK-1 to PK-6), from repo-side config or read-only HTTP against the public site, never a host or ssh action without the owner; which checks are meaningful comes from the passkey-login lead. (c) A new rubric hash, 12-11 rebaselined the way F20 did, and a rescore. The PR body proposes the measure list and thresholds for the owner.
+
+### F24
+
+From the desk (2026-12-11). The project-card rescore after F23 wrote nothing: the `rescore` workflow's reader took two steps from `wiki/report-cards.md` (lines 63-64, "Take the report card from code-quality-wave", "counts not taken exactly as on 11-22"), and the measurer declined both, as neither is a measure of today's card. Remove or archive those notes and check that the reader's step list for each card comes from `report_cards_v2.py`; a dry run of `.claude/workflows/rescore.js`'s read phase names only current measures. Until it lands, rescore a card with `python3 factory/agent/report_cards_v2.py record --card <id> --label "..."` in a worktree, then `make ready` (how #2303 was made).
 
 ## Lessons so far
 
