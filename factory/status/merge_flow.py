@@ -167,13 +167,16 @@ def land_breaks(evs: Iterable[dict[str, Any]]) -> list[Break]:
     return out
 
 
+BOX_DOWN = 3  # why: win_run.sh's exit when the box was not used; it ran no code, so it broke nothing
+
+
 def remote_breaks(evs: Iterable[dict[str, Any]]) -> list[Break]:
     return [
         Break(
             e["at"], "repeat", str(e.get("text", "make remote failed")), branch=str(e.get("branch", "")), failure=True
         )
         for e in evs
-        if e.get("kind") == "remote" and e.get("exit") not in (0, None)
+        if e.get("kind") == "remote" and e.get("exit") not in (0, None, BOX_DOWN)
     ]
 
 
