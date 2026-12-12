@@ -10,6 +10,7 @@ tools/mqtt-mimic/tests,unit-mimic
 tools/signal_twin/tests,unit-mimic signal_twin
 tools/hartlib/tests,unit-hartlib
 tools/hartlib/src/hartlib/layout/tests,unit-hartlib layout
+ops/lib/hartops/tests,unit-hartlib ops
 jmri/build/anyrail/tests,unit-anyrail
 www/scripts/tests,unit-portal
 factory/ci/tests,

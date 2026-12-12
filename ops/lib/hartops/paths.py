@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from ..root import REPO_ROOT
+from hartlib.root import REPO_ROOT
 
 
 def car_images_final() -> Path:

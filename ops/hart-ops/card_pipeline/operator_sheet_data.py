@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import NotRequired, TypedDict
 
 import car_paths  # noqa: F401  (puts hartlib and ops/hart-ops/publications on sys.path)
-from hartlib.ops import operations
+from hartops import operations
 import crew_master
 import industry_facts
 
@@ -44,7 +44,7 @@ class YardPage(TypedDict):
 
 
 # The island industries of the sheet, in their order, with their logos: ops/hart-ops/data/industries.csv
-# (hartlib.ops.operations), keyed here by each industry's name, which the page prints (the accurate name, which STS prints
+# (hartops.operations), keyed here by each industry's name, which the page prints (the accurate name, which STS prints
 # too once the push tool has sent sts_locations.csv; ruling 33 of the data review plan).
 # Each page's paragraphs are the industry's verified history rows (industry_history.csv) and its traffic: its STS
 # shipments and the crew master's traffic_note (crew_master.traffic).

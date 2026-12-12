@@ -1,4 +1,4 @@
 column,description,type,required,key,refs,values
-code,"The STS car code (HP, XM), its key. Seeded from the snapshot's car_codes.json; tools/hartlib/tests/test_sts_car_codes.py checks that the two hold the same codes.",str,yes,yes,,
+code,"The STS car code (HP, XM), its key. Seeded from the snapshot's car_codes.json; ops/lib/hartops/tests/test_sts_car_codes.py checks that the two hold the same codes.",str,yes,yes,,
 description,"The text STS gives the car code (hopper, covered, pneumatic discharge), as in the snapshot.",str,yes,,,
 car_type,"The car type of HART_Spot_Waybills.csv that the code stands for. make drift compares a waybill card's car_type with it. FC (flatcar, center beam) is the Coil Car. Empty on the three MOW codes, which carry no revenue load; drift does not compare a shipment with an empty car_type.",enum,,,,Boxcar;Coil Car;Covered Hopper;Flat Car;Gondola;Hopper;Reefer;Tank Car

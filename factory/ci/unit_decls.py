@@ -33,7 +33,7 @@ REPO_FILES = (
     ".cursor/**/*",
     ".vscode/**/*",
 )
-CODE = (*TOOLS, *LAYOUT, *REPO_FILES)  # what a unit job reads unless it says more
+CODE = (*TOOLS, *LAYOUT, "ops/lib/**/*", *REPO_FILES)  # what a unit job reads unless it says more
 SITE = ("www/**/*", "ops/**/*", "docs/**/*", "wiki/**/*", "media/**/*", "archive/**/*", "external/**/*")
 # The files of ops/hart-ops/data/ that unit-hart-ops reads (a trace of the whole suite, the sts-helpers tests
 # included): the rest of that folder (trains.csv, the queues, the sidecars) is not its input.
@@ -279,7 +279,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # check_public_text.py imports private_name from ops/hart-ops/card_pipeline (on sys.path)
     "unit-guards test_public_text": ("ops/hart-ops/card_pipeline/**/*",),
     "unit-guards test_portal_inputs": ("www/scripts/**/*",),
-    # the drawings it compares in docs/ops, and hartlib.ops.map_revision's pages: www/data/crew.json from the crew master
+    # the drawings it compares in docs/ops, and hartops.map_revision's pages: www/data/crew.json from the crew master
     # (ops/hart-ops/data/crew.json through ops/hart-ops/publications), publications.json and the map pages
     "unit-guards test_publish_draft": (
         "docs/ops/**/*",

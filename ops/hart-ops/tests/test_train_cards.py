@@ -11,10 +11,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.root import use  # noqa: E402
 
+use("ops/lib")
+
 use("ops/hart-ops/card_pipeline")
 import train_cards  # noqa: E402
 from card_errors import CardPipelineError  # noqa: E402
-from hartlib.ops import operations  # noqa: E402
+from hartops import operations  # noqa: E402
 
 HEADER = "train_symbol,train_name,road_name,card_number,on_desks\n"
 ROWS = (

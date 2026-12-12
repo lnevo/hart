@@ -17,7 +17,7 @@ from drift_kinds.output import report, summary
 from drift_kinds.registry import collect
 from drift_kinds.sts import sts_sides
 
-from hartlib.ops import operations
+from hartops import operations
 
 # why: the tests reach the kinds' names through this entry point
 __all__ = [

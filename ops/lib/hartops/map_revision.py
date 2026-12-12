@@ -16,7 +16,7 @@ The archive pages (www/crew/maps/archive/) and the archive fields of each map in
 `effective`) describe the earlier hand-drawn sheets and come from the crew master unchanged.
 
 jmri/build/schematic/publish_draft.py has site_views write them after it publishes, and checks drift() in its --check. crew_master imports only
-hartlib.ops.operations from hartlib (its callers pass the title block's values in), so importing it here makes no cycle; it is ops code and stays
+hartops.operations from hartlib (its callers pass the title block's values in), so importing it here makes no cycle; it is ops code and stays
 in ops/hart-ops/publications, loaded from there when planned() runs.
 """
 
@@ -31,8 +31,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from ..layout import layer_files
-from ..layout import paths
+from hartlib.layout import layer_files
+from hartlib.layout import paths
 
 REPO = paths.REPO_ROOT
 WWW = REPO / "www"

@@ -27,6 +27,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("ops/lib")
+
 HERE = Path(__file__).resolve().parent
 hartlib.root.use("www/scripts")
 import build_cats_layout_index  # noqa: E402
@@ -90,7 +92,7 @@ def _crew_json() -> str:
 
 @functools.cache
 def _map_files() -> dict[str, bytes]:
-    from hartlib.ops import map_revision
+    from hartops import map_revision
 
     return map_revision.site_files()
 

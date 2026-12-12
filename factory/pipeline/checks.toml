@@ -694,7 +694,7 @@ inputs = [
   { path = "ops/hart-ops/data/spot_assignments.csv", label = "spot cars, off-spot rows (industry_facts)" },
   { path = "ops/hart-ops/data/spot_usages.csv", label = "spot usage labels (industry_facts)" },
   { path = "ops/hart-ops/data/sts_snapshot", label = "STS commodity names, commodities.json (industry_facts)" },
-  { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "title block, via hartlib.ops.map_revision" },
+  { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "title block, via hartops.map_revision" },
 ]
 
 [[step]]
