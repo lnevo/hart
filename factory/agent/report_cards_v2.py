@@ -476,6 +476,8 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
     # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
     cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
+    # why: R62: the tree is checked before record_points writes scores.json into it, so its own point is not a change
+    off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
         keep(got, RUBRIC, rec["provenance"], KEPT)
@@ -484,10 +486,12 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     drops = [asdict(d) for d in done.drops]
     for d in drops:
         print(ratchet.drop_line(d))
+    short = {c: {k: v.get(k) for k in ("value", "letter", "incomplete")} for c, v in cards.items()}
+    body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": drops}
     if result:
-        short = {c: {k: v[k] for k in ("value", "letter", "incomplete")} for c, v in cards.items()}
-        body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": drops}
         result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
+    # why: R62: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
+    print(cadence.refresh(OUT, body, off))
 
 
 if __name__ == "__main__":

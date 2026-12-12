@@ -65,20 +65,21 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 1. **Rules.** At most 4 rows are global and printed (from 30 `"all"`). No scope glob crosses domains. `make rules` exists with a test and feeds lane briefs. A one-domain task prints at most 12 rows.
 2. **R31, R48 and R49 go dormant,** each behind a small guard: an `Operations.xml` check, a test over every panel generator, and an `edit_guard` rule on `docs/ap/electrical/**`.
 3. **Agent docs.** Every domain has an `AGENTS.md` (new: `www/`, `tools/hosts/`, `docs/wiring/`). Root plus one domain file is under about 800 words. All 60 check steps carry an ADR domain id.
-4. **Tests in place.** No test file imports only another domain's code (38,727 lines at T0a).
+4. **Tests in place.** No test file imports only another domain's code (38,727 lines at T0a). Imports of Core don't count: the target is 0 of the other 6,652 lines (Replan, Q2).
 5. **Crossings.** The boundary baseline is at most 40 rows (from 248), each with a reason. None starts in a test, and none goes from Control to Layout.
 6. **Tests trimmed.** Test lines are at most 0.85 × code repo-wide and at most 1.0 per domain except Control, or the proven-redundant list is empty.
 7. **Protection kept.** Per-domain line and branch coverage is no lower than T0. The seeded-mutant kill set is not smaller. The test files named as ruling enforcers are intact. `tests_held.py`'s `fewer_tests` becomes "coverage not lower".
-8. **Code.** Non-test Python is at most 155k lines (provisional until S1 measures). `hartlib.layout` publishes at most 12 modules. Core holds no Site or data module. `tools/` holds only Core and Control.
+8. **Code.** Non-test Python is at most 155k lines (provisional until S1 measures). `hartlib.layout` publishes at most 12 modules. Core holds no Site or data module. `tools/` holds only Core and Control: `hartlib.layout` and `hartlib.ops` leave it too, after an ADR-044 amendment (Replan, Q3).
 9. **Size.** Files of 700 lines or more number at most 14 (from 28), and the code report card score is not lower.
 10. **Moves.** Every move PR shows the W0 snapshot byte-identical.
 11. **Scoreboard.** `make trim-score` prints each criterion above with its value and target.
 12. **Factory size.** Factory non-test Python is at most 45,000 lines (49,608 at F0; F0 found 42,000 out of reach, since F1 and F2 remove about 4,700), and a ceiling check fails a PR that raises it without a row giving the reason.
 13. **Factory helpers.** One `git()` wrapper, one `main_checkout()` and one PR-list reader in `factory/`, and one each in `.claude/hooks` (from 17, 10 and 16). `orient.py`, `work.py` and `lanes.py` read one work-state module.
-14. **Checks earn their place.** Every `checks.toml` step has a catch in the last 60 days or names a ruling it enforces; each retired step is listed with its count. `make trim-score` prints each Factory folder's change days in 28 and the plugin candidates.
+14. **Checks earn their place.** Every `checks.toml` step has a catch in the last 60 days, names a ruling it enforces, or is younger than the 60-day window (re-measured 2027-01-25; Replan, Q4); each retired step is listed with its count. `make trim-score` prints each Factory folder's change days in 28 and the plugin candidates.
 15. **Seams.** The seven files of the seam table are each at most 600 lines. Each PR names its seam and shows W0 byte-identical, or tests unedited and passing with the golden or replay compare.
 16. **Layout scripts.** `jmri/layouts/hart/scripts` holds only Jython and `run_*.sh`, kept by a test. Speedmatch is at `jmri/speedmatch`. The `--stage-only` package and W0 are byte-identical, and the host caller sweep finds no old path.
 17. **Docs by subject.** `docs/data` is gone. Every `docs/` folder is in its subject's domain, and Documents owns only `docs/wiring`, `docs/ap` and `docs/benchwork`. `wiki/platform.md` names the root files.
+18. **Close-out report** (asked through the desk, 2026-12-11). Whoever closes the project publishes a private claude.ai artifact that the owner shares, written at a high-school level with diagrams, after reading the artifacts guide's pages, design and diagrams topics: (1) the repo's architecture as a diagram of domains and pipelines; (2) what repo-trim changed, before and after, with a diagram; (3) what's good now; (4) what would be better; (5) recommended next steps; (6) the metrics over the project's days as charts (`make trim-score` against its targets, files and lines, suites, test counts and coverage, crossings, the code card score). The link goes to the desk and the owner.
 
 ## Lanes
 
@@ -89,18 +90,18 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 | R1 | `rulings.toml`: scope lists, `state = "dormant"`, `carried_by`, R11 and R20 to `[[withdrawn]]`; `check_rulings.py` rules (D1, D2); `make rules`; brief injection in `lane.js`; drop "(R20)" from root `AGENTS.md`; tighten R17 and R50 to one domain | process-engineer, high review | PMR-L2 | | |
 | R2 | Domain ids to ADR-044 names (`control`, `site`, `factory`); every check step gets a domain id | process-engineer, high review | PMR-L2 | | |
 | R3 | Guards that let R31, R48 and R49 go dormant | process-engineer | R1 | | |
-| M1 | Tests to their domain: `tools/hartlib/tests` split by subpackage; `factory/audit/tests` into `factory/{agent,status,repo,pipeline}/tests` and out to the other domains. One PR per domain, W0 byte-identical | tool-fixer | R2 | | |
+| M1 | Tests to their domain: `tools/hartlib/tests` split by subpackage; `factory/audit/tests` into `factory/{agent,status,repo,pipeline}/tests` and out to the other domains. One PR per domain, W0 byte-identical | tool-fixer | R2 | #2279 (Layout) | Layout merged; Ops, Site, Control, Factory left |
 | M2 | `tools/` split: `signal_twin` → `jmri/build/`, `promo` and `ctc_history` → `www/`; `film_pace` and `hand_tables` out of Core | tool-fixer, schematic-builder (Layout) | M1 | | |
 | M3 | Narrow Layout's published modules to at most 12; declare the deploy package's reads as Layout publishes | schematic-builder | M2 | | |
 | T1 | `fewer_tests` becomes coverage-not-lower | process-engineer, high review | T0 | | |
 | T1b | GitHub measures coverage on a PR that cuts tests (`check.yml`) | process-engineer, high review | T1 | #2240 | merged |
-| T1c | `trim_coverage.py` measures all 14 suites on Windows and GitHub (9 fail under coverage at main's base; Ops' venv lacks coverage); one real base/head run as proof; T1b's review nits (own job, nightly's schematic cache key, pip cache) | process-engineer, high review | T1b | | |
+| T1c | `trim_coverage.py` measures all 14 suites on Windows and GitHub (9 fail under coverage at main's base; Ops' venv lacks coverage); one real base/head run as proof; T1b's review nits (own job, nightly's schematic cache key, pip cache) | process-engineer, high review | T1b | #2273 | merged |
 | R4 | The longest AGENTS.md chain at 800 words or fewer | docs-keeper | R1 | #2224 | merged |
 | T2–T6 | Trim per domain (Factory, Layout, Core and tools, Ops, Site) by the criteria below | tool-fixer | M1, T1 | | |
 | S1 | Function-level dead code and one-off scripts, by D5's criteria | tool-fixer | M1 | | |
 | F0 | Measure, change nothing: catches per check step over 60 days (from GitHub check-run failures and land logs), Factory lines by folder, helper copies, change days per folder, whether report cards v1 is superseded; add the rows to `make trim-score`; correct the 42k | process-engineer | T0 | | |
 | F1 | One shared git and GitHub helper; one work-state reader for `orient.py`, `work.py` and `lanes.py` (seam 1) | process-engineer, high review | M1, R2, F0 | | |
-| F2 | Retire zero-catch checks by D9's criteria, with their `checks.toml` steps, map boxes and tests | process-engineer, high review | F0, R2; before T2 | | |
+| F2 | Retire zero-catch checks by D9's criteria, with their `checks.toml` steps, map boxes and tests | process-engineer, high review | F0, R2; before T2 | #2300 | merged |
 | F3 | The Factory ceiling check, set at the measured level | process-engineer, high review | F1, F2, T2, S1 | | |
 | X1 | `cats_panel.py` by binding kind (seam 2) | schematic-builder | M3 | | |
 | X2 | `device_map_staging.py`, then `device_map_masts.py` (seams 3 and 4), one PR each | schematic-builder | X1 | | |
@@ -109,6 +110,7 @@ Rulings by the advisor's test (D2), at `c0ccbced1`:
 | J2 | Speedmatch to `jmri/speedmatch/`; `stage.sh`'s source path; `docs/jmri/speedmatching` links | tool-fixer | J1 | | |
 | W1 | `domains.toml` paths by subject (D13), the ADR-044 table corrected, the Wiring domain's ADR-044 name set to Documents (D10), the root files named in `wiki/platform.md`; R2's leftover wording (ADR-044 decision 1's ids, the map page's "hosts lane" note, the comment that `FACTORY` in `check_boundaries.py` stays `agents`) | docs-keeper | R2, P-5A | | |
 | W2 | `docs/data` to `factory/data/` and Layout's data folder; `hand_tables.py` to Factory (its only caller is `check_hand_tables.py`); ADR-039 decision 2's path line; baseline rows removed | data-lane | W1, M2 | | |
+| S3 | The `merge`-marked rows outside Factory in `wiki/projects/pipeline-clarity-lone-scripts.csv` (cats, docs/wiring, schematic, jmri scripts, hosts, mimic, www), each joined to its one importer; the desk found 8 with no owner after P-12 closed. Not `tools/hosts/deploy/ci_log.py` (code-quality-a-plus Q6) or `portal_nojs_shelf.py` (its Q3) (desk, 2026-12-11) | tool-fixer; schematic-builder for the schematic row | S1, X1, J1 | | |
 | S2 | Stretch: Factory's checks read only what their `checks.toml` step declares in `inputs` and `quiet_inputs`; `free_reads` stays for tests only | process-engineer, high review | M3 | | |
 
 R lanes and M lanes touch different files and can run together. Trims wait for the moves, because they edit the same files. F2 goes before T2, so the tests of a retired check fall under cut criterion 1. J1 waits for S1, so dead one-off scripts are deleted, not moved. X1 and X2 are serial: they share the schematic folder. S2 stays last.
@@ -277,34 +279,72 @@ Never cut a test file named as a ruling enforcer, or a test that carries a rule'
 - A guard, hook or `rulings.toml` change takes a high review.
 - Each PR body starts "Lane <id> of wiki/projects/repo-trim.md" and ends "Ready: <head sha>, review done" when it is ready.
 
+## Replan (2026-12-11, 21:10)
+
+The advisor (Fable) replanned the 22 lanes left at the desk's request; the owner answered its questions through the desk:
+
+- **Q1 (b):** all five hard targets stand (baseline ≤ 40, code ≤ 155k, ≤ 12 Layout modules, ≤ 14 files of 700+ lines, Factory ≤ 45k); the project runs until they are met.
+- **Q2 (a):** criterion 4 doesn't count imports of Core; the target is 0 of the other 6,652 lines.
+- **Q3 (c):** criterion 8 as written: `hartlib.layout` and `hartlib.ops` leave `tools/`, after an ADR-044 amendment (H0, the owner approves it).
+- **Q4 (a):** criterion 14 gets the 60-day grace for young checks; re-measure 2027-01-25.
+- **Q5 (b):** `docs/data` moves now (W2).
+- **Slots:** quick wins first, then round-robin across projects: plan on one slot per turn.
+
+Rule for each lane (from `factory/audit/trim_score.py`): a lane that moves no criterion is dropped; a criterion that counts ownership is met in `domains.toml`; one that counts where a file sits or its lines takes a real edit.
+
+| Wave, ETA at 1 slot | Lane (agent) | Moves, by criterion |
+|---|---|---|
+| 1, 12-12 01:45 | **O** (process-engineer, high): ownership in `domains.toml`, scoreboard fixes, baseline reason column | C5 Control→Layout 40 → 0 (baseline 193 → about 153); C4 33,232 → 6,652 counted; C3 7 of 7; C1 13 → 12 |
+| | **X3** (process-engineer, high) | C15, C9 |
+| | **F1a** (process-engineer, high): one git, `main_checkout` and PR-list helper per side | C13 |
+| 2, 07:45 | **F1b** (process-engineer, high): the work-state reader | C15, C9, C12 |
+| | **M-b** (tool-fixer): M1 Control, Ops, Core tests that really cross | C4, C5 |
+| | **S1-P** (tool-fixer): dead product code, measured and reported before cutting | C8 |
+| | **H0** (docs-keeper, light; owner approves): ADR-044 amendment for the hartlib moves | Q3 |
+| 3, 15:15 | **J** = J1 + J2 (tool-fixer; schematic-builder reviews) | C16 157 → 0 |
+| | **M-a** (tool-fixer): M1 Site + M2, also `film_pace.py` | C8 stray −30; C4 |
+| | **X1**, **X2** (schematic-builder) | C15, C9 |
+| | **T-A** (tool-fixer): Factory trim, 1,919 listed tests | C6 |
+| 4, 21:15 | **T-B** (tool-fixer): the other domains' trim, 2,065 listed | C6 |
+| | **W2** (data-lane): `docs/data` → `factory/data` and Layout's data folder, `hand_tables.py` out of Core | C17 10 → 0; C8 |
+| | **L12** (tool-fixer): Layout publishes 12 modules, the rest re-exported | C8 51 → 12 |
+| | **K1** (tool-fixer, high): Site's reads published, archive reads not counted | C5 about −22 |
+| 5, 12-13 04:45 | **X4** (process-engineer, high), **X5** (schematic-builder) | C9 20 → 14 |
+| | **H1** then **H2** (tool-fixer, high): `hartlib.ops`, then `hartlib.layout`, out of `tools/` (H1 is the pilot) | C8 stray → 0 |
+| | **S1-F** (process-engineer, high): Factory down to 45,000 | C12, C8 |
+| 6, 12-13 10:45 | **K2** (tool-fixer): baseline to ≤ 40 | C5 |
+| | **F4** (only if S1-F falls short), **F3** + close | C12 ceiling; the close-out report |
+
+About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with round-robin waits; review adds about 20%.
+
+- **With a second slot:** X1, X2, X3, X5 and H0 run beside any move; X4 after F1a; T-A beside T-B. Never two lanes on `domains.toml` at once: O, M-b, M-a, J, W2, L12, K1, H1 and H2 go one at a time.
+- **Dropped:** M1 Factory's split into `factory/{agent,status,repo,pipeline}/tests` (same domain; no criterion moves); T5 Ops (no Ops rows in `redundant.csv`).
+- **Deferred:** S3 and S2 (no criterion moves). S1's open-ended function scan becomes S1-P and S1-F, measured first.
+- **To code-quality-a-plus (desk, 21:05):** four 700+ line files go to its Q2–Q4, split at a real seam to at most 600 lines: `sts_push.py`, `tables_page.py`, `staging_device_map.py`, `levels_page.py`. X4 and X5 skip them.
+- **Gaps:**
+  - code: 167,133 now; Factory at 45,000 gives 8,856 of the 12,133, so S1-P must find 3,277.
+  - Factory: 53,856 now.
+  - baseline: about 56 after K1 (estimated), K2 takes the rest.
+- **Risks:**
+  - H2 is the hardest lane (how `hartlib.layout` resolves outside `tools/` without installing it, R60, and the deploy package copy; H0 settles it).
+  - S1's yield is unknown: if it falls short, more lanes and a later date.
+  - F1 changes `orient`, `lanes` and `work` under five live projects: its golden compare gates it.
+  - Each T PR needs a `trim_coverage.py` base/head run and the Windows mutant replay.
+
 ## Next
 
-Hand-off notes (2026-12-11, about 17:30): the lead (this session) hands over to the desk's standby session. Run `make takeover PROJECT=repo-trim`.
+State at 20:45, 2026-12-11 (this session took over at 17:33 as clear1, since renamed repo-trim):
 
-- **Done:** R0 (#2174), R1 (#2205), R1b (#2227: ax history recomputed with the new `agents_md_words` method, marked as a rebaseline), R2 (#2251), R3 (#2233, which also carries the `make ready` fix after #2204), R4 (#2224: chain 883 to 799 words), T0 (#2191), T0c (the first mutant run), T1 (#2202), T1b (#2240), F0 (#2209), D10 (#2188), W1 (#2271).
-- **At hand-off:**
-  - M1 Layout #2279: 70 test files moved into Layout, test count unchanged, boundary baseline down to 199.
-  - T1c #2273: the high review's fixes are being applied, and it lands after them.
-  - Check each with `gh pr view`. The worktrees `agent-aa1719400d08dc7f8` (M1) and `agent-abbbb15dd6df78dbb` (T1c) hold the branches.
-  - Release `factory/check.sh` (M1's claim) once #2279 merges: `make unclaim FILE=factory/check.sh`.
-- **Measured, in `~/.cache/hart/trim/`:**
-  - **`t0/`:** `coverage.md`, `redundant.csv` (3,984 of 7,832 tests line-redundant), `mutants-0.json` (150 mutants: 100 killed, 48 survived) and `redundant_killers.txt` (137 redundant tests that kill a mutant and must stay).
-  - **`f0/`:** `catches.json` and `advisor-f2-verdicts.md`.
-  - **The mutant replay:** the box keeps `~/t0run/` (`cov.json`, `redundant.csv`, `mutants-0.json`). After a trim, run `make remote CMD="python3 factory/ci/mutant_sample.py --replay $HOME/t0run/mutants-0.json --out $HOME/t0run/out"`, with one `$` (since #2239, make passes values literally).
-- **Desk rules (2026-12-11):**
-  - launch only on `make capacity`, and while the Mac is full, in the desk's slot order;
-  - lanes that share files go one at a time;
-  - every PR runs `make sync-main` right before `make land`;
-  - claim `checks.toml`, `check.sh` and `unit_decls.py` before editing them;
-  - message the desk only for owner questions, blockers, shared-file collisions, and project start or close.
-- **Next, in order:**
-  - F2: `checks.toml` is free; claim it, and see the F2 plan above;
-  - then one at a time: M1's remaining PRs (Ops, Site, Control, Factory) and X3;
-  - After M1: M2, M3, S1 (take P-11's dead rows from `wiki/projects/pipeline-clarity-lone-scripts.csv`, and sweep the hosts' crontabs before deleting), F1, then T2–T6 (each with T1c working, plus the mutant replay), X1, X2, J1 (skip the four scripts P-11b (#2217) handled), J2 (also `export_site_runs.py`), W2, F3, S2.
-- **Criterion 12:** F2 frees only about 270 Factory lines, so reset the 45,000 target to what F1 and F2 actually leave (advisor).
-- **T1c follow-ups (review nits left out):** the guards and trim jobs both compute the fall decision, so make guards read the trim job's output; `no-sysmon` hides coverage's slower-core warning on every run.
-- **Sessions to coordinate with:** hart-b1 (pipeline-clarity): its P-10 follows W1 on the map page view. When the `sml_snapshot.py` move leaves `docs/wiring/scripts`, put the scopes of R27, R30, R32, R33, R35–R38, R40, R46 and R51 back to `docs/wiring/scripts/**`. hart-61 (repo-python).
-- **Rule of thumb:** a high review on every guard, hook, `checks.toml` or `check.yml` change, and each finding goes through finding-verifier before it is fixed.
+- **Done since the hand-off:** M1 Layout (#2279), T1c (#2273), F2 (#2300).
+- **F2 as merged:** retired `digicon-disabled` (deploy gate G5 still runs it) and `mqtt-static`; merged `levels-svg` into `levels-page`, `devices-one-path` into `data-readers`, `goal-lines` into `coordinator-lines`; `check:portal` and `check:wiring-json` added to R26 and R47. **`phase02` kept:** its ISIS-sensor, secondary-OS-block and crossover-row checks have no other checker (verified); the seeded-fault test stays. Follow-ups in: timing rows from `guards.sh` and `docs_checks.sh` (runner `docs`), a worktree column, `trim_catches.py` reads main push runs (without `quiet_inputs`) and counts outputs. Real run: 4,865 runs, no catches for the six steps. Re-measure 2027-01-25.
+- **F2 left:** `www/behind/agents.html` still lists the retired names; `levels-page` logs `skipped` where the plan is missing (honest, not fixed).
+- **Measured, in `~/.cache/hart/trim/`:** `t0/` (coverage, `redundant.csv`, `mutants-0.json`, `redundant_killers.txt`), `f0/` (`catches.json`, `advisor-f2-verdicts.md`), `f2/catches.json`. Mutant replay on the box: `make remote CMD="python3 factory/ci/mutant_sample.py --replay $HOME/t0run/mutants-0.json --out $HOME/t0run/out"`.
+- **Desk rules (2026-12-11):** launch only on `make capacity` and a desk go; lanes that share files go one at a time; `make sync-main` right before `make land`; claim `checks.toml`, `check.sh` and `unit_decls.py` before editing them, and unclaim in the same step as `make land`; message the desk only for owner questions, blockers, shared-file collisions, project start or close. After a session rename, run `make takeover PROJECT=repo-trim` again so the Lead line carries the new name (until ML-L4).
+- **Next:** the waves in "Replan" above (O launched 21:10). Superseded order: M1's remaining PRs (Ops, Site, Control, Factory), X3; after M1: M2, M3, S1 (P-11's dead rows from the lone-scripts CSV; sweep the hosts' crontabs before deleting), F1, T2–T6 (each with the mutant replay), X1, X2, J1 (skip the four scripts P-11b handled), J2 (also `export_site_runs.py`), S3, W2, F3, S2.
+- **Close-out:** the report of criterion 18 before `make close-project`.
+- **T1c follow-ups (nits left out):** make the guards read the trim job's fall decision; `no-sysmon` hides coverage's slower-core warning on every run.
+- **Sessions:** hart-61 (pipeline-clarity; P-7 #2305 lands after F2). When the `sml_snapshot.py` move leaves `docs/wiring/scripts`, put the scopes of R27, R30, R32, R33, R35–R38, R40, R46 and R51 back to `docs/wiring/scripts/**`.
+- **Rule of thumb:** a high review on every guard, hook, `checks.toml` or `check.yml` change; each finding through finding-verifier before it is fixed.
 
 ## Lessons so far (2026-12-11)
 
@@ -328,3 +368,5 @@ What I'd change:
 - In each lane brief, say "prove it on real data in this PR" for any tool that judges other PRs.
 - Plan lanes so they touch the boundary baseline one at a time, or have a lane rebuild it as its last step.
 - Hand off at about 60% context rather than 70%. Any lane still running at hand-off reports to the old session.
+- **A seeded-fault proof covers only what it seeds.** F2's `phase02` proof seeded 2 faults; the review found 3 more the check caught and nothing else did. List every assertion of a check before retiring it, and seed each one or keep the check.
+- **Releasing a shared-file claim early works when the diff is only deletions.** F2 released `checks.toml` once its edits were final so P-7 could start; F2 still landed first.
