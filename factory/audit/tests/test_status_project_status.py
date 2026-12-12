@@ -73,7 +73,12 @@ class PageRowStatesTest(unittest.TestCase):
         p = b.project("p")
         p.lanes.extend(work_projects.Lane(id=i, status=s) for i, s in lanes)
         got = b.finish({}, datetime(2026, 12, 12, tzinfo=timezone.utc))[0]
-        d = {"id": "p", "title": "P", "page": "p", "lanes": [{"id": ln.id, "status": ln.status, "prs": []} for ln in got.lanes]}
+        d = {
+            "id": "p",
+            "title": "P",
+            "page": "p",
+            "lanes": [{"id": ln.id, "status": ln.status, "prs": []} for ln in got.lanes],
+        }
         d.update(unstarted=got.unstarted, page_done=got.page_done)
         return summary.project_line(d, {}, "d")
 
@@ -81,7 +86,7 @@ class PageRowStatesTest(unittest.TestCase):
 
     def test_done_moved_range_later(self):
         got = self.build(self.ROWS, [("A7", "merged")])
-        # A1 finished (no PR), A7 merged; A2 left out; A3-A5 skipped; A6 unstarted
+        # why: A1 finished (no PR), A7 merged; A2 left out; A3-A5 skipped; A6 unstarted
         self.assertEqual((got["finished"], got["total"]), (2, 3))
 
     def test_only_moved_open_is_done_closing_out(self):
