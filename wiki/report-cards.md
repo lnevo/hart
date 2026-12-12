@@ -63,6 +63,8 @@ How to measure again:
 
 ## Code quality
 
+2026-12-12 (v2 at `104d139f97fa`, after code-quality-a-plus Q1–Q6): A+, 9.702 (grade point 3.881), 0.159 over 12-11's 9.543. Every penalty row rose, most of all Too many arguments (9.03 to 9.57) and Complexity (9.35 to 9.63). C and D files fell from 24 to 12, and A-range files rose from 688 to 751 of 817. Lowest now: `factory/status/work.py`, `factory/ci/changed_kind.py`, `speedmatch/pom_guard.py` (Q7, on repo-trim's page, covers the speedmatch files and `work.py`).
+
 2026-12-09 (v2 at `08f5693832e5`): A, 9.495 (grade point 3.798), 0.005 under 12-08's 9.5.
 
 Line-weighted average over the graded source files, parked code left out. Owner, 2026-11-27: "leave parked code out of the report card. It shouldn't count against the grade: not in the line-weighted average, not in the C/D counts, not in 'files read'. Show parked files apart (listed, not graded) so they don't vanish from view." Parked means everything under `jmri/layouts/hart/parked/` plus scripts that serve only the parked features (`hartlib.layout.parked.PARKED`: nx, dispatcher, uss), such as `gen_ctc_track_plan.py`, `uss_switch_only_columns.py`, `nx_contract.py`, `reconcile_dispatcher_stations.py` and `ctc_logic_smoke.py`, each confirmed from its callers. A mixed file (`check_bean_comments.py`: live `main()` plus parked USS rules) is graded. Every card brief excludes parked files from the stats and adds a "Parked, not graded" list. Detail per wave, the owner's rulings and the files still at C+ are on [code-quality-wave](../archive/history/wiki/projects/code-quality-wave.md); the card with every file is https://claude.ai/artifact/2feCxg41LpAFfoP3e6Z8nE ("After wave 6 (final)").
