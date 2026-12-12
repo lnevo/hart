@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import functools
 import os
 import re
@@ -118,6 +119,19 @@ def default_branch(repo: str) -> str | None:
 CACHES = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
 # why: tool output at the top of every checkout (.gitignore): caches and stamps, and the sweep hook's last report
 TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
+REGENERABLE_CSV = Path(__file__).with_name("regenerable_outputs.csv")
+
+
+@functools.cache
+def regenerable() -> frozenset[str]:
+    # why: removal may drop these gitignored build outputs (ADR-036); a bad list raises OSError: ignored_why keeps
+    try:
+        with REGENERABLE_CSV.open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        paths = frozenset(row["path"].strip() for row in rows if row["generator"].strip())
+    except (KeyError, AttributeError, ValueError, csv.Error) as err:
+        raise OSError(f"{REGENERABLE_CSV.name} is malformed: {err}") from err
+    return paths
 
 
 def saved_note(rel: str, full: str) -> bool:
@@ -126,7 +140,9 @@ def saved_note(rel: str, full: str) -> bool:
 
 
 def unsaved(rel: str, full: str) -> list[str]:
-    # why: removal may drop mirror links, caches, tool output and progress notes (remove_one saves them)
+    # why: removal may drop mirror links, caches, tool output, regenerable() files and progress notes (remove_one saves)
+    if rel in regenerable() and os.path.isfile(full):
+        return []
     if rel in MIRRORS:
         return [] if os.path.islink(full) else [rel]  # why: a real folder there holds the worktree's own files
     if rel == PROGRESS and os.path.isdir(full) and not os.path.islink(full):
