@@ -101,15 +101,20 @@ def daily_cards(out: Path) -> dict[str, Any] | None:
     return got if isinstance(got, dict) and isinstance(got.get("cards"), dict) else None
 
 
-def on_main(repo: Path, commit: str) -> bool:
-    # why: R62 counts only runs of a commit that is on origin/main; a worktree's own commits do not count
-    try:
-        done = subprocess.run(
-            ["git", "merge-base", "--is-ancestor", commit, "origin/main"], cwd=repo, capture_output=True, text=True
-        )
-    except OSError:
+def on_main(repo: Path, commit: str, run: Run = subprocess.run) -> bool:
+    # why: R62 counts only a run of the current origin/main; a worktree's own commits and an older main commit
+    # why: (a stale tree) do not count. The tip is fetched first; a fetch or lookup that fails counts as not on main.
+    def git(*args: str) -> str | None:
+        try:
+            done = run(["git", *args], cwd=repo, capture_output=True, text=True, check=False, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return (done.stdout or "").strip() if done.returncode == 0 else None
+
+    if not commit or git("fetch", "--quiet", "origin", "main") is None:
         return False
-    return done.returncode == 0
+    tip = git("rev-parse", "--verify", "origin/main^{commit}")
+    return bool(tip) and tip == git("rev-parse", "--verify", f"{commit}^{{commit}}")
 
 
 def refresh(out: Path, rec: Mapping[str, Any], main: bool, now: datetime | None = None) -> str:
@@ -193,15 +198,18 @@ def current_daily(
     got = daily_cards(out)
     if got is None:
         return None
+    # why: a card a same-day record refreshed carries its own 'at' (R62) and is judged by it; the others by the run's
     try:
-        cached = datetime.fromisoformat(str(got["at"]))
-        if cached.tzinfo is None:
-            cached = cached.astimezone()
+        whens = {}
+        for card, c in got["cards"].items():
+            cached = datetime.fromisoformat(str((c.get("at") if isinstance(c, dict) else None) or got["at"]))
+            whens[card] = cached.astimezone() if cached.tzinfo is None else cached
         _, changed = read_scores(repo or Path(__file__).parent)
     except (KeyError, ValueError, TypeError, OSError, subprocess.CalledProcessError):
         return got
-    if changed > cached:
-        return {**got, "cards": {}, "superseded": changed.isoformat(timespec="seconds")}
+    kept = {card: c for card, c in got["cards"].items() if changed <= whens[card]}
+    if len(kept) < len(got["cards"]):
+        return {**got, "cards": kept, "superseded": changed.isoformat(timespec="seconds")}
     return got
 
 

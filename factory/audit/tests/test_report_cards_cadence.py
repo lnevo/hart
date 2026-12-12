@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import time
@@ -184,8 +185,55 @@ class SameDay(unittest.TestCase):
         self.assertIn("daily cache: refreshed code from fix1", said.getvalue())
         self.assertEqual([x for x in self.lines() if "code fell" in x], [])
 
-    def test_on_main_is_false_for_a_commit_git_does_not_know(self) -> None:
-        self.assertFalse(cadence.on_main(hartlib.root.REPO_ROOT, "0" * 40))
+    def test_a_card_refreshed_after_a_scores_change_reaches_the_portal(self) -> None:
+        # why: scores.json changed at 12:00, after the 00:10 run; the record at 15:10 re-measured code at 8.5
+        self.record(8.5, [drop("code", 8.5, 9.0)])
+        got = cadence.current_daily(self.out, lambda _: (SCORES_TEXT, NIGHT + timedelta(hours=12)), Path("."))
+        assert got is not None
+        self.assertEqual(sorted(got["cards"]), ["code"])
+        self.assertIn("superseded", got)
+        self.assertEqual(summary.card_now(self.cat, got), {"value": 8.5, "date": "2026-12-11", "measured": True})
+        # why: a scores change after the record supersedes the refreshed card too
+        later = cadence.current_daily(self.out, lambda _: (SCORES_TEXT, NIGHT + timedelta(hours=16)), Path("."))
+        assert later is not None
+        self.assertEqual(later["cards"], {})
+
+
+def git_stub(tip: str, known: dict[str, str], fetch_rc: int = 0) -> tuple[list[list[str]], object]:
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if cmd[1] == "fetch":
+            return subprocess.CompletedProcess(cmd, fetch_rc, "", "")
+        ref = cmd[-1].removesuffix("^{commit}")
+        full = tip if ref == "origin/main" else known.get(ref)
+        return subprocess.CompletedProcess(cmd, 0 if full else 128, f"{full}\n" if full else "", "")
+
+    return calls, run
+
+
+class OnMain(unittest.TestCase):
+    TIP, OLD = "a" * 40, "b" * 40
+
+    def test_the_current_tip_counts_after_a_fetch(self) -> None:
+        calls, run = git_stub(self.TIP, {self.TIP[:12]: self.TIP})
+        self.assertTrue(cadence.on_main(Path("."), self.TIP[:12], run))
+        self.assertEqual(calls[0][1:], ["fetch", "--quiet", "origin", "main"])
+
+    def test_an_older_main_commit_from_a_stale_tree_does_not_count(self) -> None:
+        _, run = git_stub(self.TIP, {self.OLD[:12]: self.OLD})
+        self.assertFalse(cadence.on_main(Path("."), self.OLD[:12], run))
+
+    def test_an_unknown_commit_a_failed_fetch_or_no_commit_does_not_count(self) -> None:
+        self.assertFalse(cadence.on_main(Path("."), "0" * 40, git_stub(self.TIP, {})[1]))
+        self.assertFalse(cadence.on_main(Path("."), self.TIP, git_stub(self.TIP, {self.TIP: self.TIP}, 1)[1]))
+        self.assertFalse(cadence.on_main(Path("."), "", git_stub(self.TIP, {})[1]))
+
+        def broken(cmd: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+            raise subprocess.TimeoutExpired(cmd, 60)
+
+        self.assertFalse(cadence.on_main(Path("."), self.TIP, broken))
 
 
 class HandCheck(unittest.TestCase):
