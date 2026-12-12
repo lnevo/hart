@@ -1,4 +1,4 @@
-"""Behaviour tests for card_pipeline/generate_operator_sheet.py: the colours it takes and the sheet it writes.
+"""Behaviour tests for publications/generate_operator_sheet.py: the colours it takes and the sheet it writes.
 
 The sheet build reads the repo's STS-shaped masters, spot_assignments.csv, industry_history.csv and logos. Each
 industry's colour is the colour of its STS locations in sts_locations.csv; a test passes its own colours to check the
@@ -17,7 +17,7 @@ sys.path[:0] = [
 from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 HERE = REPO_ROOT / "ops/hart-ops"
-use("ops/hart-ops/card_pipeline")
+use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications")
 
 from docx import Document  # noqa: E402
 
