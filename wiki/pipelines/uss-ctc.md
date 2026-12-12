@@ -1,4 +1,4 @@
-# Pipeline 6 — USS CTC machine
+# USS CTC machine
 
 Generate the USS track diagram and CTC table data from a Python plan (Quaker Valley–style icons).
 
@@ -13,7 +13,7 @@ Generate the USS track diagram and CTC table data from a Python plan (Quaker Val
 ## Outputs
 
 - `jmri/layouts/hart/parked/ctc/GUIObjects.xml`
-- CTC beans in `jmri/layouts/hart/output/tables.xml` (when the generator writes tables)
+- CTC beans in `jmri/layouts/hart/output/tables.xml` (the one tables file, ADR-008 and ADR-014)
 - Optional preview PNG under `media/screenshots/master4/`
 
 ## Run
@@ -26,7 +26,7 @@ python3 jmri/layouts/hart/parked/ctc_logic_smoke.py
 
 Operator: [`jmri/layouts/hart/parked/ctc/DISPATCHER_GUIDE.md`](../../jmri/layouts/hart/parked/ctc/DISPATCHER_GUIDE.md). Schematic notes: [`DIGICON_SCHEMATIC.md`](../../archive/history/docs/ctc/DIGICON_SCHEMATIC.md).
 
-Change public names in the **generator**, then regenerate (pipeline 2).
+Change public names in the **generator**, then regenerate ([public-names.md](public-names.md)).
 
 ## Do not
 

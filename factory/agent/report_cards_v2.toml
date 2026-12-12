@@ -33,6 +33,12 @@ stops_per_100_launches = [[0, 10], [1, 9], [3, 8], [10, 5]]
 # with privacy beside it; a secret or a private name in the public repo is never fine, so one finding costs most.
 dependabot_open_alerts = [[0, 10], [1, 9], [3, 8], [8, 6]]
 secret_scanning_open_alerts = [[0, 10], [1, 6]]
+# why: CodeQL is on (F23): a critical or high finding is a flaw to fix, the lesser ones are triage
+codeql_high_alerts = [[0, 10], [1, 6], [2, 4], [4, 2]]
+codeql_other_alerts = [[0, 10], [3, 9], [10, 7]]
+# why: the passkey login (ADR-045) is the only gate to the portal and admin pages, so one wrong answer costs most
+passkey_checks_failed = [[0, 10], [1, 4]]
+passkey_repo_checks_failed = [[0, 10], [1, 4]]
 actions_unpinned = [[0, 10], [1, 8], [3, 6]]
 private_text_fails = [[0, 10], [1, 4]]
 private_hosts_fails = [[0, 10], [1, 4]]

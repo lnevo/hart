@@ -25,6 +25,11 @@ class PlayAnswers(unittest.TestCase):
         r = subprocess.run(["node", str(SCRIPT), "--check"], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_nested_tags_are_fully_stripped(self):
+        code = f"const m=require({json.dumps(str(SCRIPT))});console.log(m.stripTags('a<scr<script>ipt>b<i>c</i>'))"
+        out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60, check=True).stdout
+        self.assertEqual(out.strip(), "aipt>bc")
+
     def test_every_run_has_questions_with_one_right_answer(self):
         code = (
             f"const m=require({json.dumps(str(SCRIPT))});"

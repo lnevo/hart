@@ -1,6 +1,6 @@
-# Pipeline 4 — Native SML + NX
+# Native SML + NX
 
-Layout Editor Discover writes Signal Mast Logic (and NX pairs) into the tables bundle. JMRI re-paths SML on load when `useLayoutEditor=yes`.
+Layout Editor Discover writes Signal Mast Logic (and NX pairs) into `jmri/layouts/hart/output/tables.xml`, the one tables file (ADR-008, ADR-014). JMRI re-paths SML on load when `useLayoutEditor=yes`.
 
 **Status:** Signal Mast Logic is live. The NX pairs are parked: since the helix-join release (November 2026): not in the active panel; data kept in `jmri/layouts/hart/parked/`. The NX parts below apply once unparked. Current tables hold 82 sources / 180 dests (all from Discover; counted 2026-11-17, after the device-map switch-over); the parked file holds the 36 NX pairs (re-Discovered from an empty list 2026-11-15 after NX Mast 8RA moved to A45 east).
 

@@ -1,4 +1,4 @@
-# Pipeline 14 — STS
+# STS
 
 Shipit Transportation System: operating sessions and switch lists.
 

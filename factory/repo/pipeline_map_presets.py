@@ -6,11 +6,8 @@ PRESET_KINDS = ("pipeline", "tool", "reference")
 PAGES = "wiki/pipelines"
 
 # why: these two lists are the open gaps and only shrink; page_problems fails an entry that no longer applies
-PAGES_NOT_YET_WRITTEN = (
-    "wiki/pipelines/crew-to-website.md",
-    "wiki/pipelines/factory-status.md",
-)
-PAGES_WITHOUT_PRESET = ("wiki/pipelines/jmri-anyrail.md",)
+PAGES_NOT_YET_WRITTEN: tuple[str, ...] = ()
+PAGES_WITHOUT_PRESET: tuple[str, ...] = ()
 
 
 def presets_problems(presets: object, ids: set[str], seen_edges: set[tuple[str, str]]) -> list[str]:
