@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+import functools
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+import git_cmd
 
 # why: a subagent's worktree is agent-a and 16 hex digits; make wt itself takes topics such as agent-docs-ratchet
 AGENT_ID = r"agent-a[0-9a-f]{16}"
@@ -18,17 +21,22 @@ REFUSAL = (
 )
 
 
-def git(top: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(top), *args], capture_output=True, text=True, timeout=10, check=True
-    ).stdout.strip()
+def _git_failed(f: git_cmd.GitFailure) -> BaseException:
+    # why: the refusal quotes what subprocess.run(check=True) raised, so a failure raises that
+    if f.done is None:
+        return f.cause or RuntimeError(f.command)
+    argv = ["git", "-C", str(f.cwd), *f.args]
+    return subprocess.CalledProcessError(f.done.returncode, argv, f.done.stdout, f.done.stderr)
+
+
+git = functools.partial(git_cmd.git, say=_git_failed, timeout=10)
 
 
 def problem(here: Path) -> str:
     try:
-        top = Path(git(here, "rev-parse", "--show-toplevel")).resolve()
-        main = Path(git(here, "rev-parse", "--path-format=absolute", "--git-common-dir")).resolve().parent
-        branch = git(here, "branch", "--show-current")
+        top = Path(git("rev-parse", "--show-toplevel", cwd=here)).resolve()
+        main = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=here)).resolve().parent
+        branch = git("branch", "--show-current", cwd=here)
     except (OSError, subprocess.SubprocessError) as err:
         return f"make wt: refused: git cannot say which checkout {here} is: {err}"
     if top == main or not top.is_relative_to(main / ".claude" / "worktrees"):

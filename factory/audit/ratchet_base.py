@@ -1,9 +1,18 @@
 from __future__ import annotations
 
+import functools
 import os
-import subprocess
+import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
+import git_cmd  # noqa: E402
 
 ENV = "CHECK_BASE"
 MAIN = "origin/main"
@@ -14,38 +23,43 @@ class BaseError(Exception):
     pass
 
 
-def _git(root: Path, *args: str, data: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
-    try:
-        return subprocess.run(["git", "-C", str(root), *args], input=data, capture_output=True, timeout=TIMEOUT)
-    except (OSError, subprocess.SubprocessError) as err:
-        raise BaseError(f"git {args[0]} could not run: {err}") from err
+def _said(failed: str) -> git_cmd.Say:
+    # why: a git that cannot start or hangs is named by its first word; a non-zero exit by `failed` and git's stderr
+    def say(f: git_cmd.GitFailure) -> str:
+        return f"git {f.args[0]} could not run: {f.cause}" if f.cause is not None else f"{failed}: {f.stderr.strip()}"
+
+    return say
+
+
+_GIT = functools.partial(git_cmd.git, error=BaseError, binary=True, timeout=TIMEOUT)
 
 
 def resolve(root: Path) -> str:
     named = os.environ.get(ENV, "").strip()
     if named:
-        done = _git(root, "rev-parse", "--verify", "--quiet", f"{named}^{{commit}}")
-        if done.returncode != 0:
+        out: bytes | None = _GIT(
+            "rev-parse", "--verify", "--quiet", f"{named}^{{commit}}", cwd=root, check=False, say=_said("")
+        )
+        if out is None:
             raise BaseError(f"{ENV}={named} is not a commit in this clone")
-        return done.stdout.decode().strip()
-    done = _git(root, "merge-base", "HEAD", MAIN)
-    if done.returncode != 0 or not done.stdout.strip():
+        return out.decode().strip()
+    out = _GIT("merge-base", "HEAD", MAIN, cwd=root, check=False, say=_said(""))
+    if out is None or not out.strip():
         raise BaseError(
             f"no base commit: {ENV} is not set and HEAD has no merge base with {MAIN} "
             f"(fetch {MAIN}, or set {ENV}=<commit>)"
         )
-    return done.stdout.decode().strip()
+    return out.decode().strip()
 
 
 def texts(root: Path, base: str, paths: Iterable[str]) -> dict[str, str | None]:
     names = list(dict.fromkeys(paths))
     if not names:
         return {}
-    done = _git(root, "cat-file", "--batch", data="".join(f"{base}:{p}\n" for p in names).encode())
-    if done.returncode != 0:
-        raise BaseError(f"git cat-file --batch failed: {done.stderr.decode(errors='replace').strip()}")
+    query = "".join(f"{base}:{p}\n" for p in names).encode()
+    buf = _GIT("cat-file", "--batch", cwd=root, data=query, say=_said("git cat-file --batch failed"))
     out: dict[str, str | None] = {}
-    buf, at = done.stdout, 0
+    at = 0
     for name in names:
         end = buf.index(b"\n", at)
         head = buf[at:end].split()
@@ -60,10 +74,10 @@ def texts(root: Path, base: str, paths: Iterable[str]) -> dict[str, str | None]:
 
 
 def sources(root: Path, base: str) -> dict[str, str]:
-    done = _git(root, "diff", "-M", "--name-status", "-z", base, "--")
-    if done.returncode != 0:
-        raise BaseError(f"git diff -M {base[:12]} failed: {done.stderr.decode(errors='replace').strip()}")
-    fields = done.stdout.decode("utf-8", "replace").split("\0")
+    listed = _GIT(
+        "diff", "-M", "--name-status", "-z", base, "--", cwd=root, say=_said(f"git diff -M {base[:12]} failed")
+    )
+    fields = listed.decode("utf-8", "replace").split("\0")
     out: dict[str, str] = {}
     at = 0
     while at < len(fields) and fields[at]:
@@ -77,10 +91,9 @@ def sources(root: Path, base: str) -> dict[str, str]:
 
 
 def changed(root: Path, base: str, *pathspecs: str) -> list[str]:
-    done = _git(root, "diff", "--name-only", "--no-renames", "-z", base, "--", *pathspecs)
-    if done.returncode != 0:
-        raise BaseError(f"git diff {base[:12]} failed: {done.stderr.decode(errors='replace').strip()}")
-    return [p for p in done.stdout.decode("utf-8", "replace").split("\0") if p]
+    args = ("diff", "--name-only", "--no-renames", "-z", base, "--", *pathspecs)
+    listed = _GIT(*args, cwd=root, say=_said(f"git diff {base[:12]} failed"))
+    return [p for p in listed.decode("utf-8", "replace").split("\0") if p]
 
 
 def rises(head: Mapping[str, int], base: Mapping[str, int]) -> dict[str, tuple[int, int]]:
