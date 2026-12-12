@@ -97,6 +97,7 @@ def rubric_for(version: str) -> dict[str, Any]:
             "version": over["version"],
             "ladders": {**parent["ladders"], **over.get("ladders", {})},
             "areas": {**parent["areas"], **over.get("areas", {})},
+            **({"exempt_requests": over["exempt_requests"]} if "exempt_requests" in over else {}),
         }
     return {**base, "version": over["version"], "ladders": over["ladders"], "areas": over["areas"]}
 
@@ -230,7 +231,7 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
         "consistency": consistency_faults(d),
         "weight": weight_faults(d["weight"], a["weight"]),
         "links": ([f"page status {d['status']}"] if d["status"] != 200 else [])
-        + [f"{s} {u}" for u, s in d["bad_requests"]]
+        + [f"{s} {u}" for u, s in d["bad_requests"] if not exempt_request(d, u, s, rubric)]
         + [f"broken link {b}" for b in broken],
     }
     if d["layout"]["scroll_width"] > rubric["run"]["mobile_width"]:
@@ -238,6 +239,15 @@ def faults(path: str, d: dict[str, Any], linked: Mapping[str, Any], rubric: Mapp
     if rubric["version"] != "ux-1":
         ux_strict.add_faults(d, linked, rubric, out)
     return out
+
+
+def exempt_request(d: Mapping[str, Any], url: str, status: int, rubric: Mapping[str, Any]) -> bool:
+    # why: a rubric with no `exempt_requests` (ux-3 and earlier) exempts nothing; the page origin is stored by ux_page
+    got, page = urllib.parse.urlsplit(url), d.get("origin")
+    return any(
+        status == rule["status"] and page is not None and list(got[:2]) == list(page) and got.path in rule["paths"]
+        for rule in rubric.get("exempt_requests", [])
+    )
 
 
 def navigation_faults(
