@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_4.toml."""
+"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_5.toml."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 import report_card_measures  # noqa: E402
 import ux_cdp  # noqa: E402
+import ux_facts  # noqa: E402
 import ux_page_cache  # noqa: E402
 import ux_pages  # noqa: E402
 import ux_strict  # noqa: E402
@@ -40,10 +41,11 @@ VERSIONS = {
     "ux-2": HERE / "ux_rubric_2.toml",
     "ux-3": HERE / "ux_rubric_3.toml",
     "ux-4": HERE / "ux_rubric_4.toml",
+    "ux-5": HERE / "ux_rubric_5.toml",
 }
-PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4"}
-# why: the Website UX card is scored with ux-4 (report_cards_v2.toml); ux-1 to ux-3 stay runnable for their history
-DEFAULT = "ux-4"
+PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5"}
+# why: the Website UX card is scored with ux-5 (report_cards_v2.toml); ux-1 to ux-4 stay runnable for their history
+DEFAULT = "ux-5"
 HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
 BASE = "https://www.hartrailroad.com"
 AREAS = ("navigation", "layout", "mobile", "accessibility", "clarity", "consistency", "weight", "links")
@@ -97,7 +99,7 @@ def rubric_for(version: str) -> dict[str, Any]:
             "version": over["version"],
             "ladders": {**parent["ladders"], **over.get("ladders", {})},
             "areas": {**parent["areas"], **over.get("areas", {})},
-            **({"exempt_requests": over["exempt_requests"]} if "exempt_requests" in over else {}),
+            **{k: over[k] for k in ("exempt_requests", "facts") if k in over},
         }
     return {**base, "version": over["version"], "ladders": over["ladders"], "areas": over["areas"]}
 
@@ -351,7 +353,7 @@ def score_version() -> str:
     for path in (
         Path(__file__),
         *VERSIONS.values(),
-        *(HERE / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark")),
+        *(HERE / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark", "facts")),
     ):
         digest.update(path.read_bytes())
     return digest.hexdigest()[:12]
@@ -490,12 +492,24 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         result["external"] = linked.get("external", {})
     if dark is not None:
         result["dark"] = dark
+    add_facts(result, args, rubric, commit)
     # why: a page not measured or read, or a link (or external link) not reached, may pass next run; a cache would repeat it
     silent = any(s == 0 and not lan_only(u) for u, (s, _) in linked.get("external", {}).items())
     if result["errors"] or result["unreached"] or site is None or silent:
         return None, result
     save(out_path, result)
     return out_path, result
+
+
+def add_facts(result: dict[str, Any], args: argparse.Namespace, rubric: Mapping[str, Any], commit: str) -> None:
+    # why: ux-5 scores Facts sourced and Value to readers from the register in this run; a --pages run is no card score
+    if "facts" not in rubric or args.pages:
+        return
+    with ux_timing.phase("facts register"):
+        got = ux_facts.measure(args.base, commit)
+    result["facts"] = got
+    result["areas"] = [*result["areas"], *ux_facts.card_areas(got)]
+    result["errors"].update({p: e for p, e in got["errors"].items() if p not in result["errors"]})
 
 
 def dark_pass(
@@ -530,7 +544,7 @@ def save(out_path: Path, result: Mapping[str, Any]) -> None:
 
 def print_json(result: Mapping[str, Any]) -> None:
     keep = ("commit", "base", "axe", "rubric", "areas", "mean_of_eight", "contrast_incomplete", "errors", "unreached")
-    extra = ("ux-1", "dark", "contrast_sampled", "vitals", "external_links", "external_refused")
+    extra = ("ux-1", "dark", "contrast_sampled", "vitals", "external_links", "external_refused", "facts")
     out = {k: result[k] for k in (*keep, *extra) if k in result}
     if "reading_ease" in result:
         out["reading_ease_median"] = result["reading_ease"]["median"]
@@ -554,6 +568,8 @@ def print_areas(result: Mapping[str, Any]) -> None:
         print(
             f"dark theme contrast: {dark['decided']} judged, {dark['failed']} under the bar; not dark: {dark['not_dark']}"
         )
+    if "facts" in result:
+        print("\n".join(ux_facts.report({**result["facts"], "errors": {}})))
     for p, e in result["errors"].items():
         print(f"not measured: {p}: {e}")
 
@@ -572,7 +588,7 @@ def main_dark(a: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_4.toml)")
+    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_5.toml)")
     ap.add_argument("--commit", default="HEAD", help="read the slice lists from this commit (default HEAD)")
     ap.add_argument("--base", default=BASE, help=f"site to measure (default {BASE})")
     ap.add_argument("--pages", nargs="*", help="measure these paths instead of the slices")
