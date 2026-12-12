@@ -445,7 +445,7 @@ def _init_logixng(ng: ET.Element, cng: dict, acts: dict) -> dict:
         socks = c.findall("Socket")
         if len(socks) != 1:
             raise PageError(f"tables.xml: ConditionalNG {sysname} has {len(socks)} actions; the page says one each")
-        rows.append(_action_row(c, sysname, acts.get(socks[0].findtext("systemName") or "")))
+        rows.append(_action_row(c, str(sysname), acts.get(socks[0].findtext("systemName") or "")))
     if sum(1 for r in rows if r[3]) != 2:
         raise PageError(f"tables.xml: the page says two ConditionalNGs run a script; {sum(1 for r in rows if r[3])} do")
     return {"name": ng.findtext("userName") or ng_sys, "rows": rows}

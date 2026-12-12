@@ -272,7 +272,7 @@ def _gallery_thumbs(path: Path, dest_root: Path, subdir: str, thumb_px: int = 64
 ARCHIVE_MAX_PX = 6000  # the largest web copy an archive item may ask for
 
 
-def _archive_px(asked: object, default: int, name: str = "") -> int:
+def _archive_px(asked: str | int | float | None, default: int, name: str = "") -> int:
     """An item's own "max_px", kept between the default and ARCHIVE_MAX_PX; the default when unset.
     A value that is not a whole number, or falls outside those limits, is reported on stderr."""
     if asked is None:

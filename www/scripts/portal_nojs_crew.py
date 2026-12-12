@@ -98,7 +98,7 @@ class Crew:
 
     # —— shared pieces ——
     @staticmethod
-    def ink(c: dict) -> str:
+    def ink(c: dict) -> str | None:
         def lum(hex_: object) -> float:
             m = re.fullmatch(r"#([0-9a-f]{3}|[0-9a-f]{6})", hex_ if isinstance(hex_, str) else "", re.I)
             if not m:
@@ -109,7 +109,7 @@ class Crew:
             ch = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in ch]
             return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
 
-        def ratio(a: str, b: str) -> float:
+        def ratio(a: object, b: object) -> float:
             hi, lo = sorted((lum(a), lum(b)), reverse=True)
             return (hi + 0.05) / (lo + 0.05)
 
@@ -360,7 +360,7 @@ class Crew:
                     + "</span>"
                 )
             if t.get("map"):
-                purpose += f'<br><a class="small" href="{self.map_href(t["map"])}">{esc(self.map_by(t["map"])["title"])} map</a>'
+                purpose += f'<br><a class="small" href="{self.map_href(t["map"])}">{esc((self.map_by(t["map"]) or {})["title"])} map</a>'
             return f'<tr><th scope="row">{esc(t.get("track"))}</th><td>{purpose}</td><td>{self.chips(t.get("colors"), small=True)}</td></tr>'
 
         return (
