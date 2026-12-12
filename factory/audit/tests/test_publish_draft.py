@@ -473,3 +473,21 @@ class StationMapRevision(unittest.TestCase):
             self.assertRaisesRegex(SystemExit, "nothing written"),
         ):
             PD.main([])
+
+
+class StationMapWrite(unittest.TestCase):
+    def test_the_site_writes_the_station_map_files(self) -> None:
+        views = mock.Mock(write_tracked=mock.Mock(return_value=[]))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            PD.write_station_map_pages(views)
+        views.write_tracked.assert_called_once_with(only=["data/publications.json", "crew/maps", "data/crew.json"])
+        self.assertIn("www/crew/maps", out.getvalue())
+
+    def test_a_file_the_site_cannot_build_is_a_warning(self) -> None:
+        views = mock.Mock(write_tracked=mock.Mock(return_value=["Cannot build data/crew.json:\nbad master"]))
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            PD.write_station_map_pages(views)
+        self.assertIn("warning: Cannot build data/crew.json", err.getvalue())
+
+    def test_the_site_views_it_loads_are_the_sites(self) -> None:
+        self.assertTrue({"data/publications.json", "crew/maps", "data/crew.json"} <= set(PD._site_views().TRACKED))

@@ -26,7 +26,7 @@ Main is where this branch left origin/main (`git merge-base HEAD origin/main`). 
 (no origin/main, a shallow clone), publishing stops before it writes anything and names the git command that
 brings it in; it also stops if git fails to read a file there. --check and --preview never need it.
 The station map pages are drawn from this sheet, so publishing then copies the title block's revision and date to
-them with hartlib.ops.map_revision (which rebuilds www/data/crew.json from the crew master), and --check fails while any of them differs.
+them through www/scripts/site_views.py (hartlib.ops.map_revision rebuilds www/data/crew.json), and --check fails while any differs.
 After a commit that changes the drawing, run jmri/build/schematic/evolution.py.
 
 The plugin's solved-sheet cache (SCHEMATIC_CACHE, default <main checkout>/.cache/hart/schematic, shared by every worktree; HART_CACHE_DIR moves the base; a folder only this user can open)
@@ -43,6 +43,7 @@ import contextlib
 import datetime
 import functools
 import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -545,8 +546,7 @@ def run_publish(target: Path) -> int:
         publish(draw(), target, prefs, kept[prefs.path], stations_changed(draw_stations()))
         write_stations(draw_stations(), STATIONS)
         print(f"wrote the station sheets in {STATIONS.relative_to(REPO)}")
-        for page in map_revision.apply(prefs=prefs):
-            print(f"set {page.relative_to(REPO)} to the title block's revision and date")
+        write_station_map_pages()
     except BaseException:
         for p, text in kept.items():
             if p.read_text() != text:
@@ -554,6 +554,25 @@ def run_publish(target: Path) -> int:
                 print(f"put back {p.name}")
         raise
     return 0
+
+
+# why: Site owns these files; its site_views.py (published to the other domains) writes them, not this script
+SITE_VIEWS = REPO / "www/scripts/site_views.py"
+STATION_MAP_FILES = ["data/publications.json", "crew/maps", "data/crew.json"]
+
+
+def _site_views():
+    spec = importlib.util.spec_from_file_location("site_views", SITE_VIEWS)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def write_station_map_pages(site_views=None):
+    site_views = site_views or _site_views()
+    for problem in site_views.write_tracked(only=STATION_MAP_FILES):
+        print(f"warning: {problem}", file=sys.stderr)
+    print(f"wrote {', '.join('www/' + rel for rel in STATION_MAP_FILES)} with the title block's revision and date")
 
 
 def preview(sheet, folder):

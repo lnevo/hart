@@ -184,7 +184,7 @@ def refresh(root: Path = PORTAL, views: dict | None = None) -> list[str]:
 def build_tracked(rel: str) -> dict[str, bytes]:
     try:
         got = TRACKED[rel]()
-    except ERRORS as err:
+    except (*ERRORS, ValueError) as err:  # why: a master that fails its schema (crew_master.build) raises ValueError
         raise ViewError(f"Cannot build {rel}:\n{err}") from err
     if isinstance(got, dict):
         return got
