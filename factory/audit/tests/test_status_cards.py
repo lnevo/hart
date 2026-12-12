@@ -1,5 +1,3 @@
-"""Status portal cards data: ADR-040 amendment of 2026-11-30."""
-
 import json
 import sys
 import tempfile
