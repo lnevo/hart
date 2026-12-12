@@ -88,6 +88,8 @@ class Scratch:
                 "factory/ci/changed_kind.py",
                 "factory/audit/portal_inputs.py",
                 "factory/ci/unit_env.py",
+                "tools/hartlib/src/hartlib/__init__.py",
+                "tools/hartlib/src/hartlib/root.py",
             ):
                 self.write(rel, (ROOT / rel).read_text(encoding="utf-8"))
             self.write("tools/hosts/profile_tables_guard.sh", GUARD_STUB)
