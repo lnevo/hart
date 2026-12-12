@@ -377,6 +377,34 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
 
 ## Next
 
+**Hand-off at 11:45, 2026-12-12.** The lead "Free session dispatcher routing" is at about 84% context and hands off; the desk puts a fresh session on `make takeover PROJECT=repo-trim`. The idle rule (owner, through the desk): take a slot only when `make capacity` has one free and no closing project or site one-off is waiting; web-page PRs land first.
+
+- **Merged since 10:05:**
+  - F3 (#2412): the Factory ceiling check.
+  - M-b (#2429): Control, Ops and Core tests moved to their domains. W0 identical; the lead reviewed it directly (0 important findings, 2 nits).
+  - F1b's WSL test fix (#2435).
+- **S1-Fb #2439** (the approved deletions): reviewed directly by the lead, with 0 important findings and 1 nit; 432 tests in the touched files pass. Its PR body has the Ready line, and a `drops.csv` accept row (advisor verdict) covers the `tested_share` drop. `make land` stopped at the habits guard on the merged tree. **It waits for process-followups' F44** (make land skips habits when `--fewer` says fell=true; ETA about 12:19). Then run `make land PR=2439` again; no coverage record is needed.
+- **Next lanes, one at a time on an idle slot:**
+  - **E1** (process-engineer, high): the brief is below. Q1 (1) also changes criterion 12's wording: update the criterion line once E1 lands.
+  - **S1-Fc** (report cards v1 out): after S1-Fb merges, since both touch `report_cards_v2.py`.
+  - **S1-Fa** (`domains.toml`): moves the Layout checks and `check_name_copies`. Then **S1-Fe** (UX measuring and `screenshot.py` to Site), on the desk's go after ux-aa closes. ux-aa's dark-on-card lane touches the same UX files.
+  - **S1-Fd**: a shared `main()` helper; the in-process runner was measured and rejected.
+  - The dead functions in `work_check.py` and `events.py`, now that F1b has merged.
+  - `orient.py` is 605 lines: 5 over seam C15.
+  - **P1** (live progress in long checks): after process-followups' F42 (merged) and F43 (`lane.js`). The owner previews the log output before it lands.
+  - **Q7** (code grade of moved files): after J1, J2, M2 and F1. The brief is on this page.
+  - Then H2, J1, J2, M-a, X1, X2, T-A and T-B, as in the waves.
+- **Review workaround until F43 lands:** the lane workflow says "0 findings" when the reviewer returned nothing or triage starved. Read each lane's `left` text and the journal. If the review is empty or barely ran, review the PR directly with an in-session agent, and verify each finding with an in-session finding-verifier before fixing it.
+- **Close-out:** the owner wants a report artifact (criterion 18) before `make close-project`. It should cover what each criterion moved, the lanes and PRs, the S1-F replan and its Q1 answer, the process gaps found (F42, F43, F44), and what was not done.
+
+**E1 brief** (process-engineer, high review): the owner's Q1 answer keeps 45,000 as the bar for the Factory code that existed at F0, and gives each tool added since F0 a reason row.
+
+1. Add `factory/audit/factory_since_f0.csv`, separate from `factory_ceiling.csv`, whose new rows count as a PR's allowance. It gets one row per Factory non-test `.py` that is new or grew since F0 (page commit `03ab1888c`), with columns `path`, `lines_at_f0`, `lines_now`, `project` and a one-line `reason`. Count lines the way `trim_score.py` does, by importing its functions.
+2. `trim_score.py` criterion 12 prints three numbers: Factory lines now, the lines added since F0 with a reason row (capped at each file's real growth), and the F0-scope count against 45,000. A row whose file is gone, or whose claimed growth is larger than the real growth, is reported. Each case gets a test.
+3. Every row's path must be a Factory non-test `.py` file. Check it in an existing test, not in a new `checks.toml` step.
+
+The PR adds its own `factory_ceiling.csv` reason row; whoever lands second keeps both rows.
+
 State at 10:05, 2026-12-12: **on hold** at the owner's request through the desk, so that the other projects can close first. No new lanes, and no heavy or Windows slots, until the desk sends "go: repo-trim". Lead: "Free session dispatcher routing", since 21:29 on 12-11.
 
 - **Merged since 05:50:**
