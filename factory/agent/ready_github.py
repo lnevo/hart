@@ -34,6 +34,7 @@ from ready_tools import (
     on_mac,
     read_log,
     remote_event,
+    without_habits,
 )
 
 PASS_LINE = "ALL PASSED"
@@ -45,8 +46,9 @@ PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/ho
 def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
     tools.log_dir.mkdir(parents=True, exist_ok=True)
     log = tools.log_dir / f"{branch.replace('/', '-')}-{head[:12]}.log"
-    tools.say(f"{time.strftime('%H:%M')} make remote CMD=./factory/check.sh (it waits for the remote lock; log: {log})")
-    code = tools.remote(repo, log)
+    cmd = shlex.join(tools.heavy_cmd)
+    tools.say(f"{time.strftime('%H:%M')} make remote CMD={cmd} (it waits for the remote lock; log: {log})")
+    code = tools.remote(repo, log, tools.heavy_cmd)
     remote_event(code, branch)
     where = "the remote run"
     if reason := box_down(code, log):
@@ -260,22 +262,36 @@ def remote_script(steps: Sequence[Step]) -> str:
 
 
 def run_checks(
-    repo: Path, tools: Tools, steps: Sequence[Step], touched: set[str], local: Callable[[Sequence[Step]], object]
-) -> None:
+    repo: Path,
+    tools: Tools,
+    steps: Sequence[Step],
+    touched: set[str],
+    local: Callable[[Sequence[Step]], object],
+) -> str:
     # why: F1 of process-followups.md, make test's choice (run_heavy_or_remote); a step's outputs must land here
+    # why: F42; the habits line when the host that ran them left habits to CI (TrimPlan.leaves_habits), else ""
     due = [s for s in steps if not s.only_if_changed or any(p.startswith(s.only_if_changed) for p in touched)]
     if not due:
-        return
+        return ""
+    left, trim = [""], tools.trim_plan
+
+    def placed(on_box: bool) -> list[Step]:
+        kept, dropped = without_habits(due) if trim.leaves_habits(on_box) else (due, False)
+        left[0] = trim.line("on Windows" if on_box else "on the Mac") if dropped else ""
+        return kept
+
     if tools.probes is None or any(s.outputs for s in due):
-        local(due)
-        return
+        local(placed(False))
+        return left[0]
     log = tools.log_dir / f"checks-{repo.name}.log"
+    box_steps = without_habits(due)[0] if trim.leaves_habits(True) else due
 
     def on_mac(_cmd: list[str]) -> int:
-        local(due)
+        local(placed(False))
         return 0
 
     def on_box(argv: list[str]) -> int:
+        placed(True)
         tools.log_dir.mkdir(parents=True, exist_ok=True)
         tools.say(f"{time.strftime('%H:%M')} the checks run on Windows (log: {log})")
         code = tools.remote_checks(repo, argv, log)
@@ -287,7 +303,7 @@ def run_checks(
     def say(line: str) -> None:
         tools.say(line if len(line) <= 300 else line[:300] + " ...")  # why: the win_run.sh line holds every step
 
-    code = capacity.run_heavy_or_remote(["bash", "-c", remote_script(due)], say, tools.probes, on_box, on_mac)
+    code = capacity.run_heavy_or_remote(["bash", "-c", remote_script(box_steps)], say, tools.probes, on_box, on_mac)
     if code != 0:
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         failed = [m[1] for m in re.finditer(r"^--- (.+?) FAILED$", text, re.M)]
@@ -295,3 +311,4 @@ def run_checks(
             f"the checks on Windows failed (exit {code}); failed: {', '.join(failed) or 'none named'}; log: {log}\n"
             + text.strip()[-4000:]
         )
+    return left[0]
