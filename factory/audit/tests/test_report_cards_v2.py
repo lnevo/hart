@@ -454,7 +454,10 @@ class Rebaselined(unittest.TestCase):
         self.kept = Path(tmp.name)
         self.old = self.point({"agents_md_words": 950}, "a")
         new = self.point({"agents_md_words": 800}, "b")
-        self.new = {**new, "rebaseline": {"from": self.old["value"], "provenance": self.old["provenance"], "method": "m"}}
+        self.new = {
+            **new,
+            "rebaseline": {"from": self.old["value"], "provenance": self.old["provenance"], "method": "m"},
+        }
 
     def point(self, tree: dict, name: str) -> dict:
         path = self.kept / f"{name}.toml"
@@ -463,7 +466,12 @@ class Rebaselined(unittest.TestCase):
         rules, digest = v2.load(path)
         prov = v2.provenance(got, digest)
         v2.keep(got, path, prov, self.kept)
-        return {"date": "2026-12-10", "value": v2.score(v2.flat(got), rules)["ax"]["value"], "method": "v2", "provenance": prov}
+        return {
+            "date": "2026-12-10",
+            "value": v2.score(v2.flat(got), rules)["ax"]["value"],
+            "method": "v2",
+            "provenance": prov,
+        }
 
     def verify(self, point: dict) -> list[str]:
         return v2.verify({"categories": [{"id": "ax", "scores": [point]}]}, self.kept)
