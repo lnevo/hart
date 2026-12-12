@@ -81,3 +81,23 @@ class LoadChartTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BarsLineTest(unittest.TestCase):
+    _run = LoadChartTest._run
+    """The bars chart's `line` option: a second series on a right axis from 0 to 100."""
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_line_draws_a_right_axis_and_leaves_a_gap_for_a_null_day(self):
+        got = self._run(
+            "const el={clientWidth:700,innerHTML:'',querySelector:()=>({addEventListener(){},querySelector:()=>({addEventListener(){}})})};"
+            "const D=864e5,x0=Date.parse('2026-12-01T00:00'),rows=[0,1,2].map(i=>({t:new Date(x0+i*D).toISOString(),clean:4,broken:1,pct:i==1?null:80}));"
+            "Portal.chart(el,{rows,x0,x1:x0+3*D,unit:'merges',kind:'bars',step:D,series:[{key:'clean',color:'green'},{key:'broken',color:'red'}],"
+            "line:{key:'pct',color:'blue',top:100,unit:'%'},tip:()=>''});"
+            "console.log(JSON.stringify({svg:el.innerHTML}))"
+        )["svg"]
+        self.assertIn('style="fill:blue">100</text>', got)
+        self.assertIn('style="fill:blue">50</text>', got)
+        self.assertEqual(got.count('r="3" fill="blue"'), 2, "the null day has no point")
+        self.assertEqual(got.count('stroke="blue" stroke-width="2"'), 1)
+        self.assertEqual(got.split('stroke="blue" stroke-width="2"')[0].rsplit('<path d="', 1)[1].count("M"), 2, "two line pieces")
