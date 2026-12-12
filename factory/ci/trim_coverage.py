@@ -494,7 +494,7 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
                 if not path.is_file():
                     raise TrimError(no_record(sha, side, path, trim_dir()))
                 records.append(load_record(path))
-            print(table(*records, domain_owner(root)))
+            print(table(records[0], records[1], domain_owner(root)))
             return 0
         for rev in args.revs:
             sha = _sha(root, rev)
