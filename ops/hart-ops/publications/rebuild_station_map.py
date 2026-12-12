@@ -44,12 +44,14 @@ use("ops/hart-ops/publications")
 from hart_pub_helpers import (  # noqa: E402
     ACCENT,
     MUTED,
+    PageGeometry,
+    PubIdentity,
     _set_run_font,
     add_publication_footer,
     set_page_size,
 )
 from pub_fonts import ARIAL_BOLD, GEORGIA, GEORGIA_BOLD, font  # noqa: E402
-from station_compass import compass_rose, paste_compass  # noqa: E402
+from station_compass import RosePlace, compass_rose, paste_compass  # noqa: E402
 
 CANONICAL = DOCS / "Neville_Island_Station_Map.docx"
 PNG_OUT = ASSETS / "station_map_subdivision.png"
@@ -394,7 +396,7 @@ def _draw_compass(img: Image.Image, f: Frame, sp: Spine) -> None:
     compass_cy = (sp.y["barn"] + sp.y["east_lower"]) * 0.5
     compass_cx = max(f.margin_x + rose_size * 0.52, min(compass_cx, sp.mx - rose_size * 0.55))
     compass_cy = max(f.header_bottom + rose_size * 0.55, min(compass_cy, f.footer_top - rose_size * 0.55))
-    paste_compass(img, cx=compass_cx, cy=compass_cy, size=rose_size, north="right")
+    paste_compass(img, RosePlace(compass_cx, compass_cy, rose_size))
 
 
 def _draw_footer(draw: ImageDraw.ImageDraw, f: Frame, fonts: Fonts) -> None:
@@ -410,19 +412,23 @@ def _draw_footer(draw: ImageDraw.ImageDraw, f: Frame, fonts: Fonts) -> None:
     draw.text((f.width // 2, cy + 32), TEXT["footer_official"], font=fonts.footer_bold, fill=INK, anchor="mt")
 
 
-def draw_subdivision_map(
-    *,
-    width: int = 1400,
-    height: int = 2450,
-    include_title: bool = True,
-    include_footer: bool = True,
-    fill: bool = False,
-    bg: RGB = BG,
-) -> Image.Image:
+class MapSheet(NamedTuple):
+    width: int = 1400
+    height: int = 2450
+    include_title: bool = True
+    include_footer: bool = True
+    fill: bool = False
+
+
+DEFAULT_SHEET = MapSheet()
+
+
+def draw_subdivision_map(sheet: MapSheet = DEFAULT_SHEET, bg: RGB = BG) -> Image.Image:
     """Portrait subdivision schematic in TT-23 visual language.
 
-    When fill=True, geometry and fonts scale to use the drawable area (for the TT-23 panel).
+    When sheet.fill is true, geometry and fonts scale to use the drawable area (for the TT-23 panel).
     """
+    width, height, include_title, include_footer, fill = sheet
     img = Image.new("RGB", (width, height), bg)
     draw = ImageDraw.Draw(img)
     f = _frame(width, height, include_title=include_title, include_footer=include_footer, fill=fill)
@@ -451,7 +457,7 @@ def rebuild_png(
     draw_subdivision_map().save(out, "PNG")
     draw_subdivision_map(bg=BG).save(plain, "PNG")
     # Diagram only, without the title and footer, for desk embeds.
-    draw_subdivision_map(width=1000, height=2400, include_title=False, include_footer=False, fill=True, bg=BG).save(
+    draw_subdivision_map(MapSheet(1000, 2400, include_title=False, include_footer=False, fill=True), BG).save(
         diagram, "PNG"
     )
     rose = compass_rose(220, "right")
@@ -461,38 +467,31 @@ def rebuild_png(
     return out
 
 
-def _centered(
-    doc: Document,
-    text: str,
-    *,
-    before: float,
-    after: float,
-    size_pt: float,
-    color: RGBColor,
-    name: str,
-    bold: bool = False,
-) -> None:
+class CentredLine(NamedTuple):
+    before: float
+    after: float
+    size_pt: float
+    color: RGBColor
+    name: str
+    bold: bool = False
+
+
+def _centered(doc: Document, text: str, line: CentredLine) -> None:
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(before)
-    p.paragraph_format.space_after = Pt(after)
-    _set_run_font(p.add_run(text), size_pt=size_pt, bold=bold, color=color, name=name)
+    p.paragraph_format.space_before = Pt(line.before)
+    p.paragraph_format.space_after = Pt(line.after)
+    _set_run_font(p.add_run(text), size_pt=line.size_pt, bold=line.bold, color=line.color, name=line.name)
 
 
 def rebuild_docx(png: Path = PNG_OUT, out: Path = CANONICAL) -> Path:
     """Write the letter-size SM-01 sheet: masthead, title and the map."""
     doc = Document()
-    set_page_size(doc, width_in=8.5, height_in=11.0, margin_in=0.55, bottom_margin_in=0.65)
-    add_publication_footer(
-        doc,
-        pub_id=PUBLICATION["pub_id"],
-        revision=PUBLICATION["revision"],
-        effective=PUBLICATION["effective"],
-        compact=False,
-    )
-    _centered(doc, TEXT["masthead"]["railroad"], before=0, after=2, size_pt=14, bold=True, color=ACCENT, name="Arial")
-    _centered(doc, TEXT["masthead"]["division"], before=0, after=2, size_pt=10, color=MUTED, name="Georgia")
-    _centered(doc, PUBLICATION["title"], before=6, after=10, size_pt=18, bold=True, color=ACCENT, name="Georgia")
+    set_page_size(doc, PageGeometry(8.5, 11.0, margin_in=0.55, bottom_margin_in=0.65))
+    add_publication_footer(doc, PubIdentity(PUBLICATION["pub_id"], PUBLICATION["revision"], PUBLICATION["effective"]))
+    _centered(doc, TEXT["masthead"]["railroad"], CentredLine(0, 2, 14, ACCENT, "Arial", bold=True))
+    _centered(doc, TEXT["masthead"]["division"], CentredLine(0, 2, 10, MUTED, "Georgia"))
+    _centered(doc, PUBLICATION["title"], CentredLine(6, 10, 18, ACCENT, "Georgia", bold=True))
 
     pic = doc.add_paragraph()
     pic.alignment = WD_ALIGN_PARAGRAPH.CENTER

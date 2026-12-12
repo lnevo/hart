@@ -40,7 +40,7 @@ PUB = Path(__file__).resolve().parent
 ASSETS = PUB / "assets"
 use("ops/hart-ops/publications")
 
-from rebuild_station_map import draw_subdivision_map  # noqa: E402
+from rebuild_station_map import MapSheet, draw_subdivision_map  # noqa: E402
 
 PPTX = REPO_ROOT / "docs/ops" / "TT-23_Route23_NevilleQueen_RevisionB.pptx"
 ORIG_MAP = ASSETS / "station_map_subdivision_tt23_original.png"
@@ -161,13 +161,7 @@ def _render_panel_png(out: Path = BODY_PNG) -> Path:
     """The SM-01 schematic drawn to fill the map slot at DPI, with its title and no footer."""
     px_w = max(800, int(SLOT_W * DPI))
     px_h = max(1200, int(SLOT_H * DPI))
-    img = draw_subdivision_map(
-        width=px_w,
-        height=px_h,
-        include_title=True,
-        include_footer=False,
-        fill=True,
-    )
+    img = draw_subdivision_map(MapSheet(px_w, px_h, include_title=True, include_footer=False, fill=True))
     out.parent.mkdir(parents=True, exist_ok=True)
     img.save(out)
     return out
