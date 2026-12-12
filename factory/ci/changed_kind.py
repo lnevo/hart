@@ -66,7 +66,7 @@ CLAUDE_DOCS = (".claude/skills/", ".claude/agents/")
 # Code, for the light rule: the suffixes of programs, configuration and JMRI or CATS files, and the folders whose every
 # file is code or rules (the JMRI and CATS trees, CI, git hooks, the agent rules). check.sh and checks.toml are .sh
 # and .toml files.
-CODE_SUFFIXES = (".py", ".js", ".mjs", ".sh", ".ps1", ".php", ".toml", ".xml")
+CODE_SUFFIXES = (".py", ".js", ".mjs", ".sh", ".ps1", ".php", ".toml", ".xml", ".mk")
 CODE_PREFIXES = ("jmri/", "cats/", ".github/", ".githooks/", ".claude/", ".cursor/")
 CODE_FILES = {"Makefile"}
 # Data files a light change may hold; any other suffix (a page, an image, a binary) is full.
