@@ -251,7 +251,17 @@ class RegistryTests(unittest.TestCase):
 class MakeTargetTests(unittest.TestCase):
     def test_recipe_is_silent_so_json_on_stdout_parses(self) -> None:
         root = next(p for p in Path(__file__).resolve().parents if (p / "Makefile").is_file())
-        lines = (root / "Makefile").read_text(encoding="utf-8").splitlines()
+        top = (root / "Makefile").read_text(encoding="utf-8").splitlines()
+        makefiles = [root / "Makefile"] + [
+            root / name for line in top if line.startswith("include ") for name in line.split()[1:]
+        ]
+        found = [
+            lines
+            for lines in (p.read_text(encoding="utf-8").splitlines() for p in makefiles)
+            if any(line.startswith("drift:") for line in lines)
+        ]
+        self.assertEqual(len(found), 1, "exactly one makefile defines drift:")
+        lines = found[0]
         start = next(i for i, line in enumerate(lines) if line.startswith("drift:"))
         recipe = []
         for line in lines[start + 1 :]:

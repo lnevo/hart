@@ -327,9 +327,10 @@
     head.insertBefore(nav, head.firstChild);
   }
 
-  // The menu's Admin link, only for the owner (2026-12-12): shown when the visit is signed in to the passkey login
-  // (oauth2-proxy's /oauth2/userinfo answers 200) or comes from the owner's home network or VPN (the server's /_home
-  // answers 204; the address lives only in the server's config). The answer is kept for ten minutes this session.
+  // The menu's Admin link, only for the owner (2026-12-12): shown when the server's /_admin answers "1", meaning the
+  // visit is signed in to the passkey login or comes from the owner's home network (the address lives only in the
+  // server's config). /_admin always answers 200, so visitors' consoles stay clean. The answer is kept for ten minutes
+  // this session.
   function mountAdminLink(header) {
     if (window.location.hostname !== "www.hartrailroad.com" || !window.fetch) return;
     var panel = header.querySelector(".nav-panel");
@@ -358,10 +359,9 @@
       if (kept.charAt(0) === "1") show();
       return;
     }
-    var opts = { credentials: "same-origin", cache: "no-store" };
-    fetch("/oauth2/userinfo", opts)
-      .then(function (r) { return r.ok || fetch("/_home", opts).then(function (h) { return h.status === 204; }); })
-      .then(remember, function () { remember(false); });
+    fetch("/_admin", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text() : "0"; })
+      .then(function (t) { remember(t.trim() === "1"); }, function () { remember(false); });
   }
 
   // Target for the skip link: the page's <main>, focusable so keyboard users land in it.

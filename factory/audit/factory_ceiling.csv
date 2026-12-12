@@ -1,2 +1,3 @@
 date,pr_or_branch,lines_added,reason
 2026-12-12,agent/claude/f3,152,"F3 ceiling check: check_factory_ceiling.py, the check this file feeds, and trim_score.py reporting it (repo-trim criterion 12)"
+2026-12-12,agent/claude/cm-5c,2,"trim_score c1 reads the make rules target from the Makefile and its factory/mk/*.mk includes after the Makefile split (CM-5c); the split itself moves lines out of the top Makefile and adds no Python"
