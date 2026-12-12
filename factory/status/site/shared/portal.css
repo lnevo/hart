@@ -65,6 +65,7 @@ summary{cursor:pointer;padding:6px 0}
 .chart svg .mark{stroke:var(--mute);stroke-width:1;stroke-dasharray:5 4}
 .chart svg .marklabel{font-size:10px}
 .chart svg .val{fill:var(--fg);font-family:var(--f-body);font-size:14px;font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.chart svg .linelab,.chart svg .linetitle{font-size:13px;font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 .chart svg .grid{stroke:var(--line);stroke-width:1}
 .chart .ckey{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--fg);margin:0 0 4px}
 .chart .ckey i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
