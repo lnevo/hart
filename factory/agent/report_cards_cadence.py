@@ -130,6 +130,29 @@ def stored_point(text: str, card: str) -> float | None:
     return None
 
 
+def current_daily(
+    out: Path = CACHE,
+    read_scores: Callable[[Path], tuple[str, datetime]] = origin_scores,
+    repo: Path | None = None,
+) -> dict[str, Any] | None:
+    # why: the daily run's measured values stand until scores.json on origin/main changes after it (a rescore, a
+    # why: rebaseline); then the stored points are newer, so the cards are left out and the portal shows those.
+    # why: if scores.json cannot be read, the cached run stands, as it did before.
+    got = daily_cards(out)
+    if got is None:
+        return None
+    try:
+        cached = datetime.fromisoformat(str(got["at"]))
+        if cached.tzinfo is None:
+            cached = cached.astimezone()
+        _, changed = read_scores(repo or Path(__file__).parent)
+    except (KeyError, ValueError, TypeError, OSError, subprocess.CalledProcessError):
+        return got
+    if changed > cached:
+        return {**got, "cards": {}, "superseded": changed.isoformat(timespec="seconds")}
+    return got
+
+
 def drop_lines(
     out: Path = CACHE,
     read_scores: Callable[[Path], tuple[str, datetime]] = origin_scores,

@@ -29,6 +29,8 @@ import subprocess
 import sys
 import tarfile
 import time
+from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -92,7 +94,12 @@ def read(path: str, from_checkout: bool) -> str:
     return (REPO / path).read_text(encoding="utf-8") if from_checkout else git("show", f"{REF}:{path}")
 
 
-def cards(scores_text: str, built: str, daily: Path = DAILY) -> dict[str, Any]:
+def cards(
+    scores_text: str,
+    built: str,
+    daily: Path = DAILY,
+    read_scores: Callable[[Path], tuple[str, datetime]] = report_cards_cadence.origin_scores,
+) -> dict[str, Any]:
     """scores.json as is, with `grades` (report_cards_page.py's cutoffs), the build time and the last `daily` v2 run."""
     data = json.loads(scores_text)
     data["grades"] = {
@@ -100,7 +107,7 @@ def cards(scores_text: str, built: str, daily: Path = DAILY) -> dict[str, Any]:
         "cutoffs": {str(k): v for k, v in report_cards_page.CUTOFFS.items()},
     }
     data["built"] = built
-    data["daily"] = report_cards_cadence.daily_cards(daily)
+    data["daily"] = report_cards_cadence.current_daily(daily, read_scores, REPO)
     for cat in data.get("categories", []):
         cat["current"] = summary.card_now(cat, data["daily"])
     return data
@@ -151,7 +158,7 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
         work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
         write(
             data / "summary.json",
-            summary.build(work_data, scores, work.events.now(), report_cards_cadence.daily_cards(DAILY)),
+            summary.build(work_data, scores, work.events.now(), report_cards_cadence.current_daily(DAILY, repo=REPO)),
         )
     except (OSError, ValueError, KeyError) as e:
         warnings.append(f"summary.json not built: {e}")
