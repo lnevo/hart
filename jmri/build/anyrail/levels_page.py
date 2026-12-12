@@ -118,8 +118,7 @@ def length_table(rows: list[TimedRow], total_label: str | None = None) -> str:
 def figure(svg: str, bbox: list[float], label: str) -> str:
     """The level's drawing, cropped to its bbox with a margin, and a 100 cm scale bar."""
     pad = 12
-    # why: a switch number sits where track lines run; it is drawn last, on a plate in the card colour, so no line crosses it
-    # (the plate spans the whole box of the 7 px text, which the contrast check judges)
+    # why: a switch number sits where track lines run; it is drawn last, on a plate in the card colour covering the text's whole box, so no line crosses it
     found = list(TURNOUT_LABEL.finditer(svg))
     plates = "".join(
         '<rect class="tp" x="%.1f" y="%.1f" width="%.1f" height="10" rx="1.5"/>'
