@@ -250,14 +250,8 @@ class Rubric(unittest.TestCase):
     def test_the_new_rubric_is_kept_under_its_hash(self) -> None:
         _, digest = v2.load()
         kept = v2.KEPT / "rubrics" / f"{digest}.toml"
-        self.assertTrue(kept.is_file(), v2.unkept_rubric(kept))
+        self.assertTrue(kept.is_file(), f"{kept} is not there: run `{v2.KEEP_RUBRIC}` and commit the new file")
         self.assertEqual(v2.load(kept)[1], digest)
-
-    def test_the_failure_names_the_rubric_and_the_command_that_keeps_it(self) -> None:
-        text = v2.unkept_rubric(v2.KEPT / "rubrics/0123456789ab.toml")
-        self.assertIn("factory/agent/report_cards_v2.toml changed", text)
-        self.assertIn("docs/report-cards/rubrics/0123456789ab.toml", text)
-        self.assertIn("python3 factory/agent/report_cards_v2.py rubric", text)
 
     def test_keep_rubric_copies_the_rubric_under_its_hash_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

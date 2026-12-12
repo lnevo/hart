@@ -1,9 +1,8 @@
 # Car cards optimize (2026-12-12)
 
-Status: active (2026-12-12; one lane at a time in the round-robin: CO-L3, then CO-L1, CO-L2 and CO-L4 after code-quality-a-plus Q2, then CO-L5)
-Lead: hart-b1, since 2026-12-12 04:56
+Status: done (2026-12-12)
 
-Goal: `ops/hart-ops/card_pipeline/` (about 10,900 lines, run by `bin/cars`) stays HART's source of truth and gets smaller and simpler, and it stays aligned with the car-cards plugin without HART depending on it.
+Goal: `ops/hart-ops/card_pipeline/` (about 10,900 lines, run by `bin/cars`) stays HART's source of truth and gets smaller and simpler, and it stays aligned with the car-cards plugin without HART depending on it. The dead code is gone, the plugin's three fixes are ported, and a sync ledger now keeps the two aligned.
 
 ## Owner decision (2026-12-11)
 
@@ -28,10 +27,10 @@ C1, C2 and C4 touch files in code-quality-a-plus Q2 (`process_car_images.py`, `i
 | Lane | Work and files | Agent | After | Size | PR | State |
 |---|---|---|---|---|---|---|
 | CO-L1 | Move `ROAD_ALIASES` and `norm_text` out of `process_car_images.py`, so `roster_id` no longer loads the OCR stack | tool-fixer, low review | code-quality-a-plus Q2 | about 20 lines | #2382 | merged #2382 (0 findings) |
-| CO-L2 | Delete `process_car_images`' batch half and its test; drop the "do not run" line in `ops/hart-ops/AGENTS.md` and the stale "Use cars.py intake" message in `main` (left by CO-L3), the `check_data_readers.py` row and the map node | tool-fixer | CO-L1 | about −320 lines | | running, lane workflow (ETA 05:44) |
+| CO-L2 | Delete `process_car_images`' batch half and its test; drop the "do not run" line in `ops/hart-ops/AGENTS.md` and the stale "Use cars.py intake" message in `main` (left by CO-L3), the `check_data_readers.py` row and the map node | tool-fixer | CO-L1 | about −320 lines | #2436 | merged #2436 (high review, 0 findings) |
 | CO-L3 | Retire `bin/cars intake` (owner question 1): `car_intake.py`, `cars.py`, `car-workflow.md`, `test_cars_modules.py` | data-lane | owner | small | #2352 | merged #2352 (high review, 0 findings) |
-| CO-L4 | Port the plugin's three fixes; add the sync ledger and its check (owner question 3) | data-lane, high review (crop goldens) | Q2, owner | medium | | Next |
-| CO-L5 | `bin/cars review --redo BATCH`; later a one-pass crop with `finalize_car_images`' per-photo tables retired (owner question 2) | data-lane, high review | CO-L4 | large; crop half deferred | | Next |
+| CO-L4 | Port the plugin's three fixes; add the sync ledger and its check (owner question 3) | data-lane, high review (crop goldens) | Q2, owner | medium | #2441 | merged #2441 (high review, 1 finding fixed) |
+| CO-L5 | `bin/cars review --redo BATCH`; later a one-pass crop with `finalize_car_images`' per-photo tables retired (owner question 2) | data-lane, high review | CO-L4 | large; crop half deferred | | parked (owner, 2026-12-12) |
 
 
 ## Owner's answers (2026-12-12, through the desk)
@@ -40,17 +39,33 @@ C1, C2 and C4 touch files in code-quality-a-plus Q2 (`process_car_images.py`, `i
 2. `finalize_car_images.py`'s per-photo tables stay until a one-pass crop is proven on the first fleet's photos (CO-L5).
 3. A text-only check that reads the submodule is allowed; it skips when the submodule is absent (CO-L4).
 4. `generate_operator_sheet.py` and `operator_sheet_data.py` move to `ops/hart-ops/publications/` as repo-trim lane OS1, which doesn't collide with these lanes.
+5. `SPELLED_MARKS`' third entry `KSMX\s*(\d{2,4})` is removed (it is shadowed by the second); `LETTERING_PATTERNS`' fourth entry stays (CO-L4).
+6. CO-L5 is parked, and the project closes after CO-L4.
 
-## Next (hand-off from pipeline-clarity, 2026-12-12 05:00)
+## Next (car-cards-optimize lead, 2026-12-12)
 
-State: CO-L3 (#2352) and CO-L1 (#2382) merged. CO-L2 is running in the lane workflow (the owner approved the deletion); its PR body starts "Lane CO-L2 of wiki/projects/car-cards-optimize.md". The successor lands it with `make land PR=<n>` once it is returned ready; if pipeline-clarity's session has gone first, run `/code-review` on it with a finding-verifier per finding, then land.
+State: CO-L1 (#2382), CO-L2 (#2436), CO-L3 (#2352) and CO-L4 (#2441) merged. The project closes here.
 
-Left, one lane at a time on the round-robin:
-1. **CO-L2**: land it (above).
-2. **CO-L4** (data-lane; pass `risky: true` until process-followups F34 lands): port the plugin's three fixes (`number-length` per road, `_drop_stray_dark`, `loco.auto_box`) and add the sync ledger with its text-only check, which skips when the submodule is absent (owner answer 3).
-3. **CO-L5** (high review): `bin/cars review --redo BATCH` first; the one-pass crop later, keeping `finalize_car_images.py`'s per-photo tables until it is proven (owner answer 2).
-4. **Owner question (morning):** remove `SPELLED_MARKS`' third entry `KSMX\s*(\d{2,4})`? CO-L1 (#2382) showed the second entry covers every case (0 counter-cases); recommended yes. `LETTERING_PATTERNS`' fourth entry is live (reached when the third's match has invalid marks) and stays.
+Parked, for a later project or a one-off lane:
+1. **CO-L5** (parked by the owner, 2026-12-12): `bin/cars review --redo BATCH`, and later a one-pass crop. `finalize_car_images.py`'s per-photo tables stay until the one-pass crop is proven on the first fleet's photos (owner answer 2).
+2. `_match_by_number` and `_match_in_text` in `process_car_images.py` are reached only from its tests since CO-L2; a lane may remove them with those tests.
+3. Sync ledger (`ops/hart-ops/card_plugin_sync.csv`): it lists only the identical and the touched pairs; about 60 same-named pairs whose bodies differ are not classified yet. `intake_stages.flag_row` is `pending-port` (the plugin also flags `number-length` at the first review; HART flags it only at fill and sheet-import).
 
 Watch-outs:
 - Repo-trim H1 (#2380) moves `hartlib.ops` to `ops/lib/hartops/` and edits import lines in about 18 `card_pipeline/` files; whoever lands second takes the other side's import lines. Repo-trim OS1 moves the operator sheet to `publications/`.
 - When a tool or guard refuses, stop and report (F37). `wt-rm` refuses on the generated pipeline-map HTML; the desk filed it as a process item.
+
+## Retro
+
+Agent outcomes: 83 lane PRs closed: 81 merged (1 re-landed, 3 lanes in a series), 2 closed unmerged; first-time share 0.96; 95 guard blocks (88 real, 7 false); 4 review findings, 4 confirmed by finding-verifier; 0 turn-limit stops (counted by time over 2026-12-12, not by project).
+
+What worked:
+
+- Owner decisions came through the desk as multiple choice, and each landed in a lane the same day (CO-L3 retired `bin/cars intake`, CO-L4 took the `SPELLED_MARKS` answer, CO-L5 was parked to close sooner).
+- The high review on CO-L4 found a real gap: the ledger hashed only function bodies, so a changed default went unseen. The finding-verifier confirmed it by running the hash, and the fix went in on the same PR.
+- Building CO-L4 on main, not stacked on CO-L2, kept it clear of CO-L2's test-count ratchet; the two touched different parts of `process_car_images.py` and merged cleanly.
+
+What to fix, each a lane, a PR or none:
+
+- #2457: a PR that deletes tests chased the coverage ratchet for most of a day. The record was keyed to the merge base (fixed by F41 #2413), ready ran it on the wrong host (F42 #2423), land ran it on the merge (F44 #2445), and CI's base checkout was too shallow to write one (F45 #2457). The push run on main still applies the plain count rule; repo-trim has F46 for it.
+- none: CO-L4's worktree and local branch were removed while its PR was not yet open (the work survived on origin). Nobody traced what removed it; the next lead to see it should file a lane against the sweep.

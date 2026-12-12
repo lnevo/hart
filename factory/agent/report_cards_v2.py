@@ -188,13 +188,6 @@ def keep_rubric(rubric_path: Path = RUBRIC, kept: Path = KEPT) -> Path | None:
     return rubric_copy
 
 
-def unkept_rubric(missing: Path) -> str:
-    return (
-        f"{RUBRIC.relative_to(ROOT)} changed and {missing.relative_to(ROOT)} is not there: run `{KEEP_RUBRIC}` "
-        "and commit the new file (make ready does it when the branch changes the rubric)"
-    )
-
-
 def append(scores_text: str, card: str, point: Mapping[str, Any]) -> str:
     start = scores_text.index(f'"id": "{card}"')
     open_at = scores_text.index('"scores": [', start)

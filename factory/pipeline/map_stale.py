@@ -63,13 +63,6 @@ def read_baseline(path: Path = BASELINE) -> set[tuple[str, str]]:
         return {(r["from"], r["to"]) for r in csv.DictReader(fh)}
 
 
-def write_baseline(rows: list[tuple[str, str]], path: Path = BASELINE) -> None:
-    with path.open("w", encoding="utf-8", newline="") as fh:
-        w = csv.writer(fh, lineterminator="\n")
-        w.writerow(["from", "to"])
-        w.writerows(sorted(rows))
-
-
 def problems(stale: list[tuple[str, str]], baseline: set[tuple[str, str]]) -> list[str]:
     now = set(stale)
     out = [
