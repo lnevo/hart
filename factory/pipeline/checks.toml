@@ -1052,7 +1052,7 @@ inputs = [
   { path = ".deploy-manifest.json", label = "--previous" },
   { path = "www/scripts/share_cards.py", label = "check", side = "check" },
 ]
-# The site build (prepare_github_pages.py) reads: the site tree; the sources www/scripts/published-files.json names,
+# The site build (prepare_site.py) reads: the site tree; the sources www/scripts/published-files.json names,
 # as their folder and suffix; the files the site's data names outside www/ that it copies in (the operator logos,
 # the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the seven steps whose pages and data it builds read (tables-browser,
 # repo-guide, jmri-additions, pipeline-map, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order);
