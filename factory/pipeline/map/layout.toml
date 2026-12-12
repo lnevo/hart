@@ -3085,3 +3085,52 @@ links = [
   { to = "jmri/layouts/hart/scripts/speedmatch", label = "logs, step speeds" },
   { to = "jmri/layouts/hart/scripts/speedmatch/speed_table.py", label = "results.csv, manual_laps.csv" },
 ]
+
+[[node]]
+id = "jmri/layouts/hart/scripts/audit_panel_contracts.py"
+label = "audit_panel_contracts.py"
+kind = "generator"
+status = "live"
+domain = "layout"
+path = "jmri/layouts/hart/scripts/audit_panel_contracts.py"
+desc = "Audits tables.xml panel contracts; also run at deploy."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/layout/parked.py"
+label = "hartlib parked.py"
+kind = "generator"
+status = "live"
+domain = "layout"
+path = "tools/hartlib/src/hartlib/layout/parked.py"
+desc = "Defines the parked features (nx, dispatcher, uss); lists folders and jython the deploy skips; checks tables.xml against tables_parked.xml."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/layout/railroad.py"
+label = "hartlib railroad.py"
+kind = "generator"
+status = "live"
+domain = "layout"
+path = "tools/hartlib/src/hartlib/layout/railroad.py"
+desc = "The fact files against each other (the device master, switches.csv, masts.csv, the tables file); KNOWN in hartlib.layout.railroad lists what is reported and left."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "tools/hartlib/src/hartlib/layout/devices.py"
+label = "hartlib devices.py (and railroad*, wiring, layer_files)"
+kind = "generator"
+status = "live"
+domain = "layout"
+path = "tools/hartlib/src/hartlib/layout/devices.py"
+desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.layout.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.layout.level_masts; python3 -m hartlib.layout.level_masts writes docs/jmri/MAST_NAMES.md)."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+

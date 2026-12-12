@@ -2411,3 +2411,40 @@ desc = "Reads a lane ETA written as HH:MM, a weekday and time, or a date and tim
 links = [
   { to = "factory/agent/lanes.py", label = "imported by" },
 ]
+
+[[node]]
+id = "factory/audit/check_sml_invariants.py"
+label = "check_sml_invariants"
+kind = "generator"
+status = "live"
+domain = "factory"
+path = "factory/audit/check_sml_invariants.py"
+desc = "Audit of signal mast logic invariants in tables.xml."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "factory/audit/check_wiring_crosswalk.py"
+label = "check_wiring_crosswalk"
+kind = "generator"
+status = "live"
+domain = "factory"
+path = "factory/audit/check_wiring_crosswalk.py"
+desc = "Audit: each physical mast head matches wiring.csv; staging and main/upper heads match mast csvs and tables.xml."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "factory/audit/check_layout_facts.py"
+label = "check_layout_facts"
+kind = "generator"
+status = "live"
+domain = "factory"
+path = "factory/audit/check_layout_facts.py"
+desc = "Audit: switches.csv, the device master (devices_generated.csv and devices_field.csv), tables.xml and CATS desk panels agree."
+links = [
+  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+]
+
