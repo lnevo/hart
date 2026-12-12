@@ -1,4 +1,4 @@
-"""Report card measurements per file, cached by blob hash: wiki/report-cards.md."""
+"""The code card: per-file measurements cached by blob hash and the line-weighted grade point (wiki/report-cards.md)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,10 @@ import json
 import os
 import re
 import threading
-from collections.abc import Iterable, Mapping
+import tomllib
+import warnings
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -23,8 +26,10 @@ import check_py_sizes  # noqa: E402
 import check_ruff  # noqa: E402
 import lint_ratchet  # noqa: E402
 import python_scope  # noqa: E402
+import report_cards_page  # noqa: E402
 import tests_held  # noqa: E402
 
+RUBRIC = hartlib.root.REPO_ROOT / "factory/agent/report_cards_rubric.toml"
 CACHE = Path(os.environ.get("HART_REPORT_CARDS_CACHE") or Path.home() / ".cache" / "hart" / "report-cards")
 KINDS = (".py", ".js", ".sh")
 RUFF_RULES = lint_ratchet.RULES
@@ -33,6 +38,8 @@ TEST_DEF = tests_held.TEST_DEF
 SH_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.sh)[\"']")
 # why: the same rule for a .js file, which no Python test imports
 JS_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.js)[\"']")
+COMPONENTS = ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed")
+Table = Sequence[Sequence[float]]
 
 
 class MeasureError(Exception):
@@ -191,3 +198,129 @@ def measure_tree(
         os.replace(tmp, folder / cache_name(entry))
     out.update(fresh)
     return dict(sorted(out.items())), len(missing)
+
+
+def commit_files(root: Path, ref: str, ruff: Path | None, cache: Path = CACHE) -> dict[str, dict[str, Any]]:
+    version = check_ruff.version_of(ruff) if ruff else "none"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        meas, _ = measure_tree(root, tree(root, resolve(root, ref)), ruff, cache_dir(version, cache))
+    return meas
+
+
+def load_rubric(path: Path = RUBRIC) -> dict[str, Any]:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as err:
+        raise MeasureError(f"cannot read the rubric {path}: {err}") from err
+
+
+def interp(x: float, table: Table, flat_start: bool = True) -> float:
+    # why: a penalty is flat before its first point; a score table goes on past both ends, so better scores higher
+    pts = sorted((float(a), float(b)) for a, b in table)
+    if len(pts) == 1 or (flat_start and x <= pts[0][0]):
+        return pts[0][1]
+    if x <= pts[0][0]:
+        (x0, y0), (x1, y1) = pts[0], pts[1]
+        return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:], strict=False):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    (x0, y0), (x1, y1) = pts[-2], pts[-1]
+    return y1 + (y1 - y0) * (x - x1) / (x1 - x0)
+
+
+def is_graded(path: str, rubric: Mapping[str, Any]) -> bool:
+    return not check_habits.is_test(path) and path not in rubric["code"]["parked_files"]
+
+
+def file_penalties(
+    path: str, m: Mapping[str, Any], seen: Mapping[str, set[str]], rubric: Mapping[str, Any]
+) -> dict[str, float]:
+    spec = rubric["code"]["file"]
+    tables = spec["penalty_tables"]
+    weights = spec["weights"]
+    out = {"size": -interp(m["lines"] / check_py_sizes.line_limit(path), tables["size_share"])}
+    if m["kind"] != "py":
+        return out
+    habits = dict(m.get("habits", {}))
+    if Path(path).stem not in seen["imported"]:
+        habits.pop("import-exit", None)
+    out["habits"] = min(weights["habit"] * sum(habits.values()), weights["habit_cap"])
+    out["untested"] = weights["untested"] if tests_held.module_stem(path) not in seen["tested"] else 0.0
+    if m.get("parsed"):
+        out["longest_def"] = -interp(m.get("longest_def", 0), tables["longest_def"])
+        out["untyped"] = weights["untyped_share"] * m["untyped"] / m["defs"] if m.get("defs") else 0.0
+        ruff = m.get("ruff", {})
+        lint = {
+            "complex": weights["complex"] * sum(ruff.get(c, 0) for c in ("C901", "PLR0912", "PLR0915")),
+            "args": weights["args"] * ruff.get("PLR0913", 0),
+            "swallowed": weights["swallowed"] * sum(ruff.get(c, 0) for c in ("BLE001", "E722", "S110")),
+        }
+        total = sum(lint.values())
+        share = min(total, weights["lint_cap"]) / total if total else 0.0
+        out.update({k: v * share for k, v in lint.items()})
+    return out
+
+
+def file_grade(path: str, m: Mapping[str, Any], seen: Mapping[str, set[str]], rubric: Mapping[str, Any]) -> float:
+    return max(4.0 - sum(file_penalties(path, m, seen, rubric).values()), 0.0)
+
+
+def _named_by_tests(meas: Mapping[str, Mapping[str, Any]], key: str, suffix: str) -> set[str]:
+    named: set[str] = set()
+    for path, m in meas.items():
+        if check_habits.is_test(path):
+            named |= set(m.get(key, ()))
+    names = Counter(Path(p).name for p in meas if p.endswith(suffix))
+    return {n for n in named if "/" in n or names[n] < 2}
+
+
+def stems_seen(meas: Mapping[str, Mapping[str, Any]]) -> dict[str, set[str]]:
+    imported: set[str] = set()
+    tested: set[str] = set()
+    for path, m in meas.items():
+        stems = set(m.get("stems", ()))
+        imported |= stems - {Path(path).stem}
+        if check_habits.is_test(path):
+            tested |= stems
+    return {
+        "imported": imported,
+        "tested": tested,
+        "tested_sh": _named_by_tests(meas, "sh_names", ".sh"),
+        "tested_js": _named_by_tests(meas, "js_names", ".js"),
+    }
+
+
+def is_tested(path: str, seen: Mapping[str, set[str]]) -> bool:
+    if Path(path).stem in seen["tested"]:
+        return True
+    for suffix, key in ((".sh", "tested_sh"), (".js", "tested_js")):
+        if path.endswith(suffix) and any(path == n or path.endswith("/" + n) for n in seen.get(key, ())):
+            return True
+    return False
+
+
+def code_card(meas: Mapping[str, Mapping[str, Any]], rubric: Mapping[str, Any]) -> dict[str, Any]:
+    seen = stems_seen(meas)
+    pens = {p: file_penalties(p, m, seen, rubric) for p, m in meas.items() if is_graded(p, rubric)}
+    grades = {p: max(4.0 - sum(pen.values()), 0.0) for p, pen in pens.items()}
+    lines = {p: max(meas[p]["lines"], 1) for p in grades}
+    total = sum(lines.values())
+    value = sum(grades[p] * lines[p] for p in grades) / total if total else 0.0
+    a_minus, b_minus = (report_cards_page.CUTOFFS[4][report_cards_page.LETTERS.index(g)] for g in ("A-", "B-"))
+    return {
+        "scale": 10,
+        "value": round(value * 2.5, 2),
+        "grade_point": round(value, 3),
+        "measurements": {
+            "files_graded": len(grades),
+            "lines_graded": total,
+            "c_and_d_files": sum(1 for g in grades.values() if g < b_minus),
+            "a_range_files": sum(1 for g in grades.values() if g >= a_minus),
+            "files_over_1000_lines": sum(1 for p in grades if meas[p]["lines"] > 1000),
+            "test_functions": sum(m.get("tests", 0) for p, m in meas.items() if check_habits.is_test(p)),
+            "clamped_files": sum(1 for pen in pens.values() if sum(pen.values()) > 4.0),
+        },
+        "costs": {k: round(sum(pens[p].get(k, 0.0) * lines[p] for p in pens) / max(total, 1), 4) for k in COMPONENTS},
+    }

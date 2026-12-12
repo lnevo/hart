@@ -27,8 +27,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit")
 
 from git_cmd import git  # noqa: E402
-import report_cards as rc  # noqa: E402
-import report_cards_measure as rm  # noqa: E402
+import report_cards_code as cc  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 
@@ -50,8 +49,7 @@ class GateError(RuntimeError):
 CANNOT_RUN = (
     GateError,
     ratchet.DropsError,
-    rc.CardError,
-    rm.MeasureError,
+    cc.MeasureError,
     subprocess.SubprocessError,
     OSError,
     ValueError,

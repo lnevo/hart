@@ -21,7 +21,6 @@ hartlib.root.use("factory/agent")
 
 import agent_outcomes as ao  # noqa: E402
 import friction  # noqa: E402
-import report_cards as rc  # noqa: E402
 
 TODAY = datetime.date(2026, 12, 6)
 SINCE = "2026-11-30"
@@ -315,24 +314,6 @@ class Collect(unittest.TestCase):
         self.assertEqual(got["not_measured"]["land"], "gh pr list: not logged in")
         self.assertIn("no transcript folder", got["not_measured"]["turn_limits"])
         self.assertTrue(got["row"][2].endswith("land not measured; reviews not measured; turn_limits not measured."))
-
-    def test_report_cards_puts_outcomes_under_the_ax_card(self) -> None:
-        root = self.root / "repo"
-        files = {"tools/a/lib.py": "x = 1\n", "AGENTS.md": "one two\n", ".claude/skills/s/SKILL.md": "a b\n"}
-        for name, text in files.items():
-            (root / name).parent.mkdir(parents=True, exist_ok=True)
-            (root / name).write_text(text)
-        who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-        for args in (["init", "-q"], ["add", "."], [*who, "commit", "-qm", "one"]):
-            subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
-        got = {"row": ["Outcomes (7 days to 06 Dec)", "", "x."]}
-
-        def cards(outcomes: rc.Outcomes | None = None) -> dict[str, Any]:
-            cache, none = self.root / "cache", self.root / "none"
-            return rc.measure(root, "HEAD", rc.load_rubric(), False, cache, none, outcomes)["cards"]
-
-        self.assertIs(cards(lambda: got)["ax"]["outcomes"], got)
-        self.assertNotIn("outcomes", cards()["ax"])
 
 
 if __name__ == "__main__":

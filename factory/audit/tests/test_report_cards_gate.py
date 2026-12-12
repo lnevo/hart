@@ -200,7 +200,7 @@ class Gate(unittest.TestCase):
         self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
 
         def no_ruff(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
-            raise gate.rm.MeasureError("no ruff at the pinned version")
+            raise gate.cc.MeasureError("no ruff at the pinned version")
 
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(2, gate.main([], root=self.repo.dir, measurer=no_ruff))
