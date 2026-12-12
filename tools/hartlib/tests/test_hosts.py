@@ -63,6 +63,12 @@ class LookupTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             hosts.mqtt_port({"HART_MQTT_PORT": "x"}, NO_FILE)
 
+    def test_a_setting_error_is_a_system_exit_carrying_the_message(self):
+        with self.assertRaises(hosts.HostSettingError) as ctx:
+            hosts.mqtt_port({"HART_MQTT_PORT": "x"}, NO_FILE)
+        self.assertIsInstance(ctx.exception, SystemExit)
+        self.assertIn("HART_MQTT_PORT must be a number", str(ctx.exception.code))
+
 
 class EnvFileTest(unittest.TestCase):
     def test_reads_the_example_format(self):

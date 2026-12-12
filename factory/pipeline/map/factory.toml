@@ -1633,11 +1633,10 @@ label = "ready_repeat.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ready_repeat.py"
-desc = "make ready's repeat-red gate (lane CM-2 of wiki/projects/clean-merges.md), run after the checks and before the push. When the branch's open PR has a `check` rollup of FAILURE or TIMED_OUT, it reads the newest completed pull_request run of check.yml for the PR's head (gh api GET of the runs list, its jobs and each failed job's log, through ci_pass.run_gh; the text through ci_log.plain_log), takes unittest's FAIL and ERROR lines and runs each named test on the Mac (unittest discover -s <folder> -p <file> -k *.Class.method). A test that still fails refuses the push and is named. When all pass on the Mac they run on the Windows box's WSL (win_run.sh); a failure there refuses; no free remote slot, or a run that ends with no test named, refuses unless FORCE_PUSH_RED=1. Each refusal and each forced push writes a check_failed friction event (events.py). No failed check, a failure with no test names (a guard, a timeout) or a log it cannot read: one line, and make ready goes on. `ready_repeat.py --run RUN_ID` prints the tests one run's logs name."
+desc = "make ready's repeat-red gate (lane CM-2 of wiki/projects/clean-merges.md), run after the checks and before the push. When the branch's open PR has a `check` rollup of FAILURE or TIMED_OUT, it reads the newest completed pull_request run of check.yml for the PR's head (gh api GET of the runs list, its jobs and each failed job's log, through ci_pass.run_gh; the text through ci_pass.plain_log), takes unittest's FAIL and ERROR lines and runs each named test on the Mac (unittest discover -s <folder> -p <file> -k *.Class.method). A test that still fails refuses the push and is named. When all pass on the Mac they run on the Windows box's WSL (win_run.sh); a failure there refuses; no free remote slot, or a run that ends with no test named, refuses unless FORCE_PUSH_RED=1. Each refusal and each forced push writes a check_failed friction event (events.py). No failed check, a failure with no test names (a guard, a timeout) or a log it cannot read: one line, and make ready goes on. `ready_repeat.py --run RUN_ID` prints the tests one run's logs name."
 links = [
   { to = "factory/agent/ready.py", label = "gate before the push" },
-  { to = "tools/hosts/deploy/ci_pass.py", label = "imports run_gh, repo_slug" },
-  { to = "tools/hosts/deploy/ci_log.py", label = "imports plain_log" },
+  { to = "tools/hosts/deploy/ci_pass.py", label = "imports run_gh, repo_slug, plain_log" },
 ]
 
 [[node]]
