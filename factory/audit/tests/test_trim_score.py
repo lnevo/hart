@@ -47,6 +47,12 @@ DOMAINS = textwrap.dedent(
     label = "Documents"
     paths = ["docs/wiring/**", "docs/data/**"]
     publishes = []
+
+    [[domain]]
+    id = "core"
+    label = "Core"
+    paths = ["tools/hartlib/src/hartlib/*.py"]
+    publishes = ["tools/hartlib/src/hartlib"]
     """
 )
 RULINGS = textwrap.dedent(
@@ -89,11 +95,19 @@ FILES = {
     "tools/hartlib/src/hartlib/layout/a.py": "a = 1\n",
     "tools/hartlib/src/hartlib/layout/b.py": "b = 1\n",
     "tools/hosts/x.py": "h = 1\n",
+    "tools/hartlib/src/hartlib/root.py": "R = 1\n",
+    "tools/hartlib/src/hartlib/film_pace.py": "F = 1\n",
+    "tools/hosts/tests/test_boot.py": "import hartlib.root\n\n\nclass A:\n    def test_a(self):\n        pass\n",
+    "tools/hosts/tests/test_foreign.py": "import hartlib.root\nimport hartlib.layout.a\n",
+    "jmri/tests/test_dup.py": "def test_b():\n    pass\n",
+    "tools/hosts/tests/test_dup.py": "def test_b():\n    pass\n",
     "tools/other/AGENTS.md": "four five\n",
     "docs/wiring/AGENTS.md": "six\n",
     "docs/data/entities.csv": "a\n",
     "archive/old.py": "o = 1\n" * 900,
 }
+RED = "proven-redundant tests left (T0 cache, less the mutant killers)"
+GRACE = "kept as younger than the 60-day window (no catch, no ruling)"
 
 
 class Fixture(unittest.TestCase):
@@ -130,13 +144,27 @@ class Counts(Fixture):
         self.assertEqual(self.values(ts.c2(self.f))["state"], "R31 active, R48 dormant, R49 missing")
 
     def test_a_glob_over_two_domains_is_a_crossing(self) -> None:
-        self.assertEqual(ts.glob_domains(self.f, "tools/**"), {"layout", "control"})
+        self.assertEqual(ts.glob_domains(self.f, "tools/**"), {"layout", "control", "core"})
 
     def test_agent_docs_words_and_new_files(self) -> None:
         got = self.values(ts.c3(self.f))
         self.assertEqual(got["new files present"], "1 of 3")
         self.assertEqual(got["root plus largest domain file, words"], "5 (tools/other/AGENTS.md)")
-        self.assertEqual(got["domains with an AGENTS.md"], "2 of 4")
+        self.assertEqual(got["domains with an AGENTS.md"], "2 of 5")
+
+    def test_a_test_that_imports_only_core_is_not_counted_and_a_foreign_one_is(self) -> None:
+        name = "lines of test files importing only other domains (Core not counted)"
+        self.assertEqual(self.values(ts.c4(self.f))[name], "2")
+        self.assertEqual(ts.c4(self.f).items[0].target, "0 of 6,652")
+
+    def test_site_or_data_modules_in_core_are_counted(self) -> None:
+        self.assertEqual(self.values(ts.c8(self.f))["Site or data modules in Core"], "1")
+
+    def test_fewer_tests_reads_coverage_when_its_signature_takes_it(self) -> None:
+        self.assertEqual(ts.fewer_reading("def fewer_tests(now, was) -> list:\n"), "still counts tests")
+        got = ts.fewer_reading("def fewer_tests(\n    now,\n    coverage=None,\n) -> list:\n")
+        self.assertTrue(got.startswith("coverage not lower"), got)
+        self.assertEqual(ts.fewer_reading(""), "fewer_tests not found")
 
     def test_crossings_from_tests_and_from_control_to_layout(self) -> None:
         got = self.values(ts.c5(self.f))
@@ -161,27 +189,32 @@ class Counts(Fixture):
 
 class Cache(Fixture):
     def test_an_empty_cache_is_not_measured(self) -> None:
-        self.assertEqual(self.values(ts.c6(self.f))["proven-redundant tests left (T0 cache)"], ts.NOT)
+        self.assertEqual(self.values(ts.c6(self.f))[RED], ts.NOT)
         got = self.values(ts.c7(self.f))
         self.assertEqual(got["line coverage per domain (T0 run)"], ts.NOT)
         self.assertEqual(got["seeded-mutant kill set"], ts.NOT)
         self.assertEqual(got["ruling enforcer test files present"], "1 of 2")
 
     def test_the_t0_files_are_read(self) -> None:
-        (self.cache / "redundant.csv").write_text("test_id,domain\na,layout\nb,layout\n", encoding="utf-8")
+        ids = ["test_boot.A.test_a", "test_boot.A.test_gone", "test_boot.A.test_k", "test_dup.test_b", "a"]
+        (self.cache / "redundant.csv").write_text("test_id,domain\n" + "".join(f"{i},x\n" for i in ids), "utf-8")
+        (self.cache / "redundant_killers.txt").write_text("test_boot.A.test_k\n", encoding="utf-8")
         (self.cache / "coverage.md").write_text(
             "| domain | s | c | % |\n|---|\n| layout | 10 | 7 | 70.0 | 1 |\n| no_domain | 5 | 0 | 0.0 | 0 |\n",
             encoding="utf-8",
         )
         mutants = {"mutants": [{"status": "killed"}, {"status": "survived"}]}
         (self.cache / "mutants-0.json").write_text(json.dumps(mutants), encoding="utf-8")
-        self.assertEqual(self.values(ts.c6(self.f))["proven-redundant tests left (T0 cache)"], "2")
+        self.assertEqual(
+            self.values(ts.c6(self.f))[RED],
+            "1 (5 listed, 1 kill a mutant, 2 gone); ambiguous module names, not counted: test_dup",
+        )
         got = self.values(ts.c7(self.f))
         self.assertEqual(got["line coverage per domain (T0 run)"], "layout 70.0%")
         self.assertEqual(got["seeded-mutant kill set"], "1 of 2 killed (mutants-0.json)")
 
     def test_the_f0_catches_name_the_retire_candidates(self) -> None:
-        name = "check steps with a catch in 60 days or a ruling (F0 cache)"
+        name = "check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)"
         self.assertEqual(self.values(ts.c14(self.f))[name], ts.NOT)
         steps = (
             '[[step]]\nname = "a"\ncmd = ["python3", "x.py"]\n[[step]]\nname = "b"\ncmd = []\n[[step]]\nname = "c"\n'
@@ -195,7 +228,30 @@ class Cache(Fixture):
         (f0 / "catches.json").write_text(json.dumps({"steps": {"a": {"catches": 2}, "b": {"catches": 0}}}), "utf-8")
         got = self.values(ts.c14(self.f))
         self.assertEqual(got[name], "2 of 3")
-        self.assertEqual(got["retire candidates (no catch, no ruling)"], "b")
+        self.assertEqual(got["retire candidates (no catch, no ruling, older than 60 days)"], "b")
+        self.assertEqual(got[GRACE], ts.NOT)
+
+    def test_a_step_younger_than_the_window_is_kept_and_named(self) -> None:
+        steps = '[[step]]\nname = "old"\ncmd = ["python3", "jmri/a.py"]\n'
+        steps += '[[step]]\nname = "young"\ncmd = ["env", "x=1", "python3", "-m", "hartlib.root", "check"]\n'
+        (self.root / "factory/pipeline/checks.toml").write_text(steps, encoding="utf-8")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"]
+        for day, rel in (("2026-09-01", "jmri/a.py"), ("2026-12-01", "tools/hartlib/src/hartlib/root.py")):
+            subprocess.run(["git", "reset", "-q"], cwd=self.root, check=True)
+            subprocess.run(["git", "add", rel], cwd=self.root, check=True)
+            subprocess.run([*git, f"--date={day}T12:00:00"], cwd=self.root, check=True)
+        self.f = ts.load(self.root, self.cache)
+        f0 = self.cache.parent / "f0"
+        f0.mkdir()
+        catches = {"generated": "2026-12-11T13:31:35+00:00", "days": 60, "steps": {}}
+        (f0 / "catches.json").write_text(json.dumps(catches), "utf-8")
+        got = self.values(ts.c14(self.f))
+        self.assertEqual(
+            got["check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)"], "1 of 2"
+        )
+        self.assertEqual(got["retire candidates (no catch, no ruling, older than 60 days)"], "old")
+        self.assertEqual(got[GRACE], "young")
+        self.assertIn("re-measure 2027-01-25", ts.c14(self.f).items[2].target)
 
 
 class Main(Fixture):
@@ -206,7 +262,7 @@ class Main(Fixture):
         heads = [row for row in rows if not row.startswith("    ")]
         self.assertEqual([int(h.split(".")[0]) for h in heads], list(range(1, 18)))
         self.assertTrue(all("(target: " in row for row in rows if row.startswith("    ")))
-        self.assertIn("lines of test files importing only other domains: 0", out.getvalue())
+        self.assertIn("lines of test files importing only other domains (Core not counted): 2", out.getvalue())
 
 
 if __name__ == "__main__":

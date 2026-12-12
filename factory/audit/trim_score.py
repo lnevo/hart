@@ -12,6 +12,7 @@ import sys
 import tomllib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path[:0] = [
@@ -45,6 +46,13 @@ HELPERS = {
     "PR-list readers": re.compile(r'"pr",\s*"list"'),
 }
 JYTHON = re.compile(r"^\s*(?:from|import)\s+(?:jmri|java|javax|apps)\b", re.M)
+CORE = "core"
+# why: the owner's answer Q3 (2026-12-11): Site and data-master modules in Core, which M-a and W2 move out
+NOT_CORE = ("tools/hartlib/src/hartlib/film_pace.py", "tools/hartlib/src/hartlib/hand_tables.py")
+# why: the owner's answer Q2 (2026-12-11): imports of Core don't count, which left 6,652 lines to move
+FOREIGN_T0 = 6652
+# why: the owner's answer Q4 (2026-12-11): a step younger than F0's 60-day window is kept until that date
+REMEASURE = "2027-01-25"
 
 
 @dataclass(frozen=True)
@@ -172,7 +180,7 @@ def foreign_only_lines(f: Facts) -> int | None:
         for p, n in f.lines.items():
             if is_test(p) and f.owner[p] != domains.NO_DOMAIN:
                 reaches, _ = cb.scan(p, f.text(p), repo)
-                targets = {repo.owner.get(r.target) for r in reaches if r.kind == "import"} - {None}
+                targets = {repo.owner.get(r.target) for r in reaches if r.kind == "import"} - {None, CORE}
                 total += n if targets and f.owner[p] not in targets else 0
         return total
     except (ImportError, AttributeError, SyntaxError, ValueError):
@@ -181,7 +189,8 @@ def foreign_only_lines(f: Facts) -> int | None:
 
 def c4(f: Facts) -> Criterion:
     n = foreign_only_lines(f)
-    item = Item("lines of test files importing only other domains", NOT if n is None else f"{n:,}", "0 (38,727 at T0a)")
+    name = "lines of test files importing only other domains (Core not counted)"
+    item = Item(name, NOT if n is None else f"{n:,}", f"0 of {FOREIGN_T0:,}")
     return Criterion(4, "Tests in place", (item,))
 
 
@@ -204,14 +213,50 @@ def c6(f: Facts) -> Criterion:
     code, tests = sum(v[0] for v in s.values()), sum(v[1] for v in s.values())
     ratios = {d: v[1] / v[0] for d, v in s.items() if v[0] and d != CONTROL}
     worst = max(ratios, key=lambda d: ratios[d], default="")
-    red = f.cache / "redundant.csv"
-    left = str(max(0, count_lines(red.read_text(encoding="utf-8")) - 1)) if red.is_file() else NOT
+    left = redundant_left(f)
     items = [
         Item("test lines / code lines, repo-wide", f"{tests / max(code, 1):.3f} ({tests:,} / {code:,})", "<= 0.85"),
         Item("worst domain ratio (Control excluded)", f"{ratios.get(worst, 0):.2f} ({worst})", "<= 1.0"),
-        Item("proven-redundant tests left (T0 cache)", left, "0, or the ratios above met"),
+        Item("proven-redundant tests left (T0 cache, less the mutant killers)", left, "0, or the ratios above met"),
     ]
     return Criterion(6, "Tests trimmed", tuple(items))
+
+
+def test_files(f: Facts) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for p in f.lines:
+        if is_test(p):
+            out.setdefault(Path(p).stem, []).append(p)
+    return out
+
+
+def still_there(test_id: str, files: dict[str, list[str]], f: Facts) -> tuple[bool, bool]:
+    parts = test_id.split(".")
+    paths = files.get(parts[0], [])
+    if len(parts) < 2 or not paths:
+        return False, False
+    if len(paths) > 1:
+        return False, True
+    text = f.text(paths[0])
+    names = [rf"^\s*class {re.escape(c)}\b" for c in parts[1:-1]] + [rf"^\s*(?:async\s+)?def {re.escape(parts[-1])}\("]
+    return all(re.search(n, text, re.M) for n in names), False
+
+
+def redundant_left(f: Facts) -> str:
+    red = f.cache / "redundant.csv"
+    if not red.is_file():
+        return NOT
+    with red.open(encoding="utf-8", newline="") as fh:
+        ids = [r["test_id"] for r in csv.DictReader(fh) if r.get("test_id")]
+    kill = f.cache / "redundant_killers.txt"
+    killers = set(kill.read_text(encoding="utf-8").split()) if kill.is_file() else set()
+    files = test_files(f)
+    found = [(i, *still_there(i, files, f)) for i in ids if i not in killers]
+    left = sum(present for _, present, _ in found)
+    vague = sorted({i.split(".")[0] for i, _, amb in found if amb})
+    gone = len(ids) - len(killers & set(ids)) - left - sum(amb for _, _, amb in found)
+    out = f"{left} ({len(ids)} listed, {len(killers & set(ids))} kill a mutant, {gone} gone)"
+    return out + (f"; ambiguous module names, not counted: {', '.join(vague)}" if vague else "")
 
 
 def t0_coverage(cache: Path) -> str:
@@ -230,11 +275,20 @@ def kill_set(cache: Path) -> str:
     return f"{sum(m.get('status') == 'killed' for m in mutants)} of {len(mutants)} killed ({runs[-1].name})"
 
 
+def fewer_reading(text: str) -> str:
+    sig = re.search(r"^def fewer_tests\((.*?)\)\s*->", text, re.M | re.S)
+    if sig is None:
+        return "fewer_tests not found"
+    if "coverage" in sig.group(1):
+        return "coverage not lower (T1); the test count holds where coverage is not compared"
+    return "still counts tests"
+
+
 def c7(f: Facts) -> Criterion:
     rows = toml(f, "wiki/rulings.toml", "ruling")
     files = {e[5:].split("::")[0] for r in rows for e in r.get("enforcer", []) if e.startswith("test:")}
     present = sum((f.root / p).is_file() for p in files)
-    fewer = "still counts tests" if "def fewer_tests" in f.text("factory/audit/tests_held.py") else "replaced"
+    fewer = fewer_reading(f.text("factory/audit/tests_held.py"))
     items = [
         Item("line coverage per domain (T0 run)", t0_coverage(f.cache), "no lower than T0"),
         Item("branch coverage per domain", NOT, "no lower than T0"),
@@ -254,11 +308,11 @@ def layout_modules(f: Facts) -> list[str]:
 
 def c8(f: Facts) -> Criterion:
     code = sum(v[0] for v in sums(f).values())
-    stray = [p for p in f.tracked if p.startswith("tools/") and f.man.owner(p) not in ("core", CONTROL)]
+    stray = [p for p in f.tracked if p.startswith("tools/") and f.man.owner(p) not in (CORE, CONTROL)]
     items = [
         Item("non-test Python lines", f"{code:,}", "<= 155,000 (provisional until S1)"),
         Item("hartlib.layout modules published", str(len(layout_modules(f))), "<= 12"),
-        Item("Site or data modules in Core", NOT, "0"),
+        Item("Site or data modules in Core", str(sum(f.owner.get(p) == CORE for p in NOT_CORE)), "0"),
         Item("files under tools/ outside Core and Control", str(len(stray)), "0"),
     ]
     return Criterion(8, "Code", tuple(items))
@@ -309,16 +363,71 @@ def c13(f: Facts) -> Criterion:
     return Criterion(13, "Factory helpers", tuple(items))
 
 
+def added_dates(root: Path) -> dict[str, str] | None:
+    cmd = ["git", "log", "--reverse", "-M", "--diff-filter=AR", "--name-status", "--format=D %ad", "--date=short"]
+    run = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=False)
+    if run.returncode != 0:
+        return None
+    log = run.stdout
+    first: dict[str, str] = {}
+    day = ""
+    for line in log.splitlines():
+        cols = line.split("\t")
+        if line.startswith("D "):
+            day = line[2:]
+        elif cols[0] == "A" and len(cols) == 2:
+            first.setdefault(cols[1], day)
+        elif cols[0].startswith("R") and len(cols) == 3:
+            first[cols[2]] = first.get(cols[1], day)
+    return first
+
+
+def step_script(step: dict, tracked: set[str]) -> str | None:
+    cmd = [str(c) for c in step.get("cmd", [])]
+    for i, arg in enumerate(cmd):
+        if arg in tracked:
+            return arg
+        if arg == "-m" and i + 1 < len(cmd):
+            mod = "tools/hartlib/src/" + cmd[i + 1].replace(".", "/") + ".py"
+            return mod if mod in tracked else None
+    return None
+
+
+def window_start(f0: Path) -> date | None:
+    try:
+        data = json.loads((f0 / "catches.json").read_text(encoding="utf-8"))
+        return date.fromisoformat(str(data["generated"])[:10]) - timedelta(days=int(data["days"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def young_steps(f: Facts, steps: list[dict]) -> set[str] | None:
+    start = window_start(f.cache.parent / "f0")
+    added = None if start is None else added_dates(f.root)
+    if start is None or added is None:
+        return None
+    tracked = set(f.tracked)
+    scripts = {str(s.get("name")): step_script(s, tracked) for s in steps}
+    return {n for n, p in scripts.items() if p and added.get(p, "") > start.isoformat()}
+
+
 def c14(f: Facts) -> Criterion:
     steps = toml(f, "factory/pipeline/checks.toml", "step")
     table = trim_factory.catch_table(f.cache.parent / "f0", steps, toml(f, "wiki/rulings.toml", "ruling"))
-    kept = NOT if table is None else f"{sum(n > 0 or bool(r) for _, n, r in table)} of {len(table)}"
-    retire = NOT if table is None else ", ".join(trim_factory.retire_candidates(table)) or "none"
+    aged = young_steps(f, steps) if table is not None else None
+    young = aged or set()
+    kept = NOT if table is None else f"{sum(n > 0 or bool(r) or s in young for s, n, r in table)} of {len(table)}"
+    left = [] if table is None else trim_factory.retire_candidates(table)
+    retire = NOT if table is None else ", ".join(s for s in left if s not in young) or "none"
+    # why: without F0's window or the git history no step's age is known, so none is kept for its age
+    grace = NOT if aged is None else ", ".join(s for s in left if s in young) or "none"
     days = trim_factory.change_days(f.root)
     plugin = trim_factory.plugin_candidates(f.tracked, f.text, days, is_test)
     items = [
-        Item("check steps with a catch in 60 days or a ruling (F0 cache)", kept, "all; retired steps listed"),
-        Item("retire candidates (no catch, no ruling)", retire, "none left after F2"),
+        Item("check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)", kept,
+             "all; retired steps listed"),
+        Item("retire candidates (no catch, no ruling, older than 60 days)", retire, "none left after F2"),
+        Item("kept as younger than the 60-day window (no catch, no ruling)", grace, f"re-measure {REMEASURE}"),
         Item("change days in 28, by Factory folder", ", ".join(f"{k} {v}" for k, v in days.items()) or NOT, "printed"),
         Item(f"plugin candidates (<= {trim_factory.QUIET_DAYS} days, only hartlib.root)", ", ".join(plugin) or "none",
              "printed"),

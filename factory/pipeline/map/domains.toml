@@ -89,6 +89,19 @@ publishes = [
     "docs/jmri/TRACK_LENGTHS.md",
     "jmri/build/anyrail/levels_page.py",  # site_views.py reads its page builders (P-5B0)
     "jmri/build/anyrail/levels_svg.py",  # levels_page.py imports it
+    # The deploy package's Layout reads: Control's stage.sh, gate.sh and the PanelPro wrappers ship or run these, and
+    # their tests name them (repo-trim lane O)
+    "cats/panels",  # why: stage.sh rewrites the CATS desks into the package
+    "cats/scripts",  # why: stage.sh copies the CATS launch and install scripts into the package
+    "jmri/scripts",  # why: stage.sh ships the Jython coordinator and its sibling modules
+    "jmri/layouts/hart/scripts",  # why: stage.sh ships the Jython scripts the hosts install (mimic_relay, cs105, speedmatch)
+    "jmri/layouts/hart/output",  # why: the PanelPro wrappers launch tables.xml from it; the package ships it
+    "jmri/layouts/hart/data/schematic",  # why: the PanelPro wrappers read the discovery stamp before a launch
+    "jmri/resources/jmri-web",  # why: stage.sh copies the JMRI web override; the Mac mimic serves its shared page files
+    "jmri/build/schematic/build_tables.py",  # why: deploy gate G4 and the PanelPro wrappers rebuild tables.xml with it
+    "jmri/build/schematic/check_approved.py",  # why: deploy gate G4b checks the approved panel and desks
+    "jmri/build/schematic/le_common.py",  # why: the PanelPro wrappers' test reads its level prefixes
+    "docs/jmri",  # why: deploy preflight counts docs/jmri as a deploy tree
 ]
 
 [[domain]]
@@ -223,7 +236,6 @@ label = "Factory: instructions, skills, agents, indexes"
 color = "#be185d"
 paths = [
     "factory/**",
-    "tools/AGENTS.md",
     ".claude/**",
     ".cursor/**",
     ".github/**",
@@ -269,6 +281,7 @@ id = "core"
 label = "Core: hartlib and the environment settings"
 color = "#475569"
 paths = [
+    "tools/AGENTS.md",  # why: the code rules every domain follows; Core is the one domain all of them build on
     "tools/hartlib/*",
     "tools/hartlib/tests/**",
     "tools/hartlib/src/hartlib/__init__.py",
