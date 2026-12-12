@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The tables file: one file that is the railroad — HART</title>
-  <meta name="description" content="How the JMRI tables file that holds every switch, sensor, block, signal and route is laid out, with every object in it to browse.">
+  <meta name="description" content="How JMRI's tables file, which holds every switch, sensor, block, signal and route, is laid out. Browse every object in it.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <style>
@@ -62,7 +62,7 @@
   <main>
     <div class="page-head">
       <h1>The tables file: one file that is the railroad</h1>
-      <p class="section-note">Every switch, sensor, block, signal and route the railroad has told JMRI (Java Model Railroad Interface) about lives in one XML file. Here is how it is laid out, and every object in it to browse.</p>
+      <p class="section-note">Every switch, sensor, block, signal and route that JMRI (Java Model Railroad Interface) knows about is in one XML file. Here is how it is laid out, with every object in it to browse.</p>
       <p class="section-note"><!--tf:parked--><strong>Parked.</strong> Since the helix-join release (November 2026) the Entry/Exit pairs, the Dispatcher System with its sections and transits and the USS CTC (Centralized Traffic Control) machine with its CTC data are not in the active file; their data is kept in <code>jmri/layouts/hart/parked/</code>. The table below lists them in their place.<!--/tf--></p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
@@ -81,38 +81,36 @@
     <article class="explainer prose">
       <h2 id="what">What the file is</h2>
       <p>
-        JMRI, the free model-railroad software that runs this layout, keeps what it knows in "tables".
-        There is a table of turnouts (the switches), a table of sensors, a table of blocks (stretches of
-        track), and so on. When you save, JMRI writes all of them into one XML file. When it starts, it
-        reads that file back, and the railroad is there again.
+        JMRI is the free software that runs this layout. It keeps what it knows in tables: turnouts
+        (the switches), sensors, blocks (stretches of track) and more. On save, JMRI writes them all into
+        one XML file. On start, it reads the file back.
       </p>
       <p>
-        Ours is called <code>tables.xml</code>. It is about <!--tf:size-->1.1 MB<!--/tf--> and <!--tf:lines-->13,143<!--/tf--> lines long, and it has
-        <!--tf:top-->20<!--/tf--> top-level sections. It is in the ordinary JMRI format. <code>build_tables.py</code> generates it from the device master and a template, and
-        PanelPro <!--tf:version-->5.16<!--/tf-->, the main JMRI program, loads it. It holds no connection settings: how JMRI reaches the layout lives in the profile, a
-        separate set of preferences. Everything else is in here, including the <!--tf:panel-count-->four panels<!--/tf-->, of which
-        the track diagram is the one shown on screen.
+        Ours is <code>tables.xml</code>: about <!--tf:size-->1.1 MB<!--/tf-->, <!--tf:lines-->13,143<!--/tf--> lines and
+        <!--tf:top-->20<!--/tf--> top-level sections, in the normal JMRI format. <code>build_tables.py</code> makes it from the device master and a template.
+        PanelPro <!--tf:version-->5.16<!--/tf-->, the main JMRI program, loads it. Connection settings are kept apart, in the
+        profile. Everything else is here, including the <!--tf:panel-count-->four panels<!--/tf-->.
+        The track diagram is the one shown on screen.
       </p>
 
       <h2 id="layout">How the file is laid out</h2>
       <p>
-        The file is one long list of sections, one after another. It falls into two broad parts.
-        <strong>Objects</strong> are the things JMRI keeps track of: sensors, turnouts, masts, blocks and
-        so on. Each has a <em>system name</em>, JMRI's internal id, and usually a <em>user name</em>, the
-        public name people use. <strong>Panels</strong> are the drawn screens. They hold no objects of
-        their own and refer to the objects by name.
+        The file is a list of sections in two parts.
+        <strong>Objects</strong> are the things JMRI tracks, such as sensors, turnouts, signal masts and blocks.
+        Each has a <em>system name</em>, JMRI's internal ID. Most also have a <em>user name</em>, the
+        public name. <strong>Panels</strong> are the drawn screens. They hold no objects. They point to objects by name.
       </p>
       <pre class="tf-code tf-pair"><code><!--tf:sensor-pair-->systemName  M2S100
 userName    BS K-1<!--/tf--></code></pre>
       <p>
-        That is a real sensor. Many objects also carry a comment, a free note such as
-        "<!--tf:sensor-comment-->Node: 1 Block: 1<!--/tf-->". A sensor icon on a panel carries only
-        "<!--tf:sensor-user-->BS K-1<!--/tf-->", and JMRI finds the sensor from that.
+        That is a real sensor. Many objects also have a comment, a short note such as
+        "<!--tf:sensor-comment-->Node: 1 Block: 1<!--/tf-->". A sensor icon on a panel stores only
+        "<!--tf:sensor-user-->BS K-1<!--/tf-->". JMRI finds the sensor by that name.
       </p>
       <p>
-        Mind the order. The panels are what you see first on screen, but in the file they come last:
-        about <!--tf:objects-->46%<!--/tf--> of the file is objects, then about <!--tf:panels-->54%<!--/tf--> is panels.
-        A short record of loads and stores closes the file. The largest single section is
+        Panels come last in the file.
+        About <!--tf:objects-->46%<!--/tf--> of the file is objects, then about <!--tf:panels-->54%<!--/tf--> is panels.
+        A short log of loads and saves ends the file. The largest section is
         <!--tf:largest-->HART Railroad<!--/tf-->, at about <!--tf:largest-share-->27%<!--/tf--> of the file.
       </p>
       <figure>
@@ -163,8 +161,8 @@ userName    BS K-1<!--/tf--></code></pre>
 
       <h2 id="browse">Browse the tables</h2>
       <p>
-        Here are the rows themselves, with their comments, for the tables that hold named objects. Pick a
-        table, type to filter, and the list narrows to the rows that contain your text in any column.
+        Here are the rows and comments of each table of named objects. Pick a table and type to
+        filter. The list keeps rows with your text in any column.
       </p>
       <div id="tb-app">
         <div class="tb-tabs" role="tablist" aria-label="Tables" id="tb-tabs" data-tabpanel="tb-wrap"></div>
@@ -181,8 +179,8 @@ userName    BS K-1<!--/tf--></code></pre>
 
       <h2 id="links">How the pieces link</h2>
       <p>
-        Each table points at the next by name, so a detector on the track
-        ends up as a leg of a train's route. The figure follows the chain.
+        Each table points to the next by name. That is how a detector on the track
+        becomes part of a train's route. The figure follows the chain.
       </p>
       <figure>
         <svg class="jm-svg" viewBox="0 0 600 400" role="img" aria-labelledby="tf-t tf-d">
@@ -231,28 +229,28 @@ userName    BS K-1<!--/tf--></code></pre>
         <figcaption class="section-note">Top: from a detector to a block that knows its neighbours. Bottom: from two masts to a route a train can follow.</figcaption>
       </figure>
       <p>
-        Start at the top. An occupancy sensor reports a train on the track. A layout block (the Layout
-        Editor's view of a block) names that sensor, and a block of the same name joins its neighbours through
-        paths. The file stores no paths: JMRI works them out from the Layout Editor panel when it loads the file.
-        Several blocks can share one detector; since the hidden yard throats were dropped (November 2026)
-        each yard track is one block on its own detector. <!--tf:shared-->34 detectors are shared.<!--/tf--> That leaves
-        <!--tf:layout-blocks-->185<!--/tf--> layout blocks on <!--tf:detectors-->146<!--/tf--> detectors. On the main and upper levels each block's sensor is an internal one
-        for now, since those levels have no detectors yet.
+        An occupancy sensor reports a train on the track. A layout block, the track drawing's view of a
+        block, names that sensor. A block with the same name links to its neighbours through
+        paths. The file stores no paths. JMRI works them out from the drawn panel when it loads the file.
+        Several blocks can share one detector. Since the hidden yard throats were dropped (November 2026),
+        each yard track is one block with its own detector. <!--tf:shared-->34 detectors are shared.<!--/tf--> That leaves
+        <!--tf:layout-blocks-->185<!--/tf--> layout blocks on <!--tf:detectors-->146<!--/tf--> detectors. The main and upper levels have no detectors yet.
+        For now, each block there uses an internal sensor.
       </p>
       <p>
-        Here is the block for <!--tf:block-name-->OS Switch 13<!--/tf-->, trimmed to the parts that matter:
+        Here is the block for <!--tf:block-name-->OS Switch 13<!--/tf-->, cut down to the main parts:
       </p>
       <pre class="tf-code"><code><!--tf:block-xml-->&lt;block&gt;
   &lt;userName&gt;OS Switch 13&lt;/userName&gt;
   &lt;occupancysensor&gt;BS Switch 13&lt;/occupancysensor&gt;
 &lt;/block&gt;<!--/tf--></code></pre>
       <p>
-        The paths JMRI works out for it read as a sentence: <!--tf:block-sentence-->from OS Switch 13 you can go to Track Barn when Switch 13 is closed, and to OS Switch 11 when it is thrown<!--/tf-->. Every block gets
-        paths like these, and together they are the map.
+        In words, the paths JMRI works out for it say: <!--tf:block-sentence-->from OS Switch 13 you can go to Track Barn when Switch 13 is closed, and to OS Switch 11 when it is thrown<!--/tf-->. Every block gets
+        paths like these. Together they make the map.
       </p>
       <p>
-        Masts sit at block boundaries. Signal Mast Logic takes two masts and works out what lies between
-        them from the Layout Editor, using those paths. Here is one destination, trimmed:
+        Signal masts stand where one block meets the next. Signal Mast Logic takes two masts and uses
+        those paths to work out what lies between them. Here is one destination, cut down:
       </p>
       <pre class="tf-code"><code><!--tf:sml-xml-->&lt;signalmastlogic source="Mast 40LA"&gt;
   &lt;destinationMast destination="Mast 24L"&gt;
@@ -264,14 +262,14 @@ userName    BS K-1<!--/tf--></code></pre>
   &lt;/destinationMast&gt;
 &lt;/signalmastlogic&gt;<!--/tf--></code></pre>
       <p>
-        The pair creates a section named "<!--tf:sml-section-->Mast 40LA:Mast 24L<!--/tf-->", which is why the Dispatcher's sections are
-        named after masts. The Dispatcher chains sections into a transit, a whole move from one mast to
-        another via the switches in between. Entry/Exit reuses the same pairs rather than inventing its
-        own.<!--tf:sml-parked--> Sections, transits and Entry/Exit are parked since the helix-join release (November 2026); the masts and pairs stay live.<!--/tf-->
+        The pair makes a section named "<!--tf:sml-section-->Mast 40LA:Mast 24L<!--/tf-->". That is why JMRI's Dispatcher names its sections
+        after masts. The Dispatcher joins sections into a transit. A transit is a whole move from one mast to
+        another, through the switches between. Entry/Exit lines a route when you click an entry point and then an exit point on the panel. It uses the
+        same pairs.<!--tf:sml-parked--> Sections, transits and Entry/Exit are parked since the helix-join release (November 2026); the masts and pairs stay live.<!--/tf-->
       </p>
       <p>
-        Switches have a link of their own. This one reports its position through two sensors, one for
-        each side, so JMRI can tell "thrown" from "not yet arrived":
+        Switches link to sensors too. This one reports its position with two sensors, one for
+        each side. That way JMRI can tell "thrown" from "not yet arrived":
       </p>
       <pre class="tf-code"><code><!--tf:turnout-xml-->&lt;turnout feedback="TWOSENSOR"
          sensor1="FB Switch 35 R"
@@ -281,30 +279,29 @@ userName    BS K-1<!--/tf--></code></pre>
 
       <h2 id="writers">Who writes what</h2>
       <p>
-        <code>build_tables.py</code> writes the file from the device master and the template. Anything you do on screen in PanelPro, such as
-        renaming a mast, comes back into those sources when the Store is pulled. A few jobs are done by script, and each does one thing:
+        <code>build_tables.py</code> writes the file from the device master and the template. A change made in PanelPro, such as
+        renaming a mast, goes back into those sources when the saved file is pulled. Other jobs each have a script or tool:
       </p>
       <ul>
-        <li>The device master holds each device's public equipment name, which is what appears on this site.</li>
+        <li>The device master holds each device's public equipment name, the one shown on this site.</li>
         <li>Another script places the masts and their heads.</li>
         <li>JMRI's own Discover tool finds the Signal Mast Logic pairs from the panel.</li>
         <li>Before the USS CTC machine was parked, a generator wrote its CTC data, including the <!--tf:ctc-columns-->20<!--/tf--> columns of code buttons.</li>
-        <li>Validators check that names agree across the file, so a typo does not become a missing switch.</li>
+        <li>Check scripts make sure names match across the file, so a typo does not become a missing switch.</li>
       </ul>
       <p>
-        The scripts that edit the file directly run only with PanelPro and CATS closed. Discover is the
-        exception: it runs inside a one-shot PanelPro, with no other JMRI session open, then stores and quits.
+        Scripts that edit the file run only when PanelPro and CATS (the dispatcher program) are closed.
+        Discover runs in a PanelPro started just for it, with no other JMRI session open. Then it saves and quits.
       </p>
 
       <h2 id="logixng">The LogixNGs</h2>
       <p>
-        Two pieces of logic are little programs rather than tables of things. They are LogixNGs (JMRI's newer
-        logic tool), both listed in the Initialization Table, which is why they run when the tables load.
-        One hides windows; the other sets the main and upper block sensors and turnouts to a known
-        state, described below the table.
+        Two LogixNGs, small programs in JMRI's newer logic tool, are listed in the Initialization Table.
+        So they run when the tables load. One hides windows. The other sets the main and upper block
+        sensors and turnouts to a known state.
       </p>
       <p>
-        "<!--tf:logixng-name-->Hide windows on start<!--/tf-->" has <!--tf:logixng-count-->three ConditionalNGs<!--/tf-->, each with one stock action:
+        "<!--tf:logixng-name-->Hide windows on start<!--/tf-->" has <!--tf:logixng-count-->three ConditionalNGs<!--/tf-->, each with one built-in (stock) action:
       </p>
       <div class="table-wrap" role="region" aria-label="Hide windows on start" tabindex="0">
         <table class="roster jm-lamps">
@@ -317,24 +314,23 @@ userName    BS K-1<!--/tf--></code></pre>
         </table>
       </div>
       <p>
-        The two Run Script actions call ordinary Jython files, described among
-        <a href="jmri-additions.html#scripts">the scripts</a>. A LogixNG runs wherever the tables load, so it fires under both PanelPro
-        and CATS with no condition of its own. <code>hide_cats_desk_windows.py</code> does the checking: it looks at how JMRI was
-        started and at the open windows, and if CATS is not running it does nothing. <code>hide_band_panels.py</code>
+        The two Run Script actions run Jython (Python) files, described with
+        <a href="jmri-additions.html#scripts">the scripts</a>. The LogixNG runs under both PanelPro
+        and CATS, with no condition of its own. <code>hide_cats_desk_windows.py</code> checks how JMRI was
+        started and which windows are open. If CATS is not running, it does nothing. <code>hide_band_panels.py</code>
         waits for the three level windows to open, then hides them. A window action
-        ignores a window that is not there, so if one is missing, nothing happens.</p>
+        skips a window that is not there, so if one is missing, nothing happens.</p>
       <p>
         The second LogixNG, "<!--tf:clear-name-->Main and upper block sensors clear on start<!--/tf-->", sets the
         <!--tf:clear-count-->103<!--/tf--> occupancy sensors of the main and upper blocks to clear when the tables load.
-        Those levels have no detectors yet, so each block has an internal sensor of its own, and JMRI starts an
-        internal sensor in an unknown state. A signal does not clear into a block whose state is unknown, so without
-        this step every main and upper signal would show Stop. It also sets the <!--tf:clear-turnouts-->39<!--/tf-->
-        internal main and upper turnouts to their normal position, except <!--tf:clear-thrown-->Switches 227 and 229<!--/tf-->,
-        which start thrown so the main route runs round the peninsula loop.</p>
+        JMRI starts their internal sensors in an unknown state. A signal does not clear into a block whose state is unknown. Without
+        this step, every main and upper signal would show Stop. It also sets the <!--tf:clear-turnouts-->39<!--/tf-->
+        internal main and upper turnouts to their normal position, except <!--tf:clear-thrown-->Switches 227 and 229<!--/tf-->.
+        Those start thrown so the main route runs round the peninsula loop.</p>
 
       <h2 id="contents">What is in the file</h2>
       <p>
-        The file uses JMRI's standard format. The content is specific to this railroad: the names, the comments and the main and upper levels' internal turnouts. The data for the CTC lever machine is parked.
+        The file uses JMRI's standard format. What is in it belongs to this railroad: the names, the comments and the internal turnouts of the main and upper levels. The data for the CTC lever machine is parked.
       </p>
 
       <p class="explainer-more">

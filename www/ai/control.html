@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI, control and signals — HART</title>
-  <meta name="description" content="How AI helped turn the HART Railroad's track plan into JMRI panels, build the CATS and USS dispatcher desks, settle the signals on stock JMRI, and keep everything in one tables file.">
+  <meta name="description" content="How AI helped turn the HART Railroad's track plan into JMRI panels, build the CATS and USS dispatcher desks, set up the signals on stock JMRI, and keep all the settings in one tables file.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/article.css">
@@ -16,7 +16,7 @@
     <article class="feature">
       <header class="feature-head">
         <h1>Control &amp; signals</h1>
-        <p class="standfirst">Getting the track into JMRI (Java Model Railroad Interface), putting a dispatcher in front of it, and making the signals in the aisle agree with both.</p>
+        <p class="standfirst">Getting the track into JMRI (Java Model Railroad Interface, the free software that runs the layout), adding a dispatcher's desk, and making the signals agree with both.</p>
         <p class="byline">Control and signals · updated November 2026</p>
       </header>
 
@@ -25,14 +25,14 @@
         <ol>
           <li><a href="#panels">Track plan to panels</a></li>
           <li><a href="#desks">The dispatcher desks</a></li>
-          <li><a href="#signals">Settling the signals</a></li>
+          <li><a href="#signals">Setting up the signals</a></li>
           <li><a href="#tables">One tables file</a></li>
         </ol>
       </nav>
 
       <div class="feature-body">
         <section id="intro" aria-label="Introduction">
-          <p class="lede">This topic covers four projects: turning the track plan into JMRI panels, building the dispatcher desks, settling the signals, and keeping JMRI's setup in one tables file. I tried several signal systems before settling on JMRI's own Signal Mast Logic. CATS (Crandic Automated Traffic System) is used for Centralized Traffic Control (CTC), and PanelPro for everyday running.</p>
+          <p class="lede">This topic covers four projects. They are turning the track plan into JMRI panels, building the dispatcher desks, setting up the signals, and keeping JMRI's settings in one tables file. I tried several signal systems before choosing JMRI's own Signal Mast Logic. CATS (Crandic Automated Traffic System) is the dispatcher's desk for Centralized Traffic Control (CTC). PanelPro is the JMRI program used for everyday running.</p>
         </section>
 
         <section id="panels" aria-labelledby="h-panels">
@@ -43,16 +43,16 @@
             <div><dt>Status</dt><dd>Done; first production panel May 2026</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>The track plan was drawn in AnyRail. JMRI needs its own Layout Editor panel, a drawing that knows where every track, turnout and block is. Drawing that by hand would mean doing the plan twice.</p>
+          <p>The track plan was drawn in AnyRail. JMRI needs its own Layout Editor panel. This is a drawing that knows where every track, turnout (a track switch) and block (a stretch of track where trains are detected) is. Drawing it by hand would mean doing the plan twice.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>It wrote a pipeline that turns AnyRail exports into Layout Editor panels. Each generation did the job better than the one before.</p>
+          <p>It wrote a pipeline that turns AnyRail exports into Layout Editor panels. Each version did the job better.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>The panel JMRI runs on. Today the panel is kept as a physical picture of the layout and is changed in place.</p>
+          <p>The panel JMRI runs on. Today the panel is a picture of the real layout, and it is changed in place.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> getting from a drawing to a working panel without retracing it.</li>
-              <li><span class="k">Lesson:</span> a generator is great for the first version. After that, the panel itself became the thing to keep right.</li>
+              <li><span class="k">Worked well:</span> getting from a drawing to a working panel without drawing it again.</li>
+              <li><span class="k">Lesson:</span> a generator is great for the first version. After that, the panel itself had to be kept right.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="../layout/index.html">Layout Explorer</a></p>
@@ -66,15 +66,15 @@
             <div><dt>Status</dt><dd>In service</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>A dispatcher needs a CTC board: levers or buttons to line routes and clear signals, and lights that show where the trains are.</p>
+          <p>A dispatcher needs a CTC board. It has levers or buttons to set routes and clear signals, and lights that show where the trains are.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>The CATS desk was drawn in its Designer as the main dispatcher's desk, and a stock JMRI USS CTC machine was built beside it as an alternate. Both were redrawn step by step from the first pilot to the finished board. The JMRI Dispatcher System was set up to run trains automatically. The USS CTC machine and the Dispatcher System are parked since the helix-join release (November 2026): not in the active panel, data kept in <code>jmri/layouts/hart/parked/</code>. The CATS desks stay live.</p>
+          <p>The CATS desk was drawn in its Designer as the main dispatcher's desk. A stock JMRI USS CTC machine was built beside it as an alternate. Both were redrawn step by step until the board was finished. The JMRI Dispatcher System was also set up to run trains automatically. Since the helix-join release (November 2026), the USS CTC machine and the Dispatcher System are parked. They are not in the active panel, and their data is kept in <code>jmri/layouts/hart/parked/</code>. The CATS desks stay live.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>Two desks, never run at the same time, with guides for the person in the chair.</p>
+          <p>Two desks that are never run at the same time, with guides for the person in the chair.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
-              <li><span class="k">Worked well:</span> wiring hundreds of panel items to the right JMRI names without typos.</li>
+              <li><span class="k">Worked well:</span> linking hundreds of panel items to the right JMRI names without typos.</li>
               <li><span class="k">Needed me:</span> how a desk should feel to use. That only came from sitting at it.</li>
             </ul>
           </div>
@@ -82,16 +82,16 @@
         </section>
 
         <section id="signals" aria-labelledby="h-signals">
-          <h2 id="h-signals"><span class="num">03</span>Settling the signals</h2>
+          <h2 id="h-signals"><span class="num">03</span>Setting up the signals</h2>
           <dl class="ai-facts">
             <div><dt>Tool</dt><dd>Cursor, Grok, Claude</dd></div>
             <div><dt>When</dt><dd>August to October 2026</dd></div>
             <div><dt>Status</dt><dd>Stock JMRI install</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>The signals in the aisle have to show what the dispatcher has lined and what the track ahead allows, and keep doing something sensible when nobody is dispatching.</p>
+          <p>The signals in the aisle have to show the route the dispatcher has set and what the track ahead allows. They also have to keep working sensibly when nobody is dispatching.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>Several signal systems were tried through September. Grok helped with part of turning the route logic into JMRI's own Signal Mast Logic, which ended up owning the aspects. Claude then took the custom pieces back out. The signals now run on Signal Mast Logic in a stock JMRI install, plus the scripts and files listed on the <a href="../behind/jmri-additions.html">JMRI additions</a> page.</p>
+          <p>Several signal systems were tried through September. Grok helped turn part of the route logic into JMRI's own Signal Mast Logic, which ended up controlling the signal aspects (the lights each signal shows). Claude then took the custom pieces back out. The signals now run on Signal Mast Logic in a stock JMRI install, plus the scripts and files on the <a href="../behind/jmri-additions.html">JMRI additions</a> page.</p>
           <h3 class="ai-sub">What came out</h3>
           <p>Signals that run on a stock JMRI install, and a list of the scripts and files added to it.</p>
           <div class="ai-verdict">
@@ -112,16 +112,16 @@
             <div><dt>Status</dt><dd>In service</dd></div>
           </dl>
           <h3 class="ai-sub">The job</h3>
-          <p>JMRI keeps every block, switch, signal and route in tables. With three computers running JMRI, there have to be not three slightly different copies but one.</p>
+          <p>JMRI keeps every block, switch, signal and route in tables. Three computers run JMRI, so they need one shared set of tables.</p>
           <h3 class="ai-sub">What AI did</h3>
-          <p>It brought everything into one tables file kept in the repository, installed the same way on every computer. Scripts check it before every change, and a change saved in JMRI is pulled back into the repository before anything else touches it. A browser for its tables was built for this website from the same file.</p>
+          <p>It brought everything into one tables file kept in the repository (the project's saved folder of files). It is installed the same way on every computer, and scripts check it before every change. A change saved in JMRI is pulled back into the repository before anything else touches it. A table browser for this website is built from the same file.</p>
           <h3 class="ai-sub">What came out</h3>
-          <p>98 signal masts and 168 Signal Mast Logic pairs, all in one place, and the same on every computer. The 197 sections and 187 transits (the routes the automatic dispatcher could run) are parked since the helix-join release (November 2026), with their data kept in the repository.</p>
+          <p>98 signal masts and 168 Signal Mast Logic pairs, all in one place and the same on every computer. The 197 sections and 187 transits (the routes the automatic dispatcher could run) have been parked since the helix-join release (November 2026). Their data is kept in the repository.</p>
           <div class="ai-verdict">
             <b>Verdict</b>
             <ul>
               <li><span class="k">Worked well:</span> careful, repeatable edits to a large XML file, with a check before each one.</li>
-              <li><span class="k">Rule that came with it:</span> never edit the file while JMRI has it open, because JMRI will write over the change.</li>
+              <li><span class="k">Rule that came with it:</span> do not edit the file while JMRI has it open, because JMRI will write over the change.</li>
             </ul>
           </div>
           <p class="ai-see"><b>See it:</b> <a href="../behind/tables-file.html">The tables file</a></p>
