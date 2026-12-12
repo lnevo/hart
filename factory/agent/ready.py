@@ -107,6 +107,7 @@ from ready_tools import (  # noqa: E402,F401
     default_pr_kind,
     default_private_gate,
     default_heavy_place,
+    default_mac_slot,
     default_remote,
     git,
     heavy_run,
@@ -535,6 +536,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     text = PrText(req, kind, attribution, name_check)
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
+    # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends either run to a free Mac heavy slot, one line
     if gate.startswith("remote"):
         log, not_sent = remote_run(repo, tools, branch, head), ""
     else:
@@ -612,6 +614,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         tools.say, tools.detail = tee.say, tee.detail
         tools.probes = check_probes(Path.cwd())
         tools.heavy_place = default_heavy_place
+        tools.mac_slot = default_mac_slot
         shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
         tee.write(f"make ready: {exc}")

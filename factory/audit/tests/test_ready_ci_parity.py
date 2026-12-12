@@ -275,7 +275,7 @@ class HeavyOnWindows(ReadyCase):
 
     def test_a_free_windows_slot_runs_the_unit_and_panels_jobs_there(self) -> None:
         shipped = self.run_ship()
-        self.assertEqual([["make", "remote", f"CMD={ready_tools.HEAVY_CMD}"]], self.sent)
+        self.assertEqual([ready_tools.win_run_argv()], self.sent)
         self.assertNotIn("CHECK_ONLY", ready_tools.HEAVY_CMD)  # why: a unit job inherits it (test_check_sh_guards)
         self.assertIn(R.ci_skip_line(True), self.said)
         self.assertNotIn("unit-*", R.ci_skip_line(True))
@@ -303,7 +303,7 @@ class HeavyOnWindows(ReadyCase):
     def test_a_box_that_does_not_answer_is_a_skip_with_why(self) -> None:
         self.text, self.code = "win_run.sh: setup on Windows failed\n", 3
         self.run_ship()
-        self.assertTrue(any("the Windows box did not take it (exit 3)" in s for s in self.said))
+        self.assertTrue(any("not run on Windows: Windows unreachable: setup on Windows failed" in s for s in self.said))
 
     def test_exit_three_with_a_failed_job_still_fails(self) -> None:
         self.text, self.code = "--- unit-a FAILED (1s)\n", 3
