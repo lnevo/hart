@@ -49,7 +49,9 @@ class Busy(unittest.TestCase):
     def test_hart_busy_load_sets_the_threshold_and_bad_values_keep_the_default(self) -> None:
         for raw, want in (("5", 5.0), ("0", 0.0), ("x", 3.0), ("-1", 3.0), ("nan", 3.0), ("inf", 3.0), ("", 3.0)):
             with mock.patch.dict(os.environ, {"HART_BUSY_LOAD": raw, "HART_CORES": "8", "HART_HEAVY_SLOTS": "1"}):
-                got = capacity.snapshot(load=lambda: (1.0, 1.0, 1.0), claude=lambda: 0).busy_at
+                got = capacity.snapshot(
+                    load=lambda: (1.0, 1.0, 1.0), claude=lambda: capacity.claude_busy.ClaudeCount(0, 0)
+                ).busy_at
             self.assertEqual(got, want, raw)
 
     def test_the_threshold_shows_in_the_status_line(self) -> None:
