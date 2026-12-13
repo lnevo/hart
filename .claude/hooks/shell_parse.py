@@ -520,7 +520,7 @@ def line_values(text: str) -> list[dict[str, str]]:
         after = _separator(parts[i + 1].before) if i + 1 < len(parts) else "list"
         found = [PLAIN_VALUE.fullmatch(w) for w in part.words]
         if flat and part.words and all(found) and kind != "other" and after != "other":
-            (sure if kind == "list" else chain).update(m.group(1, 2) for m in found if m)
+            (sure if kind == "list" else chain).update((m[1], m[2]) for m in found if m)
     keep = {
         name
         for name in {n for got in out for n in got}
