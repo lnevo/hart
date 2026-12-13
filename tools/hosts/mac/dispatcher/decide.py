@@ -27,8 +27,6 @@ class Desk:
 
 
 class Track(NamedTuple):
-    """What the dispatcher knows about the railroad for one call."""
-
     moves: Moves
     turnout_state: Mapping[str, str]
     occupied: Callable[[str], bool]
@@ -89,7 +87,6 @@ def read_back(call: Call, desk: Desk, crew: str | None, who: str) -> Reply:
 
 
 def chatter(call: Call, desk: Desk, who: str) -> Reply | None:
-    """Replies that need no route: repeat, unclear and call-in."""
     if call.kind == "repeat":
         return Reply(desk.last or f"{who}, dispatcher. Nothing to repeat, go ahead, over.")
     if call.kind == "unclear":
@@ -110,7 +107,6 @@ def no_route(call: Call, who: str, place: str, goal: str | None, moves: Moves) -
 
 
 def hold(desk: Desk, crew: str | None, move: Move, occupied: Callable[[str], bool]) -> str | None:
-    """Why the train must wait, or None when the move is clear."""
     busy = [b for b in (*move.blocks, move.end) if occupied(b)]
     if busy:
         return f"{short(busy[0])} is occupied. Over."
