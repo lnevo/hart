@@ -58,6 +58,7 @@ nyt-1979-blount,12 Mar 1979 (Blount / WS-B tender for Washington Steel),press,
 universal-8k-2025,"Universal Stainless 8-K / press, 23 January 2025 (Aperam close)",SEC,
 repo-tables-xml,"HART JMRI tables file, jmri/layouts/hart/output/tables.xml",web,https://github.com/lnevo/hart/blob/main/jmri/layouts/hart/output/tables.xml
 site-home,HART home page,web,https://www.hartrailroad.com/
+site-about,"HART, About",web,https://www.hartrailroad.com/about/
 site-build,"HART, The Build",web,https://www.hartrailroad.com/build/
 site-crew,"HART, Crew sheets",web,https://www.hartrailroad.com/crew/
 site-cards,"HART, Car cards and waybills",web,https://www.hartrailroad.com/operators/cards/
