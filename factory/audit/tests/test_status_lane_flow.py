@@ -83,7 +83,7 @@ class LaneRun(unittest.TestCase):
             "review": {"findings": [FINDING]},
             "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
             "fix": {"pr": 41, "head": FIXED, "files": ["factory/agent/x.py"], "summary": "s", "left": ""},
-            "re-review": {"findings": []},
+            "re-review": {"findings": [], "head": FIXED},
         }
         args = {"project": f"wiki/projects/{PROJECT}.md", "lanes": [LANE]}
         done = subprocess.run(
