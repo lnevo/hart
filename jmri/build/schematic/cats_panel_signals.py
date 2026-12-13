@@ -1,7 +1,3 @@
-"""cats_panel.py's signals and masts on main and upper (levels 2 and 3): each masts.csv mast placed on its band at
-its switch leg or APB turnback (level_signals) and bound to its tables.xml mast and CATS template
-(level_mast_bindings). The track a mast faces is named through cats_panel_naming.py."""
-
 from collections import defaultdict
 from collections.abc import Mapping
 from typing import Any, TypedDict

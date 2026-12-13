@@ -1,8 +1,3 @@
-"""cats_panel.py's block and track naming on main and upper (levels 2 and 3): each drawn strand's trial key and
-balloon loop halves (name_loop_halves, placeholder), the drawing keys read from the device master (drawn_keys,
-part_blocks, block_names) and the device map's name of a desk block (device_name). cats_panel_dark.py and
-cats_panel_signals.py name their blocks through these."""
-
 import copy
 import hashlib
 import re

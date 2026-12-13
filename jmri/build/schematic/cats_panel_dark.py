@@ -1,7 +1,3 @@
-"""cats_panel.py's dark and unbound blocks on main and upper (levels 2 and 3): each desk block's device map name,
-MAIN_UPPER_DISCIPLINE, its virtual occupancy sensor and its planned detector (dark_bindings), and the report of the
-device map blocks with no block of their own on the desk (inside_os). Names come from cats_panel_naming.py."""
-
 from collections import defaultdict
 from collections.abc import Collection, Mapping
 from types import ModuleType
