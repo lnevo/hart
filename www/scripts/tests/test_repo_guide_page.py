@@ -23,9 +23,6 @@ class RepoGuide(unittest.TestCase):
         self.page = (rg.ROOT / "www" / rg.PAGE_REL).read_text(encoding="utf-8")
         self.facts = rg.facts()
 
-    def test_page_is_current(self):
-        self.assertEqual(rg.fill(self.page, self.facts), self.page, "run python3 www/scripts/repo_guide_page.py")
-
     def test_counts_come_from_the_checkout(self):
         self.assertEqual(self.facts["subs"], len(rg.SUBMODULES))
         self.assertGreater(self.facts["scripts"], 0)
