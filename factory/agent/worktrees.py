@@ -22,9 +22,9 @@ already (extras_on_base), the merge (or that later commit) is at least GRACE old
 merge, worktree_rules.rescue saves them first). Its branch goes with it. git refuses a worktree with a submodule out;
 the sweep then forces it only when no submodule holds work that exists nowhere else (see submodule_risk). One with
 work after the merge, and the ones holding a --keep directory (the caller's) are kept. A detached worktree, or one
-with no merged PR of its own, goes once its commit is on the default branch or a remote branch, it is clean, nothing
-is stopped in it, its branch has no open PR and it sat untouched for worktree_rules.idle_limit; a branch that never
-had a PR goes an hour after its last use when its commit is on the default branch (worktree_rules.no_pr). Every kept
+with no merged PR of its own, goes once its commit (or its changes: worktree_git.absorbed) is on the default branch
+or a remote branch, it is clean, nothing is stopped in it, its branch has no open PR and it sat untouched for
+worktree_rules.idle_limit; with no PR ever, an hour after its last use on the default branch (rules.no_pr). Every kept
 worktree gets a line: "waiting" when a later sweep removes it unaided, "kept" when it needs a look. The grace period
 lets another session finish in a worktree it just merged. Remote branches stay. The same rules apply to the worktrees
 of each checked-out submodule (external/model-railroad-skills keeps its own under its .claude/worktrees/), judged by
@@ -231,13 +231,11 @@ _ON_BASE: dict[tuple[str, str, str], bool] = {}
 
 
 def on_base(tree: Worktree, main: str, base: str | None) -> bool:
-    """True when the worktree's commit is already on `base` (e.g. origin/main), so removing it loses no commit."""
-    if not base:
-        return False
+    """True when the worktree's commit, or each change of its own (worktree_git.absorbed), is on `base` already."""
     key = (main, tree.head, base)
-    if key not in _ON_BASE:
+    if base and key not in _ON_BASE:
         _ON_BASE[key] = git_ok("merge-base", "--is-ancestor", tree.head, base, cwd=main)
-    return _ON_BASE[key]
+    return bool(base) and (_ON_BASE[key] or worktree_git.absorbed(*key))  # why: worktree_git.absorbed is cached
 
 
 _ON_REMOTE: dict[tuple[str, str], bool] = {}
@@ -639,8 +637,8 @@ def remove_one(
 
 def after_removal(tree: Worktree, main: str) -> list[str]:
     """Prune the removed worktree's record and delete its branch when it still points at the worktree's commit.
-    A branch no PR took gets -D only when its commit is on a remote branch: -d in the main checkout measures a branch
-    with no upstream against local main, which may lag origin/main.
+    A branch no PR took gets -D only when its commit is on a remote branch or absorbed: -d in the main checkout measures
+    a branch with no upstream against local main, which may lag origin/main.
     The folder is already gone, so a failure here is reported, one note each, and the sweep goes on."""
     notes = []
     try:
@@ -656,7 +654,8 @@ def after_removal(tree: Worktree, main: str) -> list[str]:
 
 
 def branch_delete_flag(tree: Worktree, main: str) -> str:
-    return "-D" if worktree_rules.note_code(tree.note) != worktree_rules.NO_PR or on_remote(tree, main) else "-d"
+    no_pr = worktree_rules.note_code(tree.note) == worktree_rules.NO_PR
+    return "-d" if no_pr and not on_remote(tree, main) and (main, tree.head) not in worktree_git.ABSORBED else "-D"
 
 
 def remove_saved(path: str, main: str, saved: worktree_rules.Rescue) -> str | None:
