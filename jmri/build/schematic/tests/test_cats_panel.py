@@ -316,7 +316,8 @@ class LoopHalvesByID(unittest.TestCase):
             named = {s["name"] for _t, band, _o in bands for s in band["strands"].values() if s.get("loop_half")}
             self.assertIn("Balloon East", named)
             self.assertNotIn("107 Loop 1", named)
-            cp = sys.modules["cats_panel"]
+            import cats_panel_naming as cp
+
             self.assertEqual(cp.part_blocks(device), cp.part_blocks())
             self.assertEqual(cp.part_blocks(B.DeviceMap()), {})  # a map made in memory holds no part
             with self.assertRaisesRegex(B.CatsPanelError, "made in memory"):
@@ -415,7 +416,8 @@ class TestDeskErrors(unittest.TestCase):
     def test_a_rewritten_master_is_read_again(self):
         import tempfile
 
-        cp = sys.modules["cats_panel"]
+        import cats_panel_naming as cp
+
         with tempfile.TemporaryDirectory() as tmp:
             field = Path(tmp) / devices.FIELD_FILE
             field.write_text("a\n", encoding="utf-8")
@@ -430,7 +432,8 @@ class TestDeskErrors(unittest.TestCase):
         from types import SimpleNamespace
         from unittest import mock
 
-        cp = sys.modules["cats_panel"]
+        import cats_panel_naming as cp
+
         with tempfile.TemporaryDirectory() as tmp:
             field = Path(tmp) / devices.FIELD_FILE
             field.write_text("aa\n", encoding="utf-8")

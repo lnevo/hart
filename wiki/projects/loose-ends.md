@@ -1,7 +1,7 @@
 # Loose ends (2026-12-12)
 
 Status: active
-Lead: hart-13, since 2026-12-13 05:17
+Lead: fresh, since 2026-12-13 08:43
 
 Goal: Close what the last projects left open, in the owner's order (make answer D1212-d545): source-kind weighting for Facts sourced first, then the still-open items, then the friction fixes, then the 12 C and D code-card files. Groups 0 and 1 are done; group 2 waits on repo-trim's P1 for its last ready.py lanes, and group 3's code-card lanes are merged.
 
@@ -49,7 +49,7 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 | LE-10 | An empty lane review reads as 0 findings; it reads as unverified or a failed lane instead (F43's case still seen) | process-engineer | | #2505 | Merged (medium review: 1 confirmed, fixed. Left: a review with findings needs no head; the builder's review_findings still use reviewed()) |
 | LE-11 | `make ready` sends heavy checks to Windows whenever the Mac's load is over 3, and the Windows slots stay held after the run | process-engineer, high review |  | Waits for repo-trim G0 (#2525) and then its P1 (D1213-429c), which edit the same files; one ready.py lane at a time |
 | LE-12 | The report-cards UX slices are checked against the sitemap, so a parked page drops out by itself (UF-S's /guides/ case) | process-engineer | LE-4 | #2537 | Landing (low review: 0 findings). The fix is in `www/scripts/ux_measure.py` and `ux_pages.py`. Left: a misspelled slice name now reads as parked (stderr only) instead of failing, and the parked names are not in the run's JSON |
-| LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | Owner question D1213-ce0b: the deploy has no live check after the copy today, so this adds one during the freeze |
+| LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | Parked by the owner until the clean baseline is tagged (D1213-237b, which supersedes D1213-ce0b): the deploy has no live check after the copy today, so this adds one |
 | LE-14 | The worktree sweep removes `agent-*` fan-out worktrees whose edits merged | process-engineer | #2524 | Merged (high review: 0 findings). `worktrees.py` is at 799 lines: the next change needs a split |
 | LE-15 | Notes from read-only agents (researcher, advisor, verifier) persist: their lead writes the note from the report, or a note path they may write | process-engineer, high review | | #2531 | Merged (high review: 0 findings). The read-only agents put the note in their report and the caller writes it. Left: lane.js still asks every lane agent for a progress file |
 | LE-16 | `make orient` gets a line for a lane branch with no local worktree | process-engineer | | #2528 | Merged (high review: 0 findings). Left: orient fetches `origin main` only |
@@ -111,7 +111,7 @@ Rent from locomotives (account 504): $9,462 (1970), $9,150 (1972), $9,125 (1973;
 
 The lead is hart-13 (since 05:17; the outgoing lead landed LE-9 and LE-16). A fresh lead runs `make takeover PROJECT=loose-ends`.
 
-- Owner decisions: D1212-d545 (group order), D1212-7d53 (rate sources by kind; never fetch), D1213-d44c (weights 1 / 0.85 / 0.5 and the source classes), D1213-1797 (every LampTech page is `published`; one row, already so), D1213-a109 and D1213-5cab (the P&OV R-1 rows), D1213-dec8 (overnight: keep going; owner items queue with `make ask`). CO-L5 stays parked. Open: D1213-ce0b (LE-13), D1213-b62a (repo-trim's delete list, which decides LE-19d; the desk asks it).
+- Owner decisions: D1212-d545 (group order), D1212-7d53 (rate sources by kind; never fetch), D1213-d44c (weights 1 / 0.85 / 0.5 and the source classes), D1213-1797 (every LampTech page is `published`; one row, already so), D1213-a109 and D1213-5cab (the P&OV R-1 rows), D1213-dec8 (overnight: keep going; owner items queue with `make ask`). CO-L5 stays parked. D1213-237b (LE-13 parked until the clean baseline is tagged). Open: D1213-b62a (repo-trim's delete list, which decides LE-19d; the desk asks it).
 - Freeze until the clean baseline is tagged (owner via hart-af): fixes only. A lane that would need a new check, hook, skill or measuring script goes to the desk as an owner question.
 - Close rules: a retro only on a missed definition of done, an incident or an owner ask (D1213-8412); other lessons go to `wiki/lessons.md`. No rescore at close. UX content rubrics frozen at ux-6 (D1213-4854).
 - Running: nothing. Landing: LE-12 #2537 (`make land-wait PR=2537`). hart-13 hands over at about 70% context (2026-12-13 08:1x).
