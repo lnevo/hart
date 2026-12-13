@@ -60,5 +60,5 @@ What worked:
 
 What to fix:
 
-- UF-R took four runs: the /guides/ slices broke ux-measure (fixed by #2487), a screenshot timed out, and an outside link hung (fixed by UF-5 #2491). The rescore workflow sends ux-measure to Windows when the Mac is busy and has no way to pass `LOCAL=1`; the lead forced it in a script copy. A process-engineer lane should add an `args.local` to `.claude/workflows/rescore.js`.
+- UF-R took four runs: the /guides/ slices broke ux-measure (fixed by #2487), a screenshot timed out, and an outside link hung (fixed by UF-5 #2491). The rescore workflow sends ux-measure to Windows when the Mac is busy and has no way to pass `LOCAL=1`; the lead forced it in a script copy. A process-engineer lane should let `LOCAL=1` be passed through `.claude/workflows/rescore.js`.
 - The rescore's write step stopped at make ready ("this looks like a project") because its body had no Lane line; the lead shipped #2494 by hand. The workflow should start the body with the project's Lane line when it is given one (UF-R).
