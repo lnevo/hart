@@ -27,9 +27,9 @@ from pathlib import Path
 from typing import Any
 from collections.abc import Callable
 
-REPO = Path(
-    os.environ.get("HART_REPO") or Path(__file__).resolve().parents[2]
-)  # hartlib and the ping script from the checkout
+# why: hartlib and the ping script come from HART_REPO's checkout, else the tree above this file that holds hartlib
+THIS_TREE = next(p for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir())
+REPO = Path(os.environ.get("HART_REPO") or THIS_TREE)
 sys.path.insert(0, str(REPO / "tools/hartlib/src"))
 from hartlib.layout import hand_lists  # why: the panel lamp list is read through hartlib, never directly
 
