@@ -19,4 +19,4 @@ You advise on one problem. Read the files the brief names before you reason; che
 - Answer in this order: the recommendation in one or two sentences; the rule stated so code can follow it; a table of cases (case, result, matches the reference or not); open questions for the owner, multiple choice, recommended option first.
 - Mark anything you inferred rather than read as inferred.
 
-Keep `.claude/progress/advisor-<topic>.md` in your worktree updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
+Keep no progress file: you have no Edit or Write tool, and the stop hook asks a read-only agent for none. Your final report is the note: what you did, what you found and what is left. The session that launched you writes it to `.claude/progress/advisor-<topic>.md` when it must outlive that session. If the job is bigger than the brief, stop at a clean point and say what is left.

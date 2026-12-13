@@ -580,6 +580,11 @@ class New(Repo):
         with mock.patch.object(WT, "init_submodule", side_effect=AssertionError("fetched again")):
             self.assertEqual(self.run_submodules(path, env)[0], 0)  # checked out already: left alone
 
+    def test_make_wt_submodules_runs_the_submodules_command_on_the_current_folder(self) -> None:
+        dry = subprocess.run(["make", "-n", "wt-submodules"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertRegex(dry.stdout.strip(), r"factory/agent/worktrees\.py submodules$")
+
     def run_submodules(self, path: Path, env: dict) -> tuple[int, str]:
         err = io.StringIO()
         with (
@@ -595,6 +600,7 @@ class New(Repo):
         code, err = self.run_submodules(path, {})
         self.assertEqual(code, 1)
         self.assertIn("warning: ext/sub is not checked out", err)
+        self.assertIn("run make wt-submodules", err)
         code, err = self.run_submodules(Path(tempfile.mkdtemp()), {})
         self.assertEqual(code, 1)
         self.assertIn("is not a git checkout", err)
