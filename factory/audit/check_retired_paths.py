@@ -16,6 +16,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
+hartlib.root.use("factory/audit")
+from verdict import run  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 LIST = "factory/audit/retired_paths.csv"
 HISTORY = ("wiki/decisions/", "wiki/projects/", "archive/", ".git-blame-ignore-revs")
@@ -82,18 +85,8 @@ def problems(root: Path) -> list[str]:
 
 
 def main(root: Path = ROOT) -> int:
-    try:
-        found = problems(root)
-    except (GitError, ValueError) as err:
-        print(f"FAIL {err}")
-        return 1
-    for line in found:
-        print(f"FAIL {line}")
-    if found:
-        print(f"Use the new path, or add the file to HISTORY in {Path(__file__).name} when it is a record of the past.")
-        return 1
-    print("OK: no tracked file names a retired path")
-    return 0
+    hint = f"Use the new path, or add the file to HISTORY in {Path(__file__).name} when it is a record of the past."
+    return run(lambda: problems(root), (GitError, ValueError), "OK: no tracked file names a retired path", hint=hint)
 
 
 if __name__ == "__main__":

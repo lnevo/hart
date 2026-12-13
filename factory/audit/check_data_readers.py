@@ -41,6 +41,7 @@ from hartlib.core.files import GitError  # noqa: E402
 
 hartlib.root.use("factory/audit")
 import check_devices_one_path  # noqa: E402
+from verdict import verdict  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data/"
@@ -307,18 +308,13 @@ def main(argv: list[str] | None = None) -> int:
         one_path = check_devices_one_path.problems(REPO)
     except (GitError, subprocess.CalledProcessError, OSError) as err:
         one_path = [str(err)]
-    for line in bad + one_path:
-        print(f"FAIL {line}")
-    if one_path:
-        print(f"FAIL {len(one_path)} place(s): {check_devices_one_path.HINT}")
-    if bad or one_path:
-        return 1
     pairs = sum(len(f) for f in (*ALLOWED.values(), *JYTHON_ALLOWED.values()))
-    print(
+    return verdict(
+        bad + one_path,
         f"OK: no script outside hartlib names a layout data file but the {pairs} allowed pair(s) in "
-        f"{len(ALLOWED) + len(JYTHON_ALLOWED)} script(s), and none names a devices file or opens the master itself"
+        f"{len(ALLOWED) + len(JYTHON_ALLOWED)} script(s), and none names a devices file or opens the master itself",
+        hint=f"FAIL {len(one_path)} place(s): {check_devices_one_path.HINT}" if one_path else "",
     )
-    return 0
 
 
 if __name__ == "__main__":

@@ -37,6 +37,7 @@ from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
 hartlib.root.use("factory/audit")
 import ratchet_base  # noqa: E402
+from verdict import fail, verdict  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -525,18 +526,14 @@ def main() -> int:
         problems += roster_gaps(roster_agents())
         problems += agents_growth()
     except AgentDocsError as err:
-        print(f"FAIL {err}")
-        return 1
-    for line in problems:
-        print(f"FAIL {line}")
-    if not problems:
-        print(
-            "OK: agent instructions point at real paths; no wiki table cell over "
-            f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "
-            f"description over {MAX_DESCRIPTION_WORDS} words; no skill over {MAX_SKILL_WORDS} words; every agent "
-            f"has a row in {ROSTER}"
-        )
-    return 1 if problems else 0
+        return fail(f"FAIL {err}", 1, stdout=True)
+    return verdict(
+        problems,
+        "OK: agent instructions point at real paths; no wiki table cell over "
+        f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "
+        f"description over {MAX_DESCRIPTION_WORDS} words; no skill over {MAX_SKILL_WORDS} words; every agent "
+        f"has a row in {ROSTER}",
+    )
 
 
 if __name__ == "__main__":

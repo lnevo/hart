@@ -28,6 +28,7 @@ import hartlib.root  # noqa: E402
 
 import check_ruff  # noqa: E402
 import ratchet_base  # noqa: E402
+from verdict import fail, verdict  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 # The line limit of each kind of file the check covers, by suffix. Shell is lower: check.sh grew from 47 to 526 lines
@@ -183,18 +184,16 @@ def main(argv: list[str]) -> int:
         now = measure()
         left = problems(now, at_base(ROOT, base, now))
     except (SizeError, ratchet_base.BaseError) as e:
-        print(f"check_py_sizes: {e}", file=sys.stderr)
-        return 2
+        return fail(f"check_py_sizes: {e}")
     for w in warnings(now):
         print(f"check_py_sizes: WARNING: {w.path}: {w.text}")
-    if left:
-        print(f"check_py_sizes: {len(left)} problem(s) with files over their line limit ({limits_text()}):")
-        for p in left:
-            print(f"  {p.path}: {p.text}")
-        return 1
     over = sum(1 for p, n in now.items() if n > line_limit(p))
-    print(f"check_py_sizes: no file over its line limit ({limits_text()}) grew since {base[:12]} ({over} over)")
-    return 0
+    return verdict(
+        [f"{p.path}: {p.text}" for p in left],
+        f"check_py_sizes: no file over its line limit ({limits_text()}) grew since {base[:12]} ({over} over)",
+        head=f"check_py_sizes: {len(left)} problem(s) with files over their line limit ({limits_text()}):",
+        prefix="  ",
+    )
 
 
 if __name__ == "__main__":

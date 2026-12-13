@@ -32,6 +32,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
+hartlib.root.use("factory/audit")
+from verdict import run  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 # What it reads, as git globs: every tracked .py (less SKIP, ALLOWED and CHECKS). The step's quiet_inputs in
 # factory/pipeline/checks.toml are these (factory/audit/tests/test_manifest_scans.py).
@@ -107,20 +110,9 @@ def problems(root: Path = ROOT) -> list[str]:
 
 
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
-    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.parse_args(argv)
-    try:
-        bad = problems(root)
-    except GitError as err:
-        print(f"FAIL {err}")
-        return 1
-    for line in bad:
-        print(f"FAIL {line}")
-    if bad:
-        print(f"FAIL {len(bad)} place(s): {HINT}")
-        return 1
-    print("OK: no script outside hartlib names a devices file or opens the master itself")
-    return 0
+    argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0]).parse_args(argv)
+    ok = "OK: no script outside hartlib names a devices file or opens the master itself"
+    return run(lambda: problems(root), GitError, ok, hint=lambda bad: f"FAIL {len(bad)} place(s): {HINT}")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 import ratchet_base  # noqa: E402
+from verdict import fail, verdict  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCAN_GLOBS = (
@@ -136,25 +137,20 @@ def problems(now: Mapping[str, int], base: Mapping[str, int]) -> list[Problem]:
 
 def main(argv: list[str]) -> int:
     if argv:
-        print("usage: " + Path(__file__).name + " (no arguments)", file=sys.stderr)
-        return 2
+        return fail("usage: " + Path(__file__).name + " (no arguments)")
     try:
         base = ratchet_base.resolve(ROOT)
         now = measure()
         left = problems(now, at_base(ROOT, base, now))
     except (CheckError, ratchet_base.BaseError) as e:
-        print(f"check_colour_literals: {e}", file=sys.stderr)
-        return 2
-    if left:
-        print(f"check_colour_literals: {len(left)} file(s) gained colour literals since {base[:12]}: {HINT}")
-        for p in left:
-            print(f"  {p.path}: {p.was} -> {p.now}")
-        return 1
-    print(
+        return fail(f"check_colour_literals: {e}")
+    return verdict(
+        [f"{p.path}: {p.was} -> {p.now}" for p in left],
         f"check_colour_literals: no file gained colour literals since {base[:12]} ({sum(now.values())} left in "
-        f"{sum(1 for n in now.values() if n)} files)"
+        f"{sum(1 for n in now.values() if n)} files)",
+        head=f"check_colour_literals: {len(left)} file(s) gained colour literals since {base[:12]}: {HINT}",
+        prefix="  ",
     )
-    return 0
 
 
 if __name__ == "__main__":

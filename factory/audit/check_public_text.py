@@ -36,9 +36,10 @@ from hartlib.core import paths  # noqa: E402
 from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-hartlib.root.use("ops/hart-ops/card_pipeline", root=ROOT)
+hartlib.root.use("ops/hart-ops/card_pipeline", "factory/audit", root=ROOT)
 
 from private_name import contains_private_name  # noqa: E402
+from verdict import run  # noqa: E402
 
 OFFICE = (".docx", ".pptx", ".xlsx", ".dotx", ".potx", ".xltx")
 AUTHOR_TAGS = ("dc:creator", "cp:lastModifiedBy")
@@ -208,16 +209,8 @@ def main() -> int:
     ap.add_argument("--fix", action="store_true", help="blank personal author names in Office files")
     ap.add_argument("paths", nargs="*", help="files to check (default: every tracked file)")
     args = ap.parse_args()
-    try:
-        found = problems(args.paths or git_files(), fix=args.fix)
-    except GitError as err:
-        print(f"FAIL {err}")
-        return 1
-    for line in found:
-        print(f"FAIL {line}")
-    if not found:
-        print("OK: no private name, no personal email address, no personal author names")
-    return 1 if found else 0
+    ok = "OK: no private name, no personal email address, no personal author names"
+    return run(lambda: problems(args.paths or git_files(), fix=args.fix), GitError, ok)
 
 
 if __name__ == "__main__":

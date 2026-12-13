@@ -19,6 +19,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
+hartlib.root.use("factory/audit")
+from verdict import run  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 FORBIDDEN = ("CATS_Signals.doc", ".env", ".env.*", "*.pem", "credentials*.json", "*.log", "~$*")
 FORBIDDEN_DIRS = ("media/", "ops/car-cards/", "docs/wiring/bench/", "tools/cats/src-repo/")
@@ -57,16 +60,7 @@ def problems(root: Path) -> list[str]:
 
 
 def main(root: Path = ROOT) -> int:
-    try:
-        found = problems(root)
-    except GitError as err:
-        print(f"FAIL {err}")
-        return 1
-    for line in found:
-        print(f"FAIL {line}")
-    if not found:
-        print("OK: nothing tracked that should not be")
-    return 1 if found else 0
+    return run(lambda: problems(root), GitError, "OK: nothing tracked that should not be")
 
 
 if __name__ == "__main__":

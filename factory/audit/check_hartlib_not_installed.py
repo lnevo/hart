@@ -16,6 +16,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
+hartlib.root.use("factory/audit")
+from verdict import fail, verdict  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 HARTLIB_DIR = "tools/hartlib"
 SCAN_GLOBS = (
@@ -159,8 +162,7 @@ def main(root: Path = ROOT) -> int:
     try:
         files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS))
     except GitError as err:
-        print(f"FAIL: {err}")
-        return 1
+        return fail(f"FAIL: {err}", 1, stdout=True)
     failures = []
     for rel in files:
         try:
@@ -171,13 +173,9 @@ def main(root: Path = ROOT) -> int:
             failures.append(f"{rel}: cannot be read ({err})")
             continue
         failures += [f"{rel}: {p}" for p in problems(rel, text)]
-    if failures:
-        print("FAIL: a tracked packaging file installs hartlib into a virtual environment:")
-        print("\n".join(f"  {f}" for f in failures))
-        print(FIX)
-        return 1
-    print(f"OK: none of {len(files)} tracked packaging file(s) installs hartlib")
-    return 0
+    ok = f"OK: none of {len(files)} tracked packaging file(s) installs hartlib"
+    head = "FAIL: a tracked packaging file installs hartlib into a virtual environment:"
+    return verdict(failures, ok, head=head, prefix="  ", hint=FIX)
 
 
 if __name__ == "__main__":
