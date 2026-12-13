@@ -148,6 +148,27 @@
       "origin": "~/Documents (JSTOR page scan, Oct 2026)"
     },
     {
+      "id": "pcy-back-channel-bridge-2001",
+      "src": "../media/hart-research/prototype/PCYneville1794pan.jpg",
+      "bucket": "curated",
+      "kind": "photo",
+      "title": "PC&Y bridge over the back channel (2001)",
+      "caption": "The PC&Y bridge from Fleming Park to Neville Island, the only rail entrance to the island: a camelback Pennsylvania-Petit truss and a Double Warren truss on stone piers, with girder spans at the island end. About 920 ft long, single track.",
+      "date": "2001",
+      "tags": [
+        "pc-y",
+        "neville-island",
+        "ohio-river",
+        "bridge"
+      ],
+      "credit": "© 2001 Bruce S. Cridlebaugh, Bridges and Tunnels of Allegheny County, PA",
+      "source_url": "https://pghbridges.org/pittsburghW/0577-4482/pcyrrneville.htm",
+      "credit_confidence": "verified",
+      "rights": "All rights reserved; ask the author before reuse.",
+      "reason": "",
+      "origin": "Desktop (pghbridges panorama, Dec 2026)"
+    },
+    {
       "id": "pov-locomotive-4-kobus-1994",
       "src": "../media/hart-research/documents/uls-pitt-200618.20.3.23_pov-locomotive-4.jpg",
       "bucket": "curated",
