@@ -168,7 +168,9 @@ def agents_route() -> Image.Image:
     """behind-agents: the page's route diagram, three lanes joining main at the land step."""
     page = "behind/agents.html"
     text = (PORTAL / page).read_text(encoding="utf-8")
-    script = next(m for m in re.findall(r"<script>(.*?)</script\s*[^>]*>", text, re.S | re.I) if 'getElementById("rs")' in m)
+    script = next(
+        m for m in re.findall(r"<script>(.*?)</script\s*[^>]*>", text, re.S | re.I) if 'getElementById("rs")' in m
+    )
     found = re.search(r'<script type="application/json" id="ag-langs">.*?</script\s*[^>]*>', text, re.S | re.I)
     if found is None:
         raise ValueError(f"{page}: no ag-langs JSON block for the route script")
