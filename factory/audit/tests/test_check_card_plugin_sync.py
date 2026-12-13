@@ -194,6 +194,33 @@ class Ledger(unittest.TestCase):
         self.assertIn("hart function crop_runs.trim reads module constants that changed", found[0])
         self.assertNotIn("function crop_runs.trim changed", found[0])
 
+    def _alias_rows(self, body):
+        rows = self._constant_rows()
+        (self.hart / "crop_runs.py").write_text(
+            "from crop_settings import CROP\n\ndef trim(rows):\n" + body
+        )
+        return rows
+
+    def test_a_setting_read_through_a_local_alias_is_fingerprinted(self):
+        rows = self._alias_rows("    tone = CROP.tone\n    return [r for r in rows if r > tone.limit]\n")
+        sync.problems(rows, self.sides, write=True)
+        self._constant_rows(hart_limit="0.5")
+        (self.hart / "crop_runs.py").write_text(
+            "from crop_settings import CROP\n\ndef trim(rows):\n"
+            "    tone = CROP.tone\n    return [r for r in rows if r > tone.limit]\n"
+        )
+        found = sync.problems(rows, self.sides)
+        self.assertTrue(any("hart function crop_runs.trim reads module constants that changed" in f for f in found), found)
+
+    def test_a_whole_settings_object_use_is_fingerprinted_by_value(self):
+        body = "    tone = CROP.tone\n    return helper(rows, tone)\n"
+        rows = self._alias_rows(body)
+        sync.problems(rows, self.sides, write=True)
+        self._constant_rows(hart_limit="0.5")
+        (self.hart / "crop_runs.py").write_text("from crop_settings import CROP\n\ndef trim(rows):\n" + body)
+        found = sync.problems(rows, self.sides)
+        self.assertTrue(any("hart function crop_runs.trim reads module constants that changed" in f for f in found), found)
+
     def test_a_constant_imported_with_a_relative_import_is_followed(self):
         rows = self._constant_rows()
         (self.plugin / "image.py").write_text(

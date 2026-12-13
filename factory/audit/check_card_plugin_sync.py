@@ -142,6 +142,26 @@ def attribute_chains(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[list[st
     return out
 
 
+# why: `frame = CROP.frame` binds a settings object once; later `frame.x` reads follow the source chain. A name bound more than once is not resolved.
+def local_aliases(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[str, list[str]]:
+    stores: dict[str, int] = {}
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+            stores[n.id] = stores.get(n.id, 0) + 1
+    out: dict[str, list[str]] = {}
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            name = n.targets[0].id
+            chain: list[str] = []
+            cur: ast.expr = n.value
+            while isinstance(cur, ast.Attribute):
+                chain.append(cur.attr)
+                cur = cur.value
+            if isinstance(cur, ast.Name) and chain and stores[name] == 1 and cur.id != name:
+                out[name] = [cur.id, *reversed(chain)]
+    return out
+
+
 def field_default(cls: ast.ClassDef, name: str, call: ast.Call | None) -> ast.expr | None:
     for kw in call.keywords if call else []:
         if kw.arg == name:
@@ -160,7 +180,26 @@ def field_default(cls: ast.ClassDef, name: str, call: ast.Call | None) -> ast.ex
     return None
 
 
-# why: a name imported from a sibling module is read there, and a dataclass instance such as crop_settings.CROP is followed through the attributes to the field default; otherwise a settings change would not show.
+# why: a dataclass instance still standing at the end of the chain (a whole-object use, or a settings object bound to a local alias) gets every field default and constructor keyword fingerprinted, nested settings included.
+def expand_instance(tree: ast.Module, value: ast.expr, depth: int = 0) -> list[str]:
+    if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Name)) or depth > 4:
+        return []
+    cls = module_names(tree).get(value.func.id)
+    if not isinstance(cls, ast.ClassDef):
+        return []
+    out: list[str] = []
+    for node in cls.body:
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            name = node.target.id
+            default = field_default(cls, name, value)
+            if default is not None:
+                out.append(f"{value.func.id}.{name}={ast.unparse(default)}")
+                out.extend(expand_instance(tree, default, depth + 1))
+    out.extend(f"{value.func.id}({kw.arg})={ast.unparse(kw.value)}" for kw in value.keywords if kw.arg)
+    return out
+
+
+# why: a name imported from a sibling module is read there, and a dataclass instance such as crop_settings.CROP is followed through the attributes to the field default; an instance left at the end is expanded to its field values, so a settings change shows.
 def constant_piece(
     folder: Path, tree: ast.Module, chain: list[str], cache: dict[Path, ast.Module], depth: int = 0
 ) -> str | None:
@@ -192,16 +231,18 @@ def constant_piece(
             break
         value = field
         walked.append(attr)
-    return f"{'.'.join(walked)}={ast.unparse(value)}"
+    return "\n".join([f"{'.'.join(walked)}={ast.unparse(value)}", *expand_instance(tree, value)])
 
 
 def constants_fingerprint(
     fn: ast.FunctionDef | ast.AsyncFunctionDef, folder: Path, tree: ast.Module, cache: dict[Path, ast.Module]
 ) -> str:
     skip = local_names(fn)
+    aliases = local_aliases(fn)
+    chains = [aliases[c[0]] + c[1:] if c[0] in aliases else c for c in attribute_chains(fn)]
     pieces = {
         piece
-        for chain in attribute_chains(fn)
+        for chain in chains
         if chain[0] not in skip
         for piece in [constant_piece(folder, tree, chain, cache)]
         if piece
