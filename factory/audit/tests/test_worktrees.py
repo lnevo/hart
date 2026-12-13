@@ -390,6 +390,32 @@ class Sweep(Repo):
         self.assertTrue(any("refused for the test" in l for l in lines), lines)
         self.assertEqual(self.lock_text(), reason)
 
+    def test_make_readys_lane_lock_is_lifted_once_the_pr_merged(self) -> None:
+        self.lock("hart: lane branch agent/claude/x")
+        self.assertFalse(WT.lock_held(WT.worktrees(self.main)[1]))
+        lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+        self.assertTrue(lines and lines[0].startswith("removed"), lines)
+        self.assertFalse(os.path.exists(self.wt))
+
+    def test_make_readys_lane_lock_keeps_an_open_prs_worktree(self) -> None:
+        self.lock("hart: lane branch agent/claude/x")
+        self.sweep(lambda t: None)
+        self.assertTrue(os.path.exists(self.wt))
+        self.assertEqual("hart: lane branch agent/claude/x", self.lock_text())
+
+    def test_make_readys_lane_lock_binds_while_the_claude_session_it_kept_runs(self) -> None:
+        self.lock(f"hart: lane branch agent/claude/x; was: claude agent wf_x (pid {os.getpid()})")
+        lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+        self.assertTrue(os.path.exists(self.wt))
+        self.assertTrue(any("locked" in l for l in lines), lines)
+
+    def test_a_foreign_lock_still_waits(self) -> None:
+        self.lock("owner: kept for the test")
+        lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
+        self.assertTrue(os.path.exists(self.wt))
+        self.assertTrue(any("locked" in l for l in lines), lines)
+        self.assertEqual("owner: kept for the test", self.lock_text())
+
     def add_submodule(self) -> str:
         """Give the worktree a checked-out submodule cloned from a local 'remote' repo; return its path."""
         src = os.path.dirname(self.main) + "/subsrc"
