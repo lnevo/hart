@@ -4,11 +4,15 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import filecmp
 import functools
 import hashlib
+import importlib
+import io
 import json
 import os
+import xml.etree.ElementTree as ET
 import shutil
 import subprocess
 import sys
@@ -24,6 +28,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
+from hartlib.core.files import BUILD_TIME_ENV
 
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
@@ -74,6 +79,70 @@ class BuildStep:
     name: str
     argv: tuple[str, ...]
     needs_plugin: bool = False
+    keep: str = ""  # why: a folder under the snapshot the step writes into ({snapshot}/<keep>), kept file by file
+    outputs: tuple[str, ...] = ()  # why: kept even when the build leaves them unchanged against the commit
+
+
+@dataclass(frozen=True)
+class Kind:
+    name: str
+    paths: tuple[str, ...] = ()
+    module: str = ""  # why: structure: the module whose main([old, new]) exits 0 when the structure is the same
+
+
+@dataclass(frozen=True)
+class Contract:
+    steps: tuple[BuildStep, ...] = ()
+    links: tuple[str, ...] = ()
+    submodules: tuple[str, ...] = ()
+    kinds: tuple[Kind, ...] = ()
+    projects: tuple[str, ...] = ()
+
+    def kind_of(self, path: str) -> Kind:
+        return next((k for k in self.kinds if any(manifest.glob_regex(g).fullmatch(path) for g in k.paths)), BYTES)
+
+
+BYTES = Kind("bytes")
+GOLDEN_TOML = "factory/pipeline/golden.toml"
+GOLDEN_CACHE = Path.home() / ".cache/hart/golden"
+CACHE_KEEP = 4  # why: snapshots kept in the cache; each holds a whole site build
+ENGINE = ("factory/pipeline/snapshot_outputs.py", GOLDEN_TOML)  # why: a change to either builds a new cache entry
+FIXED_TIME = "946684800"  # why: 2000-01-01 UTC; a zip holds no time before 1980, so 0 breaks the Office builders
+
+
+def _strings(table: dict[str, Any], key: str, where: str) -> tuple[str, ...]:
+    value = table.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise SnapshotError(f"{where}: {key} must be a list of strings")
+    return tuple(value)
+
+
+def read_contract(path: Path) -> Contract:
+    try:
+        data, shown = manifest.read(path)
+    except manifest.ManifestError as err:
+        raise SnapshotError(str(err)) from err
+    steps, kinds = [], []
+    for i, s in enumerate(data.get("step", [])):
+        where = f"{shown} step {i + 1}"
+        if not isinstance(s.get("name"), str) or not _strings(s, "argv", where):
+            raise SnapshotError(f"{where}: needs a name and an argv")
+        keep = s.get("keep", "")
+        if not isinstance(keep, str):
+            raise SnapshotError(f"{where}: keep must be a folder name")
+        steps.append(BuildStep(s["name"], _strings(s, "argv", where), keep=keep, outputs=_strings(s, "outputs", where)))
+    for i, k in enumerate(data.get("kind", [])):
+        where = f"{shown} kind {i + 1}"
+        if k.get("name") not in COMPARATORS:
+            raise SnapshotError(f"{where}: name must be one of {', '.join(sorted(COMPARATORS))}")
+        module = k.get("module", "")
+        if k["name"] == "structure" and not (isinstance(module, str) and module):
+            raise SnapshotError(f"{where}: a structure kind names its module")
+        kinds.append(Kind(k["name"], _strings(k, "paths", where), module))
+    links = _strings(data.get("links", {}), "paths", f"{shown} links")
+    projects = _strings(data.get("gate", {}), "projects", f"{shown} gate")
+    submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
+    return Contract(tuple(steps), links, submodules, tuple(kinds), projects)
 
 
 BUILD_STEPS = (
@@ -255,7 +324,29 @@ def uncommitted_paths(source: Path, commit: str) -> int:
     return len(git("status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all", cwd=source).splitlines())
 
 
-def make_copy(source: Path, commit: str, where: Path) -> tuple[Path, list[str]]:
+def main_checkout(source: Path) -> Path:
+    try:
+        return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=source).strip()).parent
+    except SnapshotError:
+        return source
+
+
+def link_ignored(source: Path, copy: Path, links: Iterable[str]) -> list[str]:
+    # why: gitignored, so the clone lacks them; read from the main checkout, as a worktree links media/ (D1213-3c44)
+    made: list[str] = []
+    main = main_checkout(source)
+    for rel in links:
+        found = next((p for p in (main / rel, source / rel) if p.exists()), None)
+        if found is None or (copy / rel).exists() or (copy / rel).is_symlink():
+            continue
+        (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+        (copy / rel).symlink_to(found.resolve())
+        made.append(rel)
+    return made
+
+
+def make_copy(source: Path, commit: str, where: Path, build: Build | None = None) -> tuple[Path, list[str]]:
+    build = build or Build()
     copy = where / "repo"
     git("clone", "--quiet", "--shared", "--no-checkout", str(source), str(copy), cwd=where)
     git("-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", commit, cwd=copy)
@@ -266,18 +357,8 @@ def make_copy(source: Path, commit: str, where: Path) -> tuple[Path, list[str]]:
         main = ""
     if main:
         git("update-ref", "refs/remotes/origin/main", main, cwd=copy)
-    plugin_git = plugin_source(source)
-    pin = git("ls-tree", commit, PLUGIN, cwd=source).split()
-    if plugin_git and len(pin) >= 3 and pin[1] == "commit":
-        target = copy / PLUGIN
-        if target.is_dir() and not any(target.iterdir()):
-            target.rmdir()
-        git("clone", "--quiet", "--shared", "--no-checkout", str(plugin_git), str(target), cwd=where)
-        try:
-            git("-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", pin[2], cwd=target)
-        except SnapshotError:
-            shutil.rmtree(target)
-            target.mkdir()
+    for rel in dict.fromkeys((PLUGIN, *build.submodules)):
+        clone_submodule(source, commit, copy, rel)
     if (source / VENV).is_dir() and not (copy / VENV).exists():
         (copy / VENV).symlink_to(source / VENV)
         made.append(VENV)
@@ -287,7 +368,7 @@ def make_copy(source: Path, commit: str, where: Path) -> tuple[Path, list[str]]:
         (copy / HART_ENV).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(settings, copy / HART_ENV)
         made.append(HART_ENV)
-    return copy, made
+    return copy, made + link_ignored(source, copy, build.links)
 
 
 def machine_settings(source: Path) -> Path | None:
@@ -295,22 +376,36 @@ def machine_settings(source: Path) -> Path | None:
     if own.is_file():
         return own
     # why: a worktree with none reads the main checkout's, as tools/env/load_env.sh does
-    try:
-        common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=source).strip())
-    except SnapshotError:
-        return None
-    main = common.parent / HART_ENV
-    return main if main.is_file() else None
+    main = main_checkout(source) / HART_ENV
+    return main if main != own and main.is_file() else None
 
 
-def plugin_source(source: Path) -> Path | None:
-    folder = source / PLUGIN
-    if not (folder / ".git").exists():
-        return None
+def submodule_source(source: Path, rel: str) -> Path | None:
+    # why: a worktree leaves submodules empty; the main checkout holds them, as it holds media/
+    for folder in dict.fromkeys((source / rel, main_checkout(source) / rel)):
+        if not (folder / ".git").exists():
+            continue
+        try:
+            return Path(git("rev-parse", "--absolute-git-dir", cwd=folder).strip())
+        except SnapshotError:
+            continue
+    return None
+
+
+def clone_submodule(source: Path, commit: str, copy: Path, rel: str) -> None:
+    found = submodule_source(source, rel)
+    pin = git("ls-tree", commit, rel, cwd=source).split()
+    if not found or len(pin) < 3 or pin[1] != "commit":
+        return
+    target = copy / rel
+    if target.is_dir() and not any(target.iterdir()):
+        target.rmdir()
+    git("clone", "--quiet", "--shared", "--no-checkout", str(found), str(target), cwd=copy)
     try:
-        return Path(git("rev-parse", "--absolute-git-dir", cwd=folder).strip())
+        git("-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", pin[2], cwd=target)
     except SnapshotError:
-        return None
+        shutil.rmtree(target)
+        target.mkdir()
 
 
 def has_plugin(copy: Path) -> bool:
@@ -320,6 +415,7 @@ def has_plugin(copy: Path) -> bool:
 def step_env() -> dict[str, str]:
     env = {k: v for k, v in clean_env().items() if k not in ("HART_TABLES", "SCHEMATIC_PLUGIN")}
     env.update(DEPLOY_FACTS, HART_SML_AUTO_DISCOVER="0", SCHEMATIC_REQUIRED="1")
+    env[BUILD_TIME_ENV] = FIXED_TIME  # why: every dated build writes the same stamp (hartlib.core.files.build_time)
     return env
 
 
@@ -328,7 +424,8 @@ def run_step(step: BuildStep, copy: Path, dest: Path) -> StepResult:
         why = f"no schematic-maps plugin: {PLUGIN} is not checked out at the commit's pin in the checkout"
         print(f"== {step.name}: skipped ({why})", flush=True)
         return StepResult(step.name, "skipped", why=why)
-    argv = [a.replace("{package}", str(dest / PACKAGE)) for a in step.argv]
+    fill = {"{package}": str(dest / PACKAGE), "{snapshot}": str(dest), "{python}": sys.executable}
+    argv = [functools.reduce(lambda a, kv: a.replace(*kv), fill.items(), arg) for arg in step.argv]
     (dest / LOGS).mkdir(parents=True, exist_ok=True)
     print(f"== {step.name}: {' '.join(argv)}", flush=True)
     start = time.monotonic()
@@ -358,6 +455,13 @@ def keep(copy: Path, paths: Iterable[str], dest: Path) -> dict[str, tuple[int, s
 class Build:
     steps: Sequence[BuildStep] = BUILD_STEPS
     outputs: Callable[[Path], list[str]] = output_paths
+    links: Sequence[str] = ()
+    submodules: Sequence[str] = ()  # why: cloned at the commit's pin, as the plugin is
+
+
+def contract_build(contract: Contract, package: bool = False) -> Build:
+    steps = (*BUILD_STEPS, *contract.steps, *((PACKAGE_STEP,) if package else ()))
+    return Build(steps, links=contract.links, submodules=contract.submodules)
 
 
 def snapshot(source: Path, dest: Path, rev: str = "HEAD", build: Build = Build(), keep_copy: bool = False) -> Snapshot:
@@ -371,7 +475,7 @@ def snapshot(source: Path, dest: Path, rev: str = "HEAD", build: Build = Build()
         print(f"note: {uncommitted} uncommitted tracked path(s) in {source} are not in the snapshot")
     where = Path(tempfile.mkdtemp(prefix="hart-snapshot-"))
     try:
-        copy, made = make_copy(source, commit, where)
+        copy, made = make_copy(source, commit, where, build)
         shot = Snapshot(commit, uncommitted=uncommitted)
         try:  # why: the list before the steps, from the commit's own files: a build that breaks it still keeps its files
             paths = outputs(copy)
@@ -383,9 +487,10 @@ def snapshot(source: Path, dest: Path, rev: str = "HEAD", build: Build = Build()
         if listed is not None:
             shot.steps.insert(0, listed)
         changed, shot.deleted = changed_in(copy, made)
-        shot.files = keep(copy, [*paths, *changed], dest)
-        if (dest / PACKAGE).is_dir():
-            for f in files_under(dest, PACKAGE):
+        named = [p for s in steps for p in s.outputs]
+        shot.files = keep(copy, [*paths, *named, *changed], dest)
+        for folder in dict.fromkeys([PACKAGE, *(s.keep for s in steps if s.keep)]):
+            for f in files_under(dest, folder):
                 shot.files[f] = file_digest(dest / f)
         shot.files = dict(sorted(shot.files.items()))
         shot.content = office_content(dest, shot.files)
@@ -448,21 +553,106 @@ def load_side(path: Path) -> tuple[Snapshot, Path | None]:
     return shot, path
 
 
-def compare(a: Path, b: Path, notes: list[str] | None = None) -> list[str]:
+@dataclass(frozen=True)
+class Pair:
+    path: str
+    a: Snapshot
+    b: Snapshot
+    da: Path | None
+    db: Path | None
+
+    def same_bytes(self) -> bool:
+        same = self.a.files[self.path] == self.b.files[self.path]
+        if same and self.da is not None and self.db is not None:
+            same = filecmp.cmp(self.da / self.path, self.db / self.path, shallow=False)
+        return same
+
+    def both(self) -> tuple[Path, Path] | None:
+        return None if self.da is None or self.db is None else (self.da / self.path, self.db / self.path)
+
+
+# why: a comparator gives (same, note): the note says why a normalised compare called it the same, or how it differs
+Comparator = Callable[[Pair, Kind], tuple[bool, str]]
+
+
+def by_bytes(pair: Pair, kind: Kind) -> tuple[bool, str]:
+    return pair.same_bytes(), ""
+
+
+def by_names(pair: Pair, kind: Kind) -> tuple[bool, str]:
+    return True, ""  # why: D1213-3c44; present on both sides is enough, added and removed files are still named
+
+
+def by_zip(pair: Pair, kind: Kind) -> tuple[bool, str]:
+    if pair.same_bytes():
+        return True, ""
+    content = pair.a.content.get(pair.path)
+    same = content is not None and content == pair.b.content.get(pair.path)
+    return same, "same content (zip timestamps differ)" if same else ""
+
+
+def load_module(rel: str) -> Any:
+    hartlib.root.use(str(Path(rel).parent))
+    return importlib.import_module(Path(rel).stem)
+
+
+def by_structure(pair: Pair, kind: Kind) -> tuple[bool, str]:
+    # why: R63 (D1212-2a35): main([old, new]) exits 0 on the same structure; outside the panel the file must match
+    if pair.same_bytes():
+        return True, ""
+    if (both := pair.both()) is None:
+        return False, "no files to read"
+    out = io.StringIO()
+    try:
+        mod = load_module(kind.module)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = mod.main([str(p) for p in both])
+        rest = [_outside_panel(mod, p) for p in both] if code == 0 else []
+    except (ImportError, OSError, ValueError, AttributeError, ET.ParseError, SystemExit) as err:  # why: fails closed
+        return False, f"cannot compare the structure: {err}"
+    if code != 0:
+        return False, " ".join(out.getvalue().split())[:300]
+    if rest[0] != rest[1]:
+        return False, "the same panel structure, but the file differs outside the panel"
+    return True, "same panel structure (R63), the drawing moved"
+
+
+def _outside_panel(mod: Any, path: Path) -> bytes:
+    root = mod.tables.loads(path.read_bytes()).root
+    panel = mod.tables.layout_editor(root, mod.PANEL)
+    for parent in root.iter():
+        if panel is not None and panel in list(parent):
+            parent.remove(panel)
+            break
+    return ET.tostring(root)
+
+
+COMPARATORS: dict[str, Comparator] = {
+    "bytes": by_bytes,
+    "names": by_names,
+    "zip": by_zip,
+    "structure": by_structure,
+}
+
+
+@functools.cache
+def default_contract() -> Contract:
+    return read_contract(ROOT / GOLDEN_TOML)
+
+
+def compare(a: Path, b: Path, notes: list[str] | None = None, contract: Contract | None = None) -> list[str]:
+    contract = contract or default_contract()
     sa, da = load_side(a)
     sb, db = load_side(b)
     lines = [f"removed {p}" for p in sorted(sa.files.keys() - sb.files.keys())]
     lines += [f"added {p}" for p in sorted(sb.files.keys() - sa.files.keys())]
     for p in sorted(sa.files.keys() & sb.files.keys()):
-        same = sa.files[p] == sb.files[p]
-        if same and da is not None and db is not None:
-            same = filecmp.cmp(da / p, db / p, shallow=False)
-        if not same and p in sa.content and sa.content.get(p) == sb.content.get(p):
-            if notes is not None:
-                notes.append(f"same content (zip timestamps differ) {p}")
-            continue
+        kind = contract.kind_of(p)
+        same, note = COMPARATORS[kind.name](Pair(p, sa, sb, da, db), kind)
+        if same and note and notes is not None:
+            notes.append(f"{note} {p} ({kind.name})")
         if not same:
-            lines.append(f"changed {p}")
+            lines.append(f"changed {p} ({kind.name})" + (f": {note}" if note else ""))
     steps_a = {s.name: s.outcome() for s in sa.steps}
     steps_b = {s.name: s.outcome() for s in sb.steps}
     for name in sorted(steps_a.keys() | steps_b.keys()):
@@ -490,7 +680,9 @@ def main(argv: list[str] | None = None) -> int:
     snap.add_argument("--rev", default="HEAD", help="the commit to build (default HEAD)")
     snap.add_argument("--package", action="store_true", help="also build the host packages (--stage-only)")
     snap.add_argument("--keep", action="store_true", help="keep the temporary copy and print its path")
-    cmp_ = sub.add_parser("compare", help="compare two snapshots byte for byte; exit 1 naming each difference")
+    cmp_ = sub.add_parser(
+        "compare", help=f"compare two snapshots by each file's kind ({GOLDEN_TOML}); exit 1 naming each difference"
+    )
     cmp_.add_argument("a", type=Path)
     cmp_.add_argument("b", type=Path)
     args = ap.parse_args(argv)
@@ -502,9 +694,9 @@ def main(argv: list[str] | None = None) -> int:
                 print("\n".join(notes))
             print("\n".join(lines) if lines else f"identical: {args.a} and {args.b}")
             return 1 if lines else 0
-        steps = (*BUILD_STEPS, PACKAGE_STEP) if args.package else BUILD_STEPS
         start = time.monotonic()
-        shot = snapshot(ROOT, args.dir.resolve(), args.rev, Build(steps), keep_copy=args.keep)
+        build = contract_build(default_contract(), args.package)
+        shot = snapshot(ROOT, args.dir.resolve(), args.rev, build, keep_copy=args.keep)
     except SnapshotError as err:
         print(f"snapshot_outputs.py: {err}", file=sys.stderr)
         return 2
