@@ -138,8 +138,8 @@ def read_contract(path: Path) -> Contract:
         keep = s.get("keep", "")
         if not isinstance(keep, str):
             raise SnapshotError(f"{where}: keep must be a folder name")
-        named = {"keep": keep, "outputs": _strings(s, "outputs", where), "inputs": _strings(s, "inputs", where)}
-        steps.append(BuildStep(s["name"], _strings(s, "argv", where), **named))
+        outputs, reads = _strings(s, "outputs", where), _strings(s, "inputs", where)
+        steps.append(BuildStep(s["name"], _strings(s, "argv", where), keep=keep, outputs=outputs, inputs=reads))
     for i, k in enumerate(data.get("kind", [])):
         where = f"{shown} kind {i + 1}"
         if k.get("name") not in COMPARATORS:
