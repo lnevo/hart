@@ -203,11 +203,45 @@ def misses(fact: Fact, page: Page | None) -> list[str]:
     return [] if fact.text and fact.text in page.text else ["text not on the page"]
 
 
-def judge(reg: Register, pages: Mapping[str, Page | None]) -> dict[str, Any]:
+def tier_weights(spec: Mapping[str, Any] | None) -> dict[str, float] | None:
+    # why: ux-6 weights a fact by its best source's tier (ux_rubric_6.toml); with no tiers (ux-5) a fact counts 1
+    tiers = (spec or {}).get("tiers")
+    if tiers is None:
+        return None
+    if not isinstance(tiers, dict) or not tiers:
+        raise UxError(f"facts tiers {tiers!r}: not a table of tiers")
+    out: dict[str, float] = {}
+    for name, tier in tiers.items():
+        w, kinds = (tier.get("weight"), tier.get("kinds")) if isinstance(tier, dict) else (None, None)
+        if isinstance(w, bool) or not isinstance(w, (int, float)) or not 0 <= w <= 1:
+            raise UxError(f"facts tier {name!r}: weight {w!r} is not a number from 0 to 1")
+        if not isinstance(kinds, list) or not kinds or not all(isinstance(k, str) and k for k in kinds):
+            raise UxError(f"facts tier {name!r}: kinds {kinds!r} is not a list of kind names")
+        for k in kinds:
+            if k in out:
+                raise UxError(f"facts tier {name!r}: kind {k!r} is in two tiers")
+            out[k] = float(w)
+    return out
+
+
+def source_weights(reg: Register, weights: Mapping[str, float]) -> dict[str, float]:
+    # why: a kind no tier rates must not score by default; a new kind is rated in a new rubric
+    kind = {k: (s.get("kind") or "").strip() for k, s in reg.sources.items()}
+    unrated = sorted(f"{k} ({v!r})" for k, v in kind.items() if v not in weights)
+    if unrated:
+        raise UxError(f"{SOURCES}: no tier in the rubric for the kind of {', '.join(unrated)}")
+    return {k: weights[v] for k, v in kind.items()}
+
+
+def judge(
+    reg: Register, pages: Mapping[str, Page | None], weights: Mapping[str, float] | None = None
+) -> dict[str, Any]:
     failing: list[dict[str, str]] = []
     uncited: list[dict[str, str]] = []
     present: dict[str, bool] = {}
     passed = 0
+    credit = 0.0
+    weight = source_weights(reg, weights) if weights is not None else None
     # why: any source the register names by a url or a title counts (option A of the ux-aa hand-off)
     named = {k for k, s in reg.sources.items() if any((s.get(c) or "").strip() for c in ("url", "title"))}
 
@@ -225,6 +259,8 @@ def judge(reg: Register, pages: Mapping[str, Page | None]) -> dict[str, Any]:
         bad += [("", "no source")] if not f.sources else []
         bad += [("", "no page")] if not f.pages else []
         passed += not bad
+        # why: ux-6: a sourced fact on every named page earns its best source's tier weight; any fault still earns 0
+        credit += 0.0 if bad else 1.0 if weight is None else max(weight[s] for s in f.sources)
         failing += [{"id": f.id, "page": p, "why": why} for p, why in bad]
         uncited += [{"id": f.id, "page": p, "source": s} for p in f.pages for s in f.sources if not cites(p, s)]
     asked: list[dict[str, str]] = []
@@ -237,7 +273,8 @@ def judge(reg: Register, pages: Mapping[str, Page | None]) -> dict[str, Any]:
             )
     n = len(reg.questions)
     return {
-        "content_answered_share": passed / len(reg.facts),
+        "content_answered_share": credit / len(reg.facts),
+        "facts_credit": round(credit, 4),
         "audience_answered_share": (n - len(asked)) / n if n else 0.0,
         "facts": len(reg.facts),
         "facts_passed": passed,
@@ -264,10 +301,22 @@ def fetch(base: str, paths: Iterable[str], workers: int = WORKERS) -> tuple[dict
     return {p: page for p, (page, _) in got.items()}, {p: e for p, (_, e) in got.items() if e}
 
 
-def measure(base: str, commit: str | None = None, workers: int = WORKERS) -> dict[str, Any]:
+def measure(
+    base: str, commit: str | None = None, workers: int = WORKERS, weights: Mapping[str, float] | None = None
+) -> dict[str, Any]:
     reg = load(commit)
+    if weights is not None:
+        source_weights(reg, weights)  # why: an unrated kind stops the run before any page is read
     pages, errors = fetch(base, {p for f in reg.facts for p in f.pages}, workers)
-    return {**judge(reg, pages), "errors": errors}
+    return {**judge(reg, pages, weights), "errors": errors}
+
+
+def credit_text(got: Mapping[str, Any]) -> str:
+    # why: under ux-5 the credit equals the count; under ux-6 it is the weighted sum the share is made of
+    credit = got.get("facts_credit", got["facts_passed"])
+    if credit == got["facts_passed"]:
+        return f"{got['facts_passed']} of {got['facts']}"
+    return f"{got['facts_passed']} of {got['facts']} (weighted by source tier: {credit:g})"
 
 
 def card_areas(got: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -278,9 +327,7 @@ def card_areas(got: Mapping[str, Any]) -> list[dict[str, Any]]:
     out = []
     for key, (name, measure_key) in AREAS.items():
         share = got[measure_key]
-        done, total = (
-            (got["facts_passed"], got["facts"]) if key == "facts" else (got["questions_passed"], got["questions"])
-        )
+        counted = credit_text(got) if key == "facts" else f"{got['questions_passed']} of {got['questions']}"
         what = "facts sourced and on every page" if key == "facts" else "questions with every fact present"
         out.append(
             {
@@ -288,7 +335,7 @@ def card_areas(got: Mapping[str, Any]) -> list[dict[str, Any]]:
                 "area": name,
                 "score": round(v2.table_score(share, ux[name][measure_key]), 2),
                 "share": round(100 * share, 2),
-                "measured": f"{done} of {total} {what} ({FACTS})",
+                "measured": f"{counted} {what} ({FACTS})",
             }
         )
     return out
@@ -296,7 +343,7 @@ def card_areas(got: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 def report(got: Mapping[str, Any]) -> list[str]:
     out = [
-        f"Facts sourced: {got['facts_passed']} of {got['facts']} ({got['content_answered_share']:.3f})",
+        f"Facts sourced: {credit_text(got)} ({got['content_answered_share']:.3f})",
         f"Value to readers: {got['questions_passed']} of {got['questions']} ({got['audience_answered_share']:.3f})",
         f"Uncited on a page (not scored): {len({u['id'] for u in got['uncited']})} facts, {len(got['uncited'])} citations",
     ]
@@ -307,14 +354,18 @@ def report(got: Mapping[str, Any]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Facts sourced and Value to readers from the facts register, as rubric ux-5 scores them"
+        description="Facts sourced and Value to readers from the facts register, as a rubric's facts pass scores them"
     )
+    ap.add_argument("--rubric", help="score as this rubric's facts pass (default: ux_measure.py's default rubric)")
     ap.add_argument("--base", default=SITE, help=f"site to read (default {SITE})")
     ap.add_argument("--commit", help="read the register from this commit (default: the files on disk)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     try:
-        got = measure(a.base, a.commit)
+        import ux_measure  # noqa: PLC0415  # why: ux_measure imports this module
+
+        rubric = ux_measure.rubric_for(a.rubric or ux_measure.DEFAULT)
+        got = measure(a.base, a.commit, weights=tier_weights(rubric.get("facts")))
     except UxError as err:
         print(f"ux_facts: {err}", file=sys.stderr)
         return 1

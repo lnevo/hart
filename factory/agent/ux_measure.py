@@ -42,8 +42,9 @@ VERSIONS = {
     "ux-3": HERE / "ux_rubric_3.toml",
     "ux-4": HERE / "ux_rubric_4.toml",
     "ux-5": HERE / "ux_rubric_5.toml",
+    "ux-6": HERE / "ux_rubric_6.toml",
 }
-PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5"}
+PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}
 # why: the Website UX card is scored with ux-5 (report_cards_v2.toml); ux-1 to ux-4 stay runnable for their history
 DEFAULT = "ux-5"
 HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
@@ -506,7 +507,7 @@ def add_facts(result: dict[str, Any], args: argparse.Namespace, rubric: Mapping[
     if "facts" not in rubric or args.pages:
         return
     with ux_timing.phase("facts register"):
-        got = ux_facts.measure(args.base, commit)
+        got = ux_facts.measure(args.base, commit, weights=ux_facts.tier_weights(rubric["facts"]))
     result["facts"] = got
     result["areas"] = [*result["areas"], *ux_facts.card_areas(got)]
     result["errors"].update({p: e for p, e in got["errors"].items() if p not in result["errors"]})
