@@ -14,7 +14,7 @@ Every card shows its score as a letter with + or -, the number beside it (owner,
 - Verification (`tested_share`, test functions per thousand lines) and Organization (files over 1,000 lines, C and D share): the Code card grades untested modules, size and C and D files.
 - Skills and agents, Memory: word counts.
 
-Their measures still run and are kept with each point; no area scores them. The merged card's one point (9.695) was dropped, so each card's series goes on from its last point before the merge. The UX content rubrics stay at ux-6: no new rubric version (D1213-4854).
+Their measures still run and are kept with each point; no area scores them. The merged card's one point (9.695, rubric `cfb2a3817d5e`, now superseded by `c741c6c60c9e`) was dropped, so each card's series goes on from its last point before the merge. The UX content rubrics stay at ux-6: no new rubric version (D1213-4854).
 
 2026-12-09 (v2 at `08f5693832e5`): A, 9.399, up from 9.305, with the new Privacy and security area at 9.70 (2 open Dependabot alerts).
 

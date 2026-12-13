@@ -5,7 +5,7 @@
       "id": "project",
       "title": "Project overall",
       "scale": 10,
-      "what": "Mean of seven areas, each scored by script from its measurements.",
+      "what": "Mean of three areas, each scored by script: Workflow, Subagents, and Privacy and security (owner D1213-7668, 2026-12-13). The table shows the last recorded point, scored under the seven-area rubric.",
       "wiki": "wiki/report-cards.md#project-overall",
       "link": "https://claude.ai/artifact/Lm21WZByw2ztiwr54pXBLb",
       "scores": [
@@ -175,7 +175,7 @@
       "id": "ax",
       "title": "Agent experience",
       "scale": 10,
-      "what": "How sessions and subagents work in the repo: memory, session start, skills, shipping and merging.",
+      "what": "Mean of two areas, each scored by script: Shipping and merging, and Housekeeping (owner D1213-7668, 2026-12-13). The table shows the last recorded point, scored under the six-area rubric.",
       "wiki": "wiki/report-cards.md#agent-experience",
       "scores": [
         {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
