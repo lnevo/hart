@@ -29,6 +29,7 @@ from pathlib import Path
 
 AGENT_PREFIX = "agent-"  # Claude Code's own agent worktrees (also worktree_rules.AGENT_PREFIX)
 AGENT_LOCK = "claude agent"  # the start of Claude Code's lock text for an agent worktree
+HART_LOCK, WAS = "hart:", "; was: "
 LSOF_TIMEOUT = 20
 # How long after its PR merged a live session's agent worktree is kept: a coordinator often resumes an agent for
 # review fixes within the first hour or two after the merge; past this, the merged work is on main and the lock
@@ -277,7 +278,12 @@ class Busy:
 
 def is_agent_lock(path: str, reason: str) -> bool:
     """A Claude Code agent worktree locked by its session: folder agent-*, lock text starting "claude agent"."""
-    return os.path.basename(os.path.normpath(path)).startswith(AGENT_PREFIX) and reason.startswith(AGENT_LOCK)
+    folder = os.path.basename(os.path.normpath(path))
+    return folder.startswith(AGENT_PREFIX) and claude_text(reason).startswith(AGENT_LOCK)
+
+
+def claude_text(reason: str) -> str:
+    return reason.partition(WAS)[2] if reason.startswith(HART_LOCK) else reason
 
 
 def agent_lock_released(
