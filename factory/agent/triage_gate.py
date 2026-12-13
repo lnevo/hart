@@ -38,12 +38,8 @@ class SessionCap:
     spent: float = 0.0
     lock: threading.Lock = field(default_factory=threading.Lock)
 
-    @property
-    def max_wait(self) -> float:
-        return self.waits.max_wait
-
     def exhausted(self) -> bool:
-        return 0 < self.max_wait <= self.spent
+        return 0 < self.waits.max_wait <= self.spent
 
     def wait(self, label: str, allowance: float) -> tuple[bool, float]:
         began = self.clock.now()
@@ -58,7 +54,7 @@ class SessionCap:
 
     def queue_on(self, since: float) -> Callable[[], bool]:
         def retry() -> bool:  # why: a blocking flock waited past the budget behind another run's cap.wait
-            left = self.max_wait - self.spent - (self.clock.now() - since)
+            left = self.waits.max_wait - self.spent - (self.clock.now() - since)
             if left <= 0:  # why: a budget of 0 or less tries the lock once and never polls it
                 return False
             self.clock.sleep(min(self.waits.poll, left))
@@ -76,7 +72,7 @@ class SessionCap:
                 self.spent += queued
                 if not got or self.exhausted():
                     return Admission(False, queued)
-                free, waited = self.wait(label, self.max_wait - self.spent)
+                free, waited = self.wait(label, self.waits.max_wait - self.spent)
                 self.spent += waited
                 if free:
                     launch()
@@ -85,7 +81,7 @@ class SessionCap:
 
     def gave_up(self, admission: Admission) -> str:
         queue = f"queued {admission.queued:.0f} s behind another triage run's start, " if admission.queued >= 1 else ""
-        total = f"the run's starts waited {self.spent:.0f} s of the {self.max_wait:.0f} s allowed"
+        total = f"the run's starts waited {self.spent:.0f} s of the {self.waits.max_wait:.0f} s allowed"
         return f"{queue}waited {admission.waited:.0f} s at the capacity ceiling of {self.cap} Claude processes; {total}"
 
 
