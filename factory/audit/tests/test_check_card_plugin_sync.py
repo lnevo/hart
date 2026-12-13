@@ -113,6 +113,87 @@ class Ledger(unittest.TestCase):
             self.assertEqual(sync.main(["--plugin", str(self.plugin)]), 1)
         self.assertIn("is not checked out; the plugin side is skipped", out.getvalue())
 
+    def test_a_function_reading_no_constants_has_an_empty_fingerprint(self):
+        self.assertEqual((self.rows[0]["hart_consts"], self.rows[0]["plugin_consts"]), ("", ""))
+        self.assertEqual(sync.problems(self.rows, self.sides), [])
+
+    def _constant_rows(self, hart_limit="0.85", plugin_limit="0.85"):
+        (self.hart / "crop_runs.py").write_text(
+            textwrap.dedent(
+                """
+                from crop_settings import CROP
+
+                def trim(rows):
+                    other = 2
+                    return [r for r in rows if r > CROP.tone.limit + other]
+                """
+            )
+        )
+        (self.hart / "crop_settings.py").write_text(
+            textwrap.dedent(
+                f"""
+                from dataclasses import dataclass, field
+
+                @dataclass(frozen=True)
+                class ToneSettings:
+                    limit: float = {hart_limit}
+                    unread: float = 1.0
+
+                @dataclass(frozen=True)
+                class CropSettings:
+                    tone: ToneSettings = field(default_factory=ToneSettings)
+
+                CROP = CropSettings()
+                """
+            )
+        )
+        (self.plugin / "_img_detect.py").write_text(
+            textwrap.dedent(
+                f"""
+                ROW_FRAC = {plugin_limit}
+
+                def trim(rows):
+                    other = 2
+                    return [r for r in rows if r > ROW_FRAC + other]
+                """
+            )
+        )
+        rows = [
+            {
+                "hart_function": "crop_runs.trim",
+                "plugin_function": "_img_detect.trim",
+                "status": "by-design",
+                "hart_hash": "",
+                "plugin_hash": "",
+                "note": "same values",
+            }
+        ]
+        return rows
+
+    def test_a_constant_changed_in_the_plugin_fails(self):
+        rows = self._constant_rows()
+        self.assertEqual(sync.problems(rows, self.sides, write=True), [])
+        self.assertTrue(rows[0]["hart_consts"] and rows[0]["plugin_consts"])
+        self.assertEqual(sync.problems(rows, self.sides), [])
+        self._constant_rows(plugin_limit="0.90")
+        found = sync.problems(rows, self.sides)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("plugin function _img_detect.trim reads module constants that changed", found[0])
+        sync.problems(rows, self.sides, write=True)
+        self.assertEqual(sync.problems(rows, self.sides), [])
+
+    def test_a_setting_changed_on_hart_side_fails_but_an_unread_one_does_not(self):
+        rows = self._constant_rows()
+        sync.problems(rows, self.sides, write=True)
+        settings = self.hart / "crop_settings.py"
+        settings.write_text(settings.read_text().replace("unread: float = 1.0", "unread: float = 2.0"))
+        self.assertEqual(sync.problems(rows, self.sides), [])
+        self._constant_rows(hart_limit="0.5")
+        found = sync.problems(rows, self.sides)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("hart function crop_runs.trim reads module constants that changed", found[0])
+        self.assertNotIn("function crop_runs.trim changed", found[0])
+
     def test_the_ledger_columns_are_checked(self):
         ledger = self.root / "bad.csv"
         ledger.write_text("hart_function,plugin_function\n")
