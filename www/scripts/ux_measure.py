@@ -34,7 +34,7 @@ import ux_timing  # noqa: E402
 from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-HERE = REPO / "factory/agent"  # the rubrics, the probe and ux_facts.py stay in Factory
+HERE = REPO / "factory/agent"
 SCRIPTS = REPO / "www/scripts"
 RUBRIC = HERE / "ux_rubric.toml"
 VERSIONS = {

@@ -23,7 +23,7 @@ import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "factory/agent/ux_remote.py"
-MEASURE = Path(ux_measure.__file__).resolve().relative_to(ROOT).as_posix()  # the box runs it too
+MEASURE = Path(ux_measure.__file__).resolve().relative_to(ROOT).as_posix()
 MARK = "ux_remote: result "
 # why: ux_measure ends "not cached: ..." when it declines to cache a run; exit 0 there is not a lost result
 NOT_CACHED = "ux_remote: not cached"
