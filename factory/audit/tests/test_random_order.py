@@ -172,6 +172,38 @@ class RunSuite(unittest.TestCase):
             self.assertIn("no-sysmon", warnings.split("=", 1)[1].replace(",", " ").split())
 
 
+class Progress(unittest.TestCase):
+    def tally(self, root: Path, history: dict[str, float]) -> tuple[random_order.Tally, list[str]]:
+        for name, tests in (("a/tests", 3), ("b/tests", 5)):
+            (root / name).mkdir(parents=True)
+            body = "".join(f"    def test_{k}(self):\n        pass\n" for k in range(tests))
+            (root / name / "test_x.py").write_text(f"import unittest\nclass X(unittest.TestCase):\n{body}")
+        with mock.patch.object(random_order.run_progress, "past", return_value=history):
+            tally = random_order.Tally(["a/tests", "b/tests"], 2, "", root)
+        said: list[str] = []
+        tally.say = said.append
+        return tally, said
+
+    def test_each_suite_that_ends_prints_suites_and_tests_run_of_the_total(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tally, said = self.tally(Path(tmp), {})
+            tally.done(random_order.Outcome("b/tests", 0, 2.0, "Ran 6 tests in 0.1s\n"))
+            tally.done(random_order.Outcome("a/tests", 0, 1.0, "Ran 3 tests in 0.1s\n"))
+        self.assertEqual(
+            said,
+            [
+                "progress: random order 1 of 2 suites, 6 of ~9 tests (66%); ETA unknown (no past runs)",
+                "progress: random order 2 of 2 suites, 9 of 9 tests (100%); done",
+            ],
+        )
+
+    def test_the_eta_comes_from_the_past_seconds_of_the_suites_left(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tally, said = self.tally(Path(tmp), {"a-tests": 600.0, "b-tests": 60.0})
+            tally.done(random_order.Outcome("b/tests", 0, 2.0, "Ran 5 tests\n"))
+        self.assertIn("(~10m left, from past runs)", said[0])
+
+
 class Suites(unittest.TestCase):
     def test_every_tracked_test_folder_runs_or_says_why_not(self) -> None:
         listed = subprocess.run(

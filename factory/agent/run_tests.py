@@ -6,6 +6,7 @@ import os
 import posixpath
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -16,10 +17,12 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/ci")
 import capacity  # noqa: E402
+import run_progress  # noqa: E402
 from unit_env import unit_env  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "factory/agent/run_tests.py"
+PROGRESS = str(Path(__file__).with_name("run_progress.py"))
 USAGE = (
     "PATH is a tests folder (unittest discover -s PATH) or one test file (discover -s its folder -p its name). Without --local it goes through "
     "`capacity.py heavy --remote-ok`: a quiet Mac runs it here; a busy Mac (capacity.py's HART_BUSY_LOAD), a free "
@@ -47,12 +50,15 @@ def repo_paths(paths: Sequence[str], root: Path = ROOT, cwd: Path | None = None)
     return out
 
 
-def unittest_argv(path: str, python: str = sys.executable, root: Path = ROOT) -> list[str]:
+def unittest_argv(path: str, python: str = sys.executable, root: Path = ROOT, past: float | None = None) -> list[str]:
+    # why: lane P1; unittest discover -s -p as `python -m unittest` runs it, with a progress line at each tenth
+    head = [python, PROGRESS, "unit"]
+    tail = [] if past is None else [f"{past:.0f}"]
     if (root / path).is_dir():
-        return [python, "-m", "unittest", "discover", "-s", path, "-p", "test_*.py"]
+        return [*head, path, "test_*.py", *tail]
     # why: discover puts the file's folder on sys.path, so a test that imports a sibling helper runs
     folder, name = posixpath.split(path)
-    return [python, "-m", "unittest", "discover", "-s", folder or ".", "-p", name]
+    return [*head, folder or ".", name, *tail]
 
 
 def run_here(paths: Sequence[str], run: Callable[[list[str]], int] | None = None, root: Path = ROOT) -> int:
@@ -60,7 +66,15 @@ def run_here(paths: Sequence[str], run: Callable[[list[str]], int] | None = None
         return subprocess.run(argv, cwd=root, env=unit_env(os.environ)).returncode
 
     runner = run or default
-    failed = [path for path in paths if runner(unittest_argv(path, root=root)) != 0]
+    history = run_progress.past("unit")
+    failed = []
+    for path in paths:
+        started = time.monotonic()
+        code = runner(unittest_argv(path, root=root, past=history.get(run_progress.slug(path))))
+        if root == ROOT:  # why: a test's temporary tree; its seconds would skew the real ETAs
+            run_progress.record("unit", path, time.monotonic() - started, "ok" if code == 0 else "failed")
+        if code != 0:
+            failed.append(path)
     if failed:
         print(f"run_tests: failed: {' '.join(failed)}", file=sys.stderr, flush=True)
     return 1 if failed else 0

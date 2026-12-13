@@ -85,6 +85,7 @@ from ready_text import (  # noqa: E402,F401
     without_trailers,
 )
 from quiet_log import Tee, log_path  # noqa: E402
+import run_progress  # noqa: E402
 from ready_lane import Scope, project_lane_line, scope_gate, unowned_note  # noqa: E402
 from ready_text import with_lane_line  # noqa: E402
 from ready_overlap import body_section, overlap_lines  # noqa: E402
@@ -97,6 +98,7 @@ from ready_tools import (  # noqa: E402,F401
     GH_ALLOWED,
     LOG_DIR,
     PRIVATE_GATE,
+    READY_STEPS,
     REGENERATE,
     REPORT_CARDS,
     HABITS_JOB,
@@ -514,12 +516,14 @@ def commit_and_check(
         req = replace(req, files=tuple(changed_files(repo, req.notes)))
         tools.note("FILES (every changed file): " + (" ".join(req.files) or "none"))
     stage_and_commit(repo, req, attribution)
+    tools.progress("merge main")
     catch_up_own_branch(repo, branch, tools.say)
     merge_main_if_needed(repo, tools.note)
     base = git(repo, "merge-base", "HEAD", "origin/main")
     touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
     if not touched:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
+    tools.progress("checks")
     outputs = run_steps(repo, tools.regenerate, touched, tools.say, tools.note)
     # why: committed before the checks, so a clean tree can send them to Windows (run_checks)
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
@@ -538,6 +542,7 @@ def commit_and_check(
     for line in missing:
         tools.say(line)
     run_steps(repo, light, touched, tools.say, tools.note)
+    tools.progress("changed tests")
     run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
     if tools.golden:  # why: G0; the outputs of HEAD against its merge base's cached snapshot (D1213-8624)
         tools.golden(repo, base, f"{req.body}\n{project_lane_line(touched, branch, repo)}", tools.say)
@@ -578,7 +583,9 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools.note(attribution.source)
     req = check_scope(repo, tools, req, branch, attribution)
     with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
+        tools.progress("commit")
         touched, trim, habits = commit_and_check(repo, tools, req, branch, attribution)
+    tools.progress("push")
     if tools.repeat_red is not None:  # why: CM-2; before the push and the body edit, so a refusal changes nothing
         tools.repeat_red(repo, open_pr_of(repo, tools, branch), branch, tools.say)
     head = git(repo, "rev-parse", "HEAD")
@@ -603,6 +610,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends either run to a free Mac heavy slot, one line
     # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
     placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
+    tools.progress("gate run")
     if gate.startswith("remote"):
         log, not_sent = remote_run(repo, placed, branch, head), ""
     else:
@@ -610,6 +618,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)
     to_ci = [CiSkip(HABITS_JOB, habits.partition("; ")[2], False)] if habits else []
     tools.say(ci_skip_line(log is not None and kind.startswith("full"), not_sent=not_sent, left_to_ci=to_ci))
+    tools.progress("open pr")
     number, url, _ = open_pr(repo, tools, text, branch, draft)
     if not edited and (unowned := unowned_note(req.body, req.lane_line)):
         tools.say(unowned)
@@ -667,6 +676,11 @@ def main(argv: list[str] | None = None) -> int:
 
 def ship(args: argparse.Namespace, tee: Tee) -> int:
     where = f"full log: {tee.path}" if tee.path else "no full log"
+    # why: lane P1; a progress line per step in both logs (this one and bgjob's), with an ETA from past runs
+    steps = run_progress.Steps("make ready", "ready", READY_STEPS, tee.say, run_progress.past("ready"))
+    if Path.cwd().resolve() != Path(__file__).resolve().parents[2]:
+        steps.log = lambda *_: None  # why: a test's temporary repo; its seconds would skew the real ETAs
+    steps.step("start")
     try:
         if args.msg and args.msg_file:
             raise ReadyError("give MSG or MSG_FILE, not both")
@@ -685,11 +699,14 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         tools.trim = default_trim
         tools.golden = default_golden
         tools.repeat_red = load("ready_repeat.py").gate
+        tools.progress = steps.step
         shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
+        steps.finish(False)
         tee.write(f"make ready: {exc}")
         print(f"make ready: {exc}\n{where}", file=sys.stderr)
         return 1
+    steps.finish(True)
     tee.say(
         f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
         f"{' (description updated)' if shipped.body_updated else ''}"

@@ -79,6 +79,8 @@ STATIC = ("make", "static")
 STATIC_WITHOUT = (PY, "factory/agent/ready_tools.py", "static-without")
 # why: make ready's CHECKS ran every guard before the heavy check.sh; elsewhere makes check.sh skip them all
 GUARDS_RAN = ("env", "CHECK_GUARDS=elsewhere")
+# why: lane P1; make ready's steps in order: a progress line each and a step-timings record (run_progress.py)
+READY_STEPS = ("start", "commit", "merge main", "checks", "changed tests", "push", "gate run", "open pr")
 
 
 @dataclass(frozen=True)
@@ -388,6 +390,8 @@ class Tools:
     # why: lane CM-2; None (the tests' default) skips the repeat-red gate; ship() sets ready_repeat.gate
     repeat_red: Callable[..., None] | None = None
     say: Callable[[str], None] = field(default=say_line)
+    # why: lane P1; a no-op in the tests, ship() sets run_progress.Steps.step over READY_STEPS
+    progress: Callable[[str], None] = field(default=lambda _name: None)
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
     eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))

@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Progress lines for long runs, ETAs from the step-timings log: wiki/projects/repo-trim.md, lane P1."""
+
+from __future__ import annotations
+
+import os
+import re
+import statistics
+import sys
+import time
+import unittest
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+
+PREFIX = "progress:"
+NO_HISTORY = "ETA unknown (no past runs)"
+LOG_ENV = "HART_STEP_TIMINGS_LOG"  # why: step_timings.sh's switch; set and empty writes and reads nothing
+TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test", re.M)
+RAN = re.compile(r"^Ran (\d+) tests?", re.M)
+USAGE = "usage: run_progress.py unit FOLDER PATTERN [PAST_SECONDS]"
+
+
+def slug(name: str) -> str:
+    # why: timings.py reads a step name only as [a-z0-9][a-z0-9-]*
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "step"
+
+
+def store() -> Path | None:
+    # why: the log check.sh already writes (factory/pipeline/step_timings.sh); no second store
+    if LOG_ENV in os.environ:
+        value = os.environ[LOG_ENV].strip()
+        return Path(value).expanduser() if value else None
+    src = str(Path(__file__).resolve().parents[2] / "tools/hartlib/src")
+    if src not in sys.path:
+        sys.path.append(src)  # why: appended, so the imports of a test make test runs still come first
+    from hartlib.core import paths
+
+    return paths.cache_dir("step-timings.tsv")
+
+
+def past(runner: str, log: Path | None = None) -> dict[str, float]:
+    # why: the median of each step's ok runs; {} when the log is off, missing or unreadable
+    path = log if log is not None else store()
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace") if path else ""
+    except OSError:
+        return {}
+    found: dict[str, list[float]] = {}
+    for row in text.splitlines():
+        cols = row.split("\t")
+        if len(cols) >= 5 and cols[1] == runner and cols[4] == "ok":
+            try:
+                found.setdefault(cols[2], []).append(float(cols[3]))
+            except ValueError:
+                continue
+    return {step: statistics.median(secs) for step, secs in found.items()}
+
+
+def record(runner: str, step: str, seconds: float, result: str, log: Path | None = None) -> None:
+    # why: a record, never a reason a run fails: a log that is off or cannot be written is left alone
+    path = log if log is not None else store()
+    if path is None:
+        return
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as out:
+            out.write(f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t\t{Path.cwd().name}\n")
+    except OSError:
+        return
+
+
+def left_text(seconds: float) -> str:
+    return f"{round(seconds / 60)}m" if seconds >= 90 else f"{max(0, round(seconds))}s"
+
+
+def eta(left: float | None, now: datetime | None = None) -> str:
+    if left is None:
+        return NO_HISTORY
+    at = (now or datetime.now()) + timedelta(seconds=max(0.0, left))
+    return f"ETA {at:%H:%M} (~{left_text(left)} left, from past runs)"
+
+
+def count(done: int, total: int, unit: str, about: bool = False) -> str:
+    return f"{done} of {'~' if about else ''}{total} {unit}"
+
+
+def pct(done: float, total: float) -> int:
+    return int(100 * done / total) if total > 0 else 0
+
+
+@dataclass
+class Steps:
+    what: str
+    runner: str
+    names: Sequence[str]
+    say: Callable[[str], None]
+    history: Mapping[str, float]
+    clock: Callable[[], float] = time.monotonic
+    now: Callable[[], datetime] = datetime.now
+    log: Callable[[str, str, float, str], None] = record
+    current: tuple[str, float] | None = None
+    started: float = field(default=0.0)
+
+    def __post_init__(self) -> None:
+        self.started = self.clock()
+
+    def _close(self, result: str) -> None:
+        if self.current is not None:
+            name, began = self.current
+            self.log(self.runner, name, self.clock() - began, result)
+            self.current = None
+
+    def step(self, name: str) -> None:
+        # why: ends the step before (recorded ok) and prints the new one's line; an unlisted name counts as the last
+        self._close("ok")
+        keys = [slug(n) for n in self.names]
+        index = list(self.names).index(name) if name in self.names else len(keys) - 1
+        known = all(k in self.history for k in keys)
+        whole = sum(self.history[k] for k in keys) if known else 0.0
+        share = pct(sum(self.history[k] for k in keys[:index]), whole) if whole else pct(index, len(keys))
+        ahead = keys[index:]
+        left = sum(self.history[k] for k in ahead) if all(k in self.history for k in ahead) else None
+        self.say(f"{PREFIX} {self.what} step {index + 1} of {len(keys)} ({share}%): {name}; {eta(left, self.now())}")
+        self.current = (name, self.clock())
+
+    def finish(self, ok: bool) -> None:
+        self._close("ok" if ok else "failed")
+        took = left_text(self.clock() - self.started)
+        self.say(f"{PREFIX} {self.what} {'done' if ok else 'stopped'} after {took}")
+
+
+def estimate_tests(folder: Path) -> int:
+    # why: the count before a suite runs; subTests and mixins make it approximate, so the line shows ~
+    total = 0
+    for path in folder.rglob("test*.py"):
+        try:
+            total += len(TEST_DEF.findall(path.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            continue
+    return total
+
+
+def tests_ran(output: str) -> int | None:
+    found = RAN.findall(output)
+    return int(found[-1]) if found else None
+
+
+@dataclass
+class Tenths:
+    what: str
+    total: int
+    past_seconds: float | None
+    say: Callable[[str], None]
+    clock: Callable[[], float] = time.monotonic
+    shown: int = -1
+    started: float = 0.0
+
+    def __post_init__(self) -> None:
+        self.started = self.clock()
+
+    def ran(self, done: int) -> None:
+        # why: one line each time the tests run cross another tenth of the total
+        tenth = 10 * done // self.total if self.total else 10
+        if tenth <= self.shown:
+            return
+        self.shown = tenth
+        left = None if self.past_seconds is None else self.past_seconds - (self.clock() - self.started)
+        share = pct(done, self.total) if self.total else 100
+        self.say(f"{PREFIX} {self.what} {count(done, self.total, 'tests')} ({share}%); {eta(left)}")
+
+
+def unit_main(folder: str, pattern: str, past_seconds: float | None) -> None:
+    # why: make test's run (run_tests.py); `python -m unittest` puts the working folder first, not this script's
+    sys.path[0] = os.getcwd()
+
+    def say(text: str) -> None:
+        print(f"\n{text}", file=sys.stderr, flush=True)  # why: after the dots of the tests run so far
+
+    class Runner(unittest.TextTestRunner):
+        def run(self, test: unittest.TestSuite | unittest.TestCase) -> unittest.TestResult:
+            what = folder if pattern == "test_*.py" else f"{folder}/{pattern}"
+            tenths = Tenths(f"make test {what}", test.countTestCases(), past_seconds, say)
+            tenths.ran(0)
+
+            class Result(unittest.TextTestResult):
+                def stopTest(self, case: unittest.TestCase) -> None:
+                    super().stopTest(case)
+                    tenths.ran(self.testsRun)
+
+            self.resultclass = Result
+            return super().run(test)
+
+    unittest.main(module=None, argv=["python -m unittest", "discover", "-s", folder, "-p", pattern], testRunner=Runner)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] != ["unit"] or len(sys.argv) not in (4, 5):
+        sys.exit(USAGE)
+    unit_main(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) == 5 else None)

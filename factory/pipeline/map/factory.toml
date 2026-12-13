@@ -2036,6 +2036,19 @@ path = "factory/agent/run_tests.py"
 desc = "make test TESTS=\"<folder or file> ...\" [LOCAL=1]: unit test folders (unittest discover) or files through `capacity.py heavy --remote-ok`, so they run on the Mac when it has heavy room and on the Windows box (win_run.sh) when it has none and the branch is pushed; --here runs them in place, which is what the slot or the box runs."
 links = [
   { to = "factory/agent/capacity.py", label = "heavy slot or Windows" },
+  { to = "factory/agent/run_progress.py", label = "progress lines" },
+]
+
+[[node]]
+id = "factory/agent/run_progress.py"
+label = "run_progress.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/run_progress.py"
+desc = "Progress lines for long runs (repo-trim lane P1): make ready's step N of M, make test's and random_order.py's tests run of the total, each with percent done and an ETA from the median past seconds in the step-timings log, under runners ready and unit (ETA unknown with no past run). It appends each finished step's seconds to that log; timings.py's summary leaves those runners out."
+links = [
+  { to = "factory/agent/ready.py", label = "step lines" },
+  { to = "factory/ci/random_order.py", label = "suite lines" },
 ]
 
 [[node]]
