@@ -20,6 +20,7 @@ sys.path[:0] = [
 import hartlib.root
 
 hartlib.root.use("factory/pipeline")
+import golden_counts as gc
 import golden_renames as gr
 import snapshot_outputs as so
 
@@ -98,6 +99,17 @@ def renames(source: Path, base: str, head: str) -> gr.Renames:
         return gr.Renames.from_git(diff, *trees)
     except ValueError as err:
         raise so.SnapshotError(f"git diff -M {a[:12]} {b[:12]}: {err}") from err
+
+
+def counts(source: Path, base: str, head: str) -> gc.Counts:
+    # why: G0e (D1213-7af2): the PR's own added and deleted files, from git's A and D rows (data, not agent text)
+    a, b = so.resolve(source, base), so.resolve(source, head)
+    diff = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source)
+    tree = so.git("ls-tree", "-r", "-z", "--name-only", a, cwd=source).split("\0")
+    try:
+        return gc.Counts.from_git(diff, tree)
+    except ValueError as err:
+        raise so.SnapshotError(f"git diff --no-renames {a[:12]} {b[:12]}: {err}") from err
 
 
 def uncovered(
@@ -234,6 +246,7 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     build = gate.build or so.contract_build(contract)
     cache = gate.cache
     moves = renames(source, base, head)  # why: a git row it cannot read fails before any build
+    found = counts(source, base, head)
     a, how_a = cached(source, base, cache, build, gate.engine)
     try:
         shot = so.read_manifest(a / so.MANIFEST_NAME)
@@ -246,9 +259,11 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
         *(step_lines("base", a) if how_a != "reused" else []),
         *(step_lines("head", b) if how_b != "reused" else []),
     ]
-    lines = so.compare(a, b, notes, contract, moves)
+    lines = so.compare(a, b, notes, contract, gc.Explain(moves, found))
     if moves:
         notes.append(moves.summary(notes))
+    if any(n.startswith(gc.EXPLAINED) for n in notes):
+        notes.append(found.summary(notes))
     prune(cache, so.CACHE_KEEP, (a, b))
     return lines, notes
 
