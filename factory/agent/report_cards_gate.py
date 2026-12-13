@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,7 @@ import report_cards_v2 as v2  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 # why: check.yml's job runs `--ci`: a PR's merge commit against main, its first parent
-CI_ARGS = ("--base", "HEAD^1", "--head", "HEAD")
+CI_ARGS = ("--base", "HEAD^1", "--head", "HEAD", "--main", "HEAD^1")
 RUBRIC = "factory/agent/report_cards_v2.toml"
 SCORES = "docs/report-cards/scores.json"
 DROPS = "docs/report-cards/drops.csv"
@@ -71,6 +72,7 @@ class CardDrop(Fell):
     baseline: str
     verdict: str  # why: "accept" when a new accept row covers it, "reject" when its row rejects it, else ""
     note: str = ""
+    origin: str = "this PR"  # why: "this PR: ..." or "already on main: ...", so an agent chases only its own drops
 
 
 @dataclass(frozen=True)
@@ -130,17 +132,11 @@ def kept_fill(scores: Mapping[str, Any], read: Callable[[str], str]) -> dict[str
     return v2.flat(json.loads(read(f"{MEASURES}/{prov['commit']}-{prov['measures']}.json")))
 
 
-def sides(
-    fill: Mapping[str, float], base: Mapping[str, float], head: Mapping[str, float]
-) -> tuple[dict[str, float], dict[str, float], list[str]]:
-    # why: a measure only one side took is filled on both; one the head lost is refused (the gate fails closed)
-    lost = sorted(set(base) - set(head))
-    both = set(base) & set(head)
-    return (
-        {**fill, **{k: base[k] for k in both}},
-        {**fill, **{k: head[k] for k in both}},
-        lost,
-    )
+def sides(fill: Mapping[str, float], *taken: Mapping[str, float]) -> tuple[list[dict[str, float]], list[str]]:
+    # why: a measure only some sides took is filled on all; one the head (the last side) lost is refused
+    lost = sorted(set().union(*taken[:-1]) - set(taken[-1]))
+    every = set.intersection(*(set(t) for t in taken))
+    return [{**fill, **{k: t[k] for k in every}} for t in taken], lost
 
 
 def full_areas(card: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
@@ -203,29 +199,113 @@ def judge(
     return "accept", f"accepted by drops.csv (its row of {row.date}): {row.reason}"
 
 
-def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side) -> Result:
-    read_head = lambda path: git("show", f"{head}:{path}", cwd=root, error=GateError, strip=False, timeout=None)  # noqa: E731
-    try:
-        base_drops = git("show", f"{base}:{DROPS}", cwd=root, error=GateError, strip=False, timeout=None)
-    except GateError:
-        base_drops = ""  # why: a base from before drops.csv existed has no rows
-    rubric = tomllib.loads(read_head(RUBRIC))
-    scores = json.loads(read_head(SCORES))
-    rows = ratchet.parse_rows(read_head(DROPS))
-    base_rows = ratchet.parse_rows(base_drops) if base_drops else []
+def is_ancestor(root: Path, older: str, newer: str) -> bool:
+    # why: an error reads as "no", which keeps the plain base -> head comparison (no drop is passed on it)
+    done = subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=root, capture_output=True)
+    return done.returncode == 0
+
+
+class Side:
+    # why: one commit's drops.csv rows and card baselines, read from git without a checkout
+    def __init__(self, root: Path, commit: str) -> None:
+        self.root, self.commit = root, commit
+
+    def read(self, path: str) -> str:
+        return git("show", f"{self.commit}:{path}", cwd=self.root, error=GateError, strip=False, timeout=None)
+
+    def rows(self) -> list[ratchet.Row]:
+        try:
+            text = self.read(DROPS)
+        except GateError:
+            return []  # why: a commit from before drops.csv existed has no rows
+        return ratchet.parse_rows(text)
+
+    def baselines(self) -> dict[str, str]:
+        return {c["id"]: ratchet.baseline(c["scores"][-1]) for c in json.loads(self.read(SCORES))["categories"]}
+
+
+def landed_by(root: Path, base: str, main: str, row: ratchet.Row) -> str:
+    # why: the first-parent commit on main that added the row; a GitHub merge subject names its PR
+    needle = f"{row.card},{row.measures_fell},{row.baseline},{row.verdict}"
+    out = git(
+        "log", "--first-parent", "--format=%H%x09%s", f"-S{needle}", f"{base}..{main}", "--", DROPS,
+        cwd=root, error=GateError, strip=False, timeout=None,
+    ).strip().splitlines()  # fmt: skip
+    if not out:
+        return f"a commit in {base[:12]}..{main[:12]}"
+    sha, _, subject = out[-1].partition("\t")
+    pr = re.search(r"#(\d+)", subject)
+    return f"PR #{pr.group(1)} ({sha[:12]})" if pr else f"commit {sha[:12]} ({subject})"
+
+
+def main_drop(root: Path, base: str, main: str, f: Fell, head_rows: Sequence[ratchet.Row],
+              head_baselines: Mapping[str, str]) -> CardDrop:  # fmt: skip
+    # why: a drop merged on main passes when main's gate let it through, i.e. main gained an accept row for it
+    on_main = Side(root, main)
+    main_rows, main_baselines = on_main.rows(), on_main.baselines()
+    baseline = main_baselines.get(f.card, f"no point for {f.card}")
+    verdict, note = judge(f.card, f.measures, baseline, main_rows, Side(root, base).rows())
+    if verdict == "accept":
+        row = ratchet.live_row(main_rows, f.card, baseline)
+        if row is None:
+            raise GateError(f"judge accepted {f.card} on main with no live row for {baseline}")
+        where = landed_by(root, base, main, row)
+        note = f"main's gate let it through: {note}"
+    else:
+        # why: main took it with no accept row of its own, so the drop is refused here until this PR accepts it
+        where = f"between {base[:12]} and {main[:12]}"
+        baseline = head_baselines.get(f.card, f"no point for {f.card}")
+        verdict, own = judge(f.card, f.measures, baseline, head_rows, main_rows)
+        note = "; ".join(
+            n for n in ("main's drops.csv has no accept row for it, so main's gate did not let it through", own) if n
+        )
+    return CardDrop(f.card, f.before, f.after, f.areas, f.measures, baseline, verdict, note,
+                    f"already on main: {where}, before this PR")  # fmt: skip
+
+
+def own_origin(base: str, main: str | None, split: bool) -> str:
+    if split and main:
+        return f"this PR: its own change on top of main {main[:12]}"
+    if main == base:
+        return f"this PR: the base {base[:12]} is main's tip, so a drop merged on main is on both sides"
+    if main is None:
+        return f"this PR: its own change from {base[:12]}"
+    return f"this PR: its own change from {base[:12]} (main {main[:12]} is not between base and head)"
+
+
+def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side, main: str | None = None) -> Result:
+    on_head = Side(root, head)
+    rubric = tomllib.loads(on_head.read(RUBRIC))
+    scores = json.loads(on_head.read(SCORES))
+    rows, baselines = on_head.rows(), on_head.baselines()
     clock = int(git("log", "-1", "--format=%ct", head, cwd=root, error=GateError, strip=False, timeout=None).strip())
-    fill = kept_fill(scores, read_head)
-    # why: most of a side's time is its checks' own processes (check_public_text), so both sides run at once
-    with ThreadPoolExecutor(2) as pool:
-        measured = [pool.submit(measurer, root, c, rubric, clock) for c in (base, head)]
-        base_side, head_side, lost = sides(fill, measured[0].result(), measured[1].result())
-    values, fell = compare(base_side, head_side, rubric)
-    last = {c["id"]: c["scores"][-1] for c in scores["categories"]}
+    fill = kept_fill(scores, on_head.read)
+    # why: main strictly between base and head means the head holds drops merged on main since the base
+    between = (
+        main
+        if main and main not in (base, head) and is_ancestor(root, base, main) and is_ancestor(root, main, head)
+        else None
+    )
+    points = (base, between, head) if between else (base, head)
+    # why: most of a side's time is its checks' own processes (check_public_text), so the sides run at once
+    with ThreadPoolExecutor(len(points)) as pool:
+        measured = [pool.submit(measurer, root, c, rubric, clock) for c in points]
+        filled, lost = sides(fill, *(m.result() for m in measured))
+    values, fell = compare(filled[0], filled[-1], rubric)
+    # why: with main between, this PR's own drops are main -> head and main's are base -> main
+    own = compare(filled[1], filled[-1], rubric)[1] if between else fell
+    origin = own_origin(base, main, bool(between))
+    base_rows = Side(root, between or base).rows()
     drops = []
-    for f in fell:
-        baseline = ratchet.baseline(last[f.card]) if f.card in last else f"no point for {f.card}"
+    for f in own:
+        baseline = baselines.get(f.card, f"no point for {f.card}")
         verdict, note = judge(f.card, f.measures, baseline, rows, base_rows)
-        drops.append(CardDrop(f.card, f.before, f.after, f.areas, f.measures, baseline, verdict, note))
+        drops.append(CardDrop(f.card, f.before, f.after, f.areas, f.measures, baseline, verdict, note, origin))
+    if between:
+        # why: a card main lowered that the head did not bring back above the base
+        net = {f.card for f in fell}
+        on_main = compare(filled[0], filled[1], rubric)[1]
+        drops += [main_drop(root, base, between, f, rows, baselines) for f in on_main if f.card in net]
     return Result(base, head, values, drops, lost)
 
 
@@ -236,6 +316,7 @@ def refusal(d: CardDrop, today: date) -> str:
         f"report cards gate: {d.card} fell {d.before:.3f} -> {d.after:.3f}; areas that fell: {areas}; "
         f"measures that fell: {measures}",
     ]
+    lines.append(f"  whose drop: {d.origin}")
     if d.note:
         lines.append(f"  {d.note}")
     if d.verdict == "reject":
@@ -264,16 +345,27 @@ def report(result: Result, seconds: float, today: date) -> str:
             + "; fix it so the measure runs again"
         )
     out += [refusal(d, today) for d in result.refused]
-    out += [f"report cards gate: {d.card} fell {d.before:.3f} -> {d.after:.3f}; {d.note}" for d in result.drops
-            if d.verdict == "accept"]  # fmt: skip
+    out += [f"report cards gate: {d.card} fell {d.before:.3f} -> {d.after:.3f} ({d.origin}); {d.note}"
+            for d in result.drops if d.verdict == "accept"]  # fmt: skip
     out.append("report cards gate: passed" if result.passed else "report cards gate: REFUSED")
     return "\n".join(out)
+
+
+def main_tip(root: Path, ref: str) -> str | None:
+    # why: an unknown main only loses the split; every drop is then judged as this PR's (fails closed)
+    try:
+        return git(
+            "rev-parse", "--verify", f"{ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None
+        ).strip()
+    except GateError:
+        return None
 
 
 def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = measure_side) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", help="the base commit (default: the merge base of --head and origin/main)")
     ap.add_argument("--head", default="HEAD")
+    ap.add_argument("--main", default="origin/main", help="main's tip, to tell main's drops from this PR's")
     ap.add_argument("--ci", action="store_true", help=f"CI's pull request run: {' '.join(CI_ARGS)}")
     args = ap.parse_args(argv)
     if args.ci:
@@ -290,7 +382,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
         base = git(
             "rev-parse", "--verify", f"{base_ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None
         ).strip()
-        result = gate(root, base, head, measurer)
+        result = gate(root, base, head, measurer, main_tip(root, args.main))
     except CANNOT_RUN as err:
         print(f"report cards gate: could not run, so it refuses: {type(err).__name__}: {err}")
         return 2
