@@ -36,8 +36,8 @@ from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # no
 REPO = hartlib.root.REPO_ROOT
 SCRIPTS = REPO / "www/scripts"
 RUBRIC = REPO / "factory/agent/ux_rubric.toml"
-VERSIONS = {"ux-1": RUBRIC, **{f"ux-{n}": REPO / f"factory/agent/ux_rubric_{n}.toml" for n in range(2, 6)}}
-PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5"}
+VERSIONS = {"ux-1": RUBRIC, **{f"ux-{n}": REPO / f"factory/agent/ux_rubric_{n}.toml" for n in range(2, 7)}}
+PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}
 # why: the Website UX card is scored with ux-5 (report_cards_v2.toml); ux-1 to ux-4 stay runnable for their history
 DEFAULT = "ux-5"
 HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
@@ -501,7 +501,7 @@ def add_facts(result: dict[str, Any], args: argparse.Namespace, rubric: Mapping[
     if "facts" not in rubric or args.pages:
         return
     with ux_timing.phase("facts register"):
-        got = ux_facts.measure(args.base, commit)
+        got = ux_facts.measure(args.base, commit, weights=ux_facts.tier_weights(rubric["facts"]))
     result["facts"] = got
     result["areas"] = [*result["areas"], *ux_facts.card_areas(got)]
     result["errors"].update({p: e for p, e in got["errors"].items() if p not in result["errors"]})

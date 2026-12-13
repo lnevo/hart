@@ -1,0 +1,40 @@
+# Rubric ux-6: rubric ux-5 (ux_rubric_5.toml) with Facts sourced weighted by the kind of each fact's best source
+# (owner ruling D1212-7d53, project loose-ends lane LE-1b, 2026-12-13), chosen with `ux_measure.py --rubric ux-6`.
+# Every ladder and area is ux-5's, read from that file through `extends`; this file holds only the facts pass that
+# replaces ux-5's. A change here is a new rubric and is named in the rescore that uses it. Each `why` is the reason.
+# The weights are proposed, not chosen: the card stays on ux-5 (report_cards_v2.toml, options.ux_rubric) until the
+# owner picks them.
+version = "ux-6"
+extends = "ux-5"
+
+[facts]
+why = """As ux-5 (the pages read, the text folding, the Sources section, the uncited report and Value to readers),
+with one change: a fact that ux-5 counts as sourced and on every named page earns the weight of its best source's
+tier, not 1. A source's tier comes from its `kind` in docs/data/site_sources.csv (the kinds are defined in
+site_sources.columns.csv) through the [facts.tiers] table below; a fact with several sources takes the highest
+weight among them. Facts sourced (content_answered_share) is the sum of the credits over the register's facts. A
+fact whose text is missing from a named page, that names no page, has no source, or names a source id the register
+does not hold with a url or title still earns 0, as in ux-5. A source kind that no tier lists stops the run: a new
+kind is rated in a new rubric, never scored by default. A citation that exists in the register counts; no cited
+site is fetched to score it (owner ruling D1212-7d53)."""
+
+[facts.tiers.primary]
+weight = 1.0
+kinds = ["ICC", "STB", "SEC", "Federal Register", "court", "RRB", "EPA", "government", "layout"]
+why = """The record itself: a filing, decision or notice of the body that made it, or another government record.
+`layout` is here because for the layout's own facts (tables.xml, the operations log, the site's own pages) the repo
+or the site is the record and no outside source can say more."""
+
+[facts.tiers.secondary]
+weight = 0.85
+kinds = ["published", "press", "society"]
+why = """An edited account of the record: a book or report, a newspaper or magazine story, or a historical society,
+museum or archive page. Someone checked it before it was published, but it reports the record rather than being
+it."""
+
+[facts.tiers.weak]
+weight = 0.5
+kinds = ["wikipedia", "blog", "company", "ad"]
+why = """A source with no editor between the claim and the reader, or with a stake in it: Wikipedia, a blog, forum
+or enthusiast site, the company's own claim on its own site, or an advertisement. Wikipedia is rated lower than the
+records it summarises (D1212-7d53), and these sit with it. Such a source still counts: a fact it carries earns half a fact."""

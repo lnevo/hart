@@ -53,7 +53,9 @@ def chrome_found() -> bool:
 
 class Untouched(unittest.TestCase):
     def test_the_dark_name_is_no_card_prefix_and_the_default_names_stay(self) -> None:
-        self.assertEqual({"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5"}, ux_measure.PREFIX)
+        self.assertEqual(
+            {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}, ux_measure.PREFIX
+        )
         self.assertEqual("ux-5", ux_measure.DEFAULT)
         name = ux_dark.out_name("0123456789abcdef", "0123456789")
         self.assertEqual("uxdark-0123456789ab-0123456789.json", name)
