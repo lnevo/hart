@@ -44,8 +44,6 @@ PLUGIN = "external/model-railroad-skills"
 VENV = "ops/hart-ops/.venv"
 HART_ENV = "tools/env/hart.env"
 OFFICE = (".docx", ".pptx", ".xlsx")
-OFFICE_CORE = "docProps/core.xml"
-# why: openpyxl's save writes the wall clock here whatever the builder set; a base built before a builder fix has it
 OFFICE_DATES = re.compile(rb"(<dcterms:(created|modified)\b[^>]*>)[^<]*(</dcterms:\2>)")
 PANELS_TOML = "factory/pipeline/panels.toml"
 SITE_VIEWS = "www/scripts/site_views.py"
@@ -200,24 +198,20 @@ def file_digest(path: Path) -> tuple[int, str]:
 
 
 def zip_content(path: Path) -> str | None:
-    # why: python-docx and python-pptx stamp each zip entry with the build time, so two builds never match byte for byte
+    # why: the Office builders stamp each zip entry with the clock, and openpyxl docProps/core.xml's dcterms dates too
     h = hashlib.sha256()
     try:
         with zipfile.ZipFile(path) as z:
             for info in sorted(z.infolist(), key=lambda i: i.filename):
-                data = z.read(info)
-                if info.filename == OFFICE_CORE:
-                    data = OFFICE_DATES.sub(rb"\1\3", data)
-                h.update(f"{info.filename}\0{len(data)}\0".encode())
-                h.update(data)
+                data = OFFICE_DATES.sub(rb"\1\3", z.read(info))
+                h.update(f"{info.filename}\0{len(data)}\0".encode() + data)
     except (OSError, zipfile.BadZipFile):
         return None
     return h.hexdigest()
 
 
 def office_content(root: Path, files: Iterable[str]) -> dict[str, str]:
-    found = {f: zip_content(root / f) for f in files if f.endswith(OFFICE)}
-    return {f: c for f, c in found.items() if c is not None}
+    return {f: c for f in files if f.endswith(OFFICE) and (c := zip_content(root / f)) is not None}
 
 
 def _kept(rel: str) -> bool:
