@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make land's resync of a PR, in its own worktree or without one (wiki/decisions/ADR-042-strict-off-main-push-run-watched.md)."""
+"""make land's resync of a PR (wiki/decisions/ADR-042-strict-off-main-push-run-watched.md)."""
 
 from __future__ import annotations
 
