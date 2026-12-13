@@ -24,7 +24,7 @@ import pytesseract  # noqa: E402
 from PIL import Image, ImageFilter, ImageOps  # noqa: E402
 
 from car_paths import DATA  # noqa: E402
-from road_names import ROAD_ALIASES, norm_text  # noqa: E402
+from road_names import norm_text  # noqa: E402
 
 ROSTER_XML = DATA / "OperationsCarRoster.xml"
 
@@ -303,34 +303,3 @@ def _find_road_mark(text: str, roster: list[RosterCar]) -> tuple[str, str]:
         or _lettering_pattern_mark(text)
         or ("", "")
     )
-
-
-def _match_by_number(text: str, roster: list[RosterCar], marks: str, number: str) -> tuple[RosterCar, str] | None:
-    if not number or _is_weight_context(text, number):
-        return None
-    hits = [c for c in roster if c["road_number"] == number]
-    if len(hits) == 1:
-        return hits[0], "road_number"
-    if len(hits) > 1 and marks and _valid_marks(marks):
-        mk = norm_text(marks)
-        alias = ROAD_ALIASES.get(mk) or ROAD_ALIASES.get(mk.replace("AND", ""))
-        for c in hits:
-            if alias and c["roster_road"] == alias:
-                return c, "road_number+marks"
-        return hits[0], "road_number_ambiguous"
-    return None
-
-
-def _match_in_text(text: str, roster: list[RosterCar], excluded: set[str]) -> tuple[RosterCar, str] | None:
-    text_compact = norm_text(text)
-    for car in sorted(roster, key=lambda c: len(c["road_number"]), reverse=True):
-        num = car["road_number"]
-        if not num or num in excluded or len(num) < 4:
-            continue
-        if _is_weight_context(text, num):
-            continue
-        if re.search(rf"(?<![0-9]){re.escape(num)}(?![0-9])", text):
-            return car, "road_number_in_text"
-        if len(num) >= 5 and norm_text(num) in text_compact:
-            return car, "road_number_in_text"
-    return None
