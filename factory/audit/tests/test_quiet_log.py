@@ -207,8 +207,12 @@ class Ready(unittest.TestCase):
         code, out = self.run_main("--body", "b")
         self.assertEqual(code, 0)
         log = Q.log_path("ready", Path.cwd().name)
-        progress = [line for line in out.splitlines() if line.startswith("progress: ")]  # why: P1's live progress lines; their ETA depends on past runs
-        self.assertTrue(progress and progress[0].startswith("progress: make ready step 1 of 8 (0%): start; ETA "), progress)
+        progress = [
+            line for line in out.splitlines() if line.startswith("progress: ")
+        ]  # why: P1's live progress lines; their ETA depends on past runs
+        self.assertTrue(
+            progress and progress[0].startswith("progress: make ready step 1 of 8 (0%): start; ETA "), progress
+        )
         self.assertEqual(
             [line for line in out.splitlines() if not line.startswith("progress: ")],
             [
@@ -224,7 +228,9 @@ class Ready(unittest.TestCase):
 
     def test_verbose_prints_the_step_lines_too(self) -> None:
         _, out = self.run_main("--body", "b", "--verbose")
-        lines = [line for line in out.splitlines() if not line.startswith("progress: ")]  # why: P1's progress lines come first
+        lines = [
+            line for line in out.splitlines() if not line.startswith("progress: ")
+        ]  # why: P1's progress lines come first
         self.assertEqual(lines[0], "manifest: python3 factory/pipeline/manifest.py check")
 
 
