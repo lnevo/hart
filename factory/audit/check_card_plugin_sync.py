@@ -85,7 +85,6 @@ def parse_module(path: Path, cache: dict[Path, ast.Module]) -> ast.Module | None
     return cache[path]
 
 
-# The top-level names of a module: an assignment, a class or an import, by name.
 def module_names(tree: ast.Module) -> dict[str, ast.stmt]:
     out: dict[str, ast.stmt] = {}
     for node in tree.body:
@@ -109,7 +108,6 @@ def local_names(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
     return out | {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
 
 
-# Each read name with the attributes read off it, longest chain first: [["CROP", "span", "x"], ["LIMIT"]].
 def attribute_chains(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[list[str]]:
     out: list[list[str]] = []
 
@@ -130,7 +128,6 @@ def attribute_chains(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[list[st
     return out
 
 
-# The value a dataclass field gets: the call's keyword, else its default or default_factory class.
 def field_default(cls: ast.ClassDef, name: str, call: ast.Call | None) -> ast.expr | None:
     for kw in call.keywords if call else []:
         if kw.arg == name:
@@ -149,10 +146,7 @@ def field_default(cls: ast.ClassDef, name: str, call: ast.Call | None) -> ast.ex
     return None
 
 
-# `name.attr=value` for a chain that starts at a module constant, None when it starts anywhere else.
-#
-# A name imported from a sibling module is read there; a constant built as a call of a class of its module is
-# followed through the attributes to the field's default (a dataclass instance such as crop_settings.CROP).
+# why: a name imported from a sibling module is read there, and a dataclass instance such as crop_settings.CROP is followed through the attributes to the field default; otherwise a settings change would not show.
 def constant_piece(
     folder: Path, tree: ast.Module, chain: list[str], cache: dict[Path, ast.Module], depth: int = 0
 ) -> str | None:
@@ -184,7 +178,6 @@ def constant_piece(
     return f"{'.'.join(walked)}={ast.unparse(value)}"
 
 
-# A hash of the module constants fn reads, by value; empty when it reads none.
 def constants_fingerprint(
     fn: ast.FunctionDef | ast.AsyncFunctionDef, folder: Path, tree: ast.Module, cache: dict[Path, ast.Module]
 ) -> str:
@@ -201,7 +194,6 @@ def constants_fingerprint(
     return hashlib.sha256("\n".join(sorted(pieces)).encode("utf-8")).hexdigest()[:12]
 
 
-# (body hash, constants fingerprint) of the function ref names, None when it is not there.
 def function_hash(folder: Path, ref: str, cache: dict[Path, ast.Module]) -> tuple[str, str] | None:
     module, _, dotted = ref.partition(".")
     tree = parse_module(folder / f"{module}.py", cache)
