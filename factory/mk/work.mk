@@ -1,6 +1,6 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note takeover close-project home-projects lanes ask answer wt-sweep wt-rm ready sync-main claim unclaim
+.PHONY: wt note takeover close-project home-projects lanes ask answer wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
@@ -33,6 +33,9 @@ answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<
 
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	$(PY) factory/agent/worktrees.py sweep
+
+wt-submodules:  ## Check out the submodules the checks need (external/model-railroad-skills) in the current worktree, borrowing objects from the main checkout, and link the mirrors; for a worktree the Agent tool made, which starts with them empty
+	@$(PY) factory/agent/worktrees.py submodules
 
 wt-rm:  ## Remove one worktree as the sweep would: make wt-rm WT=<path or folder under .claude/worktrees> [FORCE_LOCK=1]; refuses the main checkout, the current one, changes, a stopped rebase, a process in it, a live session's lock (FORCE_LOCK=1 lifts it) and a submodule with unpushed work or a stash; deletes the branch only when nothing is lost
 	@$(PY) factory/agent/worktrees.py remove "$$WT" $(if $(filter 1 yes true,$(value FORCE_LOCK)),--force-lock)
