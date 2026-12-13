@@ -97,7 +97,7 @@ class RescoreUx(unittest.TestCase):
         )
         self.assertNotIn("write scores", [c["label"] for c in out["calls"]])
 
-    def scripted_flow(self, facts: float = 8.84) -> dict[str, Any]:
+    def scripted_flow(self, facts: float = 8.84, prefix: str = "ux5") -> dict[str, Any]:
         # why: under ux-5 the read step lists Facts and Value in scripted, not site_wide (report_card_measures.py)
         cards = {**self.CARDS, "ux": {**self.CARDS["ux"], "site_wide": {}, "scripted": ["Facts", "Value"]}}
         script = self.ux_answers()["measure ux script"]
@@ -105,7 +105,7 @@ class RescoreUx(unittest.TestCase):
             *script["areas"],
             *({"area": a, "score": s, "measured": f"{a} m"} for a, s in (("Facts", facts), ("Value", 9))),
         ]
-        path = "/Users/u/.cache/hart/ux-measure/ux5-0123456789ab-0123456789.json"
+        path = f"/Users/u/.cache/hart/ux-measure/{prefix}-0123456789ab-0123456789.json"
         answers = {"read cards": cards, "measure ux script": {**script, "areas": areas, "path": path}, "write": WRITE}
         return self.run_flow("rescore", answers, ARGS)
 
@@ -123,6 +123,11 @@ class RescoreUx(unittest.TestCase):
         self.assertEqual(
             {"Nav": 7.5, "Mobile": 6.5, "Facts": 8.84, "Value": 9}, {a["area"]: a["score"] for a in got[0]["areas"]}
         )
+
+    def test_a_ux6_result_file_is_read_like_a_ux5_one(self) -> None:
+        out = self.flow_checked(self.scripted_flow(prefix="ux6"))
+        self.assertEqual(["read cards", "measure ux script", "write scores"], [c["label"] for c in out["calls"]])
+        self.assertEqual([], out["result"]["missing"])
 
     def test_a_scripted_area_off_the_half_is_taken_and_one_outside_0_to_10_is_not(self) -> None:
         self.assertEqual([], self.scripted_flow(8.84)["result"]["missing"])

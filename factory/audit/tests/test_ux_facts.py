@@ -287,6 +287,12 @@ class Tiers(unittest.TestCase):
         )
         self.assertEqual((1.0, 2.0), (got["content_answered_share"], got["facts_credit"]))
 
+    def test_a_rubric_with_no_facts_pass_is_refused_before_any_read(self) -> None:
+        with mock.patch.object(ux_facts, "measure") as read, mock.patch("sys.stderr") as err:
+            self.assertEqual(1, ux_facts.main(["--rubric", "ux-4"]))
+        read.assert_not_called()
+        self.assertIn("rubric ux-4 has no facts pass", "".join(c.args[0] for c in err.write.call_args_list))
+
     def test_the_card_line_shows_the_weighted_credit(self) -> None:
         got = self.tiered({"/a/": PAGE_A, "/b/": PAGE_B})
         self.assertEqual("Facts sourced: 2 of 2 (weighted by source tier: 1.35) (0.675)", ux_facts.report(got)[0])

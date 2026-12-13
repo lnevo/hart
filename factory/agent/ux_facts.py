@@ -365,7 +365,9 @@ def main(argv: list[str] | None = None) -> int:
         import ux_measure  # noqa: PLC0415  # why: ux_measure imports this module
 
         rubric = ux_measure.rubric_for(a.rubric or ux_measure.DEFAULT)
-        got = measure(a.base, a.commit, weights=tier_weights(rubric.get("facts")))
+        if "facts" not in rubric:
+            raise UxError(f"rubric {rubric['version']} has no facts pass")
+        got = measure(a.base, a.commit, weights=tier_weights(rubric["facts"]))
     except UxError as err:
         print(f"ux_facts: {err}", file=sys.stderr)
         return 1
