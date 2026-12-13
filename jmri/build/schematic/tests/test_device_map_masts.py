@@ -21,6 +21,8 @@ hartlib.root.use("jmri/build/schematic")
 
 import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
+import device_map_mast_place as dmp  # noqa: E402
+import device_map_mast_records as dmr  # noqa: E402
 import mast_plan  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
@@ -49,6 +51,26 @@ class Names(unittest.TestCase):
         self.assertEqual(dmm.head_users("Mast 4RA", 1), ["Head 4RA"])
         self.assertEqual(dmm.head_users("Mast 2L", 2), ["Head 2L Top", "Head 2L Bottom"])
         self.assertEqual(dmm.head_users("Mast 67", 1), ["Head 67"])
+
+
+class ReExports(unittest.TestCase):
+    def test_the_mast_module_re_exports_its_records_and_placement_rule(self):
+        for module, names in (
+            (dmr, ("RuleError", "MissingLengths", "StagingMast", "WiredHead", "PlanFacts", "StagingMasts")),
+            (dmr, ("StagingLayer", "SolvedSheet", "Seqs", "BlockNames", "DeviceCells", "Role")),
+            (dmp, ("VIRTUAL_KIND", "levels", "plan", "generate", "home_entry", "intermediate_entry")),
+            (dmp, ("virtual_masts", "run_seqs", "run_strands", "plan_edge", "with_lengths")),
+        ):
+            for name in names:
+                with self.subTest(name=name):
+                    self.assertIs(getattr(dmm, name), getattr(module, name))
+
+    def test_a_missing_length_is_a_rule_error(self):
+        self.assertTrue(issubclass(dmr.MissingLengths, dmr.RuleError))
+        layer = dmr.StagingLayer({}, {}, {}, {}, {})
+        self.assertEqual(layer.cm, {})
+        with self.assertRaisesRegex(dmr.RuleError, r"no plan length for \['Track A'\]"):
+            dmp.with_lengths([(("N1", "A"), ["Track A"], ("N2", "B"))], {})
 
 
 class PlanEdge(unittest.TestCase):
@@ -164,7 +186,7 @@ class Generate(unittest.TestCase):
         patch = unittest.mock.patch.object
         with (
             patch(mast_plan, "run_blocks", lambda band, names: list(self.RUNS if runs is None else runs)),
-            patch(dmm, "run_strands", lambda band: dict(self.CHAINS)),
+            patch(dmp, "run_strands", lambda band: dict(self.CHAINS)),
         ):
             layer = dmm.StagingLayer(
                 self.BAND,

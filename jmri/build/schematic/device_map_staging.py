@@ -1,7 +1,7 @@
 """Staging's rows of the device master (build_device_map.py): its block layer, its block, occupancy and part rows
 (staging_rows) and its wired turnout, LCC alias and feedback rows (staging_wired_rows). The trial keys every level's
-line blocks carry (piece_trials, level_trials), the cp of a line block (line_cp) and a part's row (part_row) are here
-too: the main and upper build uses them.
+line blocks carry (piece_trials, level_trials), the cp of a line block (line_cp) and a part's row (part_row) are
+device_map_level_keys', re-exported here: the main and upper build uses them.
 
 Staging is generated like main and upper: its devices are the plan's (its blocks from the
 block layer, its switches from the plan graph, staging_switches), each row made by the same makers
@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import re
 import sys
-from collections import defaultdict
 from pathlib import Path
 from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple
@@ -41,11 +40,9 @@ hartlib.root.use("jmri/build/schematic")
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402
 import mast_plan  # noqa: E402
-import staging_device_map as sdm  # noqa: E402  the placeholder grammar every level's trial keys follow
 from map_error import MapError  # noqa: E402
-from plan_bands import Band, Bands, HelixEntry, band_levels  # noqa: E402
+from plan_bands import Bands, HelixEntry, band_levels  # noqa: E402
 from plan_tracks import Joined, Runs, Track  # noqa: E402
-from staging_records import Ref  # noqa: E402  a strand's (piece reference, whether it runs against the piece)
 from device_map_inputs import (  # noqa: E402  the readers
     CPS,
     PINS,
@@ -82,125 +79,34 @@ from device_map_staging_switches import (  # noqa: E402,F401  staging's switch r
     staging_switches,
     staging_wired_rows,
 )
+from device_map_level_keys import (  # noqa: E402,F401  every level's trial keys, line cp and part row; re-exported
+    BandRefs,
+    BandRows,
+    end_switches,
+    helix_ends,
+    level_keys,
+    level_trials,
+    line_cp,
+    part_row,
+    piece_keys,
+    piece_trials,
+    staging_keys,
+    staging_trials,
+)
+from device_map_staging_beans import (  # noqa: E402,F401  staging's part bean numbers; re-exported
+    BEAN_NAME,
+    PART_BLOCK_FIRST,
+    Beans,
+    NameMemory,
+    part_bean_names,
+    staging_part_names,
+    taken_bean_names,
+)
 from hartlib.layout import device_ids, devices, level_devices  # noqa: E402
 from hartlib.layout import layer_files, railroad  # noqa: E402
 
 natural = railroad.natural
 occupancy_user = level_devices.occupancy_user
-
-
-class Beans(NamedTuple):
-    """The two bean names of a block this script numbers (a part, or a block the owner names no beans for)."""
-
-    jmri_name: str  # IB:AUTO:<nnnn>
-    layout_block: str  # ILB<n>
-
-
-class NameMemory(NamedTuple):
-    """What part_bean_names keeps its numbers by (staging_part_names): {device ID: the beans this script last gave
-    it}, and every bean name taken elsewhere."""
-
-    mine: dict[str, Beans]
-    taken: set[str]
-
-
-def part_row(level: str, name: str, part: block_layer.Part, trial: str, device_id: str = "") -> MasterRow:
-    """The master row of a part (block_layer.Layer.parts): a piece of track inside another block, part_of naming it,
-    with no occupancy row or detector of its own (hartlib.layout.devices: role part). It is a JMRI block of its own on every
-    level, its sensor its OS block's: main and upper's the Layout Editor build makes (assignment
-    none here); staging_rows gives staging's their bean names (part_bean_names, assignment virtual). `device_id`: its
-    block ID from the plan ends its trial name has (staging_keys, level_keys)."""
-    t = part["track"]
-    row = dict.fromkeys(devices.COLUMNS, "")
-    row.update(
-        level=level,
-        layer="block",
-        role="part",
-        id=device_id,
-        user_name=name,
-        assignment="none",
-        trial_name=trial,
-        notes=f"a piece of the {t['cm']} cm track from Switch {' to Switch '.join(end_switches(t))}, part of "
-        f"{part['part_of']} ({part['why']})",
-        part_of=part["part_of"],
-        written_by=WRITER,
-    )
-    row["description"] = devices.describe(row)
-    return row
-
-
-def end_switches(track: Track) -> list[str]:
-    """The numbers of the switches at a track's ends, in number order (a track between two legs of one switch:
-    once)."""
-    sws = {v for k, v in track["ends"] if k == "sw"}
-    if None in sws:
-        raise MapError(f"a track with ends {track['ends']}: a switch end with no number")
-    return sorted((v for v in sws if v is not None), key=natural)
-
-
-PART_BLOCK_FIRST = 52  # a new staging part's number: the first above staging's last JMRI block (IB:AUTO:0051)
-
-
-def part_bean_names(
-    parts: Iterable[str], prior: Mapping[str, tuple[str, str]], taken: Iterable[str]
-) -> dict[str, Beans]:
-    """{part: (jmri_name, layout_block)} of staging's parts, each a JMRI block of its own on its block's occupancy sensor:
-    the names its row has (`prior`: {part: (jmri_name, layout_block)}), else, in name order, the next number n from
-    PART_BLOCK_FIRST up with neither IB:AUTO:<nnnn> nor ILB<n> in `taken` (every other bean's names), so a name never
-    shifts. MapError on a row with one of the two names only, or a name another bean has."""
-    out: dict[str, Beans] = {}
-    bad: list[str] = []
-    used = set(taken)
-    parts = sorted(parts, key=natural)
-    for p in parts:
-        if p not in prior:
-            continue
-        jn, lb = prior[p]
-        if bool(jn) != bool(lb):
-            bad.append(f"{p}: its row has a jmri_name or a layout_block, not both")
-        elif jn:
-            clash = [x for x in (jn, lb) if x in used]
-            if clash:
-                bad.append(
-                    f"{p}: its row has {'jmri_name' if clash[0] == jn else 'layout_block'} {clash[0]}, which "
-                    "another bean has"
-                )
-            out[p] = Beans(jn, lb)
-            used |= {jn, lb}
-    if bad:
-        raise MapError("; ".join(bad))
-    n = PART_BLOCK_FIRST
-    for p in parts:
-        if p in out:
-            continue
-        while f"IB:AUTO:{n:04d}" in used or f"ILB{n}" in used:
-            n += 1
-        out[p] = Beans(f"IB:AUTO:{n:04d}", f"ILB{n}")
-        used |= set(out[p])
-    return out
-
-
-BEAN_NAME = re.compile(r"\bIB:AUTO:\d{4}\b|\bILB\d+\b")
-
-
-def taken_bean_names(master: Iterable[Mapping[str, str]]) -> set[str]:
-    """Every name a bean has but the ones this script numbers (staging's generated block rows: its parts', and a
-    block's with no field row): the master's other rows (system_name, jmri_name, layout_block; a field row's are the
-    owner's), and the template's and the parked snapshot's block and layout block names
-    (hartlib.layout.tables_build.TEMPLATE, hartlib.layout.parked.PARKED_XML), so a new number is free everywhere."""
-    from hartlib.layout import parked
-    from hartlib.layout import tables_build
-
-    out = {
-        r[c]
-        for r in master
-        if not (r["level"] == STAGING_LEVEL and r["layer"] == "block" and r["written_by"] == WRITER)
-        for c in ("system_name", "jmri_name", "layout_block")
-        if r[c]
-    }
-    for path in (tables_build.TEMPLATE, parked.PARKED_XML):
-        out |= set(BEAN_NAME.findall(path.read_text(encoding="utf-8")))
-    return out
 
 
 def staging_layer(
@@ -233,117 +139,6 @@ def staging_layer(
     if len(lay.bands) != 1:
         raise MapError(f"staging is drawn on {len(lay.bands)} bands; its trial names need one")
     return lay, next(iter(lay.bands)), found
-
-
-def staging_trials(band: Band, lay: block_layer.Layer, bi: int) -> dict[str, str]:
-    """{row name: trial_name} of staging's block rows in its drawing's keys (staging_device_map.placeholders: switch
-    numbers and legs, which survive a new export): a row's OS placeholders, then its track pieces in strand order,
-    each "Track <piece>" or, for the k-th of a piece's n rows from the piece's first end, "Track <piece> k/n"."""
-    return staging_keys(band, lay, bi)[0]
-
-
-def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str, str], dict[str, str]]:
-    """({row name: trial_name} (staging_trials), {row name: device ID}) of staging's block rows, both from the same
-    plan ends (hartlib.layout.device_ids): an OS block's ID is its switch's (staging_device_map.os_keys: os:<n>, or
-    os:<n>:A-<end> of a crossover half), even when a piece of track lies inside it; any other row's is block: and
-    its pieces' keys, in key order. MapError on a row that two switches' OS blocks share."""
-    _turnouts, _os_ph, refs = sdm.placeholders(band)
-    got: defaultdict[str, list[str]] = defaultdict(list)
-    ids: dict[str, str] = {}
-    bad: list[str] = []
-    for n, (ph, oid) in sdm.os_keys(band).items():
-        row = lay.bands[bi]["os"][n]
-        got[row].append(ph)
-        if ids.setdefault(row, oid) != oid:
-            bad.append(f"{row} is the OS block of {ids[row]} and {oid}")
-    for row, keys in piece_keys({bi: lay.rows[bi]}, {bi: refs}, {bi: set()}).items():
-        got[row] += [ph for ph, _k in keys]
-        ids.setdefault(row, device_ids.block_id(k for _ph, k in keys))
-    if bad:
-        raise MapError("staging OS blocks: " + "; ".join(bad))
-    return {row: ", ".join(phs) for row, phs in got.items()}, ids
-
-
-BandRows = Mapping[int, Mapping[str, list[str]]]  # {band index: {strand: [row, ...] from its first end]}
-BandRefs = Mapping[int, Mapping[str, Ref]]  # {band index: {strand: (piece reference, against)}}
-
-
-def piece_trials(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -> dict[str, list[str]]:
-    """{row name: its track placeholders, in key order} of the layer rows of some bands (`rows`: {band index: {strand:
-    [row, ...] from the strand's first end]}, block_layer.Layer.rows), each strand keyed by `refs` ({band index:
-    staging_device_map.piece_refs or band_refs}): "Track <piece>", or "Track <piece> k/n" for the k-th of its n rows
-    from the piece's first end (staging_device_map.strand_placeholders, the rule every reader keys by). A strand whose
-    rows are all in `inside` ({band index: OS blocks}) is inside a crossover and keyed by its OS block's own
-    placeholder, not here. One grammar for every level; a key drawn on two bands (a track cut by a
-    connector) is listed once. MapError on a strand with rows but no key."""
-    return {row: [ph for ph, _k in keys] for row, keys in piece_keys(rows, refs, inside).items()}
-
-
-def piece_keys(rows: BandRows, refs: BandRefs, inside: Mapping[int, set[str]]) -> dict[str, list[tuple[str, str]]]:
-    """{row name: [(track placeholder, device-ID part)], in placeholder key order}: piece_trials' placeholders, each
-    with the ID part of the same piece, k and n (staging_device_map.strand_ids, hartlib.layout.device_ids.strand_key)."""
-    got: defaultdict[str, dict[str, str]] = defaultdict(dict)
-    for bi, band_rows in rows.items():
-        for sid, names in band_rows.items():
-            if set(names) <= inside[bi]:
-                continue
-            if sid not in refs[bi]:
-                raise MapError(
-                    f"strand {sid} of band {bi} has blocks {names} but no piece key (staging_device_map.piece_refs)"
-                )
-            ref = refs[bi][sid]
-            for row, key, part in zip(names, sdm.strand_placeholders(ref, len(names)), sdm.strand_ids(ref, len(names))):
-                got[row][key] = part
-    return {row: sorted(phs.items(), key=lambda kv: natural(kv[0])) for row, phs in got.items()}
-
-
-def level_trials(bands: Bands, joined: Joined, lay: block_layer.Layer) -> dict[str, str]:
-    """{row name: trial_name} of the main and upper track, half and part rows of `lay` (main_upper_layer), in the
-    switch-and-leg keys staging's rows have (piece_trials over staging_device_map.band_refs), which survive a new
-    export. A strand inside a crossover is its OS block's ("OS Switch <n>", written by os_rows)."""
-    return level_keys(bands, joined, lay)[0]
-
-
-def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[dict[str, str], dict[str, str]]:
-    """({row name: trial_name} (level_trials), {row name: device ID}) of the main and upper track, half and part rows
-    of `lay`, both from the same plan ends: the ID is block: and the row's pieces' keys (hartlib.layout.device_ids)."""
-    try:
-        refs = {bi: sdm.band_refs(bands, joined, bi) for bi in lay.rows}
-    except sdm.StagingMapError as exc:
-        raise MapError(str(exc)) from exc
-    inside = {bi: set(b["os"].values()) for bi, b in lay.bands.items()}
-    keys = piece_keys(lay.rows, refs, inside)
-    return (
-        {row: ", ".join(ph for ph, _k in ks) for row, ks in keys.items()},
-        {row: device_ids.block_id(k for _ph, k in ks) for row, ks in keys.items()},
-    )
-
-
-def helix_ends(helix: Mapping[str, HelixEntry]) -> dict[str, set[str]]:
-    """{helix block: its two end switches, staging's and the main or upper one's number} (`helix`:
-    read_helix_tracks): a helix block is one block across the levels, so each level's row of it has both ends.
-    MapError on a level switch that does not start with its number."""
-    out: dict[str, set[str]] = {}
-    for plan, h in helix.items():
-        m = re.match(r"\d+", h["level_switch"])
-        if m is None:
-            raise MapError(f"helix track {plan}: level_switch {h['level_switch']!r} is no switch number")
-        out[h["block"]] = {h["staging_switch"], m.group(0)}
-    return out
-
-
-def line_cp(
-    block: str, level: str | int, track: Track, places: Places, helix_ends: Mapping[str, set[str]] | None = None
-) -> str:
-    """The cp of the level `level` row of a line block (devices.LINE_ROLES) on `track` (a mast_rule track: its
-    `ends`; a helix block's ends from `helix_ends` too, which its drawing on one level does not reach): the places of
-    the switches at its two ends and the stations whose `tracks` name it, each once, joined by railroad.DEVICE_LIST
-    (a block in none: empty). The row's own level's places come first, then the nearer levels' (a helix block's main
-    and upper rows read "CP 127;Princess", its staging row "Princess;CP 127"), each level's in Places.order: a reader
-    that wants one place takes the first."""
-    sws = set(end_switches(track)) | (helix_ends or {}).get(block, set())
-    got = {p for v in sws for p in places.of.get(v, ())} | set(places.tracks.get(block, ()))
-    return railroad.DEVICE_LIST.join(sorted(got, key=lambda p: (abs(places.level[p] - int(level)), places.order[p])))
 
 
 def wire_occupancy(row: Mapping[str, str], pin: StagingPin) -> MasterRow:
@@ -386,23 +181,6 @@ def wire_block(row: Mapping[str, str], node: int, k: int) -> MasterRow:
         node=str(node),
         jmri_comment=devices.fill_occupancy(row["jmri_comment"], f"occupancy {pin.input} / {pin.sensor}"),
     )
-
-
-def staging_part_names(files: devices.Files | None = None) -> NameMemory:
-    """({block ID: Beans} of staging's block rows as this script last numbered them (its parts, and
-    a block with no field row), every other bean's names): the name memory part_bean_names keeps its numbers by
-    (devices.allocated_names, the one read-back of this script's own output; a block the owner names has no number
-    there), and every name taken (taken_bean_names) so a new number is free."""
-    bdm = builder()
-    f = files or bdm.device_files()
-    mine = {
-        r["id"]: Beans(r["jmri_name"], r["layout_block"])
-        for r in devices.allocated_names((STAGING_LEVEL,), "block", None, f).values()
-        if r["jmri_name"] and r["layout_block"]
-    }
-    # both files as written, not their merge: a field row the owner just removed leaves a generated row that no
-    # longer merges, and this build is what writes it again
-    return NameMemory(mine, taken_bean_names(list(devices.generated_rows(f)) + list(devices.field_rows(f))))
 
 
 class StagingBlocks(NamedTuple):
