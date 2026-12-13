@@ -341,7 +341,7 @@
     },
     "library/repository-guide.html": {
       "image": "assets/share/library-repository-guide.jpg",
-      "alt": "Diagram: six submodules feed into the hart repository, which deploys to the layout Pi, the Windows PC and the website; a dashed arrow brings Stores, sessions and STS backups back from the Pi.",
+      "alt": "Diagram: seven submodules feed into the hart repository, which deploys to the layout Pi, a second computer and the website; a dashed arrow brings Stores, sessions and STS backups back from the Pi.",
       "from": "drawn from the overview figure in www/library/repository-guide.html (make_share_cards.py repo_guide)"
     },
     "library/lcos-differences.html": {
