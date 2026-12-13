@@ -128,6 +128,7 @@ READY_VARS = {
     "PR",
     "BG",
     "ETA",
+    "ONEOFF",
 }
 MAKE_EXPANSION = re.compile(r"\$[({]")
 READY_OPTIONS = {
@@ -144,6 +145,7 @@ READY_OPTIONS = {
     "--new-pr",
     "--pr",
     "--eta",
+    "--oneoff",
     "-h",
     "--help",
 }
