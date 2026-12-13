@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
@@ -19,6 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import lanes  # noqa: E402
+import session_line  # noqa: E402
 import session_registry  # noqa: E402
 
 NOW = datetime(2026, 12, 5, 20, 0).astimezone()
@@ -118,10 +120,71 @@ class SessionIds(unittest.TestCase):
             folder = self.registry(tmp)
             env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(folder)}
             with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str):
-                lanes.main(["takeover", "process-reset"])
-                lanes.main(["takeover", "process-reset", "--name", "hart-other"])
-        self.assertEqual([c.args[0].session for c in took.call_args_list], ["sid-live", ""])
+                self.assertEqual(lanes.main(["takeover", "process-reset"]), 0)
+                self.assertEqual(lanes.main(["takeover", "process-reset", "--name", "passkey lead"]), 0)
+        self.assertEqual([c.args[0].session for c in took.call_args_list], ["sid-live", "sid-live"])
         self.assertEqual(took.call_args_list[0].args[0].name, "passkey lead")
+
+    def test_make_takeover_with_another_sessions_name_stops_and_names_both(self) -> None:
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
+            env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(self.registry(tmp))}
+            with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str):
+                with mock.patch.object(sys, "stderr", err):
+                    self.assertEqual(lanes.main(["takeover", "process-reset", "--name", "fresh"]), 2)
+        took.assert_not_called()
+        self.assertIn("NAME=fresh is not this session's name, passkey lead", err.getvalue())
+
+    def test_a_name_the_registry_does_not_know_is_taken_as_given(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"CLAUDE_PID": ""}):
+            self.assertEqual(lanes.lead_name(" hart-9 ", "p", Path(tmp)), "hart-9")
+            with self.assertRaises(lanes.LaneError):
+                lanes.lead_name("", "p", Path(tmp))
+
+
+class SessionLine(unittest.TestCase):
+    def project(self, tmp: str, lead: str, status: str = "active") -> Path:
+        pages = Path(tmp) / "project" / "wiki" / "projects"
+        pages.mkdir(parents=True)
+        (pages / "loose-ends.md").write_text(
+            f"# Loose ends\n\nStatus: {status}\nLead: {lead}, since 2026-12-12 23:05\n"
+        )
+        (pages / "other.md").write_text("# Other\n\nStatus: active\nLead: ux-facts, since 2026-12-12 20:00\n")
+        return pages.parents[1]
+
+    def registry(self, tmp: str, **entry: Any) -> Path:
+        folder = Path(tmp) / "sessions"
+        folder.mkdir()
+        (folder / "4242.json").write_text(json.dumps({"pid": 4242, **entry}))
+        return folder
+
+    def test_a_renamed_lead_sees_its_name_id_and_project(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.registry(tmp, name="fresh", sessionId="old-id-before-clear")
+            got = session_line.line("fb6f41a5-2131", self.project(tmp, "fresh"), {"CLAUDE_PID": "4242"}, folder)
+        self.assertTrue(got.startswith("This session: fresh [fb6f41a5], lead of loose-ends ("), got)
+
+    def test_without_claude_pid_the_hooks_session_id_finds_the_entry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.registry(tmp, name="hart-7", sessionId="abcdef0123")
+            got = session_line.line("abcdef0123", self.project(tmp, "fresh"), {}, folder)
+        self.assertTrue(got.startswith("This session: hart-7 [abcdef01], no project ("), got)
+
+    def test_a_closed_page_does_not_make_the_session_its_lead(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.registry(tmp, name="fresh")
+            got = session_line.line("", self.project(tmp, "fresh", "closed"), {"CLAUDE_PID": "4242"}, folder)
+        self.assertTrue(got.startswith("This session: fresh, no project ("), got)
+
+    def test_no_name_says_so_and_how_to_find_the_names(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self.project(tmp, "fresh")
+            unnamed = session_line.line("abc", project, {"CLAUDE_PID": "4242"}, self.registry(tmp, sessionId="abc"))
+            missing = session_line.line("zzz", project, {"CLAUDE_PID": "1"}, Path(tmp) / "sessions")
+        self.assertIn("no name in Claude Code's session registry [abc]", unnamed)
+        self.assertIn("not found in Claude Code's session registry [zzz]", missing)
+        for got in (unnamed, missing):
+            self.assertIn("/rename names it, and ListAgents lists the names the desk can address", got)
 
 
 class Registry(unittest.TestCase):
