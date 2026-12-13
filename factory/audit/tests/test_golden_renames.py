@@ -68,6 +68,22 @@ class RenamesTest(unittest.TestCase):
         self.assertEqual("?q=n%2Fc%26d.md", r.map_text("?q=a%20b%2Fc%26d.md"))
         self.assertEqual("<code>n/c&amp;d.md</code>", r.map_text("<code>a b/c&amp;d.md</code>"))
 
+    def test_an_unmoved_path_ending_in_a_moved_one_is_kept_whole(self) -> None:
+        diff = "R100\0README.md\0docs/README.md\0R100\0old/x\0new/x\0"
+        base = ["README.md", "site/README.md", "docs/sub/README.md", "a/old/x", "old/x"]
+        head = ["docs/README.md", "site/README.md", "docs/sub/README.md", "a/old/x", "new/x"]
+        r = GR.Renames.from_git(diff, base, head)
+        self.assertEqual(
+            {"site/README.md", "docs/sub/README.md", "a/old", "a/old/x"},
+            GR.shadowed([*r.files, *r.folders], base, r.folders),
+        )
+        self.assertEqual({"old": "new"}, r.folders)
+        text = "site/README.md /blob/docs/sub/README.md README.md /blob/README.md a/old/x \\/old\\/x a%2Fold%2Fx"
+        want = (
+            "site/README.md /blob/docs/sub/README.md docs/README.md /blob/docs/README.md a/old/x \\/new\\/x a%2Fold%2Fx"
+        )
+        self.assertEqual(want, r.map_text(text))
+
     def test_a_swap_maps_each_path_once(self) -> None:
         r = GR.Renames({"p/a": "p/b", "p/b": "p/a"})
         self.assertEqual("p/b p/a", r.map_text("p/a p/b"))
@@ -176,7 +192,8 @@ class GoldenTest(unittest.TestCase):
         )
         self.assertEqual(
             f"renames: {len(explained)} differences explained by the PR's own moves "
-            "(3 renamed files, 2 moved folders, git diff -M)",
+            "(3 renamed files, 2 moved folders, git diff -M); only bytes-kind text is rewritten, and lines a move "
+            "reorders still differ",
             notes[-1],
         )
 

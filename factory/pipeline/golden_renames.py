@@ -58,6 +58,21 @@ def folder_moves(rows: Iterable[tuple[str, str]], base: Iterable[str], head: Ite
     return folders
 
 
+def shadowed(olds: Iterable[str], base: Iterable[str], moved: Iterable[str]) -> set[str]:
+    # why: an unmoved path ending in a moved one (docs/README.md when README.md moved) maps to itself, kept whole
+    olds, moved = set(olds), tuple(moved)
+    out: set[str] = set()
+    for f in base:
+        if f in olds or any(f.startswith(f"{m}/") for m in moved):
+            continue
+        parts = f.split("/")
+        for k in range(2, len(parts) + 1):
+            name = "/".join(parts[:k])
+            if name not in olds and any("/".join(parts[j:k]) in olds for j in range(1, k)):
+                out.add(name)
+    return out
+
+
 # why: how outputs write a repo path: plain, JSON with escaped slashes, URL path, URL query value, HTML text
 FORMS: tuple[Callable[[str], str], ...] = (
     lambda p: p,
@@ -69,12 +84,14 @@ FORMS: tuple[Callable[[str], str], ...] = (
 
 
 class Renames:
-    def __init__(self, files: Mapping[str, str] = {}, folders: Mapping[str, str] = {}) -> None:
-        self.files, self.folders = dict(files), dict(folders)
+    def __init__(
+        self, files: Mapping[str, str] | None = None, folders: Mapping[str, str] | None = None, keep: Iterable[str] = ()
+    ) -> None:
+        self.files, self.folders = dict(files or {}), dict(folders or {})
         table: dict[str, str] = {}
         # why: a folder or file under a moved folder maps the same way through that folder, so it is left out
         inside = {p for p in [*self.folders, *self.files] if any(p.startswith(f"{f}/") for f in self.folders)}
-        for old, new in [*self.folders.items(), *self.files.items()]:
+        for old, new in [*self.folders.items(), *self.files.items(), *((k, k) for k in keep)]:
             if old in inside:
                 continue
             for form in FORMS:
@@ -86,11 +103,12 @@ class Renames:
 
     @classmethod
     def from_git(cls, diff: str, base: Iterable[str], head: Iterable[str]) -> Renames:
-        rows = rename_rows(diff)
-        return cls(dict(rows), folder_moves(rows, base, head))
+        rows, base = rename_rows(diff), tuple(base)
+        files, folders = dict(rows), folder_moves(rows, base, head)
+        return cls(files, folders, shadowed([*files, *folders], base, folders))
 
     def __bool__(self) -> bool:
-        return bool(self.table)
+        return bool(self.files or self.folders)
 
     def map_text(self, text: str) -> str:
         return self.pattern.sub(lambda m: self.table[m.group(0)], text) if self.pattern else text
@@ -127,5 +145,6 @@ class Renames:
         n = sum(1 for line in notes if line.startswith(EXPLAINED))
         return (
             f"renames: {n} difference{'s' * (n != 1)} explained by the PR's own moves "
-            f"({len(self.files)} renamed files, {len(self.folders)} moved folders, git diff -M)"
+            f"({len(self.files)} renamed files, {len(self.folders)} moved folders, git diff -M); only bytes-kind text "
+            "is rewritten, and lines a move reorders still differ"
         )

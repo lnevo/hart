@@ -233,6 +233,7 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     contract = gate.contract or so.default_contract()
     build = gate.build or so.contract_build(contract)
     cache = gate.cache
+    moves = renames(source, base, head)  # why: a git row it cannot read fails before any build
     a, how_a = cached(source, base, cache, build, gate.engine)
     try:
         shot = so.read_manifest(a / so.MANIFEST_NAME)
@@ -245,7 +246,6 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
         *(step_lines("base", a) if how_a != "reused" else []),
         *(step_lines("head", b) if how_b != "reused" else []),
     ]
-    moves = renames(source, base, head)
     lines = so.compare(a, b, notes, contract, moves)
     if moves:
         notes.append(moves.summary(notes))
