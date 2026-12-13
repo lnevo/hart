@@ -30,7 +30,7 @@ from typing import Any
 from collections.abc import Callable
 
 HERE = Path(__file__).resolve().parent
-# why: run as a script, its own folder is first on sys.path; tests and importers put dashboard/ there themselves
+sys.path.insert(0, str(HERE))  # why: the Pi has no hartlib; a script run by path (runpy) lacks its own folder
 import dashsources as sources  # noqa: E402
 import dashstate as state  # noqa: E402
 import export_site_runs as ex  # noqa: E402
