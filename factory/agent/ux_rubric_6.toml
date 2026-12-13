@@ -36,5 +36,5 @@ it."""
 weight = 0.5
 kinds = ["wikipedia", "blog", "company", "ad"]
 why = """A source with no editor between the claim and the reader, or with a stake in it: Wikipedia, a blog, forum
-or enthusiast site, the company's own claim on its own site, or an advertisement. The owner's ruling rates Wikipedia
-lower, and these sit with it. Such a source still counts: a fact it carries earns half a fact."""
+or enthusiast site, the company's own claim on its own site, or an advertisement. Wikipedia is rated lower than the
+records it summarises (D1212-7d53), and these sit with it. Such a source still counts: a fact it carries earns half a fact."""
