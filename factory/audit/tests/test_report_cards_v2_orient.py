@@ -51,8 +51,15 @@ class CpuSeconds(unittest.TestCase):
 
 
 class Rubric(unittest.TestCase):
-    def test_a_quiet_value_scores_full_marks_and_a_runaway_does_not(self) -> None:
+    def test_session_start_is_retired_from_the_process_card(self) -> None:
+        # why: owner D1213-4854: Session start sat at 10 on the last three v2 days, so the merged Process card drops it
         rubric, _ = v2.load()
+        self.assertNotIn("Session start", rubric["project"])
+        self.assertNotIn("orient_cpu_seconds", v2.RUBRIC.read_text(encoding="utf-8"))
+
+    def test_a_quiet_value_scores_full_marks_and_a_runaway_does_not(self) -> None:
+        # why: the Agent experience points keep their rubric, which still scores Session start
+        rubric, _ = v2.load(v2.KEPT / "rubrics" / "ae51066fc0e7.toml")
         band = rubric["ax"]["Session start"]
         self.assertEqual({"orient_cpu_seconds"}, set(band))
         self.assertEqual(10, v2.table_score(6.0, band["orient_cpu_seconds"]))

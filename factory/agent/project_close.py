@@ -24,6 +24,11 @@ import lanes  # noqa: E402
 import orient_pages  # noqa: E402
 
 # why: a lesson becomes a lane or a PR, not a new prose rule (R42; wiki/projects/process-reset.md, "each fix a lane")
+# why: owner D1213-8412: a retro only on a missed definition of done, an incident or an owner ask; at most 3 fixes
+# why: every other lesson is a line in wiki/lessons.md, reviewed monthly (D1213-6e87), never a loose end
+RETRO_WHY = ("miss", "incident", "owner")
+MAX_FIXES = 3
+LESSONS = "wiki/lessons.md"
 RETRO = re.compile(r"^##\s+Retro\b")
 NEXT_SECTION = re.compile(r"^##\s")
 PART = re.compile(r"^\s*(?:[-*]\s+)?(?:#+\s+)?\**What (worked|to fix)\b[^:\n]*:\**[ \t]*(.*)$", re.I)
@@ -40,7 +45,7 @@ What worked:
 
 - <what to keep doing>
 
-What to fix, each a lane, a PR or none:
+What to fix, at most 3, each a lane, a PR or none:
 
 - <lane id such as P-L52, or #1234, or the one word none>: <what goes wrong and what the lane changes>
 """
@@ -86,6 +91,9 @@ def retro_problems(text: str) -> list[str]:
         for item in parts["to fix"]
         if not (FIX_IDS.search(item) or FIX_NONE.match(item.strip()))
     ]
+    fixes = [item for item in parts["to fix"] if not FIX_NONE.match(item.strip())]
+    if len(fixes) > MAX_FIXES:
+        problems.append(f'"What to fix" has {len(fixes)} fixes; keep at most {MAX_FIXES} and put the rest in {LESSONS}')
     return problems
 
 
@@ -141,7 +149,11 @@ HOME = home_projects.HOME
 
 
 def close(
-    slug: str, root: Path = lanes.ROOT, now: datetime | None = None, outcomes: Outcomes = outcomes_text
+    slug: str,
+    root: Path = lanes.ROOT,
+    now: datetime | None = None,
+    outcomes: Outcomes = outcomes_text,
+    retro: str = "",
 ) -> list[str]:
     if lanes.main_checkout(root):
         raise lanes.LaneError(
@@ -151,7 +163,9 @@ def close(
     path = root / lanes.PROJECTS / f"{slug}.md"
     text = lanes.page_text(slug, root)
     # why: a page already done was closed before the retro rule; it is left as it is
-    if orient_pages.parse_page("page.md", text).status != "done" and (problems := retro_problems(text)):
+    # why: with no RETRO= reason, a retro the page holds anyway is still checked; a page without one closes
+    asked = bool(retro) or retro_parts(text) is not None
+    if orient_pages.parse_page("page.md", text).status != "done" and asked and (problems := retro_problems(text)):
         print(outcomes(slug, root, now.date()), file=sys.stderr)
         raise lanes.LaneError(
             f"{lanes.PROJECTS}/{slug}.md needs a retro before it closes: "
@@ -173,6 +187,11 @@ def close(
         raise lanes.LaneError(f"the page is closed but {HOME} was not rewritten: {err}") from err
     return [
         f"{slug}: done; its ETAs ended",
+        *(
+            []
+            if asked
+            else [f"  no retro asked (RETRO= miss, incident or owner asks for one): lessons go in {LESSONS}"]
+        ),
         f"  {lanes.PROJECTS}/{slug}.md: "
         + (
             "Status done, no Lead line; it ships with this worktree's PR"
@@ -187,9 +206,15 @@ def close(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("project", help="the wiki/projects page slug")
+    ap.add_argument(
+        "--retro",
+        choices=RETRO_WHY,
+        default="",
+        help="why a retro is asked: a missed definition of done, an incident or the owner's ask",
+    )
     args = ap.parse_args(argv)
     try:
-        lines = close(lanes.require_project(args.project))
+        lines = close(lanes.require_project(args.project), retro=args.retro)
     except lanes.LaneError as err:
         print(f"close-project: {err}", file=sys.stderr)
         return 2
