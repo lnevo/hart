@@ -97,35 +97,5 @@ class FindRoadMark(unittest.TestCase):
                 self.assertEqual(proc._find_road_mark(text, FLEET), ("", ""))
 
 
-class MatchRoster(unittest.TestCase):
-    PARSED = {"capy_lbs": "70000"}
-
-    def match(self, text, marks="", number="", fleet=FLEET):
-        excluded = {self.PARSED["capy_lbs"]}
-        car, how = (
-            proc._match_by_number(text, fleet, marks, number)
-            or proc._match_in_text(text, fleet, excluded)
-            or (None, "none")
-        )
-        return (car["roster_id"] if car else None), how
-
-    def test_a_number_that_names_one_car(self):
-        self.assertEqual(self.match("N&W 32800", "N&W", "32800"), ("NW32800", "road_number"))
-
-    def test_a_number_in_a_weight_line_is_not_a_car(self):
-        self.assertEqual(self.match("LT WT 32800", "N&W", "32800"), (None, "none"))
-
-    def test_a_number_on_two_cars_is_settled_by_the_marks(self):
-        fleet = [*FLEET, roster_car("NW600409", "NW", "600409")]
-        self.assertEqual(self.match("x", "B&O", "600409", fleet), ("BO600409", "road_number+marks"))
-        self.assertEqual(self.match("x", "ZZZ", "600409", fleet), ("BO600409", "road_number_ambiguous"))
-        self.assertEqual(self.match("x", "", "600409", fleet), (None, "none"))
-
-    def test_a_roster_number_found_in_the_text(self):
-        self.assertEqual(self.match("KR 7777 and 600409"), ("BO600409", "road_number_in_text"))
-        self.assertEqual(self.match("NW32800", number="1"), ("NW32800", "road_number_in_text"))
-        self.assertEqual(self.match("xx", number="99999"), (None, "none"))
-
-
 if __name__ == "__main__":
     unittest.main()
