@@ -98,14 +98,14 @@ class Measures(unittest.TestCase):
         got = rr.from_events(events, TODAY, NOW)
         self.assertEqual(got["refused_per_100_lands"]["basis"], "last 20")
         self.assertAlmostEqual(got["refused_per_100_lands"]["value"], 100 * 2 / 11)
-        self.assertAlmostEqual(got["false_block_share"]["value"], 3 / 8)
-        self.assertEqual(got["main_red_days"]["value"], 1)
+        self.assertAlmostEqual(got["allowed_on_retry_share"]["value"], 3 / 8)
         self.assertEqual(got["turn_limit_stops"]["value"], 2)
-        self.assertEqual(got["main_red_days"]["basis"], "last 20")
+        self.assertEqual(got["turn_limit_stops"]["basis"], "last 20")
+        self.assertNotIn("main_red_days", got)  # why: main red is scored by fault key (D1213-29dc), not red days
 
     def test_a_source_with_too_few_samples_is_n_a(self) -> None:
         got = rr.from_events([friction.Event("2026-12-10", "block", "h: r", sort="false")], TODAY, NOW)
-        self.assertIsNone(got["false_block_share"])
+        self.assertIsNone(got["allowed_on_retry_share"])
         self.assertIsNone(got["refused_per_100_lands"])
 
     def test_launch_figures_share_one_span(self) -> None:

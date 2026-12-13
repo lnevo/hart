@@ -228,15 +228,22 @@ class SortBlocks(unittest.TestCase):
         return [s.kind for s in friction.sort_calls(friction.read_calls(path))]
 
     def two_blocks(self) -> None:
-        self.kinds(bash(1, STASH, 0, "git-write"), bash(2, "R=/r; $R a", 3, "expansion-program"), bash(3, "/r a", 4))
+        self.kinds(
+            bash(1, STASH, 0, "git-write"), bash(2, "R=/r; $R a", 3, "expansion-program"), bash(3, " R=/r; $R a ", 4)
+        )
 
-    def test_the_same_work_run_later_with_the_variable_spelled_out_is_false(self) -> None:
+    def test_the_identical_command_allowed_on_retry_is_false(self) -> None:
+        cmd = "R=/v/bin/ruff; $R check a.py && cd x"
+        got = self.kinds(bash(1, cmd, 0, "expansion-program"), bash(2, "ls", 5), bash(3, cmd, 9))
+        self.assertEqual(got, ["false"])
+
+    def test_the_same_work_reworded_obeyed_the_block_so_it_is_real(self) -> None:
         got = self.kinds(
             bash(1, "R=/v/bin/ruff; $R check a.py && cd x", 0, "expansion-program"),
             bash(2, "ls", 5),
             bash(3, "/v/bin/ruff check a.py", 9),
         )
-        self.assertEqual(got, ["false"])
+        self.assertEqual(got, ["real"])
 
     def test_a_part_that_never_ran_later_is_real(self) -> None:
         got = self.kinds(bash(1, f"{STASH} && ls b", 0, "git-write"), bash(2, "ls b", 5))
@@ -253,13 +260,13 @@ class SortBlocks(unittest.TestCase):
 
     def test_the_window_is_the_next_calls_blocked_ones_included(self) -> None:
         retries = [bash(n, "x=$(ls); wc a", n, "r") for n in range(2, friction.FOLLOW_CALLS + 2)]
-        got = self.kinds(bash(1, "x=$(ls); wc a", 0, "r"), *retries, bash(99, "wc a", 60))
+        got = self.kinds(bash(1, "x=$(ls); wc a", 0, "r"), *retries, bash(99, "x=$(ls); wc a", 60))
         self.assertEqual(got[0], "real")
         self.assertEqual(got[-1], "false")
 
     def test_an_unfinished_last_line_is_skipped_not_the_file(self) -> None:
         path = self.folder / "agent.jsonl"
-        lines = [*bash(1, "R=/r; $R a", 0, "expansion-program"), *bash(2, "/r a", 3)]
+        lines = [*bash(1, "R=/r; $R a", 0, "expansion-program"), *bash(2, "R=/r; $R a", 3)]
         path.write_text("\n".join(lines) + "\n" + lines[0][:40], encoding="utf-8")
         by_session, bad = friction.read_sorted([self.folder], DAY1)
         self.assertEqual((bad, [s.kind for s in by_session[SESSION]]), (0, ["false"]))
@@ -301,7 +308,7 @@ class SortBlocks(unittest.TestCase):
         far = (START + datetime.timedelta(seconds=friction.MATCH_WINDOW + 5)).astimezone().isoformat()
         self.assertEqual(friction.sort_block(row | {"at": far}, by_session), "unknown")
 
-    def test_the_table_counts_real_and_false_per_day(self) -> None:
+    def test_the_table_counts_real_and_allowed_on_retry_per_day(self) -> None:
         self.two_blocks()
         blocks = self.folder / "blocks.jsonl"
         at = START.astimezone().isoformat()
@@ -317,7 +324,7 @@ class SortBlocks(unittest.TestCase):
         argv = ["--since", day, "--blocks", str(blocks), "--land", str(land), "--transcripts", str(self.folder)]
         with contextlib.redirect_stdout(out):
             self.assertEqual(friction.main(argv), 0)
-        self.assertIn(f"{day} blocks sorted  1 real, 1 false", out.getvalue().splitlines())
+        self.assertIn(f"{day} blocks sorted  1 real, 1 allowed on retry", out.getvalue().splitlines())
 
 
 if __name__ == "__main__":
