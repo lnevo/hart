@@ -257,7 +257,9 @@
 "git -C /Users/x/hart/.claude/worktrees/a stash list",
 "git stash show -p stash@{0} | head -40",
 "cd /Users/x/hart/.claude/worktrees/a; Q='.check_runs[]|select(.conclusion==\"failure\")|\"\\(.name) \\(.html_url)\"'; gh api repos/o/r/commits/7c2215173d26/check-runs --jq \"$Q\"",
-"cd /Users/x/hart; Q='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(first:20){nodes{headRefName}}}}'; gh api graphql -f query=\"$Q\" -f owner=o -f name=r --jq '.data'"
+"cd /Users/x/hart; Q='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(first:20){nodes{headRefName}}}}'; gh api graphql -f query=\"$Q\" -f owner=o -f name=r --jq '.data'",
+"true; R=/bin/echo; $R git pXsh",
+"cd /tmp/x; mkdir -p r; P=/v/bin/python; $P -I rend.py a.pdf 40 r/a.png 110"
 ],
 "block": [
 "git apply --check /tmp/fix.diff && git apply -R /tmp/fix.diff",
@@ -361,7 +363,13 @@
 "R=/bin/echo; bash -c '$R git pXsh'",
 "R=/bin/echo; sh <<'E'\n$R git pXsh\nE",
 "(R=/bin/echo); $R git pXsh",
-"true; R=/bin/echo; $R git pXsh",
+"true && R=/bin/echo; $R git pXsh",
+"true || R=/bin/echo; $R git pXsh",
+"true; R=/bin/echo; R=git; $R pXsh",
+"true; R=git; $R pXsh",
+"IFS=/; P=git/pXsh; $P",
+"ls; IFS=/; P=git/pXsh; $P",
+"IFS=/; for f in git/pXsh; do $f; done",
 "R='/bin/echo git'; $R pXsh",
 "R=/bin/echo; ${R:=git} pXsh",
 "c=xpXsh; git $c:s/x//",
