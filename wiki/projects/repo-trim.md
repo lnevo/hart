@@ -19,11 +19,13 @@ An architecture review at `f7158f4`, after platform-modularity, found:
 
 ## State (2026-12-13, hand-off at 06:50)
 
-- Restarting under owner answer D1213-6568; overnight run pre-approved by D1213-dec8. Lead "repo-trim" [b97d3a1d] hands off to hart-04 at about 70% context.
+- Restarting under owner answer D1213-6568; overnight run pre-approved by D1213-dec8. Lead "repo-trim" [b97d3a1d] hands off to hart-04 [7cd782] at about 76% context, 08:0x.
 - Merged: R1, R2, R3, M1 (Layout), M-b, T1b, T1c, F1a to F1c, F2, F3 (#2412), E1 (#2471), O, OS1, S1-Fa (#2484), S1-Fb (#2439), S1-Fc (#2481), S1-Fe (#2503), SA-0, LE-T (#2493), S1-Fg (#2514), S1-Fh (#2517), PG (#2520, this page), G0 (#2525, golden contract in `make ready`).
 - S1-Fd (#2518) is closed: C12 fell 3 lines, against the 300 to 450 estimate.
-- LC (#2523, R59 floors per D1213-1e89 and dec8, retro only on a miss, merged process card, monthly cadence): ready; its high review found nothing; the LE-17 conflict was resolved. It was landing at 06:50. If it is still open, run `make land PR=2523`.
-- P1 (run `wf_78539b5e-e59` in the old lead's session, launched 06:45, ETA 08:45): its PR waits for the owner's preview of the "Log preview" in its body; do not land it before the owner says so. If the old lead's session is gone when the PR appears, review it with the lane workflow as a `pr` lane.
+- LC (#2523, R59 floors per D1213-1e89 and dec8, retro only on a miss, merged process card, monthly cadence): merged.
+- **G0b (#2536):** G0's compare had failed some repo-trim PRs that change no outputs (`lcos_signal_manager_config_plan.xlsx` wrote wall-clock core dates). G0b fixes the dates and normalises them in the zip comparator; it merged in place of the gate-off fallback, which was never opened (worktree `g0-gate-off` can go).
+- P1 (branch `agent/claude/p1`, worktree `wf_78539b5e-e59-1`, 3 local commits, no PR): its `make ready` was stopped by the golden gate. Re-run it with the body in `pr-body-p1.md`, then a `pr`-lane review. The PR waits for the owner's preview of the "Log preview"; do not land it before the owner says so.
+- Owner questions open: D1213-b62a (which tool groups E0 found to delete) and D1213-7550 (the 60-day age test in the cut rules).
 - E0 (read-only, done): 84 of 847 non-test code files (15,030 lines) are reached by nothing automatic: 9 unreached, 5 weak-only, 70 test-only. The list is in `.claude/progress/e0-roots.md` (gitignored, main checkout). Owner question D1213-b62a asks which tool groups to delete. Until it is answered, the cut lanes take only files nothing reaches at all.
 - Next: step 1 cut lanes (Site, Ops, Docs, Layout build, Core) on `make capacity`, skipping the 12 C and D files.
 - **GitHub conflicts on `factory_ceiling.csv`:** it merges cleanly only through the local merge driver, so `make land` stops with "GitHub's answer is stale". In the PR's worktree, `git merge origin/main`, then `make ready PR=N`, then land. G0 and LC both needed this.
@@ -83,8 +85,9 @@ Targets confirmed by the owner at the 12-11 replan (Q1 to Q5); `make trim-score`
 | PG | This page on the one-page template; history archived | docs-keeper | | #2520 | Merged |
 | G0 | Golden contract: W0 snapshot widened, compared in `make ready` against main's cached snapshot | process-engineer, high review | | #2525 | Merged |
 | E0 | Roots and unreached files (read-only) | repo-auditor | | | Done; D1213-b62a open |
-| LC | Lifecycle: R59 floors, retro on a miss, one process card, monthly cadence | process-engineer, high review | | #2523 | Landing |
-| P1 | Live progress on long checks in `make ready`, `make test` and coverage runs; the owner previews the log | process-engineer, high review | G0 | | Building (ETA 08:45); owner previews the log |
+| LC | Lifecycle: R59 floors, retro on a miss, one process card, monthly cadence | process-engineer, high review | | #2523 | Merged |
+| G0b | No false golden difference on the LCOS xlsx | process-engineer, high review | | #2536 | Merged |
+| P1 | Live progress on long checks in `make ready`, `make test` and coverage runs; the owner previews the log | process-engineer, high review | G0 | | Built, not pushed; owner previews the log |
 | Site, Ops, Docs, Layout build, Core | Step 1 cut lanes, side by side; skip the 12 C and D files | tool-fixer | G0, P1 | | |
 | C-Factory | Step 2, one PR at a time | process-engineer, high review | LE-16, LE-17, LE-20 | | |
 | W1, W2 | `domains.toml` paths by subject (D13); `docs/data` to `factory/data/` and Layout's data folder | docs-keeper, data-lane | step 1 | | |
