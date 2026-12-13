@@ -48,6 +48,10 @@ def letter(value: float, scale: int) -> str:
     return "F"
 
 
+def cutoff(value: float, scale: int) -> float:
+    return next((cut for cut in CUTOFFS[scale] if value >= cut - 1e-9), 0.0)
+
+
 def load_scores(path: Path = SCORES) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text())
