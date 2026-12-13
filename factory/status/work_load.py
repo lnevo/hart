@@ -27,15 +27,28 @@ def sample(repo: Path, run: Run = subprocess.run, minute: int | None = None) -> 
         "mac_cpus": mac_cores(),
         "sessions": sum(1 for c in ps if c.strip() == "claude"),
     }
-    tasks = Path(os.environ.get("CLAUDE_TASKS_ROOT") or f"/private/tmp/claude-{os.getuid()}")
-    cutoff = datetime.now().timestamp() - 180
-    try:
-        out["subagents"] = sum(1 for f in tasks.glob("*/*/tasks/a*.output") if f.stat().st_mtime >= cutoff)
-    except OSError:
-        out["subagents"] = None
+    out["subagents"] = subagents(datetime.now().timestamp() - 180)
     if (minute if minute is not None else datetime.now().minute) % 5 == 0:
         out.update(win_load(run, repo))
     return out
+
+
+# why: workflow agents have no task link under /private/tmp, and one dangling link there made the whole count None
+TRANSCRIPTS = ("*/*/subagents/agent-*.jsonl", "*/*/subagents/workflows/*/agent-*.jsonl")
+
+
+def subagents(cutoff: float) -> int | None:
+    root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    if not root.is_dir():
+        return None
+    count = 0
+    for pattern in TRANSCRIPTS:
+        for f in root.glob(pattern):
+            try:
+                count += f.stat().st_mtime >= cutoff
+            except OSError:
+                continue
+    return count
 
 
 def win_load(run: Run, repo: Path) -> dict[str, Any]:
