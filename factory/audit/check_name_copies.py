@@ -95,27 +95,11 @@ MIN_NAME_FILES = 50
 # {file or folder/: (the stale names allowed there, None for any, the reason)}
 Allow = Mapping[str, tuple[frozenset[str] | None, str]]
 ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
-    "jmri/layouts/hart/parked/tables_parked.xml": (
-        None,
-        "frozen snapshot of the live tables at 3bd3ac64 (NX, Dispatcher, USS CTC parked 2026-11-17); it keeps the names "
-        "of that day until it is unparked and refreshed",
-    ),
-    "jmri/layouts/hart/parked/dispatcher/traininfo/": (
-        None,
-        "the Dispatcher System's train files, parked with it (2026-11-17); their mast names are refreshed when it is "
-        "unparked and Stage 1 runs on the rule-built masts (ADR-024)",
-    ),
-    "jmri/layouts/hart/parked/ctc/GUIObjects.xml": (
-        None,
-        "the USS CTC machine, parked (2026-11-17); its signal levers name the masts of that day until it is unparked",
-    ),
     "jmri/layouts/hart/data/mast_cells.csv": (
         None,
         "the USS board's mast cells, parked with the machine (2026-11-19); updated on unpark",
     ),
-    "jmri/layouts/hart/parked/discover_nx.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/scripts/nx_contract.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
-    "jmri/layouts/hart/parked/apply_nx_layer.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/data/schematic/block_numbering.csv": (
         frozenset({f"OS Switch {n}" for n in (119, 211, 217, 221, 225, 243, 245)}),
         "numbered_as gives a split crossover's first block (225's corner a, the single crossovers' half a) the system "
@@ -126,14 +110,6 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
         None,
         "the hidden staging masts dropped on 2026-11-20 with the system names they held, so no new mast reuses one "
         "and a Dispatcher unpark can restore them; a dated record of names that are gone",
-    ),
-    "jmri/layouts/hart/parked/ctc_logic_smoke.py": (
-        None,
-        "the USS CTC machine, parked (2026-11-17); updated on unpark",
-    ),
-    "jmri/layouts/hart/parked/build_ctc_full_15col.py": (
-        None,
-        "the USS CTC machine, parked (2026-11-17); not rebuilt; the generator replaces it",
     ),
 }
 

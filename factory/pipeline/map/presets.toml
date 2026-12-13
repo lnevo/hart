@@ -283,24 +283,6 @@ focus = "ops/hart-ops/bin/rebuild_publications.sh"
 up = 1
 down = 1
 
-[[preset]]
-label = "USS CTC machine"
-page = "wiki/pipelines/uss-ctc.md"
-kind = "pipeline"
-group = "Other pipelines"
-focus = "jmri/layouts/hart/parked/build_ctc_full_15col.py"
-up = 1
-down = 1
-
-[[preset]]
-label = "Dispatcher System graph"
-page = "wiki/pipelines/dispatcher-system.md"
-kind = "pipeline"
-group = "Other pipelines"
-focus = "jmri/layouts/hart/parked/dispatcher"
-up = 1
-down = 1
-
 # ---- tools and references
 
 [[preset]]

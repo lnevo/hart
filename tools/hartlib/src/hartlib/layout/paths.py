@@ -84,7 +84,7 @@ def exit_if_overridden(what: str) -> None:
 
 
 def layout_paths(layout: str | None = None) -> dict[str, str]:
-    """The old jmri/layout_paths.py dict. The one live caller is jmri/scripts/generate_nx_pairs.py
+    """The old jmri/layout_paths.py dict. The one live caller is archive/code/parked/generate_nx_pairs.py
     (parked with NX), which reads ``output`` and ``nx_pairs``; the AnyRail-era scripts that used the rest
     are in archive/code/jmri-scripts.
 

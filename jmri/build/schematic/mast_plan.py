@@ -53,7 +53,6 @@ from hartlib.layout import level_masts
 from hartlib.layout.track_names import end_order
 
 RETIRED = hand_lists.RETIRED_MASTS  # the virtual masts dropped from a level (hartlib.layout.hand_lists)
-RETIRED_COLUMNS = hand_lists.RETIRED_MAST_COLUMNS
 
 LINE_CODE = {1: "", 2: "A", 3: "B"}  # milepost line codes, after Furnace A and B; staging has none
 CM_PER_SCALE_MILE = 63360 * 2.54 / 87.1

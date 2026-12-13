@@ -287,12 +287,10 @@ after_edit = true
 cmd = ["python3", "jmri/build/schematic/check_layout_runner.py"]
 domain = "layout"
 label = "check_layout_runner"
-desc = "The Layout fact checks in one run with one parse of tables.xml: panel contracts (--strict), SML invariants, wiring crosswalk, layout facts (switches, desks, USS), railroad facts, the device master, the parked file and the phase 0-2 acceptance checks (check_hart_phase02.py: tables.xml against the device master and switches.csv). Each keeps its own messages; a header line names it."
+desc = "The Layout fact checks in one run with one parse of tables.xml: panel contracts (--strict), SML invariants, wiring crosswalk, layout facts (switches, desks, USS), railroad facts, the device master and the phase 0-2 acceptance checks (check_hart_phase02.py: tables.xml against the device master and switches.csv). Each keeps its own messages; a header line names it."
 inputs = [
-  { path = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "audit", side = "check" },
   { path = "jmri/layouts/hart/scripts/panel_counts.json", label = "expected counts", side = "check" },
   { path = "jmri/layouts/hart/output/tables.xml", label = "audit", side = "check" },
-  { path = "jmri/layouts/hart/parked/tables_parked.xml", label = "checked against tables.xml", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "check", side = "check" },
   { path = "jmri/layouts/hart/data/wiring.csv", label = "check", side = "check" },
   { path = "cats/panels/HART_ABS.xml", label = "check", side = "check" },
@@ -1143,7 +1141,6 @@ label = "check_occupancy_lamps.py"
 desc = "Fails when an occupancy lamp (a block's occupancy sensor, a BS sensor or a circuit-* image) on a generated panel lacks forcecontroloff=\"true\", so a click could set a block occupied (R48)."
 inputs = [
   { path = "jmri/layouts/hart/output/tables.xml", label = "panel lamps", side = "check" },
-  { path = "jmri/layouts/hart/parked/ctc", label = "USS CTC jewels", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/panel_items.json", label = "panel items", side = "check" },
 ]
 

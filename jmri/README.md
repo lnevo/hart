@@ -21,7 +21,6 @@ See [`layouts/README.md`](layouts/README.md). Active layout is **`hart`** (`expo
 | `sml_quit.py` | Its quit release: Hold, Unheld, `sml_mode` disabled, then the pairs off |
 | `sml_ui.py` | Its main-window SML button and the stored-Enabled warning popup |
 | `check_hart_phase02.py` | Acceptance checks for hart phases 0–2 (in `factory/check.sh`) |
-| `generate_nx_pairs.py` | List Entry/Exit pairs for manual JMRI add (parked with NX; see `layouts/hart/parked/README.md`) |
 
 ## Documentation
 

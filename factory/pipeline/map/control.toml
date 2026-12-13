@@ -161,17 +161,6 @@ links = [
   { to = "jmri/layouts/hart/scripts/diagnose_turnout_states.py", label = "imports" },
 ]
 
-[[node]]
-id = "tools/mqtt-mimic/install_mimic_launchagent.sh"
-label = "install_mimic_launchagent.sh"
-kind = "generator"
-status = "live"
-path = "tools/mqtt-mimic/install_mimic_launchagent.sh"
-desc = "Installs a Mac LaunchAgent that keeps the LCOS MQTT mimic up (restart on crash, at login)."
-links = [
-  { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py", label = "LaunchAgent runs it" },
-  { to = "host:mac", label = "LaunchAgent" },
-]
 
 [[node]]
 id = "tools/hosts/pi_sts_pull_backups.sh"
@@ -418,7 +407,6 @@ links = [
   { to = "host:pi", label = "runs on" },
   { to = "host:windows", label = "runs on" },
   { to = "tools/mqtt/sync_mqtt_turnouts_from_fb.py", label = "FB sensors via JSON" },
-  { to = "jmri/scripts/generate_nx_pairs.py", label = "mac_jmri_blocked.xml (a blocked Store)" },
 ]
 
 [[node]]
@@ -562,17 +550,6 @@ desc = "Sets each Layout Editor panel window size a JMRI profile remembers (user
 links = [
   { to = "tools/hosts/deploy/stage.sh", label = "cats/scripts" },
   { to = "host:panelpro", label = "saved panel window sizes" },
-]
-
-[[node]]
-id = "tools/hosts/pi-os"
-label = "pi-os image build"
-kind = "generator"
-status = "live"
-path = "tools/hosts/pi-os"
-desc = "Builds the layout Pi's 64-bit trixie SD card image on the Mac (sdm pluglist, Lima VM); the image holds secrets and never leaves the Mac."
-links = [
-  { to = "host:pi", label = "SD card image" },
 ]
 
 [[node]]
@@ -737,10 +714,6 @@ links = [
   { to = "cats/scripts/launch_cats.sh", label = "sourced" },
   { to = "tools/hosts/run_panelpro_roundtrip.sh", label = "sourced" },
   { to = "tools/hosts/sandbox/panel_snapshot.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/run_nx_discover.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/run_panelpro_traininfo_repair.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/run_ctc_logic_smoke.sh", label = "sourced" },
 ]
 
 [[node]]
@@ -789,10 +762,6 @@ links = [
   { to = "host:panelpro", label = "starts the Mac PanelPro" },
   { to = "tools/hosts/run_panelpro_roundtrip.sh", label = "sourced" },
   { to = "tools/hosts/sandbox/panel_snapshot.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/run_nx_discover.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/run_panelpro_traininfo_repair.sh", label = "sourced" },
-  { to = "jmri/layouts/hart/scripts/run_ctc_logic_smoke.sh", label = "sourced" },
 ]
 
 [[node]]

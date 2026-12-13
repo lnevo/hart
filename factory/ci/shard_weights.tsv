@@ -132,7 +132,6 @@ unit-hosts test_panelpro_roundtrip	1
 unit-hosts test_panelpro_wrappers_cleanup	18
 unit-hosts test_patch_windows_mqtt	4
 unit-hosts test_pi_apply	7
-unit-hosts test_pi_os_build_image	0
 unit-hosts test_pi_quit_panelpro	3
 unit-hosts test_pi_restart_after_deploy	0
 unit-hosts test_pi_ssh_scripts	1
@@ -221,8 +220,6 @@ unit-guards test_pipeline_query	0
 unit-guards test_portal_inputs	1
 unit-guards test_private_reads	0
 unit-guards test_progress_prune	0
-unit-guards test_promo_diverging	0
-unit-guards test_promo_format	0
 unit-guards test_public_text	1
 unit-guards test_publish_draft	2
 unit-guards test_ratchet_base	1

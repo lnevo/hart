@@ -6,7 +6,7 @@ End-to-end overview of the Digicon CATS panels, how they talk to JMRI and MQTT, 
 **Railroad:** HART Railroad · Pittsburgh & Chartiers Valley Division · Neville Island Operations  
 **Scope:** Digicon CTC / ABS panels, JMRI MQTT bridge, LCOS signal heads
 
-**Parked:** the USS CTC lever machine, its panel and sensors, the Dispatcher System and Entry/Exit are parked since the helix-join release (November 2026): not in the active tables; data kept in `jmri/layouts/hart/parked/`. The CATS desks are the only dispatcher desks.
+**Parked:** the USS CTC lever machine, its panel and sensors, the Dispatcher System and Entry/Exit are parked since the helix-join release (November 2026): not in the active tables; data kept in `archive/code/parked/`. The CATS desks are the only dispatcher desks.
 
 This is the end-to-end picture of what we built: Digicon panels on Mac / Pi / Windows, how they talk to JMRI and MQTT, and how field signal heads are addressed for LCOS hardware.
 

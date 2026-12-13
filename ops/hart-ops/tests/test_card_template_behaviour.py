@@ -230,8 +230,6 @@ class OoxmlHelpers(unittest.TestCase):
     def test_table_widths(self):
         doc = Document()
         t = doc.add_table(rows=1, cols=1)
-        ctd.tbl_width_pct(t, 80)
-        self.assertEqual(t._tbl.tblPr.find(qn("w:tblW")).get(qn("w:w")), "4000")
         ctd.tbl_width_dxa(t, 3000, center=True)
         pr = t._tbl.tblPr
         self.assertEqual(

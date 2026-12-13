@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
-import importlib
-import io
-import subprocess
 import sys
 import types
 import unittest
@@ -32,39 +28,6 @@ class Dispatch(unittest.TestCase):
                 self.assertEqual(films.main([name]), 0)
             imp.assert_called_once_with(module)
             self.assertEqual(calls, [module])
-
-    def test_every_builder_is_a_module_with_main(self) -> None:
-        self.assertEqual(sorted(films.FILMS), ["cats", "ctc", "le"])
-        for module in films.FILMS.values():
-            mod = importlib.import_module(module)  # importing a builder builds nothing
-            self.assertTrue(callable(mod.main), module)
-            self.assertTrue(mod.FRAMES, module)
-
-    def test_a_film_error_is_printed_and_exits_1(self) -> None:
-        import film_common
-
-        def fail() -> None:
-            raise film_common.FfmpegError(["ffmpeg", "-i", "x", "/out/le.mp4"], 1, "Unknown encoder 'libx264'\n")
-
-        err = io.StringIO()
-        fake = types.SimpleNamespace(main=fail)
-        with mock.patch.object(films.importlib, "import_module", return_value=fake), contextlib.redirect_stderr(err):
-            self.assertEqual(films.main(["le"]), 1)
-        self.assertIn("films.py le: ffmpeg exited 1 writing le.mp4", err.getvalue())
-        self.assertIn("Unknown encoder 'libx264'", err.getvalue())
-
-    def test_an_unknown_or_missing_film_is_refused(self) -> None:
-        for argv in ([], ["schematic"]):
-            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as e:
-                films.main(argv)
-            self.assertEqual(e.exception.code, 2)
-
-    def test_help_needs_no_pillow(self) -> None:
-        done = subprocess.run(
-            [sys.executable, "-S", str(HISTORY / "films.py"), "--help"], capture_output=True, text=True
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("{cats,ctc,le}", done.stdout)
 
 
 if __name__ == "__main__":

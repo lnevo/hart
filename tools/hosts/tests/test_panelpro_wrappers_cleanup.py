@@ -70,12 +70,10 @@ class Cleanup(WrapperCase):
         self.assert_restored()
 
     def test_jmri_that_stays_after_the_marker_is_stopped(self) -> None:
-        env = self.box.env(
-            FAKE_MODE="hang", FAKE_MARKER_FROM="HART_CTC_LOGIC_SMOKE_MARKER", HART_PANELPRO_EXIT_WAIT="1"
-        )
-        done = self.box.run("run_ctc_logic_smoke.sh", env)
+        env = self.box.env(FAKE_MODE="hang", FAKE_MARKER_FROM="HART_PANELPRO_SMOKE_MARKER", HART_PANELPRO_EXIT_WAIT="1")
+        done = self.box.run("run_panelpro_smoke_test.sh", env)
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("PanelPro did not quit after the CTC Logic smoke; stopping it", done.stderr)
+        self.assertIn("PanelPro did not quit after the smoke test; stopping it", done.stderr)
         self.assertFalse(_alive(self.box.java_pid()))
         self.assert_restored()
 
@@ -270,7 +268,7 @@ echo "rc=$rc"
     def test_after_sigkill_the_next_run_refuses_and_restore_recovers(self) -> None:
         env = self.box.env(FAKE_MODE="hang", HART_PANELPRO_TIMEOUT="60")
         proc = subprocess.Popen(
-            self.box.cmd("run_panelpro_stage1.sh"),
+            self.box.cmd("run_panelpro_smoke_test.sh"),
             env=env,
             cwd=self.box.tmp,
             stdout=subprocess.DEVNULL,

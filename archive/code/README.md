@@ -13,6 +13,8 @@ Scripts and tools that were taken out of use. Nothing here runs, and the paths i
 | `f-root-review/` | The local review desk for the old Desktop files, from `www/` |
 | `jmri-scripts/` | Old JMRI scripts for the linear layouts and the hart panel |
 | `nexttrain-dispatcher/` | The NextTrain dispatcher workbook export |
+| `parked/` | The parked Entry/Exit, Dispatcher System and USS CTC scripts, their data (`tables_parked.xml`, traininfo, CTC icons) and notes, from `jmri/layouts/hart/parked/`, `jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py` and `jmri/scripts/generate_nx_pairs.py`; archived 2026-12-13, with the revival guide in `docs/parked/UNPARK.md`. Unlike the rest of this folder, the build and the checks read the data files (`hartlib.layout.parked`) |
+| `pi-os/` | The Pi's trixie SD card image build and the Wi-Fi watchdog file, from `tools/hosts/pi-os/`, with `PI_OS_REBUILD.md` from `docs/hosts/`; archived 2026-12-13 (the watchdog is on the Pi already, no deploy ships from here) |
 | `roster-sync/` | The DecoderPro roster copy from the Pi to the Mac and Windows and its helpers, from `tools/hosts/`; retired once the repo held the roster master (ADR-039) |
 | `schematic-experiments/` | A one-band schematic solver experiment |
 | `speedmatching/` | Speed-match and profile scripts, from `docs/jmri/speedmatching/` |

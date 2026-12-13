@@ -55,7 +55,6 @@ from ..core.errors import HartlibError
 
 # Names the main Layout Editor panel has had; the first is the live one.
 MAIN_PANEL_NAMES = ("HART Railroad", "HART", "My Layout")
-DISPATCHER_PANEL_NAME = "Dispatcher System"
 # The hidden reference panels, one per band, by the level of the band (jmri/build/schematic/band_panels.py)
 BAND_PANEL_NAMES = {1: "Staging Level", 2: "Main Level", 3: "Upper Level"}
 

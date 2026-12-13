@@ -56,7 +56,7 @@ tables, paths = T.tables, T.paths
 LIVE = "HART Railroad"
 SIZE_ATTRS = {"panelwidth", "panelheight", "windowwidth", "windowheight", "x", "y"}
 STATUS = {"sensoricon": {"Bridge HBLOOP", "SML Mode", "Track Power"}, "signalheadicon": {"IH9990"}}
-PARKED_LAMPS = paths.LAYOUT_DATA.parent / "parked" / "staging_panel_lamps.json"
+PARKED_LAMPS = B.parked.FOLDER / "staging_panel_lamps.json"
 
 
 def without_panel(root: ET.Element) -> bytes:
@@ -509,9 +509,6 @@ class ThreeLevels(unittest.TestCase):
                 self.assertFalse((e.get("text") or "").startswith("Track "), el.get("sensor"))
         self.assertIn("EH-1", {el.get("text") for el in buttons})
         self.assertIn("MoveToTrack_EH-1_stored", {el.get("sensor") for el in buttons})  # the names keep it
-        stations = T._load("reconcile_dispatcher_stations", paths.LAYOUT_SCRIPTS / "reconcile_dispatcher_stations.py")
-        self.assertEqual(stations.station_display("Track EH-1"), "EH-1")
-        self.assertEqual(stations.station_display("Track East Lead"), "East End")
 
     def test_main_and_upper_objects_are_internal_with_device_map_names(self) -> None:
         added_t = [t for t in tables.turnouts(self.root) if T.is_new(t)]
@@ -650,8 +647,7 @@ class ThreeLevels(unittest.TestCase):
         self.assertEqual(self.le.get("scrollable"), "both")  # larger than its window: it scrolls both ways
         self.assertGreaterEqual(w, self.P.size[0])
 
-    def test_audit_reconcile_and_facts_on_the_candidate(self) -> None:
-        stations = T._load("reconcile_dispatcher_stations", paths.LAYOUT_SCRIPTS / "reconcile_dispatcher_stations.py")
+    def test_audit_and_facts_on_the_candidate(self) -> None:
         facts = T._load("check_layout_facts", T.ROOT / "jmri/build/schematic/check_layout_facts.py")
         # the tables as build_tables.py writes them: the build with its band panels (band_panels.add)
         bands_mod = importlib.import_module("band_panels")
@@ -662,7 +658,6 @@ class ThreeLevels(unittest.TestCase):
             path = Path(tmp) / "tables.xml"
             path.write_bytes(data)
             with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(stations.main(["--panel", str(path), "--check", "--no-sync"]), 0)  # parked: skips
                 self.assertEqual(AUDIT.main(["--tables", str(path)]), 0)  # --strict waits for Stage 1
                 self.assertEqual(facts.main(["--tables", str(path)]), 0)
             self.assertEqual(path.read_bytes(), data)

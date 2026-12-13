@@ -170,12 +170,8 @@ class ListFile(TempRepo):
     def test_check_ok(self) -> None:
         self.assertEqual(live_paths.check(self.repo, self.list_file), ["live/tables.xml", "live/folder"])
 
-    def test_parked_paths_left_out(self) -> None:
-        self.write(
-            "live/tables.xml\njmri/layouts/hart/parked/dispatcher\njmri/layouts/hart/parked/dispatcher/x.xml\n"
-            "jmri/layouts/hart/parked/repair_dispatcher_traininfo.py\njmri/layouts/hart/parked/ctc\n"
-        )
-        self.assertEqual(live_paths.shipped(self.list_file), ["live/tables.xml"])
+    def test_shipped_is_the_listed_paths(self) -> None:
+        self.assertEqual(live_paths.shipped(self.list_file), ["live/tables.xml", "live/folder"])
 
 
 class RealList(unittest.TestCase):
