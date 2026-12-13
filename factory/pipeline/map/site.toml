@@ -1498,3 +1498,122 @@ kind = "output"
 status = "live"
 path = "docs/ctc/history"
 desc = "CTC_Panel_Evolution.mp4/gif, CATS panel evolution video, poster, LE panel PNGs."
+
+[[node]]
+id = "www/scripts/screenshot.py"
+label = "screenshot.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/screenshot.py"
+desc = "make shot: screenshots a page at desktop and phone width for a check by eye; writes only scratch images."
+
+[[node]]
+id = "www/scripts/ux_measure.py"
+label = "ux_measure.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_measure.py"
+desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-5 (ux_rubric_5.toml: ux-4 with Facts sourced and Value to readers from the facts register by ux_facts.py) writes ux5-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); rubric ux-4 (ux_rubric_4.toml, ux-3 with dark-theme contrast in Accessibility, measured in the same run by ux_dark.py) scores the same measurements with ux_strict.py and ux_contrast.py and writes ux4-*.json; --rubric ux-3 (ux-2 with tap targets by WCAG 2.5.8) writes ux3-*.json, --rubric ux-2 writes ux2-*.json and --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores."
+links = [
+  { to = "factory/agent/ux_changed.py", label = "its HTML rules, on the pages a branch changes" },
+]
+
+[[node]]
+id = "www/scripts/ux_cdp.py"
+label = "ux_cdp.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_cdp.py"
+desc = "ux_measure.py's DevTools client, standard library only: starts headless Chrome on a free port, one WebSocket for every tab's session, device metrics, cache off, script execution off for the JS-off render, and the bytes each tab transferred."
+links = [
+  { to = "www/scripts/ux_measure.py" },
+]
+
+[[node]]
+id = "www/scripts/ux_pages.py"
+label = "ux_pages.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_pages.py"
+desc = "ux_measure.py's page lists: turns each UX slice's prose (names, folders, 'every page under', grouped names) into sitemap paths, and reports a name on no page or on two."
+links = [
+  { to = "www/scripts/ux_measure.py" },
+]
+
+[[node]]
+id = "www/scripts/ux_strict.py"
+label = "ux_strict.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_strict.py"
+desc = "The rules rubrics ux-2 to ux-4 add to ux_measure.py: page faults for tap size and spacing (ux-2: 44 px, 8 px apart; ux-3: WCAG 2.5.8's 24 px circle), contrast (ux-4: in the dark theme too), the opening paragraph, arrival weight and Chrome's LCP and CLS, external links and redirect chains (HEAD with redirects followed by hand, 10 s timeout, one retry) and alt text; the run's summary with the Flesch reading ease of each opening."
+links = [
+  { to = "www/scripts/ux_measure.py" },
+]
+
+[[node]]
+id = "www/scripts/ux_dark.py"
+label = "ux_dark.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_dark.py"
+desc = "ux_measure.py --dark (ux-aa lane UA-4), and the dark pass of rubric ux-4's card run (UA-9, add_dark): contrast only, the rubric ux-3 thresholds, with localStorage hart-theme set to dark before each page loads (js/theme.js's key), at 375 and 1280 px; writes uxdark-<commit>-<key>.json to ~/.cache/hart/ux-measure/, which report_cards_v2 (ux4-*.json) and the card never read. Run: python3 factory/agent/ux_remote.py --local -- --dark."
+links = [
+  { to = "www/scripts/ux_measure.py" },
+]
+
+[[node]]
+id = "www/scripts/ux_contrast.py"
+label = "ux_contrast.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_contrast.py"
+desc = "Colour contrast for the nodes axe-core leaves undecided (rubrics ux-2 and ux-3): the probe makes a node's text and an ancestor's text decoration (a link's underline) transparent and skips logotypes (.wordmark, WCAG 1.4.3), Chrome draws the box of its text, a small PNG decoder reads the pixels, and the WCAG ratio 95 percent of them meet against the text colour is kept with whether the text is large."
+links = [
+  { to = "www/scripts/ux_strict.py" },
+  { to = "www/scripts/ux_measure.py" },
+]
+
+[[node]]
+id = "www/scripts/ux_page.py"
+label = "ux_page.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_page.py"
+desc = "What Chrome measures on one page for ux_measure.py: three loads (375 px with the scroll-through, 1280 px, 375 px with script off), the probe's rules, axe-core at both widths with its pinned source, and contrast from pixels. Its code, with ux_cdp.py, ux_contrast.py, ux_probe.js and the rubric's run and axe settings, is the measuring version a cached page measurement is kept under."
+links = [
+  { to = "www/scripts/ux_measure.py" },
+]
+
+[[node]]
+id = "www/scripts/ux_page_cache.py"
+label = "ux_page_cache.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_page_cache.py"
+desc = "ux_measure.py's per-page cache: one file per page under ~/.cache/hart/ux-measure/pages/<measuring version>/ with the digest of its served HTML, a token for each same-origin file it loaded (status and body digest; pictures, films and fonts by ETag or Last-Modified and Content-Length) and its measurement. A run measures again only the pages whose HTML or loaded files changed; a scoring change scores the kept measurements again."
+links = [
+  { to = "www/scripts/ux_measure.py" },
+]
+
+[[node]]
+id = "www/scripts/ux_timing.py"
+label = "ux_timing.py"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_timing.py"
+desc = "Seconds per phase and page of a ux_measure.py run (tab loads, settles, probe, axe, contrast sampling, link and outbound checks), printed on stderr with --timing."
+links = [
+  { to = "www/scripts/ux_measure.py" },
+]
+
+[[node]]
+id = "www/scripts/ux_probe.js"
+label = "ux_probe.js"
+kind = "generator"
+status = "live"
+path = "www/scripts/ux_probe.js"
+desc = "The page side of ux_measure.py, run in Chrome: tap targets, overflow, jump lists, links and ids, metadata, keyboard reach of scrollers and tablists, text in main, the scroll-through."
+links = [
+  { to = "www/scripts/ux_measure.py" },
+]

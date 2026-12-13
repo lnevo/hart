@@ -220,6 +220,10 @@ outputs = [".deploy-manifest.json", "media/promo"]
 publishes = [
     "www/data/briefing.json",
     "www/assets/behind/lcos-node-grid.svg",
+    "www/scripts/ux_measure.py",  # Factory's UX glue (ux_changed, ux_remote, report_cards_v2) runs and imports it
+    "www/scripts/ux_page.py",  # ux_facts.py imports UxError from it
+    "www/scripts/ux_page_cache.py",  # ux_facts.py reads the measured pages through it
+    "www/scripts/screenshot.py",  # the schematic draft (publish_draft.py) and the panel stamps' code list use it
     "www/scripts/site_views.py",  # write_tracked: publish_draft.py has it write the station map pages (P-5C)
 ]
 
@@ -280,7 +284,13 @@ publishes = [
     "factory/audit/traced.py",  # make panels' stamps (jmri/build/schematic/panel_stamps.py) load it by path, as the hook does
     "factory/pipeline/manifest.py",  # make panels' steps: build_panels.sh and panel_stamps.py read the panels manifest
     "factory/pipeline/step_timings.sh",  # build_panels.sh sources it to log each step's time
-    "factory/repo/screenshot.py",  # the schematic draft and the panel stamps' code list use it
+    "factory/agent/report_card_measures.py",  # ux_measure.py reads the card slices' page lists through it
+    "factory/agent/ux_facts.py",  # ux_measure.py scores rubric ux-5's facts with it
+    "factory/agent/ux_rubric.toml",  # the rules ux_measure.py scores by (and ux_rubric_2 to 5, which extend it)
+    "factory/agent/ux_rubric_2.toml",
+    "factory/agent/ux_rubric_3.toml",
+    "factory/agent/ux_rubric_4.toml",
+    "factory/agent/ux_rubric_5.toml",
     "factory/agent/holds.py",  # the site deploy and its test take the deploy lock (ML-L2)
 ]
 # Factory's checks and tests read freely; its acting tools (factory/agent, factory/repo, factory/pipeline, hooks, ...) do not.

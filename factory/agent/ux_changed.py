@@ -19,7 +19,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "www/scripts")
 import ux_facts  # noqa: E402
 import ux_measure  # noqa: E402
 
@@ -27,7 +27,7 @@ ROOT = hartlib.root.REPO_ROOT
 WWW = "www/"
 PAGE = re.compile(r"\.html?$")
 ASSET = re.compile(r"\.(css|js)$")
-# why: the same words and file pattern as factory/agent/ux_probe.js images(); a missing alt is axe's image-alt
+# why: the same words and file pattern as www/scripts/ux_probe.js images(); a missing alt is axe's image-alt
 GENERIC = re.compile(r"^(image|img|photo|picture|graphic|icon|pic|thumbnail|untitled|alt)( \d+)?$", re.I)
 FILE = re.compile(r"\.(jpe?g|png|gif|webp|avif|svg|bmp|tiff?)$", re.I)
 EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)

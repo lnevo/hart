@@ -20,14 +20,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
-hartlib.root.use("factory/audit/tests")
-import report_cards_v2_measures  # noqa: E402
+hartlib.root.use("www/scripts", "factory/agent")
+hartlib.root.use("www/scripts/tests")
 import test_ux_measure as base  # noqa: E402
 import ux_cdp  # noqa: E402
 import ux_dark  # noqa: E402
 import ux_measure  # noqa: E402
-import ux_remote  # noqa: E402
 
 # why: the real theme.js reads this key before first paint; the fixture does the same with a gradient behind the text
 PAGE = (
@@ -54,27 +52,13 @@ def chrome_found() -> bool:
 
 
 class Untouched(unittest.TestCase):
-    def test_the_card_reads_only_its_own_prefix_and_the_default_names_stay(self) -> None:
+    def test_the_dark_name_is_no_card_prefix_and_the_default_names_stay(self) -> None:
         self.assertEqual({"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5"}, ux_measure.PREFIX)
         self.assertEqual("ux-5", ux_measure.DEFAULT)
-        with tempfile.TemporaryDirectory() as tmp:
-            cache = Path(tmp)
-            name = ux_dark.out_name("0123456789abcdef", "0123456789")
-            self.assertEqual("uxdark-0123456789ab-0123456789.json", name)
-            (cache / name).write_text("{}", encoding="utf-8")
-            for prefix in ux_measure.PREFIX.values():
-                self.assertEqual([], list(cache.glob(f"{prefix}-*.json")))
-            self.assertEqual({}, report_cards_v2_measures.ux(cache, "ux4", "ux-4"))
-
-    def test_a_dark_result_name_is_copied_back_from_the_box(self) -> None:
-        for name in (
-            "uxdark-0123456789ab-0123456789.json",
-            "ux3-0123456789ab-0123456789.json",
-            "ux4-0123456789ab-0123456789.json",
-            "ux5-0123456789ab-0123456789.json",
-            "ux-0123456789ab-0123456789.json",
-        ):
-            self.assertTrue(ux_remote.NAME.fullmatch(name), name)
+        name = ux_dark.out_name("0123456789abcdef", "0123456789")
+        self.assertEqual("uxdark-0123456789ab-0123456789.json", name)
+        for prefix in ux_measure.PREFIX.values():
+            self.assertFalse(name.startswith(f"{prefix}-"))
 
     def test_the_init_script_stores_the_choice_theme_js_reads(self) -> None:
         theme_js = (hartlib.root.REPO_ROOT / "www/js/theme.js").read_text(encoding="utf-8")
