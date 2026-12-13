@@ -725,9 +725,7 @@ def init_check_submodules(path: Path, main: Path) -> bool:
         problem = init_submodule(path, rel, main)
         if problem:
             ok = False
-            print(
-                f"warning: {rel} is not checked out ({problem}); run git submodule update --init {rel}", file=sys.stderr
-            )
+            print(f"warning: {rel} is not checked out ({problem}); run make wt-submodules", file=sys.stderr)
     return ok
 
 
