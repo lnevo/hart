@@ -115,6 +115,7 @@ from ready_tools import (  # noqa: E402,F401
     default_mac_slot,
     default_remote,
     default_trim,
+    default_golden,
     heavy_cmd,
     git,
     heavy_run,
@@ -538,6 +539,8 @@ def commit_and_check(
         tools.say(line)
     run_steps(repo, light, touched, tools.say, tools.note)
     run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
+    if tools.golden:  # why: G0; the outputs of HEAD against its merge base's cached snapshot (D1213-8624)
+        tools.golden(repo, base, f"{req.body}\n{project_lane_line(touched, branch, repo)}", tools.say)
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
     if dirty:
         tools.say("left uncommitted (not in FILES): " + " ".join(d[3:] for d in dirty))
@@ -680,6 +683,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         tools.heavy_place = default_heavy_place
         tools.mac_slot = default_mac_slot
         tools.trim = default_trim
+        tools.golden = default_golden
         tools.repeat_red = load("ready_repeat.py").gate
         shipped = ready(Path.cwd(), req, tools)
     except (OSError, ReadyError) as exc:
