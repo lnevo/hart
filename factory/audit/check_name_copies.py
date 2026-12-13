@@ -1,8 +1,8 @@
 #!/usr/bin/env hart-python
 """Every track, OS block and mast name typed in a hand-kept file must be a current name.
 
-    python3 jmri/build/schematic/check_name_copies.py          # the checkout's tracked files
-    python3 jmri/build/schematic/check_name_copies.py --list   # also print every file that holds a name
+    python3 factory/audit/check_name_copies.py          # the checkout's tracked files
+    python3 factory/audit/check_name_copies.py --list   # also print every file that holds a name
 
 A name is current when it is the user name of a staging block or mast row of the device master,
 or, for a block, when tables.xml holds a block with that user name (a block JMRI holds that the master has no row for
@@ -75,7 +75,7 @@ SKIP_PREFIXES = (
     "jmri/layouts/hart/scripts/speedmatch/routes.json",  # build_routes.py --check
     "cats/panels/",  # build_cats_panel.py --check: HART_CTC.xml, HART_ABS.xml and
     # HART_CTC.bindings.json, all the folder holds (the CATS cut-over)
-    "jmri/build/schematic/check_name_copies.py",  # this file
+    "factory/audit/check_name_copies.py",  # this file
 )
 # Tests are not read. A test that asserts the real data fails by itself after a rename;
 # the rest hold fixture names (Mast 99X) or old names on purpose, to test the rename

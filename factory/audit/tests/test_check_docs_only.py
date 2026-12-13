@@ -396,7 +396,7 @@ class DocsUnitTests(unittest.TestCase):
         )
 
     def test_problems_fail_the_list_and_name_the_reason(self) -> None:
-        real = "unit-schematic test_name_copies"
+        real = "unit-guards test_name_copies"
         cases = (
             (self.stamps({}), {}, "no unit test is declared on docs/ or wiki/ outside LEFT_OUT"),
             (
@@ -404,11 +404,7 @@ class DocsUnitTests(unittest.TestCase):
                 {"unit-guards test_gone": "x"},
                 "LEFT_OUT names 'unit-guards test_gone'",
             ),
-            (
-                self.stamps({real: ("docs/**/*",)}, {"unit-schematic": ("wiki/**/*",)}),
-                {},
-                "'unit-schematic' is declared",
-            ),
+            (self.stamps({real: ("docs/**/*",)}, {"unit-guards": ("wiki/**/*",)}), {}, "'unit-guards' is declared"),
             (self.stamps({"unit-guards test_no_such_file": ("docs/**/*",)}), {}, "test_no_such_file.py is gone"),
             (self.stamps({real: ("docs/**/*",)}, docs_k={"unit-jmri test_x": "A."}), {}, "DOCS_K names 'unit-jmri"),
             (self.stamps({real: ("docs/**/*",)}, docs_k={real: "A; rm"}), {}, "is not a class or test name"),
@@ -417,13 +413,13 @@ class DocsUnitTests(unittest.TestCase):
             with self.subTest(why), self.assertRaisesRegex(docs_unit_tests.Problem, why):
                 docs_unit_tests.tests(stamps, left_out)
         self.assertEqual(
-            [docs_unit_tests.UnitTest(real, "jmri/build/schematic/tests", "test_name_copies.py", "Copies.")],
+            [docs_unit_tests.UnitTest(real, "factory/audit/tests", "test_name_copies.py", "Copies.")],
             docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}, docs_k={real: "Copies."}), {}),
         )
         self.assertEqual(
             docs_unit_tests.lines(docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}), {})),
             [
-                "unit-schematic-test_name_copies python3 -m unittest discover -b -q -s jmri/build/schematic/tests "
+                "unit-guards-test_name_copies python3 -m unittest discover -b -q -s factory/audit/tests "
                 "-p test_name_copies.py"
             ],
         )

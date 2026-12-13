@@ -2299,7 +2299,7 @@ label = "imports"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/devices.py"
-to = "jmri/build/schematic/check_name_copies.py"
+to = "factory/audit/check_name_copies.py"
 label = "imports"
 
 [[link]]

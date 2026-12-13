@@ -202,7 +202,7 @@ unit-guards test_map_lane	3
 unit-guards test_merge_pipeline_map	1
 unit-guards test_mosquitto_cli	0
 unit-guards test_move_path	2
-unit-schematic test_name_copies	1
+unit-guards test_name_copies	1
 unit-guards test_orient	2
 unit-guards test_orient_overlap	2
 unit-schematic test_panel_items	0
