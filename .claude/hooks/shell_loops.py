@@ -45,17 +45,22 @@ def body_values(parts: Sequence[Sequence[str]]) -> list[dict[str, tuple[str, ...
     return [{k: v for k, v in got.items() if v and k not in nested} for got in out]
 
 
-def _use(name: str) -> str:
-    # why: shell_parse._use; zsh reads $NAME[2,-1] as a slice and $NAME:h as a modifier
-    return rf"(?:{name}(?![\w\[:])|\{{{name}\}}(?!\[))"
+def use(name: str) -> str:
+    # why: zsh reads $NAME[2,-1] as a slice and $NAME:h as a modifier; a `:` before a blank or sign modifies nothing
+    return rf"(?:{name}(?![\w\[])(?!:[A-Za-z&])|\{{{name}\}}(?!\[))"
+
+
+def mentioned(name: str, text: str) -> int:
+    # why: a `-` inside a word (tools/mqtt-mimic) starts no option, so mimic is no -vNAME
+    rest = re.sub(r"\$" + use(name), "", text)
+    return len(re.findall(rf"(?:^|[^\w-]|(?<![\w-])-+[A-Za-z]+){name}(?!\w)", rest))
 
 
 def resolvable(name: str, text: str, unseen: re.Pattern[str], shell_set: frozenset[str]) -> bool:
     # why: an assignment, read, unset, printf -v or ${NAME:=x} changes the value the loop gave
     if name in shell_set or name.startswith(("BASH", "ZSH")) or unseen.search(text):
         return False
-    rest = re.sub(rf"(?<![\w-])for[ \t]+{name}[ \t]+in(?![\w-])", " ", re.sub(r"\$" + _use(name), "", text))
-    return not re.search(rf"(?:^|[^\w-]|-[A-Za-z]+){name}(?!\w)", rest)
+    return not mentioned(name, re.sub(rf"(?<![\w-])for[ \t]+{name}[ \t]+in(?![\w-])", " ", text))
 
 
 def choices(loops: Values, text: str, unseen: re.Pattern[str], shell_set: frozenset[str]) -> list[dict[str, str]]:
