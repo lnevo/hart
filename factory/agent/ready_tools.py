@@ -133,12 +133,12 @@ def golden_skip(gold: ModuleType, repo: Path, base: str) -> str:
         if not gold.has_contract(repo, base):
             return f"golden contract: skipped, the base {base[:12]} has no {gold.so.GOLDEN_TOML} (the PR that adds it)"
         contract = gold.so.default_contract()
-        changed = gold.changed_files(repo, base, "HEAD")
-        if not gold.needs_build(changed, gold.so.contract_build(contract).steps, contract):
-            return str(gold.SKIPPED)
+        build = gold.needs_build(
+            gold.changed_files(repo, base, "HEAD"), gold.so.contract_build(contract).steps, contract
+        )
     except gold.so.SnapshotError:
         return ""  # why: the gate runs and reports the error itself
-    return ""
+    return "" if build else str(gold.SKIPPED)
 
 
 def default_golden(repo: Path, base: str, text: str, say: Callable[[str], None]) -> None:
