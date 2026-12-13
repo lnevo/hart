@@ -238,8 +238,7 @@ def landed_by(root: Path, base: str, main: str, row: ratchet.Row) -> str:
     return f"PR #{pr.group(1)} ({sha[:12]})" if pr else f"commit {sha[:12]} ({subject})"
 
 
-def main_drop(root: Path, base: str, main: str, f: Fell, head_rows: Sequence[ratchet.Row],
-              head_baselines: Mapping[str, str]) -> CardDrop:  # fmt: skip
+def main_drop(root: Path, base: str, main: str, f: Fell, on_head: Side) -> CardDrop:
     # why: a drop merged on main passes when main's gate let it through, i.e. main gained an accept row for it
     on_main = Side(root, main)
     main_rows, main_baselines = on_main.rows(), on_main.baselines()
@@ -254,8 +253,8 @@ def main_drop(root: Path, base: str, main: str, f: Fell, head_rows: Sequence[rat
     else:
         # why: main took it with no accept row of its own, so the drop is refused here until this PR accepts it
         where = f"between {base[:12]} and {main[:12]}"
-        baseline = head_baselines.get(f.card, f"no point for {f.card}")
-        verdict, own = judge(f.card, f.measures, baseline, head_rows, main_rows)
+        baseline = on_head.baselines().get(f.card, f"no point for {f.card}")
+        verdict, own = judge(f.card, f.measures, baseline, on_head.rows(), main_rows)
         note = "; ".join(
             n for n in ("main's drops.csv has no accept row for it, so main's gate did not let it through", own) if n
         )
@@ -305,7 +304,7 @@ def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side, ma
         # why: a card main lowered that the head did not bring back above the base
         net = {f.card for f in fell}
         on_main = compare(filled[0], filled[1], rubric)[1]
-        drops += [main_drop(root, base, between, f, rows, baselines) for f in on_main if f.card in net]
+        drops += [main_drop(root, base, between, f, on_head) for f in on_main if f.card in net]
     return Result(base, head, values, drops, lost)
 
 
