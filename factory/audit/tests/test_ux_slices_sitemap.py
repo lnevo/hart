@@ -30,6 +30,8 @@ SITEMAP = [
     "/exam/answers.html",
     "/play/answers.html",
 ]
+# why: git history of www/ still has the parked /guides/ pages (LE-12b)
+HISTORY = [*SITEMAP, "/guides/", "/guides/cats-ctc.html"]
 SLICES = [
     {"n": 1, "name": "hubs", "count": 3, "pages": "`/`, about, guides", "also": []},
     {"n": 2, "name": "guides", "count": 2, "pages": "/guides/ (the hub, cats-ctc)", "also": []},
@@ -55,6 +57,7 @@ def run(slices: list[dict[str, Any]], paths: list[str] = SITEMAP) -> tuple[dict[
     with (
         mock.patch.object(ux_measure.report_card_measures, "load", return_value={"ux": {"slices": slices}}),
         mock.patch.object(ux_measure.urllib.request, "urlopen", return_value=_sitemap(paths)),
+        mock.patch.object(ux_measure.ux_pages, "site_history", return_value=HISTORY),
         contextlib.redirect_stderr(err),
     ):
         got = ux_measure.slice_pages("abc", BASE, {"aliases": {}})
@@ -83,6 +86,20 @@ class SlicesFollowTheSitemap(unittest.TestCase):
     def test_a_name_on_two_pages_still_fails(self) -> None:
         with self.assertRaisesRegex(ux_measure.UxError, "more than one sitemap page"):
             run([{"n": 1, "name": "x", "count": 1, "pages": "answers", "also": []}])
+
+    def test_a_misspelled_name_that_was_never_a_page_fails(self) -> None:
+        with self.assertRaisesRegex(ux_measure.UxError, r"never a page in www/: \{1: \['abuot'\]\}"):
+            run([{"n": 1, "name": "x", "count": 2, "pages": "`/`, abuot", "also": []}])
+
+    def test_the_parked_names_come_back_per_slice(self) -> None:
+        with (
+            mock.patch.object(ux_measure.report_card_measures, "load", return_value={"ux": {"slices": SLICES}}),
+            mock.patch.object(ux_measure.urllib.request, "urlopen", return_value=_sitemap(SITEMAP)),
+            mock.patch.object(ux_measure.ux_pages, "site_history", return_value=HISTORY),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            _, parked = ux_measure.slice_plan("abc", BASE, {"aliases": {}})
+        self.assertEqual({1: ["guides"], 2: ["/guides/hub", "/guides/cats-ctc"]}, parked)
 
     def test_no_slice_page_on_the_sitemap_fails(self) -> None:
         with self.assertRaisesRegex(ux_measure.UxError, "no slice page is on the sitemap"):
