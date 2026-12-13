@@ -16,7 +16,7 @@ tables.xml is an output; nothing reads it as a source. It is, in this order:
    from block_lengths.csv) and layout blocks, each from its row's columns (its jmri_name, its bean_comment or the
    comment its wiring columns give), and the startup LogixNG that sets each virtual detector and turnout to its
    row's start, each section in JMRI's system-name order (hartlib.layout.tables_build.base);
-3. the Layout Editor build on that base (build_layout_le.build, levels all), which adds no bean: the "HART Railroad"
+3. the Layout Editor build on that base (build_layout_le.build), which adds no bean: the "HART Railroad"
    panel (make panels
    checks it against the owner-approved fingerprint after this writes it: check_approved.py le-panel), then the
    three band panels after it, "Staging Level", "Main Level" and "Upper Level": copies of that panel trimmed to one
@@ -71,7 +71,7 @@ def generate(discovered: tuple | None = None, with_logic: bool = True) -> tuple[
     """(tables bytes, counts) from the sources (module text). `discovered`: (logics, properties) to use in place of
     the discovered file's. `with_logic` False: the discovery base, with no Signal Mast Logic and no mast properties
     (the discovered file is not read). tb.TablesBuildError or ble.BuildError on anything that stops it."""
-    data, P, _names, bands = ble.build(levels="all", as_live=True)
+    data, P, _names, bands = ble.build(as_live=True)
     doc = tables.loads(data)
     root = doc.root
     if doc.prolog != tables_normal.PROLOG or doc.epilog != tables_normal.EPILOG:

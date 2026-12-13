@@ -793,6 +793,20 @@ why = "Owner, through the dispatch desk with the Fable advisor (process-followup
 motive = "owner"
 gap = "nothing starts the same-day re-measure: the agent that lands the fix runs record"
 
+[[ruling]]
+id = "R63"
+date = "2026-12-12"
+kind = "owner"
+text = "Layout Editor panel changes that move things but keep the structure (the same turnouts, block graph, masts, labels and items) need no owner approval when the strict audit, mast, SML and layout-facts checks pass. A change of structure still goes to the owner."
+scope = ["jmri/build/schematic/**"]
+enforcer = [
+  "tool:jmri/build/schematic/check_approved.py",
+  "test:jmri/build/schematic/tests/test_approval.py::StructureTest::test_a_move_that_keeps_the_structure_passes_with_a_note",
+  "test:jmri/build/schematic/tests/test_approval.py::StructureTest::test_a_change_of_structure_fails_and_goes_to_the_owner",
+]
+motive = "owner"
+gap = "check_approved.py checks the structure; the four checks are their own pipeline steps (check_layout_runner, the build's check_masts, sml-current), so a restamp relies on them having passed"
+
 [[withdrawn]]
 id = "R11"
 date = "2026-12-06"

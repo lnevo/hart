@@ -420,5 +420,6 @@ check_args = ["--check"]
 box = "jmri/build/schematic/approval.py"
 inputs = [
   { path = "jmri/layouts/hart/data/schematic/approved_le_panel.sha256", label = "compares", side = "check" },
+  { path = "jmri/layouts/hart/data/schematic/approved_le_panel.structure", label = "compares on a drift", side = "check" },
   { path = "jmri/layouts/hart/output/tables.xml", label = "check le-panel", side = "check" },
 ]
