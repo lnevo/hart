@@ -1,25 +1,16 @@
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable, Sequence
 
 Hint = str | Callable[[Sequence[str]], str]
 
 
-def fail(message: str, code: int = 2, *, stdout: bool = False) -> int:
-    print(message, file=sys.stdout if stdout else sys.stderr)
-    return code
-
-
-def verdict(found: Sequence[str], ok: str, *, prefix: str = "FAIL ", head: str = "", hint: Hint = "") -> int:
-    if not found:
-        if ok:
-            print(ok)
-        return 0
-    if head:
-        print(head)
+def verdict(found: Sequence[str], ok: str, hint: Hint = "") -> int:
     for line in found:
-        print(f"{prefix}{line}")
+        print(f"FAIL {line}")
+    if not found:
+        print(ok)
+        return 0
     note = hint(found) if callable(hint) else hint
     if note:
         print(note)
@@ -27,14 +18,11 @@ def verdict(found: Sequence[str], ok: str, *, prefix: str = "FAIL ", head: str =
 
 
 def run(
-    find: Callable[[], Sequence[str]],
-    errors: type[Exception] | tuple[type[Exception], ...],
-    ok: str,
-    *,
-    hint: Hint = "",
+    find: Callable[[], Sequence[str]], errors: type[Exception] | tuple[type[Exception], ...], ok: str, hint: Hint = ""
 ) -> int:
     try:
         found = find()
     except errors as err:
-        return fail(f"FAIL {err}", 1, stdout=True)
-    return verdict(found, ok, hint=hint)
+        print(f"FAIL {err}")
+        return 1
+    return verdict(found, ok, hint)

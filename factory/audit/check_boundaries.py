@@ -26,7 +26,7 @@ import domains  # noqa: E402
 import manifest_base  # noqa: E402
 import ratchet_base  # noqa: E402
 import boundary_writes  # noqa: E402
-from verdict import fail, verdict  # noqa: E402
+from verdict import verdict  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 BASELINE = "factory/audit/boundaries_baseline.csv"
@@ -580,9 +580,11 @@ def main(argv: list[str] | None = None) -> int:
         listed = read_list((ROOT / BASELINE).read_text(encoding="utf-8"))
         bad, count, ruled = run(listed, base_keys(listed))
     except (OSError, BoundariesError, domains.DomainsError, manifest_base.ManifestError, ratchet_base.BaseError) as err:
-        return fail(f"boundaries: {err}")
+        print(f"boundaries: {err}", file=sys.stderr)
+        return 2
     ok = f"OK: {count} crossing(s), each in {BASELINE} ({time.monotonic() - start:.1f} s)"
-    return verdict(bad, ok + (f"\n{allowed(ruled)}" if ruled else ""))
+    code: int = verdict(bad, ok + (f"\n{allowed(ruled)}" if ruled else ""))
+    return code
 
 
 if __name__ == "__main__":

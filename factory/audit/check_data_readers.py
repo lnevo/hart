@@ -309,12 +309,13 @@ def main(argv: list[str] | None = None) -> int:
     except (GitError, subprocess.CalledProcessError, OSError) as err:
         one_path = [str(err)]
     pairs = sum(len(f) for f in (*ALLOWED.values(), *JYTHON_ALLOWED.values()))
-    return verdict(
+    code: int = verdict(
         bad + one_path,
         f"OK: no script outside hartlib names a layout data file but the {pairs} allowed pair(s) in "
         f"{len(ALLOWED) + len(JYTHON_ALLOWED)} script(s), and none names a devices file or opens the master itself",
-        hint=f"FAIL {len(one_path)} place(s): {check_devices_one_path.HINT}" if one_path else "",
+        f"FAIL {len(one_path)} place(s): {check_devices_one_path.HINT}" if one_path else "",
     )
+    return code
 
 
 if __name__ == "__main__":

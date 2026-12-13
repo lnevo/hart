@@ -11,9 +11,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit")
-from verdict import fail, verdict  # noqa: E402
-
 ROOT = hartlib.root.REPO_ROOT
 CSS = "www/css/ops.css"
 TEXT, UI = 4.5, 3.0
@@ -125,15 +122,19 @@ def failures(rows: list[tuple[str, Pair, float]]) -> list[str]:
 
 def main(argv: list[str]) -> int:
     if argv:
-        return fail("usage: " + Path(__file__).name + " (no arguments)")
+        print("usage: " + Path(__file__).name + " (no arguments)", file=sys.stderr)
+        return 2
     try:
         rows = measure((ROOT / CSS).read_text(encoding="utf-8"))
     except (ContrastError, OSError) as e:
-        return fail(f"check_token_contrast: {e}")
+        print(f"check_token_contrast: {e}", file=sys.stderr)
+        return 2
     bad = failures(rows)
     if bad:
-        head = f"check_token_contrast: {len(bad)} pair(s) under their contrast in {CSS}: change the token values"
-        return verdict(bad, "", head=head, prefix="  ")
+        print(f"check_token_contrast: {len(bad)} pair(s) under their contrast in {CSS}: change the token values")
+        for line in bad:
+            print(f"  {line}")
+        return 1
     waived = [(t, p, r) for t, p, r in rows if r < p.need]
     note = (
         "; waived: "

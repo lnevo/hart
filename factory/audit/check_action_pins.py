@@ -12,9 +12,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
-hartlib.root.use("factory/audit")
-from verdict import fail, verdict  # noqa: E402
-
 ROOT = hartlib.root.REPO_ROOT
 SCAN_GLOBS = (".github/workflows/*",)
 USES = re.compile(r"""^\s*(?:-\s+)?uses:\s*["']?([^\s"'#]+)""")
@@ -44,14 +41,20 @@ def main(root: Path = ROOT) -> int:
     try:
         files = tracked_files(root, *(f":(glob){g}" for g in SCAN_GLOBS))
     except GitError as err:
-        return fail(f"FAIL: {err}", 1, stdout=True)
+        print(f"FAIL: {err}")
+        return 1
     failures = [
         f"{rel}:{number}: uses: {ref} is not pinned to a commit SHA"
         for rel in files
         for number, ref in unpinned((root / rel).read_text(encoding="utf-8"))
     ]
-    ok = f"OK: every action in {len(files)} workflow file(s) is pinned to a commit SHA"
-    return verdict(failures, ok, head="FAIL: workflow actions not pinned to a full commit SHA:", prefix="  ", hint=FIX)
+    if failures:
+        print("FAIL: workflow actions not pinned to a full commit SHA:")
+        print("\n".join(f"  {f}" for f in failures))
+        print(FIX)
+        return 1
+    print(f"OK: every action in {len(files)} workflow file(s) is pinned to a commit SHA")
+    return 0
 
 
 if __name__ == "__main__":

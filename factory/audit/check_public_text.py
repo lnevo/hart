@@ -210,7 +210,8 @@ def main() -> int:
     ap.add_argument("paths", nargs="*", help="files to check (default: every tracked file)")
     args = ap.parse_args()
     ok = "OK: no private name, no personal email address, no personal author names"
-    return run(lambda: problems(args.paths or git_files(), fix=args.fix), GitError, ok)
+    code: int = run(lambda: problems(args.paths or git_files(), fix=args.fix), GitError, ok)
+    return code
 
 
 if __name__ == "__main__":

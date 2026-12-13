@@ -112,7 +112,8 @@ def problems(root: Path = ROOT) -> list[str]:
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0]).parse_args(argv)
     ok = "OK: no script outside hartlib names a devices file or opens the master itself"
-    return run(lambda: problems(root), GitError, ok, hint=lambda bad: f"FAIL {len(bad)} place(s): {HINT}")
+    code: int = run(lambda: problems(root), GitError, ok, lambda bad: f"FAIL {len(bad)} place(s): {HINT}")
+    return code
 
 
 if __name__ == "__main__":

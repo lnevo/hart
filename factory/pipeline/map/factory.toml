@@ -78,7 +78,7 @@ label = "verdict.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/verdict.py"
-desc = "The shared end of the check_*.py mains: prints the findings (after a head line and a prefix), then the hint or the OK line, and returns the exit code; fail() prints one error line and returns its code. Each check stays its own process."
+desc = "The shared end of the simplest check_*.py mains: prints each finding after FAIL, then the hint or the OK line, and returns the exit code; run() also prints a named error as FAIL and returns 1. Each check stays its own process."
 links = [
   { to = "factory/check.sh", label = "imported by the checks", side = "check" },
 ]

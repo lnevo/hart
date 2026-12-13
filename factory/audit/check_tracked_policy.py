@@ -60,7 +60,8 @@ def problems(root: Path) -> list[str]:
 
 
 def main(root: Path = ROOT) -> int:
-    return run(lambda: problems(root), GitError, "OK: nothing tracked that should not be")
+    code: int = run(lambda: problems(root), GitError, "OK: nothing tracked that should not be")
+    return code
 
 
 if __name__ == "__main__":

@@ -17,7 +17,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 import ratchet_base  # noqa: E402
-from verdict import fail, verdict  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 ALLOW_FILE = "factory/audit/binary_allow.toml"
@@ -186,14 +185,16 @@ def main(argv: list[str]) -> int:
     try:
         left, since = run(ROOT, args.all)
     except (BinaryError, ratchet_base.BaseError) as e:
-        return fail(f"check_binary_sizes: {e}")
-    return verdict(
-        [f"{p.path}: {p.text}" for p in left],
-        f"check_binary_sizes: no binary file added or grown past its size limit {since}",
-        head=f"check_binary_sizes: {len(left)} binary file(s) over the size limit {since}:",
-        prefix="  ",
-        hint=f"check_binary_sizes: {WHERE}",
-    )
+        print(f"check_binary_sizes: {e}", file=sys.stderr)
+        return 2
+    if left:
+        print(f"check_binary_sizes: {len(left)} binary file(s) over the size limit {since}:")
+        for p in left:
+            print(f"  {p.path}: {p.text}")
+        print(f"check_binary_sizes: {WHERE}")
+        return 1
+    print(f"check_binary_sizes: no binary file added or grown past its size limit {since}")
+    return 0
 
 
 if __name__ == "__main__":

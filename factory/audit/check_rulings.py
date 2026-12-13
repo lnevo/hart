@@ -20,7 +20,6 @@ from ratchet_base import BaseError, resolve, texts  # noqa: E402
 from portal_inputs import ChangedFilesError, git_lines, git_paths  # noqa: E402
 import domains  # noqa: E402
 import manifest_base  # noqa: E402
-from verdict import fail, verdict  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 REGISTRY = "wiki/rulings.toml"
@@ -406,15 +405,20 @@ def main() -> int:
     try:
         base = resolve(ROOT)
     except BaseError as err:
-        return fail(f"FAIL {err}", 2, stdout=True)
+        print(f"FAIL {err}")
+        return 2
     try:
         found, warned = report(ROOT, base)
     except RulingsError as err:
-        return fail(f"FAIL {err}", 1, stdout=True)
+        print(f"FAIL {err}")
+        return 1
     for line in warned:
         print(f"WARN {line} (fails once a PR edits {REGISTRY})")
-    ok = f"OK: {REGISTRY} rows are well formed and enforced; no new owner mark without a ruling since {base[:12]}"
-    return verdict(found, ok)
+    for line in found:
+        print(f"FAIL {line}")
+    if not found:
+        print(f"OK: {REGISTRY} rows are well formed and enforced; no new owner mark without a ruling since {base[:12]}")
+    return 1 if found else 0
 
 
 if __name__ == "__main__":
