@@ -10,4 +10,5 @@ How it works:
 
 ## Log
 
+- 2026-12-13, repo-trim P1 (#2550): the high review left 7 nits on the progress lines, none fixed: a skipped or timed-out suite counts its guessed tests as run (random_order.py); run_tests.py --here records timings on CI while the other writers skip CI; the ETA median never ages old rows and mixes sequential and parallel 'unit' runs (run_progress.py); a run slower than its past prints "~0s left" until it ends; ready.py's step finish runs only on OSError and ReadyError, not in a finally; an unlisted step name is taken as the last step; ready.py's cwd test switch turns logging off when make ready runs from a subfolder.
 ## Reviews
