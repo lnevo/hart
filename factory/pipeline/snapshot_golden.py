@@ -55,7 +55,6 @@ def running(pid: int) -> bool:
 
 
 def stale_work(folder: Path) -> bool:
-    """A work folder `.<key>.<pid>` whose run has ended, or one older than STALE_WORK_S."""
     pid = folder.name.rsplit(".", 1)[-1]
     if pid.isdigit() and int(pid) != os.getpid() and not running(int(pid)):
         return True
