@@ -172,6 +172,15 @@ class Tenths:
         self.say(f"{PREFIX} {self.what} {count(done, self.total, 'tests')} ({share}%); {eta(left)}")
 
 
+class TenthsResult(unittest.TextTestResult):
+    tenths: Tenths | None = None  # why: one run per process; unit_main's runner sets it before the tests run
+
+    def stopTest(self, test: unittest.TestCase) -> None:
+        super().stopTest(test)
+        if self.tenths is not None:
+            self.tenths.ran(self.testsRun)
+
+
 def unit_main(folder: str, pattern: str, past_seconds: float | None) -> None:
     # why: make test's run (run_tests.py); `python -m unittest` puts the working folder first, not this script's
     sys.path[0] = os.getcwd()
@@ -180,17 +189,13 @@ def unit_main(folder: str, pattern: str, past_seconds: float | None) -> None:
         print(f"\n{text}", file=sys.stderr, flush=True)  # why: after the dots of the tests run so far
 
     class Runner(unittest.TextTestRunner):
-        def run(self, test: unittest.TestSuite | unittest.TestCase) -> unittest.TestResult:
+        def _makeResult(self) -> unittest.TextTestResult:
+            return TenthsResult(self.stream, self.descriptions, self.verbosity)
+
+        def run(self, test: unittest.TestSuite | unittest.TestCase) -> unittest.TextTestResult:
             what = folder if pattern == "test_*.py" else f"{folder}/{pattern}"
-            tenths = Tenths(f"make test {what}", test.countTestCases(), past_seconds, say)
-            tenths.ran(0)
-
-            class Result(unittest.TextTestResult):
-                def stopTest(self, case: unittest.TestCase) -> None:
-                    super().stopTest(case)
-                    tenths.ran(self.testsRun)
-
-            self.resultclass = Result
+            TenthsResult.tenths = Tenths(f"make test {what}", test.countTestCases(), past_seconds, say)
+            TenthsResult.tenths.ran(0)
             return super().run(test)
 
     unittest.main(module=None, argv=["python -m unittest", "discover", "-s", folder, "-p", pattern], testRunner=Runner)
