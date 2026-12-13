@@ -99,7 +99,8 @@ GIT_WRITE_HINTS = {
     " need to the main session.",
     "tag": "Tags are the lead's; report the need to the session that launched you.",
     "apply": "A subagent does not apply patches: make the change with the Edit tool, then make ready.",
-    "submodule": "git submodule update --init passes only for an isolated agent in its own agent-<id> worktree,"
+    "submodule": "To check out the submodules the checks need in your own worktree: make wt-submodules."
+    " git submodule update --init passes only for an isolated agent in its own agent-<id> worktree,"
     " with no cd in the line (wiki/AGENTS_GIT.md); elsewhere report the check that needs it to the main session.",
     "worktree": "Worktrees are made with make wt and removed by the sweep; report the need to the main session.",
     "other": "Report it to the main session.",
