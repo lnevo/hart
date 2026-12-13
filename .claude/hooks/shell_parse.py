@@ -7,8 +7,8 @@ text; `find -exec`; and the command behind a wrapper (env, nohup, time, timeout,
 xargs, watch, eval, trap, zsh's noglob and others in WRAPPERS and LINE_WRAPPERS) or a keyword (if, then, do,
 while, until, `!`, `{`). Each command comes back with its program first and the VAR=value words in front of it apart.
 
-It runs nothing and expands only a literal NAME=value that starts the line and, in a loop's body, a `for NAME in`
-list of plain words (spelled_commands, shell_loops.py). `#` starts no comment: text after it reads as commands.
+It runs nothing and expands only a literal NAME=value set before its use (line_values) and, in a loop's body,
+a `for NAME in` list of plain words (spelled_commands, shell_loops.py). `#` starts no comment: what follows is read.
 A `case` pattern's `)` splits the line as a subshell's does, so the pattern word reads as a command of its own. A line it cannot split (an unbalanced quote, `$(` or backtick) raises
 ParseError; `rough_commands` is the fallback split, which ignores quotes. A guardrail, not a security boundary.
 
@@ -166,6 +166,8 @@ class SimpleCommand:
     loops: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     # why: main_guard follows a cd only in its group: `(N` subshell, `$N` substitution, `-N` text read again (eval).
     scope: tuple[str, ...] = ()
+    # why: line_values gives each top-level part the NAME=value parts that surely ran before it; -1 is none
+    part: int = -1
 
 
 def base(word: str) -> str:
@@ -411,7 +413,7 @@ def _expand(
     found = inner([sub for p, sub in subs if not any(p is q for q in parts)], ())
     groups: list[str] = []
     in_loops = [{}] * len(parts) if reading.rough else shell_loops.body_values([p.words for p in parts])
-    for part, loops in zip(parts, in_loops):
+    for index, (part, loops) in enumerate(zip(parts, in_loops)):
         for c in part.before:
             if c == "(":
                 groups.append(f"({next(_IDS)}")
@@ -422,7 +424,8 @@ def _expand(
         cmds = _unwrap(part.words, dict(assigned or {}), from_input, "\n".join(part.stdin), reading)
         piped = reading.rough or "|" in part.before.replace("||", "")
         cmds = [replace(c, input_unseen=c.input_unseen or piped, scope=(*scope, *c.scope)) for c in cmds]
-        found += [replace(c, loops={**loops, **c.loops}) for c in [*held, *cmds]]
+        top = index if reading.depth == 0 and not reading.rough else -1
+        found += [replace(c, loops={**loops, **c.loops}, part=max(top, c.part)) for c in [*held, *cmds]]
     return found
 
 
@@ -488,21 +491,53 @@ def lead_values(text: str, quoted: bool = False) -> dict[str, str]:
         if value
         and name not in SHELL_SET
         and not name.startswith(("BASH", "ZSH"))
-        and not re.search(rf"(?:^|[^\w-]|-[A-Za-z]+){name}(?!\w)", re.sub(r"\$" + _use(name), "", rest))
+        and not shell_loops.mentioned(name, rest)
     }
 
 
-def _use(name: str) -> str:
-    # why: zsh reads $NAME[2,-1] as a slice and $NAME:h as a modifier, so a use followed by [ or : is not the value
-    return rf"(?:{name}(?![\w\[:])|\{{{name}\}}(?!\[))"
+PLAIN_VALUE = re.compile(r"([A-Za-z_]\w*)=([\w./@+,%:=~ -]+)", re.ASCII)
+COMPOUND = KEYWORDS | CLOSERS | LOOP_HEADS | {"[["}
 
 
-def _spell(word: str, values: Mapping[str, str]) -> str:
+def _separator(before: str) -> str:
+    # why: 'list' (nothing, `;`, newline) runs the next part whatever came before; 'and' only if it all succeeded
+    sep = before.replace(" ", "").replace("\t", "")
+    return "and" if sep == "&&" else "list" if set(sep) <= {";", "\n"} and ";;" not in sep else "other"
+
+
+def line_values(text: str) -> list[dict[str, str]]:
+    # why: NAME= in ( ), a compound, a pipe, `&` or `||` may not run, after `&&` only along that chain; read may reset
+    parts = _Scanner(text.translate(UNMARK)).scan()[0]
+    out: list[dict[str, str]] = []
+    sure: dict[str, str] = {}
+    chain: dict[str, str] = {}
+    flat = not UNSEEN_CODE.search(text)
+    for i, part in enumerate(parts):
+        kind = _separator(part.before)
+        chain = chain if kind == "and" else {}
+        out.append({**sure, **chain})
+        flat = flat and not set(part.before) & set("()") and not (part.words[:1] and part.words[0] in COMPOUND)
+        after = _separator(parts[i + 1].before) if i + 1 < len(parts) else "list"
+        found = [PLAIN_VALUE.fullmatch(w) for w in part.words]
+        if flat and part.words and all(found) and kind != "other" and after != "other":
+            (sure if kind == "list" else chain).update(m.group(1, 2) for m in found if m)
+    keep = {
+        name
+        for name in {n for got in out for n in got}
+        if name not in SHELL_SET
+        and not name.startswith(("BASH", "ZSH"))
+        and shell_loops.mentioned(name, text) == 1
+        and re.search(rf"(?:^|[\s;&|]){name}=", text)
+    }
+    return [{k: v for k, v in got.items() if k in keep} for got in out]
+
+
+def _spell(word: str, values: Mapping[str, str], splits: bool = False) -> str:
     for name, value in values.items():
-        use = _use(name)
+        use = shell_loops.use(name)
         word = re.sub(QUOTED_DOLLAR + use, lambda _m: value, word)
-        # why: a bare $NAME may split on blanks, which one word cannot hold, so a value with a blank stays as it is
-        word = word if re.search(r"\s", value) else re.sub(r"\$" + use, lambda _m: value, word)
+        # why: a bare $NAME splits on blanks, or on what a line's IFS= names, and one word cannot hold the pieces
+        word = word if splits or re.search(r"\s", value) else re.sub(r"\$" + use, lambda _m: value, word)
     return word
 
 
@@ -510,8 +545,15 @@ def spelled_commands(text: str) -> list[SimpleCommand]:
     # why: text another shell reads again (bash -c, a heredoc to sh) keeps $NAME: that shell may not have NAME
     values = lead_values(text)
     found = simple_commands(text, marked=True)
+    mid = line_values(text) if any(c.part >= 0 for c in found) else []
+    splits = bool(shell_loops.mentioned("IFS", text))
     return [
-        c if any(m.startswith("-") for m in c.scope) else replace(c, words=tuple(_spell(w, sp) for w in c.words))
+        c
+        if any(m.startswith("-") for m in c.scope)
+        else replace(c, words=tuple(_spell(w, sp, splits) for w in c.words))
         for c in found
-        for sp in ({**values, **one} for one in shell_loops.choices(c.loops, text, UNSEEN_CODE, SHELL_SET))
+        for sp in (
+            {**values, **(mid[c.part] if c.part >= 0 else {}), **one}
+            for one in shell_loops.choices(c.loops, text, UNSEEN_CODE, SHELL_SET)
+        )
     ]
