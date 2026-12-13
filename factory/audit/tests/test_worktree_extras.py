@@ -54,6 +54,13 @@ def git(*args: str, cwd: str) -> str:
     ).stdout.strip()
 
 
+def commit_file(cwd: str, name: str) -> str:
+    Path(cwd, name).write_text(f"{name}\n", encoding="utf-8")
+    git("add", name, cwd=cwd)
+    git("commit", "-q", "-m", name, cwd=cwd)
+    return git("rev-parse", "HEAD", cwd=cwd)
+
+
 class Extras(unittest.TestCase):
     """main has a worktree on agent/claude/x whose PR (one commit) was merged into main with a merge commit."""
 
@@ -76,10 +83,7 @@ class Extras(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.events)}))
 
     def commit(self, cwd: str, name: str) -> str:
-        Path(cwd, name).write_text(f"{name}\n", encoding="utf-8")
-        git("add", name, cwd=cwd)
-        git("commit", "-q", "-m", name, cwd=cwd)
-        return git("rev-parse", "HEAD", cwd=cwd)
+        return commit_file(cwd, name)
 
     def sync(self) -> None:
         git("update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
@@ -241,8 +245,6 @@ class ReusedName(Extras):  # why: lane F38, a new worktree from main under a bra
 
 
 class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges are on no remote after its lane landed
-    commit = Extras.commit
-
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -252,12 +254,12 @@ class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges ar
         git("init", "-q", "-b", "main", cwd=self.main)
         git("config", "user.email", "t@example.invalid", cwd=self.main)
         git("config", "user.name", "t", cwd=self.main)
-        self.commit(self.main, "shared.txt")
+        commit_file(self.main, "shared.txt")
         git("branch", "agent/claude/l", cwd=self.main)
         git("worktree", "add", "-q", "-b", self.branch, self.wt, cwd=self.main)
         git("worktree", "add", "-q", f"{base}/lane", "agent/claude/l", cwd=self.main)
         self.lane = f"{base}/lane"
-        self.commit(self.lane, "lane.txt")
+        commit_file(self.lane, "lane.txt")
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": f"{base}/events"}))
 
     def land_lane(self) -> None:
@@ -303,7 +305,7 @@ class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges ar
         self.assert_removed()
 
     def test_a_fix_the_lane_took_under_another_commit_goes(self) -> None:
-        self.commit(self.wt, "fix.txt")
+        commit_file(self.wt, "fix.txt")
         Path(self.lane, "fix.txt").write_text("fix.txt\n", encoding="utf-8")
         Path(self.lane, "more.txt").write_text("more\n", encoding="utf-8")
         git("add", "fix.txt", "more.txt", cwd=self.lane)
@@ -312,7 +314,7 @@ class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges ar
         self.assert_removed()
 
     def test_a_commit_main_lacks_keeps_it(self) -> None:
-        self.commit(self.wt, "own.txt")
+        commit_file(self.wt, "own.txt")
         self.land_lane()
         self.assertFalse(WT.worktree_git.absorbed(self.main, self.head(), "origin/main"))
         self.assert_kept("no PR yet, and commits not on origin/main")

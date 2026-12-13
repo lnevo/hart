@@ -232,10 +232,12 @@ _ON_BASE: dict[tuple[str, str, str], bool] = {}
 
 def on_base(tree: Worktree, main: str, base: str | None) -> bool:
     """True when the worktree's commit, or each change of its own (worktree_git.absorbed), is on `base` already."""
+    if not base:
+        return False
     key = (main, tree.head, base)
-    if base and key not in _ON_BASE:
+    if key not in _ON_BASE:
         _ON_BASE[key] = git_ok("merge-base", "--is-ancestor", tree.head, base, cwd=main)
-    return bool(base) and (_ON_BASE[key] or worktree_git.absorbed(*key))  # why: worktree_git.absorbed is cached
+    return _ON_BASE[key] or worktree_git.absorbed(*key)  # why: worktree_git.absorbed is cached
 
 
 _ON_REMOTE: dict[tuple[str, str], bool] = {}
@@ -638,8 +640,7 @@ def remove_one(
 def after_removal(tree: Worktree, main: str) -> list[str]:
     """Prune the removed worktree's record and delete its branch when it still points at the worktree's commit.
     A branch no PR took gets -D only when its commit is on a remote branch or absorbed: -d in the main checkout measures
-    a branch with no upstream against local main, which may lag origin/main.
-    The folder is already gone, so a failure here is reported, one note each, and the sweep goes on."""
+    a branch with no upstream against local main (it may lag). The folder is gone, so each failure is a note."""
     notes = []
     try:
         git("worktree", "prune", cwd=main)
