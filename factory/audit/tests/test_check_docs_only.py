@@ -86,6 +86,7 @@ class Scratch:
                 "factory/check.sh",
                 "factory/ci/changed_kind.py",
                 "factory/audit/portal_inputs.py",
+                "factory/agent/git_cmd.py",
                 "factory/ci/unit_env.py",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/root.py",
