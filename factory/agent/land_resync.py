@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make land's resync of a PR in its own worktree (wiki/decisions/ADR-042-strict-off-main-push-run-watched.md)."""
+"""make land's resync of a PR, in its own worktree or without one (wiki/decisions/ADR-042-strict-off-main-push-run-watched.md)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ class Outcome:
     main: str = ""
     where: str = ""
     why: str = ""
+    note: str = ""  # why: set when the merge was made without the PR's worktree; it says why
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,7 @@ class Plan:
     where: str = ""
     main: str = ""
     why: str = ""
+    note: str = ""  # why: set when the merge is made without the PR's worktree; it says why
 
 
 Run = Callable[[Sequence[str], Path], "subprocess.CompletedProcess[str]"]
@@ -75,7 +77,7 @@ def tail(done: subprocess.CompletedProcess[str]) -> str:
 def worktree_problem(git: Git, where: str, head: str) -> str:
     common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"])
     if common.returncode != 0 or Path(where).resolve() == Path(common.stdout.strip()).parent.resolve():
-        return "the branch is checked out in the main checkout; land never resyncs there"
+        return "the branch is checked out in the main checkout, which land never merges in"
     local = git_in(Path(where))
     at = local(["rev-parse", "HEAD"]).stdout.strip()
     if at != head:
@@ -105,10 +107,26 @@ def plan(git: Git, branch: str, head: str) -> Plan:
         return Plan(main=main, why=f"{len(files)} file(s) conflict with {UPSTREAM}: {', '.join(files[:SHOWN])}{more}")
     where = worktree_of(git, branch)
     if not where:
-        return Plan(main=main, why=f"{branch} has no worktree on this Mac")
+        return Plan(main=main, note=f"{branch} has no worktree on this Mac")
     if problem := worktree_problem(git, where, head):
-        return Plan(main=main, why=problem)
+        return Plan(main=main, note=problem)
     return Plan(where=where, main=main)
+
+
+def merge_here(git: Git, branch: str, head: str, got: Plan) -> Outcome:
+    # why: no fast checks; land's check_merged runs guards.sh on the new head and GitHub's check runs before it merges
+    tree = git(["merge-tree", "--write-tree", "--no-messages", got.main, head])
+    if tree.returncode != 0 or not tree.stdout.strip():
+        return Outcome(main=got.main, why=f"git merge-tree of {head[:12]} with {got.main[:12]} gave no clean tree")
+    message = f"Merge {UPSTREAM} into {branch} (make land resync)"
+    made = git(["commit-tree", tree.stdout.split()[0], "-p", head, "-p", got.main, "-m", message])
+    new = made.stdout.strip()
+    if made.returncode != 0 or not new:
+        return Outcome(main=got.main, why=f"git commit-tree failed: {tail(made)}")
+    pushed = git(["push", "-q", "origin", f"{new}:refs/heads/{branch}"])
+    if pushed.returncode != 0:
+        return Outcome(main=got.main, why=f"the push to origin/{branch} was refused: {tail(pushed)}; nothing changed")
+    return Outcome(head=new, main=got.main, note=got.note)
 
 
 @dataclass(frozen=True)
@@ -122,6 +140,8 @@ class Resync:
         got = plan(self.git, branch, head)
         if got.why:
             return Outcome(main=got.main, why=got.why)
+        if got.note:
+            return merge_here(self.git, branch, head, got)
         return self.apply(branch, head, Path(got.where))
 
     def apply(self, branch: str, head: str, where: Path) -> Outcome:
@@ -160,7 +180,13 @@ def main(argv: list[str] | None = None) -> int:
     if got.why:
         print(f"make land would STOP: {got.why}")
         return 1
-    print(f"make land would resync {args[1]} in {got.where}: merge {UPSTREAM} at {got.main[:12]}, fast checks, push")
+    at = f"{UPSTREAM} at {got.main[:12]}"
+    how = (
+        f"without a worktree ({got.note}): merge-tree with {at}"
+        if got.note
+        else f"in {got.where}: merge {at}, fast checks"
+    )
+    print(f"make land would resync {args[1]} {how}, push")
     return 0
 
 

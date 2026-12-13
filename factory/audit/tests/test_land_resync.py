@@ -101,22 +101,72 @@ class Resync(Repo):
         self.assertIn("1 file(s) conflict with origin/main: a.txt", got.why)
         self.assertEqual((self.remote_tip(), sh("git", "rev-parse", "HEAD", cwd=self.wt)), (self.head, self.head))
 
-    def test_no_worktree_stops(self) -> None:
+    def assert_merged_here(self, got: land_resync.Outcome, note: str) -> None:
+        # why: LE-24; without a usable worktree land commits git merge-tree's merge and pushes it, touching no worktree
+        self.assertEqual(got.why, "")
+        self.assertIn(note, got.note)
+        main = sh("git", "rev-parse", "origin/main", cwd=self.main)
+        self.assertEqual((got.main, got.where, self.remote_tip()), (main, "", got.head))
+        parents = sh("git", "rev-parse", f"{got.head}^1", f"{got.head}^2", cwd=self.main).split()
+        self.assertEqual(parents, [self.head, main])
+        self.assertEqual(sh("git", "show", f"{got.head}:b.txt", cwd=self.main), "two, main's edit")
+
+    def test_no_worktree_merges_without_one_and_pushes(self) -> None:
         sh("git", "worktree", "remove", "--force", str(self.wt), cwd=self.main)
-        self.assertIn(f"{BRANCH} has no worktree on this Mac", self.resync().why)
-        self.assertEqual(self.remote_tip(), self.head)
+        self.assert_merged_here(self.resync([("fast check", ["false"])]), f"{BRANCH} has no worktree on this Mac")
 
-    def test_a_dirty_worktree_stops(self) -> None:
+    def test_a_dirty_worktree_is_left_as_is_and_the_merge_is_pushed(self) -> None:
         (self.wt / "b.txt").write_text("half done\n", encoding="utf-8")
-        got = self.resync()
-        self.assertIn("has uncommitted changes (b.txt)", got.why)
-        self.assertEqual(self.remote_tip(), self.head)
+        self.assert_merged_here(self.resync(), "has uncommitted changes (b.txt)")
         self.assertEqual((self.wt / "b.txt").read_text(encoding="utf-8"), "half done\n")
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), self.head)
 
-    def test_a_worktree_not_at_the_pr_head_stops(self) -> None:
-        self.commit(self.wt, "c.txt", "not pushed\n")
-        self.assertIn(f"not the PR head {self.head[:12]}", self.resync().why)
+    def test_a_worktree_not_at_the_pr_head_is_left_as_is_and_the_merge_is_pushed(self) -> None:
+        local = self.commit(self.wt, "c.txt", "not pushed\n")
+        self.assert_merged_here(self.resync(), f"not the PR head {self.head[:12]}")
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), local)
+
+    def test_a_real_conflict_without_a_worktree_stops(self) -> None:
+        sh("git", "worktree", "remove", "--force", str(self.wt), cwd=self.main)
+        self.commit(self.main, "a.txt", "one, main's other edit\n")
+        sh("git", "push", "-q", "origin", "main", cwd=self.main)
+        self.assertIn("1 file(s) conflict with origin/main: a.txt", self.resync().why)
         self.assertEqual(self.remote_tip(), self.head)
+
+    def test_a_branch_that_moved_refuses_the_push_without_a_worktree(self) -> None:
+        moved = self.commit(self.wt, "c.txt", "pushed by the lane\n")
+        sh("git", "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        sh("git", "worktree", "remove", "--force", str(self.wt), cwd=self.main)
+        got = self.resync()
+        self.assertIn(f"the push to origin/{BRANCH} was refused", got.why)
+        self.assertEqual(self.remote_tip(), moved)
+
+    def test_csv_rows_both_sides_appended_merge_by_the_driver_and_push(self) -> None:
+        # why: LE-24; GitHub merges factory_ceiling.csv by line and calls the PR conflicting; the csv-rows driver does not
+        rel, header = "ceiling.csv", "date,pr_or_branch,lines_added,reason\n"
+        driver = f"python3 {ROOT / 'factory/agent/csv_rows_merge.py'} %O %A %B %L %P"
+        sh("git", "config", "merge.csv-rows.driver", driver, cwd=self.main)
+        (self.main / ".gitattributes").write_text(f"{rel} merge=csv-rows\n", encoding="utf-8")
+        sh("git", "add", ".gitattributes", cwd=self.main)
+        base = self.commit(self.main, rel, header + '2026-12-01,a,1,"base, row"\n')
+        sh("git", "push", "-q", "origin", "main", cwd=self.main)
+        sh("git", "switch", "-q", "--detach", base, cwd=self.wt)
+        sh("git", "branch", "-q", "-f", BRANCH, base, cwd=self.wt)
+        sh("git", "switch", "-q", BRANCH, cwd=self.wt)
+        self.head = self.commit(self.wt, rel, header + '2026-12-01,a,1,"base, row"\n2026-12-03,pr,2,"the PR"\n')
+        sh("git", "push", "-q", "-f", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
+        self.commit(self.main, rel, header + '2026-12-01,a,1,"base, row"\n2026-12-02,main,3,"main"\n')
+        sh("git", "push", "-q", "origin", "main", cwd=self.main)
+        plain = ["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", "main", self.head]
+        by_line = subprocess.run(plain, cwd=self.origin, capture_output=True, text=True)  # why: no driver, as GitHub
+        self.assertEqual((by_line.returncode, by_line.stdout.splitlines()[1:]), (1, [rel]))
+        sh("git", "worktree", "remove", "--force", str(self.wt), cwd=self.main)
+        got = self.resync()
+        self.assertEqual(got.why, "")
+        rows = sh("git", "show", f"{got.head}:{rel}", cwd=self.main).splitlines()
+        self.assertEqual(rows[0] + "\n", header)
+        self.assertEqual([r.split(",")[1] for r in rows[1:]], ["a", "main", "pr"])
+        self.assertEqual(self.remote_tip(), got.head)
 
     def test_never_on_main(self) -> None:
         got = land_resync.Resync(self.git, steps=lambda: OK_STEPS)("main", self.head)
@@ -125,8 +175,8 @@ class Resync(Repo):
     def test_never_in_the_main_checkout(self) -> None:
         sh("git", "worktree", "remove", "--force", str(self.wt), cwd=self.main)
         sh("git", "checkout", "-q", BRANCH, cwd=self.main)
-        self.assertIn("main checkout; land never resyncs there", self.resync().why)
-        self.assertEqual(self.remote_tip(), self.head)
+        self.assert_merged_here(self.resync(), "main checkout, which land never merges in")
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.main), self.head)
 
     def test_a_failed_fast_check_stops_and_pushes_nothing(self) -> None:
         got = self.resync([("make static", ["false"])])
@@ -172,6 +222,15 @@ class LandResync(unittest.TestCase):
         self.assertEqual(gh.merge_call()[-1], NEW_HEAD)
         got = friction(self.tmp)
         self.assertEqual([(e["sub"], e["pr"], e["head"], e["new_head"]) for e in got], [("resync", 12, HEAD, NEW_HEAD)])
+
+    def test_a_resync_without_a_worktree_says_so_and_arms_the_new_head(self) -> None:
+        gh = FakeGitHub(before=[{}, {}, {"mergeable": "UNKNOWN"}, {"headRefOid": NEW_HEAD, "mergeable": "MERGEABLE"}])
+        gh.pr["mergeable"] = "CONFLICTING"
+        note = "agent/x has no worktree on this Mac"
+        code, out, _ = self.land(gh, [land_resync.Outcome(NEW_HEAD, "c" * 40, note=note)])
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"at {'c' * 12} with git merge-tree, no worktree used ({note}), pushed {NEW_HEAD[:12]}", out)
+        self.assertEqual(gh.merge_call()[-1], NEW_HEAD)
 
     def test_a_refused_resync_stops_as_a_collision_with_the_reason(self) -> None:
         gh = FakeGitHub()
