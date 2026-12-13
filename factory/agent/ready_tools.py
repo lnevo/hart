@@ -118,6 +118,25 @@ def default_trim(repo: Path, base: str, say: Callable[[str], None]) -> TrimPlan:
     return TrimPlan(True, table.returncode == 0, base)
 
 
+# why: G0 (D1213-8624); a heavy slot, as make snapshot; the base comes last (default_golden adds it)
+GOLDEN_GATE = (PY, "factory/agent/capacity.py", "heavy", "--", PY, "factory/pipeline/snapshot_golden.py", "--base")
+GOLDEN_SCRIPT = "factory/pipeline/snapshot_golden.py"
+
+
+def default_golden(repo: Path, base: str, text: str, say: Callable[[str], None]) -> None:
+    # why: only a PR of a project golden.toml names (its Lane line or body); a difference or a failed build stops it
+    if not (repo / GOLDEN_SCRIPT).is_file():
+        say(f"golden contract: skipped, {GOLDEN_SCRIPT} is missing here")
+        return
+    if not load(repo / GOLDEN_SCRIPT).applies(text):
+        return
+    done = subprocess.run([*GOLDEN_GATE, base], cwd=repo, capture_output=True, text=True)
+    out = (done.stdout + done.stderr).strip()
+    if done.returncode != 0:
+        raise ReadyError(f"golden contract: the outputs differ from the merge base {base[:12]}'s (file, kind):\n{out}")
+    say(f"golden contract: {out}")
+
+
 def without_habits(steps: Sequence[Step]) -> tuple[list[Step], bool]:
     kept, left = [], False
     for step in steps:
@@ -329,6 +348,7 @@ def load(path: str | Path) -> ModuleType:
     path = Path(__file__).with_name(path) if isinstance(path, str) else path
     spec = importlib.util.spec_from_file_location(f"hart_{path.stem}_ready", path)
     module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    sys.modules[spec.name] = module  # type: ignore[union-attr]  # why: @dataclass reads its module from sys.modules
     spec.loader.exec_module(module)  # type: ignore[union-attr]
     return module
 
@@ -362,6 +382,8 @@ class Tools:
     # why: lane F42; None (the tests' default) runs no trim gate and keeps habits; ship() sets default_trim
     trim: Callable[[Path, str, Callable[[str], None]], TrimPlan] | None = None
     trim_plan: TrimPlan = TrimPlan()  # why: F42; run_checks leaves habits to CI by it
+    # why: G0; None (the tests' default) runs no golden contract; ship() sets default_golden
+    golden: Callable[[Path, str, str, Callable[[str], None]], None] | None = None
     heavy_cmd: tuple[str, ...] = (HEAVY_CMD,)  # why: F42; ready() sets heavy_cmd(True) for heavy_run on fell=true
     # why: lane CM-2; None (the tests' default) skips the repeat-red gate; ship() sets ready_repeat.gate
     repeat_red: Callable[..., None] | None = None

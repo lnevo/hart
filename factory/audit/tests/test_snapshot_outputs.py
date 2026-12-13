@@ -64,9 +64,9 @@ class CompareTest(unittest.TestCase):
 
     def test_changed_same_size(self) -> None:
         write(self.b, {"outputs/y.json": b"[]\n"})
-        self.assertEqual(S.compare(self.a, self.b), ["changed outputs/y.json"])
+        self.assertEqual(S.compare(self.a, self.b), ["changed outputs/y.json (bytes)"])
         code, out = self.run_main(str(self.a), str(self.b))
-        self.assertEqual((code, out.strip()), (1, "changed outputs/y.json"))
+        self.assertEqual((code, out.strip()), (1, "changed outputs/y.json (bytes)"))
 
     def test_added_and_removed(self) -> None:
         write(self.b, {"outputs/new.csv": b"n\n"})
@@ -94,7 +94,7 @@ class CompareTest(unittest.TestCase):
         S.write_manifest(self.a / S.MANIFEST_NAME, S.Snapshot("a", files=S.load_side(self.a)[0].files))
         self.assertEqual(S.compare(self.a / S.MANIFEST_NAME, self.b), [])
         write(self.b, {"outputs/y.json": b"{ }\n"})
-        self.assertEqual(S.compare(self.a / S.MANIFEST_NAME, self.b), ["changed outputs/y.json"])
+        self.assertEqual(S.compare(self.a / S.MANIFEST_NAME, self.b), ["changed outputs/y.json (bytes)"])
 
     def test_skipped_on_both_sides_is_a_difference(self) -> None:
         for side in (self.a, self.b):
@@ -121,16 +121,16 @@ class CompareTest(unittest.TestCase):
         self.office(b, "crew.docx", (2026, 12, 9, 10, 30, 0), b"<w/>")
         notes: list[str] = []
         self.assertEqual(S.compare(a, b, notes), [])
-        self.assertEqual(notes, ["same content (zip timestamps differ) outputs/crew.docx"])
+        self.assertEqual(notes, ["same content (zip timestamps differ) outputs/crew.docx (zip)"])
         code, out = self.run_main(str(a), str(b))
         self.assertEqual(code, 0)
-        self.assertIn("same content (zip timestamps differ) outputs/crew.docx", out)
+        self.assertIn("same content (zip timestamps differ) outputs/crew.docx (zip)", out)
 
     def test_office_files_that_differ_in_a_member_are_changed(self) -> None:
         a, b = self.a, self.b
         self.office(a, "deck.pptx", (2026, 1, 1, 0, 0, 0), b"<p>one</p>")
         self.office(b, "deck.pptx", (2026, 1, 1, 0, 0, 0), b"<p>two</p>")
-        self.assertEqual(S.compare(a, b), ["changed outputs/deck.pptx"])
+        self.assertEqual(S.compare(a, b), ["changed outputs/deck.pptx (zip)"])
 
     def test_zip_content_survives_the_manifest(self) -> None:
         a, b = self.a, self.b
@@ -145,7 +145,7 @@ class CompareTest(unittest.TestCase):
         a, b = self.a, self.b
         for side, when in ((a, (2026, 1, 1, 0, 0, 0)), (b, (2026, 2, 2, 0, 0, 0))):
             self.office(side, "bundle.zip", when, b"x")
-        self.assertEqual(S.compare(a, b), ["changed outputs/bundle.zip"])
+        self.assertEqual(S.compare(a, b), ["changed outputs/bundle.zip (bytes)"])
 
     def test_not_a_snapshot(self) -> None:
         out = io.StringIO()

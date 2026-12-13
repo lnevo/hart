@@ -1,0 +1,60 @@
+# The golden contract's data for factory/pipeline/snapshot_outputs.py (Lane G0 of wiki/projects/repo-trim.md).
+# The engine reads every HART path from here: the builds it adds to a snapshot, the gitignored folders it links
+# into its copy, the comparator of each file kind, and the projects whose make ready compares the snapshot of the
+# PR's head with the cached one of its merge base on main (D1213-8624).
+
+# Builds a snapshot runs after panels, publications and site data. In argv, {python} is the interpreter running
+# the snapshot and {snapshot} the snapshot folder; keep names a folder under the snapshot whose files the build
+# writes (kept as they are); outputs names the files in the copy it writes, kept even when unchanged.
+[[step]]
+name = "site"
+argv = ["{python}", "www/scripts/prepare_site.py", "{snapshot}/site", "--require-mirrors"]
+keep = "site"
+
+[[step]]
+name = "wiring-deck"
+argv = ["{python}", "docs/wiring/scripts/create_wiring_schematic_ppt.py"]
+outputs = ["docs/wiring/Wiring_Schematic.pptx"]
+
+[[step]]
+name = "lcos-signal-plan"
+argv = ["{python}", "docs/wiring/scripts/build_lcos_signal_manager_plan.py"]
+outputs = ["docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx"]
+
+[[step]]
+name = "card-template"
+argv = ["ops/hart-ops/.venv/bin/python", "ops/hart-ops/card_pipeline/generate_card_template.py"]
+outputs = ["ops/hart-ops/card_pipeline/output/HART_Equipment_Card_Template.docx"]
+
+# Gitignored paths a build reads, linked into the copy from the main checkout (worktrees link media/ the same way):
+# the photo originals and the sticker sheet the card template starts from.
+[links]
+paths = ["media", "ops/car-cards", "ops/hart-ops/card_pipeline/assets/Poker Size Sticker Sheet Template.docx"]
+
+# Submodules a build reads besides the schematic plugin, cloned at the commit's pin from this checkout or the main
+# one: the site's sessions pages come from crew-call.
+[submodules]
+paths = ["external/crew-call"]
+
+# The comparator of each file kind; the first kind whose glob matches a snapshot path wins, else bytes.
+# names: photos and other pass-through files, by name and count only (D1213-3c44).
+[[kind]]
+name = "names"
+paths = [
+  "site/**/*.jpg", "site/**/*.jpeg", "site/**/*.png", "site/**/*.webp", "site/**/*.gif", "site/**/*.pdf",
+  "site/**/*.mp4", "package/**/*.jpg", "package/**/*.jpeg", "package/**/*.png", "package/**/*.pdf",
+]
+
+# zip: Office files by their members, since python-docx and python-pptx stamp each member with the build time.
+[[kind]]
+name = "zip"
+paths = ["**/*.docx", "**/*.pptx", "**/*.xlsx"]
+
+# structure: the Layout Editor panel by le_structure.py (R63, D1212-2a35); the rest of the file byte for byte.
+[[kind]]
+name = "structure"
+paths = ["outputs/jmri/layouts/hart/output/tables.xml"]
+module = "jmri/build/schematic/le_structure.py"
+
+[gate]
+projects = ["wiki/projects/repo-trim.md"]

@@ -117,6 +117,26 @@ class Reason(unittest.TestCase):
         self.assertEqual(self.read_only_stop("Explore", explore, stop_hook_active=True), "")
         self.assertFalse(explore.exists())
 
+    def test_the_repo_agents_that_cannot_write_are_asked_for_no_progress_file(self) -> None:
+        # why: LE-15, a read-only agent's file told it to keep a progress file it had no tool to write
+        hartlib.root.use("factory/agent")
+        import progress_prune
+
+        agents = sorted((ROOT / ".claude/agents").glob("*.md"))
+        read_only = progress_prune.read_only_agents(ROOT)
+        self.assertTrue({"advisor", "archive-researcher", "finding-verifier"} <= read_only)
+        for path in agents:
+            name, text = path.stem, path.read_text(encoding="utf-8")
+            with self.subTest(agent=name):
+                if name in read_only:
+                    self.assertNotIn("Keep `.claude/progress/", text)
+                    self.assertIn("Keep no progress file", text)
+                    self.assertNotIn("progress file below", text)
+                    (self.main / ".claude/agents" / path.name).write_text(text)
+                    self.assertEqual(self.read_only_stop(name, self.main / "elsewhere.md"), "")
+                else:
+                    self.assertIn(f"Keep `.claude/progress/{name}-<topic>.md`", text)
+
 
 if __name__ == "__main__":
     unittest.main()

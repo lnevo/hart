@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from .errors import HartlibError
 
@@ -78,3 +79,13 @@ def tracked_files(root: Path | str, *pathspecs: str, submodules: bool = True, ti
         if meta.split()[0] != SUBMODULE_MODE:
             out.append(path)
     return out
+
+
+BUILD_TIME_ENV = "SOURCE_DATE_EPOCH"  # why: seconds since 1970 UTC; set, two builds of one tree write the same bytes
+
+
+def build_time() -> datetime:
+    fixed = os.environ.get(BUILD_TIME_ENV, "").strip()
+    if not fixed:
+        return datetime.now(UTC)
+    return datetime.fromtimestamp(int(fixed), UTC)

@@ -301,6 +301,15 @@ class OnlyTheAgentWhoseWorktreeItIs(Worktrees):
         git("worktree", "add", "-q", "-b", "worktree-wf_abc-1", wf, cwd=self.main)
         self.assertEqual(self.rule("git restore a.txt", wf, agent_id="abc"), "git-write")
 
+    def test_a_workflow_worktree_checks_out_its_submodules_through_make(self) -> None:
+        wf = os.path.join(self.main, ".claude", "worktrees", "wf_abc-1")
+        git("worktree", "add", "-q", "-b", "worktree-wf_abc-1", wf, cwd=self.main)
+        self.assertEqual(self.rule("git submodule update --init", wf, agent_id="abc"), "git-write")
+        self.assertEqual(self.rule("make wt-submodules", wf, agent_id="abc"), "")
+        refused = run(SUBAGENT_GUARD, "git submodule update --init", wf, "builder", "abc")
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("make wt-submodules", refused.stderr)
+
 
 class InterpreterCodeIsReadWithItsStrings(unittest.TestCase):
     def rule(self, command: str) -> str:

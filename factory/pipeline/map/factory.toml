@@ -768,7 +768,33 @@ label = "snapshot_outputs.py"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/snapshot_outputs.py"
-desc = "snapshot DIR: rebuilds one commit's outputs (make panels, publications, site data, the host packages with --package) in a temporary clone and keeps them in DIR with a manifest; the list comes from panels.toml, the map and site_views.py --list. compare A B names each file that differs. A move PR shows the compare of its base and head (platform modularity, Lane W0)."
+desc = "snapshot DIR: rebuilds one commit's outputs (make panels, publications, site data, the builds golden.toml adds: the full site, the wiring deck, the LCOS signal plan and the card template; the host packages with --package) in a temporary clone and keeps them in DIR with a manifest; the list comes from panels.toml, the map, site_views.py --list and golden.toml. compare A B names each file that differs and its kind, with the comparator golden.toml gives that kind (bytes, names, zip, structure). A move PR shows the compare of its base and head (platform modularity, Lane W0)."
+links = [
+  { to = "factory/pipeline/snapshot_golden.py", label = "snapshots and compare" },
+]
+
+[[node]]
+id = "factory/pipeline/golden.toml"
+label = "golden.toml"
+kind = "structured"
+status = "live"
+path = "factory/pipeline/golden.toml"
+desc = "The golden contract's data (repo-trim Lane G0): the builds a snapshot adds, the gitignored paths it links from the main checkout, the comparator of each file kind, and the projects whose make ready compares outputs."
+links = [
+  { to = "factory/pipeline/snapshot_outputs.py", label = "steps, links, kinds" },
+  { to = "factory/pipeline/snapshot_golden.py", label = "projects" },
+]
+
+[[node]]
+id = "factory/pipeline/snapshot_golden.py"
+label = "snapshot_golden.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/snapshot_golden.py"
+desc = "make ready's golden contract (D1213-8624): snapshots the PR's merge base and HEAD once each into ~/.cache/hart/golden, keyed by commit and engine, and compares them by kind; exit 1 names each file and kind. make ready runs it for the projects golden.toml names."
+links = [
+  { to = "factory/agent/ready_tools.py", label = "gate verdict" },
+]
 
 [[node]]
 id = "factory/ci/docs_unit_tests.py"
