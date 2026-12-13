@@ -1,0 +1,777 @@
+# The structure of the "HART Railroad" Layout Editor panel as the owner approved it (jmri/build/schematic/
+# le_structure.py; written by check_approved.py --approve le-panel). A panel whose fingerprint drifts but whose
+# structure is this one passes check_approved.py and is restamped by an agent; any change here is the owner's.
+turnouts: M2T109 RH_TURNOUT: A OS Switch 37 > Track 35-37; B OS Switch 37 > Track Helix Inner; C OS Switch 37 > Track K-2
+turnouts: M2T110 LH_TURNOUT: A OS Switch 39 > OS Switch 39; B OS Switch 39 > Track Helix Outer; C OS Switch 39 > Track K-1
+turnouts: M2T1208 RH_TURNOUT: A OS Switch 25 > Track 25-27; B OS Switch 25 > Track S-4; C OS Switch 25 > Track S-3
+turnouts: M2T1209 RH_TURNOUT: A OS Switch 27 > Track 27-29; B OS Switch 27 > Track 25-27; C OS Switch 27 > Track S-2
+turnouts: M2T1210 RH_TURNOUT: A OS Switch 29 > Track 29-31; B OS Switch 29 > Track 27-29; C OS Switch 29 > Track S-1
+turnouts: M2T1211 LH_TURNOUT: A OS Switch 31 > Track 31-33; B OS Switch 31 > Track 23-31; C OS Switch 31 > Track 29-31
+turnouts: M2T1213 LH_TURNOUT: A OS Switch 33 > Track East Lead; B OS Switch 33 > Track 31-33; C OS Switch 33 > Track Main East
+turnouts: M2T308 RH_TURNOUT: A OS Switch 15 > Track 13-15; B OS Switch 15 > Track S-R; C OS Switch 15 > Track 15-17
+turnouts: M2T309 LH_TURNOUT: A OS Switch 17 > Track 15-17; B OS Switch 17 > Track 17-19; C OS Switch 17 > Track S-1
+turnouts: M2T310 LH_TURNOUT: A OS Switch 19 > Track 17-19; B OS Switch 19 > Track 19-21; C OS Switch 19 > Track S-2
+turnouts: M2T311 LH_TURNOUT: A OS Switch 21 > Track 19-21; B OS Switch 21 > Track S-4; C OS Switch 21 > Track S-3
+turnouts: M2T408 LH_TURNOUT: A OS Switch 1 > Track Main West; B OS Switch 1 > Track 1-3 at 1; C OS Switch 1 > Track Brick-Plane
+turnouts: M2T409 LH_TURNOUT: A OS Switch 3 > Track 1-3 at 3; B OS Switch 3 > Track W-1; C OS Switch 3 > Track W-2
+turnouts: M2T410 LH_TURNOUT: A OS Switch 5 > Track Brick-Plane; B OS Switch 5 > Track East Ext; C OS Switch 5 > Track Scale
+turnouts: Switch 101 RH_TURNOUT: A OS Switch 101 > Track 101 Spur 1; B OS Switch 101 > Track 101-103; C OS Switch 101 > OS Switch 101
+turnouts: Switch 101 RH_TURNOUT: A OS Switch 101 > Track 101-111; B OS Switch 101 > Track 101 Spur 2; C OS Switch 101 > OS Switch 101
+turnouts: Switch 103 LH_TURNOUT: A OS Switch 103 > Track 101-103; B OS Switch 103 > Track 103-105 1; C OS Switch 103 > OS Switch 103
+turnouts: Switch 103 LH_TURNOUT: A OS Switch 103 > Track 103-105 2; B OS Switch 103 > Track 103 Spur; C OS Switch 103 > OS Switch 103
+turnouts: Switch 105 RH_TURNOUT: A OS Switch 105 > Track 105-109; B OS Switch 105 > Track 103-105 1; C OS Switch 105 > Track 103-105 2
+turnouts: Switch 107 RH_TURNOUT: A OS Switch 107 > Track 107-109; B OS Switch 107 > Track 107 Loop 1; C OS Switch 107 > Track 107 Loop 2
+turnouts: Switch 109 LH_TURNOUT: A OS Switch 109 > Track 109-111; B OS Switch 109 > Track 107-109; C OS Switch 109 > Track 105-109
+turnouts: Switch 11 LH_TURNOUT: A OS Switch 11 > Track 11-13; B OS Switch 11 > Track EH-1; C OS Switch 11 > Track 9-11
+turnouts: Switch 111 LH_TURNOUT: A OS Switch 111 > Track 111-117; B OS Switch 111 > Track 109-111; C OS Switch 111 > Track 101-111
+turnouts: Switch 113 LH_TURNOUT: A OS Switch 113 > Track 113-115; B OS Switch 113 > Track 113 Spur 1; C OS Switch 113 > Track 113 Spur 2
+turnouts: Switch 115 RH_TURNOUT: A OS Switch 115 > Track 115-117; B OS Switch 115 > Track 115 Spur; C OS Switch 115 > Track 113-115
+turnouts: Switch 117 LH_TURNOUT: A OS Switch 117 > Track 117-119; B OS Switch 117 > Track 111-117; C OS Switch 117 > Track 115-117
+turnouts: Switch 119 RH_XOVER: A OS Switch 119a > Track 117-119; B OS Switch 119a > Track 119-123; C OS Switch 119b > Track 119-121; D OS Switch 119b > Track 119 Spur
+turnouts: Switch 121 LH_TURNOUT: A OS Switch 121 > Track 121 Spur; B OS Switch 121 > Track 121-125; C OS Switch 121 > OS Switch 121
+turnouts: Switch 121 RH_TURNOUT: A OS Switch 121 > Track 121-123; B OS Switch 121 > OS Switch 121; C OS Switch 121 > Track 119-121
+turnouts: Switch 123 LH_TURNOUT: A OS Switch 123 > Track 123-125; B OS Switch 123 > Track 119-123; C OS Switch 123 > Track 121-123
+turnouts: Switch 125 RH_TURNOUT: A OS Switch 125 > Track 123-125; B OS Switch 125 > Track 125-127; C OS Switch 125 > OS Switch 125
+turnouts: Switch 125 RH_TURNOUT: A OS Switch 125 > Track 125-129; B OS Switch 125 > Track 121-125; C OS Switch 125 > OS Switch 125
+turnouts: Switch 127 LH_TURNOUT: A OS Switch 127 > Track 125-127; B OS Switch 127 > Track 127-131 1; C OS Switch 127 > OS Switch 127
+turnouts: Switch 127 LH_TURNOUT: A OS Switch 127 > Track 127-131 2; B OS Switch 127 > Track 127-221; C OS Switch 127 > OS Switch 127
+turnouts: Switch 129 RH_TURNOUT: A OS Switch 129 > Track 125-129; B OS Switch 129 > Track 129 Spur 1; C OS Switch 129 > Track 129 Spur 2
+turnouts: Switch 13 LH_TURNOUT: A OS Switch 13 > Track 13-15; B OS Switch 13 > Track 11-13; C OS Switch 13 > Track Barn
+turnouts: Switch 131 RH_TURNOUT: A OS Switch 131 > Track 127-131 2; B OS Switch 131 > Track Helix Inner; C OS Switch 131 > OS Switch 131
+turnouts: Switch 131 RH_TURNOUT: A OS Switch 131 > Track Helix Outer; B OS Switch 131 > Track 127-131 1; C OS Switch 131 > OS Switch 131
+turnouts: Switch 201 LH_TURNOUT: A OS Switch 201 > Track 201-219; B OS Switch 201 > Track 201-203; C OS Switch 201 > Track 201-205
+turnouts: Switch 203 LH_TURNOUT: A OS Switch 203 > Track 201-203; B OS Switch 203 > Track 203-211; C OS Switch 203 > Track 203-207
+turnouts: Switch 205 LH_TURNOUT: A OS Switch 205 > Track 201-205; B OS Switch 205 > Track 205 Spur; C OS Switch 205 > Track 205-209
+turnouts: Switch 207 LH_TURNOUT: A OS Switch 207 > Track 203-207; B OS Switch 207 > Track 207-211; C OS Switch 207 > Track 207-213
+turnouts: Switch 209 LH_TURNOUT: A OS Switch 209 > Track 205-209; B OS Switch 209 > Track 209 Spur 1; C OS Switch 209 > Track 209 Spur 2
+turnouts: Switch 211 RH_XOVER: A OS Switch 211a > Track 207-211; B OS Switch 211a > Track 211-217 1; C OS Switch 211b > Track 211-217 2; D OS Switch 211b > Track 203-211
+turnouts: Switch 213 LH_TURNOUT: A OS Switch 213 > Track 207-213; B OS Switch 213 > Track 213-215; C OS Switch 213 > Track 213 Spur
+turnouts: Switch 215 LH_TURNOUT: A OS Switch 215 > Track 213-215; B OS Switch 215 > Track 215 Spur 1; C OS Switch 215 > Track 215 Spur 2
+turnouts: Switch 217 LH_XOVER: A OS Switch 217b > Track 211-217 1; B OS Switch 217b > Track 217-219; C OS Switch 217a > Track 217-221; D OS Switch 217a > Track 211-217 2
+turnouts: Switch 219 RH_TURNOUT: A OS Switch 219 > Track 219-221; B OS Switch 219 > Track 217-219; C OS Switch 219 > Track 201-219
+turnouts: Switch 221 RH_XOVER: A OS Switch 221a > Track 219-221; B OS Switch 221a > Track 221-223; C OS Switch 221b > Track 127-221; D OS Switch 221b > Track 217-221
+turnouts: Switch 223 LH_TURNOUT: A OS Switch 223 > Track 221-223; B OS Switch 223 > Track 223-225 2; C OS Switch 223 > Track 223-225 1
+turnouts: Switch 225 DOUBLE_XOVER: A OS Switch 225a > Track 223-225 1; B OS Switch 225b > Track 225-229; C OS Switch 225c > Track 225-227; D OS Switch 225d > Track 223-225 2
+turnouts: Switch 227 RH_TURNOUT: A OS Switch 227 > Track 225-227; B OS Switch 227 > Track 227-231; C OS Switch 227 > Track 227-241 1
+turnouts: Switch 229 LH_TURNOUT: A OS Switch 229 > Track 225-229; B OS Switch 229 > Track 229-233; C OS Switch 229 > Track 229-241
+turnouts: Switch 23 RH_XOVER: A OS Switch 23a > Track Main West; B OS Switch 23a > Track West Ext; C OS Switch 23b > Track 23-31; D OS Switch 23b > Track S-R
+turnouts: Switch 231 RH_TURNOUT: A OS Switch 231 > Track 227-231; B OS Switch 231 > Track 231 Spur; C OS Switch 231 > Track 231-237
+turnouts: Switch 233 LH_TURNOUT: A OS Switch 233 > Track 229-233; B OS Switch 233 > Track 233-235; C OS Switch 233 > Track 233-243
+turnouts: Switch 235 LH_TURNOUT: A OS Switch 235 > Track 233-235; B OS Switch 235 > Track 235 Spur; C OS Switch 235 > Track 235-243
+turnouts: Switch 237 LH_TURNOUT: A OS Switch 237 > Track 231-237; B OS Switch 237 > Track 237-239; C OS Switch 237 > Track 237-245
+turnouts: Switch 239 RH_TURNOUT: A OS Switch 239 > Track 237-239; B OS Switch 239 > Track 239-245; C OS Switch 239 > Track 239 Spur
+turnouts: Switch 241 LH_TURNOUT: A OS Switch 241 > Track 229-241; B OS Switch 241 > Track 241 Spur; C OS Switch 241 > Track 227-241 2
+turnouts: Switch 243 LH_XOVER: A OS Switch 243b > Track 233-243; B OS Switch 243b > Track 243 Spur 2; C OS Switch 243a > Track 243 Spur 1; D OS Switch 243a > Track 235-243
+turnouts: Switch 245 LH_XOVER: A OS Switch 245b > Track 237-245; B OS Switch 245b > Track 245 Spur 2; C OS Switch 245a > Track 245 Spur 1; D OS Switch 245a > Track 239-245
+turnouts: Switch 35 LH_XOVER: A OS Switch 35b > Track West Ext; B OS Switch 35b > OS Switch 35b; C OS Switch 35a > Track 35-37; D OS Switch 35a > Track East Lead
+turnouts: Switch 7 LH_XOVER: A OS Switch 7 > Track Scale; B OS Switch 7 > Track Barn; C OS Switch 7b > Track Main East; D OS Switch 7b > Track East Ext
+turnouts: Switch 9 LH_TURNOUT: A OS Switch 9 > Track 9-11; B OS Switch 9 > Track EH-2; C OS Switch 9 > Track EH-3
+block graph: OS Switch 1 | Track 1-3 at 1 via M2T408 B
+block graph: OS Switch 1 | Track Brick-Plane via M2T408 C
+block graph: OS Switch 1 | Track Main West via M2T408 A
+block graph: OS Switch 101 | Track 101 Spur 1 via Switch 101 A
+block graph: OS Switch 101 | Track 101 Spur 2 via Switch 101 B
+block graph: OS Switch 101 | Track 101-103 via Switch 101 B
+block graph: OS Switch 101 | Track 101-111 via Switch 101 A
+block graph: OS Switch 103 | Track 101-103 via Switch 103 A
+block graph: OS Switch 103 | Track 103 Spur via Switch 103 B
+block graph: OS Switch 103 | Track 103-105 1 via Switch 103 B
+block graph: OS Switch 103 | Track 103-105 2 via Switch 103 A
+block graph: OS Switch 105 | Track 103-105 1 via Switch 105 B
+block graph: OS Switch 105 | Track 103-105 2 via Switch 105 C
+block graph: OS Switch 105 | Track 105-109 via Switch 105 A
+block graph: OS Switch 107 | Track 107 Loop 1 via Switch 107 B
+block graph: OS Switch 107 | Track 107 Loop 2 via Switch 107 C
+block graph: OS Switch 107 | Track 107-109 via Switch 107 A
+block graph: OS Switch 109 | Track 105-109 via Switch 109 C
+block graph: OS Switch 109 | Track 107-109 via Switch 109 B
+block graph: OS Switch 109 | Track 109-111 via Switch 109 A
+block graph: OS Switch 11 | Track 11-13 via Switch 11 A
+block graph: OS Switch 11 | Track 9-11 via Switch 11 C
+block graph: OS Switch 11 | Track EH-1 via Switch 11 B
+block graph: OS Switch 111 | Track 101-111 via Switch 111 C
+block graph: OS Switch 111 | Track 109-111 via Switch 111 B
+block graph: OS Switch 111 | Track 111-117 via Switch 111 A
+block graph: OS Switch 113 | Track 113 Spur 1 via Switch 113 B
+block graph: OS Switch 113 | Track 113 Spur 2 via Switch 113 C
+block graph: OS Switch 113 | Track 113-115 via Switch 113 A
+block graph: OS Switch 115 | Track 113-115 via Switch 115 C
+block graph: OS Switch 115 | Track 115 Spur via Switch 115 B
+block graph: OS Switch 115 | Track 115-117 via Switch 115 A
+block graph: OS Switch 117 | Track 111-117 via Switch 117 B
+block graph: OS Switch 117 | Track 115-117 via Switch 117 C
+block graph: OS Switch 117 | Track 117-119 via Switch 117 A
+block graph: OS Switch 119a | Track 117-119 via Switch 119 A
+block graph: OS Switch 119a | Track 119-123 via Switch 119 B
+block graph: OS Switch 119b | Track 119 Spur via Switch 119 D
+block graph: OS Switch 119b | Track 119-121 via Switch 119 C
+block graph: OS Switch 121 | Track 119-121 via Switch 121 C
+block graph: OS Switch 121 | Track 121 Spur via Switch 121 A
+block graph: OS Switch 121 | Track 121-123 via Switch 121 A
+block graph: OS Switch 121 | Track 121-125 via Switch 121 B
+block graph: OS Switch 123 | Track 119-123 via Switch 123 B
+block graph: OS Switch 123 | Track 121-123 via Switch 123 C
+block graph: OS Switch 123 | Track 123-125 via Switch 123 A
+block graph: OS Switch 125 | Track 121-125 via Switch 125 B
+block graph: OS Switch 125 | Track 123-125 via Switch 125 A
+block graph: OS Switch 125 | Track 125-127 via Switch 125 B
+block graph: OS Switch 125 | Track 125-129 via Switch 125 A
+block graph: OS Switch 127 | Track 125-127 via Switch 127 A
+block graph: OS Switch 127 | Track 127-131 1 via Switch 127 B
+block graph: OS Switch 127 | Track 127-131 2 via Switch 127 A
+block graph: OS Switch 127 | Track 127-221 via Switch 127 B
+block graph: OS Switch 129 | Track 125-129 via Switch 129 A
+block graph: OS Switch 129 | Track 129 Spur 1 via Switch 129 B
+block graph: OS Switch 129 | Track 129 Spur 2 via Switch 129 C
+block graph: OS Switch 13 | Track 11-13 via Switch 13 B
+block graph: OS Switch 13 | Track 13-15 via Switch 13 A
+block graph: OS Switch 13 | Track Barn via Switch 13 C
+block graph: OS Switch 131 | Track 127-131 1 via Switch 131 B
+block graph: OS Switch 131 | Track 127-131 2 via Switch 131 A
+block graph: OS Switch 131 | Track Helix Inner via Switch 131 B
+block graph: OS Switch 131 | Track Helix Outer via Switch 131 A
+block graph: OS Switch 15 | Track 13-15 via M2T308 A
+block graph: OS Switch 15 | Track 15-17 via M2T308 C
+block graph: OS Switch 15 | Track S-R via M2T308 B
+block graph: OS Switch 17 | Track 15-17 via M2T309 A
+block graph: OS Switch 17 | Track 17-19 via M2T309 B
+block graph: OS Switch 17 | Track S-1 via M2T309 C
+block graph: OS Switch 19 | Track 17-19 via M2T310 A
+block graph: OS Switch 19 | Track 19-21 via M2T310 B
+block graph: OS Switch 19 | Track S-2 via M2T310 C
+block graph: OS Switch 201 | Track 201-203 via Switch 201 B
+block graph: OS Switch 201 | Track 201-205 via Switch 201 C
+block graph: OS Switch 201 | Track 201-219 via Switch 201 A
+block graph: OS Switch 203 | Track 201-203 via Switch 203 A
+block graph: OS Switch 203 | Track 203-207 via Switch 203 C
+block graph: OS Switch 203 | Track 203-211 via Switch 203 B
+block graph: OS Switch 205 | Track 201-205 via Switch 205 A
+block graph: OS Switch 205 | Track 205 Spur via Switch 205 B
+block graph: OS Switch 205 | Track 205-209 via Switch 205 C
+block graph: OS Switch 207 | Track 203-207 via Switch 207 A
+block graph: OS Switch 207 | Track 207-211 via Switch 207 B
+block graph: OS Switch 207 | Track 207-213 via Switch 207 C
+block graph: OS Switch 209 | Track 205-209 via Switch 209 A
+block graph: OS Switch 209 | Track 209 Spur 1 via Switch 209 B
+block graph: OS Switch 209 | Track 209 Spur 2 via Switch 209 C
+block graph: OS Switch 21 | Track 19-21 via M2T311 A
+block graph: OS Switch 21 | Track S-3 via M2T311 C
+block graph: OS Switch 21 | Track S-4 via M2T311 B
+block graph: OS Switch 211a | Track 207-211 via Switch 211 A
+block graph: OS Switch 211a | Track 211-217 1 via Switch 211 B
+block graph: OS Switch 211b | Track 203-211 via Switch 211 D
+block graph: OS Switch 211b | Track 211-217 2 via Switch 211 C
+block graph: OS Switch 213 | Track 207-213 via Switch 213 A
+block graph: OS Switch 213 | Track 213 Spur via Switch 213 C
+block graph: OS Switch 213 | Track 213-215 via Switch 213 B
+block graph: OS Switch 215 | Track 213-215 via Switch 215 A
+block graph: OS Switch 215 | Track 215 Spur 1 via Switch 215 B
+block graph: OS Switch 215 | Track 215 Spur 2 via Switch 215 C
+block graph: OS Switch 217a | Track 211-217 2 via Switch 217 D
+block graph: OS Switch 217a | Track 217-221 via Switch 217 C
+block graph: OS Switch 217b | Track 211-217 1 via Switch 217 A
+block graph: OS Switch 217b | Track 217-219 via Switch 217 B
+block graph: OS Switch 219 | Track 201-219 via Switch 219 C
+block graph: OS Switch 219 | Track 217-219 via Switch 219 B
+block graph: OS Switch 219 | Track 219-221 via Switch 219 A
+block graph: OS Switch 221a | Track 219-221 via Switch 221 A
+block graph: OS Switch 221a | Track 221-223 via Switch 221 B
+block graph: OS Switch 221b | Track 127-221 via Switch 221 C
+block graph: OS Switch 221b | Track 217-221 via Switch 221 D
+block graph: OS Switch 223 | Track 221-223 via Switch 223 A
+block graph: OS Switch 223 | Track 223-225 1 via Switch 223 C
+block graph: OS Switch 223 | Track 223-225 2 via Switch 223 B
+block graph: OS Switch 225a | Track 223-225 1 via Switch 225 A
+block graph: OS Switch 225b | Track 225-229 via Switch 225 B
+block graph: OS Switch 225c | Track 225-227 via Switch 225 C
+block graph: OS Switch 225d | Track 223-225 2 via Switch 225 D
+block graph: OS Switch 227 | Track 225-227 via Switch 227 A
+block graph: OS Switch 227 | Track 227-231 via Switch 227 B
+block graph: OS Switch 227 | Track 227-241 1 via Switch 227 C
+block graph: OS Switch 229 | Track 225-229 via Switch 229 A
+block graph: OS Switch 229 | Track 229-233 via Switch 229 B
+block graph: OS Switch 229 | Track 229-241 via Switch 229 C
+block graph: OS Switch 231 | Track 227-231 via Switch 231 A
+block graph: OS Switch 231 | Track 231 Spur via Switch 231 B
+block graph: OS Switch 231 | Track 231-237 via Switch 231 C
+block graph: OS Switch 233 | Track 229-233 via Switch 233 A
+block graph: OS Switch 233 | Track 233-235 via Switch 233 B
+block graph: OS Switch 233 | Track 233-243 via Switch 233 C
+block graph: OS Switch 235 | Track 233-235 via Switch 235 A
+block graph: OS Switch 235 | Track 235 Spur via Switch 235 B
+block graph: OS Switch 235 | Track 235-243 via Switch 235 C
+block graph: OS Switch 237 | Track 231-237 via Switch 237 A
+block graph: OS Switch 237 | Track 237-239 via Switch 237 B
+block graph: OS Switch 237 | Track 237-245 via Switch 237 C
+block graph: OS Switch 239 | Track 237-239 via Switch 239 A
+block graph: OS Switch 239 | Track 239 Spur via Switch 239 C
+block graph: OS Switch 239 | Track 239-245 via Switch 239 B
+block graph: OS Switch 23a | Track Main West via Switch 23 A
+block graph: OS Switch 23a | Track West Ext via Switch 23 B
+block graph: OS Switch 23b | Track 23-31 via Switch 23 C
+block graph: OS Switch 23b | Track S-R via Switch 23 D
+block graph: OS Switch 241 | Track 227-241 2 via Switch 241 C
+block graph: OS Switch 241 | Track 229-241 via Switch 241 A
+block graph: OS Switch 241 | Track 241 Spur via Switch 241 B
+block graph: OS Switch 243a | Track 235-243 via Switch 243 D
+block graph: OS Switch 243a | Track 243 Spur 1 via Switch 243 C
+block graph: OS Switch 243b | Track 233-243 via Switch 243 A
+block graph: OS Switch 243b | Track 243 Spur 2 via Switch 243 B
+block graph: OS Switch 245a | Track 239-245 via Switch 245 D
+block graph: OS Switch 245a | Track 245 Spur 1 via Switch 245 C
+block graph: OS Switch 245b | Track 237-245 via Switch 245 A
+block graph: OS Switch 245b | Track 245 Spur 2 via Switch 245 B
+block graph: OS Switch 25 | Track 25-27 via M2T1208 A
+block graph: OS Switch 25 | Track S-3 via M2T1208 C
+block graph: OS Switch 25 | Track S-4 via M2T1208 B
+block graph: OS Switch 27 | Track 25-27 via M2T1209 B
+block graph: OS Switch 27 | Track 27-29 via M2T1209 A
+block graph: OS Switch 27 | Track S-2 via M2T1209 C
+block graph: OS Switch 29 | Track 27-29 via M2T1210 B
+block graph: OS Switch 29 | Track 29-31 via M2T1210 A
+block graph: OS Switch 29 | Track S-1 via M2T1210 C
+block graph: OS Switch 3 | Track 1-3 at 3 via M2T409 A
+block graph: OS Switch 3 | Track W-1 via M2T409 B
+block graph: OS Switch 3 | Track W-2 via M2T409 C
+block graph: OS Switch 31 | Track 23-31 via M2T1211 B
+block graph: OS Switch 31 | Track 29-31 via M2T1211 C
+block graph: OS Switch 31 | Track 31-33 via M2T1211 A
+block graph: OS Switch 33 | Track 31-33 via M2T1213 B
+block graph: OS Switch 33 | Track East Lead via M2T1213 A
+block graph: OS Switch 33 | Track Main East via M2T1213 C
+block graph: OS Switch 35a | Track 35-37 via Switch 35 C
+block graph: OS Switch 35a | Track East Lead via Switch 35 D
+block graph: OS Switch 35b | OS Switch 39 via anchor
+block graph: OS Switch 35b | Track West Ext via Switch 35 A
+block graph: OS Switch 37 | Track 35-37 via M2T109 A
+block graph: OS Switch 37 | Track Helix Inner via M2T109 B
+block graph: OS Switch 37 | Track K-2 via M2T109 C
+block graph: OS Switch 39 | Track Helix Outer via M2T110 B
+block graph: OS Switch 39 | Track K-1 via M2T110 C
+block graph: OS Switch 5 | Track Brick-Plane via M2T410 A
+block graph: OS Switch 5 | Track East Ext via M2T410 B
+block graph: OS Switch 5 | Track Scale via M2T410 C
+block graph: OS Switch 7 | Track Barn via Switch 7 B
+block graph: OS Switch 7 | Track Scale via Switch 7 A
+block graph: OS Switch 7b | Track East Ext via Switch 7 D
+block graph: OS Switch 7b | Track Main East via Switch 7 C
+block graph: OS Switch 9 | Track 9-11 via Switch 9 A
+block graph: OS Switch 9 | Track EH-2 via Switch 9 B
+block graph: OS Switch 9 | Track EH-3 via Switch 9 C
+block graph: Track 1-3 at 1 | Track 1-3 at 3 via anchor
+block graph: Track 107 Loop 1 | Track 107 Loop 2 via anchor
+block graph: Track 227-241 1 | Track 227-241 2 via anchor
+block graph: Track K-1 | Track K-2 via anchor
+masts: Bumper 101 Spur 1 at end bumper westbound: faces Track 101 Spur 1, protects -; hidden icon
+masts: Bumper 101 Spur 2 at end bumper westbound: faces Track 101 Spur 2, protects -; hidden icon
+masts: Bumper 103 Spur at end bumper westbound: faces Track 103 Spur, protects -; hidden icon
+masts: Bumper 113 Spur 1 at end bumper westbound: faces Track 113 Spur 1, protects -; hidden icon
+masts: Bumper 113 Spur 2 at end bumper westbound: faces Track 113 Spur 2, protects -; hidden icon
+masts: Bumper 115 Spur at end bumper westbound: faces Track 115 Spur, protects -; hidden icon
+masts: Bumper 119 Spur at end bumper westbound: faces Track 119 Spur, protects -; hidden icon
+masts: Bumper 121 Spur at end bumper westbound: faces Track 121 Spur, protects -; hidden icon
+masts: Bumper 129 Spur 1 at end bumper eastbound: faces Track 129 Spur 1, protects -; hidden icon
+masts: Bumper 129 Spur 2 at end bumper eastbound: faces Track 129 Spur 2, protects -; hidden icon
+masts: Bumper 205 Spur at end bumper eastbound: faces Track 205 Spur, protects -; hidden icon
+masts: Bumper 209 Spur 1 at end bumper eastbound: faces Track 209 Spur 1, protects -; hidden icon
+masts: Bumper 209 Spur 2 at end bumper eastbound: faces Track 209 Spur 2, protects -; hidden icon
+masts: Bumper 213 Spur at end bumper eastbound: faces Track 213 Spur, protects -; hidden icon
+masts: Bumper 215 Spur 1 at end bumper eastbound: faces Track 215 Spur 1, protects -; hidden icon
+masts: Bumper 215 Spur 2 at end bumper eastbound: faces Track 215 Spur 2, protects -; hidden icon
+masts: Bumper 231 Spur at end bumper eastbound: faces Track 231 Spur, protects -; hidden icon
+masts: Bumper 235 Spur at end bumper eastbound: faces Track 235 Spur, protects -; hidden icon
+masts: Bumper 239 Spur at end bumper eastbound: faces Track 239 Spur, protects -; hidden icon
+masts: Bumper 241 Spur at end bumper eastbound: faces Track 241 Spur, protects -; hidden icon
+masts: Bumper 243 Spur 1 at end bumper eastbound: faces Track 243 Spur 1, protects -; hidden icon
+masts: Bumper 243 Spur 2 at end bumper eastbound: faces Track 243 Spur 2, protects -; hidden icon
+masts: Bumper 245 Spur 1 at end bumper eastbound: faces Track 245 Spur 1, protects -; hidden icon
+masts: Bumper 245 Spur 2 at end bumper eastbound: faces Track 245 Spur 2, protects -; hidden icon
+masts: Bumper EH-1 at end bumper westbound: faces Track EH-1, protects -; hidden icon
+masts: Bumper EH-2 at end bumper westbound: faces Track EH-2, protects -; hidden icon
+masts: Bumper EH-3 at end bumper westbound: faces Track EH-3, protects -; hidden icon
+masts: Bumper W-1 at end bumper westbound: faces Track W-1, protects -; hidden icon
+masts: Bumper W-2 at end bumper westbound: faces Track W-2, protects -; hidden icon
+masts: Mast 108LA at Switch 107 B: faces Track 107 Loop 1, protects OS Switch 107; icon
+masts: Mast 108LB at Switch 107 C: faces Track 107 Loop 2, protects OS Switch 107; icon
+masts: Mast 110L at Switch 109 C: faces Track 105-109, protects OS Switch 109; icon
+masts: Mast 112L at Switch 111 C: faces Track 101-111, protects OS Switch 111; icon
+masts: Mast 118L at Switch 117 C: faces Track 115-117, protects OS Switch 117; icon
+masts: Mast 120RA at Switch 119 B: faces Track 119-123, protects OS Switch 119a; icon
+masts: Mast 120RB at Switch 119 C: faces Track 119-121, protects OS Switch 119b; icon
+masts: Mast 124LA at Switch 123 B: faces Track 119-123, protects OS Switch 123; icon
+masts: Mast 124LB at Switch 123 C: faces Track 121-123, protects OS Switch 123; icon
+masts: Mast 126RA at Switch 125 B: faces Track 125-127, protects OS Switch 125; icon
+masts: Mast 126RB at Switch 125 A: faces Track 125-129, protects OS Switch 125; icon
+masts: Mast 128LA at Switch 127 A: faces Track 125-127, protects OS Switch 127; icon
+masts: Mast 128LB at Switch 127 B: faces Track 127-221, protects OS Switch 127; icon
+masts: Mast 132RA at Switch 131 A: faces Track Helix Outer, protects OS Switch 131; icon
+masts: Mast 132RB at Switch 131 B: faces Track Helix Inner, protects OS Switch 131; icon
+masts: Mast 202R at Switch 201 C: faces Track 201-205, protects OS Switch 201; icon
+masts: Mast 204RA at Switch 203 B: faces Track 203-211, protects OS Switch 203; icon
+masts: Mast 204RB at Switch 203 C: faces Track 203-207, protects OS Switch 203; icon
+masts: Mast 212LA at Switch 211 D: faces Track 203-211, protects OS Switch 211b; icon
+masts: Mast 212LB at Switch 211 A: faces Track 207-211, protects OS Switch 211a; icon
+masts: Mast 212RA at Switch 211 B: faces Track 211-217 1, protects OS Switch 211a; icon
+masts: Mast 212RB at Switch 211 C: faces Track 211-217 2, protects OS Switch 211b; icon
+masts: Mast 218LA at Switch 217 A: faces Track 211-217 1, protects OS Switch 217b; icon
+masts: Mast 218LB at Switch 217 D: faces Track 211-217 2, protects OS Switch 217a; icon
+masts: Mast 218RA at Switch 217 C: faces Track 217-221, protects OS Switch 217a; icon
+masts: Mast 218RB at Switch 217 B: faces Track 217-219, protects OS Switch 217b; icon
+masts: Mast 220R at Switch 219 B: faces Track 217-219, protects OS Switch 219; icon
+masts: Mast 222LA at Switch 221 D: faces Track 217-221, protects OS Switch 221b; icon
+masts: Mast 222LB at Switch 221 B: faces Track 221-223, protects OS Switch 221a; icon
+masts: Mast 222R at Switch 221 C: faces Track 127-221, protects OS Switch 221b; icon
+masts: Mast 224LA at Switch 223 C: faces Track 223-225 1, protects OS Switch 223; icon
+masts: Mast 224LB at Switch 223 B: faces Track 223-225 2, protects OS Switch 223; icon
+masts: Mast 224R at Switch 223 A: faces Track 221-223, protects OS Switch 223; icon
+masts: Mast 226RA at Switch 225 A: faces Track 223-225 1, protects OS Switch 225a; icon
+masts: Mast 226RB at Switch 225 D: faces Track 223-225 2, protects OS Switch 225d; icon
+masts: Mast 228RA at Switch 227 B: faces Track 227-231, protects OS Switch 227; icon
+masts: Mast 228RB at Switch 227 C: faces Track 227-241 1, protects OS Switch 227; icon
+masts: Mast 230LA at Switch 229 B: faces Track 229-233, protects OS Switch 229; icon
+masts: Mast 230LB at Switch 229 C: faces Track 229-241, protects OS Switch 229; icon
+masts: Mast 242L at Switch 241 B: faces Track 241 Spur, protects OS Switch 241; icon
+masts: Mast 24L at Switch 23 B: faces Track West Ext, protects OS Switch 23a; icon
+masts: Mast 24RA at Switch 23 A: faces Track Main West, protects OS Switch 23a; icon
+masts: Mast 24RB at Switch 23 D: faces Track S-R, protects OS Switch 23b; icon
+masts: Mast 2L at M2T408 A: faces Track Main West, protects OS Switch 1; icon
+masts: Mast 2R at M2T408 C: faces Track Brick-Plane, protects OS Switch 1; icon
+masts: Mast 32R at M2T1211 C: faces Track 29-31, protects OS Switch 31; icon
+masts: Mast 34L at M2T1213 A: faces Track East Lead, protects OS Switch 33; icon
+masts: Mast 34R at M2T1213 C: faces Track Main East, protects OS Switch 33; icon
+masts: Mast 36RA at Switch 35 A: faces Track West Ext, protects OS Switch 35b; icon
+masts: Mast 36RB at Switch 35 D: faces Track East Lead, protects OS Switch 35a; icon
+masts: Mast 38LA at M2T109 B: faces Track Helix Inner, protects OS Switch 37; icon
+masts: Mast 38LB at M2T109 C: faces Track K-2, protects OS Switch 37; icon
+masts: Mast 40LA at M2T110 C: faces Track K-1, protects OS Switch 39; icon
+masts: Mast 40LB at M2T110 B: faces Track Helix Outer, protects OS Switch 39; icon
+masts: Mast 4RA at M2T409 B: faces Track W-1, protects OS Switch 3; icon
+masts: Mast 4RB at M2T409 C: faces Track W-2, protects OS Switch 3; icon
+masts: Mast 67 at anchor westbound: faces Track K-2, protects Track K-1; icon
+masts: Mast 68 at anchor eastbound: faces Track K-1, protects Track K-2; icon
+masts: Mast 6LA at M2T410 C: faces Track Scale, protects OS Switch 5; icon
+masts: Mast 6LB at M2T410 B: faces Track East Ext, protects OS Switch 5; icon
+masts: Mast 6R at M2T410 A: faces Track Brick-Plane, protects OS Switch 5; icon
+masts: Mast 8LA at Switch 7 B: faces Track Barn, protects OS Switch 7; icon
+masts: Mast 8LB at Switch 7 C: faces Track Main East, protects OS Switch 7b; icon
+masts: Mast 8RA at Switch 7 A: faces Track Scale, protects OS Switch 7; icon
+masts: Mast 8RB at Switch 7 D: faces Track East Ext, protects OS Switch 7b; icon
+masts: Mast A83 at anchor eastbound: faces Track 107 Loop 2, protects Track 107 Loop 1; icon
+masts: Mast A84 at anchor westbound: faces Track 107 Loop 1, protects Track 107 Loop 2; icon
+masts: Mast B92 at anchor eastbound: faces Track 227-241 2, protects Track 227-241 1; icon
+masts: Mast B93 at anchor westbound: faces Track 227-241 1, protects Track 227-241 2; icon
+labels: '101 Spur 1' by Track 101 Spur 1
+labels: '101 Spur 2' by Track 101 Spur 2
+labels: '101-111' by Track 101-111
+labels: '103 Spur' by Track 103 Spur
+labels: '103-105 1' by Track 103-105 1
+labels: '103-105 2' by Track 103-105 2
+labels: '105-109' by Track 105-109
+labels: '107 Loop 1' by Track 107 Loop 1
+labels: '107 Loop 2' by Track 107 Loop 2
+labels: '107-109' by Track 107-109
+labels: '109-111' by Track 109-111
+labels: '111-117' by Track 111-117
+labels: '113 Spur 1' by Track 113 Spur 1
+labels: '113 Spur 2' by Track 113 Spur 2
+labels: '113-115' by Track 113-115
+labels: '115 Spur' by Track 115 Spur
+labels: '117-119' by OS Switch 119a
+labels: '119 Spur' by Track 119 Spur
+labels: '119-121' by Track 119-121
+labels: '119-123' by Track 119-123
+labels: '121 Spur' by Track 121 Spur
+labels: '121-125' by Track 121-125
+labels: '123-125' by Track 123-125
+labels: '125-127' by Track 125-127
+labels: '125-129' by OS Switch 125
+labels: '127-131 1' by Track 127-131 1
+labels: '127-131 2' by OS Switch 127
+labels: '127-221' by Track 127-221
+labels: '129 Spur 1' by Track 129 Spur 1
+labels: '129 Spur 2' by Track 129 Spur 2
+labels: '201-203' by Track 201-203
+labels: '201-205' by Track 201-205
+labels: '201-219' by Track 201-219
+labels: '203-207' by Track 203-207
+labels: '203-211' by Track 203-211
+labels: '205 Spur' by Track 205 Spur
+labels: '205-209' by Track 205-209
+labels: '207-211' by Track 207-211
+labels: '207-213' by Track 207-213
+labels: '209 Spur 1' by Track 209 Spur 1
+labels: '209 Spur 2' by Track 209 Spur 2
+labels: '211-217 1' by Track 211-217 1
+labels: '211-217 2' by Track 211-217 2
+labels: '213 Spur' by Track 213 Spur
+labels: '213-215' by Track 213-215
+labels: '215 Spur 1' by Track 215 Spur 1
+labels: '215 Spur 2' by Track 215 Spur 2
+labels: '217-219' by Track 217-219
+labels: '217-221' by Track 217-221
+labels: '219-221' by OS Switch 221a
+labels: '221-223' by Track 221-223
+labels: '223-225 1' by Track 223-225 1
+labels: '223-225 2' by Track 223-225 2
+labels: '225-229' by Track 225-229
+labels: '227-241 1' by Track 227-241 1
+labels: '227-241 2' by Track 227-241 2
+labels: '229-241' by Track 229-241
+labels: '231-237' by Track 231-237
+labels: '233-243' by Track 233-243
+labels: '235-243' by OS Switch 243a
+labels: '237-239' by OS Switch 237
+labels: '237-245' by Track 237-245
+labels: '239 Spur' by Track 239 Spur
+labels: '239-245' by Track 239-245
+labels: '241 Spur' by Track 227-241 2
+labels: '243 Spur 1' by Track 243 Spur 1
+labels: '243 Spur 2' by Track 243 Spur 2
+labels: '245 Spur 1' by Track 245 Spur 1
+labels: '245 Spur 2' by Track 245 Spur 2
+labels: 'A' by OS Switch 131
+labels: 'A' by OS Switch 131
+labels: 'B' by OS Switch 127
+labels: 'B' by OS Switch 127
+labels: 'BARN' by Track Main East
+labels: 'BRICK PLANE' by Track Brick-Plane
+labels: 'Barn' by Track Barn
+labels: 'Brick-Plane' by Track Brick-Plane
+labels: 'CP 107' by Track 113 Spur 2
+labels: 'CP 123' by Track 121-125
+labels: 'CP 127' by Track 129 Spur 2
+labels: 'CP 201' by OS Switch 211b
+labels: 'CP 223' by OS Switch 127
+labels: 'CP 225' by Track Helix Inner
+labels: 'EAST END' by Track Main East
+labels: 'EH-1' by Track EH-1
+labels: 'EH-2' by Track EH-2
+labels: 'EH-3' by Track EH-3
+labels: 'East Ext' by Track East Ext
+labels: 'East Lead' by Track East Lead
+labels: 'Generated by jmri/build/schematic/build_layout_le.py: positions belong to the build' hidden by Track W-1
+labels: 'HART RAILROAD' by Track Main West
+labels: 'HELIX TO MAIN LEVEL' by Track K-1
+labels: 'HELIX TO STAGING' by Track Helix Inner
+labels: 'HELIX TO STAGING' by Track Helix Outer
+labels: 'HELIX TO UPPER LEVEL' by Track K-2
+labels: 'Industries' by OS Switch 23a
+labels: 'K-1' by Track K-1
+labels: 'K-2' by Track K-2
+labels: 'LCOS' by Track K-2
+labels: 'MAIN LEVEL' by Track Brick-Plane
+labels: 'Main East' by Track Main East
+labels: 'Main West' by Track Main West
+labels: 'McKees Rocks' by Track Helix Outer
+labels: 'McKees Rocks' by Track Helix Outer
+labels: 'McKees Rocks, PA →' by Track K-1
+labels: 'McKeesport' by Track Helix Inner
+labels: 'McKeesport' by Track Helix Inner
+labels: 'McKeesport, PA →' by Track K-2
+labels: 'PRINCESS' by OS Switch 127
+labels: 'S-1' by Track S-1
+labels: 'S-2' by Track S-2
+labels: 'S-3' by Track S-3
+labels: 'S-4' by Track S-4
+labels: 'S-R' by Track S-R
+labels: 'SOUTH YARD' by Track Main East
+labels: 'STAGING LEVEL' by Track W-1
+labels: 'SW-1' by Track 1-3 at 1
+labels: 'SW-101' by OS Switch 101
+labels: 'SW-103' by Track 103 Spur
+labels: 'SW-105' by Track 103-105 1
+labels: 'SW-107' by OS Switch 107
+labels: 'SW-109' by OS Switch 109
+labels: 'SW-11' by Track EH-1
+labels: 'SW-111' by Track 111-117
+labels: 'SW-113' by Track 113 Spur 1
+labels: 'SW-115' by Track 113-115
+labels: 'SW-117' by OS Switch 117
+labels: 'SW-119' by Track 119 Spur
+labels: 'SW-121' by Track 119-121
+labels: 'SW-123' by OS Switch 123
+labels: 'SW-125' by Track 123-125
+labels: 'SW-127A' by Track 127-131 1
+labels: 'SW-127B' by OS Switch 127
+labels: 'SW-129' by OS Switch 129
+labels: 'SW-13' by Track 13-15
+labels: 'SW-131A' by Track 127-131 1
+labels: 'SW-131B' by Track 127-131 2
+labels: 'SW-15' by Track S-R
+labels: 'SW-17' by Track S-1
+labels: 'SW-19' by Track S-2
+labels: 'SW-201' by Track 201-219
+labels: 'SW-203' by OS Switch 203
+labels: 'SW-205' by OS Switch 205
+labels: 'SW-207' by Track 207-211
+labels: 'SW-209' by OS Switch 209
+labels: 'SW-21' by Track S-3
+labels: 'SW-211' by Track 211-217 2
+labels: 'SW-213' by Track 213-215
+labels: 'SW-215' by OS Switch 215
+labels: 'SW-217' by Track 211-217 1
+labels: 'SW-219' by OS Switch 219
+labels: 'SW-221' by Track 221-223
+labels: 'SW-223' by Track 221-223
+labels: 'SW-225' by OS Switch 225d
+labels: 'SW-227' by Track 227-241 1
+labels: 'SW-229' by Track 225-229
+labels: 'SW-23' by Track Main West
+labels: 'SW-231' by Track 227-241 1
+labels: 'SW-233' by Track 229-241
+labels: 'SW-235' by Track 235 Spur
+labels: 'SW-237' by OS Switch 237
+labels: 'SW-239' by Track 239-245
+labels: 'SW-241' by Track 241 Spur
+labels: 'SW-243' by Track 243 Spur 1
+labels: 'SW-245' by Track 237-245
+labels: 'SW-25' by Track S-3
+labels: 'SW-27' by Track S-1
+labels: 'SW-29' by Track Main East
+labels: 'SW-3' by Track W-1
+labels: 'SW-31' by Track West Ext
+labels: 'SW-33' by Track East Lead
+labels: 'SW-35' by OS Switch 35b
+labels: 'SW-37' by Track 35-37
+labels: 'SW-39' by OS Switch 39
+labels: 'SW-5' by OS Switch 5
+labels: 'SW-7' by OS Switch 7
+labels: 'SW-9' by Track EH-2
+labels: 'Scale' by Track Scale
+labels: 'Signals' by Track Helix Outer
+labels: 'TO MAIN LEVEL' by OS Switch 131
+labels: 'TO MAIN LEVEL' by Track 127-221
+labels: 'TO UPPER LEVEL' by OS Switch 127
+labels: 'TO UPPER LEVEL' by OS Switch 131
+labels: 'Track Power' by Track Helix Outer
+labels: 'Turnouts' by Track Helix Outer
+labels: 'UPPER LEVEL' by Track 101 Spur 2
+labels: 'W-1' by Track W-1
+labels: 'W-2' by Track W-2
+labels: 'WEST YARD' by Track Main West
+labels: 'West Ext' by Track West Ext
+labels: '← Neville Island West' by Track Brick-Plane
+block contents: OS Switch 1
+block contents: OS Switch 101
+block contents: OS Switch 103
+block contents: OS Switch 105
+block contents: OS Switch 107
+block contents: OS Switch 109
+block contents: OS Switch 11
+block contents: OS Switch 111
+block contents: OS Switch 113
+block contents: OS Switch 115
+block contents: OS Switch 117
+block contents: OS Switch 119a
+block contents: OS Switch 119b
+block contents: OS Switch 121
+block contents: OS Switch 123
+block contents: OS Switch 125
+block contents: OS Switch 127
+block contents: OS Switch 129
+block contents: OS Switch 13
+block contents: OS Switch 131
+block contents: OS Switch 15
+block contents: OS Switch 17
+block contents: OS Switch 19
+block contents: OS Switch 201
+block contents: OS Switch 203
+block contents: OS Switch 205
+block contents: OS Switch 207
+block contents: OS Switch 209
+block contents: OS Switch 21
+block contents: OS Switch 211a
+block contents: OS Switch 211b
+block contents: OS Switch 213
+block contents: OS Switch 215
+block contents: OS Switch 217a
+block contents: OS Switch 217b
+block contents: OS Switch 219
+block contents: OS Switch 221a
+block contents: OS Switch 221b
+block contents: OS Switch 223
+block contents: OS Switch 225a
+block contents: OS Switch 225b
+block contents: OS Switch 225c
+block contents: OS Switch 225d
+block contents: OS Switch 227
+block contents: OS Switch 229
+block contents: OS Switch 231
+block contents: OS Switch 233
+block contents: OS Switch 235
+block contents: OS Switch 237
+block contents: OS Switch 239
+block contents: OS Switch 23a
+block contents: OS Switch 23b
+block contents: OS Switch 241
+block contents: OS Switch 243a
+block contents: OS Switch 243b
+block contents: OS Switch 245a
+block contents: OS Switch 245b
+block contents: OS Switch 25
+block contents: OS Switch 27
+block contents: OS Switch 29
+block contents: OS Switch 3
+block contents: OS Switch 31
+block contents: OS Switch 33
+block contents: OS Switch 35a
+block contents: OS Switch 35b
+block contents: OS Switch 37
+block contents: OS Switch 39
+block contents: OS Switch 5
+block contents: OS Switch 7
+block contents: OS Switch 7b
+block contents: OS Switch 9
+block contents: Track 1-3 at 1
+block contents: Track 1-3 at 3
+block contents: Track 101 Spur 1
+block contents: Track 101 Spur 2
+block contents: Track 101-111
+block contents: Track 103 Spur
+block contents: Track 103-105 1
+block contents: Track 103-105 2
+block contents: Track 105-109
+block contents: Track 107 Loop 1
+block contents: Track 107 Loop 2
+block contents: Track 107-109
+block contents: Track 109-111
+block contents: Track 11-13
+block contents: Track 111-117
+block contents: Track 113 Spur 1
+block contents: Track 113 Spur 2
+block contents: Track 113-115
+block contents: Track 115 Spur
+block contents: Track 115-117
+block contents: Track 117-119
+block contents: Track 119 Spur
+block contents: Track 119-121
+block contents: Track 119-123
+block contents: Track 121 Spur
+block contents: Track 121-125
+block contents: Track 123-125
+block contents: Track 125-127
+block contents: Track 125-129
+block contents: Track 127-131 1
+block contents: Track 127-131 2
+block contents: Track 127-221
+block contents: Track 129 Spur 1
+block contents: Track 129 Spur 2
+block contents: Track 13-15
+block contents: Track 15-17
+block contents: Track 17-19
+block contents: Track 19-21
+block contents: Track 201-203
+block contents: Track 201-205
+block contents: Track 201-219
+block contents: Track 203-207
+block contents: Track 203-211
+block contents: Track 205 Spur
+block contents: Track 205-209
+block contents: Track 207-211
+block contents: Track 207-213
+block contents: Track 209 Spur 1
+block contents: Track 209 Spur 2
+block contents: Track 211-217 1
+block contents: Track 211-217 2
+block contents: Track 213 Spur
+block contents: Track 213-215
+block contents: Track 215 Spur 1
+block contents: Track 215 Spur 2
+block contents: Track 217-219
+block contents: Track 217-221
+block contents: Track 219-221
+block contents: Track 221-223
+block contents: Track 223-225 1
+block contents: Track 223-225 2
+block contents: Track 225-229
+block contents: Track 227-241 1
+block contents: Track 227-241 2
+block contents: Track 229-241
+block contents: Track 23-31
+block contents: Track 231 Spur
+block contents: Track 231-237
+block contents: Track 233-235
+block contents: Track 233-243
+block contents: Track 235 Spur
+block contents: Track 237-245
+block contents: Track 239 Spur
+block contents: Track 239-245
+block contents: Track 241 Spur
+block contents: Track 243 Spur 1
+block contents: Track 243 Spur 2
+block contents: Track 245 Spur 1
+block contents: Track 245 Spur 2
+block contents: Track 25-27
+block contents: Track 27-29
+block contents: Track 31-33
+block contents: Track 35-37
+block contents: Track 9-11
+block contents: Track Barn
+block contents: Track Brick-Plane
+block contents: Track EH-1
+block contents: Track EH-2
+block contents: Track EH-3
+block contents: Track East Ext
+block contents: Track East Lead
+block contents: Track Helix Inner
+block contents: Track Helix Outer
+block contents: Track K-1
+block contents: Track K-2
+block contents: Track Main East
+block contents: Track Main West
+block contents: Track S-1
+block contents: Track S-2
+block contents: Track S-3
+block contents: Track S-4
+block contents: Track S-R
+block contents: Track Scale
+block contents: Track W-1
+block contents: Track W-2
+block contents: Track West Ext
+items: head icon IH9990
+items: picture preference:resources/misc/hart_panel_bg_plain.jpg
+items: picture preference:resources/misc/hart_panel_compass.png
+items: sensor icon Bridge HBLOOP
+items: sensor icon SML Mode
+items: sensor icon Track Power
+items: shape Closed level 3, 8 points
+items: shape Closed level 3, 8 points
+items: shape Closed level 3, 8 points
+items: shape Closed level 3, 8 points
+items: shape Closed level 3, 8 points
+items: shape Closed level 3, 8 points
+items: shape Closed level 3, 8 points
+items: shape Closed level 3, 8 points
+joins: OS Switch 127: OS Switch 127 | OS Switch 127
+joins: OS Switch 131: OS Switch 131 | OS Switch 131
+joins: Track Helix Inner: Track Helix Inner | Track Helix Inner
+joins: Track Helix Outer: Track Helix Outer | Track Helix Outer
+end bumpers: Track 101 Spur 1 west Bumper 101 Spur 1
+end bumpers: Track 101 Spur 2 west Bumper 101 Spur 2
+end bumpers: Track 103 Spur west Bumper 103 Spur
+end bumpers: Track 113 Spur 1 west Bumper 113 Spur 1
+end bumpers: Track 113 Spur 2 west Bumper 113 Spur 2
+end bumpers: Track 115 Spur west Bumper 115 Spur
+end bumpers: Track 119 Spur west Bumper 119 Spur
+end bumpers: Track 121 Spur west Bumper 121 Spur
+end bumpers: Track 129 Spur 1 east Bumper 129 Spur 1
+end bumpers: Track 129 Spur 2 east Bumper 129 Spur 2
+end bumpers: Track 205 Spur east Bumper 205 Spur
+end bumpers: Track 209 Spur 1 east Bumper 209 Spur 1
+end bumpers: Track 209 Spur 2 east Bumper 209 Spur 2
+end bumpers: Track 213 Spur east Bumper 213 Spur
+end bumpers: Track 215 Spur 1 east Bumper 215 Spur 1
+end bumpers: Track 215 Spur 2 east Bumper 215 Spur 2
+end bumpers: Track 231 Spur east Bumper 231 Spur
+end bumpers: Track 235 Spur east Bumper 235 Spur
+end bumpers: Track 239 Spur east Bumper 239 Spur
+end bumpers: Track 241 Spur east Bumper 241 Spur
+end bumpers: Track 243 Spur 1 east Bumper 243 Spur 1
+end bumpers: Track 243 Spur 2 east Bumper 243 Spur 2
+end bumpers: Track 245 Spur 1 east Bumper 245 Spur 1
+end bumpers: Track 245 Spur 2 east Bumper 245 Spur 2
+end bumpers: Track EH-1 west Bumper EH-1
+end bumpers: Track EH-2 west Bumper EH-2
+end bumpers: Track EH-3 west Bumper EH-3
+end bumpers: Track W-1 west Bumper W-1
+end bumpers: Track W-2 west Bumper W-2

@@ -294,6 +294,14 @@ path = "jmri/layouts/hart/data/schematic/approved_le_panel.sha256"
 desc = "Owner-approved fingerprint of the live three-level HART Railroad panel in tables.xml."
 
 [[node]]
+id = "jmri/layouts/hart/data/schematic/approved_le_panel.structure"
+label = "approved_le_panel.structure"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/schematic/approved_le_panel.structure"
+desc = "Owner-approved structure of the HART Railroad panel (le_structure.py: turnouts, block graph, masts, labels, items, joins, end bumpers); a panel that drifts from its fingerprint but keeps this passes check_approved.py le-panel."
+
+[[node]]
 id = "jmri/layouts/hart/data/schematic/block_overrides.csv"
 label = "block_overrides.csv"
 kind = "structured"
@@ -1785,6 +1793,17 @@ kind = "generator"
 status = "live"
 path = "jmri/build/schematic/le_checks.py"
 desc = "Module of build_layout_le.py: checks the drawn panel's blocks and masts on their switches and legs."
+
+[[node]]
+id = "jmri/build/schematic/le_structure.py"
+label = "le_structure.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/le_structure.py"
+desc = "The structure of a Layout Editor panel without coordinates or generated idents: turnouts (user name, type, each leg's block and the block beyond), the block graph (anchors and turnout legs), masts (slot, facing and protected blocks through the plugin's slots module, icon shown or hidden), labels (text and the nearest drawn block), block contents icons, the panel's own items, hidden joins and end bumpers. Run with two tables files to compare their panels (exit 1 on a difference); approval.py checks le-panel with it."
+links = [
+  { to = "jmri/build/schematic/approval.py", label = "imports" },
+]
 
 [[node]]
 id = "jmri/build/schematic/le_names.py"
