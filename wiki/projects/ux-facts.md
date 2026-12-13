@@ -1,7 +1,7 @@
 # UX facts register (2026-12-12)
 
 Status: active
-Lead: ux-facts, since 2026-12-12 15:40
+Lead: fresh, since 2026-12-12 21:46
 
 Goal: The Website UX card's two content areas, Facts sourced and Value to readers, are scored by a script from a facts register, with no agent answers. Option A of the ux-aa hand-off ([ux-aa.md](ux-aa.md), Next), approved by the owner through the desk: any cited source counts. Expected card about 9.82.
 
