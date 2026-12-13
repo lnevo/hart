@@ -10,7 +10,7 @@ export const meta = {
 }
 
 // args: { categories: ['project', 'code', 'data', 'ux', 'ax'], label: 'after <what changed>', date: 'YYYY-MM-DD', commit: '<SHA>' (optional, default origin/main),
-//   local: true (optional: make ux-measure LOCAL=1, the run stays on this Mac), lane: 'Lane <id> of wiki/projects/<page>.md' (optional: the PR body's first line) }
+//   onMac: true (optional: make ux-measure LOCAL=1, the run stays on this Mac), lane: 'Lane <id> of wiki/projects/<page>.md' (optional: the PR body's first line) }
 // The measurements come first and the score rests on them (report-cards.md). The measure step runs
 // report_cards_v2.py measure for the numbers it can take from code and scores the other areas from the card's measures.
 // A category whose measures did not run is not measured: its score stays as it is, never guessed or carried forward (lane S-L6).
@@ -121,8 +121,8 @@ const label = args.label || 'rescore'
 const commit = args.commit || 'origin/main'
 if (!/^[\w./-]+$/.test(commit)) throw new Error('rescore args.commit must be a commit SHA or ref')
 // why: the ux-facts rescore (UF-R) ran on Windows while the Mac was busy and its lead forced LOCAL=1 in a copy of this script
-if (![undefined, true, false, 1, 0, '1', '0'].includes(args.local)) throw new Error('rescore args.local must be true or false (1 or 0)')
-const local = args.local === true || args.local === 1 || args.local === '1'
+if (![undefined, true, false, 1, 0, '1', '0'].includes(args.onMac)) throw new Error('rescore args.onMac must be true or false (1 or 0)')
+const local = args.onMac === true || args.onMac === 1 || args.onMac === '1'
 // why: make ready stops a PR that looks like project work unless its body starts with the project's Lane line
 const lane = args.lane === undefined ? '' : String(args.lane).trim()
 if (lane && !/^Lane [\w.-]+ of wiki\/projects\/[\w.-]+\.md$/.test(lane)) throw new Error('rescore args.lane must read "Lane <id> of wiki/projects/<page>.md"')

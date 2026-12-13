@@ -405,7 +405,7 @@ class Rescore(unittest.TestCase):
     def test_rescore_passes_local_to_ux_measure_only_when_asked(self) -> None:
         for local, want in ((True, True), ("1", True), (None, False), (False, False)):
             with self.subTest(local=local):
-                args = {"categories": ["ux"], "date": "2026-12-06", **({} if local is None else {"local": local})}
+                args = {"categories": ["ux"], "date": "2026-12-06", **({} if local is None else {"onMac": local})}
                 out = self.run_flow("rescore", self.ux_answers(), args)
                 script = next(c["prompt"] for c in out["calls"] if c["label"] == "measure ux script")
                 self.assertEqual(want, "make ux-measure COMMIT=origin/main JSON=1 LOCAL=1" in script)
@@ -427,7 +427,7 @@ class Rescore(unittest.TestCase):
             for v in ("Lane UF-R", "Lane x of wiki/projects/a.md; rm -rf /", "lane UF-R of wiki/projects/ux-facts.md")
         ]
         # why: a LOCAL value the script does not know is refused, not read as false
-        bad_args += [("local", v) for v in ("yes", "true", 2)]
+        bad_args += [("onMac", v) for v in ("yes", "true", 2)]
         for key, bad in bad_args:
             with self.subTest(**{key: bad}):
                 done = subprocess.run(
