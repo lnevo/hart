@@ -146,7 +146,7 @@ class Levels(unittest.TestCase):
     def test_a_dark_block_takes_its_sensor_and_planned_detector(self):
         """dark_bindings' sensor step: the virtual sensor bound and the planned detector as _planned_*; a device map
         block with no occupancy row stops; a block the device map has no row for (the middle of an X) binds none."""
-        import cats_panel as CP
+        import cats_panel_dark as CP
 
         f = facts(device=device())
         got = CP._dark_sensors("OS Switch 101", "OS Switch 101", f)
@@ -161,7 +161,7 @@ class Levels(unittest.TestCase):
     def test_level_masts_replace_the_sheets_once_and_never_twice(self):
         """level_signals' last step: the sheet's masts.csv signals are dropped from a band's options and the desk's
         put in, sorted; a mast the band draws already from another source stops the build."""
-        import cats_panel as CP
+        import cats_panel_signals as CP
 
         src = CP.level_masts.PATH.name
         opts = {"signals": [{"mast": "9L", "source": src}, {"mast": "1R", "source": "signals.json"}]}
