@@ -19,6 +19,11 @@ hartlib.root.use("jmri/build/schematic")
 import approval  # noqa: E402
 import check_approved  # noqa: E402
 
+hartlib.root.use("jmri/build/schematic/tests")
+import test_le_structure  # noqa: E402
+
+SLOTS = test_le_structure.FAKE_SLOTS
+
 DESK = "<DOCUMENT VERSION='3.1'><LINE NAME='a' X='1' Y='2'/><LINE NAME='b' X='3' Y='4'/></DOCUMENT>"
 TABLES = (
     "<?xml version='1.0'?><layoutconfig><LayoutEditor name='HART Railroad' x='0' y='0'>"
@@ -193,6 +198,78 @@ class CliTest(unittest.TestCase):
         self.refused("--approve", "--all", "cats-ctc")
         self.refused("--approve", "--check", "cats-ctc")
         self.refused("--all")
+
+    def test_restamp_takes_its_keys_and_is_no_other_job(self):
+        self.refused("--restamp")
+        self.refused("--restamp", "--approve", "le-panel")
+        self.refused("--restamp", "--check", "le-panel")
+
+
+class StructureTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = Path(self._tmp.name)
+        self.tables = self.dir / "tables.xml"
+        self.write(test_le_structure.PANEL)
+        self.out = approval.Output(
+            "panel",
+            "the test panel",
+            self.tables,
+            self.dir / "panel.sha256",
+            "LayoutEditor",
+            "HART Railroad",
+            approval.VIEW_ATTRS,
+            self.dir / "structure.txt",
+        )
+        approval.approve(self.out, date="2026-01-01", slots=SLOTS)
+
+    def write(self, panel):
+        self.tables.write_text(f"<layoutconfig>{panel}</layoutconfig>", encoding="utf-8")
+
+    def write_moved(self):
+        moved = test_le_structure.moved(test_le_structure.panel())
+        self.write(ET.tostring(moved, encoding="unicode"))
+
+    def test_approve_records_the_structure_and_the_fingerprint(self):
+        self.assertIn("turnouts: Switch 1 RH_TURNOUT", self.out.structure.read_text(encoding="utf-8"))
+        self.assertIsNone(approval.check(self.out, slots=SLOTS))
+
+    def test_a_move_that_keeps_the_structure_passes_with_a_note(self):
+        self.write_moved()
+        note = approval.check(self.out, slots=SLOTS)
+        self.assertIn("structure as approved", note)
+        self.assertIn("--restamp panel", note)
+
+    def test_restamp_records_a_move_and_the_fingerprint_then_matches(self):
+        self.write_moved()
+        approval.restamp(self.out, date="2026-01-02", slots=SLOTS)
+        self.assertIsNone(approval.check(self.out, slots=SLOTS))
+        self.assertIn(approval.RESTAMPED, self.out.approved.read_text(encoding="utf-8"))
+
+    def test_a_change_of_structure_fails_and_goes_to_the_owner(self):
+        self.write(test_le_structure.PANEL.replace('type="RH_TURNOUT"', 'type="LH_TURNOUT"'))
+        for job in (approval.check, approval.restamp):
+            with self.subTest(job.__name__), self.assertRaises(approval.ApprovalError) as cm:
+                job(self.out, slots=SLOTS)
+            msg = str(cm.exception)
+            self.assertIn("goes to the owner", msg)
+            self.assertIn("turnouts: - Switch 1 RH_TURNOUT", msg)
+            self.assertIn("turnouts: + Switch 1 LH_TURNOUT", msg)
+
+    def test_an_output_with_no_structure_is_never_restamped_or_passed_on_a_move(self):
+        plain = dataclasses.replace(self.out, structure=None)
+        self.write_moved()
+        with self.assertRaisesRegex(approval.ApprovalError, "no approved structure"):
+            approval.restamp(plain, slots=SLOTS)
+        with self.assertRaisesRegex(approval.ApprovalError, "is not the one the owner approved"):
+            approval.check(plain, slots=SLOTS)
+
+    def test_the_live_panel_is_checked_by_structure_and_the_desks_are_not(self):
+        keys = {o.key: o.structure for o in approval.OUTPUTS}
+        self.assertTrue(keys["le-panel"].is_file())
+        self.assertIsNone(keys["cats-ctc"])
+        self.assertIsNone(keys["cats-abs"])
 
 
 if __name__ == "__main__":

@@ -7,9 +7,9 @@ What is guarded (OUTPUTS): the three-level "HART Railroad" Layout Editor panel i
 and upper in one panel) and the two CATS desks. The check reads the built files; it never builds. The Layout Editor
 window and view attributes (VIEW_ATTRS: position, window and panel size, zoom, edit-mode switches) are left out of
 the hash, since every PanelPro Store rewrites them; everything that draws or joins track is kept. The live panel is
-read from this checkout's tables.xml (paths.REPO_TABLES_XML), never from HART_TABLES. The trial cut-over copy's
-fingerprint (le-candidate) and the staging panel's (approved_staging.sha256) are retired: le-panel
-is the one check of the Layout Editor panel.
+read from this checkout's tables.xml (paths.REPO_TABLES_XML), never from HART_TABLES. le-panel is also checked by
+structure (le_structure.py, approved_le_panel.structure): a panel whose fingerprint drifts but whose structure is the
+approved one passes, and an agent restamps it (--restamp); a change of structure fails and goes to the owner.
 """
 
 from __future__ import annotations
@@ -22,11 +22,13 @@ import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 
+import le_structure  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
@@ -76,6 +78,14 @@ VIEW_ATTRS = frozenset(
 # Elements whose children are fingerprinted one by one (a desk keeps nearly everything in one TRACKPLAN).
 EXPAND = frozenset({"TRACKPLAN"})
 REAPPROVE = "python3 jmri/build/schematic/check_approved.py --approve"
+RESTAMP = "python3 jmri/build/schematic/check_approved.py --restamp"
+RESTAMPED = "restamped (moved, structure as the owner approved it)"
+STRUCTURE_SHOWN = 40
+STRUCTURE_NOTE = (
+    '# The structure of the "HART Railroad" Layout Editor panel as the owner approved it (jmri/build/schematic/\n'
+    "# le_structure.py; written by check_approved.py --approve le-panel). A panel whose fingerprint drifts but whose\n"
+    "# structure is this one passes check_approved.py and is restamped by an agent; any change here is the owner's.\n"
+)
 
 
 class ApprovalError(Exception):
@@ -178,6 +188,7 @@ class Output:
     kind: str
     panel: str | None = None  # for tables.xml: the Layout Editor panel's name
     drop_attrs: frozenset[str] = frozenset()  # attributes of the root left out of the hash
+    structure: Path | None = None  # why: a drift that keeps this approved structure passes (le_structure.py)
 
 
 OUTPUTS = (
@@ -189,6 +200,7 @@ OUTPUTS = (
         "LayoutEditor",
         PANEL_NAME,
         VIEW_ATTRS,
+        DATA / "approved_le_panel.structure",
     ),
     Output(
         "cats-ctc",
@@ -234,17 +246,37 @@ def note_for(out: Output, date: str) -> str:
     )
 
 
-def approve(out: Output, date: str | None = None) -> None:
-    fp = fingerprint(load_root(out), out.kind, out.drop_attrs)
-    text = format_fingerprint(fp, note_for(out, date or datetime.date.today().isoformat()))
+def approve(out: Output, date: str | None = None, slots: ModuleType | None = None) -> None:
+    root = load_root(out)
+    if out.structure is not None:
+        _write(out.structure, STRUCTURE_NOTE + format_structure(le_structure.structure(root, slots or _slots())))
+    _write_fingerprint(out, root, note_for(out, date or datetime.date.today().isoformat()))
+
+
+def restamp(out: Output, date: str | None = None, slots: ModuleType | None = None) -> None:
+    root = load_root(out)
+    if out.structure is None:
+        raise ApprovalError(f"{out.key} has no approved structure to restamp against: the owner approves it")
+    diff = structure_differences(out, root, slots)
+    if diff:
+        raise ApprovalError(_structure_message(out, diff))
+    when = date or datetime.date.today().isoformat()
+    _write_fingerprint(out, root, note_for(out, when).replace("as approved by the owner", RESTAMPED))
+
+
+def _write_fingerprint(out: Output, root: ET.Element, note: str) -> None:
+    _write(out.approved, format_fingerprint(fingerprint(root, out.kind, out.drop_attrs), note))
+
+
+def _write(path: Path, text: str) -> None:
     try:
-        out.approved.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8")
     except OSError as exc:
-        raise ApprovalError(f"cannot write {core_paths.rel(out.approved)}: {exc}") from exc
+        raise ApprovalError(f"cannot write {core_paths.rel(path)}: {exc}") from exc
 
 
-def check(out: Output) -> None:
-    """Stop with ApprovalError unless the built output is the approved one, saying which and how to re-approve."""
+def check(out: Output, slots: ModuleType | None = None) -> str | None:
+    """ApprovalError unless the output is the approved one or, with out.structure, keeps that structure (a note)."""
     try:
         text = out.approved.read_text(encoding="utf-8")
     except OSError as exc:
@@ -253,10 +285,70 @@ def check(out: Output) -> None:
             f"after the owner approves {out.what}, run {REAPPROVE} {out.key}"
         ) from exc
     want = parse_fingerprint(text, core_paths.rel(out.approved), out.kind)
-    diff = compare(want, fingerprint(load_root(out), out.kind, out.drop_attrs))
-    if diff:
+    root = load_root(out)
+    diff = compare(want, fingerprint(root, out.kind, out.drop_attrs))
+    if not diff:
+        return None
+    if out.structure is None:
         raise ApprovalError(
             f"{out.key}: {out.what} ({core_paths.rel(out.source)}) is not the one the owner approved "
             f"({core_paths.rel(out.approved)}): {diff}. If the owner approved this change, run "
             f"{REAPPROVE} {out.key}; otherwise undo it"
         )
+    moved = structure_differences(out, root, slots)
+    if moved:
+        raise ApprovalError(_structure_message(out, moved))
+    return (
+        f"{out.key}: moved ({diff}), structure as approved ({core_paths.rel(out.structure)}): no owner approval "
+        f"needed once the strict audit, mast, SML and layout-facts checks pass; record it with {RESTAMP} {out.key}"
+    )
+
+
+def structure_differences(out: Output, root: ET.Element, slots: ModuleType | None = None) -> list[str]:
+    assert out.structure is not None
+    try:
+        text = out.structure.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ApprovalError(
+            f"{out.key}: cannot read the approved structure {core_paths.rel(out.structure)}: {exc}; after the owner "
+            f"approves {out.what}, run {REAPPROVE} {out.key}"
+        ) from exc
+    want = parse_structure(text, core_paths.rel(out.structure))
+    return le_structure.differences(want, le_structure.structure(root, slots or _slots()))
+
+
+def _structure_message(out: Output, diff: list[str]) -> str:
+    shown = "\n  ".join(diff[:STRUCTURE_SHOWN])
+    more = f"\n  ... and {len(diff) - STRUCTURE_SHOWN} more" if len(diff) > STRUCTURE_SHOWN else ""
+    return (
+        f"{out.key}: the structure of {out.what} ({core_paths.rel(out.source)}) is not the approved one "
+        f"({core_paths.rel(out.structure or out.approved)}); a change of structure goes to the owner. If the owner "
+        f"approved it, run {REAPPROVE} {out.key}; otherwise undo it. Differences (- approved, + now):\n  {shown}{more}"
+    )
+
+
+def format_structure(s: dict[str, list[str]]) -> str:
+    return "".join(f"{section}: {line}\n" for section in le_structure.sections() for line in s.get(section, []))
+
+
+def parse_structure(text: str, label: str) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {k: [] for k in le_structure.sections()}
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        section, sep, fact = line.partition(": ")
+        if not sep or section not in out:
+            raise ApprovalError(
+                f"{label} line {n}: not '<section>: <fact>' with a section of {le_structure.sections()}"
+            )
+        out[section].append(fact)
+    return out
+
+
+def _slots() -> ModuleType:
+    import le_common
+
+    try:
+        return le_common.slots_module()
+    except le_common.BuildError as exc:
+        raise ApprovalError(f"the structure check reads masts through the schematic-maps plugin: {exc}") from exc

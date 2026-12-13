@@ -521,16 +521,17 @@ class DeviceMapBuild(unittest.TestCase):
             blb.plugin()
         except blb.BuildError as exc:
             raise unittest.SkipTest(f"plugin not available: {exc}")
-        with contextlib.redirect_stdout(io.StringIO()):  # on the generator's base (ADR-029)
-            cls.data, cls.P, cls.names, _bands = blb.build(levels="staging", as_live=True)
+        with contextlib.redirect_stdout(io.StringIO()), blb.pd.cache_on():  # on the generator's base (ADR-029)
+            cls.data, cls.P, cls.names, _bands = blb.build(as_live=True)
         from hartlib.layout import tables
 
         cls.tables = tables
         cls.panel = tables.layout_editor(tables.loads(cls.data).root, blb.TEMPLATE_PANEL)
 
     def test_every_staging_mast_is_placed_once_with_no_entry_exit_sensor(self):
-        placed = [m["mast"] for m in self.B.slots_module().Index(self.panel).masts()]
-        self.assertEqual(sorted(placed), sorted(sdm.mast_facts()))
+        staging = set(sdm.mast_facts())
+        placed = [m["mast"] for m in self.B.slots_module().Index(self.panel).masts() if m["mast"] in staging]
+        self.assertEqual(sorted(placed), sorted(staging))
         self.assertFalse([el for el in self.panel.iter() if any(k.endswith("boundsensor") for k in el.attrib)])
 
     def test_the_status_cluster_is_on_the_panel_by_name(self):
