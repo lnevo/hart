@@ -1,4 +1,4 @@
-"""The golden check's rename (G0d, D1213-81b2) and inventory count (G0e, D1213-7af2) normalisation, wiki/projects/repo-trim.md."""
+"""The golden check's rename normalisation, Lane G0d of wiki/projects/repo-trim.md (D1213-81b2)."""
 
 from __future__ import annotations
 
@@ -253,7 +253,7 @@ class GoldenTest(unittest.TestCase):
 
 
 class CountsTest(unittest.TestCase):
-    # why: the real repository guide: its counting over this checkout's file list, with files taken away
+    # why: G0e (D1213-7af2), inventory counts; the real repository guide: its counting over this checkout's file list, with files taken away
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
