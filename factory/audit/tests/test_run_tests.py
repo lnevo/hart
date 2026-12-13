@@ -107,7 +107,7 @@ class Paths(unittest.TestCase):
                 run_tests.repo_paths([bad], self.root, self.root)
 
     def test_a_folder_runs_every_test_and_a_file_is_discovered_in_its_folder(self) -> None:
-        head = ["py", run_tests.PROGRESS, "unit"]
+        head = ["py", "-c", run_progress.UNIT_CODE, "unit"]
         self.assertEqual(run_tests.unittest_argv("t/tests", "py", self.root), [*head, "t/tests", "test_*.py"])
         self.assertEqual(
             run_tests.unittest_argv("t/tests/test_a.py", "py", self.root, past=41.6),

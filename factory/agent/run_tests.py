@@ -22,7 +22,6 @@ from unit_env import unit_env  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "factory/agent/run_tests.py"
-PROGRESS = str(Path(__file__).with_name("run_progress.py"))
 USAGE = (
     "PATH is a tests folder (unittest discover -s PATH) or one test file (discover -s its folder -p its name). Without --local it goes through "
     "`capacity.py heavy --remote-ok`: a quiet Mac runs it here; a busy Mac (capacity.py's HART_BUSY_LOAD), a free "
@@ -52,7 +51,7 @@ def repo_paths(paths: Sequence[str], root: Path = ROOT, cwd: Path | None = None)
 
 def unittest_argv(path: str, python: str = sys.executable, root: Path = ROOT, past: float | None = None) -> list[str]:
     # why: lane P1; unittest discover -s -p as `python -m unittest` runs it, with a progress line at each tenth
-    head = [python, PROGRESS, "unit"]
+    head = [python, "-c", run_progress.UNIT_CODE, "unit"]
     tail = [] if past is None else [f"{past:.0f}"]
     if (root / path).is_dir():
         return [*head, path, "test_*.py", *tail]

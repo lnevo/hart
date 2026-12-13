@@ -678,7 +678,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
     where = f"full log: {tee.path}" if tee.path else "no full log"
     # why: lane P1; a progress line per step in both logs (this one and bgjob's), with an ETA from past runs
     steps = run_progress.Steps("make ready", "ready", READY_STEPS, tee.say, run_progress.past("ready"))
-    if Path.cwd().resolve() != Path(__file__).resolve().parents[2]:
+    if Path.cwd().resolve() != hartlib.root.REPO_ROOT.resolve():
         steps.log = lambda *_: None  # why: a test's temporary repo; its seconds would skew the real ETAs
     steps.step("start")
     try:

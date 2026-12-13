@@ -14,12 +14,19 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.core import paths  # noqa: E402
+
 PREFIX = "progress:"
 NO_HISTORY = "ETA unknown (no past runs)"
 LOG_ENV = "HART_STEP_TIMINGS_LOG"  # why: step_timings.sh's switch; set and empty writes and reads nothing
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test", re.M)
 RAN = re.compile(r"^Ran (\d+) tests?", re.M)
 USAGE = "usage: run_progress.py unit FOLDER PATTERN [PAST_SECONDS]"
+# why: -c keeps the working folder first on sys.path, where a script run would put factory/agent
+UNIT_CODE = f"import runpy; runpy.run_path({str(Path(__file__).resolve())!r}, run_name='__main__')"
 
 
 def slug(name: str) -> str:
@@ -32,11 +39,6 @@ def store() -> Path | None:
     if LOG_ENV in os.environ:
         value = os.environ[LOG_ENV].strip()
         return Path(value).expanduser() if value else None
-    src = str(Path(__file__).resolve().parents[2] / "tools/hartlib/src")
-    if src not in sys.path:
-        sys.path.append(src)  # why: appended, so the imports of a test make test runs still come first
-    from hartlib.core import paths
-
     return paths.cache_dir("step-timings.tsv")
 
 
@@ -182,9 +184,8 @@ class TenthsResult(unittest.TextTestResult):
 
 
 def unit_main(folder: str, pattern: str, past_seconds: float | None) -> None:
-    # why: make test's run (run_tests.py); `python -m unittest` puts the working folder first, not this script's
-    sys.path[0] = os.getcwd()
-
+    # why: make test's run; run_tests.py starts it with -c (UNIT_CODE), so the working folder is first on sys.path,
+    # why: as `python -m unittest` has it, not this script's folder
     def say(text: str) -> None:
         print(f"\n{text}", file=sys.stderr, flush=True)  # why: after the dots of the tests run so far
 
