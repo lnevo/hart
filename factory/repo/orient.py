@@ -71,6 +71,7 @@ from orient_deploy import BASE, GIT_TIMEOUT, first_line, summarize_deploy  # noq
 import git_cmd  # noqa: E402
 import work_state  # noqa: E402
 from orient_grabs import desk_lines, grab_lines  # noqa: E402
+from orient_branches import lone_section  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 from housekeeping import main_state  # noqa: E402
 from quiet_log import log_path, quiet_report  # noqa: E402
@@ -472,6 +473,7 @@ def report(short: bool, here: str) -> list[str]:
         out += capped(["  " + line for line in unlisted], limit)
     out += claim_section(claims, problems, limit)
     out += busy_section(trees, busy, prs, here, limit)
+    out += lone_section(git, trees, None if short else prs, OrientError)
     pr_files = parse_prs(prs)
     overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
     if short:
