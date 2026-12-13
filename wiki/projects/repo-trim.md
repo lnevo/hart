@@ -1,6 +1,6 @@
 # Repo trim (2026-12-11)
 
-Status: active, restarting (owner D1213-6568, 2026-12-13)
+Status: active
 Lead: repo-trim, since 2026-12-12 20:22
 
 Goal: A smaller repo after platform-modularity: Factory under a falling ceiling, files split at real seams, docs and Layout scripts sorted by subject, and tests cut only where their code is gone. Reusable seams stay.
@@ -19,6 +19,7 @@ An architecture review at `f7158f4`, after platform-modularity, found:
 
 ## State (2026-12-13)
 
+- Restarting under owner answer D1213-6568.
 - Merged: R1, R2, R3, M1 (Layout), M-b, T1b, T1c, F1a to F1c, F2, F3 (#2412), E1 (#2471), O, OS1, S1-Fa (#2484), S1-Fb (#2439), S1-Fc (#2481), S1-Fe (#2503), SA-0, LE-T (#2493), S1-Fg (#2514).
 - S1-Fh (#2517, `orient.py` under 600 lines) is landing.
 - S1-Fd (#2518) is closed: C12 fell 3 lines, against the 300 to 450 estimate.
