@@ -796,6 +796,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/pipeline/golden_counts.py"
+label = "golden_counts.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/golden_counts.py"
+desc = "The golden check's inventory count normalisation (repo-trim Lane G0e, D1213-7af2). From the A and D rows of git diff --no-renames between base and head, it runs the repository guide's own counting (www/scripts/repo_guide_page.py counts) over the base's file list before and after those rows and sets the base page's count regions to the new values; the page passes only when the result equals the head's page, and the notes name each count change and the files behind it. Any other difference still fails."
+links = [
+  { to = "factory/pipeline/snapshot_golden.py", label = "counts" },
+]
+
+[[node]]
 id = "factory/ci/docs_unit_tests.py"
 label = "docs_unit_tests.py"
 kind = "generator"
