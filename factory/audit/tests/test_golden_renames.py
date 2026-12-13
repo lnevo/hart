@@ -309,8 +309,7 @@ class CountsTest(unittest.TestCase):
 
     def test_a_count_change_plus_other_text_fails(self) -> None:
         head = self.guide([f for f in self.files if f != self.script])
-        text = head.replace("Each has one purpose.", "Each has a purpose.", 1)
-        self.assertNotEqual(head, text)
+        text = head + "<!-- other change -->\n"
         lines, _ = self.compare(text, GC.Counts(self.files, deleted=[self.script]))
         self.assertEqual([f"changed {self.page} (bytes)"], lines)
 

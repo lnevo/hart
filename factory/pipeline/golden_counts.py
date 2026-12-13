@@ -78,9 +78,12 @@ class Counts:
     def __bool__(self) -> bool:
         return bool(self.added or self.deleted)
 
+    def inventory(self, path: str) -> Inventory | None:
+        return next((i for i in (make() for make in self.inventories) if i.holds(path)), None)
+
     def rewrite(self, path: str, text: str) -> tuple[str, list[str]] | None:
         # why: the base page's count regions set to what the page's own counting gives after the PR's D/A rows
-        inv = next((i for i in (make() for make in self.inventories) if i.holds(path)), None)
+        inv = self.inventory(path)
         if inv is None:
             return None
         before, after = inv.counts(self.base), inv.counts(self.head)
@@ -104,7 +107,8 @@ class Counts:
         self, pair: Any, kind: str, same: bool, note: str, mapper: Callable[[str], str] | None = None
     ) -> tuple[bool, str]:
         # why: pair is a snapshot_outputs.Pair; mapper is golden_renames' map_text, so a page with both still compares
-        if same or kind != "bytes" or (both := pair.both()) is None:
+        # why: only an inventory page is read; any other differing output keeps its verdict unread
+        if same or kind != "bytes" or self.inventory(pair.path) is None or (both := pair.both()) is None:
             return same, note
         try:
             a, b = both[0].read_bytes(), both[1].read_bytes()
