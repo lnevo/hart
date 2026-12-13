@@ -66,7 +66,6 @@ class SL(java.beans.PropertyChangeListener):
         # why: a listener must never raise into JMRI's event thread, whatever the error type
         except Exception as ex: L("LISTENER ERROR %s" % ex)
 def find_trigger():
-    # (trigger bean, its log name) once the trigger and every guard pass the checks before the loco moves, else None (why set)
     found = scan(GUARD, [TRIGGER], lambda un: un.startswith("BS "), lambda n, isg, s: SL(n, isg, s))
     if TRIGGER not in found: why[0] = "trigger sensor not found: " + TRIGGER; return None
     trig = found[TRIGGER]; box["trig"] = trig
@@ -77,7 +76,6 @@ def find_trigger():
     if trig.getKnownState() == 2: why[0] = "trigger already ACTIVE: " + tname; return None
     return trig, tname
 def go(t, trig, tname):
-    # start the loco and arm the trigger; the GO time, or None when the run ends here
     for fn in FUNCS: getattr(t, "setF%d" % fn)(True)
     L("STOPTEST loco=%s direction=%s step=%d trigger=%s" % (P_ID, "forward" if P_FWD else "reverse", P_STEP, tname))
     time.sleep(1.0)
@@ -88,7 +86,6 @@ def go(t, trig, tname):
         why[0] = "trigger ACTIVE when armed: " + tname; return None   # finally: speed 0, no measurement
     return t0
 def wait_for_stop(t0):
-    # True once the trigger sent speed 0; else why is set
     while box["stop"] is None and not ab.is_set() and time.time() - t0 < MAX_S:
         if os.path.exists("/tmp/speedrun.kill"): why[0] = "killed"; break
         time.sleep(0.02)
