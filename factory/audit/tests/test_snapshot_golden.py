@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -234,6 +235,144 @@ class CacheTest(unittest.TestCase):
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-q", "-m", "contract")
         self.assertTrue(G.has_contract(self.repo, "HEAD"))
+
+
+class ReuseTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.invalid")
+        git(self.repo, "config", "user.name", "t")
+        write(self.repo, {"a/src.txt": b"one\n", "www/p.html": b"<p>\n", "lib/x.py": b"x\n", "wiki/w.md": b"w\n"})
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "base")
+        self.base = git(self.repo, "rev-parse", "HEAD")
+        self.engine = self.tmp / "engine.py"
+        self.engine.write_text("v1\n")
+        self.steps = (
+            S.BuildStep("gen", ("sh", "-c", "mkdir -p out && cp a/src.txt out/a.txt"), inputs=("a/**",)),
+            S.BuildStep("down", ("sh", "-c", "cp out/a.txt out/b.txt"), inputs=("out/a.txt",)),
+            S.BuildStep(
+                "site",
+                ("sh", "-c", "mkdir -p {snapshot}/site && cp www/p.html {snapshot}/site/"),
+                keep="site",
+                inputs=("www/**",),
+            ),
+        )
+        self.contract = S.Contract(fallback="gen", ignored=("docs/**", "wiki/**", "**/tests/**"))
+        self.cache = self.tmp / "cache"
+
+    def commit(self, files: dict[str, bytes]) -> None:
+        write(self.repo, files)
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "head")
+
+    def golden(self, steps: tuple[S.BuildStep, ...] | None = None) -> tuple[list[str], dict[str, str]]:
+        build = S.Build(steps or self.steps, outputs=lambda copy: [])
+        lines, notes = G.golden(self.repo, self.base, G.Gate(self.cache, self.contract, (self.engine,), build))
+        heads = dict(n.removeprefix("head ").split(": ", 1) for n in notes if n.startswith("head ") and ": " in n)
+        return lines, heads
+
+    def test_a_step_whose_inputs_are_untouched_is_reused_and_its_files_compared(self) -> None:
+        self.commit({"www/p.html": b"<p>two\n"})
+        lines, heads = self.golden()
+        self.assertEqual((G.REUSED, G.REUSED), (heads["gen"], heads["down"]))
+        self.assertRegex(heads["site"], r"^built \d+ s$")
+        self.assertEqual(["changed site/p.html (bytes)"], lines)
+        head = next(p for p in self.cache.iterdir() if p.name.startswith(git(self.repo, "rev-parse", "HEAD")))
+        shot = S.read_manifest(head / S.MANIFEST_NAME)
+        self.assertIn("outputs/out/a.txt", shot.files)
+        self.assertEqual("one\n", (head / "outputs/out/a.txt").read_text())
+
+    def test_a_changed_input_builds_the_step_and_what_reads_its_output(self) -> None:
+        self.commit({"a/src.txt": b"two\n"})
+        lines, heads = self.golden()
+        self.assertRegex(heads["gen"], r"^built \d+ s$")
+        self.assertRegex(heads["down"], r"^built \d+ s$")
+        self.assertEqual(G.REUSED, heads["site"])
+        self.assertEqual(["changed outputs/out/a.txt (bytes)", "changed outputs/out/b.txt (bytes)"], lines)
+
+    def test_a_file_no_step_reads_builds_the_fallback_step(self) -> None:
+        self.commit({"lib/x.py": b"y\n"})
+        _, heads = self.golden()
+        self.assertRegex(heads["gen"], r"^built \d+ s$")
+        self.assertEqual(G.REUSED, heads["site"])
+
+    def test_a_test_folder_change_does_not_call_the_fallback(self) -> None:
+        self.commit({"lib/tests/test_x.py": b"t\n", "www/p.html": b"<p>two\n"})
+        _, heads = self.golden()
+        self.assertEqual(G.REUSED, heads["gen"])
+
+    def test_a_step_with_no_inputs_is_always_built(self) -> None:
+        free = S.BuildStep("free", ("sh", "-c", "echo x > free.txt"), outputs=("free.txt",))
+        self.commit({"www/p.html": b"<p>two\n"})
+        _, heads = self.golden((*self.steps, free))
+        self.assertRegex(heads["free"], r"^built \d+ s$")
+        self.assertTrue(G.needs_build(("wiki/w.md",), (*self.steps, free), self.contract))
+
+    def test_wiki_or_docs_only_skips_and_www_only_builds_the_site_alone(self) -> None:
+        for changed in (("wiki/w.md",), ("docs/a.md", "wiki/w.md"), ("lib/tests/test_x.py",)):
+            self.assertFalse(G.needs_build(changed, self.steps, self.contract), changed)
+        self.assertTrue(G.needs_build(("www/p.html",), self.steps, self.contract))
+        self.commit({"www/p.html": b"<p>two\n"})
+        _, heads = self.golden()
+        self.assertEqual(["site"], [s.name for s in self.steps if heads[s.name] != G.REUSED])
+
+    def test_the_gate_skips_when_no_step_reads_the_change(self) -> None:
+        self.commit({"wiki/w.md": b"x\n"})
+        with (
+            mock.patch.object(S, "ROOT", self.repo),
+            mock.patch.object(S, "default_contract", return_value=self.contract),
+            mock.patch.object(S, "contract_build", return_value=S.Build(self.steps)),
+            mock.patch.object(G, "has_contract", return_value=True),
+            mock.patch.object(G, "golden", side_effect=AssertionError("built")),
+            mock.patch("sys.stdout", new_callable=io.StringIO) as out,
+        ):
+            self.assertEqual(0, G.main(["--base", self.base]))
+        self.assertEqual(G.SKIPPED + "\n", out.getvalue())
+
+    def test_the_hart_contract_gives_every_step_inputs(self) -> None:
+        contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        steps = S.contract_build(contract).steps
+        self.assertEqual([], [s.name for s in steps if not s.inputs])
+        self.assertFalse(G.needs_build(("wiki/projects/repo-trim.md",), steps, contract))
+        self.assertEqual(["site"], [s.name for s in steps if G.covers(s.inputs, "www/index.html")])
+
+    def test_a_reused_file_under_a_linked_folder_is_built_not_written_through_the_link(self) -> None:
+        base, copy, outside = self.tmp / "base", self.tmp / "copy", self.tmp / "checkout"
+        write(base, {"outputs/media/a.txt": b"new\n"})
+        write(outside, {"a.txt": b"original\n"})
+        copy.mkdir()
+        (copy / "media").symlink_to(outside)
+        sha = S.file_digest(base / "outputs/media/a.txt")
+        shot = S.Snapshot(
+            "c",
+            files={"outputs/media/a.txt": sha},
+            steps=[S.StepResult("gen", "ok", 0)],
+            owned={"gen": {"media/a.txt": sha[1]}},
+        )
+        reuse = G.Reuse(base, shot, ("www/p.html",), self.steps, self.contract)
+        self.assertIsNone(reuse(self.steps[0], copy, self.tmp / "dest", {}))
+        self.assertEqual("original\n", (outside / "a.txt").read_text())
+
+    def test_inputs_for_a_step_that_does_not_exist_are_refused(self) -> None:
+        with self.assertRaisesRegex(S.SnapshotError, "no build step is named nosuch"):
+            S.contract_build(S.Contract(inputs=(("nosuch", ("a/**",)),)))
+        with self.assertRaisesRegex(S.SnapshotError, "no build step is named gone"):
+            S.contract_build(S.Contract(fallback="gone"))
+
+    def test_prune_keeps_ten(self) -> None:
+        self.assertEqual(10, S.CACHE_KEEP)
+        self.cache.mkdir()
+        for i in range(12):
+            (self.cache / f"e{i:02}").mkdir()
+            os.utime(self.cache / f"e{i:02}", (1000 + i, 1000 + i))
+        G.prune(self.cache, S.CACHE_KEEP, ())
+        self.assertEqual([f"e{i:02}" for i in range(2, 12)], sorted(p.name for p in self.cache.iterdir()))
 
 
 class ReadyGateTest(unittest.TestCase):
