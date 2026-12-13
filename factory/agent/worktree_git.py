@@ -66,6 +66,39 @@ def extras_on_base(main: str, merged: str, head: str, base: str) -> int | None:
     return 0 if same else len(new) + len(merges)
 
 
+ABSORB_LIMIT = 40  # why: bounds the git calls per worktree; a longer line of own commits is kept for a look
+ABSORBED: set[tuple[str, str]] = set()
+
+
+@functools.cache
+def absorbed(main: str, head: str, base: str) -> bool:
+    # why: a fan-out's local merges and its fixes a lane PR took under other ids are on no remote, yet nothing is lost
+    try:
+        own = git("rev-list", "--parents", f"--max-count={ABSORB_LIMIT + 1}", head, f"^{base}", cwd=main).splitlines()
+        tree = git("rev-parse", f"{base}^{{tree}}", cwd=main)
+        if own and len(own) <= ABSORB_LIMIT and all(_adds_nothing(main, *c.split(), base=base, tree=tree) for c in own):
+            ABSORBED.add((main, head))  # why: branch_delete_flag then deletes its branch with -D
+            return True
+    except GitCommandError:
+        pass
+    return False
+
+
+def _adds_nothing(main: str, commit: str, *parents: str, base: str, tree: str) -> bool:
+    if len(parents) == 1:  # why: an empty commit of its own is still its own (a note, a marker); it keeps the worktree
+        if git_ok("diff", "--quiet", parents[0], commit, cwd=main):
+            return False
+        picked = git("merge-tree", "--write-tree", f"--merge-base={parents[0]}", base, commit, cwd=main, check=False)
+        return picked == tree
+    if len(parents) != 2:
+        return False  # why: a root commit or an octopus merge is not judged
+    joined = git_run("merge-tree", "--write-tree", *parents, cwd=main)  # why: exit 1 on a conflict, tree still written
+    if joined.returncode not in (0, 1) or not joined.stdout:
+        return False
+    stat = git("diff", "--numstat", "--no-renames", joined.stdout.split()[0], commit, cwd=main).splitlines()
+    return all(row.split("\t")[0] == "0" for row in stat)
+
+
 def inside(path: str, keep: list[str]) -> bool:
     path = os.path.realpath(path)
     for k in keep:
