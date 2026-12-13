@@ -198,6 +198,26 @@ class CacheTest(unittest.TestCase):
         G.prune(self.cache, 3, (made[0],))
         self.assertEqual([".building", "e0", "e3", "e4"], sorted(p.name for p in self.cache.iterdir()))
 
+    def test_an_interrupted_build_leaves_no_work_folder(self) -> None:
+        def half_built(source: Path, dest: Path, *rest: Any) -> None:
+            (dest / "outputs").mkdir(parents=True)
+            raise KeyboardInterrupt
+
+        with mock.patch.object(S, "snapshot", side_effect=half_built), self.assertRaises(KeyboardInterrupt):
+            self.golden()
+        self.assertEqual([], list(self.cache.iterdir()))
+
+    def test_prune_removes_work_folders_of_ended_runs_and_old_ones(self) -> None:
+        self.cache.mkdir()
+        live = self.cache / f".k.{os.getpid()}"
+        ended = self.cache / ".k.999999999"
+        old = self.cache / ".building"
+        for folder in (live, ended, old):
+            folder.mkdir()
+        os.utime(old, (1000, 1000))
+        G.prune(self.cache, 3, ())
+        self.assertEqual([live.name], [p.name for p in self.cache.iterdir()])
+
     def test_an_empty_submodule_is_read_from_the_main_checkout(self) -> None:
         main = self.tmp / "main"
         (main / "external/sub").mkdir(parents=True)

@@ -348,6 +348,7 @@ def load(path: str | Path) -> ModuleType:
     path = Path(__file__).with_name(path) if isinstance(path, str) else path
     spec = importlib.util.spec_from_file_location(f"hart_{path.stem}_ready", path)
     module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    sys.modules[spec.name] = module  # type: ignore[union-attr]  # why: @dataclass reads its module from sys.modules
     spec.loader.exec_module(module)  # type: ignore[union-attr]
     return module
 

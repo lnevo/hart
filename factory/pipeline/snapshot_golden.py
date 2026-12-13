@@ -41,8 +41,32 @@ def all_ok(folder: Path) -> bool:
         return False
 
 
+STALE_WORK_S = 86400  # why: no cold build runs a day, so a work folder that old is a leftover
+
+
+def running(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def stale_work(folder: Path) -> bool:
+    """A work folder `.<key>.<pid>` whose run has ended, or one older than STALE_WORK_S."""
+    pid = folder.name.rsplit(".", 1)[-1]
+    if pid.isdigit() and int(pid) != os.getpid() and not running(int(pid)):
+        return True
+    return time.time() - folder.stat().st_mtime > STALE_WORK_S
+
+
 def prune(cache: Path, keep: int, kept: Iterable[Path]) -> None:
     held = {p.resolve() for p in kept}
+    for work in (p for p in cache.iterdir() if p.is_dir() and p.name.startswith(".")):
+        if stale_work(work):
+            shutil.rmtree(work, ignore_errors=True)
     found = (p for p in cache.iterdir() if p.is_dir() and not p.name.startswith("."))  # why: a dot entry is a build
     entries = sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
     for old in [p for p in entries if p.resolve() not in held][max(0, keep - len(held)) :]:
@@ -60,7 +84,11 @@ def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterabl
     shutil.rmtree(work, ignore_errors=True)
     shutil.rmtree(folder, ignore_errors=True)  # why: an entry with a failed step is built again, never reused
     cache.mkdir(parents=True, exist_ok=True)
-    so.snapshot(source, work, commit, build)
+    try:
+        so.snapshot(source, work, commit, build)
+    except BaseException:  # why: an interrupted or failed build leaves no work folder behind
+        shutil.rmtree(work, ignore_errors=True)
+        raise
     try:
         work.rename(folder)
     except OSError:  # why: another run filled the entry meanwhile; this run's copy goes
