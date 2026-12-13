@@ -2109,10 +2109,45 @@ label = "cats_panel.py"
 kind = "generator"
 status = "live"
 path = "jmri/build/schematic/cats_panel.py"
-desc = "One CATS desk builder for all three levels: each band's blocks, switches, signals and bindings."
+desc = "One CATS desk builder for all three levels: each band's blocks, switches, signals and bindings; main and upper naming, dark blocks and masts are in cats_panel_naming.py, cats_panel_dark.py and cats_panel_signals.py."
 links = [
   { to = "jmri/build/schematic/build_cats_panel.py", label = "imports" },
   { to = "jmri/build/schematic/publish_draft.py", label = "imports" },
+]
+
+[[node]]
+id = "jmri/build/schematic/cats_panel_naming.py"
+label = "cats_panel_naming.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/cats_panel_naming.py"
+desc = "Module of build_cats_panel.py: main and upper block and track naming (trial keys, balloon loop halves, drawing keys, the device map name of a desk block)."
+links = [
+  { to = "jmri/build/schematic/build_cats_panel.py", label = "imports" },
+  { to = "jmri/build/schematic/cats_panel_dark.py", label = "imports" },
+  { to = "jmri/build/schematic/cats_panel_signals.py", label = "imports" },
+]
+
+[[node]]
+id = "jmri/build/schematic/cats_panel_dark.py"
+label = "cats_panel_dark.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/cats_panel_dark.py"
+desc = "Module of build_cats_panel.py: main and upper dark block bindings (virtual sensor, planned detector) and the report of device map blocks with no desk block."
+links = [
+  { to = "jmri/build/schematic/build_cats_panel.py", label = "imports" },
+]
+
+[[node]]
+id = "jmri/build/schematic/cats_panel_signals.py"
+label = "cats_panel_signals.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/cats_panel_signals.py"
+desc = "Module of build_cats_panel.py: main and upper masts placed on their bands and bound to their tables.xml masts and CATS templates."
+links = [
+  { to = "jmri/build/schematic/build_cats_panel.py", label = "imports" },
 ]
 
 [[node]]
