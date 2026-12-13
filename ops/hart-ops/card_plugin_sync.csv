@@ -86,7 +86,7 @@ intake_stages.photos_to_review,batch.photos_to_review,pending-port,20692e1915f8,
 car_repo.parse_sets,batch.parse_sets,by-design,7a294d8bb88b,2d57193e5244,HART raises CardPipelineError where the plugin exits; the plugin also takes None
 car_repo.read_rows,fleet.read_rows,by-design,8227688e60fd,2b4b8e76f888,HART reads its one image_metadata.csv with its columns
 car_repo.write_rows,fleet.write_rows,by-design,859ceaea35ac,948331d08429,HART writes its one image_metadata.csv
-card_template_docx.add_round_frame,layout.add_round_frame,pending-port,d892e649dd31,6f0c3fdf5a19,unclear: VML shape id is _x0000_s10{idx:02d} in HART and _x0000_s{1025+idx} in the plugin; HART takes a FrameBox
+card_template_docx.add_round_frame,layout.add_round_frame,by-design,d892e649dd31,6f0c3fdf5a19,"both shape ids are unique per card (HART _x0000_s10{idx:02d}, plugin _x0000_s{1025+idx}); HART takes a FrameBox"
 card_template_docx.minimize_cell_tail,layout.minimize_cell_tail,by-design,f68875f28b75,64fcb9df622a,HART sets the tiny-paragraph spacing in place; the plugin swaps in _tiny_paragraph
 card_template_docx.tighten_cell,layout.tighten_cell,by-design,73d0b09af100,6ee0aef135ca,HART builds the tiny paragraph inline; the plugin calls _tiny_paragraph
 card_template_docx.tighten_revision_cell,layout.tighten_revision_cell,by-design,1d86f1208b9e,2e6d4a94769c,HART's helper is _tighten_paragraph; the plugin's is _line_spacing
