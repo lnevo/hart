@@ -27,7 +27,7 @@ An interpreter's code is read for what acts (INLINE_ACTS): its arguments and the
 Only a literal NAME=value set before its use and a plain-word `for` loop resolve (spelled_commands). Any other
 expansion blocks where it decides what runs: the program or script word, git's subcommand (any word of a GIT_WRITING
 one), gh's first two words, make's targets, and in make any unquoted one or a quoted `$(...)`. A gh api endpoint takes
-a quoted one after its `?`, as gh reads no method or field from the query string. Elsewhere it passes: `git log $R`.
+a quoted one after its `?`, as gh reads no method or field from the query string. Elsewhere it passes: `git log $REF`.
 
 `git -c key=value` and `--config-env` pass only with a key in GIT_SAFE_KEY; any other key may name a program to
 run or a file to read. A line that sets one of GIT_RUNNING_ENV (in front of a command, by export or as a `for`
@@ -248,7 +248,8 @@ TO_MAIN = "report it to the main session, which runs it"
 UNRESOLVED = (
     "A value from $(...), a read, or a loop over a glob or an expansion never resolves here; a literal NAME=value"
     " set earlier in the line, after `;` or a newline and outside ( ), if, loops and pipes, does (after `&&`, only"
-    " up to the next `;`), and so does `for NAME in <plain words>` inside its own do ... done."
+    " up to the next `;`), when the line names NAME nowhere else but as $NAME, has no ( ), { }, [[ ]], if, case or"
+    " loop before it, and (for a bare $NAME) no IFS; so does `for NAME in <plain words>` inside its own do ... done."
 )
 LOOKUP_FIRST = (
     "run the lookup ($(...), the glob or the read) as its own command, then paste its literal value into the next"

@@ -89,6 +89,9 @@ SET_MID_LINE = (
     'git status; P=factory/ci/x.py; gh api "repos/o/r/contents/$P?ref=abc" -H "Accept: application/vnd.github.raw"',
     'true; R=/bin/echo; $R git pu""sh',
     "P=/v/python; ls; if true; then $P a.py; fi",
+    "ls\nP=/v/python\n$P a",
+    "ls; P=/v/python; (cd /tmp; $P a)",
+    "ls; P=/v/python; (true); $P a",
 )
 
 SET_MID_LINE_BLOCKED = (
@@ -109,6 +112,10 @@ SET_MID_LINE_BLOCKED = (
     ("ls; (P=/v/python); $P a", "expansion-program"),
     ("ls; (true); P=/v/python; $P a", "expansion-program"),
     ("if true; then P=/v/python; fi; $P a", "expansion-program"),
+    ("ls; for x in a; do true; done; P=/v/python; $P a", "expansion-program"),
+    ("ls; P=/v/python | (cat); $P a", "expansion-program"),
+    ("ls; P=/v/python & (true); $P a", "expansion-program"),
+    ("ls; P=/v/python || (true); $P a", "expansion-program"),
     ('ls; P"=/v/python"; $P a', "expansion-program"),
     ("ls; 'P'=/v/python; $P a", "expansion-program"),
     ("ls; P=/v/python; eval x; $P a", "expansion-program"),

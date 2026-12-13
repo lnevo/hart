@@ -517,7 +517,12 @@ def line_values(text: str) -> list[dict[str, str]]:
         chain = chain if kind == "and" else {}
         out.append({**sure, **chain})
         flat = flat and not set(part.before) & set("()") and not (part.words[:1] and part.words[0] in COMPOUND)
-        after = _separator(parts[i + 1].before) if i + 1 < len(parts) else "list"
+        # why: a `(` after `;`, `&` or a newline opens the next part; it does not decide whether this part ran
+        after = (
+            _separator(re.sub(r"(?<=[;\n&])\(+$", "", re.sub(r"[ \t]", "", parts[i + 1].before)))
+            if i + 1 < len(parts)
+            else "list"
+        )
         found = [PLAIN_VALUE.fullmatch(w) for w in part.words]
         if flat and part.words and all(found) and kind != "other" and after != "other":
             (sure if kind == "list" else chain).update((m[1], m[2]) for m in found if m)
