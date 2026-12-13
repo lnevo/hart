@@ -1,9 +1,9 @@
 # Loose ends (2026-12-12)
 
 Status: active
-Lead: hart-13, since 2026-12-13 05:17
+Lead: fresh, since 2026-12-13 08:43
 
-Goal: Close what the last projects left open, in the owner's order (make answer D1212-d545): source-kind weighting for Facts sourced first, then the still-open items, then the friction fixes, then the 12 C and D code-card files. Groups 0 and 1 are done; group 2 waits on repo-trim's G0 for its last ready.py lanes, and group 3 is running.
+Goal: Close what the last projects left open, in the owner's order (make answer D1212-d545): source-kind weighting for Facts sourced first, then the still-open items, then the friction fixes, then the 12 C and D code-card files. Groups 0 and 1 are done; group 2 waits on repo-trim's P1 for its last ready.py lanes, and group 3's code-card lanes are merged.
 
 ## Why
 
@@ -48,10 +48,10 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 | LE-9 | The subagent guard blocks `make ready ONEOFF=1` | process-engineer, high review | #2529 | Merged (high review: 0 findings). `VERBOSE=1` on make ready stays refused, on purpose |
 | LE-10 | An empty lane review reads as 0 findings; it reads as unverified or a failed lane instead (F43's case still seen) | process-engineer | | #2505 | Merged (medium review: 1 confirmed, fixed. Left: a review with findings needs no head; the builder's review_findings still use reviewed()) |
 | LE-11 | `make ready` sends heavy checks to Windows whenever the Mac's load is over 3, and the Windows slots stay held after the run | process-engineer, high review |  | Waits for repo-trim G0 (#2525) and then its P1 (D1213-429c), which edit the same files; one ready.py lane at a time |
-| LE-12 | The report-cards UX slices are checked against the sitemap, so a parked page drops out by itself (UF-S's /guides/ case) | process-engineer | LE-4 | | |
-| LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | Owner question D1213-ce0b: the deploy has no live check after the copy today, so this adds one during the freeze |
+| LE-12 | The report-cards UX slices are checked against the sitemap, so a parked page drops out by itself (UF-S's /guides/ case) | process-engineer | LE-4 | #2537 | Landing (low review: 0 findings). The fix is in `www/scripts/ux_measure.py` and `ux_pages.py`. Left: a misspelled slice name now reads as parked (stderr only) instead of failing, and the parked names are not in the run's JSON |
+| LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | Parked by the owner until the clean baseline is tagged (D1213-237b, which supersedes D1213-ce0b): the deploy has no live check after the copy today, so this adds one |
 | LE-14 | The worktree sweep removes `agent-*` fan-out worktrees whose edits merged | process-engineer | #2524 | Merged (high review: 0 findings). `worktrees.py` is at 799 lines: the next change needs a split |
-| LE-15 | Notes from read-only agents (researcher, advisor, verifier) persist: their lead writes the note from the report, or a note path they may write | process-engineer, high review | | #2531 | Landing (high review: 0 findings). The read-only agents put the note in their report and the caller writes it. Left: lane.js still asks every lane agent for a progress file |
+| LE-15 | Notes from read-only agents (researcher, advisor, verifier) persist: their lead writes the note from the report, or a note path they may write | process-engineer, high review | | #2531 | Merged (high review: 0 findings). The read-only agents put the note in their report and the caller writes it. Left: lane.js still asks every lane agent for a progress file |
 | LE-16 | `make orient` gets a line for a lane branch with no local worktree | process-engineer | | #2528 | Merged (high review: 0 findings). Left: orient fetches `origin main` only |
 | LE-20 | `make ready` treats a heavy-slot shortage as busy, so `HART_BUSY_LOAD` alone can't keep a run on the Mac (repo-trim) | process-engineer |  | Waits for repo-trim G0, which claims `ready.py` until 11:52; claim its files at launch and tell the desk. After G0 and repo-trim's P1 (desk, 05:5x) |
 | LE-21 | Agent-tool worktrees get an empty plugin submodule, and the command classifier refuses its init (repo-trim; LE-3 read the plugin from the main checkout) | process-engineer, high review | | #2530 | Merged (high review: 0 findings): `make wt-submodules`. Left: some docs and refusal messages still name the raw git command |
@@ -64,9 +64,9 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
 | LE-18 | List the 12 C and D files from `report_cards.py files` on main, with what holds each down. Group them into lanes of about three files each, and note which ones repo-trim's open lanes touch | lead | | | Done 06:3x: 9 C and D files on main (see LE-18 notes) |
-| LE-19a | Standard bootstrap: `factory/status/layout.py`, `speedmatch/dashboard/publish_live.py`, `speedmatch/pom_guard.py`, `render_le_layout.py` | tool-fixer | LE-18 | | Running (launched 06:3x) |
-| LE-19b | Arguments and complexity: `render_le_draw.py` (output byte-identical), `tools/signal_twin/train.py` | tool-fixer | LE-18 | | Running (launched 06:3x) |
-| LE-19c | Jython: `jmri/scripts/jython_siblings.py`, `speedmatch/jython/stop_test.py` (Jython 2.7: a path edit or a broad except may have to stay, with the reason written down) | tool-fixer | LE-19a | | |
+| LE-19a | Standard bootstrap: `factory/status/layout.py`, `speedmatch/dashboard/publish_live.py`, `speedmatch/pom_guard.py`, `render_le_layout.py` | tool-fixer | LE-18 | #2533 | Merged (high review: 0 findings; one fix round: the renderer's bootstrap now works from a copy outside the repo). `layout.py` and `publish_live.py` keep one path edit each, with the reason (the status copy has no `jmri/`; the Pi has no hartlib). PNG pixels identical |
+| LE-19b | Arguments and complexity: `render_le_draw.py` (output byte-identical), `tools/signal_twin/train.py` | tool-fixer | LE-18 | #2534 | Merged (high review: 0 findings; synced after #2533, PNG rebuilt with identical pixels). `mast_kinds` keeps one C901 |
+| LE-19c | Jython: `jmri/scripts/jython_siblings.py`, `speedmatch/jython/stop_test.py` (Jython 2.7: a path edit or a broad except may have to stay, with the reason written down) | tool-fixer | LE-19a | #2535 | Merged (high review: 0 findings). `jython_siblings.py` 3.10 to 3.20, below B+: the path edit is its purpose, the broad except wraps any sibling error, Jython has no hints (`# why:` comments). `stop_test.py` split into helpers; its two broad excepts stay so the job still sends speed 0 |
 | LE-19d | `tools/hosts/mac/dispatcher/decide.py` (arguments, complexity) | | D1213-b62a | | Waits for the owner: the paused Mac AI dispatcher is on repo-trim's delete list |
 
 ### LE-18 notes
@@ -107,15 +107,15 @@ Rent from locomotives (account 504): $9,462 (1970), $9,150 (1972), $9,125 (1973;
 - An optional `unit_decls.py` line so `test_ux_facts` reruns when the register changes. It is a shared file, so it needs a claim (`make claim`).
 - The first ux-measure or monthly rescore on ux-6 adds the `drops.csv` accept row citing D1213-d44c (desk, 2026-12-13). Whoever runs that measure adds it.
 
-## Hand-over (hart-13, 2026-12-13 06:3x)
+## Hand-over (hart-13, 2026-12-13 08:1x)
 
 The lead is hart-13 (since 05:17; the outgoing lead landed LE-9 and LE-16). A fresh lead runs `make takeover PROJECT=loose-ends`.
 
-- Owner decisions: D1212-d545 (group order), D1212-7d53 (rate sources by kind; never fetch), D1213-d44c (weights 1 / 0.85 / 0.5 and the source classes), D1213-1797 (every LampTech page is `published`; one row, already so), D1213-a109 and D1213-5cab (the P&OV R-1 rows), D1213-dec8 (overnight: keep going; owner items queue with `make ask`). CO-L5 stays parked. Open: D1213-ce0b (LE-13), D1213-b62a (repo-trim's delete list, which decides LE-19d; the desk asks it).
+- Owner decisions: D1212-d545 (group order), D1212-7d53 (rate sources by kind; never fetch), D1213-d44c (weights 1 / 0.85 / 0.5 and the source classes), D1213-1797 (every LampTech page is `published`; one row, already so), D1213-a109 and D1213-5cab (the P&OV R-1 rows), D1213-dec8 (overnight: keep going; owner items queue with `make ask`). CO-L5 stays parked. D1213-237b (LE-13 parked until the clean baseline is tagged). Open: D1213-b62a (repo-trim's delete list, which decides LE-19d; the desk asks it).
 - Freeze until the clean baseline is tagged (owner via hart-af): fixes only. A lane that would need a new check, hook, skill or measuring script goes to the desk as an owner question.
 - Close rules: a retro only on a missed definition of done, an incident or an owner ask (D1213-8412); other lessons go to `wiki/lessons.md`. No rescore at close. UX content rubrics frozen at ux-6 (D1213-4854).
-- Running: LE-19a and LE-19b in one lane workflow. Landing: LE-15 #2531. Land each when it returns ready.
-- Next, in order: the `ready.py` and `ready_tools.py` lanes after repo-trim's G0 (#2525) and then its P1 (desk order): LE-20, LE-11 and LE-22, one at a time, each claiming its files and telling the desk. LE-22 may go beside P1 if P1 leaves the Windows timeout path alone (check `make inflight`). LE-12 after #2523 merges. LE-19c after LE-19a. Keep reusable seams: generic engines apart from HART data, and no inlining of general tools to cut lines.
+- Running: nothing. Landing: LE-12 #2537 (`make land-wait PR=2537`). hart-13 hands over at about 70% context (2026-12-13 08:1x).
+- Next, in order: the `ready.py` and `ready_tools.py` lanes after repo-trim's G0 (#2525) and then its P1 (desk order): LE-20, LE-11 and LE-22, one at a time, each claiming its files and telling the desk. LE-22 may go beside P1 if P1 leaves the Windows timeout path alone (check `make inflight`). Then the LE-12 follow-up (a misspelled slice name should still fail), as a fix if the freeze allows. Group 3 is done apart from LE-19d (waits for D1213-b62a); re-measure the C and D count from main after the merges, then close the definition of done's third line. No deploys from these lanes: they land in the repo only (desk, D1213-8955). Keep reusable seams: generic engines apart from HART data, and no inlining of general tools to cut lines.
 - Learned: a lane's fix round needs `apply: true` with the review's findings in its brief. The lane workflow's builders cannot edit a PR body, so the lead adds the Update section (LE-3b). The live work.json needs a sign-in, so check the event samples in `~/.cache/hart/events/` instead. `report_cards.py files` is gone: list the C and D files with `report_cards_code.file_penalties` (LE-18 notes).
 
 ## Shared files

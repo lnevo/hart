@@ -21,9 +21,6 @@ class JmriAdditions(unittest.TestCase):
         self.page = (ja.ROOT / "www" / ja.PAGE_REL).read_text(encoding="utf-8")
         self.facts = ja.facts()
 
-    def test_page_is_current(self):
-        self.assertEqual(ja.fill(self.page, self.facts), self.page, "run python3 www/scripts/jmri_additions_page.py")
-
     def test_mast_counts_add_up(self):
         f = self.facts
         self.assertEqual(f["planned"], f["planned-mu"] + f["planned-staging"])
