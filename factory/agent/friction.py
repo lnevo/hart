@@ -63,14 +63,6 @@ FOLLOW_CALLS = 10
 FOLLOW_SECONDS = 900
 MATCH_WINDOW = 120
 EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
-PARTS = re.compile(r"&&|\|\||[;|\n]")
-QUOTES = "'\"()`$"
-# why: these change no file and act on nothing, so a block that only drops them still ran its work
-NO_WORK = frozenset({"cd", "echo", "true", "pwd", "date", "sleep", "printf", ":", "set", "export", "done", "fi", "for"})
-LEADS = frozenset({"do", "then", "else", "!", "{", "(", "while", "if", "until", "time"})
-ASSIGNMENT = re.compile(r"\w+=")
-UNKNOWN_WORD = re.compile(r"[$`]|^\d*[<>&]")
-UNKNOWN_WORDS = re.compile(r"\S*[$`]\S*")
 RULE_ID = re.compile(r"BLOCKED \[([^\]]+)\]")
 
 
@@ -101,7 +93,7 @@ class Source(NamedTuple):
 class DayCounts(TypedDict):
     blocks: int
     blocks_real: int
-    blocks_false: int
+    blocks_allowed_on_retry: int
     lands: int
     refused: int
     main_red: int
@@ -232,7 +224,7 @@ class Sorted(NamedTuple):
     session: str
     text: str
     rule: str
-    kind: Literal["real", "false"]
+    kind: Literal["real", "false"]  # why: "false" is allowed on retry, the word block_split.py and agent_outcomes share
 
 
 def call_of(name: object, given: object) -> tuple[Literal["bash", "edit"], str] | None:
@@ -277,39 +269,10 @@ def read_calls(path: Path) -> list[Call]:
     return [Call(*made[i], ended[i]) for i in made if i in ended]
 
 
-def words(part: str) -> list[str]:
-    found = [w.strip(QUOTES) for w in part.split() if not UNKNOWN_WORD.search(w)]
-    while found and (found[0] in LEADS or ASSIGNMENT.match(found[0])):
-        found.pop(0)
-    return [w for w in found if w]
-
-
-class Part(NamedTuple):
-    words: frozenset[str]
-    unknown: int
-
-
-def parts_of(text: str) -> list[Part]:
-    # why: a word with $ or ` has no value until the shell runs it; the rules that block expansions see those
-    return [
-        Part(frozenset(got), len(UNKNOWN_WORDS.findall(part)))
-        for part in PARTS.split(text)
-        if (got := words(part)) and got[0] not in NO_WORK
-    ]
-
-
-def same_part(blocked: Part, done: Part) -> bool:
-    # why: a later part with more words than the unknown ones can fill is other work (a fetch without its refspec)
-    return blocked.words <= done.words and len(done.words) <= len(blocked.words) + blocked.unknown
-
-
-def ran_anyway(blocked: Call, later: Iterable[Call]) -> bool:
-    # why: a block is false when every part of it ran in a later call the hooks let through: it stopped nothing
-    later = [c for c in later if c.tool == blocked.tool]
-    if blocked.tool == "edit":
-        return any(c.text == blocked.text for c in later)
-    wanted, done = parts_of(blocked.text), [p for c in later for p in parts_of(c.text)]
-    return bool(wanted) and all(any(same_part(w, d) for d in done) for w in wanted)
+def allowed_on_retry(blocked: Call, later: Iterable[Call]) -> bool:
+    # why: owner D1213-0837: only the identical whole command run later shows the block stopped nothing; a reword obeyed it
+    want = blocked.text.strip()
+    return any(c.tool == blocked.tool and c.text.strip() == want for c in later)
 
 
 def sort_calls(calls: list[Call]) -> list[Sorted]:
@@ -320,7 +283,7 @@ def sort_calls(calls: list[Call]) -> list[Sorted]:
         end = call.at + datetime.timedelta(seconds=FOLLOW_SECONDS)
         later = [c for c in calls[i + 1 : i + 1 + FOLLOW_CALLS] if c.refused is None and c.at <= end]
         rule = RULE_ID.search(call.refused)
-        kind: Literal["real", "false"] = "false" if ran_anyway(call, later) else "real"
+        kind: Literal["real", "false"] = "false" if allowed_on_retry(call, later) else "real"
         out.append(Sorted(call.at, call.session, call.text, rule[1] if rule else "", kind))
     return out
 
@@ -395,7 +358,7 @@ def tally(events: Iterable[Event], since: datetime.date, today: datetime.date) -
         days[day] = DayCounts(
             blocks=sum(blocks.values()),
             blocks_real=sum(1 for e in got if e.kind == "block" and e.sort == "real"),
-            blocks_false=sum(1 for e in got if e.kind == "block" and e.sort == "false"),
+            blocks_allowed_on_retry=sum(1 for e in got if e.kind == "block" and e.sort == "false"),
             lands=sum(lands.values()),
             refused=lands["refused"],
             main_red=lands["main red"],
@@ -424,7 +387,9 @@ def table(days: dict[str, DayCounts], unreadable: dict[str, int], agents: bool =
     out = ["  ".join(cell.rjust(w) if i else cell.ljust(w) for i, (cell, w) in enumerate(zip(r, widths))) for r in rows]
     for day, counts in days.items():
         if counts["blocks"]:
-            out.append(f"{day} blocks sorted  {counts['blocks_real']} real, {counts['blocks_false']} false")
+            out.append(
+                f"{day} blocks sorted  {counts['blocks_real']} real, {counts['blocks_allowed_on_retry']} allowed on retry"
+            )
         for name, n in counts["blocks_by_rule"].items():
             out.append(f"{day} block  {n:3}  {name}")
         for name in counts["stopped_agents"] if agents else []:
