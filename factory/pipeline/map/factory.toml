@@ -785,6 +785,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/pipeline/golden_renames.py"
+label = "golden_renames.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/golden_renames.py"
+desc = "The golden check's rename normalisation (repo-trim Lane G0d, D1213-81b2). From the R rows of git diff -M between base and head, and the folders every file of which moved, it rewrites old repo paths to new in the base's text outputs (plain, JSON-escaped, URL and HTML forms, longest first) and pairs a base output whose own path moved with the head's. Only the bytes kind is rewritten; a difference the renames explain passes and is listed in the notes with a count, any other still fails."
+links = [
+  { to = "factory/pipeline/snapshot_golden.py", label = "renames" },
+]
+
+[[node]]
 id = "factory/ci/docs_unit_tests.py"
 label = "docs_unit_tests.py"
 kind = "generator"
