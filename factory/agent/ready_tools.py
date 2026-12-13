@@ -32,12 +32,7 @@ GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
 PRIVATE_GATE = ("factory/ci/changed_kind.py", "--git", "--private")
 REMOTE_CHECKS_TIMEOUT = 2700.0  # why: a warm check.sh on Windows takes 15 to 17 min; past this the run is hung
 COLD_TIMEOUT = 2 * REMOTE_CHECKS_TIMEOUT  # why: LE-22; a cold plugin cache made SA-0's first run pass 2700 s
-# why: files layout publishes that every key of the plugin's cache reads (schematic/cache.py), and the plugin itself
-COLD_PATHS = (
-    "jmri/layouts/hart/data/schematic/preferences.json",
-    "jmri/layouts/hart/data/schematic/plan_overrides.json",
-    "external/model-railroad-skills",
-)
+PLUGIN = "external/model-railroad-skills"
 TIMED_OUT = 124
 
 
@@ -309,6 +304,15 @@ def default_remote(repo: Path, log: Path, cmd: Sequence[str] = (HEAVY_CMD,)) -> 
     return stream_logged(repo, win_run_argv(tuple(cmd) != (HEAVY_CMD,)), log, None)
 
 
+def cold_paths() -> tuple[str, ...]:
+    # why: the layer files every key of the plugin's cache reads (schematic/cache.py), and the plugin itself
+    import hartlib.root
+    from hartlib.layout import layer_files
+
+    kinds = (*layer_files.KINDS, *layer_files.GENERATED_OF.values())
+    return (*(layer_files.path(k).relative_to(hartlib.root.REPO_ROOT).as_posix() for k in kinds), PLUGIN)
+
+
 def remote_timeout(repo: Path, base: str = "origin/main") -> float:
     # why: an unread diff gets the longer limit; it only delays the stop of a hung run
     try:
@@ -319,7 +323,8 @@ def remote_timeout(repo: Path, base: str = "origin/main") -> float:
         return COLD_TIMEOUT
     if done.returncode != 0:
         return COLD_TIMEOUT
-    return COLD_TIMEOUT if any(p.startswith(COLD_PATHS) for p in done.stdout.split()) else REMOTE_CHECKS_TIMEOUT
+    cold = cold_paths()
+    return COLD_TIMEOUT if any(p in cold for p in done.stdout.split()) else REMOTE_CHECKS_TIMEOUT
 
 
 def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: float | None = None) -> int:
