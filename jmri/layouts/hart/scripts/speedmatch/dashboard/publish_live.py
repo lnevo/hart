@@ -26,6 +26,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 from collections.abc import Callable
 
 HERE = Path(__file__).resolve().parent
@@ -81,7 +82,7 @@ class Publisher:
         if REF_IN_BUNDLE.is_file():  # on the Pi the repo is not there; the bundle carries the CSV
             sources.REF_CSV = REF_IN_BUNDLE
         self.reference = sources.reference_curves()
-        self.seen = None  # (path, bytes) of every run last written
+        self.seen: tuple[Any, ...] | None = None  # (path, bytes) of every run last written
         self.last_msg = None
 
     def once(self) -> int | None:
