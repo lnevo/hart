@@ -283,11 +283,15 @@ def own_origin(base: str, main: str | None, split: bool) -> str:
     return f"this PR: its own change from {base[:12]} (main {main[:12]} is not between base and head)"
 
 
-def gate(
-    root: Path, base: str, head: str, measurer: Measurer = measure_side, main: str | None = None, floor_side: str = ""
-) -> Result:
-    # why: base gives the drops.csv rows already on main; floor_side (the base when not given) sets the letters
-    floor_side = floor_side or base
+@dataclass(frozen=True)
+class Points:
+    main: str | None = None  # why: main's tip, to tell main's drops from this PR's
+    floor: str = ""  # why: the commit whose letters are the floors; the base when empty
+
+
+def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side, points: Points = Points()) -> Result:
+    # why: base gives the drops.csv rows already on main; the floor side (the base when not given) sets the letters
+    main, floor_side = points.main, points.floor or base
     on_head = Side(root, head)
     rubric = tomllib.loads(on_head.read(RUBRIC))
     scores = json.loads(on_head.read(SCORES))
@@ -300,10 +304,10 @@ def gate(
         if main and main not in (base, head) and is_ancestor(root, base, main) and is_ancestor(root, main, head)
         else None
     )
-    points = (floor_side, between, head) if between else (floor_side, head)
+    commits = (floor_side, between, head) if between else (floor_side, head)
     # why: most of a side's time is its checks' own processes (check_public_text), so the sides run at once
-    with ThreadPoolExecutor(len(points)) as pool:
-        measured = [pool.submit(measurer, root, c, rubric, clock) for c in points]
+    with ThreadPoolExecutor(len(commits)) as pool:
+        measured = [pool.submit(measurer, root, c, rubric, clock) for c in commits]
         filled, lost = sides(fill, *(m.result() for m in measured))
     values, fell = compare(filled[0], filled[-1], rubric)
     # why: with main between, this PR's own drops are main -> head and main's are floor -> main
@@ -403,7 +407,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
             ).strip()
             for ref in (base_ref, args.floor or FLOOR_TAG or base_ref)
         )
-        result = gate(root, base, head, measurer, main_tip(root, args.main), floor_side)
+        result = gate(root, base, head, measurer, Points(main_tip(root, args.main), floor_side))
     except CANNOT_RUN as err:
         print(f"report cards gate: could not run, so it refuses: {type(err).__name__}: {err}")
         return 2
