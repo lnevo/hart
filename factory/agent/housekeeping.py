@@ -450,12 +450,18 @@ def plist(main: Path, path_env: str, log_dir: Path = LOG_DIR) -> bytes:
 
 
 def install(root: Path, run: Run = run_cmd, agents: Path = AGENTS, log_dir: Path = LOG_DIR) -> int:
+    try:  # why: a plist naming a worktree breaks the hourly job once the worktree is swept
+        trees = worktrees(root)
+    except GIT_FAILED as err:
+        print(f"housekeeping install refused: cannot find the main checkout of {root}: {err}", file=sys.stderr)
+        return 1
+    main = Path(trees[0].path) if trees else root
     target = agents / f"{LABEL}.plist"
     domain = f"gui/{os.getuid()}"
     log_dir.mkdir(parents=True, exist_ok=True)
     agents.mkdir(parents=True, exist_ok=True)
     run(["launchctl", "bootout", f"{domain}/{LABEL}"], cwd=root, timeout=GIT_TIMEOUT)  # an older copy, if loaded
-    target.write_bytes(plist(main_checkout(root), os.environ.get("PATH", "/usr/bin:/bin"), log_dir))
+    target.write_bytes(plist(main, os.environ.get("PATH", "/usr/bin:/bin"), log_dir))
     done = run(["launchctl", "bootstrap", domain, str(target)], cwd=root, timeout=GIT_TIMEOUT)
     if done.returncode != 0:
         print(f"wrote {target}; launchctl bootstrap failed: {done.stderr.strip()}", file=sys.stderr)

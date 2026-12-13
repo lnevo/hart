@@ -164,6 +164,14 @@ class CountTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             ALC.main(["--since", "22 Nov", "--until", "2026-12-05"])
 
+    def test_a_checkout_git_cannot_name_is_a_count_error(self) -> None:
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(ALC, "ROOT", Path(tmp)):
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                rc = ALC.main(["--projects", tmp, "--since", "2026-11-22", "--until", "2026-12-05"])
+        self.assertEqual(rc, 2)
+        self.assertIn("cannot find the main checkout of", err.getvalue())
+
     def test_project_key(self) -> None:
         self.assertEqual(ALC.project_key(Path("/Users/x/my.repo")), "-Users-x-my-repo")
         self.assertEqual(ALC.project_key(Path("/Users/x/My Repo_2")), "-Users-x-My-Repo-2")

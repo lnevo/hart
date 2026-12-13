@@ -763,6 +763,22 @@ class Launchd(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertEqual(calls[-1], ["launchctl", "bootout", f"{domain}/{HK.LABEL}"])
 
+    def test_install_refuses_when_git_cannot_name_the_main_checkout(self) -> None:
+        calls: list[list[str]] = []
+
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(os.path.realpath(tmp))
+            agents, err = base / "LaunchAgents", io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(HK.install(base / "not-a-repo", run, agents, base / "logs"), 1)
+            self.assertFalse((agents / f"{HK.LABEL}.plist").exists())
+        self.assertEqual(calls, [], "the loaded job stays as it was")
+        self.assertIn("housekeeping install refused: cannot find the main checkout", err.getvalue())
+
 
 class MakeTargets(unittest.TestCase):
     def dry(self, *args: str) -> str:

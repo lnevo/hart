@@ -208,7 +208,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dated", action="store_true", help="with --json: also list each chosen launch as [day, type]")
     args = ap.parse_args(argv)
     try:
-        dirs = repo_project_dirs(args.projects, main_checkout())
+        checkout = main_checkout(ROOT)
+        if checkout == ROOT and not (ROOT / ".git").is_dir():  # why: hartlib answers ROOT itself when git cannot say
+            raise CountError(f"cannot find the main checkout of {ROOT}: git rev-parse failed")
+        dirs = repo_project_dirs(args.projects, checkout)
         files = [f for d in dirs for f in sorted(d.rglob("*.jsonl"))]
         metas = [f for d in dirs for f in sorted(d.rglob("*.meta.json")) if f.parent.name == "subagents"]
         dated, bad_lines = dated_launches(files, args.since, args.until)
