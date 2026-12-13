@@ -36,13 +36,7 @@ from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # no
 REPO = hartlib.root.REPO_ROOT
 SCRIPTS = REPO / "www/scripts"
 RUBRIC = REPO / "factory/agent/ux_rubric.toml"
-VERSIONS = {
-    "ux-1": RUBRIC,
-    "ux-2": REPO / "factory/agent/ux_rubric_2.toml",
-    "ux-3": REPO / "factory/agent/ux_rubric_3.toml",
-    "ux-4": REPO / "factory/agent/ux_rubric_4.toml",
-    "ux-5": REPO / "factory/agent/ux_rubric_5.toml",
-}
+VERSIONS = {"ux-1": RUBRIC, **{f"ux-{n}": REPO / f"factory/agent/ux_rubric_{n}.toml" for n in range(2, 6)}}
 PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5"}
 # why: the Website UX card is scored with ux-5 (report_cards_v2.toml); ux-1 to ux-4 stay runnable for their history
 DEFAULT = "ux-5"
