@@ -30,7 +30,10 @@ LOG_DIR = Path("/tmp/hart-ready")
 BASE_KEY = "hart-ready-base"
 GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
 PRIVATE_GATE = ("factory/ci/changed_kind.py", "--git", "--private")
-REMOTE_CHECKS_TIMEOUT = 2700.0  # why: capacity.py's REMOTE_STALE; a remote slot held longer counts as stale
+REMOTE_CHECKS_TIMEOUT = 2700.0  # why: a warm check.sh on Windows takes 15 to 17 min; past this the run is hung
+COLD_TIMEOUT = 2 * REMOTE_CHECKS_TIMEOUT  # why: LE-22; a cold plugin cache made SA-0's first run pass 2700 s
+# why: what the plugin's cache keys read (schematic/cache.py: layer files, preferences, its own source) and what feeds it
+COLD_PATHS = ("jmri/layouts/hart/data/schematic/", "jmri/build/schematic/", "external/model-railroad-skills")
 TIMED_OUT = 124
 
 
@@ -302,8 +305,25 @@ def default_remote(repo: Path, log: Path, cmd: Sequence[str] = (HEAVY_CMD,)) -> 
     return stream_logged(repo, win_run_argv(tuple(cmd) != (HEAVY_CMD,)), log, None)
 
 
-def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: float = REMOTE_CHECKS_TIMEOUT) -> int:
+def remote_timeout(repo: Path, base: str = "origin/main") -> float:
+    # why: an unread diff gets the longer limit; it only delays the stop of a hung run
+    try:
+        done = subprocess.run(
+            ["git", "diff", "--name-only", f"{base}...HEAD"], cwd=repo, capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.SubprocessError):
+        return COLD_TIMEOUT
+    if done.returncode != 0:
+        return COLD_TIMEOUT
+    return COLD_TIMEOUT if any(p.startswith(COLD_PATHS) for p in done.stdout.split()) else REMOTE_CHECKS_TIMEOUT
+
+
+def default_remote_checks(repo: Path, argv: Sequence[str], log: Path, timeout: float | None = None) -> int:
     # why: win_run.sh's ssh sets only ConnectTimeout; a hung remote run must not hold make ready forever
+    if timeout is None:
+        timeout = remote_timeout(repo)
+        if timeout > REMOTE_CHECKS_TIMEOUT:
+            print(f"make ready: the Windows run may rebuild the plugin cache cold; it may take up to {timeout:g} s")
     return stream_logged(repo, argv, log, timeout)
 
 

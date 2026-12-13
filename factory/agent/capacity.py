@@ -302,7 +302,8 @@ def remote_busy(base: str, slots: int, now: float | None = None, alive: Callable
             fields = []
         pid = int(fields[0]) if fields[:1] and fields[0].isdigit() else 0
         since = int(fields[1]) if fields[1:2] and fields[1].isdigit() else int(folder.stat().st_mtime)
-        if (pid and alive(pid)) or now - since <= REMOTE_STALE:
+        # why: win_run.sh's take_lock rule; a gone holder frees the slot, the age covers only a slot with no pid yet
+        if alive(pid) if pid else now - since <= REMOTE_STALE:
             busy += 1
     return busy
 

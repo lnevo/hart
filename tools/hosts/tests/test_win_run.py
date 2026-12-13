@@ -683,12 +683,26 @@ class WinRunMacLock(unittest.TestCase):
         self.assertFalse(self.slot(2).exists())
         self.assertTrue((self.slot(1) / "owner").exists())
 
-    def test_a_gone_holder_younger_than_the_limit_is_waited_for(self) -> None:
+    def test_a_gone_holder_younger_than_the_limit_is_reclaimed_at_once(self) -> None:
         self.hold(1, os.getpid(), int(time.time()))
         self.hold(2, self.dead_pid(), int(time.time()))
+        done = self.bash()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn(f"{self.slot(2)} is stale (holder ", done.stderr)
+        self.assertIn(f"TAKEN {self.slot(2)}", done.stdout)
+        self.assertTrue((self.slot(1) / "owner").exists())
+
+    def test_a_live_holder_older_than_the_limit_is_waited_for(self) -> None:
+        self.hold(1, os.getpid(), int(time.time()) - 9000)
         with self.assertRaises(subprocess.TimeoutExpired):
-            subprocess.run(["/bin/bash", str(self.block)], env=self.env, capture_output=True, text=True, timeout=3)
-        self.assertTrue((self.slot(2) / "owner").exists())
+            subprocess.run(
+                ["/bin/bash", str(self.block)],
+                env={**self.env, "WIN_RUN_SLOTS": "1"},
+                capture_output=True,
+                text=True,
+                timeout=3,
+            )
+        self.assertEqual(str(os.getpid()), (self.slot(1) / "owner").read_text().split()[0])
 
     def test_an_old_slot_with_no_owner_file_is_reclaimed(self) -> None:  # a holder killed between mkdir and write
         self.hold(1, os.getpid(), int(time.time()))
