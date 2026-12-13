@@ -87,7 +87,7 @@ from worktree_git import (
     submodule_risk,
     under,
 )
-from worktree_busy import RELEASED, Busy, Waiting, agent_lock_released
+from worktree_busy import HART_LOCK, RELEASED, Busy, Waiting, agent_lock_released, claude_text
 import worktree_closed
 from worktree_batch import PrSearch, git_dir, in_progress, warm
 import progress_keep
@@ -180,11 +180,11 @@ def idle_since(path: str) -> datetime | None:
 def lock_held(tree: Worktree, now: datetime | None = None) -> bool:
     """Whether the worktree's lock still binds.
 
-    Claude Code locks each agent worktree to its session's pid so the agent can be resumed. Once that session
-    has exited the lock protects nothing, so it no longer binds when the session is gone
-    and nothing in the worktree changed for LOCK_IDLE (a guard for a sweep that cannot see the session's
-    process, such as one in another pid namespace). A live session's lock, or one with no pid, still binds."""
-    if not tree.locked:
+    Claude Code locks each agent worktree to its session's pid so the agent can be resumed. Once that session has
+    exited the lock no longer binds when nothing in the worktree changed for LOCK_IDLE (a guard for a sweep that
+    cannot see the session's process, such as one in another pid namespace). A live session's lock, or one with no
+    pid, still binds; make ready's "hart:" lock binds only through the Claude Code text it keeps (claude_text)."""
+    if not tree.locked or (tree.lock_reason.startswith(HART_LOCK) and not claude_text(tree.lock_reason)):
         return False
     if not lock_session_gone(tree.lock_reason):
         return True
@@ -558,7 +558,7 @@ class RepoJudge:
 
     def landed(self, t: Worktree) -> bool:
         branch = self.landed_branch
-        return bool(branch) and t.branch == branch and not t.locked and on_base(t, self.main, self.base)
+        return bool(branch) and t.branch == branch and not lock_held(t) and on_base(t, self.main, self.base)
 
 
 def removal_lines(remove: list[Worktree], main: str, run: SweepRun, busy: Busy, idle: dict[str, str]) -> list[str]:
@@ -613,7 +613,7 @@ def remove_one(
     """Remove one planned worktree, its time added to clock.removing: (None, notes) once gone, else (why kept, [])."""
     began = time.monotonic()
     try:
-        if tree.locked:  # planned only when its session has exited and it sat idle
+        if tree.locked:  # planned only once its lock no longer binds (lock_held), make ready's own included
             unlocked = git_run("worktree", "unlock", tree.path, cwd=main)
             if unlocked.returncode != 0:
                 return f"git worktree unlock refused: {unlocked.stderr.strip()}", []

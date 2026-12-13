@@ -58,6 +58,12 @@ class Parse(unittest.TestCase):
         self.assertIn("process 6", WB.Busy([(6, "/w/x/sub")], me=5).why("/w/x"))
         self.assertIsNone(WB.Busy([(6, "/w/xy")], me=5).why("/w/x"), "a sibling folder is not inside")
 
+    def test_an_agent_lock_make_ready_kept_after_was_is_still_an_agent_lock(self) -> None:
+        kept = "hart: lane branch agent/claude/x; was: claude agent agent-a1 (pid 5)"
+        self.assertTrue(WB.is_agent_lock("/w/agent-a1", kept))
+        self.assertFalse(WB.is_agent_lock("/w/agent-a1", "hart: lane branch agent/claude/x"))
+        self.assertEqual("", WB.claude_text("hart: lane branch agent/claude/x"))
+
 
 SERVER = "/opt/homebrew/bin/python3 -m http.server 8793"
 DAY = WB.HOLDER_AGE

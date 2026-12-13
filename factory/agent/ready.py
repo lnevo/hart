@@ -88,6 +88,7 @@ from quiet_log import Tee, log_path  # noqa: E402
 from ready_lane import Scope, project_lane_line, scope_gate, unowned_note  # noqa: E402
 from ready_text import with_lane_line  # noqa: E402
 from ready_overlap import body_section, overlap_lines  # noqa: E402
+from worktree_busy import AGENT_LOCK, HART_LOCK, WAS  # noqa: E402
 from ready_tools import (  # noqa: E402,F401
     BASE_KEY,
     BRANCH,
@@ -410,6 +411,29 @@ def push(repo: Path, branch: str) -> None:
         raise
 
 
+CLAUDE_FOLDER = re.compile(r"wf_[0-9a-f]{8}-[0-9a-f]{3}-\d+|agent-a[0-9a-f]{16,17}")
+
+
+def lock_lane(repo: Path, branch: str, say: Callable[[str], None]) -> None:
+    try:
+        top, gitdir = git(repo, "rev-parse", "--show-toplevel", "--absolute-git-dir").splitlines()
+        held = (Path(gitdir) / "locked").read_text().strip() if (Path(gitdir) / "locked").exists() else None
+        claude = held is not None and held.startswith(AGENT_LOCK) and re.search(r"\bpid \d+", held) is not None
+        if not CLAUDE_FOLDER.fullmatch(Path(top).name) or (held is not None and not claude):
+            return
+        ours = f"{HART_LOCK} lane branch {branch}" + (f"{WAS}{held}" if held else "")
+        if held:
+            git(repo, "worktree", "unlock", top)
+        try:
+            git(repo, "worktree", "lock", "--reason", ours, top)
+        except ReadyError:
+            if held:  # why: put Claude Code's lock back, so a failure changes nothing
+                git(repo, "worktree", "lock", "--reason", held, top)
+            raise
+    except (OSError, ValueError, ReadyError) as e:
+        say(f"warning: worktree not locked against Claude Code's cleanup: {' '.join(str(e).split())}")
+
+
 def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
     target = req.branch or (f"agent/claude/{req.topic}" if req.topic else "")
     if not target or target == branch:
@@ -572,6 +596,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     text = PrText(req, kind, attribution, name_check)
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
+    lock_lane(repo, branch, tools.say)  # why: WL-1; Claude Code's worktree cleanup never lifts a lock it did not write
     # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends either run to a free Mac heavy slot, one line
     # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
     placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
