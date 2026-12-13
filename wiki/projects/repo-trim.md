@@ -377,6 +377,24 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
 
 ## Next
 
+**Hand-off at 20:20, 2026-12-12.** The lead "repo-trim takeover" hands off; the desk names the next session, which runs `make takeover PROJECT=repo-trim`. Still on hold: idle slots only, and web-page PRs land first.
+
+- **Merged since 17:30:**
+  - H-A (#2483), code card headroom: `changed_kind.py`, `work.py` and `build.py` use the standard bootstrap, so the card rose from 9.707 to about 9.72. Its lane review came back empty, so an in-session agent reviewed it directly and found nothing important.
+  - S1-Fc (#2481): report cards v1 out; the parts v2 uses are in `report_cards_code.py`.
+- **S1-Fa #2484 (open):** the fix round's work is in worktree `wf_082b31ec-23e-4`, and `make ready PR=2484` was running from it at 20:20 (log `~/.cache/hart/logs/ready-wf_082b31ec-23e-4.log`).
+  - The work: the `test_mast_cells.py` import fix (a confirmed finding), and `check_name_copies` stays in Factory.
+  - **Lead's decision; the owner may reverse it:** moving `check_name_copies` to Layout made Layout name `www/data`, a new crossing the boundary baseline refuses. The lane had published `www/data` whole, which hid 8 real write crossings (for example `crew.json` from `publish_draft.py` and `crew_master.py`). C12 loses about 336 lines of the planned trim.
+  - Earlier `make ready` runs stopped only because `test_le_cutover.py` timed out (600 s) on the Windows box; it passes on the Mac in about 300 s. Run `make ready` when `make capacity` shows the Mac free, so parity runs locally.
+  - Then review the fix commits `f51135aa7` and `cca54e901` directly (the fix round's second review did not run, since the head never moved), and `make land PR=2484`. `checks.toml` may still be claimed by this lane: `make unclaim FILE=factory/pipeline/checks.toml` with the land.
+- **S1-Fe:** the desk has given its go, and ux-facts' UF-1 and UF-1b have merged. It starts once S1-Fa merges (one `domains.toml` lane at a time); sync with main first.
+- **Then, on idle slots:** S1-Fd, the dead functions in `work_check.py` and `events.py`, `orient.py` under 600 lines, P1, Q7 and the waves. More code-card headroom is in the files still losing a grade point to habits (for example `jmri/.../speedmatch/pom_guard.py`, `factory/status/build.py` if any is left, `render_le_layout.py`).
+- **Worktrees to remove once S1-Fa lands:** `wf_0d7f9a61-a06-4` (superseded, unpushed), `wf_082b31ec-23e-4`, `wf_1ab26cbc-65a-1` (E1), `wf_5c278826-6dd-1` (S1-Fb).
+- **Process gaps found (for the desk):**
+  - The lane workflow's review agent can return empty, and the lane then reports "0 findings" (H-A).
+  - A lane's fix agent cannot get past a Windows parity timeout and has no way to push from the Mac, so two S1-Fa fix rounds ended with the head unmoved.
+  - A subagent cannot take over another worktree's unpushed commits; the main session has to push them.
+
 **State at 17:30, 2026-12-12.** Lead: "repo-trim takeover". Still on hold: idle slots only, and web-page PRs land first.
 
 - **Merged since 11:45:**
