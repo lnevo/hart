@@ -87,34 +87,46 @@ import sys
 import time
 from collections import namedtuple
 
-# The address, roster and consist checks live in pom_guard_roster.py, next to this file (split for size,
-# 2026-11-26). Drop any copy an earlier load left in sys.modules: JMRI's Jython keeps modules between scripts, and
-# each pom_write.py run must use the part that came with this guard.
-_HERE = os.path.dirname(os.path.abspath(__file__))
-if _HERE not in sys.path:  # once: JMRI's Jython keeps sys.path between runs
-    sys.path.insert(0, _HERE)
-sys.modules.pop("pom_guard_roster", None)
-from pom_guard_roster import (  # noqa: E402,F401 (re-exported: callers and tests use pom_guard.<name>)
-    CV29_LONG_BIT,
-    LONG_RANGE,
-    SHORT_RANGE,
-    GuardRefusal,
-    _DOCTYPE,
-    _LISTENER,
-    _LISTENERS,
-    _entry_cvs,
-    _is_int,
-    _loco_address,
-    _parse_xml,
-    _yes,
-    check_address,
-    check_no_consist,
-    check_roster_target,
-    load_roster,
-    parse_consist_log,
-    query_nodes,
-    train_node,
-)
+# The address, roster and consist checks live in pom_guard_roster.py, next to this file (split for size).
+
+
+def _load_part(name):
+    # why: runs the file beside this one afresh; JMRI's Jython keeps modules between scripts, and each pom_write.py
+    # run must use the part that came with this guard
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    try:
+        import importlib.util  # CPython
+    except ImportError:
+        import imp  # Jython 2.7
+        return imp.load_source(name, path)
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_roster = _load_part("pom_guard_roster")
+# re-exported: callers and tests use pom_guard.<name>
+CV29_LONG_BIT = _roster.CV29_LONG_BIT
+LONG_RANGE = _roster.LONG_RANGE
+SHORT_RANGE = _roster.SHORT_RANGE
+GuardRefusal = _roster.GuardRefusal
+_DOCTYPE = _roster._DOCTYPE
+_LISTENER = _roster._LISTENER
+_LISTENERS = _roster._LISTENERS
+_entry_cvs = _roster._entry_cvs
+_is_int = _roster._is_int
+_loco_address = _roster._loco_address
+_parse_xml = _roster._parse_xml
+_yes = _roster._yes
+check_address = _roster.check_address
+check_no_consist = _roster.check_no_consist
+check_roster_target = _roster.check_roster_target
+load_roster = _roster.load_roster
+parse_consist_log = _roster.parse_consist_log
+query_nodes = _roster.query_nodes
+train_node = _roster.train_node
 
 
 ALLOWED_CVS = frozenset([3, 4, 25, 66, 95] + list(range(67, 95)))
@@ -544,6 +556,5 @@ def _stop_at_bad_write(plan, touched, outcome, files, log):
 
 if __name__ == "__main__":
     sys.modules.setdefault("pom_guard", sys.modules[__name__])  # the CLI uses this module, not a second copy
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import pom_guard_cli
     sys.exit(pom_guard_cli._main(sys.argv[1:]))

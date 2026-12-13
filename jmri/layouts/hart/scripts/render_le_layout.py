@@ -29,15 +29,15 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:  # its parts sit beside it; build_layout_index.py loads this file by path
-    sys.path.insert(0, str(HERE))
-try:  # mast icon sizes, as build_layout_le.py places them; the schematic's signals file
-    from hartlib.layout import layer_files
-except ImportError:  # run as a script: find the repo's hartlib above this file
-    sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][
-        :1
-    ] or sys.exit(f"no tools/hartlib/src above {__file__}")
-    from hartlib.layout import layer_files
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+# its parts sit beside it; build_layout_index.py loads this file by path
+hartlib.root.use("jmri/layouts/hart/scripts")
+# mast icon sizes, as build_layout_le.py places them; the schematic's signals file
+from hartlib.layout import layer_files  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 

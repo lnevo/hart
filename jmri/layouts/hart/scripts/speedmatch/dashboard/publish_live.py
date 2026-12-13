@@ -26,9 +26,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from collections.abc import Callable
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+# why: run as a script, its own folder is first on sys.path; tests and importers put dashboard/ there themselves
 import dashsources as sources  # noqa: E402
 import dashstate as state  # noqa: E402
 import export_site_runs as ex  # noqa: E402
@@ -36,11 +37,16 @@ import export_site_runs as ex  # noqa: E402
 DEFAULT_OUT = Path.home() / "JMRI_UserFiles" / "web" / "speedmatch" / "live"
 POLL_MS = 1500
 REFRESH_S = 5.0  # republish an unfinished run this often even if its log is quiet (stale, countdowns)
-REF_IN_BUNDLE = HERE.parents[2] / "data" / "speed_by_step_2026-11-08.csv"  # where the Pi bundle puts it
-ROSTER = HERE.parents[4] / "resources" / "roster"  # jmri/resources/roster in the repo
+# where the Pi bundle puts the CSV: data/ beside scripts/ (the repo has it three folders up too, in jmri/layouts/hart)
+REF_IN_BUNDLE = Path(os.path.normpath(HERE / ".." / ".." / ".." / "data" / "speed_by_step_2026-11-08.csv"))
+ROSTER = sources.REPO / "jmri" / "resources" / "roster"  # the repo's roster photos
 
 
-def local_fetch(cmd, timeout=10):
+class PageError(Exception):  # why: build_page raises it; main turns it into the exit message
+    pass
+
+
+def local_fetch(cmd: str, timeout: float = 10) -> bytes:
     """The SshSource fetch, run on this machine: the commands are ls, stat and tail on /tmp."""
     p = subprocess.run(["bash", "-c", cmd], capture_output=True, timeout=timeout)
     if p.returncode != 0:
@@ -48,13 +54,13 @@ def local_fetch(cmd, timeout=10):
     return p.stdout
 
 
-def write_atomic(path, text):
+def write_atomic(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
 
 
-def read_lines(path):
+def read_lines(path: str | Path) -> list[str]:
     try:
         return Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -62,7 +68,12 @@ def read_lines(path):
 
 
 class Publisher:
-    def __init__(self, out, fetch=local_fetch, read=read_lines):
+    def __init__(
+        self,
+        out: str | Path,
+        fetch: Callable[[str], bytes] = local_fetch,
+        read: Callable[[str], list[str]] = read_lines,
+    ) -> None:
         self.out = Path(out)
         self.src = sources.SshSource(fetch)
         self.store = state.Store()
@@ -73,7 +84,7 @@ class Publisher:
         self.seen = None  # (path, bytes) of every run last written
         self.last_msg = None
 
-    def once(self):
+    def once(self) -> int | None:
         """One poll. Rewrites the files only when a log grew, a run appeared or one went away.
         Returns the number of runs published, or None when nothing changed."""
         ok, msg = self.src.poll(self.store)
@@ -117,7 +128,7 @@ class Publisher:
         return len(index)
 
 
-def build_page(dest):
+def build_page(dest: str | Path) -> Path:
     """The Pi page: the live dashboard's index.html, set to read live/ every POLL_MS, plus
     app.js, style.css and the roster photos of the two locos."""
     dest = Path(dest)
@@ -135,7 +146,7 @@ def build_page(dest):
     )
     html, n = re.subn(r'<script src="app\.js"></script>', cfg, html)
     if n != 1:
-        raise SystemExit("static/index.html: expected one app.js script tag")
+        raise PageError("static/index.html: expected one app.js script tag")
     html = html.replace("<title>Speed-match live</title>", "<title>Speed-match live (Pi)</title>")
     (dest / "index.html").write_text(html, encoding="utf-8")
     for f in ("app.js", "style.css"):
@@ -143,7 +154,7 @@ def build_page(dest):
     return dest
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="where index.json and runs/ go")
     ap.add_argument("--interval", type=float, default=POLL_MS / 1000.0, help="seconds between polls")
@@ -151,7 +162,11 @@ def main(argv=None):
     ap.add_argument("--build-page", metavar="DIR", help="write the page into DIR and exit")
     a = ap.parse_args(argv)
     if a.build_page:
-        print("page written to %s" % build_page(a.build_page))
+        try:
+            page = build_page(a.build_page)
+        except PageError as e:
+            raise SystemExit(str(e)) from e
+        print("page written to %s" % page)
         return
     state.warm_caches()
     pub = Publisher(a.out)
