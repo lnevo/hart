@@ -6,14 +6,17 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/pipeline", "factory/audit/tests")
+hartlib.root.use("factory/pipeline", "factory/audit/tests", "www/scripts")
+import golden_counts as GC  # noqa: E402
 import golden_renames as GR  # noqa: E402
+import repo_guide_page as RG  # noqa: E402
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
 from test_snapshot_golden import git, write  # noqa: E402
@@ -33,6 +36,24 @@ for f in files:
     (out / f).parent.mkdir(parents=True, exist_ok=True)
     (out / f).write_bytes(pathlib.Path(f).read_bytes())
 """
+
+# why: a toy inventory page: its count of src/ files in a marked region, then doc.txt, so an edit changes it too
+COUNT_BUILD = b"""import pathlib
+n = sum(1 for p in pathlib.Path("src").rglob("*") if p.is_file())
+out = pathlib.Path("out")
+out.mkdir(exist_ok=True)
+text = f"<p>The tree holds <!--n:src-->{n}<!--/n--> source files.</p>\\n" + pathlib.Path("doc.txt").read_text()
+(out / "count.html").write_text(text)
+"""
+
+
+def toy_inventory() -> GC.Inventory:
+    return GC.Inventory(
+        "out/count.html",
+        lambda files: {"src": sum(1 for f in files if f.startswith("src/"))},
+        lambda c: {"src": str(c["src"])},
+        "<!--n:%s-->%s<!--/n-->",
+    )
 
 
 class RenamesTest(unittest.TestCase):
@@ -229,6 +250,134 @@ class GoldenTest(unittest.TestCase):
             ],
             lines,
         )
+
+
+class CountsTest(unittest.TestCase):
+    # why: G0e (D1213-7af2), inventory counts; the real repository guide: its counting over this checkout's file list, with files taken away
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.a, self.b = Path(tmp.name) / "a", Path(tmp.name) / "b"
+        self.page = "site/" + RG.PAGE_REL
+        self.files = sorted(RG._index(RG.ROOT))
+        self.scripts = [f for f in self.files if RG.counts([f])["scripts"]]
+        self.script = self.scripts[0]
+        self.text = (RG.ROOT / "www" / RG.PAGE_REL).read_text(encoding="utf-8")
+
+    def guide(self, files: list[str]) -> str:
+        c = RG.counts(files)
+        return RG.fill(self.text, RG.Facts(subs=len(RG.SUBMODULES), scripts=c["scripts"], ops=c["ops"]))
+
+    def compare(self, head: str, counts: GC.Counts) -> tuple[list[str], list[str]]:
+        write(self.a, {self.page: self.guide(self.files).encode()})
+        write(self.b, {self.page: head.encode()})
+        notes: list[str] = []
+        return S.compare(self.a, self.b, notes, S.Contract(), GC.Explain(GR.Renames(), counts)), notes
+
+    def test_added_deleted_reads_a_and_d_rows(self) -> None:
+        diff = "M\0a.txt\0D\0gone.txt\0A\0new dir/n.txt\0T\0link\0"
+        self.assertEqual((["new dir/n.txt"], ["gone.txt"]), GC.added_deleted(diff))
+        self.assertEqual(([], []), GC.added_deleted(""))
+
+    def test_a_row_it_cannot_read_is_refused(self) -> None:
+        for bad in ("D\0", "R100\0old.py\0new.py\0", "\0a\0", "D\0\0"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                GC.added_deleted(bad)
+
+    def test_a_deleted_script_explains_a_minus_one_count(self) -> None:
+        n = len(self.scripts)
+        head = [f for f in self.files if f != self.script]
+        lines, notes = self.compare(self.guide(head), GC.Counts(self.files, deleted=[self.script]))
+        self.assertEqual([], lines)
+        self.assertIn(
+            f"counts explain: scripts {n} to {n - 1} (-{self.script}): the PR's own deleted and added files, in "
+            f"{self.page} (bytes)",
+            notes,
+        )
+
+    def test_an_added_script_explains_a_plus_one_count(self) -> None:
+        new = "jmri/layouts/hart/scripts/zz_new.py"
+        lines, _ = self.compare(self.guide([*self.files, new]), GC.Counts(self.files, added=[new]))
+        self.assertEqual([], lines)
+
+    def test_an_unexplained_count_change_fails(self) -> None:
+        head = [f for f in self.files if f not in self.scripts[:2]]
+        changed = [f"changed {self.page} (bytes)"]
+        self.assertEqual(changed, self.compare(self.guide(head), GC.Counts(self.files, deleted=self.scripts[:1]))[0])
+        other = next(f for f in self.files if not any(RG.counts([f]).values()))
+        self.assertEqual(changed, self.compare(self.guide(head), GC.Counts(self.files, deleted=[other]))[0])
+
+    def test_a_count_change_plus_other_text_fails(self) -> None:
+        head = self.guide([f for f in self.files if f != self.script])
+        text = head + "<!-- other change -->\n"
+        lines, _ = self.compare(text, GC.Counts(self.files, deleted=[self.script]))
+        self.assertEqual([f"changed {self.page} (bytes)"], lines)
+
+    def test_no_added_or_deleted_files_explain_nothing(self) -> None:
+        counts = GC.Counts(self.files)
+        self.assertFalse(counts)
+        lines, notes = self.compare(self.guide([f for f in self.files if f != self.script]), counts)
+        self.assertEqual([f"changed {self.page} (bytes)"], lines)
+        self.assertFalse(any(n.startswith(GC.EXPLAINED) for n in notes), notes)
+
+    def test_a_page_without_the_regions_or_another_page_explains_nothing(self) -> None:
+        counts = GC.Counts(self.files, deleted=[self.script])
+        self.assertIsNone(counts.rewrite(self.page, "no regions here"))
+        self.assertIsNone(counts.rewrite("site/other.html", self.text))
+
+
+class GoldenCountsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.invalid")
+        git(self.repo, "config", "user.name", "t")
+        write(self.repo, {"build.py": COUNT_BUILD, "src/a.py": b"a\n", "src/b.py": b"b\n", "doc.txt": b"d\n"})
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "base")
+        self.base = git(self.repo, "rev-parse", "HEAD")
+        self.engine = self.tmp / "engine.py"
+        self.engine.write_text("v1\n")
+        step = S.BuildStep("count", ("{python}", "build.py"), inputs=("src/**", "build.py", "doc.txt"))
+        self.build = S.Build((step,), outputs=lambda copy: [])
+        patch = mock.patch.object(GC, "INVENTORIES", (toy_inventory,))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def golden(self) -> tuple[list[str], list[str]]:
+        gate = G.Gate(self.tmp / "cache", S.Contract(), (self.engine,), self.build)
+        return G.golden(self.repo, self.base, gate)
+
+    def test_a_deleted_file_explains_the_count_and_says_so(self) -> None:
+        git(self.repo, "rm", "-q", "src/b.py")
+        git(self.repo, "commit", "-q", "-m", "head")
+        lines, notes = self.golden()
+        self.assertEqual([], lines)
+        self.assertIn(
+            "counts explain: src 2 to 1 (-src/b.py): the PR's own deleted and added files, in outputs/out/count.html "
+            "(bytes)",
+            notes,
+        )
+        self.assertTrue(notes[-1].startswith("counts: 1 inventory page whose count changes"), notes[-1])
+
+    def test_a_deleted_file_plus_an_edit_fails(self) -> None:
+        git(self.repo, "rm", "-q", "src/b.py")
+        write(self.repo, {"doc.txt": b"edited\n"})
+        git(self.repo, "commit", "-qam", "head")
+        lines, _ = self.golden()
+        self.assertEqual(["changed outputs/out/count.html (bytes)"], lines)
+
+    def test_an_edit_with_no_added_or_deleted_files_behaves_as_before(self) -> None:
+        write(self.repo, {"doc.txt": b"edited\n"})
+        git(self.repo, "commit", "-qam", "head")
+        self.assertFalse(G.counts(self.repo, self.base, "HEAD"))
+        lines, notes = self.golden()
+        self.assertEqual(["changed outputs/out/count.html (bytes)"], lines)
+        self.assertFalse(any(n.startswith("counts") for n in notes), notes)
 
 
 if __name__ == "__main__":

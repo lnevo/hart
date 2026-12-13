@@ -28,6 +28,7 @@ import html
 import re
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TypedDict
 
@@ -258,11 +259,6 @@ def facts(root: Path = ROOT) -> Facts:
             "jmri/layouts/hart/ folders differ from LAYOUT_TREE in repo_guide_page.py: not described %s, "
             "gone %s" % (sorted(tree - tree_listed) or "none", sorted(tree_listed - tree) or "none")
         )
-    scripts = [
-        p for p in files if p.startswith("jmri/layouts/hart/scripts/") and p.count("/") == 4
-    ]  # files directly in scripts/, not its tests or speedmatch folders
-    ops = [p for p in files if p.startswith("jmri/layouts/hart/operations/") and p.endswith(".xml")]
-
     lib = "tools/hartlib/src/hartlib/"
     ops_lib = "ops/lib/hartops/"  # why: Operations' modules, once hartlib.ops: described with the hartlib modules
     mods = {
@@ -276,7 +272,18 @@ def facts(root: Path = ROOT) -> Facts:
             % (sorted(mods - covered) or "none", sorted(covered - mods) or "none")
         )
 
-    return Facts(subs=len(names), scripts=len(scripts), ops=len(ops))
+    found = counts(files)
+    return Facts(subs=len(names), scripts=found["scripts"], ops=found["ops"])
+
+
+def counts(files: Iterable[str]) -> dict[str, int]:
+    # why: a pure function of the file list, so the golden check (factory/pipeline/golden_counts.py) can run it
+    files = list(files)
+    return {
+        # why: files directly in scripts/, not its tests or speedmatch folders
+        "scripts": sum(1 for p in files if p.startswith("jmri/layouts/hart/scripts/") and p.count("/") == 4),
+        "ops": sum(1 for p in files if p.startswith("jmri/layouts/hart/operations/") and p.endswith(".xml")),
+    }
 
 
 def regions(f: Facts) -> dict[str, str]:
