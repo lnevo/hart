@@ -2,6 +2,18 @@
 
 The folder `AGENTS.md` files (`tools/`, `jmri/build/schematic/`, `jmri/`, `cats/`, `ops/hart-ops/`) hold what an agent must know before it edits a file there. This page holds the how-to and the background that used to sit in them. The rulings themselves are in [`wiki/rulings.toml`](../../wiki/rulings.toml).
 
+## Machine labels: dev, uat, prod
+
+Internal docs name a machine by its role, not by make or model.
+
+| Label | Role | Today |
+|-------|------|-------|
+| dev | Holds the main checkout; agents edit here, and PanelPro and screenshot jobs run here | The Mac |
+| uat | The test machine: heavy checks (`make remote`, `win_run.sh`), a second ssh client of the Pi | The Windows box and its WSL |
+| prod | The layout hosts that run JMRI and CATS on the railroad, and the public website | The Pi, and the web host |
+
+"UAT" is also the stage where the owner accepts an STS change before it goes live (`sts-live` skill); that copy runs on dev. Command names, file names and output strings (`win_run.sh`, `make capacity`'s `windows:` line, `RPi-JMRI.local`) keep their real names, because commands read them. Public pages say "one computer holds the master copy".
+
 ## Schematic and panel builders
 
 - **Frozen geometry (R39, ruled 2026-11-16).** Approved track geometry is frozen during label work: grid, rows, cuts and anchors stay put, and a label step must not change a track coordinate (check it). If labels do not fit, change the label approach or ask; never stretch the layout, and do not turn an observation in a hand-off into a layout change unasked. It followed a staging panel that was spread to fit readouts: "an awful regression from the schematic ... The sizing was good, positioning of some labels was bad, but the layout did not need to be reworked this bad and I'm afraid plugin decisions were impacted by those changes."
@@ -35,7 +47,7 @@ The folder `AGENTS.md` files (`tools/`, `jmri/build/schematic/`, `jmri/`, `cats/
 - A change to a script of about 500 lines or more adds a test for what it changed; a feature adds tests for what it depends on. Name a bigger cleanup in the report instead of starting it.
 - Subagent edits use the Edit or Write tool, not a `python3 -` or `-c` script: the subagent guard reads the script's whole text, so `subprocess`, `exec(` or a git write named only in a string it writes refuses it.
 - Git in your own worktree (what a subagent may run, `git restore`, the submodule): [`wiki/AGENTS_GIT.md`](../../wiki/AGENTS_GIT.md), "Claude subagents".
-- Heavy checks run off the Mac with `make remote CMD="./factory/check.sh"` (a commit origin lacks goes as a git bundle; never for `panelpro-test`, screenshots or deploys); a local full run takes a slot from `make capacity`. Test folders run with `make test TESTS="<folder or file> ..."`: a heavy slot on the Mac, or the Windows box when the Mac is busy (load over 3/8 of its cores) and a slot is free, pushed or not, with nothing uncommitted; one quick test file runs directly.
+- Heavy checks run off dev with `make remote CMD="./factory/check.sh"` (a commit origin lacks goes as a git bundle; never for `panelpro-test`, screenshots or deploys); a local full run takes a slot from `make capacity`. Test folders run with `make test TESTS="<folder or file> ..."`: a heavy slot on dev, or the uat box when dev is busy (load over 3/8 of its cores) and a slot is free, pushed or not, with nothing uncommitted; one quick test file runs directly.
 - **The repo's Python.** `.python-version` names the version; `make venv` builds `~/.cache/hart/venv-<version>` (outside the repo, shared by every worktree; `HART_VENV` overrides) from `requirements.txt` (PyMuPDF is installed with --no-deps). Make recipes run `$(PY)`, which is that venv's python, and scripts start others with `sys.executable`, never a bare `python3`: Homebrew can relink `python3` to another version at any install. `make ready`, `land` and `check` stop with one line naming the fix when the Python or a pin is wrong.
 - **Why the repo is not installed.** An editable install, a `.pth` file or a fixed `PYTHONPATH` names one checkout, so a worktree's script would import the main checkout's code; Homebrew's `python3` also refuses installs (PEP 668). A script finds its own checkout with the standard hartlib line, takes the root from `hartlib.root.REPO_ROOT` (never `Path(__file__).parents[N]`) and reaches another folder with `hartlib.root.use("factory/audit")` (never `sys.path.insert`). `check_habits.py` ratchets both (`root-climb`, `path-edit`).
 - `check_habits.py` holds the number of comments to the base; a comment that starts `# why:` is not counted. Use it for a reason the code cannot show, such as an import order that matters, never to narrate.
