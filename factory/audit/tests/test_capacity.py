@@ -168,6 +168,8 @@ class RemoteBox(unittest.TestCase):
         lock = str(self.dir / "lock")
         self.assertEqual(capacity.remote_busy(lock, 2, now + 60, alive=lambda _: False), 1)
         self.assertEqual(capacity.remote_busy(lock, 2, now + capacity.REMOTE_STALE + 1, alive=lambda _: False), 0)
+        with mock.patch.dict(os.environ, {"WIN_RUN_LOCK_STALE": "30"}):
+            self.assertEqual(capacity.remote_busy(lock, 2, now + 60, alive=lambda _: False), 0)
 
     def test_an_old_slot_whose_holder_lives_counts(self) -> None:
         self.hold(1, os.getpid(), 100_000.0 - capacity.REMOTE_STALE * 3)
