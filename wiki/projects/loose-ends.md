@@ -1,7 +1,7 @@
 # Loose ends (2026-12-12)
 
 Status: active
-Lead: fresh, since 2026-12-13 08:43
+Lead: le-lead, since 2026-12-13 09:06
 
 Goal: Close what the last projects left open, in the owner's order (make answer D1212-d545): source-kind weighting for Facts sourced first, then the still-open items, then the friction fixes, then the 12 C and D code-card files. Groups 0 and 1 are done; group 2 waits on repo-trim's P1 for its last ready.py lanes, and group 3's code-card lanes are merged.
 
