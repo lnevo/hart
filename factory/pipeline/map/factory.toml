@@ -1540,9 +1540,6 @@ status = "live"
 path = "factory/agent/ux_changed.py"
 desc = "make ready step 5 when the branch changes www/: the rules of the card's rubric (ux_measure.py's default, ux-5) that the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text, and the facts register's facts named for the page, by ux_facts.py against HEAD's register) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
 links = [
-  { to = "factory/agent/ux_rubric_3.toml", label = "thresholds" },
-  { to = "factory/agent/ux_rubric_4.toml", label = "thresholds" },
-  { to = "factory/agent/ux_rubric_5.toml", label = "thresholds" },
 ]
 
 [[node]]
