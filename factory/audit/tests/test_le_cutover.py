@@ -652,7 +652,7 @@ class ThreeLevels(unittest.TestCase):
 
     def test_audit_reconcile_and_facts_on_the_candidate(self) -> None:
         stations = T._load("reconcile_dispatcher_stations", paths.LAYOUT_SCRIPTS / "reconcile_dispatcher_stations.py")
-        facts = T._load("check_layout_facts", T.ROOT / "factory/audit/check_layout_facts.py")
+        facts = T._load("check_layout_facts", T.ROOT / "jmri/build/schematic/check_layout_facts.py")
         # the tables as build_tables.py writes them: the build with its band panels (band_panels.add)
         bands_mod = importlib.import_module("band_panels")
         doc = tables.loads(self.data)

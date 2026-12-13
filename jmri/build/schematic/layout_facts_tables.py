@@ -1,4 +1,4 @@
-"""The Layout Editor part of factory/audit/check_layout_facts.py: tables.xml read once (Tables), and each switch's
+"""The Layout Editor part of jmri/build/schematic/check_layout_facts.py: tables.xml read once (Tables), and each switch's
 turnout, layout turnout, legs and stored block paths against switches.csv (check_tables)."""
 
 from __future__ import annotations

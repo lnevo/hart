@@ -530,7 +530,7 @@ scope = ["jmri/layouts/hart/scripts/**", "jmri/build/schematic/**"]
 state = "dormant"
 enforcer = [
   "check:occupancy-lamps",
-  "test:factory/audit/tests/test_check_occupancy_lamps.py::OccupancyLamps",
+  "test:jmri/build/schematic/tests/test_check_occupancy_lamps.py::OccupancyLamps",
   "test:jmri/layouts/hart/scripts/tests/test_occupancy_lamp_generators.py::OccupancyLampGenerators",
   "test:jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py::Golden::test_board_block_and_icons_match_the_golden_snapshot",
 ]

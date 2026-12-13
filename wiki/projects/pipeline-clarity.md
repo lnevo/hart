@@ -148,7 +148,7 @@ The agent-experience card fell from 9.554 to 9.358, mostly on `lane_first_time_s
 State: every planned lane has merged (P-1 to P-11, P-5C #2307, AX-0 to AX-4), and P-12 is closed as covered. Crossings are 189. The owner asked for a hand-off to the cleared session named "repo-trim" (d2ece7), which takes over with `make takeover PROJECT=pipeline-clarity`.
 
 1. **P-7b: fold `phase02` into the Layout runner.** It is running in the lane workflow, which hart-61 leaves to finish: branch `agent/claude/p-7b`, worktree `.claude/worktrees/wf_00e78c5e-ce4-1`, no PR yet when this was written, ETA 2026-12-12 01:46.
-   - It removes the `phase02` step from `factory/pipeline/checks.toml`, which is shared, and adds an 8th check to `factory/audit/check_layout_runner.py`.
+   - It removes the `phase02` step from `factory/pipeline/checks.toml`, which is shared, and adds an 8th check to `jmri/build/schematic/check_layout_runner.py`.
    - Its PR body starts "Lane P-7b of wiki/projects/pipeline-clarity.md". The successor lands it.
    - Before landing, apply the interim merge rules: `make sync-main` whenever main has moved, then `factory/ci/guards.sh` in the PR's worktree. After a red `check`, rerun the failed tests before pushing again. Rebuild `boundaries_baseline.csv` with `check_boundaries.py --list` rather than hand-merging it.
 2. **Close-out**, after P-7b merges: `make close-project PROJECT=pipeline-clarity`, with a `## Retro`. The command prints the agent outcomes and a template. Carry these into "What to fix", each naming a lane:
