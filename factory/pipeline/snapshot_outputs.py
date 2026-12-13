@@ -12,6 +12,7 @@ import importlib
 import io
 import json
 import os
+import re
 import xml.etree.ElementTree as ET
 import shutil
 import subprocess
@@ -43,6 +44,9 @@ PLUGIN = "external/model-railroad-skills"
 VENV = "ops/hart-ops/.venv"
 HART_ENV = "tools/env/hart.env"
 OFFICE = (".docx", ".pptx", ".xlsx")
+OFFICE_CORE = "docProps/core.xml"
+# why: openpyxl's save writes the wall clock here whatever the builder set; a base built before a builder fix has it
+OFFICE_DATES = re.compile(rb"(<dcterms:(created|modified)\b[^>]*>)[^<]*(</dcterms:\2>)")
 PANELS_TOML = "factory/pipeline/panels.toml"
 SITE_VIEWS = "www/scripts/site_views.py"
 # why: the map boxes that write the publications: make publications' script, its scripts folder, the crew.json writer
@@ -202,6 +206,8 @@ def zip_content(path: Path) -> str | None:
         with zipfile.ZipFile(path) as z:
             for info in sorted(z.infolist(), key=lambda i: i.filename):
                 data = z.read(info)
+                if info.filename == OFFICE_CORE:
+                    data = OFFICE_DATES.sub(rb"\1\3", data)
                 h.update(f"{info.filename}\0{len(data)}\0".encode())
                 h.update(data)
     except (OSError, zipfile.BadZipFile):
