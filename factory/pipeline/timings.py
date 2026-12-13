@@ -55,10 +55,13 @@ sys.path[:0] = [
 from hartlib.core import paths
 from hartlib.core import files
 
-Runner = Literal["panels", "check", "docs"]
+Runner = Literal["panels", "check", "docs", "ready", "unit"]
 Result = Literal["ok", "failed", "skipped"]
 Mode = Literal["warm", "cold", ""]
 RUNNERS: tuple[str, ...] = get_args(Runner)
+# why: repo-trim lane P1; make ready's steps and the unit runs (factory/agent/run_progress.py) feed their own ETAs,
+# why: and no manifest names them, so the summary leaves them out without a line
+PROGRESS_ONLY = ("ready", "unit")
 RESULTS: tuple[str, ...] = get_args(Result)
 MODES: tuple[str, ...] = get_args(Mode)
 
@@ -257,6 +260,7 @@ def cmd_summarize(log: Path | None, out: Path) -> int:
     if log is not None and log.is_file():
         text = log.read_text(encoding="utf-8", errors="replace")
     runs, bad = parse_log(text)
+    runs = [r for r in runs if r.runner not in PROGRESS_ONLY]
     if bad:
         print(f"timings: left out {bad} line(s) of the log that are not runs", file=sys.stderr)
     summary: Summary | None = None
