@@ -40,8 +40,8 @@ SCORES = "docs/report-cards/scores.json"
 DROPS = "docs/report-cards/drops.csv"
 MEASURES = "docs/report-cards/measures"
 ADVISOR = ".claude/skills/advisor"
-# why: R59 (owner D1213-1e89): the floor is the letter each card and area holds at the clean baseline tag. The tag
-# is not made yet, so this is None and the PR's base stands as the floor; the tag's name goes here when it is made
+# why: R59 (owner D1213-1e89): the floor is the letter each card and area holds at the clean baseline tag
+# why: no such tag is made yet, so this is None and the PR's base stands as the floor; its name goes here once made
 FLOOR_TAG: str | None = None
 
 
@@ -166,8 +166,8 @@ Values = dict[str, tuple[float | None, float | None]]
 def compare(
     base: Mapping[str, float], head: Mapping[str, float], rubric: Mapping[str, Any]
 ) -> tuple[Values, list[Fell]]:
-    # why: a card is the mean of the areas measured in full on both sides; complete cards keep every area. R59: a card
-    # or area under the cutoff of the letter it holds on the floor side falls; a dip inside its letter band passes
+    # why: a card is the mean of the areas measured in full on both sides; complete cards keep every area
+    # why: R59: a card or area under the cutoff of its letter on the floor side falls; a dip inside the letter passes
     before, after = v2.score(base, rubric), v2.score(head, rubric)
     values: Values = {}
     fell = []
@@ -302,7 +302,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
             or git("merge-base", head, "origin/main", cwd=root, error=GateError, strip=False, timeout=None).strip()
         )
         base, floor_side = (
-            git("rev-parse", "--verify", f"{ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None).strip()
+            git(
+                "rev-parse", "--verify", f"{ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None
+            ).strip()
             for ref in (base_ref, args.floor or FLOOR_TAG or base_ref)
         )
         result = gate(root, base, head, measurer, floor_side)

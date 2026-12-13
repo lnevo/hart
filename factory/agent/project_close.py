@@ -24,8 +24,8 @@ import lanes  # noqa: E402
 import orient_pages  # noqa: E402
 
 # why: a lesson becomes a lane or a PR, not a new prose rule (R42; wiki/projects/process-reset.md, "each fix a lane")
-# why: owner D1213-8412: a retro is asked only on a missed definition of done, an incident or an owner ask, with at
-# most 3 fixes; every other lesson is a line in wiki/lessons.md, reviewed monthly (D1213-6e87), never a loose end
+# why: owner D1213-8412: a retro only on a missed definition of done, an incident or an owner ask; at most 3 fixes
+# why: every other lesson is a line in wiki/lessons.md, reviewed monthly (D1213-6e87), never a loose end
 RETRO_WHY = ("miss", "incident", "owner")
 MAX_FIXES = 3
 LESSONS = "wiki/lessons.md"
@@ -162,8 +162,8 @@ def close(
     now = now or events.now()
     path = root / lanes.PROJECTS / f"{slug}.md"
     text = lanes.page_text(slug, root)
-    # why: a page already done was closed before the retro rule; it is left as it is. With no RETRO= reason a retro
-    # the page holds anyway is still checked; a page without one closes
+    # why: a page already done was closed before the retro rule; it is left as it is
+    # why: with no RETRO= reason, a retro the page holds anyway is still checked; a page without one closes
     asked = bool(retro) or retro_parts(text) is not None
     if orient_pages.parse_page("page.md", text).status != "done" and asked and (problems := retro_problems(text)):
         print(outcomes(slug, root, now.date()), file=sys.stderr)
