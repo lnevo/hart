@@ -30,6 +30,9 @@ FALSE_BLOCKS_FROM_THE_LOG = (
     "for f in a; do python3 x/$f.py; done; for f in b; do python3 y/$f.py; done",
     "if true; then for f in a b; do python3 x/$f.py; done; fi",
     "cd /tmp && { for f in a b; do python3 x/$f.py; done; }",
+    "ruff check tools/mqtt-mimic/qa 2>&1 | tail -4; for c in check_a check_b; do python3 factory/audit/$c.py; done",
+    'for f in a b; do echo "$f: $(python3 tools/x/$f.py 2>&1 | tail -1)"; done',
+    "for v in a b; do python3 jmri/build/schematic/$v.py; done",
 )
 
 STILL_BLOCKED = (
@@ -59,6 +62,9 @@ STILL_BLOCKED = (
     ("for PATH in a; do python3 $PATH.py; done", "expansion-program"),
     ("select f in a b; do python3 $f.py; done", "expansion-program"),
     ("for f; do python3 $f.py; done", "expansion-program"),
+    ("for f in a; do python3 $f:h/x.py; done", "expansion-program"),
+    ("for c in a; do printf -vc x; python3 x/$c.py; done", "expansion-program"),
+    ("for c in a; do read -r -- c; python3 x/$c.py; done", "expansion-program"),
 )
 
 
@@ -78,6 +84,10 @@ class LoopsOverPlainWords(unittest.TestCase):
         command = f"for a in {nine}; do for b in {nine}; do python3 d/$a/$b.py; done; done"
         self.assertTrue(GUARD.problem(command).startswith("[expansion-program]"))
         self.assertLess(shell_loops.MAX_CHOICES, 81)
+
+    def test_a_dash_inside_a_word_is_no_option(self) -> None:
+        self.assertEqual(shell_loops.mentioned("c", "ls tools/mqtt-mimic/qa x-c"), 0)
+        self.assertEqual(shell_loops.mentioned("c", "printf -vc x; read -r c; c=1; ${c:=2}; --c"), 4)
 
     def test_body_values_follow_do_and_done(self) -> None:
         parts = [["for", "f", "in", "a", "b"], ["do", "x", "$f"], ["done"], ["y", "$f"]]

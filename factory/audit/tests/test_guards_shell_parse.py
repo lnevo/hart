@@ -282,6 +282,14 @@ class SpelledCommands(unittest.TestCase):
         self.assertEqual(self.spelled('H=f00; gh api "a?ref=$H" -H x'), [("gh", "api", "a?ref=f00", "-H", "x")])
         self.assertEqual(self.spelled("R=/v; echo $(ls $R)"), [("ls", "/v"), ("echo", "$(ls /v)")])
 
+    def test_a_literal_set_mid_line_is_written_out_after_it(self) -> None:
+        self.assertEqual(self.spelled("true; R=/v; $R x"), [("true",), ("/v", "x")])
+        self.assertEqual(self.spelled("$R a; R=/v; $R b"), [("$R", "a"), ("/v", "b")])
+        self.assertEqual(self.spelled("t && R=/v && $R a; $R b"), [("t",), ("/v", "a"), ("$R", "b")])
+        self.assertEqual(self.spelled("t; R=/v; echo $($R a)"), [("t",), ("/v", "a"), ("echo", "$(/v a)")])
+        self.assertEqual(shell_parse.line_values("a; R=/v; b"), [{}, {}, {"R": "/v"}])
+        self.assertEqual(shell_parse.line_values("a; R=/v; R=/w; b"), [{}, {}, {}, {}])
+
     def test_a_value_the_line_may_change_or_cannot_show_stays(self) -> None:
         for text in (
             "R=/v; unset R; $R x",
@@ -292,7 +300,10 @@ class SpelledCommands(unittest.TestCase):
             "R=/v; . f; $R x",
             "R=/v; eval y; $R x",
             "R=$(ls); $R x",
-            "true; R=/v; $R x",
+            "true && R=/v; $R x",
+            "true || R=/v; $R x",
+            "true | R=/v; $R x",
+            "(true); R=/v; $R x",
             "(R=/v); $R x",
             "R=/v; ${R:-y} x",
             "R=/v; $RX x",

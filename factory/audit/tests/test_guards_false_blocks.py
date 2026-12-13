@@ -77,6 +77,73 @@ class FalseBlocksRoundTwo(unittest.TestCase):
         self.assertEqual([c.words[0] for c in shell_parse.simple_commands('x "$(ls)"')], ["ls", "x"])
 
 
+SET_MID_LINE = (
+    "cd /tmp/le-7; mkdir -p r; P=/v/bin/python; $P -I rend.py a.pdf 40 r/p40.png 110; $P -I rend.py b.pdf 42 x 110",
+    "ls www/crew | head -3; S=/tmp/s/shoot.sh; $S library library/index.html 1300; $S plants plants/index.html 1300",
+    "make inflight 2>&1 | tail -15; V=/tmp/s/venv/bin/vulture; $V docs/ap --min-confidence 60",
+    'C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; ls; "$C" --headless=new --screenshot=a.png',
+    "sed -n 1,9p a.md && S=/tmp/s && git show HEAD:a.html > $S/b.html && python3 $S/fk.py $S/b.html",
+    "sed -n 1,9p a.md; S=/tmp/s; mkdir -p $S/cv; python3 $S/fk.py $S/cv/b.html; ls $S",
+    "git status; H=0123456789abcdef0123456789abcdef01234567; gh api"
+    ' "repos/o/r/contents/.github/workflows/nightly.yml?ref=$H" -H "Accept: application/vnd.github.raw"',
+    'git status; P=factory/ci/x.py; gh api "repos/o/r/contents/$P?ref=abc" -H "Accept: application/vnd.github.raw"',
+    'true; R=/bin/echo; $R git pu""sh',
+    "P=/v/python; ls; if true; then $P a.py; fi",
+    "ls\nP=/v/python\n$P a",
+    "ls; P=/v/python; (cd /tmp; $P a)",
+    "ls; P=/v/python; (true); $P a",
+)
+
+SET_MID_LINE_BLOCKED = (
+    ("ls; X=/tmp/run; $Y a", "expansion-program"),
+    ("ls; $P a.py; P=/v/python", "expansion-program"),
+    ("ls; P=$(which python3); $P a.py", "expansion-program"),
+    ("ls; P=*.sh; $P a", "expansion-program"),
+    ("ls; read P; $P a", "expansion-program"),
+    ("ls; P=/v/python; P=/v/other; $P a", "expansion-program"),
+    ("ls; P=/v/python; read P; $P a", "expansion-program"),
+    ("ls; P=/v/python; f() { P=x; }; $P a", "expansion-program"),
+    ("ls && P=/v/python; $P a", "expansion-program"),
+    ("ls && P=/v/python && true; $P a", "expansion-program"),
+    ("ls || P=/v/python; $P a", "expansion-program"),
+    ("ls | P=/v/python; $P a", "expansion-program"),
+    ("ls; P=/v/python | cat; $P a", "expansion-program"),
+    ("ls; P=/v/python & $P a", "expansion-program"),
+    ("ls; (P=/v/python); $P a", "expansion-program"),
+    ("ls; (true); P=/v/python; $P a", "expansion-program"),
+    ("if true; then P=/v/python; fi; $P a", "expansion-program"),
+    ("ls; for x in a; do true; done; P=/v/python; $P a", "expansion-program"),
+    ("ls; P=/v/python | (cat); $P a", "expansion-program"),
+    ("ls; P=/v/python & (true); $P a", "expansion-program"),
+    ("ls; P=/v/python || (true); $P a", "expansion-program"),
+    ('ls; P"=/v/python"; $P a', "expansion-program"),
+    ("ls; 'P'=/v/python; $P a", "expansion-program"),
+    ("ls; P=/v/python; eval x; $P a", "expansion-program"),
+    ("ls; P=/v/python; bash -c '$P a'", "expansion-program"),
+    ("ls; P=/v/python $P a", "expansion-program"),
+    ('ls; G=pu""sh; git $G', "git-write"),
+    ('ls; S=pr; gh $S mer""ge 1', "gh-write"),
+    ("ls; M=PUT; gh api repos/o/r/pulls/1/merge -X $M", "gh-write"),
+    ("ls; F=title=t; gh api repos/o/r/issues -f $F", "gh-write"),
+    ('ls; H=abc; gh api "repos/o/r/contents/a?ref=$H" -H "Accept: x" > $(basename a)', "expansion-subcommand"),
+    ('ls; H=$(git rev-parse HEAD); gh api "repos/o/r/contents/$H/a?ref=b"', "expansion-subcommand"),
+)
+
+
+class SetMidLine(unittest.TestCase):
+    def test_lines_that_set_a_literal_mid_line_pass(self) -> None:
+        for command in SET_MID_LINE:
+            command = command.replace('pu""sh', "pu" + "sh")
+            with self.subTest(command=command):
+                self.assertEqual(GUARD.problem(command), "")
+
+    def test_a_value_that_may_not_hold_still_blocks(self) -> None:
+        for command, rule in SET_MID_LINE_BLOCKED:
+            command = command.replace('pu""sh', "pu" + "sh").replace('mer""ge', "mer" + "ge")
+            with self.subTest(command=command):
+                self.assertTrue(GUARD.problem(command).startswith(f"[{rule}]"), GUARD.problem(command))
+
+
 class InterpreterCodeNamesTheMatch(unittest.TestCase):
     def test_the_block_names_the_word_and_its_line(self) -> None:
         script = "python3 - <<'EOF'\np = 'a.py'\ns = open(p).read()\ns = s.replace('x', 'import subprocess')\nEOF"
