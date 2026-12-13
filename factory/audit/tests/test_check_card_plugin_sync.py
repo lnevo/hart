@@ -194,6 +194,26 @@ class Ledger(unittest.TestCase):
         self.assertIn("hart function crop_runs.trim reads module constants that changed", found[0])
         self.assertNotIn("function crop_runs.trim changed", found[0])
 
+    def test_a_constant_imported_with_a_relative_import_is_followed(self):
+        rows = self._constant_rows()
+        (self.plugin / "image.py").write_text(
+            textwrap.dedent(
+                """
+                from ._img_detect import ROW_FRAC
+
+                def trim(rows):
+                    return [r for r in rows if r > ROW_FRAC]
+                """
+            )
+        )
+        rows[0]["plugin_function"] = "image.trim"
+        sync.problems(rows, self.sides, write=True)
+        self.assertTrue(rows[0]["plugin_consts"])
+        self._constant_rows(plugin_limit="0.90")
+        found = sync.problems(rows, self.sides)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("plugin function image.trim reads module constants that changed", found[0])
+
     def test_the_ledger_columns_are_checked(self):
         ledger = self.root / "bad.csv"
         ledger.write_text("hart_function,plugin_function\n")

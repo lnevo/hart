@@ -96,7 +96,7 @@ def module_names(tree: ast.Module) -> dict[str, ast.stmt]:
             out[node.target.id] = node
         elif isinstance(node, ast.ClassDef):
             out[node.name] = node
-        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+        elif isinstance(node, ast.ImportFrom) and node.level <= 1:
             out.update({(a.asname or a.name): node for a in node.names})
         elif isinstance(node, ast.Import):
             out.update({(a.asname or a.name): node for a in node.names})
