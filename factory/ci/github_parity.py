@@ -44,8 +44,8 @@ HOOK_LOADED = (
 HOOK_OTHER = ("ruff.toml", "ops/hart-ops/card_pipeline/private_name.py")
 HOOK_TEST = ("factory/audit/tests/test_check_ruff.py", "test_what_the_hooks_run_or_load")
 ZONES = ("", "UTC")  # why: GitHub's runner is on UTC; a test passed on the Mac and failed there (#1737)
-# why: these files hold no time or zone logic (no time, datetime or TZ in them), so the UTC run repeats the local run
-# and costs one more build of the Layout Editor panel; one run each (lane LE-T of wiki/projects/repo-trim.md)
+# why: these hold no time or zone logic (a test checks), so the UTC run repeats the local run and costs one more
+# Layout Editor build (lane LE-T of wiki/projects/repo-trim.md)
 ONE_ZONE = (
     "factory/audit/tests/test_le_cutover.py",
     "factory/audit/tests/test_build_layout_le.py",

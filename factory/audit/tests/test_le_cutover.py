@@ -684,9 +684,8 @@ class Rebuilt(unittest.TestCase):
     byte, whose panel is the owner-approved one (le-panel)."""
 
     def test_built_on_the_generated_base(self) -> None:
-        """T.built() is built on B.base_tables() passed in, with no tables file in reach: the same base, the same tables,
-        whose panel is the owner-approved one (le-panel)."""
-        self.assertEqual(B.base_tables(), T._stripped_bytes())  # the base is the same bytes each time
+        # why: T.built() is built on the base passed in, so the base must be the same bytes on each call
+        self.assertEqual(B.base_tables(), T._stripped_bytes())
         data = three_levels()[0]
         approval = importlib.import_module("approval")  # the fingerprints (jmri/build/schematic is on the path)
         out = next(o for o in approval.OUTPUTS if o.key == "le-panel")
@@ -695,8 +694,7 @@ class Rebuilt(unittest.TestCase):
         self.assertIsNone(approval.compare(want, got))
 
     def test_the_build_reads_no_tables_file(self) -> None:
-        """The cached builds (T.built, T.staging_alone) ran with tables.xml out of reach, so they hold the base and the
-        panel, and a build that opened a tables file would have failed there."""
+        """With tables.xml out of reach (the cached builds ran so) the candidates are the base and the panel."""
         self.assertEqual(without_panel(tables.loads(cutover()[0]).root), without_panel(T.stripped()))
         with T.no_tables_file(), self.assertRaises(OSError):
             tables.read(paths.REPO_TABLES_XML)

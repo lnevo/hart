@@ -102,8 +102,7 @@ def crossover_legs(facts: dict) -> dict:
 
 
 @contextlib.contextmanager
-def no_tables_file():
-    """The build with tables.xml out of reach (the tables are an output, ADR-029): a build that opened one fails here."""
+def no_tables_file():  # why: tables.xml is an output (ADR-029); a build that opened it fails here
     gone = Path("/no/such/tables.xml")
     with mock.patch.object(B.paths, "TABLES_XML", gone), mock.patch.object(B.paths, "REPO_TABLES_XML", gone):
         yield
