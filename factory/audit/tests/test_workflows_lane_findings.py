@@ -139,7 +139,7 @@ class LaneFindings(unittest.TestCase):
                 "review": {"findings": [FINDING, nit, nit]},
                 "verify": [verdict("CONFIRMED"), verdict("PLAUSIBLE"), verdict("WRONG")],
                 "fix": {"pr": 5, "head": "b" * 40, "files": RISKY["files"], "summary": "s", "left": ""},
-                "re-review": {"findings": [], "head": "a" * 40},
+                "re-review": {"findings": [], "head": "b" * 40},
             },
             RISKY,
         )
@@ -229,6 +229,8 @@ class LaneFindings(unittest.TestCase):
         {"findings": [], "head": ""},
         {"findings": [], "head": "unknown"},
         {"findings": [], "head": None},
+        {"findings": [], "head": "deadbeef"},
+        {"findings": [], "head": "c" * 40},
     )
 
     def test_an_empty_review_without_its_head_is_none_returned(self) -> None:
@@ -277,8 +279,17 @@ class LaneFindings(unittest.TestCase):
         out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, RISKY)
         review = out["calls"][0]
         self.assertEqual(["findings", "head"], review["schema"]["required"])
+        self.assertEqual("^([0-9a-f]{40})?$", review["schema"]["properties"]["head"]["pattern"])
         self.assertIn("head is still required", review["prompt"])
         self.assertIn('return head ""', review["prompt"])
+
+    def test_an_empty_review_of_another_head_is_none_returned(self) -> None:
+        got = self.run_lane({"review": {"findings": [], "head": "c" * 40}}, RISKY)["result"][0]
+        self.assertFalse(got["ready"])
+        self.assertEqual(
+            f"review: none returned (an empty findings list for head {'c' * 40}, not the PR's head {'a' * 40})",
+            got["stop"],
+        )
 
 
 if __name__ == "__main__":

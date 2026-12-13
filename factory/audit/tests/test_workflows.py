@@ -118,7 +118,7 @@ class Lane(unittest.TestCase):
                 "review": {"findings": [finding]},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
                 "fix": {**self.built(["factory/agent/x.py"]), "head": "b" * 40},
-                "re-review": {"findings": [], "head": "a" * 40},
+                "re-review": {"findings": [], "head": "b" * 40},
             },
             {"lanes": [self.LANE]},
         )
@@ -197,7 +197,7 @@ class Lane(unittest.TestCase):
                 "review": {"findings": [finding]},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
                 "fix": {**self.built(["factory/agent/x.py"]), "head": "b" * 40},
-                "re-review": {"findings": [], "head": "a" * 40},
+                "re-review": {"findings": [], "head": "b" * 40},
             },
             {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
         )
@@ -282,7 +282,7 @@ class Lane(unittest.TestCase):
                 "review": {"findings": [finding]},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.py:3"},
                 "read PR": read,
-                "re-review": again if again is not None else {"findings": [], "head": "a" * 40},
+                "re-review": again if again is not None else {"findings": [], "head": self.NEW},
             },
             {"lanes": [self.LANE]},
         )

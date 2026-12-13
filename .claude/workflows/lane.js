@@ -83,7 +83,7 @@ const FINDINGS = {
         required: ['file', 'line', 'quote', 'severity', 'summary', 'scenario', 'input', 'checked', 'intent'],
       },
     },
-    head: { type: 'string', description: 'the full 40-character headRefOid of the PR you read (gh pr view N --json headRefOid)' },
+    head: { type: 'string', pattern: '^([0-9a-f]{40})?$', description: 'the full 40-character headRefOid of the PR you read (gh pr view N --json headRefOid), or "" when you could not read it' },
   },
   required: ['findings', 'head'],
 }
@@ -313,9 +313,13 @@ const reviewed = (rev) => !!(rev && Array.isArray(rev.findings) && rev.findings.
 // (#2483) came back as an empty findings list from a review that had not run and read as 0 findings. An empty list
 // counts as a review that found nothing only with the head the reviewer read (REVIEW_HEAD); with no SHA there, or no
 // findings list at all, the review is "none returned" and the lane stops. A list with findings is output by itself.
-const noReview = (rev) => {
+// The head must be the full 40-character SHA, and the PR's own head when the lane knows it.
+const fullSha = (h) => /^[0-9a-f]{40}$/.test(sha(h))
+const noReview = (rev, head) => {
   if (!reviewed(rev)) return 'none returned (no findings list)'
-  if (!rev.findings.length && !isSha(rev.head)) return 'none returned (an empty findings list without the head it read, so the review may not have run)'
+  if (rev.findings.length) return ''
+  if (!fullSha(rev.head)) return 'none returned (an empty findings list without the head it read, so the review may not have run)'
+  if (isSha(head) && !sameHead(rev.head, head)) return `none returned (an empty findings list for head ${sha(rev.head)}, not the PR's head ${sha(head)})`
   return ''
 }
 
@@ -380,7 +384,7 @@ const results = await pipeline(
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
     })
-    const none = noReview(rev)
+    const none = noReview(rev, r.head)
     if (none) return { l, r, stop: `review: ${none}` }
     // The build agent's own findings (BUILD_SCHEMA) are verified here too; a field that is not a list stops the lane.
     const own = { findings: r.review_findings === undefined ? [] : r.review_findings }
@@ -429,7 +433,7 @@ const results = await pipeline(
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
     const s2 = { ...s, r: r2, deep, applied: apply }
-    const none = noReview(again)
+    const none = noReview(again, r2.head)
     if (none) return { ...s2, stop: `second review: ${none}` }
     const open = again.findings.filter((f) => f.severity === 'important')
     return open.length ? { ...s2, stop: `second review: ${open.length} important findings`, open } : s2

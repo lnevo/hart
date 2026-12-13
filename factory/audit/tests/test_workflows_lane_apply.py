@@ -39,7 +39,7 @@ class ApplyLane(unittest.TestCase):
             {
                 "review": {"findings": [], "head": "a" * 40},
                 "apply": pr(NEW),
-                "re-review": {"findings": [], "head": "a" * 40},
+                "re-review": {"findings": [], "head": NEW},
             },
             APPLY,
         )
@@ -66,7 +66,7 @@ class ApplyLane(unittest.TestCase):
                         "review": {"findings": [FINDING]},
                         "verify": {"verdict": verdict, "evidence": "x.csv:2"},
                         "apply": pr(NEW),
-                        "re-review": {"findings": [], "head": "a" * 40},
+                        "re-review": {"findings": [], "head": NEW},
                     },
                     APPLY,
                 )
@@ -99,7 +99,7 @@ class ApplyLane(unittest.TestCase):
                 "head PR": pr(OLD),
                 "review": {"findings": [], "head": "a" * 40},
                 "apply": pr(NEW),
-                "re-review": {"findings": [], "head": "a" * 40},
+                "re-review": {"findings": [], "head": NEW},
             },
             lane,
         )
@@ -156,7 +156,7 @@ class ApplyLane(unittest.TestCase):
             {
                 "review": {"findings": [], "head": "a" * 40},
                 "apply": pr(NEW),
-                "re-review": {"findings": [], "head": "a" * 40},
+                "re-review": {"findings": [], "head": NEW},
             },
             APPLY,
         )
@@ -171,7 +171,7 @@ class ApplyLane(unittest.TestCase):
 
     def test_apply_on_a_lane_without_a_pr_builds_as_before(self) -> None:
         lane = {**LANE, "apply": True}
-        out = self.run_lane({"build": pr(NEW), "review": {"findings": [], "head": "a" * 40}}, lane)
+        out = self.run_lane({"build": pr(NEW), "review": {"findings": [], "head": NEW}}, lane)
         self.assertEqual(["build", "review"], self.labels(out))
         result = out["result"][0]
         self.assertEqual((True, False), (result["ready"], result["unchanged"]))
