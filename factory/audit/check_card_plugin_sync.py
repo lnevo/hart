@@ -167,10 +167,9 @@ def constant_piece(
         sub = parse_module(folder / f"{node.module}.py", cache) if node.module else None
         orig = next(a.name for a in node.names if (a.asname or a.name) == root)
         return constant_piece(folder, sub, [orig, *attrs], cache, depth + 1) if sub else None
-    if isinstance(node, ast.ClassDef):
+    if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
         return None
-    value = node.value
-    assert value is not None
+    value: ast.expr = node.value
     walked = [root]
     for attr in attrs:
         cls = None
