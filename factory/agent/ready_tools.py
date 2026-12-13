@@ -32,8 +32,12 @@ GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
 PRIVATE_GATE = ("factory/ci/changed_kind.py", "--git", "--private")
 REMOTE_CHECKS_TIMEOUT = 2700.0  # why: a warm check.sh on Windows takes 15 to 17 min; past this the run is hung
 COLD_TIMEOUT = 2 * REMOTE_CHECKS_TIMEOUT  # why: LE-22; a cold plugin cache made SA-0's first run pass 2700 s
-# why: what the plugin's cache keys read (schematic/cache.py: layer files, preferences, its own source) and what feeds it
-COLD_PATHS = ("jmri/layouts/hart/data/schematic/", "jmri/build/schematic/", "external/model-railroad-skills")
+# why: files layout publishes that every key of the plugin's cache reads (schematic/cache.py), and the plugin itself
+COLD_PATHS = (
+    "jmri/layouts/hart/data/schematic/preferences.json",
+    "jmri/layouts/hart/data/schematic/plan_overrides.json",
+    "external/model-railroad-skills",
+)
 TIMED_OUT = 124
 
 

@@ -254,7 +254,7 @@ class RemoteTimeout(unittest.TestCase):
         self.assertEqual(ready_tools.remote_timeout(self.repo, "no-such-base"), ready_tools.COLD_TIMEOUT)
 
     def test_default_remote_checks_passes_the_chosen_limit_on(self) -> None:
-        self.commit("jmri/build/schematic/le.py")
+        self.commit("jmri/layouts/hart/data/schematic/plan_overrides.json")
         seen: list[float | None] = []
 
         def stream(_repo: Path, _argv: Sequence[str], _log: Path, timeout: float | None) -> int:
