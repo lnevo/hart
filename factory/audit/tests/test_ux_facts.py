@@ -19,6 +19,8 @@ import ux_changed  # noqa: E402
 import ux_facts  # noqa: E402
 import ux_measure  # noqa: E402
 
+ROOT = hartlib.root.REPO_ROOT
+
 FACTS = """id,text,pages,question,source,note
 built,Neville Island &amp; the P&amp;LE in 1996–2000,/a/;/b/,q1,fr,
 size,18 by 21 feet,/a/,q2,book;self,
@@ -114,6 +116,11 @@ class Judge(unittest.TestCase):
         got = judged({"/a/": page, "/b/": PAGE_B})
         self.assertEqual([("size", "/a/", "text not on the page")], whys(got))
 
+    def test_text_in_a_noscript_block_is_not_on_the_page(self) -> None:
+        page = PAGE_A.replace("A room <b>18 by\n21</b> feet.", "<noscript><p>A room 18 by 21 feet.</p></noscript>")
+        got = judged({"/a/": page, "/b/": PAGE_B})
+        self.assertEqual([("size", "/a/", "text not on the page")], whys(got))
+
     def test_a_question_is_answered_only_when_every_fact_is_present_and_one_with_none_counts_0(self) -> None:
         got = judged({"/a/": PAGE_A, "/b/": PAGE_B})
         self.assertEqual([{"id": "q3", "why": "no fact in the register"}], got["failing_questions"])
@@ -132,6 +139,14 @@ class Judge(unittest.TestCase):
 
     def test_dashes_quotes_entities_and_spaces_fold_alike(self) -> None:
         self.assertEqual(ux_facts.norm('It\'s 1996-2000 "here"'), ux_facts.norm("It’s 1996&mdash;2000  “here”"))
+
+
+class Register(unittest.TestCase):
+    def test_a_fact_pinned_to_the_primer_is_on_its_page_outside_the_noscript_copy(self) -> None:
+        # why: the build adds the primer's text only in a <noscript> block (portal_nojs.add_primer_text)
+        seen = ux_facts.read_page((ROOT / "www/briefing/index.html").read_text(encoding="utf-8"), "/briefing/").text
+        pinned = [f for f in ux_facts.load().facts if "/briefing/" in f.pages]
+        self.assertEqual([], [f.id for f in pinned if f.text not in seen])
 
 
 class Fetch(unittest.TestCase):
