@@ -40,6 +40,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.files import build_time  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ROOT = hartlib.root.REPO_ROOT
@@ -202,7 +203,7 @@ def data_text(inv: ViewerData) -> str:
 
 
 def today() -> str:
-    return dt.date.today().isoformat()
+    return build_time().date().isoformat()
 
 
 def build(wb: Workbook | None = None) -> Built:

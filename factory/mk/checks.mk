@@ -34,10 +34,10 @@ timings:  ## Summarize the local step-timings log (make panels, check.sh) into d
 	$(PY) factory/pipeline/timings.py summarize
 
 .PHONY: snapshot snapshot-compare
-snapshot:  ## Every generated output of a commit, rebuilt in a temporary clone, into a folder: make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
+snapshot:  ## Every generated output of a commit (panels, publications, site data and factory/pipeline/golden.toml's builds: the full site, wiring deck, LCOS plan, card template), rebuilt in a temporary clone, into a folder: make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
 	@test -n $(call sh_arg,DIR) || { echo "make snapshot needs DIR=<empty folder>"; exit 2; }
 	$(PY) factory/agent/capacity.py heavy -- $(PY) factory/pipeline/snapshot_outputs.py snapshot $(call sh_arg,DIR) $(if $(value REV),--rev $(call sh_arg,REV)) $(if $(value PACKAGE),--package)
 
-snapshot-compare:  ## Compare two snapshots: make snapshot-compare A=<folder> B=<folder>; exit 0 only when every file, step and deletion matches (Office files by their zip contents)
+snapshot-compare:  ## Compare two snapshots: make snapshot-compare A=<folder> B=<folder>; exit 0 only when every file, step and deletion matches, each file by its kind in factory/pipeline/golden.toml (bytes, photos by name, Office files by zip contents, the LE panel by structure)
 	@test -n $(call sh_arg,A) -a -n $(call sh_arg,B) || { echo "make snapshot-compare needs A=<folder> B=<folder>"; exit 2; }
 	$(PY) factory/pipeline/snapshot_outputs.py compare $(call sh_arg,A) $(call sh_arg,B)

@@ -1,0 +1,251 @@
+"""The golden contract: comparator kinds, the cache and make ready's gate, Lane G0 of wiki/projects/repo-trim.md."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("factory/pipeline", "factory/agent", "factory/audit/tests")
+import snapshot_outputs as S  # noqa: E402
+import snapshot_golden as G  # noqa: E402
+import ready_tools  # noqa: E402
+from ready_case import R, ReadyCase  # noqa: E402
+
+FAKE_STRUCTURE = """
+import xml.etree.ElementTree as ET
+from types import SimpleNamespace
+
+PANEL = "P"
+tables = SimpleNamespace(
+    loads=lambda data: SimpleNamespace(root=ET.fromstring(data)),
+    layout_editor=lambda root, name: root.find(f"panel[@name='{name}']"),
+)
+
+
+def main(argv):
+    shapes = [sorted(el.tag for el in tables.layout_editor(ET.parse(p).getroot(), PANEL)) for p in argv]
+    if shapes[0] == shapes[1]:
+        return 0
+    print("structure differs")
+    return 1
+"""
+
+
+def write(root: Path, files: dict[str, bytes]) -> None:
+    for rel, data in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(data)
+
+
+def git(cwd: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
+        cwd=cwd,
+        env=S.clean_env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+class KindsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.a, self.b = self.tmp / "a", self.tmp / "b"
+        module = self.tmp / "mods" / "fake_structure_g0.py"
+        write(module.parent, {module.name: FAKE_STRUCTURE.encode()})
+        self.contract = S.Contract(
+            kinds=(
+                S.Kind("names", ("site/**/*.jpg",)),
+                S.Kind("structure", ("outputs/tables.xml",), module=str(module)),
+            )
+        )
+
+    def compare(self, a: dict[str, bytes], b: dict[str, bytes]) -> tuple[list[str], list[str]]:
+        write(self.a, a)
+        write(self.b, b)
+        notes: list[str] = []
+        return S.compare(self.a, self.b, notes, self.contract), notes
+
+    def test_bytes_is_the_default_and_names_the_kind(self) -> None:
+        lines, _ = self.compare({"site/x.html": b"a"}, {"site/x.html": b"b"})
+        self.assertEqual(["changed site/x.html (bytes)"], lines)
+
+    def test_photos_compare_by_name_and_count_only(self) -> None:
+        lines, _ = self.compare({"site/p/a.jpg": b"one"}, {"site/p/a.jpg": b"other bytes"})
+        self.assertEqual([], lines)
+        lines, _ = self.compare({"site/p/b.jpg": b"x"}, {"site/p/c.jpg": b"x"})
+        self.assertEqual(["removed site/p/b.jpg", "added site/p/c.jpg"], lines)
+
+    def test_structure_passes_a_moved_panel_and_fails_a_new_item(self) -> None:
+        old = b'<t><panel name="P"><turnout x="1"/></panel><mast/></t>'
+        moved = b'<t><panel name="P"><turnout x="9"/></panel><mast/></t>'
+        lines, notes = self.compare({"outputs/tables.xml": old}, {"outputs/tables.xml": moved})
+        self.assertEqual([], lines)
+        self.assertIn("same panel structure (R63), the drawing moved outputs/tables.xml (structure)", notes)
+        added = b'<t><panel name="P"><turnout x="1"/><mast/></panel><mast/></t>'
+        lines, _ = self.compare({}, {"outputs/tables.xml": added})
+        self.assertEqual(["changed outputs/tables.xml (structure): structure differs"], lines)
+
+    def test_structure_fails_a_change_outside_the_panel(self) -> None:
+        old = b'<t><panel name="P"><turnout/></panel><mast name="1"/></t>'
+        lines, _ = self.compare({"outputs/tables.xml": old}, {"outputs/tables.xml": old.replace(b'"1"', b'"2"')})
+        self.assertEqual(
+            [
+                "changed outputs/tables.xml (structure): the same panel structure, but the file differs outside the panel"
+            ],
+            lines,
+        )
+
+    def test_structure_that_cannot_load_its_module_fails_closed(self) -> None:
+        self.contract = S.Contract(kinds=(S.Kind("structure", ("outputs/tables.xml",), module="no/such_mod_g0.py"),))
+        lines, _ = self.compare({"outputs/tables.xml": b"<t/>"}, {"outputs/tables.xml": b"<t />"})
+        self.assertEqual(1, len(lines))
+        self.assertTrue(lines[0].startswith("changed outputs/tables.xml (structure): cannot compare"), lines)
+
+    def test_the_hart_contract_uses_le_structure_for_the_le_panel(self) -> None:
+        contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        kind = contract.kind_of("outputs/jmri/layouts/hart/output/tables.xml")
+        self.assertEqual(("structure", "jmri/build/schematic/le_structure.py"), (kind.name, kind.module))
+        mod = S.load_module(kind.module)
+        self.assertEqual(str(ROOT / kind.module), mod.__file__)
+        self.assertEqual("names", contract.kind_of("site/photos/a/b.jpg").name)
+        self.assertEqual("zip", contract.kind_of("outputs/docs/wiring/Wiring_Schematic.pptx").name)
+        self.assertEqual("bytes", contract.kind_of("site/index.html").name)
+        self.assertIn("site", [s.name for s in contract.steps])
+
+    def test_an_unknown_kind_is_refused(self) -> None:
+        bad = self.tmp / "golden.toml"
+        bad.write_text('[[kind]]\nname = "fuzzy"\npaths = ["*"]\n', encoding="utf-8")
+        with self.assertRaisesRegex(S.SnapshotError, "name must be one of"):
+            S.read_contract(bad)
+
+
+class CacheTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.invalid")
+        git(self.repo, "config", "user.name", "t")
+        write(self.repo, {"src.txt": b"one\n"})
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "base")
+        self.base = git(self.repo, "rev-parse", "HEAD")
+        self.engine = self.tmp / "engine.py"
+        self.engine.write_text("v1\n")
+        step = S.BuildStep("copy", ("sh", "-c", "cp src.txt out.txt"), outputs=("out.txt",))
+        self.build = S.Build((step,), outputs=lambda copy: [])
+        self.cache = self.tmp / "cache"
+
+    def golden(self) -> tuple[list[str], list[str]]:
+        return G.golden(self.repo, self.base, G.Gate(self.cache, S.Contract(), (self.engine,), self.build))
+
+    def test_the_key_is_the_commit_and_the_engine(self) -> None:
+        key = G.cache_key("c" * 40, (self.engine,))
+        self.assertEqual(key, G.cache_key("c" * 40, (self.engine,)))
+        self.assertTrue(key.startswith("c" * 40 + "-"))
+        self.assertNotEqual(key, G.cache_key("d" * 40, (self.engine,)))
+        self.engine.write_text("v2\n")
+        self.assertNotEqual(key, G.cache_key("c" * 40, (self.engine,)))
+
+    def test_the_base_is_built_once_and_reused(self) -> None:
+        lines, notes = self.golden()
+        self.assertEqual([], lines)
+        self.assertRegex(notes[0], r"^base \w+: built in \d+ s$")
+        with mock.patch.object(S, "snapshot", side_effect=AssertionError("built again")):
+            lines, notes = self.golden()
+        self.assertEqual(([], "reused"), (lines, notes[0].split(": ")[1]))
+
+    def test_a_planted_difference_names_the_file_and_kind(self) -> None:
+        write(self.repo, {"src.txt": b"two\n"})
+        git(self.repo, "commit", "-q", "-am", "head")
+        lines, _ = self.golden()
+        self.assertEqual(["changed outputs/out.txt (bytes)"], lines)
+
+    def test_an_entry_with_a_failed_step_is_built_again(self) -> None:
+        failing = S.Build((S.BuildStep("bad", ("false",)),), outputs=lambda copy: [])
+        G.golden(self.repo, self.base, G.Gate(self.cache, S.Contract(), (self.engine,), failing))
+        _, notes = self.golden()
+        self.assertIn("built in", notes[0])
+
+    def test_prune_keeps_the_entries_in_use_and_the_newest(self) -> None:
+        self.cache.mkdir()
+        made = []
+        for i in range(5):
+            (self.cache / f"e{i}").mkdir()
+            os.utime(self.cache / f"e{i}", (1000 + i, 1000 + i))
+            made.append(self.cache / f"e{i}")
+        (self.cache / ".building").mkdir()
+        G.prune(self.cache, 3, (made[0],))
+        self.assertEqual([".building", "e0", "e3", "e4"], sorted(p.name for p in self.cache.iterdir()))
+
+    def test_an_empty_submodule_is_read_from_the_main_checkout(self) -> None:
+        main = self.tmp / "main"
+        (main / "external/sub").mkdir(parents=True)
+        git(main / "external/sub", "init", "-q")
+        (self.repo / "external/sub").mkdir(parents=True)
+        with mock.patch.object(S, "main_checkout", return_value=main):
+            found = S.submodule_source(self.repo, "external/sub")
+        self.assertEqual((main / "external/sub/.git").resolve(), found)
+        self.assertIsNone(S.submodule_source(self.repo, "external/none"))
+
+    def test_a_base_without_the_contract_is_skipped(self) -> None:
+        self.assertFalse(G.has_contract(self.repo, self.base))
+        write(self.repo, {S.GOLDEN_TOML: b"[gate]\n"})
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "contract")
+        self.assertTrue(G.has_contract(self.repo, "HEAD"))
+
+
+class ReadyGateTest(unittest.TestCase):
+    def test_a_trim_pr_that_differs_stops_make_ready_naming_file_and_kind(self) -> None:
+        done = subprocess.CompletedProcess([], 1, "changed outputs/www/data/x.json (bytes)\n", "")
+        with mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run:
+            with self.assertRaisesRegex(ready_tools.ReadyError, r"changed outputs/www/data/x.json \(bytes\)"):
+                ready_tools.default_golden(ROOT, "b" * 40, "Lane G1 of wiki/projects/repo-trim.md", lambda _l: None)
+        self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
+
+    def test_a_pr_of_another_project_runs_no_compare(self) -> None:
+        with mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("ran")):
+            ready_tools.default_golden(ROOT, "b" * 40, "Lane X of wiki/projects/other.md", lambda _l: None)
+
+
+class ReadyShipTest(ReadyCase):
+    def test_make_ready_stops_before_the_push_on_a_difference(self) -> None:
+        def planted(repo: Path, base: str, text: str, say: Any) -> None:
+            raise R.ReadyError("golden contract: changed outputs/out.txt (bytes)")
+
+        self.change()
+        with self.assertRaisesRegex(R.ReadyError, r"changed outputs/out.txt \(bytes\)"):
+            self.ship(golden=planted)
+        self.assertEqual("", git(self.wt, "ls-remote", "--heads", "origin", "agent/claude/topic"))
+
+    def test_make_ready_gives_the_gate_the_merge_base_and_the_body(self) -> None:
+        seen: list[tuple[str, str]] = []
+        self.change()
+        self.ship(body="Lane G9 of wiki/projects/repo-trim.md", golden=lambda r, b, t, s: seen.append((b, t)))
+        self.assertEqual(git(self.main, "rev-parse", "origin/main"), seen[0][0])
+        self.assertIn("wiki/projects/repo-trim.md", seen[0][1])
+
+
+if __name__ == "__main__":
+    unittest.main()
