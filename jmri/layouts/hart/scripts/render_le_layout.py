@@ -21,7 +21,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import math
 import sys
@@ -57,6 +56,7 @@ from render_le_draw import (  # noqa: E402,F401
     WINDOW_W,
     Frame,
     LegendEntry,
+    ViewOpts,
     Visible,
 )
 from render_le_geometry import (  # noqa: E402,F401
@@ -110,8 +110,14 @@ LEGEND_ROW = (
     LegendEntry(590, SIGNAL, 0, "signal facing"),
 )
 
-# render_le_draw.render_view with this legend: what callers and the command draw
-render_view = functools.partial(render_le_draw.render_view, legend=LEGEND_ROW)
+render_view = render_le_draw.render_view
+
+
+def view_opts(
+    xmin: float | None = None, xmax: float | None = None, decor: Decor | None = None, fixed_scale: float | None = None
+) -> ViewOpts:
+    """render_view's options with this legend: what callers and the command draw."""
+    return ViewOpts(LEGEND_ROW, xmin, xmax, decor, fixed_scale)
 
 
 class MastKindsError(HartlibError, ValueError):
@@ -251,7 +257,8 @@ def main(argv: list[str] | None = None) -> int:
 def draw(args: argparse.Namespace) -> None:
     """Draw what the parsed arguments ask: every VIEWS view, or one view to `out`."""
     root = ET.parse(args.src).getroot()
-    pp, legs, turnouts, segs, signals, stations = load_geometry(args.src, args.panel, args.curves, root)
+    geometry = load_geometry(args.src, args.panel, args.curves, root)
+    signals, stations = geometry[4], geometry[5]
     if args.kinds:
         kinds = mast_kinds(args.kinds, args.kinds_sheet)
         unlisted = sorted(s["name"] for s in signals if s["name"] not in kinds)
@@ -264,37 +271,21 @@ def draw(args: argparse.Namespace) -> None:
     if args.all_views:
         for key, (title, subtitle, xmin, xmax) in VIEWS.items():
             render_view(
-                pp,
-                legs,
-                turnouts,
-                segs,
-                signals,
-                stations,
+                geometry,
                 args.all_views / f"hart_ctc_{key}.png",
                 title,
                 subtitle,
-                xmin,
-                xmax,
-                decor=decor,
-                fixed_scale=args.scale,
+                view_opts(xmin, xmax, decor, args.scale),
             )
         return
     xmin = args.xwin[0] if args.xwin else None
     xmax = args.xwin[1] if args.xwin else None
     render_view(
-        pp,
-        legs,
-        turnouts,
-        segs,
-        signals,
-        stations,
+        geometry,
         args.out,
         args.title or DEFAULT_TITLE,
         args.subtitle or "",
-        xmin,
-        xmax,
-        decor=decor,
-        fixed_scale=args.scale,
+        view_opts(xmin, xmax, decor, args.scale),
     )
 
 

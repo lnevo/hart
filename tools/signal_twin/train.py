@@ -154,49 +154,68 @@ ROUTES: dict[str, Route] = {
 }
 
 
-def read_panels(root: ET.Element) -> Panels:
-    """Block contacts and mast sites from every Layout Editor panel in the tables."""
-    touching: set[frozenset[str]] = set()
-    masts: dict[str, list[MastSite]] = {}
-    edges: dict[tuple[str, str], tuple[str, str, str]] = {}  # (panel, ident) -> (block, linked panel, link id)
+Edges = dict[tuple[str, str], tuple[str, str, str]]  # (panel, ident) -> (block, linked panel, link id)
 
-    def touch(a: str, b: str) -> None:
+
+class _PanelReader:
+    """What read_panels collects while it walks the panels: touching block pairs, mast sites and edge connectors."""
+
+    def __init__(self) -> None:
+        self.touching: set[frozenset[str]] = set()
+        self.masts: dict[str, list[MastSite]] = {}
+        self.edges: Edges = {}
+
+    def touch(self, a: str, b: str) -> None:
         if a and b and a != b:
-            touching.add(frozenset((a, b)))
+            self.touching.add(frozenset((a, b)))
 
-    for panel in root.iter("LayoutEditor"):
-        name = panel.get("name", "")
-        seg = {s.get("ident", ""): s.get("blockname", "") for s in panel.iter("tracksegment")}
+    def turnouts(self, panel: ET.Element, seg: dict[str, str]) -> None:
         for lt in panel.iter("layoutturnout"):
             main = lt.get("blockname", "")
             legs = {x: lt.get(f"block{x}name") or main for x in LEGS}
             for x in LEGS:
                 outside = seg.get(lt.get(f"connect{x}name", ""), "")
-                touch(outside, legs[x])
+                self.touch(outside, legs[x])
                 mast = (lt.findtext(f"signal{x.upper()}Mast") or "").strip()
                 if mast and outside:
-                    masts.setdefault(mast, []).append(MastSite(frozenset((outside, legs[x])), legs[x]))
+                    self.masts.setdefault(mast, []).append(MastSite(frozenset((outside, legs[x])), legs[x]))
             for a in set(legs.values()):
                 for b in set(legs.values()):
-                    touch(a, b)
+                    self.touch(a, b)
+
+    def points(self, panel: ET.Element, seg: dict[str, str]) -> None:
+        name = panel.get("name", "")
         for pp in panel.iter("positionablepoint"):
             b1 = seg.get(pp.get("connect1name", ""), "")
             b2 = seg.get(pp.get("connect2name", ""), "")
-            touch(b1, b2)
+            self.touch(b1, b2)
             if pp.get("type") == "EDGE_CONNECTOR" and pp.get("linkedpanel"):
-                edges[(name, pp.get("ident", ""))] = (b1, pp.get("linkedpanel", ""), pp.get("linkpointid", ""))
+                self.edges[(name, pp.get("ident", ""))] = (b1, pp.get("linkedpanel", ""), pp.get("linkpointid", ""))
             for attr in ("eastboundsignalmast", "westboundsignalmast"):
                 if pp.get(attr):
-                    masts.setdefault(pp.get(attr, ""), []).append(MastSite(frozenset(b for b in (b1, b2) if b), None))
-    for block, other_panel, other_id in edges.values():
-        if (other_panel, other_id) in edges:
-            other = edges[(other_panel, other_id)][0]
-            touch(block, other)
-            for sites in masts.values():  # a mast on an edge connector names one side; the far panel has the other
-                for i, site in enumerate(sites):
-                    if site.protected is None and site.sides in (frozenset((block,)), frozenset((other,))):
-                        sites[i] = MastSite(frozenset((block, other)), None)
-    return Panels(frozenset(touching), masts)
+                    mast_sites = self.masts.setdefault(pp.get(attr, ""), [])
+                    mast_sites.append(MastSite(frozenset(b for b in (b1, b2) if b), None))
+
+    def join_edges(self) -> None:
+        for block, other_panel, other_id in self.edges.values():
+            if (other_panel, other_id) in self.edges:
+                other = self.edges[(other_panel, other_id)][0]
+                self.touch(block, other)
+                for sites in self.masts.values():  # a mast on an edge connector names one side; the far panel the other
+                    for i, site in enumerate(sites):
+                        if site.protected is None and site.sides in (frozenset((block,)), frozenset((other,))):
+                            sites[i] = MastSite(frozenset((block, other)), None)
+
+
+def read_panels(root: ET.Element) -> Panels:
+    """Block contacts and mast sites from every Layout Editor panel in the tables."""
+    reader = _PanelReader()
+    for panel in root.iter("LayoutEditor"):
+        seg = {s.get("ident", ""): s.get("blockname", "") for s in panel.iter("tracksegment")}
+        reader.turnouts(panel, seg)
+        reader.points(panel, seg)
+    reader.join_edges()
+    return Panels(frozenset(reader.touching), reader.masts)
 
 
 def sml_pairs(root: ET.Element) -> set[tuple[str, str]]:
@@ -207,8 +226,7 @@ def sml_pairs(root: ET.Element) -> set[tuple[str, str]]:
     }
 
 
-def check_route(route: Route, root: ET.Element, panels: Panels, pairs: set[tuple[str, str]]) -> list[str]:
-    """Problems with a hand-listed route against the twin copy; empty when it can be walked."""
+def _chain_problems(route: Route, pairs: set[tuple[str, str]]) -> list[str]:
     problems: list[str] = [] if route.masts else ["a route passes at least one mast"]
     chain = [m for m, _ in route.masts] + [route.dest]
     if chain[0] != route.source:
@@ -216,8 +234,11 @@ def check_route(route: Route, root: ET.Element, panels: Panels, pairs: set[tuple
     for a, b in zip(chain, chain[1:]):
         if (a, b) not in pairs:
             problems.append(f"no Signal Mast Logic from {a!r} to {b!r}")
-    if len(route.blocks) < 2:
-        problems.append("a route needs at least two blocks")
+    return problems
+
+
+def _block_problems(route: Route, root: ET.Element, panels: Panels) -> list[str]:
+    problems: list[str] = ["a route needs at least two blocks"] if len(route.blocks) < 2 else []
     for block in route.blocks:
         try:
             system_name(root, "sensor", block_sensor(root, block))
@@ -226,6 +247,11 @@ def check_route(route: Route, root: ET.Element, panels: Panels, pairs: set[tuple
     for a, b in zip(route.blocks, route.blocks[1:]):
         if frozenset((a, b)) not in panels.touching:
             problems.append(f"blocks {a!r} and {b!r} do not touch on any panel")
+    return problems
+
+
+def _turnout_problems(route: Route, root: ET.Element) -> list[str]:
+    problems: list[str] = []
     for name, state in route.turnouts:
         if state not in TURNOUT_STATES:
             problems.append(f"turnout {name!r}: state {state!r} is not CLOSED or THROWN")
@@ -233,10 +259,14 @@ def check_route(route: Route, root: ET.Element, panels: Panels, pairs: set[tuple
             system_name(root, "turnout", name)
         except TwinError as exc:
             problems.append(str(exc))
+    return problems
+
+
+def _mast_problems(route: Route, panels: Panels) -> list[str]:
     indexes = [i for _, i in route.masts]
     if indexes != sorted(set(indexes)) or any(not 1 <= i < len(route.blocks) for i in indexes):
-        problems.append(f"mast block indexes {indexes} must rise and lie in 1..{len(route.blocks) - 1}")
-        return problems
+        return [f"mast block indexes {indexes} must rise and lie in 1..{len(route.blocks) - 1}"]
+    problems: list[str] = []
     for mast, i in route.masts:
         sites = panels.masts.get(mast, [])
         before, ahead = route.blocks[i - 1], route.blocks[i]
@@ -245,6 +275,16 @@ def check_route(route: Route, root: ET.Element, panels: Panels, pairs: set[tuple
         elif not any(s.sides == frozenset((before, ahead)) and s.protected in (None, ahead) for s in sites):
             problems.append(f"mast {mast!r} does not face from {before!r} into {ahead!r} on any panel")
     return problems
+
+
+def check_route(route: Route, root: ET.Element, panels: Panels, pairs: set[tuple[str, str]]) -> list[str]:
+    """Problems with a hand-listed route against the twin copy; empty when it can be walked."""
+    return [
+        *_chain_problems(route, pairs),
+        *_block_problems(route, root, panels),
+        *_turnout_problems(route, root),
+        *_mast_problems(route, panels),
+    ]
 
 
 def load_routes(path: Path) -> dict[str, Route]:
@@ -271,16 +311,20 @@ def load_routes(path: Path) -> dict[str, Route]:
     return {r.key: r for r in routes}
 
 
+class Pace(NamedTuple):
+    length: int  # the train's length in blocks
+    settle: float  # seconds to wait for a mast or turnout to settle or change
+
+
 class Walk:
     """One route walked over one JSON connection; events go to ``log`` as they happen."""
 
-    def __init__(
-        self, client: JsonClient, root: ET.Element, route: Route, log: TextIO, length: int, settle: float
-    ) -> None:
-        if length < 1:
-            raise TwinError(f"train length {length} must be at least one block")
+    def __init__(self, client: JsonClient, root: ET.Element, route: Route, log: TextIO, pace: Pace) -> None:
+        if pace.length < 1:
+            raise TwinError(f"train length {pace.length} must be at least one block")
         self.client, self.route, self.log = client, route, log
-        self.length, self.settle = length, settle
+        self.length, self.settle = pace
+
         self.names = Names(root)
         feedback = turnout_feedback(root, self.names)
         self.setter = DeviceSetter(client, feedback)
@@ -390,7 +434,7 @@ def run(args: argparse.Namespace, routes: list[Route]) -> dict[str, Any]:
         time.sleep(args.settle)
         with (args.scratch / "events.jsonl").open("w", encoding="utf-8") as log:
             for route in routes:
-                walk = Walk(client, root, route, log, args.length, args.settle)
+                walk = Walk(client, root, route, log, Pace(args.length, args.settle))
                 ok = walk.run(sensors)
                 result["routes"][route.key] = {
                     "ok": ok,

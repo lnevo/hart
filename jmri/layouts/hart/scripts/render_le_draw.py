@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-from render_le_geometry import Decor, MastIcon, Point, Segment, StationIcon, TurnoutRow, icon_box
+from render_le_geometry import Decor, Geometry, MastIcon, Point, Segment, StationIcon, TurnoutRow, icon_box
 
 BG = (18, 20, 24)
 MAIN = (228, 231, 236)  # mainline track
@@ -107,14 +107,9 @@ def _x_window(
     return min(allx), max(allx)
 
 
-def _visible(
-    turnouts: Sequence[TurnoutRow],
-    segs: Sequence[Segment],
-    signals: Sequence[MastIcon],
-    stations: Sequence[StationIcon],
-    xmin: float,
-    xmax: float,
-) -> Visible:
+def _visible(geometry: Geometry, xmin: float, xmax: float) -> Visible:
+    _pp, _legs, turnouts, segs, signals, stations = geometry
+
     def inside(x: float) -> bool:
         return xmin - PAD <= x <= xmax + PAD
 
@@ -414,29 +409,26 @@ def _draw_legend(
     d.text((PAD + 752, ly - 7), "Dispatcher station", font=f_id, fill=SUBTITLE)
 
 
-def render_view(
-    pp: Mapping[str, Point],
-    legs: Mapping[tuple[str, str], Point],
-    turnouts: Sequence[TurnoutRow],
-    segs: Sequence[Segment],
-    signals: Sequence[MastIcon],
-    stations: Sequence[StationIcon],
-    out: Path,
-    title: str,
-    subtitle: str,
-    xmin: float | None = None,
-    xmax: float | None = None,
-    decor: Decor | None = None,
-    fixed_scale: float | None = None,
-    *,
-    legend: Sequence[LegendEntry],
-) -> None:
-    """Draw one view to `out`: the whole layout when xmin is None, else the window xmin..xmax.
+class ViewOpts(NamedTuple):
+    """How one view is drawn: the `legend` swatches, the x window `xmin`..`xmax` (both None for the whole layout),
+    `decor` (load_decor's (labels, shapes): the panel drawn as Layout Editor shows it, its own labels and shapes in
+    place of the block and turnout text this view makes up, and a single crossover with its one diagonal; without it,
+    every crossover is drawn with two diagonals, as the site's overview image has it) and `fixed_scale` (image pixels
+    per panel pixel, else the target width decides)."""
 
-    `decor` is load_decor's (labels, shapes): the panel drawn as Layout Editor shows it, its own labels and
-    shapes in place of the block and turnout text this view makes up, and a single crossover with its one diagonal
-    (without it, every crossover is drawn with two diagonals, as the site's overview image has it). Nothing is
-    written when the window holds nothing."""
+    legend: Sequence[LegendEntry]
+    xmin: float | None = None
+    xmax: float | None = None
+    decor: Decor | None = None
+    fixed_scale: float | None = None
+
+
+def render_view(geometry: Geometry, out: Path, title: str, subtitle: str, opts: ViewOpts) -> None:
+    """Draw one view of `geometry` (load_geometry's result) to `out`: the whole layout when opts.xmin is None, else
+    the window xmin..xmax. Nothing is written when the window holds nothing."""
+    pp, legs = geometry[0], geometry[1]
+    turnouts, segs = geometry[2], geometry[3]
+    decor, xmin, xmax = opts.decor, opts.xmin, opts.xmax
     if xmin is None:
         xmin, xmax = _x_window(pp, turnouts, segs, decor)
         target_w = OVERVIEW_W
@@ -444,11 +436,11 @@ def render_view(
         if xmax is None:
             raise ValueError("render_view: xmin given without xmax")
         target_w = WINDOW_W
-    view = _visible(turnouts, segs, signals, stations, xmin, xmax)
+    view = _visible(geometry, xmin, xmax)
     pts = _extent(view, decor, xmin, xmax)
     if not pts:
         return
-    f = _frame(pts, target_w, fixed_scale)
+    f = _frame(pts, target_w, opts.fixed_scale)
 
     img = Image.new("RGB", (f.width, f.height), BG)
     d = ImageDraw.Draw(img)
@@ -464,7 +456,7 @@ def render_view(
         _draw_turnout_labels(d, f, view.turnouts)
     _draw_signals(d, f, view.signals, decor)
     _draw_stations(d, f, view.stations)
-    _draw_legend(d, f.height, view.signals, legend)
+    _draw_legend(d, f.height, view.signals, opts.legend)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     img.save(out)
