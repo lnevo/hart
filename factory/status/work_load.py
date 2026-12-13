@@ -41,14 +41,14 @@ def subagents(cutoff: float) -> int | None:
     root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
     if not root.is_dir():
         return None
-    count = 0
-    for pattern in TRANSCRIPTS:
-        for f in root.glob(pattern):
-            try:
-                count += f.stat().st_mtime >= cutoff
-            except OSError:
-                continue
-    return count
+    return sum(fresh(f, cutoff) for pattern in TRANSCRIPTS for f in root.glob(pattern))
+
+
+def fresh(f: Path, cutoff: float) -> bool:
+    try:
+        return f.stat().st_mtime >= cutoff
+    except OSError:
+        return False
 
 
 def win_load(run: Run, repo: Path) -> dict[str, Any]:
