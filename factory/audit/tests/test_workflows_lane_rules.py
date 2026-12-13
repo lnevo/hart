@@ -16,7 +16,7 @@ FINDING = {"file": "www/a.html", "line": 2, "severity": "important", "summary": 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class LaneRules(unittest.TestCase):
     def prompts(self, lane: dict, answers: dict | None = None) -> list[str]:
-        answers = answers or {"build": BUILT, "review": {"findings": []}}
+        answers = answers or {"build": BUILT, "review": {"findings": [], "head": "a" * 40}}
         done = subprocess.run(
             ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps({"lanes": [lane]})],
             capture_output=True,
@@ -45,7 +45,7 @@ class LaneRules(unittest.TestCase):
             "review": {"findings": [FINDING]},
             "verify": {"verdict": "CONFIRMED", "evidence": "a.html:2"},
             "fix": BUILT,
-            "re-review": {"findings": []},
+            "re-review": {"findings": [], "head": "a" * 40},
         }
         fix = next(p for p in self.prompts(lane, answers) if p.startswith("You continue lane"))
         self.assertIn('run make rules FILE="www/a.html"', fix)

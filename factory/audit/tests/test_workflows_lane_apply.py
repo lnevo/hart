@@ -35,7 +35,14 @@ class ApplyLane(unittest.TestCase):
         return [c["label"].split(" ")[0] for c in out["calls"]]
 
     def test_an_apply_lane_with_no_findings_still_applies_its_brief(self) -> None:
-        out = self.run_lane({"review": {"findings": []}, "apply": pr(NEW), "re-review": {"findings": []}}, APPLY)
+        out = self.run_lane(
+            {
+                "review": {"findings": [], "head": "a" * 40},
+                "apply": pr(NEW),
+                "re-review": {"findings": [], "head": NEW},
+            },
+            APPLY,
+        )
         self.assertEqual(["review", "apply", "re-review"], self.labels(out))
         apply = out["calls"][1]
         self.assertEqual(("data-keeper", "worktree"), (apply["agentType"], apply["isolation"]))
@@ -59,7 +66,7 @@ class ApplyLane(unittest.TestCase):
                         "review": {"findings": [FINDING]},
                         "verify": {"verdict": verdict, "evidence": "x.csv:2"},
                         "apply": pr(NEW),
-                        "re-review": {"findings": []},
+                        "re-review": {"findings": [], "head": NEW},
                     },
                     APPLY,
                 )
@@ -78,7 +85,7 @@ class ApplyLane(unittest.TestCase):
             ({}, "could not be read"),
         ):
             with self.subTest(answer=answer):
-                out = self.run_lane({"review": {"findings": []}, **answer}, APPLY)
+                out = self.run_lane({"review": {"findings": [], "head": "a" * 40}, **answer}, APPLY)
                 lane = out["result"][0]
                 self.assertFalse(lane["ready"])
                 self.assertIn(words, lane["stop"])
@@ -88,7 +95,13 @@ class ApplyLane(unittest.TestCase):
     def test_an_apply_lane_with_no_head_reads_it_first_and_stops_when_it_cannot(self) -> None:
         lane = {**APPLY, "head": ""}
         out = self.run_lane(
-            {"head PR": pr(OLD), "review": {"findings": []}, "apply": pr(NEW), "re-review": {"findings": []}}, lane
+            {
+                "head PR": pr(OLD),
+                "review": {"findings": [], "head": "a" * 40},
+                "apply": pr(NEW),
+                "re-review": {"findings": [], "head": NEW},
+            },
+            lane,
         )
         self.assertEqual(["head", "review", "apply", "re-review"], self.labels(out))
         self.assertEqual("", out["calls"][0]["isolation"])
@@ -96,22 +109,24 @@ class ApplyLane(unittest.TestCase):
         self.assertTrue(out["result"][0]["ready"])
         for read in (None, pr("not-a-sha"), pr(NEW, number=8)):
             with self.subTest(read=read):
-                out = self.run_lane({"head PR": read, "review": {"findings": []}, "apply": pr(NEW)}, lane)
+                out = self.run_lane(
+                    {"head PR": read, "review": {"findings": [], "head": "a" * 40}, "apply": pr(NEW)}, lane
+                )
                 self.assertEqual(["head"], self.labels(out))
                 self.assertFalse(out["result"][0]["ready"])
                 self.assertIn("head could not be read", out["result"][0]["stop"])
                 self.assertIn("The brief's work was not applied", out["result"][0]["left"])
 
     def test_an_apply_lane_with_no_brief_stops_before_review(self) -> None:
-        out = self.run_lane({"review": {"findings": []}}, {**APPLY, "brief": " "})
+        out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, {**APPLY, "brief": " "})
         self.assertEqual([], self.labels(out))
         self.assertIn("apply: true and no brief", out["result"][0]["stop"])
 
     def test_a_stop_before_the_apply_round_says_the_brief_was_not_applied(self) -> None:
         out = self.run_lane({}, APPLY)
-        self.assertEqual("review incomplete: review returned nothing", out["result"][0]["stop"])
+        self.assertEqual("review: none returned (no findings list)", out["result"][0]["stop"])
         self.assertIn(
-            "The brief's work was not applied to PR #7 (review incomplete: review returned nothing).",
+            "The brief's work was not applied to PR #7 (review: none returned (no findings list)).",
             out["result"][0]["left"],
         )
 
@@ -119,7 +134,7 @@ class ApplyLane(unittest.TestCase):
         for apply in (None, False, "yes"):
             with self.subTest(apply=apply):
                 lane = {**APPLY, "apply": apply}
-                out = self.run_lane({"review": {"findings": []}, "apply": pr(NEW)}, lane)
+                out = self.run_lane({"review": {"findings": [], "head": "a" * 40}, "apply": pr(NEW)}, lane)
                 self.assertEqual(["review"], self.labels(out))
                 result = out["result"][0]
                 self.assertEqual((True, OLD, True), (result["ready"], result["head"], result["unchanged"]))
@@ -137,7 +152,14 @@ class ApplyLane(unittest.TestCase):
         self.assertFalse(any("unchanged in this run" in line for line in out["logs"]))
 
     def test_the_apply_rounds_second_review_is_high_on_low_risk_paths(self) -> None:
-        out = self.run_lane({"review": {"findings": []}, "apply": pr(NEW), "re-review": {"findings": []}}, APPLY)
+        out = self.run_lane(
+            {
+                "review": {"findings": [], "head": "a" * 40},
+                "apply": pr(NEW),
+                "re-review": {"findings": [], "head": NEW},
+            },
+            APPLY,
+        )
         self.assertIn("Low-risk paths", out["calls"][0]["prompt"])
         again = out["calls"][2]
         self.assertEqual("high", again["effort"])
@@ -149,7 +171,7 @@ class ApplyLane(unittest.TestCase):
 
     def test_apply_on_a_lane_without_a_pr_builds_as_before(self) -> None:
         lane = {**LANE, "apply": True}
-        out = self.run_lane({"build": pr(NEW), "review": {"findings": []}}, lane)
+        out = self.run_lane({"build": pr(NEW), "review": {"findings": [], "head": NEW}}, lane)
         self.assertEqual(["build", "review"], self.labels(out))
         result = out["result"][0]
         self.assertEqual((True, False), (result["ready"], result["unchanged"]))
