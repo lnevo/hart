@@ -18,7 +18,6 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from datetime import date
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -30,6 +29,7 @@ sys.path[:0] = [
 from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
+from hartlib.core.files import build_time  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 LCOS = ROOT / "docs/wiring/lcos"
@@ -71,7 +71,7 @@ SIGNAL_HEADERS = [
 
 LEGEND = [
     "LCOS Signal Manager config plan",
-    f"Generated {date.today().isoformat()} by build_lcos_signal_manager_plan.py from live data.",
+    f"Generated {build_time().date().isoformat()} by build_lcos_signal_manager_plan.py from live data.",
     "",
     "Sort: Node → LCOS Signal index → Mast/Head",
     "",

@@ -11,7 +11,6 @@ import json
 import re
 import sys
 from collections.abc import Iterator
-from datetime import datetime, UTC
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import NamedTuple
@@ -24,6 +23,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.files import build_time  # noqa: E402
 
 hartlib.root.use("ops/hart-ops/card_pipeline")
 from private_name import contains_private_name  # noqa: E402
@@ -583,7 +583,7 @@ def build_search_index(dest_root: Path) -> dict:
     _search_thumbs(records, dest_root)
     index = {
         "version": INDEX_VERSION,
-        "generated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated": build_time().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "records": records,
     }
     if bad := _check_index(index):
