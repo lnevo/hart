@@ -95,11 +95,6 @@ def note_starts_lane(ev: dict[str, Any]) -> bool:
     return bool(ev.get("eta") and ev.get("worktree")) and not ev.get("blocker") and not ev.get("source")
 
 
-def noted_lane_over(due: str, now: datetime) -> bool:
-    # why: a lane only a note started has no end event; once its last ETA (lanes.eta_at) passed it is not running
-    return bool(due) and datetime.fromisoformat(due) < now
-
-
 def append(
     kind: str, text: str = "", *, at: datetime | None = None, folder: Path | None = None, **fields: Any
 ) -> dict[str, Any]:
