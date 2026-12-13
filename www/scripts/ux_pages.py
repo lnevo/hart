@@ -29,6 +29,15 @@ class Resolved:
     def all_pages(self) -> list[str]:
         return sorted({p for pages in self.pages.values() for p in pages})
 
+    def live(self) -> dict[int, list[str]]:
+        # why: a page taken off the site (parked) leaves the sitemap; a slice none of whose pages is left drops out (LE-12)
+        if self.ambiguous:
+            raise ValueError(f"slice names that match more than one sitemap page: {self.ambiguous}")
+        out = {n: pages for n, pages in self.pages.items() if pages}
+        if not out:
+            raise ValueError("no slice page is on the sitemap")
+        return out
+
 
 def sitemap_paths(xml: str, base: str) -> list[str]:
     root = base.rstrip("/")
