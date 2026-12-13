@@ -109,28 +109,42 @@ def no_tables_file():  # why: tables.xml is an output (ADR-029); a build that op
 
 
 @functools.cache
-def built():
-    """(tables bytes, Panel, names, bands) of the three-level build (levels all, as build_tables.py builds it; the
-    approval fingerprint is its own test, test_le_cutover.py): built once for every test module that needs it."""
+def _both():
+    """((three-level build), (staging drawn alone)) from the one build: levels all draws staging alone first, at whose
+    grid it draws the three levels, so the inner call's result is kept (B.build calls itself by its module name)."""
+    inner: list = []
+    real = B.build
+
+    def keep(*args, **kw):
+        out = real(*args, **kw)
+        if kw.get("levels", args[1] if len(args) > 1 else "all") == "staging":
+            inner.append(out)
+        return out
+
     with (
         no_tables_file(),
+        mock.patch.object(B, "build", keep),
         mock.patch.object(B.sdm, "load", wraps=B.sdm.load) as load,
         contextlib.redirect_stdout(io.StringIO()),
     ):
-        out = B.build(levels="all", as_live=True, base_data=_stripped_bytes())
+        out = real(levels="all", as_live=True, base_data=_stripped_bytes())
     STAGING_MAP_LOADS.append(load.call_count)
-    return out
+    return out, inner[0]
+
+
+def built():
+    """(tables bytes, Panel, names, bands) of the three-level build (levels all, as build_tables.py builds it; the
+    approval fingerprint is its own test, test_le_cutover.py): built once for every test module that needs it."""
+    return _both()[0]
 
 
 STAGING_MAP_LOADS: list = []  # sdm.load calls in the one cached build above
 
 
-@functools.cache
 def staging_alone():
-    """(tables bytes, Panel, names, bands) of staging drawn alone (levels staging), whose grid the three-level build
-    is drawn at: built once for every test module that needs it."""
-    with no_tables_file(), contextlib.redirect_stdout(io.StringIO()):
-        return B.build(levels="staging", as_live=True)
+    """(tables bytes, Panel, names, bands) of staging drawn alone, whose grid the three-level build is drawn at: the
+    drawing that build makes first, so one build serves every test module."""
+    return _both()[1]
 
 
 @functools.cache
@@ -557,9 +571,7 @@ class BaseNames(unittest.TestCase):
 
     def test_the_staging_candidate_adds_no_bean(self) -> None:
         base = tables.loads(B.base_tables()).root
-        with contextlib.redirect_stdout(io.StringIO()), B.pd.cache_on():
-            data = B.build(levels="staging", as_live=True)[0]
-        root = tables.loads(data).root
+        root = tables.loads(staging_alone()[0]).root
         for section in ("turnouts", "sensors", "blocks", "layoutblocks", "signalheads", "signalmasts"):
             with self.subTest(section=section):
                 self.assertEqual(
