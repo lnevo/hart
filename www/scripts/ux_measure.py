@@ -23,7 +23,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("www/scripts", "factory/agent")
 import report_card_measures  # noqa: E402
 import ux_cdp  # noqa: E402
 import ux_facts  # noqa: E402
@@ -34,7 +34,8 @@ import ux_timing  # noqa: E402
 from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-HERE = REPO / "factory/agent"
+HERE = REPO / "factory/agent"  # the rubrics, the probe and ux_facts.py stay in Factory
+SCRIPTS = REPO / "www/scripts"
 RUBRIC = HERE / "ux_rubric.toml"
 VERSIONS = {
     "ux-1": RUBRIC,
@@ -353,7 +354,8 @@ def score_version() -> str:
     for path in (
         Path(__file__),
         *VERSIONS.values(),
-        *(HERE / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark", "facts")),
+        *(SCRIPTS / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark")),
+        HERE / "ux_facts.py",
     ):
         digest.update(path.read_bytes())
     return digest.hexdigest()[:12]

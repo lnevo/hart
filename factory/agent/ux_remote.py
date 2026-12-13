@@ -17,13 +17,13 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "www/scripts")
 import capacity  # noqa: E402
 import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = "factory/agent/ux_remote.py"
-MEASURE = "factory/agent/ux_measure.py"
+MEASURE = Path(ux_measure.__file__).resolve().relative_to(ROOT).as_posix()  # the box runs it too
 MARK = "ux_remote: result "
 # why: ux_measure ends "not cached: ..." when it declines to cache a run; exit 0 there is not a lost result
 NOT_CACHED = "ux_remote: not cached"

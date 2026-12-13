@@ -71,7 +71,7 @@ GRAPHS = DATA / "inputs"
 OUT = REPO / "docs/ops"
 STATIONS = OUT / "stations"  # one SVG per station detail sheet
 INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]  # graph, layer file stem; the last sets the page
-hartlib.root.use("factory/repo")  # screenshot.py is a script, not a package: import it by folder
+hartlib.root.use("www/scripts")  # screenshot.py is a script, not a package: import it by folder
 from screenshot import ChromeMissing, find_chrome  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
