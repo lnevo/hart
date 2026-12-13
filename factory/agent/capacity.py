@@ -28,8 +28,7 @@ WAIT_SAY = 300.0
 USAGE = (
     "Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load; "
     "the slots are a guide that follows it, not a hard cap (R23). "
-    "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
-    "timeout passes (default 30m; exit 1 with the last hold line). "
+    "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the timeout passes (default 30m; exit 1 with the last hold line). "
     "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
     "locks (default 1); with --remote-ok, when the Mac is busy (1-minute load over 3/8 of the cores or no heavy "
     "room; with HART_BUSY_LOAD set, only a load over it, so a high value keeps the run on the Mac waiting for a "
@@ -83,10 +82,7 @@ class Snapshot:
 
     @property
     def busy(self) -> bool:
-        # why: a set HART_BUSY_LOAD is the whole test, so a high one keeps a run on the Mac to wait for a heavy slot
-        if self.busy_load is not None:
-            return self.load1 > self.busy_load
-        return self.load1 > self.busy_at or self.free_heavy == 0
+        return self.load1 > self.busy_at or (self.busy_load is None and self.free_heavy == 0)
 
     @property
     def heavy_weight(self) -> float:
