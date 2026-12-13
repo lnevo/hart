@@ -17,7 +17,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
+import device_map_level_keys as level_keys  # noqa: E402
 import device_map_staging as staging  # noqa: E402
+import device_map_staging_beans as beans  # noqa: E402
 import device_map_staging_switches as switches  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 from map_error import MapError  # noqa: E402
@@ -36,40 +38,53 @@ class BeanNumbers(unittest.TestCase):
     """part_bean_names: the names a row has stand, a new part takes the next number free everywhere."""
 
     def test_a_named_part_keeps_its_names_and_a_new_one_takes_the_next_free_number(self):
-        got = staging.part_bean_names(["P2", "P1"], {"P1": ("IB:AUTO:0052", "ILB52")}, {"IB:AUTO:0053", "ILB54"})
+        got = beans.part_bean_names(["P2", "P1"], {"P1": ("IB:AUTO:0052", "ILB52")}, {"IB:AUTO:0053", "ILB54"})
         self.assertEqual(got, {"P1": ("IB:AUTO:0052", "ILB52"), "P2": ("IB:AUTO:0055", "ILB55")})
         self.assertIsInstance(got["P2"], staging.Beans)
         self.assertEqual(got["P2"].layout_block, "ILB55")
 
     def test_numbers_are_given_in_name_order(self):
-        got = staging.part_bean_names(["P10", "P9"], {}, set())
+        got = beans.part_bean_names(["P10", "P9"], {}, set())
         self.assertEqual([got["P9"].jmri_name, got["P10"].jmri_name], ["IB:AUTO:0052", "IB:AUTO:0053"])
 
     def test_a_row_with_one_name_or_a_taken_name_stops(self):
         with self.assertRaisesRegex(MapError, "P1: its row has a jmri_name or a layout_block, not both"):
-            staging.part_bean_names(["P1"], {"P1": ("IB:AUTO:0052", "")}, set())
+            beans.part_bean_names(["P1"], {"P1": ("IB:AUTO:0052", "")}, set())
         with self.assertRaisesRegex(MapError, "P1: its row has layout_block ILB52, which another bean has"):
-            staging.part_bean_names(["P1"], {"P1": ("IB:AUTO:0052", "ILB52")}, {"ILB52"})
+            beans.part_bean_names(["P1"], {"P1": ("IB:AUTO:0052", "ILB52")}, {"ILB52"})
+
+
+class ReExports(unittest.TestCase):
+    def test_staging_re_exports_its_keys_and_bean_numbers(self):
+        for module, names in (
+            (level_keys, ("end_switches", "helix_ends", "level_keys", "line_cp", "part_row", "piece_keys")),
+            (level_keys, ("piece_trials", "staging_keys", "staging_trials", "level_trials", "BandRows", "BandRefs")),
+            (beans, ("BEAN_NAME", "PART_BLOCK_FIRST", "Beans", "NameMemory", "part_bean_names")),
+            (beans, ("staging_part_names", "taken_bean_names")),
+        ):
+            for name in names:
+                with self.subTest(name=name):
+                    self.assertIs(getattr(staging, name), getattr(module, name))
 
 
 class TrackEnds(unittest.TestCase):
     def test_end_switches_are_the_switch_ends_in_number_order_once(self):
         track = {"ends": (("sw", "23"), ("sw", "7"))}
-        self.assertEqual(staging.end_switches(track), ["7", "23"])
-        self.assertEqual(staging.end_switches({"ends": (("sw", "5"), ("sw", "5"))}), ["5"])
-        self.assertEqual(staging.end_switches({"ends": (("sw", "5"), ("bumper", None))}), ["5"])
+        self.assertEqual(level_keys.end_switches(track), ["7", "23"])
+        self.assertEqual(level_keys.end_switches({"ends": (("sw", "5"), ("sw", "5"))}), ["5"])
+        self.assertEqual(level_keys.end_switches({"ends": (("sw", "5"), ("bumper", None))}), ["5"])
 
     def test_a_switch_end_with_no_number_stops(self):
         with self.assertRaisesRegex(MapError, "a switch end with no number"):
-            staging.end_switches({"ends": (("sw", None), ("sw", "5"))})
+            level_keys.end_switches({"ends": (("sw", None), ("sw", "5"))})
 
     def test_helix_ends_are_both_switch_numbers(self):
         helix = {"Helix Outer": {"block": "Track Helix Outer", "staging_switch": "39", "level_switch": "131A"}}
-        self.assertEqual(staging.helix_ends(helix), {"Track Helix Outer": {"39", "131"}})
+        self.assertEqual(level_keys.helix_ends(helix), {"Track Helix Outer": {"39", "131"}})
 
     def test_a_level_switch_with_no_number_stops(self):
         with self.assertRaisesRegex(MapError, "helix track Helix Inner: level_switch 'A1' is no switch number"):
-            staging.helix_ends({"Helix Inner": {"block": "B", "staging_switch": "40", "level_switch": "A1"}})
+            level_keys.helix_ends({"Helix Inner": {"block": "B", "staging_switch": "40", "level_switch": "A1"}})
 
 
 class OneRowPerDevice(unittest.TestCase):
