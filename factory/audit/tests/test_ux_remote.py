@@ -192,6 +192,18 @@ class Result(unittest.TestCase):
         for prefix in ux_measure.PREFIX.values():
             self.assertRegex(f"{prefix}-0123456789ab-0123456789.json", ux_remote.NAME)
 
+    def test_a_dark_result_name_is_copied_back_from_the_box_and_is_no_card_file(self) -> None:
+        for name in (
+            "uxdark-0123456789ab-0123456789.json",
+            "ux3-0123456789ab-0123456789.json",
+            "ux4-0123456789ab-0123456789.json",
+            "ux5-0123456789ab-0123456789.json",
+            "ux-0123456789ab-0123456789.json",
+        ):
+            self.assertTrue(ux_remote.NAME.fullmatch(name), name)
+        (self.tmp / "uxdark-0123456789ab-0123456789.json").write_text("{}", encoding="utf-8")
+        self.assertEqual({}, m2.ux(self.tmp, "ux4", "ux-4"))
+
     def test_a_result_line_round_trips_byte_for_byte(self) -> None:
         src = self.tmp / NAME
         src.write_text('{"a": 1}\n', encoding="utf-8")

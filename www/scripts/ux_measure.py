@@ -34,15 +34,14 @@ import ux_timing  # noqa: E402
 from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-HERE = REPO / "factory/agent"
 SCRIPTS = REPO / "www/scripts"
-RUBRIC = HERE / "ux_rubric.toml"
+RUBRIC = REPO / "factory/agent/ux_rubric.toml"
 VERSIONS = {
     "ux-1": RUBRIC,
-    "ux-2": HERE / "ux_rubric_2.toml",
-    "ux-3": HERE / "ux_rubric_3.toml",
-    "ux-4": HERE / "ux_rubric_4.toml",
-    "ux-5": HERE / "ux_rubric_5.toml",
+    "ux-2": REPO / "factory/agent/ux_rubric_2.toml",
+    "ux-3": REPO / "factory/agent/ux_rubric_3.toml",
+    "ux-4": REPO / "factory/agent/ux_rubric_4.toml",
+    "ux-5": REPO / "factory/agent/ux_rubric_5.toml",
 }
 PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5"}
 # why: the Website UX card is scored with ux-5 (report_cards_v2.toml); ux-1 to ux-4 stay runnable for their history
@@ -355,7 +354,7 @@ def score_version() -> str:
         Path(__file__),
         *VERSIONS.values(),
         *(SCRIPTS / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark")),
-        HERE / "ux_facts.py",
+        REPO / "factory/agent/ux_facts.py",
     ):
         digest.update(path.read_bytes())
     return digest.hexdigest()[:12]
