@@ -1,9 +1,10 @@
 #!/usr/bin/env hart-python
-"""The golden contract in make ready: Lane G0 of wiki/projects/repo-trim.md (D1213-8624)."""
+"""The golden check in make ready: Lane G0 of wiki/projects/repo-trim.md (D1213-8624), per-step reuse in G0c."""
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
 import os
 import shutil
@@ -19,11 +20,14 @@ sys.path[:0] = [
 import hartlib.root
 
 hartlib.root.use("factory/pipeline")
+import golden_counts as gc
+import golden_renames as gr
 import snapshot_outputs as so
 
 DESCRIPTION = (
-    "Compare the snapshot of HEAD with the snapshot of a base commit, each built once and kept in a cache keyed by "
-    "its commit and the engine (snapshot_outputs.py and golden.toml); exit 1 naming each file and its kind."
+    "The golden check: rebuild the outputs a change could affect and compare them with the base's (main). Only the "
+    "build steps whose inputs changed are built; the rest come from the base's cached build, and a change no step "
+    "reads builds nothing. Exit 1 naming each file that differs and its kind."
 )
 
 
@@ -72,6 +76,139 @@ def prune(cache: Path, keep: int, kept: Iterable[Path]) -> None:
         shutil.rmtree(old, ignore_errors=True)
 
 
+REUSED = "reused from base (inputs unchanged)"
+SKIPPED = "golden contract: no build step's inputs changed, skipped"
+
+
+def covers(globs: Iterable[str], path: str) -> bool:
+    # why: a glob, or a plain path that names the file or a folder above it
+    return any(path == g or path.startswith(f"{g}/") or so.manifest.glob_regex(g).fullmatch(path) for g in globs)
+
+
+def changed_files(source: Path, base: str, head: str) -> tuple[str, ...]:
+    text = so.git("diff", "--name-only", "--no-renames", so.resolve(source, base), so.resolve(source, head), cwd=source)
+    return tuple(line for line in text.splitlines() if line)
+
+
+def renames(source: Path, base: str, head: str) -> gr.Renames:
+    # why: G0d (D1213-81b2): the PR's own moves, from git's rename rows (data, not agent text); -l0: no rename limit
+    a, b = so.resolve(source, base), so.resolve(source, head)
+    diff = so.git("diff", "-M", "-l0", "--name-status", "-z", a, b, cwd=source)
+    trees = [so.git("ls-tree", "-r", "-z", "--name-only", rev, cwd=source).split("\0") for rev in (a, b)]
+    try:
+        return gr.Renames.from_git(diff, *trees)
+    except ValueError as err:
+        raise so.SnapshotError(f"git diff -M {a[:12]} {b[:12]}: {err}") from err
+
+
+def counts(source: Path, base: str, head: str) -> gc.Counts:
+    # why: G0e (D1213-7af2): the PR's own added and deleted files, from git's A and D rows (data, not agent text)
+    a, b = so.resolve(source, base), so.resolve(source, head)
+    diff = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source)
+    tree = so.git("ls-tree", "-r", "-z", "--name-only", a, cwd=source).split("\0")
+    try:
+        return gc.Counts.from_git(diff, tree)
+    except ValueError as err:
+        raise so.SnapshotError(f"git diff --no-renames {a[:12]} {b[:12]}: {err}") from err
+
+
+def uncovered(
+    changed: Iterable[str], steps: Iterable[so.BuildStep], contract: so.Contract, owned: Iterable[str] = ()
+) -> list[str]:
+    steps, held = tuple(steps), set(owned)
+    return [
+        p
+        for p in changed
+        if p not in held and not covers(contract.ignored, p) and not any(covers(s.inputs, p) for s in steps)
+    ]
+
+
+def needs_build(changed: Iterable[str], steps: Iterable[so.BuildStep], contract: so.Contract) -> bool:
+    # why: owner (G0c): a change that no build step reads, such as a wiki or docs edit, builds nothing at all
+    changed, steps = tuple(changed), tuple(steps)
+    if any(not s.inputs for s in steps):
+        return True
+    if any(covers(s.inputs, p) for s in steps for p in changed):
+        return True
+    return bool(contract.fallback and uncovered(changed, steps, contract))
+
+
+@dataclass(frozen=True)
+class Reuse:
+    # why: a head step builds only when the diff or an earlier step changed what it reads; else it takes the base's
+
+    base: Path
+    shot: so.Snapshot
+    changed: tuple[str, ...]
+    steps: tuple[so.BuildStep, ...]
+    contract: so.Contract
+
+    def why_build(self, step: so.BuildStep, owned: dict[str, dict[str, str]]) -> str:
+        done = next((s for s in self.shot.steps if s.name == step.name), None)
+        if not step.inputs:
+            return "it declares no inputs"
+        if done is None or done.status != "ok" or step.name not in self.shot.owned:
+            return "the base holds no output of it"
+        dirty = set(self.changed)
+        for name, files in owned.items():  # why: an earlier step built here wrote something the base's did not
+            base = self.shot.owned.get(name, {})
+            dirty |= {p for p in files.keys() | base.keys() if files.get(p) != base.get(p)}
+        mine = self.shot.owned[step.name]
+        hit = next((p for p in sorted(dirty) if covers(step.inputs, p) or p in mine), None)
+        if hit:
+            return f"{hit} changed"
+        if step.name == self.contract.fallback:
+            held = {p for files in self.shot.owned.values() for p in files}
+            if loose := uncovered(self.changed, self.steps, self.contract, held):
+                return f"{loose[0]} is no step's input"
+        for p, sha in mine.items():
+            if sha and self.shot.files.get(f"{so.OUTPUTS}/{p}", (0, ""))[1] != sha:
+                return f"the base holds no copy of {p}"
+        return ""
+
+    @staticmethod
+    def inside(root: Path, path: Path) -> bool:
+        return path.resolve().is_relative_to(root)
+
+    def __call__(
+        self, step: so.BuildStep, copy: Path, dest: Path, owned: dict[str, dict[str, str]]
+    ) -> so.StepResult | None:
+        why = self.why_build(step, owned)
+        inside = copy.resolve()
+        if not why and (
+            out := next((p for p in self.shot.owned[step.name] if not self.inside(inside, copy / p)), None)
+        ):
+            why = f"{out} leaves the copy (a linked folder)"  # why: never write through a link into a checkout
+        if why:
+            print(f"== {step.name}: built, {why}", flush=True)
+            return None
+        for p, sha in self.shot.owned[step.name].items():
+            target = copy / p
+            if not sha:
+                if target.is_file() or target.is_symlink():
+                    target.unlink()
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(self.base / so.OUTPUTS / p, target)  # why: a later step may write it; never link the cache
+        if step.keep:
+            for f in so.files_under(self.base, step.keep):
+                (dest / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(self.base / f, dest / f)
+        (dest / so.LOGS).mkdir(parents=True, exist_ok=True)
+        (dest / so.LOGS / f"{step.name}.log").write_text(f"{REUSED}: {self.base.name}\n", encoding="utf-8")
+        print(f"== {step.name}: {REUSED}", flush=True)
+        done = next(s for s in self.shot.steps if s.name == step.name)
+        return so.StepResult(step.name, "ok", done.exit, 0.0, why=REUSED)
+
+
+def step_lines(side: str, folder: Path) -> list[str]:
+    try:
+        steps = so.read_manifest(folder / so.MANIFEST_NAME).steps
+    except so.SnapshotError:
+        return []
+    return [f"{side} {s.name}: {REUSED if s.why == REUSED else f'built {round(s.seconds)} s'}" for s in steps]
+
+
 def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterable[Path]) -> tuple[Path, str]:
     commit = so.resolve(source, rev)
     folder = cache / cache_key(commit, engine)
@@ -103,15 +240,30 @@ class Gate:
     build: so.Build | None = None  # why: None builds what the contract names
 
 
-def golden(source: Path, base: str, gate: Gate | None = None) -> tuple[list[str], list[str]]:
+def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD") -> tuple[list[str], list[str]]:
     gate = gate or Gate()
     contract = gate.contract or so.default_contract()
     build = gate.build or so.contract_build(contract)
     cache = gate.cache
+    moves = renames(source, base, head)  # why: a git row it cannot read fails before any build
+    found = counts(source, base, head)
     a, how_a = cached(source, base, cache, build, gate.engine)
-    b, how_b = cached(source, "HEAD", cache, build, gate.engine)
+    try:
+        shot = so.read_manifest(a / so.MANIFEST_NAME)
+    except so.SnapshotError:
+        shot = so.Snapshot(commit="")  # why: a base without its manifest reuses nothing
+    reuse = Reuse(a, shot, changed_files(source, base, head), tuple(build.steps), contract)
+    b, how_b = cached(source, head, cache, dataclasses.replace(build, reuse=reuse), gate.engine)
     notes = [f"base {a.name[:12]}: {how_a}", f"head {b.name[:12]}: {how_b}"]
-    lines = so.compare(a, b, notes, contract)
+    notes += [
+        *(step_lines("base", a) if how_a != "reused" else []),
+        *(step_lines("head", b) if how_b != "reused" else []),
+    ]
+    lines = so.compare(a, b, notes, contract, gc.Explain(moves, found))
+    if moves:
+        notes.append(moves.summary(notes))
+    if any(n.startswith(gc.EXPLAINED) for n in notes):
+        notes.append(found.summary(notes))
     prune(cache, so.CACHE_KEEP, (a, b))
     return lines, notes
 
@@ -128,13 +280,18 @@ def applies(text: str, contract: so.Contract | None = None) -> bool:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=DESCRIPTION)
     ap.add_argument("--base", required=True, help="the base commit, as make ready gives it: the PR's merge base")
+    ap.add_argument("--head", default="HEAD", help="the commit to check (default %(default)s)")
     ap.add_argument("--cache", type=Path, default=so.GOLDEN_CACHE, help="the cache folder (default %(default)s)")
     args = ap.parse_args(argv)
     try:
         if not has_contract(so.ROOT, args.base):
             print(f"golden contract: skipped, the base {args.base[:12]} has no {so.GOLDEN_TOML} (the PR that adds it)")
             return 0
-        lines, notes = golden(so.ROOT, args.base, Gate(args.cache))
+        contract = so.default_contract()
+        if not needs_build(changed_files(so.ROOT, args.base, args.head), so.contract_build(contract).steps, contract):
+            print(SKIPPED)
+            return 0
+        lines, notes = golden(so.ROOT, args.base, Gate(args.cache), args.head)
     except so.SnapshotError as err:
         print(f"snapshot_golden.py: {err}", file=sys.stderr)
         return 2

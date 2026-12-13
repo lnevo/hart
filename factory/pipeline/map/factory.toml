@@ -768,7 +768,7 @@ label = "snapshot_outputs.py"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/snapshot_outputs.py"
-desc = "snapshot DIR: rebuilds one commit's outputs (make panels, publications, site data, the builds golden.toml adds: the full site, the wiring deck, the LCOS signal plan and the card template; the host packages with --package) in a temporary clone and keeps them in DIR with a manifest; the list comes from panels.toml, the map, site_views.py --list and golden.toml. compare A B names each file that differs and its kind, with the comparator golden.toml gives that kind (bytes, names, zip, structure). A move PR shows the compare of its base and head (platform modularity, Lane W0)."
+desc = "snapshot DIR: rebuilds one commit's outputs (make panels, publications, site data, the builds golden.toml adds: the full site, the wiring deck, the LCOS signal plan and the card template; the host packages with --package) in a temporary clone and keeps them in DIR with a manifest; the list comes from panels.toml, the map, site_views.py --list and golden.toml. compare A B names each file that differs and its kind, with the comparator golden.toml gives that kind (bytes, names, zip, structure). A move PR shows the compare of its base and head (platform modularity, Lane W0). Each snapshot records the files each step wrote, so the golden check can reuse a step's output."
 links = [
   { to = "factory/pipeline/snapshot_golden.py", label = "snapshots and compare" },
 ]
@@ -779,7 +779,7 @@ label = "golden.toml"
 kind = "structured"
 status = "live"
 path = "factory/pipeline/golden.toml"
-desc = "The golden contract's data (repo-trim Lane G0): the builds a snapshot adds, the gitignored paths it links from the main checkout, the comparator of each file kind, and the projects whose make ready compares outputs."
+desc = "The golden check's data (repo-trim Lane G0): the builds it adds, the files each build step reads, the gitignored paths it links from the main checkout, how each kind of file is compared, and the projects whose make ready runs the check."
 links = [
   { to = "factory/pipeline/snapshot_outputs.py", label = "steps, links, kinds" },
   { to = "factory/pipeline/snapshot_golden.py", label = "projects" },
@@ -791,9 +791,31 @@ label = "snapshot_golden.py"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/snapshot_golden.py"
-desc = "make ready's golden contract (D1213-8624): snapshots the PR's merge base and HEAD once each into ~/.cache/hart/golden, keyed by commit and engine, and compares them by kind; exit 1 names each file and kind. make ready runs it for the projects golden.toml names."
+desc = "make ready's golden check (D1213-8624): it rebuilds the outputs a change could affect and compares them with main's. It runs only for the projects golden.toml names, and only for the build steps whose inputs changed: a change no build reads (docs, wiki, a web page no build reads) skips it, and a step whose inputs are unchanged takes main's output from the cache (~/.cache/hart/golden, by commit). Exit 1 names each file that differs and its kind."
 links = [
   { to = "factory/agent/ready_tools.py", label = "gate verdict" },
+]
+
+[[node]]
+id = "factory/pipeline/golden_renames.py"
+label = "golden_renames.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/golden_renames.py"
+desc = "The golden check's rename normalisation (repo-trim Lane G0d, D1213-81b2). From the R rows of git diff -M between base and head, and the folders every file of which moved, it rewrites old repo paths to new in the base's text outputs (plain, JSON-escaped, URL and HTML forms, longest first) and pairs a base output whose own path moved with the head's. Only the bytes kind is rewritten; a difference the renames explain passes and is listed in the notes with a count, any other still fails."
+links = [
+  { to = "factory/pipeline/snapshot_golden.py", label = "renames" },
+]
+
+[[node]]
+id = "factory/pipeline/golden_counts.py"
+label = "golden_counts.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/golden_counts.py"
+desc = "The golden check's inventory count normalisation (repo-trim Lane G0e, D1213-7af2). From the A and D rows of git diff --no-renames between base and head, it runs the repository guide's own counting (www/scripts/repo_guide_page.py counts) over the base's file list before and after those rows and sets the base page's count regions to the new values; the page passes only when the result equals the head's page, and the notes name each count change and the files behind it. Any other difference still fails."
+links = [
+  { to = "factory/pipeline/snapshot_golden.py", label = "counts" },
 ]
 
 [[node]]

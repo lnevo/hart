@@ -1821,6 +1821,22 @@ links = [
 ]
 
 [[node]]
+id = "jmri/build/schematic/device_map_mast_records.py"
+label = "device_map_mast_records.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/device_map_mast_records.py"
+desc = "Module of device_map_masts.py: the records of staging's masts (StagingMast, WiredHead, PlanFacts, StagingLayer, ...) and RuleError, which the placement rule and the row writer share; device_map_masts re-exports them."
+
+[[node]]
+id = "jmri/build/schematic/device_map_mast_place.py"
+label = "device_map_mast_place.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/device_map_mast_place.py"
+desc = "Module of device_map_masts.py: the placement rule of staging's masts, mast_plan.plan over the staging band and each home, intermediate and virtual mast's place on its run; device_map_masts re-exports it."
+
+[[node]]
 id = "jmri/build/schematic/device_map_nodes.py"
 label = "device_map_nodes.py"
 kind = "generator"
@@ -1882,6 +1898,22 @@ kind = "generator"
 status = "live"
 path = "jmri/build/schematic/device_map_staging_switches.py"
 desc = "Module of device_map_staging.py: staging's turnout, LCC alias and feedback rows, wired from wiring.csv with the owner's cells over them, and the constants and readers every staging row needs; device_map_staging re-exports them."
+
+[[node]]
+id = "jmri/build/schematic/device_map_level_keys.py"
+label = "device_map_level_keys.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/device_map_level_keys.py"
+desc = "Module of device_map_staging.py: every level's trial keys and block device IDs from the plan ends, a line block's cp and a part's row, which staging and the main and upper build share; device_map_staging re-exports them."
+
+[[node]]
+id = "jmri/build/schematic/device_map_staging_beans.py"
+label = "device_map_staging_beans.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/device_map_staging_beans.py"
+desc = "Module of device_map_staging.py: the bean names of staging's parts and unnamed blocks, numbered from IB:AUTO:0052 up and kept by device ID; device_map_staging re-exports them."
 
 [[node]]
 id = "jmri/build/schematic/cats_panel.py"

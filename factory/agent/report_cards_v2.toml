@@ -3,10 +3,12 @@
 # held at 0 and 10). A 10 is a target the repo can reach, not today's state. An area with no measure is not
 # scored and stays out of the card's mean. A change here is a new rubric: its hash is recorded with every score.
 
-# why: one Process card (owner D1213-4854): Project overall and Agent experience merged under the id project. Retired:
-# Knowledge and decisions and Session start (saturated at 10), AI instructions and Instructions (word counts of the
-# same AGENTS.md files), Verification and Organization (the Code card grades tests, size and C and D files),
-# Skills and agents and Memory (word counts). The measures still run; no area scores them.
+# why: Project overall and Agent experience are two cards again (owner D1213-7668, reversing the merge of
+# D1213-4854). Project keeps Workflow, Subagents, and Privacy and security; Agent experience keeps Shipping and
+# merging, and Housekeeping. Retired: Knowledge and decisions and Session start (saturated at 10), AI instructions
+# and Instructions (word counts of the same AGENTS.md files), Verification and Organization (the Code card grades
+# tests, size and C and D files), Skills and agents and Memory (word counts). The measures still run; no area
+# scores them.
 [project.Workflow]
 ci_fail_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
 ci_median_green_minutes = [[3, 10], [5, 9], [10, 7.5], [20, 5]]
@@ -30,22 +32,6 @@ passkey_repo_checks_failed = [[0, 10], [1, 4]]
 actions_unpinned = [[0, 10], [1, 8], [3, 6]]
 private_text_fails = [[0, 10], [1, 4]]
 private_hosts_fails = [[0, 10], [1, 4]]
-
-[project."Shipping and merging"]
-lane_first_time_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
-refused_per_100_lands = [[0, 10], [2, 9], [5, 8], [15, 6]]
-main_red_days = [[0, 10], [1, 9], [3, 7]]
-false_block_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
-findings_confirmed_share = [[0.9, 10], [0.75, 9], [0.5, 7.5]]
-
-[project.Housekeeping]
-# why: only leftovers score (decision 2 of wiki/projects/housekeeping-rest.md); the live worktree count is recorded
-# as worktrees_live with no table, since many running lanes are no mess
-worktree_leftovers = [[0, 10], [1, 9], [3, 7], [6, 5]]
-progress_leftovers = [[0, 10], [3, 9], [10, 7]]
-stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
-passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
-questions_unprompted = [[0, 10], [1, 8], [3, 5]]
 
 [code."Line-weighted grade"]
 code_grade_point = [[0, 0], [4, 10]]
@@ -97,6 +83,26 @@ content_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
 
 [ux."Value to readers"]
 audience_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
+
+[ax."Shipping and merging"]
+lane_first_time_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
+refused_per_100_lands = [[0, 10], [2, 9], [5, 8], [15, 6]]
+# why: owner D1213-29dc: main red is scored by fault key, not by red days; an open fault costs until a later green
+# run proves it fixed, and a fault that comes back after its close costs more than a new one (2 in 20 days: a loop)
+main_red_open = [[0, 10], [1, 6], [2, 4]]
+main_red_recurrences = [[0, 10], [1, 5], [2, 2]]
+# why: owner D1213-0837: a block counts against the guard only when the identical command was later allowed;
+# findings_confirmed_share is still recorded, unscored until the baseline tag has 200 or more verdicts
+allowed_on_retry_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
+
+[ax.Housekeeping]
+# why: only leftovers score (decision 2 of wiki/projects/housekeeping-rest.md); the live worktree count is recorded
+# as worktrees_live with no table, since many running lanes are no mess
+worktree_leftovers = [[0, 10], [1, 9], [3, 7], [6, 5]]
+progress_leftovers = [[0, 10], [3, 9], [10, 7]]
+stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
+passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
+questions_unprompted = [[0, 10], [1, 8], [3, 5]]
 
 [options]
 window_days = 7

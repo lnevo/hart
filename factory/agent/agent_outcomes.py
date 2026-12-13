@@ -10,7 +10,8 @@ import re
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -298,6 +299,239 @@ def block_outcomes(events: Iterable[friction.Event], since: str, split: Split | 
 def turn_outcomes(events: Iterable[friction.Event], since: str) -> dict[str, Any]:
     stopped = Counter(e.what for e in friction.unique(events) if e.kind == "turn limit" and e.day >= since)
     return {"total": sum(stopped.values()), "by_agent": dict(stopped.most_common())}
+
+
+LOOP_DAYS = 20  # why: report_cards_recent.LOOKBACK_DAYS; a test matches them
+FAULT_CHUNK_DAYS = 5  # why: GitHub's run list gives at most 1000 runs a query, and main has about 80 push runs a day
+TEST_FAIL = re.compile(r"(?:FAIL|ERROR): (\w+) \(([\w.]+)\)")
+GUARD_FAIL = re.compile(r"--- ([\w-]+) FAILED|^guard ([\w-]+) failed$", re.M)
+SHARD = re.compile(r"\s*\d+/\d+.*$")
+FAILED_IMPORT = "unittest.loader._FailedTest."  # why: how unittest names a test module it could not import
+OPEN_FILE = Path.home() / ".cache/hart/report-cards/faults-open.json"
+ROLLUP = re.compile(r"passed$|^The shards' job results$")  # why: the check job's steps that only echo other jobs
+INFRA = re.compile(r"^(Set up job|Complete job|Post |Run actions/|Run git -c url|Run pip install|hart-python on PATH)")
+# why: a delta guard compares a commit with HEAD^1, so the next run passes on its own; its script, by guard name
+DELTA = {
+    "habits": "factory/audit/check_habits.py",
+    "trim": "factory/ci/trim_coverage.py",
+    "report-cards": "factory/agent/report_cards_gate.py",
+}
+
+
+class Seen(NamedTuple):
+    # why: a main push run attempt (failed: each fault key to infra, None when green) or a drops.csv accept row's key
+    at: str
+    sha: str
+    failed: Mapping[str, bool] | None
+    accept: str = ""
+
+
+def unittest_key(name: str, dotted: str) -> str:
+    # why: Python 3.11 prints module.Class.test_x in the brackets, older ones module.Class
+    return f"test:{dotted if dotted.endswith('.' + name) else f'{dotted}.{name}'}"
+
+
+def job_keys(job: Mapping[str, Any], notes: Sequence[Mapping[str, Any]], others_failed: bool) -> dict[str, bool]:
+    text = "\n".join(f"{n.get('title') or ''}\n{n.get('message') or ''}" for n in notes
+                     if n.get("annotation_level") == "failure")  # fmt: skip
+    keys = {unittest_key(*m) for m in TEST_FAIL.findall(text)} | {
+        f"guard:{a or b}" for a, b in GUARD_FAIL.findall(text)
+    }
+    if keys:
+        return dict.fromkeys(sorted(keys), False)
+    steps = [str(s) for s in job.get("steps") or []] or ["(no step)"]
+    if others_failed and all(ROLLUP.search(s) for s in steps):
+        return {}
+    name = SHARD.sub("", str(job.get("name")))
+    return {f"step:{name}/{s}": bool(INFRA.match(s)) for s in steps}
+
+
+@dataclass
+class Fault:
+    infra: bool
+    open: str = ""  # why: the sha of the last failed run while the fault is open, "" once closed
+    failed_at: str = ""
+    closed: list[tuple[str, str]] = field(default_factory=list)
+    recurred: list[str] = field(default_factory=list)
+
+
+def ledger(seen: Iterable[Seen], proven: Callable[[str, bool, str, str], bool]) -> dict[str, Fault]:
+    # why: one fault per key; a fail after a close is a recurrence; a green re-run of the failed commit is a flake
+    state: dict[str, Fault] = {}
+    for s in sorted(seen, key=lambda s: s.at):
+        if s.accept:
+            if (st := state.get(s.accept)) and st.open:
+                st.open = ""
+                st.closed.append((s.at, "accept"))
+        elif s.failed is not None:
+            for key, infra in s.failed.items():
+                st = state.setdefault(key, Fault(infra))
+                if not st.open and st.closed:
+                    st.recurred.append(s.at)
+                st.open, st.failed_at = s.sha, s.at
+        else:
+            for key, st in state.items():
+                if st.open and (s.sha == st.open or proven(key, st.infra, st.open, s.sha)):
+                    st.closed.append((s.at, "flake" if s.sha == st.open else "fixed"))
+                    st.open = ""
+    return state
+
+
+def read_open(path: Path) -> list[Seen]:
+    # why: the runs read go back LOOP_DAYS only, so a fault still open is carried from the last measure, not dropped
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = got.items() if isinstance(got, dict) else []
+    return [Seen(str(v["at"]), str(v["sha"]), {k: bool(v["infra"])}) for k, v in rows if isinstance(v, dict)]
+
+
+def write_open(path: Path, state: Mapping[str, Fault]) -> None:
+    rows = {k: {"at": f.failed_at, "sha": f.open, "infra": f.infra} for k, f in sorted(state.items()) if f.open}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
+
+
+def fault_measures(state: Mapping[str, Fault], now: datetime.datetime, days: int) -> dict[str, float]:
+    since, loop_since = ((now - datetime.timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ") for n in (days, LOOP_DAYS))
+    recurred = sum(1 for st in state.values() for at in st.recurred if at >= since)
+    loops = sorted(k for k, st in state.items() if sum(at >= loop_since for at in st.recurred) >= 2)
+    for key in sorted(k for k, st in state.items() if st.open):
+        print(f"main_red_open: {key} (last failed at {state[key].open[:12]})", file=sys.stderr)
+    for key in loops:
+        print(f"main_red_recurrences: loop: {key} recurred 2 or more times in {LOOP_DAYS} days", file=sys.stderr)
+    return {
+        "main_red_open": sum(1 for st in state.values() if st.open),
+        # why: a fix loop takes the band's bottom, the table's last point
+        "main_red_recurrences": max(recurred, 2) if loops else recurred,
+        "main_red_loops": len(loops),
+    }
+
+
+def delta_of(key: str) -> str | None:
+    kind, _, rest = key.partition(":")
+    name = rest if kind == "guard" else rest.split("/")[0]
+    name = "trim" if name.startswith("trim") else name  # why: trim-measure is the trim guard's other job
+    return name if kind in ("guard", "step") and name in DELTA else None
+
+
+def git_out(root: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=300, check=False).stdout
+
+
+def present(root: Path, key: str, sha: str) -> bool:
+    kind, _, rest = key.partition(":")
+    if kind == "guard":
+        lines = git_out(root, "grep", "-h", "-E", r"^GUARDS=\(", sha, "--", "*guards.sh").splitlines()
+        return any(rest in re.sub(r"^GUARDS=\(|\).*$", "", line).split() for line in lines)
+    if kind != "test" or rest.count(".") < 2:
+        return False
+    *module, cls, name = rest.split(".")
+    if rest.startswith(FAILED_IMPORT):
+        # why: a test module that failed to import is named in the test's place; the fix is that module importing
+        return bool(git_out(root, "grep", "-l", "-E", ".", sha, "--", f":(glob)**/{name}.py").strip())
+    # why: git grep -E takes POSIX classes; \s and \b are not portable to it
+    end, lead = "[^[:alnum:]_]", "^[[:space:]]*"
+    found = [
+        "grep",
+        "-l",
+        "-E",
+        "--all-match",
+        "-e",
+        f"{lead}class {cls}{end}",
+        "-e",
+        f"{lead}(async )?def {name}{end}",
+    ]
+    return bool(git_out(root, *found, sha, "--", f":(glob)**/{'/'.join(module)}.py").strip())
+
+
+def touched(root: Path, name: str, failed: str, green: str) -> bool:
+    # why: D1213-c526: a commit after the fail changed the guard's script, or named it in a test or the CI files
+    script = DELTA[name]
+    old = script.replace("factory/", "tools/", 1)  # why: before W5 (ADR-044) these tools sat under tools/
+    word = re.compile(rf"\b{re.escape(name)}\b|{re.escape(Path(script).stem)}")
+    paths = [script, old, ":(glob)**/tests/test_*.py", ".github/workflows/*.yml", "factory/ci/guards.sh"]
+    diff = git_out(root, "log", "-p", "--unified=0", "--no-color", "--format=", f"{failed}..{green}", "--", *paths)
+    file = ""
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            file = line.rsplit(" b/", 1)[-1]
+        elif line[:1] in "+-" and not line.startswith(("+++", "---")) and (file in (script, old) or word.search(line)):
+            return True
+    return False
+
+
+def proven(root: Path, key: str, infra: bool, failed: str, green: str) -> bool:
+    if git_out(root, "merge-base", failed, green).strip() != failed:
+        return False  # why: a green run of an older or unrelated commit proves nothing
+    if infra:
+        return True
+    if (name := delta_of(key)) is not None:
+        return touched(root, name, failed, green) and (key.startswith("step:") or present(root, key, green))
+    # why: D1213-acef: a step key has no test that reproduces it, so only an accept row closes it
+    return not key.startswith("step:") and present(root, key, green)
+
+
+def gh_lines(root: Path, url: str, jq: str) -> list[Any] | None:
+    done = subprocess.run(["gh", "api", "--paginate", url, "--jq", jq], cwd=root, capture_output=True, text=True,
+                          check=False)  # fmt: skip
+    if done.returncode != 0:
+        print(f"main_red_open: not measured: {done.stderr.strip()[-300:]}", file=sys.stderr)
+        return None
+    return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+
+
+def main_seen(root: Path, today: datetime.date) -> list[Seen] | None:
+    repo, runs = "repos/{owner}/{repo}/actions", []
+    for start in range(LOOP_DAYS - 1, -1, -FAULT_CHUNK_DAYS):
+        a, b = (today - datetime.timedelta(days=n) for n in (start, max(start - FAULT_CHUNK_DAYS + 1, 0)))
+        url = f"{repo}/workflows/check.yml/runs?branch=main&event=push&per_page=100&created={a}..{b}"
+        jq = ".workflow_runs[] | {id, sha: .head_sha, status, conclusion, attempt: .run_attempt, at: .updated_at}"
+        if (got := gh_lines(root, url, jq)) is None:
+            return None
+        runs += got
+    seen = [Seen(r["at"], r["sha"], None) for r in runs if r["status"] == "completed" and r["conclusion"] == "success"]
+    for r in (r for r in runs if r["status"] == "completed" and (r["conclusion"] == "failure" or r["attempt"] > 1)):
+        for n in range(1, r["attempt"] + 1):
+            ended = attempt_failed(root, f"{repo}/runs/{r['id']}/attempts/{n}/jobs?per_page=100")
+            if ended is None:
+                return None
+            seen += [Seen(ended[0], r["sha"], ended[1])] if ended[1] else []
+    return seen
+
+
+def attempt_failed(root: Path, url: str) -> tuple[str, dict[str, bool]] | None:
+    # why: an attempt's failed jobs give its fault keys and its end; a read that fails leaves the measure out
+    jq = '.jobs[] | {id, name, conclusion, at: .completed_at, steps: [.steps[] | select(.conclusion == "failure") | .name]}'
+    if (jobs := gh_lines(root, url, jq)) is None:
+        return None
+    failed = [j for j in jobs if j["conclusion"] == "failure"]
+    keys: dict[str, bool] = {}
+    for j in failed:
+        if (notes := gh_lines(root, f"repos/{{owner}}/{{repo}}/check-runs/{j['id']}/annotations", ".[]")) is None:
+            return None
+        keys |= job_keys(j, notes, len(failed) > 1)
+    return max((str(j["at"]) for j in failed), default=""), keys
+
+
+def fault_accepts(root: Path) -> list[Seen]:
+    import report_cards_ratchet as ratchet
+
+    # why: an accept row with card "fault" and the fault key as its baseline closes that key from the end of its day
+    rows = ratchet.read_rows(root / "docs/report-cards/drops.csv")
+    return [
+        Seen(f"{r.date}T23:59:59Z", "", None, r.baseline) for r in rows if r.card == "fault" and r.verdict == "accept"
+    ]
+
+
+def main_faults(root: Path, now: datetime.datetime, days: int, kept: Path = OPEN_FILE) -> dict[str, float]:
+    seen = main_seen(root, now.date())
+    if seen is None:
+        return {}
+    state = ledger([*read_open(kept), *seen, *fault_accepts(root)], lambda *a: proven(root, *a))
+    write_open(kept, state)
+    return fault_measures(state, now, days)
 
 
 def collect(
