@@ -591,6 +591,8 @@
       const fig = document.getElementById("route"), s = document.getElementById("rs");
       const L = JSON.parse(document.getElementById("ag-langs").textContent);
       const D = k => ((L[document.documentElement.dataset.agLang] || {}).diagram || L.en.diagram)[k] ?? L.en.diagram[k];
+      /* Labels come from the JSON block as plain text; escape them before they go into the SVG markup. */
+      const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
       const T = [.05, .2, .36, .52, .67, .82, .95];
       const draw = () => {
         const stations = D("stations");
@@ -616,7 +618,7 @@
           const q = P(.235, o);
           /* Label sits beside its line with a panel-colour halo, so ties and trains stop under the text. */
           const halo = `stroke="var(--ag-panel-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke"`;
-          g += v ? `<text x="${q[0] + 9}" y="${q[1] + 14}" fill="var(--ag-label-2)" font-size="13" ${halo}>${lbl[i].slice(-1)}</text>` : `<text x="${q[0] + 4}" y="${q[1] - 10}" fill="var(--ag-label-2)" font-size="13" ${halo}>${lbl[i]}</text>`;
+          g += v ? `<text x="${q[0] + 9}" y="${q[1] + 14}" fill="var(--ag-label-2)" font-size="13" ${halo}>${esc(lbl[i].slice(-1))}</text>` : `<text x="${q[0] + 4}" y="${q[1] - 10}" fill="var(--ag-label-2)" font-size="13" ${halo}>${esc(lbl[i])}</text>`;
         });
         stations.forEach((x, i) => {
           const multi = i >= 1 && i <= 4, c = P(T[i], 0);
@@ -626,16 +628,16 @@
           const L = P(T[i], multi ? d : 0);
           if (v) {
             const lx = mid + d + 24;
-            g += `<text x="${lx}" y="${L[1] - 2}" fill="var(--ag-label)" font-size="17" font-weight="600">${x[0]}</text><text x="${lx}" y="${L[1] + 17}" fill="var(--ag-label-2)" font-size="14">${x[1]}</text>`;
+            g += `<text x="${lx}" y="${L[1] - 2}" fill="var(--ag-label)" font-size="17" font-weight="600">${esc(x[0])}</text><text x="${lx}" y="${L[1] + 17}" fill="var(--ag-label-2)" font-size="14">${esc(x[1])}</text>`;
           } else {
             const y = mid + d + 36;
-            g += `<text x="${L[0]}" y="${y}" fill="var(--ag-label)" font-size="17" font-weight="600" text-anchor="middle">${x[0]}</text><text x="${L[0]}" y="${y + 19}" fill="var(--ag-label-2)" font-size="14" text-anchor="middle">${x[1]}</text>`;
+            g += `<text x="${L[0]}" y="${y}" fill="var(--ag-label)" font-size="17" font-weight="600" text-anchor="middle">${esc(x[0])}</text><text x="${L[0]}" y="${y + 19}" fill="var(--ag-label-2)" font-size="14" text-anchor="middle">${esc(x[1])}</text>`;
           }
         });
         const m = P((T[5] + T[6]) / 2, 0);
         g += v ? `<text x="${m[0] - 14}" y="${m[1] + 5}" fill="var(--ag-label)" font-size="14" font-weight="600" text-anchor="end">main</text>` : `<text x="${m[0]}" y="${m[1] - 12}" fill="var(--ag-label)" font-size="14" font-weight="600" text-anchor="middle">main</text>`;
         const hk = [pad + .44 * (len - 2 * pad), mid - d - 22];
-        g += v ? `<text x="20" y="${pad + .28 * (len - 2 * pad)}" fill="var(--ag-yel)" font-size="14" transform="rotate(-90 20 ${pad + .28 * (len - 2 * pad)})" text-anchor="end">${D("hooksShort")}</text>` : `<text x="${hk[0]}" y="${hk[1]}" fill="var(--ag-yel)" font-size="14" text-anchor="middle">${D("hooks")}</text>`;
+        g += v ? `<text x="20" y="${pad + .28 * (len - 2 * pad)}" fill="var(--ag-yel)" font-size="14" transform="rotate(-90 20 ${pad + .28 * (len - 2 * pad)})" text-anchor="end">${esc(D("hooksShort"))}</text>` : `<text x="${hk[0]}" y="${hk[1]}" fill="var(--ag-yel)" font-size="14" text-anchor="middle">${esc(D("hooks"))}</text>`;
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) [0, 1, 2].forEach(i => g += `<g class="train"><rect x="-11" y="-5" width="22" height="10" rx="3" fill="var(--ag-red)" stroke="var(--ag-label)" stroke-width="1.5"/><animateMotion dur="${8 + i * 2.3}s" begin="0s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#ln${i}"/></animateMotion></g>`);
         s.innerHTML = g;
       };

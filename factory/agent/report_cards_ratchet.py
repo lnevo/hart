@@ -57,6 +57,7 @@ class Measured:
     value: float
     fell: tuple[str, ...] | None
     code: bool  # why: a fallen measure taken from the tree is caused by code; an unknown fall counts as code
+    revoked: bool = False  # why: a fault came back after its close (D1213-29dc), so the 7-day rule never accepts it
 
 
 @dataclass
@@ -147,7 +148,7 @@ def decide(now: Measured, last: Mapping[str, Any], ledger: Ledger, label: str) -
         return Point(now.card, value, row.reason, None)
     first = ledger.seen.setdefault(f"{now.card} {base}", ledger.today.isoformat())
     days = (ledger.today - date.fromisoformat(first)).days
-    if not now.code and days >= STALE_DAYS and (row is None or row.verdict != "reject"):
+    if not now.code and not now.revoked and days >= STALE_DAYS and (row is None or row.verdict != "reject"):
         reason = STALE_REASON.format(days=days, seen=first)
         new = Row(ledger.today.isoformat(), now.card, ";".join(now.fell or ()), base, "accept", reason)
         return Point(now.card, value, reason, new)

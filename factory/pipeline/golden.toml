@@ -1,30 +1,69 @@
-# The golden contract's data for factory/pipeline/snapshot_outputs.py (Lane G0 of wiki/projects/repo-trim.md).
-# The engine reads every HART path from here: the builds it adds to a snapshot, the gitignored folders it links
-# into its copy, the comparator of each file kind, and the projects whose make ready compares the snapshot of the
-# PR's head with the cached one of its merge base on main (D1213-8624).
+# The golden check (Lane G0 of wiki/projects/repo-trim.md, D1213-8624): it rebuilds the outputs a change could affect
+# and compares them with main's. It runs in make ready only for the projects in [gate], and only for the build steps
+# whose inputs changed; a docs, wiki or web page edit that no build reads builds nothing. snapshot_outputs.py and
+# snapshot_golden.py read every HART path from here: the builds, their inputs, the gitignored folders linked into the
+# copy, and how each kind of file is compared.
 
-# Builds a snapshot runs after panels, publications and site data. In argv, {python} is the interpreter running
-# the snapshot and {snapshot} the snapshot folder; keep names a folder under the snapshot whose files the build
-# writes (kept as they are); outputs names the files in the copy it writes, kept even when unchanged.
+# Builds run after panels, publications and site data. In argv, {python} is the interpreter running the build and
+# {snapshot} the folder the outputs go to; keep names a folder under it whose files the build writes; outputs names
+# the files in the copy it writes, kept even when unchanged; inputs are the files it reads (globs, taken from the
+# pipeline map's readers). A step with no inputs is always built.
 [[step]]
 name = "site"
 argv = ["{python}", "www/scripts/prepare_site.py", "{snapshot}/site", "--require-mirrors"]
 keep = "site"
+inputs = [
+  "www/**", "docs/benchwork/**", "docs/ops/**", "docs/wiring/**", "jmri/build/**", "jmri/layouts/**", "jmri/scripts/**",
+  "ops/**", "factory/repo/build_pipeline_map.py", "tools/hartlib/**", "tools/env/**", "external/crew-call",
+  "external/sts-docker-data", ".deploy-manifest.json",
+]
 
 [[step]]
 name = "wiring-deck"
 argv = ["{python}", "docs/wiring/scripts/create_wiring_schematic_ppt.py"]
 outputs = ["docs/wiring/Wiring_Schematic.pptx"]
+inputs = ["docs/wiring/**", "jmri/layouts/hart/data/**", "jmri/layouts/hart/output/**", "tools/hartlib/**"]
 
 [[step]]
 name = "lcos-signal-plan"
 argv = ["{python}", "docs/wiring/scripts/build_lcos_signal_manager_plan.py"]
 outputs = ["docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx"]
+inputs = [
+  "docs/wiring/**", "jmri/build/schematic/**", "jmri/layouts/hart/data/**", "jmri/layouts/hart/scripts/**",
+  "jmri/layouts/hart/output/**", "tools/hartlib/**",
+]
 
 [[step]]
 name = "card-template"
 argv = ["ops/hart-ops/.venv/bin/python", "ops/hart-ops/card_pipeline/generate_card_template.py"]
 outputs = ["ops/hart-ops/card_pipeline/output/HART_Equipment_Card_Template.docx"]
+inputs = ["ops/hart-ops/**", "ops/car-cards/**", "ops/intake/**", "ops/packages/**", "tools/hartlib/**"]
+
+# The files each built-in step of snapshot_outputs.py reads (globs, taken from the pipeline map's readers).
+[inputs]
+panels = [
+  "jmri/**", "cats/**", "tools/hartlib/**", "tools/hosts/**", "tools/env/**", "factory/pipeline/panels.toml",
+  "factory/pipeline/manifest*.py", "factory/pipeline/step_timings.sh", "factory/pipeline/checks.toml",
+  "factory/pipeline/map/**", "factory/agent/bgjob.py", "factory/audit/traced.py", "ops/hart-ops/data/**",
+  "ops/hart-ops/sts/**", "external/model-railroad-skills",
+]
+publications = ["ops/**", "docs/ops/**", "tools/hartlib/**", "tools/env/**"]
+site-data = [
+  "www/scripts/**", "www/data/**", "www/build/**", "www/assets/behind/**", "www/crew/**", "jmri/**", "cats/**",
+  "docs/wiring/**", "docs/benchwork/**", "docs/ops/**", "docs/pipeline-map/**", "ops/**", "factory/pipeline/**",
+  "factory/repo/**", "tools/hartlib/**", "tools/env/**", "external/crew-call", "external/lcos-bridge",
+  "external/model-railroad-skills", "external/sts-docker-data",
+]
+package = [
+  "tools/hosts/**", "tools/env/**", "tools/mqtt-mimic/**", "tools/hartlib/**", "jmri/**", "cats/**", "docs/jmri/**",
+  "ops/hart-ops/bin/**", "ops/car-cards/**", "factory/agent/capacity.py", "factory/agent/holds.py",
+  "factory/agent/ready_repeat.py",
+]
+
+# A changed file that is no step's input, and not under one of the ignored globs, builds the fallback step anyway.
+[reuse]
+fallback = "panels"
+ignored = ["docs/**", "wiki/**", ".claude/**", "**/tests/**", "**/test/**"]
 
 # Gitignored paths a build reads, linked into the copy from the main checkout (worktrees link media/ the same way):
 # the photo originals and the sticker sheet the card template starts from.
@@ -36,7 +75,7 @@ paths = ["media", "ops/car-cards", "ops/hart-ops/card_pipeline/assets/Poker Size
 [submodules]
 paths = ["external/crew-call"]
 
-# The comparator of each file kind; the first kind whose glob matches a snapshot path wins, else bytes.
+# How each kind of file is compared; the first kind whose glob matches a path wins, else byte for byte.
 # names: photos and other pass-through files, by name and count only (D1213-3c44).
 [[kind]]
 name = "names"
@@ -58,5 +97,6 @@ name = "structure"
 paths = ["outputs/jmri/layouts/hart/output/tables.xml"]
 module = "jmri/build/schematic/le_structure.py"
 
+# The projects whose PRs run the golden check in make ready.
 [gate]
 projects = ["wiki/projects/repo-trim.md"]

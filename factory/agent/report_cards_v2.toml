@@ -87,9 +87,13 @@ audience_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
 [ax."Shipping and merging"]
 lane_first_time_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
 refused_per_100_lands = [[0, 10], [2, 9], [5, 8], [15, 6]]
-main_red_days = [[0, 10], [1, 9], [3, 7]]
-false_block_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
-findings_confirmed_share = [[0.9, 10], [0.75, 9], [0.5, 7.5]]
+# why: owner D1213-29dc: main red is scored by fault key, not by red days; an open fault costs until a later green
+# run proves it fixed, and a fault that comes back after its close costs more than a new one (2 in 20 days: a loop)
+main_red_open = [[0, 10], [1, 6], [2, 4]]
+main_red_recurrences = [[0, 10], [1, 5], [2, 2]]
+# why: owner D1213-0837: a block counts against the guard only when the identical command was later allowed;
+# findings_confirmed_share is still recorded, unscored until the baseline tag has 200 or more verdicts
+allowed_on_retry_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
 
 [ax.Housekeeping]
 # why: only leftovers score (decision 2 of wiki/projects/housekeeping-rest.md); the live worktree count is recorded

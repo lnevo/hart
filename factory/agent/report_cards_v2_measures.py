@@ -292,7 +292,9 @@ def codeql_alerts(root: Path) -> dict[str, float]:
     return {"codeql_high_alerts": high, "codeql_other_alerts": len(levels) - high}
 
 
-def ci(root: Path) -> dict[str, float]:
+def ci(root: Path, days: int = 7) -> dict[str, float]:
+    import agent_outcomes as ao
+
     fields = "conclusion,createdAt,updatedAt,status"
     raw = run(["gh", "run", "list", "--limit", "100", "--workflow", "check", "--json", fields], root)
     runs = [r for r in json.loads(raw or "[]") if r["status"] == "completed"]
@@ -302,7 +304,13 @@ def ci(root: Path) -> dict[str, float]:
         "ci_runs_decided": len(decided),
         "ci_fail_share": sum(r["conclusion"] == "failure" for r in decided) / max(len(decided), 1),
         "ci_median_green_minutes": statistics.median(green) if green else 99.0,
+        **ao.main_faults(root, datetime.now(UTC), days),
     }
+
+
+REVOKES = (
+    "main_red_recurrences"  # why: its fall is a fix's credit taken back, which report_cards_ratchet never ages out
+)
 
 
 def _minutes(r: Mapping[str, str]) -> float:
@@ -337,8 +345,7 @@ def outcomes(root: Path, since: date) -> dict[str, float]:
     return {
         **outcome_shares(got),
         "refused_per_100_lands": 100 * sum(d["refused"] for d in days) / max(lands, 1),
-        "main_red_days": sum(1 for d in days if d["main_red"]),
-        "false_block_share": sum(d["blocks_false"] for d in days) / max(blocks, 1),
+        "allowed_on_retry_share": sum(d["blocks_allowed_on_retry"] for d in days) / max(blocks, 1),
         "turn_limit_stops": stops,
         "general_purpose_share": launches["chosen"]["general_purpose"] / total,
         "stops_per_100_launches": 100 * stops / total,

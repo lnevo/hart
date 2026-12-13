@@ -22,8 +22,7 @@ KEYS = (
     "lane_first_time_share",
     "findings_confirmed_share",
     "refused_per_100_lands",
-    "main_red_days",
-    "false_block_share",
+    "allowed_on_retry_share",
     "turn_limit_stops",
     "general_purpose_share",
     "stops_per_100_launches",
@@ -100,7 +99,6 @@ def findings(prs: Sequence[Mapping[str, Any]], since: str, now: datetime) -> Fig
 def from_events(events: Iterable[friction.Event], today: date, now: datetime) -> dict[str, Figure]:
     events = list(friction.unique(events))
     by = {k: [Sample(e.day, 1, e) for e in events if e.kind == k] for k in ("block", "land", "turn limit")}
-    red = {s.at for s in by["land"] if s.data.what == "main red"}
     days = [Sample((today - timedelta(days=n)).isoformat(), 1, None) for n in range(LOOKBACK_DAYS)]
 
     def stopped(got: list[Sample]) -> int:
@@ -108,9 +106,8 @@ def from_events(events: Iterable[friction.Event], today: date, now: datetime) ->
 
     return {
         "refused_per_100_lands": figure(by["land"], now, per_100(lambda s: s.data.what == "refused")),
-        "false_block_share": figure(by["block"], now, share(lambda s: int(s.data.sort == "false"))),
-        # why: these count days, so the last 20 days always hold more than the last 24 hours
-        "main_red_days": figure(days, now, lambda g: len(red & {s.at for s in g})),
+        "allowed_on_retry_share": figure(by["block"], now, share(lambda s: int(s.data.sort == "false"))),
+        # why: it counts days, so the last 20 days always hold more than the last 24 hours
         "turn_limit_stops": figure(days, now, stopped),
     }
 
@@ -175,7 +172,7 @@ def collect(root: Path, today: date | None = None, now: datetime | None = None) 
         out |= from_events(events, today, now)
         stops = [Sample(e.day, 1, e) for e in friction.unique(events) if e.kind == "turn limit"]
     except friction.FrictionError as err:
-        out |= not_measured(("refused_per_100_lands", "false_block_share", "main_red_days", "turn_limit_stops"), err)
+        out |= not_measured(("refused_per_100_lands", "allowed_on_retry_share", "turn_limit_stops"), err)
         stops = []
     try:
         raw = m2.run(
