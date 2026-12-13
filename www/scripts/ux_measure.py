@@ -1,5 +1,6 @@
 #!/usr/bin/env hart-python
-"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_6.toml."""
+"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_6.toml
+(ux_rubric_5.toml's ladders and areas with a tiered facts pass)."""
 
 from __future__ import annotations
 
