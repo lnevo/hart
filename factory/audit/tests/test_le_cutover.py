@@ -684,10 +684,10 @@ class Rebuilt(unittest.TestCase):
     byte, whose panel is the owner-approved one (le-panel)."""
 
     def test_built_on_the_generated_base(self) -> None:
+        """T.built() is built on B.base_tables() passed in, with no tables file in reach: the same base, the same tables,
+        whose panel is the owner-approved one (le-panel)."""
+        self.assertEqual(B.base_tables(), T._stripped_bytes())  # the base is the same bytes each time
         data = three_levels()[0]
-        with contextlib.redirect_stdout(io.StringIO()):
-            again = B.build(levels="all", as_live=True, base_data=B.base_tables())[0]
-        self.assertEqual(again, data)
         approval = importlib.import_module("approval")  # the fingerprints (jmri/build/schematic is on the path)
         out = next(o for o in approval.OUTPUTS if o.key == "le-panel")
         want = approval.parse_fingerprint(out.approved.read_text(encoding="utf-8"), out.key, out.kind)
@@ -695,12 +695,11 @@ class Rebuilt(unittest.TestCase):
         self.assertIsNone(approval.compare(want, got))
 
     def test_the_build_reads_no_tables_file(self) -> None:
-        """With tables.xml out of reach the candidates are the same: the build reads no tables file."""
-        staging = cutover()[0]
-        gone = Path("/no/such/tables.xml")
-        with mock.patch.object(B.paths, "TABLES_XML", gone), mock.patch.object(B.paths, "REPO_TABLES_XML", gone):
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(B.build(levels="staging", as_live=True)[0], staging)
+        """The cached builds (T.built, T.staging_alone) ran with tables.xml out of reach, so they hold the base and the
+        panel, and a build that opened a tables file would have failed there."""
+        self.assertEqual(without_panel(tables.loads(cutover()[0]).root), without_panel(T.stripped()))
+        with T.no_tables_file(), self.assertRaises(OSError):
+            tables.read(paths.REPO_TABLES_XML)
 
     def test_a_base_with_a_panel_is_refused(self) -> None:
         doc = tables.loads(B.base_tables())

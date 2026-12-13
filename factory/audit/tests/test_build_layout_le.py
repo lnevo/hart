@@ -101,12 +101,24 @@ def crossover_legs(facts: dict) -> dict:
     return out
 
 
+@contextlib.contextmanager
+def no_tables_file():
+    """The build with tables.xml out of reach (the tables are an output, ADR-029): a build that opened one fails here."""
+    gone = Path("/no/such/tables.xml")
+    with mock.patch.object(B.paths, "TABLES_XML", gone), mock.patch.object(B.paths, "REPO_TABLES_XML", gone):
+        yield
+
+
 @functools.cache
 def built():
     """(tables bytes, Panel, names, bands) of the three-level build (levels all, as build_tables.py builds it; the
     approval fingerprint is its own test, test_le_cutover.py): built once for every test module that needs it."""
-    with mock.patch.object(B.sdm, "load", wraps=B.sdm.load) as load, contextlib.redirect_stdout(io.StringIO()):
-        out = B.build(levels="all", as_live=True)
+    with (
+        no_tables_file(),
+        mock.patch.object(B.sdm, "load", wraps=B.sdm.load) as load,
+        contextlib.redirect_stdout(io.StringIO()),
+    ):
+        out = B.build(levels="all", as_live=True, base_data=_stripped_bytes())
     STAGING_MAP_LOADS.append(load.call_count)
     return out
 
@@ -118,7 +130,7 @@ STAGING_MAP_LOADS: list = []  # sdm.load calls in the one cached build above
 def staging_alone():
     """(tables bytes, Panel, names, bands) of staging drawn alone (levels staging), whose grid the three-level build
     is drawn at: built once for every test module that needs it."""
-    with contextlib.redirect_stdout(io.StringIO()):
+    with no_tables_file(), contextlib.redirect_stdout(io.StringIO()):
         return B.build(levels="staging", as_live=True)
 
 

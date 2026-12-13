@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import re
 import subprocess
 import sys
 import tempfile
@@ -50,6 +51,15 @@ class Jobs(Scratch):
     def test_a_changed_test_module_runs_in_local_time_and_in_utc(self) -> None:
         rel = self.write("tools/x/tests/test_a.py")
         self.assertEqual(GP.jobs([rel, "www/a.py"], self.root), [GP.Job(rel, "", ""), GP.Job(rel, "", "UTC")])
+
+    def test_a_file_with_no_time_logic_runs_once(self) -> None:
+        rel = self.write(GP.ONE_ZONE[0])
+        self.assertEqual([j for j in GP.jobs([rel], self.root) if j.test == rel], [GP.Job(rel, "", "")])
+
+    def test_one_zone_files_hold_no_time_logic(self) -> None:
+        for rel in GP.ONE_ZONE:
+            text = (GP.ROOT / rel).read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r"\b(datetime|time\.|TZ|tzinfo|localtime)\b", text), rel)
 
     def test_deleted_left_out_and_non_test_files_make_no_run(self) -> None:
         left = self.write("archive/tests/test_old.py")
