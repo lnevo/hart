@@ -214,6 +214,59 @@ class Ledger(unittest.TestCase):
         self.assertEqual(len(found), 1, found)
         self.assertIn("plugin function image.trim reads module constants that changed", found[0])
 
+    def test_a_constant_bound_by_tuple_unpacking_is_fingerprinted(self):
+        rows = self._constant_rows()
+        self._unpacked(plugin_pair="0.36, 0.90")
+        rows[0]["plugin_function"] = "_img_detect.crop"
+        sync.problems(rows, self.sides, write=True)
+        self.assertTrue(rows[0]["plugin_consts"])
+        self._unpacked(plugin_pair="0.36, 0.95")
+        found = sync.problems(rows, self.sides)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("plugin function _img_detect.crop reads module constants that changed", found[0])
+
+    def test_an_unpacked_value_of_another_shape_covers_every_name(self):
+        rows = self._constant_rows()
+        self._unpacked(plugin_pair="limits()")
+        rows[0]["plugin_function"] = "_img_detect.crop"
+        sync.problems(rows, self.sides, write=True)
+        self.assertTrue(rows[0]["plugin_consts"])
+        self._unpacked(plugin_pair="limits(2)")
+        self.assertEqual(len(sync.problems(rows, self.sides)), 1)
+
+    def _unpacked(self, plugin_pair):
+        (self.plugin / "_img_detect.py").write_text(
+            textwrap.dedent(
+                f"""
+                Y0, Y1 = {plugin_pair}
+
+                def crop(rows):
+                    return [r for r in rows if Y0 < r < Y1]
+                """
+            )
+        )
+
+    def test_an_attribute_of_a_module_imported_with_from_dot_import_is_followed(self):
+        rows = self._constant_rows()
+        (self.plugin / "loco.py").write_text("REF_WIDTH = 1400\n")
+        (self.plugin / "picker.py").write_text(
+            textwrap.dedent(
+                """
+                from . import loco as loco_mod
+
+                def view(rows):
+                    return [r for r in rows if r < loco_mod.REF_WIDTH]
+                """
+            )
+        )
+        rows[0]["plugin_function"] = "picker.view"
+        sync.problems(rows, self.sides, write=True)
+        self.assertTrue(rows[0]["plugin_consts"])
+        (self.plugin / "loco.py").write_text("REF_WIDTH = 1500\n")
+        found = sync.problems(rows, self.sides)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("plugin function picker.view reads module constants that changed", found[0])
+
     def test_the_ledger_columns_are_checked(self):
         ledger = self.root / "bad.csv"
         ledger.write_text("hart_function,plugin_function\n")

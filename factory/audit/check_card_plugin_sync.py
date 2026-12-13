@@ -85,13 +85,25 @@ def parse_module(path: Path, cache: dict[Path, ast.Module]) -> ast.Module | None
     return cache[path]
 
 
+# why: `Y0, Y1 = 0.36, 0.90` binds two constants; each name gets its own element when the value has the same shape, otherwise the whole value.
+def target_names(target: ast.expr, value: ast.expr) -> dict[str, ast.stmt]:
+    if isinstance(target, ast.Name):
+        return {target.id: ast.Assign(targets=[target], value=value)}
+    if not isinstance(target, (ast.Tuple, ast.List)):
+        return {}
+    paired = isinstance(value, (ast.Tuple, ast.List)) and len(value.elts) == len(target.elts)
+    out: dict[str, ast.stmt] = {}
+    for i, elt in enumerate(target.elts):
+        out.update(target_names(elt, value.elts[i] if paired else value))
+    return out
+
+
 def module_names(tree: ast.Module) -> dict[str, ast.stmt]:
     out: dict[str, ast.stmt] = {}
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for t in node.targets:
-                if isinstance(t, ast.Name):
-                    out[t.id] = node
+                out.update(target_names(t, node.value))
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
             out[node.target.id] = node
         elif isinstance(node, ast.ClassDef):
@@ -158,8 +170,11 @@ def constant_piece(
         sub = parse_module(folder / f"{node.names[0].name}.py", cache)
         return constant_piece(folder, sub, attrs, cache, depth + 1) if sub and attrs else None
     if isinstance(node, ast.ImportFrom):
-        sub = parse_module(folder / f"{node.module}.py", cache) if node.module else None
         orig = next(a.name for a in node.names if (a.asname or a.name) == root)
+        if node.module is None:
+            sub = parse_module(folder / f"{orig}.py", cache)
+            return constant_piece(folder, sub, attrs, cache, depth + 1) if sub and attrs else None
+        sub = parse_module(folder / f"{node.module}.py", cache)
         return constant_piece(folder, sub, [orig, *attrs], cache, depth + 1) if sub else None
     if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
         return None
