@@ -5,11 +5,11 @@ from collections import defaultdict
 from collections.abc import Mapping
 
 import block_layer
-import staging_device_map as sdm  # the placeholder grammar every level's trial keys follow
+import staging_device_map as sdm
 from map_error import MapError
 from plan_bands import Band, Bands, HelixEntry
 from plan_tracks import Joined, Track
-from staging_records import Ref  # a strand's (piece reference, whether it runs against the piece)
+from staging_records import Ref
 from device_map_inputs import Places
 from device_map_staging_switches import WRITER, MasterRow
 from hartlib.layout import device_ids, devices, railroad
