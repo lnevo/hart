@@ -8,6 +8,7 @@ import shlex
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -162,6 +163,16 @@ class Page(unittest.TestCase):
                 self.assertTrue((Path(d) / f).is_file())
             for loco, name in cfg["photos"].items():
                 self.assertTrue((Path(d) / name).is_file(), loco)
+
+    def test_a_page_without_the_script_tag_stops_the_command_with_the_reason(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pl, "HERE", Path(d)):
+            (Path(d) / "static").mkdir()
+            (Path(d) / "static" / "index.html").write_text("<html></html>")
+            with self.assertRaises(pl.PageError):
+                pl.build_page(Path(d) / "out")
+            with self.assertRaises(SystemExit) as ctx:
+                pl.main(["--build-page", str(Path(d) / "out")])
+            self.assertEqual(ctx.exception.code, "static/index.html: expected one app.js script tag")
 
 
 if __name__ == "__main__":

@@ -106,7 +106,7 @@ class ReviewFixes(unittest.TestCase):
             for i, dec in enumerate((None, decor)):
                 out = Path(d) / f"{i}.png"
                 with contextlib.redirect_stdout(io.StringIO()):
-                    render_le_layout.render_view(*geometry, out, "t", "", decor=dec)
+                    render_le_layout.render_view(geometry, out, "t", "", render_le_layout.view_opts(decor=dec))
                 outs.append(out)
             from PIL import Image
 
@@ -218,10 +218,10 @@ class ViewSteps(unittest.TestCase):
             src.write_text(PANEL, encoding="utf-8")
             geometry = render_le_layout.load_geometry(src)
             out = Path(d) / "out.png"
-            render_le_layout.render_view(*geometry, out, "t", "", 5000.0, 6000.0)
+            render_le_layout.render_view(geometry, out, "t", "", render_le_layout.view_opts(5000.0, 6000.0))
             self.assertFalse(out.exists())
             with self.assertRaisesRegex(ValueError, "xmin given without xmax"):
-                render_le_layout.render_view(*geometry, out, "t", "", 0.0, None)
+                render_le_layout.render_view(geometry, out, "t", "", render_le_layout.view_opts(0.0, None))
 
 
 class PanelErrors(unittest.TestCase):
@@ -294,8 +294,9 @@ class PanelErrors(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertEqual(rv.call_count, len(render_le_layout.VIEWS))
                 for call in rv.call_args_list:
-                    self.assertIsNotNone(call.kwargs["decor"])  # --labels reaches every view
-                    self.assertEqual(call.kwargs["fixed_scale"], float(scale))
+                    opts = call.args[4]
+                    self.assertIsNotNone(opts.decor)  # --labels reaches every view
+                    self.assertEqual(opts.fixed_scale, float(scale))
                 with Image.open(out / "hart_ctc_01_overview.png") as im:
                     widths[scale] = im.width
             self.assertGreater(widths["4"], widths["1"])
