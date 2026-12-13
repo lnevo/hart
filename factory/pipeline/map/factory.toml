@@ -1524,6 +1524,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/repo/orient_branches.py"
+label = "orient_branches.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/orient_branches.py"
+desc = "Lane LE-16: make orient's lines for pushed lane branches (origin/agent/claude/*, as the last fetch left them) that no worktree here holds and that have commits not on origin/main, after a sweep removed the worktree or a lane ran on another machine: branch, commits ahead, last commit, open PR (full view), newest first, 10 at most. A landed branch is left out; a git failure is one line."
+links = [
+  { to = "factory/repo/orient.py", label = "lane branches with no worktree" },
+]
+
+[[node]]
 id = "factory/repo/agent_launch_count.py"
 label = "agent_launch_count.py"
 kind = "generator"
@@ -1940,7 +1951,16 @@ path = "factory/agent/triage.py"
 desc = "make triage PR=N FINDINGS=<json>: a lane or the coordinator verifies /code-review findings, one headless finding-verifier each (2 at once, each start held until capacity.py has room, one triage run's start at a time), and writes fix-brief.md in ~/.cache/hart/triage/<N>/."
 links = [
   { to = "factory/agent/capacity.py", label = "room to start" },
+  { to = "factory/agent/triage_gate.py", label = "start gate" },
 ]
+
+[[node]]
+id = "factory/agent/triage_gate.py"
+label = "triage_gate.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/triage_gate.py"
+desc = "The start gate of one triage.py run (lane LE-6): SessionCap.admit holds the run's thread lock and the start lock shared across runs (~/.cache/hart/triage/start.lock) for one start. A run whose wait budget (HART_TRIAGE_MAX_WAIT, default 1800 s) is spent gives up at once; the shared lock is polled without blocking, and the cap wait polls while the Claude count is at the cap or capacity has no light slot. Both charge their seconds to the budget and never sleep past what is left, so neither the waiting nor the held lock outlasts the budget. Verifying time is not charged; a budget of 0 or less tries the lock and the cap once each. Tests: factory/audit/tests/test_triage_gate.py."
 
 [[node]]
 id = "factory/agent/repo_python.py"
