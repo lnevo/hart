@@ -4,12 +4,15 @@ name (hand-off row 8); a tables.xml bean with no devices.csv row is left out wit
 from __future__ import annotations
 
 import contextlib
+import datetime
 import importlib.util
 import io
+import os
 import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -136,6 +139,33 @@ class PlanErrors(unittest.TestCase):
         ):
             PLAN.main()
         self.assertEqual(stop.exception.code, "signals differ: ['X']")
+
+
+class SameTreeSameFile(unittest.TestCase):
+    def build(self, tmp: Path, name: str, clock: datetime.datetime) -> dict[str, bytes]:
+        out = tmp / name
+        wall = mock.MagicMock()
+        wall.datetime.now.return_value.replace.return_value = clock
+        with (
+            mock.patch.dict(os.environ, {"SOURCE_DATE_EPOCH": "946684800"}),
+            mock.patch("openpyxl.packaging.core.datetime", wall),
+            mock.patch("openpyxl.writer.excel.datetime", wall),
+            mock.patch.object(PLAN, "PLAN", out),
+            mock.patch.object(PLAN, "ROOT", tmp),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(PLAN.main(), 0)
+        with zipfile.ZipFile(out) as z:
+            return {n: z.read(n) for n in z.namelist()}
+
+    def test_two_builds_at_different_wall_clocks_hold_the_same_parts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            first = self.build(Path(tmp), "a.xlsx", datetime.datetime(2026, 12, 13, 12, 2, 37))
+            second = self.build(Path(tmp), "b.xlsx", datetime.datetime(2026, 12, 13, 12, 2, 39))
+        self.assertEqual(first, second)
+        core = first["docProps/core.xml"].decode()
+        self.assertIn(">2000-01-01T00:00:00Z</dcterms:created>", core)
+        self.assertIn(">2000-01-01T00:00:00Z</dcterms:modified>", core)
 
 
 if __name__ == "__main__":
