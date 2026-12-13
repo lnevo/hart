@@ -97,7 +97,7 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
     window: dict[str, float] = {}
     if not args.skip_window:
         window = {
-            **m2.ci(ROOT),
+            **m2.ci(ROOT, int(rubric["options"]["window_days"])),
             **m2.merges(ROOT, int(rubric["options"]["window_days"])),
             **m2.outcomes(ROOT, since),
             **m2.alerts(ROOT),
@@ -243,7 +243,8 @@ def record_points(
         code = (
             card == "ux" or not fell or any(k in got["measures"].get("tree", {}) or k.startswith("ux_") for k in fell)
         )
-        verdict = ratchet.decide(ratchet.Measured(card, c["value"], fell, code), last[card], ledger, label)
+        revoked = bool(fell) and m2.REVOKES in fell
+        verdict = ratchet.decide(ratchet.Measured(card, c["value"], fell, code, revoked), last[card], ledger, label)
         if isinstance(verdict, ratchet.Drop):
             drops.append(verdict)
         elif verdict is not None:

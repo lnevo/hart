@@ -129,6 +129,18 @@ class Record(unittest.TestCase):
         self.assertEqual([("data", "drift_clean_share", self.base, "accept")],
                          [(r.card, r.measures_fell, r.baseline, r.verdict) for r in rows])  # fmt: skip
 
+    def test_a_revoked_fix_is_a_drop_the_day_it_comes_back_and_the_7_day_rule_never_records_it(self) -> None:
+        last = {"date": "2026-12-08", "value": 9.0, "provenance": {}}
+        stale = {f"project {ratchet.baseline(last)}": "2026-12-01"}  # why: an older drop on this baseline
+        fell = ("main_red_recurrences",)
+        for revoked, want in ((True, ratchet.Drop), (False, ratchet.Point)):
+            ledger = ratchet.Ledger([], TODAY, dict(stale))
+            now = ratchet.Measured("project", 8.5, fell, False, revoked)
+            self.assertIsInstance(ratchet.decide(now, last, ledger, "daily"), want)
+        row = ratchet.Row("2026-12-09", "project", fell[0], ratchet.baseline(last), "accept", "owner accepted")
+        now = ratchet.Measured("project", 8.5, fell, False, True)
+        self.assertEqual("owner accepted", ratchet.decide(now, last, ratchet.Ledger([row], TODAY), "d").label)
+
     def test_a_drop_caused_by_code_is_never_recorded_by_the_7_day_rule(self) -> None:
         self.record(got(0.8, retired=1))
         done = self.record(got(0.8, retired=1), TODAY + timedelta(days=30))
