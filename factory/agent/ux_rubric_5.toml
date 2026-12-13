@@ -14,8 +14,8 @@ chain_hops = 2
 refused = [401, 403, 429, 999]
 outbound = false
 why = """As ux-2, but no outside (third-party) link is fetched: its answer neither fails a page nor holds a run out
-of the cache, and its redirects are not counted. The owner's ruling of 2026-12-12: a citation is judged by the
-facts register and our own pages, not by the cited site, which may refuse or drop a script (an Akamai bot rule drops
+of the cache, and its redirects are not counted. A citation is judged by the facts register and our own pages
+(project ux-facts, 2026-12-12), not by the cited site, which may refuse or drop a script (an Akamai bot rule drops
 the measurer's connection to fraser.stlouisfed.org). Our own links are checked as before: a target that answers 400
 or more fails its page, one that answers nothing leaves the run not cached, and one that takes 2 or more redirects
 fails its page. An img whose alt is empty, the file name as written, or a word such as "image" or "photo" fails its
