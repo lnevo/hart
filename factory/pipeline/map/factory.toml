@@ -2131,6 +2131,18 @@ path = "factory/agent/ux_rubric_5.toml"
 desc = "Rubric ux-5, the Website UX card's rubric (make ux-measure's default): ux-4 (extends) with Facts sourced and Value to readers scored in the same run by ux_facts.py from the facts register (docs/data/site_facts.csv, site_sources.csv) and the [[question]] ids of ux_content.toml, no agent answers (wiki/projects/ux-facts.md, UF-1). Every ladder and other area is ux-4's."
 links = [
   { to = "www/scripts/ux_measure.py" },
+  { to = "factory/agent/ux_rubric_6.toml", label = "ladders and areas ux-6 keeps" },
+]
+
+[[node]]
+id = "factory/agent/ux_rubric_6.toml"
+label = "UX rubric ux-6"
+kind = "structured"
+status = "live"
+path = "factory/agent/ux_rubric_6.toml"
+desc = "Rubric ux-6, proposed and not yet the card's (owner ruling D1212-7d53, wiki/projects/loose-ends.md LE-1b): ux-5 (extends) with each fact's Facts sourced credit the tier weight of its best source, by the source's kind in docs/data/site_sources.csv (primary, secondary, weak; [facts.tiers]). A kind no tier lists stops the run. Chosen with ux_measure.py --rubric ux-6 or ux_facts.py --rubric ux-6."
+links = [
+  { to = "factory/agent/ux_facts.py", label = "tier weights" },
 ]
 
 [[node]]
@@ -2139,7 +2151,7 @@ label = "ux_facts.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ux_facts.py"
-desc = "Rubric ux-5's facts register pass: GETs each page docs/data/site_facts.csv names from the measured base (ux_page_cache.served), folds its visible text and reads its Sources section, and gives content_answered_share (facts sourced and on every named page) and audience_answered_share (ux_content.toml questions whose facts are all present), with each failing fact and question by id, page and why. Run by ux_measure.py in the card run, by ux_changed.py on changed pages, or alone: python3 factory/agent/ux_facts.py [--base URL] [--json]."
+desc = "Rubric ux-5's facts register pass: GETs each page docs/data/site_facts.csv names from the measured base (ux_page_cache.served), folds its visible text and reads its Sources section, and gives content_answered_share (facts sourced and on every named page) and audience_answered_share (ux_content.toml questions whose facts are all present), with each failing fact and question by id, page and why. Run by ux_measure.py in the card run, by ux_changed.py on changed pages, or alone: python3 factory/agent/ux_facts.py [--base URL] [--json] [--rubric ux-6]. Under ux-6 each fact earns its best source tier's weight (ux_rubric_6.toml) and the result carries facts_credit, the weighted sum the share is made of."
 links = [
   { to = "www/scripts/ux_measure.py", label = "Facts sourced and Value to readers" },
   { to = "factory/agent/ux_changed.py", label = "facts on changed pages" },
