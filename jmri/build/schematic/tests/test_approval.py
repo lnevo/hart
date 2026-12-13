@@ -19,7 +19,7 @@ hartlib.root.use("jmri/build/schematic")
 import approval  # noqa: E402
 import check_approved  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("jmri/build/schematic/tests")
 import test_le_structure  # noqa: E402
 
 SLOTS = test_le_structure.FAKE_SLOTS
