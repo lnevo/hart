@@ -116,7 +116,6 @@ render_view = render_le_draw.render_view
 def view_opts(
     xmin: float | None = None, xmax: float | None = None, decor: Decor | None = None, fixed_scale: float | None = None
 ) -> ViewOpts:
-    """render_view's options with this legend: what callers and the command draw."""
     return ViewOpts(LEGEND_ROW, xmin, xmax, decor, fixed_scale)
 
 

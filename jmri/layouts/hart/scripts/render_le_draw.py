@@ -410,11 +410,7 @@ def _draw_legend(
 
 
 class ViewOpts(NamedTuple):
-    """How one view is drawn: the `legend` swatches, the x window `xmin`..`xmax` (both None for the whole layout),
-    `decor` (load_decor's (labels, shapes): the panel drawn as Layout Editor shows it, its own labels and shapes in
-    place of the block and turnout text this view makes up, and a single crossover with its one diagonal; without it,
-    every crossover is drawn with two diagonals, as the site's overview image has it) and `fixed_scale` (image pixels
-    per panel pixel, else the target width decides)."""
+    # why: xmin and xmax both None draw the whole layout; decor draws the panel as Layout Editor shows it
 
     legend: Sequence[LegendEntry]
     xmin: float | None = None

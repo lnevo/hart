@@ -158,8 +158,6 @@ Edges = dict[tuple[str, str], tuple[str, str, str]]  # (panel, ident) -> (block,
 
 
 class _PanelReader:
-    """What read_panels collects while it walks the panels: touching block pairs, mast sites and edge connectors."""
-
     def __init__(self) -> None:
         self.touching: set[frozenset[str]] = set()
         self.masts: dict[str, list[MastSite]] = {}
@@ -201,7 +199,7 @@ class _PanelReader:
             if (other_panel, other_id) in self.edges:
                 other = self.edges[(other_panel, other_id)][0]
                 self.touch(block, other)
-                for sites in self.masts.values():  # a mast on an edge connector names one side; the far panel the other
+                for sites in self.masts.values():  # why: a mast on an edge connector names one side; the far panel the other
                     for i, site in enumerate(sites):
                         if site.protected is None and site.sides in (frozenset((block,)), frozenset((other,))):
                             sites[i] = MastSite(frozenset((block, other)), None)
@@ -312,8 +310,8 @@ def load_routes(path: Path) -> dict[str, Route]:
 
 
 class Pace(NamedTuple):
-    length: int  # the train's length in blocks
-    settle: float  # seconds to wait for a mast or turnout to settle or change
+    length: int
+    settle: float
 
 
 class Walk:
