@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import timedelta
 from pathlib import Path
@@ -53,6 +54,13 @@ def git(*args: str, cwd: str) -> str:
     ).stdout.strip()
 
 
+def commit_file(cwd: str, name: str) -> str:
+    Path(cwd, name).write_text(f"{name}\n", encoding="utf-8")
+    git("add", name, cwd=cwd)
+    git("commit", "-q", "-m", name, cwd=cwd)
+    return git("rev-parse", "HEAD", cwd=cwd)
+
+
 class Extras(unittest.TestCase):
     """main has a worktree on agent/claude/x whose PR (one commit) was merged into main with a merge commit."""
 
@@ -75,10 +83,7 @@ class Extras(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.events)}))
 
     def commit(self, cwd: str, name: str) -> str:
-        Path(cwd, name).write_text(f"{name}\n", encoding="utf-8")
-        git("add", name, cwd=cwd)
-        git("commit", "-q", "-m", name, cwd=cwd)
-        return git("rev-parse", "HEAD", cwd=cwd)
+        return commit_file(cwd, name)
 
     def sync(self) -> None:
         git("update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
@@ -237,6 +242,127 @@ class ReusedName(Extras):  # why: lane F38, a new worktree from main under a bra
         lines = self.sweep_lines(dry_run=False)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
         self.assertFalse(os.path.exists(self.wt))
+
+
+class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges are on no remote after its lane landed
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = os.path.realpath(tmp.name)
+        self.main, self.wt, self.branch = f"{base}/repo", f"{base}/wf_t-1", "worktree-wf_t-1"
+        os.makedirs(self.main)
+        git("init", "-q", "-b", "main", cwd=self.main)
+        git("config", "user.email", "t@example.invalid", cwd=self.main)
+        git("config", "user.name", "t", cwd=self.main)
+        commit_file(self.main, "shared.txt")
+        git("branch", "agent/claude/l", cwd=self.main)
+        git("worktree", "add", "-q", "-b", self.branch, self.wt, cwd=self.main)
+        git("worktree", "add", "-q", f"{base}/lane", "agent/claude/l", cwd=self.main)
+        self.lane = f"{base}/lane"
+        commit_file(self.lane, "lane.txt")
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": f"{base}/events"}))
+
+    def land_lane(self) -> None:
+        git("merge", "-q", "--no-ff", "agent/claude/l", "-m", "merge lane PR", cwd=self.main)
+        git("update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
+
+    def head(self) -> str:
+        return git("rev-parse", "HEAD", cwd=self.wt)
+
+    def sweep_lines(self) -> list[str]:
+        git("worktree", "remove", "--force", self.lane, cwd=self.main)  # why: the lane's own worktree is not judged
+        index = Path(WT.git_dir(self.wt), "index")
+        idle = time.time() - 3 * 3600  # why: past a wf_ folder's idle limit (1 hour) and lane_truth.FRESH
+        os.utime(index, (idle, idle))
+        with (
+            mock.patch.object(WT, "ROOT", Path(self.main)),
+            mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}),
+            mock.patch.object(WT, "open_branches", lambda main, limit=1000: frozenset()),
+            mock.patch.object(WT.worktree_closed, "closed_by_branch", lambda main, limit=1000: {}),
+            mock.patch.object(WT.shutil, "which", lambda name: "/usr/bin/gh"),
+        ):
+            return WT.sweep(dry_run=False)
+
+    def assert_removed(self) -> None:
+        lines = self.sweep_lines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith(f"removed {self.wt} ({self.branch}, "), lines)
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertIsNone(WT.branch_head(self.branch, self.main))
+
+    def assert_kept(self, text: str) -> None:
+        lines = self.sweep_lines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith((f"kept {self.wt}", f"waiting {self.wt}")), lines)
+        self.assertIn(text, lines[0])
+        self.assertTrue(os.path.isdir(self.wt))
+
+    def test_a_local_merge_of_the_lane_goes_once_the_lane_landed(self) -> None:
+        git("merge", "-q", "--no-ff", "agent/claude/l", "-m", "merge lane locally", cwd=self.wt)
+        self.land_lane()
+        self.assertFalse(WT.worktree_git.git_ok("merge-base", "--is-ancestor", self.head(), "main", cwd=self.main))
+        self.assertTrue(WT.worktree_git.absorbed(self.main, self.head(), "origin/main"))
+        self.assert_removed()
+
+    def test_a_fix_the_lane_took_under_another_commit_goes(self) -> None:
+        commit_file(self.wt, "fix.txt")
+        Path(self.lane, "fix.txt").write_text("fix.txt\n", encoding="utf-8")
+        Path(self.lane, "more.txt").write_text("more\n", encoding="utf-8")
+        git("add", "fix.txt", "more.txt", cwd=self.lane)
+        git("commit", "-q", "-m", "the lane's own fix, with more", cwd=self.lane)
+        self.land_lane()
+        self.assert_removed()
+
+    def test_a_commit_main_lacks_keeps_it(self) -> None:
+        commit_file(self.wt, "own.txt")
+        self.land_lane()
+        self.assertFalse(WT.worktree_git.absorbed(self.main, self.head(), "origin/main"))
+        self.assert_kept("no PR yet, and commits not on origin/main")
+
+    def test_a_merge_with_a_line_of_its_own_keeps_it(self) -> None:
+        git("merge", "-q", "--no-ff", "--no-commit", "agent/claude/l", cwd=self.wt)
+        Path(self.wt, "lane.txt").write_text("lane.txt\nown line\n", encoding="utf-8")
+        git("add", "lane.txt", cwd=self.wt)
+        git("commit", "-q", "-m", "merge lane, with a line of its own", cwd=self.wt)
+        self.land_lane()
+        self.assertFalse(WT.worktree_git.absorbed(self.main, self.head(), "origin/main"))
+        self.assert_kept("no PR yet, and commits not on origin/main")
+
+    def test_a_conflict_kept_on_both_sides_adds_nothing(self) -> None:
+        for cwd, line in ((self.lane, "lane"), (self.main, "main")):
+            Path(cwd, "shared.txt").write_text(f"shared.txt\n{line}\n", encoding="utf-8")
+            git("commit", "-q", "-am", f"{line} line", cwd=cwd)
+        git("update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
+        git("merge", "-q", "agent/claude/l", "-m", "merge lane locally", cwd=self.wt)
+        both = "shared.txt\nlane\nmain\n"
+        for cwd, other in ((self.wt, "origin/main"), (self.main, "agent/claude/l")):
+            done = subprocess.run(["git", "-C", cwd, "merge", "-q", other], capture_output=True, env=DATED)
+            self.assertNotEqual(done.returncode, 0)  # why: the conflict this test is about
+            Path(cwd, "shared.txt").write_text(both, encoding="utf-8")
+            git("commit", "-q", "-am", f"merge {other}, both lines", cwd=cwd)
+        git("update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
+        self.assertTrue(WT.worktree_git.absorbed(self.main, self.head(), "origin/main"))
+        self.assert_removed()
+
+    def test_uncommitted_changes_keep_an_absorbed_fan_out(self) -> None:
+        git("merge", "-q", "--no-ff", "agent/claude/l", "-m", "merge lane locally", cwd=self.wt)
+        self.land_lane()
+        Path(self.wt, "loose.txt").write_text("x\n", encoding="utf-8")
+        self.assert_kept("uncommitted or untracked changes")
+
+    def test_a_live_sessions_lock_keeps_an_absorbed_fan_out(self) -> None:
+        git("merge", "-q", "--no-ff", "agent/claude/l", "-m", "merge lane locally", cwd=self.wt)
+        self.land_lane()
+        git("worktree", "lock", "--reason", f"claude agent wf_t-1 (pid {os.getpid()})", self.wt, cwd=self.main)
+        self.assert_kept("locked")
+
+    def test_an_absorbed_branch_with_no_pr_is_deleted_with_force(self) -> None:
+        tree = WT.Worktree("/gone", "abc", "b", note=WT.worktree_rules.Note(WT.worktree_rules.NO_PR))
+        self.addCleanup(WT.worktree_git.ABSORBED.discard, ("/repo", "abc"))
+        with mock.patch.object(WT, "on_remote", return_value=False):
+            self.assertEqual(WT.branch_delete_flag(tree, "/repo"), "-d")
+            WT.worktree_git.ABSORBED.add(("/repo", "abc"))
+            self.assertEqual(WT.branch_delete_flag(tree, "/repo"), "-D")
 
 
 class DetachedWait(unittest.TestCase):
