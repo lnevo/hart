@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""A PR that lowers a report card at three decimals is refused (R59): wiki/projects/report-card-ratchet.md."""
+"""A PR that takes a report card or one of its areas below its floor is refused (R59): wiki/report-cards.md."""
 
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ hartlib.root.use("factory/agent", "factory/audit")
 
 from git_cmd import git  # noqa: E402
 import report_cards_code as cc  # noqa: E402
+import report_cards_page as page  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 
@@ -40,6 +41,9 @@ SCORES = "docs/report-cards/scores.json"
 DROPS = "docs/report-cards/drops.csv"
 MEASURES = "docs/report-cards/measures"
 ADVISOR = ".claude/skills/advisor"
+# why: R59 (owner D1213-1e89): the floor is the letter each card and area holds at the clean baseline tag
+# why: no such tag is made yet, so this is None and the PR's base stands as the floor; its name goes here once made
+FLOOR_TAG: str | None = None
 
 
 class GateError(RuntimeError):
@@ -65,6 +69,7 @@ class Fell:
     after: float
     areas: tuple[str, ...]
     measures: tuple[str, ...]
+    floor: float  # why: the cutoff of the letter the card holds on the floor side
 
 
 @dataclass(frozen=True)
@@ -77,7 +82,7 @@ class CardDrop(Fell):
 
 @dataclass(frozen=True)
 class Result:
-    base: str
+    base: str  # why: the floor side: FLOOR_TAG's commit, or the PR's base until the tag is made
     head: str
     cards: dict[str, tuple[float | None, float | None]]
     drops: list[CardDrop]
@@ -147,6 +152,10 @@ def mean(values: Sequence[float]) -> float:
     return round(sum(values) / len(values), 3)
 
 
+def floor(value: float) -> float:
+    return page.cutoff(round(value, 3), 10)
+
+
 Values = dict[str, tuple[float | None, float | None]]
 
 
@@ -154,6 +163,7 @@ def compare(
     base: Mapping[str, float], head: Mapping[str, float], rubric: Mapping[str, Any]
 ) -> tuple[Values, list[Fell]]:
     # why: a card is the mean of the areas measured in full on both sides; complete cards keep every area
+    # why: R59: a card or area under the cutoff of its letter on the floor side falls; a dip inside the letter passes
     before, after = v2.score(base, rubric), v2.score(head, rubric)
     values: Values = {}
     fell = []
@@ -165,18 +175,19 @@ def compare(
             continue
         was, now = mean([b[n]["score"] for n in names]), mean([h[n]["score"] for n in names])
         values[card] = (was, now)
-        if now >= was:
+        low = tuple(n for n in names if round(h[n]["score"], 3) < floor(b[n]["score"]))
+        if now >= floor(was) and not low:
             continue
-        areas = tuple(n for n in names if round(h[n]["score"], 3) < round(b[n]["score"], 3))
+        areas = tuple(f"{n} {h[n]['score']:.3f} < {floor(b[n]['score']):.1f}" for n in low)
         measures = tuple(
             sorted(
                 k
-                for n in names
+                for n in (low or names)
                 for k, v in h[n]["parts"].items()
                 if k in b[n]["parts"] and round(v, 3) < round(b[n]["parts"][k], 3)
             )
         )
-        fell.append(Fell(card, was, now, areas, measures))
+        fell.append(Fell(card, was, now, areas, measures, floor(was)))
     return values, fell
 
 
@@ -258,7 +269,7 @@ def main_drop(root: Path, base: str, main: str, f: Fell, on_head: Side) -> CardD
         note = "; ".join(
             n for n in ("main's drops.csv has no accept row for it, so main's gate did not let it through", own) if n
         )
-    return CardDrop(f.card, f.before, f.after, f.areas, f.measures, baseline, verdict, note,
+    return CardDrop(f.card, f.before, f.after, f.areas, f.measures, f.floor, baseline, verdict, note,
                     f"already on main: {where}, before this PR")  # fmt: skip
 
 
@@ -272,7 +283,15 @@ def own_origin(base: str, main: str | None, split: bool) -> str:
     return f"this PR: its own change from {base[:12]} (main {main[:12]} is not between base and head)"
 
 
-def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side, main: str | None = None) -> Result:
+@dataclass(frozen=True)
+class Points:
+    main: str | None = None  # why: main's tip, to tell main's drops from this PR's
+    floor: str = ""  # why: the commit whose letters are the floors; the base when empty
+
+
+def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side, points: Points = Points()) -> Result:
+    # why: base gives the drops.csv rows already on main; the floor side (the base when not given) sets the letters
+    main, floor_side = points.main, points.floor or base
     on_head = Side(root, head)
     rubric = tomllib.loads(on_head.read(RUBRIC))
     scores = json.loads(on_head.read(SCORES))
@@ -285,35 +304,38 @@ def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side, ma
         if main and main not in (base, head) and is_ancestor(root, base, main) and is_ancestor(root, main, head)
         else None
     )
-    points = (base, between, head) if between else (base, head)
+    commits = (floor_side, between, head) if between else (floor_side, head)
     # why: most of a side's time is its checks' own processes (check_public_text), so the sides run at once
-    with ThreadPoolExecutor(len(points)) as pool:
-        measured = [pool.submit(measurer, root, c, rubric, clock) for c in points]
+    with ThreadPoolExecutor(len(commits)) as pool:
+        measured = [pool.submit(measurer, root, c, rubric, clock) for c in commits]
         filled, lost = sides(fill, *(m.result() for m in measured))
     values, fell = compare(filled[0], filled[-1], rubric)
-    # why: with main between, this PR's own drops are main -> head and main's are base -> main
+    # why: with main between, this PR's own drops are main -> head and main's are floor -> main
     own = compare(filled[1], filled[-1], rubric)[1] if between else fell
+    if between and floor_side != base:
+        # why: with a tagged floor, a dip under main's letter that stays at or above the floor passes
+        own = [f for f in own if f.card in {g.card for g in fell}]
     origin = own_origin(base, main, bool(between))
     base_rows = Side(root, between or base).rows()
     drops = []
     for f in own:
         baseline = baselines.get(f.card, f"no point for {f.card}")
         verdict, note = judge(f.card, f.measures, baseline, rows, base_rows)
-        drops.append(CardDrop(f.card, f.before, f.after, f.areas, f.measures, baseline, verdict, note, origin))
+        drops.append(CardDrop(f.card, f.before, f.after, f.areas, f.measures, f.floor, baseline, verdict, note, origin))
     if between:
-        # why: a card main lowered that the head did not bring back above the base
+        # why: a card main lowered that the head did not bring back above the floor
         net = {f.card for f in fell}
         on_main = compare(filled[0], filled[1], rubric)[1]
         drops += [main_drop(root, base, between, f, on_head) for f in on_main if f.card in net]
-    return Result(base, head, values, drops, lost)
+    return Result(floor_side, head, values, drops, lost)
 
 
 def refusal(d: CardDrop, today: date) -> str:
     areas = ", ".join(d.areas) or "none alone (the card's mean)"
     measures = ", ".join(d.measures) or "none alone"
     lines = [
-        f"report cards gate: {d.card} fell {d.before:.3f} -> {d.after:.3f}; areas that fell: {areas}; "
-        f"measures that fell: {measures}",
+        f"report cards gate: {d.card} fell {d.before:.3f} -> {d.after:.3f} (floor {d.floor:.1f}); "
+        f"areas under their floor: {areas}; measures that fell: {measures}",
     ]
     lines.append(f"  whose drop: {d.origin}")
     if d.note:
@@ -335,11 +357,11 @@ def report(result: Result, seconds: float, today: date) -> str:
         f"{c} {'-' if was is None else f'{was:.3f}'} -> {'-' if now is None else f'{now:.3f}'}"
         for c, (was, now) in result.cards.items()
     )
-    head = f"report cards gate ({result.base[:12]} -> {result.head[:12]}, {seconds:.0f} s): {cards}"
+    head = f"report cards gate (floor {result.base[:12]} -> {result.head[:12]}, {seconds:.0f} s): {cards}"
     out = [head]
     if result.lost:
         out.append(
-            "report cards gate: measured on base, not on head (a check that no longer runs): "
+            "report cards gate: measured on the floor side, not on head (a check that no longer runs): "
             + ", ".join(result.lost)
             + "; fix it so the measure runs again"
         )
@@ -365,6 +387,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
     ap.add_argument("--base", help="the base commit (default: the merge base of --head and origin/main)")
     ap.add_argument("--head", default="HEAD")
     ap.add_argument("--main", default="origin/main", help="main's tip, to tell main's drops from this PR's")
+    ap.add_argument("--floor", help="the commit whose letters are the floors (default: FLOOR_TAG, else the base)")
     ap.add_argument("--ci", action="store_true", help=f"CI's pull request run: {' '.join(CI_ARGS)}")
     args = ap.parse_args(argv)
     if args.ci:
@@ -378,10 +401,13 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
             args.base
             or git("merge-base", head, "origin/main", cwd=root, error=GateError, strip=False, timeout=None).strip()
         )
-        base = git(
-            "rev-parse", "--verify", f"{base_ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None
-        ).strip()
-        result = gate(root, base, head, measurer, main_tip(root, args.main))
+        base, floor_side = (
+            git(
+                "rev-parse", "--verify", f"{ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None
+            ).strip()
+            for ref in (base_ref, args.floor or FLOOR_TAG or base_ref)
+        )
+        result = gate(root, base, head, measurer, Points(main_tip(root, args.main), floor_side))
     except CANNOT_RUN as err:
         print(f"report cards gate: could not run, so it refuses: {type(err).__name__}: {err}")
         return 2

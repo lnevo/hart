@@ -132,6 +132,30 @@ class CompareTest(unittest.TestCase):
         self.office(b, "deck.pptx", (2026, 1, 1, 0, 0, 0), b"<p>two</p>")
         self.assertEqual(S.compare(a, b), ["changed outputs/deck.pptx (zip)"])
 
+    def core(self, side: Path, name: str, created: str, modified: str, title: str = "") -> None:
+        path = side / "outputs" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ns = 'xmlns:dcterms="http://purl.org/dc/terms/" xsi:type="dcterms:W3CDTF"'
+        xml = (
+            f"<cp:coreProperties><dc:title>{title}</dc:title><dcterms:created {ns}>{created}</dcterms:created>"
+            f"<dcterms:modified {ns}>{modified}</dcterms:modified></cp:coreProperties>"
+        )
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("docProps/core.xml", xml.encode())
+            z.writestr("xl/workbook.xml", b"<workbook/>")
+
+    def test_office_files_that_differ_only_in_core_dates_are_the_same(self) -> None:
+        self.core(self.a, "plan.xlsx", "2026-12-13T12:02:37Z", "2026-12-13T12:02:37Z")
+        self.core(self.b, "plan.xlsx", "2000-01-01T00:00:00Z", "2026-12-13T12:02:39Z")
+        notes: list[str] = []
+        self.assertEqual(S.compare(self.a, self.b, notes), [])
+        self.assertEqual(notes, ["same content (zip timestamps differ) outputs/plan.xlsx (zip)"])
+
+    def test_other_core_properties_still_count(self) -> None:
+        self.core(self.a, "plan.xlsx", "2000-01-01T00:00:00Z", "2000-01-01T00:00:00Z", title="one")
+        self.core(self.b, "plan.xlsx", "2000-01-01T00:00:00Z", "2000-01-01T00:00:00Z", title="two")
+        self.assertEqual(S.compare(self.a, self.b), ["changed outputs/plan.xlsx (zip)"])
+
     def test_zip_content_survives_the_manifest(self) -> None:
         a, b = self.a, self.b
         self.office(a, "sheet.xlsx", (2026, 1, 1, 0, 0, 0), b"x")
