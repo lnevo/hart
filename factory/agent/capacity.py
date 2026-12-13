@@ -31,8 +31,9 @@ USAGE = (
     "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
     "timeout passes (default 30m; exit 1 with the last hold line). "
     "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
-    "locks (default 1); with --remote-ok, when the Mac is busy (1-minute load over HART_BUSY_LOAD, default 3/8 of "
-    "the cores, or no heavy room) and a Windows slot is free, it runs `tools/hosts/win_run.sh -- bash -c CMD` (what "
+    "locks (default 1); with --remote-ok, when the Mac is busy (1-minute load over 3/8 of the cores or no heavy "
+    "room; with HART_BUSY_LOAD set, only a load over it, so a high value keeps the run on the Mac waiting for a "
+    "heavy slot) and a Windows slot is free, it runs `tools/hosts/win_run.sh -- bash -c CMD` (what "
     "make remote runs) on this checkout's commit instead, sent as a git bundle when origin lacks it; a checkout with "
     "uncommitted or untracked files waits on the Mac. `--can heavy` says go, naming Windows, when the Mac is busy "
     "and a Windows slot is free. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, HART_BUSY_LOAD, "
@@ -82,6 +83,9 @@ class Snapshot:
 
     @property
     def busy(self) -> bool:
+        # why: a set HART_BUSY_LOAD is the whole test, so a high one keeps a run on the Mac to wait for a heavy slot
+        if self.busy_load is not None:
+            return self.load1 > self.busy_load
         return self.load1 > self.busy_at or self.free_heavy == 0
 
     @property

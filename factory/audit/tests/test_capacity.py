@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import io
 import os
 import socket
@@ -56,6 +57,35 @@ class Slots(unittest.TestCase):
         self.assertEqual(snap(load1=3.0).free_heavy, 1)
         self.assertEqual(snap(load1=5.0).free_heavy, 0)
         self.assertEqual(snap(load1=0.0, busy=1).free_heavy, 0)
+
+    def test_unset_busy_load_counts_load_or_no_heavy_room_as_busy(self) -> None:
+        self.assertFalse(snap(load1=3.0).busy)
+        self.assertTrue(snap(load1=3.1).busy)
+        self.assertTrue(snap(load1=0.0, busy=1).busy)
+        self.assertTrue(snap(load1=4.5).busy)
+
+    def test_a_set_busy_load_is_the_whole_test(self) -> None:
+        def at(limit: float, **kw: float) -> capacity.Snapshot:
+            return dataclasses.replace(snap(**kw), busy_load=limit)  # type: ignore[arg-type]
+
+        self.assertFalse(at(100.0, load1=0.0, busy=1).busy)
+        self.assertFalse(at(100.0, load1=5.0).busy)
+        self.assertEqual(at(100.0, load1=5.0).free_heavy, 0)
+        self.assertTrue(at(2.0, load1=2.5).busy)
+        self.assertFalse(at(0.0, load1=0.0, busy=1).busy)
+
+    def test_busy_load_reads_a_finite_non_negative_env_value(self) -> None:
+        for raw, want in (
+            ("", None),
+            ("12", 12.0),
+            ("0", 0.0),
+            ("-1", None),
+            ("nan", None),
+            ("inf", None),
+            ("x", None),
+        ):
+            with mock.patch.dict(os.environ, {"HART_BUSY_LOAD": raw}):
+                self.assertEqual(capacity.busy_load(), want, raw)
 
     def test_a_hold_names_its_reason(self) -> None:
         self.assertIn("heavy slot(s) taken", snap(busy=1).can("heavy")[1])
@@ -273,6 +303,26 @@ class RemoteHeavy(unittest.TestCase):
         self.assertEqual(self.ran, [capacity.make_remote_argv(["./factory/check.sh"])])
         self.assertEqual(self.local, [])
         self.assertIn("the Mac is busy", self.lines[-1])
+
+    def test_a_set_busy_load_keeps_a_slot_shortage_on_the_mac_without_asking_the_box(self) -> None:
+        def no_box() -> capacity.Remote:
+            raise AssertionError("the box was probed")
+
+        taken = dataclasses.replace(snap(load1=0.5, busy=1), busy_load=100.0)
+        self.assertEqual(
+            capacity.run_heavy_or_remote(
+                ["x"], self.lines.append, capacity.HeavyProbes(lambda: taken, no_box, lambda: ""), local=lambda c: 7
+            ),
+            7,
+        )
+        go, line = capacity.heavy_can(taken, no_box)
+        self.assertFalse(go)
+        self.assertIn("heavy slot(s) taken", line)
+        self.assertIn("runs on the Mac", line)
+
+    def test_a_load_over_a_set_busy_load_still_sends_it_to_windows(self) -> None:
+        self.assertEqual(self.route(dataclasses.replace(snap(load1=2.5), busy_load=2.0), box(), code=1), 1)
+        self.assertEqual(self.ran, [capacity.make_remote_argv(["./factory/check.sh"])])
 
     def test_a_full_mac_sends_it_to_win_run(self) -> None:
         self.assertEqual(self.route(snap(load1=7.0), box(), code=1), 1)
