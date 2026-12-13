@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from orient_case import OR, WT, sh  # noqa: E402
+import orient_branches as OB  # noqa: E402  # why: on the path once orient_case has loaded orient.py
 
 
 class Repo(unittest.TestCase):
@@ -463,9 +464,7 @@ class ReportTest(Repo):
         self.assertIn(f"Open PRs ({OR.PR_LIMIT}, the first {OR.PR_LIMIT} only):", text)
 
 
-class LoneBranchTest(Repo):
-    """LE-16: a pushed agent/claude/ branch with commits not on origin/main and no worktree here."""
-
+class LoneBranchTest(Repo):  # why: LE-16, pushed lane branches with no worktree here
     def pushed(self, name: str, commits: int, when: str = "2026-12-13T05:00:00") -> str:
         sha = sh("git", "rev-parse", "origin/main", cwd=self.main)
         env = os.environ | {"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when}
@@ -483,7 +482,7 @@ class LoneBranchTest(Repo):
 
     def test_short_lists_a_lone_branch_and_leaves_out_landed_and_held_ones(self):
         self.pushed("gone", 2, "2026-12-13T05:00:00")
-        self.pushed("landed", 0)  # its head is origin/main itself
+        self.pushed("landed", 0)  # why: its head is origin/main itself, so nothing is ahead
         held = self.worktree("held", commits=1)
         sh("git", "update-ref", "refs/remotes/origin/agent/claude/held", "HEAD", cwd=held)
         out = OR.report(short=True, here=str(self.main))
@@ -491,7 +490,7 @@ class LoneBranchTest(Repo):
         self.assertIn("  agent/claude/gone, 2 ahead, last commit 2026-12-13 05:00", out)
         text = "\n".join(out)
         self.assertNotIn("agent/claude/landed", text)
-        self.assertNotIn("PR #", text)  # --short reads no PRs, so names none and none missing
+        self.assertNotIn("PR #", text)  # why: --short reads no PRs, so it names none and none missing
         self.assertEqual(text.count("agent/claude/held,"), 1, "the held branch is a worktree line only")
 
     def test_none_lone_is_no_section(self):
@@ -511,7 +510,9 @@ class LoneBranchTest(Repo):
         at = out.index("Lane branches with no worktree (12; pushed, commits not on origin/main):")
         self.assertEqual(out[at + 1], "  agent/claude/b11, 1 ahead, last commit 2026-12-12 08:00, PR #77")
         self.assertEqual(out[at + 2], "  agent/claude/b10, 1 ahead, last commit 2026-12-11 08:00, no open PR")
-        self.assertEqual(out[at + 11], "  and 2 more, older: git branch -r --list 'origin/agent/claude/*'")
+        self.assertEqual(
+            out[at + 11], f"  and {12 - OB.LIMIT} more, older: git branch -r --list 'origin/agent/claude/*'"
+        )
         self.assertNotIn("agent/claude/b01,", "\n".join(out))
 
     def test_a_git_failure_is_one_line_not_a_stop(self):
@@ -520,7 +521,7 @@ class LoneBranchTest(Repo):
 
         trees = OR.read_trees(WT)
         self.assertEqual(
-            OR.lone_section(broken, trees, None, OR.OrientError),
+            OB.lone_section(broken, trees, None, OR.OrientError),
             ["Lane branches with no worktree: not read (git for-each-ref failed)"],
         )
 
@@ -528,4 +529,4 @@ class LoneBranchTest(Repo):
         self.pushed("gone", 1)
         trees = OR.read_trees(WT)
         trees[0].ahead = None
-        self.assertEqual(OR.lone_section(OR.git, trees, None, OR.OrientError), [])
+        self.assertEqual(OB.lone_section(OR.git, trees, None, OR.OrientError), [])
