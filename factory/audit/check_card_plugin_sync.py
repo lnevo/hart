@@ -91,10 +91,12 @@ def target_names(target: ast.expr, value: ast.expr) -> dict[str, ast.stmt]:
         return {target.id: ast.Assign(targets=[target], value=value)}
     if not isinstance(target, (ast.Tuple, ast.List)):
         return {}
-    paired = isinstance(value, (ast.Tuple, ast.List)) and len(value.elts) == len(target.elts)
+    parts: list[ast.expr] = [value] * len(target.elts)
+    if isinstance(value, (ast.Tuple, ast.List)) and len(value.elts) == len(target.elts):
+        parts = list(value.elts)
     out: dict[str, ast.stmt] = {}
-    for i, elt in enumerate(target.elts):
-        out.update(target_names(elt, value.elts[i] if paired else value))
+    for elt, part in zip(target.elts, parts):
+        out.update(target_names(elt, part))
     return out
 
 
