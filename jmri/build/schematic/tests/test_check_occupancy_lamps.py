@@ -15,7 +15,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("jmri/build/schematic")
 import check_occupancy_lamps as C  # noqa: E402
 
 LEVER = '<sensoricon sensor="IS1:LEVER" forcecontroloff="false" />'

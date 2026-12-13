@@ -57,12 +57,9 @@ factory/audit/check_card_plugin_sync.py,0,152,car-cards-optimize,CO-L4 #2441: th
 factory/audit/check_data_readers.py,308,320,repo-trim,F2 #2300: retire zero-catch checks
 factory/audit/check_devices_one_path.py,121,127,repo-trim,H1 #2380: hartlib.ops becomes its own package hartops at ops/lib/hartops/
 factory/audit/check_factory_ceiling.py,0,150,repo-trim,F3 #2412: Factory size ceiling check
-factory/audit/check_layout_runner.py,0,149,pipeline-clarity,P-7 #2305: Lane P-7: the Layout fact checks as one runner with one parse; P-7b #2341: Layout runner: fold in the phase02 check
-factory/audit/check_occupancy_lamps.py,0,99,repo-trim,"R3 #2233: guards so R31, R48 and R49 go dormant"
 factory/audit/check_operations_settings.py,0,47,repo-trim,"R3 #2233: guards so R31, R48 and R49 go dormant"
 factory/audit/check_rulings.py,313,425,repo-trim,"R1 #2205: rulings by domain, dormant rows, make rules"
 factory/audit/check_soq_frozen.py,0,103,repo-trim,"R3 #2233: guards so R31, R48 and R49 go dormant"
-factory/audit/check_train_symbols.py,156,158,repo-trim,H1 #2380: hartlib.ops becomes its own package hartops at ops/lib/hartops/
 factory/audit/portal_inputs.py,148,151,pipeline-clarity,P-10 #2289: fold Factory and library modules in the default map view
 factory/audit/ratchet_base.py,93,112,repo-trim,F1c #2400: Factory helpers: the copies F1a left use the shared helpers
 factory/audit/tests_held.py,116,192,passkey-login,PK-3p #2262: tests_held: a test deleted with the non-Python file it names leaves the count

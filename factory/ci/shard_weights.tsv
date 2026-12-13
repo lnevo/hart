@@ -168,8 +168,8 @@ unit-guards test_check_sh_early_failure	2
 unit-guards test_check_sh_job_status	1
 unit-guards test_check_sh_paths	1
 unit-guards test_check_sh_tables	4
-unit-guards test_check_sml_invariants	0
-unit-guards test_check_train_symbols	0
+unit-schematic test_check_sml_invariants	0
+unit-hart-ops test_check_train_symbols	0
 unit-guards test_clear_mqtt_retain	0
 unit-guards test_docs_index	1
 unit-guards test_film_common	0
@@ -190,9 +190,9 @@ unit-guards test_housekeeping	3
 unit-guards test_jmri_process_patterns	0
 unit-guards test_job_summary	8
 unit-guards test_land	0
-unit-guards test_layout_facts	12
-unit-guards test_layout_facts_errors	1
-unit-guards test_layout_facts_xml	0
+unit-schematic test_layout_facts	12
+unit-schematic test_layout_facts_errors	1
+unit-schematic test_layout_facts_xml	0
 unit-guards test_lcos_signal_manager_plan	1
 unit-guards test_le_build_steps	1
 unit-schematic test_level_signal_comments	0
@@ -243,7 +243,7 @@ unit-schematic test_turnout_startup	1
 unit-guards test_unit_declarations	3
 unit-guards test_unit_imports	6
 unit-guards test_watch_discard	0
-unit-guards test_wiring_crosswalk	1
+unit-schematic test_wiring_crosswalk	1
 unit-guards test_wiring_csv_readers	0
 unit-guards test_wiring_schematic_ppt	2
 unit-guards test_worktree_busy	1

@@ -214,7 +214,7 @@ make panels
 make panels CHECK=1
 ```
 
-Head IH numbers in `tables.xml` follow the wiring plan (packed = radio address × 100 + slot); `factory/audit/check_wiring_crosswalk.py` fails in `./factory/check.sh` when a head on a physical mast differs from `wiring.csv`. `build_hart_signal_heads.py` writes only `signal_head_plan.csv`; it never writes `tables.xml`. Change heads and masts in `tables.xml` directly (PanelPro and CATS closed), then run `make panels` and check that `git diff` shows only what you meant. An interim build with fewer heads than planned (Mast 6LB) has only its wired heads' rows in `wiring.csv`, and the head plan follows them.
+Head IH numbers in `tables.xml` follow the wiring plan (packed = radio address × 100 + slot); `jmri/build/schematic/check_wiring_crosswalk.py` fails in `./factory/check.sh` when a head on a physical mast differs from `wiring.csv`. `build_hart_signal_heads.py` writes only `signal_head_plan.csv`; it never writes `tables.xml`. Change heads and masts in `tables.xml` directly (PanelPro and CATS closed), then run `make panels` and check that `git diff` shows only what you meant. An interim build with fewer heads than planned (Mast 6LB) has only its wired heads' rows in `wiring.csv`, and the head plan follows them.
 
 LE `signalmasticon`s use the stock Basic `default` image set (no custom imagelinks). Digicon binds by userName either way.
 

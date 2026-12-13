@@ -12,7 +12,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("jmri/build/schematic")
 import check_layout_runner as runner  # noqa: E402
 from hartlib.layout import paths, tables  # noqa: E402
 

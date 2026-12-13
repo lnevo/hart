@@ -54,12 +54,12 @@ factory/audit/check_hartlib_not_installed.py,keep,check step,factory/pipeline/ch
 factory/audit/check_py_sizes.py,keep,17 callers incl. agents and ready.py,.claude/agents/tool-fixer.md:23,F2
 factory/audit/check_token_contrast.py,keep,check step; www/README.md,factory/pipeline/checks.toml:1008,F2
 factory/audit/check_tracked_policy.py,map-missing-links,pre-commit hook,.githooks/pre-commit:4; checks.toml,F2
-factory/audit/layout_facts_base.py,merge,84 lines; imported only by layout_facts_*.py and check_layout_facts.py; fold the six into one module (also xml 63 lines),check_layout_facts.py:53,
-factory/audit/layout_facts_desks.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
-factory/audit/layout_facts_levels.py,keep,check_layout_facts.py:53,check_layout_facts.py:53,
-factory/audit/layout_facts_tables.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
-factory/audit/layout_facts_uss.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
-factory/audit/layout_facts_xml.py,merge,63 lines; imported by desks levels tables and check_layout_facts.py:111; join layout_facts_base.py,check_layout_facts.py:111,
+jmri/build/schematic/layout_facts_base.py,merge,84 lines; imported only by layout_facts_*.py and check_layout_facts.py; fold the six into one module (also xml 63 lines),check_layout_facts.py:53,
+jmri/build/schematic/layout_facts_desks.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
+jmri/build/schematic/layout_facts_levels.py,keep,check_layout_facts.py:53,check_layout_facts.py:53,
+jmri/build/schematic/layout_facts_tables.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
+jmri/build/schematic/layout_facts_uss.py,keep,check_layout_facts.py:52,check_layout_facts.py:52,
+jmri/build/schematic/layout_facts_xml.py,merge,63 lines; imported by desks levels tables and check_layout_facts.py:111; join layout_facts_base.py,check_layout_facts.py:111,
 factory/audit/noqa_hold.py,merge,70 lines; one importer check_ruff.py:32; join check_ruff.py,check_ruff.py:32,F2
 factory/audit/portal_inputs.py,map-missing-links,12 callers incl. check.sh:401; check_rulings.py:20,factory/check.sh:401,
 factory/audit/trace_hook/hook_chain.py,keep,30 lines; sitecustomize.py:3; traced.py,sitecustomize.py:3,

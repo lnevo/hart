@@ -1,4 +1,4 @@
-"""factory/audit/layout_facts_xml.py: a missing element or attribute is a named error; a changed file is read again."""
+"""jmri/build/schematic/layout_facts_xml.py: a missing element or attribute is a named error; a changed file is read again."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("jmri/build/schematic")
 import layout_facts_xml as X  # noqa: E402
 
 

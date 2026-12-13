@@ -1,4 +1,4 @@
-"""The CATS desk part of factory/audit/check_layout_facts.py: each desk's staging plants against switches.csv
+"""The CATS desk part of jmri/build/schematic/check_layout_facts.py: each desk's staging plants against switches.csv
 (check_desk), its main and upper plants and masts against the internal turnouts, masts.csv and tables.xml
 (check_level_desk), and its main and upper blocks' sensors (check_level_sensors)."""
 
