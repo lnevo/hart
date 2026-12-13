@@ -157,9 +157,25 @@ class RemoteBox(unittest.TestCase):
         self.hold(2, 999_999, now - capacity.REMOTE_STALE - 1)
         self.assertEqual(capacity.remote_busy(str(self.dir / "lock"), 2, now, alive=lambda p: p == os.getpid()), 1)
 
-    def test_a_young_slot_whose_holder_is_gone_still_counts(self) -> None:
+    def test_a_young_slot_whose_holder_is_gone_is_free_at_once(self) -> None:
         self.hold(1, 999_999, 100_000.0 - 60)
-        self.assertEqual(capacity.remote_busy(str(self.dir / "lock"), 2, 100_000.0, alive=lambda _: False), 1)
+        self.assertEqual(capacity.remote_busy(str(self.dir / "lock"), 2, 100_000.0, alive=lambda _: False), 0)
+
+    def test_a_slot_with_no_pid_yet_counts_until_it_is_old(self) -> None:
+        folder = self.dir / "lock.1"
+        folder.mkdir()
+        now = folder.stat().st_mtime
+        lock = str(self.dir / "lock")
+        self.assertEqual(capacity.remote_busy(lock, 2, now + 60, alive=lambda _: False), 1)
+        self.assertEqual(capacity.remote_busy(lock, 2, now + capacity.REMOTE_STALE + 1, alive=lambda _: False), 0)
+        with mock.patch.dict(os.environ, {"WIN_RUN_LOCK_STALE": "30"}):
+            self.assertEqual(capacity.remote_busy(lock, 2, now + 60, alive=lambda _: False), 0)
+
+    def test_an_old_slot_whose_holder_lives_counts(self) -> None:
+        self.hold(1, os.getpid(), 100_000.0 - capacity.REMOTE_STALE * 3)
+        self.assertEqual(
+            capacity.remote_busy(str(self.dir / "lock"), 2, 100_000.0, alive=lambda p: p == os.getpid()), 1
+        )
 
     def test_free_slots_and_jobs_follow_the_win_run_split(self) -> None:
         self.hold(1, os.getpid(), time.time())

@@ -346,10 +346,11 @@ run_logged() {   # <log> <header> COMMAND...: remote_script into COMMAND, its st
 # At most $slots remote runs at once from this Mac (WIN_RUN_SLOTS, the box's own limit), whoever starts them (the
 # owner, a session, make ready). Each slot is the folder <WIN_RUN_LOCK>.<n> for n = 1 .. slots (default
 # /tmp/hart-remote.lock.1 and .2), made with mkdir, holding an owner file "pid since-epoch ref". A run takes the first
-# free slot and waits, with a line every minute, only when every slot is held. A slot whose holder process is gone
-# (or that has no owner file) and which is older than WIN_RUN_LOCK_STALE seconds (default 2700, longer than any
-# check.sh run) is stale: it is renamed away and cleared with a line. release_lock runs on every exit (the EXIT trap below) and removes only the slot this process
-# holds.
+# free slot and waits, with a line every minute, only when every slot is held. A slot whose owner file names a
+# process that is gone (killed with no EXIT trap, SIGKILL) is stale at once; a slot with no owner file or pid (a
+# holder killed between mkdir and the write) is stale only once older than WIN_RUN_LOCK_STALE seconds (default 2700).
+# A stale slot is renamed away and cleared with a line. release_lock runs on every exit (the EXIT trap below) and
+# removes only the slot this process holds.
 lock_base="${WIN_RUN_LOCK:-/tmp/hart-remote.lock}"
 lock_dir=""
 claim_slot() {   # <folder> <ref>: 0 when mkdir made the slot for this process
@@ -363,6 +364,12 @@ folder_time() {   # <folder>: its change time in epoch seconds (GNU stat -c, the
   [[ "$t" =~ ^[0-9]+$ ]] || t="$(date +%s)"
   echo "$t"
 }
+holder_gone() {   # <pid>: 0 when no process has that pid (kill -0 also fails on another user's live process)
+  ! kill -0 "$1" 2>/dev/null && ! ps -p "$1" >/dev/null 2>&1
+}
+slot_stale() {   # <pid or ""> <age>: 0 when the holder is gone, or with no pid, when the slot is older than the limit
+  if [[ "$1" =~ ^[1-9][0-9]*$ ]]; then holder_gone "$1"; else (( $2 > ${WIN_RUN_LOCK_STALE:-2700} )); fi
+}
 take_lock() {   # <ref>: returns once this process holds a slot, its folder in lock_dir
   local waited=0 i dir pid since age holders line
   while true; do
@@ -373,9 +380,9 @@ take_lock() {   # <ref>: returns once this process holds a slot, its folder in l
       line="$(cat "$dir/owner" 2>/dev/null || true)"
       read -r pid since _ <<<"$line" || true
       # no owner file (a holder killed between mkdir and the write): the folder's own time stands in
-      [[ -n "$since" ]] || since="$(folder_time "$dir")"
+      [[ "$since" =~ ^[0-9]+$ ]] || since="$(folder_time "$dir")"
       age=$(( $(date +%s) - since ))
-      if { [[ -z "$pid" ]] || ! kill -0 "$pid" 2>/dev/null; } && (( age > ${WIN_RUN_LOCK_STALE:-2700} )); then
+      if slot_stale "$pid" "$age"; then
         # clear it only if the owner is still the one judged stale, and by a rename, so a waiter that judged the
         # same slot stale cannot remove a claim another waiter has just made
         if [[ -d "$dir" && "$(cat "$dir/owner" 2>/dev/null || true)" == "$line" ]] && mv "$dir" "$dir.stale.$$" 2>/dev/null; then
