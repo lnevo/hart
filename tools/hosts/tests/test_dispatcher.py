@@ -12,7 +12,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/mac/dispatcher")
-    from decide import Desk, decide
+    from decide import Desk, Track, decide
     from route_table import BETWEEN, Move, Step, moves_from, occupancy_topics, read_panel
     from understand import understand
 
@@ -103,10 +103,12 @@ class Decide(unittest.TestCase):
         return decide(
             understand(text, CREWS, PLACES),
             desk,
-            lambda p, d: [MOVE] if (p, d) == ("Track Scale", "east") else [],
-            states,
-            lambda b: b in busy,
-            {"7": "Barn"},
+            Track(
+                lambda p, d: [MOVE] if (p, d) == ("Track Scale", "east") else [],
+                states,
+                lambda b: b in busy,
+                {"7": "Barn"},
+            ),
         )
 
     def test_a_whole_exchange(self) -> None:
@@ -143,10 +145,7 @@ class Decide(unittest.TestCase):
         r = decide(
             understand("NVL at K-1 headed to Main West", CREWS, PLACES),
             Desk(),
-            lambda p, d: moves_from(PANEL, p, d),
-            {},
-            lambda b: False,
-            {},
+            Track(lambda p, d: moves_from(PANEL, p, d), {}, lambda b: False, {}),
         )
         self.assertIn("westbound to Main West via West Ext", r.text)
         self.assertIn("authorized westbound, K-1 to West Ext", r.text)
@@ -157,7 +156,7 @@ class Decide(unittest.TestCase):
         def live(p: str, d: str) -> list[Move]:
             return moves_from(PANEL, p, d)  # type: ignore[arg-type]
 
-        decide(understand("NVL is clear at Barn", CREWS, PLACES), desk, live, {}, lambda b: False, {})
+        decide(understand("NVL is clear at Barn", CREWS, PLACES), desk, Track(live, {}, lambda b: False, {}))
         call = understand(
             "Dispatcher, we're still at Barn. We need to head west onto Main East Extension.", CREWS, PLACES
         )
@@ -166,7 +165,7 @@ class Decide(unittest.TestCase):
             "This is NVL. We need to head west onto the main to East Main Extension to continue to K-2.", CREWS, PLACES
         )
         self.assertEqual((call.place, call.direction, call.destination), (None, "west", "Track K-2"))
-        r = decide(call, desk, live, {}, lambda b: False, {})
+        r = decide(call, desk, Track(live, {}, lambda b: False, {}))
         self.assertIn(
             "Your route to K-2: westbound to East Ext, reverse, eastbound to K-2 via Main East and East Lead", r.text
         )
@@ -179,7 +178,9 @@ class Decide(unittest.TestCase):
         def live(p: str, d: str) -> list[Move]:
             return moves_from(PANEL, p, d)  # type: ignore[arg-type]
 
-        r = decide(understand("NVL at Barn headed to K-2", CREWS, PLACES), Desk(), live, {}, lambda b: False, cps)
+        r = decide(
+            understand("NVL at Barn headed to K-2", CREWS, PLACES), Desk(), Track(live, {}, lambda b: False, cps)
+        )
         self.assertIn("authorized westbound, Barn to East Ext", r.text)
         self.assertNotIn("S-1", r.text)
 
@@ -187,7 +188,7 @@ class Decide(unittest.TestCase):
         return moves_from(PANEL, p, d)  # type: ignore[arg-type]
 
     def call(self, text: str, desk: Desk) -> str:
-        return decide(understand(text, CREWS, PLACES), desk, self.live, {}, lambda b: False, {"7": "Barn"}).text
+        return decide(understand(text, CREWS, PLACES), desk, Track(self.live, {}, lambda b: False, {"7": "Barn"})).text
 
     def test_report_clear_gets_the_next_piece_toward_the_goal(self) -> None:
         desk = Desk()

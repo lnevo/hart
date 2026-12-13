@@ -31,9 +31,11 @@ Agents in `.claude/agents/` carry their own model. For others: `haiku` for read-
 
 ## Hand-over
 
-After the merge `make land` prints the project page and lane, so the lead can update the lane's row (lane agents may not edit `wiki/projects/*.md`).
+After the merge `make land` prints the project page and lane. Lane agents may not edit `wiki/projects/*.md`, and the lead does not open a PR only to change lane rows: orient reads lane state from the PRs' Lane lines (owner D1213-fd94). The lead's page edits collect in its one page PR per tenure, in the `<slug>-page` worktree, shipped at hand-over or earlier only for an owner decision another session must read from main.
 
-A lead that leaves, or one past about 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `make orient` computes it from the PRs' `Lane P-Lx of <slug>` lines. A lead past about 70% tells Dispatch, launches no new lanes and keeps this current. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make takeover PROJECT=<slug>` (the `Lead:` line, a portal event, the Next list and the open lane PRs), posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="..." ETA=HH:MM`, and tells each running lane it is the lead now.
+Batch lanes only when they have the same lead, the same review tier and the same domain, share no files with another open PR, and would revert as one. Never batch cuts with new helpers, and never batch ready or gate files with anything else (D1213-fd94).
+
+A lead that leaves, or one past about 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `make orient` computes it from the PRs' `Lane P-Lx of <slug>` lines. A lead past about 70% tells Dispatch, launches no new lanes and keeps this current. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make wt TOPIC=<slug>-page`, then `make takeover PROJECT=<slug>` in it (the `Lead:` line, a portal event, the Next list and the open lane PRs), posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="..." ETA=HH:MM`, and tells each running lane it is the lead now.
 
 ## Ship
 
