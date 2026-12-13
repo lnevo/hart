@@ -1524,6 +1524,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/repo/orient_branches.py"
+label = "orient_branches.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/orient_branches.py"
+desc = "Lane LE-16: make orient's lines for pushed lane branches (origin/agent/claude/*, as the last fetch left them) that no worktree here holds and that have commits not on origin/main, after a sweep removed the worktree or a lane ran on another machine: branch, commits ahead, last commit, open PR (full view), newest first, 10 at most. A landed branch is left out; a git failure is one line."
+links = [
+  { to = "factory/repo/orient.py", label = "lane branches with no worktree" },
+]
+
+[[node]]
 id = "factory/repo/agent_launch_count.py"
 label = "agent_launch_count.py"
 kind = "generator"
