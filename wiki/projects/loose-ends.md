@@ -1,7 +1,7 @@
 # Loose ends (2026-12-12)
 
 Status: active
-Lead: ux-facts, since 2026-12-13 02:52
+Lead: hart-13, since 2026-12-13 05:17
 
 Goal: Close what the last projects left open, in the owner's order (make answer D1212-d545): source-kind weighting for Facts sourced first, then the still-open items, then the friction fixes, then the 12 C and D code-card files.
 
