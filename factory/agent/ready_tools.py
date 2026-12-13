@@ -127,18 +127,36 @@ GOLDEN_GATE = (PY, "factory/agent/capacity.py", "heavy", "--", PY, "factory/pipe
 GOLDEN_SCRIPT = "factory/pipeline/snapshot_golden.py"
 
 
+def golden_skip(gold: ModuleType, repo: Path, base: str) -> str:
+    # why: G0c-fix; snapshot_golden.main's skip tests, run before the heavy slot so a skip neither waits for nor holds it
+    try:
+        if not gold.has_contract(repo, base):
+            return f"golden contract: skipped, the base {base[:12]} has no {gold.so.GOLDEN_TOML} (the PR that adds it)"
+        contract = gold.so.default_contract()
+        build = gold.needs_build(
+            gold.changed_files(repo, base, "HEAD"), gold.so.contract_build(contract).steps, contract
+        )
+    except gold.so.SnapshotError:
+        return ""  # why: the gate runs and reports the error itself
+    return "" if build else str(gold.SKIPPED)
+
+
 def default_golden(repo: Path, base: str, text: str, say: Callable[[str], None]) -> None:
     # why: only a PR of a project golden.toml names (its Lane line or body); a difference or a failed build stops it
     if not (repo / GOLDEN_SCRIPT).is_file():
         say(f"golden contract: skipped, {GOLDEN_SCRIPT} is missing here")
         return
-    if not load(repo / GOLDEN_SCRIPT).applies(text):
+    gold = load(repo / GOLDEN_SCRIPT)
+    if not gold.applies(text):
+        return
+    if skipped := golden_skip(gold, repo, base):
+        say(skipped)
         return
     done = subprocess.run([*GOLDEN_GATE, base], cwd=repo, capture_output=True, text=True)
     out = (done.stdout + done.stderr).strip()
     if done.returncode != 0:
         raise ReadyError(f"golden contract: the outputs differ from the merge base {base[:12]}'s (file, kind):\n{out}")
-    say(f"golden contract: {out}")
+    say(out if "golden contract: " in out else f"golden contract: {out}")  # why: main prints its notes before the line
 
 
 def without_habits(steps: Sequence[Step]) -> tuple[list[Step], bool]:
