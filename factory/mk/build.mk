@@ -54,4 +54,4 @@ submodules:  ## Check out every external/ submodule at the commit hart records
 	git submodule update --init --recursive
 
 shot:  ## Screenshot a page: make shot PAGE=www/index.html
-	$(PY) factory/repo/screenshot.py $(call sh_arg,PAGE)
+	$(PY) www/scripts/screenshot.py $(call sh_arg,PAGE)

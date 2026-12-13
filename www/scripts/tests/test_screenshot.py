@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir())
-SPEC = importlib.util.spec_from_file_location("hart_screenshot_test", ROOT / "factory/repo/screenshot.py")
+SPEC = importlib.util.spec_from_file_location("hart_screenshot_test", ROOT / "www/scripts/screenshot.py")
 assert SPEC and SPEC.loader
 SCREENSHOT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SCREENSHOT)

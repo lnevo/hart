@@ -1,8 +1,8 @@
 #!/usr/bin/env hart-python
 """Screenshot a page at desktop and phone width, so visual work can be checked.
 
-    python3 factory/repo/screenshot.py www/index.html
-    python3 factory/repo/screenshot.py https://www.hartrailroad.com/ --out /tmp/shots
+    python3 www/scripts/screenshot.py www/index.html
+    python3 www/scripts/screenshot.py https://www.hartrailroad.com/ --out /tmp/shots
 
 A repo path is served locally, because portal pages fetch JSON and fail on
 file:// URLs. A www/ page is built first, so it shows what a deploy would publish.
