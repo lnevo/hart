@@ -54,8 +54,9 @@ class RescoreUx(unittest.TestCase):
     def test_the_write_step_records_ux_by_script_from_the_measured_file(self) -> None:
         out = self.flow()
         write = self.prompts(out)["write scores"]
-        self.assertIn('report_cards_v2.py record --label "after x" --card ux --ux-file <its ux_file>', write)
-        self.assertIn("Never append, edit or type a ux value in scores.json yourself", write)
+        # why: the command names the measured file itself, so the write agent has no path to fill in (LE-4)
+        self.assertIn(f"report_cards_v2.py record --label 'after x' --card ux --ux-file '{self.UX_FILE}'.", write)
+        self.assertIn("Never append, edit or type a ux value or table in scores.json yourself", write)
         self.assertIn("except for ux, append {date, value, label}", write)
         got = json.loads(write.split("\n", 2)[2].rsplit("\nReturn", 1)[0])
         self.assertEqual(self.UX_FILE, got[0]["ux_file"])
