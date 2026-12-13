@@ -43,7 +43,7 @@ def plugin_here() -> bool:
 def built():
     """(tables root before, tables root with the band panels, add()'s report) of the real build."""
     with repo_read_only(), pd.cache_on(), contextlib.redirect_stdout(io.StringIO()):
-        data, P, _names, bands = ble.build(levels="all", as_live=True)
+        data, P, _names, bands = ble.build(as_live=True)
     before = tables.loads(data).root
     after = copy.deepcopy(before)
     report = bp.add(after, P, bands, ble.plugin()[1].CHROME)

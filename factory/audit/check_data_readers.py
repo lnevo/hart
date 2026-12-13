@@ -110,7 +110,12 @@ ALLOWED: dict[str, dict[str, str]] = {
         TEXT,
     ),
     "jmri/build/schematic/approval.py": dict.fromkeys(
-        ("approved_cats_abs.sha256", "approved_cats_ctc.sha256", "approved_le_panel.sha256"),
+        (
+            "approved_cats_abs.sha256",
+            "approved_cats_ctc.sha256",
+            "approved_le_panel.sha256",
+            "approved_le_structure.txt",
+        ),
         WRITES + "; --check compares the drawing against it",
     ),
     "jmri/build/schematic/build_cats_panel.py": {"stations.csv": THROUGH},

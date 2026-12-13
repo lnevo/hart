@@ -1,4 +1,4 @@
-"""build_layout_le.py: the three-level build (levels all), drawn like the schematic, on the generator's
+"""build_layout_le.py: the three-level build, drawn like the schematic, on the generator's
 base (hartlib.layout.tables_build.base: the template and every level's beans of devices.csv; ADR-029, naming-layers step 11). The all-levels viewing trial these tests once read
 (tables_layout.xml) is retired; its behaviour checks read the candidate, which test_le_cutover.py
 and test_le_mast_parity.py share."""
@@ -109,40 +109,20 @@ def no_tables_file():  # why: tables.xml is an output (ADR-029); a build that op
 
 
 @functools.cache
-def _both():  # why: levels all draws staging alone first (B.build calls itself by name), so keep that inner result
-    inner: list = []
-    real = B.build
-
-    def keep(*args, **kw):
-        out = real(*args, **kw)
-        if kw.get("levels", args[1] if len(args) > 1 else "all") == "staging":
-            inner.append(out)
-        return out
-
+def built():
+    """(tables bytes, Panel, names, bands) of the three-level build (as build_tables.py builds it; the
+    approval fingerprint is its own test, test_le_cutover.py): built once for every test module that needs it."""
     with (
         no_tables_file(),
-        mock.patch.object(B, "build", keep),
         mock.patch.object(B.sdm, "load", wraps=B.sdm.load) as load,
         contextlib.redirect_stdout(io.StringIO()),
     ):
-        out = real(levels="all", as_live=True, base_data=_stripped_bytes())
+        out = B.build(as_live=True, base_data=_stripped_bytes())
     STAGING_MAP_LOADS.append(load.call_count)
-    return out, inner[0]
-
-
-def built():
-    """(tables bytes, Panel, names, bands) of the three-level build (levels all, as build_tables.py builds it; the
-    approval fingerprint is its own test, test_le_cutover.py): built once for every test module that needs it."""
-    return _both()[0]
+    return out
 
 
 STAGING_MAP_LOADS: list = []  # sdm.load calls in the one cached build above
-
-
-def staging_alone():
-    """(tables bytes, Panel, names, bands) of staging drawn alone, whose grid the three-level build is drawn at: the
-    drawing that build makes first, so one build serves every test module."""
-    return _both()[1]
 
 
 @functools.cache
@@ -162,9 +142,18 @@ class Built(unittest.TestCase):
         cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE_PANEL)  # the live generated one
         cls.items = {el.get("ident"): el for el in tables.elements(cls.le) if el.get("ident")}
 
-    def test_the_staging_device_map_is_read_once_for_the_two_candidates(self) -> None:
-        """The three-level build draws the staging candidate first and reuses the map it read, a copy of it."""
+    def test_the_build_returns_its_parts_by_name(self) -> None:
+        out = built()
+        self.assertIsInstance(out, B.LeBuild)
+        data, P, names, bands = out
+        self.assertIsInstance(out.data, bytes)
+        self.assertIs(out.panel, P)
+        self.assertEqual(set(out.names), {B.band_key(t) for t, _b, _o in bands})
+        self.assertEqual((out.data, out.names, out.bands), (data, names, bands))
+
+    def test_the_staging_device_map_is_read_once_and_staging_is_not_drawn_alone(self) -> None:
         self.assertEqual(STAGING_MAP_LOADS, [1])
+        self.assertFalse(hasattr(self.P, "staging_fit"))
 
     # ---- staging is the live railroad
     def test_every_staging_switch_and_block_is_on_the_new_panel(self) -> None:
@@ -430,17 +419,18 @@ class Built(unittest.TestCase):
         self.assertLessEqual(sizes, unscaled)
         self.assertEqual({lb["size"] for lb in self.P.labels if lb["kind"] == "station"}, {station})
         self.assertIn(le_mod.TITLE_SIZE, sizes)
-        self.assertNotEqual(self.P.scale, (1.0, 1.0))  # the grid is scaled (staging's fit, stretched)
+        self.assertNotEqual(self.P.scale, (1.0, 1.0))  # the grid is scaled (le_stretch's factor across)
 
     # ---- the live file
     def test_the_build_adds_no_bean(self) -> None:
-        """Every level's beans are the base's (naming-layers step 11): the three-level candidate is the staging
-        candidate, parked and its yard ladder retired as the build does, but for the panel (the staging guard compares
-        the panels: test_le_cutover.py)."""
+        """Every level's beans are the base's (naming-layers step 11): the three-level build is the base, parked and
+        its yard ladder retired as the build does, but for the panel."""
 
         def no_panel(doc):
             """The tables without the panel, layout whitespace dropped (what is taken out leaves its own)."""
-            doc.root.remove(tables.layout_editor(doc.root, LIVE_PANEL))
+            panel = tables.layout_editor(doc.root, LIVE_PANEL)
+            if panel is not None:
+                doc.root.remove(panel)
             for el in doc.root.iter():
                 el.text = None if el.text is not None and not el.text.strip() else el.text
                 el.tail = None if el.tail is not None and not el.tail.strip() else el.tail
@@ -453,7 +443,7 @@ class Built(unittest.TestCase):
         self.assertEqual(
             objects, sum(1 for sec in tables.elements(doc.root) for el in tables.elements(sec) if is_new(el))
         )
-        base = tables.loads(staging_alone()[0])
+        base = tables.loads(_stripped_bytes())
         B.parked.split(base.root, B.PARKED)
         B.retire_yard_ladder(base.root)
         self.assertEqual(no_panel(doc), no_panel(base))
@@ -543,8 +533,8 @@ class ReviewFixes(unittest.TestCase):
 
 
 class BaseNames(unittest.TestCase):
-    """The staging candidate binds staging's turnouts, blocks and masts to the base's beans and adds none: one the
-    base lacks stops the build, naming it."""
+    """The build binds staging's turnouts, blocks and masts to the base's beans and adds none: one the base lacks
+    stops the build, naming it (the bean count is test_the_build_adds_no_bean)."""
 
     def build_without(self, section: str, name: str):
         doc = tables.loads(B.base_tables())
@@ -555,7 +545,7 @@ class BaseNames(unittest.TestCase):
         )
         sec.remove(next(e for e in tables.elements(sec) if name in (tables.system_name(e), tables.user_name(e))))
         with contextlib.redirect_stdout(io.StringIO()), B.pd.cache_on():
-            return B.build(levels="staging", as_live=True, base_data=doc.tobytes())
+            return B.build(as_live=True, base_data=doc.tobytes())
 
     def test_a_staging_turnout_block_or_mast_the_base_lacks_stops(self) -> None:
         _data, _P, all_names, bands = built()
@@ -566,16 +556,6 @@ class BaseNames(unittest.TestCase):
         for section, name in (("turnouts", turnout), ("layoutblocks", block), ("signalmasts", mast)):
             with self.subTest(name=name), self.assertRaisesRegex(B.BuildError, re.escape(repr(name))):
                 self.build_without(section, name)
-
-    def test_the_staging_candidate_adds_no_bean(self) -> None:
-        base = tables.loads(B.base_tables()).root
-        root = tables.loads(staging_alone()[0]).root
-        for section in ("turnouts", "sensors", "blocks", "layoutblocks", "signalheads", "signalmasts"):
-            with self.subTest(section=section):
-                self.assertEqual(
-                    sorted(tables.system_name(e) for s in root.findall(section) for e in tables.elements(s)),
-                    sorted(tables.system_name(e) for s in base.findall(section) for e in tables.elements(s)),
-                )
 
 
 class SecondReview(unittest.TestCase):

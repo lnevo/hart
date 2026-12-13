@@ -1,10 +1,8 @@
-"""build_layout_le.build: staging drawn alone (levels "staging", the grid the three-level panel is drawn at) and the
-three-level "HART Railroad" panel build_tables.py writes into tables.xml, built from the device maps and
-panel_items.json (the device-map switch-over).
+"""build_layout_le.build: the three-level "HART Railroad" panel build_tables.py writes into tables.xml, built from
+the device maps and panel_items.json (the device-map switch-over), at the grid of the page's preferences.
 
-Staging drawn alone must be a drop-in: the tables it is built on (the generator's base, hartlib.layout.tables_build.base) and
-the one panel, every staging turnout as the live panel in tables.xml has it (ident,
-name, type, continuing route and leg blocks), every mast resolving to the blocks and kind of slot masts.csv gives it, the panel's own items
+Staging on it: every staging turnout as the live panel in tables.xml has it (ident, name, type, continuing route and
+leg blocks), every staging mast resolving to the blocks and kind of slot masts.csv gives it, the panel's own items
 (panel_items.json) each once, no Entry/Exit sensor (parked), and the audits passing on it.
 """
 
@@ -61,11 +59,6 @@ STATUS = {"sensoricon": {"Bridge HBLOOP", "SML Mode", "Track Power"}, "signalhea
 PARKED_LAMPS = paths.LAYOUT_DATA.parent / "parked" / "staging_panel_lamps.json"
 
 
-def cutover():
-    """(tables bytes, Panel, names, bands) of staging drawn alone, built once for every test module."""
-    return T.staging_alone()
-
-
 def without_panel(root: ET.Element) -> bytes:
     """`root` without its main panel (the generator's base has none), layout whitespace aside."""
     root = copy.deepcopy(root)
@@ -87,18 +80,19 @@ SOUTH_YARD = ("S-R", "S-1", "S-2", "S-3", "S-4")
 class Cutover(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.data, cls.P, cls.names, cls.bands = cutover()
+        cls.data, cls.P, cls.names, cls.bands = T.built()
         cls.root = tables.loads(cls.data).root
         cls.live = T.stripped()  # the tables the build draws on
         cls.le = tables.layout_editor(cls.root, LIVE)
         cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE)  # the live generated panel
         cls.items = B.panel_items.load(B.PANEL_ITEMS)
         cls.slots = B.slots_module()
+        cls.staging = set(cls.names[staging_key(cls.bands)]["os"].values()) | {
+            b for v in cls.names[staging_key(cls.bands)]["blocks"].values() for b in v
+        }
 
-    # ---- the same tables but the panel
-    def test_only_the_panel_changes(self) -> None:
-        """The staging candidate is the generator's base with the one panel added after its last section."""
-        self.assertEqual(without_panel(self.root), without_panel(self.live))
+    # ---- the one panel, after the base's last section
+    def test_one_panel_added_last(self) -> None:
         self.assertEqual([], tables.layout_editors(self.live))
         self.assertEqual([LIVE], [le.get("name") for le in tables.layout_editors(self.root)])
         self.assertEqual(list(tables.elements(self.root))[-1], self.le)
@@ -116,39 +110,29 @@ class Cutover(unittest.TestCase):
             (int(self.le.get("windowwidth")), int(self.le.get("windowheight"))),
             (min(w + 18, T.le_window()[0]), min(h + 60, T.le_window()[1])),
         )
-        self.assertEqual(self.P.scale, (self.P.staging_fit[0] * stretch()[0], self.P.staging_fit[1]))
-        self.assertTrue(0.7 < self.P.staging_fit[0] < 0.9, self.P.staging_fit)  # staging's own fit to le_window
+        # the grid is the page's: le_stretch's factor across the plugin's cell, rows at le_row
+        self.assertEqual(self.P.scale, (stretch()[0], 1.0))
+        self.assertEqual(B.grid(page_prefs(), B.plugin()[1]), ((stretch()[0], 1.0), stretch()[0]))
 
-    def test_no_placeholders_in_staging_mode(self) -> None:
-        """Staging drawn alone binds only staging's beans, though the base holds every level's (naming-layers step
-        11)."""
-        live_lb = {tables.user_name(b) for b in tables.layout_blocks(self.live) if not T.is_new(b)}
-        self.assertLessEqual(T.used_blocks(self.le), live_lb)
-        staging = set(self.names[staging_key(self.bands)]["os"].values()) | {
-            b for v in self.names[staging_key(self.bands)]["blocks"].values() for b in v
-        }
-        self.assertEqual(T.used_blocks(self.le), staging)  # the staging device map's blocks, all drawn
-        self.assertEqual({s.get("hidden") for s in self.le.findall("tracksegment")}, {"no"})  # no helix joins
-
-    def test_levels_are_checked(self) -> None:
-        with self.assertRaisesRegex(B.BuildError, "levels must be"):
-            B.build(levels="main")
+    def test_staging_binds_only_the_staging_device_maps_blocks(self) -> None:
+        staging_le = {b for b in T.used_blocks(self.le) if b in self.staging}
+        self.assertEqual(staging_le, self.staging)  # the staging device map's blocks, all drawn
 
     # ---- turnouts and masts as the live panel and the staging facts have them
     def test_turnouts_keep_their_live_facts(self) -> None:
         idents = {sw.le_ident for sw in B.staging_switches().values()}
-        self.assertEqual({t.get("ident") for t in self.le.findall("layoutturnout")}, idents)
+        self.assertLessEqual(idents, {t.get("ident") for t in self.le.findall("layoutturnout")})
         live = {i: f for i, f in B.turnout_facts(self.live_le).items() if i in idents}
         self.assertEqual(len(live), 20)
-        self.assertEqual(B.turnout_facts(self.le), live)  # ident, name, type, continuing, leg blocks
+        here = {i: f for i, f in B.turnout_facts(self.le).items() if i in idents}
+        self.assertEqual(here, live)  # ident, name, type, continuing, leg blocks
 
-    def test_every_mast_resolves_exactly_as_staging_masts_says(self) -> None:
+    def test_every_staging_mast_resolves_exactly_as_staging_masts_says(self) -> None:
         key = lambda m: (m["kind"], m["facing"], list(m["protects"]), m.get("turnout"))  # noqa: E731
-        gen = {m["mast"]: key(m) for m in self.slots.Index(self.le).masts()}
         facts = {n: key(f) for n, f in B.sdm.mast_facts().items()}
+        gen = {m["mast"]: key(m) for m in self.slots.Index(self.le).masts() if m["mast"] in facts}
         self.assertEqual(len(facts), 30)
         self.assertEqual(gen, facts)  # kind, blocks and turnout: what discovery reads
-        self.assertEqual(self.P.moved, [])  # no helix-entrance exception in staging mode
         self.assertEqual(self.P.unplaced, [])
 
     def test_no_entry_exit_sensor_icon_or_ladder_button(self) -> None:
@@ -217,8 +201,8 @@ class Cutover(unittest.TestCase):
         self.assertEqual(set(bcis.values()), {1})  # one block contents icon per block
         # but the optional ones with no clean spot (logged): staging's Track 29-31 at candidate C1's grid (owner,
         # 2026-11-21; Track 27-29 and 31-33 at the 1920 x 1032 window's grid before it, 11-13 and 13-15 at 1900 x 1140)
-        self.assertEqual(T.used_blocks(self.le) - set(bcis), {"Track 29-31"})
-        self.assertLessEqual(T.used_blocks(self.le) - set(bcis), optional_staging())
+        self.assertEqual(self.staging - set(bcis), {"Track 29-31"})
+        self.assertLessEqual(self.staging - set(bcis), optional_staging())
         # the lamps and station clusters are parked: only the status cluster's sensor icons are on the panel
         self.assertEqual({i.get("sensor") for i in self.le.findall("sensoricon")}, STATUS["sensoricon"])
 
@@ -237,19 +221,19 @@ class Cutover(unittest.TestCase):
     def test_the_run_reports_the_panel_items(self) -> None:
         with mock.patch.object(B, "build", return_value=(self.data, self.P, self.names, self.bands)) as built:
             with contextlib.redirect_stdout(io.StringIO()) as out:
-                self.assertEqual(B.main(["--levels", "staging"]), 0)
-        built.assert_called_with(levels="staging", as_live=True)  # on the generator's base, never a tables file
+                self.assertEqual(B.main([]), 0)
+        built.assert_called_with(as_live=True)  # on the generator's base, never a tables file
         self.assertIn("nothing written", out.getvalue())
         self.assertIn("  panel items: 15 elements from", out.getvalue())
         self.assertIn("panel 'HART Railroad'", out.getvalue())
 
     def test_the_viewing_trials_are_retired(self) -> None:
-        """build() without as_live (the retired viewing trials) stops, whatever the levels; the
-        trial cut-over copies, their options and the staging guard are retired too."""
-        for levels in B.LEVELS:
-            with self.subTest(levels=levels), self.assertRaisesRegex(B.BuildError, "retired.*as_live"):
-                B.build(levels=levels)
+        """build() without as_live (the retired viewing trials) stops; the trial cut-over copies, their options, the
+        staging guard and staging drawn alone (LEVELS, --levels) are retired too."""
+        with self.assertRaisesRegex(B.BuildError, "retired.*as_live"):
+            B.build()
         for name in (
+            "LEVELS",
             "TRIAL",
             "TRIAL_STAGING",
             "TRIAL_LE_LABELS",
@@ -264,7 +248,14 @@ class Cutover(unittest.TestCase):
             "check_staging_unchanged",
         ):
             self.assertFalse(hasattr(B, name), name)
-        for argv in (["--as-live"], ["--check"], ["--out", "x.xml"], ["--approve-staging"], ["--review"]):
+        for argv in (
+            ["--as-live"],
+            ["--check"],
+            ["--out", "x.xml"],
+            ["--approve-staging"],
+            ["--review"],
+            ["--levels", "staging"],
+        ):
             with self.subTest(argv=argv), self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
                 B.main(argv)
 
@@ -276,13 +267,12 @@ def three_levels():
 
 
 class ThreeLevels(unittest.TestCase):
-    """levels all: staging drawn at the grid of staging drawn alone, with main and upper drawn below it, on internal
-    turnouts and blocks under the device map's names."""
+    """Staging at the page's grid, with main and upper drawn below it, on internal turnouts and blocks under the
+    device map's names."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.data, cls.P, cls.names, cls.bands = three_levels()
-        cls.base = cutover()
         cls.root = tables.loads(cls.data).root
         cls.le = tables.layout_editor(cls.root, LIVE)
         cls.device = B.device_names()
@@ -292,7 +282,7 @@ class ThreeLevels(unittest.TestCase):
         self.assertTrue([j for (b, j) in self.P.join_ends if b == 0])  # the helix joins reach staging
         self.assertEqual(self.names[staging_key(self.bands)]["joins"], "other")  # the build joins the helix
         self.assertEqual(sum(1 for s in self.le.findall("tracksegment") if s.get("hidden") == "yes"), 4)
-        self.assertEqual(self.P.scale, self.base[1].scale)
+        self.assertEqual(self.P.scale, B.grid(page_prefs(), B.plugin()[1])[0])
 
     def test_the_panel_has_the_windows_shape(self) -> None:
         w, h = int(self.le.get("panelwidth")), int(self.le.get("panelheight"))
@@ -341,10 +331,11 @@ class ThreeLevels(unittest.TestCase):
         self.assertTrue(all(c.get("justification") == "right" for c in captions))
         self.assertEqual(len({box(l)[0] for l in lamps}), 1)  # ... lamps in a column beside them
         self.assertEqual(min(box(l)[0] for l in lamps) - rights.pop(), 4)
-        right = max(box(l)[0] + 21 for l in lamps)  # the lamps' right edge: by the panel's right edge
-        width = int(tables.layout_editor(tables.loads(self.base[0]).root, LIVE).get("panelwidth"))
-        self.assertLessEqual(right, width - B.panel_items.EDGE)
-        self.assertGreater(right, width - B.panel_items.EDGE - 80)
+        right = max(box(l)[0] + 21 for l in lamps)  # the lamps' right edge: by staging's drawn right edge
+        frame = {self.P.name(o["ident"]) for o in self.P.segments + self.P.turnouts if o["band"] == 0}
+        whole, _blocks = B.panel_items.drawn_boxes(self.le, B.plugin()[1], B.slots_module(), frame_idents=frame)
+        self.assertGreater(right, whole[2])
+        self.assertLessEqual(right, whole[2] + 80)
         staging_low = self.P.band_boxes[0][3]
         main_title = next(lb for lb in self.P.labels if lb["text"] == "MAIN LEVEL")
         for el in captions + lamps:
@@ -358,7 +349,7 @@ class ThreeLevels(unittest.TestCase):
             self.assertAlmostEqual(boxes[i + 1][1] - boxes[i][3], gap)
         titles = [lb for lb in self.P.labels if lb.get("kind") == "title"][1:]
         extent = B.plugin()[1].extent
-        lows = [max(extent(self.P, 0)[3], self.base[1].items["bottom"]), extent(self.P, 1)[3]]
+        lows = [max(extent(self.P, 0)[3], self.P.items["bottom"]), extent(self.P, 1)[3]]
         room = page_prefs().get("le_title_room", {})  # a band's title that much lower again (Upper: 20 px)
         for (title, low), below in zip(zip(titles, lows), ("Main", "Upper")):
             self.assertAlmostEqual(
@@ -405,8 +396,7 @@ class ThreeLevels(unittest.TestCase):
         # so in the parked station clusters (staging's le_labels extra_steps and extra_follow place them again when
         # the Dispatcher System is unparked and its clusters go back to the plugin as extras)
         parked_items = B.panel_items.load(PARKED_LAMPS)
-        staging_le = tables.layout_editor(tables.loads(self.base[0]).root, LIVE)
-        frame = {el.get("ident") for el in staging_le if el.tag in ("tracksegment", "layoutturnout")}
+        frame = {self.P.name(o["ident"]) for o in self.P.segments + self.P.turnouts if o["band"] == 0}
         whole, blocks = B.panel_items.drawn_boxes(self.le, B.plugin()[1], B.slots_module(), frame_idents=frame)
         at = {}
         for it in parked_items["items"]:
@@ -427,7 +417,7 @@ class ThreeLevels(unittest.TestCase):
         texts = {el.get("text") for el in self.le.iter("positionablelabel")}
         self.assertIn("HART RAILROAD", texts)
         self.assertNotIn("Neville Island", texts)
-        self.assertEqual(self.base[1].extra_x, {})  # no caller's items: the station clusters are parked
+        self.assertEqual(self.P.extra_x, {})  # no caller's items: the station clusters are parked
 
     def test_owner_layout_rules_of_2026_11_16_second_round(self) -> None:
         import math
@@ -619,7 +609,7 @@ class ThreeLevels(unittest.TestCase):
         self.assertEqual(len(skipped), len(self.P.bcis_skipped))
         self.assertEqual(set(icons) | left_out, T.used_blocks(self.le))
         self.assertEqual(set(icons.values()), {1})
-        staging = {b["block"] for b in self.base[1].bcis}
+        staging = {b["block"] for b in self.P.bcis if b["band"] == 0}
         self.assertEqual(len(staging), 58)  # 45 blocks and 14 parts, less 29-31 (C1)
         size = {el.get("blockcontents"): el.get("size") for el in self.le.iter("BlockContentsIcon")}
         self.assertEqual({size[b] for b in staging}, {"11"})  # candidate C1
@@ -694,8 +684,11 @@ class Rebuilt(unittest.TestCase):
         self.assertIsNone(approval.compare(want, got))
 
     def test_the_build_reads_no_tables_file(self) -> None:
-        """With tables.xml out of reach (the cached builds ran so) the candidates are the base and the panel."""
-        self.assertEqual(without_panel(tables.loads(cutover()[0]).root), without_panel(T.stripped()))
+        """With tables.xml out of reach (the cached build ran so) the build is the base, parked, and the panel."""
+        base = T.stripped()
+        B.parked.split(base, B.PARKED)
+        B.retire_yard_ladder(base)
+        self.assertEqual(without_panel(tables.loads(three_levels()[0]).root), without_panel(base))
         with T.no_tables_file(), self.assertRaises(OSError):
             tables.read(paths.REPO_TABLES_XML)
 
@@ -703,7 +696,7 @@ class Rebuilt(unittest.TestCase):
         doc = tables.loads(B.base_tables())
         ET.SubElement(doc.root, "LayoutEditor", {"name": LIVE})
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(B.BuildError, "holds a Layout Editor"):
-            B.build(levels="staging", as_live=True, base_data=doc.tobytes())
+            B.build(as_live=True, base_data=doc.tobytes())
 
     def test_a_bad_base_stops_naming_the_file(self) -> None:
         err = B.tables_build.TablesBuildError("the device master: x")
