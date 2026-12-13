@@ -32,3 +32,66 @@ card_template_docx.row_h,layout.row_h,same,1c0eb19d72f6,1c0eb19d72f6,
 card_template_docx.tbl_width_dxa,layout.tbl_width_dxa,same,d6af5cd430a5,d6af5cd430a5,
 card_template_docx.text,layout.text,same,ddc8f9358b68,ddc8f9358b68,
 car_repo.today,fleet.today,same,ce362ae95ed2,ce362ae95ed2,
+process_car_images._digits,ocr.digits,same,9b6cf26b5aee,9b6cf26b5aee,the twin of batch._digits is intake_stages._digits
+car_repo.today,batch.today,same,ce362ae95ed2,ce362ae95ed2,
+process_car_images._find_road_mark,ocr._find_road_mark,by-design,60c529506156,2234bbc76a7b,HART matches against its roster (roster_id); the plugin reads road_context and known_roads from its config
+process_car_images._ocr_band,ocr._ocr_band,by-design,c91efe1d3e12,47a9c036b578,import placement only; HART imports pytesseract at module level
+process_car_images._ocr_mask,ocr._ocr_mask,by-design,7cef0c7a2038,041de2520f8f,import placement only; HART imports pytesseract at module level
+process_car_images._parse_markings,ocr._parse_markings,by-design,30576ca68cc1,b58db361544e,HART also reads SCALE TEST as car type Scale Test Car (a car in HART's fleet)
+process_car_images._valid_marks,ocr._valid_marks,by-design,477f617b58ff,3bdcef82060e,HART's normaliser is road_names.norm_text; same rule as the plugin's _norm
+process_car_images.ocr_lettering,ocr.ocr_lettering,by-design,57a21d07f620,0327d545eb05,the plugin takes the OCR windows and scales as settings; same values in HART
+crop_level._body_roll_angle,_img_detect._body_roll_angle,by-design,21a80b03ceea,a08def10b87c,HART reads the thresholds from crop_settings.CROP (same values)
+crop_level._level_image,_img_detect._level_image,by-design,daca81cbac53,e47fd52b6dc4,HART reads the thresholds from crop_settings.CROP (same values)
+crop_level._track_roll_angle,_img_detect._track_roll_angle,by-design,704bff95d96c,f1c00b8a4eb3,HART reads the thresholds from crop_settings.CROP (same values)
+crop_level.estimate_rotation,_img_detect.estimate_rotation,by-design,4d751ef2ce55,8c02d856ecfd,HART reads the thresholds from crop_settings.CROP (same values)
+crop_level.match_lightbox_white_balance,_img_detect.match_lightbox_white_balance,by-design,5c3704e11e5d,2eba443a855e,HART defaults the target to its light box wall (crop_settings.CROP)
+crop_runs._body_top_row,_img_detect._body_top_row,by-design,a6ab63bd48d7,2d7819731ad5,HART reads the thresholds from crop_settings.CROP (same values)
+crop_runs._deck_core_span,_img_detect._deck_core_span,by-design,39bf3976c1ec,66d6515211de,HART reads the thresholds from crop_settings.CROP (same values)
+crop_runs._deck_fractions,_img_detect._deck_fractions,by-design,b83456cf2b85,d551dae37775,HART reads the thresholds from crop_settings.CROP (same values)
+crop_runs._sample_tone_levels,_img_detect._sample_tone_levels,by-design,5b502c8a09e5,6739c17c64dd,HART reads the thresholds from crop_settings.CROP (same values)
+crop_runs._span_from_flags,_img_detect._span_from_flags,by-design,f7b27efc1ce4,318d6f73f136,HART reads the thresholds from crop_settings.CROP (same values)
+crop_runs._trim_foreground,_img_detect._trim_foreground,by-design,9aedd92558f9,8f0d8eb958da,HART reads the thresholds from crop_settings.CROP (same values)
+crop_span._bridge_outboard_runs,_img_detect._bridge_outboard_runs,by-design,91ee5ca492a7,f54311283a24,HART splits the bridging into _bridge_neighbours and _in_body_range with crop_settings.CROP values
+crop_span._clamp_truck_edges,_img_detect._clamp_truck_edges,by-design,f74bb7768473,3e4c6011f8f3,HART reads the reach from _coupler_reach and crop_settings.CROP (same values)
+crop_span._core_body_span,_img_detect._core_body_span,by-design,19f72fb849e6,bbac347a5670,"HART splits the steps into _read_body, _narrow_wide_span and _widen_narrow_span with crop_settings.CROP values"
+crop_span._coupler_tips_from_body,_img_detect._coupler_tips_from_body,by-design,37d4bfb86257,3c109f18d4a2,HART reads the reach from _coupler_reach and crop_settings.CROP (same values)
+crop_span._extend_crane_arms,_img_detect._extend_crane_arms,by-design,71ea0f6c7755,a65beb841ff1,HART takes the anchor as one span and reads crop_settings.CROP (same values)
+crop_span._extend_to_couplers,_img_detect._extend_to_couplers,by-design,0a4c8e7d926c,ca8fcd9604f1,HART reads the reach from _coupler_reach and crop_settings.CROP (same values)
+crop_span._horizontal_span,_img_detect._horizontal_span,by-design,a4b197edff9b,c7fea822a1a1,HART passes the column fractions as ColumnFracs and reads crop_settings.CROP (same values)
+crop_span._maybe_widen_span,_img_detect._maybe_widen_span,by-design,55caa991b772,1497f0f4bbd8,HART passes spans as pairs and reads crop_settings.CROP (same values)
+crop_span._peel_bare_track,_img_detect._peel_bare_track,by-design,5c473fb3caa5,47b4a778e5ef,HART passes the column fractions as ColumnFracs and reads crop_settings.CROP (same values)
+crop_span._shrink_shadow_edges,_img_detect._shrink_shadow_edges,by-design,0674cc327e17,64cf6a9928a2,HART reads the thresholds from crop_settings.CROP (same values)
+crop_span._strong_horizontal_span,_img_detect._strong_horizontal_span,by-design,96a6e71ce408,288060970518,HART reads the thresholds from crop_settings.CROP (same values)
+crop_car_image._centered_crop_box,image._centered_crop_box,by-design,4e12d9bb2c88,847a6b78390b,HART reads the frame settings from crop_settings.CROP (same values)
+crop_car_image._crop_at_fixed_size,image._crop_at_fixed_size,by-design,6d9def2f6d79,af000c8f84e4,same steps; the plugin inlines the paste offsets
+crop_car_image._estimate_tie_pitch,_img_detect._estimate_tie_pitch,by-design,0bf5af6c3927,a59f9cf1fabd,HART raises CardPipelineError on an empty track strip where the plugin returns 28; settings from crop_settings.CROP
+crop_car_image.assess_crop,image.assess_crop,by-design,e4149d385c9f,26697c287d5e,HART reads the review limits from crop_settings.CROP (same values)
+crop_car_image.detect_car_bbox,_img_detect.detect_car_bbox,by-design,197fe0c19b74,0949f50e1eee,HART splits the row band into _row_band with crop_settings.CROP values; same 0.02 pad
+finalize_car_images._rolling_stock_span,image._rolling_stock_span,by-design,159c7e14eac8,e75ccc69a12f,HART reads the thresholds from crop_settings.CROP (same values)
+finalize_car_images.finalize_box,image.finalize_box,by-design,dfaaa75ccd23,7f679c531c2a,"HART keeps the per-photo pan, width and height tables until a one-pass crop (CO-L5)"
+sharpen_card_fill_images.sharpen_for_print,image.sharpen_for_print,by-design,af63cf175d4f,1593377027f7,HART's UNSHARP is a named tuple with the plugin's values
+intake_stages.blur_score,image.blur_score,by-design,35b65efd057e,ec963b546892,import placement only; HART imports numpy and PIL inside the function
+car_intake.to_png,image.to_png,pending-port,c45aa1266cc2,a5fcb92c383f,the plugin turns a photo upright from its EXIF orientation and reads HEIC with pillow-heif before sips; HART converts HEIC with sips and keeps a PNG as is
+car_intake.process_photo,batch.process_photo,by-design,58d8d1b0db4a,99377eb0123d,"HART crops, reads and finalizes with its own paths and returns a repository row"
+crop_picker.apply,picker.apply,by-design,3ef16a1a2f6a,94f20530b27b,HART's paths come from the intake context (car_paths)
+crop_picker.cut,picker.cut,by-design,e2ab22f512bc,a89ef192ad74,HART levels a car with finalize_car_images._level_for_finalize (per-photo tables) and its own paths
+crop_picker.format_box,picker.format_box,by-design,e9fa856b1d8c,99d3fbbed99b,HART takes the box as separate arguments
+crop_picker.page_parts,picker.page_parts,by-design,774153b46023,1cb8813066d1,HART's picker data keys are src and auto; it keeps only rows whose kind matches and returns the pick
+crop_picker.parse_box,picker.parse_box,by-design,7a7e48bf2102,9f75aa002072,HART raises CardPipelineError where the plugin exits
+crop_picker.prepare,picker.prepare,by-design,1cf45afb8604,07f029bfe3b8,HART's picker data keys are src and auto; it reports a missing source photo and returns the count
+crop_picker.source_png,picker.source_png,by-design,d6cbb2ee4cd3,447cf8b8dbf0,HART's paths come from the intake context
+intake_stages.apply_ai_notes,batch.apply_ai_notes,pending-port,c255abc8dff9,3b1bc92fd3eb,the plugin rejects a notes file that is not one object of objects; HART's ai-notes reads it unchecked
+intake_stages.batch_dir,batch.batch_dir,by-design,88faa87732c4,0203f709430a,HART's batch folder is car_paths' BATCH_ROOT
+intake_stages.photos_to_review,batch.photos_to_review,pending-port,20692e1915f8,9163b12d9226,the plugin skips dot files (such as macOS ._ copies); HART also matches against the repository rows (by design)
+car_repo.parse_sets,batch.parse_sets,by-design,7a294d8bb88b,2d57193e5244,HART raises CardPipelineError where the plugin exits; the plugin also takes None
+car_repo.read_rows,fleet.read_rows,by-design,8227688e60fd,2b4b8e76f888,HART reads its one image_metadata.csv with its columns
+car_repo.write_rows,fleet.write_rows,by-design,859ceaea35ac,948331d08429,HART writes its one image_metadata.csv
+card_template_docx.add_round_frame,layout.add_round_frame,pending-port,d892e649dd31,6f0c3fdf5a19,unclear: VML shape id is _x0000_s10{idx:02d} in HART and _x0000_s{1025+idx} in the plugin; HART takes a FrameBox
+card_template_docx.minimize_cell_tail,layout.minimize_cell_tail,by-design,f68875f28b75,64fcb9df622a,HART sets the tiny-paragraph spacing in place; the plugin swaps in _tiny_paragraph
+card_template_docx.tighten_cell,layout.tighten_cell,by-design,73d0b09af100,6ee0aef135ca,HART builds the tiny paragraph inline; the plugin calls _tiny_paragraph
+card_template_docx.tighten_revision_cell,layout.tighten_revision_cell,by-design,1d86f1208b9e,2e6d4a94769c,HART's helper is _tighten_paragraph; the plugin's is _line_spacing
+generate_card_template.build_card,layout.build_card,by-design,0f6f63f31ec2,718b3ddd5196,"HART's card layout (header, picture, icon fields, form footer) is built from its own parts"
+cars.main,cli.main,by-design,0b828cda341f,e15c2a06be2a,HART's bin/cars commands and error handling
+cars.cmd_locos,cli.cmd_locos,by-design,4ad66acea034,daaf99767435,HART's loco commands live in locos.py
+cars.cmd_status,cli.cmd_status,by-design,2c920dae68a7,d521a2c639f7,HART reports the repository rows and the card queue; the plugin reports batches
+locos.cmd_status,cli.cmd_status,by-design,eb527439f3fe,d521a2c639f7,HART reports each loco's queue steps; the plugin reports batches
