@@ -1145,7 +1145,7 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: at session start the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
   { to = "factory/agent/toml_entry_merge.py", label = "sets it as the merge.toml-entries driver" },
@@ -1210,6 +1210,18 @@ path = "factory/agent/session_registry.py"
 desc = "Reads Claude Code's session registry (~/.claude/sessions/<pid>.json, or HART_SESSIONS_DIR): live sessions keyed by name and by session id, and this session's name and id from CLAUDE_PID. lanes.py uses it for lead liveness (a lead renamed with /rename is still found by the id make takeover logged) and for make takeover's NAME and session id."
 links = [
   { to = "factory/agent/lanes.py", label = "imports" },
+  { to = "factory/agent/session_line.py", label = "imports" },
+]
+
+[[node]]
+id = "factory/agent/session_line.py"
+label = "session_line.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/session_line.py"
+desc = "The first line of the session-start context: 'This session: <name> [<first 8 of the session id>], lead of <project> | no project'. A session renamed with /rename keeps the name in Claude Code's session registry through a /clear, but the model starts without it while the desk still addresses the session by it. The registry entry is found by CLAUDE_PID, else by the hook's session id; the projects are the active wiki/projects pages whose Lead line names the session. With no name in the registry the line says so and names ListAgents. Also runs as python3 factory/agent/session_line.py [--session <id>]."
+links = [
+  { to = ".claude/hooks/worktree_sweep.py", label = "loaded at session start" },
 ]
 
 [[node]]

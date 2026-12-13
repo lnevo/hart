@@ -75,6 +75,23 @@ def own_name(folder: Path | None = None) -> str:
         raise LaneError(str(err)) from err
 
 
+def lead_name(given: str, slug: str, folder: Path | None = None) -> str:
+    # why: the desk addresses a lead by the name on the Lead line, so NAME must be this session's when it is known
+    given = given.strip()
+    try:
+        own = own_name(folder)
+    except LaneError:
+        if given:
+            return given
+        raise
+    if given and given != own:
+        raise LaneError(
+            f"NAME={given} is not this session's name, {own}; the Lead line must hold the name the desk addresses: "
+            f"run make takeover PROJECT={slug} without NAME, or /rename this session to {given} first"
+        )
+    return own
+
+
 def lane_word(ln: Lane) -> str:
     return f"{ln.id} {ln.state}" + (f" #{ln.prs[-1]}" if ln.prs else "") + (f" (ETA {ln.eta})" if ln.eta else "")
 
@@ -290,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("known", help="exit 0 when NAME is a project page or unowned").add_argument("name")
     t = sub.add_parser("takeover", help="become the project's lead")
     t.add_argument("project")
-    t.add_argument("--name", default="", help="the session name (default: this session's, from $CLAUDE_PID)")
+    t.add_argument("--name", default="", help="the session name; must be this session's when the registry knows it")
     e = sub.add_parser("eta", help="post one ETA for several lanes")
     e.add_argument("project")
     e.add_argument("--lanes", required=True, help='lane ids, space separated: "P-L1 P-L2"')
@@ -308,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.cmd == "takeover":
             slug = require_project(args.project)
-            name = args.name.strip() or own_name()
+            name = lead_name(args.name, slug)
             lines = takeover(Takeover(slug, name, session=session_of(name)))
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project, unowned=True), args.lanes.split(), args.eta)

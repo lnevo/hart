@@ -1,0 +1,80 @@
+"""This session's name, id and project at session start: wiki/projects/loose-ends.md, lane LE-8."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import session_registry  # noqa: E402
+
+PAGES = Path("wiki") / "projects"
+LEAD = re.compile(r"^Lead: (.+?), since ", re.M)
+STATUS = re.compile(r"^Status: (\S+)", re.M)
+ADDRESS = "ListAgents lists the names the desk can address"
+
+
+def read_entry(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def entry(session_id: str, env: dict[str, str] | None = None, folder: Path | None = None) -> dict[str, Any]:
+    env = dict(os.environ) if env is None else env
+    folder = folder or session_registry.sessions_dir()
+    pid = env.get("CLAUDE_PID", "")
+    # why: the name lives in the registry under the pid through a /clear; the session id there may still be the old one
+    found = read_entry(folder / f"{pid}.json") if pid.isdigit() else {}
+    if found or not session_id:
+        return found
+    for path in sorted(folder.glob("*.json")):
+        data = read_entry(path)
+        if data.get("sessionId") == session_id:
+            return data
+    return {}
+
+
+def lead_of(name: str, pages: Path) -> list[str]:
+    out = []
+    for page in sorted(pages.glob("*.md")):
+        try:
+            text = page.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        status = STATUS.search(text)
+        if status and status.group(1).lower().startswith("active") and name in LEAD.findall(text):
+            out.append(page.stem)
+    return out
+
+
+def line(session_id: str, project: Path, env: dict[str, str] | None = None, folder: Path | None = None) -> str:
+    data = entry(session_id, env, folder)
+    name = str(data.get("name") or "").strip()
+    sid = session_id or str(data.get("sessionId") or "")
+    ref = f" [{sid[:8]}]" if sid else ""
+    if not name:
+        why = "no name in Claude Code's session registry" if data else "not found in Claude Code's session registry"
+        return f"This session: {why}{ref}, no project known; /rename names it, and {ADDRESS}"
+    leads = lead_of(name, project / PAGES)
+    role = f"lead of {', '.join(leads)}" if leads else "no project"
+    return f"This session: {name}{ref}, {role} (messages to {name} are for this session; {ADDRESS})"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--session", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""), help="the session id")
+    args = ap.parse_args(argv)
+    print(line(args.session, Path(__file__).resolve().parents[2]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
