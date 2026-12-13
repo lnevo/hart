@@ -105,7 +105,8 @@ def _said(f: git_cmd.GitFailure) -> str | BaseException:
     # why: orient's timeout text, as before git_cmd
     if isinstance(f.cause, subprocess.TimeoutExpired):
         return f"{f.command} took over {f.cause.timeout:g} s (in {f.cwd})"
-    return git_cmd.said(f)
+    said: str | BaseException = git_cmd.said(f)
+    return said
 
 
 # why: git's output in cwd; an OrientError naming the command when it fails or hangs
