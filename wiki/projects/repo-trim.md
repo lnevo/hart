@@ -1,7 +1,7 @@
 # Repo trim (2026-12-11)
 
 Status: active
-Lead: le-lead, since 2026-12-13 14:14
+Lead: spare, since 2026-12-13 17:20
 
 Goal: A smaller repo after platform-modularity: Factory under a falling ceiling, files split at real seams, docs and Layout scripts sorted by subject, and tests cut only where their code is gone. Reusable seams stay.
 
