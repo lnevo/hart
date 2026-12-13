@@ -164,11 +164,6 @@ class CountTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             ALC.main(["--since", "22 Nov", "--until", "2026-12-05"])
 
-    def test_main_checkout_failure_is_a_count_error(self) -> None:
-        with mock.patch.object(ALC.subprocess, "run", side_effect=OSError("no git")):
-            with self.assertRaises(ALC.CountError):
-                ALC.main_checkout(Path("/nowhere"))
-
     def test_project_key(self) -> None:
         self.assertEqual(ALC.project_key(Path("/Users/x/my.repo")), "-Users-x-my-repo")
         self.assertEqual(ALC.project_key(Path("/Users/x/My Repo_2")), "-Users-x-My-Repo-2")

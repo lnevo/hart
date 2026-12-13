@@ -54,6 +54,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
 from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
@@ -446,11 +447,6 @@ def plist(main: Path, path_env: str, log_dir: Path = LOG_DIR) -> bytes:
             "StandardErrorPath": log,
         }
     )
-
-
-def main_checkout(root: Path) -> Path:
-    trees = worktrees(root)
-    return Path(trees[0].path) if trees else root
 
 
 def install(root: Path, run: Run = run_cmd, agents: Path = AGENTS, log_dir: Path = LOG_DIR) -> int:

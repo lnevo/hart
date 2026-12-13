@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -220,6 +221,16 @@ class ChangedFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaisesRegex(portal_inputs.ChangedFilesError, "no merge base"):
                 portal_inputs.changed_files(Path(d) / "nowhere", "origin/main")
+
+    def test_a_git_exit_names_its_last_error_line_and_a_missing_git_is_could_not_run(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(portal_inputs.ChangedFilesError, r"^git rev-parse HEAD failed: .*not a git"):
+                portal_inputs.git_lines(Path(d), "rev-parse", "HEAD")
+        err = FileNotFoundError("git")
+        with mock.patch.object(subprocess, "run", side_effect=err):
+            with self.assertRaisesRegex(portal_inputs.GitCouldNotRun, "^git ls-files could not run: git$") as caught:
+                portal_inputs.git_paths(ROOT, "ls-files")
+        self.assertIs(caught.exception.__cause__, err)
 
 
 if __name__ == "__main__":

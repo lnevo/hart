@@ -31,6 +31,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
 from hartlib.core.files import BUILD_TIME_ENV
+from hartlib.core.paths import main_checkout
 
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
@@ -339,13 +340,6 @@ def uncommitted_paths(source: Path, commit: str) -> int:
     if commit != resolve(source, "HEAD"):
         return 0
     return len(git("status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all", cwd=source).splitlines())
-
-
-def main_checkout(source: Path) -> Path:
-    try:
-        return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=source).strip()).parent
-    except SnapshotError:
-        return source
 
 
 def link_ignored(source: Path, copy: Path, links: Iterable[str]) -> list[str]:

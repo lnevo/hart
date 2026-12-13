@@ -23,7 +23,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/repo")  # orient.py imports its halves from its own folder, as when it runs
+hartlib.root.use("factory/repo", "factory/agent")  # orient.py's halves, and git_cmd, as when it runs
 import orient_overlap as OV  # noqa: E402
 
 
@@ -386,6 +386,17 @@ class FewGitCallsTest(HomeAndLanesTest):
         self.assertTrue(OR.pages_changed(tree))
         self.assertTrue(OR.pages_changed(tree, everywhere=True))
         self.assertFalse(OR.pages_changed(next(t for t in OR.read_trees(WT) if t.path == str(self.a))))
+
+
+class GitText(unittest.TestCase):
+    def test_a_failure_names_the_subcommand_and_the_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(OV.OverlapError, f"^git status failed in {tmp}: .*not a git"):
+                OV.git("status", "-z", cwd=tmp)
+        late = subprocess.TimeoutExpired("git", OV.GIT_TIMEOUT)
+        with mock.patch.object(subprocess, "run", side_effect=late):
+            with self.assertRaisesRegex(OV.OverlapError, f"^git status took over {OV.GIT_TIMEOUT} s in /x$"):
+                OV.git("status", "-z", cwd="/x")
 
 
 if __name__ == "__main__":

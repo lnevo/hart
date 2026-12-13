@@ -430,6 +430,13 @@ class Rule(unittest.TestCase):
         with mock.patch.object(RULES.subprocess, "run", side_effect=OSError("no gh")):
             self.assertIsNone(RULES.open_branches("/r"))
 
+    def test_any_git_failure_is_a_rescue_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(RULES.RescueError, "^git read-tree: .*not a git"):
+                RULES.working_tree(tmp)
+        with self.assertRaisesRegex(RULES.RescueError, "^git show: .*null"):
+            RULES._git_bytes("show", "a\0b", cwd=ROOT)  # why: a NUL in an argument is a ValueError
+
 
 if __name__ == "__main__":
     unittest.main()

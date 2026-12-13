@@ -181,12 +181,6 @@ class OpsVenv(unittest.TestCase):
             fake_venv(main, "FAKE_VENV=1; export FAKE_VENV")
             self.assertEqual(DT.run_test("ops/hart-ops/tests/test_venv.py", root, main=main), (True, mock.ANY))
 
-    def test_main_checkout_is_the_common_dirs_parent(self) -> None:
-        with mock.patch.object(DT, "git_lines", return_value=["/r/hart/.git"]):
-            self.assertEqual(DT.main_checkout(Path("/r/hart/wt")), Path("/r/hart"))
-        with mock.patch.object(DT, "git_lines", side_effect=DT.ChangedFilesError("no git")):
-            self.assertIsNone(DT.main_checkout(Path("/nowhere")))
-
     def test_main_passes_the_main_checkout_only_for_ops_tests(self) -> None:
         graph = {
             "nodes": [{"id": "ops/hart-ops/data/cars.csv", "path": "ops/hart-ops/data/cars.csv", "kind": "structured"}],

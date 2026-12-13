@@ -418,5 +418,18 @@ class Nudge(Pages):
         self.assertEqual(sorted(p.name for p in (self.answers.parent / "shown").iterdir()), ["abc_.._x", "unknown"])
 
 
+class RepoRoot(unittest.TestCase):
+    def test_the_checkout_and_the_main_checkout_from_git_or_hart_repo(self) -> None:
+        with mock.patch.dict(os.environ, {"HART_REPO": ""}):
+            top, main = decisions.repo_root(), decisions.repo_root(main=True)
+            with mock.patch.object(decisions.git_cmd.subprocess, "run", side_effect=FileNotFoundError("git")):
+                self.assertEqual((decisions.repo_root(), decisions.repo_root(main=True)), (None, None))
+        assert top is not None and main is not None
+        self.assertTrue((main / ".git").is_dir(), main)
+        self.assertTrue(top == main or top.is_relative_to(main / ".claude/worktrees"), (top, main))
+        with mock.patch.dict(os.environ, {"HART_REPO": "/r"}):
+            self.assertEqual((decisions.repo_root(), decisions.repo_root(main=True)), (Path("/r"), Path("/r")))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -94,7 +94,7 @@ class Close(unittest.TestCase):
         self.addCleanup(env.stop)
 
     def test_a_close_rewrites_the_home_line_from_the_pages_and_a_second_close_finds_it_current(self) -> None:
-        with mock.patch.object(lanes, "main_checkout", return_value=False):
+        with mock.patch.object(lanes, "is_main_checkout", return_value=False):
             out = project_close.close("process-reset", self.root, NOW)
             again = project_close.close("process-reset", self.root, NOW)
         self.assertIn("  wiki/home.md: Active projects line rewritten from the pages", out)
@@ -104,13 +104,13 @@ class Close(unittest.TestCase):
 
     def test_a_tree_with_no_home_page_still_closes(self) -> None:
         (self.root / project_close.HOME).unlink()
-        with mock.patch.object(lanes, "main_checkout", return_value=False):
+        with mock.patch.object(lanes, "is_main_checkout", return_value=False):
             out = project_close.close("process-reset", self.root, NOW)
         self.assertIn("  wiki/home.md: Active projects line already current", out)
         self.assertFalse((self.root / project_close.HOME).exists())
 
     def test_a_worktree_close_writes_the_page_and_logs_the_done_event(self) -> None:
-        with mock.patch.object(lanes, "main_checkout", return_value=False):
+        with mock.patch.object(lanes, "is_main_checkout", return_value=False):
             out = project_close.close("process-reset", self.root, NOW)
         self.assertIn("process-reset: done; its ETAs ended", out)
         text = (self.root / lanes.PROJECTS / "process-reset.md").read_text(encoding="utf-8")
@@ -122,7 +122,7 @@ class Close(unittest.TestCase):
         )
 
     def test_the_main_checkout_is_refused_and_nothing_changes(self) -> None:
-        with mock.patch.object(lanes, "main_checkout", return_value=True), self.assertRaises(lanes.LaneError):
+        with mock.patch.object(lanes, "is_main_checkout", return_value=True), self.assertRaises(lanes.LaneError):
             project_close.close("process-reset", self.root, NOW)
         self.assertEqual(PAGE + RETRO, (self.root / lanes.PROJECTS / "process-reset.md").read_text(encoding="utf-8"))
         self.assertEqual(HOME, (self.root / project_close.HOME).read_text(encoding="utf-8"))
@@ -138,7 +138,7 @@ class RetroRequired(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.root / "events")})
         env.start()
         self.addCleanup(env.stop)
-        checkout = mock.patch.object(lanes, "main_checkout", return_value=False)
+        checkout = mock.patch.object(lanes, "is_main_checkout", return_value=False)
         checkout.start()
         self.addCleanup(checkout.stop)
 

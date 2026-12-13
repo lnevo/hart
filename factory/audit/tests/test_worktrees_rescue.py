@@ -249,7 +249,7 @@ class Rescue(Merged):
         self.assertEqual([(e["action"], e["reason"]) for e in report], [("removed", "rescue")])
         (patch,) = Path(self.main, ".claude/progress/archive").glob("rescue-hk-x-*.patch")
         self.assertIn(b"+caf\xe9\n", patch.read_bytes())
-        shown = WT.worktree_rules._git_bytes(["show", "refs/rescue/hk-x:data.csv"], self.main)
+        shown = WT.worktree_rules._git_bytes("show", "refs/rescue/hk-x:data.csv", cwd=self.main)
         self.assertEqual(shown, b"caf\xe9\n")
 
     def test_a_failure_reading_git_keeps_that_worktree_and_the_sweep_goes_on(self) -> None:

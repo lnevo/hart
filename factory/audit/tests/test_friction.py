@@ -146,8 +146,6 @@ class Counts(Fixture):
             (self.root / name).mkdir()
         got = friction.transcript_folders(self.root, Path("/Users/x/hart"))
         self.assertEqual([p.name for p in got], ["-Users-x-hart", "-Users-x-hart--claude-worktrees-a1"])
-        self.assertEqual(friction.main_checkout(Path("/Users/x/hart/.claude/worktrees/a1")), Path("/Users/x/hart"))
-        self.assertEqual(friction.main_checkout(Path("/Users/x/hart")), Path("/Users/x/hart"))
 
     def test_old_transcripts_are_not_read(self) -> None:
         for path in self.transcripts.rglob("*.jsonl"):

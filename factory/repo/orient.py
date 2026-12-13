@@ -44,6 +44,7 @@ dashboard's `link` in docs/report-cards/scores.json, so the master report-card p
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.util
 import os
 import re
@@ -100,14 +101,15 @@ class Tree:
     last: datetime | None = None
 
 
-def git(*args: str, cwd: str | Path | None = None, timeout: int = GIT_TIMEOUT) -> str:
-    """git's output (in cwd, default the repo); an OrientError naming the command when it fails or hangs."""
-    say: git_cmd.Say = lambda f: (  # why: orient's timeout text, as before git_cmd
-        f"{f.command} took over {f.cause.timeout:g} s (in {f.cwd})"
-        if isinstance(f.cause, subprocess.TimeoutExpired)
-        else git_cmd.said(f)
-    )
-    return str(git_cmd.git(*args, cwd=cwd or ROOT, error=OrientError, say=say, timeout=timeout))
+def _said(f: git_cmd.GitFailure) -> str | BaseException:
+    # why: orient's timeout text, as before git_cmd
+    if isinstance(f.cause, subprocess.TimeoutExpired):
+        return f"{f.command} took over {f.cause.timeout:g} s (in {f.cwd})"
+    return git_cmd.said(f)
+
+
+# why: git's output in cwd; an OrientError naming the command when it fails or hangs
+git = functools.partial(git_cmd.git, error=OrientError, say=_said, timeout=GIT_TIMEOUT)
 
 
 def load_worktrees_module() -> ModuleType:
@@ -145,10 +147,10 @@ def read_trees(wt: ModuleType) -> list[Tree]:
     times = {
         sha: datetime.fromtimestamp(int(stamp))
         for sha, stamp in (
-            line.split() for line in git("log", "--no-walk=unsorted", "--format=%H %ct", *heads).splitlines()
+            line.split() for line in git("log", "--no-walk=unsorted", "--format=%H %ct", *heads, cwd=ROOT).splitlines()
         )
     }
-    ahead = ahead_counts(heads, git, BASE) if known else {}
+    ahead = ahead_counts(heads, functools.partial(git, cwd=ROOT), BASE) if known else {}
     for t in trees:
         if t.head and t.head.strip("0") and t.head not in times:
             raise OrientError(f"git log gave no time for {t.head} ({t.path})")
@@ -473,7 +475,7 @@ def report(short: bool, here: str) -> list[str]:
         out += capped(["  " + line for line in unlisted], limit)
     out += claim_section(claims, problems, limit)
     out += busy_section(trees, busy, prs, here, limit)
-    out += lone_section(git, trees, None if short else prs, OrientError)
+    out += lone_section(functools.partial(git, cwd=ROOT), trees, None if short else prs, OrientError)
     pr_files = parse_prs(prs)
     overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
     if short:

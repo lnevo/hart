@@ -51,7 +51,7 @@ def set_coordinator_line(text: str, name: str, when: datetime) -> str:
     return "".join(lines)
 
 
-def main_checkout(top: Path) -> bool:
+def is_main_checkout(top: Path) -> bool:
     def say(f: git_cmd.GitFailure) -> str:
         return f"git cannot say which checkout {top} is: {git_cmd.raised(f)}"
 
@@ -97,7 +97,7 @@ def takeover(
         raise LaneError(f"{PROJECTS}/{slug}.md is {status or 'without a Status line'}, not active: it has no lanes")
     before = coordinator(slug, text, coordinator_events())
     out = [f"{slug}: lead {name} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
-    on_main = main_checkout(root)
+    on_main = is_main_checkout(root)
     new_text = text if on_main else set_coordinator_line(text, name, now)
     try:  # why: the event first, so a failed write never leaves a page line the log does not hold
         events.append(
