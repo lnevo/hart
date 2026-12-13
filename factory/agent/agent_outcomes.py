@@ -462,10 +462,10 @@ def main_seen(root: Path, today: datetime.date) -> list[Seen] | None:
     seen = [Seen(r["at"], r["sha"], None) for r in runs if r["status"] == "completed" and r["conclusion"] == "success"]
     for r in (r for r in runs if r["status"] == "completed" and (r["conclusion"] == "failure" or r["attempt"] > 1)):
         for n in range(1, r["attempt"] + 1):
-            got = attempt_failed(root, f"{repo}/runs/{r['id']}/attempts/{n}/jobs?per_page=100")
-            if got is None:
+            ended = attempt_failed(root, f"{repo}/runs/{r['id']}/attempts/{n}/jobs?per_page=100")
+            if ended is None:
                 return None
-            seen += [Seen(got[0], r["sha"], got[1])] if got[1] else []
+            seen += [Seen(ended[0], r["sha"], ended[1])] if ended[1] else []
     return seen
 
 

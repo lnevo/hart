@@ -39,15 +39,15 @@ SHARD = {"name": "check shard 2/3: jmri tests, hosts tests, audit tests", "steps
 ROLLUP = {"name": "check", "steps": ["The guards and every shard passed"]}
 
 
-def red(at: str, sha: str, *keys: str, infra: bool = False) -> Seen:
+def red(at: str, sha: str, *keys: str, infra: bool = False) -> ao.Seen:
     return Seen(f"2026-12-{at}Z", sha, dict.fromkeys(keys, infra))
 
 
-def green(at: str, sha: str) -> Seen:
+def green(at: str, sha: str) -> ao.Seen:
     return Seen(f"2026-12-{at}Z", sha, None)
 
 
-def ledger(*seen: Seen, proven: bool = True) -> dict:
+def ledger(*seen: ao.Seen, proven: bool = True) -> dict:
     return ao.ledger(seen, lambda *_a: proven)
 
 

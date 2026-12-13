@@ -243,7 +243,7 @@ def record_points(
         code = (
             card == "ux" or not fell or any(k in got["measures"].get("tree", {}) or k.startswith("ux_") for k in fell)
         )
-        revoked = bool(fell) and m2.REVOKES in fell
+        revoked = m2.REVOKES in (fell or ())
         verdict = ratchet.decide(ratchet.Measured(card, c["value"], fell, code, revoked), last[card], ledger, label)
         if isinstance(verdict, ratchet.Drop):
             drops.append(verdict)
