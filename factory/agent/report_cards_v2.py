@@ -38,9 +38,8 @@ CHECKLIST = ROOT / "factory/agent/ux_content.toml"
 SCORES = ROOT / "docs/report-cards/scores.json"
 OUT = Path.home() / ".cache/hart/report-cards"
 KEPT = ROOT / "docs/report-cards"
-CARDS = ("project", "code", "data", "ux")
-# why: Agent experience merged into the Process card (id project, owner D1213-4854); kept rubrics still score ax
-RETIRED = ("ax",)
+# why: Project overall and Agent experience are separate cards again (owner D1213-7668)
+CARDS = ("project", "code", "data", "ux", "ax")
 
 
 def load(path: Path = RUBRIC) -> tuple[dict[str, Any], str]:
@@ -54,7 +53,7 @@ def table_score(x: float, points: list[list[float]]) -> float:
 
 def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str, Any]:
     cards = {}
-    for card in (*CARDS, *(c for c in RETIRED if c in rubric)):
+    for card in CARDS:
         areas = []
         for area, spec in rubric.get(card, {}).items():
             parts = {k: table_score(measures[k], v) for k, v in spec.items() if k in measures}
