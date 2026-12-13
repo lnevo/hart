@@ -25,7 +25,7 @@ from hartlib.layout import railroad_facts
 
 hartlib.root.use("tools/hosts/mac/dispatcher")
 hartlib.root.use("tools/hosts/mac/mumble")
-from decide import Desk, decide
+from decide import Desk, Track, decide
 from desk_logic import RATE, dbfs, lead_in, static_bed, voice_level
 from route_table import BETWEEN, moves_from, occupancy_topics, read_panel
 from understand import understand
@@ -183,10 +183,12 @@ class Dispatcher:
             reply = decide(
                 call,
                 self.desk,
-                lambda p, d: moves_from(self.panel, p, d),
-                self.turnout_states(),
-                self.occupied,
-                self.cp_of,
+                Track(
+                    lambda p, d: moves_from(self.panel, p, d),
+                    self.turnout_states(),
+                    self.occupied,
+                    self.cp_of,
+                ),
             )
             self.write(
                 f"heard {len(audio) / RATE:.1f} s: {text!r} -> {call.kind} {call.crew} {call.place} {call.direction}"

@@ -2014,7 +2014,7 @@ label = "capacity.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/capacity.py"
-desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and busy Claude processes (claude_busy.py; idle ones do not count against HART_MAX_AGENTS, and an unread process list holds at it), and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (1-minute load over HART_BUSY_LOAD, default 3/8 of the cores, or no heavy room) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and busy Claude processes (claude_busy.py; idle ones do not count against HART_MAX_AGENTS, and an unread process list holds at it), and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (1-minute load over 3/8 of the cores or no heavy room; with HART_BUSY_LOAD set, only a load over it) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
 
 [[node]]
 id = "factory/agent/claude_busy.py"
@@ -2033,7 +2033,7 @@ label = "run_tests.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/run_tests.py"
-desc = "make test TESTS=\"<folder or file> ...\" [LOCAL=1]: unit test folders (unittest discover) or files through `capacity.py heavy --remote-ok`, so they run on the Mac when it has heavy room and on the Windows box (win_run.sh) when it has none and the branch is pushed; --here runs them in place, which is what the slot or the box runs."
+desc = "make test TESTS=\"<folder or file> ...\" [LOCAL=1]: unit test folders (unittest discover) or files through `capacity.py heavy --remote-ok`, so they run on the Mac when it is not busy and on the Windows box (win_run.sh) when it is busy (capacity.py: load, or no heavy room with HART_BUSY_LOAD unset) and the checkout has no uncommitted or untracked files; --here runs them in place, which is what the slot or the box runs."
 links = [
   { to = "factory/agent/capacity.py", label = "heavy slot or Windows" },
   { to = "factory/agent/run_progress.py", label = "progress lines" },

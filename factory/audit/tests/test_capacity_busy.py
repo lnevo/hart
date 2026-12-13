@@ -46,6 +46,13 @@ class Busy(unittest.TestCase):
     def test_no_heavy_room_is_busy_at_any_load(self) -> None:
         self.assertTrue(snap(0.0, busy=1).busy)
 
+    def test_a_set_hart_busy_load_is_the_whole_test(self) -> None:
+        self.assertFalse(snap(0.0, busy=1, busy_load=100.0).busy)
+        self.assertFalse(snap(5.0, busy_load=100.0).busy)
+        self.assertEqual(snap(5.0, busy_load=100.0).free_heavy, 0)
+        self.assertTrue(snap(2.5, busy_load=2.0).busy)
+        self.assertFalse(snap(0.0, busy=1, busy_load=0.0).busy)
+
     def test_hart_busy_load_sets_the_threshold_and_bad_values_keep_the_default(self) -> None:
         for raw, want in (("5", 5.0), ("0", 0.0), ("x", 3.0), ("-1", 3.0), ("nan", 3.0), ("inf", 3.0), ("", 3.0)):
             with mock.patch.dict(os.environ, {"HART_BUSY_LOAD": raw, "HART_CORES": "8", "HART_HEAVY_SLOTS": "1"}):

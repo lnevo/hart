@@ -1,7 +1,7 @@
 # Repo trim (2026-12-11)
 
 Status: active
-Lead: rt-lead, since 2026-12-13 09:03
+Lead: repo-trim lead, since 2026-12-13 09:39
 
 Goal: A smaller repo after platform-modularity: Factory under a falling ceiling, files split at real seams, docs and Layout scripts sorted by subject, and tests cut only where their code is gone. Reusable seams stay.
 
@@ -17,20 +17,23 @@ An architecture review at `f7158f4`, after platform-modularity, found:
 - `hartlib.layout` was published whole (52 modules), and 28 non-test files had 700 lines or more.
 - Factory grew about 45 process files in a day (56,658 lines at `d9b7fd7da`); the bar for what existed at F0 is 45,000.
 
-## State (2026-12-13, hand-off at 06:50)
+## State (2026-12-13, lead repo-trim lead from 09:39)
 
-- Restarting under owner answer D1213-6568; overnight run pre-approved by D1213-dec8. Lead "repo-trim" [b97d3a1d] hands off to hart-04 [7cd782] at about 76% context, 08:0x.
-- Merged: R1, R2, R3, M1 (Layout), M-b, T1b, T1c, F1a to F1c, F2, F3 (#2412), E1 (#2471), O, OS1, S1-Fa (#2484), S1-Fb (#2439), S1-Fc (#2481), S1-Fe (#2503), SA-0, LE-T (#2493), S1-Fg (#2514), S1-Fh (#2517), PG (#2520, this page), G0 (#2525, golden contract in `make ready`).
-- S1-Fd (#2518) is closed: C12 fell 3 lines, against the 300 to 450 estimate.
-- LC (#2523, R59 floors per D1213-1e89 and dec8, retro only on a miss, merged process card, monthly cadence): merged.
-- **G0b (#2536):** G0's compare had failed some repo-trim PRs that change no outputs (`lcos_signal_manager_config_plan.xlsx` wrote wall-clock core dates). G0b fixes the dates and normalises them in the zip comparator; it merged in place of the gate-off fallback, which was never opened (worktree `g0-gate-off` can go).
-- P1 (branch `agent/claude/p1`, worktree `wf_78539b5e-e59-1`, 3 local commits, no PR): its `make ready` was stopped by the golden gate. Re-run it with the body in `pr-body-p1.md`, then a `pr`-lane review. The PR waits for the owner's preview of the "Log preview"; do not land it before the owner says so.
-- Owner questions open: D1213-b62a (which tool groups E0 found to delete) and D1213-7550 (the 60-day age test in the cut rules).
-- E0 (read-only, done): 84 of 847 non-test code files (15,030 lines) are reached by nothing automatic: 9 unreached, 5 weak-only, 70 test-only. The list is in `.claude/progress/e0-roots.md` (gitignored, main checkout). Owner question D1213-b62a asks which tool groups to delete. Until it is answered, the cut lanes take only files nothing reaches at all.
-- Next: step 1 cut lanes (Site, Ops, Docs, Layout build, Core) on `make capacity`, skipping the 12 C and D files.
-- **GitHub conflicts on `factory_ceiling.csv`:** it merges cleanly only through the local merge driver, so `make land` stops with "GitHub's answer is stale". In the PR's worktree, `git merge origin/main`, then `make ready PR=N`, then land. G0 and LC both needed this.
+- Restarting under owner answer D1213-6568; overnight run pre-approved by D1213-dec8. Lead rt-lead (was hart-04) took over at 09:03 and hands off at about 72% context; the desk names the next lead.
+- Merged: R1, R2, R3, M1 (Layout), M-b, T1b, T1c, F1a to F1c, F2, F3 (#2412), E1 (#2471), O, OS1, S1-Fa (#2484), S1-Fb (#2439), S1-Fc (#2481), S1-Fe (#2503), SA-0, LE-T (#2493), S1-Fg (#2514), S1-Fh (#2517), PG (#2520), G0 (#2525), LC (#2523), G0b (#2536), C-Site (#2539), X1 (#2543).
+- **Step 1 closed as measured (owner D1213-7550 A, D1213-b62a C):** 6 test lines cut (C-Site); the other lanes found nothing past the old age test. Verdicts per lane: `.claude/progress/rt-step1/` (gitignored, main checkout).
+- **Cut report answers (2026-12-13, D1213 ids below, on spare-1's report https://claude.ai/artifact/WduFrbABi27ha6GWYbEmQD):** they partly supersede D1213-b62a C. Cut: D1213-5068 parked CTC, NX/EX, Dispatcher System and the parked helix-join code leave tests, checks and normal runs and move to `archive/` as reference; D1213-31af the promo videos (a note kept); D1213-d9b9 the Pi upgrade tools leave normal runs, the process archived; D1213-7565 (duplicate 270a) the 13 dead names now; D1213-b378 the portal and mimic login installers (both login agents already removed from the Mac); D1213-4b0f `factory/ci/mutant_sample.py` and its two trim-score rows, in C-Factory. Keep: D1213-7085 the AI dispatcher (in progress); D1213-3f88 the schematic evolution and panel films, with one smoke test each; D1213-42ef the exam and play answers.
+- **Step 1b** (one PR, desk-approved batch): all the cuts above but `mutant_sample.py`, launched 09:48 as tool-fixer, branch `agent/claude/rt-1b`.
+- **P1** (branch `agent/claude/p1`, worktree `wf_78539b5e-e59-1`, no PR yet): owner approved the log preview (D1213-0fe5): land it once green. Its last `make ready` failed two Windows unit guards (`run_progress.py` shebang, `test_quiet_log` expectations); both are fixed and `make ready` was re-running at 09:2x (job log `~/.cache/hart/jobs/ready-wf_78539b5e-e59-1.log`). When the PR opens: a high review (process code), then `make land`.
+- **G0c, next after P1** (desk go; owner: a warm golden step takes about 1 to 2 minutes): per-step reuse in the golden gate and CACHE_KEEP 4 to 10. Brief: `.claude/progress/g0c-brief.md`. Why: each snapshot is about 305 s (panels 213, site 83) on the Mac's one heavy slot, keyed on commit, not inputs, so every head rebuilds everything and parallel lanes queue and evict each other's bases.
+- **The golden gate and the pipeline map:** every new or moved file changes the pipeline-map page, so `golden.toml` compares that page by name only (merged in X1; also in P1's branch, identical lines).
+- Order on the gate and ready files: P1, then G0c; loose-ends' LE-20 (capacity.py only) runs beside them; LE-11 and LE-22 wait for P1 (`ready_tools.py`).
+- **GitHub conflicts on `factory_ceiling.csv`:** it merges cleanly only through the local merge driver, so `make land` stops with "GitHub's answer is stale". In the PR's worktree, `git merge origin/main`, then `make ready PR=N`, then land.
 - Owner D1213-c873: fixes go; no new checks, hooks, skills or measuring scripts until the clean baseline is tagged.
-- Last measures (`make trim-score`): C12 Factory 52,983 after S1-Fe (not re-measured after G0 and LC, which add rows to `factory_ceiling.csv`); F0-scope 49,634 against 45,000; C13 `git()` copies 9 and 1; C15 4 seam files over 600 lines before S1-Fh took `orient.py` under 600 (not re-measured).
+- **G0c's brief** also takes #2545 (a wiki-only takeover) as the acceptance case: a PR that changes only the wiki gets a warm golden step.
+- Next, batched (desk, 2026-12-13): X2 and X5 as one schematic-builder PR beside the rest; W1 and W2 as one PR after Step 1b; C-Factory as 2 PRs (CF1 cuts with `mutant_sample.py`, CF2 one `git()`, `main_checkout()`, PR-list reader and work-state module per side) once LE-20 (#2547) lands; then M-a, J, H1 and H2 as one PR, K1 and K2 as one PR, Control and Jython, Close. Estimate sent to the desk at 09:55: about 36 slot-hours, close 12-14 about 20:00, at worst 12-15 noon.
+- **Page PRs (owner D1213-fd94):** one per lead tenure, shipped at hand-over (early only for an owner decision another session must read from main). Lane rows are not edited on their own; orient reads lane state from the PRs' Lane lines.
+- Last measures (`make trim-score`): not re-measured since S1-Fe (C12 Factory 52,983; F0-scope 49,634 against 45,000).
 
 ## Restart plan (owner D1213-6568, in order)
 
@@ -44,6 +47,9 @@ An architecture review at `f7158f4`, after platform-modularity, found:
 Dropped: T2 to T6, the mutant replay, coverage outside lanes 2 and 4, S1 and S1-P as separate lanes, S2. Held: F4 and X4 (open only if the cuts fall short).
 
 ## Cut rules (owner answers, 2026-12-13)
+
+- **D1213-93bd (replaces tests b and c of D1213-bdf7, Fable's rule):** cut a file when nothing reaches it and no living page gives it a reason. A file under 60 days old by its added date and tied to an in-progress project waits for 2027-01-25, unless a recorded decision retired what it served.
+- **D1213-fd94 batching:** batch lanes only when they have the same lead, the same review tier and the same domain, share no files with another open PR, and would revert as one. Never batch cuts with new helpers, and never batch ready or gate files with anything else.
 
 - **D1213-d3f4:** keep every test; cut only tests that repeat built values.
 - **D1213-8955:** trim them last, with the tests and the coverage proof kept.
@@ -84,15 +90,17 @@ Targets confirmed by the owner at the 12-11 replan (Q1 to Q5); `make trim-score`
 |---|---|---|---|---|---|
 | PG | This page on the one-page template; history archived | docs-keeper | | #2520 | Merged |
 | G0 | Golden contract: W0 snapshot widened, compared in `make ready` against main's cached snapshot | process-engineer, high review | | #2525 | Merged |
-| E0 | Roots and unreached files (read-only) | repo-auditor | | | Done; D1213-b62a open |
+| E0 | Roots and unreached files (read-only) | repo-auditor | | | Done; D1213-b62a answered C (delete none) |
 | LC | Lifecycle: R59 floors, retro on a miss, one process card, monthly cadence | process-engineer, high review | | #2523 | Merged |
 | G0b | No false golden difference on the LCOS xlsx | process-engineer, high review | | #2536 | Merged |
-| P1 | Live progress on long checks in `make ready`, `make test` and coverage runs; the owner previews the log | process-engineer, high review | G0 | | Built, not pushed; owner previews the log |
-| Site, Ops, Docs, Layout build, Core | Step 1 cut lanes, side by side; skip the 12 C and D files | tool-fixer | G0, P1 | | |
+| P1 | Live progress on long checks in `make ready`, `make test` and coverage runs; the owner previews the log | process-engineer, high review | G0 | | Owner approved (D1213-0fe5); make ready re-running after two test fixes |
+| G0c | Golden step reuses unchanged build steps; cache keeps 10 (warm run about 1 to 2 min) | process-engineer, high review | P1 | | Brief ready: `.claude/progress/g0c-brief.md` |
+| Site, Ops, Docs, Layout build, Core | Step 1 cut lanes, side by side; skip the 12 C and D files | tool-fixer, schematic-builder | G0 | #2539 | Closed as measured: 6 test lines (C-Site); the rest found nothing past the 60-day test |
+| 1b | Owner cuts from the cut report in one PR: parked code to `archive/` (5068), promo videos (31af), Pi upgrade tools archived (d9b9), the 13 dead names (7565), the two login installers (b378), film tests to one smoke test each (3f88) | tool-fixer | step 1 | | Running since 09:48 |
 | C-Factory | Step 2, one PR at a time | process-engineer, high review | LE-16, LE-17, LE-20 | | |
 | W1, W2 | `domains.toml` paths by subject (D13); `docs/data` to `factory/data/` and Layout's data folder | docs-keeper, data-lane | step 1 | | |
 | M-a, J, H, K | Site tests and `film_pace`; CPython tools and speedmatch out of the scripts folder; H1 then H2 (`hartlib.ops`, `hartlib.layout` out of `tools/`); Site reads published, baseline to 40 | tool-fixer | step 2 | | |
-| X1, X2, X5 | `cats_panel.py`, then `device_map_staging.py` and `device_map_masts.py`; 700-line files | schematic-builder | beside the moves | | |
+| X1, X2, X5 | `cats_panel.py`, then `device_map_staging.py` and `device_map_masts.py`; 700-line files | schematic-builder | beside the moves | #2543 | X1 merged (cats_panel.py 800 to 148, three modules); X2 next |
 | Control, Jython | Step 4, alone; coverage proof kept; operating flag clear | tool-fixer | step 3 | | |
 | Close | Lower the F3 ceiling; criterion 18's report | lead | all | | |
 | S1-Fg, S1-Fh | Factory trim | process-engineer, tool-fixer | | #2514, #2517 | Merged |
