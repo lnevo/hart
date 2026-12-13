@@ -109,7 +109,7 @@ FILES = {
     "docs/data/entities.csv": "a\n",
     "archive/old.py": "o = 1\n" * 900,
 }
-RED = "proven-redundant tests left (T0 cache, less the mutant killers)"
+RED = "proven-redundant tests left (T0 cache)"
 GRACE = "kept as younger than the 60-day window (no catch, no ruling)"
 
 
@@ -309,26 +309,21 @@ class Cache(Fixture):
         self.assertEqual(self.values(ts.c6(self.f))[RED], ts.NOT)
         got = self.values(ts.c7(self.f))
         self.assertEqual(got["line coverage per domain (T0 run)"], ts.NOT)
-        self.assertEqual(got["seeded-mutant kill set"], ts.NOT)
         self.assertEqual(got["ruling enforcer test files present"], "1 of 2")
 
     def test_the_t0_files_are_read(self) -> None:
-        ids = ["test_boot.A.test_a", "test_boot.A.test_gone", "test_boot.A.test_k", "test_dup.test_b", "a"]
+        ids = ["test_boot.A.test_a", "test_boot.A.test_gone", "test_dup.test_b", "a"]
         (self.cache / "redundant.csv").write_text("test_id,domain\n" + "".join(f"{i},x\n" for i in ids), "utf-8")
-        (self.cache / "redundant_killers.txt").write_text("test_boot.A.test_k\n", encoding="utf-8")
         (self.cache / "coverage.md").write_text(
             "| domain | s | c | % |\n|---|\n| layout | 10 | 7 | 70.0 | 1 |\n| no_domain | 5 | 0 | 0.0 | 0 |\n",
             encoding="utf-8",
         )
-        mutants = {"mutants": [{"status": "killed"}, {"status": "survived"}]}
-        (self.cache / "mutants-0.json").write_text(json.dumps(mutants), encoding="utf-8")
         self.assertEqual(
             self.values(ts.c6(self.f))[RED],
-            "1 (5 listed, 1 kill a mutant, 2 gone); ambiguous module names, not counted: test_dup",
+            "1 (4 listed, 2 gone); ambiguous module names, not counted: test_dup",
         )
         got = self.values(ts.c7(self.f))
         self.assertEqual(got["line coverage per domain (T0 run)"], "layout 70.0%")
-        self.assertEqual(got["seeded-mutant kill set"], "1 of 2 killed (mutants-0.json)")
 
     def test_the_f0_catches_name_the_retire_candidates(self) -> None:
         name = "check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)"
