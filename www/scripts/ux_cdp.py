@@ -1,4 +1,4 @@
-"""Headless Chrome over the DevTools protocol for factory/agent/ux_measure.py: wiki/projects/ux-eight.md (U-L0)."""
+"""Headless Chrome over the DevTools protocol for www/scripts/ux_measure.py: wiki/projects/ux-eight.md (U-L0)."""
 
 from __future__ import annotations
 

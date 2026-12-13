@@ -53,6 +53,9 @@ SITE_TOOLS = (
     "factory/repo/pipeline_map_site.py",
     "factory/repo/pipeline_map_folds.csv",
     "factory/repo/agent_docs_map.py",
+    # why: www/scripts/ux_measure.py imports them, and the unit-portal tests run it
+    "factory/agent/report_card_measures.py",
+    "factory/agent/ux_facts.py",
 )
 # The schematic PNG's renderer: render_le_layout.py and the parts it imports from beside it (render_le_layout.SOURCES)
 RENDERER = "jmri/layouts/hart/scripts/render_le_"

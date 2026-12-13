@@ -1,4 +1,4 @@
-"""The UX slices' page names as site paths, for factory/agent/ux_measure.py: wiki/projects/ux-eight.md (U-L0)."""
+"""The UX slices' page names as site paths, for www/scripts/ux_measure.py: wiki/projects/ux-eight.md (U-L0)."""
 
 from __future__ import annotations
 

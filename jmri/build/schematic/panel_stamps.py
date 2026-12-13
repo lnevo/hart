@@ -83,7 +83,7 @@ DEVICES_FIELD_FILE = "devices_field.csv"
 CODE = (
     "tools/hartlib/src/**/*.py",
     "jmri/build/schematic/*.py",
-    "factory/repo/screenshot.py",
+    "www/scripts/screenshot.py",
     "cats/scripts/*.py",
     "jmri/layouts/hart/scripts/layout_facts.py",
     "jmri/layouts/hart/scripts/build_hart_signal_heads.py",
