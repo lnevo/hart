@@ -19,8 +19,8 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| LE-0 | This page and the Active projects line | lead | | | |
-| LE-1a | `docs/data/site_sources.csv`: split `web` into `wikipedia`, `blog`, `company` and `ad`, and add `EPA` and `government` to the kind enum. Update the sidecar and `check_data.py`'s enum if it holds one. Each reclassified row is listed in the PR body | data-lane | | | |
+| LE-0 | This page and the Active projects line | lead | | #2496 | Merged |
+| LE-1a | `docs/data/site_sources.csv`: split `web` into `wikipedia`, `blog`, `company` and `ad`, and add `EPA` and `government` to the kind enum. Update the sidecar and `check_data.py`'s enum if it holds one. Each reclassified row is listed in the PR body | data-lane | | #2500 | Merged (35 of 69 rows changed kind; six classification questions go to the owner with LE-1b) |
 | LE-1b | Facts sourced weighted by tier. Tiers: primary (ICC, STB, SEC, Federal Register, court, RRB, EPA, government), secondary (published, press, historical society) and weak (wikipedia, blog, company, ad). A fact takes its best source's tier. The weights are proposed in the PR for the owner, plus the card's score under them. Nothing is fetched. Files: the ux-5 facts scorer, its test, `factory/agent/report_cards_v2.toml` | process-engineer, high review | LE-1a | | |
 
 ### 1. Still open
@@ -28,12 +28,12 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
 | CO-L5 | `bin/cars review --redo BATCH`, then a one-pass crop | | | | Parked by the owner (car-cards-optimize, answer 6); not launched |
-| LE-2 | Remove `_match_by_number` and `_match_in_text` from `process_car_images.py`. Since CO-L2 only their tests reach them, so the tests go too | tool-fixer, low review | | | |
+| LE-2 | Remove `_match_by_number` and `_match_in_text` from `process_car_images.py`. Since CO-L2 only their tests reach them, so the tests go too | tool-fixer, low review | | #2497 | Merged |
 | LE-3 | Sync ledger `ops/hart-ops/card_plugin_sync.csv`: classify the about 60 same-named pairs whose bodies differ (`same`, `by-design`, `pending-upstream`, `pending-port`). The plugin is read as text only | data-lane | | | |
-| LE-4 | `.claude/workflows/rescore.js`: three fixes. (a) Record code-card points through `report_cards_v2.py record` with v2 provenance, not by hand (#2425 was closed for this). (b) Pass `LOCAL=1` through to ux-measure. (c) Start the write step's PR body with the project's Lane line when it is given one (ux-facts retro) | process-engineer, high review | | | |
+| LE-4 | `.claude/workflows/rescore.js`: three fixes. (a) Record code-card points through `report_cards_v2.py record` with v2 provenance, not by hand (#2425 was closed for this). (b) Pass `LOCAL=1` through to ux-measure. (c) Start the write step's PR body with the project's Lane line when it is given one (ux-facts retro) | process-engineer, high review | | #2498 | Merged (high review: 3 confirmed, fixed. The field is `args.onMac`, since the private-hosts check reads the other spelling as a host name. Left: no guard for a missing code measures list in the wiki) |
 | LE-5 | Remove the WSL `~/hart/.venv` symlink (owner-approved 2026-12-12). It is gated: first every open branch must have merged a main with #2321 and #2339. Check `git branch -r --no-merged`, each open PR's base and the operating flag | lead | Gate holds | | |
 | LE-6 | Triage's lock and wait budget holes (#2450 took three fix rounds). Find what is still open in `make triage`'s budget and split the budget out as its own unit with tests, rather than patching it again | process-engineer, high review | LE-10 | | |
-| LE-7 | P&OV R-1: OCR the ICC scans for loco roster #4 and #5, with OCR capped at `-P 2` and on `make capacity CAN=heavy`. The lane returns proposed roster text and sources. A data or site lane then applies it. The desk named this item, and its first step is to find the R-1 note and the scans | archive-researcher (read-only) | | | |
+| LE-7 | P&OV R-1 (parked 2026-12-12 23:30: owner question through the desk, since no note or scans were found): OCR the ICC scans for loco roster #4 and #5, with OCR capped at `-P 2` and on `make capacity CAN=heavy`. The lane returns proposed roster text and sources. A data or site lane then applies it. The desk named this item, and its first step is to find the R-1 note and the scans | archive-researcher (read-only) | | | |
 
 ### 2. Friction
 
