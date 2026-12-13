@@ -7,7 +7,7 @@ A unit test whose declaration (factory/ci/unit_decls.py: BY_KIND, EXTRA) covers 
 .claude/skills/ or .claude/agents/ can break on a docs-only change, so the docs-only path runs it, unless LEFT_OUT says
 why not (a short list: whole suites that only partly read docs stay out). Its -k filter, when only one class reads
 docs, is unit_decls.DOCS_K's. A line is the job name with a hyphen
-("unit-guards-test_name_copies"), then `python3 -m unittest discover -b -q -s DIR -p FILE [-k K]`, the form
+("unit-schematic-test_name_copies"), then `python3 -m unittest discover -b -q -s DIR -p FILE [-k K]`, the form
 docs_checks.sh reads for the manifest's lines.
 
 Exit 1, naming each problem, when no test is left, a declaration on docs is a whole kind or a folder check.sh does
@@ -67,7 +67,7 @@ class Problem(Exception):
 class UnitTest(NamedTuple):
     """One test file the docs-only path runs."""
 
-    stamp: str  # its job name, "unit-guards test_name_copies"
+    stamp: str  # its job name, "unit-schematic test_name_copies"
     folder: str  # the test folder, repo-relative (KIND_DIRS)
     file: str  # the test file in that folder
     k: str | None  # unit_decls.DOCS_K's -k filter, or None for the whole file

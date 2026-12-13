@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """Every train named outside the train master is one of its trains (ADR-039, key train_symbol).
 
-    python3 factory/audit/check_train_symbols.py     factory/check.sh runs it (job train-symbols)
+    python3 ops/hart-ops/bin/check_train_symbols.py     factory/check.sh runs it (job train-symbols)
 
 It reads ops/hart-ops/data/trains.csv and checks three copies against it:
 

@@ -14,7 +14,7 @@ from hartlib.layout import wiring  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location(
-    "check_wiring_crosswalk", ROOT / "factory/audit/check_wiring_crosswalk.py"
+    "check_wiring_crosswalk", ROOT / "jmri/build/schematic/check_wiring_crosswalk.py"
 )
 check = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check)

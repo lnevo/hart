@@ -1,4 +1,4 @@
-"""The USS CTC part of factory/audit/check_layout_facts.py: the code buttons in tables.xml (check_ctc_buttons) and the
+"""The USS CTC part of jmri/build/schematic/check_layout_facts.py: the code buttons in tables.xml (check_ctc_buttons) and the
 USS panel, in parked/ctc/GUIObjects.xml and in tables.xml, against switches.csv and the board's grid (check_uss_panel)."""
 
 from __future__ import annotations

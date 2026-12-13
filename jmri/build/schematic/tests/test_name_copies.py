@@ -26,7 +26,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/audit")
+hartlib.root.use("jmri/build/schematic")
 import check_name_copies as check  # noqa: E402
 
 hartlib.root.use("tools/hartlib/src/hartlib/layout/tests")
