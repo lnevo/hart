@@ -1,4 +1,4 @@
-"""The report cards' PR gate (R59): wiki/projects/report-card-ratchet.md, lane RC-L2."""
+"""The report cards' PR gate (R59, floors by owner D1213-1e89): wiki/projects/report-card-ratchet.md, lane RC-L2."""
 
 from __future__ import annotations
 
@@ -32,6 +32,11 @@ ROOT = hartlib.root.REPO_ROOT
 RUBRIC = (
     '[project."Knowledge"]\nbroken_md_links = [[0, 10], [10, 0]]\n'
     "[project.Workflow]\nmerges = [[0, 0], [100, 10]]\n"
+    "[code.Size]\nfiles_over_1000_lines = [[0, 10], [10, 0]]\n"
+)
+FLOOR_RUBRIC = (
+    '[project."Knowledge"]\nbroken_md_links = [[0, 10], [10, 0]]\n'
+    "[project.Pages]\nstale_project_pages = [[0, 10], [10, 0]]\n"
     "[code.Size]\nfiles_over_1000_lines = [[0, 10], [10, 0]]\n"
 )
 PROV = {"commit": "aaaaaaaaaaaa", "measures": "bbbbbbbbbbbb", "rubric": "cccccccccccc"}
@@ -108,12 +113,14 @@ class Gate(unittest.TestCase):
             code = gate.main(list(argv), root=self.repo.dir, measurer=self.measurer)
         return code, out.getvalue()
 
-    def test_a_drop_is_refused_naming_card_area_measures_and_the_way_on(self) -> None:
+    def test_a_fall_under_the_floor_is_refused_naming_card_area_measures_and_the_way_on(self) -> None:
         self.head({"broken_md_links": 5, "files_over_1000_lines": 1})
         code, out = self.run_gate()
         self.assertEqual(1, code, out)
         self.assertIn(
-            "project fell 6.000 -> 4.500; areas that fell: Knowledge; measures that fell: broken_md_links", out
+            "project fell 6.000 -> 4.500 (floor 6.0); areas under their floor: Knowledge 5.000 < 8.0; "
+            "measures that fell: broken_md_links",
+            out,
         )
         self.assertIn(".claude/skills/advisor", out)
         self.assertRegex(out, rf"\d{{4}}-\d\d-\d\d,project,broken_md_links,{BASELINE},accept,")
@@ -174,7 +181,7 @@ class Gate(unittest.TestCase):
         self.head({"files_over_1000_lines": 1})
         code, out = self.run_gate()
         self.assertEqual(1, code, out)
-        self.assertIn("measured on base, not on head", out)
+        self.assertIn("measured on the floor side, not on head", out)
         self.assertIn("broken_md_links", out)
 
     def test_a_gate_that_cannot_read_its_inputs_refuses(self) -> None:
@@ -204,6 +211,51 @@ class Gate(unittest.TestCase):
 
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(2, gate.main([], root=self.repo.dir, measurer=no_ruff))
+
+    def floors(self, base: dict[str, float]) -> None:
+        # why: Knowledge and Pages are tree areas the test sets on each side; the kept merges fill Workflow alike
+        self.repo.write(gate.RUBRIC, FLOOR_RUBRIC)
+        self.base = self.repo.commit("floor rubric")
+        self.repo.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.measures[self.base] = base
+
+    def test_a_dip_inside_its_letter_band_passes_with_no_verdict(self) -> None:
+        # why: Knowledge 9.5 (A) to 9.4 and the card 9.25 (A-) to 9.2 stay in their letters, so no drops.csv row
+        self.floors({"broken_md_links": 0.5, "stale_project_pages": 1})
+        self.head({"broken_md_links": 0.6, "stale_project_pages": 1})
+        code, out = self.run_gate()
+        self.assertEqual(0, code, out)
+        self.assertIn("project 9.250 -> 9.200", out)
+        self.assertNotIn("fell", out)
+
+    def test_an_area_under_its_floor_is_refused_while_the_card_rises(self) -> None:
+        self.floors({"broken_md_links": 0.5, "stale_project_pages": 1})
+        self.head({"broken_md_links": 0.8, "stale_project_pages": 0.5})
+        code, out = self.run_gate()
+        self.assertEqual(1, code, out)
+        self.assertIn("project fell 9.250 -> 9.350 (floor 9.0); areas under their floor: Knowledge 9.200 < 9.3", out)
+        self.assertIn("measures that fell: broken_md_links", out)
+
+    def test_the_floor_commit_sets_the_letters_not_the_base(self) -> None:
+        # why: once the clean baseline is tagged (FLOOR_TAG), its letters are the floors, whatever main holds
+        self.floors({"broken_md_links": 0, "stale_project_pages": 0})
+        tag = self.base
+        self.repo.write("main.txt", "main moved")
+        self.base = self.repo.commit("main moved")
+        self.repo.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.measures[self.base] = {"broken_md_links": 0.8, "stale_project_pages": 0}
+        self.head({"broken_md_links": 0.8, "stale_project_pages": 0})
+        self.assertEqual(0, self.run_gate()[0])
+        code, out = self.run_gate("--floor", tag)
+        self.assertEqual(1, code, out)
+        self.assertIn("Knowledge 9.200 < 9.6", out)
+        with mock.patch.object(gate, "FLOOR_TAG", tag):
+            self.assertEqual(1, self.run_gate()[0])
+
+    def test_a_score_under_the_lowest_cutoff_has_a_floor_of_zero(self) -> None:
+        self.assertEqual(0.0, gate.floor(5.9))
+        self.assertEqual(9.6, gate.floor(9.6))
+        self.assertEqual(9.3, gate.floor(9.599))
 
     def agree(self, measures: dict[str, float]) -> int:
         # why: make ready's step runs the gate with no arguments, check.yml's job with --ci; one change, one verdict

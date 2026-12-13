@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""A PR that lowers a report card at three decimals is refused (R59): wiki/projects/report-card-ratchet.md."""
+"""A PR that takes a report card or one of its areas below its floor is refused (R59): wiki/report-cards.md."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ hartlib.root.use("factory/agent", "factory/audit")
 
 from git_cmd import git  # noqa: E402
 import report_cards_code as cc  # noqa: E402
+import report_cards_page as page  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 
@@ -39,6 +40,9 @@ SCORES = "docs/report-cards/scores.json"
 DROPS = "docs/report-cards/drops.csv"
 MEASURES = "docs/report-cards/measures"
 ADVISOR = ".claude/skills/advisor"
+# why: R59 (owner D1213-1e89): the floor is the letter each card and area holds at the clean baseline tag. The tag
+# is not made yet, so this is None and the PR's base stands as the floor; the tag's name goes here when it is made
+FLOOR_TAG: str | None = None
 
 
 class GateError(RuntimeError):
@@ -64,6 +68,7 @@ class Fell:
     after: float
     areas: tuple[str, ...]
     measures: tuple[str, ...]
+    floor: float  # why: the cutoff of the letter the card holds on the floor side
 
 
 @dataclass(frozen=True)
@@ -75,7 +80,7 @@ class CardDrop(Fell):
 
 @dataclass(frozen=True)
 class Result:
-    base: str
+    base: str  # why: the floor side: FLOOR_TAG's commit, or the PR's base until the tag is made
     head: str
     cards: dict[str, tuple[float | None, float | None]]
     drops: list[CardDrop]
@@ -151,13 +156,18 @@ def mean(values: Sequence[float]) -> float:
     return round(sum(values) / len(values), 3)
 
 
+def floor(value: float) -> float:
+    return page.cutoff(round(value, 3), 10)
+
+
 Values = dict[str, tuple[float | None, float | None]]
 
 
 def compare(
     base: Mapping[str, float], head: Mapping[str, float], rubric: Mapping[str, Any]
 ) -> tuple[Values, list[Fell]]:
-    # why: a card is the mean of the areas measured in full on both sides; complete cards keep every area
+    # why: a card is the mean of the areas measured in full on both sides; complete cards keep every area. R59: a card
+    # or area under the cutoff of the letter it holds on the floor side falls; a dip inside its letter band passes
     before, after = v2.score(base, rubric), v2.score(head, rubric)
     values: Values = {}
     fell = []
@@ -169,18 +179,19 @@ def compare(
             continue
         was, now = mean([b[n]["score"] for n in names]), mean([h[n]["score"] for n in names])
         values[card] = (was, now)
-        if now >= was:
+        low = tuple(n for n in names if round(h[n]["score"], 3) < floor(b[n]["score"]))
+        if now >= floor(was) and not low:
             continue
-        areas = tuple(n for n in names if round(h[n]["score"], 3) < round(b[n]["score"], 3))
+        areas = tuple(f"{n} {h[n]['score']:.3f} < {floor(b[n]['score']):.1f}" for n in low)
         measures = tuple(
             sorted(
                 k
-                for n in names
+                for n in (low or names)
                 for k, v in h[n]["parts"].items()
                 if k in b[n]["parts"] and round(v, 3) < round(b[n]["parts"][k], 3)
             )
         )
-        fell.append(Fell(card, was, now, areas, measures))
+        fell.append(Fell(card, was, now, areas, measures, floor(was)))
     return values, fell
 
 
@@ -203,7 +214,9 @@ def judge(
     return "accept", f"accepted by drops.csv (its row of {row.date}): {row.reason}"
 
 
-def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side) -> Result:
+def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side, floor_side: str = "") -> Result:
+    # why: base gives the drops.csv rows already on main; floor_side (the base when not given) is measured against head
+    floor_side = floor_side or base
     read_head = lambda path: git("show", f"{head}:{path}", cwd=root, error=GateError, strip=False, timeout=None)  # noqa: E731
     try:
         base_drops = git("show", f"{base}:{DROPS}", cwd=root, error=GateError, strip=False, timeout=None)
@@ -217,7 +230,7 @@ def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side) ->
     fill = kept_fill(scores, read_head)
     # why: most of a side's time is its checks' own processes (check_public_text), so both sides run at once
     with ThreadPoolExecutor(2) as pool:
-        measured = [pool.submit(measurer, root, c, rubric, clock) for c in (base, head)]
+        measured = [pool.submit(measurer, root, c, rubric, clock) for c in (floor_side, head)]
         base_side, head_side, lost = sides(fill, measured[0].result(), measured[1].result())
     values, fell = compare(base_side, head_side, rubric)
     last = {c["id"]: c["scores"][-1] for c in scores["categories"]}
@@ -225,16 +238,16 @@ def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side) ->
     for f in fell:
         baseline = ratchet.baseline(last[f.card]) if f.card in last else f"no point for {f.card}"
         verdict, note = judge(f.card, f.measures, baseline, rows, base_rows)
-        drops.append(CardDrop(f.card, f.before, f.after, f.areas, f.measures, baseline, verdict, note))
-    return Result(base, head, values, drops, lost)
+        drops.append(CardDrop(f.card, f.before, f.after, f.areas, f.measures, f.floor, baseline, verdict, note))
+    return Result(floor_side, head, values, drops, lost)
 
 
 def refusal(d: CardDrop, today: date) -> str:
     areas = ", ".join(d.areas) or "none alone (the card's mean)"
     measures = ", ".join(d.measures) or "none alone"
     lines = [
-        f"report cards gate: {d.card} fell {d.before:.3f} -> {d.after:.3f}; areas that fell: {areas}; "
-        f"measures that fell: {measures}",
+        f"report cards gate: {d.card} fell {d.before:.3f} -> {d.after:.3f} (floor {d.floor:.1f}); "
+        f"areas under their floor: {areas}; measures that fell: {measures}",
     ]
     if d.note:
         lines.append(f"  {d.note}")
@@ -255,11 +268,11 @@ def report(result: Result, seconds: float, today: date) -> str:
         f"{c} {'-' if was is None else f'{was:.3f}'} -> {'-' if now is None else f'{now:.3f}'}"
         for c, (was, now) in result.cards.items()
     )
-    head = f"report cards gate ({result.base[:12]} -> {result.head[:12]}, {seconds:.0f} s): {cards}"
+    head = f"report cards gate (floor {result.base[:12]} -> {result.head[:12]}, {seconds:.0f} s): {cards}"
     out = [head]
     if result.lost:
         out.append(
-            "report cards gate: measured on base, not on head (a check that no longer runs): "
+            "report cards gate: measured on the floor side, not on head (a check that no longer runs): "
             + ", ".join(result.lost)
             + "; fix it so the measure runs again"
         )
@@ -274,6 +287,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", help="the base commit (default: the merge base of --head and origin/main)")
     ap.add_argument("--head", default="HEAD")
+    ap.add_argument("--floor", help="the commit whose letters are the floors (default: FLOOR_TAG, else the base)")
     ap.add_argument("--ci", action="store_true", help=f"CI's pull request run: {' '.join(CI_ARGS)}")
     args = ap.parse_args(argv)
     if args.ci:
@@ -287,10 +301,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
             args.base
             or git("merge-base", head, "origin/main", cwd=root, error=GateError, strip=False, timeout=None).strip()
         )
-        base = git(
-            "rev-parse", "--verify", f"{base_ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None
-        ).strip()
-        result = gate(root, base, head, measurer)
+        base, floor_side = (
+            git("rev-parse", "--verify", f"{ref}^{{commit}}", cwd=root, error=GateError, strip=False, timeout=None).strip()
+            for ref in (base_ref, args.floor or FLOOR_TAG or base_ref)
+        )
+        result = gate(root, base, head, measurer, floor_side)
     except CANNOT_RUN as err:
         print(f"report cards gate: could not run, so it refuses: {type(err).__name__}: {err}")
         return 2

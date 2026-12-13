@@ -146,7 +146,7 @@ class RetroRequired(unittest.TestCase):
         (self.root / lanes.PROJECTS / "process-reset.md").write_text(page, encoding="utf-8")
         err = io.StringIO()
         with contextlib.redirect_stderr(err), self.assertRaises(lanes.LaneError) as caught:
-            project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes)
+            project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes, retro="miss")
         self.assertEqual(page, (self.root / lanes.PROJECTS / "process-reset.md").read_text(encoding="utf-8"))
         self.assertEqual([], list(events.read(date.min, self.root / "events")))
         self.assertIn(OUTCOMES, err.getvalue())  # why: the retro starts from the numbers
@@ -199,6 +199,38 @@ class RetroRequired(unittest.TestCase):
     def test_the_inline_form_of_the_examples_counts(self) -> None:
         retro = "## Retro\n\n- What worked: lanes went through the workflow.\n- What to fix: none.\n"
         self.assertEqual([], project_close.retro_problems(PAGE + retro))
+
+    def test_with_no_miss_incident_or_owner_ask_a_page_without_a_retro_closes(self) -> None:
+        # why: owner D1213-8412: a retro only on a miss; other lessons go to wiki/lessons.md
+        (self.root / lanes.PROJECTS / "process-reset.md").write_text(PAGE, encoding="utf-8")
+        out = project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes)
+        self.assertIn("process-reset: done; its ETAs ended", out)
+        self.assertTrue(any("lessons go in wiki/lessons.md" in line for line in out), out)
+
+    def test_a_retro_the_page_holds_without_a_reason_is_still_checked(self) -> None:
+        page = PAGE + "\n## Retro\n\nWhat worked:\n\n- lanes\n\nWhat to fix:\n\n- Agents should ask sooner.\n"
+        (self.root / lanes.PROJECTS / "process-reset.md").write_text(page, encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(lanes.LaneError):
+            project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes)
+
+    def test_more_than_three_fixes_are_refused_and_none_does_not_count(self) -> None:
+        four = "".join(f"- fix {n}: #{n}\n" for n in range(1, 5))
+        page = PAGE + f"\n## Retro\n\nWhat worked:\n\n- lanes\n\nWhat to fix:\n\n{four}"
+        self.assertIn(
+            '"What to fix" has 4 fixes; keep at most 3 and put the rest in wiki/lessons.md', self.refused(page)
+        )
+        three = "".join(f"- fix {n}: #{n}\n" for n in range(1, 4)) + "- Nothing else: none.\n"
+        self.assertEqual(
+            [], project_close.retro_problems(PAGE + f"\n## Retro\n\nWhat worked:\n\n- l\n\nWhat to fix:\n\n{three}")
+        )
+
+    def test_the_retro_reason_is_one_of_miss_incident_or_owner(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            project_close.main(["process-reset", "--retro", "lesson"])
+        with mock.patch.object(project_close, "close", return_value=["ok"]) as close, mock.patch("builtins.print"):
+            with mock.patch.object(lanes, "require_project", side_effect=lambda slug: slug):
+                self.assertEqual(0, project_close.main(["process-reset", "--retro", "incident"]))
+        close.assert_called_once_with("process-reset", retro="incident")
 
     def test_a_page_already_done_is_not_held_to_the_retro(self) -> None:
         page = "# P\n\nStatus: done (2026-12-06)\n\nGoal: x\n"

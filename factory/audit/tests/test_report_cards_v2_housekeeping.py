@@ -244,7 +244,7 @@ class LiveWorktrees(unittest.TestCase):
 class Rubric(unittest.TestCase):
     def test_housekeeping_scores_the_leftovers_and_not_the_live_count(self) -> None:
         rubric, _ = v2.load()
-        self.assertEqual(sorted(rubric["ax"]["Housekeeping"]), sorted(LEFTOVERS))
+        self.assertEqual(sorted(rubric["project"]["Housekeeping"]), sorted(LEFTOVERS))
         self.assertNotIn("worktrees_live", json.dumps(rubric))
 
     def test_the_new_rubric_is_kept_under_its_hash(self) -> None:
@@ -276,13 +276,13 @@ class Rubric(unittest.TestCase):
 
     def test_no_leftovers_score_10_and_the_dropped_worktrees_key_is_ignored(self) -> None:
         rubric, _ = v2.load()
-        area = {"ax": {"Housekeeping": rubric["ax"]["Housekeeping"]}}
+        area = {"ax": {"Housekeeping": rubric["project"]["Housekeeping"]}}
         got = v2.score({**dict.fromkeys(LEFTOVERS, 0), "worktrees": 40, "worktrees_live": 30}, area)
         self.assertEqual(got["ax"]["value"], 10.0)
 
     def test_old_measures_under_the_new_rubric_leave_housekeeping_unmeasured(self) -> None:
         rubric, _ = v2.load()
-        got = v2.score({"worktrees": 10, "progress_older_than_a_day": 0}, {"ax": {"H": rubric["ax"]["Housekeeping"]}})
+        got = v2.score({"worktrees": 10, "progress_older_than_a_day": 0}, {"ax": {"H": rubric["project"]["Housekeeping"]}})
         self.assertIsNone(got["ax"]["value"])
         self.assertEqual(got["ax"]["incomplete"], sorted(LEFTOVERS))
 
