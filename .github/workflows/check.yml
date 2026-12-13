@@ -124,9 +124,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" || echo "::warning::the run could not be cancelled; it goes on, and check fails on the guards"
   # The report cards gate (R59, factory/agent/report_cards_gate.py, the same script make ready runs): a pull request
-  # that lowers a card at three decimals fails, unless docs/report-cards/drops.csv gains an accept row for the drop.
-  # Base (main, HEAD^1) and head (the merge commit) are measured on their tree measures with one clock; window,
-  # machine, UX and drift measures come on both sides from the last kept measures file, so nothing UX runs here.
+  # that takes a card or area under the cutoff of its letter on the floor side fails, unless docs/report-cards/drops.csv
+  # gains an accept row for the drop. The floor side (main, HEAD^1, until the clean baseline tag) and head (the merge
+  # commit) are measured on their tree measures with one clock; window, machine, UX and drift measures come on both sides from the last kept measures file, so nothing UX runs here.
   # The whole history: stale_project_pages reads each project page's last commit. Pull requests only.
   report-cards:
     if: github.event_name == 'pull_request'

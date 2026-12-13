@@ -3,26 +3,14 @@
 # held at 0 and 10). A 10 is a target the repo can reach, not today's state. An area with no measure is not
 # scored and stays out of the card's mean. A change here is a new rubric: its hash is recorded with every score.
 
-[project."Knowledge and decisions"]
-broken_md_links = [[0, 10], [10, 9], [50, 7], [200, 4]]
-stale_project_pages = [[0, 10], [2, 9], [5, 8], [15, 6]]
-
-[project."AI instructions"]
-root_agents_words = [[400, 10], [600, 9], [1000, 7.5], [2000, 5]]
-rulings_judgment_share = [[0.2, 10], [0.4, 9], [0.6, 8], [0.9, 6]]
-
+# why: one Process card (owner D1213-4854): Project overall and Agent experience merged under the id project. Retired:
+# Knowledge and decisions and Session start (saturated at 10), AI instructions and Instructions (word counts of the
+# same AGENTS.md files), Verification and Organization (the Code card grades tests, size and C and D files),
+# Skills and agents and Memory (word counts). The measures still run; no area scores them.
 [project.Workflow]
 ci_fail_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
 ci_median_green_minutes = [[3, 10], [5, 9], [10, 7.5], [20, 5]]
 reverts_per_100_merges = [[0, 10], [1, 9], [3, 8], [10, 5]]
-
-[project.Verification]
-tested_share = [[0.95, 10], [0.85, 9], [0.7, 8], [0.5, 6]]
-test_functions_per_kloc = [[60, 10], [40, 9], [25, 8], [10, 6]]
-
-[project.Organization]
-files_over_1000_lines = [[0, 10], [2, 9], [5, 8], [15, 6]]
-c_and_d_share = [[0, 10], [0.02, 9.5], [0.05, 9], [0.1, 8], [0.2, 6]]
 
 [project.Subagents]
 general_purpose_share = [[0.1, 10], [0.2, 9], [0.35, 8], [0.5, 7]]
@@ -42,6 +30,22 @@ passkey_repo_checks_failed = [[0, 10], [1, 4]]
 actions_unpinned = [[0, 10], [1, 8], [3, 6]]
 private_text_fails = [[0, 10], [1, 4]]
 private_hosts_fails = [[0, 10], [1, 4]]
+
+[project."Shipping and merging"]
+lane_first_time_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
+refused_per_100_lands = [[0, 10], [2, 9], [5, 8], [15, 6]]
+main_red_days = [[0, 10], [1, 9], [3, 7]]
+false_block_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
+findings_confirmed_share = [[0.9, 10], [0.75, 9], [0.5, 7.5]]
+
+[project.Housekeeping]
+# why: only leftovers score (decision 2 of wiki/projects/housekeeping-rest.md); the live worktree count is recorded
+# as worktrees_live with no table, since many running lanes are no mess
+worktree_leftovers = [[0, 10], [1, 9], [3, 7], [6, 5]]
+progress_leftovers = [[0, 10], [3, 9], [10, 7]]
+stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
+passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
+questions_unprompted = [[0, 10], [1, 8], [3, 5]]
 
 [code."Line-weighted grade"]
 code_grade_point = [[0, 0], [4, 10]]
@@ -94,38 +98,6 @@ content_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
 [ux."Value to readers"]
 audience_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
 
-[ax.Instructions]
-agents_md_words = [[800, 10], [950, 9], [1200, 8], [2000, 6]]
-
-[ax."Skills and agents"]
-largest_skill_words = [[800, 10], [1000, 9.5], [1300, 9], [2000, 6.5]]
-skills_over_1000_words = [[0, 10], [2, 9], [5, 8]]
-agents_without_max_turns = [[0, 10], [1, 9], [3, 7]]
-
-[ax.Memory]
-memory_dead_refs = [[0, 10], [2, 9], [5, 8], [10, 6]]
-memory_words = [[3000, 10], [5000, 9], [8000, 8]]
-
-[ax."Session start"]
-# why: CPU seconds of orient.py --short (F20); 12-11 readings at load 5 to 8 were 5.3 to 8.1, median of 3 about 6
-orient_cpu_seconds = [[8, 10], [12, 9], [25, 7], [50, 5]]
-
-[ax."Shipping and merging"]
-lane_first_time_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
-refused_per_100_lands = [[0, 10], [2, 9], [5, 8], [15, 6]]
-main_red_days = [[0, 10], [1, 9], [3, 7]]
-false_block_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
-findings_confirmed_share = [[0.9, 10], [0.75, 9], [0.5, 7.5]]
-
-[ax.Housekeeping]
-# why: only leftovers score (decision 2 of wiki/projects/housekeeping-rest.md); the live worktree count is recorded
-# as worktrees_live with no table, since many running lanes are no mess
-worktree_leftovers = [[0, 10], [1, 9], [3, 7], [6, 5]]
-progress_leftovers = [[0, 10], [3, 9], [10, 7]]
-stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
-passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
-questions_unprompted = [[0, 10], [1, 8], [3, 5]]
-
 [options]
 window_days = 7
 # why: write_inventory.py reads back the workbook it writes, so it is no input (the 12-08 data card says the same);
@@ -136,7 +108,7 @@ spreadsheet_readers_left_out = ["docs/wiring/scripts/write_inventory.py", "tools
 # with Facts sourced and Value to readers taken from the same run's facts register pass (ux_rubric_5.toml), no
 # agent answers; ux-6 (ux_rubric_6.toml) is ux-5 with Facts sourced weighted by the tier of each fact's best source,
 # primary 1, secondary 0.85, weak 0.5 (owner D1213-d44c); the points scored before ux-2 are scaled to it
-# (wiki/report-cards.md)
+# (wiki/report-cards.md). The UX content rubrics are frozen at ux-6 (owner D1213-4854): no new rubric version.
 ux_rubric = "ux-6"
 # why: the ux areas the ux-measure run scores although wiki/report-cards.md lists how to judge them site-wide; the
 # rescore workflow sends no content reviewer for them (report_card_measures.py leaves them out of site_wide)
