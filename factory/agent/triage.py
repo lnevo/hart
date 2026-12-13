@@ -15,7 +15,7 @@ JSON list of {file, line, summary, failure_scenario, severity}. The run:
    start it counts the `claude` processes on the Mac, leaving out this run's own ancestors (the session that
    started it), and waits, with a line, while they are at or above HART_SESSION_CAP (default: the agent ceiling from
    factory/agent/capacity.py) or capacity.py has no free light slot. Once the run's starts have waited there
-   HART_TRIAGE_MAX_WAIT seconds in all (default 1800, queue behind other runs counted), a finding is not verified.
+   HART_TRIAGE_MAX_WAIT seconds in all (default 1800, queue counted; triage_gate.py), a finding is not verified.
 3. Writes to DIR (default ~/.cache/hart/triage/<PR>/): one JSON per finding (the finding, the verdict, the evidence
    text, cost and duration), summary.json, and fix-brief.md: CONFIRMED findings with evidence and fix, PLAUSIBLE ones
    marked "check against the code", WRONG ones with a one-line reason, the verifiers that errored or timed out as
@@ -37,7 +37,6 @@ import os
 import re
 import shutil
 import signal
-import fcntl
 import subprocess
 import sys
 import threading
@@ -47,7 +46,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import Literal
 from collections.abc import Callable, Iterator
 
 sys.path[:0] = [
@@ -57,6 +56,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+from triage_gate import DEFAULT_MAX_WAIT, CapWaits, SessionCap  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 DEFAULT_OUT = Path.home() / ".cache" / "hart" / "triage"
@@ -65,8 +65,6 @@ DEFAULT_TIMEOUT = 300
 MAX_TURNS = 12
 MAX_BUDGET_USD = 0.75
 GH_TIMEOUT = 60
-CAP_POLL = 15.0
-DEFAULT_MAX_WAIT = 1800
 KILL_GRACE = 10
 # No Bash: the prompt holds finding text from the PR, and `git show --output=` or `git grep -O` would write or run.
 VERIFIER_TOOLS = ["Read", "Grep", "Glob"]
@@ -237,113 +235,28 @@ def running_claude() -> int:
     return count_claude(out, os.getpid())
 
 
-class CapWaits(NamedTuple):
-    poll: float = CAP_POLL
-    settle: float = 0.5
-    max_wait: float = DEFAULT_MAX_WAIT
-
-
-class SessionCap:
-    """Waits before each start while the count of Claude processes is at or above the cap, for at most max_wait
-    seconds. The locks (thread, and the file `shared` across runs) make the check and the start one step."""
-
-    def __init__(
-        self,
-        cap: int,
-        count: Callable[[], int] = running_claude,
-        clock: capacity.Clock = capacity.Clock(),
-        waits: CapWaits = CapWaits(),
-        room: Callable[[], bool] = lambda: True,
-        shared: Path | None = None,
-    ) -> None:
-        self.cap, self.count, self.room, self.shared = cap, count, room, shared
-        self.sleep, self.clock = clock
-        self.poll, self.settle, self.max_wait = waits
-        self.lock = threading.Lock()
-
-    def wait(self, label: str, allowance: float) -> tuple[bool, float]:
-        """(free, seconds waited): not free once `allowance` seconds pass with the cap busy."""
-        began = self.clock()
-        while True:
-            now = self.count()
-            waited = self.clock() - began
-            if (free := now < self.cap and self.room()) or waited >= allowance:
-                return free, waited
-            print(f"triage: {now} Claude processes running, cap {self.cap}; {label} waits", flush=True)
-            self.sleep(self.poll)
-
-    def queue_on(self, spent: list[float], since: float) -> Callable[[], bool]:
-        def retry() -> bool:  # why: a blocking flock waited past the budget behind another run's cap.wait
-            left = self.max_wait - spent[0] - (self.clock() - since)
-            if left <= 0:  # why: a budget of 0 or less tries the lock once and never polls it
-                return False
-            self.sleep(min(self.poll, left))
-            return True
-
-        return retry
-
-    def gave_up(self, queued: float, waited: float, spent: float) -> str:
-        queue = f"queued {queued:.0f} s behind another triage run's start, " if queued >= 1 else ""
-        total = f"the run's starts waited {spent:.0f} s of the {self.max_wait:.0f} s allowed"
-        return f"{queue}waited {waited:.0f} s at the capacity ceiling of {self.cap} Claude processes; {total}"
-
-
-@contextmanager
-def held(path: Path | None, retry: Callable[[], bool] | None = None) -> Iterator[bool]:
-    try:
-        if path is not None:
-            path.parent.mkdir(parents=True, exist_ok=True)
-        handle = open(path, "a") if path is not None else None
-    except OSError:
-        handle = None
-    if handle is None:
-        yield True
-        return
-    with handle:
-        while retry is not None:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if not retry():
-                    yield False
-                    return
-        else:
-            fcntl.flock(handle, fcntl.LOCK_EX)
-        yield True
-
-
 def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: int, cap: SessionCap) -> list[Result]:
-    """Run work on each finding, at most `jobs` at once, each start held behind capacity."""
-    spent = [0.0]  # why: one wait budget per run (Q8 hung 40 min); verifying time is not waiting, so it is not counted
+    """Run work on each finding, at most `jobs` at once, each start through the run's gate (triage_gate.py)."""
 
     def one(index: int, finding: Finding) -> Result:
         label = f"finding {index} ({finding.file}:{finding.line})"
-        free, queued, waited = False, 0.0, 0.0
-        with cap.lock:
-            queued_from = cap.clock()  # why: queue behind another run counts; waits behind cap.lock are in spent
-            exhausted = 0 < cap.max_wait <= spent[0]
-            with held(None if exhausted else cap.shared, cap.queue_on(spent, queued_from)) as got:
-                if not exhausted:
-                    spent[0] += (queued := cap.clock() - queued_from)
-                exhausted = not got or 0 < cap.max_wait <= spent[0]
-                free, waited = (False, 0.0) if exhausted else cap.wait(label, cap.max_wait - spent[0])
-                spent[0] += waited
-                if free:
-                    started, box = threading.Event(), list[Result]()
+        started, box = threading.Event(), list[Result]()
 
-                    def go() -> None:
-                        started.set()
-                        box.append(work(finding))
+        def go() -> None:
+            started.set()
+            box.append(work(finding))
 
-                    (thread := threading.Thread(target=go)).start()
-                    started.wait()
-                    time.sleep(cap.settle)  # give the process time to show in ps before the next count
-        if free:
+        def launch() -> None:
+            thread.start()
+            started.wait()
+
+        thread = threading.Thread(target=go)
+        gate = cap.admit(label, launch)
+        if gate.free:
             thread.join()
             result = box[0] if box else Result(finding, NOT_VERIFIED, reason="the verifier raised an error")
         else:
-            result = Result(finding, NOT_VERIFIED, reason=cap.gave_up(queued, waited, spent[0]))
+            result = Result(finding, NOT_VERIFIED, reason=cap.gave_up(gate))
         print(f"triage: {label}: {result.verdict}{' - ' + result.reason if result.reason else ''}", flush=True)
         return result
 
@@ -533,6 +446,7 @@ def main(argv: list[str] | None = None) -> int:
     fixed = env_int("HART_SESSION_CAP", 0)
     cap = SessionCap(
         fixed or capacity.snapshot().max_agents,
+        running_claude,
         waits=CapWaits(max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT)),
         room=(lambda: True) if fixed else (lambda: capacity.snapshot().can("light")[0]),
         shared=DEFAULT_OUT / "start.lock",
