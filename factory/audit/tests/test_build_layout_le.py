@@ -115,14 +115,17 @@ def built():
     with (
         no_tables_file(),
         mock.patch.object(B.sdm, "load", wraps=B.sdm.load) as load,
+        mock.patch.object(B.plugin()[1], "panel", wraps=B.plugin()[1].panel) as panel,
         contextlib.redirect_stdout(io.StringIO()),
     ):
         out = B.build(as_live=True, base_data=_stripped_bytes())
     STAGING_MAP_LOADS.append(load.call_count)
+    PANEL_DRAWS.append([dict(c.kwargs.get("band_bottoms") or {}) for c in panel.call_args_list])
     return out
 
 
 STAGING_MAP_LOADS: list = []  # sdm.load calls in the one cached build above
+PANEL_DRAWS: list = []
 
 
 @functools.cache
@@ -154,6 +157,13 @@ class Built(unittest.TestCase):
     def test_the_staging_device_map_is_read_once_and_staging_is_not_drawn_alone(self) -> None:
         self.assertEqual(STAGING_MAP_LOADS, [1])
         self.assertFalse(hasattr(self.P, "staging_fit"))
+
+    def test_the_panel_is_drawn_twice_measured_from_the_first(self) -> None:
+        # why: staging's gap and main's depth both come from the drawing with no gaps; main's depth holds under them
+        (draws,) = PANEL_DRAWS
+        self.assertEqual(len(draws), 2)
+        self.assertEqual(draws[0], {})
+        self.assertEqual(set(draws[1]), {"Staging", "Main"})
 
     # ---- staging is the live railroad
     def test_every_staging_switch_and_block_is_on_the_new_panel(self) -> None:

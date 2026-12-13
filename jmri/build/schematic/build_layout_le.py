@@ -335,8 +335,8 @@ def _draw_three_levels(
     gives (preferences.json[staging]: staging against the left edge); its labels placed in rounds of their own, top
     band first (labels_by_band); and the gaps between the levels as small as is clean (the page's le_title_clear): for
     staging, below everything its drawing holds (its status cluster stands in the gap: band_bottoms, read off a first
-    drawing by _items_below), and a band the page's le_title_room names that much lower again (title_room; drawn once
-    more then, with the band above's bottom held lower). Every crossover at its level's le_crossover_angle."""
+    drawing by _items_below), and a band the page's le_title_room names that much lower again (title_room; the band
+    above's bottom read off the same first drawing and held lower). Every crossover at its level's le_crossover_angle."""
     le_mod, core, page, _fit, staging_row = d
     if page.get("band_align"):
         raise BuildError(
@@ -359,16 +359,26 @@ def _draw_three_levels(
                 band_bottoms=below,
             )
 
-        # why: staging, the top band, labelled first, is drawn the same whatever gap is under it
-        bottoms = {staging: _items_below(draw({}), items, d)}
-        P = draw(bottoms)
         room = title_room(drawn, page)
-        if room:
+
+        def lows(P: Any) -> dict[int, float]:
+            return {bi: le_mod.extent(P, bi - 1)[3] - P.band_boxes[bi - 1][3] for bi in room}
+
+        def held(low: dict[int, float]) -> dict[str, float]:
+            out = {staging: staging_low}
             for bi, px in room.items():  # the band above bi ends px lower: bi's title moves down by px
                 above = band_key(drawn[bi - 1][0])
-                low = le_mod.extent(P, bi - 1)[3] - P.band_boxes[bi - 1][3]
-                bottoms[above] = max(low, bottoms.get(above, low)) + px
-            P = draw(bottoms)
+                out[above] = max(low[bi], out.get(above, low[bi])) + px
+            return out
+
+        # why: labels go top-down, so band 0 is the same whatever gaps lie below it; one drawing gives every measure
+        first = draw({})
+        staging_low = _items_below(first, items, d)
+        low = lows(first)
+        P = draw(held(low))
+        # why: a band above that is not band 0 sits under a gap that changed, so its depth is checked and drawn again if it moved
+        if any(bi > 1 for bi in room) and lows(P) != low:
+            P = draw(held(lows(P)))
     except core.SchematicError as exc:
         raise BuildError(f"schematic le: {exc}") from exc
     P.scale, P.fit, P.stretch = scale, None, stretch
