@@ -25,8 +25,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_inputs as inputs  # noqa: E402
-import device_map_level_keys as level_keys  # noqa: E402
-import device_map_staging_beans as beans  # noqa: E402
 import device_map_schematic as schematic  # noqa: E402
 import device_map_staging as staging  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
@@ -137,27 +135,23 @@ class Places(unittest.TestCase):
 
     def test_helix_ends_are_both_levels_switches(self):
         helix = {"x": {"block": "Track Helix Outer", "staging_switch": "57", "level_switch": "131A"}}
-        self.assertEqual(level_keys.helix_ends(helix), {"Track Helix Outer": {"57", "131"}})
+        self.assertEqual(bdm.helix_ends(helix), {"Track Helix Outer": {"57", "131"}})
 
     def test_line_cp_puts_the_rows_own_level_first(self):
         track = {"ends": [("sw", "131"), ("helix", "x")]}
         ends = {"Track Helix Outer": {"57", "131"}}
-        self.assertEqual(
-            level_keys.line_cp("Track Helix Outer", 2, track, self.PLACES, ends), "Princess;CP 127;West Yard"
-        )
-        self.assertEqual(
-            level_keys.line_cp("Track Helix Outer", "1", track, self.PLACES, ends), "West Yard;Princess;CP 127"
-        )
-        self.assertEqual(level_keys.line_cp("Track Helix Outer", 2, track, self.PLACES), "CP 127;West Yard")
+        self.assertEqual(bdm.line_cp("Track Helix Outer", 2, track, self.PLACES, ends), "Princess;CP 127;West Yard")
+        self.assertEqual(bdm.line_cp("Track Helix Outer", "1", track, self.PLACES, ends), "West Yard;Princess;CP 127")
+        self.assertEqual(bdm.line_cp("Track Helix Outer", 2, track, self.PLACES), "CP 127;West Yard")
 
     def test_a_block_in_no_place_has_no_cp(self):
-        self.assertEqual(level_keys.line_cp("Track 9-11", 1, {"ends": [("sw", "9"), ("sw", "11")]}, self.PLACES), "")
+        self.assertEqual(bdm.line_cp("Track 9-11", 1, {"ends": [("sw", "9"), ("sw", "11")]}, self.PLACES), "")
 
 
 class StagingHelpers(unittest.TestCase):
     def test_part_row(self):
         part = {"track": {"cm": 30, "ends": [("sw", "5"), ("sw", "3")]}, "part_of": "OS Switch 3", "why": "a link"}
-        row = level_keys.part_row("1", "Track 3-5", part, "Track 3B")
+        row = bdm.part_row("1", "Track 3-5", part, "Track 3B")
         self.assertEqual(set(row), set(devices.COLUMNS))
         self.assertEqual(
             (
@@ -177,7 +171,7 @@ class StagingHelpers(unittest.TestCase):
         self.assertTrue(row["description"])
 
     def test_piece_trials_keys_each_strand_and_skips_one_inside_a_crossover(self):
-        got = level_keys.piece_trials(
+        got = bdm.piece_trials(
             {0: {"s1": ["Track A", "Track B"], "s2": ["OS Switch 9"]}},
             {0: {"s1": ("3B-5A", True)}},
             {0: {"OS Switch 9"}},
@@ -186,7 +180,7 @@ class StagingHelpers(unittest.TestCase):
 
     def test_piece_trials_stops_on_a_strand_with_no_key(self):
         with self.assertRaisesRegex(bdm.MapError, "strand s1 of band 0 has blocks"):
-            level_keys.piece_trials({0: {"s1": ["Track A"]}}, {0: {}}, {0: set()})
+            bdm.piece_trials({0: {"s1": ["Track A"]}}, {0: {}}, {0: set()})
 
     def test_alias_note(self):
         self.assertEqual(bdm.alias_note("Switch 1", "M2T408"), "LCC alias of Switch 1 (M2T408)")
@@ -241,7 +235,7 @@ class StagingHelpers(unittest.TestCase):
                 written_by=writer,
             )
 
-        got = beans.taken_bean_names(
+        got = bdm.taken_bean_names(
             [
                 row("1", "part", "", "IB:AUTO:0060", "ILB60"),
                 row("1", "track", "", "IB:AUTO:0062", "ILB62"),
@@ -385,17 +379,6 @@ class TheSplit(TempFiles):
         for name in self.STAGING:
             with self.subTest(name=name):
                 self.assertIs(getattr(bdm, name), getattr(staging, name))
-
-    def test_staging_re_exports_its_keys_and_bean_numbers(self):
-        for module, names in (
-            (level_keys, ("end_switches", "helix_ends", "level_keys", "line_cp", "part_row", "piece_keys")),
-            (level_keys, ("piece_trials", "staging_keys", "staging_trials", "level_trials")),
-            (beans, ("BEAN_NAME", "PART_BLOCK_FIRST", "Beans", "NameMemory", "part_bean_names")),
-            (beans, ("staging_part_names", "taken_bean_names")),
-        ):
-            for name in names:
-                with self.subTest(name=name):
-                    self.assertIs(getattr(staging, name), getattr(module, name))
 
     SCHEMATIC = (
         "block_overrides",
