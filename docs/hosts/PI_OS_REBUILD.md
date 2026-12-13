@@ -23,8 +23,8 @@ Bookworm is one release behind. Raspberry Pi OS moved to Debian 13 (trixie) in O
 
 ## How the card differs from Steve's setup
 
-- **Network:** the Pi isn't a hotspot. It joins the house Wi-Fi by DHCP and gets its house address. The `RPi-JMRI` hotspot profile is still there but doesn't connect on its own. The Pi runs Mosquitto: its own profile and the LCOS bridge (the Nano on its USB, the `lcos-bridge` service) reach it at `127.0.0.1`, Windows and the Mac at that house address. LCOS MASTER stays on Windows (COM7); Windows is not the broker.
-- **Throttle Wi-Fi:** a GL.iNet MT300 router broadcasts the `RPi-JMRI` SSID, announces `RPi-JMRI.local` to throttles and forwards JMRI web 12080, WiThrottle 12090 and STS 8980 to the Pi. Do not share the Mac's internet over Ethernet into it.
+- **Network:** the Pi isn't a hotspot. It joins the house Wi-Fi by DHCP and gets its house address. The `RPi-JMRI` hotspot profile is still there but doesn't connect on its own. The Pi runs Mosquitto: its own profile and the LCOS bridge (the Nano on its USB, the `lcos-bridge` service) reach it at `127.0.0.1`, uat and dev at that house address. LCOS MASTER stays on uat (COM7); uat is not the broker.
+- **Throttle Wi-Fi:** a GL.iNet MT300 router broadcasts the `RPi-JMRI` SSID, announces `RPi-JMRI.local` to throttles and forwards JMRI web 12080, WiThrottle 12090 and STS 8980 to the Pi. Do not share dev's internet over Ethernet into it.
 - **PanelPro:** it starts with the fixed `TCS_MQTT` profile, launched by the deploy scripts (`pi_start_panelpro.sh`), not at login and not through AutoIdentify.
 - **These exist only on this card, not in the repo:**
   - the Wi-Fi watchdog in `/usr/local/sbin`
@@ -33,11 +33,11 @@ Bookworm is one release behind. Raspberry Pi OS moved to Debian 13 (trixie) in O
   - the Mosquitto config
 - **Extra services:** the Mosquitto broker, Docker running STS, the speed-match publisher (`hart-speedmatch-live`), and the `lcos-bridge` service with its udev rule. The bridge service is installed but turned off.
 
-## Build method: the image is made on the Mac
+## Build method: the image is made on dev
 
 The image is built and loaded with software before any card is written, and the Pi keeps running meanwhile.
 
-- **Where:** a Lima VM on the Mac (Debian 13, arm64, Apple virtualization), the same architecture as the Pi 5, so `apt` runs natively with no emulation. The first draft used a Docker container, but sdm's own docs say it does not work in Docker (it needs systemd-nspawn and loop devices); a full VM has both. The Windows box would need qemu emulation, which is slower.
+- **Where:** a Lima VM on dev (Debian 13, arm64, Apple virtualization), the same architecture as the Pi 5, so `apt` runs natively with no emulation. The first draft used a Docker container, but sdm's own docs say it does not work in Docker (it needs systemd-nspawn and loop devices); a full VM has both. The uat box would need qemu emulation, which is slower.
 - **Tool:** sdm (gitbls/sdm, pinned to V16.2). It customises a stock Raspberry Pi OS image: packages, users, Wi-Fi, locale, files and services, plus first-boot steps. Its config and our files are in `tools/hosts/pi-os/`, so a rebuild is one command (`build_image.sh`). The alternatives are Raspberry Pi's `rpi-image-gen` (more work to set up) or a plain loop-mount and chroot script.
 - **Time:** about 5 minutes once the VM and the stock image are cached (13 minutes the first time, 2026-11-23), then Raspberry Pi Imager or `dd` writes the 13 GB image to the card. The root filesystem is about 12 GB in the image; `resize` in `cmdline.txt` (kept by sdm's `--expand-at-boot`) grows it to the whole card on first boot. Images built before 2026-11-23 18:34 lack it: add ` resize` to `cmdline.txt` on the card's boot partition before the first boot; after it, `rpi-resize.service` has turned itself off.
 - **First build (2026-11-23):** the image checked out read-only in the VM: trixie arm64, all packages and Docker installed, `/lib` intact, the house Wi-Fi and hotspot profiles, the old ssh host keys and Samba passwords, hostname `RPi-JMRI`, and the planned services enabled. Stock trixie ships a locked placeholder `pi` (no password, `nologin`), so the build now gives it a shell and the old card's password hash; the rebuilt image has both. Not yet booted on a Pi.
@@ -49,7 +49,7 @@ The image is built and loaded with software before any card is written, and the 
 - the house Wi-Fi profile with power save off, and the hotspot profile (kept, never autoconnects), written as NetworkManager files
 - JMRI 5.16 copied from the old card to `~/JMRI.5.16` (CATS is installed into it) with `~/JMRI` linked to it; the desktop icons and log link come from the first deploy; no PanelPro autostart (decision 3)
 - the Wi-Fi watchdog, the display files and `cmdline.txt` settings, the udev rule, and the `lcos-bridge` checkout with its service off. No iptables rules: with the 12090 forward dropped (decision 4) nothing is left but Docker's own. The speed-match user service comes from the first deploy
-- the old ssh host keys and `authorized_keys`, so the Mac and Windows don't see a changed host
+- the old ssh host keys and `authorized_keys`, so dev and uat don't see a changed host
 - `~/sts` checked out (`sts-docker` on `active`, `sts-plugins` on `main`). The STS images are built on the Pi at swap time, after the database is restored, the way ADR-020 updates it anyway
 - `JMRI_UserFiles` from the repo build (what `sync_hart_package.sh` ships)
 - Claude Code (normal installer, 64-bit)
@@ -61,7 +61,7 @@ The image is built and loaded with software before any card is written, and the 
 
 ### Testing before the card is written
 
-There's no QEMU model of the Pi 5, so the image can't be booted on the Mac. What can be checked there: the image's userland in an arm64 container (Java starts JMRI headless, Mosquitto runs, the STS containers start), config linting, and a diff of the file list against the current card. PanelPro's screen, HDMI, Wi-Fi and the watchdog can only be tested on the Pi.
+There's no QEMU model of the Pi 5, so the image can't be booted on dev. What can be checked there: the image's userland in an arm64 container (Java starts JMRI headless, Mosquitto runs, the STS containers start), config linting, and a diff of the file list against the current card. PanelPro's screen, HDMI, Wi-Fi and the watchdog can only be tested on the Pi.
 
 ## Phase 0: owner decisions (done 2026-11-23)
 
@@ -76,7 +76,7 @@ Also decided: Claude Code goes on the Pi with the rebuild, not before (owner, 20
 
 ## Phase 1: copy everything off the current card
 
-Done for the build inputs on 2026-11-23: the card-only files are in `tools/hosts/pi-os/`, and `pull_from_pi.sh` copied the secrets (Wi-Fi PSKs, the `pi` password hash, ssh host keys, `authorized_keys`, Samba passwords) to `~/.config/hart/pi-os` and the JMRI install to `~/.cache/hart/pi-os` on the Mac. The live data below is copied again at swap time.
+Done for the build inputs on 2026-11-23: the card-only files are in `tools/hosts/pi-os/`, and `pull_from_pi.sh` copied the secrets (Wi-Fi PSKs, the `pi` password hash, ssh host keys, `authorized_keys`, Samba passwords) to `~/.config/hart/pi-os` and the JMRI install to `~/.cache/hart/pi-os` on dev. The live data below is copied again at swap time.
 
 With JMRI closed, after `make tables-pull-pi` and `make ops-pull`, and with nothing left unmerged:
 
@@ -124,7 +124,7 @@ Most of this goes into the repo under `tools/hosts/pi-os/`. Secrets don't: Wi-Fi
 
 Status: done (2026-11-23). The owner closed the display topic: the fix is live on the current card and in the image. What only the new card can show (the trixie Control Centre and kanshi, the kernel the Pi 5 boots) is checked in Phase 5, item 9.
 
-Each Pi HDMI port goes into an SFX HDMI Matrix: HDMI-A-2 directly, HDMI-A-1 through a KVM shared with the Windows box (found by the KVM flip test, 2026-11-23). The matrix feeds the local monitor and the crew lounge screen, so the lounge can show the Pi while the local monitor is on Windows. Both outputs are needed. Nothing is set on the matrix or the monitors themselves.
+Each Pi HDMI port goes into an SFX HDMI Matrix: HDMI-A-2 directly, HDMI-A-1 through a KVM shared with the uat box (found by the KVM flip test, 2026-11-23). The matrix feeds the local monitor and the crew lounge screen, so the lounge can show the Pi while the local monitor is on uat. Both outputs are needed. Nothing is set on the matrix or the monitors themselves.
 
 ### Setup on the card (made 2026-02-21)
 
@@ -141,7 +141,7 @@ Each Pi HDMI port goes into an SFX HDMI Matrix: HDMI-A-2 directly, HDMI-A-1 thro
 ### What is wrong with it
 
 - **The stored EDID has never loaded.** Every boot logs `Requesting EDID firmware "edid/edid.bin" failed (err=-2)` for both ports. The initramfs (`auto_initramfs=1`) holds the graphics driver `vc4.ko` but not the EDID files, and the driver starts before the root filesystem is mounted. It falls back to whatever the matrix reports at that moment.
-- **The outputs seem to swap.** HDMI-A-1 and HDMI-A-2 are fixed to the physical sockets, so the names don't actually swap. The likely cause is the KVM at boot: if the Pi boots while the KVM is on Windows, HDMI-A-1 may be missing, and the boot starts with one output (not tested yet). With the Pi running, a flip does no harm: in the KVM flip test HDMI-A-1 went disconnected, lost its EDID and came back with the same EDID within about 0.5 s, and HDMI-A-2 never changed. Then the kanshi profile, which needs both outputs, doesn't match, and labwc lays the outputs side by side. The matrix reports identical monitors on both ports, so make-and-model matching can't tell them apart. A `desktop-items-NOOP-1.conf` shows the Pi has booted at least once with no screen detected.
+- **The outputs seem to swap.** HDMI-A-1 and HDMI-A-2 are fixed to the physical sockets, so the names don't actually swap. The likely cause is the KVM at boot: if the Pi boots while the KVM is on uat, HDMI-A-1 may be missing, and the boot starts with one output (not tested yet). With the Pi running, a flip does no harm: in the KVM flip test HDMI-A-1 went disconnected, lost its EDID and came back with the same EDID within about 0.5 s, and HDMI-A-2 never changed. Then the kanshi profile, which needs both outputs, doesn't match, and labwc lays the outputs side by side. The matrix reports identical monitors on both ports, so make-and-model matching can't tell them apart. A `desktop-items-NOOP-1.conf` shows the Pi has booted at least once with no screen detected.
 - **The menu bar shows on one monitor.** labwc has no real mirror mode; outputs at 0,0 overlap, but the panel is drawn per output, and `wf-panel-pi` is pinned to `monitor=HDMI-A-1`, the port behind the KVM.
 
 ### Fixes
@@ -157,11 +157,11 @@ On trixie, check whether vc4 still loads from the initramfs, and that the new Co
 
 1. **KVM flip test:** done 2026-11-23, read-only over ssh with the owner flipping the KVM. HDMI-A-1 is the KVM port and blinks for about 0.5 s on a flip; HDMI-A-2 is direct and never changed; both report the matrix's identical 256-byte EDID (md5 prefix `2402b21d`); vc4 rejects the `video=` mode.
 2. **Trial on the current card:** passed 2026-11-23 (session hart-6d, the owner checked it at the screens). Round 1: fixes 2 and 3; `wf-panel-pi` runs twice without trouble, the second copy from `~/.config/autostart/hart-panel-2.desktop` with `~/.config/wf-panel-pi-2.ini` (`monitor=HDMI-A-2`), and kanshi has the profiles `both`, `kvm-only` and `direct-only` in the desktop and login-screen configs. Round 2: fix 1, the repo's `hart-edid` hook and `video=HDMI-A-1:1920x1080@60D video=HDMI-A-2:1920x1080@60D`; three boots each logged `[drm] forcing HDMI-A-n connector on` for both ports, no `EDID firmware … failed` and no `User-defined mode not supported`, and `wlr-randr` showed both ports at 1920x1080@60, 0,0. Mirroring and a menu bar on both screens held through KVM flips and reboots. Not measured: whether HDMI-A-1's status still blinks on a flip with `D` (the owner says it no longer matters). The trial stays on the current card; `~/display-trial-revert.sh` (with sudo, then reboot) restores the backups in `/boot/firmware/*.pre-trial` and `~/display-trial-backup/`.
-3. **Into the image:** done 2026-11-23. Fix 1: `display-setup.sh` writes the two `video=` entries and rebuilds the initramfs, and the `hart-edid` hook puts both EDID files in it, with `vc4` listed in `/etc/initramfs-tools/modules` so initramfs files rebuilt by kernel updates keep both. The build makes its one initramfs with `MODULES=most`, because `mkinitramfs` cannot find the root device inside sdm's container; the Pi's own rebuilds use the default. Fixes 2 and 3: the trial's files, copied from the Pi unchanged except their comments. `check_image.sh` checks all of it. If the new card shows no picture, take `D` off the two `video=` entries in `cmdline.txt` from the Mac.
+3. **Into the image:** done 2026-11-23. Fix 1: `display-setup.sh` writes the two `video=` entries and rebuilds the initramfs, and the `hart-edid` hook puts both EDID files in it, with `vc4` listed in `/etc/initramfs-tools/modules` so initramfs files rebuilt by kernel updates keep both. The build makes its one initramfs with `MODULES=most`, because `mkinitramfs` cannot find the root device inside sdm's container; the Pi's own rebuilds use the default. Fixes 2 and 3: the trial's files, copied from the Pi unchanged except their comments. `check_image.sh` checks all of it. If the new card shows no picture, take `D` off the two `video=` entries in `cmdline.txt` from dev.
 
 ## Phase 4: swap, with a way back
 
-Since 2026-11-25 the live data has a daily copy on the Mac ([ADR-035](../../wiki/decisions/ADR-035-backups.md)): the newest snapshot in `~/Backups/hart/pi/` holds `~/.jmri`, `~/JMRI_UserFiles`, `~/speedmatch`, `~/Desktop`, `~/.java`, the app launchers and `jmrihelp`, and `external/sts-docker-data/pi/db/` the newest STS dump. With the old card gone, restore from those instead.
+Since 2026-11-25 the live data has a daily copy on dev ([ADR-035](../../wiki/decisions/ADR-035-backups.md)): the newest snapshot in `~/Backups/hart/pi/` holds `~/.jmri`, `~/JMRI_UserFiles`, `~/speedmatch`, `~/Desktop`, `~/.java`, the app launchers and `jmrihelp`, and `external/sts-docker-data/pi/db/` the newest STS dump. With the old card gone, restore from those instead.
 
 There is one Pi 5, so this needs a maintenance window. Turn the operating flag on, pull, shut down, put in the new card or drive, boot, restore the live data and deploy. If anything fails, put the old card back; it isn't touched at any point. Its Docker was updated by `tools/hosts/pi_docker_static.sh`, removed from the tree after the swap; `git show 3de97e59:tools/hosts/pi_docker_static.sh` brings it back if the old card returns.
 
@@ -181,12 +181,12 @@ There is one Pi 5, so this needs a maintenance window. Turn the operating flag o
 ## Phase 5: acceptance checks
 
 1. `uname -m` and `dpkg --print-architecture` report `aarch64` and `arm64`.
-2. ssh from the Mac and Windows works with no host-key warning.
+2. ssh from dev and uat works with no host-key warning.
 3. Mosquitto answers on the Pi's address, port 1883, and the retained topics are back.
 4. PanelPro starts with TCS_MQTT; the web server (12080) and WiThrottle (12090) respond.
 5. CATS ABS and CTC open from their icons.
 6. STS on port 8980 shows the restored data.
-7. `make deploy-status` matches and `make panelpro-test` passes on the Mac.
+7. `make deploy-status` matches and `make panelpro-test` passes on dev.
 8. VNC and both Samba shares work.
 9. The watchdog runs, and after a cold boot both outputs show 1920×1080 mirrored on the login screen and the desktop, also when the matrix or KVM comes up late.
 10. A short operating session runs with the LCOS bridge.
@@ -195,7 +195,7 @@ There is one Pi 5, so this needs a maintenance window. Turn the operating flag o
 ### Results, 2026-11-23
 
 1. `aarch64` and `arm64`: pass.
-2. ssh from the Mac and Windows with the old host keys: pass.
+2. ssh from dev and uat with the old host keys: pass.
 3. Mosquitto on 1883 with the retained topics back: pass.
 4. PanelPro with TCS_MQTT, web 12080 and WiThrottle 12090: pass, with the startup MQTT drop above.
 5. CATS ABS and CTC icons on the desktop: present; not opened.
