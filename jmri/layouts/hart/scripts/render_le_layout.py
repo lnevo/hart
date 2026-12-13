@@ -29,9 +29,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-try:  # a copy outside the repo (a test's temp file) relies on hartlib already being importable
+try:  # why: a copy outside the repo (a test temp file) relies on hartlib already being importable
     import hartlib.root
-except ImportError:  # run as a script: find the repo's hartlib above this file
+except ImportError:  # why: run as a script, find the repo hartlib above this file
     sys.path[:0] = [
         str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
     ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")

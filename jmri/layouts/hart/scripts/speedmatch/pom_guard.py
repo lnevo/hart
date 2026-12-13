@@ -87,7 +87,7 @@ import sys
 import time
 from collections import namedtuple
 
-# The address, roster and consist checks live in pom_guard_roster.py, next to this file (split for size).
+# why: the address, roster and consist checks live in pom_guard_roster.py, next to this file (split for size)
 
 
 def _load_part(name):
@@ -95,9 +95,9 @@ def _load_part(name):
     # run must use the part that came with this guard
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
     try:
-        import importlib.util  # CPython
+        import importlib.util
     except ImportError:
-        import imp  # Jython 2.7
+        import imp
         return imp.load_source(name, path)
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
@@ -107,7 +107,7 @@ def _load_part(name):
 
 
 _roster = _load_part("pom_guard_roster")
-# re-exported: callers and tests use pom_guard.<name>
+# why: re-exported; callers and tests use pom_guard.<name>
 CV29_LONG_BIT = _roster.CV29_LONG_BIT
 LONG_RANGE = _roster.LONG_RANGE
 SHORT_RANGE = _roster.SHORT_RANGE
