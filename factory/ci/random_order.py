@@ -12,7 +12,7 @@ import sys
 import time
 import unittest
 from collections.abc import Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import NamedTuple
 
@@ -22,7 +22,8 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/ci")
+hartlib.root.use("factory/ci", "factory/agent")
+import run_progress
 import unit_decls
 from unit_env import unit_env
 
@@ -230,9 +231,57 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.coverage:
         args.coverage.mkdir(parents=True, exist_ok=True)
         rc = coverage_rc(args.coverage.resolve(), contexts=args.contexts, branch=args.branch)
-    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        outcomes = list(pool.map(lambda s: run_suite(s, seed, rc, timeout=args.timeout), suites))
+    tally = Tally(suites, max(1, args.jobs), "-coverage" if rc else "")
+    with ThreadPoolExecutor(max_workers=tally.jobs) as pool:
+        futures = {pool.submit(run_suite, s, seed, rc, timeout=args.timeout): s for s in suites}
+        for future in as_completed(futures):
+            tally.done(future.result())
+    tally.record()
+    outcomes = [tally.outcomes[s] for s in suites]
     return report(outcomes, seed, os.environ.get("GITHUB_ACTIONS") == "true")
+
+
+class Tally:
+    # why: lane P1 (wiki/projects/repo-trim.md); a progress line on stderr as each suite ends, so a run that captures
+    # why: stdout (trim_coverage.py's measure) still shows it, and an ETA from the suites' past times
+    def __init__(self, suites: Sequence[str], jobs: int, mode: str, root: Path = ROOT) -> None:
+        self.jobs, self.mode = jobs, mode
+        self.guess = {s: run_progress.estimate_tests(root / s) for s in suites}
+        self.ran: dict[str, int] = {}
+        self.outcomes: dict[str, Outcome] = {}
+        self.history = run_progress.past("unit")
+        self.say = lambda text: print(text, file=sys.stderr, flush=True)
+
+    def step(self, suite: str) -> str:
+        return run_progress.slug(suite) + self.mode
+
+    def line(self) -> str:
+        pending = [s for s in self.guess if s not in self.outcomes]
+        done = sum(self.ran.values())
+        total = done + sum(self.guess[s] for s in pending)
+        known = [self.history.get(self.step(s)) for s in pending]
+        left = None
+        if all(k is not None for k in known):
+            secs = [k for k in known if k is not None]
+            left = max(sum(secs) / self.jobs, max(secs, default=0.0))
+        suites = run_progress.count(len(self.outcomes), len(self.guess), "suites")
+        tests = run_progress.count(done, total, "tests", about=bool(pending))
+        share = run_progress.pct(done, total) if pending else 100
+        end = run_progress.eta(left) if pending else "done"
+        return f"{run_progress.PREFIX} random order {suites}, {tests} ({share}%); {end}"
+
+    def done(self, outcome: Outcome) -> None:
+        self.outcomes[outcome.suite] = outcome
+        ran = run_progress.tests_ran(outcome.output)
+        self.ran[outcome.suite] = self.guess[outcome.suite] if ran is None else ran
+        self.say(self.line())
+
+    def record(self) -> None:
+        if os.environ.get("CI"):  # why: as step_timings.sh: the log holds this machine's runs, not CI's
+            return
+        for o in self.outcomes.values():
+            result = "skipped" if o.code is None else "ok" if o.code == 0 else "failed"
+            run_progress.record("unit", self.step(o.suite), o.seconds, result)
 
 
 if __name__ == "__main__":
