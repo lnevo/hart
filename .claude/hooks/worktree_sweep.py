@@ -49,6 +49,7 @@ UNLANDED_TIMEOUT = 20  # why: it runs beside the sweep, so the hook's total stay
 UNLANDED_GH_TIMEOUT = 8
 MIRROR_SCRIPT = "factory/agent/worktree_mirrors.py"
 WORKTREES_SCRIPT = "factory/agent/worktrees.py"
+SESSION_SCRIPT = "factory/agent/session_line.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
 # the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
 OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
@@ -153,7 +154,8 @@ def main() -> int:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
     if event == "SessionStart":
-        context = main_checkout_line(cwd) + context + memory_line(memory_folder(project))
+        context = session_line(project, data) + main_checkout_line(cwd) + context
+        context += memory_line(memory_folder(project))
     if context and event in ("PostToolUse", "SessionStart"):
         print(
             json.dumps(
@@ -225,6 +227,22 @@ def set_driver(project: str, driver: str, label: str, command: str, script: str)
             continue
         changed = changed or done.returncode == 0
     return [f"Set merge.{driver} in git config ({script})"] if changed else []
+
+
+def session_line(project: str, data: dict) -> list[str]:
+    # why: after a /clear the model knows its name only from this line (factory/agent/session_line.py)
+    script = agent_script(project, SESSION_SCRIPT)
+    if not script.exists():
+        return []
+    try:
+        spec = importlib.util.spec_from_file_location("hart_session_line_for_sweep", script)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load {script}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return [mod.line(str(data.get("session_id") or ""), Path(project))]
+    except Exception as err:  # noqa: BLE001 - the session start never fails on this line
+        return [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
 
 
 def main_checkout_line(cwd: str) -> list[str]:

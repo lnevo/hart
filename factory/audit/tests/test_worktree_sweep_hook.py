@@ -405,6 +405,7 @@ class LanesAtSessionStart(unittest.TestCase):
             mock.patch.object(HOOK, "start_orient", return_value=None),
             mock.patch.object(HOOK, "start_prune", return_value=None),
             mock.patch.object(HOOK, "main_checkout_line", return_value=[]),
+            mock.patch.object(HOOK, "session_line", return_value=[]),
             mock.patch.object(HOOK, "memory_line", return_value=[]),
             mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
             mock.patch.object(sys, "stdout", out),
@@ -412,6 +413,49 @@ class LanesAtSessionStart(unittest.TestCase):
             self.assertEqual(HOOK.main(), 0)
         context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"]
         self.assertEqual(context.splitlines(), ["Lanes (from the PRs' Lane lines):", "  p: P-L1 open #5"])
+
+
+class SessionLineAtStart(unittest.TestCase):
+    def test_the_line_comes_from_the_projects_script_with_the_hooks_session_id(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / HOOK.SESSION_SCRIPT
+            script.parent.mkdir(parents=True)
+            script.write_text(
+                "def line(sid, project):\n    return f'This session: fresh [{sid[:8]}] in {project.name}'\n"
+            )
+            got = HOOK.session_line(tmp, {"session_id": "fb6f41a5-2131"})
+            self.assertEqual(got, [f"This session: fresh [fb6f41a5] in {Path(tmp).name}"])
+            script.write_text("raise RuntimeError('bad registry')\n")
+            got = HOOK.session_line(tmp, {})
+            self.assertEqual(len(got), 1)
+            self.assertIn("This session: name not read (RuntimeError: bad registry); ListAgents", got[0])
+            script.unlink()
+            self.assertEqual(HOOK.session_line(tmp, {}), [])
+
+    def test_the_session_line_is_first_at_session_start(self) -> None:
+        event = {"hook_event_name": "SessionStart", "source": "clear", "cwd": "/nowhere", "session_id": "s1"}
+        out = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
+            mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
+            mock.patch.object(HOOK, "old_drivers_line", return_value=[]),
+            mock.patch.object(HOOK, "driver_line", return_value=[]),
+            mock.patch.object(HOOK, "start_orient", return_value=None),
+            mock.patch.object(HOOK, "start_prune", return_value=None),
+            mock.patch.object(HOOK, "start_lanes", return_value=None),
+            mock.patch.object(HOOK, "start_reconcile", return_value=None),
+            mock.patch.object(HOOK, "start_unlanded", return_value=None),
+            mock.patch.object(HOOK, "start_inflight", return_value=[]),
+            mock.patch.object(HOOK, "main_checkout_line", return_value=["The main checkout is read-only"]),
+            mock.patch.object(HOOK, "session_line", return_value=["This session: fresh [s1], no project"]) as said,
+            mock.patch.object(HOOK, "memory_line", return_value=[]),
+            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
+            mock.patch.object(sys, "stdout", out),
+        ):
+            self.assertEqual(HOOK.main(), 0)
+        context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"].splitlines()
+        self.assertEqual(context[:2], ["This session: fresh [s1], no project", "The main checkout is read-only"])
+        self.assertEqual(said.call_args.args, ("/nowhere", event))
 
 
 class ReconcileAtSessionStart(unittest.TestCase):
