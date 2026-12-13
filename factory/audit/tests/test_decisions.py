@@ -426,7 +426,7 @@ class RepoRoot(unittest.TestCase):
                 self.assertEqual((decisions.repo_root(), decisions.repo_root(main=True)), (None, None))
         assert top is not None and main is not None
         self.assertTrue((main / ".git").is_dir(), main)
-        self.assertTrue(top == main or top.is_relative_to(main / ".claude/worktrees"), (top, main))
+        self.assertTrue(top == main or (top / ".git").is_file(), (top, main))  # why: a worktree's .git is a file
         with mock.patch.dict(os.environ, {"HART_REPO": "/r"}):
             self.assertEqual((decisions.repo_root(), decisions.repo_root(main=True)), (Path("/r"), Path("/r")))
 
