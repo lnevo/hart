@@ -78,18 +78,7 @@ from eta import late_lines as eta_lines  # noqa: E402
 from report_cards_cadence import hand_check_line  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
 
-from orient_claims import (  # noqa: E402,F401
-    ARTIFACT_LINK,
-    DASHBOARD_LINE,
-    PROJECTS,
-    SCORES,
-    OrientError,
-    claim,
-    resolve_page,
-    same_path,
-    unclaim,
-    unlisted_dashboards,
-)
+from orient_claims import PROJECTS, OrientError, claim, resolve_page, same_path, unclaim, unlisted_dashboards  # noqa: E402,F401
 
 ROOT = hartlib.root.REPO_ROOT
 WORKTREES = Path(".claude/worktrees")  # under the main checkout: where make wt and Claude Code put worktrees
