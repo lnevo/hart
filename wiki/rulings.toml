@@ -718,17 +718,20 @@ gap = "nothing checks that lanes start after a takeover"
 id = "R59"
 date = "2026-12-09"
 kind = "owner"
-text = "A report card gets a new point only when it is higher than its last recorded point, and a lower tree score is fixed, or accepted or rejected with the advisor, never left."
+text = "Each report card and each of its areas has a floor, the cutoff of the letter it holds at the clean baseline tag: a PR that takes a card or area below its floor is fixed, or accepted or rejected with the advisor, never left; a dip that stays in its letter band passes with no verdict. A card gets a new point only when it is higher than its last recorded point."
 scope = ["docs/report-cards/**"]
 state = "dormant"
 enforcer = [
   "tool:factory/agent/report_cards_gate.py",
-  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_drop_is_refused_naming_card_area_measures_and_the_way_on",
+  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_fall_under_the_floor_is_refused_naming_card_area_measures_and_the_way_on",
+  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_dip_inside_its_letter_band_passes_with_no_verdict",
+  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_an_area_under_its_floor_is_refused_while_the_card_rises",
+  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_the_floor_commit_sets_the_letters_not_the_base",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_an_accept_row_the_pr_adds_lets_the_drop_pass",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_ci_and_make_ready_refuse_the_same_drop",
   "test:factory/audit/tests/test_report_cards_ratchet.py::Record::test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell",
 ]
-why = "make ready (its report cards gate step) and check.yml's report-cards job run factory/agent/report_cards_gate.py, which refuses a PR that lowers a card at three decimals unless the PR adds an accept row to docs/report-cards/drops.csv; the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\""
+why = "make ready (its report cards gate step) and check.yml's report-cards job run factory/agent/report_cards_gate.py, which refuses a PR that takes a card or area under the cutoff of the letter it holds on the floor side, unless the PR adds an accept row to docs/report-cards/drops.csv; the floor side is FLOOR_TAG, the clean baseline tag, and until that tag is made the PR's base (the current point stands as the floor); the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\" Amended to floors by owner D1213-1e89 (the PR pre-approved by D1213-dec8): before, a drop at three decimals was refused."
 motive = "owner"
 
 [[ruling]]
