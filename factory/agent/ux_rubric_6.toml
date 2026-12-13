@@ -2,8 +2,7 @@
 # (owner ruling D1212-7d53, project loose-ends lane LE-1b, 2026-12-13), chosen with `ux_measure.py --rubric ux-6`.
 # Every ladder and area is ux-5's, read from that file through `extends`; this file holds only the facts pass that
 # replaces ux-5's. A change here is a new rubric and is named in the rescore that uses it. Each `why` is the reason.
-# The weights are proposed, not chosen: the card stays on ux-5 (report_cards_v2.toml, options.ux_rubric) until the
-# owner picks them.
+# The Website UX card is scored with this rubric (report_cards_v2.toml, options.ux_rubric; owner D1213-d44c).
 version = "ux-6"
 extends = "ux-5"
 

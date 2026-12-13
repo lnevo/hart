@@ -118,7 +118,7 @@ class Verify(unittest.TestCase):
 class UxRuns(unittest.TestCase):
     def test_the_card_reads_the_newest_run_of_its_own_ux_rubric(self) -> None:
         rubric, _ = v2.load()
-        self.assertEqual("ux-5", rubric["options"]["ux_rubric"])
+        self.assertEqual("ux-6", rubric["options"]["ux_rubric"])
         self.assertEqual(rubric["options"]["ux_rubric"], ux_measure.DEFAULT)
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
