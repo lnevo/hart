@@ -21,30 +21,32 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 |---|---|---|---|---|---|
 | LE-0 | This page and the Active projects line | lead | | #2496 | Merged |
 | LE-1a | `docs/data/site_sources.csv`: split `web` into `wikipedia`, `blog`, `company` and `ad`, and add `EPA` and `government` to the kind enum. Update the sidecar and `check_data.py`'s enum if it holds one. Each reclassified row is listed in the PR body | data-lane | | #2500 | Merged (35 of 69 rows changed kind; six classification questions go to the owner with LE-1b) |
-| LE-1b | Facts sourced weighted by tier. Tiers: primary (ICC, STB, SEC, Federal Register, court, RRB, EPA, government), secondary (published, press, historical society) and weak (wikipedia, blog, company, ad). A fact takes its best source's tier. The weights are proposed in the PR for the owner, plus the card's score under them. Nothing is fetched. Files: the ux-5 facts scorer, its test, `factory/agent/report_cards_v2.toml` | process-engineer, high review | LE-1a | #2504 | Landing (high review: 3 confirmed, fixed; left: an unrated kind stops the run, though check_data already refuses one). Owner D1213-d44c: weights A, 1 / 0.85 / 0.5 |
+| LE-1b | Facts sourced weighted by tier. Tiers: primary (ICC, STB, SEC, Federal Register, court, RRB, EPA, government), secondary (published, press, historical society) and weak (wikipedia, blog, company, ad). A fact takes its best source's tier. The weights are proposed in the PR for the owner, plus the card's score under them. Nothing is fetched. Files: the ux-5 facts scorer, its test, `factory/agent/report_cards_v2.toml` | process-engineer, high review | LE-1a | #2504 | Merged (high review: 3 confirmed, fixed). Owner D1213-d44c: weights 1 / 0.85 / 0.5 |
 
 ### 1. Still open
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
 | CO-L5 | `bin/cars review --redo BATCH`, then a one-pass crop | | | | Parked by the owner (car-cards-optimize, answer 6); not launched |
-| LE-1c | Owner answers D1213-d44c: HART's own article is `blog`, and a fact it cites a source for also lists that source (Q5); `lamptech-ge` is `published` (Q7) | data-lane | LE-1a | #2506 | Landing |
-| LE-1d | Switch the Website UX card to rubric ux-6, with a `drops.csv` accept row citing D1213-d44c (card about 9.85 to 9.73) | process-engineer | LE-1b, LE-1c | | |
+| LE-1c | Owner answers D1213-d44c: HART's own article is `blog`, and a fact it cites a source for also lists that source (Q5); `lamptech-ge` is `published` (Q7) | data-lane | LE-1a | #2506 | Merged |
+| LE-1d | Switch the Website UX card to rubric ux-6, with a `drops.csv` accept row citing D1213-d44c (card about 9.85 to 9.73) | process-engineer | LE-1b, LE-1c |  | Running (process-engineer, launched 01:35): ux_rubric ux-6, a drops.csv accept row, LampTech counts as published (owner), and wiki/report-cards.md |
 | LE-2 | Remove `_match_by_number` and `_match_in_text` from `process_car_images.py`. Since CO-L2 only their tests reach them, so the tests go too | tool-fixer, low review | | #2497 | Merged |
 | LE-3 | Sync ledger `ops/hart-ops/card_plugin_sync.csv`: classify the about 60 same-named pairs whose bodies differ (`same`, `by-design`, `pending-upstream`, `pending-port`). The plugin is read as text only | data-lane | | #2499 | Merged (96 rows: 62 by-design, 4 pending-port, 30 same) |
 | LE-3b | The card sync check hashes function bodies only, not the module constants they read (the plugin's `FOREGROUND_ROW_FRAC`, HART's `crop_settings.CROP`), so a by-design note saying "same values" can go stale (LE-3 review, confirmed). File: `factory/audit/check_card_plugin_sync.py` | tool-fixer | | | |
 | LE-4 | `.claude/workflows/rescore.js`: three fixes. (a) Record code-card points through `report_cards_v2.py record` with v2 provenance, not by hand (#2425 was closed for this). (b) Pass `LOCAL=1` through to ux-measure. (c) Start the write step's PR body with the project's Lane line when it is given one (ux-facts retro) | process-engineer, high review | | #2498 | Merged (high review: 3 confirmed, fixed. The field is `args.onMac`, since the private-hosts check reads the other spelling as a host name. Left: no guard for a missing code measures list in the wiki) |
 | LE-5 | Remove the WSL `~/hart/.venv` symlink (owner-approved 2026-12-12). It is gated: first every open branch must have merged a main with #2321 and #2339. Check `git branch -r --no-merged`, each open PR's base and the operating flag | lead | Gate holds | | |
 | LE-6 | Triage's lock and wait budget holes (#2450 took three fix rounds). Find what is still open in `make triage`'s budget and split the budget out as its own unit with tests, rather than patching it again | process-engineer, high review | LE-10 | | |
-| LE-7 | P&OV R-1: OCR the STB R-1 annual reports (1970 and 1973) once the owner has downloaded them, on `make capacity CAN=heavy` with `-P 2`, and settle #4's model (see LE-7 below) | archive-researcher (read-only) | | | |
+| LE-7 | P&OV R-1: OCR the STB R-1 annual reports (1970 and 1973) once the owner has downloaded them, on `make capacity CAN=heavy` with `-P 2`, and settle #4's model (see LE-7 below) | archive-researcher (read-only) | |  | Done 2026-12-13: the R-1s list 2 diesels, 2000 hp, 1 leased out, no models (see LE-7 notes). Follow-ups LE-7b, LE-7c |
 
 ### 2. Friction
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| LE-8 | Sessions forget their name after `/clear`: the start-up hook prints the session's name, and `make takeover` checks it | process-engineer | | | |
+| LE-7b | Optional, for the owner to decide: one sentence on the P&OV page, "the 1970 and 1973 annual reports list two diesel units totalling 2,000 hp, one leased to others", and two `site_sources.csv` rows (kind ICC, the stb.gov URLs) plus facts. The proposal is in the lead's scratchpad, copied into the LE-7 notes below | site-builder, then data-lane | Owner says yes | | |
+| LE-7c | Read the later P&OV R-1s (1974 on, stb.gov/wp-content/uploads/R-1/): one showing 3 diesels settles #5's arrival. Manual download, then read-only research | archive-researcher | Owner downloads | | |
+| LE-8 | Sessions forget their name after `/clear`: the start-up hook prints the session's name, and `make takeover` checks it | process-engineer | |  | Running (launched 01:10) |
 | LE-9 | The subagent guard blocks `make ready ONEOFF=1` | process-engineer, high review | | | |
-| LE-10 | An empty lane review reads as 0 findings; it reads as unverified or a failed lane instead (F43's case still seen) | process-engineer | | #2505 | Review fix in make ready (medium review: 1 confirmed, fixed: the head must match the PR's) |
+| LE-10 | An empty lane review reads as 0 findings; it reads as unverified or a failed lane instead (F43's case still seen) | process-engineer | | #2505 | Merged (medium review: 1 confirmed, fixed. Left: a review with findings needs no head; the builder's review_findings still use reviewed()) |
 | LE-11 | `make ready` sends heavy checks to Windows whenever the Mac's load is over 3, and the Windows slots stay held after the run | process-engineer, high review | | | |
 | LE-12 | The report-cards UX slices are checked against the sitemap, so a parked page drops out by itself (UF-S's /guides/ case) | process-engineer | LE-4 | | |
 | LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | |
@@ -65,12 +67,23 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 
 ### LE-7 notes
 
-The archive researcher (2026-12-13) found the two R-1 PDFs on stb.gov (37 and 50 MB, too large to fetch). Online rosters (enthusiast sites, kind `blog`) give #5 as an EMD SW1 (serial 14058, 3/1951, ex-Allegheny & South Side) and #4 as an EMD SW8 (serial 15872, 1/1952). A 1990 photo caption also says SW8. The P&OV page calls #4 an SW9, citing the blog, so its text waits on the R-1. The ICC Valuation Docket 1041 report (1927) is a catalog record only online.
+The archive researcher (2026-12-13) found the two R-1 PDFs on stb.gov (37 and 50 MB, too large to fetch). Online rosters (enthusiast sites, kind `blog`) give #5 as an EMD SW1 (serial 14058, 3/1951, ex-Allegheny & South Side) and #4 as an EMD SW8 (serial 15872, 1/1952). A 1990 photo caption also says SW8. The P&OV page calls #4 an SW9, citing the blog.
+
+The R-1s (the owner's downloads: `~/Downloads/stb-r1/PandOV_R-1_1970.pdf` and `PandOV_R-1_1973.pdf`) both have a text layer. Schedule 2801, Inventory of Equipment (printed p.32; PDF p.39 in 1970, p.40 in 1973), shows the same figures both years: Diesel 2 units, aggregate 2000 h.p., 1 leased to others; no models or road numbers. 2000 hp fits an SW9 (1200) plus an SW8 (800). That rules out two SW9s and leans toward #4 being an SW8 (low confidence; two 1000 hp units also fit). No 600 hp SW1 appears, so #5 probably came after 1973. No page text was changed. The ICC Valuation Docket 1041 report (1927) is a catalog record only online.
 
 ### Also left open (from ux-facts)
 
 - `wiki/report-cards.md` still describes the old agent content pass for Facts sourced and Value to readers. This is a docs-keeper job, and it goes after LE-1b so the page names the tiers.
 - An optional `unit_decls.py` line so `test_ux_facts` reruns when the register changes. It is a shared file, so it needs a claim (`make claim`).
+
+## Hand-over (fresh, 2026-12-13 01:40)
+
+The lead is past 70% of its context: no new lanes from it. A fresh lead runs `make takeover PROJECT=loose-ends`.
+
+- Owner decisions: D1212-d545 (the order of the groups), D1212-7d53 (rate sources by kind; never fetch), D1213-d44c (weights 1 / 0.85 / 0.5; Q2 to Q4 and Q6 as the working values; Q5: HART's own article is `blog`, and a fact it cites a source for takes that source too; Q7: every LampTech page is `published`). CO-L5 stays parked (car-cards-optimize answer 6).
+- Running at hand-over: LE-1d and LE-8. Land each after its review: high review for LE-1d's gate row; a medium review for LE-8.
+- Next, in order: group 1's LE-3b, LE-5 (gated: check `git branch -r --no-merged` against #2321 and #2339 first) and LE-6 (after LE-10, now merged); then group 2 from LE-9 on (LE-11 before LE-20, LE-14 before LE-16); then group 3 (LE-18). LE-7b waits on the owner, and LE-7c on a download.
+- Learned: a lane whose sidecar feeds a test gets a full `check.sh` run on Windows (about 40 minutes; LE-1a). The private-hosts check reads `args` followed by `.local` as a host name in any tracked text, wiki pages included. A table cell over 80 words fails `agent-docs`.
 
 ## Shared files
 
