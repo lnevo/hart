@@ -375,9 +375,14 @@ def slice_pages(commit: str, base: str, rubric: Mapping[str, Any]) -> dict[int, 
     except (OSError, urllib.error.URLError) as err:
         raise UxError(f"{base}/sitemap.xml: {err}") from err
     got = ux_pages.resolve(parsed["ux"]["slices"], paths, rubric.get("aliases", {}))
-    if got.unresolved or got.ambiguous:
-        raise UxError(f"slice pages not on {base}/sitemap.xml: {got.unresolved or ''} {got.ambiguous or ''}".strip())
-    return got.pages
+    try:
+        live = got.live()
+    except ValueError as err:
+        raise UxError(f"{base}/sitemap.xml: {err}") from err
+    for n, names in sorted(got.unresolved.items()):
+        gone = "the whole slice drops out" if n not in live else "the rest is measured"
+        print(f"ux-measure: slice {n}: parked, not on {base}/sitemap.xml: {', '.join(names)}; {gone}", file=sys.stderr)
+    return live
 
 
 def measure(
