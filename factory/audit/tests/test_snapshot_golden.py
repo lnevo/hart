@@ -376,11 +376,69 @@ class ReuseTest(unittest.TestCase):
 
 
 class ReadyGateTest(unittest.TestCase):
+    TRIM = "Lane G1 of wiki/projects/repo-trim.md"
+
+    def changed(self, *paths: str) -> Any:
+        # why: default_golden reads the real HART contract; the diff and the base's golden.toml are planted
+        return mock.patch.multiple(
+            G, has_contract=mock.Mock(return_value=True), changed_files=mock.Mock(return_value=paths)
+        )
+
     def test_a_trim_pr_that_differs_stops_make_ready_naming_file_and_kind(self) -> None:
         done = subprocess.CompletedProcess([], 1, "changed outputs/www/data/x.json (bytes)\n", "")
-        with mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run:
+        with (
+            mock.patch.object(ready_tools, "load", return_value=G),
+            self.changed("www/index.html"),
+            mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run,
+        ):
             with self.assertRaisesRegex(ready_tools.ReadyError, r"changed outputs/www/data/x.json \(bytes\)"):
-                ready_tools.default_golden(ROOT, "b" * 40, "Lane G1 of wiki/projects/repo-trim.md", lambda _l: None)
+                ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, lambda _l: None)
+        self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
+
+    def test_a_skip_takes_no_heavy_slot_and_says_the_prefix_once(self) -> None:
+        said: list[str] = []
+        with (
+            mock.patch.object(ready_tools, "load", return_value=G),
+            self.changed("wiki/projects/repo-trim.md"),
+            mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("took the heavy slot")),
+        ):
+            ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, said.append)
+        self.assertEqual([G.SKIPPED], said)
+        self.assertEqual(1, said[0].count("golden contract:"))
+
+    def test_a_base_without_the_contract_takes_no_heavy_slot(self) -> None:
+        said: list[str] = []
+        with (
+            mock.patch.object(ready_tools, "load", return_value=G),
+            mock.patch.object(G, "has_contract", return_value=False),
+            mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("took the heavy slot")),
+        ):
+            ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, said.append)
+        self.assertEqual(
+            [f"golden contract: skipped, the base {'b' * 12} has no {S.GOLDEN_TOML} (the PR that adds it)"], said
+        )
+
+    def test_the_gate_line_has_one_prefix(self) -> None:
+        said: list[str] = []
+        text = "base bbbbbbbbbbbb: reused\nhead cccccccccccc: built\ngolden contract: the outputs equal the base's"
+        done = subprocess.CompletedProcess([], 0, text + "\n", "")
+        with (
+            mock.patch.object(ready_tools, "load", return_value=G),
+            self.changed("www/index.html"),
+            mock.patch.object(ready_tools.subprocess, "run", return_value=done),
+        ):
+            ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, said.append)
+        self.assertEqual([text], said)
+        self.assertEqual(1, said[0].count("golden contract:"))
+
+    def test_a_failed_skip_test_runs_the_gate(self) -> None:
+        done = subprocess.CompletedProcess([], 0, "golden contract: the outputs equal the base's\n", "")
+        with (
+            mock.patch.object(ready_tools, "load", return_value=G),
+            mock.patch.object(G, "has_contract", side_effect=S.SnapshotError("no such commit")),
+            mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run,
+        ):
+            ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, lambda _l: None)
         self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
 
     def test_a_pr_of_another_project_runs_no_compare(self) -> None:
