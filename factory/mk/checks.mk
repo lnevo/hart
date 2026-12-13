@@ -34,7 +34,7 @@ timings:  ## Summarize the local step-timings log (make panels, check.sh) into d
 	$(PY) factory/pipeline/timings.py summarize
 
 .PHONY: snapshot snapshot-compare
-snapshot:  ## Every generated output of a commit (panels, publications, site data and factory/pipeline/golden.toml's builds: the full site, wiring deck, LCOS plan, card template), rebuilt in a temporary clone, into a folder: make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
+snapshot:  ## Rebuild every generated output of a commit in a temporary clone and keep it in a folder (panels, publications, site data and factory/pipeline/golden.toml's builds: the full site, wiring deck, LCOS plan, card template): make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
 	@test -n $(call sh_arg,DIR) || { echo "make snapshot needs DIR=<empty folder>"; exit 2; }
 	$(PY) factory/agent/capacity.py heavy -- $(PY) factory/pipeline/snapshot_outputs.py snapshot $(call sh_arg,DIR) $(if $(value REV),--rev $(call sh_arg,REV)) $(if $(value PACKAGE),--package)
 
