@@ -21,7 +21,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import math
 import sys
@@ -29,15 +28,18 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:  # its parts sit beside it; build_layout_index.py loads this file by path
-    sys.path.insert(0, str(HERE))
-try:  # mast icon sizes, as build_layout_le.py places them; the schematic's signals file
-    from hartlib.layout import layer_files
-except ImportError:  # run as a script: find the repo's hartlib above this file
-    sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][
-        :1
-    ] or sys.exit(f"no tools/hartlib/src above {__file__}")
-    from hartlib.layout import layer_files
+try:  # why: a copy outside the repo (a test temp file) relies on hartlib already being importable
+    import hartlib.root
+except ImportError:  # why: run as a script, find the repo hartlib above this file
+    sys.path[:0] = [
+        str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+    ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+    import hartlib.root  # noqa: E402
+
+# its parts sit beside it; build_layout_index.py loads this file by path
+hartlib.root.use("jmri/layouts/hart/scripts")
+# mast icon sizes, as build_layout_le.py places them; the schematic's signals file
+from hartlib.layout import layer_files  # noqa: E402
 from hartlib.core.errors import HartlibError  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 
@@ -57,6 +59,7 @@ from render_le_draw import (  # noqa: E402,F401
     WINDOW_W,
     Frame,
     LegendEntry,
+    ViewOpts,
     Visible,
 )
 from render_le_geometry import (  # noqa: E402,F401
@@ -110,8 +113,13 @@ LEGEND_ROW = (
     LegendEntry(590, SIGNAL, 0, "signal facing"),
 )
 
-# render_le_draw.render_view with this legend: what callers and the command draw
-render_view = functools.partial(render_le_draw.render_view, legend=LEGEND_ROW)
+render_view = render_le_draw.render_view
+
+
+def view_opts(
+    xmin: float | None = None, xmax: float | None = None, decor: Decor | None = None, fixed_scale: float | None = None
+) -> ViewOpts:
+    return ViewOpts(LEGEND_ROW, xmin, xmax, decor, fixed_scale)
 
 
 class MastKindsError(HartlibError, ValueError):
@@ -251,7 +259,8 @@ def main(argv: list[str] | None = None) -> int:
 def draw(args: argparse.Namespace) -> None:
     """Draw what the parsed arguments ask: every VIEWS view, or one view to `out`."""
     root = ET.parse(args.src).getroot()
-    pp, legs, turnouts, segs, signals, stations = load_geometry(args.src, args.panel, args.curves, root)
+    geometry = load_geometry(args.src, args.panel, args.curves, root)
+    signals = geometry[4]
     if args.kinds:
         kinds = mast_kinds(args.kinds, args.kinds_sheet)
         unlisted = sorted(s["name"] for s in signals if s["name"] not in kinds)
@@ -264,37 +273,21 @@ def draw(args: argparse.Namespace) -> None:
     if args.all_views:
         for key, (title, subtitle, xmin, xmax) in VIEWS.items():
             render_view(
-                pp,
-                legs,
-                turnouts,
-                segs,
-                signals,
-                stations,
+                geometry,
                 args.all_views / f"hart_ctc_{key}.png",
                 title,
                 subtitle,
-                xmin,
-                xmax,
-                decor=decor,
-                fixed_scale=args.scale,
+                view_opts(xmin, xmax, decor, args.scale),
             )
         return
     xmin = args.xwin[0] if args.xwin else None
     xmax = args.xwin[1] if args.xwin else None
     render_view(
-        pp,
-        legs,
-        turnouts,
-        segs,
-        signals,
-        stations,
+        geometry,
         args.out,
         args.title or DEFAULT_TITLE,
         args.subtitle or "",
-        xmin,
-        xmax,
-        decor=decor,
-        fixed_scale=args.scale,
+        view_opts(xmin, xmax, decor, args.scale),
     )
 
 

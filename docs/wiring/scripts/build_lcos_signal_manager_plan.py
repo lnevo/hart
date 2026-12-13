@@ -19,9 +19,11 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
+from openpyxl.writer.excel import ExcelWriter
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -268,6 +270,12 @@ def signal_rows(blocks, turnouts) -> tuple[list[list], set[str]]:
     return rows, unknown
 
 
+def save_stamped(wb: Workbook, path: Path) -> None:
+    # why: Workbook.save stamps docProps/core.xml with the wall clock; ExcelWriter keeps build_time, so one tree, one file
+    wb.properties.created = wb.properties.modified = build_time().replace(tzinfo=None)
+    ExcelWriter(wb, ZipFile(path, "w", ZIP_DEFLATED, allowZip64=True)).save()
+
+
 def main() -> int:
     blocks, turnouts = load_live_ids()
     try:
@@ -302,7 +310,7 @@ def main() -> int:
         turnout_sheet.append([f"C{node}", turnout, f"Node: {node} Turnout: {turnout}", name])
     bold_header(turnout_sheet)
 
-    wb.save(PLAN)
+    save_stamped(wb, PLAN)
     print(f"wrote {PLAN.relative_to(ROOT)}: {len(rows)} heads, {len(blocks)} blocks, {len(turnouts)} turnouts")
     return 0
 

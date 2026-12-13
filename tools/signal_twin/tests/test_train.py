@@ -133,7 +133,7 @@ def walk(
 ) -> tuple[bool, train.Walk, list[dict[str, Any]]]:
     root = tables() if root is None else root
     log = io.StringIO()
-    w = train.Walk(fake, root, route, log, length, 0.0)  # type: ignore[arg-type]
+    w = train.Walk(fake, root, route, log, train.Pace(length, 0.0))  # type: ignore[arg-type]
     ok = w.run(train.all_block_sensors(root))
     return ok, w, [json.loads(line) for line in log.getvalue().splitlines()]
 
