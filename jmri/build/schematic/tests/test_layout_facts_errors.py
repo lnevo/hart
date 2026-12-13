@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("jmri/build/schematic")
 import check_layout_facts as check  # noqa: E402
 import layout_facts_desks as desks  # noqa: E402
 import layout_facts_tables as tables_part  # noqa: E402

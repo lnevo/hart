@@ -18,7 +18,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/audit")
+hartlib.root.use("ops/hart-ops/bin")
 
 import check_train_symbols as C  # noqa: E402
 

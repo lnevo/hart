@@ -40,17 +40,17 @@ def _panel_contracts() -> int:
 
 
 def _sml_invariants() -> int:
-    code: int = load_script(REPO / "factory/audit/check_sml_invariants.py").main()
+    code: int = load_script(REPO / "jmri/build/schematic/check_sml_invariants.py").main()
     return code
 
 
 def _wiring_crosswalk() -> int:
-    code: int = load_script(REPO / "factory/audit/check_wiring_crosswalk.py").main()
+    code: int = load_script(REPO / "jmri/build/schematic/check_wiring_crosswalk.py").main()
     return code
 
 
 def _layout_facts() -> int:
-    code: int = load_script(REPO / "factory/audit/check_layout_facts.py").main([])
+    code: int = load_script(REPO / "jmri/build/schematic/check_layout_facts.py").main([])
     return code
 
 

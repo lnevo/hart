@@ -803,7 +803,7 @@ status = "live"
 path = "tools/hosts/run_panelpro_roundtrip.sh"
 desc = "PanelPro round trip of the generated tables.xml (ADR-029 gate 2): load, store to a temp file, quit, compare normalised bytes, then check_layout_facts on the Store."
 links = [
-  { to = "factory/audit/check_layout_facts.py", label = "runs on the Store" },
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "runs on the Store" },
   { to = "media/pulled-stores", label = "roundtrip-<time>.xml" },
 ]
 

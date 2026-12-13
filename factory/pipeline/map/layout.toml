@@ -1112,7 +1112,7 @@ links = [
   { to = "jmri/build/schematic/build_device_map.py", label = "imports (mast_rule, block_layer)" },
   { to = "jmri/build/schematic/build_main_route.py", label = "imports" },
   { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "imports (layout_facts)" },
-  { to = "factory/audit/check_layout_facts.py", label = "imports (layout_facts)" },
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imports (layout_facts)" },
 ]
 
 [[node]]
@@ -1508,7 +1508,7 @@ status = "live"
 path = "jmri/layouts/hart/scripts/layout_facts.py"
 desc = "Railroad facts about each switch read through hartlib (switches.csv, the device master, stations, interlockings, mast cells, the USS board); opens no data file itself."
 links = [
-  { to = "factory/audit/check_layout_facts.py", label = "imports" },
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imports" },
   { to = "jmri/build/schematic/build_cats_panel.py", label = "imports" },
   { to = "jmri/build/schematic/staging_device_map.py", label = "imports" },
   { to = "cats/scripts/cats_turnout_io.py", label = "imports" },
@@ -2195,7 +2195,7 @@ path = "cats/scripts/digicon_trace.py"
 desc = "Follows a CATS points leg along the drawn track to the block it leads to; used by the desk build and cats_inspect."
 links = [
   { to = "jmri/build/schematic/cats_panel_dress.py", label = "imports" },
-  { to = "factory/audit/check_layout_facts.py", label = "imports" },
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imports" },
 ]
 
 [[node]]
@@ -2294,7 +2294,7 @@ label = "imports"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/devices.py"
-to = "factory/audit/check_layout_facts.py"
+to = "jmri/build/schematic/check_layout_facts.py"
 label = "imports"
 
 [[link]]
@@ -3142,7 +3142,7 @@ domain = "layout"
 path = "jmri/layouts/hart/scripts/audit_panel_contracts.py"
 desc = "Audits tables.xml panel contracts; also run at deploy."
 links = [
-  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+  { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
 ]
 
 [[node]]
@@ -3154,7 +3154,7 @@ domain = "layout"
 path = "tools/hartlib/src/hartlib/layout/parked.py"
 desc = "Defines the parked features (nx, dispatcher, uss); lists folders and jython the deploy skips; checks tables.xml against tables_parked.xml."
 links = [
-  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+  { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
 ]
 
 [[node]]
@@ -3166,7 +3166,7 @@ domain = "layout"
 path = "tools/hartlib/src/hartlib/layout/railroad.py"
 desc = "The fact files against each other (the device master, switches.csv, masts.csv, the tables file); KNOWN in hartlib.layout.railroad lists what is reported and left."
 links = [
-  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+  { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
 ]
 
 [[node]]
@@ -3178,6 +3178,104 @@ domain = "layout"
 path = "tools/hartlib/src/hartlib/layout/devices.py"
 desc = "Library that loads the device master (devices_generated.csv merged with devices_field.csv) and the layer files, enforces invariants; CLI python3 -m hartlib.layout.devices check validates the master and public names, and holds every mast name (retired ones too) to the lever plan (hartlib.layout.level_masts; python3 -m hartlib.layout.level_masts writes docs/jmri/MAST_NAMES.md)."
 links = [
-  { to = "factory/audit/check_layout_runner.py", label = "run by" },
+  { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
 ]
 
+[[node]]
+id = "jmri/build/schematic/layout_facts_xml.py"
+label = "layout_facts_xml.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/layout_facts_xml.py"
+desc = "check_layout_facts.py's XML readers: desks, GUIObjects.xml and tables.xml parsed once per file version, and the elements and attributes the checks need."
+links = [
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "jmri/build/schematic/layout_facts_base.py"
+label = "layout_facts_base.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/layout_facts_base.py"
+desc = "check_layout_facts.py's shared part: the sources it reads (tables.xml, the desks, GUIObjects.xml, masts.csv, the device master) and the report its checks write to."
+links = [
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "jmri/build/schematic/layout_facts_tables.py"
+label = "layout_facts_tables.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/layout_facts_tables.py"
+desc = "check_layout_facts.py's Layout Editor part: tables.xml read once, and each switch's turnout, layout turnout, legs and stored block paths against switches.csv."
+links = [
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "jmri/build/schematic/layout_facts_desks.py"
+label = "layout_facts_desks.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/layout_facts_desks.py"
+desc = "check_layout_facts.py's CATS desk part: staging plants against switches.csv, main and upper plants, masts and block sensors against tables.xml and masts.csv."
+links = [
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "jmri/build/schematic/layout_facts_uss.py"
+label = "layout_facts_uss.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/layout_facts_uss.py"
+desc = "check_layout_facts.py's USS CTC part: code buttons in tables.xml and the USS panel in GUIObjects.xml and tables.xml against switches.csv and the board's grid."
+links = [
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "jmri/build/schematic/layout_facts_levels.py"
+label = "layout_facts_levels.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/layout_facts_levels.py"
+desc = "check_layout_facts.py's data and levels part: switches.csv against stations.csv and the device master, staging masts against mast_cells.csv, one level per control point, mast and block."
+links = [
+  { to = "jmri/build/schematic/check_layout_facts.py", label = "imported" },
+]
+
+[[node]]
+id = "jmri/build/schematic/check_sml_invariants.py"
+label = "check_sml_invariants"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/check_sml_invariants.py"
+desc = "Audit of signal mast logic invariants in tables.xml."
+links = [
+  { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "jmri/build/schematic/check_wiring_crosswalk.py"
+label = "check_wiring_crosswalk"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/check_wiring_crosswalk.py"
+desc = "Audit: each physical mast head matches wiring.csv; staging and main/upper heads match mast csvs and tables.xml."
+links = [
+  { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "jmri/build/schematic/check_layout_facts.py"
+label = "check_layout_facts"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/check_layout_facts.py"
+desc = "Audit: switches.csv, the device master (devices_generated.csv and devices_field.csv), tables.xml and CATS desk panels agree."
+links = [
+  { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
+]
