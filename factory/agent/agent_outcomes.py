@@ -11,6 +11,7 @@ import subprocess
 import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -305,6 +306,8 @@ FAULT_CHUNK_DAYS = 5  # why: GitHub's run list gives at most 1000 runs a query, 
 TEST_FAIL = re.compile(r"(?:FAIL|ERROR): (\w+) \(([\w.]+)\)")
 GUARD_FAIL = re.compile(r"--- ([\w-]+) FAILED|^guard ([\w-]+) failed$", re.M)
 SHARD = re.compile(r"\s*\d+/\d+.*$")
+FAILED_IMPORT = "unittest.loader._FailedTest."  # why: how unittest names a test module it could not import
+OPEN_FILE = Path.home() / ".cache/hart/report-cards/faults-open.json"
 ROLLUP = re.compile(r"passed$|^The shards' job results$")  # why: the check job's steps that only echo other jobs
 INFRA = re.compile(r"^(Set up job|Complete job|Post |Run actions/|Run git -c url|Run pip install|hart-python on PATH)")
 # why: a delta guard compares a commit with HEAD^1, so the next run passes on its own; its script, by guard name
@@ -343,37 +346,63 @@ def job_keys(job: Mapping[str, Any], notes: Sequence[Mapping[str, Any]], others_
     return {f"step:{name}/{s}": bool(INFRA.match(s)) for s in steps}
 
 
-def ledger(seen: Iterable[Seen], proven: Callable[[str, bool, str, str], bool]) -> dict[str, dict[str, Any]]:
+@dataclass
+class Fault:
+    infra: bool
+    open: str = ""  # why: the sha of the last failed run while the fault is open, "" once closed
+    failed_at: str = ""
+    closed: list[tuple[str, str]] = field(default_factory=list)
+    recurred: list[str] = field(default_factory=list)
+
+
+def ledger(seen: Iterable[Seen], proven: Callable[[str, bool, str, str], bool]) -> dict[str, Fault]:
     # why: one fault per key; a fail after a close is a recurrence; a green re-run of the failed commit is a flake
-    state: dict[str, dict[str, Any]] = {}
+    state: dict[str, Fault] = {}
     for s in sorted(seen, key=lambda s: s.at):
         if s.accept:
-            if (st := state.get(s.accept)) and st["open"]:
-                st.update(open="", closed=[*st["closed"], (s.at, "accept")])
+            if (st := state.get(s.accept)) and st.open:
+                st.open = ""
+                st.closed.append((s.at, "accept"))
         elif s.failed is not None:
             for key, infra in s.failed.items():
-                st = state.setdefault(key, {"open": "", "infra": infra, "closed": [], "recurred": []})
-                if not st["open"] and st["closed"]:
-                    st["recurred"].append(s.at)
-                st["open"] = s.sha
+                st = state.setdefault(key, Fault(infra))
+                if not st.open and st.closed:
+                    st.recurred.append(s.at)
+                st.open, st.failed_at = s.sha, s.at
         else:
             for key, st in state.items():
-                if st["open"] and (s.sha == st["open"] or proven(key, st["infra"], st["open"], s.sha)):
-                    how = "flake" if s.sha == st["open"] else "fixed"
-                    st.update(open="", closed=[*st["closed"], (s.at, how)])
+                if st.open and (s.sha == st.open or proven(key, st.infra, st.open, s.sha)):
+                    st.closed.append((s.at, "flake" if s.sha == st.open else "fixed"))
+                    st.open = ""
     return state
 
 
-def fault_measures(state: Mapping[str, Mapping[str, Any]], now: datetime.datetime, days: int) -> dict[str, float]:
+def read_open(path: Path) -> list[Seen]:
+    # why: the runs read go back LOOP_DAYS only, so a fault still open is carried from the last measure, not dropped
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = got.items() if isinstance(got, dict) else []
+    return [Seen(str(v["at"]), str(v["sha"]), {k: bool(v["infra"])}) for k, v in rows if isinstance(v, dict)]
+
+
+def write_open(path: Path, state: Mapping[str, Fault]) -> None:
+    rows = {k: {"at": f.failed_at, "sha": f.open, "infra": f.infra} for k, f in sorted(state.items()) if f.open}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
+
+
+def fault_measures(state: Mapping[str, Fault], now: datetime.datetime, days: int) -> dict[str, float]:
     since, loop_since = ((now - datetime.timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ") for n in (days, LOOP_DAYS))
-    recurred = sum(1 for st in state.values() for at in st["recurred"] if at >= since)
-    loops = sorted(k for k, st in state.items() if sum(at >= loop_since for at in st["recurred"]) >= 2)
-    for key in sorted(k for k, st in state.items() if st["open"]):
-        print(f"main_red_open: {key} (last failed at {state[key]['open'][:12]})", file=sys.stderr)
+    recurred = sum(1 for st in state.values() for at in st.recurred if at >= since)
+    loops = sorted(k for k, st in state.items() if sum(at >= loop_since for at in st.recurred) >= 2)
+    for key in sorted(k for k, st in state.items() if st.open):
+        print(f"main_red_open: {key} (last failed at {state[key].open[:12]})", file=sys.stderr)
     for key in loops:
         print(f"main_red_recurrences: loop: {key} recurred 2 or more times in {LOOP_DAYS} days", file=sys.stderr)
     return {
-        "main_red_open": sum(1 for st in state.values() if st["open"]),
+        "main_red_open": sum(1 for st in state.values() if st.open),
         # why: a fix loop takes the band's bottom, the table's last point
         "main_red_recurrences": max(recurred, 2) if loops else recurred,
         "main_red_loops": len(loops),
@@ -396,9 +425,12 @@ def present(root: Path, key: str, sha: str) -> bool:
     if kind == "guard":
         lines = git_out(root, "grep", "-h", "-E", r"^GUARDS=\(", sha, "--", "*guards.sh").splitlines()
         return any(rest in re.sub(r"^GUARDS=\(|\).*$", "", line).split() for line in lines)
-    *module, cls, name = rest.split(".") if kind == "test" and rest.count(".") >= 2 else ["", "", ""]
-    if not module:
+    if kind != "test" or rest.count(".") < 2:
         return False
+    *module, cls, name = rest.split(".")
+    if rest.startswith(FAILED_IMPORT):
+        # why: a test module that failed to import is named in the test's place; the fix is that module importing
+        return bool(git_out(root, "grep", "-l", "-E", ".", sha, "--", f":(glob)**/{name}.py").strip())
     # why: git grep -E takes POSIX classes; \s and \b are not portable to it
     end, lead = "[^[:alnum:]_]", "^[[:space:]]*"
     found = [
@@ -493,11 +525,12 @@ def fault_accepts(root: Path) -> list[Seen]:
     ]
 
 
-def main_faults(root: Path, now: datetime.datetime, days: int) -> dict[str, float]:
+def main_faults(root: Path, now: datetime.datetime, days: int, kept: Path = OPEN_FILE) -> dict[str, float]:
     seen = main_seen(root, now.date())
     if seen is None:
         return {}
-    state = ledger([*seen, *fault_accepts(root)], lambda *a: proven(root, *a))
+    state = ledger([*read_open(kept), *seen, *fault_accepts(root)], lambda *a: proven(root, *a))
+    write_open(kept, state)
     return fault_measures(state, now, days)
 
 

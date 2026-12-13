@@ -23,7 +23,7 @@ import report_cards_v2_measures as m2  # noqa: E402
 Seen = ao.Seen
 NOW = datetime(2026, 12, 13, 12, tzinfo=UTC)
 TEST = "test:test_agent_docs_growth.GrowthTests.test_no_base_cannot_pass"
-# why: the failure annotations of the 12-09 and 12-12 red main runs (48254200063, 49015818942), as GitHub gave them
+# why: the failure annotations of red main runs 48254200063 and 49015818942, as GitHub gave them
 SHARD_NOTES = [
     {"annotation_level": "failure", "title": "", "message": "Process completed with exit code 1."},
     {
@@ -81,21 +81,21 @@ class Ledger(unittest.TestCase):
         state = ledger(red("09T07:46:45", "c6ed", TEST), green("09T09:00:00", "aaaa"), proven=False)
         self.assertEqual(ao.fault_measures(state, NOW, 7)["main_red_open"], 1)
         state = ledger(red("09T07:46:45", "c6ed", TEST), green("09T11:48:16", "67ff"))
-        self.assertEqual((state[TEST]["open"], state[TEST]["closed"]), ("", [("2026-12-09T11:48:16Z", "fixed")]))
+        self.assertEqual((state[TEST].open, state[TEST].closed), ("", [("2026-12-09T11:48:16Z", "fixed")]))
         self.assertEqual(
             ao.fault_measures(state, NOW, 7), {"main_red_open": 0, "main_red_recurrences": 0, "main_red_loops": 0}
         )
 
     def test_a_green_rerun_of_the_failed_commit_is_a_flake_and_a_second_fail_a_recurrence(self) -> None:
         state = ledger(red("12T10:00:00", "aaaa", TEST), green("12T10:30:00", "aaaa"), proven=False)
-        self.assertEqual(state[TEST]["closed"], [("2026-12-12T10:30:00Z", "flake")])
+        self.assertEqual(state[TEST].closed, [("2026-12-12T10:30:00Z", "flake")])
         state = ledger(
             red("12T10:00:00", "aaaa", TEST),
             green("12T10:30:00", "aaaa"),
             red("12T18:00:00", "bbbb", TEST),
             proven=False,
         )
-        self.assertEqual((state[TEST]["open"], state[TEST]["recurred"]), ("bbbb", ["2026-12-12T18:00:00Z"]))
+        self.assertEqual((state[TEST].open, state[TEST].recurred), ("bbbb", ["2026-12-12T18:00:00Z"]))
 
     def test_a_recurrence_the_same_day_counts_and_scores_worse_than_a_new_fault(self) -> None:
         state = ledger(red("13T08:00:00", "aaaa", TEST), green("13T09:00:00", "bbbb"), red("13T10:00:00", "cccc", TEST))
@@ -113,14 +113,25 @@ class Ledger(unittest.TestCase):
     def test_several_causes_in_one_red_run_close_each_on_its_own(self) -> None:
         both = Seen("2026-12-12T10:00:00Z", "aaaa", {TEST: False, "guard:habits": False})
         state = ao.ledger([both, green("12T11:00:00", "bbbb")], lambda key, *_a: key == TEST)
-        self.assertEqual(sorted(k for k, st in state.items() if st["open"]), ["guard:habits"])
+        self.assertEqual(sorted(k for k, st in state.items() if st.open), ["guard:habits"])
 
     def test_an_accept_row_closes_the_key_and_a_later_fail_is_a_recurrence(self) -> None:
         seen = [red("12T10:00:00", "aaaa", "step:check/Light checks"), Seen("2026-12-12T23:59:59Z", "", None, "x")]
-        self.assertTrue(ledger(*seen, proven=False)["step:check/Light checks"]["open"])
+        self.assertTrue(ledger(*seen, proven=False)["step:check/Light checks"].open)
         seen[1] = seen[1]._replace(accept="step:check/Light checks")
         state = ledger(*seen, red("13T01:00:00", "bbbb", "step:check/Light checks"), proven=False)
-        self.assertEqual(state["step:check/Light checks"]["recurred"], ["2026-12-13T01:00:00Z"])
+        self.assertEqual(state["step:check/Light checks"].recurred, ["2026-12-13T01:00:00Z"])
+
+    def test_a_fault_still_open_is_carried_past_the_runs_read_and_closes_only_once_proven(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kept = Path(tmp) / "open.json"
+            ao.write_open(kept, ledger(red("01T08:00:00", "aaaa", "step:check/Light checks"), proven=False))
+            carried = ao.read_open(kept)
+            self.assertEqual(carried, [red("01T08:00:00", "aaaa", "step:check/Light checks")])
+            state = ledger(*carried, green("13T08:00:00", "bbbb"), proven=False)
+            self.assertEqual(ao.fault_measures(state, NOW, 7)["main_red_open"], 1)
+            ao.write_open(kept, ledger(*carried, green("13T08:00:00", "bbbb")))
+            self.assertEqual(ao.read_open(kept), [])
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -158,6 +169,14 @@ class Proof(unittest.TestCase):
         self.write("pkg/tests/test_mod.py", "class Case:\n    def test_y(self):\n        pass\n")
         gone = self.commit("delete the test")
         self.assertFalse(self.proven("test:test_mod.Case.test_x", gone))
+
+    def test_a_test_module_that_failed_to_import_closes_once_the_module_is_in_the_green_tree(self) -> None:
+        notes = [{"annotation_level": "failure", "message": "ERROR: test_mod (unittest.loader._FailedTest.test_mod)"}]
+        (key,) = ao.job_keys(SHARD, notes, False)
+        self.assertEqual(key, "test:unittest.loader._FailedTest.test_mod")
+        self.assertTrue(self.proven(key, self.commit("fix the import")))
+        self.assertFalse(self.proven("test:unittest.loader._FailedTest.test_gone", self.commit("other")))
+        self.assertFalse(self.proven("test:one.dot", self.commit("short key")))
 
     def test_a_green_run_of_an_older_commit_proves_nothing(self) -> None:
         later = self.commit("later")
