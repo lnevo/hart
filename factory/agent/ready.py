@@ -516,7 +516,7 @@ def commit_and_check(
         req = replace(req, files=tuple(changed_files(repo, req.notes)))
         tools.note("FILES (every changed file): " + (" ".join(req.files) or "none"))
     stage_and_commit(repo, req, attribution)
-    tools.progress("merge main")
+    tools.progress("merge")
     catch_up_own_branch(repo, branch, tools.say)
     merge_main_if_needed(repo, tools.note)
     base = git(repo, "merge-base", "HEAD", "origin/main")
@@ -542,7 +542,7 @@ def commit_and_check(
     for line in missing:
         tools.say(line)
     run_steps(repo, light, touched, tools.say, tools.note)
-    tools.progress("changed tests")
+    tools.progress("tests")
     run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
     if tools.golden:  # why: G0; the outputs of HEAD against its merge base's cached snapshot (D1213-8624)
         tools.golden(repo, base, f"{req.body}\n{project_lane_line(touched, branch, repo)}", tools.say)
@@ -610,7 +610,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends either run to a free Mac heavy slot, one line
     # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
     placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
-    tools.progress("gate run")
+    tools.progress("gate")
     if gate.startswith("remote"):
         log, not_sent = remote_run(repo, placed, branch, head), ""
     else:
@@ -618,7 +618,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)
     to_ci = [CiSkip(HABITS_JOB, habits.partition("; ")[2], False)] if habits else []
     tools.say(ci_skip_line(log is not None and kind.startswith("full"), not_sent=not_sent, left_to_ci=to_ci))
-    tools.progress("open pr")
+    tools.progress("pr")
     number, url, _ = open_pr(repo, tools, text, branch, draft)
     if not edited and (unowned := unowned_note(req.body, req.lane_line)):
         tools.say(unowned)

@@ -80,7 +80,7 @@ STATIC_WITHOUT = (PY, "factory/agent/ready_tools.py", "static-without")
 # why: make ready's CHECKS ran every guard before the heavy check.sh; elsewhere makes check.sh skip them all
 GUARDS_RAN = ("env", "CHECK_GUARDS=elsewhere")
 # why: lane P1; make ready's steps in order: a progress line each and a step-timings record (run_progress.py)
-READY_STEPS = ("start", "commit", "merge main", "checks", "changed tests", "push", "gate run", "open pr")
+READY_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
 
 
 @dataclass(frozen=True)
