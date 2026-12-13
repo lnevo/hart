@@ -61,6 +61,7 @@ def load(script, folder, names):
     """
     check_folder(script, folder)
     if folder not in sys.path:
+        # why: JMRI runs the script without its folder on sys.path, and hartlib's path line does not exist on the Pi
         sys.path.insert(0, folder)
     want = os.path.normcase(os.path.realpath(folder))
     for name in names:
@@ -72,7 +73,7 @@ def load(script, folder, names):
         try:
             with open(path, "rb") as f:
                 compile(f.read(), path, "exec")
-        except Exception as exc:
+        except (SyntaxError, ValueError, IOError, OSError) as exc:
             raise SiblingModuleError("%s: %s.py in %s does not compile: %s" % (script, name, folder, exc))
     modules = []
     for name in names:
@@ -82,6 +83,7 @@ def load(script, folder, names):
                 module = __import__(name)
             else:
                 module = _reload(module)
+        # why: a sibling's top-level code may raise any error, and each must stop the run as SiblingModuleError
         except Exception as exc:
             raise SiblingModuleError("%s: cannot import %s from %s: %s" % (script, name, folder, exc))
         got = os.path.dirname(getattr(module, "__file__", None) or "")
