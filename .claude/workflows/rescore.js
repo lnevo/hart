@@ -115,7 +115,9 @@ const cats = (args && args.categories) || []
 if (!cats.length) throw new Error('rescore needs args.categories (card ids from docs/report-cards/scores.json)')
 if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date || '')) throw new Error('rescore needs args.date as YYYY-MM-DD')
 const date = args.date
-const label = args.label || 'rescore'
+const label = args.label ? String(args.label) : 'rescore'
+// why: the label goes into TITLE="report cards: <label>" and the write prompt's prose; a quote, $ or newline breaks both
+if (!/^[\w .,:/()+-]+$/.test(label)) throw new Error('rescore args.label takes letters, digits, spaces and . , : / ( ) + - only')
 
 // why: the measure agents run at once; a SHA in args.commit pins them to one commit, and each measure file is named by its commit
 const commit = args.commit || 'origin/main'
@@ -180,9 +182,16 @@ const howTo = (measures) => (measures.length ? `The measures, from its "How to m
 const RULES = 'Score each area from what you measured today, never from the last score. A measure from the list above that did not run (a tool missing, a page or host not reachable, no time) goes in not_run as {measure: its id, why}; not_run takes only those ids. Everything else goes in held_back: a limit or caveat on a measure that did run (a partial sample, a hidden element, a count from console output), a progress file not written, a check outside the list, a site that refused a request. Never score an area from a measure that did not run, and never carry a last score forward. Return the commit, each area\'s score and measurement, the category value on its scale, not_run and what was held back.'
 
 // why: the v1 proposal (make report-cards) is gone (lane S1-Fc); report_cards_v2.py measure is the one scripted measure
-const V2 = `First, in a checkout of ${commit}, run python3 factory/agent/report_cards_v2.py measure and read the file its last line names ("wrote <path>; provenance ..."): its cards give area scores from code by factory/agent/report_cards_v2.toml. Start from those scores where an area matches, say why when you move from one, and score the other areas from the measures above.`
-const measurePrompt = (id, measures) => `Measure the report card category "${id}" for a rescore. Fetch origin and measure commit ${commit}; report the full SHA from the measure file's "commit" field. Follow the category's "How to measure again" in wiki/report-cards.md, and read its last table in docs/report-cards/scores.json for the areas and the earlier measurements.
-${howTo(measures)}${V2}${recordedCard(id) ? ` ${RECORDED[id].rule}` : ''} ${RULES}`
+const V2_RUN = `First, in a checkout of ${commit}, run python3 factory/agent/report_cards_v2.py measure and read the file its last line names ("wrote <path>; provenance ...").`
+const V2 = `${V2_RUN.slice(0, -1)}: its cards give area scores from code by factory/agent/report_cards_v2.toml. Start from those scores where an area matches, say why when you move from one, and score the other areas from the measures above.`
+// why: a recorded card is the v2 card exactly, so its prompt neither sends the agent to the wiki's prose nor lets it move a score
+const measurePrompt = (id, measures) => (recordedCard(id)
+  ? `Measure the report card category "${id}" for a rescore. Fetch origin and measure commit ${commit}; report the full SHA from the measure file's "commit" field. Read its last table in docs/report-cards/scores.json for the earlier measurements.
+The measure, from report_cards_v2.py, with its id:
+${idList(measures)}
+${V2_RUN} ${RECORDED[id].rule} ${RULES}`
+  : `Measure the report card category "${id}" for a rescore. Fetch origin and measure commit ${commit}; report the full SHA from the measure file's "commit" field. Follow the category's "How to measure again" in wiki/report-cards.md, and read its last table in docs/report-cards/scores.json for the areas and the earlier measurements.
+${howTo(measures)}${V2} ${RULES}`)
 
 // Agent experience is measured by a repo-auditor of its own, never by the session that ran the work or this rescore
 // (lane AX-L5 of wiki/projects/ax-uplift.md): on 2026-12-07 the rescoring session measured itself and judged memory and
@@ -386,7 +395,9 @@ const recIds = recorded.map((m) => m.id)
 const uxGot = got.find((m) => m.id === 'ux')
 const RECORD = `python3 factory/agent/report_cards_v2.py record --label ${shq(label)}${recIds.map((id) => ` --card ${id}`).join('')}${uxGot ? ` --ux-file ${shq(uxGot.ux_file)}` : ''}`
 const uxStep = !uxGot ? '' : ` For ux, ${uxGot.questions ? `write each of its questions into factory/agent/ux_content_answers.csv as the row id,question,<answer>,${date}, replacing the row with the same id and leaving every other row as it is, before the record below; ` : 'leave factory/agent/ux_content_answers.csv as it is (no question was judged: the script scored both content areas); '}never run make remote or make ux-measure again.`
-const recordStep = !recIds.length ? '' : ` For ${recIds.join(' and ')}, before any other edit to scores.json, record the points by script, from the worktree, with exactly this command: ${RECORD}. Never append, edit or type a ${recIds.join(' or ')} value or table in scores.json yourself: record writes each point (only when complete and higher) with its v2 provenance and its table, and its output gives the score for the wiki. It measures the worktree's HEAD; when its provenance commit is not ${String(recorded[0].commit).slice(0, 12)}, name both commits in the wiki line. If record exits non-zero or records no point for a card, add no point for it and say why in left.`
+// why: record has no commit option and measures the worktree's HEAD (report_cards_v2.py measure), so a card measured at
+// another commit would get a point from code it never measured; that card is left out, never checked out by hand
+const recordStep = !recIds.length ? '' : ` For ${recIds.join(' and ')}, before any other edit to scores.json, record the points by script, from the worktree. record measures the worktree's HEAD, so first run git rev-parse HEAD and compare the full SHA with each card's measured commit: ${recorded.map((m) => `${m.id} ${m.commit}`).join(', ')}. Never check out or reset to a measured commit. When every one matches, run exactly this command: ${RECORD}. A card whose measured commit is not HEAD is not recorded: drop its --card ${recIds.length > 1 ? '<id>' : recIds[0]}${uxGot ? ' (and --ux-file for ux)' : ''} from the command, run nothing when no card is left, and name each card left out, with both commits, in left. Never append, edit or type a ${recIds.join(' or ')} value or table in scores.json yourself: record writes each point (only when complete and higher) with its v2 provenance and its table, and its output gives the score for the wiki. If record exits non-zero or records no point for a card, add no point for it and say why in left.`
 const laneLine = lane ? ` The PR body's first line is exactly "${lane}".` : ''
 const writePrompt = `Write this rescore into the repo and open one PR. Date ${date}, label "${label}".
 For each category below, and no other: ${recIds.length ? `except for ${recIds.join(' and ')}, ` : ''}append {date, value, label} to its scores in docs/report-cards/scores.json, following .claude/skills/dashboard/report-cards.md (a same-date score adds a point only when higher), and replace its table with these areas; update its section of wiki/report-cards.md (score, date, table, what was held back). For ax, its memory, skills and guard_split reads stay out of scores.json; its wiki section gets a line for each: the memory verdict counts with the files by name only, the three skills' verdicts with one example each, and the real, false, unsorted and test guard blocks.${uxStep}${recordStep} Then run python3 factory/agent/report_cards_page.py slippage and put each SLIP line, with its reason, in the category's notes. Ship with make ready TITLE="report cards: ${label}" BODY_FILE=<file> TOPIC=${topic}.${laneLine} Never merge. If make ready refuses because branch agent/claude/${topic} already exists (a rerun at the same commit), run it again with TOPIC=${topic}-2, then -3; never shorten TOPIC or name the branch by hand.${skipped}

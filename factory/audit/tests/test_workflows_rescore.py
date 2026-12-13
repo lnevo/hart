@@ -317,16 +317,22 @@ class Rescore(unittest.TestCase):
         out = self.run_flow(
             "rescore",
             {"read cards": self.CARDS, "measure code": {**self.AREAS, "commit": sha}, "write": write},
-            {"categories": ["code"], "label": "after Q's", "date": "2026-12-06"},
+            {"categories": ["code"], "label": "after Q7 (v2)", "date": "2026-12-06"},
         )
         prompts = {c["label"]: c["prompt"] for c in out["calls"]}
-        self.assertIn("- m1: python3 factory/agent/report_cards_v2.py measure", prompts["measure code"])
-        self.assertIn('the score is the v2 file\'s "code" card exactly (R57)', prompts["measure code"])
+        code = prompts["measure code"]
+        self.assertIn(
+            "The measure, from report_cards_v2.py, with its id:\n- m1: python3 factory/agent/report_cards_v2.py measure",
+            code,
+        )
+        self.assertIn('the score is the v2 file\'s "code" card exactly (R57)', code)
+        # why: a recorded card is the v2 card exactly; the prompt neither points at the wiki's prose nor invites a move
+        for loose in ("say why when you move from one", "Follow the category's", 'from its "How to measure again"'):
+            self.assertNotIn(loose, code)
         w = prompts["write scores"]
-        self.assertIn("python3 factory/agent/report_cards_v2.py record --label 'after Q'\\''s' --card code.", w)
+        self.assertIn("python3 factory/agent/report_cards_v2.py record --label 'after Q7 (v2)' --card code.", w)
         self.assertIn("except for code, append", w)
         self.assertIn("Never append, edit or type a code value or table in scores.json yourself", w)
-        self.assertIn("is not 1a2b3c4d5e6f, name both commits", w)
         self.assertNotIn("--ux-file", w)
         self.assertNotIn("ux_content_answers.csv", w)
 
@@ -344,6 +350,48 @@ class Rescore(unittest.TestCase):
         self.assertIn(f"record --label 'x' --card ux --card code --ux-file '{self.UX_FILE}'.", w)
         self.assertEqual(1, w.count("report_cards_v2.py record"))
         self.assertIn("except for ux and code, append", w)
+
+    def test_rescore_records_only_cards_measured_at_the_worktree_head(self) -> None:
+        # why: record measures the worktree's HEAD, so each recorded card's commit is checked, not only the first
+        code_sha = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b"
+        out = self.run_flow(
+            "rescore",
+            {
+                **self.ux_answers(),
+                "measure code": {**self.AREAS, "commit": code_sha},
+                "write": {"pr": 9, "slips": [], "left": ""},
+            },
+            {"categories": ["ux", "code"], "label": "x", "date": "2026-12-06"},
+        )
+        w = next(c["prompt"] for c in out["calls"] if c["label"] == "write scores")
+        self.assertIn(
+            f"first run git rev-parse HEAD and compare the full SHA with each card's measured commit: ux {self.UX_SHA}, code {code_sha}.",
+            w,
+        )
+        self.assertIn("Never check out or reset to a measured commit.", w)
+        self.assertIn(
+            "drop its --card <id> (and --ux-file for ux) from the command, run nothing when no card is left", w
+        )
+        self.assertIn("name each card left out, with both commits, in left", w)
+
+    def test_rescore_refuses_a_label_that_breaks_the_title(self) -> None:
+        for bad in ('a "b"', "a $(x)", "a\nb", "it's"):
+            with self.subTest(label=bad):
+                done = subprocess.run(
+                    [
+                        "node",
+                        "-e",
+                        HARNESS,
+                        str(FLOWS / "rescore.js"),
+                        "{}",
+                        json.dumps({"categories": ["data"], "date": "2026-12-06", "label": bad}),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                self.assertNotEqual(0, done.returncode)
+                self.assertIn("args.label", done.stderr)
 
     def test_rescore_passes_local_to_ux_measure_only_when_asked(self) -> None:
         for local, want in ((True, True), ("1", True), (None, False), (False, False)):
