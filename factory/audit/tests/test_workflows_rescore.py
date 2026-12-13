@@ -8,7 +8,6 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -16,20 +15,25 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from test_workflows import FLOWS, HARNESS  # noqa: E402
+# why: the module, not its Lane class, is imported, so unittest does not run the Lane tests here too
+import test_workflows  # noqa: E402
+
+FLOWS, HARNESS = test_workflows.FLOWS, test_workflows.HARNESS
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class Rescore(unittest.TestCase):
-    def run_flow(self, name: str, answers: dict, args: dict) -> dict:
-        done = subprocess.run(
-            ["node", "-e", HARNESS, str(FLOWS / f"{name}.js"), json.dumps(answers), json.dumps(args)],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(0, done.returncode, done.stderr)
-        return json.loads(done.stdout)
+    # why: borrowed, not inherited, so the Lane tests do not run twice
+    run_flow = test_workflows.Lane.run_flow
+    ux_answers = test_workflows.Lane.ux_answers
+    AREAS, AX, CARDS, QUESTIONS, UX_FILE, UX_SHA = (
+        test_workflows.Lane.AREAS,
+        test_workflows.Lane.AX,
+        test_workflows.Lane.CARDS,
+        test_workflows.Lane.QUESTIONS,
+        test_workflows.Lane.UX_FILE,
+        test_workflows.Lane.UX_SHA,
+    )
 
     def test_rescore_needs_a_real_date(self) -> None:
         done = subprocess.run(
@@ -40,67 +44,6 @@ class Rescore(unittest.TestCase):
         )
         self.assertNotEqual(0, done.returncode)
         self.assertIn("args.date", done.stderr)
-
-    AREAS = {
-        "commit": "c",
-        "areas": [{"area": "a", "score": 8, "measured": "m"}],
-        "value": 8,
-        "not_run": [],
-        "held_back": "",
-    }
-    # why: ax is measured only with its six areas and the memory, skill and guard-split reads (lane AX-L5)
-    AX_AREAS = ("Instructions", "Skills and agents", "Memory", "Session start", "Shipping and merging", "Housekeeping")
-    AX: dict[str, Any] = {
-        **AREAS,
-        "areas": [{"area": a, "score": 9, "measured": f"{a} m"} for a in AX_AREAS],
-        "value": 9,
-        "memory": {
-            "files": 2,
-            "read": [{"file": f, "verdict": "helps", "example": "e"} for f in ("MEMORY.md", "a.md")],
-        },
-        "skills": [{"skill": s, "words": 900, "verdict": "helps", "example": "e"} for s in ("x", "y", "z")],
-        "guard_split": {"real": 91, "false": 63, "unsorted": 362, "test": 25},
-    }
-    CARDS: dict[str, Any] = {
-        "measures": {"data": ["Run check_data.py."], "ax": ["Run the agent audit."], "ux": []},
-        "ax": {
-            "memory_dir": "/home/u/.claude/projects/-r/memory",
-            "memory_files": ["MEMORY.md", "a.md"],
-            "skills": ["x", "y", "z"],
-        },
-        "ux": {
-            "slices": [
-                {"n": 1, "name": "hubs", "count": 2, "pages": "about, history", "also": []},
-                {"n": 2, "name": "crew", "count": 1, "pages": "crew/ck1", "also": ["the /ai/ pages"]},
-            ],
-            "areas": ["Nav", "Mobile", "Facts", "Value"],
-            "site_wide": {
-                "Facts": "Facts: one site-reviewer, site-wide.",
-                "Value": "Value: the same pass, per audience.",
-            },
-            "per_slice": ["With JS off: fetch the live HTML."],
-            "questions": ["q1", "q2"],
-        },
-    }
-    QUESTIONS = [{"id": "q1", "answer": "partly", "why": "w"}, {"id": "q2", "answer": "yes", "why": "w"}]
-    UX_SHA = "0123456789ab" + "c" * 28
-    UX_FILE = "/Users/u/.cache/hart/ux-measure/ux2-0123456789ab-0123456789.json"
-
-    def ux_answers(self, nav: float = 7.5) -> dict:
-        def got(scores: dict) -> dict:
-            areas = [{"area": k, "score": v, "measured": f"{k} m"} for k, v in scores.items()]
-            return {**self.AREAS, "areas": areas, "commit": self.UX_SHA}
-
-        return {
-            "read cards": self.CARDS,
-            "measure ux script": {
-                **got({"Nav": nav, "Mobile": 6.5}),
-                "errors": {},
-                "unreached": [],
-                "path": self.UX_FILE,
-            },
-            "measure ux content": {**got({"Facts": 9, "Value": 8}), "questions": self.QUESTIONS},
-        }
 
     def test_rescore_measures_each_category_then_writes_once(self) -> None:
         out = self.run_flow(
