@@ -170,7 +170,7 @@ the CATS desk tests read the USS board grid through them.
 
 Every warning, skip, failing or stale check, stale name and known gap that comes from a parked element, as of
 2026-11-21 (origin/main 8fca5a18, full `factory/check.sh` with the portal build and `make panels CHECK=1`, both on the
-Windows box). Normal runs print none of these as a warning.
+second computer, which runs the longer checks). Normal runs print none of these as a warning.
 
 | # | Where | What it says | Feature | On wake-up |
 |---|-------|--------------|---------|------------|

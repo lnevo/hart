@@ -37,7 +37,7 @@ USAGE = (
     "uncommitted or untracked files waits on the Mac. `--can heavy` says go, naming Windows, when the Mac is busy "
     "and a Windows slot is free. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, HART_BUSY_LOAD, "
     "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default 8), WIN_RUN_SLOTS, "
-    "WIN_RUN_LOCK, HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s)."
+    "WIN_RUN_LOCK, WIN_RUN_LOCK_STALE (a slot with no pid, default 2700 s), HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s)."
 )
 EXIT_GO, EXIT_HOLD, EXIT_USAGE = 0, 1, 2
 EXIT_BOX_DOWN = 3
@@ -302,7 +302,8 @@ def remote_busy(base: str, slots: int, now: float | None = None, alive: Callable
             fields = []
         pid = int(fields[0]) if fields[:1] and fields[0].isdigit() else 0
         since = int(fields[1]) if fields[1:2] and fields[1].isdigit() else int(folder.stat().st_mtime)
-        if (pid and alive(pid)) or now - since <= REMOTE_STALE:
+        # why: win_run.sh's take_lock rule; a gone holder frees the slot, the age covers only a slot with no pid yet
+        if alive(pid) if pid else now - since <= env_int("WIN_RUN_LOCK_STALE", REMOTE_STALE):
             busy += 1
     return busy
 
