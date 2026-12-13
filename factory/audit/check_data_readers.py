@@ -114,7 +114,7 @@ ALLOWED: dict[str, dict[str, str]] = {
             "approved_cats_abs.sha256",
             "approved_cats_ctc.sha256",
             "approved_le_panel.sha256",
-            "approved_le_structure.txt",
+            "approved_le_panel.structure",
         ),
         WRITES + "; --check compares the drawing against it",
     ),

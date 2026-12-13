@@ -8,7 +8,7 @@ and upper in one panel) and the two CATS desks. The check reads the built files;
 window and view attributes (VIEW_ATTRS: position, window and panel size, zoom, edit-mode switches) are left out of
 the hash, since every PanelPro Store rewrites them; everything that draws or joins track is kept. The live panel is
 read from this checkout's tables.xml (paths.REPO_TABLES_XML), never from HART_TABLES. le-panel is also checked by
-structure (le_structure.py, approved_le_structure.txt): a panel whose fingerprint drifts but whose structure is the
+structure (le_structure.py, approved_le_panel.structure): a panel whose fingerprint drifts but whose structure is the
 approved one passes, and an agent restamps it (--restamp); a change of structure fails and goes to the owner.
 """
 
@@ -200,7 +200,7 @@ OUTPUTS = (
         "LayoutEditor",
         PANEL_NAME,
         VIEW_ATTRS,
-        DATA / "approved_le_structure.txt",
+        DATA / "approved_le_panel.structure",
     ),
     Output(
         "cats-ctc",
@@ -328,17 +328,19 @@ def _structure_message(out: Output, diff: list[str]) -> str:
 
 
 def format_structure(s: dict[str, list[str]]) -> str:
-    return "".join(f"{section}: {line}\n" for section in le_structure.SECTIONS for line in s.get(section, []))
+    return "".join(f"{section}: {line}\n" for section in le_structure.sections() for line in s.get(section, []))
 
 
 def parse_structure(text: str, label: str) -> dict[str, list[str]]:
-    out: dict[str, list[str]] = {k: [] for k in le_structure.SECTIONS}
+    out: dict[str, list[str]] = {k: [] for k in le_structure.sections()}
     for n, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
         section, sep, fact = line.partition(": ")
         if not sep or section not in out:
-            raise ApprovalError(f"{label} line {n}: not '<section>: <fact>' with a section of {le_structure.SECTIONS}")
+            raise ApprovalError(
+                f"{label} line {n}: not '<section>: <fact>' with a section of {le_structure.sections()}"
+            )
         out[section].append(fact)
     return out
 

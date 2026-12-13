@@ -21,7 +21,6 @@ hartlib.root.use("jmri/build/schematic")
 from hartlib.layout import tables  # noqa: E402
 
 PANEL = "HART Railroad"
-SECTIONS = ("turnouts", "block graph", "masts", "labels", "block contents", "items", "joins", "end bumpers")
 LEGS = "ABCD"
 CHAR_WIDTH = 0.6  # why: a label's width per character as a share of its size, to find its centre
 
@@ -31,6 +30,10 @@ Line = tuple[tuple[float, float], tuple[float, float], str]
 
 class StructureError(Exception):
     pass
+
+
+def sections() -> tuple[str, ...]:
+    return ("turnouts", "block graph", "masts", "labels", "block contents", "items", "joins", "end bumpers")
 
 
 class _Panel:
@@ -46,7 +49,7 @@ class _Panel:
 
 def structure(panel: ET.Element, slots: ModuleType) -> Structure:
     p = _Panel(panel, slots)
-    out: dict[str, list[str]] = {k: [] for k in SECTIONS}
+    out: dict[str, list[str]] = {k: [] for k in sections()}
     _turnouts(p, out)
     _points(p, out)
     out["joins"] = [
@@ -176,7 +179,7 @@ def _items(panel: ET.Element) -> list[str]:
 
 def differences(old: Mapping[str, list[str]], new: Mapping[str, list[str]]) -> list[str]:
     out = []
-    for section in SECTIONS:
+    for section in sections():
         was, now = Counter(old.get(section, [])), Counter(new.get(section, []))
         out += [f"{section}: - {line}" for line in sorted((was - now).elements())]
         out += [f"{section}: + {line}" for line in sorted((now - was).elements())]
