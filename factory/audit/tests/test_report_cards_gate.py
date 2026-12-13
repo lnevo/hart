@@ -205,6 +205,53 @@ class Gate(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(2, gate.main([], root=self.repo.dir, measurer=no_ruff))
 
+    def main_moved(self, row: str) -> str:
+        # why: main gains a drop through a merged PR (#77) since the branch's base; the head is built on top of it
+        self.repo.git("checkout", "-q", "-b", "other")
+        self.repo.write("other.txt", "main's change")
+        if row:
+            self.repo.write(gate.DROPS, HEADER + row)
+        self.repo.commit("main's drop")
+        self.repo.git("checkout", "-q", "main")
+        self.repo.git("merge", "-q", "--no-ff", "-m", "Merge pull request #77 from lnevo/other", "other")
+        tip = self.repo.git("rev-parse", "HEAD")
+        self.repo.git("update-ref", "refs/remotes/origin/main", tip)
+        self.measures[tip] = {"broken_md_links": 5, "files_over_1000_lines": 1}
+        return tip
+
+    def test_a_drop_main_let_through_does_not_fail_the_pr(self) -> None:
+        tip = self.main_moved(f"2026-12-09,project,broken_md_links,{BASELINE},accept,main's own drop\n")
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 1})
+        code, out = self.run_gate("--base", self.base)
+        self.assertEqual(0, code, out)
+        self.assertIn(f"project fell 6.000 -> 4.500 (already on main: PR #77 ({tip[:12]}), before this PR)", out)
+        self.assertIn("main's gate let it through", out)
+        self.assertNotIn("this PR:", out)
+
+    def test_a_drop_main_did_not_let_through_is_refused_and_named_as_main(self) -> None:
+        tip = self.main_moved("")
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 1})
+        code, out = self.run_gate("--base", self.base)
+        self.assertEqual(1, code, out)
+        self.assertIn(f"whose drop: already on main: between {self.base[:12]} and {tip[:12]}, before this PR", out)
+        self.assertIn("main's gate did not let it through", out)
+
+    def test_the_prs_own_drop_on_top_of_main_is_named_as_this_pr(self) -> None:
+        tip = self.main_moved(f"2026-12-09,project,broken_md_links,{BASELINE},accept,main's own drop\n")
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 3})
+        code, out = self.run_gate("--base", self.base)
+        self.assertEqual(1, code, out)
+        self.assertIn("code fell 9.000 -> 7.000; areas that fell: Size", out)
+        self.assertIn(f"whose drop: this PR: its own change on top of main {tip[:12]}", out)
+        self.assertIn("(already on main: PR #77", out)
+
+    def test_a_drop_against_mains_tip_is_named_as_this_pr(self) -> None:
+        self.head({"broken_md_links": 5, "files_over_1000_lines": 1})
+        code, out = self.run_gate()
+        self.assertEqual(1, code, out)
+        self.assertIn(f"whose drop: this PR: the base {self.base[:12]} is main's tip", out)
+        self.assertNotIn("already on main", out)
+
     def agree(self, measures: dict[str, float]) -> int:
         # why: make ready's step runs the gate with no arguments, check.yml's job with --ci; one change, one verdict
         self.assertEqual(ready_tools.REPORT_CARDS.argv, (ready_tools.PY, "factory/agent/report_cards_gate.py"))
