@@ -610,15 +610,20 @@ class Pair:
     b: Snapshot
     da: Path | None
     db: Path | None
+    path_a: str = ""  # why: G0d; the base's path when the PR's renames moved the file, else path
+
+    @property
+    def pa(self) -> str:
+        return self.path_a or self.path
 
     def same_bytes(self) -> bool:
-        same = self.a.files[self.path] == self.b.files[self.path]
+        same = self.a.files[self.pa] == self.b.files[self.path]
         if same and self.da is not None and self.db is not None:
-            same = filecmp.cmp(self.da / self.path, self.db / self.path, shallow=False)
+            same = filecmp.cmp(self.da / self.pa, self.db / self.path, shallow=False)
         return same
 
     def both(self) -> tuple[Path, Path] | None:
-        return None if self.da is None or self.db is None else (self.da / self.path, self.db / self.path)
+        return None if self.da is None or self.db is None else (self.da / self.pa, self.db / self.path)
 
 
 # why: a comparator gives (same, note): the note says why a normalised compare called it the same, or how it differs
@@ -636,7 +641,7 @@ def by_names(pair: Pair, kind: Kind) -> tuple[bool, str]:
 def by_zip(pair: Pair, kind: Kind) -> tuple[bool, str]:
     if pair.same_bytes():
         return True, ""
-    content = pair.a.content.get(pair.path)
+    content = pair.a.content.get(pair.pa)
     same = content is not None and content == pair.b.content.get(pair.path)
     return same, "same content (zip timestamps differ)" if same else ""
 
@@ -690,19 +695,27 @@ def default_contract() -> Contract:
     return read_contract(ROOT / GOLDEN_TOML)
 
 
-def compare(a: Path, b: Path, notes: list[str] | None = None, contract: Contract | None = None) -> list[str]:
+def compare(
+    a: Path, b: Path, notes: list[str] | None = None, contract: Contract | None = None, renames: Any = None
+) -> list[str]:
+    # why: G0d (D1213-81b2): renames, a golden_renames.Renames, pairs moved outputs and maps old paths in text to new
     contract = contract or default_contract()
     sa, da = load_side(a)
     sb, db = load_side(b)
-    lines = [f"removed {p}" for p in sorted(sa.files.keys() - sb.files.keys())]
-    lines += [f"added {p}" for p in sorted(sb.files.keys() - sa.files.keys())]
-    for p in sorted(sa.files.keys() & sb.files.keys()):
-        kind = contract.kind_of(p)
-        same, note = COMPARATORS[kind.name](Pair(p, sa, sb, da, db), kind)
+    moved = renames.pairs(sa.files, sb.files) if renames else {}
+    lines = [f"removed {p}" for p in sorted(sa.files.keys() - sb.files.keys() - moved.keys())]
+    lines += [f"added {p}" for p in sorted(sb.files.keys() - sa.files.keys() - set(moved.values()))]
+    for p in sorted(sa.files.keys() & sb.files.keys() | moved.keys()):
+        q = moved.get(p, p)
+        kind = contract.kind_of(q)
+        pair = Pair(q, sa, sb, da, db, p)
+        same, note = COMPARATORS[kind.name](pair, kind)
+        if renames:
+            same, note = renames.recheck(pair, kind.name, same, note)
         if same and note and notes is not None:
-            notes.append(f"{note} {p} ({kind.name})")
+            notes.append(f"{note} {q} ({kind.name})")
         if not same:
-            lines.append(f"changed {p} ({kind.name})" + (f": {note}" if note else ""))
+            lines.append(f"changed {q} ({kind.name})" + (f": {note}" if note else ""))
     steps_a = {s.name: s.outcome() for s in sa.steps}
     steps_b = {s.name: s.outcome() for s in sb.steps}
     for name in sorted(steps_a.keys() | steps_b.keys()):
