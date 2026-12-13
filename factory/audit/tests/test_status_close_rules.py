@@ -278,7 +278,7 @@ class ItemFiveLaneEtaSteps(unittest.TestCase):
         finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         built = {"pr": 5, "head": "a" * 40, "files": ["factory/agent/x.py"], "summary": "s", "left": ""}
         answers = {"build": built, "review": {"findings": [finding]}, "verify": {"verdict": "CONFIRMED", "evidence": "e"},
-                   "fix": {**built, "head": "b" * 40}, "re-review": {"findings": []}}  # fmt: skip
+                   "fix": {**built, "head": "b" * 40}, "re-review": {"findings": [], "head": "b" * 40}}  # fmt: skip
         lane = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
         args = {"project": "wiki/projects/process-reset.md", "lanes": [lane]}
         done = subprocess.run(

@@ -83,8 +83,9 @@ const FINDINGS = {
         required: ['file', 'line', 'quote', 'severity', 'summary', 'scenario', 'input', 'checked', 'intent'],
       },
     },
+    head: { type: 'string', pattern: '^([0-9a-f]{40})?$', description: 'the full 40-character headRefOid of the PR you read (gh pr view N --json headRefOid), or "" when you could not read it' },
   },
-  required: ['findings'],
+  required: ['findings', 'head'],
 }
 // A build agent hands back the findings of any review it ran itself (lane F43): on F1c (#2400), F3 (#2412) and F1b
 // (#2417) the builder ran /code-review and make triage, triage waited at its cap of 8 Claude processes, the findings
@@ -223,6 +224,9 @@ Every finding must also pass these three, or it is left out:
 3. Later lanes: ${OWNED ? `when the project page on the base branch gives the missing work to a later lane, leave the finding out; a later lane named only in the PR body goes in intent.` : 'a later lane named only in the PR body goes in intent; the finding stays.'}
 Return each finding with file, line (a line that exists in the file at the PR's head), quote (that line, copied), severity (important or nit), summary (the defect), scenario (the wrong result), input (the concrete input and the file:line of the caller, command or data row it comes from), checked (the guards, tests and comments you read and why they do not prevent it) and intent (where you looked for stated intent and a later lane, and that none covers it).`
 
+// The head a review read is its proof that it ran (lane LE-10): an empty findings list with no head is "none returned".
+const REVIEW_HEAD = 'Return head: the full 40-character headRefOid of the PR you read. With no finding, findings is an empty list and head is still required; when you could not read the PR, return head "" so the lane stops instead of reading 0 findings.'
+
 // Each step moves the lane's ETA itself (lane U-L13): review start, each fix round, the CI wait and the land, so a
 // hand note is left for a real blocker.
 const reviewPrompt = (l, r, deep, again = false) => `First run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review started')}.
@@ -231,6 +235,7 @@ Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behavio
   : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'}
 ${FINDING_RULE}
 ${READ_PR(r.pr)}
+${REVIEW_HEAD}
 ${applies(l) && !again
   ? `Last, move the lane's ETA on: run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, apply round next')} (the lane's brief is applied next, with or without findings).`
   : `Last, move the lane's ETA on: with a finding to fix, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, fix round next')}; with none, run ${etaNote(l, CHECK_MIN, 'review done, waits on check')}.`}`
@@ -304,6 +309,19 @@ const prebuilt = async (l) => {
 // A review counts only with a findings list (lane P-L52): a review agent that returned null, {} or findings that are
 // not a list once read as zero findings and let PR #1802 through as ready. Like a missing verdict, it stops the lane.
 const reviewed = (rev) => !!(rev && Array.isArray(rev.findings) && rev.findings.every((f) => f && typeof f === 'object'))
+// A lane review's result, told apart by whether the review produced its output, never by its count (lane LE-10): H-A
+// (#2483) came back as an empty findings list from a review that had not run and read as 0 findings. An empty list
+// counts as a review that found nothing only with the head the reviewer read (REVIEW_HEAD); with no SHA there, or no
+// findings list at all, the review is "none returned" and the lane stops. A list with findings is output by itself.
+// The head must be the full 40-character SHA, and the PR's own head when the lane knows it.
+const fullSha = (h) => /^[0-9a-f]{40}$/.test(sha(h))
+const noReview = (rev, head) => {
+  if (!reviewed(rev)) return 'none returned (no findings list)'
+  if (rev.findings.length) return ''
+  if (!fullSha(rev.head)) return 'none returned (an empty findings list without the head it read, so the review may not have run)'
+  if (isSha(head) && !sameHead(rev.head, head)) return `none returned (an empty findings list for head ${sha(rev.head)}, not the PR's head ${sha(head)})`
+  return ''
+}
 
 // The fix agent's PR: its own result, or the head read from GitHub when it returned nothing. A head that did not move
 // means no fix reached the PR. A head that moved may be another pusher or a partial fix, so `fromGithub` sends the PR
@@ -366,7 +384,8 @@ const results = await pipeline(
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
     })
-    if (!reviewed(rev)) return { l, r, stop: 'review incomplete: review returned nothing' }
+    const none = noReview(rev, r.head)
+    if (none) return { l, r, stop: `review: ${none}` }
     // The build agent's own findings (BUILD_SCHEMA) are verified here too; a field that is not a list stops the lane.
     const own = { findings: r.review_findings === undefined ? [] : r.review_findings }
     if (!reviewed(own)) return { l, r, stop: 'review incomplete: the build agent\'s review_findings is not a list of findings' }
@@ -414,7 +433,8 @@ const results = await pipeline(
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
     const s2 = { ...s, r: r2, deep, applied: apply }
-    if (!reviewed(again)) return { ...s2, stop: 'second review returned nothing' }
+    const none = noReview(again, r2.head)
+    if (none) return { ...s2, stop: `second review: ${none}` }
     const open = again.findings.filter((f) => f.severity === 'important')
     return open.length ? { ...s2, stop: `second review: ${open.length} important findings`, open } : s2
   },
