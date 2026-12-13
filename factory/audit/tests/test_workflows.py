@@ -89,12 +89,16 @@ class Lane(unittest.TestCase):
     def test_with_no_project_the_lanes_are_unowned_in_every_command(self) -> None:
         one_off = {"id": "U-7", "title": "t", "brief": "Review it.", "agentType": "tool-fixer"}
         built = self.run_flow(
-            "lane", {"build": self.built(["README.md"]), "review": {"findings": [], "head": "a" * 40}}, {"lanes": [one_off]}
+            "lane",
+            {"build": self.built(["README.md"]), "review": {"findings": [], "head": "a" * 40}},
+            {"lanes": [one_off]},
         )
         build = built["calls"][0]["prompt"]
         self.assertIn('The PR body starts "Lane U-7 of unowned"', build)
         reviewed = self.run_flow(
-            "lane", {"review": {"findings": [], "head": "a" * 40}}, {"lanes": [{**one_off, "pr": 7, "head": "a" * 40, "files": ["x"]}]}
+            "lane",
+            {"review": {"findings": [], "head": "a" * 40}},
+            {"lanes": [{**one_off, "pr": 7, "head": "a" * 40, "files": ["x"]}]},
         )
         prompts = build + "".join(c["prompt"] for c in reviewed["calls"])
         self.assertIn("make note PROJECT=unowned LANE=U-7 ETA=+", prompts)
@@ -239,7 +243,11 @@ class Lane(unittest.TestCase):
             with self.subTest(empty=empty):
                 out = self.run_flow(
                     "lane",
-                    {"build": empty, "find PR": self.built(["wiki/x.md"]), "review": {"findings": [], "head": "a" * 40}},
+                    {
+                        "build": empty,
+                        "find PR": self.built(["wiki/x.md"]),
+                        "review": {"findings": [], "head": "a" * 40},
+                    },
                     {"lanes": [self.LANE]},
                 )
                 labels = [c["label"] for c in out["calls"]]
