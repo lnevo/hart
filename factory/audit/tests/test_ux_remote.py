@@ -17,7 +17,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "www/scripts")
 import capacity  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
@@ -191,6 +191,18 @@ class Result(unittest.TestCase):
     def test_each_rubric_prefix_is_a_cache_name(self) -> None:
         for prefix in ux_measure.PREFIX.values():
             self.assertRegex(f"{prefix}-0123456789ab-0123456789.json", ux_remote.NAME)
+
+    def test_a_dark_result_name_is_copied_back_from_the_box_and_is_no_card_file(self) -> None:
+        for name in (
+            "uxdark-0123456789ab-0123456789.json",
+            "ux3-0123456789ab-0123456789.json",
+            "ux4-0123456789ab-0123456789.json",
+            "ux5-0123456789ab-0123456789.json",
+            "ux-0123456789ab-0123456789.json",
+        ):
+            self.assertTrue(ux_remote.NAME.fullmatch(name), name)
+        (self.tmp / "uxdark-0123456789ab-0123456789.json").write_text("{}", encoding="utf-8")
+        self.assertEqual({}, m2.ux(self.tmp, "ux4", "ux-4"))
 
     def test_a_result_line_round_trips_byte_for_byte(self) -> None:
         src = self.tmp / NAME

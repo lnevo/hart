@@ -1,4 +1,4 @@
-// The page side of factory/agent/ux_measure.py (wiki/projects/ux-eight.md, U-L0): each rule reads the rendered page
+// The page side of www/scripts/ux_measure.py (wiki/projects/ux-eight.md, U-L0): each rule reads the rendered page
 // and returns plain numbers; ux_rubric.toml turns them into scores. Evaluated as one expression that defines
 // window.__ux, then called as __ux.<rule>(...).
 (() => {

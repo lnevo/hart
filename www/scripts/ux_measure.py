@@ -23,7 +23,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("www/scripts", "factory/agent")
 import report_card_measures  # noqa: E402
 import ux_cdp  # noqa: E402
 import ux_facts  # noqa: E402
@@ -34,16 +34,9 @@ import ux_timing  # noqa: E402
 from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-HERE = REPO / "factory/agent"
-RUBRIC = HERE / "ux_rubric.toml"
-VERSIONS = {
-    "ux-1": RUBRIC,
-    "ux-2": HERE / "ux_rubric_2.toml",
-    "ux-3": HERE / "ux_rubric_3.toml",
-    "ux-4": HERE / "ux_rubric_4.toml",
-    "ux-5": HERE / "ux_rubric_5.toml",
-    "ux-6": HERE / "ux_rubric_6.toml",
-}
+SCRIPTS = REPO / "www/scripts"
+RUBRIC = REPO / "factory/agent/ux_rubric.toml"
+VERSIONS = {"ux-1": RUBRIC, **{f"ux-{n}": REPO / f"factory/agent/ux_rubric_{n}.toml" for n in range(2, 7)}}
 PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}
 # why: the Website UX card is scored with ux-5 (report_cards_v2.toml); ux-1 to ux-4 stay runnable for their history
 DEFAULT = "ux-5"
@@ -354,7 +347,8 @@ def score_version() -> str:
     for path in (
         Path(__file__),
         *VERSIONS.values(),
-        *(HERE / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark", "facts")),
+        *(SCRIPTS / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark")),
+        REPO / "factory/agent/ux_facts.py",
     ):
         digest.update(path.read_bytes())
     return digest.hexdigest()[:12]

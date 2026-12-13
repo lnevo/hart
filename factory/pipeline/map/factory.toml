@@ -1512,14 +1512,6 @@ links = [
 ]
 
 [[node]]
-id = "factory/repo/screenshot.py"
-label = "screenshot.py"
-kind = "generator"
-status = "live"
-path = "factory/repo/screenshot.py"
-desc = "make shot: screenshots a page at desktop and phone width for a check by eye; writes only scratch images."
-
-[[node]]
 id = "factory/repo/agent_launch_count.py"
 label = "agent_launch_count.py"
 kind = "generator"
@@ -1548,9 +1540,6 @@ status = "live"
 path = "factory/agent/ux_changed.py"
 desc = "make ready step 5 when the branch changes www/: the rules of the card's rubric (ux_measure.py's default, ux-5) that the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text, and the facts register's facts named for the page, by ux_facts.py against HEAD's register) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
 links = [
-  { to = "factory/agent/ux_rubric_3.toml", label = "thresholds" },
-  { to = "factory/agent/ux_rubric_4.toml", label = "thresholds" },
-  { to = "factory/agent/ux_rubric_5.toml", label = "thresholds" },
 ]
 
 [[node]]
@@ -2000,7 +1989,7 @@ path = "factory/agent/ux_remote.py"
 desc = "make ux-measure [LOCAL=1]: runs ux_measure.py on the Mac, or, without BASE, on the Windows box (win_run.sh) when `capacity.py heavy --remote-ok`'s choice finds the Mac busy, a free Windows slot and no uncommitted or untracked files; --here (what the box runs) prints the written result as one gzip base64 line, which the Mac writes into ~/.cache/hart/ux-measure/ under the same ux2-<commit>-<key>.json name."
 links = [
   { to = "factory/agent/capacity.py", label = "heavy room or Windows" },
-  { to = "factory/agent/ux_measure.py", label = "runs it" },
+  { to = "www/scripts/ux_measure.py", label = "runs it" },
 ]
 
 [[node]]
@@ -2084,51 +2073,7 @@ status = "live"
 path = "factory/agent/report_card_measures.py"
 desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas (the [ux] areas of report_cards_v2.toml, so the rescore and the v2 card score the same ten), the areas scored once site-wide, the measures each slice runs and the [[question]] ids of ux_content.toml, which the rescore requires its content pass to answer exactly. ux_measure.py measures the slices' pages (.claude/workflows/rescore.js runs it); exits 1 when the UX card has no slices, the rubric no [ux] areas or the checklist no question ids, so the workflow reports UX as not measured."
 links = [
-  { to = "factory/agent/ux_measure.py", label = "UX slice pages" },
-]
-
-[[node]]
-id = "factory/agent/ux_measure.py"
-label = "ux_measure.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_measure.py"
-desc = "make ux-measure (ux-eight lane U-L0): headless Chrome over the website UX slices' pages (report_card_measures.py, resolved against the live sitemap.xml by ux_pages.py) scores the eight measurable UX areas by the fixed rules of ux_rubric.toml: jump lists, anchors and broken links; overflow at 375 px; tap targets (40 px, elementFromPoint, no overlap); axe-core at 375 and 1280 px plus keyboard reach; text with script disabled; page metadata and one h1; bytes on the wire after a scroll-through; HEAD on every internal target. The default rubric ux-5 (ux_rubric_5.toml: ux-4 with Facts sourced and Value to readers from the facts register by ux_facts.py) writes ux5-*.json, which report_cards_v2.py reads for the Website UX card (options.ux_rubric); rubric ux-4 (ux_rubric_4.toml, ux-3 with dark-theme contrast in Accessibility, measured in the same run by ux_dark.py) scores the same measurements with ux_strict.py and ux_contrast.py and writes ux4-*.json; --rubric ux-3 (ux-2 with tap targets by WCAG 2.5.8) writes ux3-*.json, --rubric ux-2 writes ux2-*.json and --rubric ux-1 scores the earlier rules into ux-*.json; --keep writes the whole result even when it is not cached. Writes JSON per page and per area to ~/.cache/hart/ux-measure/, keyed by commit, code and the served pages; each page measurement is kept by ux_page_cache.py, so a run measures only the pages that changed; --timing prints seconds per phase (ux_timing.py); the rescore workflow copies its scores. Rubric ux-6 (ux_rubric_6.toml, not yet the card's) weights Facts sourced by each fact's best source tier and writes ux6-*.json."
-links = [
-  { to = "docs/report-cards/scores.json", label = "UX area scores, through the rescore workflow" },
-]
-
-[[node]]
-id = "factory/agent/ux_cdp.py"
-label = "ux_cdp.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_cdp.py"
-desc = "ux_measure.py's DevTools client, standard library only: starts headless Chrome on a free port, one WebSocket for every tab's session, device metrics, cache off, script execution off for the JS-off render, and the bytes each tab transferred."
-links = [
-  { to = "factory/agent/ux_measure.py" },
-]
-
-[[node]]
-id = "factory/agent/ux_pages.py"
-label = "ux_pages.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_pages.py"
-desc = "ux_measure.py's page lists: turns each UX slice's prose (names, folders, 'every page under', grouped names) into sitemap paths, and reports a name on no page or on two."
-links = [
-  { to = "factory/agent/ux_measure.py" },
-]
-
-[[node]]
-id = "factory/agent/ux_probe.js"
-label = "ux_probe.js"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_probe.js"
-desc = "The page side of ux_measure.py, run in Chrome: tap targets, overflow, jump lists, links and ids, metadata, keyboard reach of scrollers and tablists, text in main, the scroll-through."
-links = [
-  { to = "factory/agent/ux_measure.py" },
+  { to = "www/scripts/ux_measure.py", label = "UX slice pages" },
 ]
 
 [[node]]
@@ -2139,7 +2084,7 @@ status = "live"
 path = "factory/agent/ux_rubric.toml"
 desc = "Hand-kept rules for make ux-measure (rubric ux-1): the ladders from share failing to an area score, each area's thresholds with the reason for each, the pinned axe-core with its hashes, the colour-contrast treatment and the run timings. Frozen for the ux-eight wave; ux-2 keeps its run settings, axe pin and aliases, and make ux-measure RUBRIC=ux-1 still scores by it."
 links = [
-  { to = "factory/agent/ux_measure.py" },
+  { to = "www/scripts/ux_measure.py" },
 ]
 
 [[node]]
@@ -2150,7 +2095,7 @@ status = "live"
 path = "factory/agent/ux_rubric_2.toml"
 desc = "Rubric ux-2, the stricter UX rules: its own ladders and areas, keeping ux_rubric.toml's run settings, axe pin and aliases. Adds arrival weight, LCP and CLS, a jump list at 3 h2s, 44 px targets 8 px apart, contrast from pixels where axe cannot decide, an opening paragraph, external links, redirect chains and alt text. Rubric ux-3 extends it."
 links = [
-  { to = "factory/agent/ux_measure.py" },
+  { to = "www/scripts/ux_measure.py" },
   { to = "factory/agent/ux_rubric_3.toml", label = "ladders and areas ux-3 keeps" },
 ]
 
@@ -2162,7 +2107,6 @@ status = "live"
 path = "factory/agent/ux_rubric_3.toml"
 desc = "Rubric ux-3, the Website UX card's rubric before ux-4 (which extends it): ux-2 (extends) with the Mobile area measured by WCAG 2.5.8 Target Size (Minimum), level AA: a target under 24 px fails when the 24 px circle on its box meets another target or another small target's circle; a jump list at 4 h2s; 40 characters of opening prose; no on-arrival weight budget (wiki/projects/ux-aa.md). Every ladder and other area is ux-2's."
 links = [
-  { to = "factory/agent/ux_measure.py" },
   { to = "factory/agent/ux_rubric_4.toml", label = "ladders and areas ux-4 keeps" },
 ]
 
@@ -2174,7 +2118,7 @@ status = "live"
 path = "factory/agent/ux_rubric_4.toml"
 desc = "Rubric ux-4, the Website UX card's rubric before ux-5 (which extends it): ux-3 (extends) with the Accessibility area also failing a page when any colour-contrast node is under 4.5:1 (3:1 for large text) in the dark theme at 375 or 1280 px, measured in the same run by ux_dark.py (wiki/projects/ux-aa.md, UA-9). Every ladder and other area is ux-3's."
 links = [
-  { to = "factory/agent/ux_measure.py" },
+  { to = "www/scripts/ux_measure.py" },
   { to = "factory/agent/ux_rubric_5.toml", label = "ladders and areas ux-5 keeps" },
 ]
 
@@ -2186,7 +2130,7 @@ status = "live"
 path = "factory/agent/ux_rubric_5.toml"
 desc = "Rubric ux-5, the Website UX card's rubric (make ux-measure's default): ux-4 (extends) with Facts sourced and Value to readers scored in the same run by ux_facts.py from the facts register (docs/data/site_facts.csv, site_sources.csv) and the [[question]] ids of ux_content.toml, no agent answers (wiki/projects/ux-facts.md, UF-1). Every ladder and other area is ux-4's."
 links = [
-  { to = "factory/agent/ux_measure.py" },
+  { to = "www/scripts/ux_measure.py" },
   { to = "factory/agent/ux_rubric_6.toml", label = "ladders and areas ux-6 keeps" },
 ]
 
@@ -2198,7 +2142,6 @@ status = "live"
 path = "factory/agent/ux_rubric_6.toml"
 desc = "Rubric ux-6, proposed and not yet the card's (owner ruling D1212-7d53, wiki/projects/loose-ends.md LE-1b): ux-5 (extends) with each fact's Facts sourced credit the tier weight of its best source, by the source's kind in docs/data/site_sources.csv (primary, secondary, weak; [facts.tiers]). A kind no tier lists stops the run. Chosen with ux_measure.py --rubric ux-6 or ux_facts.py --rubric ux-6."
 links = [
-  { to = "factory/agent/ux_measure.py" },
   { to = "factory/agent/ux_facts.py", label = "tier weights" },
 ]
 
@@ -2210,75 +2153,8 @@ status = "live"
 path = "factory/agent/ux_facts.py"
 desc = "Rubric ux-5's facts register pass: GETs each page docs/data/site_facts.csv names from the measured base (ux_page_cache.served), folds its visible text and reads its Sources section, and gives content_answered_share (facts sourced and on every named page) and audience_answered_share (ux_content.toml questions whose facts are all present), with each failing fact and question by id, page and why. Run by ux_measure.py in the card run, by ux_changed.py on changed pages, or alone: python3 factory/agent/ux_facts.py [--base URL] [--json] [--rubric ux-6]. Under ux-6 each fact earns its best source tier's weight (ux_rubric_6.toml) and the result carries facts_credit, the weighted sum the share is made of."
 links = [
-  { to = "factory/agent/ux_measure.py", label = "Facts sourced and Value to readers" },
+  { to = "www/scripts/ux_measure.py", label = "Facts sourced and Value to readers" },
   { to = "factory/agent/ux_changed.py", label = "facts on changed pages" },
-]
-
-[[node]]
-id = "factory/agent/ux_strict.py"
-label = "ux_strict.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_strict.py"
-desc = "The rules rubrics ux-2 to ux-4 add to ux_measure.py: page faults for tap size and spacing (ux-2: 44 px, 8 px apart; ux-3: WCAG 2.5.8's 24 px circle), contrast (ux-4: in the dark theme too), the opening paragraph, arrival weight and Chrome's LCP and CLS, external links and redirect chains (HEAD with redirects followed by hand, 10 s timeout, one retry) and alt text; the run's summary with the Flesch reading ease of each opening."
-links = [
-  { to = "factory/agent/ux_measure.py" },
-]
-
-[[node]]
-id = "factory/agent/ux_dark.py"
-label = "ux_dark.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_dark.py"
-desc = "ux_measure.py --dark (ux-aa lane UA-4), and the dark pass of rubric ux-4's card run (UA-9, add_dark): contrast only, the rubric ux-3 thresholds, with localStorage hart-theme set to dark before each page loads (js/theme.js's key), at 375 and 1280 px; writes uxdark-<commit>-<key>.json to ~/.cache/hart/ux-measure/, which report_cards_v2 (ux4-*.json) and the card never read. Run: python3 factory/agent/ux_remote.py --local -- --dark."
-links = [
-  { to = "factory/agent/ux_measure.py" },
-]
-
-[[node]]
-id = "factory/agent/ux_contrast.py"
-label = "ux_contrast.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_contrast.py"
-desc = "Colour contrast for the nodes axe-core leaves undecided (rubrics ux-2 and ux-3): the probe makes a node's text and an ancestor's text decoration (a link's underline) transparent and skips logotypes (.wordmark, WCAG 1.4.3), Chrome draws the box of its text, a small PNG decoder reads the pixels, and the WCAG ratio 95 percent of them meet against the text colour is kept with whether the text is large."
-links = [
-  { to = "factory/agent/ux_strict.py" },
-  { to = "factory/agent/ux_measure.py" },
-]
-
-[[node]]
-id = "factory/agent/ux_page.py"
-label = "ux_page.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_page.py"
-desc = "What Chrome measures on one page for ux_measure.py: three loads (375 px with the scroll-through, 1280 px, 375 px with script off), the probe's rules, axe-core at both widths with its pinned source, and contrast from pixels. Its code, with ux_cdp.py, ux_contrast.py, ux_probe.js and the rubric's run and axe settings, is the measuring version a cached page measurement is kept under."
-links = [
-  { to = "factory/agent/ux_measure.py" },
-]
-
-[[node]]
-id = "factory/agent/ux_page_cache.py"
-label = "ux_page_cache.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_page_cache.py"
-desc = "ux_measure.py's per-page cache: one file per page under ~/.cache/hart/ux-measure/pages/<measuring version>/ with the digest of its served HTML, a token for each same-origin file it loaded (status and body digest; pictures, films and fonts by ETag or Last-Modified and Content-Length) and its measurement. A run measures again only the pages whose HTML or loaded files changed; a scoring change scores the kept measurements again."
-links = [
-  { to = "factory/agent/ux_measure.py" },
-]
-
-[[node]]
-id = "factory/agent/ux_timing.py"
-label = "ux_timing.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/ux_timing.py"
-desc = "Seconds per phase and page of a ux_measure.py run (tab loads, settles, probe, axe, contrast sampling, link and outbound checks), printed on stderr with --timing."
-links = [
-  { to = "factory/agent/ux_measure.py" },
 ]
 
 [[node]]

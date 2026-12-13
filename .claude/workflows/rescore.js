@@ -46,7 +46,7 @@ const NOT_RUN = (measures) => ({
 const ERRORS = { type: 'object', additionalProperties: { type: 'string' }, description: 'the script\'s "errors" exactly as printed: each page not measured, with why; {} when every page was measured' }
 // why: record scores UX from this file (--ux-file); the newest file in the cache can be an older run (lane F2)
 const UX_PATH = { type: 'string', description: 'the path the script\'s last line names ("wrote <path>"), a file in this Mac\'s ~/.cache/hart/ux-measure' }
-// why: the folder follows HART_UX_CACHE (factory/agent/ux_page.py), so only the name is checked; record refuses a missing file
+// why: the folder follows HART_UX_CACHE (www/scripts/ux_page.py), so only the name is checked; record refuses a missing file
 const UX_FILE = /^\/\S*\/ux[2-6]?-([0-9a-f]{12})-[0-9a-f]{10}\.json$/
 const UNREACHED = { type: 'array', items: { type: 'string' }, description: 'the script\'s "unreached" exactly as printed: each link target not reached after its retry; [] when every one was reached' }
 // why: under a rubric that judges Value to readers (ux-4 and earlier), the content reviewer's answers to the
