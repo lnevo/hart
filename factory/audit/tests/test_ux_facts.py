@@ -164,9 +164,10 @@ class Fetch(unittest.TestCase):
 
 
 class Card(unittest.TestCase):
-    def test_the_card_rubric_is_ux_5_and_it_has_the_facts_pass(self) -> None:
+    def test_the_card_rubric_is_ux_6_and_it_has_the_tiered_facts_pass(self) -> None:
         rubric, _ = v2.load()
-        self.assertEqual("ux-5", rubric["options"]["ux_rubric"])
+        self.assertEqual("ux-6", rubric["options"]["ux_rubric"])
+        self.assertIn("tiers", ux_measure.rubric_for("ux-6")["facts"])
         self.assertIn("facts", ux_measure.rubric_for("ux-5"))
         self.assertNotIn("facts", ux_measure.rubric_for("ux-4"))
         self.assertEqual(["Facts sourced", "Value to readers"], rubric["options"]["ux_scripted"])

@@ -56,7 +56,7 @@ class Untouched(unittest.TestCase):
         self.assertEqual(
             {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}, ux_measure.PREFIX
         )
-        self.assertEqual("ux-5", ux_measure.DEFAULT)
+        self.assertEqual("ux-6", ux_measure.DEFAULT)
         name = ux_dark.out_name("0123456789abcdef", "0123456789")
         self.assertEqual("uxdark-0123456789ab-0123456789.json", name)
         for prefix in ux_measure.PREFIX.values():

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_5.toml."""
+"""Scripted website UX scores by fixed rules: wiki/projects/ux-eight.md (U-L0), rules in factory/agent/ux_rubric_6.toml."""
 
 from __future__ import annotations
 
@@ -38,8 +38,8 @@ SCRIPTS = REPO / "www/scripts"
 RUBRIC = REPO / "factory/agent/ux_rubric.toml"
 VERSIONS = {"ux-1": RUBRIC, **{f"ux-{n}": REPO / f"factory/agent/ux_rubric_{n}.toml" for n in range(2, 7)}}
 PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}
-# why: the Website UX card is scored with ux-5 (report_cards_v2.toml); ux-1 to ux-4 stay runnable for their history
-DEFAULT = "ux-5"
+# why: the Website UX card is scored with ux-6 (report_cards_v2.toml); ux-1 to ux-5 (ux_rubric_5.toml) stay runnable
+DEFAULT = "ux-6"
 HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
 BASE = "https://www.hartrailroad.com"
 AREAS = ("navigation", "layout", "mobile", "accessibility", "clarity", "consistency", "weight", "links")
@@ -583,7 +583,7 @@ def main_dark(a: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_5.toml)")
+    ap = argparse.ArgumentParser(description="website UX areas scored by fixed rules (factory/agent/ux_rubric_6.toml)")
     ap.add_argument("--commit", default="HEAD", help="read the slice lists from this commit (default HEAD)")
     ap.add_argument("--base", default=BASE, help=f"site to measure (default {BASE})")
     ap.add_argument("--pages", nargs="*", help="measure these paths instead of the slices")

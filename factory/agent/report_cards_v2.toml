@@ -134,8 +134,10 @@ spreadsheet_readers_left_out = ["docs/wiring/scripts/write_inventory.py", "tools
 # why: the eight measured UX areas come from the newest make ux-measure run under this UX rubric (ux_measure.py
 # VERSIONS); ux-4 is ux-3 (ux-2 with Mobile by WCAG 2.5.8) with dark-theme contrast in Accessibility; ux-5 is ux-4
 # with Facts sourced and Value to readers taken from the same run's facts register pass (ux_rubric_5.toml), no
-# agent answers; the points scored before ux-2 are scaled to it (wiki/report-cards.md)
-ux_rubric = "ux-5"
+# agent answers; ux-6 (ux_rubric_6.toml) is ux-5 with Facts sourced weighted by the tier of each fact's best source,
+# primary 1, secondary 0.85, weak 0.5 (owner D1213-d44c); the points scored before ux-2 are scaled to it
+# (wiki/report-cards.md)
+ux_rubric = "ux-6"
 # why: the ux areas the ux-measure run scores although wiki/report-cards.md lists how to judge them site-wide; the
 # rescore workflow sends no content reviewer for them (report_card_measures.py leaves them out of site_wide)
 ux_scripted = ["Facts sourced", "Value to readers"]

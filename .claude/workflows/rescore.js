@@ -51,7 +51,7 @@ const UX_FILE = /^\/\S*\/ux[2-6]?-([0-9a-f]{12})-[0-9a-f]{10}\.json$/
 const UNREACHED = { type: 'array', items: { type: 'string' }, description: 'the script\'s "unreached" exactly as printed: each link target not reached after its retry; [] when every one was reached' }
 // why: under a rubric that judges Value to readers (ux-4 and earlier), the content reviewer's answers to the
 // checklist's [[question]] entries become the question rows of factory/agent/ux_content_answers.csv (lane UC-L4);
-// under ux-5 the ux-measure run scores both content areas from the facts register and no reviewer answers
+// from ux-5 on the ux-measure run scores both content areas from the facts register and no reviewer answers
 const QUESTIONS = {
   type: 'array',
   items: {
@@ -267,7 +267,7 @@ Score Memory from the memory reads and Skills and agents from the skill reads as
 // The eight measurable UX areas come from one script with fixed rules (lane U-L0 of wiki/projects/ux-eight.md); the
 // agent that runs it copies its scores and adds held_back notes only. Facts sourced and Value to readers, the v2
 // rubric's two content areas (lane UC-L4 of wiki/projects/ux-content.md), were judged in one content pass, from a
-// fixed checklist of claims, conflicts and reader questions; under ux-5 the read step lists them in cards.ux.scripted,
+// fixed checklist of claims, conflicts and reader questions; from ux-5 on the read step lists them in cards.ux.scripted,
 // not in site_wide, so the script scores them from the facts register (factory/agent/ux_facts.py) and no content
 // pass runs (project ux-facts). Their scores are the card's own tables on a share, so they need not be on the half.
 const UX_SCRIPT = `make ux-measure COMMIT=${commit} JSON=1${local ? ' LOCAL=1' : ''}`
