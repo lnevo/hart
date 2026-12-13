@@ -6,8 +6,8 @@ from the deployed tables.xml at a recorded commit (`freeze`, `python3 -m hartlib
 kept as data; nothing regenerates it. `PARKED` names the parked features; the Layout Editor cut-over build
 (build_layout_le.build, run by jmri/build/schematic/build_tables.py) calls `split` on the tables it writes and leaves their elements out.
 Unpark a feature by taking it out of `PARKED` and rebuilding: the snapshot is the data that comes back, and Stage 1
-or NX Discover then refresh it against the current geometry. The parked scripts and their data are kept in
-archive/code/parked/; the deploy ships none of them (docs/parked/UNPARK.md says how to bring one back).
+or NX Discover then refresh it against the current geometry. The parked scripts are kept in
+archive/code/parked/ and the data in jmri/layouts/hart/parked/; the deploy ships none of them (docs/parked/UNPARK.md says how to bring one back).
 
 What each feature holds (`FEATURES`):
 - nx: <entryexitpairs>, the ISNX sensors (nx_contract.ISNX_SYSTEM), and every panel slot that binds one
@@ -46,7 +46,7 @@ FEATURES = {
     "dispatcher": "Dispatcher System",
     "uss": "USS CTC machine",
 }
-FOLDER = paths.REPO_ROOT / "archive" / "code" / "parked"
+FOLDER = paths.REPO_ROOT / "jmri" / "layouts" / "hart" / "parked"
 PARKED_XML = FOLDER / "tables_parked.xml"
 
 # top-level tables sections that belong to one feature as a whole

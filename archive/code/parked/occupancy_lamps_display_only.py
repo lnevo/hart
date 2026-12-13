@@ -5,7 +5,7 @@
     python3 archive/code/parked/occupancy_lamps_display_only.py --tables OTHER.xml   # fix another file
 
 Parked with the occupancy lamps (owner, 2026-11-21): the lamps belong to the parked Dispatcher System and are on
-no panel, so nothing runs this; it comes back with them (archive/code/parked/README.md).
+no panel, so nothing runs this; it comes back with them (jmri/layouts/hart/parked/README.md).
 
 tables.xml is generated since R9c (ADR-029): the panel build writes its lamps display only, so this script checks
 it and refuses to write it (hartlib.layout.tables_build.refuse_generated); it still fixes another tables file and the parked
@@ -33,7 +33,7 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables_build  # noqa: E402
 
 # Occupancy lamps are edited as text, so the rest of each file stays byte for byte. The staging panel's lamps parked
-# with the Dispatcher System (archive/code/parked/staging_panel_lamps.json, panel_items.json form) hold the same
+# with the Dispatcher System (jmri/layouts/hart/parked/staging_panel_lamps.json, panel_items.json form) hold the same
 # lamps as XML strings inside JSON, with escaped quotes; they must stay display only to come back that way.
 OVERLAY = paths.LAYOUT_DATA.parent / "parked" / "staging_panel_lamps.json"
 

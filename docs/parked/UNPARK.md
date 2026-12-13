@@ -27,7 +27,7 @@ masts and Signal Mast Logic stay live.
 
 ### Archived 2026-12-13 (owner, D1213-5068)
 
-The parked code and data moved from `jmri/layouts/hart/parked/` to `archive/code/parked/` (kept for the record, never
+The parked scripts moved from `jmri/layouts/hart/parked/` to `archive/code/parked/` (kept for the record, never
 run), with `reconcile_dispatcher_stations.py` and `generate_nx_pairs.py`, which had sat in `jmri/layouts/hart/scripts/` and
 `jmri/scripts/`. Their dedicated tests were cut (`test_apply_nx_layer.py`, `test_discover_nx_publish_free.py`,
 `test_fix_traininfo_detection.py`, `test_polish_hart_layout_editor.py`, `test_reconcile_dispatcher_stations.py`,

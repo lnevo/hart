@@ -31,7 +31,7 @@ GROUP_HEADS = {"start": "At the start", "objects": "Objects", "panels": "Panels"
 # their place with this note, and says so under the title.
 PARKED_NOTE = (
     "Parked since the helix-join release (November 2026): not in the active panel; data kept in "
-    "archive/code/parked/."
+    "jmri/layouts/hart/parked/."
 )
 BAR_X, BAR_W = 8, 344  # the drawn-to-scale bar in the page's 360-wide figure
 WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split()
@@ -227,7 +227,7 @@ def parked_note(features: list[str]) -> str:
     return (
         f"<strong>Parked.</strong> Since the helix-join release (November 2026) "
         f"{and_list([names[x] for x in ('nx', 'dispatcher', 'uss') if x in features])} are not in the active "
-        f"file; their data is kept in <code>archive/code/parked/</code>. The table below lists them in their "
+        f"file; their data is kept in <code>jmri/layouts/hart/parked/</code>. The table below lists them in their "
         f"place."
     )
 

@@ -583,7 +583,7 @@ leaves them out of the tables it builds), `freeze(commit)` wrote the parked file
 tables at a commit it records, `check(root, doc)` holds a tables file and the parked file to the rules, `parked_in(root)` names the parked features a tables file leaves out, and `restore`,
 `with_parked(features)` and `with_parked_file(features)` give the tables with a feature put back, for the checks of
 its data. `python3 -m hartlib.layout.parked features|check|freeze` prints the features, runs the check or writes
-the snapshot. The folder and the snapshot are in `archive/code/parked/`.
+the snapshot. The folder and the snapshot are in `jmri/layouts/hart/parked/`; the parked scripts are in `archive/code/parked/`.
 
 ### `hartlib.layout.coordinator`
 

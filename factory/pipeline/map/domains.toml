@@ -73,7 +73,7 @@ publishes = [
     "jmri/layouts/hart/data/schematic/preferences.json",
     "jmri/layouts/hart/data/schematic/sml_resolved.json",
     "jmri/layouts/hart/data/schematic/stations.csv",
-    "archive/code/parked",
+    "jmri/layouts/hart/parked",
     "cats/data/hart_trains.csv",
     "cats/data/generated_desk_header.xml",  # why: ops/hart-ops/bin/check_train_symbols.py checks its train list
     "cats/panels/HART_ABS.xml",
