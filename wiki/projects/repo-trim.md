@@ -377,6 +377,21 @@ About 24 PRs, about 36 slot-hours: done about 18:00 on 12-13, or 12-14 with roun
 
 ## Next
 
+**State at 00:55, 2026-12-13.** Lead: "repo-trim" (about 60% context). Still on hold: idle slots only, owner site one-offs first.
+
+- **Merged since 20:20:**
+  - LE-T (#2493): the three Layout Editor test files share one levels "all" build (the staging drawing it makes inside was byte-identical to a standalone one), and github parity runs them once (`github_parity.ONE_ZONE`, local time only). That is 8 builds down to 1. Earlier `make ready` runs had timed out on Windows (600 s) every time.
+  - S1-Fa (#2484): Layout checks to Layout; `check_name_copies` stays in Factory.
+  - SA-0 (#2501): the staging-alone Layout Editor build is gone (no `levels` argument, no staging-only tests). The three levels draw at `le_stretch` 1.06767578125, today's grid (note in `preferences.json` `_le_stretch`), so `tables.xml` came out byte-identical. The panel is drawn twice per build: the first drawing gives both measures, and a guard redraws only if Main's depth moved. New `le_structure.py`: le-panel approval is now structural (`approved_le_panel.structure`, `check_approved.py --restamp le-panel` for a panel that only moved). Owner ruling R63 (2026-12-12): a panel change that keeps the structure needs no owner approval when the strict audit, mast, SML and layout-facts checks pass; a structure change goes to the owner.
+  - S1-Fe (#2503): the UX measuring core, `screenshot.py` and `ux_probe.js` to `www/scripts/` (Site). C12 Factory lines 55,236 to 52,983 (−2,253). Crossings go through named published files, never a folder. No live UX measure was run; the moved tests pass.
+- **Owner's label-pattern idea, assessed in LE-T's PR body:** not built. A library could only keep the panel byte-identical as an exact memo of the solver's inputs (cut 1's cache dependence). The AnyRail run's "lighter search" is not a pattern library and changes output.
+- **Next, on idle slots:** S1-Fd, the dead functions in `work_check.py` and `events.py`, `orient.py` under 600 lines, P1, Q7 and the waves. A possible follow-up to S1-Fe: `ux_rubric*.toml` and `ux_facts.py` to Site, so UX scoring stops reaching back into Factory.
+- **Worktrees to remove (owner's go; the classifier refused agents):** `agent-a375aa9d936d0f260` (LE-T, merged; `FORCE_LOCK=1`), `wf_0d7f9a61-a06-4` (its one commit is on main through S1-Fa). The SA-0 and S1-Fe lane worktrees also go now that their PRs merged.
+- **Process gaps found (for the desk):**
+  - `make ready` sends heavy checks to Windows whenever the Mac's load is over 3, and a heavy-slot shortage counts as busy too (`capacity.Snapshot.busy`), so `HART_BUSY_LOAD` alone cannot keep a run on the Mac.
+  - A worktree made by Claude Code's Agent tool has an empty `external/model-railroad-skills`. Lanes that need the plugin then fail, and the classifier refuses `git submodule update --init` for them; the owner ran it by hand for LE-T.
+  - A plugin cache keyed by the grid goes cold when `le_stretch` changes, so the first runs after such a change rebuild from scratch (SA-0's first `make ready` timed out on Windows that way).
+
 **Hand-off at 20:20, 2026-12-12.** The lead "repo-trim takeover" hands off; the desk names the next session, which runs `make takeover PROJECT=repo-trim`. Still on hold: idle slots only, and web-page PRs land first.
 
 - **Merged since 17:30:**
