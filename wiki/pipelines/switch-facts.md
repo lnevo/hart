@@ -88,7 +88,7 @@ The speed-match routes (`speedmatch/analyze.py`) hold only the running order of 
 
 ## What the check covers
 
-`factory/audit/check_layout_facts.py`, in `factory/check.sh`:
+`jmri/build/schematic/check_layout_facts.py`, in `factory/check.sh`:
 
 - **Layout Editor:** turnout hardware and DCC address, layout turnout name and OS block, the leg the continuing sense closes to, and the stored block paths for both legs.
 - **CATS desks** (`HART_CTC.xml`, `HART_ABS.xml`): the turnout on each plant, where the close and throw legs lead, which leg is Normal, that every desk block is a Layout Editor block, and that each named lamp is the `mast_cells.csv` mast for that cell and edge.

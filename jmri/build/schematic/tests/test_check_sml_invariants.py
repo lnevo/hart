@@ -1,4 +1,4 @@
-"""factory/audit/check_sml_invariants.py: the repo tables pass, an unreadable tables file gives a one-line message and
+"""jmri/build/schematic/check_sml_invariants.py: the repo tables pass, an unreadable tables file gives a one-line message and
 exit 2, an ISNX sensor in the tables while NX is parked fails, NX unparked fails until its own check exists, and a
 copy of the script with no hartlib above it raises SmlInvariantsError when imported and prints one line when run. Every changed tables file is a temporary copy."""
 
@@ -22,7 +22,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SCRIPT = ROOT / "factory/audit/check_sml_invariants.py"
+SCRIPT = ROOT / "jmri/build/schematic/check_sml_invariants.py"
 SPEC = importlib.util.spec_from_file_location("check_sml_invariants", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
 C = importlib.util.module_from_spec(SPEC)

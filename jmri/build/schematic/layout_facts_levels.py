@@ -1,4 +1,4 @@
-"""The data and levels part of factory/audit/check_layout_facts.py: switches.csv against stations.csv and the device
+"""The data and levels part of jmri/build/schematic/check_layout_facts.py: switches.csv against stations.csv and the device
 master (check_data), the staging masts against mast_cells.csv, the desks and tables.xml (check_mast_cells), and one
 level for every control point, mast and block (check_levels)."""
 
