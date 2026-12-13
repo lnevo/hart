@@ -42,7 +42,7 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| LE-7b | Optional, owner's call: one sentence on the P&OV page, "the 1970 and 1973 annual reports list two diesel units totalling 2,000 hp, one leased to others", and two `site_sources.csv` rows (kind ICC, the stb.gov URLs) plus facts. The proposal is in the lead's scratchpad, copied into the LE-7 notes below | site-builder, then data-lane | Owner says yes | | |
+| LE-7b | Optional, for the owner to decide: one sentence on the P&OV page, "the 1970 and 1973 annual reports list two diesel units totalling 2,000 hp, one leased to others", and two `site_sources.csv` rows (kind ICC, the stb.gov URLs) plus facts. The proposal is in the lead's scratchpad, copied into the LE-7 notes below | site-builder, then data-lane | Owner says yes | | |
 | LE-7c | Read the later P&OV R-1s (1974 on, stb.gov/wp-content/uploads/R-1/): one showing 3 diesels settles #5's arrival. Manual download, then read-only research | archive-researcher | Owner downloads | | |
 | LE-8 | Sessions forget their name after `/clear`: the start-up hook prints the session's name, and `make takeover` checks it | process-engineer | |  | Running (launched 01:10) |
 | LE-9 | The subagent guard blocks `make ready ONEOFF=1` | process-engineer, high review | | | |
