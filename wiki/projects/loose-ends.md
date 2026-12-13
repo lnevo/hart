@@ -21,19 +21,22 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 |---|---|---|---|---|---|
 | LE-0 | This page and the Active projects line | lead | | #2496 | Merged |
 | LE-1a | `docs/data/site_sources.csv`: split `web` into `wikipedia`, `blog`, `company` and `ad`, and add `EPA` and `government` to the kind enum. Update the sidecar and `check_data.py`'s enum if it holds one. Each reclassified row is listed in the PR body | data-lane | | #2500 | Merged (35 of 69 rows changed kind; six classification questions go to the owner with LE-1b) |
-| LE-1b | Facts sourced weighted by tier. Tiers: primary (ICC, STB, SEC, Federal Register, court, RRB, EPA, government), secondary (published, press, historical society) and weak (wikipedia, blog, company, ad). A fact takes its best source's tier. The weights are proposed in the PR for the owner, plus the card's score under them. Nothing is fetched. Files: the ux-5 facts scorer, its test, `factory/agent/report_cards_v2.toml` | process-engineer, high review | LE-1a | | |
+| LE-1b | Facts sourced weighted by tier. Tiers: primary (ICC, STB, SEC, Federal Register, court, RRB, EPA, government), secondary (published, press, historical society) and weak (wikipedia, blog, company, ad). A fact takes its best source's tier. The weights are proposed in the PR for the owner, plus the card's score under them. Nothing is fetched. Files: the ux-5 facts scorer, its test, `factory/agent/report_cards_v2.toml` | process-engineer, high review | LE-1a | #2504 | Landing (high review: 3 confirmed, fixed; left: an unrated kind stops the run, though check_data already refuses one). Owner D1213-d44c: weights A, 1 / 0.85 / 0.5 |
 
 ### 1. Still open
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
 | CO-L5 | `bin/cars review --redo BATCH`, then a one-pass crop | | | | Parked by the owner (car-cards-optimize, answer 6); not launched |
+| LE-1c | Owner answers D1213-d44c: HART's own article is `blog`, and a fact it cites a source for also lists that source (Q5); `lamptech-ge` is `published` (Q7) | data-lane | LE-1a | #2506 | Landing |
+| LE-1d | Switch the Website UX card to rubric ux-6, with a `drops.csv` accept row citing D1213-d44c (card about 9.85 to 9.73) | process-engineer | LE-1b, LE-1c | | |
 | LE-2 | Remove `_match_by_number` and `_match_in_text` from `process_car_images.py`. Since CO-L2 only their tests reach them, so the tests go too | tool-fixer, low review | | #2497 | Merged |
-| LE-3 | Sync ledger `ops/hart-ops/card_plugin_sync.csv`: classify the about 60 same-named pairs whose bodies differ (`same`, `by-design`, `pending-upstream`, `pending-port`). The plugin is read as text only | data-lane | | | |
+| LE-3 | Sync ledger `ops/hart-ops/card_plugin_sync.csv`: classify the about 60 same-named pairs whose bodies differ (`same`, `by-design`, `pending-upstream`, `pending-port`). The plugin is read as text only | data-lane | | #2499 | Merged (96 rows: 62 by-design, 4 pending-port, 30 same) |
+| LE-3b | The card sync check hashes function bodies only, not the module constants they read (the plugin's `FOREGROUND_ROW_FRAC`, HART's `crop_settings.CROP`), so a by-design note saying "same values" can go stale (LE-3 review, confirmed). File: `factory/audit/check_card_plugin_sync.py` | tool-fixer | | | |
 | LE-4 | `.claude/workflows/rescore.js`: three fixes. (a) Record code-card points through `report_cards_v2.py record` with v2 provenance, not by hand (#2425 was closed for this). (b) Pass `LOCAL=1` through to ux-measure. (c) Start the write step's PR body with the project's Lane line when it is given one (ux-facts retro) | process-engineer, high review | | #2498 | Merged (high review: 3 confirmed, fixed. The field is `args.onMac`, since the private-hosts check reads the other spelling as a host name. Left: no guard for a missing code measures list in the wiki) |
 | LE-5 | Remove the WSL `~/hart/.venv` symlink (owner-approved 2026-12-12). It is gated: first every open branch must have merged a main with #2321 and #2339. Check `git branch -r --no-merged`, each open PR's base and the operating flag | lead | Gate holds | | |
 | LE-6 | Triage's lock and wait budget holes (#2450 took three fix rounds). Find what is still open in `make triage`'s budget and split the budget out as its own unit with tests, rather than patching it again | process-engineer, high review | LE-10 | | |
-| LE-7 | P&OV R-1 (parked 2026-12-12 23:30: owner question through the desk, since no note or scans were found): OCR the ICC scans for loco roster #4 and #5, with OCR capped at `-P 2` and on `make capacity CAN=heavy`. The lane returns proposed roster text and sources. A data or site lane then applies it. The desk named this item, and its first step is to find the R-1 note and the scans | archive-researcher (read-only) | | | |
+| LE-7 | P&OV R-1: OCR the STB R-1 annual reports (1970 and 1973) once the owner has downloaded them, on `make capacity CAN=heavy` with `-P 2`, and settle #4's model (see LE-7 below) | archive-researcher (read-only) | | | |
 
 ### 2. Friction
 
@@ -41,13 +44,16 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 |---|---|---|---|---|---|
 | LE-8 | Sessions forget their name after `/clear`: the start-up hook prints the session's name, and `make takeover` checks it | process-engineer | | | |
 | LE-9 | The subagent guard blocks `make ready ONEOFF=1` | process-engineer, high review | | | |
-| LE-10 | An empty lane review reads as 0 findings; it reads as unverified or a failed lane instead (F43's case still seen) | process-engineer | | | |
+| LE-10 | An empty lane review reads as 0 findings; it reads as unverified or a failed lane instead (F43's case still seen) | process-engineer | | #2505 | Review fix in make ready (medium review: 1 confirmed, fixed: the head must match the PR's) |
 | LE-11 | `make ready` sends heavy checks to Windows whenever the Mac's load is over 3, and the Windows slots stay held after the run | process-engineer, high review | | | |
 | LE-12 | The report-cards UX slices are checked against the sitemap, so a parked page drops out by itself (UF-S's /guides/ case) | process-engineer | LE-4 | | |
 | LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | |
 | LE-14 | The worktree sweep removes `agent-*` fan-out worktrees whose edits merged | process-engineer | | | |
 | LE-15 | Notes from read-only agents (researcher, advisor, verifier) persist: their lead writes the note from the report, or a note path they may write | process-engineer | | | |
 | LE-16 | `make orient` gets a line for a lane branch with no local worktree | process-engineer | LE-14 | | |
+| LE-20 | `make ready` treats a heavy-slot shortage as busy, so `HART_BUSY_LOAD` alone can't keep a run on the Mac (repo-trim) | process-engineer | LE-11 | | |
+| LE-21 | Agent-tool worktrees get an empty plugin submodule, and the command classifier refuses its init (repo-trim; LE-3 read the plugin from the main checkout) | process-engineer, high review | | | |
+| LE-22 | After an `le_stretch` change the plugin cache is cold, and the first Windows run times out (repo-trim) | tool-fixer | | | |
 | LE-17 | The report-card gate says whether a drop is the PR's own change or main's | process-engineer, high review | | | |
 
 ### 3. Code card
@@ -56,6 +62,10 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 |---|---|---|---|---|---|
 | LE-18 | List the 12 C and D files from `report_cards.py files` on main, with what holds each down. Group them into lanes of about three files each, and note which ones repo-trim's open lanes touch | lead | Group 2 | | |
 | LE-19+ | Raise each file to B+ (the standard bootstrap, splits at seams) or document why it stays | tool-fixer or the owning agent | LE-18 | | |
+
+### LE-7 notes
+
+The archive researcher (2026-12-13) found the two R-1 PDFs on stb.gov (37 and 50 MB, too large to fetch). Online rosters (enthusiast sites, kind `blog`) give #5 as an EMD SW1 (serial 14058, 3/1951, ex-Allegheny & South Side) and #4 as an EMD SW8 (serial 15872, 1/1952). A 1990 photo caption also says SW8. The P&OV page calls #4 an SW9, citing the blog, so its text waits on the R-1. The ICC Valuation Docket 1041 report (1927) is a catalog record only online.
 
 ### Also left open (from ux-facts)
 
