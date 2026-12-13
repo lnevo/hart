@@ -36,7 +36,7 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 | LE-4 | `.claude/workflows/rescore.js`: three fixes. (a) Record code-card points through `report_cards_v2.py record` with v2 provenance, not by hand (#2425 was closed for this). (b) Pass `LOCAL=1` through to ux-measure. (c) Start the write step's PR body with the project's Lane line when it is given one (ux-facts retro) | process-engineer, high review | | #2498 | Merged (high review: 3 confirmed, fixed. The field is `args.onMac`, since the private-hosts check reads the other spelling as a host name. Left: no guard for a missing code measures list in the wiki) |
 | LE-5 | Remove the WSL `~/hart/.venv` symlink (owner-approved 2026-12-12). It is gated: first every open branch must have merged a main with #2321 and #2339. Check `git branch -r --no-merged`, each open PR's base and the operating flag | lead | Gate holds | | |
 | LE-6 | Triage's lock and wait budget holes (#2450 took three fix rounds). Find what is still open in `make triage`'s budget and split the budget out as its own unit with tests, rather than patching it again | process-engineer, high review | LE-10 | | |
-| LE-7 | P&OV R-1, the STB R-1 annual reports (1970 and 1973 PDFs; the owner downloads them, then OCR). Research found the online rosters give #4 as an SW8, against the page's SW9; the page waits on the R-1: OCR the ICC scans for loco roster #4 and #5, with OCR capped at `-P 2` and on `make capacity CAN=heavy`. The lane returns proposed roster text and sources. A data or site lane then applies it. The desk named this item, and its first step is to find the R-1 note and the scans | archive-researcher (read-only) | | | |
+| LE-7 | P&OV R-1: OCR the STB R-1 annual reports (1970 and 1973) once the owner has downloaded them, on `make capacity CAN=heavy` with `-P 2`, and settle #4's model (see LE-7 below) | archive-researcher (read-only) | | | |
 
 ### 2. Friction
 
@@ -62,6 +62,10 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 |---|---|---|---|---|---|
 | LE-18 | List the 12 C and D files from `report_cards.py files` on main, with what holds each down. Group them into lanes of about three files each, and note which ones repo-trim's open lanes touch | lead | Group 2 | | |
 | LE-19+ | Raise each file to B+ (the standard bootstrap, splits at seams) or document why it stays | tool-fixer or the owning agent | LE-18 | | |
+
+### LE-7 notes
+
+The archive researcher (2026-12-13) found the two R-1 PDFs on stb.gov (37 and 50 MB, too large to fetch). Online rosters (enthusiast sites, kind `blog`) give #5 as an EMD SW1 (serial 14058, 3/1951, ex-Allegheny & South Side) and #4 as an EMD SW8 (serial 15872, 1/1952). A 1990 photo caption also says SW8. The P&OV page calls #4 an SW9, citing the blog, so its text waits on the R-1. The ICC Valuation Docket 1041 report (1927) is a catalog record only online.
 
 ### Also left open (from ux-facts)
 
