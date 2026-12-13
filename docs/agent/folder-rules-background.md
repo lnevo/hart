@@ -4,7 +4,7 @@ The folder `AGENTS.md` files (`tools/`, `jmri/build/schematic/`, `jmri/`, `cats/
 
 ## Machine labels: dev, uat, prod
 
-Internal docs name a machine by its role, not by make or model (owner, 2026-12-13).
+Internal docs name a machine by its role, not by make or model.
 
 | Label | Role | Today |
 |-------|------|-------|
