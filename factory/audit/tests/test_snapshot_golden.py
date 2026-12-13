@@ -420,14 +420,16 @@ class ReadyGateTest(unittest.TestCase):
 
     def test_the_gate_line_has_one_prefix(self) -> None:
         said: list[str] = []
-        done = subprocess.CompletedProcess([], 0, "golden contract: the outputs equal the base's\n", "")
+        text = "base bbbbbbbbbbbb: reused\nhead cccccccccccc: built\ngolden contract: the outputs equal the base's"
+        done = subprocess.CompletedProcess([], 0, text + "\n", "")
         with (
             mock.patch.object(ready_tools, "load", return_value=G),
             self.changed("www/index.html"),
             mock.patch.object(ready_tools.subprocess, "run", return_value=done),
         ):
             ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, said.append)
-        self.assertEqual(["golden contract: the outputs equal the base's"], said)
+        self.assertEqual([text], said)
+        self.assertEqual(1, said[0].count("golden contract:"))
 
     def test_a_failed_skip_test_runs_the_gate(self) -> None:
         done = subprocess.CompletedProcess([], 0, "golden contract: the outputs equal the base's\n", "")

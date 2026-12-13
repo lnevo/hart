@@ -156,7 +156,7 @@ def default_golden(repo: Path, base: str, text: str, say: Callable[[str], None])
     out = (done.stdout + done.stderr).strip()
     if done.returncode != 0:
         raise ReadyError(f"golden contract: the outputs differ from the merge base {base[:12]}'s (file, kind):\n{out}")
-    say(out if out.startswith("golden contract: ") else f"golden contract: {out}")
+    say(out if "golden contract: " in out else f"golden contract: {out}")  # why: main prints its notes before the line
 
 
 def without_habits(steps: Sequence[Step]) -> tuple[list[Step], bool]:
