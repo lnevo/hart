@@ -20,6 +20,7 @@ sys.path[:0] = [
 import hartlib.root
 
 hartlib.root.use("factory/pipeline")
+import golden_renames as gr
 import snapshot_outputs as so
 
 DESCRIPTION = (
@@ -86,6 +87,17 @@ def covers(globs: Iterable[str], path: str) -> bool:
 def changed_files(source: Path, base: str, head: str) -> tuple[str, ...]:
     text = so.git("diff", "--name-only", "--no-renames", so.resolve(source, base), so.resolve(source, head), cwd=source)
     return tuple(line for line in text.splitlines() if line)
+
+
+def renames(source: Path, base: str, head: str) -> gr.Renames:
+    # why: G0d (D1213-81b2): the PR's own moves, from git's rename rows (data, not agent text); -l0: no rename limit
+    a, b = so.resolve(source, base), so.resolve(source, head)
+    diff = so.git("diff", "-M", "-l0", "--name-status", "-z", a, b, cwd=source)
+    trees = [so.git("ls-tree", "-r", "-z", "--name-only", rev, cwd=source).split("\0") for rev in (a, b)]
+    try:
+        return gr.Renames.from_git(diff, *trees)
+    except ValueError as err:
+        raise so.SnapshotError(f"git diff -M {a[:12]} {b[:12]}: {err}") from err
 
 
 def uncovered(
@@ -221,6 +233,7 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     contract = gate.contract or so.default_contract()
     build = gate.build or so.contract_build(contract)
     cache = gate.cache
+    moves = renames(source, base, head)  # why: a git row it cannot read fails before any build
     a, how_a = cached(source, base, cache, build, gate.engine)
     try:
         shot = so.read_manifest(a / so.MANIFEST_NAME)
@@ -233,7 +246,9 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
         *(step_lines("base", a) if how_a != "reused" else []),
         *(step_lines("head", b) if how_b != "reused" else []),
     ]
-    lines = so.compare(a, b, notes, contract)
+    lines = so.compare(a, b, notes, contract, moves)
+    if moves:
+        notes.append(moves.summary(notes))
     prune(cache, so.CACHE_KEEP, (a, b))
     return lines, notes
 
