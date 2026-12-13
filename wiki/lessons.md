@@ -10,4 +10,7 @@ How it works:
 
 ## Log
 
+- 2026-12-13, loose-ends (lead tenure page, D1213-fd94): a tenure page worktree needs a marker the worktree sweep honours. A page Claimed line is not one, and a branch name an earlier PR used (`agent/claude/loose-ends-page`, LE-0 #2496) reads as `reused` and up for grabs. A fresh branch name with uncommitted edits reads as `no-pr-dirty`, which the sweep keeps as live work.
+- 2026-12-13, loose-ends (LE-11 + LE-22 batched in #2554, D1213-fd94): a PR body's Lane line names one lane id, so the batched lane (LE-22) kept an ETA that passed. No command marks a lane merged or clears its ETA; the lead moved the ETA to the close. Batching under D1213-fd94 needs a Lane line for several ids, or a way to end a lane's ETA.
+
 ## Reviews

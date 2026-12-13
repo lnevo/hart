@@ -1,7 +1,6 @@
 # Loose ends (2026-12-12)
 
-Status: active
-Lead: le-lead, since 2026-12-13 09:06
+Status: done (2026-12-13)
 
 Goal: Close what the last projects left open, in the owner's order (make answer D1212-d545): source-kind weighting for Facts sourced first, then the still-open items, then the friction fixes, then the 12 C and D code-card files. Groups 0 and 1 are done; group 2 waits on repo-trim's P1 for its last ready.py lanes, and group 3's code-card lanes are merged.
 
@@ -47,16 +46,18 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 | LE-8 | Sessions forget their name after `/clear`: the start-up hook prints the session's name, and `make takeover` checks it | process-engineer | | #2509 | Merged |
 | LE-9 | The subagent guard blocks `make ready ONEOFF=1` | process-engineer, high review | #2529 | Merged (high review: 0 findings). `VERBOSE=1` on make ready stays refused, on purpose |
 | LE-10 | An empty lane review reads as 0 findings; it reads as unverified or a failed lane instead (F43's case still seen) | process-engineer | | #2505 | Merged (medium review: 1 confirmed, fixed. Left: a review with findings needs no head; the builder's review_findings still use reviewed()) |
-| LE-11 | `make ready` sends heavy checks to Windows whenever the Mac's load is over 3, and the Windows slots stay held after the run | process-engineer, high review |  | Waits for repo-trim G0 (#2525) and then its P1 (D1213-429c), which edit the same files; one ready.py lane at a time |
-| LE-12 | The report-cards UX slices are checked against the sitemap, so a parked page drops out by itself (UF-S's /guides/ case) | process-engineer | LE-4 | #2537 | Landing (low review: 0 findings). The fix is in `www/scripts/ux_measure.py` and `ux_pages.py`. Left: a misspelled slice name now reads as parked (stderr only) instead of failing, and the parked names are not in the run's JSON |
+| LE-11 | `make ready` sends heavy checks to Windows whenever the Mac's load is over 3, and the Windows slots stay held after the run | process-engineer, high review | LE-20, repo-trim P1 | #2554 | Merged with LE-22 (high review: 1 plausible, fixed). A slot whose holder pid is gone is free at once (`remote_busy`, `win_run.sh` take_lock). Load1 alone kept: 13 days of samples show adding load5 changes 4% of choices (evidence in `docs/pipeline-map/checks-and-remote.md`) |
+| LE-12 | The report-cards UX slices are checked against the sitemap, so a parked page drops out by itself (UF-S's /guides/ case) | process-engineer | LE-4 | #2537 | Merged (low review: 0 findings). The fix is in `www/scripts/ux_measure.py` and `ux_pages.py`. Left: a misspelled slice name now reads as parked (stderr only) instead of failing, and the parked names are not in the run's JSON |
 | LE-13 | Deploy checks the live site after it runs and re-runs on a miss | tool-fixer | | | Parked by the owner until the clean baseline is tagged (D1213-237b, which supersedes D1213-ce0b): the deploy has no live check after the copy today, so this adds one |
 | LE-14 | The worktree sweep removes `agent-*` fan-out worktrees whose edits merged | process-engineer | #2524 | Merged (high review: 0 findings). `worktrees.py` is at 799 lines: the next change needs a split |
 | LE-15 | Notes from read-only agents (researcher, advisor, verifier) persist: their lead writes the note from the report, or a note path they may write | process-engineer, high review | | #2531 | Merged (high review: 0 findings). The read-only agents put the note in their report and the caller writes it. Left: lane.js still asks every lane agent for a progress file |
 | LE-16 | `make orient` gets a line for a lane branch with no local worktree | process-engineer | | #2528 | Merged (high review: 0 findings). Left: orient fetches `origin main` only |
-| LE-20 | `make ready` treats a heavy-slot shortage as busy, so `HART_BUSY_LOAD` alone can't keep a run on the Mac (repo-trim) | process-engineer |  | Waits for repo-trim G0, which claims `ready.py` until 11:52; claim its files at launch and tell the desk. After G0 and repo-trim's P1 (desk, 05:5x) |
+| LE-20 | `make ready` treats a heavy-slot shortage as busy, so `HART_BUSY_LOAD` alone can't keep a run on the Mac (repo-trim) | process-engineer, high review |  | #2547 | Merged (high review: 3 confirmed, fixed). A set `HART_BUSY_LOAD` now counts only the load, so a taken Mac heavy slot waits on the Mac; unset, nothing changes |
 | LE-21 | Agent-tool worktrees get an empty plugin submodule, and the command classifier refuses its init (repo-trim; LE-3 read the plugin from the main checkout) | process-engineer, high review | | #2530 | Merged (high review: 0 findings): `make wt-submodules`. Left: some docs and refusal messages still name the raw git command |
-| LE-22 | After an `le_stretch` change the plugin cache is cold, and the first Windows run times out (repo-trim) | tool-fixer | G0, P1 | | No PR on the first run: the timeout is `REMOTE_CHECKS_TIMEOUT` (2700 s) in `ready_tools.py`, G0's file. After G0: allow for a cold rebuild there (seed the Windows cache), or a plugin PR that keys the le-panel and le-fit memos so an unchanged result is reused |
+| LE-22 | After an `le_stretch` change the plugin cache is cold, and the first Windows run times out (repo-trim) | process-engineer, high review | with LE-11 | #2554 | Merged with LE-11: Windows checks get 5400 s when the branch changes the plugin layer files or submodule. Seeding the cache from the Mac cannot work (key includes `sys.version`). Not measured on a real cold run |
 | LE-23 | Owner report: the subagents count on the status portal's work page was empty | process-engineer | | #2522 | Merged and deployed. Dangling transcript links blanked the count, and workflow agents were never counted |
+| LE-24 | `factory/audit/factory_ceiling.csv` merges: GitHub cannot run the local `csv-rows` driver, so `make land` stops with "GitHub's answer is stale" and the lead merges main by hand (owner, via the desk) | process-engineer, high review | LE-11 | #2555 | Merged (high review: 2 confirmed, fixed). The stops came from land's resync giving up without a usable worktree; GitHub ignores merge drivers, so `merge=union` could not help. `land_resync.merge_here` now makes the clean merge commit itself (`git merge-tree`, `commit-tree`) and pushes it unforced; `check_merged` and GitHub's `check` run on the new head. Left: a branch deleted between land's read and the push is recreated (`--force-with-lease` would breach ADR-042); `ready_overlap.AFTER` still says the second lander reruns make ready; repo-trim's page still lists the known risk |
+| LE-12b | LE-12 follow-up: a misspelled slice name fails again (parked judged from git history, since /guides/ is gone from `www/`), and the parked names go in the run's JSON | process-engineer, medium review | LE-12 | #2556 | Merged (medium review: 0 confirmed, 1 plausible left: a typo that exactly equals an old page stem passes as parked). Rule: `git log --name-only` over `www/` lists every page that ever existed. Left: the dark-only run does not record parked names; a shallow clone fails a parked name as a typo |
 | LE-17 | The report-card gate says whether a drop is the PR's own change or main's | process-engineer, high review | #2521 | Merged (high review: 0 findings) |
 
 ### 3. Code card
@@ -67,7 +68,7 @@ Groups run in order (0, 1, 2, 3). Inside a group, lanes run on `make capacity` a
 | LE-19a | Standard bootstrap: `factory/status/layout.py`, `speedmatch/dashboard/publish_live.py`, `speedmatch/pom_guard.py`, `render_le_layout.py` | tool-fixer | LE-18 | #2533 | Merged (high review: 0 findings; one fix round: the renderer's bootstrap now works from a copy outside the repo). `layout.py` and `publish_live.py` keep one path edit each, with the reason (the status copy has no `jmri/`; the Pi has no hartlib). PNG pixels identical |
 | LE-19b | Arguments and complexity: `render_le_draw.py` (output byte-identical), `tools/signal_twin/train.py` | tool-fixer | LE-18 | #2534 | Merged (high review: 0 findings; synced after #2533, PNG rebuilt with identical pixels). `mast_kinds` keeps one C901 |
 | LE-19c | Jython: `jmri/scripts/jython_siblings.py`, `speedmatch/jython/stop_test.py` (Jython 2.7: a path edit or a broad except may have to stay, with the reason written down) | tool-fixer | LE-19a | #2535 | Merged (high review: 0 findings). `jython_siblings.py` 3.10 to 3.20, below B+: the path edit is its purpose, the broad except wraps any sibling error, Jython has no hints (`# why:` comments). `stop_test.py` split into helpers; its two broad excepts stay so the job still sends speed 0 |
-| LE-19d | `tools/hosts/mac/dispatcher/decide.py` (arguments, complexity) | | D1213-b62a | | Waits for the owner: the paused Mac AI dispatcher is on repo-trim's delete list |
+| LE-19d | `tools/hosts/mac/dispatcher/decide.py` (arguments, complexity) | tool-fixer, medium review | D1213-7085 | #2548 | Merged (review: 0 findings). Owner kept the AI dispatcher (D1213-7085). `Track` bundle, `decide` split; grade 3.19 to 4.00. Left: `plan.py` `best_path` has 6 arguments |
 
 ### LE-18 notes
 
@@ -86,6 +87,8 @@ Listed 2026-12-13 06:3x from `report_cards_code.file_penalties` on origin/main (
 | 3.19 | 146 | `tools/hosts/mac/dispatcher/decide.py` | PLR0913, C901 |
 
 No open repo-trim PR touches these files. repo-trim's lane J will later move speedmatch and the CPython tools out of `jmri/layouts/hart/scripts`, so the LE-19 lanes fix the files in place and move nothing.
+
+Re-measured 2026-12-13 12:0x on origin/main 534b759 with `report_cards_code.file_grade` (no scores.json write; rescoring is monthly, D1213-6e87, no score goals, D1213-6bde): 0 of 830 graded files are below B- (3.2). Of the nine above, eight are B+ or better (`decide.py`, `render_le_draw.py`, `train.py` 4.00; `render_le_layout.py` 3.80; `pom_guard.py` 3.76; `stop_test.py` 3.60; `layout.py`, `publish_live.py` 3.50). `jython_siblings.py` is 3.20 with its written reason (LE-19c). The definition of done's third line is met.
 
 ### LE-7 notes
 
@@ -107,16 +110,14 @@ Rent from locomotives (account 504): $9,462 (1970), $9,150 (1972), $9,125 (1973;
 - An optional `unit_decls.py` line so `test_ux_facts` reruns when the register changes. It is a shared file, so it needs a claim (`make claim`).
 - The first ux-measure or monthly rescore on ux-6 adds the `drops.csv` accept row citing D1213-d44c (desk, 2026-12-13). Whoever runs that measure adds it.
 
-## Hand-over (hart-13, 2026-12-13 08:1x)
+## Hand-over (le-lead, 2026-12-13 12:0x)
 
-The lead is hart-13 (since 05:17; the outgoing lead landed LE-9 and LE-16). A fresh lead runs `make takeover PROJECT=loose-ends`.
+The lead is le-lead (since 09:06; took over from hart-13 via "fresh"). Page edits collect in the tenure page worktree `.claude/worktrees/loose-ends-page`, branch `agent/claude/le-lead-page` (D1213-fd94: one page PR per tenure). A new lead runs `make takeover PROJECT=loose-ends` inside that worktree and ships it once at close.
 
-- Owner decisions: D1212-d545 (group order), D1212-7d53 (rate sources by kind; never fetch), D1213-d44c (weights 1 / 0.85 / 0.5 and the source classes), D1213-1797 (every LampTech page is `published`; one row, already so), D1213-a109 and D1213-5cab (the P&OV R-1 rows), D1213-dec8 (overnight: keep going; owner items queue with `make ask`). CO-L5 stays parked. D1213-237b (LE-13 parked until the clean baseline is tagged). Open: D1213-b62a (repo-trim's delete list, which decides LE-19d; the desk asks it).
-- Freeze until the clean baseline is tagged (owner via hart-af): fixes only. A lane that would need a new check, hook, skill or measuring script goes to the desk as an owner question.
-- Close rules: a retro only on a missed definition of done, an incident or an owner ask (D1213-8412); other lessons go to `wiki/lessons.md`. No rescore at close. UX content rubrics frozen at ux-6 (D1213-4854).
-- Running: nothing. Landing: LE-12 #2537 (`make land-wait PR=2537`). hart-13 hands over at about 70% context (2026-12-13 08:1x).
-- Next, in order: the `ready.py` and `ready_tools.py` lanes after repo-trim's G0 (#2525) and then its P1 (desk order): LE-20, LE-11 and LE-22, one at a time, each claiming its files and telling the desk. LE-22 may go beside P1 if P1 leaves the Windows timeout path alone (check `make inflight`). Then the LE-12 follow-up (a misspelled slice name should still fail), as a fix if the freeze allows. Group 3 is done apart from LE-19d (waits for D1213-b62a); re-measure the C and D count from main after the merges, then close the definition of done's third line. No deploys from these lanes: they land in the repo only (desk, D1213-8955). Keep reusable seams: generic engines apart from HART data, and no inlining of general tools to cut lines.
-- Learned: a lane's fix round needs `apply: true` with the review's findings in its brief. The lane workflow's builders cannot edit a PR body, so the lead adds the Update section (LE-3b). The live work.json needs a sign-in, so check the event samples in `~/.cache/hart/events/` instead. `report_cards.py files` is gone: list the C and D files with `report_cards_code.file_penalties` (LE-18 notes).
+- Owner decisions this tenure: D1213-7085 (keep the paused AI dispatcher; LE-19d done as a refactor), D1213-fd94 (one page PR per tenure, no lane-row-only PRs, batch only same lead, tier and domain; ready and gate files alone), D1213-0fe5 (P1's live progress lines are fine). The desk added LE-24 for the owner. Close: a C and D re-measure only, no scores.json write (D1213-6bde, D1213-6e87).
+- Closed 2026-12-13 12:5x: every lane merged or parked (LE-13 and CO-L5 parked by the owner). LE-1d's `drops.csv` accept row citing D1213-d44c moves to the next monthly rescore (D1213-6e87). LE-22 merged inside #2554, so its portal ETA ended at close (see `wiki/lessons.md`).
+- Left, recorded only (no lanes): `worktrees.py` at 799 lines (split when next touched); lane.js still asks lane agents for a progress file; some docs name the raw submodule git command instead of `make wt-submodules`; orient fetches `origin main` only; a stray tracked `tools/hosts/win_run.sh-e` (from 3f45ac2e7); `plan.py` `best_path` has 6 arguments.
+- Learned: a watcher keyed on "Lane P1 of repo-trim" missed P1 because its body says "Lane P1 of wiki/projects/repo-trim.md"; match the page path. A tenure page branch must be a fresh name (see `wiki/lessons.md`).
 
 ## Shared files
 
