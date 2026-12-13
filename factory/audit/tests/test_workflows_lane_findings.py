@@ -139,7 +139,7 @@ class LaneFindings(unittest.TestCase):
                 "review": {"findings": [FINDING, nit, nit]},
                 "verify": [verdict("CONFIRMED"), verdict("PLAUSIBLE"), verdict("WRONG")],
                 "fix": {"pr": 5, "head": "b" * 40, "files": RISKY["files"], "summary": "s", "left": ""},
-                "re-review": {"findings": []},
+                "re-review": {"findings": [], "head": "a" * 40},
             },
             RISKY,
         )
@@ -153,7 +153,7 @@ class LaneFindings(unittest.TestCase):
         self.assertEqual((3, 2), agent_outcomes.review_counts(lane["reviewed"]))
 
     def test_a_review_with_no_findings_reads_as_zero_of_zero(self) -> None:
-        out = self.run_lane({"review": {"findings": []}}, RISKY)
+        out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, RISKY)
         line = out["result"][0]["reviewed"]
         self.assertIn("0 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier", line)
         self.assertEqual((0, 0), agent_outcomes.review_counts(line))
@@ -165,7 +165,7 @@ class LaneFindings(unittest.TestCase):
         return {"pr": 5, "head": "a" * 40, "files": RISKY["files"], "summary": "s", "left": "", "review_findings": own}
 
     def test_the_builder_is_told_the_workflow_reviews_and_verifies(self) -> None:
-        out = self.run_lane({"build": self.built([]), "review": {"findings": []}}, self.BUILD_LANE)
+        out = self.run_lane({"build": self.built([]), "review": {"findings": [], "head": "a" * 40}}, self.BUILD_LANE)
         build = out["calls"][0]
         self.assertIn("Do not run /code-review or make triage", build["prompt"])
         self.assertIn("review_findings", build["schema"]["properties"])
@@ -178,7 +178,9 @@ class LaneFindings(unittest.TestCase):
         )
 
     def test_builder_findings_a_verifier_did_not_judge_stop_the_lane(self) -> None:
-        out = self.run_lane({"build": self.built([FINDING]), "review": {"findings": []}}, self.BUILD_LANE)
+        out = self.run_lane(
+            {"build": self.built([FINDING]), "review": {"findings": [], "head": "a" * 40}}, self.BUILD_LANE
+        )
         lane = out["result"][0]
         self.assertFalse(lane["ready"])
         self.assertEqual("review incomplete: 1 finding(s) not verified (verifier returned nothing)", lane["stop"])
@@ -198,9 +200,9 @@ class LaneFindings(unittest.TestCase):
     def test_builder_findings_that_are_not_a_list_stop_the_lane(self) -> None:
         for own in ("none", [None], {"x": 1}):
             with self.subTest(own=own):
-                lane = self.run_lane({"build": self.built(own), "review": {"findings": []}}, self.BUILD_LANE)["result"][
-                    0
-                ]
+                lane = self.run_lane(
+                    {"build": self.built(own), "review": {"findings": [], "head": "a" * 40}}, self.BUILD_LANE
+                )["result"][0]
                 self.assertFalse(lane["ready"])
                 self.assertTrue(lane["stop"].startswith("review incomplete:"), lane["stop"])
 
@@ -220,6 +222,63 @@ class LaneFindings(unittest.TestCase):
             "2 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier, 2 nits not verified", lane["reviewed"]
         )
         self.assertEqual((2, 0), agent_outcomes.review_counts(lane["reviewed"]))
+
+    # why: lane LE-10: an empty review that never ran (H-A, #2483) read as 0 findings; its head tells the two apart
+    NOT_RUN: tuple[dict, ...] = (
+        {"findings": []},
+        {"findings": [], "head": ""},
+        {"findings": [], "head": "unknown"},
+        {"findings": [], "head": None},
+    )
+
+    def test_an_empty_review_without_its_head_is_none_returned(self) -> None:
+        for lane in (LANE, RISKY, {**LANE, "files": ["wiki/x.md"]}):
+            for rev in self.NOT_RUN:
+                with self.subTest(files=lane.get("files"), review=rev):
+                    out = self.run_lane({"review": rev}, lane)
+                    got = out["result"][0]
+                    self.assertFalse(got["ready"])
+                    self.assertTrue(got["stop"].startswith("review: none returned"), got["stop"])
+                    self.assertNotIn("reviewed", got)
+                    self.assertNotIn("0 finding", json.dumps(out["result"]))
+                    self.assertFalse(any(c["label"].startswith(("verify", "fix")) for c in out["calls"]))
+
+    def test_a_review_that_ran_and_found_nothing_reads_as_0_findings(self) -> None:
+        for lane in (LANE, RISKY, {**LANE, "files": ["wiki/x.md"]}):
+            with self.subTest(files=lane.get("files")):
+                got = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, lane)["result"][0]
+                self.assertTrue(got["ready"], got)
+                self.assertIn("0 finding(s)", got["reviewed"])
+                self.assertEqual((0, 0), agent_outcomes.review_counts(got["reviewed"]))
+
+    def test_a_review_with_findings_is_output_without_a_head(self) -> None:
+        out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY)
+        got = out["result"][0]
+        self.assertTrue(got["ready"], got)
+        self.assertIn("1 finding(s)", got["reviewed"])
+
+    def test_an_empty_second_review_without_its_head_is_none_returned(self) -> None:
+        fixed = {"pr": 5, "head": "b" * 40, "files": RISKY["files"], "summary": "s", "left": ""}
+        for again in self.NOT_RUN:
+            with self.subTest(again=again):
+                answers = {
+                    "review": {"findings": [FINDING]},
+                    "verify": verdict("CONFIRMED"),
+                    "fix": fixed,
+                    "re-review": again,
+                }
+                got = self.run_lane(answers, RISKY)["result"][0]
+                self.assertFalse(got["ready"])
+                self.assertTrue(got["stop"].startswith("second review: none returned"), got["stop"])
+        answers = {**answers, "re-review": {"findings": [], "head": "b" * 40}}
+        self.assertTrue(self.run_lane(answers, RISKY)["result"][0]["ready"])
+
+    def test_the_review_asks_for_the_head_it_read(self) -> None:
+        out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, RISKY)
+        review = out["calls"][0]
+        self.assertEqual(["findings", "head"], review["schema"]["required"])
+        self.assertIn("head is still required", review["prompt"])
+        self.assertIn('return head ""', review["prompt"])
 
 
 if __name__ == "__main__":

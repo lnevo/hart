@@ -17,7 +17,7 @@ def built(files: list[str]) -> dict:
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class LaneDepth(unittest.TestCase):
     def effort(self, files: list[str], **fields: object) -> str:
-        answers = {"build": built(files), "review": {"findings": []}}
+        answers = {"build": built(files), "review": {"findings": [], "head": "a" * 40}}
         done = subprocess.run(
             [
                 "node",
