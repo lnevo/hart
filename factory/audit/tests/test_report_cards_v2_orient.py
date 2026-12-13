@@ -51,10 +51,11 @@ class CpuSeconds(unittest.TestCase):
 
 
 class Rubric(unittest.TestCase):
-    def test_session_start_is_retired_from_the_process_card(self) -> None:
-        # why: owner D1213-4854: Session start sat at 10 on the last three v2 days, so the merged Process card drops it
+    def test_session_start_stays_retired_after_the_card_split(self) -> None:
+        # why: owner D1213-4854 retired Session start (10 on the last three v2 days); D1213-7668 split the cards only
         rubric, _ = v2.load()
         self.assertNotIn("Session start", rubric["project"])
+        self.assertNotIn("Session start", rubric["ax"])
         self.assertNotIn("orient_cpu_seconds", v2.RUBRIC.read_text(encoding="utf-8"))
 
     def test_a_quiet_value_scores_full_marks_and_a_runaway_does_not(self) -> None:
