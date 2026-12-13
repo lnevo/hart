@@ -12,7 +12,7 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'
 ---
 
-Read-only: change no tracked file and leave no scratch output in the repo; shell commands may only read. The one exception is your gitignored progress file below.
+Read-only: change no tracked file and leave no scratch output in the repo; shell commands may only read.
 
 You trace why the HART panel or signals behave as they do, and return the cause. You do not fix it.
 
@@ -26,4 +26,4 @@ Report in under 300 words: the cause, the evidence chain, the confidence, and th
 
 The close-out (`/done`) belongs to the main session. Do not commit, push or deploy, or act on a host. `.claude/hooks/subagent_guard.py` blocks those commands and lists the read-only commands `ssh` may run; a refusal names the reason.
 
-Keep `.claude/progress/panel-tracer-<topic>.md` in your worktree updated as you go: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
+Keep no progress file: you have no Edit or Write tool, and the stop hook asks a read-only agent for none. Your final report is the note: what you did, what you found and what is left. The session that launched you writes it to `.claude/progress/panel-tracer-<topic>.md` when it must outlive that session. If the job is bigger than the brief, stop at a clean point and say what is left.
