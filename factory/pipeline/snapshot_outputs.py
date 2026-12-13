@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import filecmp
 import functools
 import hashlib
@@ -83,6 +84,7 @@ class BuildStep:
     needs_plugin: bool = False
     keep: str = ""  # why: a folder under the snapshot the step writes into ({snapshot}/<keep>), kept file by file
     outputs: tuple[str, ...] = ()  # why: kept even when the build leaves them unchanged against the commit
+    inputs: tuple[str, ...] = ()  # why: globs of the files it reads; none means it is never reused from a base
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,9 @@ class Contract:
     submodules: tuple[str, ...] = ()
     kinds: tuple[Kind, ...] = ()
     projects: tuple[str, ...] = ()
+    inputs: tuple[tuple[str, tuple[str, ...]], ...] = ()  # why: [inputs]: the globs of each built-in step
+    fallback: str = ""  # why: [reuse] fallback: the step built when a changed file is no step's input
+    ignored: tuple[str, ...] = ()  # why: [reuse] ignored: changed files that never call the fallback
 
     def kind_of(self, path: str) -> Kind:
         return next((k for k in self.kinds if any(manifest.glob_regex(g).fullmatch(path) for g in k.paths)), BYTES)
@@ -107,8 +112,9 @@ class Contract:
 BYTES = Kind("bytes")
 GOLDEN_TOML = "factory/pipeline/golden.toml"
 GOLDEN_CACHE = Path.home() / ".cache/hart/golden"
-CACHE_KEEP = 4  # why: snapshots kept in the cache; each holds a whole site build
-ENGINE = ("factory/pipeline/snapshot_outputs.py", GOLDEN_TOML)  # why: a change to either builds a new cache entry
+CACHE_KEEP = 10  # why: snapshots kept in the cache; each holds a whole site build, and parallel lanes share it
+# why: a change to any of these builds a new cache entry; snapshot_golden.py decides which steps a head reuses
+ENGINE = ("factory/pipeline/snapshot_outputs.py", "factory/pipeline/snapshot_golden.py", GOLDEN_TOML)
 FIXED_TIME = "946684800"  # why: 2000-01-01 UTC; a zip holds no time before 1980, so 0 breaks the Office builders
 
 
@@ -132,7 +138,8 @@ def read_contract(path: Path) -> Contract:
         keep = s.get("keep", "")
         if not isinstance(keep, str):
             raise SnapshotError(f"{where}: keep must be a folder name")
-        steps.append(BuildStep(s["name"], _strings(s, "argv", where), keep=keep, outputs=_strings(s, "outputs", where)))
+        named = {"keep": keep, "outputs": _strings(s, "outputs", where), "inputs": _strings(s, "inputs", where)}
+        steps.append(BuildStep(s["name"], _strings(s, "argv", where), **named))
     for i, k in enumerate(data.get("kind", [])):
         where = f"{shown} kind {i + 1}"
         if k.get("name") not in COMPARATORS:
@@ -144,7 +151,14 @@ def read_contract(path: Path) -> Contract:
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
     projects = _strings(data.get("gate", {}), "projects", f"{shown} gate")
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
-    return Contract(tuple(steps), links, submodules, tuple(kinds), projects)
+    table = data.get("inputs", {})
+    inputs = tuple((name, _strings(table, name, f"{shown} inputs")) for name in table)
+    reuse = data.get("reuse", {})
+    fallback = reuse.get("fallback", "")
+    if not isinstance(fallback, str):
+        raise SnapshotError(f"{shown} reuse: fallback must be a step name")
+    ignored = _strings(reuse, "ignored", f"{shown} reuse")
+    return Contract(tuple(steps), links, submodules, tuple(kinds), projects, inputs, fallback, ignored)
 
 
 BUILD_STEPS = (
@@ -152,7 +166,9 @@ BUILD_STEPS = (
     BuildStep("publications", ("bash", "ops/hart-ops/bin/rebuild_publications.sh")),
     BuildStep("site-data", (sys.executable, SITE_VIEWS)),
 )
-PACKAGE_STEP = BuildStep("package", ("bash", "tools/hosts/sync_hart_package.sh", "--stage-only", "{package}"))
+PACKAGE_STEP = BuildStep(
+    "package", ("bash", "tools/hosts/sync_hart_package.sh", "--stage-only", "{package}"), keep=PACKAGE
+)
 
 
 @dataclass(frozen=True)
@@ -175,6 +191,7 @@ class Snapshot:
     deleted: list[str] = field(default_factory=list)
     uncommitted: int = 0
     content: dict[str, str] = field(default_factory=dict)
+    owned: dict[str, dict[str, str]] = field(default_factory=dict)  # why: step -> copy path -> sha256, "" deleted
 
 
 def clean_env() -> dict[str, str]:
@@ -451,17 +468,47 @@ def keep(copy: Path, paths: Iterable[str], dest: Path) -> dict[str, tuple[int, s
     return files
 
 
+# why: (step, copy, snapshot folder, what the earlier steps wrote) -> a result when it put a base's outputs in place
+Reuser = Callable[[BuildStep, Path, Path, dict[str, dict[str, str]]], "StepResult | None"]
+
+
 @dataclass(frozen=True)
 class Build:
     steps: Sequence[BuildStep] = BUILD_STEPS
     outputs: Callable[[Path], list[str]] = output_paths
     links: Sequence[str] = ()
     submodules: Sequence[str] = ()  # why: cloned at the commit's pin, as the plugin is
+    reuse: Reuser | None = None  # why: None builds every step
 
 
 def contract_build(contract: Contract, package: bool = False) -> Build:
+    builtin = dict(contract.inputs)
+    names = {s.name for s in (*BUILD_STEPS, PACKAGE_STEP, *contract.steps)}
+    if unknown := sorted({*builtin, *([contract.fallback] if contract.fallback else [])} - names):
+        raise SnapshotError(f"{GOLDEN_TOML}: no build step is named {', '.join(unknown)}")
     steps = (*BUILD_STEPS, *contract.steps, *((PACKAGE_STEP,) if package else ()))
+    steps = tuple(dataclasses.replace(s, inputs=builtin.get(s.name, s.inputs)) for s in steps)
     return Build(steps, links=contract.links, submodules=contract.submodules)
+
+
+def _written(copy: Path, listed: Iterable[str], made: Iterable[str]) -> dict[str, tuple[int, int] | None]:
+    changed, deleted = changed_in(copy, made)
+    state: dict[str, tuple[int, int] | None] = dict.fromkeys(deleted)
+    for p in dict.fromkeys([*(f for rel in listed for f in files_under(copy, rel)), *changed]):
+        try:
+            st = (copy / p).stat()
+        except OSError:
+            state[p] = None
+            continue
+        state[p] = (st.st_size, st.st_mtime_ns)
+    return state
+
+
+def _owned(copy: Path, before: dict[str, Any], after: dict[str, Any]) -> dict[str, str]:
+    # why: what a step wrote or deleted in the copy, so a later head can take it from this snapshot unbuilt
+    gone = object()
+    moved = sorted(p for p in before.keys() | after.keys() if before.get(p, gone) != after.get(p, gone))
+    return {p: file_digest(copy / p)[1] if (copy / p).is_file() else "" for p in moved}
 
 
 def snapshot(source: Path, dest: Path, rev: str = "HEAD", build: Build = Build(), keep_copy: bool = False) -> Snapshot:
@@ -483,7 +530,14 @@ def snapshot(source: Path, dest: Path, rev: str = "HEAD", build: Build = Build()
         except SnapshotError as err:
             paths, listed = [], StepResult("outputs", "failed", why=str(err))
             print(f"== outputs: failed ({err}); keeping only the files the steps changed", flush=True)
-        shot.steps = [run_step(s, copy, dest) for s in steps]
+        watched = [*paths, *(p for s in steps for p in s.outputs)]
+        state = _written(copy, watched, made)
+        reuse = build.reuse if listed is None else None  # why: without the output list no step's files are known
+        for s in steps:
+            done = reuse(s, copy, dest, shot.owned) if reuse else None
+            shot.steps.append(done or run_step(s, copy, dest))
+            state, before = _written(copy, watched, made), state
+            shot.owned[s.name] = _owned(copy, before, state)
         if listed is not None:
             shot.steps.insert(0, listed)
         changed, shot.deleted = changed_in(copy, made)
@@ -512,6 +566,7 @@ def write_manifest(path: Path, shot: Snapshot) -> None:
             {"name": s.name, "status": s.status, "exit": s.exit, "seconds": s.seconds, "why": s.why} for s in shot.steps
         ],
         "deleted": shot.deleted,
+        "owned": shot.owned,
         "files": [
             {"path": p, "size": size, "sha256": sha} | ({"zip_content": shot.content[p]} if p in shot.content else {})
             for p, (size, sha) in shot.files.items()
@@ -533,6 +588,7 @@ def read_manifest(path: Path) -> Snapshot:
             deleted=list(data.get("deleted", [])),
             uncommitted=int(data.get("uncommitted", 0)),
             content={f["path"]: f["zip_content"] for f in data["files"] if "zip_content" in f},
+            owned={str(k): dict(v) for k, v in data.get("owned", {}).items()},
         )
     except (OSError, ValueError, KeyError, TypeError) as err:
         raise SnapshotError(f"{path}: not a snapshot manifest: {err}") from err
