@@ -44,6 +44,12 @@ HOOK_LOADED = (
 HOOK_OTHER = ("ruff.toml", "ops/hart-ops/card_pipeline/private_name.py")
 HOOK_TEST = ("factory/audit/tests/test_check_ruff.py", "test_what_the_hooks_run_or_load")
 ZONES = ("", "UTC")  # why: GitHub's runner is on UTC; a test passed on the Mac and failed there (#1737)
+# why: no time or zone logic in these (a test checks), so the UTC run repeats the local run and costs a Layout Editor build
+ONE_ZONE = (
+    "factory/audit/tests/test_le_cutover.py",
+    "factory/audit/tests/test_build_layout_le.py",
+    "factory/audit/tests/test_le_mast_parity.py",
+)
 # why: make ready PR=N puts PR=N in the environment and MAKEFLAGS of every make a test runs; GitHub runs no make
 MAKE_VARS = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEFILES", "MAKEOVERRIDES")
 MAKE_ASSIGN = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=")
@@ -150,7 +156,7 @@ def move_tests(names: set[str], root: Path, test_files: list[str], read=lambda p
 
 
 def jobs(paths: list[str], root: Path, moved: list[str] | None = None) -> list[Job]:
-    found = [Job(t, "", zone) for t in changed_tests(paths, root) for zone in ZONES]
+    found = [Job(t, "", zone) for t in changed_tests(paths, root) for zone in (ZONES[:1] if t in ONE_ZONE else ZONES)]
     found += [Job(t) for t in moved or [] if Job(t) not in found]
     return found + ([Job(*HOOK_TEST)] if touches_hook_code(paths) else [])
 
