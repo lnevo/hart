@@ -21,12 +21,24 @@ ROOT = hartlib.root.REPO_ROOT
 LEDGER = "ops/hart-ops/card_plugin_sync.csv"
 HART_DIR = "ops/hart-ops/card_pipeline"
 PLUGIN_DIR = "external/model-railroad-skills/plugins/car-cards/cards"
-COLUMNS = ["hart_function", "plugin_function", "status", "hart_hash", "plugin_hash", "note"]
+COLUMNS = [
+    "hart_function",
+    "plugin_function",
+    "status",
+    "hart_hash",
+    "plugin_hash",
+    "hart_consts",
+    "plugin_consts",
+    "note",
+]
 STATUSES = frozenset({"same", "by-design", "pending-upstream", "pending-port"})
 DESCRIPTION = (
     f"Fail when a function {LEDGER} lists changed in HART's card_pipeline or in the car-cards plugin without its row "
     "changing. Each side is read as text (ast, never imported) and the whole function is hashed: decorators, argument "
     "names, defaults and body, with the docstring, name and type annotations left out. "
+    "The module constants a function reads (a name assigned at the top of its module or imported from a sibling "
+    "module, and the settings an attribute chain such as crop_settings.CROP.span.x reaches) are fingerprinted by "
+    "value in the hart_consts and plugin_consts columns, empty when it reads none, so a changed value fails too. "
     "The plugin side is skipped when the submodule is not checked out. --write sets the hashes of every row."
 )
 
@@ -65,15 +77,130 @@ def find_function(tree: ast.Module, dotted: str) -> ast.FunctionDef | ast.AsyncF
     return next((n for n in scope if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == last), None)
 
 
-def function_hash(folder: Path, ref: str, cache: dict[Path, ast.Module]) -> str | None:
-    module, _, dotted = ref.partition(".")
-    path = folder / f"{module}.py"
-    if not dotted or not path.is_file():
+def parse_module(path: Path, cache: dict[Path, ast.Module]) -> ast.Module | None:
+    if not path.is_file():
         return None
     if path not in cache:
         cache[path] = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    fn = find_function(cache[path], dotted)
-    return None if fn is None else function_text_hash(fn)
+    return cache[path]
+
+
+def module_names(tree: ast.Module) -> dict[str, ast.stmt]:
+    out: dict[str, ast.stmt] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    out[t.id] = node
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            out[node.target.id] = node
+        elif isinstance(node, ast.ClassDef):
+            out[node.name] = node
+        elif isinstance(node, ast.ImportFrom) and node.level <= 1:
+            out.update({(a.asname or a.name): node for a in node.names})
+        elif isinstance(node, ast.Import):
+            out.update({(a.asname or a.name): node for a in node.names})
+    return out
+
+
+def local_names(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    out = {a.arg for a in ast.walk(fn.args) if isinstance(a, ast.arg)}
+    return out | {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+
+
+def attribute_chains(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[list[str]]:
+    out: list[list[str]] = []
+
+    def visit(node: ast.AST) -> None:
+        if isinstance(node, (ast.Attribute, ast.Name)):
+            chain: list[str] = []
+            cur: ast.AST = node
+            while isinstance(cur, ast.Attribute):
+                chain.append(cur.attr)
+                cur = cur.value
+            if isinstance(cur, ast.Name) and isinstance(cur.ctx, ast.Load):
+                out.append([cur.id, *reversed(chain)])
+                return
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    visit(fn)
+    return out
+
+
+def field_default(cls: ast.ClassDef, name: str, call: ast.Call | None) -> ast.expr | None:
+    for kw in call.keywords if call else []:
+        if kw.arg == name:
+            return kw.value
+    for node in cls.body:
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == name:
+            v = node.value
+            if isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id == "field":
+                for kw in v.keywords:
+                    if kw.arg == "default":
+                        return kw.value
+                    if kw.arg == "default_factory":
+                        return ast.Call(func=kw.value, args=[], keywords=[])
+                return None
+            return v
+    return None
+
+
+# why: a name imported from a sibling module is read there, and a dataclass instance such as crop_settings.CROP is followed through the attributes to the field default; otherwise a settings change would not show.
+def constant_piece(
+    folder: Path, tree: ast.Module, chain: list[str], cache: dict[Path, ast.Module], depth: int = 0
+) -> str | None:
+    root, *attrs = chain
+    node = module_names(tree).get(root)
+    if node is None or depth > 3:
+        return None
+    if isinstance(node, ast.Import):
+        sub = parse_module(folder / f"{node.names[0].name}.py", cache)
+        return constant_piece(folder, sub, attrs, cache, depth + 1) if sub and attrs else None
+    if isinstance(node, ast.ImportFrom):
+        sub = parse_module(folder / f"{node.module}.py", cache) if node.module else None
+        orig = next(a.name for a in node.names if (a.asname or a.name) == root)
+        return constant_piece(folder, sub, [orig, *attrs], cache, depth + 1) if sub else None
+    if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
+        return None
+    value: ast.expr = node.value
+    walked = [root]
+    for attr in attrs:
+        cls = None
+        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
+            found = module_names(tree).get(value.func.id)
+            cls = found if isinstance(found, ast.ClassDef) else None
+        field = field_default(cls, attr, value if isinstance(value, ast.Call) else None) if cls else None
+        if field is None:
+            break
+        value = field
+        walked.append(attr)
+    return f"{'.'.join(walked)}={ast.unparse(value)}"
+
+
+def constants_fingerprint(
+    fn: ast.FunctionDef | ast.AsyncFunctionDef, folder: Path, tree: ast.Module, cache: dict[Path, ast.Module]
+) -> str:
+    skip = local_names(fn)
+    pieces = {
+        piece
+        for chain in attribute_chains(fn)
+        if chain[0] not in skip
+        for piece in [constant_piece(folder, tree, chain, cache)]
+        if piece
+    }
+    if not pieces:
+        return ""
+    return hashlib.sha256("\n".join(sorted(pieces)).encode("utf-8")).hexdigest()[:12]
+
+
+def function_hash(folder: Path, ref: str, cache: dict[Path, ast.Module]) -> tuple[str, str] | None:
+    module, _, dotted = ref.partition(".")
+    tree = parse_module(folder / f"{module}.py", cache)
+    if not dotted or tree is None:
+        return None
+    fn = find_function(tree, dotted)
+    return None if fn is None else (function_text_hash(fn), constants_fingerprint(fn, folder, tree, cache))
 
 
 def read_ledger(path: Path) -> list[dict[str, str]]:
@@ -111,20 +238,31 @@ def problems(rows: list[dict[str, str]], sides: list[Side], write: bool = False)
             now = function_hash(side.folder, ref, cache)
             if now is None:
                 out.append(f"{where}: {side.name} function {ref} is not in {side.folder.name}/")
-            elif write:
-                row[f"{side.name}_hash"] = now
-            elif row[f"{side.name}_hash"] != now:
+                continue
+            if write:
+                row[f"{side.name}_hash"], row[f"{side.name}_consts"] = now
+                continue
+            redo = "Compare it with its pair, set status, then run factory/audit/check_card_plugin_sync.py --write"
+            if row[f"{side.name}_hash"] != now[0]:
                 out.append(
-                    f"{where}: {side.name} function {ref} changed (hash {now}, the row has "
-                    f"{row[f'{side.name}_hash'] or 'none'}). Compare it with its pair, set status, then run "
-                    f"factory/audit/check_card_plugin_sync.py --write"
+                    f"{where}: {side.name} function {ref} changed (hash {now[0]}, the row has "
+                    f"{row[f'{side.name}_hash'] or 'none'}). {redo}"
+                )
+            if row.get(f"{side.name}_consts", "") != now[1]:
+                out.append(
+                    f"{where}: {side.name} function {ref} reads module constants that changed (fingerprint "
+                    f"{now[1] or 'none'}, the row has {row.get(f'{side.name}_consts') or 'none'}). {redo}"
                 )
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=DESCRIPTION)
-    ap.add_argument("--write", action="store_true", help="set every row's hashes to the functions as they are now")
+    ap.add_argument(
+        "--write",
+        action="store_true",
+        help="set every row's hashes and constants fingerprints to the functions as they are now",
+    )
     ap.add_argument("--plugin", type=Path, help=f"the plugin's cards/ folder (default {PLUGIN_DIR})")
     args = ap.parse_args(argv)
     ledger = ROOT / LEDGER
