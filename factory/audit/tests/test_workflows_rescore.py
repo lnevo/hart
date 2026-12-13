@@ -422,7 +422,7 @@ class Rescore(unittest.TestCase):
         )
         out = self.run_flow("rescore", answers, {"categories": ["data"], "date": "2026-12-06"})
         self.assertNotIn("first line", next(c["prompt"] for c in out["calls"] if c["label"] == "write scores"))
-        bad_args = [
+        bad_args: list[tuple[str, object]] = [
             ("lane", v)
             for v in ("Lane UF-R", "Lane x of wiki/projects/a.md; rm -rf /", "lane UF-R of wiki/projects/ux-facts.md")
         ]
