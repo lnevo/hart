@@ -109,9 +109,7 @@ def no_tables_file():  # why: tables.xml is an output (ADR-029); a build that op
 
 
 @functools.cache
-def _both():
-    """((three-level build), (staging drawn alone)) from the one build: levels all draws staging alone first, at whose
-    grid it draws the three levels, so the inner call's result is kept (B.build calls itself by its module name)."""
+def _both():  # why: levels all draws staging alone first (B.build calls itself by name), so keep that inner result
     inner: list = []
     real = B.build
 
