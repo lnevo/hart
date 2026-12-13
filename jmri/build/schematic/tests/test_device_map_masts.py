@@ -21,6 +21,7 @@ hartlib.root.use("jmri/build/schematic")
 
 import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
+import device_map_mast_place as dmp  # noqa: E402
 import mast_plan  # noqa: E402
 import staging_device_map as sdm  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402
@@ -164,7 +165,7 @@ class Generate(unittest.TestCase):
         patch = unittest.mock.patch.object
         with (
             patch(mast_plan, "run_blocks", lambda band, names: list(self.RUNS if runs is None else runs)),
-            patch(dmm, "run_strands", lambda band: dict(self.CHAINS)),
+            patch(dmp, "run_strands", lambda band: dict(self.CHAINS)),
         ):
             layer = dmm.StagingLayer(
                 self.BAND,
