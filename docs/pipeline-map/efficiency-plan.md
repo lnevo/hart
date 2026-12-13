@@ -8,7 +8,7 @@ This plan works through what the pipeline map shows. The goal is fewer panel reb
 
 Logged `make panels` steps (149 runs): schematic 21 s average, Layout Editor cut-over 14 s, device map 3 s, CATS 2 s, the rest under 1 s, so a full rebuild takes about 40 s. A full `check.sh` takes 2 to 5 min, SML discovery about 3 min in PanelPro, and `panelpro-test` 2 to 3 min. The hours come from repeated loops, not from the steps: a stale input or a by-hand step found after a rebuild, a check and an approval, then a Store split and another rebuild. The plan cuts the loops.
 
-Heavy checks run on the Windows box (`make remote`). `panelpro-test`, SML discovery and deploys stay on the Mac. Layout changes must come out byte-identical (`tables.xml`, desks, Layout Editor panel, approved fingerprints), so they need no new approvals.
+Heavy checks run on a second computer (`make remote`). `panelpro-test`, SML discovery and deploys stay on the computer that holds the master copy. Layout changes must come out byte-identical (`tables.xml`, desks, Layout Editor panel, approved fingerprints), so they need no new approvals.
 
 ## Topics
 
@@ -38,13 +38,13 @@ T3, T4, T5, T8b and T9a are done (2026-11-21). Still to do, in this order becaus
 
 ## Result (2026-11-21)
 
-Every topic is merged and deployed (Pi and Windows from 1bc9cab8, website the same day). Also done that day: the panel films at one pace (#857, #858), check.sh job stamps (#880), the caches and pulled Stores inside the repo (#876), `make remote` limited to two runs on the Windows box (#892), and the pipeline map brought up to date (#902). Layout outputs stayed byte-identical throughout, so no panel approvals were needed.
+Every topic is merged and deployed (Pi and the second computer from 1bc9cab8, website the same day). Also done that day: the panel films at one pace (#857, #858), check.sh job stamps (#880), the caches and pulled Stores inside the repo (#876), `make remote` limited to two runs on the second computer (#892), and the pipeline map brought up to date (#902). Layout outputs stayed byte-identical throughout, so no panel approvals were needed.
 
 Timings now: a warm `make panels` 4–6 s (was about 45 s), a warm local `check.sh` about 40 s (was 2–5 min), a text-only site build 3 s (was 8 s), a `--pi --win` deploy about 35 s with every check before anything ships.
 
 ## Full rebuild timed (2026-11-23)
 
-The owner chose a full rebuild as the timed run in place of a real edit (2026-11-22). Both runs on the Mac, plugin b0bc62ee, each with a new empty plugin cache (`SCHEMATIC_CACHE`), so nothing was read back.
+The owner chose a full rebuild as the timed run in place of a real edit (2026-11-22). Both runs on the master copy, plugin b0bc62ee, each with a new empty plugin cache (`SCHEMATIC_CACHE`), so nothing was read back.
 
 **As approved** (`make panels FULL=1` on main c44a00db): 431 s, every step passed.
 
@@ -69,7 +69,7 @@ The cold Layout Editor build is 80% of the run. The 40 s full rebuild in "What t
 | `le --fit 1920x1032` | 17.7 s | stopped: 20 block contents labels found no clean spot on the shrunk grid |
 | `cats --window 1920x1032` | 0.2 s | 0 desk faults; 116 x 57 cells, so CATS scrolls |
 
-So the solve costs the same either way (38 s); the preferences' Layout Editor passes cost about 5.5 minutes on a cold cache. The HART builders cannot run without the preferences: with `preferences.json` cut to `host_screen`, `build_device_map.py` stops (a band with no `rail`) and the `plan-lengths` guard stops on new track names (1A-23A, 1C-5A). The raw files were put in `~/JMRI_UserFiles/raw-experiment/` on the Mac for the owner to look at; nothing was deployed.
+So the solve costs the same either way (38 s); the preferences' Layout Editor passes cost about 5.5 minutes on a cold cache. The HART builders cannot run without the preferences: with `preferences.json` cut to `host_screen`, `build_device_map.py` stops (a band with no `rail`) and the `plan-lengths` guard stops on new track names (1A-23A, 1C-5A). The raw files were put in `~/JMRI_UserFiles/raw-experiment/` on the master copy for the owner to look at; nothing was deployed.
 
 **One railroad, one band (owner, 2026-11-23):** the raw run above still drew three bands, because the cut into levels is in layer 1 (`levels`, `helix`) and staging is its own input. As an experiment, staging's and main's plan graphs were joined into one, the two helix cuts spliced (39 to 131A as Helix Outer, 37 to 131B as Helix Inner), and the plugin given one input with the switch numbers, track names and signals but no `levels`, `helix` or helix ends. The plugin's facing search allows at most 5 turnbacks on a plan this big and found none; with the cap raised to 7 from a wrapper (plugin files unchanged) it found an orientation in 37 s with 6 turnbacks: staging 23-1 and 39-37, the main's 107 loop, upper 241-227 and the two runs between 211 and 217. The row search then ran 43 minutes and the column placement stopped (`columns: constraints do not settle`), so no drawing came out; a sketch of the facing, columns and sweep order was shown instead. The plugin does not yet lay out the whole railroad as one band.
 
@@ -91,22 +91,22 @@ Three cuts were proposed. Cut 2 is built in plugin 0.1.54 ([model-railroad-skill
 2. **Remember the fixed part of `fault`: built.** The verdict against the track lines, turnout circles, panel edge and `reads_other` is kept per (item, spot, on) for the whole placement; the placed boxes are still checked each time, in the same order, so every reason and log line is as before.
 3. **One solve per sheet in a run: already true with the cache on.** Every builder gets its bands from `publish_draft.solved_sheet`, which goes through the plugin cache, so the device-map step solves the sheet (21 s) and later steps read it back. The second solve in the profile came from running with the cache off.
 
-**Measured (2026-11-24),** `make panels FULL=1 CHECK=1` on the Mac, main 051906f7, empty cache, every check passed (outputs byte-identical):
+**Measured (2026-11-24),** `make panels FULL=1 CHECK=1` on the master copy, main 051906f7, empty cache, every check passed (outputs byte-identical):
 
 | Plugin | Total | `sml-current` |
 |---|---|---|
 | 2fcd085 (origin/main, 0.1.53) | 368 s | 317 s |
 | 0.1.54 (cut 2) | 120 s | 69 s |
 
-The 0.1.53 run shared the Mac with the plugin's test suite for its first two minutes; the 2026-11-23 run above took 343 s in `sml-current` on an older plugin. Peak memory with cut 2 stayed under 100 MB.
+The 0.1.53 run shared the computer with the plugin's test suite for its first two minutes; the 2026-11-23 run above took 343 s in `sml-current` on an older plugin. Peak memory with cut 2 stayed under 100 MB.
 
 ## Measure a real edit (replaced by the full rebuild above)
 
 
 The speed-ups above are measured on repeat runs. The plan's real aim, fewer round trips on a layout change, has not been timed yet. On the next real change (a block split, a Store split, a mast or a wiring change; owner, 2026-11-21):
 
-1. Start `make mqtt-watch` (the `_discard` watcher, read-only) on the Mac before the first edit and leave it running until the deploy is done; note any `NEW` line.
-2. Log the time (`date +%H:%M`) at each step: first edit, each `make panels` (with its time and how many steps ran or skipped), each `check.sh` and CI run, each owner approval, any Store pull or split, any SML discovery on the Mac, the deploy.
+1. Start `make mqtt-watch` (the `_discard` watcher, read-only) on the master copy before the first edit and leave it running until the deploy is done; note any `NEW` line.
+2. Log the time (`date +%H:%M`) at each step: first edit, each `make panels` (with its time and how many steps ran or skipped), each `check.sh` and CI run, each owner approval, any Store pull or split, any SML discovery on the master copy, the deploy.
 3. Count the round trips: how many rebuilds, checks and approvals the change took, and why each extra one happened.
 4. Put the result in this section, with the date, as the "after" figure for the plan.
 

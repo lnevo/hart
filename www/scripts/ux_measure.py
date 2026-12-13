@@ -362,6 +362,11 @@ def code_version() -> str:
 
 
 def slice_pages(commit: str, base: str, rubric: Mapping[str, Any]) -> dict[int, list[str]]:
+    return slice_plan(commit, base, rubric)[0]
+
+
+def slice_plan(commit: str, base: str, rubric: Mapping[str, Any]) -> tuple[dict[int, list[str]], dict[int, list[str]]]:
+    # why: the slices' pages on the sitemap, and per slice the names parked off it; a name never in www/ fails (LE-12b)
     try:
         parsed = report_card_measures.load(commit)
     except (report_card_measures.CardError, ValueError, KeyError) as err:
@@ -374,15 +379,16 @@ def slice_pages(commit: str, base: str, rubric: Mapping[str, Any]) -> dict[int, 
             paths = ux_pages.sitemap_paths(r.read().decode("utf-8", errors="replace"), base)
     except (OSError, urllib.error.URLError) as err:
         raise UxError(f"{base}/sitemap.xml: {err}") from err
-    got = ux_pages.resolve(parsed["ux"]["slices"], paths, rubric.get("aliases", {}))
     try:
+        history = ux_pages.site_history(REPO, commit)
+        got = ux_pages.resolve(parsed["ux"]["slices"], paths, rubric.get("aliases", {}), history)
         live = got.live()
     except ValueError as err:
         raise UxError(f"{base}/sitemap.xml: {err}") from err
-    for n, names in sorted(got.unresolved.items()):
+    for n, names in sorted(got.parked.items()):
         gone = "the whole slice drops out" if n not in live else "the rest is measured"
         print(f"ux-measure: slice {n}: parked, not on {base}/sitemap.xml: {', '.join(names)}; {gone}", file=sys.stderr)
-    return live
+    return live, got.parked
 
 
 def measure(
@@ -457,7 +463,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
     version = getattr(args, "rubric", DEFAULT)
     rubric = rubric_for(version)
     commit = resolve_commit(args.commit)
-    slices = {0: sorted(args.pages)} if args.pages else slice_pages(commit, args.base, rubric)
+    slices, parked = ({0: sorted(args.pages)}, {}) if args.pages else slice_plan(commit, args.base, rubric)
     every = sorted({p for ps in slices.values() for p in ps})
     pages, site = measure_changed(every, args, rubric, log)
     pages, dark = dark_pass(pages, args, rubric, log)
@@ -477,6 +483,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
         "axe": rubric["axe"]["version"],
         "rubric": version,
         "slices": {str(n): ps for n, ps in slices.items()},
+        "parked": {str(n): names for n, names in sorted(parked.items())},
         "areas": scored["areas"],
         "mean_of_eight": scored["mean_of_eight"],
         "contrast_incomplete": contrast_note(pages),
@@ -544,7 +551,7 @@ def save(out_path: Path, result: Mapping[str, Any]) -> None:
 
 def print_json(result: Mapping[str, Any]) -> None:
     keep = ("commit", "base", "axe", "rubric", "areas", "mean_of_eight", "contrast_incomplete", "errors", "unreached")
-    extra = ("ux-1", "dark", "contrast_sampled", "vitals", "external_links", "external_refused", "facts")
+    extra = ("parked", "ux-1", "dark", "contrast_sampled", "vitals", "external_links", "external_refused", "facts")
     out = {k: result[k] for k in (*keep, *extra) if k in result}
     if "reading_ease" in result:
         out["reading_ease_median"] = result["reading_ease"]["median"]

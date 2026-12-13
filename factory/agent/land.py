@@ -285,9 +285,8 @@ class Lander(Waits):
             self.friction("conflict", text, pr=number, head=head, tool="land", once=False)
             raise Refused(text)
         self.resynced.append(head)
-        line = (
-            f"land resynced PR #{number}: merged origin/main at {got.main[:12]} in {got.where}, pushed {got.head[:12]}"
-        )
+        place = f"in {got.where}" if got.where else f"with git merge-tree, no worktree used ({got.note})"
+        line = f"land resynced PR #{number}: merged origin/main at {got.main[:12]} {place}, pushed {got.head[:12]}"
         self.friction("resync", line, pr=number, head=head, new_head=got.head, main=got.main, once=False)
         self.say(line)
 
