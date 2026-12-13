@@ -10,7 +10,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.find_root(__file__)
+hartlib.root.use("factory/agent", root=ROOT)
 import session_registry  # noqa: E402
 
 PAGES = Path("wiki") / "projects"
@@ -72,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--session", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""), help="the session id")
     args = ap.parse_args(argv)
-    print(line(args.session, Path(__file__).resolve().parents[2]))
+    print(line(args.session, ROOT))
     return 0
 
 
