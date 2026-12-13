@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -12,6 +15,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+import run_progress  # noqa: E402
 import run_tests  # noqa: E402
 
 PATHS = ["tools/hosts/tests", "factory/audit/tests/test_capacity.py"]
@@ -88,6 +92,10 @@ class Paths(unittest.TestCase):
         (self.root / "t/tests").mkdir(parents=True)
         (self.root / "t/tests/test_a.py").write_text("")
         (self.root / "t/notes.md").write_text("")
+        self.log = self.root / "timings.tsv"  # why: run_here records each path's seconds; never the shared log
+        env = mock.patch.dict(os.environ, {run_progress.LOG_ENV: str(self.log)})
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_paths_are_made_relative_to_the_repo_root(self) -> None:
         got = run_tests.repo_paths(["tests", str(self.root / "t/tests/test_a.py")], self.root, self.root / "t")
@@ -99,14 +107,33 @@ class Paths(unittest.TestCase):
                 run_tests.repo_paths([bad], self.root, self.root)
 
     def test_a_folder_runs_every_test_and_a_file_is_discovered_in_its_folder(self) -> None:
+        head = ["py", "-c", run_progress.UNIT_CODE, "unit"]
+        self.assertEqual(run_tests.unittest_argv("t/tests", "py", self.root), [*head, "t/tests", "test_*.py"])
         self.assertEqual(
-            run_tests.unittest_argv("t/tests", "py", self.root),
-            ["py", "-m", "unittest", "discover", "-s", "t/tests", "-p", "test_*.py"],
+            run_tests.unittest_argv("t/tests/test_a.py", "py", self.root, past=41.6),
+            [*head, "t/tests", "test_a.py", "42"],
         )
-        self.assertEqual(
-            run_tests.unittest_argv("t/tests/test_a.py", "py", self.root),
-            ["py", "-m", "unittest", "discover", "-s", "t/tests", "-p", "test_a.py"],
+
+    def test_a_run_prints_tenths_and_records_its_seconds_for_the_next_eta(self) -> None:
+        (self.root / "t/tests/test_a.py").write_text(
+            "import unittest\n\n\nclass A(unittest.TestCase):\n"
+            + "".join(f"    def test_{k}(self):\n        pass\n" for k in range(4))
         )
+        done = subprocess.run(
+            run_tests.unittest_argv("t/tests", sys.executable, self.root), cwd=self.root, capture_output=True, text=True
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        progress = [line for line in done.stderr.splitlines() if line.startswith(run_progress.PREFIX)]
+        self.assertEqual(progress[0], "progress: make test t/tests 0 of 4 tests (0%); ETA unknown (no past runs)")
+        self.assertEqual(progress[-1], "progress: make test t/tests 4 of 4 tests (100%); ETA unknown (no past runs)")
+        self.assertIn("Ran 4 tests", done.stderr)
+        quiet = lambda argv: subprocess.run(argv, cwd=self.root, capture_output=True).returncode  # noqa: E731
+        self.assertEqual(run_tests.run_here(["t/tests"], quiet, self.root), 0)
+        self.assertFalse(self.log.exists())  # why: a tree outside this checkout records no seconds
+
+    def test_a_run_here_records_its_seconds_for_the_next_eta(self) -> None:
+        self.assertEqual(run_tests.run_here(["factory/audit/tests/test_run_tests.py"], lambda argv: 0), 0)
+        self.assertIn("factory-audit-tests-test-run-tests-py", run_progress.past("unit", self.log))
 
     def test_a_file_that_imports_a_sibling_helper_passes(self) -> None:
         (self.root / "t/tests/helper_b.py").write_text("VALUE = 2\n")

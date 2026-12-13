@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import io
 import os
 import socket
@@ -273,6 +274,26 @@ class RemoteHeavy(unittest.TestCase):
         self.assertEqual(self.ran, [capacity.make_remote_argv(["./factory/check.sh"])])
         self.assertEqual(self.local, [])
         self.assertIn("the Mac is busy", self.lines[-1])
+
+    def test_a_set_busy_load_keeps_a_slot_shortage_on_the_mac_without_asking_the_box(self) -> None:
+        def no_box() -> capacity.Remote:
+            raise AssertionError("the box was probed")
+
+        taken = dataclasses.replace(snap(load1=0.5, busy=1), busy_load=100.0)
+        self.assertEqual(
+            capacity.run_heavy_or_remote(
+                ["x"], self.lines.append, capacity.HeavyProbes(lambda: taken, no_box, lambda: ""), local=lambda c: 7
+            ),
+            7,
+        )
+        go, line = capacity.heavy_can(taken, no_box)
+        self.assertFalse(go)
+        self.assertIn("heavy slot(s) taken", line)
+        self.assertIn("runs on the Mac", line)
+
+    def test_a_load_over_a_set_busy_load_still_sends_it_to_windows(self) -> None:
+        self.assertEqual(self.route(dataclasses.replace(snap(load1=2.5), busy_load=2.0), box(), code=1), 1)
+        self.assertEqual(self.ran, [capacity.make_remote_argv(["./factory/check.sh"])])
 
     def test_a_full_mac_sends_it_to_win_run(self) -> None:
         self.assertEqual(self.route(snap(load1=7.0), box(), code=1), 1)
