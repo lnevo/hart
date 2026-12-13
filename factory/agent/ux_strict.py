@@ -83,7 +83,8 @@ def trace(url: str, timeout: float = 10, tries: int = 2) -> tuple[int, int]:
 def check_outbound(
     pages: Mapping[str, dict[str, Any]], internal: Iterable[str], spec: Mapping[str, Any], workers: int
 ) -> dict[str, Any]:
-    external = sorted({u for d in pages.values() for u in d.get("outbound", [])})
+    # why: from ux-5 (outbound = false) no outside site is fetched; a page's citations are judged from the register
+    external = sorted({u for d in pages.values() for u in d.get("outbound", [])}) if spec.get("outbound", True) else []
     todo = sorted(set(internal) | set(external))
     with ThreadPoolExecutor(workers) as pool:
         got = dict(zip(todo, pool.map(lambda u: trace(u, spec["timeout_s"], spec["tries"]), todo), strict=True))

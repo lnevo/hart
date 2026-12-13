@@ -367,6 +367,15 @@ class Links(unittest.TestCase):
         self.assertEqual({self.base + "/a": [200, 2]}, got["external"])
         self.assertEqual({self.base + "/a": 2, self.base + "/one": 1}, got["hops"])
 
+    def test_check_outbound_under_ux_5_traces_only_own_links(self) -> None:
+        pages = {"/p/": {"outbound": ["https://e/"]}}
+        spec = ux_measure.rubric_for("ux-5")["areas"]["links"]
+        with mock.patch.object(ux_strict, "trace", return_value=(200, 0)) as trace:
+            got = ux_strict.check_outbound(pages, [self.base + "/one"], spec, 2)
+        self.assertEqual([mock.call(self.base + "/one", 10, 2)], trace.call_args_list)
+        self.assertEqual(({}, {self.base + "/one": 0}), (got["external"], got["hops"]))
+        self.assertTrue(STRICT["areas"]["links"].get("outbound", True))
+
 
 class Runs(unittest.TestCase):
     def run_with(self, page: dict[str, Any], external: dict[str, list[int]], tmp: str) -> tuple[Any, dict]:
@@ -389,6 +398,39 @@ class Runs(unittest.TestCase):
             self.assertIsNone(path)
             self.assertEqual([], sorted(Path(tmp).glob("*.json")))
         self.assertEqual(["external no answer https://e/"], result["pages"]["/a/"]["faults"]["links"])
+
+    def run5(self, page: dict[str, Any], status: dict[str, int], tmp: str) -> tuple[Any, dict, mock.MagicMock]:
+        args = ux_measure.argparse.Namespace(
+            commit="HEAD", base="http://site", pages=["/a/"], workers=1, fresh=False, rubric="ux-5"
+        )
+        with (
+            mock.patch.object(ux_measure, "CACHE", Path(tmp)),
+            mock.patch.object(ux_measure.ux_page_cache, "html_digests", return_value={"/a/": "s1"}),
+            mock.patch.object(ux_measure, "measure", return_value={"/a/": page}),
+            mock.patch.object(ux_measure, "check_links", return_value={"status": status, "ids": {}}),
+            mock.patch.object(ux_strict, "trace", return_value=(0, 0)) as trace,
+            mock.patch.object(ux_measure, "dark_pass", side_effect=lambda pages, *_: (pages, None)),
+        ):
+            path, result = ux_measure.run(args, lambda m: None)
+        return path, result, trace
+
+    def test_under_ux_5_an_outside_link_is_not_fetched_and_neither_blocks_nor_scores(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path, result, trace = self.run5(Faults().page(outbound=["https://e/"]), {}, tmp)
+            self.assertIsNotNone(path)
+            _, clean, _ = self.run5(Faults().page(), {}, tmp)
+        self.assertEqual([], [c.args[0] for c in trace.call_args_list if c.args[0].startswith("https://e")])
+        self.assertEqual({}, result["external"])
+        self.assertEqual([], result["pages"]["/a/"]["faults"]["links"])
+        self.assertEqual(clean["areas"], result["areas"])
+
+    def test_under_ux_5_a_broken_own_link_still_fails_its_page(self) -> None:
+        links = {"links": [{"url": "http://site/b/", "fragment": ""}], "ids": []}
+        with tempfile.TemporaryDirectory() as tmp:
+            _, result, _ = self.run5(Faults().page(links=links), {"http://site/b/": 404}, tmp)
+            path, _, _ = self.run5(Faults().page(links=links), {"http://site/b/": 0}, tmp)
+        self.assertNotEqual([], result["pages"]["/a/"]["faults"]["links"])
+        self.assertIsNone(path)
 
     def test_a_ux_2_run_writes_its_own_file_and_scores_ux_1_beside_it(self) -> None:
         page = Faults().page(nav={"h2": 3})
