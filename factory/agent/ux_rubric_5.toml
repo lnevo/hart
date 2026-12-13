@@ -1,9 +1,26 @@
 # Rubric ux-5: rubric ux-4 (ux_rubric_4.toml) with the card's two content areas, Facts sourced and Value to readers,
 # scored by script from the facts register (project ux-facts, 2026-12-12), chosen with `ux_measure.py --rubric ux-5`.
-# The eight measured areas are ux-4's, read from that file through `extends`. A change here is a new rubric and is
-# named in the rescore that uses it. Each `why` is the reason for the rule.
+# The eight measured areas are ux-4's, read from that file through `extends`, but Links checks no outside site.
+# A change here is a new rubric and is named in the rescore that uses it. Each `why` is the reason for the rule.
 version = "ux-5"
 extends = "ux-4"
+
+[areas.links]
+name = "Links and errors"
+ladder = "pages"
+timeout_s = 10
+tries = 2
+chain_hops = 2
+refused = [401, 403, 429, 999]
+outbound = false
+why = """As ux-2, but no outside (third-party) link is fetched: its answer neither fails a page nor holds a run out
+of the cache, and its redirects are not counted. A citation is judged by the facts register and our own pages
+(project ux-facts, 2026-12-12), not by the cited site, which may refuse or drop a script (an Akamai bot rule drops
+the measurer's connection to fraser.stlouisfed.org). Our own links are checked as before: a target that answers 400
+or more fails its page, one that answers nothing leaves the run not cached, and one that takes 2 or more redirects
+fails its page. An img whose alt is empty, the file name as written, or a word such as "image" or "photo" fails its
+page. An empty alt passes on an image marked decorative (role presentation or none, aria-hidden) or inside a link
+with text of its own, which names the link (WCAG H67)."""
 
 [facts]
 why = """The same ux-measure run reads every page the register names (docs/data/site_facts.csv, `pages`) from the
