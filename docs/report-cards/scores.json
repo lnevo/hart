@@ -144,21 +144,22 @@
         {"date": "2026-12-11", "value": 9.195, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}},
         {"date": "2026-12-11", "value": 9.495, "label": "rescore", "method": "v2", "provenance": {"commit": "d47e8aa2ce8a", "rubric": "ae51066fc0e7", "measures": "18e1803fbebc"}},
         {"date": "2026-12-12", "value": 9.595, "label": "rescore", "method": "v2", "provenance": {"commit": "1266af00f298", "rubric": "ae51066fc0e7", "measures": "5b6792d34a47"}},
-        {"date": "2026-12-12", "value": 9.645, "label": "rescore", "method": "v2", "provenance": {"commit": "d43b04a62063", "rubric": "c1b35b0b9d0c", "measures": "969ad9288de3"}}
+        {"date": "2026-12-12", "value": 9.645, "label": "rescore", "method": "v2", "provenance": {"commit": "d43b04a62063", "rubric": "c1b35b0b9d0c", "measures": "969ad9288de3"}},
+        {"date": "2026-12-12", "value": 9.85, "label": "UF-R ux-5 rescore", "method": "v2", "provenance": {"commit": "3491b32c0d4c", "rubric": "36df57e3d194", "measures": "b28637124aae"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "11 Dec", "12 Dec", "Measured at d43b04a62"],
+        "columns": ["Area", "9 Dec", "11 Dec", "12 Dec", "Measured at 3491b32c0"],
         "rows": [
           ["Navigation and wayfinding", 9.5, 10.0, 10.0, "ux_navigation 10 (10.0)"],
-          ["Layout and readability", 10.0, 10.0, 10.0, "ux_layout 10 (10.0)"],
+          ["Layout and readability", 10.0, 10.0, 9.5, "ux_layout 9.5 (9.5)"],
           ["Mobile", 8.0, 9.5, 10.0, "ux_mobile 10 (10.0)"],
           ["Accessibility", 8.5, 9.0, 9.5, "ux_accessibility 9.5 (9.5)"],
           ["Clarity for a first-time reader", 9.5, 9.5, 10.0, "ux_clarity 10 (10.0)"],
           ["Consistency across pages", 10.0, 10.0, 10.0, "ux_consistency 10 (10.0)"],
           ["Weight and speed", 9.0, 9.5, 9.5, "ux_weight 9.5 (9.5)"],
-          ["Links and errors", 9.5, 9.5, 9.5, "ux_links 9.5 (9.5)"],
-          ["Facts sourced", "", 9.12, 9.12, "content_answered_share 91.2% (9.1)"],
-          ["Value to readers", "", 8.83, 8.83, "audience_answered_share 87.5% (8.8)"]
+          ["Links and errors", 9.5, 9.5, 10.0, "ux_links 10 (10.0)"],
+          ["Facts sourced", "", 9.12, 10.0, "content_answered_share 100.0% (10.0)"],
+          ["Value to readers", "", 8.83, 10.0, "audience_answered_share 100.0% (10.0)"]
         ]
       },
       "notes": [
