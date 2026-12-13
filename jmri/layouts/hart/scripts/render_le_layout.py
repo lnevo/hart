@@ -257,7 +257,7 @@ def draw(args: argparse.Namespace) -> None:
     """Draw what the parsed arguments ask: every VIEWS view, or one view to `out`."""
     root = ET.parse(args.src).getroot()
     geometry = load_geometry(args.src, args.panel, args.curves, root)
-    signals, stations = geometry[4], geometry[5]
+    signals = geometry[4]
     if args.kinds:
         kinds = mast_kinds(args.kinds, args.kinds_sheet)
         unlisted = sorted(s["name"] for s in signals if s["name"] not in kinds)

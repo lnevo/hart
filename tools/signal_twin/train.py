@@ -199,7 +199,8 @@ class _PanelReader:
             if (other_panel, other_id) in self.edges:
                 other = self.edges[(other_panel, other_id)][0]
                 self.touch(block, other)
-                for sites in self.masts.values():  # why: a mast on an edge connector names one side; the far panel the other
+                # why: a mast on an edge connector names one side; the far panel the other
+                for sites in self.masts.values():
                     for i, site in enumerate(sites):
                         if site.protected is None and site.sides in (frozenset((block,)), frozenset((other,))):
                             sites[i] = MastSite(frozenset((block, other)), None)
