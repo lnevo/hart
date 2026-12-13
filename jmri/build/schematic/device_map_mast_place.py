@@ -1,3 +1,5 @@
+"""Staging's mast placement rule; never import build_device_map at load (wiki/pipelines/schematic-panels.md)."""
+
 from __future__ import annotations
 
 import re
