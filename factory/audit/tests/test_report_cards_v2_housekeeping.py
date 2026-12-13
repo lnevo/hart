@@ -282,7 +282,9 @@ class Rubric(unittest.TestCase):
 
     def test_old_measures_under_the_new_rubric_leave_housekeeping_unmeasured(self) -> None:
         rubric, _ = v2.load()
-        got = v2.score({"worktrees": 10, "progress_older_than_a_day": 0}, {"ax": {"H": rubric["project"]["Housekeeping"]}})
+        got = v2.score(
+            {"worktrees": 10, "progress_older_than_a_day": 0}, {"ax": {"H": rubric["project"]["Housekeeping"]}}
+        )
         self.assertIsNone(got["ax"]["value"])
         self.assertEqual(got["ax"]["incomplete"], sorted(LEFTOVERS))
 
