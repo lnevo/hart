@@ -1,7 +1,6 @@
 # Repo trim (2026-12-11)
 
 Status: done (2026-12-14)
-Lead: [95c405], since 2026-12-13 17:20
 
 Goal: A smaller repo after platform-modularity: Factory under a falling ceiling, files split at real seams, docs and Layout scripts sorted by subject, and tests cut only where their code is gone. Reusable seams stay.
 
@@ -26,6 +25,20 @@ Close-out report (criterion 18): https://claude.ai/artifact/GZ4mbfUchG3Tkav1qrQT
 - Phase 2 (owner D1214-30a6): H1 is done; H2 and K are parked, saved, to be revisited with a packaging decision; J, M-a, Control and Jython stay parked.
 - Last step: main is tagged `clean-baseline-20261214` after this page lands, and `FLOOR_TAG` points at it in its own PR (high review). The tag lifts the freeze (D1213-c873) and switches on Rework after landing.
 - Follow-ups, none a lane yet: the land path refuses a PR the owner holds and stops a land job at hand-over (#2551 incident); a review of `hartlib.layout`'s 51 published modules; repeats per PR as a measure; CF2b (one PR-list reader, the work-state module); slimming the four film and evolution test files Step 1b restored; `without_track_word` has no caller.
+
+## Retro
+
+Agent outcomes: 322 lane PRs closed, 318 merged; first-time share 0.98; 450 guard blocks, 0 false; 36 review findings, 26 confirmed; 1 turn-limit stop (12-11 to 12-14, counted by time).
+
+What worked:
+
+- Lanes that open in draft and land only after triage: CF2's two behaviour changes and W2's three findings were fixed before merge.
+- Replacing a blocked approach instead of working around a guard (Step 1b kept `tables.py` unchanged rather than needing the plugin submodule).
+
+What to fix:
+
+- none: a land job outlived its lead and merged a held PR (#2551); rt-lead's hold fix makes the land path refuse held PRs and stop at hand-over.
+- Builds per PR (Step 1b ran about 11 `make ready` and 3 CI rounds), measured after the baseline tag from the tighten backlog: none.
 
 ## Tighten backlog (owner D1214-fb2a)
 
