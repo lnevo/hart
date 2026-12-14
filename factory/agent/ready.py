@@ -15,9 +15,9 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    so the same command runs again after a fix.
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` whenever main has moved
    past the branch's merge base (merging.md). A conflict aborts, stops and writes a friction event (events.py).
-4. After the merge (or none): `manifest.py check` and `build_pipeline_map.py --check`.
-5. Ratchets (mypy, habits, py sizes, ruff), `make static`, changed_tests.py, github_parity.py: on Windows when the
-   Mac is busy and a slot is free (capacity.py, as make test), else here; public text and trim_coverage.py here only.
+4. After the merge: `manifest.py check`, `build_pipeline_map.py --check`, the ratchets and `make static` (fast_checks).
+5. Every fast check runs, and all failures print before the stop; then changed_tests.py, github_parity.py. On Windows
+   when the Mac is busy and a slot is free (capacity.py, as make test), else here; public text and trim here only.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -105,6 +105,7 @@ from ready_tools import (  # noqa: E402,F401
     TRIM_GATE,
     UX_CHANGED,
     CiSkip,
+    Failures,
     GhRun,
     TrimPlan,
     Step,
@@ -143,6 +144,7 @@ from ready_github import (  # noqa: E402,F401
     pr_view,
     refuse_finished,
     check_probes,
+    fast_checks,
     remote_run,
     run_checks,
 )
@@ -403,6 +405,19 @@ def run_steps(
     return outputs
 
 
+def run_every(
+    repo: Path, steps: Sequence[Step], touched: set[str], say: Callable[[str], None], note: Callable[[str], None]
+) -> None:
+    failed: list[str] = []  # why: lane FC; every step runs, then Failures names each one that failed
+    for step in steps:
+        try:
+            run_steps(repo, [step], touched, say, note)
+        except ReadyError as exc:
+            failed.append(str(exc))
+    if failed:
+        raise Failures(failed)
+
+
 def push(repo: Path, branch: str) -> None:
     """HEAD to the branch's own name on origin; never main, never forced."""
     check_branch(branch)
@@ -533,16 +548,10 @@ def commit_and_check(
     on_mac = lambda steps: run_steps(repo, steps, touched, tools.say, tools.note)  # noqa: E731
     # why: F42; a fell=true leaves habits to CI on Windows, and here unless both coverage records load (TrimPlan)
     trim = tools.trim(repo, base, tools.say) if tools.trim else TrimPlan()
-    if habits := run_checks(repo, replace(tools, trim_plan=trim), tools.checks, touched, on_mac):
+    # why: lane FC; every fast check runs and all failures show at once, before the tests, push and remote run
+    every = lambda steps: run_every(repo, steps, touched, tools.say, tools.note)  # noqa: E731
+    if habits := fast_checks(repo, replace(tools, trim_plan=trim), touched, every):
         tools.say(habits)
-    if tools.ux_changed:
-        run_steps(repo, [tools.ux_changed], touched, tools.say, tools.note)
-    if tools.report_cards:
-        run_steps(repo, [tools.report_cards], touched, tools.say, tools.note)
-    light, missing = runnable(repo, tools.light)
-    for line in missing:
-        tools.say(line)
-    run_steps(repo, light, touched, tools.say, tools.note)
     tools.progress("tests")
     run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
     if tools.golden:  # why: G0; the outputs of HEAD against its merge base's cached snapshot (D1213-8624)

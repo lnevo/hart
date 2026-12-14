@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 import capacity
@@ -25,6 +26,7 @@ from ready_text import (
 from ready_tools import (
     BASE_KEY,
     BRANCH,
+    Failures,
     Step,
     Tools,
     box_down,
@@ -34,6 +36,7 @@ from ready_tools import (
     on_mac,
     read_log,
     remote_event,
+    runnable,
     without_habits,
 )
 
@@ -264,12 +267,16 @@ def portable(argv: Sequence[str]) -> list[str]:
     return [WINDOWS_PY, *argv[1:]] if head == sys.executable or Path(head).name.startswith("python") else list(argv)
 
 
-def remote_script(steps: Sequence[Step]) -> str:
+def remote_script(steps: Sequence[Step], keep_going: bool = False) -> str:
+    # why: lane FC; keep_going runs every step and ends 1 if any failed; a function, as make remote's CMD expands "$"
+    stop = "ok() { false; }" if keep_going else "exit 1"
     parts = [
         f"echo {shlex.quote('--- ' + s.name)}; {shlex.join(portable(s.argv))} "
-        f"|| {{ echo {shlex.quote('--- ' + s.name + ' FAILED')}; exit 1; }}"
+        f"|| {{ echo {shlex.quote('--- ' + s.name + ' FAILED')}; {stop}; }}"
         for s in steps
     ]
+    if keep_going:
+        return "; ".join(["ok() { true; }", *parts, f"ok && echo {shlex.quote(CHECKS_PASSED)}"])
     return "; ".join([*parts, f"echo {shlex.quote(CHECKS_PASSED)}"])
 
 
@@ -315,7 +322,9 @@ def run_checks(
     def say(line: str) -> None:
         tools.say(line if len(line) <= 300 else line[:300] + " ...")  # why: the win_run.sh line holds every step
 
-    code = capacity.run_heavy_or_remote(["bash", "-c", remote_script(box_steps)], say, tools.probes, on_box, on_mac)
+    code = capacity.run_heavy_or_remote(
+        ["bash", "-c", remote_script(box_steps, tools.keep_going)], say, tools.probes, on_box, on_mac
+    )
     if code != 0:
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         failed = [m[1] for m in re.finditer(r"^--- (.+?) FAILED$", text, re.M)]
@@ -324,3 +333,31 @@ def run_checks(
             + text.strip()[-4000:]
         )
     return left[0]
+
+
+# why: lane FC; CHECKS, ux pages, report cards and light steps all run; one ReadyError names every failure
+def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Sequence[Step]], object]) -> str:
+    failed: list[str] = []
+
+    def attempt(go: Callable[[], object]) -> object:
+        try:
+            return go()
+        except Failures as exc:
+            failed.extend(exc.parts)
+        except ReadyError as exc:
+            failed.append(str(exc))
+        return ""
+
+    habits = attempt(lambda: run_checks(repo, replace(tools, keep_going=True), tools.checks, touched, local))
+    light, missing = runnable(repo, tools.light)
+    for line in missing:
+        tools.say(line)
+    after = [s for s in (tools.ux_changed, tools.report_cards) if s] + light
+    attempt(lambda: local(after))
+    if failed:
+        heads = "; ".join(part.splitlines()[0] for part in failed)
+        raise ReadyError(
+            f"{len(failed)} fast check(s) failed ({heads}); nothing slow ran (the tests, golden contract, push, "
+            "remote run and PR wait for them):\n\n" + "\n\n".join(failed)
+        )
+    return str(habits or "")

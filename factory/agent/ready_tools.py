@@ -47,6 +47,13 @@ class Step:
     show_output: bool = False  # why: a passing step's notes (ux_changed's make ux-measure line) reach the author
 
 
+# why: lane FC; one pass names every failed fast check, each part "<name> failed (<code>):" and its log lines
+class Failures(ReadyError):
+    def __init__(self, parts: Sequence[str]) -> None:
+        self.parts = list(parts)
+        super().__init__("\n\n".join(self.parts))
+
+
 # why: a changed rubric not kept under its hash fails test_report_cards_v2_housekeeping on CI
 REGENERATE: tuple[Step, ...] = (
     Step(
@@ -429,6 +436,7 @@ class Tools:
     # why: lane F42; None (the tests' default) runs no trim gate and keeps habits; ship() sets default_trim
     trim: Callable[[Path, str, Callable[[str], None]], TrimPlan] | None = None
     trim_plan: TrimPlan = TrimPlan()  # why: F42; run_checks leaves habits to CI by it
+    keep_going: bool = False  # why: lane FC; run_checks' Windows script runs every step (fast_checks sets it)
     # why: G0; None (the tests' default) runs no golden contract; ship() sets default_golden
     golden: Callable[[Path, str, str, Callable[[str], None]], None] | None = None
     heavy_cmd: tuple[str, ...] = (HEAVY_CMD,)  # why: F42; ready() sets heavy_cmd(True) for remote_run on fell=true
