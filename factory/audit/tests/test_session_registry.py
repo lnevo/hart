@@ -119,8 +119,11 @@ class SessionIds(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
             folder = self.registry(tmp)
             env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(folder)}
-            with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str), \
-                    mock.patch.object(lanes.tab_title, "set_title") as titled:  # why: never retitle the tty running the tests
+            with (
+                mock.patch.dict(os.environ, env),
+                mock.patch.object(lanes, "require_project", side_effect=str),
+                mock.patch.object(lanes.tab_title, "set_title") as titled,
+            ):  # why: never retitle the tty running the tests
                 self.assertEqual(lanes.main(["takeover", "process-reset"]), 0)
                 self.assertEqual(lanes.main(["takeover", "process-reset", "--name", "passkey lead"]), 0)
         self.assertEqual([c.args[0].session for c in took.call_args_list], ["sid-live", "sid-live"])
@@ -131,10 +134,13 @@ class SessionIds(unittest.TestCase):
         err = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
             env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(self.registry(tmp))}
-            with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str), \
-                    mock.patch.object(lanes.tab_title, "set_title") as titled:
-                with mock.patch.object(sys, "stderr", err):
-                    self.assertEqual(lanes.main(["takeover", "process-reset", "--name", "fresh"]), 2)
+            with (
+                mock.patch.dict(os.environ, env),
+                mock.patch.object(lanes, "require_project", side_effect=str),
+                mock.patch.object(lanes.tab_title, "set_title") as titled,
+                mock.patch.object(sys, "stderr", err),
+            ):
+                self.assertEqual(lanes.main(["takeover", "process-reset", "--name", "fresh"]), 2)
         took.assert_not_called()
         titled.assert_not_called()
         self.assertIn("NAME=fresh is not this session's name, passkey lead", err.getvalue())
