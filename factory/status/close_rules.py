@@ -24,7 +24,6 @@ WAITS_CHARS = 200
 DEPENDABOT_BRANCH = "dependabot/"
 DEPENDABOT_ID = "dependabot"
 DEPENDABOT_LANE = "weekly"
-DEPENDABOT_TITLE = "Dependabot weekly batch"
 DEPENDABOT_PAGE = ".github/dependabot.yml"
 DEPENDABOT_WHAT = (
     "Every Monday from 09:00 the hourly housekeeping run lands the Dependabot PRs whose check passed and lists "

@@ -168,5 +168,17 @@ class Main(unittest.TestCase):
             self.assertEqual(self.run_main(["--check"]), (1, "", "staging: 1 masts do not fit\n"))
 
 
+class PlanGraph(unittest.TestCase):
+    def test_a_plugin_not_on_the_path_is_put_there_before_its_modules_load(self):
+        plugin = Path("/no/such/plugin")
+        with (
+            unittest.mock.patch.object(bs.hartlib.root, "use") as use,
+            unittest.mock.patch.object(bs.importlib, "import_module", side_effect=ImportError("stop")),
+            self.assertRaises(ImportError),
+        ):
+            bs.plan_graph(plugin, "main.json", "main")
+        use.assert_called_once_with(".", root=plugin)
+
+
 if __name__ == "__main__":
     unittest.main()

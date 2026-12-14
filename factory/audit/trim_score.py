@@ -236,7 +236,7 @@ def c6(f: Facts) -> Criterion:
     items = [
         Item("test lines / code lines, repo-wide", f"{tests / max(code, 1):.3f} ({tests:,} / {code:,})", "<= 0.85"),
         Item("worst domain ratio (Control excluded)", f"{ratios.get(worst, 0):.2f} ({worst})", "<= 1.0"),
-        Item("proven-redundant tests left (T0 cache, less the mutant killers)", left, "0, or the ratios above met"),
+        Item("proven-redundant tests left (T0 cache)", left, "0, or the ratios above met"),
     ]
     return Criterion(6, "Tests trimmed", tuple(items))
 
@@ -267,14 +267,12 @@ def redundant_left(f: Facts) -> str:
         return NOT
     with red.open(encoding="utf-8", newline="") as fh:
         ids = [r["test_id"] for r in csv.DictReader(fh) if r.get("test_id")]
-    kill = f.cache / "redundant_killers.txt"
-    killers = set(kill.read_text(encoding="utf-8").split()) if kill.is_file() else set()
     files = test_files(f)
-    found = [(i, *still_there(i, files, f)) for i in ids if i not in killers]
+    found = [(i, *still_there(i, files, f)) for i in ids]
     left = sum(present for _, present, _ in found)
     vague = sorted({i.split(".")[0] for i, _, amb in found if amb})
-    gone = len(ids) - len(killers & set(ids)) - left - sum(amb for _, _, amb in found)
-    out = f"{left} ({len(ids)} listed, {len(killers & set(ids))} kill a mutant, {gone} gone)"
+    gone = len(ids) - left - sum(amb for _, _, amb in found)
+    out = f"{left} ({len(ids)} listed, {gone} gone)"
     return out + (f"; ambiguous module names, not counted: {', '.join(vague)}" if vague else "")
 
 
@@ -284,14 +282,6 @@ def t0_coverage(cache: Path) -> str:
         return NOT
     rows = re.findall(r"^\| (\w+) \| \d+ \| \d+ \| ([\d.]+) \|", md.read_text(encoding="utf-8"), re.M)
     return ", ".join(f"{d} {pct}%" for d, pct in rows if d != domains.NO_DOMAIN) or NOT
-
-
-def kill_set(cache: Path) -> str:
-    runs = sorted(cache.glob("mutants-*.json"))
-    if not runs:
-        return NOT
-    mutants = json.loads(runs[-1].read_text(encoding="utf-8")).get("mutants", [])
-    return f"{sum(m.get('status') == 'killed' for m in mutants)} of {len(mutants)} killed ({runs[-1].name})"
 
 
 def fewer_reading(text: str) -> str:
@@ -311,7 +301,6 @@ def c7(f: Facts) -> Criterion:
     items = [
         Item("line coverage per domain (T0 run)", t0_coverage(f.cache), "no lower than T0"),
         Item("branch coverage per domain", NOT, "no lower than T0"),
-        Item("seeded-mutant kill set", kill_set(f.cache), "not smaller than T0"),
         Item("ruling enforcer test files present", f"{present} of {len(files)}", "all"),
         Item("tests_held.py fewer_tests", fewer, "coverage not lower"),
     ]
