@@ -276,8 +276,8 @@ class Clear(Base):
 
         self.fake.on_type = typed
         self.assertEqual(clear_session.clear("hart-7a", False, self.world), 0)
-        self.assertEqual(self.fake.typed, ["/clear", clear_session.CONTINUE])
-        self.assertIn("was told: Continue from your recap", self.out[-1])
+        self.assertEqual(self.fake.typed, ["/clear", "/rename hart-test lead", clear_session.CONTINUE])
+        self.assertIn("renamed 'hart-test lead' and told: Continue from your recap", self.out[-1])
         self.assertEqual(self.marker()["by"], NEW)
         self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
 
