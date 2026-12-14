@@ -44,6 +44,8 @@ import github_prs
 import lane_waits
 import merge_flow
 import proposed
+import session_line
+import sessions
 import subprocess
 import summary
 import unowned
@@ -189,7 +191,8 @@ def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = None) -> dict[str, Any]:
-    evs, prs = logs.evs, logs.prs
+    # why: a context reading every few minutes per session would fill the events feed; the Sessions table takes them
+    evs, prs = [e for e in logs.evs if e["kind"] != "context"], logs.prs
     since = (now - timedelta(days=DAYS)).date()
     check = name_check or decisions.name_check()
     # why: `asked` covers decisions.LOOKBACK_DAYS, so a decision stays listed as long as make answer takes it
@@ -235,6 +238,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "projects": lane_waits.annotate([asdict(p) for p in projects], prs, starts, now),
+        "sessions": sessions.build(logs.evs, now),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
         "proposed": [{**asdict(t), "state": t.state} for t in topics],
@@ -251,7 +255,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "main": logs.main,
         "lands_stopped": lands_stopped(evs, prs),
         "decisions": waiting,
-        "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
+        # why: make ready logs every run (the context trial counts them); dozens a day would push the rest out
+        "events": [e for e in evs if e["kind"] not in ("sample", "ready")][-EVENTS_SHOWN:][::-1],
     }
 
 
@@ -296,6 +301,9 @@ def main(argv: list[str] | None = None) -> int:
     )  # fmt: skip
     data = build(logs, now)
     data["ctx_trial"] = ctx_trial.block(now, sample=not args.no_sample)
+    trial_from = date.fromisoformat(ctx_trial.BASELINE_FROM)
+    ran = evs if since <= trial_from else list(events.read(trial_from, kinds=("ready",)))
+    data["ctx_trial"]["process"] = ctx_trial.process_rows(ran, session_line.events_log(), now.date())
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

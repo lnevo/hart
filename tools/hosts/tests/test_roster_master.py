@@ -392,11 +392,34 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.assertTrue(asks and f" roster:{want}" in asks[0], asks)
 
 
+def undo_worktrees(repo: Path) -> None:
+    # why: the Pull tests share one clone; an ops-pull-* worktree or branch an earlier test made must not leak
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
+
+    here = repo.resolve()
+    for line in git("worktree", "list", "--porcelain").splitlines():
+        path = Path(line.removeprefix("worktree ")) if line.startswith("worktree ") else None
+        if path and path.resolve() != here:
+            git("worktree", "remove", "--force", str(path))
+    git("worktree", "prune")
+    current = git("branch", "--show-current").strip()
+    for branch in git("for-each-ref", "--format=%(refname:short)", "refs/heads").split():
+        if branch != current:
+            git("branch", "-D", branch)
+
+
 def private_clone(tmp: Path) -> Path:
     """A clone of HEAD with this checkout's pull, check, host scripts, roster master and locos.csv copied in, so the
     pull writes into the clone, never into the live checkout."""
     repo = tmp / "repo"
     subprocess.run(["git", "clone", "-q", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
+    overlay(repo)
+    return repo
+
+
+def overlay(repo: Path) -> None:
+    # why: the same copy private_clone makes, repeated over a reset clone
     for rel in ("tools/hosts", "jmri/layouts/hart/roster"):
         shutil.copytree(ROOT / rel, repo / rel, dirs_exist_ok=True)
     for rel in (
@@ -406,15 +429,35 @@ def private_clone(tmp: Path) -> Path:
         "tools/env/repo_python.sh",
     ):
         shutil.copy2(ROOT / rel, repo / rel)
-    return repo
 
 
 class Pull(Temp):
     """ops/hart-ops/bin/pull_roster.sh against a fake Pi (the ssh stand-in runs the piped script here)."""
 
+    # why: one clone per class (the checkout is slow); each test resets it and copies the overlay in again
+    clone_root: Path
+    clone: Path
+    clone_head: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.clone_root = Path(tempfile.mkdtemp())
+        cls.clone = private_clone(cls.clone_root)
+        cls.clone_head = subprocess.run(
+            ["git", "-C", str(cls.clone), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.clone_root, True)
+
     def setUp(self) -> None:
         super().setUp()
-        self.repo = private_clone(self.tmp)
+        self.repo = self.clone
+        for args in (["reset", "-q", "--hard", self.clone_head], ["clean", "-qfdx"]):
+            subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+        undo_worktrees(self.repo)
+        overlay(self.repo)
         self.uf = self.tmp / "pi-uf"
         shutil.copytree(MASTER, self.uf)
         bins = self.tmp / "bin"
