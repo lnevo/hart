@@ -240,7 +240,10 @@ def session_line(project: str, data: dict) -> list[str]:
             raise ImportError(f"cannot load {script}")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        return [mod.line(str(data.get("session_id") or ""), Path(project))]
+        sid = str(data.get("session_id") or "")
+        if hasattr(mod, "started"):  # why: resets the tab title and logs a /clear for the desk
+            mod.started(sid, str(data.get("source") or ""))
+        return [mod.line(sid, Path(project))]
     except Exception as err:  # noqa: BLE001 - the session start never fails on this line
         return [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
 

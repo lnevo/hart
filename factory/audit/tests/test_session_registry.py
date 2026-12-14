@@ -197,6 +197,54 @@ class SessionLine(unittest.TestCase):
             self.assertIn("no project known; ListAgents lists the names the desk can address", got)
 
 
+class SessionStarted(unittest.TestCase):
+    def run_start(self, tmp: str, source: str) -> tuple[mock.MagicMock, Path]:
+        folder = Path(tmp) / "sessions"
+        folder.mkdir(exist_ok=True)
+        (folder / "4242.json").write_text(json.dumps({"pid": 4242, "name": "rt-lead", "sessionId": "8ad879e9-old"}))
+        log = Path(tmp) / "session-events.log"
+        env = {"CLAUDE_PID": "4242", "HART_SESSION_EVENTS": str(log)}
+        with mock.patch.object(session_line.tab_title, "set_title") as tab:
+            session_line.started("new-id", source, env, folder)
+        return tab, log
+
+    def test_a_clear_resets_the_tab_and_logs_one_line_for_the_desk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tab, log = self.run_start(tmp, "clear")
+            tab.assert_called_once()
+            self.assertEqual("new session", tab.call_args.args[0])
+            fields = log.read_text().splitlines()[0].split("\t")
+            self.assertEqual(["8ad879e9", "rt-lead", "cleared"], fields[1:])
+
+    def test_a_startup_resets_the_tab_and_logs_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tab, log = self.run_start(tmp, "startup")
+            tab.assert_called_once()
+            self.assertFalse(log.exists())
+
+    def test_the_desk_reads_only_the_clears_after_its_last_brief(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "session-events.log"
+            log.write_text(
+                "2026-12-14T01:00:00+00:00\taaaa1111\trt-lead\tcleared\n"
+                "not a line\n"
+                "2026-12-14T02:30:00+00:00\tbbbb2222\tui-lead\tcleared\n"
+            )
+            env = {"HART_SESSION_EVENTS": str(log)}
+            brief = datetime.fromisoformat("2026-12-14T02:00:00+00:00")
+            self.assertEqual(["ui-lead [bbbb2222]"], session_line.cleared_since(brief, env))
+            later = datetime.fromisoformat("2026-12-14T03:00:00+00:00")
+            self.assertEqual([], session_line.cleared_since(later, env))
+            self.assertEqual([], session_line.cleared_since(brief, {"HART_SESSION_EVENTS": str(Path(tmp) / "none")}))
+
+    def test_a_resume_or_compact_changes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for source in ("resume", "compact"):
+                tab, log = self.run_start(tmp, source)
+                tab.assert_not_called()
+                self.assertFalse(log.exists())
+
+
 class Registry(unittest.TestCase):
     def test_an_entry_that_is_not_an_object_or_has_no_name_is_a_registry_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
