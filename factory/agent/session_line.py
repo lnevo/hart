@@ -142,6 +142,33 @@ def started(session_id: str, source: str, env: dict[str, str] | None = None, fol
         print(f"session_line: {log} not written ({err})", file=sys.stderr)  # why: the session start goes on
 
 
+def last_context(session_id: str, env: dict[str, str] | None = None) -> str:
+    # why: the session's own reading in its statusline state (statusline_context.py, key "*"); none is "-"
+    env = dict(os.environ) if env is None else env
+    folder = Path(env.get("HART_STATUSLINE_DIR") or Path.home() / ".cache" / "hart" / "statusline")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session_id):
+        return "-"
+    reading = read_entry(folder / f"{session_id}.json").get("*")
+    pct = reading.get("pct") if isinstance(reading, dict) else None
+    return f"{pct}%" if type(pct) is int else "-"
+
+
+def ended(session_id: str, reason: str, env: dict[str, str] | None = None, folder: Path | None = None) -> None:
+    # why: D1214-8f89 session lifetime and fill rate; a fifth and sixth field, so the four-field readers skip the row
+    data = entry(session_id, env, folder)
+    ref = (session_id or str(data.get("sessionId") or ""))[:8] or "-"
+    name = str(data.get("name") or "").strip() or "-"
+    row = [datetime.now().astimezone().isoformat(timespec="seconds"), ref, name, "ended"]
+    row += [re.sub(r"\W", "", reason) or "other", last_context(session_id, env)]
+    log = events_log(env)
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as out:
+            out.write("\t".join(row) + "\n")
+    except OSError as err:
+        print(f"session_line: {log} not written ({err})", file=sys.stderr)
+
+
 def idle_since(since: datetime, env: dict[str, str] | None = None) -> list[str]:
     # why: new sessions send the desk no hello (D1214-54aa); the log is append-only, so only lines after the last brief count
     try:
@@ -167,7 +194,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--idle-since", type=datetime.fromisoformat, help="print the sessions started or cleared after this time"
     )
+    ap.add_argument("--ended", metavar="REASON", help="log the session's end (the SessionEnd hook)")
     args = ap.parse_args(argv)
+    if args.ended is not None:
+        ended(args.session, args.ended)
+        return 0
     if args.idle_since:
         since = args.idle_since if args.idle_since.tzinfo else args.idle_since.astimezone()
         print("\n".join(idle_since(since)) or "none started or cleared")

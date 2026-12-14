@@ -20,6 +20,7 @@ Goal: Let the owner clear a session's context with one command and have it start
 | F-events | Process events chart in the Context trial section: session clears and make ready runs a day (owner, 11:52) (#2610) | done |
 | R | High review of clear_session.py and the recap hook; continue prompt after the recap (desk gap) (#2608) | merged |
 | C | Context readings from every session, not only takeover leads (desk request, D1214-7ad9): a `context` event per session (#2609) | merged |
+| L | Session lifetime (D1214-8f89): an `ended` row with the reason and last context % from a SessionEnd hook | in review |
 | C2 | Sessions table on the status portal's Projects tab: one row per live session (name, project, context %, time read), the 70% gauge named by tab title, never the automatic summary; look approved (#2614) | merged |
 
 ## Notes
@@ -47,3 +48,4 @@ At the review:
 1. Rerun the script with `--since 2026-12-15 --until 2026-12-24` and compare each row.
 2. Clears: `grep -c cleared ~/.cache/hart/session-events.log` for the window, per session and day.
 3. Lost-state incidents (a cleared session asked what it was doing or redid work): count the `make note` lines tagged ctx-trial that the desk logs.
+4. Session lifetime and fill rate (D1214-8f89): from `~/.cache/hart/session-events.log`, a session lives from its `new` or `cleared` row to its `ended` row (fields 5 and 6: the reason, `clear`, `prompt_input_exit`, `logout` or `other`, and its last context %). Report the median and longest lifetimes and the % filled per hour. A killed process logs no `ended` row; take its last `context` event instead.
