@@ -70,6 +70,7 @@ import orient_claims  # noqa: E402
 import orient_deploy  # noqa: E402
 from orient_deploy import BASE, GIT_TIMEOUT, first_line, summarize_deploy  # noqa: E402
 import git_cmd  # noqa: E402
+import tab_title  # noqa: E402
 import work_state  # noqa: E402
 from orient_grabs import desk_lines, grab_lines  # noqa: E402
 from orient_branches import lone_section  # noqa: E402
@@ -316,7 +317,9 @@ def queue_lines(trees: list[Tree]) -> list[str]:
     holders, warnings = read_queue(trees)
     if not holders:
         return [LEADS_NONE, *warnings]
-    return ["Leads: " + "; ".join(f"{Path(c.page).stem} {c.name}, since {c.since}" for c in holders), *warnings]
+    live = tab_title.live_records()  # why: D1214-7363; the title the owner reads, with the [ref] the desk addresses
+    shown = [f"{Path(c.page).stem} {tab_title.label(c.name, True, live)}, since {c.since}" for c in holders]
+    return ["Leads: " + "; ".join(shown), *warnings]
 
 
 LANES_NO_LEAD = re.compile(r"^  warning: (\S+) has \d+ open lane\(s\) and no Lead line;")

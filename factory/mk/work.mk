@@ -10,7 +10,7 @@ wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wi
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>" CONTEXT=<0-100, the lead's own context %>]
 	@$(PY) factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT" --context "$$CONTEXT"  # values reach the shell through the environment, never re-parsed
 
-tab:  ## Set this session's iTerm tab title: make tab TITLE="..." (OSC 1 to the session's tty; does nothing with no tty; a tab the owner renamed by hand keeps its name)
+tab:  ## Name this session: make tab TITLE="..." sets the iTerm tab title (OSC 1 to the session's tty; a tab the owner renamed by hand keeps its name) and records it in ~/.cache/hart/titles; refuses a title another running session holds. A session started before CLAUDE_CODE_DISABLE_TERMINAL_TITLE was set needs /exit and a restart (/clear is not enough)
 	@$(PY) factory/agent/tab_title.py "$$TITLE"
 
 takeover:  ## Become a project's lead: make takeover PROJECT=<slug> [NAME=<session>] (NAME must match this session's name when the registry knows it); sets the page's Lead line (replacing an old Coordinator line); in a worktree it edits the page directly; from the main checkout a background job ships it in its own PR and lands it (log path printed), logs it for the portal, sets the tab title to "<project> lead", prints the page's Next list and the lane PRs still open
