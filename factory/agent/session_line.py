@@ -66,7 +66,6 @@ def lead_of(names: set[str], pages: Path, claimed: dict[str, str] | None = None)
 
 
 def claimed_titles(name: str, session_id: str, folder: Path | None = None) -> dict[str, str]:
-    """The Lead-line title of each project whose latest make takeover event is this session's, by name or id."""
     # why: /clear removes the tab title record, and the Lead line holds the title, so the takeover event links the two
     latest: dict[str, dict[str, Any]] = {}
     try:
