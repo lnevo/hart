@@ -183,8 +183,8 @@ function statusLine(p, built){
 
 /** Clean merges (work.json friction, factory/status/friction.py): today's and the week's rate, breaks by kind, the daily rates. */
 const BREAK_KINDS={main:'main broken',collision:'collision',repeat:'repeated check',tooling:'tooling',stuck:'stuck on guard'};
-/** Each kind's chart colour, fixed whatever the counts (portal.css --s1 to --s5). */
-const BREAK_COLORS={repeat:'var(--s1)',stuck:'var(--s2)',tooling:'var(--s3)',collision:'var(--s4)',main:'var(--s5)'};
+/** Each kind's chart colour, fixed whatever the counts (portal.css --mk1 to --mk5: the --s hues, darkened on the light theme to 3:1 against the panel). */
+const BREAK_COLORS={repeat:'var(--mk1)',stuck:'var(--mk2)',tooling:'var(--mk3)',collision:'var(--mk4)',main:'var(--mk5)'};
 /** Median minutes from make land to merged, or a dash when no merge that day went through make land. */
 const mins=m=>m==null?'—':`${m} min`;
 function flow(D){
