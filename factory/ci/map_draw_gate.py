@@ -22,18 +22,8 @@ from portal_inputs import ChangedFilesError, changed_files, git_paths
 
 NO_CHANGE = 3
 JOB = "unit-guards test_pipeline_map_draw"
-CODE = (
-    "factory/repo/build_pipeline_map.py",
-    "factory/repo/pipeline_map*",
-    "factory/repo/agent_docs_map.py",
-    "factory/pipeline/map/*",
-    "factory/pipeline/map_*.py",
-    "factory/pipeline/domains.py",
-    ".gitmodules",
-    "factory/audit/tests/pipeline_map_fixtures.py",
-    "factory/audit/tests/test_pipeline_map_draw.py",
-    "factory/ci/map_draw_gate.py",
-    "factory/ci/unit_extra.csv",
+CODE = tuple(
+    r["pattern"] for r in csv.DictReader(Path(__file__).with_name("map_draw_code.csv").read_text("utf-8").splitlines())
 )
 
 
