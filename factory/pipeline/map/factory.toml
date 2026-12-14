@@ -541,7 +541,7 @@ label = "map_draw_gate.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/map_draw_gate.py"
-desc = "Says whether check.sh queues the pipeline map's drawing tests (test_pipeline_map_draw.py): they run on a push to main, a schedule, FULL=1, CHECK_ONLY or MAP_DRAW=1, and when a pull request changes the map page's own code (the builder, its scripts, styles and template, the tests and this gate); a pull request that changes none of them skips them. The cheap graph checks (test_pipeline_map.py) run every time."
+desc = "Says whether check.sh queues the pipeline map's drawing tests (test_pipeline_map_draw.py): they run on a push to main, a schedule, FULL=1, CHECK_ONLY or MAP_DRAW=1, and when a pull request changes the map page's code, its graph source or any file the job reads (the inputs of this gate); a pull request that changes none of them skips them. The cheap graph checks (test_pipeline_map.py) run every time."
 links = [
   { to = "factory/check.sh", label = "drawing tests skip" },
 ]

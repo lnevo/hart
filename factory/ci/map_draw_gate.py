@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import csv
 import fnmatch
 import os
 import subprocess
@@ -20,16 +21,28 @@ hartlib.root.use("factory/audit")
 from portal_inputs import ChangedFilesError, changed_files, git_paths
 
 NO_CHANGE = 3
-INPUTS = (
+JOB = "unit-guards test_pipeline_map_draw"
+CODE = (
     "factory/repo/build_pipeline_map.py",
     "factory/repo/pipeline_map*",
     "factory/repo/agent_docs_map.py",
+    "factory/pipeline/map/*",
+    "factory/pipeline/map_*.py",
+    "factory/pipeline/domains.py",
+    ".gitmodules",
     "factory/audit/tests/pipeline_map_fixtures.py",
     "factory/audit/tests/test_pipeline_map_draw.py",
     "factory/ci/map_draw_gate.py",
-    "www/scripts/prepare_site.py",
+    "factory/ci/unit_extra.csv",
 )
-ASKED = ("FULL", "CHECK_ONLY", "MAP_DRAW")
+
+
+def declared() -> tuple[str, ...]:
+    rows = csv.DictReader((Path(__file__).with_name("unit_extra.csv")).read_text(encoding="utf-8").splitlines())
+    return tuple(r["pattern"].replace("/**/", "/") for r in rows if r["job"] == JOB)
+
+
+INPUTS = (*CODE, *declared())
 
 
 def hits(paths: list[str]) -> list[str]:
@@ -49,9 +62,11 @@ def decide(
     local: Callable[[Path], list[str]] = changed_files,
     pr: Callable[[Path], list[str]] = pr_paths,
 ) -> tuple[bool, str]:
-    for name in ASKED:
-        if env.get(name):
-            return True, f"{name} is set"
+    if env.get("CHECK_ONLY"):
+        return True, "CHECK_ONLY is set"
+    for name in ("FULL", "MAP_DRAW"):
+        if env.get(name) == "1":
+            return True, f"{name}=1"
     event = env.get("GITHUB_EVENT_NAME", "")
     if env.get("CI") and event != "pull_request":
         return True, f"a {event or 'CI'} run, not a pull request"

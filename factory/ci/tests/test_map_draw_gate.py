@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -38,7 +41,7 @@ class GateTest(unittest.TestCase):
     def test_a_change_outside_the_page_code_skips(self) -> None:
         for env in ({}, {"CI": "true", "GITHUB_EVENT_NAME": "pull_request"}):
             with self.subTest(env=env):
-                run, why = decide(env, ["factory/pipeline/map/core.toml", "tools/hosts/x.sh", "wiki/home.md"])
+                run, why = decide(env, ["factory/pipeline/checks.toml", "tools/hosts/x.sh", "docs/ops/x.pdf"])
                 self.assertFalse(run, why)
 
     def test_each_page_file_runs_them(self) -> None:
@@ -75,11 +78,58 @@ class GateTest(unittest.TestCase):
                 self.assertTrue(run)
 
     def test_a_run_that_asks_for_something_runs_them(self) -> None:
-        for name in ("FULL", "CHECK_ONLY", "MAP_DRAW"):
-            with self.subTest(name=name):
-                run, why = decide({name: "1"}, ["wiki/home.md"])
+        for env in ({"FULL": "1"}, {"MAP_DRAW": "1"}, {"CHECK_ONLY": "x"}, {"CHECK_ONLY": "0"}):
+            with self.subTest(env=env):
+                run, why = decide(env, ["tools/hosts/x.sh"])
                 self.assertTrue(run)
-                self.assertIn(name, why)
+                self.assertIn(next(iter(env)), why)
+
+    def test_full_and_map_draw_count_only_when_one(self) -> None:
+        for env in ({"FULL": "0"}, {"FULL": ""}, {"MAP_DRAW": "0"}, {"MAP_DRAW": "yes"}):
+            with self.subTest(env=env):
+                run, _ = decide(env, ["tools/hosts/x.sh"])
+                self.assertFalse(run)
+
+    def test_the_graph_data_and_the_declared_reads_run_them(self) -> None:
+        for path in (
+            "factory/pipeline/map/core.toml",
+            "factory/pipeline/map/presets.toml",
+            "factory/pipeline/map_imports.py",
+            "factory/pipeline/domains.py",
+            ".gitmodules",
+            "wiki/home.md",
+            "docs/INDEX.md",
+            "docs/pipeline-map/timings.json",
+            "ops/hart-ops/AGENTS.md",
+            "ops/hart-ops/card_pipeline/x.py",
+            ".claude/skills/deploy/SKILL.md",
+            ".claude/agents/tool-fixer.md",
+            "www/scripts/build_x.py",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(decide({}, [path])[0], path)
+
+    def test_every_declared_read_of_the_job_is_an_input(self) -> None:
+        decls = load("unit_decls_inputs_test", "factory/ci/unit_decls.py")
+        for pattern in decls.EXTRA[GATE.JOB]:
+            self.assertIn(pattern.replace("/**/", "/"), GATE.INPUTS)
+
+    def test_main_exits_0_to_run_and_no_change_to_skip(self) -> None:
+        for verdict, code in ((True, 0), (False, GATE.NO_CHANGE)):
+            with self.subTest(verdict=verdict), mock.patch.object(GATE, "decide", return_value=(verdict, "why")):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(GATE.main(), code)
+                self.assertEqual(out.getvalue(), "why\n")
+
+    def test_check_sh_queues_the_skipped_job_on_the_no_change_exit(self) -> None:
+        text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
+        self.assertIn('draw_why="$("$PY" factory/ci/map_draw_gate.py)"\ndraw_rc=$?', text)
+        want = (
+            f'if [[ "$f" == test_pipeline_map_draw.py && "$draw_rc" -eq {GATE.NO_CHANGE} ]]; then\n'
+            '    later "unit-guards test_pipeline_map_draw skipped: $draw_why (MAP_DRAW=1 runs it)" true\n'
+            "    continue\n"
+        )
+        self.assertIn(want, text)
 
     def test_git_that_cannot_say_runs_them(self) -> None:
         run, why = decide({}, GATE.ChangedFilesError("no merge base with origin/main"))
