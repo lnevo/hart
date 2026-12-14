@@ -1,5 +1,3 @@
-"""check.yml: every job that runs check_agent_docs.py sets HART_PR_BODY, where it reads an `AGENTS.md grows:` line."""
-
 from __future__ import annotations
 
 import re
