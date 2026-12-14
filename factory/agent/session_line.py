@@ -83,11 +83,10 @@ def events_log(env: dict[str, str] | None = None) -> Path:
 
 def started(session_id: str, source: str, env: dict[str, str] | None = None, folder: Path | None = None) -> None:
     # why: /clear keeps the tab title and the name, so the owner's tab and the desk's lists would go stale (owner)
-    if source not in ("clear", "startup"):
+    event = {"startup": "new", "clear": "cleared"}.get(source)
+    if event is None:
         return
     tab_title.set_title("new session", env)
-    if source != "clear":
-        return
     data = entry(session_id, env, folder)
     ref = str(data.get("sessionId") or session_id)[:8]
     name = str(data.get("name") or "").strip() or "-"
@@ -95,37 +94,40 @@ def started(session_id: str, source: str, env: dict[str, str] | None = None, fol
     try:
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as out:
-            out.write(f"{datetime.now().astimezone().isoformat(timespec='seconds')}\t{ref}\t{name}\tcleared\n")
+            out.write(f"{datetime.now().astimezone().isoformat(timespec='seconds')}\t{ref}\t{name}\t{event}\n")
     except OSError as err:
         print(f"session_line: {log} not written ({err})", file=sys.stderr)  # why: the session start goes on
 
 
-def cleared_since(since: datetime, env: dict[str, str] | None = None) -> list[str]:
-    # why: the log is append-only; a session cleared before the last brief may be working again, so only newer lines count
+def idle_since(since: datetime, env: dict[str, str] | None = None) -> list[str]:
+    # why: new sessions send the desk no hello (D1214-54aa); the log is append-only, so only lines after the last brief count
     try:
         rows = events_log(env).read_text(encoding="utf-8").splitlines()
     except OSError:
         return []
-    out = []
+    newest: dict[str, tuple[datetime, str]] = {}
     for row in rows:
         fields = row.split("\t")
         try:
             when = datetime.fromisoformat(fields[0])
         except ValueError:
             continue
-        if len(fields) == 4 and fields[3] == "cleared" and when > since:
-            out.append(f"{fields[2]} [{fields[1]}]")
-    return out
+        if len(fields) == 4 and fields[3] in ("new", "cleared") and when > since:
+            if fields[1] not in newest or when >= newest[fields[1]][0]:
+                newest[fields[1]] = (when, f"{fields[2]} [{fields[1]}] {fields[3]}")
+    return [text for _, text in sorted(newest.values())]
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--session", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""), help="the session id")
-    ap.add_argument("--cleared-since", type=datetime.fromisoformat, help="print the sessions cleared after this time")
+    ap.add_argument(
+        "--idle-since", type=datetime.fromisoformat, help="print the sessions started or cleared after this time"
+    )
     args = ap.parse_args(argv)
-    if args.cleared_since:
-        since = args.cleared_since if args.cleared_since.tzinfo else args.cleared_since.astimezone()
-        print("\n".join(cleared_since(since)) or "none cleared")
+    if args.idle_since:
+        since = args.idle_since if args.idle_since.tzinfo else args.idle_since.astimezone()
+        print("\n".join(idle_since(since)) or "none started or cleared")
         return 0
     print(line(args.session, ROOT))
     return 0

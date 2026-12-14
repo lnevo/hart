@@ -154,7 +154,7 @@ def main() -> int:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
     if event == "SessionStart":
-        context = session_line(project, data) + main_checkout_line(cwd) + context
+        context = session_line(project, data) + clock_line() + main_checkout_line(cwd) + context
         context += memory_line(memory_folder(project))
     if context and event in ("PostToolUse", "SessionStart"):
         print(
@@ -246,6 +246,21 @@ def session_line(project: str, data: dict) -> list[str]:
         return [mod.line(sid, Path(project))]
     except Exception as err:  # noqa: BLE001 - the session start never fails on this line
         return [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
+
+
+def clock_line() -> list[str]:
+    # why: the session has no clock until its first prompt; eta_nudge.py prints the same line every turn (D1214-67c2)
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "hart_eta_nudge_for_sweep", Path(__file__).with_name("eta_nudge.py")
+        )
+        if spec is None or spec.loader is None:
+            return []
+        nudge = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(nudge)
+        return [nudge.clock_line()]
+    except Exception:  # noqa: BLE001 - the session start never fails on this line
+        return []
 
 
 def main_checkout_line(cwd: str) -> list[str]:
