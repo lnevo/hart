@@ -168,7 +168,7 @@ class SessionLine(unittest.TestCase):
 
     def registry(self, tmp: str, **entry: Any) -> Path:
         folder = Path(tmp) / "sessions"
-        folder.mkdir()
+        folder.mkdir(parents=True)
         (folder / "4242.json").write_text(json.dumps({"pid": 4242, **entry}))
         return folder
 
@@ -189,6 +189,43 @@ class SessionLine(unittest.TestCase):
             folder = self.registry(tmp, name="fresh")
             got = session_line.line("", self.project(tmp, "fresh", "closed"), {"CLAUDE_PID": "4242"}, folder)
         self.assertTrue(got.startswith("This session: fresh, no project ("), got)
+
+    def setUp(self) -> None:
+        patch = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"})  # why: no test reads the real event log
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def takeovers(self, tmp: str, *evs: dict[str, Any]) -> Path:
+        folder = Path(tmp) / "events"
+        folder.mkdir(parents=True)
+        (folder / "2026-12-14.jsonl").write_text("".join(json.dumps({"kind": "coordinator", **e}) + "\n" for e in evs))
+        return folder
+
+    def test_a_cleared_lead_is_still_lead_by_its_takeover_event(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.registry(tmp, name="fresh", sessionId="old-id")
+            project = self.project(tmp, "loose lead")
+            env = {"CLAUDE_PID": "4242", "HART_TITLES_DIR": f"{tmp}/titles"}  # why: /clear removed the title record
+            took = {"at": "2026-12-14T01:00:00+00:00", "project": "loose-ends", "name": "fresh", "title": "loose lead"}
+            log = self.takeovers(tmp, {**took, "session": "old-id"})
+            by_name = session_line.line("new-id", project, env, folder, log=log)
+            by_id = session_line.line("old-id", project, env, self.registry(tmp + "/b", name="renamed"), log=log)
+            later = {**took, "at": "2026-12-14T02:00:00+00:00", "name": "other", "session": "x"}
+            taken = session_line.line("new-id", project, env, folder, log=self.takeovers(tmp + "/c", took, later))
+            none = session_line.line("new-id", project, env, folder, log=Path(tmp) / "missing")
+        self.assertTrue(by_name.startswith("This session: fresh [new-id], lead of loose-ends ("), by_name)
+        self.assertIn("lead of loose-ends (", by_id)
+        self.assertIn(", no project (", taken)
+        self.assertIn(", no project (", none)
+
+    def test_a_takeover_event_does_not_outlast_a_newer_lead_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self.registry(tmp, name="fresh")
+            took = {"at": "2026-12-14T01:00:00+00:00", "project": "loose-ends", "name": "fresh", "title": "loose lead"}
+            got = session_line.line(
+                "", self.project(tmp, "someone else"), {"CLAUDE_PID": "4242"}, folder, log=self.takeovers(tmp, took)
+            )
+        self.assertIn(", no project (", got)
 
     def test_no_name_says_so_and_how_to_find_the_names(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
