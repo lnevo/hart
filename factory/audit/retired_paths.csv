@@ -70,3 +70,17 @@ factory/audit/tests/test_ux_strict.py,www/scripts/tests/test_ux_strict.py,S1-Fe 
 factory/audit/tests/test_ux_cdp_start.py,www/scripts/tests/test_ux_cdp_start.py,S1-Fe 2026-12-12
 factory/audit/tests/test_ux_fragments.py,www/scripts/tests/test_ux_fragments.py,S1-Fe 2026-12-12
 factory/audit/tests/test_screenshot.py,www/scripts/tests/test_screenshot.py,S1-Fe 2026-12-12
+docs/data/drift.md,docs/ops/drift.md,W2 2026-12-13
+docs/data/industry-history-research-2026-11-29.md,docs/ops/industry-history-research-2026-11-29.md,W2 2026-12-13
+docs/data/README.md,factory/data/README.md,W2 2026-12-13
+docs/data/entities.columns.csv,factory/data/entities.columns.csv,W2 2026-12-13
+docs/data/entities.csv,factory/data/entities.csv,W2 2026-12-13
+docs/data/retired_keys.columns.csv,factory/data/retired_keys.columns.csv,W2 2026-12-13
+docs/data/retired_keys.csv,factory/data/retired_keys.csv,W2 2026-12-13
+docs/data/sidecars.md,factory/data/sidecars.md,W2 2026-12-13
+docs/data/site_facts.columns.csv,factory/data/site_facts.columns.csv,W2 2026-12-13
+docs/data/site_facts.csv,factory/data/site_facts.csv,W2 2026-12-13
+docs/data/site_sources.columns.csv,factory/data/site_sources.columns.csv,W2 2026-12-13
+docs/data/site_sources.csv,factory/data/site_sources.csv,W2 2026-12-13
+docs/data/prototype_tracks.columns.csv,jmri/layouts/hart/data/prototype_tracks.columns.csv,W2 2026-12-13
+docs/data/prototype_tracks.csv,jmri/layouts/hart/data/prototype_tracks.csv,W2 2026-12-13

@@ -26,7 +26,7 @@ sts-compare:  ## After a session: the STS snapshot against the masters sts_locat
 sts-review:  ## After a session: a fresh snapshot of the live STS (GET only), then what the push tool would change (ops/hart-ops/sts/sts_push.py)
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" $(PY) ops/hart-ops/sts/sts_push.py review
 
-drift:  ## The masters (locos, cars, trains, industries, spots, STS masters) against their copies in the repo, read only; LIVE=1 against copies fetched read only from the Pi and the STS now (STS_API_URL overrides the Pi; refused while operating) (JSON=- or JSON=<file>, ALL=1; docs/data/drift.md)
+drift:  ## The masters (locos, cars, trains, industries, spots, STS masters) against their copies in the repo, read only; LIVE=1 against copies fetched read only from the Pi and the STS now (STS_API_URL overrides the Pi; refused while operating) (JSON=- or JSON=<file>, ALL=1; docs/ops/drift.md)
 	@$(if $(filter 1 yes true,$(value LIVE)),STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" )ops/hart-ops/.venv/bin/python ops/hart-ops/card_pipeline/drift.py $(if $(filter 1 yes true,$(value LIVE)),--live) $(if $(value JSON),--json $(call sh_arg,JSON)) $(if $(value ALL),--all)
 
 waybills:  ## Waybills to print for the session: open STS car orders (Pi) less the pairs on hand, as HART-CCWB-001 labels (ARGS="--list-only", "--record", "--session N")

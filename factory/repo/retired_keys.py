@@ -1,4 +1,4 @@
-"""Retired keys are never given again (ADR-039 decision 4; docs/data/README.md, Retiring a key)."""
+"""Retired keys are never given again (ADR-039 decision 4; factory/data/README.md, Retiring a key)."""
 
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ import check_data as C  # noqa: E402
 import ratchet_base  # noqa: E402
 
 ROOT = paths.REPO_ROOT
-RETIRED = "docs/data/retired_keys.csv"
-ENTITIES = "docs/data/entities.csv"
+RETIRED = "factory/data/retired_keys.csv"
+ENTITIES = "factory/data/entities.csv"
 PAIR_SUFFIXES = ("_field", "_generated")
 BRACKETS = re.compile(r"\([^)]*\)")
 KeyGroups = list[tuple[str, list[str]]]

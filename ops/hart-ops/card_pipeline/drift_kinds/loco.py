@@ -1,4 +1,4 @@
-"""make drift, locos: locos.csv against DecoderPro and Operations Pro (docs/data/drift.md)."""
+"""make drift, locos: locos.csv against DecoderPro and Operations Pro (docs/ops/drift.md)."""
 
 from __future__ import annotations
 

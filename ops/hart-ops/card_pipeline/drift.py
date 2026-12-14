@@ -1,4 +1,4 @@
-"""make drift: the masters against their copies, read only (docs/data/drift.md)."""
+"""make drift: the masters against their copies, read only (docs/ops/drift.md)."""
 
 from __future__ import annotations
 

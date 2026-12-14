@@ -9,7 +9,7 @@ extends = "ux-5"
 [facts]
 why = """As ux-5 (the pages read, the text folding, the Sources section, the uncited report and Value to readers),
 with one change: a fact that ux-5 counts as sourced and on every named page earns the weight of its best source's
-tier, not 1. A source's tier comes from its `kind` in docs/data/site_sources.csv (the kinds are defined in
+tier, not 1. A source's tier comes from its `kind` in factory/data/site_sources.csv (the kinds are defined in
 site_sources.columns.csv) through the [facts.tiers] table below; a fact with several sources takes the highest
 weight among them. Facts sourced (content_answered_share) is the sum of the credits over the register's facts. A
 fact whose text is missing from a named page, that names no page, has no source, or names a source id the register

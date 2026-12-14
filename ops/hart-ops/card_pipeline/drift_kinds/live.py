@@ -1,4 +1,4 @@
-"""make drift LIVE=1: the report against copies fetched read only from the Pi and the STS (docs/data/drift.md)."""
+"""make drift LIVE=1: the report against copies fetched read only from the Pi and the STS (docs/ops/drift.md)."""
 
 from __future__ import annotations
 

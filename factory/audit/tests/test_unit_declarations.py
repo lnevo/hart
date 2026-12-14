@@ -28,6 +28,7 @@ ENTITIES = hand_tables.ENTITIES.relative_to(ROOT).as_posix()
 PROFILE_08 = "docs/jmri/speedmatching/profile-2026-11-08"  # the speed matching runs the jmri tests replay
 PROFILE_13 = "docs/jmri/speedmatching/profile-2026-11-13"  # a later profile no test reads
 LCOS_LOGIC = "docs/wiring/lcos/lcos_signal_logic.csv"  # an LCOS master with a sidecar
+LCOS_NOTES = "docs/wiring/lcos/lcos_signal_plan_notes.csv"  # an LCOS master the jobs below do not read
 TRAINS = "ops/hart-ops/data/trains.csv"
 LOCOS = "ops/hart-ops/data/locos.csv"
 CREW = "ops/hart-ops/data/crew.json"  # the crew master
@@ -36,7 +37,7 @@ CREW = "ops/hart-ops/data/crew.json"  # the crew master
 CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-portal": (
         ("ops/hart-ops/data/industries.csv", "docs/ops/schematic-system-draft.svg"),
-        (TRAINS, LCOS_LOGIC, ENTITIES),
+        (TRAINS, LCOS_LOGIC, LCOS_NOTES),
     ),
     "unit-hart-ops": (
         (
@@ -48,7 +49,7 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "docs/ops/HART Railroad Scale Operating Instructions.docx",
             "www/data/crew.json",
         ),
-        (ENTITIES, LCOS_LOGIC, TRAINS, "ops/packages/README.md", "www/data/site.json"),
+        (LCOS_NOTES, LCOS_LOGIC, TRAINS, "ops/packages/README.md", "www/data/site.json"),
     ),
     "unit-schematic": (
         (
@@ -61,22 +62,22 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         (TRAINS, "ops/hart-ops/data/image_metadata.csv", "www/data/site.json"),
     ),
-    "unit-anyrail": (("www/build/track-plan.html",), (ENTITIES,)),
+    "unit-anyrail": (("www/build/track-plan.html",), (LCOS_NOTES,)),
     "unit-guards test_check_sh_tables": (("www/assets/layout/HART_le_schematic.png",), ("www/data/site.json",)),
     "unit-guards test_hart_tables_writers": (
         ("www/scripts/build_tables_browser.py",),
         ("www/scripts/share-cards.json",),
     ),
     "unit-guards test_helix_stl_index": (("www/scripts/build_helix_page.py",), ("www/scripts/provenance.json",)),
-    "unit-guards test_jmri_process_patterns": (("ops/hart-ops/bin/rebuild_publications.sh",), (TRAINS, ENTITIES)),
+    "unit-guards test_jmri_process_patterns": (("ops/hart-ops/bin/rebuild_publications.sh",), (TRAINS, LCOS_NOTES)),
     "unit-guards test_manifest_scans": ((ENTITIES,), (LCOS_LOGIC,)),
     "unit-guards test_publish_draft": (("docs/ops/stations/barn.svg", "ops/hart-ops/data/crew.json"), (TRAINS,)),
     "unit-guards test_write_inventory": (("docs/wiring/LCOS_Layout_Inventory_v86.xlsx",), (LCOS_LOGIC,)),
-    "unit-guards test_docs_index": ((), (ENTITIES,)),
-    "unit-guards test_name_copies": ((), (ENTITIES, LCOS_LOGIC, TRAINS, f"{PROFILE_13}/profile.csv")),
+    "unit-guards test_docs_index": ((), (LCOS_NOTES,)),
+    "unit-guards test_name_copies": ((), (LCOS_NOTES, LCOS_LOGIC, TRAINS, f"{PROFILE_13}/profile.csv")),
     "unit-guards test_check_data": (
         (LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS, ENTITIES),
-        ("docs/data/README.md", "ops/packages/README.md"),
+        ("docs/ops/drift.md", "ops/packages/README.md"),
     ),
     "unit-guards test_check_hand_tables": (
         (ENTITIES, LCOS_LOGIC, "ops/hart-ops/data/image_metadata.csv"),
@@ -99,7 +100,7 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         ("www/data/site.json", "ops/hart-ops/data/crew.json"),
     ),
-    "unit-hosts test_live_paths": ((), (ENTITIES,)),
+    "unit-hosts test_live_paths": ((), (LCOS_NOTES,)),
     "unit-hosts test_host_copies": (("ops/packages/README.md",), (TRAINS,)),
     "unit-hosts test_pull_tables": ((), (TRAINS,)),
     "unit-hosts test_roster_master": ((LOCOS,), (TRAINS,)),

@@ -171,8 +171,8 @@ class Sidecars(Base):
         import io
         from contextlib import redirect_stderr, redirect_stdout
 
-        side = self.write("entities.columns.csv", (ROOT / "docs/data/entities.columns.csv").read_text("utf-8"))
-        rows = (ROOT / "docs/data/entities.csv").read_text("utf-8").splitlines(keepends=True)
+        side = self.write("entities.columns.csv", (ROOT / "factory/data/entities.columns.csv").read_text("utf-8"))
+        rows = (ROOT / "factory/data/entities.csv").read_text("utf-8").splitlines(keepends=True)
         with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
             self.write("entities.csv", "".join(rows))
             self.assertEqual(C.main([str(side)]), 0)

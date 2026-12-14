@@ -1,4 +1,4 @@
-"""make drift, waybills: the waybill cards against STS shipments and the CC inventory (docs/data/drift.md)."""
+"""make drift, waybills: the waybill cards against STS shipments and the CC inventory (docs/ops/drift.md)."""
 
 from __future__ import annotations
 

@@ -217,30 +217,6 @@ from = "docs/wiring/scripts/write_inventory.py"
 to = "docs/wiring/scripts/create_wiring_schematic_ppt.py"
 label = "workbook(), in memory"
 
-[[node]]
-id = "docs/data/prototype_tracks.csv"
-label = "prototype_tracks.csv"
-kind = "structured"
-status = "live"
-path = "docs/data/prototype_tracks.csv"
-desc = "The Neville Island tracks as the railroad's diagram (archive item restored-img-5437) draws them, each with the layout track it became or unsure (ADR-039 master; sidecar prototype_tracks.columns.csv)."
-
-[[node]]
-id = "docs/data/site_facts.csv"
-label = "site_facts.csv"
-kind = "structured"
-status = "live"
-path = "docs/data/site_facts.csv"
-desc = "The website's facts register: each fact as the exact words its pages show, the pages, the reader question it answers and its sources (ADR-039 master; sidecar site_facts.columns.csv; project ux-facts)."
-
-[[node]]
-id = "docs/data/site_sources.csv"
-label = "site_sources.csv"
-kind = "structured"
-status = "live"
-path = "docs/data/site_sources.csv"
-desc = "The sources site_facts.csv cites: title, kind and the URL a page's Sources list links (ADR-039 master; sidecar site_sources.columns.csv)."
-
 [[link]]
 from = "docs/wiring/scripts/lcos_head_rules.py"
 to = "www/scripts/site_views.py"
@@ -319,20 +295,4 @@ status = "live"
 path = "docs/benchwork/station_maps_3d/stl"
 local = true
 desc = "One STL per colour (barn white/black/teal/gold, sw13 body/ink)."
-
-[[node]]
-id = "docs/data/entities.csv"
-label = "entities.csv"
-kind = "structured"
-status = "live"
-path = "docs/data/entities.csv"
-desc = "Each kind of record on the layout, its key and the one repo file that is its master (ADR-039); hartlib.hand_tables reads the CSV masters it names for the railroad's names."
-
-[[node]]
-id = "docs/data/retired_keys.csv"
-label = "retired_keys.csv"
-kind = "structured"
-status = "live"
-path = "docs/data/retired_keys.csv"
-desc = "Each key a master gave up (renamed, merged, split or removed), by entities.csv kind, with the key it became and the commit (ADR-039 decision 4; sidecar retired_keys.columns.csv)."
 

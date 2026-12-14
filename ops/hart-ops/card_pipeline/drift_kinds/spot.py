@@ -1,4 +1,4 @@
-"""make drift, spots: spot_assignments.csv against the Operations Pro tracks of each industry (docs/data/drift.md)."""
+"""make drift, spots: spot_assignments.csv against the Operations Pro tracks of each industry (docs/ops/drift.md)."""
 
 from __future__ import annotations
 

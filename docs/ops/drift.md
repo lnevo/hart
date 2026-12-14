@@ -64,7 +64,7 @@ These are the same comparisons as `make sts-compare`. `sts_snapshot.compare_kind
 
 ## What is not compared
 
-The `wins_in_session` column of [`entities.csv`](entities.csv) says which side is right during a session. Identity is the repo's. Location, track, load, status, destination, moves and the out-of-service flag belong to Operations Pro and STS, so the report never compares them. Besides that:
+The `wins_in_session` column of [`entities.csv`](../../factory/data/entities.csv) says which side is right during a session. Identity is the repo's. Location, track, load, status, destination, moves and the out-of-service flag belong to Operations Pro and STS, so the report never compares them. Besides that:
 
 - **STS car code.** `add_hart_cars.py` derives it from type, length and its config, so it is not a field of the master.
 - **Operations Pro car type.** It follows the STS car code.

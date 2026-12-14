@@ -1,4 +1,4 @@
-"""make drift, cars: image_metadata.csv against the merged and Operations Pro rosters (docs/data/drift.md)."""
+"""make drift, cars: image_metadata.csv against the merged and Operations Pro rosters (docs/ops/drift.md)."""
 
 from __future__ import annotations
 

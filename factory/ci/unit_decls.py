@@ -145,14 +145,9 @@ LISTED_KINDS = frozenset(BY_KIND)
 for _job in filter(None, TEST_FOLDERS.values()):
     BY_KIND.setdefault(_job.split(" ", 1)[0], CODE)
 # The masters outside CODE that the data checks' tests read on the real checkout: those with a sidecar
-# (factory/repo/check_data.py master_files), and docs/data/entities.csv with the CSV masters it names
+# (factory/repo/check_data.py master_files), and factory/data/entities.csv with the CSV masters it names
 # (hartlib.hand_tables.master_files). tests/test_unit_declarations.py checks each list against its source.
 SIDECAR_MASTERS = (
-    "docs/data/entities.csv",
-    "docs/data/prototype_tracks.csv",
-    "docs/data/retired_keys.csv",
-    "docs/data/site_facts.csv",
-    "docs/data/site_sources.csv",
     "docs/wiring/lcos/lcos_signal_logic.csv",
     "docs/wiring/lcos/lcos_signal_plan_notes.csv",
     "ops/hart-ops/data/HART_Spot_Waybills.csv",
@@ -178,9 +173,6 @@ SIDECAR_MASTERS = (
     "www/scripts/repo_guide_submodules.csv",
 )
 ENTITY_MASTERS = (
-    "docs/data/entities.csv",
-    "docs/data/prototype_tracks.csv",
-    "docs/data/retired_keys.csv",
     "docs/wiring/lcos/lcos_signal_logic.csv",
     "docs/wiring/lcos/lcos_signal_plan_notes.csv",
     "ops/hart-ops/data/HART_Spot_Waybills.csv",
@@ -240,7 +232,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # and check_hand_tables' scan list, whose CSV masters entities.csv names (hartlib.hand_tables.master_files)
     "unit-guards test_manifest_scans": (
         "factory/pipeline/map/**/*",
-        "docs/data/entities.csv",
         "www/scripts/**/*",
         "ops/hart-ops/card_pipeline/**/*",
         *AGENT_DOCS,

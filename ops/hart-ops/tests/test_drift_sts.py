@@ -1,4 +1,4 @@
-"""Tests of make drift against the STS snapshot, and of its cars.json (docs/data/drift.md)."""
+"""Tests of make drift against the STS snapshot, and of its cars.json (docs/ops/drift.md)."""
 
 import csv
 import json

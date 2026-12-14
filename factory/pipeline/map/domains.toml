@@ -120,7 +120,6 @@ color = "#0d9488"
 paths = [
     "docs/ap/**",
     "docs/benchwork/**",
-    "docs/data/**",
     "docs/wiring/**",
 ]
 # a reader that builds documents and owns no master: the LCOS signal masters are Layout's
@@ -146,8 +145,6 @@ publishes = [
     "docs/wiring/scripts/node_grid_svg.py",  # site_views.py builds the LCOS node grid (P-5B0)
     "docs/wiring/scripts/write_inventory.py",
     "docs/benchwork",
-    "docs/data/site_facts.csv",  # the facts register factory/agent/ux_facts.py scores (ux-facts)
-    "docs/data/site_sources.csv",
 ]
 
 [[domain]]
@@ -292,6 +289,7 @@ publishes = [
     "factory/agent/ux_rubric_4.toml",
     "factory/agent/ux_rubric_5.toml",
     "factory/agent/holds.py",  # the site deploy and its test take the deploy lock (ML-L2)
+    "factory/data/entities.csv",  # hartlib.hand_tables (Core) reads the CSV masters it names
 ]
 # Factory's checks and tests read freely; its acting tools (factory/agent, factory/repo, factory/pipeline, hooks, ...) do not.
 free_reads = [
