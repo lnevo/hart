@@ -31,6 +31,13 @@ class ReadyTextTest(unittest.TestCase):
         self.assertTrue(body.endswith("made by a tool\n"))
         self.assertEqual(RT.kept_description(body, LINES), "Body")
 
+    def test_a_body_that_opens_with_a_lane_line_gets_no_second_one(self) -> None:
+        for lane in ("D", "SW", "P0", "G6b", "U-fix-forward"):
+            body = f"Lane {lane} of wiki/projects/x.md\n\nBody"
+            self.assertEqual(body, RT.with_lane_line(body, "Lane D of wiki/projects/x.md"), lane)
+        for prose in ("Lane-based work", "Lane briefs changed", "Lane changes"):
+            self.assertTrue(RT.with_lane_line(prose, "Lane D of x").startswith("Lane D of x\n\n"), prose)
+
     def test_no_body_or_title_is_refused(self) -> None:
         with self.assertRaises(RT.ReadyError):
             RT.pr_text(RT.Request((), "", title="t"), "full", LINES)

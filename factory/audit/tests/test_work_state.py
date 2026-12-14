@@ -45,6 +45,31 @@ class PrLists(unittest.TestCase):
         self.assertEqual(WS.pr_lane({"body": BODY}), ("repo-trim", "F1b"))
 
 
+class LaneIds(unittest.TestCase):
+    def test_an_id_of_capitals_only_is_a_lane(self) -> None:
+        # why: ci-repeat-work's lanes E, SW and D were filed as "U-<pr> of unowned" (#2625)
+        for body, want in (
+            ("Lane E of wiki/projects/ci-repeat-work.md\n\nBrief: x", ("ci-repeat-work", "E")),
+            ("Lane SW of wiki/projects/ci-repeat-work.md", ("ci-repeat-work", "SW")),
+            ("Lane D of ci-repeat-work.", ("ci-repeat-work", "D")),
+            ("Lane G3 of wiki/projects/ci-repeat-work.md", ("ci-repeat-work", "G3")),
+            ("Lane: ci-repeat-work SW\n", ("ci-repeat-work", "SW")),
+        ):
+            self.assertEqual(WS.pr_lane({"body": body}), want, body)
+        for body in (
+            "Lane The of wiki/projects/ci-repeat-work.md",
+            "Lane Done of wiki/projects/ci-repeat-work.md",
+            "Lane ABCDE of wiki/projects/ci-repeat-work.md",
+            "Lane e of wiki/projects/ci-repeat-work.md",
+            "Lane changes of the plan",
+        ):
+            self.assertIsNone(WS.pr_lane({"body": body}), body)
+
+    def test_a_page_row_of_capitals_only_is_a_lane_and_a_word_is_not(self) -> None:
+        table = "## Lanes\n\n| Lane | What |\n|---|---|\n| E | a |\n| SW | b |\n| D | c |\n| Done | d |\n| x | f |\n"
+        self.assertEqual(WS.page_lane_ids(table), {"e", "sw", "d"})
+
+
 class Times(unittest.TestCase):
     def test_github_and_event_times(self) -> None:
         self.assertEqual(WS.gh_time("2026-12-12T13:00:00Z"), datetime.fromisoformat("2026-12-12T13:00:00+00:00"))

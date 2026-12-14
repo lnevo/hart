@@ -23,7 +23,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit")
 
-import ready_tools  # noqa: E402
 import report_cards_gate as gate  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 
@@ -457,11 +456,9 @@ class Gate(unittest.TestCase):
         self.assertEqual(9.3, gate.floor(9.599))
 
     def agree(self, measures: dict[str, float]) -> int:
-        # why: make ready's step runs the gate with no arguments, check.yml's job with --ci; one change, one verdict
-        self.assertEqual(ready_tools.REPORT_CARDS.argv, (ready_tools.PY, "factory/agent/report_cards_gate.py"))
-        self.assertEqual(ready_tools.REPORT_CARDS, ready_tools.Tools().report_cards)
+        # why: an agent's local run takes no arguments, check.yml's job --ci; one change, one verdict
         self.head(measures)
-        ready_code, ready_out = self.run_gate(*ready_tools.REPORT_CARDS.argv[2:])
+        ready_code, ready_out = self.run_gate()
         ci_code, ci_out = self.run_gate("--ci")
         self.assertEqual(ready_code, ci_code)
         timeless = lambda text: re.sub(r", \d+ s\)", ")", text)  # noqa: E731

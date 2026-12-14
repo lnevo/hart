@@ -16,8 +16,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when both changed a
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
 4. After the merge, fast_checks runs CHECKS (manifest, pipeline map, mypy, habits, py sizes, ruff, make static), then
-5. ux changed pages, the report cards gate and public text; all run and failures print together, then changed_tests.py
-   and github_parity.py. CHECKS and the tests go to Windows when the Mac is busy and a slot is free (capacity.py).
+5. ux changed pages and public text (CI alone runs the report cards gate); failures print together, then
+   changed_tests.py and github_parity.py. CHECKS and the tests go to Windows when the Mac is busy (capacity.py).
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -100,7 +100,6 @@ from ready_tools import (  # noqa: E402,F401
     PRIVATE_GATE,
     READY_STEPS,
     REGENERATE,
-    REPORT_CARDS,
     HABITS_JOB,
     TRIM_GATE,
     UX_CHANGED,
@@ -536,7 +535,7 @@ def commit_and_check(
     stage_and_commit(repo, req, attribution)
     tools.progress("merge")
     catch_up_own_branch(repo, branch, tools.say)
-    merge_main_if_needed(repo, tools.note)
+    merge_main_if_needed(repo, tools.say)  # why: D1214-636a; make ready prints whether it merged main
     base = git(repo, "merge-base", "HEAD", "origin/main")
     touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
     if not touched:

@@ -239,11 +239,12 @@ class Merges(ReadyCase):
         self.main_commit("b.txt", "b2\n")
         self.change()
         out: list[str] = []
+        logged: list[str] = []
         bases: list[str] = []
-        self.ship(say=out.append, golden=lambda repo, at, body, say: bases.append(at))
+        self.ship(say=out.append, detail=logged.append, golden=lambda repo, at, body, say: bases.append(at))
         merges = sh("git", "log", "--merges", "--format=%H", "origin/main..HEAD", cwd=self.wt).split()
         self.assertEqual([], merges, "D1214-636a: no shared file, no merge")
-        self.assertIn("main moved, no shared file, no merge", out)
+        self.assertIn("main moved, no shared file, no merge", out, "on screen, not only in the log (detail)")
         self.assertEqual("b\n", (self.wt / "b.txt").read_text())
         self.assertEqual([base], bases, "the golden compare runs against the branch's own merge base")
 

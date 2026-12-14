@@ -64,6 +64,10 @@ REGENERATE: tuple[Step, ...] = (
         only_if_changed="factory/agent/report_cards_v2.toml",
     ),
 )
+STATIC = ("make", "static")
+STATIC_WITHOUT = (PY, "factory/agent/ready_tools.py", "static-without")
+# why: lane D (D1214-636a); the static jobs CHECKS ran just before on the same tree, left out of its make static
+STATIC_REPEATS = ("habits", "py-sizes")
 CHECKS = (
     Step("manifest", (PY, "factory/pipeline/manifest.py", "check")),
     Step("pipeline map check", (PY, "factory/repo/build_pipeline_map.py", "--check")),
@@ -71,10 +75,8 @@ CHECKS = (
     Step("habits ratchet", (PY, "factory/audit/check_habits.py")),
     Step("py sizes", (PY, "factory/audit/check_py_sizes.py")),
     Step("ruff ratchet", (PY, "factory/audit/check_ruff.py")),
-    Step("make static", ("make", "static")),
+    Step("make static", (*STATIC_WITHOUT, *STATIC_REPEATS)),
 )
-# why: R59; CI's report-cards job runs the same script with --ci
-REPORT_CARDS = Step("report cards gate", (PY, "factory/agent/report_cards_gate.py"), show_output=True)
 # why: lane F16; make static TESTS=changed's tests; past its limit GitHub's check runs the whole suites (D1214-b34d)
 DATA_TESTS = Step("changed tests", (PY, "factory/ci/changed_tests.py", "--quiet", "--over-limit-ok"), show_output=True)
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
@@ -85,8 +87,6 @@ LIGHT = (Step("public text", (HOPS_PY, "factory/audit/check_public_text.py")),)
 TRIM_GATE = Step("trim coverage gate", (PY, "factory/ci/trim_coverage.py", "--fewer", "origin/main"), show_output=True)
 HABITS_STEP = "habits ratchet"
 HABITS_JOB = "habits"
-STATIC = ("make", "static")
-STATIC_WITHOUT = (PY, "factory/agent/ready_tools.py", "static-without")
 # why: make ready's CHECKS ran every guard before the heavy check.sh; elsewhere makes check.sh skip them all
 GUARDS_RAN = ("env", "CHECK_GUARDS=elsewhere")
 # why: lane P1; make ready's steps in order: a progress line each and a step-timings record (run_progress.py)
@@ -419,8 +419,7 @@ class Tools:
     regenerate: Sequence[Step] = REGENERATE
     checks: Sequence[Step] = CHECKS
     ux_changed: Step | None = UX_CHANGED
-    report_cards: Step | None = REPORT_CARDS
-    light: Sequence[Step] = LIGHT  # why: on the Mac only, after the report cards gate
+    light: Sequence[Step] = LIGHT  # why: on the Mac only, after the ux changed pages
     data_tests: Sequence[Step] = (
         DATA_TESTS,
         Step("github parity", (PY, "factory/ci/github_parity.py", "--git")),
