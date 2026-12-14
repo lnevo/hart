@@ -60,6 +60,11 @@ class Refusals(unittest.TestCase):
         gh.pr["baseRefName"] = "release"
         self.assert_refused(gh, "targets 'release', not main")
 
+    def test_held_pr_is_refused(self) -> None:
+        gh = FakeGitHub()
+        gh.pr["labels"] = [{"name": "hold"}]
+        self.assert_refused(gh, "PR #12 is held: remove the label only on a recorded owner decision")
+
     def test_conflict_is_refused_naming_the_branch(self) -> None:
         gh = FakeGitHub()
         gh.pr["mergeable"] = "CONFLICTING"
@@ -199,6 +204,13 @@ class Stops(unittest.TestCase):
         code, out = land(gh)
         self.assertEqual(code, 1, out)
         self.assertIn("merge origin/main into agent/x and push (make sync-main; gh pr update-branch", out)
+        self.assertIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
+
+    def test_a_hold_while_waiting_turns_auto_merge_off(self) -> None:
+        gh = FakeGitHub(polls=[{"labels": [{"name": "hold"}]}])
+        code, out = land(gh)
+        self.assertEqual(code, 1, out)
+        self.assertIn("PR #12 is held: remove the label only on a recorded owner decision; auto-merge turned off", out)
         self.assertIn(["pr", "merge", "12", "--disable-auto"], gh.calls)
 
     def test_auto_merge_turned_off_on_github(self) -> None:
