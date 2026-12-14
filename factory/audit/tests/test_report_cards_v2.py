@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -20,6 +21,11 @@ import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import report_cards_v2_table as tables  # noqa: E402
 import ux_measure  # noqa: E402
+
+
+def is_test(path: str) -> bool:
+    return "/tests/" in path
+
 
 RUBRIC = {
     "data": {
@@ -59,14 +65,26 @@ class Score(unittest.TestCase):
         self.assertEqual(7.5, v2.score(measures, RUBRIC)["data"]["value"])
         self.assertEqual(9.0, v2.score(measures, weighted)["data"]["value"])  # why: (10 + 0.25 * 5) / 1.25
 
-    def test_the_new_areas_of_owner_12_13_are_on_their_cards_with_their_weights(self) -> None:
+    def test_the_new_areas_are_on_their_cards_at_full_weight(self) -> None:
         rubric, _ = v2.load()
         self.assertEqual({"boundary_baseline_rows", "foreign_test_lines"}, set(rubric["project"]["Reusable seams"]))
-        self.assertEqual({"factory_f0_scope_over_bar", "checks_earning_share"}, set(rubric["project"]["Lean factory"]))
+        # why: owner D1214-e747: Lean factory measures waste, not size
+        waste = {"checks_earning_share", "factory_unreached_files", "factory_helper_copies", "factory_path_edits"}
+        self.assertEqual(waste, set(rubric["project"]["Lean factory"]))
         # why: owner 12-13: CI feedback is the run's time only; a failed check that caught a problem costs nothing
         self.assertEqual({"ci_median_green_minutes"}, set(rubric["ax"]["CI feedback"]))
-        self.assertEqual({"Reusable seams": 0.2, "Lean factory": 0.2}, v2.weights(rubric, "project"))
-        self.assertEqual({"CI feedback": 0.2}, v2.weights(rubric, "ax"))
+        # why: owner D1214-1ee5: the new areas weigh 1, like the old ones
+        self.assertEqual(({}, {}), (v2.weights(rubric, "project"), v2.weights(rubric, "ax")))
+
+    def test_a_floor_lift_raises_the_card_only_and_every_area_keeps_its_real_value(self) -> None:
+        # why: R64: a gap is room to improve, never hidden
+        measures = {"drift_clean_share": 0.75, "kinds_with_key_share": 1.0, "retired_key_problems": 5}
+        lifted = v2.score(measures, {**RUBRIC, "options": {"lift": {"data": 1.5}}})["data"]
+        plain = v2.score(measures, RUBRIC)["data"]
+        self.assertEqual((9.0, 7.5), (lifted["value"], lifted["raw"]))
+        self.assertEqual([a["score"] for a in plain["areas"]], [a["score"] for a in lifted["areas"]])
+        top = v2.score({**measures, "drift_clean_share": 1.0}, {**RUBRIC, "options": {"lift": {"data": 1.5}}})
+        self.assertEqual(10.0, top["data"]["value"])  # why: held at 10
 
     def test_the_same_measures_give_the_same_provenance(self) -> None:
         got = {"commit": "a" * 40, "measures": {"tree": {"x": 1.0}, "window": {}, "machine": {}}}
@@ -173,13 +191,25 @@ class TrimFigures(unittest.TestCase):
         "baseline rows": "159",
         "F0-scope lines (Factory less the lines above)": "47,695",
         "check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)": "53 of 54",
+        "git() wrappers (factory/, .claude/hooks)": "4, 1",
+        "main_checkout() copies (factory/, .claude/hooks)": "1, 2",
     }
 
     def test_the_scoreboard_items_become_the_measures(self) -> None:
         got = m2.trim_figures(self.ITEMS, 5453, 45_000)
+        # why: copies past one per side: git 3 + 0, main_checkout 0 + 1
         self.assertEqual(
-            {"foreign_test_lines": 5453.0, "boundary_baseline_rows": 159.0,
+            {"foreign_test_lines": 5453.0, "boundary_baseline_rows": 159.0, "factory_helper_copies": 4.0,
              "factory_f0_scope_over_bar": 47_695 / 45_000, "checks_earning_share": 53 / 54}, got)  # fmt: skip
+
+    def test_a_factory_module_nothing_imports_or_names_is_unreached(self) -> None:
+        files = ["factory/a/used.py", "factory/a/named.py", "factory/a/lone.py", "factory/a/tests/test_lone.py",
+                 "factory/a/__init__.py", "Makefile"]  # fmt: skip
+        hits = {"factory/a/named.py": "Makefile\nfactory/a/named.py\n", "factory/a/lone.py": "factory/a/lone.py\n"
+                "factory/a/tests/test_lone.py\n"}  # fmt: skip
+        with mock.patch.object(m2, "run", side_effect=lambda cmd, root: hits.get(cmd[-1], "")):
+            got = m2.unreached(Path("."), files, lambda p: "", is_test, lambda texts: {"used"})
+        self.assertEqual(["factory/a/lone.py"], got)
 
     def test_an_item_printed_as_not_measured_is_left_out(self) -> None:
         items = {k: "not measured" for k in self.ITEMS}

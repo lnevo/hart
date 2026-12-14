@@ -809,6 +809,21 @@ enforcer = [
 motive = "owner"
 gap = "check_approved.py checks the structure; the four checks are their own pipeline steps (check_layout_runner, the build's check_masts, sml-current), so a restamp relies on them having passed"
 
+[[ruling]]
+id = "R64"
+date = "2026-12-14"
+kind = "owner"
+text = "A rubric change (a new or changed measure, area or weight) never takes a card below the floor it has earned (A+ today). If the new rubric measures a card lower, the card is recorded at its floor and its past points are rescaled by the same factor, so the curve keeps its shape. Every area still shows its real value, so a gap is room to improve, never hidden. A drop caused by a product or code change, not a rubric change, is a real drop: it is fixed, or, when a deliberate product decision makes it hard to improve, accepted with that reason through drops.csv."
+scope = ["docs/report-cards/**"]
+enforcer = [
+  "tool:factory/agent/report_cards_v2.py",
+  "test:factory/audit/tests/test_report_cards_ratchet.py::Record::test_a_rubric_change_measured_under_the_floor_lands_at_the_floor_with_history_scaled",
+  "test:factory/audit/tests/test_report_cards_v2.py::Score::test_a_floor_lift_raises_the_card_only_and_every_area_keeps_its_real_value",
+  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_floor_lift_passes_the_rubric_change_and_a_later_product_drop_is_still_refused",
+]
+motive = "owner"
+gap = "report_cards_v2.py rescale refuses a card under its floor and names the lift; the lift in [options.lift] is written by hand from that line, in the same PR as the rubric change"
+
 [[withdrawn]]
 id = "R11"
 date = "2026-12-06"

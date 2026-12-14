@@ -5,33 +5,34 @@
       "id": "project",
       "title": "Project overall",
       "scale": 10,
-      "what": "Weighted mean of five areas, each scored by script: Workflow, Subagents, and Privacy and security (owner D1213-7668) at weight 1, Reusable seams and Lean factory (owner 12-13, Lane RC-A) at 0.2. The earlier points are scaled by 0.9928 so the 2026-12-14 point is the series high (wiki/report-cards.md).",
+      "what": "Mean of five areas, each scored by script: Workflow, Subagents, Privacy and security, Reusable seams, and Lean factory (waste: unreached Factory files, duplicate helpers, non-standard sys.path edits, checks that do not catch). The new areas weigh 1 (owner D1214-1ee5); the card is held at its A+ floor by a lift of 0.364 and its past points are scaled to it (R64, wiki/report-cards.md).",
       "wiki": "wiki/report-cards.md#project-overall",
       "link": "https://claude.ai/artifact/Lm21WZByw2ztiwr54pXBLb",
       "scores": [
-        {"date": "2026-10-31", "value": 7.446, "label": "first pass", "scaled": {"factor": 0.9928005759539237, "from": 7.5, "rubric": "47562c2450dc"}},
-        {"date": "2026-10-31", "value": 7.942, "label": "after the gates", "scaled": {"factor": 0.9928005759539237, "from": 8, "rubric": "47562c2450dc"}},
-        {"date": "2026-11-22", "value": 8.439, "label": "rescore", "scaled": {"factor": 0.9928005759539237, "from": 8.5, "rubric": "47562c2450dc"}},
-        {"date": "2026-11-27", "value": 8.935, "label": "after the six code-quality waves", "scaled": {"factor": 0.9928005759539237, "from": 9, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-07", "value": 9.101, "label": "after the process reset (P-L0 to P-L51)", "scaled": {"factor": 0.9928005759539237, "from": 9.167, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-08", "value": 9.151, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)", "scaled": {"factor": 0.9928005759539237, "from": 9.217, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-08", "value": 9.238, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}, "scaled": {"factor": 0.9928005759539237, "from": 9.305, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-09", "value": 9.331, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}, "scaled": {"factor": 0.9928005759539237, "from": 9.399, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-10", "value": 9.419, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}, "scaled": {"factor": 0.9928005759539237, "from": 9.487, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-10", "value": 9.441, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}, "scaled": {"factor": 0.9928005759539237, "from": 9.509, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-11", "value": 9.52, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "db488889ce54", "measures": "4a1c82e7791e"}, "rebaseline": {"from": 9.665, "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}, "method": "codeql_high_alerts, codeql_other_alerts, passkey_checks_failed and passkey_repo_checks_failed added to Privacy and security (F23), taken on 2026-12-11 and added to this point with their bands"}, "scaled": {"factor": 0.9928005759539237, "from": 9.589, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-11", "value": 9.589, "label": "after F23: CodeQL and passkey checks", "method": "v2", "provenance": {"commit": "3b5e45af882a", "rubric": "15b4de1c6932", "measures": "708c2a9a685d"}, "scaled": {"factor": 0.9928005759539237, "from": 9.659, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-11", "value": 9.653, "label": "after CodeQL fixes (#2298, #2301)", "method": "v2", "provenance": {"commit": "2cacd1379756", "rubric": "15b4de1c6932", "measures": "d6403479f570"}, "scaled": {"factor": 0.9928005759539237, "from": 9.723, "rubric": "47562c2450dc"}},
-        {"date": "2026-12-14", "value": 9.653, "label": "new areas (owner 12-13): series scaled so this point is the high", "method": "v2", "provenance": {"commit": "432d3805fc64", "rubric": "47562c2450dc", "measures": "1f254e91399e"}}
+        {"date": "2026-10-31", "value": 7.405, "label": "first pass", "scaled": {"factor": 0.9873495834618944, "from": 7.5, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-10-31", "value": 7.899, "label": "after the gates", "scaled": {"factor": 0.9873495834618944, "from": 8, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-11-22", "value": 8.392, "label": "rescore", "scaled": {"factor": 0.9873495834618944, "from": 8.5, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-11-27", "value": 8.886, "label": "after the six code-quality waves", "scaled": {"factor": 0.9873495834618944, "from": 9, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-07", "value": 9.051, "label": "after the process reset (P-L0 to P-L51)", "scaled": {"factor": 0.9873495834618944, "from": 9.167, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-08", "value": 9.1, "label": "after the code sweep (S1-S4: files over 1,000 and 800 lines split, C and D files raised, test files split)", "scaled": {"factor": 0.9873495834618944, "from": 9.217, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-08", "value": 9.187, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}, "scaled": {"factor": 0.9873495834618944, "from": 9.305, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-09", "value": 9.28, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}, "scaled": {"factor": 0.9873495834618944, "from": 9.399, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-10", "value": 9.367, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}, "scaled": {"factor": 0.9873495834618944, "from": 9.487, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-10", "value": 9.389, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}, "scaled": {"factor": 0.9873495834618944, "from": 9.509, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-11", "value": 9.468, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "db488889ce54", "measures": "4a1c82e7791e"}, "rebaseline": {"from": 9.665, "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}, "method": "codeql_high_alerts, codeql_other_alerts, passkey_checks_failed and passkey_repo_checks_failed added to Privacy and security (F23), taken on 2026-12-11 and added to this point with their bands"}, "scaled": {"factor": 0.9873495834618944, "from": 9.589, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-11", "value": 9.537, "label": "after F23: CodeQL and passkey checks", "method": "v2", "provenance": {"commit": "3b5e45af882a", "rubric": "15b4de1c6932", "measures": "708c2a9a685d"}, "scaled": {"factor": 0.9873495834618944, "from": 9.659, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-11", "value": 9.6, "label": "after CodeQL fixes (#2298, #2301)", "method": "v2", "provenance": {"commit": "2cacd1379756", "rubric": "15b4de1c6932", "measures": "d6403479f570"}, "scaled": {"factor": 0.9873495834618944, "from": 9.723, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-14", "value": 9.6, "label": "new areas (owner 12-13): series scaled so this point is the high", "method": "v2", "provenance": {"commit": "432d3805fc64", "rubric": "47562c2450dc", "measures": "1f254e91399e"}, "scaled": {"factor": 0.9945094789184709, "from": 9.653, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-14", "value": 9.6, "label": "full weight, Lean factory measures waste (owner D1214-1ee5, D1214-e747): at the A+ floor, series scaled (R64)", "method": "v2", "provenance": {"commit": "de37075769a7", "rubric": "d18ee2776a8c", "measures": "2db043d3735d"}}
       ],
       "table": {
-        "columns": ["Area", "14 Dec", "Measured at 432d3805f"],
+        "columns": ["Area", "14 Dec", "Measured at de3707576"],
         "rows": [
-          ["Workflow", 9.52, "ci_fail_share 0.0% (10.0), ci_median_green_minutes 6.5 (8.6), reverts_per_100_merges 0 (window) · 0 recent (10.0)"],
-          ["Subagents", 9.93, "general_purpose_share 3.3% (window) · 5.7% recent (10.0), stops_per_100_launches 0.145 (window) · 0.575 recent (9.9)"],
+          ["Workflow", 9.51, "ci_fail_share 0.0% (10.0), ci_median_green_minutes 6.5 (8.5), reverts_per_100_merges 0 (window) · 0 recent (10.0)"],
+          ["Subagents", 9.93, "general_purpose_share 3.6% (window) · 5.6% recent (10.0), stops_per_100_launches 0.149 (window) · 1.4 recent (9.9)"],
           ["Privacy and security", 10.0, "dependabot_open_alerts 0 (10.0), secret_scanning_open_alerts 0 (10.0), codeql_high_alerts 0 (10.0), codeql_other_alerts 0 (10.0), passkey_checks_failed 0 (10.0), passkey_repo_checks_failed 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"],
-          ["Reusable seams", 7.46, "boundary_baseline_rows 159 (8.0), foreign_test_lines 5453 (6.9)"],
-          ["Lean factory", 9.4, "factory_f0_scope_over_bar 1.1 (8.8), checks_earning_share 100.0% (10.0)"]
+          ["Reusable seams", 7.49, "boundary_baseline_rows 155 (8.1), foreign_test_lines 5453 (6.9)"],
+          ["Lean factory", 9.25, "checks_earning_share 100.0% (10.0), factory_unreached_files 0 (10.0), factory_helper_copies 4 (8.0), factory_path_edits 2 (9.0)"]
         ]
       },
       "notes": [
@@ -174,29 +175,30 @@
       "id": "ax",
       "title": "Agent experience",
       "scale": 10,
-      "what": "Weighted mean of three areas, each scored by script: Shipping and merging, and Housekeeping (owner D1213-7668) at weight 1, and CI feedback, the time one CI run takes (owner 12-13, Lane RC-A), at 0.2.",
+      "what": "Mean of three areas, each scored by script: Shipping and merging, Housekeeping, and CI feedback (the time one CI run takes), each at weight 1 (owner D1214-1ee5); the card is held at its A+ floor by a lift of 0.256 and its past points are scaled to it (R64, wiki/report-cards.md).",
       "wiki": "wiki/report-cards.md#agent-experience",
       "scores": [
-        {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
-        {"date": "2026-11-25", "value": 7.0, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81"},
-        {"date": "2026-11-27", "value": 8.5, "label": "review before the cleanup"},
-        {"date": "2026-11-28", "value": 8.8, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d"},
-        {"date": "2026-12-07", "value": 8.9, "label": "after the scores uplift (S-L1 to S-L17)"},
-        {"date": "2026-12-08", "value": 9, "label": "after the AX uplift (AX-L1 to AX-L5)"},
-        {"date": "2026-12-08", "value": 9.149, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "274a31c4315d", "measures": "b0b315acdc7b"}, "rebaseline": {"from": 9.381, "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
-        {"date": "2026-12-09", "value": 9.079, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "6c5695cf2555", "measures": "f0473a5e794f"}, "rebaseline": {"from": 9.254, "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
-        {"date": "2026-12-10", "value": 9.491, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "ef0206fc444e", "measures": "5bc814a0baf7"}, "rebaseline": {"from": 9.498, "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
-        {"date": "2026-12-10", "value": 9.455, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "rubric": "3f63d73dc713", "measures": "bcf9825e81d7"}, "rebaseline": {"from": 9.554, "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
-        {"date": "2026-12-11", "value": 9.645, "label": "after AX-3, AX-4", "method": "v2", "provenance": {"commit": "4dd9de4a0ae2", "rubric": "db3d37aafa18", "measures": "499376dbc04c"}, "rebaseline": {"from": 9.508, "provenance": {"commit": "4dd9de4a0ae2", "rubric": "ac3dae40bc9c", "measures": "81dc8aea4d46"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}},
-        {"date": "2026-12-12", "value": 9.716, "label": "after worktree clean-up", "method": "v2", "provenance": {"commit": "953054c7c3c7", "rubric": "ae51066fc0e7", "measures": "8bdbbc61a49c"}},
-        {"date": "2026-12-14", "value": 9.734, "label": "new area CI feedback (owner 12-13): above the series high, not scaled", "method": "v2", "provenance": {"commit": "432d3805fc64", "rubric": "47562c2450dc", "measures": "1f254e91399e"}}
+        {"date": "2026-11-25", "value": 6.016, "label": "before the AX round, inferred on 11-28 at 21ed847c0", "scaled": {"factor": 0.9862338196013971, "from": 6.1, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-11-25", "value": 6.904, "label": "after the AX round (#1104 to #1107, #1109), inferred on 11-28 at a7273fd81", "scaled": {"factor": 0.9862338196013971, "from": 7.0, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-11-27", "value": 8.383, "label": "review before the cleanup", "scaled": {"factor": 0.9862338196013971, "from": 8.5, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-11-28", "value": 8.679, "label": "after the process-budget round (#1428, #1432, #1435), 14:35 at 64f76a2d", "scaled": {"factor": 0.9862338196013971, "from": 8.8, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-07", "value": 8.777, "label": "after the scores uplift (S-L1 to S-L17)", "scaled": {"factor": 0.9862338196013971, "from": 8.9, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-08", "value": 8.876, "label": "after the AX uplift (AX-L1 to AX-L5)", "scaled": {"factor": 0.9862338196013971, "from": 9, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-08", "value": 9.023, "label": "v2: scored by script (wiki/projects/kpi-v2.md)", "method": "v2", "provenance": {"commit": "b9c01cbfc422", "rubric": "274a31c4315d", "measures": "b0b315acdc7b"}, "rebaseline": {"from": 9.381, "provenance": {"commit": "b9c01cbfc422", "rubric": "a5fb6f3a26b2", "measures": "cbd0543d22af"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}, "scaled": {"factor": 0.9862338196013971, "from": 9.149, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-09", "value": 8.954, "label": "ux-2 rubric", "method": "v2", "provenance": {"commit": "08f5693832e5", "rubric": "6c5695cf2555", "measures": "f0473a5e794f"}, "rebaseline": {"from": 9.254, "provenance": {"commit": "08f5693832e5", "rubric": "5f5e06c40cb8", "measures": "3b334e49df0e"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}, "scaled": {"factor": 0.9862338196013971, "from": 9.079, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-10", "value": 9.36, "label": "daily run", "method": "v2", "provenance": {"commit": "44e91d5515e1", "rubric": "ef0206fc444e", "measures": "5bc814a0baf7"}, "rebaseline": {"from": 9.498, "provenance": {"commit": "44e91d5515e1", "rubric": "e15a67d3cd9d", "measures": "99df39f70b54"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}, "scaled": {"factor": 0.9862338196013971, "from": 9.491, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-10", "value": 9.325, "label": "code card rows for each penalty", "method": "v2", "provenance": {"commit": "21af5f2873e2", "rubric": "3f63d73dc713", "measures": "bcf9825e81d7"}, "rebaseline": {"from": 9.554, "provenance": {"commit": "21af5f2873e2", "measures": "cc2033869116", "rubric": "22e9dce0d83d"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}, "scaled": {"factor": 0.9862338196013971, "from": 9.455, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-11", "value": 9.512, "label": "after AX-3, AX-4", "method": "v2", "provenance": {"commit": "4dd9de4a0ae2", "rubric": "db3d37aafa18", "measures": "499376dbc04c"}, "rebaseline": {"from": 9.508, "provenance": {"commit": "4dd9de4a0ae2", "rubric": "ac3dae40bc9c", "measures": "81dc8aea4d46"}, "method": "orient_cpu_seconds: CPU time of orient --short, not wall time (F20); the old wall time is orient_wall_seconds"}, "scaled": {"factor": 0.9862338196013971, "from": 9.645, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-12", "value": 9.582, "label": "after worktree clean-up", "method": "v2", "provenance": {"commit": "953054c7c3c7", "rubric": "ae51066fc0e7", "measures": "8bdbbc61a49c"}, "scaled": {"factor": 0.9862338196013971, "from": 9.716, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-14", "value": 9.6, "label": "new area CI feedback (owner 12-13): above the series high, not scaled", "method": "v2", "provenance": {"commit": "432d3805fc64", "rubric": "47562c2450dc", "measures": "1f254e91399e"}, "scaled": {"factor": 0.9862338196013971, "from": 9.734, "rubric": "d18ee2776a8c"}},
+        {"date": "2026-12-14", "value": 9.6, "label": "full weight, Lean factory measures waste (owner D1214-1ee5, D1214-e747): at the A+ floor, series scaled (R64)", "method": "v2", "provenance": {"commit": "de37075769a7", "rubric": "d18ee2776a8c", "measures": "2db043d3735d"}}
       ],
       "table": {
-        "columns": ["Area", "11 Dec", "12 Dec", "14 Dec", "Measured at 432d3805f"],
+        "columns": ["Area", "14 Dec", "Measured at de3707576"],
         "rows": [
-          ["Shipping and merging", 9.15, 9.17, 9.9, "lane_first_time_share 99.0% (window) · 96.6% recent (9.9), refused_per_100_lands 0.778 (window) · 0.844 recent (9.6), main_red_open 0 (10.0), main_red_recurrences 0 (10.0), allowed_on_retry_share 0.0% (window) · 0.0% recent (10.0)"],
-          ["Housekeeping", 9.4, 9.8, 9.8, "worktree_leftovers 1 (9.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"],
-          ["CI feedback", "", "", 8.56, "ci_median_green_minutes 6.5 (8.6)"]
+          ["Shipping and merging", 9.89, "lane_first_time_share 99.0% (window) · 96.4% recent (9.9), refused_per_100_lands 0.851 (window) · 1.2 recent (9.6), main_red_open 0 (10.0), main_red_recurrences 0 (10.0), allowed_on_retry_share 0.0% (window) · 0.0% recent (10.0)"],
+          ["Housekeeping", 9.6, "worktree_leftovers 2 (8.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"],
+          ["CI feedback", 8.54, "ci_median_green_minutes 6.5 (8.5)"]
         ]
       },
       "notes": [
