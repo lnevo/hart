@@ -28,6 +28,7 @@ RECAP_WAIT = 5.0  # why: the hook logs the cleared line, then gives the recap in
 POLL = 0.25
 PS_TIMEOUT = 5
 SECTIONS = ("Goal", "Decisions", "Open PRs", "Next step")
+MAX_HANDOVER = 1400  # why: the session-start output is saved to a file past its limit; only ~2 KB show inline
 DECISION_ID = re.compile(r"\b(D\d{4}-[0-9a-f]{4}|R\d+|ADR-\d+)\b")
 PR_REF = re.compile(r"#\d+\b")
 TTY = re.compile(r"\A/dev/ttys\d+\Z")
@@ -123,6 +124,8 @@ def sections(text: str) -> dict[str, list[str]]:
 
 def handover_problems(text: str) -> list[str]:
     parts, bad = sections(text), []
+    if len(text) > MAX_HANDOVER:
+        bad.append(f"{len(text)} characters, over {MAX_HANDOVER}; put the detail in a file the handover names")
     for name in SECTIONS:
         if not parts.get(name):
             bad.append(f"no '## {name}' section with text")
@@ -421,7 +424,8 @@ def recap(payload: Mapping[str, Any], w: World) -> str:
         write_json(marker_path(pid, w.env), {**marker, "why": str(err)})  # why: clear-session reports the reason
         return ""
     write_json(marker_path(pid, w.env), {**marker, "used": w.now().isoformat(timespec="seconds"), "by": new})
-    return f"Recap from before /clear (the handover this session wrote with make clear-ready):\n\n{text}"
+    head = "Recap from before /clear (the handover this session wrote with make clear-ready)"
+    return f"{head}; first set your tab title again with make tab TITLE=...:\n\n{text}"
 
 
 def main(argv: list[str] | None = None) -> int:
