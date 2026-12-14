@@ -77,7 +77,7 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-guards test_name_copies": ((), (LCOS_NOTES, LCOS_LOGIC, TRAINS, f"{PROFILE_13}/profile.csv")),
     "unit-guards test_check_data": (
         (LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS, ENTITIES),
-        ("docs/ops/drift.md", "ops/packages/README.md"),
+        ("ops/hart-ops/docs/drift.md", "ops/packages/README.md"),
     ),
     "unit-guards test_check_hand_tables": (
         (ENTITIES, LCOS_LOGIC, "ops/hart-ops/data/image_metadata.csv"),

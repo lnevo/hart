@@ -1,4 +1,4 @@
-"""make drift, the text report and the JSON summary (docs/ops/drift.md)."""
+"""make drift, the text report and the JSON summary (ops/hart-ops/docs/drift.md)."""
 
 from __future__ import annotations
 

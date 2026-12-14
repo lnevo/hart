@@ -1,6 +1,6 @@
 # Drift report
 
-`make drift` compares each data master with the copies of it and lists every record that differs. It is phase 2 and phase 3 of [ADR-039](../../wiki/decisions/ADR-039-data-masters-in-git.md). The code is `ops/hart-ops/card_pipeline/drift.py` and the package `ops/hart-ops/card_pipeline/drift_kinds/`: one module per kind (`loco`, `car`, `train`, `industry`, `spot`, `waybill`), `sts.py` for the STS masters, `live.py` for `LIVE=1`, and `core.py` and `output.py` for what they share. A new kind is one module with a `KIND` and one line in `registry.py`. The tests are `ops/hart-ops/tests/test_drift*.py`.
+`make drift` compares each data master with the copies of it and lists every record that differs. It is phase 2 and phase 3 of [ADR-039](../../../wiki/decisions/ADR-039-data-masters-in-git.md). The code is `ops/hart-ops/card_pipeline/drift.py` and the package `ops/hart-ops/card_pipeline/drift_kinds/`: one module per kind (`loco`, `car`, `train`, `industry`, `spot`, `waybill`), `sts.py` for the STS masters, `live.py` for `LIVE=1`, and `core.py` and `output.py` for what they share. A new kind is one module with a `KIND` and one line in `registry.py`. The tests are `ops/hart-ops/tests/test_drift*.py`.
 
 Without `LIVE=1` it reads files only. It writes no master, no roster and no outside tool, and it opens no network connection. It reads the files that the deploy, `make ops-pull`, `make roster-pull` and `make sts-snapshot` leave in the repo, so run those first if you want the latest state of the Pi. `LIVE=1` fetches the copies now; see [Live mode](#live-mode).
 
@@ -64,7 +64,7 @@ These are the same comparisons as `make sts-compare`. `sts_snapshot.compare_kind
 
 ## What is not compared
 
-The `wins_in_session` column of [`entities.csv`](../../factory/data/entities.csv) says which side is right during a session. Identity is the repo's. Location, track, load, status, destination, moves and the out-of-service flag belong to Operations Pro and STS, so the report never compares them. Besides that:
+The `wins_in_session` column of [`entities.csv`](../../../factory/data/entities.csv) says which side is right during a session. Identity is the repo's. Location, track, load, status, destination, moves and the out-of-service flag belong to Operations Pro and STS, so the report never compares them. Besides that:
 
 - **STS car code.** `add_hart_cars.py` derives it from type, length and its config, so it is not a field of the master.
 - **Operations Pro car type.** It follows the STS car code.

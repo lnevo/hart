@@ -1,4 +1,4 @@
-"""make drift, industries: industries.csv against the Operations Pro locations (docs/ops/drift.md)."""
+"""make drift, industries: industries.csv against the Operations Pro locations (ops/hart-ops/docs/drift.md)."""
 
 from __future__ import annotations
 

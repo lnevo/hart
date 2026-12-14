@@ -1,4 +1,4 @@
-"""make drift, trains: trains.csv against Operations Pro and the CATS train list (docs/ops/drift.md)."""
+"""make drift, trains: trains.csv against Operations Pro and the CATS train list (ops/hart-ops/docs/drift.md)."""
 
 from __future__ import annotations
 

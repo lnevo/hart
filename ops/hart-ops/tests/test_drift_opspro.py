@@ -1,4 +1,4 @@
-"""Tests of make drift's train, industry and spot kinds against Operations Pro (docs/ops/drift.md)."""
+"""Tests of make drift's train, industry and spot kinds against Operations Pro (ops/hart-ops/docs/drift.md)."""
 
 import sys
 import tempfile

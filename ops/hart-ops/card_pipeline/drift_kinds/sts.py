@@ -1,4 +1,4 @@
-"""make drift, STS: the STS masters and the car master against the STS snapshot (docs/ops/drift.md)."""
+"""make drift, STS: the STS masters and the car master against the STS snapshot (ops/hart-ops/docs/drift.md)."""
 
 from __future__ import annotations
 

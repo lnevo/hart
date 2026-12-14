@@ -70,8 +70,8 @@ factory/audit/tests/test_ux_strict.py,www/scripts/tests/test_ux_strict.py,S1-Fe 
 factory/audit/tests/test_ux_cdp_start.py,www/scripts/tests/test_ux_cdp_start.py,S1-Fe 2026-12-12
 factory/audit/tests/test_ux_fragments.py,www/scripts/tests/test_ux_fragments.py,S1-Fe 2026-12-12
 factory/audit/tests/test_screenshot.py,www/scripts/tests/test_screenshot.py,S1-Fe 2026-12-12
-docs/data/drift.md,docs/ops/drift.md,W2 2026-12-13
-docs/data/industry-history-research-2026-11-29.md,docs/ops/industry-history-research-2026-11-29.md,W2 2026-12-13
+docs/data/drift.md,ops/hart-ops/docs/drift.md,W2 2026-12-13
+docs/data/industry-history-research-2026-11-29.md,ops/hart-ops/docs/industry-history-research-2026-11-29.md,W2 2026-12-13
 docs/data/README.md,factory/data/README.md,W2 2026-12-13
 docs/data/entities.columns.csv,factory/data/entities.columns.csv,W2 2026-12-13
 docs/data/entities.csv,factory/data/entities.csv,W2 2026-12-13
