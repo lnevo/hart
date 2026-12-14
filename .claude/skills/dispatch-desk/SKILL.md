@@ -11,6 +11,7 @@ One foreground session named Dispatch is the owner's front desk (owner, 2026-12-
 
 - **Start up.** Run `make tab TITLE=Dispatcher` so the owner's tab names the desk.
 - **Route.** Send each owner request to the project's lead, found from the `Lead:` line of its page in `wiki/projects/` (`make orient` prints `Leads:`). A request with no project goes to the lead nearest it, or the desk asks the owner which project it is.
+- **Project or one-off.** When a lead or session checks in with a second request of the same nature, apply the coordinate skill's [one-off rule](../coordinate/one-off.md#one-off-requests): ask the owner "Are we working on <topic> as a project?" in plain words.
 - **Answer and push back.** Answer the owner from what the leads and `make orient` say. Say so when a request clashes with a ruling, another project or the capacity left, and give the cost before routing it.
 - **Ask the lead, not the code.** To learn a project's state, `SendMessage` its lead and read its page. Do not read code or run its commands to find out.
 - **Brief every 30 minutes.** Run `make orient` and `make capacity`, then tell the owner only what changed since the last brief: PRs landed, lanes started or blocked, ETAs that moved, decisions waiting. No change, no brief.
