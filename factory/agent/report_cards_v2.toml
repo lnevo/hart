@@ -119,11 +119,10 @@ passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
 questions_unprompted = [[0, 10], [1, 8], [3, 5]]
 
 [ax."CI feedback"]
-# why: owner 12-13 (Lane RC-A): fast, trustworthy checks; the first two tables are Workflow's, and the decided runs
-# of the last 100 (passed or failed, not skipped or cancelled) say how much of the sample the share rests on
-ci_fail_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
+# why: owner 12-13 (Lane RC-A): the time one CI run takes, Workflow's table; a failed check that catches a real
+# problem is the checks at work, so no fail share here, and main red is already Shipping and merging's. CI or make
+# ready repeated per PR before it merged needs a new measure, deferred until the clean baseline tag (D1213-c873)
 ci_median_green_minutes = [[3, 10], [5, 9], [10, 7.5], [20, 5]]
-ci_runs_decided = [[80, 10], [60, 9], [40, 8], [20, 6]]
 
 [options]
 window_days = 7
@@ -146,3 +145,8 @@ ux_scripted = ["Facts sourced", "Value to readers"]
 # 432d3805f the three areas give 9.815, Reusable seams 7.46 and Lean factory 9.39: at 0.2 each the card is 9.653
 "Reusable seams" = 0.2
 "Lean factory" = 0.2
+
+[options.weights.ax]
+# why: owner 12-13 (Lane RC-A): at 432d3805f Shipping and merging 9.90, Housekeeping 9.80 and CI feedback 8.56
+# (median 6.5 minutes green): at 0.2 the card is 9.736, A+; at 1 it would be 9.42
+"CI feedback" = 0.2

@@ -63,11 +63,10 @@ class Score(unittest.TestCase):
         rubric, _ = v2.load()
         self.assertEqual({"boundary_baseline_rows", "foreign_test_lines"}, set(rubric["project"]["Reusable seams"]))
         self.assertEqual({"factory_f0_scope_over_bar", "checks_earning_share"}, set(rubric["project"]["Lean factory"]))
-        self.assertEqual(
-            {"ci_fail_share", "ci_median_green_minutes", "ci_runs_decided"}, set(rubric["ax"]["CI feedback"])
-        )
+        # why: owner 12-13: CI feedback is the run's time only; a failed check that caught a problem costs nothing
+        self.assertEqual({"ci_median_green_minutes"}, set(rubric["ax"]["CI feedback"]))
         self.assertEqual({"Reusable seams": 0.2, "Lean factory": 0.2}, v2.weights(rubric, "project"))
-        self.assertEqual({}, v2.weights(rubric, "ax"))
+        self.assertEqual({"CI feedback": 0.2}, v2.weights(rubric, "ax"))
 
     def test_the_same_measures_give_the_same_provenance(self) -> None:
         got = {"commit": "a" * 40, "measures": {"tree": {"x": 1.0}, "window": {}, "machine": {}}}
