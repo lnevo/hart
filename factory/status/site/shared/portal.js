@@ -111,6 +111,9 @@
    *  - top: a fixed top for the y scale (100 for a percentage). It replaces the 98th-percentile cap for every series;
    *    a point above it is drawn at the top with a ▲ above it, so pass the cap in the tip text too.
    *  - mark: {at, label}: a dashed horizontal line at that value, labelled at the right (e.g. 100 'full').
+   *  - refs: [{at, color, label, right}]: a dashed horizontal line per entry in its colour, labelled at its left end;
+   *    right: true reads `at` against the line option's right axis (bars only). Left-axis ones count toward the y scale.
+   *  - vmark: {t, label}: a dashed vertical line at time t (a date or ISO time), labelled at the top, left of the line.
    *  - loss: row key whose value > 0 marks the hour with a red tick on the axis (100 % = solid).
    *  - line: {key, color, label, top (100), unit ('%')}, bars only: that row key drawn as a line over the bars against a
    *    right axis from 0 to top, its tick labels in the line's colour; a null value leaves a gap.
@@ -127,7 +130,8 @@
       const span = Math.max(3600e3, opts.x1 - opts.x0), X = t => pad.l + (ms(t) - opts.x0) / span * (W - pad.l - pad.r);
       const keys = opts.series.map(s => s.key);
       const tot = r => keys.reduce((a, k) => a + (r[k] || 0), 0);
-      const vals = rows.flatMap(r => (opts.kind === 'bars' ? [tot(r)] : keys.map(k => r[k]))).filter(v => v != null);
+      const refs = opts.refs || [];
+      const vals = rows.flatMap(r => (opts.kind === 'bars' ? [tot(r)] : keys.map(k => r[k]))).concat(refs.filter(f => !f.right).map(f => f.at)).filter(v => v != null);
       if (!vals.length) { el.innerHTML = `<p class="note">${esc(opts.empty || 'No data yet.')}</p>`; return; }
       const max = Math.max(...vals), p98 = pct(vals, 0.98);
       const top = opts.top || niceTop(opts.kind === 'line' && max > 1.6 * p98 ? p98 * 1.15 : max), Y = v => pad.t + (1 - Math.min(v, top) / top) * (H - pad.t - pad.b);
@@ -138,6 +142,15 @@
       if (opts.mark && opts.mark.at <= top) {
         const my = Y(opts.mark.at);
         g += `<line class="mark" x1="${pad.l}" x2="${W - pad.r}" y1="${my}" y2="${my}"/><text x="${W - pad.r - 2}" y="${my - 3}" text-anchor="end" class="marklabel">${esc(opts.mark.label || opts.mark.at)}</text>`;
+      }
+      refs.filter(f => f.at != null).forEach(f => {  // baselines (none when its window had no data): dashed, in the series' colour; a right-axis one is placed by the line option's scale
+        const ft = f.right && opts.line ? (opts.line.top || 100) : top, fy = pad.t + (1 - Math.min(f.at, ft) / ft) * (H - pad.t - pad.b);
+        g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${fy}" y2="${fy}" stroke="${f.color}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".8"/>`;
+        if (f.label) g += `<text x="${pad.l + 3}" y="${fy - 3}" class="marklabel" style="fill:${f.color}">${esc(f.label)}</text>`;
+      });
+      if (opts.vmark && ms(opts.vmark.t) >= opts.x0 && ms(opts.vmark.t) <= opts.x1) {
+        const vx = pad.l + (ms(opts.vmark.t) - opts.x0) / span * (W - pad.l - pad.r);
+        g += `<line class="mark" x1="${vx}" x2="${vx}" y1="${pad.t}" y2="${H - pad.b}"/><text x="${vx - 3}" y="${pad.t + 10}" text-anchor="end" class="marklabel">${esc(opts.vmark.label || '')}</text>`;
       }
       g += opts.axis  // a longer axis title starts at the axis and runs right, where there is room
         ? `<text x="${pad.l}" y="${pad.t - 4}" text-anchor="start" class="unit">${esc(opts.axis)}</text>`
