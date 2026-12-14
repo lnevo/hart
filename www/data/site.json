@@ -86,6 +86,7 @@
         "build",
         "build-track-plan",
         "build-roadbed",
+        "build-scenic",
         "build-plywood",
         "build-lumber",
         "build-foam",
@@ -145,6 +146,12 @@
       }
     ],
     "build-roadbed": [
+      {
+        "label": "The Build",
+        "href": "build/index.html"
+      }
+    ],
+    "build-scenic": [
       {
         "label": "The Build",
         "href": "build/index.html"
