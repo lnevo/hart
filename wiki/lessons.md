@@ -30,5 +30,6 @@ How it works:
 - 2026-12-14, process: a worker kept re-running make ready on the Windows box after its PR (#2585) had merged, holding a Windows slot while capacity was full. make land or the lane workflow could stop a PR's worker automatically when the PR merges.
 - 2026-12-14, U-ready-merged: a worker re-ran make ready on a branch whose PR (#2585) had merged and held a Windows slot while capacity was full; make ready now refuses a branch whose PR is merged or closed.
 - 2026-12-14, process (#2589): when gh fails, make ready goes on but prints no note, because pr_view returns None for both a gh failure and no PR; for the 12-24 review.
+- 2026-12-14, process: two workers' PRs merged with titles that were not titles: #2588 the freeze reason, #2589 the brief's first line with a scratchpad path. make ready takes TITLE from MSG's first line when TITLE is not given. Retitled by hand.
 
 ## Reviews
