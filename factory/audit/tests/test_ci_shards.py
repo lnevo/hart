@@ -137,9 +137,10 @@ class LabelTest(unittest.TestCase):
         self.assertEqual([1, 2, 3], [e["shard"] for e in got])
         labels = [e["label"] for e in got]
         self.assertEqual(3, len(set(labels)), labels)
-        self.assertTrue(labels[0].startswith("panels"), labels)
+        self.assertIn("panels", labels[0].split(", "), labels)
+        self.assertNotIn("panels", ", ".join(labels[1:]), labels)
         for label in labels:
-            self.assertRegex(label, r"^[A-Za-z ]+(, [A-Za-z ]+){0,2}$")
+            self.assertRegex(label, r"^[A-Za-z -]+(, [A-Za-z -]+){0,2}$")
 
     def test_the_command_line_prints_the_matrix_include_json(self) -> None:
         out = io.StringIO()
@@ -237,6 +238,51 @@ class MergeTest(unittest.TestCase):
         with redirect_stderr(err):
             self.assertEqual(2, shards.main(["pick", "5/3", str(self.write("n", "x\n"))]))
         self.assertIn("shards.py pick: CHECK_SHARD=5/3", err.getvalue())
+
+
+def log_line(shard: str, text: str) -> str:
+    return f"check shard {shard}: panels, hosts tests\tUNKNOWN STEP\t2026-12-14T19:02:55.5432040Z {text}"
+
+
+class WeightsTest(unittest.TestCase):
+    LOGS: ClassVar[dict[str, str]] = {
+        "101": "\n".join(
+            [
+                log_line("1/3", "--- unit-portal (100s)"),
+                log_line("1/3", "##[group]unit-portal (100s, passed)"),
+                log_line("2/3", "--- unit-hosts test_a.B (7s)"),
+                log_line("2/3", "--- unit-hosts test_c FAILED (90s)"),
+                "check\tUNKNOWN STEP\t2026-12-14T19:02:55Z --- unit-cats (50s)",
+            ]
+        ),
+        "102": log_line("3/3", "--- unit-portal (120s)") + "\n" + log_line("3/3", "--- unit-hosts test_a.B (8s)"),
+        "103": log_line("2/3", "--- unit-portal (130s)"),
+    }
+
+    def test_each_job_gets_its_median_over_the_runs_failed_and_other_jobs_left_out(self) -> None:
+        self.assertEqual({"unit-hosts test_a.B": 8.0, "unit-portal": 120.0}, shards.measured_weights(self.LOGS))
+
+    def test_a_log_with_no_job_time_is_refused(self) -> None:
+        with self.assertRaisesRegex(shards.ShardError, "run 104: no shard job time"):
+            shards.measured_weights({**self.LOGS, "104": log_line("1/3", "--- no job to run")})
+
+    def test_the_command_line_writes_a_file_read_weights_reads_back(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            files = []
+            for run, text in self.LOGS.items():
+                (Path(tmp) / f"{run}.log").write_text(text, encoding="utf-8")
+                files.append(str(Path(tmp) / f"{run}.log"))
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(0, shards.main(["weights", *files]))
+            tsv = Path(tmp) / "w.tsv"
+            tsv.write_text(out.getvalue(), encoding="utf-8")
+            self.assertEqual(shards.measured_weights(self.LOGS), shards.read_weights(tsv))
+        self.assertIn("median over 3 passed `check` runs (101, 102, 103; 128 s over 2 jobs)", out.getvalue())
+
+    def test_the_tracked_file_is_what_weights_wrote(self) -> None:
+        head = shards.WEIGHTS.read_text(encoding="utf-8").splitlines()[0]
+        self.assertRegex(head, r"^# check\.sh job seconds .* written by `shards\.py weights`\.$")
 
 
 class CheckShShardTest(unittest.TestCase):

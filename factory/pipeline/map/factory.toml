@@ -595,7 +595,7 @@ label = "shards.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/shards.py"
-desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results for the check job. `labels` names each shard for its job name (check shard N/3: <label>): up to three groups of its jobs by folder or suite (panels, <suite> tests, static checks) in the measured run's split, the groups that shard alone runs first (10 s or more, up to two), then its heaviest. `pick` warns when check.sh's queue gives the shard another label (shard_weights.tsv lacks a queued job or lists a gone one)."
+desc = "In GitHub Actions: picks each CHECK_SHARD runner's share of check.sh's jobs (every job on one shard, panels on shard 1), and merges the shards' job results for the check job. `labels` names each shard for its job name (check shard N/3: <label>): up to three groups of its jobs by folder or suite (panels, <suite> tests, static checks) in the measured run's split, the groups that shard alone runs first (10 s or more, up to two), then its heaviest. `pick` warns when check.sh's queue gives the shard another label (shard_weights.tsv lacks a queued job or lists a gone one). `weights LOG...`, run by hand, prints shard_weights.tsv: each job's median seconds over passed check runs' `gh run view <id> --log` files (named <id>.log), from the `--- <job> (<N>s)` lines check.sh prints; a log with no such line is refused."
 links = [
   { to = "factory/check.sh", label = "shard's jobs (CHECK_SHARD)" },
 ]
@@ -658,7 +658,7 @@ label = "shard_weights.tsv"
 kind = "structured"
 status = "live"
 path = "factory/ci/shard_weights.tsv"
-desc = "check.sh job seconds measured on one GitHub runner; shards.py balances the CI shards by them."
+desc = "check.sh job seconds, each job's median over recent passed check runs on GitHub runners, written by `shards.py weights`; shards.py balances the CI shards by them."
 links = [
   { to = "factory/ci/shards.py", label = "job seconds" },
 ]
