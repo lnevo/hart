@@ -14,7 +14,6 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   remote    branch, exit, text                              a make remote run ended
   note      text [project, lane, eta, blocker, what]        make note: an ETA, a blocker, an owner ruling
   sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
-  context   session, context [lineage, projects]             a session's context %, posted by its statusline
 
 Shell: python3 factory/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)"""
 
@@ -45,7 +44,7 @@ KINDS = (
     "notice",
     "coordinator",
     "friction",
-    "context",
+    "context",  # why: session, context [lineage, projects]: every session's context %, posted by its statusline
 )
 # why: CM-1 of clean-merges; its own folder, so events.read and merge_flow's clean-merge count never see it
 FRICTION_DIR = "friction"

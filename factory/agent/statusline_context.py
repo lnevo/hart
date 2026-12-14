@@ -1,6 +1,5 @@
 #!/usr/bin/env hart-python
-"""Claude Code statusline line plus context % for the portal: each lead's (lane F32 of wiki/projects/process-followups.md)
-and every session's own (a context event; D1214-7ad9)."""
+"""Claude Code statusline line plus each lead's context % for the portal: lane F32 of wiki/projects/process-followups.md."""
 
 from __future__ import annotations
 
