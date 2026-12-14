@@ -397,6 +397,12 @@ def private_clone(tmp: Path) -> Path:
     pull writes into the clone, never into the live checkout."""
     repo = tmp / "repo"
     subprocess.run(["git", "clone", "-q", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
+    overlay(repo)
+    return repo
+
+
+def overlay(repo: Path) -> None:
+    # why: the same copy private_clone makes, repeated over a reset clone
     for rel in ("tools/hosts", "jmri/layouts/hart/roster"):
         shutil.copytree(ROOT / rel, repo / rel, dirs_exist_ok=True)
     for rel in (
@@ -406,15 +412,35 @@ def private_clone(tmp: Path) -> Path:
         "tools/env/repo_python.sh",
     ):
         shutil.copy2(ROOT / rel, repo / rel)
-    return repo
 
 
 class Pull(Temp):
     """ops/hart-ops/bin/pull_roster.sh against a fake Pi (the ssh stand-in runs the piped script here)."""
 
+    # why: one clone for the class (the checkout is the slow part); each test resets it to the first state and
+    # copies the overlay in again, so a test that writes the master or locos.csv leaves nothing for the next.
+    clone_root: Path
+    clone: Path
+    clone_head: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.clone_root = Path(tempfile.mkdtemp())
+        cls.clone = private_clone(cls.clone_root)
+        cls.clone_head = subprocess.run(
+            ["git", "-C", str(cls.clone), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.clone_root, True)
+
     def setUp(self) -> None:
         super().setUp()
-        self.repo = private_clone(self.tmp)
+        self.repo = self.clone
+        for args in (["reset", "-q", "--hard", self.clone_head], ["clean", "-qfdx"]):
+            subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+        overlay(self.repo)
         self.uf = self.tmp / "pi-uf"
         shutil.copytree(MASTER, self.uf)
         bins = self.tmp / "bin"
