@@ -38,4 +38,4 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 ## For the 12-24 review
 
 - B (D1214-b34d): on a PR, GitHub runs the changed tests plus a core set (guards, mypy, imports, boundaries), with the full suite on main, weekly and nightly. The cost: a test the selector misses turns main red after the merge.
-- Per-domain CI: decided after B and after the deploy-script and portal test profile. Owner 2026-12-14: avoid complete maps that must be kept up to date; B uses the existing changed-tests selector, no new map.
+- Per-domain CI: decided after B and after the deploy-script and portal test profile. The aim is no complete map that must be kept up to date: B uses the existing changed-tests selector, no new map.
