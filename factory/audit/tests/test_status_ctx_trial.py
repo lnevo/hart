@@ -89,6 +89,52 @@ class CtxTrialCacheTest(unittest.TestCase):
         self.assertEqual(got["rows"][0]["day"], "2026-12-10")
 
 
+def ready(at: str, code: int) -> dict:
+    return {"at": at, "kind": "ready", "exit": code, "branch": "agent/claude/x"}
+
+
+class ProcessRowsTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.log = self.dir / "session-events.log"
+        self.log.write_text(
+            "2026-12-12T08:00:00-05:00\tbc113925\thart-6e\tnew\n"
+            "2026-12-12T09:00:00-05:00\tc9bba60d\thart-10\tcleared\n"
+            "not a line\n"
+            "2026-12-14T09:00:00-05:00\tc9bba60d\thart-10\tcleared\n"
+            "2026-12-14T23:30:00-05:00\tc9bba60d\thart-10\tcleared\n"
+        )
+
+    def rows(self, evs, log=None):
+        got = ctx_trial.process_rows(evs, log or self.log, NOW.date())
+        return {r["day"]: r for r in got}
+
+    def test_every_day_from_the_baseline_to_today_has_a_row(self):
+        self.assertEqual(list(self.rows([])), [f"2026-12-{d}" for d in range(10, 15)])
+
+    def test_clears_count_per_local_day_and_days_before_the_log_are_none(self):
+        rows = self.rows([])
+        self.assertEqual([rows[d]["clears"] for d in sorted(rows)], [None, None, 1, 0, 2])
+
+    def test_no_clears_log_means_no_clears_recorded(self):
+        rows = self.rows([], self.dir / "absent.log")
+        self.assertTrue(all(r["clears"] is None for r in rows.values()))
+
+    def test_ready_runs_split_by_exit_and_days_before_the_first_run_are_none(self):
+        evs = [
+            ready("2026-12-13T10:00:00-05:00", 0),
+            ready("2026-12-14T10:00:00-05:00", 0),
+            ready("2026-12-14T11:00:00-05:00", 1),
+            ready("2026-12-14T12:00:00-05:00", 2),
+            {"at": "2026-12-11T10:00:00-05:00", "kind": "remote", "exit": 0},
+        ]
+        rows = self.rows(evs)
+        self.assertEqual((rows["2026-12-12"]["ready_ok"], rows["2026-12-12"]["ready_fail"]), (None, None))
+        self.assertEqual((rows["2026-12-13"]["ready_ok"], rows["2026-12-13"]["ready_fail"]), (1, 0))
+        self.assertEqual((rows["2026-12-14"]["ready_ok"], rows["2026-12-14"]["ready_fail"]), (1, 2))
+
+
 class CtxRowsTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_ratios_use_summed_numerators_and_a_missing_day_is_zero(self):

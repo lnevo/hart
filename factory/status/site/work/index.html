@@ -363,8 +363,8 @@ function ctxTrial(D){
   const x0=ms(T.baseline_from), x1=Math.max(ms(T.trial)+864e5*2,ms(today)+864e5),  // why: the window grows with the trial; trial+2 days alone dropped every later day
      vmark={t:T.trial,label:'trial'}, so=r=>r.partial?' (so far)':'';
   const fmt=(v,u,d=0)=>v==null?'—':`<b>${v.toFixed(d)}${u}</b>`, sw=c=>`<i class="sw" style="background:${c}"></i>`;
-  $('#ctxnote').textContent=`One point a day from ${short(T.baseline_from)}. Dashed: mean of ${short(T.baseline_from)} to ${short(T.baseline_to)} (${days} days). Today is a partial day.`;
-  $('#ctxcharts').innerHTML='<div><h3>Context weight</h3><div class="chart" id="c-ctxw"></div></div><div><h3>Volume</h3><div class="chart" id="c-ctxv"></div></div><div><h3>Waste events</h3><div class="chart" id="c-ctxe"></div></div>';
+  $('#ctxnote').textContent=`One point a day from ${short(T.baseline_from)}. Dashed: mean of ${short(T.baseline_from)} to ${short(T.baseline_to)} (${days} days). Today is a partial day. Process events: session clears recorded from 14 Dec, make ready runs from the day their logging landed.`;
+  $('#ctxcharts').innerHTML='<div><h3>Context weight</h3><div class="chart" id="c-ctxw"></div></div><div><h3>Volume</h3><div class="chart" id="c-ctxv"></div></div><div><h3>Waste events</h3><div class="chart" id="c-ctxe"></div></div><div><h3>Process events</h3><div class="key" id="ctxpkey"></div><div class="chart" id="c-ctxp"></div></div>';
   const W=[{key:'pctTurns',color:'var(--s1)',label:'Turns above 200k'},{key:'pctCost',color:'var(--s2)',label:'Input cost above 200k'}];
   Portal.chart($('#c-ctxw'),{rows,x0,x1,height:170,unit:'%',top:100,kind:'line',label:'Share of turns and of input cost above 200k context, per day',empty:'No data yet.',vmark,
     series:W,refs:W.map(s=>({at:B[s.key],color:s.color})),
@@ -378,6 +378,14 @@ function ctxTrial(D){
   Portal.chart($('#c-ctxe'),{rows,x0,x1,height:170,unit:'count',kind:'line',label:'Compactions and cold-cache rewrites per day',empty:'No data yet.',vmark,
     series:E,refs:E.map(s=>({at:B[s.key],color:s.color})),
     tip:r=>`${esc(dayLabel(r.day))}${so(r)}<br>`+E.map(s=>`${sw(s.color)}${s.label} <b>${r[s.key]}</b> <span class="mute">(before ${B[s.key].toFixed(1)})</span>`).join('<br>')});
+  // why: no pre-trial record of clears or make ready runs, so this chart has no baseline lines; a null day is "not recorded yet"
+  const P=(T.process||[]).map(r=>({...r,t:r.day,partial:r.day===today})), R=[{key:'ready_ok',color:'var(--good)',label:'make ready passed'},{key:'ready_fail',color:'var(--bad)',label:'make ready failed'}];
+  const C={key:'clears',color:'var(--s4)',text:'var(--fg)',label:'clears',unit:'',fade:.6,top:Math.max(5,Math.ceil((Math.max(0,...P.map(r=>r.clears||0))+1)/5)*5)};  // why: room above the highest day for the trial label
+  const n=v=>v==null?'<span class="mute">not recorded yet</span>':`<b>${v}</b>`;
+  $('#ctxpkey').innerHTML='make ready'+R.map(s=>`<span><i style="background:${s.color};opacity:${C.fade}"></i>${s.key==='ready_ok'?'passed':'failed'}</span>`).join('')+`<span><i style="background:${C.color};height:3px;vertical-align:3px"></i>clears (right)</span>`;
+  Portal.chart($('#c-ctxp'),{rows:P,x0,x1,height:170,unit:'runs',kind:'bars',step:864e5,label:'make ready runs passed and failed, and sessions cleared, per day',empty:'No data yet.',vmark,
+    series:R,line:C,
+    tip:r=>`${esc(dayLabel(r.day))}${so(r)}<br>${sw(C.color)}Sessions cleared ${n(r.clears)}<br>`+R.map(s=>`${sw(s.color)}${s.label} ${n(r[s.key])}`).join('<br>')});
 }
 /** The Updates column beside the load charts (owner, 2026-12-11: as on project.html), across projects, last 24 hours. */
 function updates(D,x0){
