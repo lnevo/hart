@@ -389,7 +389,7 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
         iterm(tty, "type", w, "/clear")
         seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
         after = wait_for(lambda: settled(rec.pid, w), w, RECAP_WAIT) if seen else None
-        resumed = bool(after and after.get("used")) and resume(tty, w)
+        resumed = bool(after and after.get("used")) and resume(tty, w, rec.title)
     if not seen:
         w.out(
             f"typed /clear into {what}; no 'cleared' line for {reg_name} in the session events log in {timeout:.0f} s:"
@@ -406,15 +406,18 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
             f"cleared {what} with the recap (new session {new}); its input line was not empty, so {CONTINUE!r} was not typed"
         )
         return 1
-    w.out(f"cleared {what} with the recap; new session {new} was told: {CONTINUE}")
+    renamed = f" renamed {rec.title.strip()!r} and" if rec.title.strip() else ""
+    w.out(f"cleared {what} with the recap; new session {new}{renamed} told: {CONTINUE}")
     return 0
 
 
-def resume(tty: str, w: World) -> bool:
+def resume(tty: str, w: World, title: str = "") -> bool:
     # why: the recap is only context; the cleared session waits for a prompt, so one line sets it going
-    if not wait_for(lambda: input_empty(iterm(tty, "read", w)), w, RECAP_WAIT):
-        return False
-    iterm(tty, "type", w, CONTINUE)
+    lines = [f"/rename {' '.join(title.split())}"] if title.strip() else []
+    for line in [*lines, CONTINUE]:  # why: /clear leaves the topic name on the phone; /rename gives it the tab title
+        if not wait_for(lambda: input_empty(iterm(tty, "read", w)), w, RECAP_WAIT):
+            return False
+        iterm(tty, "type", w, line)
     return True
 
 
