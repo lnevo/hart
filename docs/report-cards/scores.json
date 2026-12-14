@@ -5,7 +5,7 @@
       "id": "project",
       "title": "Project overall",
       "scale": 10,
-      "what": "Weighted mean of five areas, each scored by script: Workflow, Subagents, and Privacy and security (owner D1213-7668) at weight 1, Reusable seams and Lean factory (owner, 2026-12-13) at 0.2. The earlier points are scaled by 0.9928 so the 2026-12-13 point is the series high (wiki/report-cards.md).",
+      "what": "Weighted mean of five areas, each scored by script: Workflow, Subagents, and Privacy and security (owner D1213-7668) at weight 1, Reusable seams and Lean factory (owner 12-13, Lane RC-A) at 0.2. The earlier points are scaled by 0.9928 so the 2026-12-13 point is the series high (wiki/report-cards.md).",
       "wiki": "wiki/report-cards.md#project-overall",
       "link": "https://claude.ai/artifact/Lm21WZByw2ztiwr54pXBLb",
       "scores": [
@@ -174,7 +174,7 @@
       "id": "ax",
       "title": "Agent experience",
       "scale": 10,
-      "what": "Mean of three areas, each scored by script: Shipping and merging, and Housekeeping (owner D1213-7668), and CI feedback (owner, 2026-12-13).",
+      "what": "Mean of three areas, each scored by script: Shipping and merging, and Housekeeping (owner D1213-7668), and CI feedback (owner 12-13, Lane RC-A).",
       "wiki": "wiki/report-cards.md#agent-experience",
       "scores": [
         {"date": "2026-11-25", "value": 6.1, "label": "before the AX round, inferred on 11-28 at 21ed847c0"},
