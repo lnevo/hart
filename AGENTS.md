@@ -36,6 +36,7 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 ## Agents
 
 - Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity` (R23) and a go from Dispatch when one runs (R61), and lands its PRs with `make land` (R52).
+- A lead plans with the owner, answers questions, launches background workers and lands their PRs; workers build, review and measure; the lead keeps its project page's hand-off current.
 - A `/code-review` finding goes through `finding-verifier` before it is fixed.
 - Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).
 
