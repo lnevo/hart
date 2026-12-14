@@ -119,6 +119,7 @@ class FallbackTest(unittest.TestCase):
     repo: Path
     base: str
     steps: tuple[S.BuildStep, ...]
+    contract: S.Contract
     setUp = T.ReuseTest.setUp
     commit = T.ReuseTest.commit
     golden = T.ReuseTest.golden
