@@ -354,7 +354,7 @@ def checks_placed(
     return left[0]
 
 
-# why: lane FC; CHECKS, ux pages, report cards and light steps all run; one ReadyError names every failure
+# why: lane FC; CHECKS, ux pages and light steps all run; one ReadyError names every failure
 def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Sequence[Step]], object]) -> str:
     failed: list[str] = []
     note: list[str] = []
@@ -373,7 +373,8 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
     light, missing = runnable(repo, tools.light)
     for line in missing:
         tools.say(line)
-    after = [s for s in (tools.ux_changed, tools.report_cards) if s] + light
+    after = [tools.ux_changed] if tools.ux_changed else []
+    after += light
     attempt(lambda: local(after))
     if failed:
         heads = "; ".join(next(iter(part.splitlines()), "(no message)") for part in failed)

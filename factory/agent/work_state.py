@@ -32,8 +32,8 @@ import session_registry  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
 ARCHIVED = Path(PROJECT_FOLDERS[1])  # why: decisions.py names the archive folder, so one file reaches into archive/
-# why: P-L16 and U-fix-forward have hyphens; data-phase2's G7 and G6b have none but a digit, so "Lane changes" is prose
-ID = r"(?:[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z](?=[A-Za-z]*\d)[A-Za-z0-9]+)"
+# why: P-L16, U-fix-forward, G7, G6b, and capitals-only E, SW, D (case-sensitive in re.I), so "Lane changes" is prose
+ID = r"(?:[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z](?=[A-Za-z]*\d)[A-Za-z0-9]+|(?-i:[A-Z]{1,4}))"
 LANE_LINE = re.compile(
     r"\ALane:?[ \t]+(" + ID + r")\b(?:(?!\bof\b)[^\n])*\bof "
     r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
