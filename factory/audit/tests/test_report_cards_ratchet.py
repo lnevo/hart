@@ -187,6 +187,35 @@ class Record(unittest.TestCase):
         self.assertEqual(9.5, body["cards"]["data"]["value"])
         self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
 
+    def test_a_rescale_for_a_new_rubric_is_no_drop_and_needs_no_accept_row(self) -> None:
+        # why: D1213-d0cd A: a rubric that adds a lower area scales the series once, so the ratchet sees no drop
+        new_rubric = self.dir / "r2.toml"
+        new_rubric.write_text(RUBRIC + "[data.Seams]\nseams = [[0, 10], [10, 0]]\n", encoding="utf-8")
+        rubric, digest = v2.load(new_rubric)
+        measured = got(0.8)
+        measured["measures"]["machine"]["seams"] = 5  # why: (8 + 10 + 5) / 3 = 7.667, under the last 9.0
+        prov = v2.provenance(measured, digest)
+        cards = v2.score(v2.flat(measured), rubric)
+        rec = {**measured, "provenance": prov, "cards": cards}
+        with (
+            mock.patch.object(v2, "RUBRIC", new_rubric),
+            mock.patch.object(v2.tables, "refresh", return_value=[]),
+            mock.patch.object(v2.cadence, "off_main", return_value="a test tree"),
+            mock.patch.object(v2, "date") as day,
+        ):
+            day.today.return_value = TODAY
+            self.assertEqual(["data 7.667: earlier points scaled by 0.851889"], v2.rescale(rec, "new areas", ["data"]))
+            done = v2.record_points(measured, cards, prov, "daily", TODAY + timedelta(days=1))
+            # why: a lower run under the same rubric is a drop for the ratchet, never a second rescale
+            lower = {**rec, "cards": {"data": {**cards["data"], "value": 7.0}}}
+            self.assertIn("already under rubric", v2.rescale(lower, "flaky run", ["data"])[0])
+        self.assertEqual(([], []), (done.points, done.drops))
+        self.assertEqual([], ratchet.read_rows(self.kept / "drops.csv"))
+        series = json.loads(self.scores.read_text())["categories"][0]["scores"]
+        self.assertEqual([(7.667, digest), (7.667, None)],
+                         [(p["value"], p.get("scaled", {}).get("rubric")) for p in series])  # fmt: skip
+        self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
+
     def test_each_tracked_drop_row_is_valid_and_complete(self) -> None:
         for row in ratchet.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"):
             with self.subTest(row=row.date + " " + row.card):

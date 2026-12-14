@@ -33,6 +33,20 @@ actions_unpinned = [[0, 10], [1, 8], [3, 6]]
 private_text_fails = [[0, 10], [1, 4]]
 private_hosts_fails = [[0, 10], [1, 4]]
 
+[project."Reusable seams"]
+# why: owner 12-13 (Lane RC-A): domains meet only at declared boundaries; both figures are factory/audit/trim_score.py's
+# own (criteria 5 and 4), and a 10 is the repo-trim target: 40 baseline rows (from 248), no test file importing only
+# other domains (6,652 lines at T0)
+boundary_baseline_rows = [[40, 10], [100, 9], [160, 8], [248, 6]]
+foreign_test_lines = [[0, 10], [1500, 9], [4000, 8], [6652, 6]]
+
+[project."Lean factory"]
+# why: owner 12-13 (Lane RC-A): tooling grows slower than the project and checks still catch things; trim_score's
+# F0-scope Factory lines over their 45,000 bar (criterion 12) and its share of check steps with a catch in 60 days,
+# a ruling, or younger than the window (criterion 14, the F0 cache)
+factory_f0_scope_over_bar = [[1, 10], [1.05, 9], [1.1, 8], [1.25, 6]]
+checks_earning_share = [[1, 10], [0.95, 8], [0.85, 5]]
+
 [code."Line-weighted grade"]
 code_grade_point = [[0, 0], [4, 10]]
 
@@ -104,6 +118,12 @@ stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
 passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
 questions_unprompted = [[0, 10], [1, 8], [3, 5]]
 
+[ax."CI feedback"]
+# why: owner 12-13 (Lane RC-A): the time one CI run takes, Workflow's table; a failed check that catches a real
+# problem is the checks at work, so no fail share here, and main red is already Shipping and merging's. CI or make
+# ready repeated per PR before it merged needs a new measure, deferred until the clean baseline tag (D1213-c873)
+ci_median_green_minutes = [[3, 10], [5, 9], [10, 7.5], [20, 5]]
+
 [options]
 window_days = 7
 # why: write_inventory.py reads back the workbook it writes, so it is no input (the 12-08 data card says the same);
@@ -119,3 +139,14 @@ ux_rubric = "ux-6"
 # why: the ux areas the ux-measure run scores although wiki/report-cards.md lists how to judge them site-wide; the
 # rescore workflow sends no content reviewer for them (report_card_measures.py leaves them out of site_wide)
 ux_scripted = ["Facts sourced", "Value to readers"]
+
+[options.weights.project]
+# why: owner 12-13 (Lane RC-A): the new areas are weighed so the card stays A+; an area not named weighs 1. At
+# 432d3805f the three areas give 9.815, Reusable seams 7.46 and Lean factory 9.39: at 0.2 each the card is 9.653
+"Reusable seams" = 0.2
+"Lean factory" = 0.2
+
+[options.weights.ax]
+# why: owner 12-13 (Lane RC-A): at 432d3805f Shipping and merging 9.90, Housekeeping 9.80 and CI feedback 8.56
+# (median 6.5 minutes green): at 0.2 the card is 9.734, A+; at 1 it would be 9.42
+"CI feedback" = 0.2

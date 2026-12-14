@@ -148,10 +148,6 @@ def full_areas(card: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
     return {a["area"]: a for a in card["areas"] if a["score"] is not None and not a["not_measured"]}
 
 
-def mean(values: Sequence[float]) -> float:
-    return round(sum(values) / len(values), 3)
-
-
 def floor(value: float) -> float:
     return page.cutoff(round(value, 3), 10)
 
@@ -173,7 +169,9 @@ def compare(
         if not names:
             values[card] = (None, None)
             continue
-        was, now = mean([b[n]["score"] for n in names]), mean([h[n]["score"] for n in names])
+        # why: the card's own area weights (report_cards_v2.weights), the same on both sides
+        weight = v2.weights(rubric, card)
+        was, now = (round(v2.weighted_mean({n: side[n]["score"] for n in names}, weight), 3) for side in (b, h))
         values[card] = (was, now)
         low = tuple(n for n in names if round(h[n]["score"], 3) < floor(b[n]["score"]))
         if now >= floor(was) and not low:

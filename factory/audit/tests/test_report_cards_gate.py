@@ -177,6 +177,28 @@ class Gate(unittest.TestCase):
         self.assertEqual(0, code, out)
         self.assertIn("project 4.050 -> 4.050", out)
 
+    def test_a_rescale_for_a_new_rubric_passes_with_no_accept_row_and_keeps_the_floor_at_a_plus(self) -> None:
+        # why: D1213-d0cd A: the head adds a weighted area that scores lower and scales the series; both sides are
+        # why: scored by the head's rubric with the new area's measure filled alike, so nothing falls
+        self.measures[self.base] = {"broken_md_links": 0, "files_over_1000_lines": 0}
+        new_rubric = RUBRIC + "[project.Seams]\nseams = [[0, 10], [10, 0]]\n[options.weights.project]\nSeams = 0.2\n"
+        self.repo.write(gate.RUBRIC, new_rubric)
+        held = {**kept(100), "commit": "d" * 40}
+        held["measures"]["machine"] = {"seams": 2.5}  # why: Seams 7.5; (10 + 10 + 0.2 * 7.5) / 2.2 = 9.773
+        self.repo.write(f"{gate.MEASURES}/dddddddddddd-eeeeeeeeeeee.json", json.dumps(held))
+        scaled = {"date": "2026-12-08", "value": 9.773, "label": "start", "method": "v2", "provenance": PROV,
+                  "scaled": {"factor": 9.773 / 10, "from": 10.0, "rubric": "ffffffffffff"}}  # fmt: skip
+        new = {"date": "2026-12-13", "value": 9.773, "label": "new areas", "method": "v2",
+               "provenance": {"commit": "dddddddddddd", "measures": "eeeeeeeeeeee", "rubric": "ffffffffffff"}}  # fmt: skip
+        cats = [{"id": "project", "scores": [scaled, new]}, {"id": "code", "scores": [scaled]}]
+        self.repo.write(gate.SCORES, json.dumps({"categories": cats}))
+        self.head({"broken_md_links": 0, "files_over_1000_lines": 0}, msg="new rubric, series rescaled")
+        code, out = self.run_gate()
+        self.assertEqual(0, code, out)
+        self.assertIn("project 9.773 -> 9.773", out)
+        self.assertNotIn("accept", out)
+        self.assertGreaterEqual(gate.floor(9.773), 9.6)
+
     def test_a_measure_the_head_lost_is_refused(self) -> None:
         self.head({"files_over_1000_lines": 1})
         code, out = self.run_gate()
