@@ -46,6 +46,7 @@ class DayRow(TypedDict):
     broken: int  # why: merges a break touched; merges - clean
     friction: int  # why: CM-1's friction events logged that day, counted only
     breaks: dict[Kind, int]
+    broken_by: dict[Kind, int]  # why: broken merges by the kind of the first break that touched each; sums to broken
     median_min: (
         int | None
     )  # why: median minutes from make land to merged, for the PRs merged that day through make land
@@ -354,12 +355,21 @@ def add_friction(flow: dict[str, Any], by_day: dict[str, int]) -> dict[str, Any]
     return flow
 
 
+def first_kinds(breaks: Iterable[Break]) -> dict[int, Kind]:
+    out: dict[int, Kind] = {}
+    for b in sorted(breaks, key=lambda b: datetime.fromisoformat(b.at)):
+        if b.pr is not None:
+            out.setdefault(b.pr, b.kind)
+    return out
+
+
 def day_row(
-    d: str, merged: list[dict[str, Any]], breaks: list[Break], broke: set[int], mins: dict[int, float]
+    d: str, merged: list[dict[str, Any]], breaks: list[Break], broke: dict[int, Kind], mins: dict[int, float]
 ) -> DayRow:
     day_merges = [p for p in merged if p["at"][:10] == d]
     kinds = {k: sum(1 for b in breaks if b.at[:10] == d and b.kind == k) for k in KINDS}
     clean = sum(1 for p in day_merges if p["number"] not in broke)
+    broken_by = {k: sum(1 for p in day_merges if broke.get(p["number"]) == k) for k in KINDS}
     timed = [mins[p["number"]] for p in day_merges if p["number"] in mins]
     return DayRow(
         day=d,
@@ -368,6 +378,7 @@ def day_row(
         broken=len(day_merges) - clean,
         friction=0,
         breaks=kinds,
+        broken_by=broken_by,
         median_min=median_minutes(timed),
     )
 
@@ -376,7 +387,7 @@ def summarize(
     merged: list[dict[str, Any]], breaks: list[Break], today: date, days: int, mins: dict[int, float] | None = None
 ) -> dict[str, Any]:
     mins = mins or {}
-    broke = {b.pr for b in breaks if b.pr is not None}
+    broke = first_kinds(breaks)
     rows = [
         day_row((today - timedelta(days=i)).isoformat(), merged, breaks, broke, mins) for i in range(days - 1, -1, -1)
     ]

@@ -119,13 +119,14 @@
    *    right axis from 0 to top, its tick labels in the line's colour; a null value leaves a gap.
    *    line.labels: print each point's value (with line.unit) over it, thinned from the latest day back; line.fade: bar fill-opacity;
    *    line.label titles the right axis; line.text is the colour of the axis, its title and the % labels (default line.color).
+   *  - barLabel(row): bars only: text printed over each bar's top, centred (e.g. '12/3'); on a phone it is turned to read upward.
    *  - tip(row): HTML for the hover box.
    *  - values(v): one series only; the text drawn over each point (say v + '%').
    */
   function chart(el, opts) {
     const draw = () => {
       const W = Math.max(280, el.clientWidth || 600), H = opts.height || 150, narrow = W < 560;
-      const pad = { l: narrow ? 34 : 44, r: opts.line ? (narrow ? 32 : 38) : 8, t: opts.values ? 30 : opts.line ? 26 : 14, b: 22 };  // why: values need room above a 100 % point
+      const pad = { l: narrow ? 34 : 44, r: opts.line ? (narrow ? 32 : 38) : 8, t: opts.values ? 30 : opts.line ? 26 : opts.barLabel ? (narrow ? 44 : 28) : 14, b: 22 };  // why: values need room above a 100 % point
       const rows = opts.rows.filter(r => ms(r.t) >= opts.x0 && ms(r.t) <= opts.x1);
       const span = Math.max(3600e3, opts.x1 - opts.x0), X = t => pad.l + (ms(t) - opts.x0) / span * (W - pad.l - pad.r);
       const keys = opts.series.map(s => s.key);
@@ -182,6 +183,11 @@
             g += `<rect x="${X(r.t)}" y="${y + (i && h > 3 ? 1 : 0)}" width="${bw}" height="${Math.max(1, h - (i && h > 3 ? 1 : 0))}" rx="1" fill="${s.color}"${opts.line && opts.line.fade ? ` fill-opacity="${opts.line.fade}"` : ''}/>`;
             base += v;
           });
+          if (opts.barLabel && base > 0) {  // a phone's bars are too narrow for the text side by side: it reads upward from the bar instead
+            const bx = (X(r.t) + bw / 2).toFixed(1), by = Y(base) - 4;
+            g += narrow ? `<text transform="translate(${(+bx + 3).toFixed(1)},${by}) rotate(-90)" class="barlab sm">${esc(opts.barLabel(r))}</text>`
+              : `<text x="${bx}" y="${by}" text-anchor="middle" class="barlab">${esc(opts.barLabel(r))}</text>`;
+          }
         });
         if (opts.line) {  // a second series on its own right axis, drawn over the bars at each bar's centre; a null value is a gap
           const L = opts.line, ltop = L.top || 100, col = L.color, tc = L.text || col, Y2 = v => pad.t + (1 - Math.min(v, ltop) / ltop) * (H - pad.t - pad.b);

@@ -211,6 +211,17 @@ class MergeCounts(unittest.TestCase):
         self.assertEqual((t["merges"], t["clean"], t["broken"]), (2, 0, 2))
         self.assertEqual((f["rate_today"], f["broken_today"], f["repeat_today"]), (0, 2, 2))
 
+    def test_each_broken_merge_is_counted_once_under_its_first_break(self) -> None:
+        merged = [pr(1, "a", "10:00"), pr(2, "b", "11:00"), pr(3, "c", "12:00")]
+        evs = [land(1, "STOP: PR #1 conflicts with main", "09:00"), land(1, "STOP: gh pr merge failed", "09:30")]
+        runs = [run("a", "a" * 40, "failure", "09:10"), run("a", "b" * 40, "failure", "09:20")]
+        f = merge_flow.build(evs, [], merged, runs, DAY, 14)[1]
+        t = f["days"][-1]
+        self.assertEqual((t["merges"], t["clean"], t["broken"]), (3, 2, 1))
+        self.assertEqual(t["broken_by"]["collision"], 1)
+        self.assertEqual(sum(t["broken_by"].values()), t["broken"])
+        self.assertGreater(sum(t["breaks"].values()), t["broken"])  # why: events outnumber the merges they touched
+
     def test_week_totals_cover_seven_days_and_friction_is_counted(self) -> None:
         old = {**pr(1, "a", "10:00"), "mergedAt": utc("10:00", "2026-12-01")}
         edge = {**pr(2, "b", "10:00"), "mergedAt": utc("10:00", "2026-12-02")}

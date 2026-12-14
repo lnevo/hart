@@ -106,10 +106,8 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
       <section class="panel" id="flowwrap" hidden>
         <div class="head"><h2>Clean merges</h2><span class="note" id="flownote"></span></div>
         <div class="tiles flowtiles" id="flowtiles"></div>
-        <div class="charts pair" style="margin-top:14px">
-          <div><h3>Merges per day, and the share that were clean</h3><div class="key" id="mergekey"></div><div class="chart" id="c-merges"></div></div>
-          <div><h3>Breaks per day, by kind</h3><div class="key" id="breakkey"></div><div class="chart" id="c-breaks"></div></div>
-        </div>
+        <div style="margin-top:14px"><h3>Merges per day: clean, and broken by the kind of their first break</h3><div class="key" id="mergekey"></div><div class="chart" id="c-merges"></div></div>
+        <p class="note" id="eventnote"></p>
         <p class="note" id="stucknote" hidden></p>
       </section>
       <section class="panel" id="ctxtrial" hidden>
@@ -424,20 +422,17 @@ function flowCharts(D){
   const iso=(d,h)=>{const t=day(d); t.setHours(h); return t.toISOString();};
   const total=r=>K.reduce((a,k)=>a+(r[k]||0),0);
   $('#flowtiles').innerHTML=Work.flowTiles(F).map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${esc(t.k)}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${esc(t.sub)}</span></div>`).join('');
-  const CLEAN_LINE={key:'pct',color:'var(--accent)',text:'var(--fg)',label:'Clean %',top:100,unit:'%',labels:true,fade:.6};
-  $('#mergekey').innerHTML=Work.MERGE_SERIES.map(m=>`<span><i style="background:${m.color};opacity:${CLEAN_LINE.fade}"></i>${esc(m.label)} merges</span>`).join('')+`<span><i style="background:${CLEAN_LINE.color};height:3px;vertical-align:3px"></i>${esc(CLEAN_LINE.label)} (right axis)</span>`;
-  Portal.chart($('#c-merges'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,clean:d.clean,broken:d.broken,m:d.merges,pct:d.merges?Math.round(100*d.clean/d.merges):null})),
-    x0,x1,height:190,unit:'merges',kind:'bars',step:864e5,label:'Merges per day, clean and broken, with the clean share of each day',empty:'No merges yet.',
-    series:Work.MERGE_SERIES.map(m=>({key:m.key,color:m.color,label:m.label})),line:CLEAN_LINE,
-    tip:r=>`${esc(dayLabel(r.day))} · <b>${r.clean+r.broken}</b> merges<br>`+Work.MERGE_SERIES.map(m=>`<i class="sw" style="background:${m.color}"></i>${esc(m.label)} ${r[m.key]}`).join('<br>')+`<br><i class="sw" style="background:${CLEAN_LINE.color}"></i>${r.pct==null?'No merges, no %':`<b>${r.pct}%</b> clean`}`});
-  $('#flownote').textContent=`Last ${F.days.length} days. A break is the process failing; a single guard redirect and a PR's first failed check are routine.`;
+  const SEG=[Work.CLEAN_SERIES,...K.map(k=>({key:'b_'+k,color:Work.BREAK_COLORS[k],label:Work.BREAK_KINDS[k]}))];
+  $('#mergekey').innerHTML=SEG.map(m=>`<span><i style="background:${m.color}"></i>${esc(m.label)}</span>`).join('');
+  Portal.chart($('#c-merges'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,clean:d.clean,broken:d.broken,m:d.merges,ev:d.breaks,...Object.fromEntries(K.map(k=>['b_'+k,(d.broken_by||{})[k]||0]))})),
+    x0,x1,height:210,unit:'merges',kind:'bars',step:864e5,label:'Merges per day. Clean merges in grey; broken merges stacked above by the kind of their first break. Each bar is labelled with its clean and broken counts.',empty:'No merges yet.',
+    series:SEG,barLabel:r=>`${r.clean}/${r.broken}`,
+    tip:r=>`${esc(dayLabel(r.day))} · <b>${r.m}</b> merges: ${r.clean} clean, ${r.broken} broken<br>`+SEG.filter(m=>r[m.key]).map(m=>`<i class="sw" style="background:${m.color}"></i>${esc(m.label)} ${r[m.key]}`).join('<br>')+(total(r.ev)?`<br><span class="note">Break events: ${K.filter(k=>r.ev[k]).map(k=>`${esc(Work.BREAK_KINDS[k])} ${r.ev[k]}`).join(', ')}</span>`:'')});
+  $('#flownote').textContent=`Last ${F.days.length} days. A break is the process failing; a single guard redirect and a PR's first failed check are routine. Label over each bar: clean/broken merges. A broken merge is counted once, under its first break; break events (many to a merge, some tied to no merge) are listed in the hover.`;
+  const EV=K.map(k=>[k,F.days.reduce((a,d)=>a+(d.breaks[k]||0),0)]).filter(x=>x[1]);
+  $('#eventnote').innerHTML=`<b>Break events, not merges</b> (${F.days.length} days): `+(EV.map(([k,n])=>`<i class="sw" style="background:${Work.BREAK_COLORS[k]}"></i>${esc(Work.BREAK_KINDS[k])} ${n}`).join(' · ')||'none');
   const SR=F.stuck_rules||[]; $('#stucknote').hidden=!SR.length;
   $('#stucknote').innerHTML=`<b>Stuck on guard, by rule</b> (14 days): `+SR.map(x=>`${esc(x.rule)} ${x.n}`).join(' · ');
-  $('#breakkey').innerHTML=K.map(k=>`<span><i style="background:${Work.BREAK_COLORS[k]}"></i>${esc(Work.BREAK_KINDS[k])}</span>`).join('');
-  Portal.chart($('#c-breaks'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,...d.breaks,m:d.merges})),
-    x0,x1,height:170,unit:'breaks',kind:'bars',step:864e5,label:'Process breaks per day by kind',empty:'No breaks.',
-    series:K.map(k=>({key:k,color:Work.BREAK_COLORS[k],label:Work.BREAK_KINDS[k]})),
-    tip:r=>`${esc(dayLabel(r.day))} · <b>${total(r)}</b> breaks, ${r.m} merges<br>`+K.filter(k=>r[k]).map(k=>`<i class="sw" style="background:${Work.BREAK_COLORS[k]}"></i>${esc(Work.BREAK_KINDS[k])} ${r[k]}`).join('<br>')});
 }
 function breaks(D){
   const B=D.friction?.breaks||[]; $('#breakwrap').hidden=!B.length;

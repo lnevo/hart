@@ -183,8 +183,8 @@ function statusLine(p, built){
 
 /** Clean merges (work.json friction, factory/status/friction.py): today's and the week's rate, breaks by kind, the daily rates. */
 const BREAK_KINDS={main:'main broken',collision:'collision',repeat:'repeated check',tooling:'tooling',stuck:'stuck on guard'};
-/** Each kind's chart colour, fixed whatever the counts (portal.css --s1 to --s5). */
-const BREAK_COLORS={repeat:'var(--s1)',stuck:'var(--s2)',tooling:'var(--s3)',collision:'var(--s4)',main:'var(--s5)'};
+/** Each kind's chart colour, fixed whatever the counts (portal.css --mk1 to --mk5: the --s hues, darkened on the light theme to 3:1 against the panel). */
+const BREAK_COLORS={repeat:'var(--mk1)',stuck:'var(--mk2)',tooling:'var(--mk3)',collision:'var(--mk4)',main:'var(--mk5)'};
 /** Median minutes from make land to merged, or a dash when no merge that day went through make land. */
 const mins=m=>m==null?'—':`${m} min`;
 function flow(D){
@@ -196,8 +196,8 @@ function flow(D){
     short:`${t.clean} of ${t.merges} today · 7-day ${F.rate_week??'—'}%`,
     sub:`${t.clean} of ${t.merges} merges today · 7-day ${F.rate_week??'—'}%${kinds.length?' · '+kinds.join(' · '):' · no breaks'} · all the numbers on the activity page`};
 }
-/** The two stacked-bar series of the merges-per-day chart: clean and broken, on one axis. */
-const MERGE_SERIES=[{key:'clean',label:'Clean',color:'var(--good)'},{key:'broken',label:'Broken',color:'var(--bad)'}];
+/** The merges-per-day chart's bottom segment: clean merges in the neutral text-mute grey. Broken merges stack above it, one segment per BREAK_COLORS kind. */
+const CLEAN_SERIES={key:'clean',label:'Clean',color:'var(--mute)'};
 /** The tiles above the clean-merges charts: each shows the 7-day value, today beside it. Dropped: median CI duration
  *  (the github cache keeps no run durations for past days) and first-pass CI % (it needs per-PR run history). */
 function flowTiles(F){
@@ -276,5 +276,5 @@ function ctxRows(T,today){
   const b=m(sum); b.tokensM=sum.tokens/1e6/n; b.compactions=sum.compactions/n; b.cold=sum.cold/n;
   return {rows,base:b,days:n};
 }
-window.Work={ctxRows,listed,LOAD_TOP,loadRows,loadTip,flow,flowTiles,MERGE_SERIES,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={ctxRows,listed,LOAD_TOP,loadRows,loadTip,flow,flowTiles,CLEAN_SERIES,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
