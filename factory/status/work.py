@@ -45,6 +45,7 @@ import lane_waits
 import merge_flow
 import proposed
 import session_line
+import sessions
 import subprocess
 import summary
 import unowned
@@ -190,7 +191,8 @@ def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = None) -> dict[str, Any]:
-    evs, prs = logs.evs, logs.prs
+    # why: a context reading every few minutes per session would fill the events feed; the Sessions table takes them
+    evs, prs = [e for e in logs.evs if e["kind"] != "context"], logs.prs
     since = (now - timedelta(days=DAYS)).date()
     check = name_check or decisions.name_check()
     # why: `asked` covers decisions.LOOKBACK_DAYS, so a decision stays listed as long as make answer takes it
@@ -236,6 +238,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "projects": lane_waits.annotate([asdict(p) for p in projects], prs, starts, now),
+        "sessions": sessions.build(logs.evs, now),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
         "proposed": [{**asdict(t), "state": t.state} for t in topics],
