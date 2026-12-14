@@ -15,13 +15,8 @@ import decisions
 
 LESSON = re.compile(r"^- (\d{4}-\d{2}-\d{2}), ([^:]+): (.+)$")
 _SESSION = r"\bsessions?\b"
-_MONTHS = r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b\.?"
-_MONTH = rf"{_MONTHS}\s*\d{{1,2}}\b"
-_DAY_FIRST = rf"\b\d{{1,2}}(?:st|nd|rd|th)?[\s.\-]*(?:of\s+)?{_MONTHS}"
-_WHEN = (
-    rf"(?:\d{{1,2}}:\d{{2}}|\b\d{{1,2}}\s*[ap]\.?m\b|20\d\d-\d\d-\d\d|{_MONTH}|{_DAY_FIRST}"
-    rf"|\b\d{{1,2}}[/.\-]\d{{1,2}}\b)"
-)
+_MON = r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b\.?"
+_WHEN = rf"(?:\d\d?:\d\d|\b\d\d?\s*[ap]\.?m\b|\b\d\d?[/.-]\d\d?\b|\b\d\d?[a-z]{{0,2}}\W*(?:of\s+)?{_MON}|{_MON}\W*\d)"
 # why: paths, hosts and operating-session dates or times stay off the public portal, in either word order
 PRIVATE = re.compile(rf"(/Users/|~/|\.local\b|\bssh\b|\.ssh|{_SESSION}.*{_WHEN}|{_WHEN}.*{_SESSION})", re.I | re.S)
 LIMIT = 40
