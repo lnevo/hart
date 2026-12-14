@@ -55,15 +55,22 @@ class SessionRows(unittest.TestCase):
         bad = [{**ev("a", 5, 10), "context": 101}, {**ev("b", 5, 10), "context": True}, {**ev("c", 5, 10), "at": "x"}]
         self.assertEqual(sessions.build(bad, NOW, {}), [])
 
-    def test_names_read_registry_then_titles(self) -> None:
+    def test_name_order_title_then_short_name_never_the_summary(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             reg, titles = Path(d, "reg"), Path(d, "titles")
             reg.mkdir()
             titles.mkdir()
-            reg.joinpath("1.json").write_text(json.dumps({"pid": 1, "name": "hart-10", "sessionId": "s1"}))
-            titles.joinpath("a.json").write_text(json.dumps({"title": "T", "session": "s1", "pid": 1, "name": "x"}))
-            titles.joinpath("b.json").write_text(json.dumps({"title": "Tab", "session": "s2", "pid": 2}))
-            self.assertEqual(sessions.names(reg, titles), {"s1": "hart-10", "s2": "Tab"})
+            for pid, sid, name in ((1, "s1", "hart-10"), (2, "s2", "Scoring split for areas"), (3, "s3", "hart-88")):
+                reg.joinpath(f"{pid}.json").write_text(json.dumps({"pid": pid, "name": name, "sessionId": sid}))
+            titles.joinpath("a.json").write_text(json.dumps({"title": "Dispatcher", "session": "s1", "pid": 1}))
+            titles.joinpath("b.json").write_text(json.dumps({"title": "Tab", "session": "s2", "pid": 2, "name": "x"}))
+            known = sessions.names(reg, titles)
+            self.assertEqual(known, {"s1": "Dispatcher", "s2": "Tab", "s3": "hart-88"})
+            reg.joinpath("2.json").write_text(json.dumps({"pid": 2, "name": "Scoring split", "sessionId": "s4"}))
+            titles.joinpath("b.json").unlink()
+            self.assertNotIn("s4", sessions.names(reg, titles))
+            rows = sessions.build([ev("s4aaaaaaaa", 5, 10)], NOW, sessions.names(reg, titles))
+            self.assertEqual(rows[0]["name"], "s4aaaaaa")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -11,11 +12,12 @@ import session_registry
 import tab_title
 
 STALE = timedelta(hours=2)  # why: an older reading is a dead or idle session
+SHORT_NAME = re.compile(r"\Ahart-[0-9a-z]+\Z")
 SHORT = 8  # why: the name of a session no registry or title record knows
 
 
 def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str, str]:
-    # why: the registry name wins over the tab title record
+    # why: owner D1214-7ad9: the make tab title, else a hart-xx registry name; the registry's automatic summary is never shown
     out: dict[str, str] = {}
     folder = sessions or session_registry.sessions_dir()
     for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
@@ -24,13 +26,13 @@ def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str,
             sid, name = str(data.get("sessionId") or ""), str(data.get("name") or "").strip()
         except (OSError, ValueError, AttributeError):
             continue
-        if sid and name:
+        if sid and SHORT_NAME.match(name):
             out[sid] = name
     folder = titles or tab_title.titles_dir()
     for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
         rec = tab_title.read_record(f)
-        if rec is not None and rec.session and rec.session not in out and (rec.name or rec.title):
-            out[rec.session] = rec.name or rec.title
+        if rec is not None and rec.session and rec.title:
+            out[rec.session] = rec.title
     return out
 
 
