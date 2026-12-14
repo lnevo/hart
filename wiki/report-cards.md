@@ -8,7 +8,7 @@ Every card shows its score as a letter with + or -, the number beside it (owner,
 
 ## Reference: before and through the cleanup waves (not scored)
 
-Measured once on 2026-12-14 with today's measures at seven commits: the tag `pre-cleanup-20261031` (the history point, chosen by the desk), then the last main before each cleanup wave, then main. These are reference points only: they set no floor, add no card point and change no score. A blank (n/p) is a measure that could not exist at that commit. The standard hartlib bootstrap block is boilerplate and is not counted (owner, 2026-12-14).
+Measured once on 2026-12-14 with today's measures at seven commits: the tag `pre-cleanup-20261031` (the history point, chosen by the desk), then the last main before each cleanup wave, then main. These are reference points only: they set no floor, add no card point and change no score. A blank (n/p) is a measure that could not exist at that commit. The standard hartlib bootstrap block is boilerplate and is not counted.
 
 | Measure | 10-31 | 11-24 | 11-27 | 12-03 | 12-08 | 12-10 | 12-13 |
 |---|---|---|---|---|---|---|---|
