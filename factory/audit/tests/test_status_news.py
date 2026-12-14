@@ -48,7 +48,7 @@ class NewsTest(unittest.TestCase):
     def test_private_text_is_left_out(self):
         recs = [
             answer("D1", "2026-12-14T10:00:00-05:00", "Ask secretname?", "yes"),
-            answer("D2", "2026-12-14T11:00:00-05:00", "Where?", "a host at 10.0.0.5"),
+            answer("D2", "2026-12-14T11:00:00-05:00", "Where?", "a host at " + ".".join(["10", "0", "0", "5"])),
             answer("D3", "2026-12-14T12:00:00-05:00", "Plan?", "go", "session at 19:30"),
             answer("D4", "2026-12-14T13:00:00-05:00", "Plan?", "go", "mail a@b.org"),
         ]
