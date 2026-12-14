@@ -1,0 +1,355 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
+import clear_session  # noqa: E402
+import pr_owner  # noqa: E402
+
+SWEEP = hartlib.root.REPO_ROOT / ".claude/hooks/worktree_sweep.py"
+PID = os.getpid()  # why: tab_title drops a record whose pid is not alive; this test process is
+SESSION = "11111111-2222-3333-4444-555555555555"
+NEW = "99999999-8888-7777-6666-555555555555"
+TTY = "/dev/ttys042"
+MCP = "/usr/bin/python3 /Users/x/.claude/plugins/cache/some-mcp/server.py"
+SHELL = "/bin/bash -c source /Users/x/.claude/shell-snapshots/snapshot-bash-1.sh && sleep 600"
+EMPTY_SCREEN = "> earlier message\nreply text\n╭──────╮\n│ >    │\n╰──────╯\n  ? for shortcuts\n"
+HANDOVER = """# Handover
+## Goal
+Ship the clear-session proof of concept.
+## Decisions
+- D1214-a2b3: proof of concept, off by default
+## Open PRs
+- #2600 clear-session
+## Next step
+Owner runs the DRY check.
+"""
+
+
+def done(out: str = "", code: int = 0) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(["x"], code, stdout=out, stderr="")
+
+
+class Fake:
+    # why: stands in for ps and osascript; nothing here reaches a real terminal
+    def __init__(self, base: Path) -> None:
+        self.children: list[tuple[int, str]] = [(70001, MCP)]
+        self.screen = EMPTY_SCREEN
+        self.typed: list[str] = []
+        self.on_type: Any = None
+        self.osascript_code = 0
+
+    def __call__(self, args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ["ps", "-A"]:
+            rows = [f"{PID} 1 python3 test", *(f"{c} {PID} {cmd}" for c, cmd in self.children)]
+            return done("\n".join(rows) + "\n")
+        if args[:3] == ["ps", "-o", "tty="]:
+            return done(TTY.removeprefix("/dev/") + "\n")
+        if args[0] == "osascript":
+            assert args[2] == TTY, args
+            if self.osascript_code:
+                return subprocess.CompletedProcess(args, 1, stdout="", stderr="not authorised")
+            if args[3] == "type":
+                self.typed.append(args[2])
+                if self.on_type:
+                    self.on_type()
+                return done("typed\n")
+            return done(self.screen)
+        raise AssertionError(f"unexpected command {args}")
+
+
+class Base(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        dirs = {
+            "HART_CLEAR_DIR": "clear",
+            "HART_TITLES_DIR": "titles",
+            "HART_SESSIONS_DIR": "sessions",
+            "HART_PR_OWNERS_DIR": "owners",
+            "HART_LAND_LOGS": "land",
+            "HART_JOB_LOGS": "jobs",
+            "HART_CLAUDE_PROJECTS": "projects",
+        }
+        env = {k: str(self.base / v) for k, v in dirs.items()}
+        env.update(CLAUDE_PID=str(PID), CLAUDE_CODE_SESSION_ID=SESSION)
+        env["HART_SESSION_EVENTS"] = str(self.base / "session-events.log")
+        patch = mock.patch.dict(os.environ, env)
+        patch.start()  # why: never read or write this machine's real records
+        self.addCleanup(patch.stop)
+        for v in dirs.values():
+            (self.base / v).mkdir()
+        self.fake = Fake(self.base)
+        self.out: list[str] = []
+        self.clock = [0.0]
+        self.world = clear_session.World(
+            run=self.fake, env=os.environ, out=self.out.append, monotonic=lambda: self.clock[0], sleep=self.tick
+        )
+        self.title("hart-test lead", "hart-7a")
+        self.registry("idle")
+
+    def tick(self, seconds: float) -> None:
+        self.clock[0] += seconds
+
+    def title(self, title: str, name: str, pid: int = PID) -> None:
+        rec = {"title": title, "session": SESSION, "pid": pid, "name": name, "at": "2026-12-14T09:00:00-05:00"}
+        (self.base / "titles" / f"{pid}.json").write_text(json.dumps(rec), encoding="utf-8")
+
+    def registry(self, status: str, session: str = SESSION) -> None:
+        entry = {"pid": PID, "sessionId": session, "name": "hart-7a", "status": status}
+        (self.base / "sessions" / f"{PID}.json").write_text(json.dumps(entry), encoding="utf-8")
+
+    def handover(self, text: str = HANDOVER, age: timedelta = timedelta(0)) -> Path:
+        path = self.base / "handover.md"
+        path.write_text(text, encoding="utf-8")
+        when = (datetime.now() - age).timestamp()
+        os.utime(path, (when, when))
+        return path
+
+    def make_ready(self) -> None:
+        clear_session.ready(self.handover(), True, self.world)
+
+    def refused(self, fn: Any, *args: Any) -> str:
+        with self.assertRaises(clear_session.Refused) as ctx:
+            fn(*args)
+        return str(ctx.exception)
+
+    def marker(self) -> dict[str, Any]:
+        return json.loads((self.base / "clear" / f"{PID}.json").read_text(encoding="utf-8"))
+
+    def log_cleared(self, name: str = "hart-7a", age: timedelta = timedelta(0)) -> None:
+        at = (datetime.now().astimezone() - age).isoformat(timespec="seconds")
+        with (self.base / "session-events.log").open("a", encoding="utf-8") as out:
+            out.write(f"{at}\t{NEW[:8]}\t{name}\tcleared\n")
+
+    def set_marker(self, **changes: Any) -> None:
+        (self.base / "clear" / f"{PID}.json").write_text(json.dumps({**self.marker(), **changes}), encoding="utf-8")
+
+
+class Ready(Base):
+    def test_ready_writes_marker_naming_session(self) -> None:
+        self.make_ready()
+        self.assertEqual(
+            (self.marker()["session"], self.marker()["pid"], self.marker()["tasks"]), (SESSION, PID, "closed")
+        )
+
+    def test_ready_refuses_without_tasks_closed(self) -> None:
+        self.assertIn("TASKS=closed", self.refused(clear_session.ready, self.handover(), False, self.world))
+
+    def test_ready_refuses_stale_handover(self) -> None:
+        path = self.handover(age=timedelta(minutes=11))
+        self.assertIn("older than", self.refused(clear_session.ready, path, True, self.world))
+
+    def test_ready_refuses_missing_handover(self) -> None:
+        self.assertIn("not readable", self.refused(clear_session.ready, self.base / "none.md", True, self.world))
+
+    def test_ready_refuses_handover_out_of_form(self) -> None:
+        text = HANDOVER.replace("- D1214-a2b3: proof", "- we agreed on a proof").replace("## Next step", "## Later")
+        why = self.refused(clear_session.ready, self.handover(text), True, self.world)
+        self.assertIn("decision without an id", why)
+        self.assertIn("'## Next step'", why)
+
+    def test_ready_refuses_background_shell(self) -> None:
+        self.fake.children.append((70002, SHELL))
+        self.assertIn("a shell (PID 70002)", self.refused(clear_session.ready, self.handover(), True, self.world))
+
+    def test_ready_refuses_outside_a_session(self) -> None:
+        with mock.patch.dict(os.environ, {"CLAUDE_PID": ""}):
+            self.assertIn(
+                "inside the Claude Code", self.refused(clear_session.ready, self.handover(), True, self.world)
+            )
+
+
+class Clear(Base):
+    def test_unknown_name_refused(self) -> None:
+        self.make_ready()
+        self.assertIn("no running session", self.refused(clear_session.clear, "nobody", True, self.world))
+
+    def test_ambiguous_name_refused(self) -> None:
+        self.title("hart-test lead", "hart-9z", pid=os.getppid())
+        self.assertIn("names 2 sessions", self.refused(clear_session.check_target, "hart-test lead", self.world))
+
+    def test_busy_session_refused(self) -> None:
+        self.make_ready()
+        self.registry("busy")
+        self.assertIn("not idle", self.refused(clear_session.clear, "hart-test lead", True, self.world))
+
+    def test_missing_registry_refused(self) -> None:
+        (self.base / "sessions" / f"{PID}.json").unlink()
+        self.assertIn("no readable entry", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_missing_marker_refused(self) -> None:
+        self.assertIn("no ready marker", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_stale_marker_refused(self) -> None:
+        self.make_ready()
+        self.set_marker(at=(datetime.now().astimezone() - timedelta(minutes=11)).isoformat())
+        self.assertIn("older than", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_marker_of_earlier_session_refused(self) -> None:
+        self.make_ready()
+        self.registry("idle", session=NEW)
+        self.assertIn("another session", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_used_marker_refused(self) -> None:
+        self.make_ready()
+        self.set_marker(used="2026-12-14T09:30:00-05:00")
+        self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_handover_changed_after_ready_refused(self) -> None:
+        self.make_ready()
+        (self.base / "clear" / f"{PID}-handover.md").write_text("edited", encoding="utf-8")
+        self.assertIn("changed after", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_background_shell_refused(self) -> None:
+        self.make_ready()
+        self.fake.children.append((70003, SHELL))
+        self.assertIn("a shell (PID 70003)", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_unknown_child_process_refused(self) -> None:
+        self.make_ready()
+        self.fake.children.append((70004, "node server.js"))
+        self.assertIn("process 70004", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_land_job_of_session_refused(self) -> None:
+        self.make_ready()
+        owner = {"pr": 2600, "branch": "b", "head": "h", "session": SESSION, "pid": PID, "at": "x"}
+        (self.base / "owners" / "2600.json").write_text(json.dumps(owner), encoding="utf-8")
+        with mock.patch.object(pr_owner, "landing", return_value=True):
+            self.assertIn("make land runs for PR #2600", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_typed_input_refused(self) -> None:
+        self.make_ready()
+        self.fake.screen = EMPTY_SCREEN.replace("│ >    │", "│ > half a question │")
+        self.assertIn("not empty", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_no_prompt_on_screen_refused(self) -> None:
+        self.make_ready()
+        self.fake.screen = "Do you want to proceed?\n 1. Yes\n 2. No\n"
+        self.assertIn("not empty", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_no_automation_permission_refused(self) -> None:
+        self.make_ready()
+        self.fake.osascript_code = 1
+        self.assertIn("Automation", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_dry_run_types_nothing(self) -> None:
+        self.make_ready()
+        self.assertEqual(clear_session.clear("hart-test lead", True, self.world), 0)
+        self.assertEqual(self.fake.typed, [])
+        self.assertIn("DRY: every check passed", self.out[-1])
+
+    def test_clear_types_once_and_reads_the_cleared_line(self) -> None:
+        self.make_ready()
+        payload = {"source": "clear", "session_id": NEW}
+
+        def typed() -> None:
+            self.log_cleared()
+            self.assertTrue(clear_session.recap(payload, self.world))
+
+        self.fake.on_type = typed
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world), 0)
+        self.assertEqual(self.fake.typed, [TTY])
+        self.assertIn("with the recap", self.out[-1])
+        self.assertEqual(self.marker()["by"], NEW)
+        self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_no_cleared_line_times_out(self) -> None:
+        self.make_ready()
+        self.log_cleared(age=timedelta(minutes=5))  # why: an older /clear of the same session does not count
+        self.log_cleared(name="hart-9z")  # why: nor another session's
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
+        self.assertIn("no 'cleared' line for hart-7a", self.out[-1])
+
+    def test_cleared_without_recap_says_so(self) -> None:
+        self.make_ready()
+        self.fake.on_type = self.log_cleared
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
+        self.assertIn("without the recap (the hook did not mark", self.out[-1])
+
+    def test_session_without_registry_name_refused(self) -> None:
+        self.make_ready()
+        entry = {"pid": PID, "sessionId": SESSION, "status": "idle"}
+        (self.base / "sessions" / f"{PID}.json").write_text(json.dumps(entry), encoding="utf-8")
+        self.assertIn("no name", self.refused(clear_session.clear, "hart-test lead", True, self.world))
+
+    def test_lock_of_a_dead_run_is_taken(self) -> None:
+        self.make_ready()
+        (self.base / "clear" / f"{PID}.lock").write_text("999999", encoding="utf-8")
+        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
+        self.assertFalse((self.base / "clear" / f"{PID}.lock").exists())
+
+    def test_git_watcher_is_not_an_open_task(self) -> None:
+        self.fake.children.append((70002, '/bin/sh -c exec 3<&0; "$@" & watcher=$!; wait sh /usr/bin/git -c x log'))
+        self.make_ready()
+        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
+
+    def test_held_lock_refused(self) -> None:
+        self.make_ready()
+        (self.base / "clear" / f"{PID}.lock").write_text(str(os.getpid()), encoding="utf-8")
+        self.assertIn("another clear-session", self.refused(clear_session.clear, "hart-7a", False, self.world))
+        self.assertEqual(self.fake.typed, [])
+
+
+class Recap(Base):
+    def test_recap_only_on_clear(self) -> None:
+        self.make_ready()
+        self.assertEqual(clear_session.recap({"source": "startup", "session_id": NEW}, self.world), "")
+        self.assertNotIn("used", self.marker())
+
+    def test_stale_marker_gives_no_recap_and_says_why(self) -> None:
+        self.make_ready()
+        self.set_marker(at=(datetime.now().astimezone() - timedelta(minutes=30)).isoformat())
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+        self.assertIn("older than", self.marker()["why"])
+        self.set_marker(at=datetime.now().astimezone().isoformat(timespec="seconds"))
+        self.assertIn("refused by the hook", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_clear_without_marker_writes_nothing(self) -> None:
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+        self.assertEqual(list((self.base / "clear").iterdir()), [])
+
+    def sweep(self) -> Any:
+        spec = importlib.util.spec_from_file_location("sweep_for_clear_test", SWEEP)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_session_start_hook_gives_the_recap_on_clear_only(self) -> None:
+        self.make_ready()
+        sweep = self.sweep()
+        self.assertEqual(sweep.clear_recap({"source": "startup", "session_id": NEW}), [])
+        (text,) = sweep.clear_recap({"source": "clear", "session_id": NEW})
+        self.assertIn("Recap from before /clear", text)
+        self.assertIn("D1214-a2b3", text)
+        self.assertEqual(sweep.clear_recap({"source": "clear", "session_id": NEW}), [])
+
+
+class Screen(unittest.TestCase):
+    def test_prompt_styles(self) -> None:
+        self.assertTrue(clear_session.input_empty("────\n❯ \n────\n  status line\n"))
+        self.assertFalse(clear_session.input_empty("────\n❯ \nsecond line of input\n────\n"))
+        self.assertFalse(clear_session.input_empty("────\n❯ /clea\n────\n"))
+        self.assertFalse(clear_session.input_empty("────\n❯ x\n────\n"))
+        self.assertFalse(clear_session.input_empty(""))
+
+
+if __name__ == "__main__":
+    unittest.main()
