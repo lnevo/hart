@@ -104,9 +104,9 @@ def process_rows(ready: Iterable[dict[str, Any]], clears: Path, today: date) -> 
         counts = ok if ev["exit"] == 0 else failed
         counts[day] = counts.get(day, 0) + 1
     rows = []
-    day = date.fromisoformat(BASELINE_FROM)
-    while day <= today:
-        k = day.isoformat()
+    d = date.fromisoformat(BASELINE_FROM)
+    while d <= today:
+        k = d.isoformat()
         has_clears, has_ready = bool(clears_from) and k >= clears_from, bool(ready_from) and k >= ready_from
         rows.append({
             "day": k,
@@ -114,7 +114,7 @@ def process_rows(ready: Iterable[dict[str, Any]], clears: Path, today: date) -> 
             "ready_ok": ok.get(k, 0) if has_ready else None,
             "ready_fail": failed.get(k, 0) if has_ready else None,
         })  # fmt: skip
-        day += timedelta(days=1)
+        d += timedelta(days=1)
     return rows
 
 
