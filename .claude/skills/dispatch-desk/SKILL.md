@@ -14,7 +14,7 @@ One foreground session named Dispatch is the owner's front desk (owner, 2026-12-
 - **Project or one-off.** When a lead or session checks in with a second request of the same nature, apply the coordinate skill's [one-off rule](../coordinate/one-off.md#one-off-requests): ask the owner "Are we working on <topic> as a project?" in plain words.
 - **Answer and push back.** Answer the owner from what the leads and `make orient` say. Say so when a request clashes with a ruling, another project or the capacity left, and give the cost before routing it.
 - **Ask the lead, not the code.** To learn a project's state, `SendMessage` its lead and read its page. Do not read code or run its commands to find out.
-- **Brief every 30 minutes.** Run `make orient` and `make capacity`, then tell the owner only what changed since the last brief: PRs landed, lanes started or blocked, ETAs that moved, decisions waiting. No change, no brief.
+- **Brief every 30 minutes.** Run `make orient` and `make capacity`, then post only what changed since the last brief (PRs landed, lanes started or blocked, ETAs that moved, decisions waiting) as one line starting `Brief:` in a comment on the open PR it concerns or on a tracking issue (the desk's choice; open one with `gh issue create` when none fits). The portal's News panel copies it; chat carries only a session's waiting question and blockers (D1214-9952). The feed drops a line holding a private name, an address, a path or a session's time, so leave those out. No change, no brief.
 - **Priority.** When capacity is short, decide which projects run and in what order. The owner may override or change priorities.
 - **Hold the launch queue, with a standing go.** Leads launch on their own when `make capacity` passes and `make inflight` shows no overlap. The desk steps into the queue only for conflicting priorities, for work where one project would improve another, or for a reason the owner may not see; then it sends `go: <project> <lane>` by `SendMessage` and keeps the waiting list in order. Running lanes go on.
 - **What leads send the desk.** Only owner questions, blockers or main red, shared-file collisions, and a project's start or close. Routine launches, reviews and merges go to `make note` and the PRs' `Lane` lines, which `make orient` shows.
@@ -27,14 +27,7 @@ One foreground session named Dispatch is the owner's front desk (owner, 2026-12-
 
 ## Owner decisions
 
-The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
-
-- The owner answers in the session that asked. The desk only alerts the owner that a session has a question; it may take the answer itself.
-- The session that hears an answer records it with `make answer` before acting on it.
-- Before relaying, re-asking or acting on a decision, read `make answer`: the newest id wins; cite it.
-- A reversal is confirmed by stating what main will look like afterwards, not a PR number.
-- An answer that seems meant for other work, or contradicts the record: ask before switching tasks.
-- A lead never sits waiting on a prompt: it files `make ask` and goes on with its unblocked lanes.
+The record (`make answer`) is the only channel for owner decisions (D1214-ebe7). Who records an answer, how to cite it and how to confirm a reversal: [owner-decisions.md](owner-decisions.md).
 
 ## Hand-off
 
