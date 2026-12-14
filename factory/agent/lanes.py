@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from collections.abc import Iterable, Mapping
@@ -92,6 +93,22 @@ def lead_name(given: str, slug: str, folder: Path | None = None) -> str:
             f"run make takeover PROJECT={slug} without NAME"
         )
     return own
+
+
+def lead_title(slug: str) -> str:
+    # why: the Lead line holds the tab title the owner reads (D1214-7363); a running session holding it gets a number
+    pid = os.environ.get("CLAUDE_PID", "")
+    title = f"{slug} lead"
+    return tab_title.free_title(title, int(pid), tab_title.live_records()) if pid.isdigit() else title
+
+
+def retitle(title: str) -> list[str]:
+    try:
+        tab_title.claim(title)
+    except (tab_title.TitleTaken, OSError) as err:
+        return [f"  tab title record not written: {err}"]
+    tab_title.set_title(title)  # why: the tab is for the owner, who should never have to rename it
+    return []
 
 
 def lane_word(ln: Lane) -> str:
@@ -331,8 +348,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "takeover":
             slug = require_project(args.project)
             name = lead_name(args.name, slug)
-            lines = takeover(Takeover(slug, name, session=session_of(name)))
-            tab_title.set_title(f"{slug} lead")  # why: the tab is for the owner, who should never have to rename it
+            title = lead_title(slug)
+            lines = takeover(Takeover(slug, name, session=session_of(name), title=title))
+            lines += retitle(title)
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project, unowned=True), args.lanes.split(), args.eta)
         elif args.cmd == "note":

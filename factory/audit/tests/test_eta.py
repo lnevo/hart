@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -505,8 +507,20 @@ class Nudge(unittest.TestCase):
                 env={**env, "CLAUDE_PROJECT_DIR": project_dir, "HART_ETA_NUDGE_DIR": str(self.folder)},
                 timeout=60,
             )
-            self.assertEqual((0, ""), (done.returncode, done.stdout), done.stderr)
+            self.assertEqual(0, done.returncode, done.stderr)
+            self.assertRegex(done.stdout, r"\ANow: [A-Z][a-z]{2} \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\n\Z")
         self.assertIn("eta_nudge: no reminder", done.stderr)
+
+    def test_every_turn_starts_with_the_local_time(self) -> None:
+        spec = importlib.util.spec_from_file_location("eta_nudge_hook_test", ROOT / ".claude/hooks/eta_nudge.py")
+        assert spec is not None and spec.loader is not None
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        at = datetime(2026, 12, 14, 7, 7, tzinfo=timezone.utc)
+        self.addCleanup(time.tzset)  # why: runs after patch.dict puts TZ back, so later tests see the real zone
+        with mock.patch.dict(os.environ, {"TZ": "America/New_York"}):
+            time.tzset()
+            self.assertEqual("Now: Mon 2026-12-14 02:07 EST", hook.clock_line(at))
 
 
 if __name__ == "__main__":

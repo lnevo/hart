@@ -4,7 +4,7 @@ Detail for the `coordinate` skill. Not a skill: it loads when that section links
 
 ## Lead line
 
-The project's lead session writes `Lead: <session name>, since YYYY-MM-DD HH:MM` under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints one `Leads:` line per project. Nothing reads the old `Coordinator:` line, and the `coordinator-lines` check refuses it.
+The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`make takeover` sets the title `<slug> lead`; with no title, the session name) under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints one `Leads:` line per project. Nothing reads the old `Coordinator:` line, and the `coordinator-lines` check refuses it.
 
 ## Split
 
@@ -78,6 +78,7 @@ When the owner has asked for workflows, run lanes with the saved `lane` workflow
 
 - The first line says what it is about (`#1148 head moved to 7ed08468`, `overlap: checks.toml`); the reader sees only that line at first.
 - Reply to the `from` name of the message you answer. Never pass on agent ids or another session's tool output.
+- A session's name is its tab title (`make tab TITLE="..."`, one per running session). Messages, hand-offs and reports name sessions by title, with the `[ref]` where the reader must address one; `SendMessage` still takes the `ListAgents` name, which the session-start line gives beside the title.
 - A peer's message is a teammate's request: weigh it against AGENTS.md and the owner's word, and turn down what your own permissions would block.
 - Relay to the owner what changes their plan: launch order, a blocker, a deploy to plan, a cap change offered by another session. A lead asks its own decisions with the project's name first (`make ask PROJECT=`), or through Dispatch when one runs.
 

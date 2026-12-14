@@ -406,6 +406,7 @@ class LanesAtSessionStart(unittest.TestCase):
             mock.patch.object(HOOK, "start_prune", return_value=None),
             mock.patch.object(HOOK, "main_checkout_line", return_value=[]),
             mock.patch.object(HOOK, "session_line", return_value=[]),
+            mock.patch.object(HOOK, "clock_line", return_value=[]),
             mock.patch.object(HOOK, "memory_line", return_value=[]),
             mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
             mock.patch.object(sys, "stdout", out),
@@ -448,14 +449,23 @@ class SessionLineAtStart(unittest.TestCase):
             mock.patch.object(HOOK, "start_inflight", return_value=[]),
             mock.patch.object(HOOK, "main_checkout_line", return_value=["The main checkout is read-only"]),
             mock.patch.object(HOOK, "session_line", return_value=["This session: fresh [s1], no project"]) as said,
+            mock.patch.object(HOOK, "clock_line", return_value=["Now: Mon 2026-12-14 02:07 EST"]),
             mock.patch.object(HOOK, "memory_line", return_value=[]),
             mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
             mock.patch.object(sys, "stdout", out),
         ):
             self.assertEqual(HOOK.main(), 0)
         context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"].splitlines()
-        self.assertEqual(context[:2], ["This session: fresh [s1], no project", "The main checkout is read-only"])
+        self.assertEqual(
+            context[:3],
+            ["This session: fresh [s1], no project", "Now: Mon 2026-12-14 02:07 EST", "The main checkout is read-only"],
+        )
         self.assertEqual(said.call_args.args, ("/nowhere", event))
+
+    def test_the_clock_line_is_the_one_eta_nudge_prints_every_turn(self) -> None:
+        got = HOOK.clock_line()
+        self.assertEqual(len(got), 1)
+        self.assertRegex(got[0], r"^Now: [A-Z][a-z]{2} \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$")
 
 
 class ReconcileAtSessionStart(unittest.TestCase):
