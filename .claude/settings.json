@@ -138,6 +138,17 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" session_end.py",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {
