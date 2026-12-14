@@ -210,7 +210,7 @@ class Card(unittest.TestCase):
             round(v2.table_score(0.5, table["Facts sourced"]["content_answered_share"]), 2), areas["facts"]["score"]
         )
         self.assertEqual(
-            "1 of 2 facts sourced and on every page (docs/data/site_facts.csv)", areas["facts"]["measured"]
+            "1 of 2 facts sourced and on every page (factory/data/site_facts.csv)", areas["facts"]["measured"]
         )
 
 

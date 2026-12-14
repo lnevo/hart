@@ -1,4 +1,4 @@
-"""The STS car code master sts_car_codes.csv and its reader (ADR-039; docs/data/sidecars.md)."""
+"""The STS car code master sts_car_codes.csv and its reader (ADR-039; factory/data/sidecars.md)."""
 
 from __future__ import annotations
 

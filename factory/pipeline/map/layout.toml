@@ -3160,3 +3160,11 @@ desc = "374 transit template files; no per-loco edit needed, loco picked in Disp
 links = [
   { to = "ext:decoderpro-roster", label = "templates, pick loco" },
 ]
+
+[[node]]
+id = "jmri/layouts/hart/data/prototype_tracks.csv"
+label = "prototype_tracks.csv"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/data/prototype_tracks.csv"
+desc = "The Neville Island tracks as the railroad's diagram (archive item restored-img-5437) draws them, each with the layout track it became or unsure (ADR-039 master; sidecar prototype_tracks.columns.csv)."

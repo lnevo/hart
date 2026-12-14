@@ -1,4 +1,4 @@
-"""The CC waybill label inventory master and its reader (ADR-039; docs/data/sidecars.md)."""
+"""The CC waybill label inventory master and its reader (ADR-039; factory/data/sidecars.md)."""
 
 from __future__ import annotations
 

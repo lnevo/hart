@@ -82,7 +82,7 @@ SKIP_PREFIXES = (
 # and old-name handling (rename_extension_tracks).
 SKIP_PARTS = ("/tests/",)
 # why: it lists gone names on purpose; factory/repo/retired_keys.py fails a master that holds one again
-RETIRED_KEYS = "docs/data/retired_keys.csv"
+RETIRED_KEYS = "factory/data/retired_keys.csv"
 TEXT_SUFFIXES = (".py", ".sh", ".js", ".mjs", ".csv", ".json", ".xml", ".html", ".svg", ".txt", ".cmd", ".yml", ".yaml")
 # The tracked files it lists, as git globs: one per suffix (readable() then leaves out SKIP_PREFIXES and tests). The
 # step's quiet_inputs in factory/pipeline/checks.toml are these (factory/audit/tests/test_manifest_scans.py).

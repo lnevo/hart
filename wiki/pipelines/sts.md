@@ -14,7 +14,7 @@ Switch-list styles and gaps: `external/sts-helpers/docs/SWITCHLIST_BUILDING.md`.
 
 ## Masters in the repo
 
-Operations facts that STS holds are mastered in `ops/hart-ops/data/` in STS's own shape (ruling 1 of the data review, 2026-11-28), each with a column file (`docs/data/sidecars.md`). They were seeded once from the snapshot of 2026-11-29, so they agree with the live STS of that date:
+Operations facts that STS holds are mastered in `ops/hart-ops/data/` in STS's own shape (ruling 1 of the data review, 2026-11-28), each with a column file (`factory/data/sidecars.md`). They were seeded once from the snapshot of 2026-11-29, so they agree with the live STS of that date:
 
 | Master | Key | Holds |
 |--------|-----|-------|

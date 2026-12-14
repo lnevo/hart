@@ -440,13 +440,13 @@ domain = "factory"
 label = "check_hand_tables"
 desc = "Audit, against the base commit: a top-level table in a .py or www .js file that holds railroad names (from the CSV masters in entities.csv) may not be added, and when the entries of the tables that are not code settings rise in total, each table that grew fails (entries moved between files pass)."
 inputs = [
-  { path = "docs/data/entities.csv", label = "masters" },
+  { path = "factory/data/entities.csv", label = "masters" },
 ]
 # it reads every tracked .py and www .js (check_hand_tables.SCAN_GLOBS) and the CSV masters for their names
 # (hartlib.hand_tables.master_files; factory/audit/tests/test_check_hand_tables.py keeps the two equal)
 quiet_inputs = ["**/*.py", "www/**/*.js",
-  "docs/data/prototype_tracks.csv",
-  "docs/data/retired_keys.csv",
+  "jmri/layouts/hart/data/prototype_tracks.csv",
+  "factory/data/retired_keys.csv",
   "docs/wiring/lcos/lcos_signal_logic.csv",
   "docs/wiring/lcos/lcos_signal_plan_notes.csv",
   "jmri/layouts/hart/data/block_lengths.csv",
@@ -552,11 +552,11 @@ inputs = [
   { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "refs", side = "check" },
   { path = "docs/wiring/lcos/lcos_signal_logic.csv", label = "rules", side = "check" },
   { path = "docs/wiring/lcos/lcos_signal_plan_notes.csv", label = "rules", side = "check" },
-  { path = "docs/data/prototype_tracks.csv", label = "rules; refers to the device master and archive_catalogue.csv", side = "check" },
-  { path = "docs/data/retired_keys.csv", label = "rules; no master holds a retired key, and a key lost since the base has a row", side = "check" },
-  { path = "docs/data/site_facts.csv", label = "rules; source refers to site_sources.csv", side = "check" },
-  { path = "docs/data/site_sources.csv", label = "rules; site_facts.csv source refers to it", side = "check" },
-  { path = "docs/data/entities.csv", label = "retired_keys.csv kind refers to it; each kind's master", side = "check" },
+  { path = "jmri/layouts/hart/data/prototype_tracks.csv", label = "rules; refers to the device master and archive_catalogue.csv", side = "check" },
+  { path = "factory/data/retired_keys.csv", label = "rules; no master holds a retired key, and a key lost since the base has a row", side = "check" },
+  { path = "factory/data/site_facts.csv", label = "rules; source refers to site_sources.csv", side = "check" },
+  { path = "factory/data/site_sources.csv", label = "rules; site_facts.csv source refers to it", side = "check" },
+  { path = "factory/data/entities.csv", label = "retired_keys.csv kind refers to it; each kind's master", side = "check" },
 ]
 # the sidecars it lists (check_data.SCAN_GLOBS)
 quiet_inputs = ["**/*.columns.csv"]

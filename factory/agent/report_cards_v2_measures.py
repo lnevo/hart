@@ -29,8 +29,13 @@ MEMORY = Path.home() / ".claude/projects/-Users-lnevo-hart/memory"
 LEFTOVER_AFTER = timedelta(hours=24)
 LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})  # why: worktree_rules.LIVE_WORK; a test matches them
 UNPROMPTED_AFTER = timedelta(hours=1)
-# why: the gate measures main's tree with this branch's code, and before W5 (ADR-044) these tools sat under tools/
-BEFORE_FACTORY = {"factory/repo/": "tools/ops/", "factory/audit/": "tools/audit/", "factory/agent/": "tools/agent/"}
+# why: the gate measures main's tree with this branch's code: tools/ held these tools before W5, docs/data/ before W2
+BEFORE_FACTORY = {
+    "factory/repo/": "tools/ops/",
+    "factory/audit/": "tools/audit/",
+    "factory/agent/": "tools/agent/",
+    "factory/data/": "docs/data/",
+}
 
 
 def in_tree(root: Path, rel: str) -> str:
@@ -152,7 +157,9 @@ def tested_share(root: Path) -> float:
 
 
 def data(root: Path, live: bool = True) -> dict[str, float]:
-    rows = list(csv.DictReader(io.StringIO((root / "docs/data/entities.csv").read_text(encoding="utf-8"))))
+    rows = list(
+        csv.DictReader(io.StringIO((root / in_tree(root, "factory/data/entities.csv")).read_text(encoding="utf-8")))
+    )
     paths = [m.split(" ")[0] for m in (r["master"] for r in rows)]
     in_repo = [p for p in paths if "/" in p and not p.startswith("the ")]
     exists = [p for p in in_repo if (root / p).exists()]

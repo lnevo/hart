@@ -106,7 +106,7 @@ FILES = {
     "tools/hosts/tests/test_dup.py": "def test_b():\n    pass\n",
     "tools/other/AGENTS.md": "four five\n",
     "docs/wiring/AGENTS.md": "six\n",
-    "docs/data/entities.csv": "a\n",
+    "docs/data/old.csv": "a\n",
     "archive/old.py": "o = 1\n" * 900,
 }
 RED = "proven-redundant tests left (T0 cache)"

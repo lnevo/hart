@@ -7,7 +7,7 @@ The owner's rule: anything kept by hand goes in a CSV read through hartlib. A ta
 entries are the railroad's own names (blocks, switches, stations, industries, trains, locos, roads) is a copy of a
 master or a fact with no master.
 
-railroad_names reads docs/data/entities.csv and, for every kind whose master is a CSV, the master's key column and
+railroad_names reads factory/data/entities.csv and, for every kind whose master is a CSV, the master's key column and
 its NAME_COLUMNS. A new master in entities.csv adds its names with no change here.
 """
 
@@ -20,7 +20,7 @@ from pathlib import Path
 from .core import paths
 from .core.errors import HartlibError
 
-ENTITIES = paths.REPO_ROOT / "docs/data/entities.csv"
+ENTITIES = paths.REPO_ROOT / "factory/data/entities.csv"
 
 # the columns of a master that hold a name a person types (beside the kind's key column)
 NAME_COLUMNS = (

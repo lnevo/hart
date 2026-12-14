@@ -22,7 +22,7 @@ the base's text of each changed file.
 
 How it classes a table (classify):
 - railroad: at least MIN_HITS different strings in it are railroad names or ids, as the data masters hold them
-  (hartlib.hand_tables.railroad_names: the key and name columns of every CSV master in docs/data/entities.csv).
+  (hartlib.hand_tables.railroad_names: the key and name columns of every CSV master in factory/data/entities.csv).
 - sentences: values of MIN_VALUE_WORDS+ words (records: each string), MIN_WORDS+ at the median, <= MAX_NAME_LIKE Title Case names.
 - setting: no railroad name, no number and no repo path (a string starting with a top folder of the repo and a
   slash), and every string in it is one word (no whitespace): column names, keywords, patterns, attribute names.
@@ -58,7 +58,7 @@ REPO = paths.REPO_ROOT
 SCAN_GLOBS = ("**/*.py", "www/**/*.js")
 # vendor and retired code, and the parked features' own folder (wiki/not-pending.md: parked code is not listed)
 SKIP = ("archive/", "external/", "reference/", parked.FOLDER.relative_to(paths.REPO_ROOT).as_posix() + "/")
-ENTITIES = "docs/data/entities.csv"
+ENTITIES = "factory/data/entities.csv"
 MIN_ENTRIES = 4
 MIN_LITERALS = 8
 MIN_HITS = 2
