@@ -4,10 +4,10 @@
     shards.py pick I/N NAMES [--count N] the 0-based places in NAMES (one queued job name per line, in queue order)
                                          of the jobs shard I of N runs, one per line, in queue order
     shards.py merge-results OUT FILE...  join the shards' CHECK_RESULTS_TO files into OUT, one line per job
+    shards.py weights LOG...             print shard_weights.tsv: each job's median seconds in `gh run view --log` files
 
-check.sh calls `pick` when CHECK_SHARD=I/N is set (.github/workflows/check.yml runs one shard per runner); without it
-check.sh runs every job, as on the Mac, under make remote and in win_run.sh. Every shard gets the same queue (the same
-commit and environment), so each computes the same split and every job lands on exactly one shard:
+check.sh calls `pick` when CHECK_SHARD=I/N is set (.github/workflows/check.yml runs one shard per runner; without it
+every job runs). Every shard gets the same queue, so each computes the same split and every job is on one shard:
 
 - the panels-* jobs (the panels steps, which share the schematic cache warm-up) are one unit, always on shard 1;
 - every other job is a unit of its own, weighed by its seconds in shard_weights.tsv (DEFAULT_SECONDS when it is not
@@ -24,13 +24,14 @@ import argparse
 import json
 import os
 import re
+import statistics
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict
 
 WEIGHTS = Path(__file__).resolve().with_name("shard_weights.tsv")
-DEFAULT_SECONDS = 4.0  # about the mean job of the measured run (1,136 s over 310 jobs)
+DEFAULT_SECONDS = 3.5  # about the mean job of the measured runs (1,901 s over 548 jobs)
 START_SECONDS = 0.5  # a job's process start, and the measured seconds' rounding down
 MAX_SHARDS = 3  # each runner costs about a minute of setup
 PANELS_PREFIX = "panels-"
@@ -40,6 +41,9 @@ LABEL_ENV = "CHECK_SHARD_LABEL"  # why: the plan job labels before any queue exi
 OWN_SECONDS = 10.0
 DRIFT_SHOWN = 5
 GUARDS_SUITE = "guards"  # why: check.sh's unit-guards jobs run factory/audit/tests, so their label says "audit tests"
+# why: check.sh prints "--- <name> (<N>s)" as a job passes; gh's log prefixes each line with "<job>\t<step>\t<time> "
+LOG_JOB = re.compile(r"^check shard [^\t]*\t[^\t]*\t\S+ --- (?P<name>.+) \((?P<secs>[0-9]+)s\)$")
+LOG_FAILED = " FAILED"
 
 
 class ShardLabel(TypedDict):  # why: one include entry of check.yml's shard matrix
@@ -183,6 +187,28 @@ def merge_results(out: Path, files: Sequence[Path]) -> int:
     return len(lines)
 
 
+def measured_weights(logs: dict[str, str]) -> dict[str, float]:
+    seen: dict[str, list[int]] = {}
+    for run, text in logs.items():
+        got = [m for m in map(LOG_JOB.match, text.splitlines()) if m and not m["name"].endswith(LOG_FAILED)]
+        if not got:
+            raise ShardError(f"run {run}: no shard job time in its log (not a full check run, or not its log)")
+        for m in got:
+            seen.setdefault(m["name"], []).append(int(m["secs"]))
+    return {name: float(round(statistics.median(secs))) for name, secs in sorted(seen.items())}
+
+
+def weights_tsv(logs: dict[str, str]) -> str:
+    w = measured_weights(logs)
+    head = (
+        f"# check.sh job seconds on 4-CPU GitHub runners: each job's median over {len(logs)} passed `check` runs "
+        f"({', '.join(logs)}; {sum(w.values()):,.0f} s over {len(w)} jobs), written by `shards.py weights`.\n"
+        "# factory/ci/shards.py balances CHECK_SHARD's shards by them; a job not listed counts DEFAULT_SECONDS. "
+        "Each line: <job name><TAB><seconds>.\n"
+    )
+    return head + "".join(f"{name}\t{secs:g}\n" for name, secs in w.items())
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -195,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("files", type=Path, nargs="+")
     lab = sub.add_parser("labels")
     lab.add_argument("n", type=int, nargs="?", default=MAX_SHARDS)
+    wt = sub.add_parser("weights")
+    wt.add_argument("logs", type=Path, nargs="+", help="gh run view <id> --log > <id>.log, of passed check runs")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "pick":
@@ -207,6 +235,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(drift, file=sys.stderr)
         elif a.cmd == "labels":
             print(json.dumps(labels(a.n, read_weights()), separators=(",", ":")))
+        elif a.cmd == "weights":
+            logs = {p.stem: p.read_text(encoding="utf-8", errors="replace") for p in a.logs}
+            sys.stdout.write(weights_tsv(logs))
         else:
             print(f"merged {merge_results(a.out, a.files)} job results from {len(a.files)} shards into {a.out}")
     except (ShardError, OSError) as e:
