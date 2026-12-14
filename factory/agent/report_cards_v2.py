@@ -51,19 +51,32 @@ def table_score(x: float, points: list[list[float]]) -> float:
     return min(max(cc.interp(x, points, flat_start=False), 0.0), 10.0)
 
 
+def weights(rubric: Mapping[str, Any], card: str) -> dict[str, float]:
+    # why: an area not named in [options.weights.<card>] weighs 1, so a rubric with no weights is the plain mean
+    # why: owner 12-13: the new areas are weighed so the card stays A+ (wiki/report-cards.md)
+    got = rubric.get("options", {}).get("weights", {}).get(card, {})
+    return {str(k): float(v) for k, v in got.items()}
+
+
+def weighted_mean(values: Mapping[str, float], weight: Mapping[str, float]) -> float:
+    total = sum(weight.get(a, 1.0) for a in values)
+    return sum(v * weight.get(a, 1.0) for a, v in values.items()) / total
+
+
 def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str, Any]:
     cards = {}
     for card in CARDS:
+        weight = weights(rubric, card)
         areas = []
         for area, spec in rubric.get(card, {}).items():
             parts = {k: table_score(measures[k], v) for k, v in spec.items() if k in measures}
             missing = sorted(k for k in spec if k not in measures)
             value = sum(parts.values()) / len(parts) if parts else None
             areas.append({"area": area, "score": value, "parts": parts, "not_measured": missing})
-        scored = [a["score"] for a in areas if a["score"] is not None]
+        scored = {a["area"]: a["score"] for a in areas if a["score"] is not None}
         # why: a measure that did not run must not lift the card by leaving its area out of the mean
         incomplete = sorted(k for a in areas for k in a["not_measured"])
-        value = sum(scored) / len(scored) if scored and not incomplete else None
+        value = weighted_mean(scored, weight) if scored and not incomplete else None
         letter = report_cards_page.letter(value, 10) if value is not None else "incomplete"
         cards[card] = {"value": value, "letter": letter, "areas": areas, "incomplete": incomplete}
     return cards
@@ -200,6 +213,61 @@ def append(scores_text: str, card: str, point: Mapping[str, Any]) -> str:
     return before + ("," if not before.rstrip().endswith("[") else "") + line + scores_text[close_at:]
 
 
+def span(scores_text: str, card: str) -> tuple[int, int]:
+    start = scores_text.index(f'"id": "{card}"')
+    open_at = scores_text.index('"scores": [', start) + len('"scores": [')
+    return open_at, scores_text.index("\n      ],", open_at)
+
+
+def points_of(scores_text: str, card: str) -> list[dict[str, Any]]:
+    open_at, close_at = span(scores_text, card)
+    return json.loads("[" + scores_text[open_at:close_at] + "]")
+
+
+def rescaled(scores_text: str, card: str, now: float, rubric_hash: str) -> tuple[str, float | None]:
+    # why: owner 12-13: a rubric that lowers a card scales its earlier points by now over the series high, so the new
+    # why: point is the high and neither the ratchet nor the R59 gate sees a drop (D1213-d0cd A); from keeps the first
+    open_at, close_at = span(scores_text, card)
+    points = points_of(scores_text, card)
+    high, now = max(p["value"] for p in points), round(now, 3)
+    if now >= high:
+        return scores_text, None
+    factor = now / high
+    lines = []
+    for p in points:
+        was, prior = (p["scaled"]["from"], p["scaled"]["factor"]) if "scaled" in p else (p["value"], 1.0)
+        step = {"factor": prior * factor, "from": was, "rubric": rubric_hash}
+        lines.append("\n        " + json.dumps({**p, "value": round(was * step["factor"], 3), "scaled": step},
+                                              ensure_ascii=False))  # fmt: skip
+    return scores_text[:open_at] + ",".join(lines) + scores_text[close_at:], factor
+
+
+def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str]:
+    got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
+    text, done = SCORES.read_text(encoding="utf-8"), []
+    on_main = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or "")) is None
+    for card in only:
+        value = rec["cards"][card]["value"]
+        if value is None:
+            raise SystemExit(f"rescale: {card} is incomplete ({', '.join(rec['cards'][card]['incomplete'])})")
+        before = text
+        text, factor = rescaled(text, card, value, rec["provenance"]["rubric"])
+        # why: a card the new rubric leaves at or above its series high takes its point unscaled, as record would
+        if factor is None and round(value, 3) <= max(p["value"] for p in points_of(before, card)):
+            done.append(f"{card} {round(value, 3)}: equal to its series high, no point")
+            continue
+        point = {"date": date.today().isoformat(), "value": round(value, 3), "label": label, "method": "v2",
+                 "provenance": dict(rec["provenance"])}  # fmt: skip
+        text = append(text, card, point)
+        done.append(f"{card} {point['value']}: " + ("above its series high, not scaled" if factor is None
+                                                     else f"earlier points scaled by {factor:.6f}"))  # fmt: skip
+    if text != SCORES.read_text(encoding="utf-8"):
+        SCORES.write_text(text, encoding="utf-8")
+        keep(got, RUBRIC, rec["provenance"], KEPT, on_main=on_main)
+        tables.refresh(SCORES, scored_for, recent_for)
+    return done
+
+
 def fallen(
     card: str, last: Mapping[str, Any], got: Mapping[str, Any], rubric: Mapping[str, Any]
 ) -> tuple[str, ...] | None:
@@ -263,13 +331,17 @@ def record_points(
     return Recorded(done, drops)
 
 
-def unscaled(s: Mapping[str, Any], where: str) -> tuple[float | None, str | None]:
+def unscaled(s: Mapping[str, Any], where: str, kept: Path = KEPT) -> tuple[float | None, str | None]:
     if "scaled" not in s:
         return s["value"], None
     try:
         factor, was = float(s["scaled"]["factor"]), float(s["scaled"]["from"])
     except (KeyError, TypeError, ValueError) as err:
         return None, f"{where}: scaled needs a factor and a from value: {err}"
+    # why: a rescale names the rubric that caused it (D1213-d0cd A), and that rubric must be kept
+    by = s["scaled"].get("rubric")
+    if by and not (kept / "rubrics" / f"{by}.toml").is_file():
+        return None, f"{where}: scaled for rubric {by}, which is not kept under {kept / 'rubrics'}"
     if round(was * factor, 3) != s["value"]:
         return None, f"{where}: stored {s['value']}, scaled from {was} by {factor} gives {round(was * factor, 3)}"
     return was, None
@@ -281,7 +353,7 @@ def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
         for s in cat["scores"]:
             where = f"{cat['id']} {s.get('date')}"
             # why: a point scored under an earlier rubric is rescaled to the new one (Website UX, ux-1 to ux-2)
-            was, problem = unscaled(s, where)
+            was, problem = unscaled(s, where, kept)
             if problem:
                 problems.append(problem)
                 continue
@@ -358,7 +430,8 @@ def shared_areas(card: str, before: Mapping[str, Any], now: Mapping[str, Any], k
         areas = score(flat(got), rubric)[card]["areas"]
         sides.append({a["area"]: a["score"] for a in areas if a["score"] is not None and not a["not_measured"]})
     names = sorted(sides[0].keys() & sides[1].keys())
-    mean = [round(sum(s[n] for n in names) / len(names), 3) if names else None for s in sides]
+    weight = weights(rubric, card)
+    mean = [round(weighted_mean({n: s[n] for n in names}, weight), 3) if names else None for s in sides]
     return {"areas": names, "before": mean[0], "now": mean[1]}
 
 
@@ -398,7 +471,7 @@ def handcheck() -> None:
 
 def measured(args: argparse.Namespace) -> dict[str, Any]:
     rubric, rubric_hash = load()
-    if args.command == "score":
+    if args.command == "score" or (args.command == "rescale" and args.file):
         got = json.loads(Path(args.file).read_text(encoding="utf-8"))
     else:
         got = measure(args, rubric)
@@ -416,8 +489,9 @@ def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
         "command",
-        choices=("measure", "score", "record", "verify", "tables", "daily", "handcheck", "rubric", "kept"),
-        help="kept: score the kept measures files given as JSON on stdin (report_cards_cadence.score_kept)",
+        choices=("measure", "score", "record", "rescale", "verify", "tables", "daily", "handcheck", "rubric", "kept"),
+        help="kept: score the kept measures files given as JSON on stdin (report_cards_cadence.score_kept); "
+        "rescale: after a rubric change lowers a --card, scale its earlier points so the new point is the high",
     )
     ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument(
@@ -455,6 +529,15 @@ def score_kept(items: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def check_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.command in ("record", "rescale") and not args.label:
+        ap.error(f"{args.command} needs --label")
+    if args.command == "rescale" and not args.card:
+        ap.error("rescale needs --card")
+    if args.ux_file and args.skip_machine:
+        ap.error("--ux-file is a machine measure; drop --skip-machine")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = parser()
     args = ap.parse_args(argv)
@@ -478,10 +561,7 @@ def main(argv: list[str] | None = None) -> int:
         flags = [f for f, on in (("--skip-window", args.skip_window), ("--skip-machine", args.skip_machine)) if on]
         print(cadence.daily(OUT, lambda: cadence.measure_and_ship(ROOT, OUT, flags)))
         return 0
-    if args.command == "record" and not args.label:
-        ap.error("record needs --label")
-    if args.ux_file and args.skip_machine:
-        ap.error("--ux-file is a machine measure; drop --skip-machine")
+    check_args(ap, args)
     try:
         rec = measured(args)
     except UxFileError as err:
@@ -489,6 +569,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "record":
         record(rec, args.label, Path(args.result) if args.result else None, args.card or (), args.daily)
+    if args.command == "rescale":
+        print("\n".join(rescale(rec, args.label, args.card)))
     return 0
 
 

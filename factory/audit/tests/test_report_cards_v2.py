@@ -53,6 +53,22 @@ class Score(unittest.TestCase):
                 for measure, points in spec.items():
                     self.assertGreaterEqual(len(points), 2, f"{card} / {area} / {measure}")
 
+    def test_options_weights_weigh_an_area_in_the_card_and_an_area_not_named_weighs_1(self) -> None:
+        weighted = {**RUBRIC, "options": {"weights": {"data": {"Keys": 0.25}}}}
+        measures = {"drift_clean_share": 1.0, "kinds_with_key_share": 0.5, "retired_key_problems": 5}
+        self.assertEqual(7.5, v2.score(measures, RUBRIC)["data"]["value"])
+        self.assertEqual(9.0, v2.score(measures, weighted)["data"]["value"])  # why: (10 + 0.25 * 5) / 1.25
+
+    def test_the_new_areas_of_owner_12_13_are_on_their_cards_with_their_weights(self) -> None:
+        rubric, _ = v2.load()
+        self.assertEqual({"boundary_baseline_rows", "foreign_test_lines"}, set(rubric["project"]["Reusable seams"]))
+        self.assertEqual({"factory_f0_scope_over_bar", "checks_earning_share"}, set(rubric["project"]["Lean factory"]))
+        self.assertEqual(
+            {"ci_fail_share", "ci_median_green_minutes", "ci_runs_decided"}, set(rubric["ax"]["CI feedback"])
+        )
+        self.assertEqual({"Reusable seams": 0.2, "Lean factory": 0.2}, v2.weights(rubric, "project"))
+        self.assertEqual({}, v2.weights(rubric, "ax"))
+
     def test_the_same_measures_give_the_same_provenance(self) -> None:
         got = {"commit": "a" * 40, "measures": {"tree": {"x": 1.0}, "window": {}, "machine": {}}}
         self.assertEqual(v2.provenance(got, "r"), v2.provenance(dict(got), "r"))
@@ -109,10 +125,66 @@ class Verify(unittest.TestCase):
         self.assertIn("ux 2026-12-07: stored 8.0, scaled from 8.0", got[0])
         self.assertIn("needs a factor", got[1])
 
+    def test_a_point_scaled_for_a_rubric_that_is_not_kept_fails(self) -> None:
+        got = self.scaled(8.53, 9.0)
+        got["categories"][0]["scores"][-1]["scaled"]["rubric"] = "0123456789ab"
+        self.assertIn("scaled for rubric 0123456789ab, which is not kept", v2.verify(got, self.kept)[0])
+        got["categories"][0]["scores"][-1]["scaled"]["rubric"] = self.prov["rubric"]
+        self.assertEqual([], v2.verify(got, self.kept))
+
     def test_a_point_is_added_at_the_end_of_its_card(self) -> None:
         text = '{"categories": [\n    {\n      "id": "data",\n      "scores": [\n        {"value": 1}\n      ],\n'
         got = v2.append(text, "data", {"value": 2})
         self.assertIn('{"value": 1},\n        {"value": 2}\n      ],', got)
+
+
+SERIES = (
+    '{"categories": [\n    {\n      "id": "project",\n      "scores": [\n'
+    '        {"date": "2026-12-07", "value": 8.0, "label": "v1"},\n'
+    '        {"date": "2026-12-08", "value": 9.0, "label": "v2", "scaled": {"factor": 0.9, "from": 10.0}},\n'
+    '        {"date": "2026-12-09", "value": 9.5, "label": "high"}\n      ],\n      "x": 1\n    }\n  ]\n}\n'
+)
+
+
+class Rescale(unittest.TestCase):
+    def test_each_point_is_scaled_by_now_over_the_series_high_so_now_is_the_high(self) -> None:
+        text, factor = v2.rescaled(SERIES, "project", 9.0, "abcdefabcdef")
+        self.assertAlmostEqual(9.0 / 9.5, factor or 0)
+        points = json.loads(text)["categories"][0]["scores"]
+        self.assertEqual([7.579, 8.526, 9.0], [p["value"] for p in points])
+        self.assertEqual({"factor": 9.0 / 9.5, "from": 8.0, "rubric": "abcdefabcdef"}, points[0]["scaled"])
+        # why: a point scaled before keeps its first value; the factors multiply
+        self.assertEqual(10.0, points[1]["scaled"]["from"])
+        self.assertAlmostEqual(0.9 * 9.0 / 9.5, points[1]["scaled"]["factor"])
+        self.assertEqual(1, json.loads(text)["categories"][0]["x"])
+
+    def test_a_score_at_or_above_the_series_high_scales_nothing(self) -> None:
+        self.assertEqual((SERIES, None), v2.rescaled(SERIES, "project", 9.5, "abcdefabcdef"))
+
+    def test_the_scaled_points_pass_verify(self) -> None:
+        text, _ = v2.rescaled(SERIES, "project", 9.2, "abcdefabcdef")
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "rubrics").mkdir()
+            (Path(tmp) / "rubrics/abcdefabcdef.toml").write_text("", encoding="utf-8")
+            self.assertEqual([], v2.verify(json.loads(text), Path(tmp)))
+
+
+class TrimFigures(unittest.TestCase):
+    ITEMS = {
+        "baseline rows": "159",
+        "F0-scope lines (Factory less the lines above)": "47,695",
+        "check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)": "53 of 54",
+    }
+
+    def test_the_scoreboard_items_become_the_measures(self) -> None:
+        got = m2.trim_figures(self.ITEMS, 5453, 45_000)
+        self.assertEqual(
+            {"foreign_test_lines": 5453.0, "boundary_baseline_rows": 159.0,
+             "factory_f0_scope_over_bar": 47_695 / 45_000, "checks_earning_share": 53 / 54}, got)  # fmt: skip
+
+    def test_an_item_printed_as_not_measured_is_left_out(self) -> None:
+        items = {k: "not measured" for k in self.ITEMS}
+        self.assertEqual({}, m2.trim_figures(items, None, 45_000))
 
 
 class UxRuns(unittest.TestCase):
