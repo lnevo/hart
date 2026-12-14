@@ -86,6 +86,11 @@ class GateTest(unittest.TestCase):
         self.assertTrue(run)
         self.assertIn("cannot tell what changed", why)
 
+    def test_the_drawing_job_declares_what_the_graph_job_reads(self) -> None:
+        decls = load("unit_decls_under_test", "factory/ci/unit_decls.py")
+        graph = decls.EXTRA["unit-guards test_pipeline_map"]
+        self.assertEqual(sorted(decls.EXTRA["unit-guards test_pipeline_map_draw"]), sorted(graph))
+
     def test_exit_codes(self) -> None:
         self.assertEqual(GATE.NO_CHANGE, 3)
 
