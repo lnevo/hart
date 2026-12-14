@@ -518,7 +518,7 @@ label = "portal_inputs.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/portal_inputs.py"
-desc = "Says whether this checkout changes anything the public site build reads; check.sh skips the portal build check when not."
+desc = "Says whether this checkout changes anything the public site build reads; check.sh skips the portal build check when not, also when make ready runs that job alone."
 links = [
   { to = "factory/check.sh", label = "portal build skip" },
 ]
@@ -1181,7 +1181,7 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: at session start the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without, then the clock line of eta_nudge.py; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: at session start the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without, followed on a /clear of a session that ran make clear-ready by its handover (clear_session.recap), then the clock line of eta_nudge.py; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
   { to = "factory/agent/toml_entry_merge.py", label = "sets it as the merge.toml-entries driver" },
@@ -1286,6 +1286,22 @@ path = "factory/agent/session_line.py"
 desc = "The first line of the session-start context: 'This session: <name> [<first 8 of the session id>], lead of <project> | no project'; with a make tab title recorded (tab_title.py), the title first and the ListAgents name beside it, else advice to set one, and always the note that a session started before CLAUDE_CODE_DISABLE_TERMINAL_TITLE was set needs /exit and a restart. A Lead line naming the title or the name counts. A session renamed with /rename keeps the name in Claude Code's session registry through a /clear, but the model starts without it while the desk still addresses the session by it. The registry entry is found by CLAUDE_PID, else by the hook's session id; the projects are the active wiki/projects pages whose Lead line names the session. With no name in the registry the line says so and names ListAgents. started(): on a startup or /clear it sets the tab title to 'new session' (tab_title.py), drops its title record and appends time, ref, name and 'new' (startup) or 'cleared' (/clear) to ~/.cache/hart/session-events.log (HART_SESSION_EVENTS), which the desk reads at each brief through --idle-since <time of the last brief> to list the idle sessions and their names with no message from them (owner D1214-54aa; the newest line per ref after that time counts; the log is never trimmed). Also runs as python3 factory/agent/session_line.py [--session <id>] [--idle-since <time>]."
 links = [
   { to = ".claude/hooks/worktree_sweep.py", label = "loaded at session start" },
+]
+
+[[node]]
+id = "factory/agent/clear_session.py"
+label = "clear_session.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/clear_session.py"
+desc = "Proof of concept (owner D1214-a2b3): an owner-triggered /clear that brings the session back with its own recap. make clear-ready HANDOVER=<file> TASKS=closed is the session's confirmation: a handover with ## Goal, ## Decisions (each with an id), ## Open PRs (each with #N) and ## Next step written in the last 10 minutes, no child shell or process of the session and no make land or make ready BG=1 job of its (pr_owner, bgjob); it copies the handover and writes a 10-minute marker in ~/.cache/hart/clear (HART_CLEAR_DIR). make clear-session NAME=<tab title> [DRY=1] is the owner's command: under a lock it refuses an unknown or ambiguous name (tab_title records), a session with no registry name or not idle, a missing, stale, used or hook-refused marker, a changed handover, an open task, or an input line not empty on screen; then types /clear and, as a second write, Return (one write with its newline is taken as a paste and never submits) by AppleScript into the iTerm2 session on the target's tty, and waits 30 s for the cleared line session_line.started logs with the registry name, then 5 s for the marker to show the recap was given. DRY=1 runs every check and types nothing. recap() runs in worktree_sweep.py on each SessionStart: on a /clear of a session with a ready marker it checks the marker (12 minutes), marks it used (or records why not) and returns the handover as context."
+links = [
+  { to = ".claude/hooks/worktree_sweep.py", label = "recap() called at SessionStart (clear)" },
+  { to = "factory/agent/session_line.py", label = "imports (session events log)" },
+  { to = "factory/agent/tab_title.py", label = "imports (live records)" },
+  { to = "factory/agent/session_registry.py", label = "imports (idle status, cleared_from)" },
+  { to = "factory/agent/pr_owner.py", label = "imports (land jobs)" },
+  { to = "factory/agent/bgjob.py", label = "imports (make ready BG=1 jobs)" },
 ]
 
 [[node]]
@@ -1676,7 +1692,10 @@ label = "ready_tools.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ready_tools.py"
-desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log (stopped with TERM after 2700 s, or 5400 s when the branch changes what the plugin's schematic cache is keyed on, so a cold rebuild can finish), make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59), the PR owner record (owner: pr_owner.record) and the log folder. It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them. ci_skip_line reads ready_ci_skips.toml for the line naming the CI checks make ready skipped."
+desc = "make ready's Tools, the parts the tests replace: gh limited to GH_ALLOWED (pr view, create, list as PR_LIST, edit of the PR's body file), make remote streamed to its log (stopped with TERM after 2700 s, or 5400 s when the branch changes what the plugin's schematic cache is keyed on, so a cold rebuild can finish), make pr-kind, changed_kind.py --private (a failure gives a remote: line), the check and data-test steps, the report cards gate step (report_cards_gate.py, R59), the PR owner record (owner: pr_owner.record), the log folder and default_portal, which runs check.sh's portal job alone on a full change without make remote (D1214-b34d). It also holds the git helpers (run, git, lines, git_paths read with -z, is_ancestor), the agent/claude/* branch pattern and the kept-base config key. ready.py imports and re-exports them. ci_skip_line reads ready_ci_skips.toml for the line naming the CI checks make ready skipped."
+links = [
+  { to = "factory/check.sh", label = "portal job alone" },
+]
 
 [[node]]
 id = "factory/agent/ready_ci_skips.toml"
