@@ -19,9 +19,11 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit", "www/scripts")
 
+import report_cards_adjust as adjust  # noqa: E402
 import report_cards_cadence as cadence  # noqa: E402
 import report_cards_code as cc  # noqa: E402
 import report_cards_page  # noqa: E402
@@ -34,8 +36,6 @@ import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 RUBRIC = ROOT / "factory/agent/report_cards_v2.toml"
-CONTENT = ROOT / "factory/agent/ux_content_answers.csv"
-CHECKLIST = ROOT / "factory/agent/ux_content.toml"
 SCORES = ROOT / "docs/report-cards/scores.json"
 OUT = Path.home() / ".cache/hart/report-cards"
 KEPT = ROOT / "docs/report-cards"
@@ -127,13 +127,12 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
     ux_rubric = rubric["options"]["ux_rubric"]
     if not args.skip_machine:
         machine = {**m2.machine(ROOT), **ux_measures(args, ux_rubric)}
-    # why: a rubric with a facts register pass (ux-5) takes both content shares from its run, never from agent answers
-    scripted = "facts" in ux_measure.rubric_for(ux_rubric)
-    answers = {} if scripted else m2.content(Path(args.content) if args.content else CONTENT, CHECKLIST)
+    # why: R65: no agent answer is a measure; under a UX rubric with no facts register pass (ux-4 and earlier) the two
+    # why: content areas are not measured and the card is incomplete, never scored from ux_content_answers.csv
     return {
         "commit": commit,
         "window": {"since": since.isoformat(), "until": date.today().isoformat()} if window else None,
-        "measures": {"tree": tree, "window": window, "machine": {**machine, **answers}},
+        "measures": {"tree": tree, "window": window, "machine": machine},
         # why: shown beside the window figures; flat() and the score read "measures" only
         **({"recent": recent.collect(ROOT)} if window else {}),
     }
@@ -237,7 +236,8 @@ def rescaled(scores_text: str, card: str, now: float, rubric_hash: str) -> tuple
     # why: point is the high and neither the ratchet nor the R59 gate sees a drop (D1213-d0cd A); from keeps the first
     open_at, close_at = span(scores_text, card)
     points = points_of(scores_text, card)
-    high, now = max(p["value"] for p in points), round(now, 3)
+    # why: R65: the high is the scripted series's; a one-off adjustment above it is scaled with it but never sets it
+    high, now = adjust.scripted_high(points), round(now, 3)
     if now >= high:
         return scores_text, None
     factor = now / high
@@ -260,13 +260,15 @@ def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str
             done.append(f"{card}: incomplete ({', '.join(rec['cards'][card]['incomplete'])}), no point")
             continue
         before = text
+        # why: R65: the last scripted point, not a one-off adjustment after it, sets the rubric and the floor
+        last = adjust.last_scripted(points_of(text, card))
         # why: a rescale follows a rubric change only; a lower run under the card's own rubric is a drop (review #2579)
-        if (points_of(text, card)[-1].get("provenance") or {}).get("rubric") == rec["provenance"]["rubric"]:
+        if (last.get("provenance") or {}).get("rubric") == rec["provenance"]["rubric"]:
             done.append(f"{card}: its last point is already under rubric {rec['provenance']['rubric']}, no rescale")
             continue
         # why: R64: the rubric never takes a card under the floor its last point earned; the gap goes in the rubric
         # why: review #2585: a lift is exactly the gap to the floor, so a mistyped or stale one is refused too
-        floor = report_cards_page.cutoff(points_of(text, card)[-1]["value"], 10)
+        floor = report_cards_page.cutoff(last["value"], 10)
         raw = rec["cards"][card].get("raw", value)
         need = max(math.ceil(round((floor - raw) * 1000, 6)) / 1000, 0.0)
         if abs((value - raw) - need) > 1e-6:
@@ -274,7 +276,7 @@ def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str
             continue
         text, factor = rescaled(text, card, value, rec["provenance"]["rubric"])
         # why: a card the new rubric leaves at or above its series high takes its point unscaled, as record would
-        if factor is None and round(value, 3) <= max(p["value"] for p in points_of(before, card)):
+        if factor is None and round(value, 3) <= adjust.scripted_high(points_of(before, card)):
             done.append(f"{card} {round(value, 3)}: equal to its series high, no point")
             continue
         point = {"date": date.today().isoformat(), "value": round(value, 3), "label": label, "method": "v2",
@@ -287,6 +289,17 @@ def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str
         keep(got, RUBRIC, rec["provenance"], KEPT, on_main=on_main)
         tables.refresh(SCORES, scored_for, recent_for)
     return done
+
+
+def adjusted(ask: adjust.Ask, scores: Path | None = None) -> str:
+    # why: R65: the one hand path into scores.json; record, rescale and the gate never take the point as a baseline
+    scores = scores or SCORES
+    text = scores.read_text(encoding="utf-8")
+    point = adjust.adjustment(points_of(text, ask.card), ask)
+    scores.write_text(append(text, ask.card, point), encoding="utf-8")
+    adj = point["adjusted"]
+    return (f"{ask.card} {point['value']}: adjusted from {adj['from']} by {adj['by']} under rubric {adj['rubric']} "
+            f"({adj['reason']}); a one-off, no later record or rescale reads it")  # fmt: skip
 
 
 def fallen(
@@ -317,7 +330,8 @@ def record_points(
     # why: owner ruling: a point only on improvement; a drop is recorded only once decided (report_cards_ratchet)
     today = today or date.today()
     text = SCORES.read_text(encoding="utf-8")
-    last = {c["id"]: c["scores"][-1] for c in json.loads(text)["categories"]}
+    # why: R65: an adjustment is a one-off; the ratchet compares with the last scripted point, never with it
+    last = {c["id"]: adjust.last_scripted(c["scores"]) for c in json.loads(text)["categories"]}
     rubric, _ = load(RUBRIC)
     seen_path = OUT / "drops-seen.json"
     seen = ratchet.read_seen(seen_path)
@@ -368,16 +382,21 @@ def unscaled(s: Mapping[str, Any], where: str, kept: Path = KEPT) -> tuple[float
     return was, None
 
 
-def verify(scores: Mapping[str, Any], kept: Path = KEPT) -> list[str]:
-    problems = []
+def verify(
+    scores: Mapping[str, Any], kept: Path = KEPT, history: Mapping[str, Sequence[tuple[str, float]]] = adjust.HISTORY
+) -> list[str]:
+    problems: list[str] = []
+    left = adjust.history_left(history)
     for cat in scores.get("categories", []):
-        for s in cat["scores"]:
+        for i, s in enumerate(cat["scores"]):
             where = f"{cat['id']} {s.get('date')}"
             # why: a point scored under an earlier rubric is rescaled to the new one (Website UX, ux-1 to ux-2)
             was, problem = unscaled(s, where, kept)
             if problem:
                 problems.append(problem)
                 continue
+            # why: R65: a point comes from a script, is a recorded one-off adjustment or is pinned history
+            problems += adjust.untraced(adjust.Seen(cat["id"], s, float(was or 0.0), cat["scores"][:i]), kept, left)
             if s.get("method") != "v2":
                 continue
             prov = s.get("provenance") or {}
@@ -510,10 +529,26 @@ def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
         "command",
-        choices=("measure", "score", "record", "rescale", "verify", "tables", "daily", "handcheck", "rubric", "kept"),
+        choices=(
+            "measure",
+            "score",
+            "record",
+            "rescale",
+            "verify",
+            "tables",
+            "daily",
+            "handcheck",
+            "rubric",
+            "kept",
+            "adjust",
+        ),  # fmt: skip
         help="kept: score the kept measures files given as JSON on stdin (report_cards_cadence.score_kept); "
-        "rescale: after a rubric change lowers a --card, scale its earlier points so the new point is the high",
+        "rescale: after a rubric change lowers a --card, scale its earlier points so the new point is the high; "
+        "adjust: a one-off point set by hand for one --card, --to or --by, with --reason (R65); no later run reads it",
     )
+    ap.add_argument("--to", type=float, help="adjust: the card's value")
+    ap.add_argument("--by", type=float, help="adjust: added to the card's last scripted value")
+    ap.add_argument("--reason", help="adjust: why (a new rubric, a wrong finding), kept with the point")
     ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument(
         "--daily", action="store_true", help="record: the scheduled daily run, the one run that records a drop (R62)"
@@ -521,7 +556,6 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("file", nargs="?")
     ap.add_argument("--skip-window", action="store_true")
     ap.add_argument("--skip-machine", action="store_true")
-    ap.add_argument("--content")
     ap.add_argument("--result", help="record: write the cards, the points recorded and the drops here as JSON")
     ap.add_argument(
         "--ux-file",
@@ -559,6 +593,30 @@ def check_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
         ap.error("--ux-file is a machine measure; drop --skip-machine")
 
 
+def in_main_checkout(root: Path = ROOT) -> bool:
+    # why: main_checkout answers root itself when git cannot say, so a tree it cannot place counts as main (fails closed)
+    return main_checkout(root).resolve() == root.resolve()
+
+
+def adjust_command(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    if len(args.card or ()) != 1:
+        ap.error("adjust needs one --card")
+    # why: review of R65: an adjustment ships in a PR like any change; the main checkout is read-only
+    if in_main_checkout():
+        print(
+            "report_cards_v2: adjust: run it in a worktree (make wt TOPIC=...), not the main checkout", file=sys.stderr
+        )
+        return 2
+    ask = adjust.Ask(args.card[0], args.reason or "", args.label or f"adjusted: {args.reason}", date.today(),
+                     args.to, args.by)  # fmt: skip
+    try:
+        print(adjusted(ask))
+    except adjust.AdjustError as err:
+        print(f"report_cards_v2: adjust: {err}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = parser()
     args = ap.parse_args(argv)
@@ -582,6 +640,8 @@ def main(argv: list[str] | None = None) -> int:
         flags = [f for f, on in (("--skip-window", args.skip_window), ("--skip-machine", args.skip_machine)) if on]
         print(cadence.daily(OUT, lambda: cadence.measure_and_ship(ROOT, OUT, flags)))
         return 0
+    if args.command == "adjust":
+        return adjust_command(ap, args)
     check_args(ap, args)
     try:
         rec = measured(args)

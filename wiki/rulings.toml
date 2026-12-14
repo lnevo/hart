@@ -824,6 +824,27 @@ enforcer = [
 motive = "owner"
 gap = "the lift in [options.lift] is written by hand from the line report_cards_v2.py rescale prints, in the same PR as the rubric change; rescale refuses any lift other than the exact gap to the floor"
 
+[[ruling]]
+id = "R65"
+date = "2026-12-14"
+kind = "owner"
+text = "No agent judgement is ever a metric in the report card scores: every score point comes from a scripted measure. Adjusting a score for a new rubric, or to cancel a wrong finding, is a one-off: it is recorded with a reason and is never carried into a later run."
+scope = ["docs/report-cards/**", "factory/agent/report_cards*", ".claude/workflows/rescore.js"]
+enforcer = [
+  "check:report-card-points",
+  "tool:factory/agent/report_cards_adjust.py",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_point_without_provenance_fails",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_grandfathered_history_before_the_rule_passes",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_new_point_back_dated_before_the_rule_fails",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_adjustment_with_an_arbitrary_from_fails_verify",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_later_record_never_reads_the_adjustment",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_measure_never_reads_agent_answers_under_any_ux_rubric",
+  "test:factory/audit/tests/test_workflows_rescore.py::Rescore::test_no_agent_judges_a_card_and_record_writes_every_point",
+]
+motive = "owner"
+why = "Owner decision D1214-b7ea (A), a standing rule with a one-off: no rebaseline, so the points already in scores.json stay as scored and the next manual rescore follows the split. report_cards_v2.py measure and record (and rescale after a rubric change) write every scripted point with its v2 provenance; report_cards_v2.py adjust is the one hand path, a point with method adjust that names its reason, the v2 point it adjusts and that point's rubric, refused on the code card (R57). Record, rescale, the cadence hold and the PR gate compare with the last scripted point, so no later run reads an adjustment. The rescore workflow runs measures and copies what the scripts print; an agent's findings go in the notes only."
+gap = "a hand-written point with method adjust and well-formed fields passes the check: the check proves the shape, the reason and the scripted point it adjusts, not who wrote it; the v1 points kept as history are pinned by card, date and value in report_cards_adjust.HISTORY"
+
 [[withdrawn]]
 id = "R11"
 date = "2026-12-06"
