@@ -9,6 +9,7 @@ import hashlib
 import os
 import shutil
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -25,10 +26,13 @@ import golden_reads
 import golden_renames as gr
 import snapshot_outputs as so
 
+# why: G1 (D1214-e17c): 3 days of merges (some 70 a day); the cache keeps 10 entries, and a far diff builds most steps
+ANCESTORS = 200
 DESCRIPTION = (
     "The golden check: rebuild the outputs a change could affect and compare them with the base's (main). Only the "
     "build steps whose inputs changed are built; the rest come from the base's cached build, and a change no step "
-    "reads builds nothing. Exit 1 naming each file that differs and its kind."
+    "reads builds nothing. A base not in the cache starts the same way from the nearest cached build of an ancestor "
+    f"(the last {ANCESTORS} first-parent commits). Exit 1 naming each file that differs and its kind."
 )
 
 
@@ -206,6 +210,9 @@ class Reuse:
                 shutil.copyfile(self.base / f, dest / f)
         (dest / so.LOGS).mkdir(parents=True, exist_ok=True)
         (dest / so.LOGS / f"{step.name}.log").write_text(f"{REUSED}: {self.base.name}\n", encoding="utf-8")
+        stamps = golden_reads.folder(self.base / so.LOGS, step.name)
+        if stamps.is_dir():  # why: G1: a reused step read what the base's did, so a later head still finds its stamps
+            shutil.copytree(stamps, golden_reads.folder(dest / so.LOGS, step.name), dirs_exist_ok=True)
         print(f"== {step.name}: {REUSED}", flush=True)
         done = next(s for s in self.shot.steps if s.name == step.name)
         return so.StepResult(step.name, "ok", done.exit, 0.0, why=REUSED)
@@ -222,6 +229,52 @@ def edited(source: Path, base: str, head: str) -> frozenset[str]:
 
 def parts(source: Path) -> Callable[[so.BuildStep], frozenset[str]]:
     return lambda step: golden_reads.stamped_parts(source) if step.reads else frozenset()
+
+
+def parts_at(source: Path, commit: str) -> Callable[[so.BuildStep], frozenset[str]]:
+    # why: the parts the ancestor stamped are those in the base's panels.toml, not the checkout's
+    def at(step: so.BuildStep) -> frozenset[str]:
+        if not step.reads:
+            return frozenset()
+        try:
+            text = so.git("show", f"{commit}:{golden_reads.PANELS_TOML}", cwd=source)
+        except so.SnapshotError:
+            return frozenset()  # why: no parts means no stamp is found, so the step is built
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / golden_reads.PANELS_TOML).parent.mkdir(parents=True)
+            (Path(tmp) / golden_reads.PANELS_TOML).write_text(text, encoding="utf-8")
+            return golden_reads.stamped_parts(Path(tmp))
+
+    return at
+
+
+def nearest(source: Path, commit: str, cache: Path, engine: Iterable[Path]) -> Path | None:
+    # why: the closest first-parent ancestor of the base with a whole cached build from the same engine
+    suffix = cache_key("", engine)
+    held = {p.name.removesuffix(suffix) for p in cache.glob(f"*{suffix}") if not p.name.startswith(".")}
+    if not held:
+        return None
+    revs = so.git("rev-list", "--first-parent", f"--max-count={ANCESTORS + 1}", commit, "--", cwd=source).split()
+    return next((cache / f"{r}{suffix}" for r in revs[1:] if r in held and all_ok(cache / f"{r}{suffix}")), None)
+
+
+def base_build(source: Path, base: str, build: so.Build, gate: Gate, contract: so.Contract) -> tuple[so.Build, str]:
+    # why: a base not cached starts from the nearest cached ancestor and builds only the steps its diff touches
+    commit = so.resolve(source, base)
+    if all_ok(gate.cache / cache_key(commit, gate.engine)):
+        return build, ""
+    if not (start := nearest(source, commit, gate.cache, gate.engine)):
+        return build, ""
+    try:
+        shot = so.read_manifest(start / so.MANIFEST_NAME)
+    except so.SnapshotError:
+        return build, ""
+    if not shot.commit or not start.name.startswith(f"{shot.commit}-"):
+        return build, ""  # why: a manifest of another commit than its key is no evidence of either
+    os.utime(start)  # why: prune keeps the entries used last
+    changed, moved = changed_files(source, shot.commit, commit), edited(source, shot.commit, commit)
+    reuse = Reuse(start, shot, changed, tuple(build.steps), contract, parts_at(source, commit), moved)
+    return dataclasses.replace(build, reuse=reuse), f", from the cached {shot.commit[:12]}"
 
 
 def step_lines(side: str, folder: Path) -> list[str]:
@@ -270,7 +323,9 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     cache = gate.cache
     moves = renames(source, base, head)  # why: a git row it cannot read fails before any build
     found = counts(source, base, head)
-    a, how_a = cached(source, base, cache, build, gate.engine)
+    start, since = base_build(source, base, build, gate, contract)
+    a, how_a = cached(source, base, cache, start, gate.engine)
+    how_a += since if how_a != "reused" else ""
     try:
         shot = so.read_manifest(a / so.MANIFEST_NAME)
     except so.SnapshotError:
