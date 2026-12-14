@@ -14,7 +14,7 @@ Review a one-off PR (no project) with `lane`, not by hand: `{lanes:[{id:'U-<n>',
 
 A single one-off request stays Unowned. When a second request of the same nature arrives, ask the owner one plain question, in plain words with no codes: "Are we working on <topic> as a project?" (D1214-6f9f).
 
-- **Yes:** propose (a) what done looks like, as a draft for the owner to edit; (b) for factory work, how we measure it, with a recommended pick; (c) a backlog item that offsets the new technical debt, with a recommended pick.
+- **Yes:** ask the three follow-ups together as one multiple-choice batch: (a) what done looks like, as a draft for the owner to edit; (b) for factory work, how we measure it, with a recommended pick; (c) a backlog item that offsets the new technical debt, with a recommended pick. Then read back the final answers before starting.
 - **No:** do the work as a one-off. If more requests follow on the same path, push back: "This looks like a project. Are we working on <topic> as a project?"
 
 A project page's Goal names a fault someone hit, never a card score; no new process project opens after loose-ends (owner D1213-6bde). Work for a project that already has a page names it (`make wt PROJECT= LANE=`).
