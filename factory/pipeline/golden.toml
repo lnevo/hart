@@ -44,7 +44,7 @@ inputs = ["ops/hart-ops/**", "ops/car-cards/**", "ops/intake/**", "ops/packages/
 panels = [
   "jmri/**", "cats/**", "tools/hartlib/**", "tools/hosts/**", "tools/env/**", "factory/pipeline/panels.toml",
   "factory/pipeline/manifest*.py", "factory/pipeline/step_timings.sh", "factory/pipeline/checks.toml",
-  "factory/pipeline/map/**", "factory/agent/bgjob.py", "factory/audit/traced.py", "ops/hart-ops/data/**",
+  "factory/agent/bgjob.py", "factory/audit/traced.py", "ops/hart-ops/data/**",
   "ops/hart-ops/sts/**", "external/model-railroad-skills",
   # why: in make panels' stamp key (panel_stamps CODE, the Python version) but in no traced read set
   ".python-version", "www/scripts/screenshot.py",
@@ -62,11 +62,14 @@ package = [
   "factory/agent/ready_repeat.py",
 ]
 
-# A changed file that is no step's input, and not under one of the ignored globs, builds the fallback step anyway,
-# unless the base's traced stamps of every panels step show none of them read it (golden_reads.py, Lane G2).
+# A changed file that is no step's input, or matches a stamped glob, and is not under an ignored glob, builds the
+# fallback step anyway, unless the base's traced stamps of every panels step show none of them read it
+# (golden_reads.py, Lanes G2 and G2b, D1214-e17c). A stamped glob is another step's input that no fallback input may
+# cover: no panels step, guard or build_panels.sh reads the pipeline map (manifest_panels.panel_steps skips it).
 [reuse]
 fallback = "panels"
 ignored = ["docs/**", "wiki/**", ".claude/**", "**/tests/**", "**/test/**"]
+stamped = ["factory/pipeline/map/**"]
 
 # Gitignored paths a build reads, linked into the copy from the main checkout (worktrees link media/ the same way):
 # the photo originals and the sticker sheet the card template starts from.
