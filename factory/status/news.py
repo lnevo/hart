@@ -1,6 +1,4 @@
 #!/usr/bin/env hart-python
-"""The portal news feed: decisions and lessons from recorded data (owner D1214-6f9f)."""
-
 from __future__ import annotations
 
 import re
@@ -20,7 +18,6 @@ LESSON_CHARS = 320
 
 
 def clean(*texts: str, check: Callable[[str], bool] | None = None) -> bool:
-    """True when no text needs hiding."""
     return not any(PRIVATE.search(t) or decisions.public_problem(t, check) for t in texts if t)
 
 
@@ -72,7 +69,6 @@ def from_lessons(text: str, check: Callable[[str], bool] | None) -> list[dict[st
 
 
 def build(lessons_text: str, path: Path | None = None, check: Callable[[str], bool] | None = None) -> dict[str, Any]:
-    """{schema, items}, newest first."""
     items = from_decisions(path, check) + from_lessons(lessons_text, check)
     items.sort(key=lambda i: i["at"], reverse=True)
     return {"schema": 1, "items": items[:LIMIT]}
