@@ -28,7 +28,7 @@ Goal: Let the owner clear a session's context with one command and have it start
 - Research and what to avoid: [CI repeat work](ci-repeat-work.md#for-the-12-24-review).
 - No settings line: the recap rides on worktree_sweep.py, already registered. `/clear` and Return go as two writes; one write is taken as a paste and never submits.
 - If the test goes well it may go live before the 12-24 review.
-- Open: the first real `make clear-session` with the continue prompt (#2608); the live typing into iTerm2 is untested.
+- The continue prompt (#2608) worked live at 13:13: the desk cleared hart-10, which went on from its recap without a prompt.
 
 ## 12-24 review (D1214-7ad9 trial)
 
