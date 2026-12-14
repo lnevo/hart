@@ -187,34 +187,60 @@ class Record(unittest.TestCase):
         self.assertEqual(9.5, body["cards"]["data"]["value"])
         self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
 
-    def test_a_rescale_for_a_new_rubric_is_no_drop_and_needs_no_accept_row(self) -> None:
-        # why: D1213-d0cd A: a rubric that adds a lower area scales the series once, so the ratchet sees no drop
-        new_rubric = self.dir / "r2.toml"
-        new_rubric.write_text(RUBRIC + "[data.Seams]\nseams = [[0, 10], [10, 0]]\n", encoding="utf-8")
-        rubric, digest = v2.load(new_rubric)
-        measured = got(0.8)
-        measured["measures"]["machine"]["seams"] = 5  # why: (8 + 10 + 5) / 3 = 7.667, under the last 9.0
-        prov = v2.provenance(measured, digest)
-        cards = v2.score(v2.flat(measured), rubric)
-        rec = {**measured, "provenance": prov, "cards": cards}
+    def rescale_under(self, extra: str, measured: dict) -> tuple[dict, str, list[str]]:
+        path = self.dir / "r2.toml"
+        path.write_text(RUBRIC + "[data.Seams]\nseams = [[0, 10], [10, 0]]\n" + extra, encoding="utf-8")
+        rubric, digest = v2.load(path)
+        rec = {**measured, "provenance": v2.provenance(measured, digest), "cards": v2.score(v2.flat(measured), rubric)}
         with (
-            mock.patch.object(v2, "RUBRIC", new_rubric),
+            mock.patch.object(v2, "RUBRIC", path),
             mock.patch.object(v2.tables, "refresh", return_value=[]),
             mock.patch.object(v2.cadence, "off_main", return_value="a test tree"),
             mock.patch.object(v2, "date") as day,
         ):
             day.today.return_value = TODAY
-            self.assertEqual(["data 7.667: earlier points scaled by 0.851889"], v2.rescale(rec, "new areas", ["data"]))
-            done = v2.record_points(measured, cards, prov, "daily", TODAY + timedelta(days=1))
-            # why: a lower run under the same rubric is a drop for the ratchet, never a second rescale
-            lower = {**rec, "cards": {"data": {**cards["data"], "value": 7.0}}}
-            self.assertIn("already under rubric", v2.rescale(lower, "flaky run", ["data"])[0])
-        self.assertEqual(([], []), (done.points, done.drops))
-        self.assertEqual([], ratchet.read_rows(self.kept / "drops.csv"))
+            return rec, digest, v2.rescale(rec, "new areas", ["data"])
+
+    def test_a_rubric_change_measured_under_the_floor_lands_at_the_floor_with_history_scaled(self) -> None:
+        # why: R64 (owner D1214-05f7): the floor is the letter the last point earned (9.5 is A, 9.3); the new rubric
+        # why: measures 8.0, so the card is recorded at 9.3 and every earlier point is scaled by 9.3 / 9.5
+        self.record(got(0.9))
+        v2.keep(got(0.9), self.rubric_file, v2.provenance(got(0.9), v2.load(self.rubric_file)[1]), self.kept)
+        measured = got(0.9)
+        measured["measures"]["machine"]["seams"] = 5  # why: (9 + 10 + 5) / 3 = 8.0
+        before = self.scores.read_text()
+        _, _, said = self.rescale_under("", measured)
+        self.assertEqual(["data 8.0: its floor is 9.3; set [options.lift] data = 1.3"], said)
+        self.assertEqual(before, self.scores.read_text())
+        # why: review #2585: a mistyped lift would lift the card past its floor; it is refused the same way
+        _, _, said = self.rescale_under("[options.lift]\ndata = 1.6\n", measured)
+        self.assertEqual(["data 9.6: its floor is 9.3; set [options.lift] data = 1.3"], said)
+        self.assertEqual(before, self.scores.read_text())
+        rec, digest, said = self.rescale_under("[options.lift]\ndata = 1.3\n", measured)
+        self.assertEqual(["data 9.3: earlier points scaled by 0.978947"], said)
+        self.assertEqual({"Drift": 9.0, "Keys": 10.0, "Seams": 5.0},
+                         {a["area"]: a["score"] for a in rec["cards"]["data"]["areas"]})  # fmt: skip
         series = json.loads(self.scores.read_text())["categories"][0]["scores"]
-        self.assertEqual([(7.667, digest), (7.667, None)],
+        self.assertEqual([(8.811, digest), (9.3, digest), (9.3, None)],
                          [(p["value"], p.get("scaled", {}).get("rubric")) for p in series])  # fmt: skip
         self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
+        # why: D1213-d0cd A: the ratchet sees no drop and needs no accept row
+        done = v2.record_points(rec, rec["cards"], rec["provenance"], "daily", TODAY + timedelta(days=1))
+        self.assertEqual(([], []), (done.points, done.drops))
+        self.assertEqual([], ratchet.read_rows(self.kept / "drops.csv"))
+
+    def test_a_rubric_change_at_or_over_the_floor_scales_to_its_own_value_and_a_lower_rerun_is_a_drop(self) -> None:
+        measured = got(0.8)
+        measured["measures"]["machine"]["seams"] = 1  # why: (8 + 10 + 9) / 3 = 9.0, the floor of the last 9.0
+        rec, _, said = self.rescale_under("", measured)
+        self.assertEqual(["data 9.0: equal to its series high, no point"], said)
+        measured["measures"]["machine"]["seams"] = 0.5  # why: 9.167, above the high
+        rec, digest, said = self.rescale_under("", measured)
+        self.assertEqual(["data 9.167: above its series high, not scaled"], said)
+        lower = {**rec, "cards": {"data": {**rec["cards"]["data"], "value": 7.0}}}
+        with mock.patch.object(v2, "date") as day:
+            day.today.return_value = TODAY
+            self.assertIn("already under rubric", v2.rescale(lower, "flaky run", ["data"])[0])
 
     def test_each_tracked_drop_row_is_valid_and_complete(self) -> None:
         for row in ratchet.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"):
