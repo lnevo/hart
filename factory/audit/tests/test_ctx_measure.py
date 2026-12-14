@@ -46,6 +46,18 @@ class Measures(unittest.TestCase):
         self.assertIn("auto-compactions: 1 ", text)
         self.assertIn("cold-cache rewrites after more than 60 min idle: 1", text)
 
+    def test_daily_lines(self) -> None:
+        rows = [turn("2026-12-10T15:00:00Z", "a", 250_000, 0), turn("2026-12-11T15:00:00Z", "b", 10_000, 0)]
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "s.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            out = io.StringIO()
+            argv = ["ctx_measure", "--since", "2026-12-10", "--until", "2026-12-12", "--folder", tmp, "--daily"]
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+                ctx_measure.main()
+        days = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual([d["day"] for d in days], ["2026-12-10", "2026-12-11"])
+        self.assertEqual((days[0]["big_turns"], days[1].get("big_turns", 0)), (1, 0))
+
 
 if __name__ == "__main__":
     unittest.main()
