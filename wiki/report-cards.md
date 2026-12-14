@@ -6,6 +6,31 @@ The owner monitors the project through these cards and asks for updates when thi
 
 Every card shows its score as a letter with + or -, the number beside it (owner, 2026-11-28). Every card is on the 10-point scale and takes the school percent cutoffs: A+ 9.6, A 9.3, A- 9.0, B+ 8.7, B 8.3, B- 8.0, C+ 7.7, C 7.3, C- 7.0, D+ 6.7, D 6.3, D- 6.0 (A+ and the code card on 10 points: owner, 2026-12-08; R57). A score under the lowest cutoff is F. A file's grade point (4-point) takes the same cutoffs as a share of 4: A+ 3.84, A 3.72, A- 3.6, B+ 3.48, B 3.32, B- 3.2. `factory/agent/report_cards_page.py` holds the cutoffs; the page and the slippage lines take the letter from it.
 
+## Reference: before and through the cleanup waves (not scored)
+
+Measured once on 2026-12-14 with today's measures at seven commits: the tag `pre-cleanup-20261031` (the history point, chosen by the desk), then the last main before each cleanup wave, then main. These are reference points only: they set no floor, add no card point and change no score. A blank (n/p) is a measure that could not exist at that commit. The standard hartlib bootstrap block is boilerplate and is not counted.
+
+| Measure | 10-31 | 11-24 | 11-27 | 12-03 | 12-08 | 12-10 | 12-13 |
+|---|---|---|---|---|---|---|---|
+| Files that cross a domain boundary | 0 | 39 | 60 | 63 | 103 | 101 | 94 |
+| Crossings | 0 | 70 | 106 | 114 | 172 | 172 | 171 |
+| Boundary baseline rows | n/p | n/p | n/p | n/p | n/p | 247 | 159 |
+| Factory non-test lines (incl. files deleted since) | 0 | 7,302 | 15,896 | 22,227 | 36,911 | 43,701 | 54,719 |
+| Railroad code lines (every other domain) | 7,622 | 55,636 | 80,136 | 89,765 | 110,647 | 111,800 | 113,506 |
+| Factory / railroad code | 0.0 | 0.10 | 0.18 | 0.23 | 0.33 | 0.38 | 0.48 |
+| `git()` wrappers | 0 | 14 | 16 | 19 | 25 | 30 | 13 |
+| `main_checkout()` copies | 0 | 4 | 5 | 9 | 11 | 13 | 6 |
+| PR-list readers | 0 | 1 | 4 | 5 | 15 | 16 | 12 |
+| Copied repo-root finders, not the bootstrap | 115 | 95 | 87 | 109 | 17 | 15 | 4 |
+| `sys.path` edits, not the bootstrap | 65 | 94 | 152 | 192 | 21 | 19 | 9 |
+| CI run, median minutes (100 runs before) | n/p | 3.3 | 6.7 | 4.4 | 4.5 | 4.7 | 6.5 |
+| CI runs per PR branch (same runs) | n/p | 1.66 | 1.42 | 1.39 | 1.62 | 1.43 | 1.83 |
+| Clean-merge rate (week) | n/p | n/p | n/p | 94% | 94% | 95% | 94% |
+| `hartlib.layout` modules published | n/p | n/p | n/p | n/p | n/p | 51 | 51 |
+| String literals equal to a master value (rough, unreviewed) | n/p | 436 | 1,073 | 1,603 | 1,585 | 1,596 | 1,484 |
+
+Commits: 10-31 `e5ab848c4` (tag `pre-cleanup-20261031`), 11-24 `b8c5b922d`, 11-27 `b8ab3694d`, 12-03 `7a799feaf`, 12-08 `bcb4e6f45`, 12-10 `f6b1b7c10`, 12-13 `6a41783bf`. Paths are mapped to today's by git rename detection and today's `domains.toml`; one-source counts use `trim_score.py`'s helper patterns and `check_habits.climbs_and_edits()`; CI covers only the 100 runs before each commit (one to two days); land and merge events begin 11-28 and 11-30.
+
 ## Project overall
 
 2026-12-14, rubric `d18ee2776a8c` (one-off U-2579b; R64, owner D1214-05f7, D1214-1ee5, D1214-e747). It changes both process cards. The rows below for 12-13 tell how the areas came in.

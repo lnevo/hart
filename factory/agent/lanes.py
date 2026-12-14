@@ -20,6 +20,7 @@ from lead_takeover import Takeover, is_main_checkout, set_coordinator_line, take
 import orient_pages  # noqa: F401
 import project_idle
 import session_registry
+import tab_title
 from session_registry import alive, running_sessions, session_of, sessions_dir  # noqa: F401
 from work_state import ARCHIVED, ENDED, GH_TIMEOUT, ID, LANE_ROW, LANES_HEADING, MERGED_LIMIT, OPEN_LIMIT  # noqa: F401
 from work_state import PROJECTS, RECENT, ROOT, Coordinator, Lane, LaneError, active, apply_lane_event  # noqa: F401
@@ -87,7 +88,7 @@ def lead_name(given: str, slug: str, folder: Path | None = None) -> str:
     if given and given != own:
         raise LaneError(
             f"NAME={given} is not this session's name, {own}; the Lead line must hold the name the desk addresses: "
-            f"run make takeover PROJECT={slug} without NAME, or /rename this session to {given} first"
+            f"run make takeover PROJECT={slug} without NAME"
         )
     return own
 
@@ -327,6 +328,7 @@ def main(argv: list[str] | None = None) -> int:
             slug = require_project(args.project)
             name = lead_name(args.name, slug)
             lines = takeover(Takeover(slug, name, session=session_of(name)))
+            tab_title.set_title(f"{slug} lead")  # why: the tab is for the owner, who should never have to rename it
         elif args.cmd == "eta":
             lines = post_etas(require_project(args.project, unowned=True), args.lanes.split(), args.eta)
         elif args.cmd == "note":
