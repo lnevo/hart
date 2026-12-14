@@ -403,6 +403,7 @@ def machine(root: Path) -> dict[str, float]:
         "worktrees_live": capacity.worktrees_live(lambda *a: (0, run(["git", *a], root))) or 0,
         **housekeeping(root, datetime.now(UTC)),
         **memory(root),
+        **trim(root),
     }
 
 
@@ -599,6 +600,39 @@ def content(path: Path, checklist: Path) -> dict[str, float]:
     if questions and all(i in answer for i in questions):
         got["audience_answered_share"] = sum(heard.get(answer[i], 0.0) for i in questions) / len(questions)
     return got
+
+
+def trim(root: Path) -> dict[str, float]:
+    # why: Reusable seams and Lean factory score the repo-trim scoreboard's own figures (owner 12-13), read from
+    # why: factory/audit/trim_score.py; one it prints as not measured (no F0 cache, a shallow clone) is left out
+    import trim_score as ts
+
+    try:
+        f = ts.load(root, ts.CACHE)
+        items = {i.name: i.value for c in (ts.c5(f), ts.c12(f), ts.c14(f)) for i in c.items}
+        foreign = ts.foreign_only_lines(f)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as err:
+        print(f"report cards: trim_score did not run: {err!r}", file=sys.stderr)
+        return {}
+    return trim_figures(items, foreign, ts.F0_BAR)
+
+
+TRIM_ITEMS = {"rows": "baseline rows", "f0": "F0-scope lines", "checks": "check steps with a catch in 60 days"}
+
+
+def trim_figures(items: Mapping[str, str], foreign: int | None, bar: int) -> dict[str, float]:
+    found = {k: next((v for n, v in items.items() if n.startswith(p)), "") for k, p in TRIM_ITEMS.items()}
+    nums = {k: [int(x.replace(",", "")) for x in re.findall(r"\d[\d,]*", v)] for k, v in found.items()}
+    out: dict[str, float] = {}
+    if foreign is not None:
+        out["foreign_test_lines"] = float(foreign)
+    if len(nums["rows"]) == 1:
+        out["boundary_baseline_rows"] = float(nums["rows"][0])
+    if len(nums["f0"]) == 1:
+        out["factory_f0_scope_over_bar"] = nums["f0"][0] / bar
+    if len(nums["checks"]) == 2 and nums["checks"][1]:
+        out["checks_earning_share"] = nums["checks"][0] / nums["checks"][1]
+    return out
 
 
 Collector = Callable[..., Any]

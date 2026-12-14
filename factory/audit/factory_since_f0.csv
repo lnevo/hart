@@ -30,8 +30,8 @@ factory/agent/report_cards_cadence.py,231,550,process-followups,F36 #2374: repor
 factory/agent/report_cards_gate.py,292,302,repo-trim,"F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side"
 factory/agent/report_cards_ratchet.py,165,166,process-followups,F25 #2315: Best score of the day (R62): record refreshes the daily cache; drop lines name the way out
 factory/agent/report_cards_recent.py,0,190,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)
-factory/agent/report_cards_v2.py,402,516,process-followups,F2 #2213: Remote UX results reach the rescore (F2); F36 #2374: report cards: a later full run on main that beats the baseline clears the drop
-factory/agent/report_cards_v2_measures.py,540,586,process-followups,F23 #2296: Privacy and security scores CodeQL alerts and Pocket ID security; F20 #2267: AX card measures orient's CPU time instead of its wall time
+factory/agent/report_cards_v2.py,402,603,process-followups,"F2 #2213: Remote UX results reach the rescore (F2); F36 #2374: report cards: a later full run on main that beats the baseline clears the drop; RC-A (repo-trim): area weights and the one-time rescale after a rubric change (owner 12-13)"
+factory/agent/report_cards_v2_measures.py,540,620,process-followups,"F23 #2296: Privacy and security scores CodeQL alerts and Pocket ID security; F20 #2267: AX card measures orient's CPU time instead of its wall time; RC-A (repo-trim): Reusable seams and Lean factory read trim_score.py's figures"
 factory/agent/report_cards_v2_passkey.py,0,193,process-followups,F23 #2296: Privacy and security scores CodeQL alerts and Pocket ID security
 factory/agent/report_cards_v2_table.py,141,157,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)
 factory/agent/rules.py,0,132,repo-trim,"R1 #2205: rulings by domain, dormant rows, make rules"
