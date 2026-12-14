@@ -34,6 +34,14 @@ MAIN_RED_RULE = (
 )
 
 
+HOLD = "hold"  # why: the owner's hold as a label, so make land stops on it (D1214-05bf)
+
+
+def held(number: int, pr: dict[str, Any]) -> str:
+    names = {str(label.get("name", "")) for label in pr.get("labels") or [] if isinstance(label, dict)}
+    return f"PR #{number} is held: remove the label only on a recorded owner decision" if HOLD in names else ""
+
+
 class LandError(Exception):
     """A reason to stop, said in one line."""
 
@@ -236,6 +244,8 @@ class Waits:
     def check_mergeable(self, number: int, pr: dict[str, Any]) -> None:
         if pr.get("state") != "OPEN":
             raise self.refuse(number, f"PR #{number} is {pr.get('state')}, not merged")
+        if hold := held(number, pr):  # why: a hold set after arming turns auto-merge off too
+            raise self.refuse(number, hold)
         if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
             raise self.refuse(number, self.conflict(number, pr))
 

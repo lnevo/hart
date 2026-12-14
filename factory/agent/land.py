@@ -70,6 +70,7 @@ from land_wait import (  # noqa: E402,F401
     STOPPING,
     UNWATCHED_EXIT,
     AlreadyMerged,
+    held,
     LandError,
     Refused,
     Unwatched,
@@ -87,7 +88,7 @@ MERGEABLE_WAIT = 300  # seconds for GitHub to compute `mergeable`
 AUTO_OFF = re.compile(r"not enabled|not in (?:the )?auto.?merge|already (?:disabled|off)", re.I)
 VIEW = (
     "state,headRefOid,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,files,autoMergeRequest,"
-    "mergeCommit,statusCheckRollup,body,author"
+    "mergeCommit,statusCheckRollup,body,author,labels"
 )
 # why: .claude/workflows/lane.js's RISKY holds the same prefixes (test_land_review.py checks it).
 RISKY = "factory/agent/risky_paths.csv"
@@ -158,6 +159,8 @@ def conflicting(pr: dict[str, Any]) -> bool:
 
 
 def check_open(number: int, pr: dict[str, Any]) -> None:
+    if hold := held(number, pr):
+        raise Refused(hold)
     if pr.get("state") != "OPEN":
         raise Refused(f"PR #{number} is {pr.get('state') or 'in no known state'}, not open")
     if pr.get("baseRefName") != "main":
