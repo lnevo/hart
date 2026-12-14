@@ -166,5 +166,4 @@ tools/mqtt/mosquitto_cli.py,tools/mqtt/clear_mqtt_cmd_sensor_retain.py
 tools/mqtt/mosquitto_cli.py,tools/mqtt/sync_mqtt_turnouts_from_fb.py
 tools/mqtt/mosquitto_cli.py,tools/mqtt/turnout_feedback.py
 tools/mqtt/turnout_feedback.py,tools/mqtt/sync_mqtt_turnouts_from_fb.py
-tools/promo/promo_frames.py,tools/promo/tiktok_promo.py
 www/scripts/wiring_sheet.py,www/scripts/wiring_inventory.py

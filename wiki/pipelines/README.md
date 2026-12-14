@@ -38,8 +38,8 @@ A generated file that only tools, CI or the website build read is a view: it is 
 | Intake stages (cars and locos) | pipeline | Built, untested on a real batch | [intake-stages.md](intake-stages.md) |
 | Waybills | pipeline | Live (hart-ops, ADR-010) | [waybills.md](waybills.md) |
 | Ops publications | pipeline | Live (`docs/ops`, ADR-010) | [ops-publications.md](ops-publications.md) |
-| USS CTC machine | pipeline | Parked | [uss-ctc.md](uss-ctc.md) |
-| Dispatcher System graph | pipeline | Parked | [dispatcher-system.md](dispatcher-system.md) |
+| USS CTC machine | pipeline | Parked | [uss-ctc.md](../../archive/code/parked/uss-ctc.md) |
+| Dispatcher System graph | pipeline | Parked | [dispatcher-system.md](../../archive/code/parked/dispatcher-system.md) |
 
 ## Tools and references
 

@@ -20,19 +20,13 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.layout import parked  # noqa: E402
 
 LIST = Path(__file__).resolve().with_name("live_paths.txt")
 ROOT = hartlib.root.find_root(__file__)
-JYTHON_DIR = "jmri/layouts/hart/parked/"
 
 
 class LivePathsError(Exception):
     """A clear, user-facing failure (bad list, bad repo, bad commit)."""
-
-
-def _under(path: str, folder: str) -> bool:
-    return path == folder or path.startswith(folder + "/")
 
 
 def read_list(list_file: Path = LIST) -> list[str]:
@@ -57,14 +51,12 @@ def read_list(list_file: Path = LIST) -> list[str]:
 
 
 def shipped(list_file: Path = LIST) -> list[str]:
-    """The listed paths minus those of a parked feature (what the deploy skips)."""
-    skip_dirs = parked.shipped_dirs()
-    skip_files = [JYTHON_DIR + name for name in parked.shipped_jython()]
-    return [p for p in read_list(list_file) if not any(_under(p, d) for d in skip_dirs) and p not in skip_files]
+    """The listed paths: what the deploy ships."""
+    return read_list(list_file)
 
 
 def check(root: Path = ROOT, list_file: Path = LIST) -> list[str]:
-    """Every listed path (parked ones too) must exist in the checkout, so a rename without a list edit stops here."""
+    """Every listed path must exist in the checkout, so a rename without a list edit stops here."""
     paths = read_list(list_file)
     missing = [p for p in paths if not (root / p).exists()]
     if missing:

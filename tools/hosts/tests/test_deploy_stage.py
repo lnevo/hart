@@ -391,19 +391,13 @@ class StageOnly(unittest.TestCase):
             self.assertIn('name="preference:tables.xml"', profile.read_text(encoding="utf-8"))
 
     def test_parked_features_stay_out_of_the_package(self) -> None:
-        """A parked feature's files outside tables.xml are not shipped (hartlib.layout.parked), so the host apply scripts
-        install none of them and leave the copies already on a host alone; an unparked one ships."""
-        from hartlib.layout import parked
-
-        dispatcher = "dispatcher" in parked.PARKED
-        uss = "uss" in parked.PARKED
+        """The Dispatcher System and USS CTC files outside tables.xml are not shipped, so the host apply scripts
+        install none of them and leave the copies already on a host alone."""
         for host in ("pi", "win"):
             pkg = self.out / host
-            self.assertEqual((pkg / "jmri/layouts/hart/dispatcher").exists(), not dispatcher, host)
-            self.assertEqual(
-                (pkg / "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py").exists(), not dispatcher, host
-            )
-            self.assertEqual((pkg / "ctc").exists(), not uss, host)
+            self.assertFalse((pkg / "jmri/layouts/hart/dispatcher").exists(), host)
+            self.assertFalse((pkg / "jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py").exists(), host)
+            self.assertFalse((pkg / "ctc").exists(), host)
             self.assertTrue((pkg / "jmri/layouts/hart/scripts/hide_cats_desk_windows.py").is_file(), host)
 
     def test_apply_scripts_are_in_the_package(self) -> None:
@@ -490,10 +484,10 @@ def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
 
 
 class JythonListTheStageCannotShip(unittest.TestCase):
-    """A jython_scripts.txt row the package would lack (here a script only a parked feature uses, which the stage
-    leaves out) stops the stage, naming the row, before any host changes: the Pi apply step would stop on it."""
+    """A jython_scripts.txt row the package would lack (here a script the stage does not copy) stops the stage,
+    naming the row, before any host changes: the Pi apply step would stop on it."""
 
-    ROW = "startup jmri/layouts/hart/scripts/repair_dispatcher_traininfo.py"
+    ROW = "startup jmri/layouts/hart/scripts/not_in_the_package.py"
 
     def test_the_stage_stops_naming_the_row(self) -> None:
         with tempfile.TemporaryDirectory() as name:
@@ -626,12 +620,6 @@ class StageRsyncsSkipLitter(unittest.TestCase):
         self.assertGreater(len(calls), 0)
         for call in calls:
             self.assertIn('"${LITTER_EXCLUDES[@]}"', call, call)
-
-    def test_the_mac_deploys_traininfo_rsync_skips_litter(self) -> None:
-        calls = [c for c in self.rsync_calls("ship_mac.sh") if "traininfo" in c]
-        self.assertEqual(len(calls), 1, calls)
-        self.assertIn("--exclude '.DS_Store'", calls[0])
-        self.assertIn("--exclude '._*'", calls[0])
 
     def test_the_call_finder_sees_chained_and_split_rsyncs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

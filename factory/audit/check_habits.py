@@ -42,7 +42,7 @@ import ratchet_base  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 # what it reads: every tracked .py file (the step's quiet_inputs in factory/pipeline/checks.toml are these)
 SCAN_GLOBS = ("**/*.py",)
-EXCLUDED = ("archive/", "external/", "reference/", "jmri/layouts/hart/parked/", "tools/cats/src-repo/")
+EXCLUDED = ("archive/", "external/", "reference/", "tools/cats/src-repo/")
 Habit = Literal["lost-cause", "dated-note", "source-asserts", "import-exit", "exec-parts", "root-climb", "path-edit"]
 FIXES = {
     "root-climb": "take the root from hartlib.root",

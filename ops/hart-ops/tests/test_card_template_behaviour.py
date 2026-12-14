@@ -230,8 +230,6 @@ class OoxmlHelpers(unittest.TestCase):
     def test_table_widths(self):
         doc = Document()
         t = doc.add_table(rows=1, cols=1)
-        ctd.tbl_width_pct(t, 80)
-        self.assertEqual(t._tbl.tblPr.find(qn("w:tblW")).get(qn("w:w")), "4000")
         ctd.tbl_width_dxa(t, 3000, center=True)
         pr = t._tbl.tblPr
         self.assertEqual(
@@ -241,6 +239,10 @@ class OoxmlHelpers(unittest.TestCase):
         t2 = doc.add_table(rows=1, cols=1)
         ctd.tbl_width_dxa(t2, 10, center=False)
         self.assertIsNone(t2._tbl.tblPr.find(qn("w:jc")))
+        ctd.tbl_width_dxa(t, 4000)  # why: a second call reuses the width, layout and jc elements
+        self.assertEqual(len(pr.findall(qn("w:tblW"))), 1)
+        self.assertEqual(len(pr.findall(qn("w:tblLayout"))), 1)
+        self.assertEqual(pr.find(qn("w:tblW")).get(qn("w:w")), "4000")
 
     def test_borders_nil_for_zero_and_single_otherwise(self):
         doc = Document()

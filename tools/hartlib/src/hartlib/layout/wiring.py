@@ -304,7 +304,6 @@ def read(
     return out
 
 
-HEAD_NAME = re.compile(r"^Head (?P<key>\S+)(?: (?P<pos>Top|Bottom))?$")
 DIGICON_COLUMNS = [
     "port_id",
     "parent_node_id",

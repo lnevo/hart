@@ -56,8 +56,6 @@ links = [
   { to = "ext:anyrail-plan", label = "designs" },
   { to = "external/lcos-bridge", label = "flash by hand" },
   { to = "media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx" },
-  { to = "media/promo/voice/ref.wav" },
-  { to = "tools/promo/diverging_vo.json" },
   { to = "jmri/build/schematic/freeze_wiring.py", label = "make wiring-freeze" },
   { to = "jmri/layouts/hart/data/wiring.csv", label = "hand edits (staging rows)" },
 ]

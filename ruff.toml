@@ -6,7 +6,7 @@
 
 # Not checked at all:
 # - external/, reference/, tools/cats/src-repo/: vendored or submodule code.
-# - archive/ and jmri/layouts/hart/parked/: kept for the record, never run (docs/parked/UNPARK.md). The STRR
+# - archive/, parked code included: kept for the record, never run (docs/parked/UNPARK.md). The STRR
 #   speed-match scripts (third-party Jython 2 copies) and the 2026-11-08 speed-match runners are in archive/.
 # - Jython 2 scripts ruff cannot parse: `print "..."` statements, and `latch.await(...)` (await is a keyword in
 #   Python 3, a plain Java method name in Jython). A syntax error cannot be ignored per rule, only per file.
@@ -15,8 +15,6 @@ extend-exclude = [
     "reference",
     "tools/cats/src-repo",
     "archive",
-    "jmri/layouts/hart/parked",
-    "jmri/layouts/hart/parked/run_dispatcher_stage1.py",
     "jmri/scripts/signal_coordinator.py",
 ]
 # An excluded file named on the command line (the edit hook names one file) stays excluded.
@@ -111,7 +109,6 @@ ignore = ["S101", "S603", "S607", "S314", "S108", "S311", "S110", "S112", "S105"
 # runners in speedmatch/jython/ list the names make_job.py pastes in front of them in an `if False:` block, and
 # pom_write.py marks its one execfile, so F821 checks them.
 "jmri/layouts/hart/scripts/cs105_consist.py" = ["F821"]
-"jmri/layouts/hart/parked/ctc_default_reverse_levers.py" = ["F821"]
 "jmri/layouts/hart/scripts/panel_status.py" = ["F821"]
 "jmri/layouts/hart/scripts/panelpro_smoke_test.py" = ["F821"]
 # A deliberate star import of main_level_geometry (its own noqa covers F403): the names it uses come from there.

@@ -10,10 +10,7 @@ label = "www site pages"
 kind = "output"
 status = "live"
 path = "www"
-desc = "Website pages (behind/wiring, ai/*) that promo screenshots capture."
-links = [
-  { to = "tools/promo/tiktok_promo.py", label = "page screenshots", side = "capture" },
-]
+desc = "Website pages (behind/wiring, ai/*)."
 
 [[node]]
 id = ".deploy-manifest.json"
@@ -631,7 +628,6 @@ status = "live"
 path = "www/index.html"
 desc = "Home page reading about, archive, articles, briefing, crew, fleet-gallery, gallery, industries, lineage, publications, site JSON."
 links = [
-  { to = "tools/promo/tiktok_promo.py", label = "site captures", side = "capture" },
   { to = "www/scripts/make_share_cards.py", label = "page snapshots", side = "capture" },
 ]
 
@@ -1199,16 +1195,6 @@ links = [
   { to = "www/scripts/build_cats_layout_index.py", label = "imports" },
 ]
 
-[[node]]
-id = "www/scripts/install_portal_launchagent.sh"
-label = "install_portal_launchagent.sh"
-kind = "generator"
-status = "live"
-path = "www/scripts/install_portal_launchagent.sh"
-desc = "Installs a Mac LaunchAgent that keeps the local operator portal server up (disabled 2026-11-11; started on demand)."
-links = [
-  { to = "www/scripts/serve_portal.sh", label = "LaunchAgent runs it" },
-]
 
 [[link]]
 from = "www/scripts/build_tables_browser.py"
@@ -1319,47 +1305,15 @@ kind = "unstructured"
 status = "live"
 path = "media"
 local = true
-desc = "Gitignored photo mirrors: layout photos, archive f-root, archive-incoming, hart-research, promo; originals for gallery and archive."
+desc = "Gitignored photo mirrors: layout photos, archive f-root, archive-incoming, hart-research; originals for gallery and archive."
 links = [
   { to = "media/hart-research/wiring-drafts/lcos-node-grid-2025-10-06c.xlsx", label = "mirror", side = "mirror" },
-  { to = "media/promo/voice/ref.wav", label = "mirror", side = "mirror" },
-  { to = "tools/promo/tiktok_promo.py", label = "clips" },
   { to = "www/scripts/prepare_site.py", label = "gallery/archive originals" },
   { to = "tools/hosts/backup_win_push.sh", label = "copied" },
 ]
 
-[[node]]
-id = "media/promo"
-label = "promo videos and shots"
-kind = "output"
-status = "live"
-path = "media/promo"
-local = true
-desc = "Promo mp4 variants, shots PNGs, transcript and srt in the media mirror; written by tools/promo, not read by any site file."
 
-[[node]]
-id = "media/promo/vo"
-label = "promo vo wavs"
-kind = "output"
-status = "live"
-path = "media/promo/vo"
-local = true
-desc = "Per-line voiceover WAVs by voice (owner, generic), gitignored media mirror."
-links = [
-  { to = "tools/promo/tiktok_promo.py" },
-]
 
-[[node]]
-id = "media/promo/voice/ref.wav"
-label = "promo voice reference"
-kind = "unstructured"
-status = "live"
-path = "media/promo/voice/ref.wav"
-local = true
-desc = "Owner's 5 to 10 second reference clip for voice cloning in the media mirror."
-links = [
-  { to = "tools/promo/voiceover.py" },
-]
 
 [[node]]
 id = "tools/ctc_history/films.py"
@@ -1375,69 +1329,11 @@ links = [
   { to = "tools/ctc_history/film_le.py", label = "runs" },
 ]
 
-[[node]]
-id = "tools/promo/diverging_vo.json"
-label = "diverging_vo.json"
-kind = "structured"
-status = "live"
-path = "tools/promo/diverging_vo.json"
-desc = "Voiceover script lines for the Diverging Route promo, keyed per line."
-links = [
-  { to = "tools/promo/tiktok_promo.py" },
-  { to = "tools/promo/voiceover.py" },
-]
 
-[[node]]
-id = "tools/promo/soundtrack.py"
-label = "soundtrack.py"
-kind = "generator"
-status = "live"
-path = "tools/promo/soundtrack.py"
-desc = "Generates the promo music bed."
-links = [
-  { to = "tools/promo/tiktok_promo.py", label = "music bed" },
-]
 
-[[node]]
-id = "tools/promo/promo_shots.py"
-label = "promo_shots.py"
-kind = "generator"
-status = "live"
-path = "tools/promo/promo_shots.py"
-desc = "The promo cuts' tables: site pages captured, build-cut photos and site-cut page regions in capture pixels."
-links = [
-  { to = "tools/promo/tiktok_promo.py", label = "shot tables" },
-]
 
-[[node]]
-id = "tools/promo/promo_frames.py"
-label = "promo_frames.py"
-kind = "generator"
-status = "live"
-path = "tools/promo/promo_frames.py"
-desc = "The promo videos' frame formats, fonts, captions and segments, and the frame makers for layout photos, the evolution films, page captures in a phone card and the end card."
 
-[[node]]
-id = "tools/promo/tiktok_promo.py"
-label = "tiktok_promo.py"
-kind = "generator"
-status = "live"
-path = "tools/promo/tiktok_promo.py"
-desc = "Builds promo videos: screenshots site pages (behind, ai) into shots, mixes vo and music, writes mp4 and srt."
-links = [
-  { to = "media/promo", label = "writes promo to media/promo" },
-]
 
-[[node]]
-id = "tools/promo/voiceover.py"
-label = "voiceover.py"
-kind = "generator"
-status = "live"
-path = "tools/promo/voiceover.py"
-desc = "F5-TTS (MLX) speaks the promo lines, one WAV per line; runs in its own venv."
-links = [
-  { to = "media/promo/vo" },
-]
 
 [[node]]
 id = "tools/ctc_history/film_cats.py"

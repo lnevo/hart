@@ -8,7 +8,7 @@ The `whats-left` skill reads this page and drops everything it excludes. Add a r
 
 | Item | Rule | Recorded instead | Owner date |
 |------|------|------------------|------------|
-| Entry/Exit (NX), the stock Dispatcher System, the USS CTC machine | Never list as a to-do. Unparking is the owner's call. | `jmri/layouts/hart/parked/`, [`docs/parked/UNPARK.md`](../docs/parked/UNPARK.md) | 2026-11-17 |
+| Entry/Exit (NX), the stock Dispatcher System, the USS CTC machine | Never list as a to-do. Unparking is the owner's call. | `jmri/layouts/hart/parked/`, `archive/code/parked/`, [`docs/parked/UNPARK.md`](../docs/parked/UNPARK.md) | 2026-11-17 |
 | Warnings that come only from a parked element (launcher warnings on parked tables, refreshing `tables_parked.xml`, swapped USS icons, stale Digicon-era names in parked docs) | Do not fix or report as a finding; add to the unpark doc. | [`docs/parked/UNPARK.md`](../docs/parked/UNPARK.md) | 2026-11-21 |
 | Occupancy lamps and station clusters on the Layout Editor panel | Part of the parked Dispatcher. Never list lamp placement as a loose end; do not fix, test-pin or rework it. A lamp-offset check is skipped with that reason, not loosened. | `jmri/layouts/hart/parked/` | 2026-11-21 |
 | Five USS CTC redraw leftovers: masts 4RA, 4RB and 2L facing differently from the CATS desk; signal icons over the OS jewel edge at switches 7, 23a and 33; six pairs of touching jewels; the Windows apply skipping the Start Up retarget with a warning when no Python is found; the permission-mode notice | Accepted as they are. Never list as pending; revisit only if the owner raises one. | `FACING_EXCEPTIONS` in `test_ctc_signal_heads.py`; [`docs/parked/UNPARK.md`](../docs/parked/UNPARK.md) | 2026-11-11 |

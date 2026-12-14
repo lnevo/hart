@@ -19,7 +19,7 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
-SKIP = ("external/", "reference/", "archive/", "jmri/layouts/hart/parked/")
+SKIP = ("external/", "reference/", "archive/")
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 MAX_RANGES = 12
 

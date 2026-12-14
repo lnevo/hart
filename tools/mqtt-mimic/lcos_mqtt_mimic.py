@@ -13,7 +13,6 @@ also flip FB N/R sensors so JMRI KnownState follows feedback.
   python3 tools/mqtt-mimic/lcos_mqtt_mimic.py --mqtt-host <broker> --http-port 8765
 
 Without --mqtt-host the broker comes from HART_MQTT_BROKER (hartlib.control.hosts).
-  ./tools/mqtt-mimic/install_mimic_launchagent.sh   # stay-up LaunchAgent (survives Cursor quit)
 
 Its parts beside it: mimic_records.py (the layout JSON's records), mimic_bus.py (the mosquitto clients and the
 state heard from the broker) and mimic_http.py (the page and its API). build_mimic_web.py writes load_layout() for

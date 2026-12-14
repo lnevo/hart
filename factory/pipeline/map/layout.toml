@@ -198,17 +198,6 @@ path = "jmri/layouts/hart/anyrail/hart.xml"
 desc = "AnyRail JMRI export snapshot; geometry source for the original bootstrap, kept for reference."
 
 [[node]]
-id = "jmri/layouts/hart/parked/ctc"
-label = "USS CTC icons and GUIObjects.xml"
-kind = "unstructured"
-status = "parked"
-path = "jmri/layouts/hart/parked/ctc"
-desc = "USS CTC machine GUI objects and icons; not shipped while uss is parked."
-links = [
-  { to = "tools/hosts/sync_hart_package.sh", label = "not shipped (parked)" },
-]
-
-[[node]]
 id = "jmri/layouts/hart/data/block_lengths.csv"
 label = "block_lengths.csv"
 kind = "structured"
@@ -541,18 +530,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/parked/dispatcher"
-label = "dispatcher (options, traininfo, guide)"
-kind = "structured"
-status = "parked"
-path = "jmri/layouts/hart/parked/dispatcher"
-desc = "JMRI Dispatcher System options and traininfo files plus guide PDF; not shipped while dispatcher is parked."
-links = [
-  { to = "jmri/layouts/hart/scripts/run_dispatcher_stage1.py", label = "traininfo" },
-  { to = "tools/hosts/sync_hart_package.sh", label = "not shipped (parked)" },
-]
-
-[[node]]
 id = "jmri/layouts/hart/output/tables.xml"
 label = "tables.xml"
 kind = "output"
@@ -576,31 +553,9 @@ links = [
   { to = "tools/hosts/run_panelpro_roundtrip.sh", label = "loads", side = "check" },
   { to = "tools/hosts/sandbox/panel_snapshot.sh", label = "a checkout's tables.xml" },
   { to = "jmri/layouts/hart/scripts/speedmatch/make_job.py", label = "block sensors for --guard default" },
-  { to = "jmri/layouts/hart/parked/apply_nx_layer.py", label = "NX layer" },
-  { to = "jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py", label = "stations and icons" },
-  { to = "jmri/layouts/hart/parked/occupancy_lamps_display_only.py", label = "--check lamps", side = "check" },
   { to = ".claude/hooks/check_after_edit.py", label = "after an edit", side = "check" },
   { to = "tools/signal_twin/twin_tables.py", label = "tables master" },
 ]
-
-[[node]]
-id = "jmri/layouts/hart/parked"
-label = "hart/parked scripts"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked"
-desc = "apply_nx_layer, occupancy lamps, retarget traininfo, staging_panel_lamps.json; parked feature tools."
-links = [
-  { to = "jmri/layouts/hart/parked/tables_parked.xml", label = "parked tools" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/parked/tables_parked.xml"
-label = "tables_parked.xml"
-kind = "structured"
-status = "parked"
-path = "jmri/layouts/hart/parked/tables_parked.xml"
-desc = "Frozen snapshot of parked Entry/Exit, Dispatcher System and USS CTC elements split out of tables.xml."
 
 [[node]]
 id = "jmri/layouts/hart/scripts/audit_panel_base.py"
@@ -636,18 +591,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/scripts/discover_nx.py"
-label = "discover_nx.py / generate_nx_pairs.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/discover_nx.py"
-desc = "Entry/Exit (NX) discovery and pair generation; parked."
-links = [
-  { to = "jmri/layouts/hart/parked/tables_parked.xml", label = "NX pairs" },
-  { to = "jmri/layouts/hart/scripts/run_nx_discover.sh", label = "the Jython it runs" },
-]
-
-[[node]]
 id = "jmri/layouts/hart/scripts/discover_sml.py"
 label = "discover_sml.py"
 kind = "generator"
@@ -668,7 +611,6 @@ status = "parked"
 path = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py"
 desc = "Generates the USS CTC track plan from mast_cells and uss_board data; USS CTC and parked/build_ctc_full_15col.py parked."
 links = [
-  { to = "jmri/layouts/hart/parked/ctc", label = "USS CTC plan" },
 ]
 
 [[node]]
@@ -800,14 +742,6 @@ kind = "generator"
 status = "live"
 path = "jmri/layouts/hart/scripts/render_le_draw.py"
 desc = "Module of render_le_layout.py: the colours, frame and layers that draw one view to a PNG."
-
-[[node]]
-id = "jmri/layouts/hart/scripts/run_dispatcher_stage1.py"
-label = "run_dispatcher_stage1.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/run_dispatcher_stage1.py"
-desc = "Dispatcher System Stage 1 runner and traininfo repair/ensure scripts; parked with the Dispatcher System."
 
 [[node]]
 id = "jmri/layouts/hart/scripts/run_sml_discover.sh"
@@ -1560,7 +1494,6 @@ status = "live"
 path = "jmri/layouts/hart/scripts/check_bean_comments.py"
 desc = "Checks that the staging heads' wiring comments in the device master are wiring.csv's (check mode, live); its rename rules stay for reference."
 links = [
-  { to = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh", label = "runs after Stage 1" },
 ]
 
 [[node]]
@@ -1609,159 +1542,7 @@ status = "parked"
 path = "jmri/layouts/hart/scripts/nx_contract.py"
 desc = "Frozen Entry/Exit (NX) identity: ISNX:* system names on the CTC numbers; parked with NX, still read by audit_panel_contracts.py."
 links = [
-  { to = "jmri/layouts/hart/parked/apply_nx_layer.py", label = "imports" },
 ]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/run_nx_discover.sh"
-label = "run_nx_discover.sh"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/run_nx_discover.sh"
-desc = "One-shot PanelPro NX Discover and Store of tables.xml; parked with NX."
-
-[[node]]
-id = "jmri/scripts/generate_nx_pairs.py"
-label = "generate_nx_pairs.py"
-kind = "generator"
-status = "parked"
-path = "jmri/scripts/generate_nx_pairs.py"
-desc = "Lists valid Entry/Exit pairs from a blocked panel's block connectivity; parked with NX."
-
-[[node]]
-id = "jmri/layouts/hart/parked/apply_nx_layer.py"
-label = "apply_nx_layer.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/apply_nx_layer.py"
-desc = "Adds the Entry/Exit (NX) sensors on CTC masts to tables.xml; parked, for unparking NX."
-
-[[node]]
-id = "jmri/layouts/hart/scripts/fix_traininfo_detection.py"
-label = "fix_traininfo_detection.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/fix_traininfo_detection.py"
-desc = "Forces HEAD_AND_TAIL detection in the Dispatcher traininfo files; parked with the Dispatcher System."
-links = [
-  { to = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "HEAD_AND_TAIL" },
-  { to = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh", label = "runs after Stage 1" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py"
-label = "reconcile_dispatcher_stations.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py"
-desc = "Reconciles the Dispatcher stations and their panel icons in tables.xml; parked with the Dispatcher System."
-links = [
-  { to = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh", label = "runs after Stage 1" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/parked/repair_dispatcher_traininfo.py"
-label = "repair_dispatcher_traininfo.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/repair_dispatcher_traininfo.py"
-desc = "Jython: validates and repairs generated TrainInfo transit bindings; parked with the Dispatcher System."
-links = [
-  { to = "jmri/layouts/hart/scripts/run_panelpro_traininfo_repair.sh", label = "the Jython it runs" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh"
-label = "run_panelpro_stage1.sh"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/run_panelpro_stage1.sh"
-desc = "Runs stock Dispatcher System Stage 1 in PanelPro and stores to the pulled folder, never over tables.xml; parked."
-links = [
-  { to = "media/pulled-stores", label = "stage1-<date>.xml" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/run_panelpro_traininfo_repair.sh"
-label = "run_panelpro_traininfo_repair.sh"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/run_panelpro_traininfo_repair.sh"
-desc = "Runs repair_dispatcher_traininfo.py in PanelPro, then exits; parked with the Dispatcher System."
-
-[[node]]
-id = "jmri/layouts/hart/parked/polish_hart_layout_editor.py"
-label = "polish_hart_layout_editor.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/polish_hart_layout_editor.py"
-desc = "Puts the panel's lamps and block contents labels back after Stage 1; parked with the Dispatcher System."
-links = [
-  { to = "jmri/layouts/hart/scripts/run_panelpro_stage1.sh", label = "runs after Stage 1" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py"
-label = "retarget_dispatcher_traininfo_transits.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py"
-desc = "Rewrites old transit via-hints in traininfo files to the public names; parked with the Dispatcher System."
-links = [
-  { to = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "via-hints" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/parked/occupancy_lamps_display_only.py"
-label = "occupancy_lamps_display_only.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/occupancy_lamps_display_only.py"
-desc = "Makes every occupancy lamp in tables.xml display only; parked with the occupancy lamps (Dispatcher System)."
-links = [
-  { to = "jmri/layouts/hart/parked", label = "staging_panel_lamps.json" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/parked/build_ctc_full_15col.py"
-label = "build_ctc_full_15col.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/build_ctc_full_15col.py"
-desc = "Jython: rebuilds the 15-column JMRI USS CTC machine; parked with it."
-links = [
-  { to = "jmri/layouts/hart/parked/ctc", label = "CTC machine" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/ctc_default_reverse_levers.py"
-label = "ctc_default_reverse_levers.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/ctc_default_reverse_levers.py"
-desc = "Jython: sets CTC levers Reverse for turnouts that rest Thrown; parked with the USS CTC machine."
-links = [
-  { to = "host:panelpro", label = "runs in PanelPro after CTC Logic" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/ctc_logic_smoke.py"
-label = "ctc_logic_smoke.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/ctc_logic_smoke.py"
-desc = "Jython Start Up: starts CTC Logic and checks the machine loaded; parked with the USS CTC machine."
-links = [
-  { to = "jmri/layouts/hart/scripts/run_ctc_logic_smoke.sh", label = "the Jython it runs" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/run_ctc_logic_smoke.sh"
-label = "run_ctc_logic_smoke.sh"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/parked/run_ctc_logic_smoke.sh"
-desc = "Loads the bundle in PanelPro and runs ctc_logic_smoke.py; parked with the USS CTC machine."
 
 [[node]]
 id = "jmri/layouts/hart/scripts/uss_switch_only_columns.py"
@@ -1771,7 +1552,6 @@ status = "parked"
 path = "jmri/layouts/hart/scripts/uss_switch_only_columns.py"
 desc = "Adds switch-only CTC columns for USS plants with only a Local lock; parked with the USS CTC machine."
 links = [
-  { to = "jmri/layouts/hart/parked/ctc", label = "switch-only columns" },
 ]
 
 [[node]]
@@ -2444,11 +2224,6 @@ to = "www/scripts/jmri_additions_page.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/layout/parked.py"
-to = "tools/hosts/sync_hart_package.sh"
-label = "parked skip list"
-
-[[link]]
 from = "jmri/build/schematic/build_tables.py"
 to = "jmri/layouts/hart/scripts/run_sml_discover.sh"
 label = "--discovery-base"
@@ -2477,11 +2252,6 @@ label = "solved sheets"
 from = "jmri/build/schematic/build_panels.sh"
 to = "ext:panel-stamps"
 label = "records a stamp after a step passes"
-
-[[link]]
-from = "tools/hartlib/src/hartlib/layout/parked.py"
-to = "tools/hosts/deploy/common.sh"
-label = "hartlib.layout.parked dirs, jython"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/railroad.py"
@@ -2863,19 +2633,6 @@ path = "jmri/build/schematic/freeze_wiring.py"
 desc = "make wiring-freeze: copies a main/upper control point's rule-given wiring from the device master (devices_generated.csv) into wiring.csv as wired rows; the only writer of wiring.csv's main and upper rows (#900)."
 links = [
   { to = "jmri/layouts/hart/data/wiring.csv", label = "frozen rows" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/parked/dispatcher/traininfo"
-label = "dispatcher traininfo"
-kind = "structured"
-status = "live"
-path = "jmri/layouts/hart/parked/dispatcher/traininfo"
-desc = "374 transit template files; no per-loco edit needed, loco picked in Dispatcher dialog."
-links = [
-  { to = "ext:decoderpro-roster", label = "templates, pick loco" },
-  { to = "jmri/layouts/hart/scripts/fix_traininfo_detection.py", label = "traininfo files" },
-  { to = "jmri/layouts/hart/parked/retarget_dispatcher_traininfo_transits.py", label = "traininfo files" },
 ]
 
 [[node]]
@@ -3364,4 +3121,42 @@ path = "jmri/build/schematic/check_layout_facts.py"
 desc = "Audit: switches.csv, the device master (devices_generated.csv and devices_field.csv), tables.xml and CATS desk panels agree."
 links = [
   { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/parked/ctc"
+label = "USS CTC icons and GUIObjects.xml"
+kind = "unstructured"
+status = "parked"
+path = "jmri/layouts/hart/parked/ctc"
+desc = "USS CTC machine GUI objects and icons; the deploy does not install them while uss is parked."
+
+[[node]]
+id = "jmri/layouts/hart/parked/dispatcher"
+label = "dispatcher (options, traininfo, guide)"
+kind = "structured"
+status = "parked"
+path = "jmri/layouts/hart/parked/dispatcher"
+desc = "JMRI Dispatcher System options and traininfo files plus guide PDF; the deploy does not install them while dispatcher is parked."
+links = [
+  { to = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "traininfo" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/parked/tables_parked.xml"
+label = "tables_parked.xml"
+kind = "structured"
+status = "parked"
+path = "jmri/layouts/hart/parked/tables_parked.xml"
+desc = "Frozen snapshot of parked Entry/Exit, Dispatcher System and USS CTC elements split out of tables.xml."
+
+[[node]]
+id = "jmri/layouts/hart/parked/dispatcher/traininfo"
+label = "dispatcher traininfo"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/parked/dispatcher/traininfo"
+desc = "374 transit template files; no per-loco edit needed, loco picked in Dispatcher dialog."
+links = [
+  { to = "ext:decoderpro-roster", label = "templates, pick loco" },
 ]

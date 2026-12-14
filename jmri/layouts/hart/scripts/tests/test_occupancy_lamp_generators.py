@@ -33,11 +33,6 @@ class OccupancyLampGenerators(unittest.TestCase):
         icon = ET.fromstring(xml.LAMP.split(">", 1)[0] + "/>")
         self.assertEqual(icon.get("forcecontroloff"), "true")
 
-    def test_the_dispatcher_stations_write_their_lamps_display_only_and_move_to_clickable(self):
-        stations = load("reconcile_dispatcher_stations", "scripts")
-        for kind, want in (("occupancy", "true"), ("progress", "true"), ("move_to", "false")):
-            self.assertEqual(stations.icon_element("S", "K-1", 0, 0, kind).get("forcecontroloff"), want, kind)
-
 
 if __name__ == "__main__":
     unittest.main()
