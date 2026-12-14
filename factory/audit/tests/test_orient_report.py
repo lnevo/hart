@@ -45,6 +45,7 @@ class Repo(unittest.TestCase):
             mock.patch.object(OR, "ROOT", self.main),
             mock.patch.object(OR, "ROOT_MAIN", self.main),
             mock.patch.object(OR, "load_worktrees_module", return_value=WT),
+            mock.patch.dict(os.environ, {"HART_TITLES_DIR": str(self.base / "titles")}),  # why: no real tab titles
         ):
             patch.start()
             self.addCleanup(patch.stop)

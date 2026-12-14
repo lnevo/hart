@@ -24,6 +24,7 @@ class Takeover(NamedTuple):
     name: str
     now: datetime | None = None
     session: str = ""
+    title: str = ""
 
 
 def next_items(text: str) -> list[str]:
@@ -87,7 +88,7 @@ def takeover(
     prs: list[dict[str, Any]] | str | None = None,
     ship: Callable[[str, str, datetime], str] = ship_from_main,
 ) -> list[str]:
-    slug, name, now, session = change
+    slug, name, now, session, title = change
     if not name.strip() or BAD_NAME.search(name):
         raise LaneError(f"session name {name!r} is empty or holds a comma or a control character")
     now = now or events.now()
@@ -96,9 +97,10 @@ def takeover(
     if status != "active":
         raise LaneError(f"{PROJECTS}/{slug}.md is {status or 'without a Status line'}, not active: it has no lanes")
     before = coordinator(slug, text, coordinator_events())
-    out = [f"{slug}: lead {name} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
+    lead = title.strip() if title.strip() and not BAD_NAME.search(title) else name  # why: D1214-7363
+    out = [f"{slug}: lead {lead} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
     on_main = is_main_checkout(root)
-    new_text = text if on_main else set_coordinator_line(text, name, now)
+    new_text = text if on_main else set_coordinator_line(text, lead, now)
     try:  # why: the event first, so a failed write never leaves a page line the log does not hold
         events.append(
             "coordinator",
@@ -106,6 +108,7 @@ def takeover(
             at=now,
             project=slug,
             name=name,
+            title=lead,
             previous=before.name if before else "",
             session=session,
         )
@@ -113,7 +116,7 @@ def takeover(
         raise LaneError(f"the lead's takeover event was not logged, so nothing changed: {err}") from err
     if on_main:
         try:
-            out.append(ship(slug, name, now))
+            out.append(ship(slug, lead, now))
         except OSError as err:
             raise LaneError(f"the event is logged but the job that ships the page line did not start: {err}") from err
     else:
