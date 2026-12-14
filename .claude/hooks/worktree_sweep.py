@@ -243,9 +243,23 @@ def session_line(project: str, data: dict) -> list[str]:
         sid = str(data.get("session_id") or "")
         if hasattr(mod, "started"):  # why: resets the tab title and logs a /clear for the desk
             mod.started(sid, str(data.get("source") or ""))
-        return [mod.line(sid, Path(project))]
+        return [mod.line(sid, Path(project)), *clear_recap(data)]
     except Exception as err:  # noqa: BLE001 - the session start never fails on this line
         return [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
+
+
+def clear_recap(data: dict) -> list[str]:
+    # why: make clear-session (D1214-a2b3) brings a cleared session back with its handover
+    # (session_line put factory/agent on sys.path)
+    if data.get("source") != "clear":
+        return []
+    try:
+        import clear_session
+
+        text = clear_session.recap(data, clear_session.World())
+    except Exception as err:  # noqa: BLE001 - the session start never fails on the recap
+        return [f"clear-session: no recap ({type(err).__name__}: {err})"]
+    return [text] if text else []
 
 
 def clock_line() -> list[str]:

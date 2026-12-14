@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -20,7 +21,7 @@ hartlib.root.use("factory/agent")
 import clear_session  # noqa: E402
 import pr_owner  # noqa: E402
 
-HOOK = hartlib.root.REPO_ROOT / ".claude/hooks/clear_recap.py"
+SWEEP = hartlib.root.REPO_ROOT / ".claude/hooks/worktree_sweep.py"
 PID = os.getpid()  # why: tab_title drops a record whose pid is not alive; this test process is
 SESSION = "11111111-2222-3333-4444-555555555555"
 NEW = "99999999-8888-7777-6666-555555555555"
@@ -88,6 +89,7 @@ class Base(unittest.TestCase):
         }
         env = {k: str(self.base / v) for k, v in dirs.items()}
         env.update(CLAUDE_PID=str(PID), CLAUDE_CODE_SESSION_ID=SESSION)
+        env["HART_SESSION_EVENTS"] = str(self.base / "session-events.log")
         patch = mock.patch.dict(os.environ, env)
         patch.start()  # why: never read or write this machine's real records
         self.addCleanup(patch.stop)
@@ -130,6 +132,11 @@ class Base(unittest.TestCase):
 
     def marker(self) -> dict[str, Any]:
         return json.loads((self.base / "clear" / f"{PID}.json").read_text(encoding="utf-8"))
+
+    def log_cleared(self, name: str = "hart-7a", age: timedelta = timedelta(0)) -> None:
+        at = (datetime.now().astimezone() - age).isoformat(timespec="seconds")
+        with (self.base / "session-events.log").open("a", encoding="utf-8") as out:
+            out.write(f"{at}\t{NEW[:8]}\t{name}\tcleared\n")
 
     def set_marker(self, **changes: Any) -> None:
         (self.base / "clear" / f"{PID}.json").write_text(json.dumps({**self.marker(), **changes}), encoding="utf-8")
@@ -248,20 +255,34 @@ class Clear(Base):
         self.assertEqual(self.fake.typed, [])
         self.assertIn("DRY: every check passed", self.out[-1])
 
-    def test_clear_types_once_and_reads_the_signal(self) -> None:
+    def test_clear_types_once_and_reads_the_cleared_line(self) -> None:
         self.make_ready()
         payload = {"source": "clear", "session_id": NEW}
-        self.fake.on_type = lambda: self.assertTrue(clear_session.recap(payload, self.world))
+        self.fake.on_type = lambda: (self.log_cleared(), self.assertTrue(clear_session.recap(payload, self.world)))
         self.assertEqual(clear_session.clear("hart-7a", False, self.world), 0)
         self.assertEqual(self.fake.typed, [TTY])
         self.assertIn("with the recap", self.out[-1])
         self.assertEqual(self.marker()["by"], NEW)
         self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
 
-    def test_no_signal_times_out(self) -> None:
+    def test_no_cleared_line_times_out(self) -> None:
         self.make_ready()
+        self.log_cleared(age=timedelta(minutes=5))  # why: an older /clear of the same session does not count
+        self.log_cleared(name="hart-9z")  # why: nor another session's
         self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
-        self.assertIn("no SessionStart(clear) signal", self.out[-1])
+        self.assertIn("no 'cleared' line for hart-7a", self.out[-1])
+
+    def test_cleared_without_recap_says_so(self) -> None:
+        self.make_ready()
+        self.fake.on_type = self.log_cleared
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
+        self.assertIn("without the recap (the hook did not mark", self.out[-1])
+
+    def test_session_without_registry_name_refused(self) -> None:
+        self.make_ready()
+        entry = {"pid": PID, "sessionId": SESSION, "status": "idle"}
+        (self.base / "sessions" / f"{PID}.json").write_text(json.dumps(entry), encoding="utf-8")
+        self.assertIn("no name", self.refused(clear_session.clear, "hart-test lead", True, self.world))
 
     def test_held_lock_refused(self) -> None:
         self.make_ready()
@@ -280,23 +301,29 @@ class Recap(Base):
         self.make_ready()
         self.set_marker(at=(datetime.now().astimezone() - timedelta(minutes=30)).isoformat())
         self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
-        signal = json.loads((self.base / "clear" / f"{PID}.cleared.json").read_text(encoding="utf-8"))
-        self.assertFalse(signal["recap"])
-        self.assertIn("older than", signal["why"])
+        self.assertIn("older than", self.marker()["why"])
+        self.set_marker(at=datetime.now().astimezone().isoformat(timespec="seconds"))
+        self.assertIn("refused by the hook", self.refused(clear_session.clear, "hart-7a", True, self.world))
 
-    def test_hook_prints_additional_context(self) -> None:
+    def test_clear_without_marker_writes_nothing(self) -> None:
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+        self.assertEqual(list((self.base / "clear").iterdir()), [])
+
+    def sweep(self) -> Any:
+        spec = importlib.util.spec_from_file_location("sweep_for_clear_test", SWEEP)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_session_start_hook_gives_the_recap_on_clear_only(self) -> None:
         self.make_ready()
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(hartlib.root.REPO_ROOT)}
-        payload = json.dumps({"source": "clear", "session_id": NEW})
-        out = subprocess.run([sys.executable, str(HOOK)], input=payload, capture_output=True, text=True, env=env)
-        context = json.loads(out.stdout)["hookSpecificOutput"]
-        self.assertEqual(context["hookEventName"], "SessionStart")
-        self.assertIn("D1214-a2b3", context["additionalContext"])
-
-    def test_hook_with_bad_payload_prints_nothing(self) -> None:
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(hartlib.root.REPO_ROOT)}
-        out = subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True, env=env)
-        self.assertEqual((out.returncode, out.stdout), (0, ""))
+        sweep = self.sweep()
+        self.assertEqual(sweep.clear_recap({"source": "startup", "session_id": NEW}), [])
+        (text,) = sweep.clear_recap({"source": "clear", "session_id": NEW})
+        self.assertIn("Recap from before /clear", text)
+        self.assertIn("D1214-a2b3", text)
+        self.assertEqual(sweep.clear_recap({"source": "clear", "session_id": NEW}), [])
 
 
 class Screen(unittest.TestCase):

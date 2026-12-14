@@ -1181,7 +1181,7 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: at session start the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without, then the clock line of eta_nudge.py; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: at session start the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without, followed on a /clear of a session that ran make clear-ready by its handover (clear_session.recap), then the clock line of eta_nudge.py; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
   { to = "factory/agent/toml_entry_merge.py", label = "sets it as the merge.toml-entries driver" },
@@ -1294,23 +1294,14 @@ label = "clear_session.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/clear_session.py"
-desc = "Proof of concept (owner D1214-a2b3): an owner-triggered /clear that brings the session back with its own recap. make clear-ready HANDOVER=<file> TASKS=closed is the session's confirmation: a handover with ## Goal, ## Decisions (each with an id), ## Open PRs (each with #N) and ## Next step written in the last 10 minutes, no child shell or process of the session and no make land or make ready BG=1 job of its (pr_owner, bgjob); it copies the handover and writes a 10-minute marker in ~/.cache/hart/clear (HART_CLEAR_DIR). make clear-session NAME=<tab title> [DRY=1] is the owner's command: under a lock it refuses an unknown or ambiguous name (tab_title records), a session the registry does not call idle, a missing, stale, used or other-session marker, a changed handover, an open task, or an input line not empty on screen; then types /clear by AppleScript write text into the iTerm2 session on the target's tty and waits 30 s for the signal file clear_recap.py writes. DRY=1 runs every check and types nothing. recap() is the hook's half: it checks the marker (12 minutes), marks it used and returns the handover."
+desc = "Proof of concept (owner D1214-a2b3): an owner-triggered /clear that brings the session back with its own recap. make clear-ready HANDOVER=<file> TASKS=closed is the session's confirmation: a handover with ## Goal, ## Decisions (each with an id), ## Open PRs (each with #N) and ## Next step written in the last 10 minutes, no child shell or process of the session and no make land or make ready BG=1 job of its (pr_owner, bgjob); it copies the handover and writes a 10-minute marker in ~/.cache/hart/clear (HART_CLEAR_DIR). make clear-session NAME=<tab title> [DRY=1] is the owner's command: under a lock it refuses an unknown or ambiguous name (tab_title records), a session with no registry name or not idle, a missing, stale, used or hook-refused marker, a changed handover, an open task, or an input line not empty on screen; then types /clear and, as a second write, Return (one write with its newline is taken as a paste and never submits) by AppleScript into the iTerm2 session on the target's tty, and waits 30 s for the cleared line session_line.started logs with the registry name, then 5 s for the marker to show the recap was given. DRY=1 runs every check and types nothing. recap() runs in worktree_sweep.py on each SessionStart: on a /clear of a session with a ready marker it checks the marker (12 minutes), marks it used (or records why not) and returns the handover as context."
 links = [
+  { to = ".claude/hooks/worktree_sweep.py", label = "recap() called at SessionStart (clear)" },
+  { to = "factory/agent/session_line.py", label = "imports (session events log)" },
   { to = "factory/agent/tab_title.py", label = "imports (live records)" },
   { to = "factory/agent/session_registry.py", label = "imports (idle status, cleared_from)" },
   { to = "factory/agent/pr_owner.py", label = "imports (land jobs)" },
   { to = "factory/agent/bgjob.py", label = "imports (make ready BG=1 jobs)" },
-]
-
-[[node]]
-id = ".claude/hooks/clear_recap.py"
-label = "clear_recap.py"
-kind = "generator"
-status = "parked"
-path = ".claude/hooks/clear_recap.py"
-desc = "SessionStart hook for matcher 'clear' (proof of concept, D1214-a2b3; not registered until the owner adds the settings line): calls clear_session.recap and returns the handover the session wrote with make clear-ready as additionalContext; always writes the signal file make clear-session waits for, with the reason when there is no recap. Never blocks: an error gives no recap."
-links = [
-  { to = "factory/agent/clear_session.py", label = "imports (recap)" },
 ]
 
 [[node]]

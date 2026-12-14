@@ -17,12 +17,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import session_line
 import session_registry
 import tab_title
 
 READY_TTL = timedelta(minutes=10)
 HOOK_TTL = READY_TTL + timedelta(minutes=2)  # why: clear-session may pass at the last second; the hook runs after
 SIGNAL_TIMEOUT = 30.0
+RECAP_WAIT = 5.0  # why: the hook logs the cleared line, then gives the recap in the same run
 POLL = 0.25
 PS_TIMEOUT = 5
 SECTIONS = ("Goal", "Decisions", "Open PRs", "Next step")
@@ -46,7 +48,10 @@ FIND_SESSION = """on run argv
         repeat with s in sessions of t
           if tty of s is target then
             if action is "type" then
-              tell s to write text "/clear"
+              -- why: text and newline in one write are taken as a paste; the newline is dropped, nothing submits
+              tell s to write text "/clear" newline no
+              delay 0.5
+              tell s to write text ""
               return "typed"
             end if
             return contents of s
@@ -86,10 +91,6 @@ def marker_path(pid: int, env: Mapping[str, str]) -> Path:
 
 def handover_path(pid: int, env: Mapping[str, str]) -> Path:
     return clear_dir(env) / f"{pid}-handover.md"
-
-
-def signal_path(pid: int, env: Mapping[str, str]) -> Path:
-    return clear_dir(env) / f"{pid}.cleared.json"
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -236,8 +237,8 @@ def check_marker(pid: int, session: str, w: World, ttl: timedelta = READY_TTL) -
         raise Refused("the ready marker names another session; the session runs make clear-ready again")
     if at is None or at.tzinfo is None or not timedelta(0) <= w.now() - at <= ttl:
         raise Refused(f"the ready marker is older than {ttl} or undated; the session runs make clear-ready again")
-    if marker.get("tasks") != "closed" or marker.get("used"):
-        raise Refused("the ready marker is used or does not say all tasks are closed")
+    if marker.get("tasks") != "closed" or marker.get("used") or marker.get("why"):
+        raise Refused("the ready marker is used, was refused by the hook, or does not say all tasks are closed")
     try:
         text = handover_path(pid, w.env).read_text(encoding="utf-8")
     except OSError as err:
@@ -294,10 +295,12 @@ def input_empty(screen: str) -> bool:
     return False
 
 
-def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, Any]]:
+def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, Any], str]:
     rec = find_target(name, tab_title.live_records())
     entry = registry_entry(rec.pid)
     session = str(entry.get("sessionId") or "")
+    if not str(entry.get("name") or "").strip():
+        raise Refused(f"{rec.title!r} has no name in Claude Code's session registry to match its cleared line")
     if entry.get("status") != "idle":
         raise Refused(f"{rec.title!r} is not idle (registry status {entry.get('status')!r})")
     marker = check_marker(rec.pid, session, w)
@@ -306,7 +309,7 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
     tty = tty_of(rec.pid, w)
     if not input_empty(iterm(tty, "read", w)):
         raise Refused(f"the input line of {rec.title!r} is not empty, or its prompt was not found on screen")
-    return rec, tty, marker
+    return rec, tty, marker, str(entry["name"]).strip()
 
 
 @contextlib.contextmanager
@@ -324,11 +327,25 @@ def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
         path.unlink(missing_ok=True)
 
 
-def wait_signal(pid: int, w: World, timeout: float) -> dict[str, Any] | None:
+def cleared_line(name: str, since: datetime, w: World) -> bool:
+    # why: the registered SessionStart hook (session_line.started) logs 'cleared' with the registry name on each /clear
+    try:
+        rows = session_line.events_log(dict(w.env)).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    for row in rows:
+        fields = row.split("\t")
+        at = parse_at(fields[0]) if len(fields) >= 4 else None
+        if at is not None and at.tzinfo is not None and at >= since and fields[2] == name and fields[3] == "cleared":
+            return True
+    return False
+
+
+def wait_for(done: Callable[[], Any], w: World, timeout: float) -> Any:
     deadline = w.monotonic() + timeout
     while True:
-        if (sig := read_json(signal_path(pid, w.env))) is not None:
-            return sig
+        if result := done():
+            return result
         if w.monotonic() >= deadline:
             return None
         w.sleep(POLL)
@@ -337,40 +354,54 @@ def wait_signal(pid: int, w: World, timeout: float) -> dict[str, Any] | None:
 def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> int:
     # why: the checks run under the lock, just before typing, so two runs never type into one session
     with lock(find_target(name, tab_title.live_records()).pid, w.env):
-        rec, tty, marker = check_target(name, w)
+        rec, tty, marker, reg_name = check_target(name, w)
         what = f"{rec.title!r} (process {rec.pid}, {tty}, ready since {marker['at']})"
         if dry:
             w.out(f"DRY: every check passed; would type '/clear' + Return into the iTerm2 session on {tty}: {what}")
             return 0
-        signal_path(rec.pid, w.env).unlink(missing_ok=True)
+        since = w.now().replace(microsecond=0)  # why: the log has whole seconds
         iterm(tty, "type", w)
-        sig = wait_signal(rec.pid, w, timeout)
-    if sig is None:
-        w.out(f"typed /clear into {what}; no SessionStart(clear) signal in {timeout:.0f} s (hook line missing?)")
+        seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
+        after = wait_for(lambda: settled(rec.pid, w), w, RECAP_WAIT) if seen else None
+    if not seen:
+        w.out(
+            f"typed /clear into {what}; no 'cleared' line for {reg_name} in the session events log in {timeout:.0f} s:"
+            " '/clear' may be sitting unsent on its input line; look at the tab and press Return or clear the line"
+        )
         return 1
-    recap = "with the recap" if sig.get("recap") else f"without the recap ({sig.get('why', 'unknown')})"
-    w.out(f"cleared {what} {recap}; new session {str(sig.get('session', ''))[:8]}")
-    return 0 if sig.get("recap") else 1
+    if not after or not after.get("used"):
+        why = (after or {}).get("why") or "the hook did not mark the handover used"
+        w.out(f"cleared {what} without the recap ({why})")
+        return 1
+    w.out(f"cleared {what} with the recap; new session {str(after.get('by', ''))[:8]}")
+    return 0
+
+
+def settled(pid: int, w: World) -> dict[str, Any] | None:
+    marker = read_json(marker_path(pid, w.env)) or {}
+    return marker if marker.get("used") or marker.get("why") else None
 
 
 def recap(payload: Mapping[str, Any], w: World) -> str:
-    # why: the signal file tells clear-session the /clear happened, with the reason when no recap was given
-    pid_text, why, text = w.env.get("CLAUDE_PID", "").strip(), "", ""
+    # why: worktree_sweep.py calls it on every SessionStart; only a /clear of a session with a ready marker gets one
+    pid_text = w.env.get("CLAUDE_PID", "").strip()
     if payload.get("source") != "clear" or not pid_text.isdigit():
         return ""
     pid, new = int(pid_text), str(payload.get("session_id") or "")
-    marker = read_json(marker_path(pid, w.env)) or {}
+    marker = read_json(marker_path(pid, w.env))
+    if marker is None or marker.get("used"):
+        return ""
     try:
         check_marker(pid, str(marker.get("session") or ""), w, HOOK_TTL)
         old = session_registry.cleared_from(new) if new else ""
         if old and old != marker.get("session"):
             raise Refused("the cleared session is not the one the marker names")
         text = handover_path(pid, w.env).read_text(encoding="utf-8")
-        write_json(marker_path(pid, w.env), {**marker, "used": w.now().isoformat(timespec="seconds"), "by": new})
     except (Refused, OSError) as err:
-        why, text = str(err), ""
-    write_json(signal_path(pid, w.env), {"at": w.now().isoformat(), "session": new, "recap": bool(text), "why": why})
-    return text
+        write_json(marker_path(pid, w.env), {**marker, "why": str(err)})  # why: clear-session reports the reason
+        return ""
+    write_json(marker_path(pid, w.env), {**marker, "used": w.now().isoformat(timespec="seconds"), "by": new})
+    return f"Recap from before /clear (the handover this session wrote with make clear-ready):\n\n{text}"
 
 
 def main(argv: list[str] | None = None) -> int:
