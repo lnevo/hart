@@ -155,7 +155,7 @@ def close(
     outcomes: Outcomes = outcomes_text,
     retro: str = "",
 ) -> list[str]:
-    if lanes.main_checkout(root):
+    if lanes.is_main_checkout(root):
         raise lanes.LaneError(
             "the main checkout is read-only: run make close-project in a worktree (make wt TOPIC=...)"
         )

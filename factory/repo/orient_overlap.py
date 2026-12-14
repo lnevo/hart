@@ -14,8 +14,8 @@ and are listed apart as auto-merges. A clash whose places are all branches of on
 see lane) is listed apart too, one line per prefix: a session's own lanes merge in its own order.
 
 git runs with GIT_OPTIONAL_LOCKS=0, so `git status` in another session's worktree never rewrites its index. A
-worktree that cannot be read is a note, never a stop. It imports nothing of the repo at load time; overlaps_for
-loads factory/agent/worktrees.py through orient.py to list the worktrees.
+worktree that cannot be read is a note, never a stop. At load time it imports only git_cmd (factory/agent, which
+must be on the path); overlaps_for loads factory/agent/worktrees.py through orient.py to list the worktrees.
 """
 
 from __future__ import annotations
@@ -28,6 +28,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, TypeVar
+
+import git_cmd
 
 BASE = "origin/main"
 T = TypeVar("T")
@@ -75,29 +77,35 @@ class OverlapReport:
 # ---------------------------------------------------------------- git
 
 
-def git(cwd: str | Path, *args: str, stdin: str | None = None) -> str:
-    """git's raw output in cwd; OverlapError naming the command when it fails."""
-    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
-    try:
-        done = subprocess.run(
-            ["git", "-C", str(cwd), *args], capture_output=True, text=True, input=stdin, timeout=GIT_TIMEOUT, env=env
-        )
-    except subprocess.TimeoutExpired as err:
-        raise OverlapError(f"git {args[0]} took over {GIT_TIMEOUT} s in {cwd}") from err
-    except OSError as err:
-        raise OverlapError(f"git {args[0]} could not run in {cwd}: {err}") from err
-    if done.returncode != 0:
-        raise OverlapError(f"git {args[0]} failed in {cwd}: {done.stderr.strip() or f'exit {done.returncode}'}")
-    return done.stdout
+def _said(f: git_cmd.GitFailure) -> str | BaseException:
+    what = f"git {f.args[0]}"
+    if isinstance(f.cause, subprocess.TimeoutExpired):
+        return f"{what} took over {GIT_TIMEOUT} s in {f.cwd}"
+    if isinstance(f.cause, UnicodeDecodeError):
+        return f.cause
+    if f.cause is not None:
+        return f"{what} could not run in {f.cwd}: {f.cause}"
+    return f"{what} failed in {f.cwd}: {f.stderr.strip() or f'exit {f.code}'}"
+
+
+# why: git's raw output in cwd; an OverlapError naming the command when it fails, hangs or cannot start
+git = functools.partial(
+    git_cmd.git,
+    error=OverlapError,
+    say=_said,
+    strip=False,
+    timeout=GIT_TIMEOUT,
+    env=lambda: {**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+)
 
 
 def base_line(root: str | Path) -> set[str] | None:
     """origin/main's first-parent commits, or None when the repo has no origin/main."""
     try:
-        git(root, "rev-parse", "--verify", "--quiet", f"{BASE}^{{commit}}")
+        git("rev-parse", "--verify", "--quiet", f"{BASE}^{{commit}}", cwd=root)
     except OverlapError:
         return None
-    return set(git(root, "rev-list", "--first-parent", BASE).split())
+    return set(git("rev-list", "--first-parent", BASE, cwd=root).split())
 
 
 STATUS_CACHE: dict[str, set[str]] | None = None  # why: set while orient.report runs, one status per worktree
@@ -129,7 +137,15 @@ def worktree_status(path: str) -> set[str]:
     if STATUS_CACHE is not None and path in STATUS_CACHE:
         return STATUS_CACHE[path]
     found = status_paths(
-        git(path, "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--ignore-submodules=dirty")
+        git(
+            "status",
+            "--porcelain",
+            "-z",
+            "--untracked-files=all",
+            "--no-renames",
+            "--ignore-submodules=dirty",
+            cwd=path,
+        )
     )
     if STATUS_CACHE is not None:
         STATUS_CACHE[path] = found
@@ -150,10 +166,10 @@ def tree_changes(tree: TreeLike, line: set[str] | None) -> set[str] | None:
     paths = set()
     head = tree.head if tree.head and tree.head.strip("0") else ""
     if head and line is not None and head not in line:  # why: a head on the first-parent line is its own merge base
-        base = git(tree.path, "merge-base", BASE, head).strip()
+        base = git("merge-base", BASE, head, cwd=tree.path).strip()
         if base == head:
             return None
-        paths |= set(git(tree.path, "diff", "--name-only", "--no-renames", f"{base}..{head}").split("\n"))
+        paths |= set(git("diff", "--name-only", "--no-renames", f"{base}..{head}", cwd=tree.path).split("\n"))
     paths |= worktree_status(tree.path)
     paths.discard("")
     return paths
@@ -164,7 +180,7 @@ def drivers(root: str | Path, paths: Iterable[str]) -> set[str]:
     wanted = sorted(set(paths))
     if not wanted:
         return set()
-    out = git(root, "check-attr", "-z", "--stdin", "merge", stdin="\0".join(wanted) + "\0").split("\0")
+    out = git("check-attr", "-z", "--stdin", "merge", cwd=root, data="\0".join(wanted) + "\0").split("\0")
     return {out[i] for i in range(0, len(out) - 2, 3) if out[i + 2] not in NO_DRIVER}
 
 

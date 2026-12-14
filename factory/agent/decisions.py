@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, NamedTuple, TypedDict
 
 import events
+import git_cmd
 
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
 PROJECT_FOLDERS = ("wiki/projects", "archive/history/wiki/projects")
@@ -81,21 +82,19 @@ def answers_file() -> Path:
     )
 
 
-def repo_root() -> Path | None:
+def repo_root(main: bool = False) -> Path | None:
     # why: the status build runs this from a code cache outside any checkout and names the checkout in HART_REPO
     if os.environ.get("HART_REPO"):
         return Path(os.environ["HART_REPO"])
+    # why: main=True: the main checkout follows main, so a branch's page edit asks nothing before it merges
+    ask = ("--path-format=absolute", "--git-common-dir") if main else ("--show-toplevel",)
     try:
-        top = subprocess.run(
-            ["git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "--show-toplevel"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
+        found = git_cmd.git("rev-parse", *ask, cwd=Path(__file__).resolve().parent, timeout=10, check=False)
+    except git_cmd.GitCommandError:
         return None
-    return Path(top) if top else None
+    if not found:
+        return None
+    return Path(found).parent if main else Path(found)
 
 
 def name_check(repo: Path | None = None) -> NameCheck | None:
@@ -294,21 +293,6 @@ def page_item(slug: str, bullet: str) -> PageItem | None:
     return PageItem(slug, text, list(options), key)
 
 
-def main_checkout() -> Path | None:
-    # why: the main checkout follows main, so a branch's edit to a page asks nothing before it merges
-    if os.environ.get("HART_REPO"):
-        return Path(os.environ["HART_REPO"])
-    try:
-        common = subprocess.run(
-            ["git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "--path-format=absolute",
-             "--git-common-dir"],
-            capture_output=True, text=True, timeout=10, check=True,
-        ).stdout.strip()  # fmt: skip
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return Path(common).parent if common else None
-
-
 def page_items(repo: Path) -> list[PageItem]:
     # why: imported here, so the portal build's older code trees, which lack tools/hartlib, still import this file
     import lanes  # why: importing lanes puts tools/hartlib/src on the path
@@ -325,7 +309,7 @@ def page_items(repo: Path) -> list[PageItem]:
 
 
 def sync_pages(*, repo: Path | None = None, now: datetime | None = None, folder: Path | None = None) -> list[str]:
-    repo = repo or main_checkout()
+    repo = repo or repo_root(main=True)
     if repo is None:
         return []
     when = now or events.now()

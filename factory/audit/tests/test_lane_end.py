@@ -133,11 +133,6 @@ class LaneEndTest(unittest.TestCase):
             self.assertEqual(lane_end.main(["demo", "T0a"]), 1)
         self.assertIn("nothing written", "".join(c.args[0] for c in err.write.call_args_list))
 
-    def test_main_checkout_of_a_worktree(self) -> None:
-        main = Path("/x/hart")
-        self.assertEqual(lane_end.main_checkout(main / ".claude/worktrees/agent-abc"), main)
-        self.assertEqual(lane_end.main_checkout(main), main)
-
 
 if __name__ == "__main__":
     unittest.main()

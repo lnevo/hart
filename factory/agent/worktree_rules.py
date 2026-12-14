@@ -12,6 +12,7 @@ worktrees.py hands this module the git reads as a Probe.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -22,6 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import git_cmd
 from github_prs import PrListError, pr_list
 from lane_truth import FRESH  # why: the reconciler's fresh-worktree age (factory/status/lane_truth.py), reused here
 from worktree_closed import Verdict
@@ -247,26 +249,23 @@ class Rescue:
     tree: str  # why: the removal checks the worktree still holds this saved state
 
 
-def _git_bytes(args: list[str], cwd: str, env: dict[str, str] | None = None) -> bytes:
-    try:  # why: any failure, a ValueError included, is a RescueError, so the sweep keeps the worktree and goes on
-        done = subprocess.run(["git", "-C", cwd, *args], capture_output=True, timeout=120, env=env)
-        if done.returncode != 0:
-            said = done.stderr.decode("utf-8", "replace").strip()
-            raise RescueError(f"git {args[0]}: {said or f'exit {done.returncode}'}")
-    except (OSError, subprocess.SubprocessError, ValueError) as err:
-        raise RescueError(f"git {args[0]}: {err}") from err
-    return done.stdout
+def _said(f: git_cmd.GitFailure) -> str:
+    return f"git {f.args[0]}: {f.cause if f.cause is not None else f.stderr.strip() or f'exit {f.code}'}"
 
 
-def _git(args: list[str], cwd: str, env: dict[str, str] | None = None) -> str:
+# why: any failure, a ValueError included, is a RescueError, so the sweep keeps the worktree and goes on
+_git_bytes = functools.partial(git_cmd.git, error=RescueError, say=_said, binary=True, timeout=120)
+
+
+def _text(out: bytes) -> str:
     # why: file names and commit text need not be UTF-8; surrogateescape keeps their bytes for os calls
-    return _git_bytes(args, cwd, env).decode("utf-8", "surrogateescape").strip()
+    return out.decode("utf-8", "surrogateescape").strip()
 
 
 def last_change(path: str) -> datetime | None:
     # why: a session may still be writing in a worktree whose branch merged long ago (a reused topic name)
     try:
-        listed = _git(["status", "--porcelain", "-z", "--untracked-files=all"], path).split("\0")
+        listed = _text(_git_bytes("status", "--porcelain", "-z", "--untracked-files=all", cwd=path)).split("\0")
         stamps = [os.path.getmtime(path)]
     except (RescueError, OSError):
         return None
@@ -281,9 +280,9 @@ def last_change(path: str) -> datetime | None:
 def working_tree(path: str) -> str:
     with tempfile.TemporaryDirectory() as tmp:  # why: a temporary index leaves the worktree's index and the stash alone
         env = {**os.environ, "GIT_INDEX_FILE": os.path.join(tmp, "index")}
-        _git(["read-tree", "HEAD"], path, env)
-        _git(["add", "-A"], path, env)
-        return _git(["write-tree"], path, env)
+        _git_bytes("read-tree", "HEAD", cwd=path, env=env)
+        _git_bytes("add", "-A", cwd=path, env=env)
+        return _text(_git_bytes("write-tree", cwd=path, env=env))
 
 
 PATCH_LINE = "patch: "  # why: an earlier rescue's commit names its patch, so a repeat save can point at it
@@ -291,11 +290,11 @@ PATCH_LINE = "patch: "  # why: an earlier rescue's commit names its patch, so a 
 
 def saved_before(topic: str, tree: str, main: str) -> Rescue | None:
     base = f"refs/rescue/{topic}"
-    for line in _git(["for-each-ref", "--format=%(refname) %(tree)", "refs/rescue/"], main).splitlines():
+    for line in _text(_git_bytes("for-each-ref", "--format=%(refname) %(tree)", "refs/rescue/", cwd=main)).splitlines():
         ref, _, held = line.partition(" ")
         if held != tree or not (ref == base or re.fullmatch(re.escape(base) + r"-\d{8}-\d{6}", ref)):
             continue
-        body = _git(["show", "-s", "--format=%B", ref], main).splitlines()
+        body = _text(_git_bytes("show", "-s", "--format=%B", ref, cwd=main)).splitlines()
         names = [b.removeprefix(PATCH_LINE) for b in body if b.startswith(PATCH_LINE)]
         if names and (patch := Path(main) / ARCHIVE / names[0]).is_file():
             return Rescue(ref, patch, tree)
@@ -310,16 +309,16 @@ def rescue(path: str, main: str, merged: datetime, now: datetime) -> Rescue:
         return earlier
     message = f"rescue {topic}: uncommitted and untracked changes, merged {merged.isoformat(timespec='minutes')}"
     message += f"\n\n{PATCH_LINE}rescue-{topic}-{stamp}.patch"
-    commit = _git(["commit-tree", tree, "-p", "HEAD", "-m", message], path)
+    commit = _text(_git_bytes("commit-tree", tree, "-p", "HEAD", "-m", message, cwd=path))
     patch = Path(main) / ARCHIVE / f"rescue-{topic}-{stamp}.patch"
     try:
         patch.parent.mkdir(parents=True, exist_ok=True)
-        patch.write_bytes(_git_bytes(["diff", "--binary", "HEAD", commit], path))  # why: a patch keeps raw bytes
+        patch.write_bytes(_git_bytes("diff", "--binary", "HEAD", commit, cwd=path))  # why: a patch keeps raw bytes
     except OSError as err:
         raise RescueError(f"writing {patch}: {err}") from err
     for ref in (f"refs/rescue/{topic}", f"refs/rescue/{topic}-{stamp}"):
         try:
-            _git(["update-ref", ref, commit, ""], main)  # why: the empty old value refuses a ref that exists
+            _git_bytes("update-ref", ref, commit, "", cwd=main)  # why: the empty old value refuses a ref that exists
         except RescueError:
             continue
         return Rescue(ref, patch, tree)

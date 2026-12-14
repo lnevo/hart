@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import events  # noqa: E402
-from git_cmd import main_checkout  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 import pr_owner  # noqa: E402
 
 CHECK_WORKFLOW = "check"

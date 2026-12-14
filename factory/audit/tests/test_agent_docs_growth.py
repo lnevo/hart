@@ -50,7 +50,6 @@ class GrowthTests(unittest.TestCase):
             mock.patch.dict(os.environ, env),
             mock.patch.object(C.ratchet_base, "resolve", return_value="b" * 40),
             mock.patch.object(C.ratchet_base, "texts", return_value={"AGENTS.md": before}),
-            mock.patch.object(C, "_git", return_value=log or []),
         ):
             return C.agents_growth()
 

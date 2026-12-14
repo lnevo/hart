@@ -27,7 +27,6 @@ import argparse
 import datetime as dt
 import json
 import re
-import subprocess
 import sys
 from collections import Counter
 from collections.abc import Iterable
@@ -38,6 +37,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 DEFAULT_TYPE = "general-purpose"
@@ -56,20 +56,6 @@ class Summary(TypedDict):
     general_purpose: int
     general_purpose_pct: float | None
     by_type: dict[str, int]
-
-
-def main_checkout(root: Path = ROOT) -> Path:
-    """The main checkout of the repo `root` belongs to (a worktree resolves to its main checkout)."""
-    try:
-        common = subprocess.run(
-            ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as e:
-        raise CountError(f"cannot find the main checkout of {root}: git rev-parse failed ({e})") from e
-    return Path(common).parent
 
 
 def project_key(path: str | Path) -> str:
@@ -222,7 +208,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dated", action="store_true", help="with --json: also list each chosen launch as [day, type]")
     args = ap.parse_args(argv)
     try:
-        dirs = repo_project_dirs(args.projects, main_checkout())
+        checkout = main_checkout(ROOT)
+        if checkout == ROOT and not (ROOT / ".git").is_dir():  # why: hartlib answers ROOT itself when git cannot say
+            raise CountError(f"cannot find the main checkout of {ROOT}: git rev-parse failed")
+        dirs = repo_project_dirs(args.projects, checkout)
         files = [f for d in dirs for f in sorted(d.rglob("*.jsonl"))]
         metas = [f for d in dirs for f in sorted(d.rglob("*.meta.json")) if f.parent.name == "subagents"]
         dated, bad_lines = dated_launches(files, args.since, args.until)

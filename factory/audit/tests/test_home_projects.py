@@ -108,7 +108,7 @@ class Takeover(unittest.TestCase):
         (root / hp.HOME).write_text(HOME, encoding="utf-8")
         with (
             mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(root / "events")}),
-            mock.patch.object(lanes, "main_checkout", return_value=False),
+            mock.patch.object(lanes, "is_main_checkout", return_value=False),
         ):
             out = lanes.takeover(lanes.Takeover("clean-merges", "hart-a7", NOW, "sid"), root, [])
         self.assertIn("**Active projects:** [Clean merges](projects/clean-merges.md)  \n", self.read(root))
@@ -118,12 +118,12 @@ class Takeover(unittest.TestCase):
     def test_main_checkout_says_why_git_could_not_tell(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(lanes.LaneError) as caught:
-                lanes.main_checkout(Path(tmp))  # why: no repo there, so rev-parse exits non-zero
+                lanes.is_main_checkout(Path(tmp))  # why: no repo there, so rev-parse exits non-zero
             # why: a fresh repo is its own main checkout on any host; the real checkout is laid out differently on WSL
             repo = Path(tmp) / "repo"
             repo.mkdir()
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
-            self.assertTrue(lanes.main_checkout(repo))
+            self.assertTrue(lanes.is_main_checkout(repo))
         text = str(caught.exception)
         self.assertTrue(text.startswith(f"git cannot say which checkout {tmp} is: Command "), text)
         self.assertIn("'rev-parse', '--path-format=absolute', '--git-common-dir']", text)

@@ -35,7 +35,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("factory/audit", "factory/agent")
+import git_cmd  # noqa: E402
 import ratchet_base  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -105,13 +106,10 @@ class Ref(NamedTuple):
     target: str | None
 
 
-def _git(*args: str) -> list[str]:
-    """A NUL-separated git listing (ls-files --others, which tracked_files does not cover); AgentDocsError on failure."""
-    try:
-        out = subprocess.run(["git", *args], cwd=ROOT, text=True, capture_output=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError) as err:
-        detail = getattr(err, "stderr", "") or str(err)
-        raise AgentDocsError(f"git {' '.join(args)} failed in {ROOT}: {detail.strip()}") from err
+def untracked(*pathspecs: str) -> list[str]:
+    # why: tracked_files lists no new file; these are the ones git does not ignore
+    args = ("ls-files", "-z", "--others", "--exclude-standard", "--", *pathspecs)
+    out = git_cmd.git(*args, cwd=ROOT, error=AgentDocsError, strip=False, timeout=None)
     return [p for p in out.split("\0") if p]
 
 
