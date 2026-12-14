@@ -9,6 +9,4 @@ Every role clears its context at a milestone once context is at least 30%. A mil
 
 Ceilings: the desk clears at 50% at its next idle moment. A lead keeps the 70% rule and clears itself when its lanes report; `make takeover` stays the fallback. A free session clears at task end.
 
-Order: delete this session's crons (CronDelete); write a handover that points to the state (the skill to load, the page or worktree, the exact CronCreate line to restore); `make clear-ready HANDOVER=<file> TASKS=closed`; one SendMessage to the desk; the desk runs `make clear-session NAME=<title> DRY=1`, then without DRY. The desk itself is cleared by a lead ([`clear-session.md`](clear-session.md), "The desk").
-
-Open: whether a session cron survives /clear is not tested yet.
+Order: delete this session's crons (CronDelete: a cron survives /clear and fires into the new context, tested 10:40); write a handover that points to the state (the skill to load, the page or worktree, the exact CronCreate line to restore); `make clear-ready HANDOVER=<file> TASKS=closed`; one SendMessage to the desk, addressed by its name or `[ref]` from ListAgents (a tab title is not an address); the desk runs `make clear-session NAME=<title> DRY=1`, then without DRY. The desk itself is cleared by a lead ([`clear-session.md`](clear-session.md), "The desk").
