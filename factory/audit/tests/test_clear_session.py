@@ -258,7 +258,12 @@ class Clear(Base):
     def test_clear_types_once_and_reads_the_cleared_line(self) -> None:
         self.make_ready()
         payload = {"source": "clear", "session_id": NEW}
-        self.fake.on_type = lambda: (self.log_cleared(), self.assertTrue(clear_session.recap(payload, self.world)))
+
+        def typed() -> None:
+            self.log_cleared()
+            self.assertTrue(clear_session.recap(payload, self.world))
+
+        self.fake.on_type = typed
         self.assertEqual(clear_session.clear("hart-7a", False, self.world), 0)
         self.assertEqual(self.fake.typed, [TTY])
         self.assertIn("with the recap", self.out[-1])
@@ -284,9 +289,20 @@ class Clear(Base):
         (self.base / "sessions" / f"{PID}.json").write_text(json.dumps(entry), encoding="utf-8")
         self.assertIn("no name", self.refused(clear_session.clear, "hart-test lead", True, self.world))
 
+    def test_lock_of_a_dead_run_is_taken(self) -> None:
+        self.make_ready()
+        (self.base / "clear" / f"{PID}.lock").write_text("999999", encoding="utf-8")
+        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
+        self.assertFalse((self.base / "clear" / f"{PID}.lock").exists())
+
+    def test_git_watcher_is_not_an_open_task(self) -> None:
+        self.fake.children.append((70002, '/bin/sh -c exec 3<&0; "$@" & watcher=$!; wait sh /usr/bin/git -c x log'))
+        self.make_ready()
+        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
+
     def test_held_lock_refused(self) -> None:
         self.make_ready()
-        (self.base / "clear" / f"{PID}.lock").touch()
+        (self.base / "clear" / f"{PID}.lock").write_text(str(os.getpid()), encoding="utf-8")
         self.assertIn("another clear-session", self.refused(clear_session.clear, "hart-7a", False, self.world))
         self.assertEqual(self.fake.typed, [])
 

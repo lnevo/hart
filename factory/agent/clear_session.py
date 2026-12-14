@@ -36,6 +36,7 @@ QUIET_CHILDREN = (
     "/.claude/plugins/",
     "caffeinate ",
 )  # why: MCP servers and the sleep blocker live as long as the session
+GIT_WATCHER = ('"$@" & watcher=$!', "/git ")  # why: Claude Code's own git readers stay up 30-90 min (seen 2026-12-14)
 PROMPT = ("❯", ">")
 BOX = "│┃|"
 BORDER = ("╰", "─", "━", "└")
@@ -164,7 +165,7 @@ def open_tasks(pid: int, session: str, w: World, skip: set[int] | None = None) -
             continue
         if SHELL_CHILD in command:
             tasks.append(f"a shell (PID {child}) runs: a background shell, Monitor or command")
-        elif not any(q in command for q in QUIET_CHILDREN):
+        elif not any(q in command for q in QUIET_CHILDREN) and not all(g in command for g in GIT_WATCHER):
             tasks.append(f"process {child} runs: {command[:100]}")
     tasks += recorded_jobs(pid, session, w)
     return tasks
@@ -312,14 +313,33 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
     return rec, tty, marker, str(entry["name"]).strip()
 
 
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 @contextlib.contextmanager
 def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
     path = clear_dir(env) / f"{pid}.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError as err:
-        raise Refused(f"another clear-session runs for process {pid} ({path})") from err
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError as err:
+            holder = path.read_text(encoding="utf-8").strip() if path.exists() else ""
+            if holder.isdigit() and not alive(int(holder)):
+                path.unlink(missing_ok=True)  # why: a killed run (closed tab, SIGKILL) never reached its finally
+                continue
+            raise Refused(f"another clear-session runs for process {pid} ({path})") from err
+    else:
+        raise Refused(f"the lock {path} could not be taken")
+    os.write(fd, str(os.getpid()).encode())
     os.close(fd)
     try:
         yield
