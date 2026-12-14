@@ -1,7 +1,4 @@
-"""The Sessions table's data (wiki/projects/clear-session.md, lane C2): the latest context reading of each live Claude session.
-
-Readings are the `context` events factory/agent/statusline_context.py appends. A session's name is its registry name
-(~/.claude/sessions) or its tab title record (~/.cache/hart/titles); with neither it is the first 8 characters of its id."""
+"""The Sessions table's rows: wiki/projects/clear-session.md, lane C2."""
 
 from __future__ import annotations
 
@@ -18,7 +15,7 @@ SHORT = 8  # why: the name of a session no registry or title record knows
 
 
 def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str, str]:
-    """Session id (and every id before a /clear) to its name, the registry first."""
+    # why: the registry name wins over the tab title record
     out: dict[str, str] = {}
     folder = sessions or session_registry.sessions_dir()
     for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
@@ -40,7 +37,6 @@ def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str,
 def build(
     evs: list[dict[str, Any]], now: datetime, known: dict[str, str] | None = None
 ) -> list[dict[str, Any]]:
-    """One row per session with a reading under STALE old: {session, name, projects, context, at}, by name."""
     known = names() if known is None else known
     latest: dict[str, tuple[datetime, dict[str, Any]]] = {}
     for ev in evs:
