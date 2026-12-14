@@ -60,7 +60,8 @@ package = [
   "factory/agent/ready_repeat.py",
 ]
 
-# A changed file that is no step's input, and not under one of the ignored globs, builds the fallback step anyway.
+# A changed file that is no step's input, and not under one of the ignored globs, builds the fallback step anyway,
+# unless the base's traced stamps of every panels step show none of them read it (golden_reads.py, Lane G2).
 [reuse]
 fallback = "panels"
 ignored = ["docs/**", "wiki/**", ".claude/**", "**/tests/**", "**/test/**"]
