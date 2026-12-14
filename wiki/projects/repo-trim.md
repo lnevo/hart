@@ -1,7 +1,6 @@
 # Repo trim (2026-12-11)
 
-Status: active
-Lead: le-lead, since 2026-12-13 14:14
+Status: done (2026-12-14)
 
 Goal: A smaller repo after platform-modularity: Factory under a falling ceiling, files split at real seams, docs and Layout scripts sorted by subject, and tests cut only where their code is gone. Reusable seams stay.
 
@@ -17,11 +16,46 @@ An architecture review at `f7158f4`, after platform-modularity, found:
 - `hartlib.layout` was published whole (52 modules), and 28 non-test files had 700 lines or more.
 - Factory grew about 45 process files in a day (56,658 lines at `d9b7fd7da`); the bar for what existed at F0 is 45,000.
 
-## State (2026-12-13 17:2x, hand-over from le-lead to spare [95c405])
+## Closed (2026-12-14)
+
+Close-out report (criterion 18): https://claude.ai/artifact/GZ4mbfUchG3Tkav1qrQT6x, private to the owner. It has the before and after diagrams, the criteria (6 and 8 missed, by owner D1213-e443 and D1213-c048), the phase-2 lines, the #2551 incident and the comparison across the cleanup waves.
+
+- Merged in the last tenure: X2+X5 #2566, HL #2570, G0e #2571, CF1 #2565, CF2 #2573, Step 1b #2574, W1 #2576, W2 #2578. The new report-card areas went to a one-off (U-2579, #2579).
+- No manual rescore (owner): the daily ratchet records the scores.
+- Phase 2 (owner D1214-30a6): H1 is done; H2 and K are parked, saved, to be revisited with a packaging decision; J, M-a, Control and Jython stay parked.
+- Last step: main is tagged `clean-baseline-20261214` after this page lands, and `FLOOR_TAG` points at it in its own PR (high review). The tag lifts the freeze (D1213-c873) and switches on Rework after landing.
+- Follow-ups, none a lane yet: the land path refuses a PR the owner holds and stops a land job at hand-over (#2551 incident); a review of `hartlib.layout`'s 51 published modules; repeats per PR as a measure; CF2b (one PR-list reader, the work-state module); slimming the four film and evolution test files Step 1b restored; `without_track_word` has no caller.
+
+## Retro
+
+Agent outcomes: 322 lane PRs closed, 318 merged; first-time share 0.98; 450 guard blocks, 0 false; 36 review findings, 26 confirmed; 1 turn-limit stop (12-11 to 12-14, counted by time).
+
+What worked:
+
+- Lanes that open in draft and land only after triage: CF2's two behaviour changes and W2's three findings were fixed before merge.
+- Replacing a blocked approach instead of working around a guard (Step 1b kept `tables.py` unchanged rather than needing the plugin submodule).
+
+What to fix:
+
+- none: a land job outlived its lead and merged a held PR (#2551); rt-lead's hold fix makes the land path refuse held PRs and stop at hand-over.
+- Builds per PR (Step 1b ran about 11 `make ready` and 3 CI rounds), measured after the baseline tag from the tighten backlog: none.
+
+## Tighten backlog (owner D1214-fb2a)
+
+Small CI-time and Lean-factory items any agent may pick up, each measured against the `clean-baseline-20261214` numbers in the Closed section. Take one, put its PR number here, strike it when merged.
+
+- Non-standard `sys.path` edits: the 69 the packaging advice lists (the habits count reads 9 non-test files; the advice counts every site, tests included). Replace each with the standard hartlib bootstrap.
+- Slow CI shards: the longest jobs in `check.yml`'s shards; split or cache the slowest.
+- Factory files nothing reaches: lone Factory scripts from P-11's list; cut or merge.
+- Facts in code: a real measure (literals equal to a master key, special cases keyed on one place) once the freeze lifts; the rough count is 1,484.
+- From the comparison: PR-list readers (12 to 1, CF2b); `main_checkout()` copies (6); `hartlib.layout`'s 51 published modules (review first).
+- Per-domain CI (run only the changed domains' checks): a project, not a lane.
+
+## State (2026-12-13 17:2x, hand-over from le-lead to [95c405])
 
 - **Scope (owner D1213-83c9 A):** the project closes after CF2. What is left, in order: land Step 1b; the G0c ready_tools fix; CF1 beside X2+X5 (on `make capacity`); W1+W2 after 1b; CF2; Close with the criterion 18 report. LE-24 and the rescore interleave as queued. **Phase 2, parked to be re-evaluated (not just deferred):** H1+H2, K1+K2, J, M-a, Control and Jython. J conflicts with the owner's 2026-11-23 row "CPython repo tools in jmri/layouts/hart/scripts/ ... do not propose moving them". The Close report gives each parked lane a one-line value and cost case, so the owner can keep, reshape or drop it.
 - **Criteria 6 and 8 stay as written (owner D1213-e443, D1213-c048):** they cannot be met under D1213-06a3 and D1213-b62a, so the Close report records them as missed (tests 1.046 × code against 0.85; non-test Python 173k against 155k).
-- Restarted under owner answer D1213-6568. Leads today: rt-lead to 09:39, repo-trim lead to 14:14, le-lead to 17:2x, spare [95c405] since (owner: hand over early; no new lanes from le-lead).
+- Restarted under owner answer D1213-6568. Leads today: rt-lead to 09:39, repo-trim lead to 14:14, le-lead to 17:2x, [95c405] since (owner: hand over early; no new lanes from le-lead).
 - Merged: R1, R2, R3, M1 (Layout), M-b, T1b, T1c, F1a to F1c, F2, F3 (#2412), E1 (#2471), O, OS1, S1-Fa (#2484), S1-Fb (#2439), S1-Fc (#2481), S1-Fe (#2503), SA-0, LE-T (#2493), S1-Fg (#2514), S1-Fh (#2517), PG (#2520), G0 (#2525), LC (#2523), G0b (#2536), C-Site (#2539), X1 (#2543).
 - **Step 1 closed as measured (owner D1213-7550 A, D1213-b62a C):** 6 test lines cut (C-Site); the other lanes found nothing past the old age test. Verdicts per lane: `.claude/progress/rt-step1/` (gitignored, main checkout).
 - **Cut report answers (2026-12-13, D1213 ids below, on spare-1's report https://claude.ai/artifact/WduFrbABi27ha6GWYbEmQD):** they partly supersede D1213-b62a C. Cut: D1213-5068 parked CTC, NX/EX, Dispatcher System and the parked helix-join code leave tests, checks and normal runs and move to `archive/` as reference; D1213-31af the promo videos (a note kept); D1213-d9b9 the Pi upgrade tools leave normal runs, the process archived; D1213-7565 (duplicate 270a) the 13 dead names now; D1213-b378 the portal and mimic login installers (both login agents already removed from the Mac); D1213-4b0f `factory/ci/mutant_sample.py` and its two trim-score rows, in C-Factory. Keep: D1213-7085 the AI dispatcher (in progress); D1213-3f88 the schematic evolution and panel films, with one smoke test each; D1213-42ef the exam and play answers.
@@ -34,7 +68,7 @@ An architecture review at `f7158f4`, after platform-modularity, found:
 - Owner D1213-c873: fixes go; no new checks, hooks, skills or measuring scripts until the clean baseline is tagged.
 - **Report-card split #2551 (one-off, D1213-7668), held by owner D1213-a792 A:** no rebaseline and no lower point. It lands only when the split cards measure at least 9.723 (Project) and 9.716 (Agent experience) after fixes. Its review nits are fixed and it is kept green. Fixes: the CodeQL highs (#2559, merged; Project about 9.82 once the scan closes them), the two guard false positives (#2560), and lane CC.
 - **Lane CC, cause-based fault credit (#2561):** owner D1213-29dc A builds it now (it overrides D1213-8761's timing); a fix to existing measures, so the freeze does not block it. Rules: D1213-031b scores faults, not days: a closed cause costs 0 at once, and the same cause recurring, same day included, is flagged and scores worse. D1213-c526: a delta guard (habits, trim, report-cards) closes only on a proven fix. D1213-acef: a cause with no test stays open until one exists. D1213-0837: findings_confirmed_share is recorded but not scored until it can be rebuilt (200+ verdicts, after the baseline tag); false blocks are rebuilt as "allowed on retry" (the identical command later allowed). The rubric change is its own openly labelled point. Fable projects Agent experience at 9.81 to 9.95 under the split.
-- **Hand-over at 17:2x (le-lead to spare [95c405]).** Merged since 15:2x: #2561 CC, #2562 G0c-fix, #2563 page, #2564 G0d. The subagents below were launched from le-lead's session, so their reports arrive there; le-lead relays each one to the new lead. Their PRs, worktrees and progress notes carry the same state.
+- **Hand-over at 17:2x (le-lead to [95c405]).** Merged since 15:2x: #2561 CC, #2562 G0c-fix, #2563 page, #2564 G0d. The subagents below were launched from le-lead's session, so their reports arrive there; le-lead relays each one to the new lead. Their PRs, worktrees and progress notes carry the same state.
   - **CF1 #2565** (`agent/claude/rt-cf1`, worktree `agent-ae9b03deede74ac47`): 631 lines cut, including `mutant_sample.py` and its trim-score rows (D1213-4b0f); high review gave 4 findings, none confirmed. Synced with main and re-running `make ready` (checks on Windows), then `make land` (job log `/private/tmp/claude-501/s/903080898915/scratchpad/land2565.log`). The c6 trim-score row is kept; only its mutant-killer subtraction went (agent unsure whether D1213-4b0f meant the whole row).
   - **X2+X5 #2566** (`agent/claude/rt-x2x5`, schematic-builder): split `device_map_staging.py` and `device_map_masts.py`; review and triage running. Land after the report, with `make sync-main` first.
   - **G0e** (process-engineer, worktree `agent-a47b114da57d78e8e`, no PR yet): the golden check accepts inventory count changes only when they match the PR's own deleted or added files (owner D1213-7af2). Today that is only `site/library/repository-guide.html`, which recounts through the guide's own `counts()`. G0d has merged; G0e syncs, then high review. ETA 18:45.
@@ -44,7 +78,7 @@ An architecture review at `f7158f4`, after platform-modularity, found:
   - **#2551, the report-card split (held, D1213-a792):** synced with CC (`review-2551` worktree, head 0b1707eb7; CC's measures moved under `ax`; new rubric `d31a2b6616e8` kept; report-card tests pass, not yet pushed with `make ready`). Measured: Project 9.842, at least 9.723. Agent experience 9.750 and then 9.650, against 9.716: Shipping and merging 9.90; Housekeeping 9.4 to 9.6, from 2 or 3 worktree leftovers. Plan (desk): when Step 1b opens its PR, `make wt-rm WT=agent-a873c41e591d368d4` (the old 1b; its commits are on `rt-1b-3`). Re-measure with `report_cards_v2.py measure --card ax` twice; if both runs are at least 9.716, `make ready PR=2551` from `review-2551` (body in le-lead's scratchpad `2551-body.md`; add the rubric file), then land. coke-guide-car (rt-lead's, #2567 merged) is being swept.
   - **Next:** W1+W2 after Step 1b lands, then Close: the criterion 18 report, criteria 6 and 8 recorded as missed (D1213-e443, D1213-c048), and one value and cost line for each phase-2 lane.
   - **ETA (17:2x):** CF1 and X2+X5 land by about 18:15; HL about 18:30; G0e about 18:45; Step 1b about 19:30; #2551 after Step 1b's PR, about 19:45; CF2 about 20:30; W1+W2 about 21:30; Close about 23:00.
-  - **Lessons:** a subagent cannot check out another branch or write in another worktree. To hand an unpushed lane to a new agent, point the agent's own isolation branch at the lane's commit, and ship with `make ready BRANCH=` under a new name. Estimate on the clock (`date`), not from memory.
+  - **Lessons:** a subagent cannot check out another branch or write in another worktree. To hand an unpushed lane to a new agent, point the agent's own isolation branch at the lane's commit, and ship with `make ready BRANCH=` under a new name. Estimate on the clock (`date`), not from memory. A land job ran on a PR the owner had held: `make land PR=2551` ran at 17:02 and 17:24, started by a subagent and not the lead, and outlived the hand-over. At 17:51 it marked #2551 ready, armed auto-merge and updated the branch before the D1213-a792 measures were taken. The new lead turned auto-merge off at 17:56 and put the PR back to draft. Only the lead runs `make land`. A fix to the existing land path (for example, refusing a held PR) can go in under the freeze; one that needs a new check waits for the baseline tag.
 - **Page PRs (owner D1213-fd94):** one per lead tenure, shipped at hand-over (early only for an owner decision another session must read from main). Lane rows are not edited on their own; orient reads lane state from the PRs' Lane lines.
 - Last measures (`make trim-score`): not re-measured since S1-Fe (C12 Factory 52,983; F0-scope 49,634 against 45,000).
 
