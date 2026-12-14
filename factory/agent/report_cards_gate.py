@@ -28,6 +28,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit")
 
 from git_cmd import git  # noqa: E402
+import report_cards_adjust as adjust  # noqa: E402
 import report_cards_code as cc  # noqa: E402
 import report_cards_page as page  # noqa: E402
 import report_cards_ratchet as ratchet  # noqa: E402
@@ -232,7 +233,9 @@ class Side:
         return ratchet.parse_rows(text)
 
     def baselines(self) -> dict[str, str]:
-        return {c["id"]: ratchet.baseline(c["scores"][-1]) for c in json.loads(self.read(SCORES))["categories"]}
+        # why: R65: the baseline is the last scripted point; a one-off adjustment after it is never one
+        cats = json.loads(self.read(SCORES))["categories"]
+        return {c["id"]: ratchet.baseline(adjust.last_scripted(c["scores"])) for c in cats}
 
 
 def landed_by(root: Path, base: str, main: str, row: ratchet.Row) -> str:
