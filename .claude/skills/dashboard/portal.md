@@ -49,6 +49,8 @@ The project timeline cuts out any gap of more than 90 minutes with no lane on it
 
 ## Closing a project
 
+Every project's close lands at least one item from the [tighten backlog](../../../wiki/projects/repo-trim.md#tighten-backlog-owner-d1214-fb2a), or another CI-time or Lean-factory gain, measured against the `clean-baseline-20261214` numbers; the close says which and by how much (owner D1214-fb2a).
+
 `make close-project PROJECT=<page>` (`factory/agent/project_close.py`) closes a page that is not yet done only when it has a `## Retro` section with two parts:
 
 - "What worked:" with at least one bullet.
