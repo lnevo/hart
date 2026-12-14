@@ -1238,6 +1238,21 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/proposed.py"
+label = "proposed.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/proposed.py"
+desc = "Proposed project names for Unowned PRs (D1214-d939, D1214-6f9f): make ready writes 'Proposed: <topic>' (the agent/<who>/<topic> branch topic) into a new Unowned PR's body and asks 'Are we working on <topic> as a project?' on the second Unowned PR of a session. make orient and the portal group open Unowned PRs by topic as 'proposed: <topic>'; a page named as the topic, or with a 'Proposed as: <topic>' line, adopts them as its lanes; a topic with every PR merged or closed and no page is a closed one-off; a topic whose open PRs all sat 48 h or whose sessions were cleared since (session_registry.cleared_from) is 'stale proposed: <topic>'."
+links = [
+  { to = "factory/agent/ready_lane.py", label = "imported by (Proposed line, project question)" },
+  { to = "factory/agent/work_state.py", label = "imported by (adopt)" },
+  { to = "factory/agent/lanes.py", label = "imported by (orient lines)" },
+  { to = "factory/status/work.py", label = "imported by (portal labels, proposed list)" },
+  { to = "factory/agent/session_registry.py", label = "imports" },
+]
+
+[[node]]
 id = "factory/agent/session_registry.py"
 label = "session_registry.py"
 kind = "generator"

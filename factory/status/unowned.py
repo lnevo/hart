@@ -235,3 +235,14 @@ def when(ts: str) -> datetime | None:
 def latest(times: Iterable[str]) -> str:
     found = [at for ts in times if ts and (at := when(ts)) is not None]
     return max(found).isoformat(timespec="seconds") if found else ""
+
+
+def label_proposed(projects: Iterable[Any], labels: Mapping[int, str]) -> None:
+    # why: D1214-d939: an Unowned lane shows its proposed topic, "proposed: <topic>" or "stale proposed: <topic>"
+    for p in projects:
+        if p.id != ID and getattr(p, "wave", "") != ID:
+            continue
+        for ln in p.lanes:
+            label = next((labels[n] for n in reversed(ln.prs) if n in labels), "")
+            if label and not ln.what.startswith(label):
+                ln.what = f"{label} · {ln.what}" if ln.what else label
