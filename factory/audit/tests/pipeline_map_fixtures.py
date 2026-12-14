@@ -35,7 +35,7 @@ def _load_once(path: Path = MAP.GRAPH):
     return copy.deepcopy(_loaded["graph"])
 
 
-MAP.load = _load_once
+setattr(MAP, "load", _load_once)
 
 DOMAINS = [{"id": "a", "label": "A", "color": "#000"}, {"id": "b", "label": "B", "color": "#111"}]
 

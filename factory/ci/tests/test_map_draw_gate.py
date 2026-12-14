@@ -4,6 +4,7 @@ import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -11,9 +12,17 @@ sys.path[:0] = [
 from hartlib import root
 
 ROOT = root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("map_draw_gate_under_test", ROOT / "factory/ci/map_draw_gate.py")
-GATE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(GATE)
+
+
+def load(name: str, rel: str) -> Any:
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+GATE = load("map_draw_gate_under_test", "factory/ci/map_draw_gate.py")
 
 
 def decide(env: dict[str, str], paths: list[str] | Exception) -> tuple[bool, str]:
@@ -55,9 +64,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual(GATE.hits(sorted(listed)), sorted(listed))
 
     def test_every_script_and_stylesheet_the_page_inlines_is_listed(self) -> None:
-        builder = importlib.util.spec_from_file_location("bpm_under_test", ROOT / "factory/repo/build_pipeline_map.py")
-        bpm = importlib.util.module_from_spec(builder)
-        builder.loader.exec_module(bpm)
+        bpm = load("bpm_under_test", "factory/repo/build_pipeline_map.py")
         inlined = [p.relative_to(ROOT).as_posix() for p in (*bpm.SCRIPTS, bpm.TEMPLATE)]
         self.assertEqual(GATE.hits(inlined), inlined)
 
