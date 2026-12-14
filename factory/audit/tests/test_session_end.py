@@ -66,7 +66,7 @@ class Ended(unittest.TestCase):
 
     def test_the_hook_logs_and_never_fails(self) -> None:
         self.state(63)
-        env = {**os.environ, **self.env}
+        env = {**os.environ, **self.env, "CLAUDE_PROJECT_DIR": str(hartlib.root.REPO_ROOT)}
         for raw in (json.dumps({"session_id": SID, "reason": "logout"}), "not json"):
             run = subprocess.run(
                 [sys.executable, str(HOOK)], input=raw, capture_output=True, text=True, env=env, timeout=30
