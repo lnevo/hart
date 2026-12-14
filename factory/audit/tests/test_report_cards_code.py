@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -278,8 +279,14 @@ class Measure(unittest.TestCase):
         self.assertEqual(first, again)
 
     def fresh_tally(self) -> None:
-        for name, value in (("TALLY", cc.Counter()), ("WRITTEN", set()), ("TOUCHED", set())):
-            patch = mock.patch.object(cc, name, value)
+        tally: Counter[str] = Counter()
+        written: set[Path] = set()
+        touched: set[Path] = set()
+        for patch in (
+            mock.patch.object(cc, "TALLY", tally),
+            mock.patch.object(cc, "WRITTEN", written),
+            mock.patch.object(cc, "TOUCHED", touched),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
