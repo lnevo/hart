@@ -106,17 +106,15 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
       <section class="panel" id="flowwrap" hidden>
         <div class="head"><h2>Clean merges</h2><span class="note" id="flownote"></span></div>
         <div class="tiles flowtiles" id="flowtiles"></div>
-        <h3 style="margin-top:14px">Merges per day, and the share that were clean</h3>
-        <div class="key" id="mergekey"></div>
-        <div class="chart" id="c-merges"></div>
-        <h3 style="margin-top:14px">Breaks per day, by kind</h3>
-        <div class="key" id="breakkey"></div>
-        <div class="chart" id="c-breaks"></div>
+        <div class="charts pair" style="margin-top:14px">
+          <div><h3>Merges per day, and the share that were clean</h3><div class="key" id="mergekey"></div><div class="chart" id="c-merges"></div></div>
+          <div><h3>Breaks per day, by kind</h3><div class="key" id="breakkey"></div><div class="chart" id="c-breaks"></div></div>
+        </div>
         <p class="note" id="stucknote" hidden></p>
       </section>
       <section class="panel" id="ctxtrial" hidden>
         <div class="head"><h2>Context trial</h2><span class="note" id="ctxnote"></span></div>
-        <div class="charts" id="ctxcharts"></div>
+        <div class="charts quad" id="ctxcharts"></div>
       </section>
       <div class="grid2">
         <section class="panel" id="prs">

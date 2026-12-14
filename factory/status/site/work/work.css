@@ -167,3 +167,7 @@ dl.exec dd{position:relative} dl.exec .dftip{position:absolute;z-index:5;pointer
 dl.exec .dflegend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;width:100%;font-family:var(--f-mono);font-size:.74rem;color:var(--mute)}
 dl.exec .dfkey i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
 dl.exec .dfkey.old{opacity:.5} dl.exec .dfkey b.good{color:var(--good)} dl.exec .dfkey b.warn{color:var(--warn)} dl.exec .dfkey b.bad{color:var(--bad)}
+.charts.quad{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.charts.pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+/* why: a wrapped key above one chart in a row would push its chart down; charts sit at the foot so their tops line up */
+.charts.quad>div,.charts.pair>div{display:flex;flex-direction:column} .charts.quad>div>.chart,.charts.pair>div>.chart{margin-top:auto}
