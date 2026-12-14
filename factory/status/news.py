@@ -96,7 +96,8 @@ def when(stamp: str) -> datetime | None:
 
 
 def records(text: str) -> list[dict[str, Any]]:
-    dec, out, i = json.JSONDecoder(), [], 0
+    dec, i = json.JSONDecoder(), 0
+    out: list[dict[str, Any]] = []
     while True:
         while i < len(text) and text[i].isspace():
             i += 1
