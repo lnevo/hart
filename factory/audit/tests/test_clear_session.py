@@ -165,6 +165,10 @@ class Ready(Base):
         self.assertIn("decision without an id", why)
         self.assertIn("'## Next step'", why)
 
+    def test_ready_refuses_handover_too_long_to_show(self) -> None:
+        long = HANDOVER.replace("Owner runs the DRY check.", "x" * clear_session.MAX_HANDOVER)
+        self.assertIn("over 1400", self.refused(clear_session.ready, self.handover(long), True, self.world))
+
     def test_ready_refuses_background_shell(self) -> None:
         self.fake.children.append((70002, SHELL))
         self.assertIn("a shell (PID 70002)", self.refused(clear_session.ready, self.handover(), True, self.world))
