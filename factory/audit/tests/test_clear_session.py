@@ -65,8 +65,8 @@ class Fake:
             if self.osascript_code:
                 return subprocess.CompletedProcess(args, 1, stdout="", stderr="not authorised")
             if args[3] == "type":
-                self.typed.append(args[2])
-                if self.on_type:
+                self.typed.append(args[4])
+                if self.on_type and args[4] == "/clear":
                     self.on_type()
                 return done("typed\n")
             return done(self.screen)
@@ -164,6 +164,13 @@ class Ready(Base):
         why = self.refused(clear_session.ready, self.handover(text), True, self.world)
         self.assertIn("decision without an id", why)
         self.assertIn("'## Next step'", why)
+
+    def test_ready_takes_none_in_any_common_form(self) -> None:
+        text = HANDOVER.replace("- D1214-a2b3: proof of concept, off by default", "None.").replace(
+            "- #2600 clear-session", "* none (all landed)"
+        )
+        self.assertEqual(clear_session.handover_problems(text), [])
+        self.assertTrue(clear_session.handover_problems(HANDOVER.replace("- #2600", "- nonexistent PR")))
 
     def test_ready_refuses_handover_too_long_to_show(self) -> None:
         long = HANDOVER.replace("Owner runs the DRY check.", "x" * clear_session.MAX_HANDOVER)
@@ -269,10 +276,24 @@ class Clear(Base):
 
         self.fake.on_type = typed
         self.assertEqual(clear_session.clear("hart-7a", False, self.world), 0)
-        self.assertEqual(self.fake.typed, [TTY])
-        self.assertIn("with the recap", self.out[-1])
+        self.assertEqual(self.fake.typed, ["/clear", clear_session.CONTINUE])
+        self.assertIn("was told: Continue from your recap", self.out[-1])
         self.assertEqual(self.marker()["by"], NEW)
         self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_no_continue_prompt_over_typed_input(self) -> None:
+        self.make_ready()
+        payload = {"source": "clear", "session_id": NEW}
+
+        def typed() -> None:
+            self.log_cleared()
+            clear_session.recap(payload, self.world)
+            self.fake.screen = EMPTY_SCREEN.replace("│ >    │", "│ > hi │")  # why: the owner typed in the meantime
+
+        self.fake.on_type = typed
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world), 1)
+        self.assertEqual(self.fake.typed, ["/clear"])
+        self.assertIn("was not typed", self.out[-1])
 
     def test_no_cleared_line_times_out(self) -> None:
         self.make_ready()
@@ -302,6 +323,13 @@ class Clear(Base):
     def test_git_watcher_is_not_an_open_task(self) -> None:
         self.fake.children.append((70002, '/bin/sh -c exec 3<&0; "$@" & watcher=$!; wait sh /usr/bin/git -c x log'))
         self.make_ready()
+        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
+
+    def test_empty_lock_of_a_killed_run_is_taken(self) -> None:
+        self.make_ready()
+        lock = self.base / "clear" / f"{PID}.lock"
+        lock.write_text("", encoding="utf-8")
+        os.utime(lock, (0, 0))
         self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
 
     def test_held_lock_refused(self) -> None:
@@ -344,6 +372,15 @@ class Recap(Base):
         self.assertIn("Recap from before /clear", text)
         self.assertIn("D1214-a2b3", text)
         self.assertEqual(sweep.clear_recap({"source": "clear", "session_id": NEW}), [])
+
+    def test_recap_comes_even_when_the_name_line_fails(self) -> None:
+        self.make_ready()
+        project = self.base / "project"
+        (project / "factory/agent").mkdir(parents=True)
+        (project / "factory/agent/session_line.py").write_text("def line(sid, project):\n    raise OSError('boom')\n")
+        lines = self.sweep().session_line(str(project), {"source": "clear", "session_id": NEW})
+        self.assertIn("name not read (OSError: boom)", lines[0])
+        self.assertIn("Recap from before /clear", lines[1])
 
 
 class Screen(unittest.TestCase):
