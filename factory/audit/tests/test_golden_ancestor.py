@@ -23,6 +23,13 @@ BUILT = r"^built \d+ s$"
 
 
 class AncestorTest(unittest.TestCase):
+    # why: ReuseTest's repo and helpers (not its tests), and FallbackTest's stamped base
+    repo: Path
+    base: str
+    engine: Path
+    cache: Path
+    contract: S.Contract
+    steps: tuple[S.BuildStep, ...]
     setUp = T.ReuseTest.setUp
     commit = T.ReuseTest.commit
     stamped = TR.FallbackTest.stamped
