@@ -1,7 +1,6 @@
 # Clear session
 
 Status: parked (2026-12-14; every lane landed, waits for the 12-24 review of the D1214-7ad9 trial; an owner-asked freeze exception, D1214-a2b3)
-Lead: none while parked (clear-session lead until 2026-12-14 14:30)
 Goal: Let the owner clear a session's context with one command and have it start again from its own recap. It runs only on an idle session that has confirmed it is ready and has every task closed.
 
 ## Done when
