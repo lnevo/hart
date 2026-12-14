@@ -10,7 +10,7 @@ import os
 import shutil
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +21,7 @@ import hartlib.root
 
 hartlib.root.use("factory/pipeline")
 import golden_counts as gc
+import golden_reads
 import golden_renames as gr
 import snapshot_outputs as so
 
@@ -86,8 +87,10 @@ def covers(globs: Iterable[str], path: str) -> bool:
 
 
 def changed_files(source: Path, base: str, head: str) -> tuple[str, ...]:
-    text = so.git("diff", "--name-only", "--no-renames", so.resolve(source, base), so.resolve(source, head), cwd=source)
-    return tuple(line for line in text.splitlines() if line)
+    # why: -z: a quoted name (non-ASCII, core.quotepath) would match no stamp path and pass as unread
+    a, b = so.resolve(source, base), so.resolve(source, head)
+    text = so.git("diff", "--name-only", "--no-renames", "-z", a, b, cwd=source)
+    return tuple(name for name in text.split("\0") if name)
 
 
 def renames(source: Path, base: str, head: str) -> gr.Renames:
@@ -142,6 +145,10 @@ class Reuse:
     changed: tuple[str, ...]
     steps: tuple[so.BuildStep, ...]
     contract: so.Contract
+    parts: Callable[[so.BuildStep], Iterable[str]] = lambda step: ()  # why: the parts each must have a stamp of
+    edited: frozenset[str] = (
+        frozenset()
+    )  # why: changed files both sides hold; none known means each was added or removed
 
     def why_build(self, step: so.BuildStep, owned: dict[str, dict[str, str]]) -> str:
         done = next((s for s in self.shot.steps if s.name == step.name), None)
@@ -159,8 +166,11 @@ class Reuse:
             return f"{hit} changed"
         if step.name == self.contract.fallback:
             held = {p for files in self.shot.owned.values() for p in files}
-            if loose := uncovered(self.changed, self.steps, self.contract, held):
-                return f"{loose[0]} is no step's input"
+            loose = uncovered(self.changed, self.steps, self.contract, held)
+            # why: G2 (D1214-e17c): the base's traced stamps show whether the step read a file no inputs name
+            stamps = golden_reads.folder(self.base / so.LOGS, step.name)
+            if loose and (unsure := golden_reads.unread(stamps, self.parts(step), loose, self.edited)):
+                return f"{loose[0]} is no step's input, and {unsure}"
         for p, sha in mine.items():
             if sha and self.shot.files.get(f"{so.OUTPUTS}/{p}", (0, ""))[1] != sha:
                 return f"the base holds no copy of {p}"
@@ -199,6 +209,19 @@ class Reuse:
         print(f"== {step.name}: {REUSED}", flush=True)
         done = next(s for s in self.shot.steps if s.name == step.name)
         return so.StepResult(step.name, "ok", done.exit, 0.0, why=REUSED)
+
+
+def edited(source: Path, base: str, head: str) -> frozenset[str]:
+    # why: the M rows only; an added, deleted or retyped file can change a folder listing a step made
+    a, b = so.resolve(source, base), so.resolve(source, head)
+    words = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source).removesuffix("\0").split("\0")
+    if len(words) % 2:  # why: rows it cannot pair count as added or removed, so a listing still builds the step
+        return frozenset()
+    return frozenset(path for code, path in zip(words[::2], words[1::2], strict=True) if code == "M")
+
+
+def parts(source: Path) -> Callable[[so.BuildStep], frozenset[str]]:
+    return lambda step: golden_reads.stamped_parts(source) if step.reads else frozenset()
 
 
 def step_lines(side: str, folder: Path) -> list[str]:
@@ -252,7 +275,8 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
         shot = so.read_manifest(a / so.MANIFEST_NAME)
     except so.SnapshotError:
         shot = so.Snapshot(commit="")  # why: a base without its manifest reuses nothing
-    reuse = Reuse(a, shot, changed_files(source, base, head), tuple(build.steps), contract)
+    changed = changed_files(source, base, head)
+    reuse = Reuse(a, shot, changed, tuple(build.steps), contract, parts(source), edited(source, base, head))
     b, how_b = cached(source, head, cache, dataclasses.replace(build, reuse=reuse), gate.engine)
     notes = [f"base {a.name[:12]}: {how_a}", f"head {b.name[:12]}: {how_b}"]
     notes += [

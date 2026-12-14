@@ -807,6 +807,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/pipeline/golden_reads.py"
+label = "golden_reads.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/golden_reads.py"
+desc = "What the golden check's base build read (ci-repeat-work Lane G2, D1214-e17c). The snapshot keeps the traced stamps make panels leaves for each step (jmri/build/schematic/panel_stamps.py) beside the panels log. When a changed file is no step's input, the fallback step is reused only if every step of panels.toml left a stamp in the known format, none ran a program the trace cannot see, and no stamp read, probed or stat'ed the file, nor listed a folder above it when the PR adds or removes it (nor is it trace hook code or named by a step's git command). Anything else builds the step."
+links = [
+  { to = "factory/pipeline/snapshot_golden.py", label = "unread changed files" },
+]
+
+[[node]]
 id = "factory/ci/docs_unit_tests.py"
 label = "docs_unit_tests.py"
 kind = "generator"
