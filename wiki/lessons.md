@@ -16,6 +16,7 @@ How it works:
 - 2026-12-14, desk: scoring churn came from poor communication: changes went ahead without a plan or an understanding of the problem.
 - 2026-12-14, desk: owner questions were in codes, so lanes and decision ids were unreadable. Ask in plain words, with the context and the advisor's advice.
 - 2026-12-14, process (D1214-54aa): make capacity only gates new launches. Tonight it held back the provisional-names worker while a Windows slot was held by a worker re-running make ready for #2585, which had already merged. Capacity should report jobs that hold slots for merged or closed PRs.
+- 2026-12-14, process: subagents of one session share its scratchpad, and two lane agents overwrote each other's PR body file there (#2584, #2587). Give each body file a unique name, such as the PR or lane id.
 - 2026-12-14, desk: keep one lead per project that the owner can talk to. Slim down what leads do, generate briefs automatically and feed the dashboard, and use more background agents so sessions need clearing less. Scripted /clear is parked.
 - 2026-12-14, desk: answers were sometimes taken from the wrong question or session. Rule: after a multiple-choice batch, read back all the final answers before starting; for a single question, go ahead unless the choice seems odd (for example, given in the wrong session), and then push back.
 - 2026-12-14, process: trace the CO-L4 worktree removal (wiki/projects/car-cards-optimize.md:71).

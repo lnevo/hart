@@ -1181,7 +1181,7 @@ label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: at session start the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
+desc = "Hook at session start (also after a compaction) and after gh pr merge: at session start the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without, then the clock line of eta_nudge.py; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
   { to = "factory/agent/toml_entry_merge.py", label = "sets it as the merge.toml-entries driver" },
@@ -1258,6 +1258,7 @@ path = "factory/agent/tab_title.py"
 desc = "make tab TITLE=\"...\": sets this session's iTerm tab title with OSC 1 written to the tty of CLAUDE_PID (from ps), so the owner never renames a tab; does nothing with no tty. A tab the owner renamed by hand keeps its name. make takeover sets '<slug> lead'; the session-lifecycle hand-over sets 'done - clear me'; the dispatch desk sets 'Dispatcher'."
 links = [
   { to = "factory/agent/lanes.py", label = "called by make takeover" },
+  { to = "factory/agent/session_line.py", label = "called at session start" },
 ]
 
 [[node]]
@@ -1266,7 +1267,7 @@ label = "session_line.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/session_line.py"
-desc = "The first line of the session-start context: 'This session: <name> [<first 8 of the session id>], lead of <project> | no project'. A session renamed with /rename keeps the name in Claude Code's session registry through a /clear, but the model starts without it while the desk still addresses the session by it. The registry entry is found by CLAUDE_PID, else by the hook's session id; the projects are the active wiki/projects pages whose Lead line names the session. With no name in the registry the line says so and names ListAgents. Also runs as python3 factory/agent/session_line.py [--session <id>]."
+desc = "The first line of the session-start context: 'This session: <name> [<first 8 of the session id>], lead of <project> | no project'. A session renamed with /rename keeps the name in Claude Code's session registry through a /clear, but the model starts without it while the desk still addresses the session by it. The registry entry is found by CLAUDE_PID, else by the hook's session id; the projects are the active wiki/projects pages whose Lead line names the session. With no name in the registry the line says so and names ListAgents. started(): on a startup or /clear it sets the tab title to 'new session' (tab_title.py) and appends time, ref, name and 'new' (startup) or 'cleared' (/clear) to ~/.cache/hart/session-events.log (HART_SESSION_EVENTS), which the desk reads at each brief through --idle-since <time of the last brief> to list the idle sessions and their names with no message from them (owner D1214-54aa; the newest line per ref after that time counts; the log is never trimmed). Also runs as python3 factory/agent/session_line.py [--session <id>] [--idle-since <time>]."
 links = [
   { to = ".claude/hooks/worktree_sweep.py", label = "loaded at session start" },
 ]
@@ -1363,7 +1364,7 @@ label = "eta_nudge.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/eta_nudge.py"
-desc = "UserPromptSubmit hook: runs eta.py's reminder for this session (its name from CLAUDE_PID and ~/.claude/sessions); any error prints to stderr and lets the prompt through."
+desc = "UserPromptSubmit hook: first prints the clock line (clock_line, 'Now: Mon 2026-12-14 02:07 EST', local time), the session's only clock (owner D1214-67c2); Claude Code runs UserPromptSubmit on typed prompts and also on a scheduled task, a background subagent's report and a message from another session, and worktree_sweep.py prints the same line at session start. Then runs eta.py's reminder for this session (its name from CLAUDE_PID and ~/.claude/sessions); any error prints to stderr and lets the prompt through."
 links = [
   { to = "factory/agent/eta.py", label = "imports" },
 ]
