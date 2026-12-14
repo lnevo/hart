@@ -54,6 +54,29 @@ class UnreadTest(unittest.TestCase):
         why = "factory/agent/new.py may be read: a step listed its folder"
         self.assertEqual(why, R.unread(self.where, {"a"}, ["factory/agent/new.py"], edited))
 
+    def test_the_real_stamps_git_rows_name_their_paths(self) -> None:
+        rows = (
+            ["{root}", "git", "-C", "{root}", "rev-parse", "--git-common-dir"],
+            ["{root}", "git", "-C", "{root}/external/model-railroad-skills", "rev-parse", "HEAD"],
+            ["{root}", "git", "-C", "{root}", "ls-files", "-s", "external/model-railroad-skills"],
+        )
+        self.put("a", stamp(git=[list(r) for r in rows]))
+        self.assertEqual("", R.unread(self.where, {"a"}, ["factory/agent/ready.py"], ()))
+
+    def test_a_git_row_that_lists_unnamed_paths_counts_every_file_as_read(self) -> None:
+        # why: review of #2606: a bare ls-files, a pathspec without a slash, a glob or REV:path may list any file
+        why = "factory/agent/ready.py may be read: a step's git command lists paths it does not name"
+        for row in (
+            ["{root}", "git", "-C", "{root}", "ls-files"],
+            ["{root}", "git", "ls-files", "data"],
+            ["{root}", "git", "ls-files", "jmri/*.xml"],
+            ["{root}", "git", "rev-parse", "HEAD:jmri/x.csv"],
+            ["{root}", "git", "status"],
+        ):
+            with self.subTest(row=row):
+                self.put("a", stamp(git=[row]))
+                self.assertEqual(why, R.unread(self.where, {"a"}, ["factory/agent/ready.py"], ()))
+
     def test_a_read_listed_hook_or_git_named_file_counts_as_read(self) -> None:
         self.put("a", stamp(("lib/x.py",), ("jmri/data",), git=[["{root}", "git", "ls-files", "{root}/ext/sub"]]))
         for path, why in (
@@ -142,12 +165,29 @@ class FallbackTest(unittest.TestCase):
         _, heads = self.golden()
         self.assertRegex(heads["gen"], r"^built \d+ s$")
 
+    def test_a_non_ascii_name_the_step_read_builds_it(self) -> None:
+        # why: git quotes such names without -z; a quoted name matches no stamp path
+        self.stamped(("a/src.txt", "lib/café.py"))
+        self.commit({"lib/café.py": b"y\n"})
+        _, heads = self.golden()
+        self.assertRegex(heads["gen"], r"^built \d+ s$")
+
     def test_a_base_without_stamps_builds_the_fallback_step(self) -> None:
         self.stamped(("a/src.txt",))
         T.write(self.repo, {R.PANELS_TOML: panels_toml(("gen", "step"), ("other", "step"))})
         self.commit({"lib/x.py": b"y\n"})
         _, heads = self.golden()
         self.assertRegex(heads["gen"], r"^built \d+ s$")
+
+
+class HookList(unittest.TestCase):
+    def test_hook_covers_every_trace_hook_file(self) -> None:
+        # why: HOOK is a copy of traced.HOOK_FILES; a new part missing here would pass as unread
+        hartlib.root.use("factory/audit")
+        import traced
+
+        for f in traced.HOOK_FILES:
+            self.assertTrue(any(f.startswith(h) if h.endswith("/") else f == h for h in R.HOOK), f)
 
 
 if __name__ == "__main__":

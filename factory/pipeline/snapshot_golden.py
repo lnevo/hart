@@ -87,8 +87,10 @@ def covers(globs: Iterable[str], path: str) -> bool:
 
 
 def changed_files(source: Path, base: str, head: str) -> tuple[str, ...]:
-    text = so.git("diff", "--name-only", "--no-renames", so.resolve(source, base), so.resolve(source, head), cwd=source)
-    return tuple(line for line in text.splitlines() if line)
+    # why: -z: a quoted name (non-ASCII, core.quotepath) would match no stamp path and pass as unread
+    a, b = so.resolve(source, base), so.resolve(source, head)
+    text = so.git("diff", "--name-only", "--no-renames", "-z", a, b, cwd=source)
+    return tuple(name for name in text.split("\0") if name)
 
 
 def renames(source: Path, base: str, head: str) -> gr.Renames:

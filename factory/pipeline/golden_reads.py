@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Container, Iterable
+from collections.abc import Container, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,7 +61,29 @@ class Reads:
             return "it is trace hook code"
         if any(_under(path, a.replace("{root}/", "")) for argv in self.gits for a in argv[1:] if "/" in a):
             return "a step's git command names it"
+        if any(not names_its_paths(argv) for argv in self.gits):
+            return "a step's git command lists paths it does not name"
         return ""
+
+
+def names_its_paths(argv: Sequence[str]) -> bool:
+    # why: fail safe: a stamp's git row is (cwd, "git", "-C", dir, subcommand, ...); it reads only the paths it names
+    # when they are plain repo paths (no glob, no REV:path), or it is rev-parse HEAD / --git-common-dir
+    rest = list(argv[1:])
+    if rest[:1] == ["git"]:
+        rest = rest[1:]
+    while rest[:1] == ["-C"]:
+        rest = rest[2:]
+    if not rest:
+        return False
+    cmd, words = rest[0], [w for w in rest[1:] if not w.startswith("-")]
+    if cmd == "rev-parse":
+        return words in ([], ["HEAD"])
+    return (
+        cmd in ("ls-files", "ls-tree", "diff", "log", "show")
+        and bool(words)
+        and all("/" in w and not any(c in w for c in "*?[:") for w in words)
+    )
 
 
 def load(where: Path, parts: Iterable[str]) -> Reads | str:
