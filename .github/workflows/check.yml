@@ -136,13 +136,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
           cache: pip
-          cache-dependency-path: ops/hart-ops/requirements-test.txt
+          cache-dependency-path: |
+            requirements.txt
+            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      # The installed packages report-cards-warm saved on main's last push (restore only: a pull request's own copy
+      # would serve no other pull request). The installs below still run at the pins, so a stale copy is corrected.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.pythonLocation }}/lib/python*/site-packages
+            ${{ env.pythonLocation }}/bin
+          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for the code card's per-file measures, at the version requirements.txt pins
       - id: ruff
@@ -151,14 +162,64 @@ jobs:
           pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
           echo "pin=$pin" >> "$GITHUB_OUTPUT"
-      # the per-file measures, keyed by blob; each entry is a measurement under one ruff version, so the key is the pin
+      # the per-file measures, keyed by blob; each entry is a measurement under one ruff version, so the key is the pin.
+      # A pull request run restores its own last copy, else main's latest (report-cards-warm saves one on each push);
+      # GitHub lets a pull request read its base branch's caches, never another pull request's.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/report-cards
           key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}
           restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-
-      # --ci: the merge commit (HEAD) against main (HEAD^1), report_cards_gate.CI_ARGS
+      # --ci: the merge commit (HEAD) against main (HEAD^1), report_cards_gate.CI_ARGS; its first line says whether the
+      # cache held entries and how many files it measured
       - run: python3 factory/agent/report_cards_gate.py --ci
+        env:
+          HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards
+  # A push to main fills the report cards' per-file cache for the next pull requests: it measures the floor (the
+  # clean baseline tag) and main's tip with `--warm` (no verdict) and saves the cache under main's ref, the one
+  # scope every pull request can read. It saves the installed packages for report-cards too. Not in `check`'s needs,
+  # and continue-on-error: a failure here costs the next pull request a cold cache, never a red run on main.
+  report-cards-warm:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            ops/hart-ops/requirements-test.txt
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.pythonLocation }}/lib/python*/site-packages
+            ${{ env.pythonLocation }}/bin
+          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+      - run: pip install -r ops/hart-ops/requirements-test.txt
+      - id: ruff
+        run: |
+          set -euo pipefail
+          pin="$(python3 factory/audit/check_ruff.py --pin)"
+          pip install "$pin"
+          echo "pin=$pin" >> "$GITHUB_OUTPUT"
+      # the same key scheme as report-cards: a new ruff pin starts a new chain
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/report-cards
+          key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}
+          restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-
+      # a measure that fails leaves the entries written so far, each one whole (report_cards_code.measure_tree)
+      - continue-on-error: true
+        run: python3 factory/agent/report_cards_gate.py --warm --base HEAD --head HEAD
         env:
           HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards
   # habits lets a pull request lower the test count only when coverage holds (wiki/projects/repo-trim.md, T1b, T1c).
@@ -206,7 +267,9 @@ jobs:
         with:
           python-version-file: .python-version
           cache: pip
-          cache-dependency-path: ops/hart-ops/requirements-test.txt
+          cache-dependency-path: |
+            requirements.txt
+            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - name: Plugin pin
@@ -312,13 +375,25 @@ jobs:
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
           cache: pip
-          cache-dependency-path: ops/hart-ops/requirements-test.txt
+          cache-dependency-path: |
+            requirements.txt
+            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      # The installed packages (unpacking the wheels took 6-8 s of each install), saved by main's push run. The
+      # installs below still run at the pins, so a copy that differs is corrected; the key is the Python, the image
+      # and both requirements files.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.pythonLocation }}/lib/python*/site-packages
+            ${{ env.pythonLocation }}/bin
+          key: pyenv-shard-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for check.sh's pyflakes job, at the version requirements.txt pins (check_ruff.py --pin reads it the way
       # the check does, and fails the step when there is no pin)
@@ -472,7 +547,9 @@ jobs:
         with:
           python-version-file: .python-version
           cache: pip
-          cache-dependency-path: ops/hart-ops/requirements-test.txt
+          cache-dependency-path: |
+            requirements.txt
+            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - if: env.KIND == 'docs' || env.KIND == 'light'

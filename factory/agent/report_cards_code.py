@@ -40,6 +40,9 @@ SH_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.sh)[\"']")
 JS_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.js)[\"']")
 COMPONENTS = ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed")
 Table = Sequence[Sequence[float]]
+# why: the gate's cache line in CI (check.yml's report-cards jobs): file lookups read from the cache and files measured
+TALLY: Counter[str] = Counter()
+_TALLY_LOCK = threading.Lock()
 
 
 class MeasureError(Exception):
@@ -197,7 +200,17 @@ def measure_tree(
         tmp.write_text(json.dumps(fresh[entry.path], sort_keys=True), encoding="utf-8")
         os.replace(tmp, folder / cache_name(entry))
     out.update(fresh)
+    with _TALLY_LOCK:
+        TALLY["cached"] += len(wanted) - len(missing)
+        TALLY["measured"] += len(missing)
     return dict(sorted(out.items())), len(missing)
+
+
+def cache_line() -> str:
+    # why: a hit means the restored cache held entries this run read; a miss is a cold start
+    with _TALLY_LOCK:
+        cached, measured = TALLY["cached"], TALLY["measured"]
+    return f"cache {'hit' if cached else 'miss'}, {measured} blobs measured ({cached} read from the cache)"
 
 
 def commit_files(root: Path, ref: str, ruff: Path | None, cache: Path = CACHE) -> dict[str, dict[str, Any]]:

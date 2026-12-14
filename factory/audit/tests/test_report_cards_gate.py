@@ -365,6 +365,46 @@ class Gate(unittest.TestCase):
         self.assertIn("Knowledge 9.200 < 9.6", out)
         self.assertEqual(name, SHIPPED_FLOOR_TAG)
 
+    def test_the_cache_line_comes_before_the_verdict(self) -> None:
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
+        code, out = self.run_gate()
+        self.assertEqual(0, code, out)
+        lines = out.splitlines()
+        self.assertRegex(out, r"report cards gate: cache (hit|miss), \d+ blobs measured \(\d+ read from the cache\)")
+        self.assertEqual("report cards gate: passed", lines[-1])
+
+    def test_warm_measures_the_floor_and_head_once_each_and_gives_no_verdict(self) -> None:
+        # why: check.yml's push run fills the per-file cache with --warm; a drop on head is no refusal there
+        head = self.head({"broken_md_links": 9, "files_over_1000_lines": 9})
+        seen: list[str] = []
+
+        def measurer(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
+            seen.append(commit)
+            return self.measurer(root, commit, rubric, clock)
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gate.main(["--warm", "--base", "HEAD", "--floor", self.base], root=self.repo.dir, measurer=measurer)
+        self.assertEqual(0, code, out.getvalue())
+        self.assertEqual(sorted([self.base, head]), sorted(seen))
+        self.assertIn("warmed", out.getvalue())
+        self.assertNotIn("REFUSED", out.getvalue())
+        seen.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            gate.main(["--warm", "--base", "HEAD", "--floor", head], root=self.repo.dir, measurer=measurer)
+        self.assertEqual([head], seen)
+
+    def test_warm_that_cannot_measure_exits_2(self) -> None:
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
+
+        def broken(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
+            raise gate.GateError("no ruff")
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gate.main(["--warm", "--base", "HEAD"], root=self.repo.dir, measurer=broken)
+        self.assertEqual(2, code, out.getvalue())
+
     def test_a_floor_tag_missing_from_the_clone_refuses_with_exit_2(self) -> None:
         # why: a CI checkout without tags cannot read the floor, so the gate fails closed
         self.head({"broken_md_links": 2, "files_over_1000_lines": 1})

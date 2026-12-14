@@ -277,6 +277,17 @@ class Measure(unittest.TestCase):
         self.assertEqual((fresh, fresh_again), (2, 0))
         self.assertEqual(first, again)
 
+    def test_the_cache_line_counts_lookups_read_and_files_measured(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(cc, "TALLY", cc.Counter()):
+            root = commit_repo(Path(tmp), {"tools/a/lib.py": "x = 1\n", "tools/a/run.sh": "echo hi\n"})
+            folder = Path(tmp) / "cache"
+            entries = cc.tree(root, cc.resolve(root, "HEAD"))
+            self.assertEqual("cache miss, 0 blobs measured (0 read from the cache)", cc.cache_line())
+            cc.measure_tree(root, entries, None, folder)
+            self.assertEqual("cache miss, 2 blobs measured (0 read from the cache)", cc.cache_line())
+            cc.measure_tree(root, entries, None, folder)
+            self.assertEqual("cache hit, 2 blobs measured (2 read from the cache)", cc.cache_line())
+
     def test_a_ref_git_cannot_resolve_is_a_measure_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = commit_repo(Path(tmp), {"tools/a/lib.py": "x = 1\n"})
