@@ -51,6 +51,7 @@ class Step:
 class Failures(ReadyError):
     def __init__(self, parts: Sequence[str]) -> None:
         self.parts = list(parts)
+        self.note = ""  # why: run_checks' habits line, printed with the failures
         super().__init__("\n\n".join(self.parts))
 
 

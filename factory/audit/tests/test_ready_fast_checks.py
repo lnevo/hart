@@ -89,6 +89,37 @@ class RunEvery(unittest.TestCase):
                          [p.splitlines()[0] for p in caught.exception.parts])  # fmt: skip
         self.assertEqual(3, len(seen))  # why: one command line per step, the passing one included
 
+    def test_a_missing_program_is_collected_with_its_step_name(self) -> None:
+        gone = R.Step("gone", ("/nonexistent/fc-no-such-program",))
+        with self.assertRaises(ready_tools.Failures) as caught:
+            R.run_every(Path("."), [gone, RUFF], set(), lambda _: None, lambda _: None)
+        heads = [p.splitlines()[0] for p in caught.exception.parts]
+        self.assertTrue(heads[0].startswith("gone did not start:"), heads)
+        self.assertEqual("ruff ratchet failed (1):", heads[1])
+
+
+class Message(unittest.TestCase):
+    def fast(self, raised: Exception, **over: object) -> str:
+        def local(steps: Sequence[R.Step]) -> None:
+            if steps:
+                raise raised
+
+        tools = ready_tools.Tools(say=lambda _: None, light=(), ux_changed=None, **over)  # type: ignore[arg-type]
+        with self.assertRaises(R.ReadyError) as caught:
+            ready_github.fast_checks(Path("."), tools, set(), local)
+        return str(caught.exception)
+
+    def test_an_empty_failure_message_still_reads(self) -> None:
+        text = self.fast(ready_tools.Failures([""]), checks=(), report_cards=PASSES)
+        self.assertIn("1 fast check(s) failed ((no message))", text)
+
+    def test_the_habits_line_prints_with_the_failures(self) -> None:
+        fell = ready_tools.TrimPlan(fell=True, records_here=False, base="b" * 40)
+        habits = R.Step("habits ratchet", ("true",))
+        text = self.fast(ready_tools.Failures(["ruff ratchet failed (1):"]), checks=(habits, RUFF),
+                         report_cards=None, trim_plan=fell)  # fmt: skip
+        self.assertIn("habits ratchet: not run on the Mac", text)
+
 
 class KeepGoingScript(unittest.TestCase):
     def run_script(self, steps: Sequence[R.Step]) -> subprocess.CompletedProcess[str]:
@@ -142,7 +173,10 @@ class OnWindows(unittest.TestCase):
         with self.assertRaises(R.ReadyError) as caught:
             ready_github.fast_checks(tmp, tools, set(), on_mac)
         text = str(caught.exception)
-        self.assertIn("failed: ruff ratchet, make static", text)
+        self.assertIn("3 fast check(s) failed (ruff ratchet failed on Windows (exit 1); log: ", text)
+        log = tmp / f"checks-{tmp.name}.log"
+        for name in ("ruff ratchet", "make static"):  # why: one entry per FAILED line, each with the log path
+            self.assertIn(f"\n\n{name} failed on Windows (exit 1); log: {log}", text)
         self.assertIn("project fell", text)
         self.assertIn("ok() { true; }", scripts[0])  # why: the Windows script keeps going past a failed step
         self.assertEqual([["report cards gate"]], local)

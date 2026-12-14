@@ -15,9 +15,9 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    so the same command runs again after a fix.
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` whenever main has moved
    past the branch's merge base (merging.md). A conflict aborts, stops and writes a friction event (events.py).
-4. After the merge: `manifest.py check`, `build_pipeline_map.py --check`, the ratchets and `make static` (fast_checks).
-5. Every fast check runs, and all failures print before the stop; then changed_tests.py, github_parity.py. On Windows
-   when the Mac is busy and a slot is free (capacity.py, as make test), else here; public text and trim here only.
+4. After the merge, fast_checks runs CHECKS (manifest, pipeline map, mypy, habits, py sizes, ruff, make static), then
+5. ux changed pages, the report cards gate and public text; all run and failures print together, then changed_tests.py
+   and github_parity.py. CHECKS and the tests go to Windows when the Mac is busy and a slot is free (capacity.py).
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -414,6 +414,8 @@ def run_every(
             run_steps(repo, [step], touched, say, note)
         except ReadyError as exc:
             failed.append(str(exc))
+        except OSError as exc:  # why: lane FC; a missing program is one more failure, not the end of the pass
+            failed.append(f"{step.name} did not start: {exc}")
     if failed:
         raise Failures(failed)
 

@@ -299,6 +299,22 @@ def run_checks(
         left[0] = trim.line("on Windows" if on_box else "on the Mac") if dropped else ""
         return kept
 
+    try:
+        return checks_placed(repo, tools, due, local, (placed, left))
+    except Failures as exc:
+        exc.note = left[0]  # why: lane FC; the habits line still prints when a check failed
+        raise
+
+
+def checks_placed(
+    repo: Path,
+    tools: Tools,
+    due: Sequence[Step],
+    local: Callable[[Sequence[Step]], object],
+    where: tuple[Callable[[bool], list[Step]], list[str]],
+) -> str:
+    placed, left = where
+    trim = tools.trim_plan
     if tools.probes is None or any(s.outputs for s in due):
         local(placed(False))
         return left[0]
@@ -328,6 +344,9 @@ def run_checks(
     if code != 0:
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         failed = [m[1] for m in re.finditer(r"^--- (.+?) FAILED$", text, re.M)]
+        if tools.keep_going and failed:  # why: lane FC; one entry per failed step, each with the log path
+            parts = [f"{name} failed on Windows (exit {code}); log: {log}" for name in failed]
+            raise Failures([*parts[:-1], f"{parts[-1]}\n{text.strip()[-4000:]}"])
         raise ReadyError(
             f"the checks on Windows failed (exit {code}); failed: {', '.join(failed) or 'none named'}; log: {log}\n"
             + text.strip()[-4000:]
@@ -338,12 +357,14 @@ def run_checks(
 # why: lane FC; CHECKS, ux pages, report cards and light steps all run; one ReadyError names every failure
 def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Sequence[Step]], object]) -> str:
     failed: list[str] = []
+    note: list[str] = []
 
     def attempt(go: Callable[[], object]) -> object:
         try:
             return go()
         except Failures as exc:
             failed.extend(exc.parts)
+            note.append(exc.note)
         except ReadyError as exc:
             failed.append(str(exc))
         return ""
@@ -355,9 +376,9 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
     after = [s for s in (tools.ux_changed, tools.report_cards) if s] + light
     attempt(lambda: local(after))
     if failed:
-        heads = "; ".join(part.splitlines()[0] for part in failed)
+        heads = "; ".join(next(iter(part.splitlines()), "(no message)") for part in failed)
         raise ReadyError(
             f"{len(failed)} fast check(s) failed ({heads}); nothing slow ran (the tests, golden contract, push, "
-            "remote run and PR wait for them):\n\n" + "\n\n".join(failed)
+            "remote run and PR wait for them):\n\n" + "\n\n".join([*failed, *filter(None, note)])
         )
     return str(habits or "")
