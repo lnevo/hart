@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -276,6 +277,51 @@ class Measure(unittest.TestCase):
         self.assertEqual(first["tools/a/lib.py"]["defs"], 1)
         self.assertEqual((fresh, fresh_again), (2, 0))
         self.assertEqual(first, again)
+
+    def fresh_tally(self) -> None:
+        tally: Counter[str] = Counter()
+        written: set[Path] = set()
+        touched: set[Path] = set()
+        for patch in (
+            mock.patch.object(cc, "TALLY", tally),
+            mock.patch.object(cc, "WRITTEN", written),
+            mock.patch.object(cc, "TOUCHED", touched),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_the_cache_line_counts_only_entries_there_before_the_run_as_hits(self) -> None:
+        self.fresh_tally()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = commit_repo(Path(tmp), {"tools/a/lib.py": "x = 1\n", "tools/a/run.sh": "echo hi\n"})
+            folder = Path(tmp) / "cache"
+            entries = cc.tree(root, cc.resolve(root, "HEAD"))
+            self.assertEqual("cache miss, 0 blobs measured (0 read from the cache)", cc.cache_line())
+            cc.measure_tree(root, entries, None, folder)
+            self.assertEqual("cache miss, 2 blobs measured (0 read from the cache)", cc.cache_line())
+            # why: a second side of one cold run reads what the first wrote: still a miss
+            cc.measure_tree(root, entries, None, folder)
+            self.assertEqual("cache miss, 2 blobs measured (0 read from the cache)", cc.cache_line())
+            cc.WRITTEN.clear()  # why: a new run, with the entries restored
+            cc.measure_tree(root, entries, None, folder)
+            self.assertEqual("cache hit, 2 blobs measured (2 read from the cache)", cc.cache_line())
+
+    def test_prune_keeps_what_the_run_read_or_wrote_and_drops_the_rest(self) -> None:
+        self.fresh_tally()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "rc"
+            old = base / "files" / "codeold-ruff1"
+            old.mkdir(parents=True)
+            (old / "dead.json").write_text("{}")
+            self.assertEqual(0, cc.prune(base), "a run that touched nothing prunes nothing")
+            self.assertTrue((old / "dead.json").is_file())
+            root = commit_repo(Path(tmp), {"tools/a/lib.py": "x = 1\n"})
+            folder = cc.cache_dir("1", base)
+            cc.measure_tree(root, cc.tree(root, cc.resolve(root, "HEAD")), None, folder)
+            (folder / "stale.json").write_text("{}")
+            self.assertEqual(2, cc.prune(base))
+            self.assertFalse(old.exists())
+            self.assertEqual(1, len(list(folder.iterdir())))
 
     def test_a_ref_git_cannot_resolve_is_a_measure_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
