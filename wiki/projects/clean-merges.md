@@ -56,6 +56,8 @@ The clean-merges box on the Work page adds "median to merge N min today, M min 7
 
 Activity page: six tiles, each the 7-day value with today beside it: merges (broken count below), clean %, median to merge, repeated checks, main broken, friction events. Merges per day is a second chart of stacked bars beside the clean-% chart: one axis per chart, since count and percent differ in scale. Median CI duration and first-pass CI % were dropped because the data does not hold them. The Work page's clean-merges box now links to the tiles.
 
+Superseded 2026-12-14 (D1214-f747, #2624): one merges-per-day chart replaces the merges, clean-% and breaks-by-kind charts. Clean merges in grey, broken merges stacked above by the kind of their first break in the 14-day window, a clean/broken label on each bar; break events are listed under the chart and in the hover.
+
 ### CM-4
 
 The owner wants the CI Chrome failure fixed or replaced, not just retried. Find the root cause of the failure in F20's #2267 (run attempt 2) and fix it, or move to a steadier headless setup or a non-browser check. A retry inside the job, logged as a flake, is the fallback only.
