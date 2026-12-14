@@ -1,6 +1,6 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note takeover close-project home-projects lanes ask answer wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects lanes ask answer wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
@@ -10,7 +10,10 @@ wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wi
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>" CONTEXT=<0-100, the lead's own context %>]
 	@$(PY) factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT" --context "$$CONTEXT"  # values reach the shell through the environment, never re-parsed
 
-takeover:  ## Become a project's lead: make takeover PROJECT=<slug> [NAME=<session>] (NAME must match this session's name when the registry knows it); sets the page's Lead line (replacing an old Coordinator line); in a worktree it edits the page directly; from the main checkout a background job ships it in its own PR and lands it (log path printed), logs it for the portal, prints the page's Next list and the lane PRs still open
+tab:  ## Set this session's iTerm tab title: make tab TITLE="..." (OSC 1 to the session's tty; does nothing with no tty; a tab the owner renamed by hand keeps its name)
+	@$(PY) factory/agent/tab_title.py "$$TITLE"
+
+takeover:  ## Become a project's lead: make takeover PROJECT=<slug> [NAME=<session>] (NAME must match this session's name when the registry knows it); sets the page's Lead line (replacing an old Coordinator line); in a worktree it edits the page directly; from the main checkout a background job ships it in its own PR and lands it (log path printed), logs it for the portal, sets the tab title to "<project> lead", prints the page's Next list and the lane PRs still open
 	@$(PY) factory/agent/lanes.py takeover "$$PROJECT" $${NAME:+--name "$$NAME"}
 
 close-project:  ## Close a finished project, in a worktree: make close-project PROJECT=<slug> [RETRO=miss|incident|owner]; a retro is asked only with RETRO= (a missed definition of done, an incident or the owner's ask; owner D1213-8412) or when the page has one: its ## Retro (What worked; What to fix, at most 3, each naming a lane, a PR or none) is checked, and the agent outcomes and a template print without one; other lessons go in wiki/lessons.md; sets the page's Status to done, removes its Lead or Coordinator line, rewrites wiki/home.md's Active projects line (make home-projects; ships with the worktree's PR) and ends its ETAs on the portal and in orient
