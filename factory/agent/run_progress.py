@@ -105,6 +105,7 @@ class Steps:
     log: Callable[[str, str, float, str], None] = record
     current: tuple[str, float] | None = None
     started: float = field(default=0.0)
+    stopped: str = ""  # why: make ready's run event names the step a failed run stopped in, after finish cleared it
 
     def __post_init__(self) -> None:
         self.started = self.clock()
@@ -112,6 +113,7 @@ class Steps:
     def _close(self, result: str) -> None:
         if self.current is not None:
             name, began = self.current
+            self.stopped = name if result != "ok" else ""
             self.log(self.runner, name, self.clock() - began, result)
             self.current = None
 
