@@ -124,8 +124,8 @@ function charts(p,D){
   Portal.chart($('#c-load'),{rows:S.filter(r=>r.mac!=null||r.win!=null),x0,x1,unit:'%',axis:'% of cores',top:Work.LOAD_TOP,mark:{at:100,label:'full'},kind:'line',height:220,gap:15*60e3,
     label:`Mac and Windows load during ${p.title}`,empty:'No samples logged for this project.',
     series:[{key:'mac',color:'var(--s1)',label:'Mac'},{key:'win',color:'var(--s2)',label:'Windows'}],tip:r=>Work.loadTip(S,r)});
-  Portal.chart($('#c-claude'),{rows:S,x0,x1,unit:'count',kind:'line',height:220,label:`Claude sessions and subagents during ${p.title}`,
-    empty:'No samples logged for this project.',series:[{key:'claude',color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r.claude}</b>`});
+  Portal.chart($('#c-claude'),{rows:S,x0,x1,unit:'count',kind:'line',gap:15*60e3,height:220,label:`Claude sessions and subagents during ${p.title}`,
+    empty:'No samples logged for this project.',series:[{key:'sessions',color:'var(--s3)',label:'Sessions'},{key:'subagents',color:'var(--s4)',label:'Subagents'}],tip:r=>`${esc(when(r.t))} · <b>${r.sessions??'—'}</b> sessions · <b>${r.subagents??'—'}</b> subagents`});
 }
 
 function feed(p){
