@@ -199,6 +199,17 @@ class History(Scratch):
         self.assertEqual(problems, [])
         self.assertIn("1 not checked: data/things.columns.csv (the base copy does not read", note)
 
+    def test_a_master_moved_since_the_base_is_checked_at_its_old_path(self) -> None:
+        self.commit_base()
+        (self.root / "moved").mkdir()
+        self.git("mv", "data/things.csv", "moved/things.csv")
+        self.git("mv", "data/things.columns.csv", "moved/things.columns.csv")
+        self.write("factory/data/entities.csv", ENTITIES.replace("data/things.csv", "moved/things.csv"))
+        self.write("moved/things.csv", "thing_id,name\nt:a,A\n")
+        problems = R.history_problems(self.root)[0]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("moved/things.csv: key 't:b' was there", problems[0])
+
     def test_a_master_new_since_the_base_passes(self) -> None:
         self.commit_base()
         self.write("factory/data/entities.csv", ENTITIES + "fresh,id,data/fresh.csv,none,none,repo\n")

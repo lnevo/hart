@@ -163,7 +163,11 @@ def history_problems(root: Path = ROOT) -> tuple[list[str], str]:
         either = {s: [p for fs in shapes(s) for p in fs] for s in masters}
         changed = set(ratchet_base.changed(root, base, RETIRED, *(p for s in masters for p in (s, *either[s]))))
         todo = [s for s in masters if changed & {s, *either[s]}]
-        texts = ratchet_base.texts(root, base, [RETIRED, *(p for s in todo for p in (s, *either[s]))])
+        # why: a master or the register moved since the base is read at its old path, so a move is checked too
+        moved = ratchet_base.sources(root, base)
+        wanted = [RETIRED, *(p for s in todo for p in (s, *either[s]))]
+        got = ratchet_base.texts(root, base, [moved.get(p, p) for p in wanted])
+        texts = {p: got[moved.get(p, p)] for p in wanted}
     except ratchet_base.BaseError as exc:
         # why: only a tree with no git at all may skip; a bad CHECK_BASE or a git failure must not pass green
         if os.environ.get("CHECK_BASE") or (root / ".git").exists():
