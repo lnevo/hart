@@ -326,7 +326,6 @@ scope = [
   "ops/lib/hartops/**/*.py",
   "www/**/*.py",
   "tools/ctc_history/**/*.py",
-  "tools/promo/**/*.py",
   "docs/wiring/scripts/build_*.py",
   "docs/wiring/scripts/check_*.py",
   "docs/wiring/scripts/create_*.py",

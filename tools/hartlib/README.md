@@ -141,8 +141,8 @@ worktree never reads the main checkout's tables.xml.
 Functions: `lcos_bridge()` (the submodule, else a sibling clone), `car_images_final()`
 (`HART_CAR_IMAGES_FINAL`, else the repo copy), `rel(path)` (a repo-relative string for
 messages). `layout_paths()` replaced `jmri/layout_paths.py`; its one live
-caller is `jmri/scripts/generate_nx_pairs.py` (parked with NX), and the AnyRail-era scripts that used the rest
-are in `archive/code/jmri-scripts/`.
+caller, `archive/code/parked/generate_nx_pairs.py` (parked with NX), and the AnyRail-era scripts that used the rest
+are archived (`archive/code/jmri-scripts/`).
 
 `HART_TABLES=<file>` (checks only) points `TABLES_XML` at another tables file, such as the Layout Editor cut-over candidate: `HART_TABLES=<file> factory/check.sh` runs every table check against it, and the unit tests still read the checkout's file. The file must exist and lie outside `~/JMRI_UserFiles`. Nothing is written while it is set: `Tables.save` refuses the checkout's tables.xml, the override and anything in the profile, every other script that writes tables, the profile or an output derived from the tables calls `paths.exit_if_overridden(name)` first, and the deploy and PanelPro wrappers stop through `refuse_hart_tables` in `tools/hosts/profile_tables_guard.sh`.
 
@@ -582,8 +582,8 @@ The features parked out of the active tables (`PARKED`: Entry/Exit, the Dispatch
 leaves them out of the tables it builds), `freeze(commit)` wrote the parked file `PARKED_XML` once from the live
 tables at a commit it records, `check(root, doc)` holds a tables file and the parked file to the rules, `parked_in(root)` names the parked features a tables file leaves out, and `restore`,
 `with_parked(features)` and `with_parked_file(features)` give the tables with a feature put back, for the checks of
-its data. `shipped_dirs()` and `shipped_jython()` list what the deploy leaves out; `python3 -m hartlib.layout.parked
-features|dirs|jython|check|freeze` prints them, runs the check or writes the snapshot.
+its data. `python3 -m hartlib.layout.parked features|check|freeze` prints the features, runs the check or writes
+the snapshot. The folder and the snapshot are in `jmri/layouts/hart/parked/`; the parked scripts are in `archive/code/parked/`.
 
 ### `hartlib.layout.coordinator`
 

@@ -4,7 +4,7 @@ JMRI shares one Jython engine across scripts and keeps the __future__ compiler f
 so one `from __future__ import print_function` in a Start Up script makes every later
 Python-2 script fail to compile: stock Dispatcher System's Startup.py, and the Stage 1
 launcher's own script (seen 2026-11-10: "no viable alternative at input"). See
-jmri/layouts/hart/parked/DISPATCHER_LAYOUT_HOOPS.md.
+archive/code/parked/DISPATCHER_LAYOUT_HOOPS.md.
 """
 
 from __future__ import annotations
@@ -29,11 +29,8 @@ FUTURE = re.compile(r"^\s*from\s+__future__\s+import\s+[^#\n]*\bprint_function\b
 
 # Run inside PanelPro by the automation launchers rather than installed by the deploy.
 LAUNCHED = [
-    "jmri/layouts/hart/parked/run_dispatcher_stage1.py",
     "jmri/layouts/hart/scripts/discover_sml.py",
     "jmri/layouts/hart/scripts/panelpro_roundtrip.py",
-    "jmri/layouts/hart/parked/discover_nx.py",
-    "jmri/layouts/hart/parked/repair_dispatcher_traininfo.py",
 ]
 
 

@@ -46,7 +46,6 @@ class DrawnPanel(Protocol):
 # layout_block. The build reads them off the rows (level_block_beans) and keeps the numbering
 # checks here (a retired block drawn again, a stale row), so a stale row stops the build.
 NUMBERING = block_numbering.PATH
-NUMBERING_COLUMNS = block_numbering.COLUMNS
 
 
 def load_numbering(

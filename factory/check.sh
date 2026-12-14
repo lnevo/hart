@@ -323,7 +323,7 @@ done
 # the per-file guard and host jobs, with the files in SLOW of each folder (each 10-20 s) ahead of the rest.
 SLOW=" test_worktrees.py test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py "
 SLOW+="test_redeploy_commit.py test_deploy_gates_ship.py "
-SLOW+="test_main_panel_names_copies.py test_polish_hart_layout_editor.py "
+SLOW+="test_main_panel_names_copies.py "
 # The Layout Editor test files run as one job in one process: each builds the three-level candidate through
 # test_build_layout_le.built(), cached per process, so three jobs solved the sheet three times side by side with an
 # empty schematic cache (about 5 minutes each).

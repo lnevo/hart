@@ -196,7 +196,7 @@ class Scratch(ScratchRepo):
             "external/x/y.sh",
             "reference/r.js",
             "tools/cats/src-repo/c.sh",
-            "jmri/layouts/hart/parked/p.js",
+            "archive/code/parked/p.js",
             "www/a.mjs",
             "www/a.json",
             "tools/a.bash",

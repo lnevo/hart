@@ -25,14 +25,8 @@ from hartlib.layout import paths  # noqa: E402
 TABLES = paths.TABLES_XML
 
 
-def script_path(name):
-    """The script's file: in scripts/, or in parked/ for the ones moved there."""
-    here = SCRIPTS / f"{name}.py"
-    return here if here.is_file() else SCRIPTS.parent / "parked" / f"{name}.py"
-
-
 def load(name: str):
-    spec = importlib.util.spec_from_file_location(name, script_path(name))
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[name] = module
@@ -53,13 +47,12 @@ def run(script: str, *args: str, home: Path) -> subprocess.CompletedProcess:
 
 class DefaultPathsTest(unittest.TestCase):
     def test_default_tables_are_this_checkouts_file(self):
-        self.assertEqual([TABLES], load("apply_nx_layer").DEFAULTS)
         self.assertEqual(TABLES, load("audit_panel_contracts").DEFAULT_SOURCES[0][1])
 
     def test_other_inputs_are_in_this_checkout(self):
         audit = load("audit_panel_contracts")
         self.assertEqual(paths.LAYOUT_DATA / "schematic" / "masts.csv", audit.MASTS)
-        self.assertEqual(paths.LAYOUT_DIR / "parked" / "dispatcher" / "traininfo", audit.TRAININFO)
+        self.assertEqual(hartlib.root.REPO_ROOT / "jmri/layouts/hart/parked/dispatcher/traininfo", audit.TRAININFO)
 
 
 class AuditTest(unittest.TestCase):

@@ -69,7 +69,7 @@ pi_home="${USERFILES%/*}"  # ~/.jmri and ~/speedmatch sit beside the user files
 copy "$pi_home/.jmri" jmri
 copy "$USERFILES" JMRI_UserFiles
 copy "$pi_home/speedmatch" speedmatch
-# Small, and restored by hand at the 2026-11-23 swap (docs/hosts/PI_OS_REBUILD.md, Phase 4).
+# Small, and restored by hand at the 2026-11-23 swap (archive/code/pi-os/PI_OS_REBUILD.md, Phase 4).
 copy "$pi_home/Desktop" Desktop optional
 copy "$pi_home/.java" java optional
 copy "$pi_home/.local/share/applications" applications optional

@@ -48,7 +48,7 @@ LIVE_PANELS=(
 # from the package): the Start Up scripts, then what signal_coordinator.py and panel_status.py load, in order
 # (SIBLING_MODULES after the loader jython_siblings.py, and PARTS), beside them and not Start Up items. A "macpi"
 # row is a Start Up script here as a "startup" one is (Windows leaves it out). A "pi" row is a Start Up script on the
-# Pi only; the package carries it through HART_JYTHON_SCRIPTS (load_parked).
+# Pi only; the package carries it through HART_JYTHON_SCRIPTS.
 source "$ROOT/tools/hosts/pi/jython_list.sh"
 JYTHON_STARTUP_SCRIPTS=()
 JYTHON_SIBLING_MODULES=()
@@ -68,34 +68,16 @@ unset _jython_rows _role _rel
 # core.files for the atomic write). The tests read this line: tools/hosts/tests/pi_drop.py.
 HARTLIB_HOST_MODULES=(__init__.py core/__init__.py core/errors.py core/files.py control/__init__.py control/jmri_profile.py)
 
-# load_parked: the features parked out of the active tables (hartlib.layout.parked.PARKED: Entry/Exit, the Dispatcher System,
-# the USS CTC machine). Their files outside tables.xml stay in the repo but are not shipped: the Dispatcher traininfo
-# and options (jmri/layouts/hart/parked/dispatcher) and the USS CTC icons and GUIObjects.xml (jmri/layouts/hart/parked/ctc), and
-# the jython that only serves them. Nothing here or in the host apply scripts removes copies already installed on a
-# host: they stay until removed by hand. Unparking a feature ships them again.
-# Sets PARKED_DIRS, PARKED_JYTHON and HART_JYTHON_SCRIPTS; exits 1 when the list cannot be read.
-load_parked() {
-  PARKED_DIRS="$(PYTHONPATH="$ROOT/tools/hartlib/src" "$PY" -m hartlib.layout.parked dirs)" \
-    || { echo "cannot read the parked features (tools/hartlib/src/hartlib/layout/parked.py)" >&2; exit 1; }
-  PARKED_JYTHON="$(PYTHONPATH="$ROOT/tools/hartlib/src" "$PY" -m hartlib.layout.parked jython)" \
-    || { echo "cannot read the parked features (tools/hartlib/src/hartlib/layout/parked.py)" >&2; exit 1; }
-  HART_JYTHON_SCRIPTS=()
-  local f
-  for f in \
-    jmri/layouts/hart/scripts/panel_status.py \
-    jmri/layouts/hart/scripts/discover_sml.py \
-    jmri/layouts/hart/scripts/hide_cats_desk_windows.py \
-    jmri/layouts/hart/scripts/hide_band_panels.py \
-    jmri/layouts/hart/parked/repair_dispatcher_traininfo.py \
-    jmri/layouts/hart/scripts/jmri_cmd_watcher.py \
-    jmri/layouts/hart/scripts/sts_car_sync.py \
-    jmri/layouts/hart/scripts/mimic_relay.py; do
-    # a script that only serves a parked feature is not shipped (repair_dispatcher_traininfo.py)
-    grep -qxF "$(basename "$f")" <<<"$PARKED_JYTHON" || HART_JYTHON_SCRIPTS+=("$f")
-  done
-}
-# parked_dir REL: whether the repo folder REL (jmri/layouts/hart/parked/dispatcher, jmri/layouts/hart/parked/ctc) is parked
-parked_dir() { grep -qxF "$1" <<<"$PARKED_DIRS"; }
+# The jython stage.sh copies into the package at its repo path: the startup, macpi and pi rows of jython_scripts.txt.
+HART_JYTHON_SCRIPTS=(
+  jmri/layouts/hart/scripts/panel_status.py
+  jmri/layouts/hart/scripts/discover_sml.py
+  jmri/layouts/hart/scripts/hide_cats_desk_windows.py
+  jmri/layouts/hart/scripts/hide_band_panels.py
+  jmri/layouts/hart/scripts/jmri_cmd_watcher.py
+  jmri/layouts/hart/scripts/sts_car_sync.py
+  jmri/layouts/hart/scripts/mimic_relay.py
+)
 
 # ---- the stamp: what is being shipped, recorded in cats/deploy_stamp.txt on every host a run installs ----
 # (tools/hosts/deploy_status.sh reads it back). deploy_facts WARN takes the facts once per run and exports them, so

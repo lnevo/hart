@@ -14,7 +14,7 @@ from docx.document import Document as DocxDocument
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Inches, Length, Pt, RGBColor
+from docx.shared import Length, Pt, RGBColor
 from docx.table import Table, _Cell, _Row
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
@@ -125,17 +125,6 @@ def add_masthead(doc: DocxDocument, masthead: Masthead) -> None:
     _add_masthead_block(doc, masthead)
 
 
-def add_heading(doc: DocxDocument, text: str, *, level: int = 1) -> None:
-    p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(12 if level == 1 else 8)
-    p.paragraph_format.space_after = Pt(4)
-    size = 12 if level == 1 else 10.5
-    r = p.add_run(text.upper() if level == 1 else text)
-    _set_run_font(r, size_pt=size, bold=True, color=ACCENT)
-    if level == 1:
-        add_horizontal_rule(p, ACCENT)
-
-
 class BodySpacing(NamedTuple):
     space_before: float = 0
     space_after: float = 6
@@ -153,26 +142,6 @@ def add_body(doc: DocxDocument, text: str, spacing: BodySpacing = DEFAULT_BODY) 
     p.paragraph_format.line_spacing = spacing.line_spacing
     r = p.add_run(text)
     _set_run_font(r, size_pt=spacing.size_pt, color=BODY, name="Calibri")
-
-
-def add_numbered_items(doc: DocxDocument, items: list[str]) -> None:
-    for i, item in enumerate(items, start=1):
-        p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(2)
-        p.paragraph_format.left_indent = Inches(0.15)
-        r = p.add_run(f"{i}.  {item}")
-        _set_run_font(r, size_pt=10, color=BODY, name="Calibri")
-
-
-def add_bullet_items(doc: DocxDocument, items: list[str]) -> None:
-    for item in items:
-        p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(2)
-        p.paragraph_format.left_indent = Inches(0.15)
-        r = p.add_run(f"•  {item}")
-        _set_run_font(r, size_pt=10, color=BODY, name="Calibri")
 
 
 def style_table(table: Table) -> None:
@@ -220,15 +189,6 @@ def fill_header_row(row: _Row, texts: list[str]) -> None:
         p = cell.paragraphs[0]
         r = p.add_run(text)
         _set_run_font(r, size_pt=9, bold=True, color=WHITE, name="Calibri")
-
-
-def fill_row(row: _Row, texts: list[str]) -> None:
-    for i, text in enumerate(texts):
-        cell = row.cells[i]
-        cell.text = ""
-        p = cell.paragraphs[0]
-        r = p.add_run(text)
-        _set_run_font(r, size_pt=8.5, color=BODY, name="Calibri")
 
 
 def fill_swatch_cell(cell: _Cell, label: str, *, fill_hex: str, text_hex: str = "000000") -> None:

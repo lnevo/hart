@@ -56,9 +56,9 @@ one `_rvs` file per route with the first speed-profiled roster entry as a
 placeholder; Dispatcher System swaps in the train registered at the station
 (Setup Train in Section) when it dispatches. Adding engines adds no files.
 
-Run Stage 1 with `jmri/layouts/hart/parked/run_panelpro_stage1.sh`. It does
+Run Stage 1 with `archive/code/parked/run_panelpro_stage1.sh`. It does
 the repairs after every run (HEAD_AND_TAIL detection, station icons, Digicon SML disabled, labels and lamps; see
-`jmri/layouts/hart/parked/DISPATCHER_LAYOUT_HOOPS.md`). Never run Stage 1 or store tables from
+`archive/code/parked/DISPATCHER_LAYOUT_HOOPS.md`). Never run Stage 1 or store tables from
 CATS.
 
 ---
@@ -212,7 +212,7 @@ progress.
 set the facing mast. Default AAR icons stay. LE turnout circles still
 work. NX does not Hold or reserve blocks.
 
-**Later (lock mode):** `python3 jmri/layouts/hart/parked/apply_nx_layer.py --mode lock`
+**Later (lock mode):** `python3 archive/code/parked/apply_nx_layer.py --mode lock`
 then deploy. After that, NX Holds every source mast at Stop until you
 click a route, and reserves the path. Use that desk **instead of** CATS
 CTC and USS Logic. Switch back with `--mode sml`.

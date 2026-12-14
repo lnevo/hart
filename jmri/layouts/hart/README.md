@@ -17,7 +17,7 @@
 The hart layout was bootstrapped once from the AnyRail panel; that script is kept for history at `archive/code/jmri-scripts/bootstrap_hart_from_linear6.py` and is not re-run, because `tables.xml` now carries later JMRI work. A new level or panel goes through the schematic pipeline ([`wiki/pipelines/schematic-panels.md`](../../../wiki/pipelines/schematic-panels.md)); the AnyRail pipeline it replaced is history ([`archive/history/wiki/pipelines/jmri-anyrail.md`](../../../archive/history/wiki/pipelines/jmri-anyrail.md)).
 
 For the complete live configuration, deploy/load **`output/tables.xml`**. It
-contains the Layout Editor and native SML. The Dispatcher System, Entry/Exit (NX) and USS CTC data are parked since the helix-join release (November 2026) and kept in `parked/`.
+contains the Layout Editor and native SML. The Dispatcher System, Entry/Exit (NX) and USS CTC data are parked since the helix-join release (November 2026) and kept in `jmri/layouts/hart/parked/` (their scripts are in `archive/code/parked/`).
 
 | Path | Role |
 |------|------|
@@ -39,7 +39,7 @@ PYTHONPATH=tools/hartlib/src python3 -m hartlib.layout.devices check   # the dev
 
 Visual scripts patch `output/tables.xml`.
 
-**Parked:** the Dispatcher System, NX and the USS CTC machine (see [`parked/README.md`](parked/README.md), which
+**Parked:** the Dispatcher System, NX and the USS CTC machine (see [`jmri/layouts/hart/parked/README.md`](parked/README.md), which
 also lists the scripts that serve them). When the Dispatcher System was parked it had 12 stations (since 2026-11-12):
 Track East Lead (button "East End"), K-1, K-2, McKees Rocks, McKeesport, Scale, Barn, EH-1–3, W-1 and W-2, with
 187 transits and 374 HEAD_AND_TAIL traininfo. Its operator guide,

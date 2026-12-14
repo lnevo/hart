@@ -29,7 +29,6 @@ from unit_env import unit_env
 
 SUITES = tuple(unit_decls.TEST_FOLDERS)
 NOT_RUN = {
-    "jmri/layouts/hart/parked/tests": "parked feature (docs/parked/UNPARK.md); check.sh does not run it",
     "archive/code/wiring-refresh/tests": "archived code; check.sh does not run it",
 }
 # why: check.sh runs this suite on ops/hart-ops/.venv's Python, which has numpy, scipy and docx

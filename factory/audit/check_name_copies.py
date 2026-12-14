@@ -113,9 +113,7 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
         None,
         "the USS board's mast cells, parked with the machine (2026-11-19); updated on unpark",
     ),
-    "jmri/layouts/hart/parked/discover_nx.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/scripts/nx_contract.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
-    "jmri/layouts/hart/parked/apply_nx_layer.py": (None, "Entry/Exit, parked (2026-11-17); updated on unpark"),
     "jmri/layouts/hart/data/schematic/block_numbering.csv": (
         frozenset({f"OS Switch {n}" for n in (119, 211, 217, 221, 225, 243, 245)}),
         "numbered_as gives a split crossover's first block (225's corner a, the single crossovers' half a) the system "
@@ -126,14 +124,6 @@ ALLOW: dict[str, tuple[frozenset[str] | None, str]] = {
         None,
         "the hidden staging masts dropped on 2026-11-20 with the system names they held, so no new mast reuses one "
         "and a Dispatcher unpark can restore them; a dated record of names that are gone",
-    ),
-    "jmri/layouts/hart/parked/ctc_logic_smoke.py": (
-        None,
-        "the USS CTC machine, parked (2026-11-17); updated on unpark",
-    ),
-    "jmri/layouts/hart/parked/build_ctc_full_15col.py": (
-        None,
-        "the USS CTC machine, parked (2026-11-17); not rebuilt; the generator replaces it",
     ),
 }
 

@@ -21,15 +21,10 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 S = "jmri/layouts/hart/scripts/"
-P = "jmri/layouts/hart/parked/"  # scripts that only serve a parked feature
 WRITERS = (
-    (P + "polish_hart_layout_editor.py", []),
-    (S + "reconcile_dispatcher_stations.py", ["--no-sync"]),
     (S + "disable_digicon_sml_in_tables.py", []),
     (S + "check_bean_comments.py", []),
-    (P + "apply_nx_layer.py", []),
     (S + "uss_switch_only_columns.py", ["--apply"]),
-    (P + "retarget_dispatcher_traininfo_transits.py", []),
     (S + "export_track_lengths.py", []),
     (S + "speedmatch/build_routes.py", []),
     ("www/scripts/build_layout_index.py", []),
@@ -80,7 +75,7 @@ class NoForeverDeleteLists(unittest.TestCase):
     def test_no_script_keeps_a_delete_list_that_could_name_mtt_turnouts(self) -> None:
         """One-off table deletes are not kept as lists in scripts (wiki/pipelines/README.md); the MTT turnout aliases
         are live, so no script may list system names to delete."""
-        for folder in ("jmri/layouts/hart/scripts", "jmri/layouts/hart/parked"):
+        for folder in ("jmri/layouts/hart/scripts", "archive/code/parked"):
             for path in (ROOT / folder).glob("*.py"):
                 with self.subTest(script=path.name):
                     self.assertNotIn("DELETE_SYSTEM_NAMES", path.read_text(encoding="utf-8"))
