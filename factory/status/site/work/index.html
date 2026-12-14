@@ -110,6 +110,10 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
         <div class="chart" id="c-breaks"></div>
         <p class="note" id="stucknote" hidden></p>
       </section>
+      <section class="panel" id="ctxtrial" hidden>
+        <div class="head"><h2>Context trial</h2><span class="note" id="ctxnote"></span></div>
+        <div class="charts" id="ctxcharts"></div>
+      </section>
       <div class="grid2">
         <section class="panel" id="prs">
           <div class="head"><h2>Pull requests</h2><span class="note" id="prnote"></span></div>
@@ -352,6 +356,29 @@ function load(D){
   Portal.chart($('#c-claude'),{rows:R,x0,x1,unit:'count',kind:'line',gap:15*60e3,label:'Claude sessions and subagents, last 24 hours',empty:'No samples yet.',
     series:[{key:'sessions',color:'var(--s3)',label:'Sessions'},{key:'subagents',color:'var(--s4)',label:'Subagents'}],tip:r=>`${esc(when(r.t))} · <b>${r.sessions??'—'}</b> sessions · <b>${r.subagents??'—'}</b> subagents`});
 }
+/** The context trial (D1214-7ad9): three charts of the daily measures, each with its pre-trial mean as a dashed line and the trial's first day marked. */
+function ctxTrial(D){
+  const T=D.ctx_trial, sec=$('#ctxtrial'); sec.hidden=!T||!T.rows.length; if(sec.hidden) return;
+  const today=D.built.slice(0,10), {rows,base:B,days}=Work.ctxRows(T,today);
+  const x0=ms(T.baseline_from), x1=Math.max(ms(T.trial)+864e5*2,ms(today)+864e5),  // why: the window grows with the trial; trial+2 days alone dropped every later day
+     vmark={t:T.trial,label:'trial'}, so=r=>r.partial?' (so far)':'';
+  const fmt=(v,u,d=0)=>v==null?'—':`<b>${v.toFixed(d)}${u}</b>`, sw=c=>`<i class="sw" style="background:${c}"></i>`;
+  $('#ctxnote').textContent=`One point a day from ${short(T.baseline_from)}. Dashed: mean of ${short(T.baseline_from)} to ${short(T.baseline_to)} (${days} days). Today is a partial day.`;
+  $('#ctxcharts').innerHTML='<div><h3>Context weight</h3><div class="chart" id="c-ctxw"></div></div><div><h3>Volume</h3><div class="chart" id="c-ctxv"></div></div><div><h3>Waste events</h3><div class="chart" id="c-ctxe"></div></div>';
+  const W=[{key:'pctTurns',color:'var(--s1)',label:'Turns above 200k'},{key:'pctCost',color:'var(--s2)',label:'Input cost above 200k'}];
+  Portal.chart($('#c-ctxw'),{rows,x0,x1,height:170,unit:'%',top:100,kind:'line',label:'Share of turns and of input cost above 200k context, per day',empty:'No data yet.',vmark,
+    series:W,refs:W.map(s=>({at:B[s.key],color:s.color})),
+    tip:r=>`${esc(dayLabel(r.day))}${so(r)} · ${r.turns} turns<br>`+W.map(s=>`${sw(s.color)}${s.label} ${fmt(r[s.key],'%')} <span class="mute">(before ${fmt(B[s.key],'%')})</span>`).join('<br>')});
+  const L={key:'meanK',color:'var(--s4)',label:'k per turn',top:Math.max(10,Math.ceil(Math.max(B.meanK||0,...rows.map(r=>r.meanK||0))/10)*10),unit:'k'};
+  Portal.chart($('#c-ctxv'),{rows:rows.map(r=>({...r,t:r.t0})),x0,x1,height:170,unit:'M',kind:'bars',step:864e5,label:'Tokens per day and mean input-equivalent tokens per turn',empty:'No data yet.',vmark,
+    series:[{key:'tokensM',color:'var(--s3)',label:'Tokens'}],line:{...L,fade:.6,text:'var(--fg)'},
+    refs:[{at:B.tokensM,color:'var(--s3)'},{at:B.meanK,color:'var(--s4)',right:true}],
+    tip:r=>`${esc(dayLabel(r.day))}${so(r)}<br>${sw('var(--s3)')}${fmt(r.tokensM,'M',1)} tokens <span class="mute">(before ${fmt(B.tokensM,'M',1)})</span><br>${sw('var(--s4)')}${fmt(r.meanK,'k')} per turn <span class="mute">(before ${fmt(B.meanK,'k')})</span>`});
+  const E=[{key:'compactions',color:'var(--s5)',label:'Compactions'},{key:'cold',color:'var(--s1)',label:'Cold-cache rewrites'}];
+  Portal.chart($('#c-ctxe'),{rows,x0,x1,height:170,unit:'count',kind:'line',label:'Compactions and cold-cache rewrites per day',empty:'No data yet.',vmark,
+    series:E,refs:E.map(s=>({at:B[s.key],color:s.color})),
+    tip:r=>`${esc(dayLabel(r.day))}${so(r)}<br>`+E.map(s=>`${sw(s.color)}${s.label} <b>${r[s.key]}</b> <span class="mute">(before ${B[s.key].toFixed(1)})</span>`).join('<br>')});
+}
 /** The Updates column beside the load charts (owner, 2026-12-11: as on project.html), across projects, last 24 hours. */
 function updates(D,x0){
   const E=D.events.filter(e=>ms(e.at)>=x0&&(e.kind!=='worktree'||e.text)).slice(0,UPDATES_SHOWN);
@@ -412,7 +439,7 @@ Gantt.bind($('#gantt'),()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work));
 function drawWork(){const D=S.work; if(!D) return;
   Portal.freshness($('#fresh'),D.built,'Built');
   if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
-  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('breaks',()=>breaks(D)); run('flow',()=>flowCharts(D)); run('load',()=>load(D));
+  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('breaks',()=>breaks(D)); run('flow',()=>flowCharts(D)); run('load',()=>load(D)); run('ctx',()=>ctxTrial(D));
 }
 function drawRuns(){run('runs',()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work)); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');

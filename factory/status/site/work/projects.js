@@ -260,5 +260,21 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={listed,LOAD_TOP,loadRows,loadTip,flow,flowTiles,MERGE_SERIES,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+/** The context trial's daily rows (work.json ctx_trial) and the baseline, from existing data only. Every day from baseline_from to `today` gets a row
+ * (a day the script printed nothing for is all zeros; its ratios are null: no turns, no point). Ratios use summed numerators and denominators, as
+ * ctx_measure's report() does; the baseline is the plain mean of the daily counts over baseline_from..baseline_to. Rows sit at noon for lines, at
+ * midnight (t0) for bars. */
+function ctxRows(T,today){
+  const num=v=>+v||0, byDay={}; (T.rows||[]).forEach(r=>byDay[r.day]=r);
+  const days=[]; for(let d=new Date(T.baseline_from+'T00:00');days.length<400;d.setDate(d.getDate()+1)){
+    const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; if(k>today)break; days.push(k)}
+  const m=a=>{const turns=num(a.turns),cost=num(a.cost);return {turns,tokens:num(a.tokens),compactions:num(a.compactions),cold:num(a.cold),
+    pctTurns:turns?100*num(a.big_turns)/turns:null,pctCost:cost?100*num(a.big_cost)/cost:null,tokensM:num(a.tokens)/1e6,meanK:turns?cost/turns/1000:null}};
+  const rows=days.map(k=>({day:k,t:k+'T12:00',t0:k,partial:k===today,...m(byDay[k]||{})}));
+  const sum={turns:0,cost:0,tokens:0,big_turns:0,big_cost:0,compactions:0,cold:0}, n=days.filter(k=>k>=T.baseline_from&&k<=T.baseline_to).length||1;
+  days.filter(k=>k>=T.baseline_from&&k<=T.baseline_to).forEach(k=>Object.keys(sum).forEach(f=>sum[f]+=num((byDay[k]||{})[f])));
+  const b=m(sum); b.tokensM=sum.tokens/1e6/n; b.compactions=sum.compactions/n; b.cold=sum.cold/n;
+  return {rows,base:b,days:n};
+}
+window.Work={ctxRows,listed,LOAD_TOP,loadRows,loadTip,flow,flowTiles,MERGE_SERIES,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
