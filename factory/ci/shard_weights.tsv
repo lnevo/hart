@@ -209,7 +209,8 @@ unit-guards test_panels_jobs	1
 unit-guards test_pipeline_manifest	2
 unit-guards test_pipeline_manifest_check_sh	7
 unit-guards test_pipeline_manifest_refusals	0
-unit-guards test_pipeline_map	49
+unit-guards test_pipeline_map	5
+unit-guards test_pipeline_map_draw	194
 unit-guards test_pipeline_map_eff	2
 unit-guards test_pipeline_map_facets	2
 unit-guards test_pipeline_map_layout	1

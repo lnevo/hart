@@ -409,6 +409,7 @@ CHECK_SH_MACHINERY = {
     "factory/pipeline/manifest.py",
     "factory/audit/test_classes.py",
     "factory/audit/portal_inputs.py",
+    "factory/ci/map_draw_gate.py",
     "factory/pipeline/step_timings.sh",
     "factory/ci/job_summary.py",
     "factory/ci/shards.py",

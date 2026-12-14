@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -375,6 +376,18 @@ def report(result: Result, seconds: float, today: date) -> str:
     return "\n".join(out)
 
 
+def warm(root: Path, sides: Sequence[str], measurer: Measurer = measure_side) -> None:
+    # why: check.yml's push run measures main's tip and the floor so its saved per-file cache serves the next PRs
+    on_head = Side(root, sides[-1])
+    rubric = tomllib.loads(on_head.read(RUBRIC))
+    clock = int(
+        git("log", "-1", "--format=%ct", sides[-1], cwd=root, error=GateError, strip=False, timeout=None).strip()
+    )
+    with ThreadPoolExecutor(len(sides)) as pool:
+        for done in [pool.submit(measurer, root, c, rubric, clock) for c in dict.fromkeys(sides)]:
+            done.result()
+
+
 def main_tip(root: Path, ref: str) -> str | None:
     # why: an unknown main only loses the split; every drop is then judged as this PR's (fails closed)
     try:
@@ -392,6 +405,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
     ap.add_argument("--main", default="origin/main", help="main's tip, to tell main's drops from this PR's")
     ap.add_argument("--floor", help="the commit whose letters are the floors (default: FLOOR_TAG, else the base)")
     ap.add_argument("--ci", action="store_true", help=f"CI's pull request run: {' '.join(CI_ARGS)}")
+    ap.add_argument(
+        "--warm",
+        action="store_true",
+        help="CI's push run: measure the floor and --head, then drop every other per-file cache entry; no verdict",
+    )
     args = ap.parse_args(argv)
     if args.ci:
         args = ap.parse_args([*CI_ARGS])
@@ -410,10 +428,18 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
             ).strip()
             for ref in (base_ref, args.floor or FLOOR_TAG or base_ref)
         )
+        if args.warm:
+            warm(root, (floor_side, head), measurer)
+            # why: only CI's own cache folder (HART_REPORT_CARDS_CACHE) is pruned, never ~/.cache on a Mac
+            gone = cc.prune() if os.environ.get("HART_REPORT_CARDS_CACHE") else 0
+            print(f"report cards gate: warmed ({time.monotonic() - started:.0f} s, no verdict): {cc.cache_line()}")
+            print(f"report cards gate: pruned {gone} cache entries neither side read")
+            return 0
         result = gate(root, base, head, measurer, Points(main_tip(root, args.main), floor_side))
     except CANNOT_RUN as err:
         print(f"report cards gate: could not run, so it refuses: {type(err).__name__}: {err}")
         return 2
+    print(f"report cards gate: {cc.cache_line()}")
     print(report(result, time.monotonic() - started, date.today()))
     return 0 if result.passed else 1
 
