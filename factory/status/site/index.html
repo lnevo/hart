@@ -73,6 +73,9 @@ main{display:grid;gap:18px;margin-top:18px}
 .latest .t{font-family:var(--f-mono);font-size:.76rem;color:var(--mute)} .latest a{color:var(--fg);text-decoration:none}
 .news .item{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line);font-size:.86rem}
 .news .item:first-of-type{border-top:0} .news .t{font-family:var(--f-mono);font-size:.76rem;color:var(--mute)} .news .why{color:var(--mute)}
+.news .aw{font-family:var(--f-mono);font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--warn);border:1px solid var(--warn);border-radius:3px;padding:0 4px}
+.news .facts{width:100%;border-collapse:collapse;font-size:.8rem;margin:10px 0} .news .facts td,.news .facts th{padding:3px 6px;border-top:1px solid var(--line);text-align:right;font-weight:400}
+.news .facts td:first-child{text-align:left} .news .facts th{color:var(--mute);font-family:var(--f-mono);font-size:.7rem;border-top:0}
 details.archive summary{cursor:pointer;font-family:var(--f-head);font-weight:600}
 footer a{margin-right:12px}
 .meshwrap svg{min-width:0}
@@ -98,7 +101,7 @@ footer a{margin-right:12px}
       </section>
     </div>
     <section class="panel latest"><div class="head"><h2>Latest</h2><span class="note"><a href="work/#activity">Work</a> · <a href="net/#milestones">Network</a></span></div><div id="latest"></div></section>
-    <section class="panel news"><div class="head"><h2>News</h2><span class="note">Process decisions and lessons, newest first</span></div><div id="news"></div></section>
+    <section class="panel news"><div class="head"><h2>News</h2><span class="note" id="newsat"></span></div><div id="news"></div></section>
     <details class="panel archive"><summary>Archive: the claude.ai pages</summary><div id="shelf"></div></details>
   </main>
   <footer><a href="https://www.hartrailroad.com/">HART site</a><a href="http://RPi-JMRI.local:12080/">JMRI</a><a href="https://github.com/lnevo/hart">Repo</a></footer>
@@ -251,8 +254,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#drop').hidden=t
 Portal.every(async()=>{W=await Portal.data('work');rail();latest()},e=>Portal.fail($('#projs'),'The work data',e));
 Portal.every(async()=>{LAY=await Portal.data('layout').catch(()=>null);N=await Portal.data('netdata');net();latest()},e=>Portal.fail($('#netg'),'The network data',e));
 Portal.every(async()=>{C=await Portal.data('cards');grades()},e=>Portal.fail($('#grades'),'The report cards',e),10);
-Portal.every(async()=>{const D=await Portal.data('news');
-  $('#news').innerHTML=D.items.length?D.items.map(i=>`<div class="item"><span><span class="t">${esc(short(i.date))}</span> <span class="lbl">${esc(i.kind)}</span> ${esc(i.project)}</span><b>${esc(i.title)}</b>${i.decided?`<span>Decided: ${esc(i.decided)}</span>`:''}${i.why?`<span class="why">Why: ${esc(i.why)}</span>`:''}</div>`).join(''):'<p class="note">No entries yet.</p>'},e=>Portal.fail($('#news'),'The news',e),10);
+Portal.every(async()=>{const D=await Portal.data('news'), T=D.tagged||[], F=D.facts||[];
+  $('#newsat').innerHTML=D.built?`Updated <b class="mono">${esc(when(D.built))}</b>${D.tags_fetched?` · GitHub lines from <b class="mono">${esc(when(D.tags_fetched))}</b>`:''}`:'';
+  $('#news').innerHTML=(T.length?T.map(i=>`<div class="item"><span><span class="t">${esc(short(i.date))} ${esc(hm(i.at))}</span> <span class="lbl">${esc(i.kind)}</span> <span class="aw">agent-written</span> ${esc(i.author)}</span>${i.url?`<a href="${esc(i.url)}">${esc(i.title)}</a>`:`<span>${esc(i.title)}</span>`}</div>`).join(''):'<p class="note">No Brief: or Decision: lines in the last 7 days.</p>')
+  +(F.length?`<table class="facts"><tr><th></th><th>24 h</th><th>7 days</th></tr>${F.map(f=>`<tr><td>${esc(f.what)}</td><td>${esc(String(f.day??'—'))}</td><td>${esc(String(f.week??'—'))}</td></tr>`).join('')}</table>`:'')
+  +(D.items.length?D.items.map(i=>`<div class="item"><span><span class="t">${esc(short(i.date))}</span> <span class="lbl">${esc(i.kind)}</span> ${esc(i.project)}</span><b>${esc(i.title)}</b>${i.decided?`<span>Decided: ${esc(i.decided)}</span>`:''}${i.why?`<span class="why">Why: ${esc(i.why)}</span>`:''}</div>`).join(''):'<p class="note">No decisions or lessons yet.</p>')},e=>Portal.fail($('#news'),'The news',e),10);
 document.querySelector('details.archive').addEventListener('toggle',async ev=>{if(!ev.target.open||$('#shelf').dataset.done)return;const S=await Portal.data('shelf');$('#shelf').dataset.done=1;
   $('#shelf').innerHTML=S.groups.map(g=>`<p class="lbl">${esc(g.group)}</p>`+g.items.map(([t,id])=>`<div><a href="https://claude.ai/artifact/${esc(id)}">${esc(t)}</a></div>`).join('')).join('')});
 </script>

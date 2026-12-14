@@ -188,11 +188,16 @@ def shelf_json(data: Path, from_checkout: bool) -> list[str]:
 
 
 def news_json(data: Path, from_checkout: bool) -> list[str]:
+    now = work.events.now()
+    tags, warnings = news.fetch_tags(now)
     try:
-        write(data / "news.json", news.build(read(LESSONS, from_checkout), check=decisions.name_check(REPO)))
-    except (subprocess.SubprocessError, OSError, ValueError) as e:
-        return [f"news.json not built: {e}"]
-    return []
+        work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
+        asked, answered = news.decision_stamps(now)
+        src = news.Sources(tags=tags, work=work_data, asked=asked, answered=answered, now=now)
+        write(data / "news.json", news.build(read(LESSONS, from_checkout), check=decisions.name_check(REPO), src=src))
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
+        return [*warnings, f"news.json not built: {e}"]
+    return warnings
 
 
 def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
