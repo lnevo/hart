@@ -249,8 +249,7 @@ def session_line(project: str, data: dict) -> list[str]:
 
 
 def clear_recap(data: dict) -> list[str]:
-    # why: make clear-session (D1214-a2b3) brings a cleared session back with its handover
-    # (session_line put factory/agent on sys.path)
+    # why: make clear-session (D1214-a2b3) recap; session_line already put factory/agent on sys.path
     if data.get("source") != "clear":
         return []
     try:
