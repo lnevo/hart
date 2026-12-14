@@ -1,20 +1,22 @@
 # Report cards
 
-Five report cards in one place: the project as a whole, the code, the data, the website's UX and the agent experience (owner D1213-7668). Each is a reviewer's judgment resting on the measurements beside it. Recommendations on these cards are kept for the next review; they are not owed work and are not in the Open work list.
+Four report cards in one place: the process, the code, the data and the website's UX. Project overall and Agent experience became one Process card on 2026-12-13 (owner D1213-4854). Each is a reviewer's judgment resting on the measurements beside it. Recommendations on these cards are kept for the next review; they are not owed work and are not in the Open work list.
 
 The owner monitors the project through these cards and asks for updates when things change or at intervals, to catch slippage (owner, 2026-11-28). A card gets a new point only when it is complete and higher than its last recorded point. A lower point is recorded only for a drop accepted in `docs/report-cards/drops.csv`, or for a drop not caused by code (UX counts as code) that is still unfixed 7 days after it was first seen. The daily portal run records these points (R59; [ratchet](projects/report-card-ratchet.md)). Each card and each area has a floor, the cutoff of the letter it holds at the clean baseline tag (owner D1213-1e89): `report_cards_gate.py` passes a dip that stays inside its letter with no verdict and refuses a PR that takes a card or area under its floor unless the PR adds an accept row. Until the tag is made, `FLOOR_TAG` in the gate is unset and the PR's base stands as the floor. A card's score for the day is its best full run on main: a same-day `record` on main updates the cards it measured in full on the portal and in `make orient`, a re-measure at or above the last point clears the drop, and a partial run does not count (R62). Every score is also kept in [`docs/report-cards/scores.json`](../docs/report-cards/scores.json), and the status portal's Work page (www.hartrailroad.com/status/work/, ADR-040 amendment of 2026-11-30) shows each category's latest score, its change and its history within a minute of a merge. The [`dashboard`](../.claude/skills/dashboard/SKILL.md) skill ([`report-cards.md`](../.claude/skills/dashboard/report-cards.md)) says how to rescore and check for slippage; `factory/agent/report_cards_page.py check` validates the file.
 
 Every card shows its score as a letter with + or -, the number beside it (owner, 2026-11-28). Every card is on the 10-point scale and takes the school percent cutoffs: A+ 9.6, A 9.3, A- 9.0, B+ 8.7, B 8.3, B- 8.0, C+ 7.7, C 7.3, C- 7.0, D+ 6.7, D 6.3, D- 6.0 (A+ and the code card on 10 points: owner, 2026-12-08; R57). A score under the lowest cutoff is F. A file's grade point (4-point) takes the same cutoffs as a share of 4: A+ 3.84, A 3.72, A- 3.6, B+ 3.48, B 3.32, B- 3.2. `factory/agent/report_cards_page.py` holds the cutoffs; the page and the slippage lines take the letter from it.
 
-## Project overall
+## Process
 
-2026-12-13: Project overall and Agent experience were merged into one Process card that morning (D1213-4854) and split again the same day (owner D1213-7668). Project overall scores Workflow, Subagents, and Privacy and security; Shipping and merging, and Housekeeping are back on Agent experience. The areas the merge retired stay retired, with the reason:
+2026-12-13 (owner D1213-4854): Project overall and Agent experience merged into this one card, id `project`. Its five areas are Workflow, Subagents, Privacy and security, Shipping and merging, and Housekeeping. Retired areas, with the reason:
 - Knowledge and decisions, Session start: saturated (10 on each of the last three v2 days).
 - AI instructions, Instructions: word counts of the same `AGENTS.md` files, so duplicates of each other.
 - Verification (`tested_share`, test functions per thousand lines) and Organization (files over 1,000 lines, C and D share): the Code card grades untested modules, size and C and D files.
 - Skills and agents, Memory: word counts.
 
-Their measures still run and are kept with each point; no area scores them. The merged card's one point (9.695, rubric `cfb2a3817d5e`, now superseded by `c741c6c60c9e`) was dropped, so each card's series goes on from its last point before the merge. The UX content rubrics stay at ux-6: no new rubric version (D1213-4854).
+Their measures still run and are kept with each point; no area scores them. The first Process point, 9.695 (A+), is the Agent experience card's last measures (`953054c7c3c7`) under the merged rubric, a rebaseline from 9.817 under the rubric before. The history below is Project overall's, then Agent experience's. The UX content rubrics stay at ux-6: no new rubric version (D1213-4854).
+
+### Project overall history
 
 2026-12-09 (v2 at `08f5693832e5`): A, 9.399, up from 9.305, with the new Privacy and security area at 9.70 (2 open Dependabot alerts).
 
@@ -375,9 +377,7 @@ How to measure again:
   - Added on 2026-12-07 so every sitemap page is in a slice (the 35 the first pass left out). Slice 2 also takes the other library pages (car-cards-article, how-it-was-built-article, lcos-differences, lcos-sheets, operations-pro-article, opspro-showcase-guide, pipeline-map, schematic-maps-article, stl-studio-article, sts-operations-article) and /docs/ with the publication standards. Slice 3 also takes the ten /ai/ pages (clinic, construction, control, electronics, locomotives, mmr, operations, research, speed-runs, workshop), /ap/ (hub, log, opsig), /briefing/, the four build/files cut sheets, /exam/ (hub, run, answers) and /play/ (hub, answers).
 - Facts sourced and Value to readers: scored by `make ux-measure` under rubric ux-6 (`factory/agent/ux_rubric_6.toml`, owner D1213-d44c) from the facts register, with no agent pass. A fact counts when its text is on every page it names and it cites a source the register holds (`docs/data/site_facts.csv`, `docs/data/site_sources.csv`); it earns the weight of its best source's tier, read from the source's kind: primary 1 (ICC, STB, SEC, Federal Register, court, RRB, EPA, government, layout), secondary 0.85 (published, press, society), weak 0.5 (wikipedia, blog, company, ad) (owner ruling D1212-7d53). Facts sourced is the weighted share over the register's facts; Value to readers is the share of reader questions whose facts are all present.
 
-## Agent experience
-
-Scored by Shipping and merging, and Housekeeping since 2026-12-13 (owner D1213-7668); the areas it lost are under Project overall.
+## Agent experience (merged into Process on 2026-12-13)
 
 2026-12-09 (v2 at `08f5693832e5`): A-, 9.254, down from 9.381: a second skill over 1,000 words, orient slower (9.97 to 9.65), more worktrees open.
 
