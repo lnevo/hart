@@ -208,13 +208,15 @@ def merge_if_needed(
             say(f"{ref} has not moved past this branch's merge base; no merge")
             return False
         base = git("merge-base", "HEAD", ref, cwd=repo)
-        theirs, mine = paths(repo, "diff", "--name-only", base, ref), paths(repo, "diff", "--name-only", base, "HEAD")
+        theirs, mine = (paths(repo, "diff", "--name-only", "--no-renames", base, tip) for tip in (ref, "HEAD"))
     except StyleMergeError as err:
         raise fail(str(err)) from err
-    # why: CI checks the branch merged with main; a test, guard or size limit main added fails only there (CM-1)
-    both = sorted(set(theirs) & set(mine))
-    shared = f"; both changed {', '.join(both[:5])}{' ...' if len(both) > 5 else ''}" if both else ""
-    say(f"merging {ref}: main changed {len(theirs)} file(s) since the merge base{shared}")
+    # why: D1214-636a; only a shared path merges, a merge-driver file too; --no-renames counts a moved file's old path
+    if not (both := sorted(set(theirs) & set(mine))):
+        say("main moved, no shared file, no merge")
+        return False
+    shared = f"{', '.join(both[:5])}{' ...' if len(both) > 5 else ''}"
+    say(f"merging {ref}: main changed {len(theirs)} file(s) since the merge base; both changed {shared}")
     merge(repo, ref, say, commit, fail)
     return True
 

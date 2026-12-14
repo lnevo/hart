@@ -163,73 +163,75 @@ class StyleMergeTests(unittest.TestCase):
         self.assertEqual(self.text("tools/b.py"), "from typing import List\n\nY: List[int] = [1]\n")
         self.assertEqual(self.text(), FORMATTED.replace("a + b", "a + b + 1"))
 
-    def test_main_moved_with_no_shared_file_still_merges(self) -> None:
+    def with_origin(self) -> tuple[list[str], Any]:
         origin = Path(os.path.realpath(tempfile.mkdtemp()))
         self.addCleanup(shutil.rmtree, origin, True)
         self.git("clone", "-q", "--bare", str(self.repo), str(origin / "o.git"))
         self.git("remote", "add", "origin", str(origin / "o.git"))
+        said: list[str] = []
+        return said, lambda: SM.merge_if_needed(self.repo, "origin/main", said.append, SM.plain_commit(self.repo))
+
+    def on_main(self, files: dict[str, str], message: str) -> None:
+        self.git("checkout", "-q", "main")
+        for rel, text in files.items():
+            self.put(rel, text)
+        self.commit(message)
+        self.git("push", "-q", "origin", "main")
+        self.git("checkout", "-q", "topic")
+
+    def merged(self, merge: Any) -> bool:
+        who = {f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "t"), ("EMAIL", "t@x.invalid"))}
+        with mock.patch.dict(os.environ, who):
+            return bool(merge())
+
+    def test_main_moved_with_no_shared_file_does_not_merge(self) -> None:
+        said, merge = self.with_origin()
         self.git("checkout", "-q", "-b", "topic")
         self.put("notes.txt", "one\nmine\n")
         self.commit("topic: notes")
-        said: list[str] = []
-        merge = lambda: SM.merge_if_needed(self.repo, "origin/main", said.append, SM.plain_commit(self.repo))  # noqa: E731
         self.assertFalse(merge())
         self.assertEqual(said, ["origin/main has not moved past this branch's merge base; no merge"])
-        self.git("checkout", "-q", "main")
-        self.put("tools/limit.py", "LIMIT = 1\n")
-        self.commit("main: a new limit in a file the branch never touches")
-        self.git("push", "-q", "origin", "main")
-        self.git("checkout", "-q", "topic")
-        who = {f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "t"), ("EMAIL", "t@x.invalid"))}
-        with mock.patch.dict(os.environ, who):
-            self.assertTrue(merge())
-        self.assertTrue((self.repo / "tools/limit.py").is_file())
-        self.assertIn("merging origin/main: main changed 1 file(s) since the merge base", said)
-        self.assertFalse(merge(), "once merged, main has not moved again")
+        self.on_main({"tools/limit.py": "LIMIT = 1\n"}, "main: a new file the branch never touches")
+        head = self.git("rev-parse", "HEAD")
+        self.assertFalse(self.merged(merge))
+        self.assertEqual(said[-1], "main moved, no shared file, no merge")
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertFalse((self.repo / "tools/limit.py").exists())
 
     def test_merge_if_needed_names_the_files_both_sides_changed(self) -> None:
-        origin = Path(os.path.realpath(tempfile.mkdtemp()))
-        self.addCleanup(shutil.rmtree, origin, True)
-        self.git("clone", "-q", "--bare", str(self.repo), str(origin / "o.git"))
-        self.git("remote", "add", "origin", str(origin / "o.git"))
+        said, merge = self.with_origin()
         self.git("checkout", "-q", "-b", "topic")
         self.put("notes.txt", "one\nmine\n")
         self.commit("topic: notes")
-        said: list[str] = []
-        merge = lambda: SM.merge_if_needed(self.repo, "origin/main", said.append, SM.plain_commit(self.repo))  # noqa: E731
-        self.git("checkout", "-q", "main")
-        self.put("notes.txt", "zero\none\n")
-        self.commit("main: notes")
-        self.git("push", "-q", "origin", "main")
-        self.git("checkout", "-q", "topic")
-        who = {f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "t"), ("EMAIL", "t@x.invalid"))}
-        with mock.patch.dict(os.environ, who):
-            self.assertTrue(merge())
+        self.on_main({"notes.txt": "zero\none\n"}, "main: notes")
+        self.assertTrue(self.merged(merge))
         self.assertEqual(self.text("notes.txt"), "zero\none\nmine\n")
         self.assertIn("merging origin/main: main changed 1 file(s) since the merge base; both changed notes.txt", said)
 
-    def test_a_branch_that_moves_a_file_merges_whenever_main_moved(self) -> None:
-        origin = Path(os.path.realpath(tempfile.mkdtemp()))
-        self.addCleanup(shutil.rmtree, origin, True)
-        self.git("clone", "-q", "--bare", str(self.repo), str(origin / "o.git"))
-        self.git("remote", "add", "origin", str(origin / "o.git"))
+    def test_a_shared_merge_driver_file_merges(self) -> None:
+        self.put(".gitattributes", "ceiling.csv merge=union\n")
+        self.put("ceiling.csv", "path,lines\n")
+        self.commit("base: a file with a merge driver")
+        said, merge = self.with_origin()
+        self.git("checkout", "-q", "-b", "topic")
+        self.put("ceiling.csv", "path,lines\nmine.py,10\n")
+        self.commit("topic: a ceiling row")
+        self.on_main({"ceiling.csv": "path,lines\ntheirs.py,20\n"}, "main: a ceiling row")
+        self.assertTrue(self.merged(merge))
+        self.assertIn("both changed ceiling.csv", said[-1])
+        self.assertEqual(sorted(self.text("ceiling.csv").splitlines()[1:]), ["mine.py,10", "theirs.py,20"])
+
+    def test_main_changing_a_file_the_branch_moved_merges(self) -> None:
+        said, merge = self.with_origin()
         self.git("checkout", "-q", "-b", "topic")
         (self.repo / "tools/moved").mkdir()
         self.git("mv", "tools/a.py", "tools/moved/a.py")
         self.commit("topic: move a.py")
-        said: list[str] = []
-        merge = lambda: SM.merge_if_needed(self.repo, "origin/main", said.append, SM.plain_commit(self.repo))  # noqa: E731
         self.assertFalse(merge())
-        self.git("checkout", "-q", "main")
-        self.put("tools/new.py", "import a\n")
-        self.commit("main: a file that names the old path")
-        self.git("push", "-q", "origin", "main")
-        self.git("checkout", "-q", "topic")
-        who = {f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "t"), ("EMAIL", "t@x.invalid"))}
-        with mock.patch.dict(os.environ, who):
-            self.assertTrue(merge())
-        self.assertTrue((self.repo / "tools/new.py").is_file())
-        self.assertIn("merging origin/main: main changed 1 file(s) since the merge base", said)
+        self.on_main({"tools/a.py": OLD + "Y = 2\n"}, "main: a change to the old path")
+        self.assertTrue(self.merged(merge))
+        self.assertIn("both changed tools/a.py", said[-1])
+        self.assertTrue(self.text("tools/moved/a.py").endswith("Y = 2\n"))
 
     def test_a_real_conflict_aborts_and_stops(self) -> None:
         self.git("checkout", "-q", "-b", "topic")

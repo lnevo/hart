@@ -234,14 +234,18 @@ class Merges(ReadyCase):
             "the regeneration runs after the merge and is committed on top",
         )
 
-    def test_main_changing_another_file_is_merged(self) -> None:
+    def test_main_changing_only_another_file_is_not_merged(self) -> None:
+        base = sh("git", "rev-parse", "origin/main", cwd=self.wt)
         self.main_commit("b.txt", "b2\n")
         self.change()
-        self.ship()
+        out: list[str] = []
+        bases: list[str] = []
+        self.ship(say=out.append, golden=lambda repo, at, body, say: bases.append(at))
         merges = sh("git", "log", "--merges", "--format=%H", "origin/main..HEAD", cwd=self.wt).split()
-        self.assertEqual(1, len(merges), "CI checks the merged tree, so make ready does too")
-        self.assertEqual("b2\n", (self.wt / "b.txt").read_text())
-        self.assertEqual([], list((self.tmp / "events" / "friction").glob("*.jsonl")), "a clean merge is no friction")
+        self.assertEqual([], merges, "D1214-636a: no shared file, no merge")
+        self.assertIn("main moved, no shared file, no merge", out)
+        self.assertEqual("b\n", (self.wt / "b.txt").read_text())
+        self.assertEqual([base], bases, "the golden compare runs against the branch's own merge base")
 
     def test_a_conflict_aborts_the_merge_and_stops(self) -> None:
         self.main_commit("a.txt", "theirs\n")
