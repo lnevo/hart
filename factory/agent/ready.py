@@ -142,6 +142,7 @@ from ready_github import (  # noqa: E402,F401
     open_pr_of,
     pr_base,
     pr_view,
+    refuse_finished,
     check_probes,
     remote_run,
     run_checks,
@@ -491,6 +492,7 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
         raise ReadyError("NEW_PR=1 needs TOPIC=<topic> (or BRANCH=agent/claude/<topic>) for the new PR's branch")
     own = req.pr or (req.new_pr and BRANCH.fullmatch(git(repo, "branch", "--show-current")))
     view = None if req.new_pr else pr_view(repo, tools, str(req.pr or git(repo, "branch", "--show-current")))
+    refuse_finished(view)  # why: before the ETA gate and any rename, so a refusal changes nothing
     check_friction(view)
     say = tools.say
     # why: a new PR's inferred Lane line is not in BODY yet; the gate must see it, or ETA= is dropped

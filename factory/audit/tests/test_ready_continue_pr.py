@@ -144,7 +144,7 @@ class ContinuePr(ReadyCase):
         self.merge_lane()
         self.change()
         self.gh.state = "MERGED"
-        with self.assertRaisesRegex(R.ReadyError, "is merged, head agent/claude/lane: only an open"):
+        with self.assertRaisesRegex(R.ReadyError, "PR #7 for this branch is already merged; start new work"):
             self.continue_pr()
 
     def test_pr_takes_no_branch_topic_or_new_pr(self) -> None:
