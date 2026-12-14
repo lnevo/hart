@@ -13,7 +13,8 @@ import tab_title
 
 STALE = timedelta(hours=2)  # why: an older reading is a dead or idle session
 SHORT_NAME = re.compile(r"\Ahart-[0-9a-z]+\Z")
-SHORT = 8  # why: the name of a session no registry or title record knows
+UNTITLED = "untitled"  # why: the name of a session no registry or title record knows; never a bare id
+LIVE = object()  # why: build's default reads the registry; None means no registry here, so the age alone decides
 
 
 def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str, str]:
@@ -36,8 +37,11 @@ def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str,
     return out
 
 
-def build(evs: list[dict[str, Any]], now: datetime, known: dict[str, str] | None = None) -> list[dict[str, Any]]:
+def build(
+    evs: list[dict[str, Any]], now: datetime, known: dict[str, str] | None = None, live: Any = LIVE
+) -> list[dict[str, Any]]:
     known = names() if known is None else known
+    live = session_registry.running_sessions() if live is LIVE else live
     latest: dict[str, tuple[datetime, dict[str, Any]]] = {}
     for ev in evs:
         pct, sid = ev.get("context"), ev.get("session")
@@ -57,10 +61,10 @@ def build(evs: list[dict[str, Any]], now: datetime, known: dict[str, str] | None
     }
     rows = []
     for sid, (when, ev) in latest.items():
-        if sid in cleared or now - when > STALE:
-            continue
         ids = [sid, *(i for i in ev.get("lineage") or () if isinstance(i, str))]
-        name = next((known[i] for i in ids if i in known), sid[:SHORT])
+        if sid in cleared or now - when > STALE or live is not None and not any(i in live for i in ids):
+            continue  # why: a closed session's process is gone from the registry (desk, 14:05)
+        name = next((known[i] for i in ids if i in known), UNTITLED)
         projects = [p for p in ev.get("projects") or () if isinstance(p, str) and p]
         rows.append({"session": sid, "name": name, "projects": projects, "context": ev["context"], "at": ev["at"]})
     return sorted(rows, key=lambda r: (r["name"].casefold(), r["session"]))
