@@ -126,7 +126,7 @@
   function chart(el, opts) {
     const draw = () => {
       const W = Math.max(280, el.clientWidth || 600), H = opts.height || 150, narrow = W < 560;
-      const pad = { l: narrow ? 34 : 44, r: opts.line ? (narrow ? 32 : 38) : 8, t: opts.values ? 30 : opts.line ? 26 : opts.barLabel ? (narrow ? 44 : 28) : 14, b: 22 };  // why: values need room above a 100 % point
+      const pad = { l: narrow ? 34 : 44, r: opts.line ? (narrow ? 32 : 38) : 8, t: opts.values ? 30 : opts.barLabel ? (narrow ? 44 : 28) : opts.line ? 26 : 14, b: 22 };  // why: values need room above a 100 % point
       const rows = opts.rows.filter(r => ms(r.t) >= opts.x0 && ms(r.t) <= opts.x1);
       const span = Math.max(3600e3, opts.x1 - opts.x0), X = t => pad.l + (ms(t) - opts.x0) / span * (W - pad.l - pad.r);
       const keys = opts.series.map(s => s.key);
