@@ -71,6 +71,8 @@ main{display:grid;gap:18px;margin-top:18px}
 .latest .row{display:grid;grid-template-columns:6.4rem 5.2rem minmax(0,1fr);gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:.86rem;align-items:baseline}
 .latest .row:first-of-type{border-top:0}
 .latest .t{font-family:var(--f-mono);font-size:.76rem;color:var(--mute)} .latest a{color:var(--fg);text-decoration:none}
+.news .item{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line);font-size:.86rem}
+.news .item:first-of-type{border-top:0} .news .t{font-family:var(--f-mono);font-size:.76rem;color:var(--mute)} .news .why{color:var(--mute)}
 details.archive summary{cursor:pointer;font-family:var(--f-head);font-weight:600}
 footer a{margin-right:12px}
 .meshwrap svg{min-width:0}
@@ -96,6 +98,7 @@ footer a{margin-right:12px}
       </section>
     </div>
     <section class="panel latest"><div class="head"><h2>Latest</h2><span class="note"><a href="work/#activity">Work</a> · <a href="net/#milestones">Network</a></span></div><div id="latest"></div></section>
+    <section class="panel news"><div class="head"><h2>News</h2><span class="note">Process decisions and lessons, newest first</span></div><div id="news"></div></section>
     <details class="panel archive"><summary>Archive: the claude.ai pages</summary><div id="shelf"></div></details>
   </main>
   <footer><a href="https://www.hartrailroad.com/">HART site</a><a href="http://RPi-JMRI.local:12080/">JMRI</a><a href="https://github.com/lnevo/hart">Repo</a></footer>
@@ -248,6 +251,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#drop').hidden=t
 Portal.every(async()=>{W=await Portal.data('work');rail();latest()},e=>Portal.fail($('#projs'),'The work data',e));
 Portal.every(async()=>{LAY=await Portal.data('layout').catch(()=>null);N=await Portal.data('netdata');net();latest()},e=>Portal.fail($('#netg'),'The network data',e));
 Portal.every(async()=>{C=await Portal.data('cards');grades()},e=>Portal.fail($('#grades'),'The report cards',e),10);
+Portal.every(async()=>{const D=await Portal.data('news');
+  $('#news').innerHTML=D.items.length?D.items.map(i=>`<div class="item"><span><span class="t">${esc(short(i.date))}</span> <span class="lbl">${esc(i.kind)}</span> ${esc(i.project)}</span><b>${esc(i.title)}</b>${i.decided?`<span>Decided: ${esc(i.decided)}</span>`:''}${i.why?`<span class="why">Why: ${esc(i.why)}</span>`:''}</div>`).join(''):'<p class="note">No entries yet.</p>'},e=>Portal.fail($('#news'),'The news',e),10);
 document.querySelector('details.archive').addEventListener('toggle',async ev=>{if(!ev.target.open||$('#shelf').dataset.done)return;const S=await Portal.data('shelf');$('#shelf').dataset.done=1;
   $('#shelf').innerHTML=S.groups.map(g=>`<p class="lbl">${esc(g.group)}</p>`+g.items.map(([t,id])=>`<div><a href="https://claude.ai/artifact/${esc(id)}">${esc(t)}</a></div>`).join('')).join('')});
 </script>
