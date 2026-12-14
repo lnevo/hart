@@ -252,7 +252,7 @@ function loadRows(samples){
   const pct=(l,c)=>c?Math.round(100*l/c):null;
   return samples.map(s=>({t:s.at.slice(0,19),mac:pct(s.mac_load1,s.mac_cpus),win:pct(s.win_load1,s.win_cpus),
     macRaw:s.mac_cpus?{load:s.mac_load1,cpus:s.mac_cpus}:null,winRaw:s.win_cpus?{load:s.win_load1,cpus:s.win_cpus}:null,
-    claude:(s.sessions||0)+(s.subagents||0)}));
+    sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, as the Claude now tile reads them; a missing field is no point
 }
 function loadTip(S,r){
   const t=Portal.ms(r.t), near=k=>{let b=null,d=6*60e3;S.forEach(x=>{const e=Math.abs(Portal.ms(x.t)-t);if(x[k]!=null&&e<=d){d=e;b=x}});return b};

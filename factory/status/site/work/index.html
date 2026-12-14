@@ -349,8 +349,8 @@ function load(D){
   updates(D,x0);
   Portal.chart($('#c-load'),{rows:R.filter(r=>r.mac!=null||r.win!=null),x0,x1,unit:'%',axis:'% of cores',top:Work.LOAD_TOP,mark:{at:100,label:'full'},kind:'line',gap:15*60e3,label:'Mac and Windows load, last 24 hours',
     empty:'No samples yet.',series:[{key:'mac',color:'var(--s1)',label:'Mac'},{key:'win',color:'var(--s2)',label:'Windows'}],tip:r=>Work.loadTip(R,r)});
-  Portal.chart($('#c-claude'),{rows:R,x0,x1,unit:'count',kind:'line',label:'Claude, last 24 hours',empty:'No samples yet.',
-    series:[{key:'claude',color:'var(--blue)'}],tip:r=>`${esc(when(r.t))} · <b>${r.claude}</b>`});
+  Portal.chart($('#c-claude'),{rows:R,x0,x1,unit:'count',kind:'line',gap:15*60e3,label:'Claude sessions and subagents, last 24 hours',empty:'No samples yet.',
+    series:[{key:'sessions',color:'var(--s3)',label:'Sessions'},{key:'subagents',color:'var(--s4)',label:'Subagents'}],tip:r=>`${esc(when(r.t))} · <b>${r.sessions??'—'}</b> sessions · <b>${r.subagents??'—'}</b> subagents`});
 }
 /** The Updates column beside the load charts (owner, 2026-12-11: as on project.html), across projects, last 24 hours. */
 function updates(D,x0){
