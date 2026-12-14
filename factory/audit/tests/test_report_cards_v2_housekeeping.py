@@ -251,8 +251,12 @@ class Rubric(unittest.TestCase):
         # why: owner D1213-7668 split the merged Process card back into Project overall and Agent experience
         rubric, _ = v2.load()
         self.assertEqual(v2.CARDS, ("project", "code", "data", "ux", "ax"))
-        self.assertEqual(list(rubric["project"]), ["Workflow", "Subagents", "Privacy and security"])
-        self.assertEqual(list(rubric["ax"]), ["Shipping and merging", "Housekeeping"])
+        # why: owner 12-13 (Lane RC-A) added Reusable seams and Lean factory to Project, CI feedback to AX
+        self.assertEqual(
+            list(rubric["project"]),
+            ["Workflow", "Subagents", "Privacy and security", "Reusable seams", "Lean factory"],
+        )
+        self.assertEqual(list(rubric["ax"]), ["Shipping and merging", "Housekeeping", "CI feedback"])
         measures = {k: band[0][0] for spec in rubric["ax"].values() for k, band in spec.items()}
         self.assertIsNone(v2.score(measures, rubric)["project"]["value"])
         self.assertEqual(v2.score(measures, rubric)["ax"]["value"], 10.0)
