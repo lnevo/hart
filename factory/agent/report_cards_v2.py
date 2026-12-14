@@ -265,10 +265,12 @@ def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str
             done.append(f"{card}: its last point is already under rubric {rec['provenance']['rubric']}, no rescale")
             continue
         # why: R64: the rubric never takes a card under the floor its last point earned; the gap goes in the rubric
+        # why: review #2585: a lift is exactly the gap to the floor, so a mistyped or stale one is refused too
         floor = report_cards_page.cutoff(points_of(text, card)[-1]["value"], 10)
-        if value < floor - 1e-9:
-            need = math.ceil(round((floor - (rec["cards"][card].get("raw") or value)) * 1000, 6)) / 1000
-            done.append(f"{card} {round(value, 3)}: under its floor {floor}; set [options.lift] {card} = {need}")
+        raw = rec["cards"][card].get("raw", value)
+        need = max(math.ceil(round((floor - raw) * 1000, 6)) / 1000, 0.0)
+        if abs((value - raw) - need) > 1e-6:
+            done.append(f"{card} {round(value, 3)}: its floor is {floor}; set [options.lift] {card} = {need}")
             continue
         text, factor = rescaled(text, card, value, rec["provenance"]["rubric"])
         # why: a card the new rubric leaves at or above its series high takes its point unscaled, as record would

@@ -822,7 +822,7 @@ enforcer = [
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_floor_lift_passes_the_rubric_change_and_a_later_product_drop_is_still_refused",
 ]
 motive = "owner"
-gap = "report_cards_v2.py rescale refuses a card under its floor and names the lift; the lift in [options.lift] is written by hand from that line, in the same PR as the rubric change"
+gap = "the lift in [options.lift] is written by hand from the line report_cards_v2.py rescale prints, in the same PR as the rubric change; rescale refuses any lift other than the exact gap to the floor"
 
 [[withdrawn]]
 id = "R11"

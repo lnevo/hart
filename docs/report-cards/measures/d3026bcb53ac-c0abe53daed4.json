@@ -1,27 +1,27 @@
 {
- "commit": "de37075769a7ba6d676aa9afafa8fa29519e2bb7",
+ "commit": "d3026bcb53ac04be35d078984344694daca5f0cf",
  "measures": {
   "machine": {
    "boundary_baseline_rows": 155.0,
    "checks_earning_share": 1.0,
-   "factory_f0_scope_over_bar": 1.0609555555555557,
+   "factory_f0_scope_over_bar": 1.0613555555555556,
    "factory_helper_copies": 4.0,
    "factory_path_edits": 2.0,
-   "factory_unreached_files": 0.0,
+   "factory_unreached_files": 2.0,
    "foreign_test_lines": 5453.0,
-   "memory_dates_over_14_days_share": 0.6181818181818182,
+   "memory_dates_over_14_days_share": 0.6071428571428571,
    "memory_dead_refs": 1,
    "memory_files": 28,
-   "memory_words": 5107,
-   "orient_cpu_seconds": 2.526087000000002,
-   "orient_load_1min": 3.73388671875,
-   "orient_wall_seconds": 1.0172025403007865,
+   "memory_words": 5149,
+   "orient_cpu_seconds": 2.7750889999999977,
+   "orient_load_1min": 2.73486328125,
+   "orient_wall_seconds": 1.3062083749100566,
    "passed_etas": 0,
    "progress_leftovers": 0,
    "questions_unprompted": 0,
    "stale_rows": 0,
-   "worktree_leftovers": 2,
-   "worktrees_live": 9,
+   "worktree_leftovers": 1,
+   "worktrees_live": 8,
    "worktrees_unaccounted": 0
   },
   "tree": {
@@ -31,7 +31,7 @@
    "broken_md_links": 0,
    "c_and_d_share": 0.0,
    "catalogue_master_exists_share": 1.0,
-   "code_a_range_files": 767,
+   "code_a_range_files": 768,
    "code_c_and_d_files": 0,
    "code_cost_args": 0.0385,
    "code_cost_complex": 0.0387,
@@ -41,7 +41,7 @@
    "code_cost_swallowed": 0.0153,
    "code_cost_untested": 0.005,
    "code_cost_untyped": 0.0352,
-   "code_files": 821,
+   "code_files": 822,
    "code_grade_point": 3.904,
    "csv_masters_with_sidecar_share": 0.9459459459459459,
    "drift_clean_share": 1.0,
@@ -62,36 +62,36 @@
    "skills_over_1000_words": 0,
    "spreadsheet_readers": 1,
    "stale_project_pages": 1,
-   "test_functions_per_kloc": 61.86365419962413,
-   "tested_share": 0.9196102314250914
+   "test_functions_per_kloc": 61.87333254207026,
+   "tested_share": 0.9197080291970803
   },
   "window": {
    "allowed_on_retry_share": 0.0,
    "ci_fail_share": 0.0,
-   "ci_median_green_minutes": 6.541666666666666,
-   "ci_runs_decided": 82,
+   "ci_median_green_minutes": 6.65,
+   "ci_runs_decided": 81,
    "codeql_high_alerts": 0,
    "codeql_other_alerts": 0,
    "dependabot_open_alerts": 0,
    "findings_confirmed_share": 0.57,
-   "general_purpose_share": 0.03587443946188341,
+   "general_purpose_share": 0.03720238095238095,
    "lane_first_time_share": 0.99,
    "main_red_loops": 0,
    "main_red_open": 0,
    "main_red_recurrences": 0,
-   "merges": 1951,
+   "merges": 1959,
    "passkey_checks_failed": 0,
-   "refused_per_100_lands": 0.851063829787234,
+   "refused_per_100_lands": 0.847457627118644,
    "reverts_per_100_merges": 0.0,
    "secret_scanning_open_alerts": 0,
-   "stops_per_100_launches": 0.14947683109118087,
+   "stops_per_100_launches": 0.1488095238095238,
    "turn_limit_stops": 1
   }
  },
  "recent": {
   "allowed_on_retry_share": {
    "basis": "24 hours",
-   "samples": 100,
+   "samples": 103,
    "value": 0.0
   },
   "findings_confirmed_share": {
@@ -101,28 +101,28 @@
   },
   "general_purpose_share": {
    "basis": "24 hours",
-   "samples": 72,
-   "value": 0.05555555555555555
+   "samples": 75,
+   "value": 0.06666666666666667
   },
   "lane_first_time_share": {
    "basis": "24 hours",
-   "samples": 56,
-   "value": 0.9642857142857143
+   "samples": 57,
+   "value": 0.9649122807017544
   },
   "refused_per_100_lands": {
    "basis": "24 hours",
-   "samples": 81,
-   "value": 1.2345679012345678
+   "samples": 84,
+   "value": 1.1904761904761905
   },
   "reverts_per_100_merges": {
    "basis": "24 hours",
-   "samples": 227,
+   "samples": 225,
    "value": 0.0
   },
   "stops_per_100_launches": {
    "basis": "24 hours",
-   "samples": 72,
-   "value": 1.3888888888888888
+   "samples": 75,
+   "value": 1.3333333333333333
   },
   "turn_limit_stops": {
    "basis": "last 20",

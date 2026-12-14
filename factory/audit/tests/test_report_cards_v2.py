@@ -17,6 +17,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit", "www/scripts")
 
+import check_habits as habits  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import report_cards_v2_table as tables  # noqa: E402
@@ -205,10 +206,12 @@ class TrimFigures(unittest.TestCase):
     def test_a_factory_module_nothing_imports_or_names_is_unreached(self) -> None:
         files = ["factory/a/used.py", "factory/a/named.py", "factory/a/lone.py", "factory/a/tests/test_lone.py",
                  "factory/a/__init__.py", "Makefile"]  # fmt: skip
+        # why: review #2585: only its own test imports lone, and only the size ledger and the map name it
         hits = {"factory/a/named.py": "Makefile\nfactory/a/named.py\n", "factory/a/lone.py": "factory/a/lone.py\n"
-                "factory/a/tests/test_lone.py\n"}  # fmt: skip
+                "factory/a/tests/test_lone.py\nfactory/audit/factory_since_f0.csv\nfactory/pipeline/map/a.toml\n"}  # fmt: skip
+        texts = {"factory/a/named.py": "import used\n", "factory/a/tests/test_lone.py": "import lone\n"}
         with mock.patch.object(m2, "run", side_effect=lambda cmd, root: hits.get(cmd[-1], "")):
-            got = m2.unreached(Path("."), files, lambda p: "", is_test, lambda texts: {"used"})
+            got = m2.unreached(Path("."), files, lambda p: texts.get(p, ""), is_test, habits.imported_stems)
         self.assertEqual(["factory/a/lone.py"], got)
 
     def test_an_item_printed_as_not_measured_is_left_out(self) -> None:

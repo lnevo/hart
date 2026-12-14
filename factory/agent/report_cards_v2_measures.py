@@ -617,7 +617,15 @@ def trim(root: Path) -> dict[str, float]:
         # why: standard hartlib line, so what is left in Factory files is the non-standard sys.path edits
         edits = sum(c.get("path-edit", 0) for rel, c in habits.scan(root).items() if rel.startswith("factory/"))
         lone = unreached(root, f.tracked, f.text, ts.is_test, habits.imported_stems)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as err:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        habits.HabitsError,
+        subprocess.SubprocessError,
+    ) as err:
         print(f"report cards: trim_score did not run: {err!r}", file=sys.stderr)
         return {}
     return {
@@ -631,12 +639,16 @@ def unreached(
     root: Path, files: list[str], text: Callable[[str], str], is_test: Callable[[str], bool], stems: Callable[..., Any]
 ) -> list[str]:
     # why: owner D1214-e747 (a small new function, allowed): a Factory module is reached when another file imports
-    # why: its name (check_habits.imported_stems) or a tracked file other than it and its tests names its path
-    imported = stems({p: text(p) for p in files if p.endswith(".py")})
+    # why: its name (check_habits.imported_stems) or a tracked file other than it and its tests names its path.
+    # why: review #2585: a test's import is no use, and the size ledgers and the pipeline map list every file
+    imported = stems({p: text(p) for p in files if p.endswith(".py") and not is_test(p)})
     mods = [p for p in files if p.startswith("factory/") and p.endswith(".py") and not is_test(p)]
     left = [p for p in mods if Path(p).stem not in imported and not p.endswith("__init__.py")]
     named = {p: run(["git", "grep", "-l", "-F", "--", p], root).split() for p in left}
-    return [p for p in left if not [x for x in named[p] if x != p and not is_test(x)]]
+    return [p for p in left if not [x for x in named[p] if x != p and not is_test(x) and not x.startswith(LEDGERS)]]
+
+
+LEDGERS = ("factory/audit/factory_since_f0.csv", "factory/audit/factory_ceiling.csv", "factory/pipeline/map/")
 
 
 TRIM_ITEMS = {"rows": "baseline rows", "f0": "F0-scope lines", "checks": "check steps with a catch in 60 days"}

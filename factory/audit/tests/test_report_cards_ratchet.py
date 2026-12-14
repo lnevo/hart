@@ -210,7 +210,11 @@ class Record(unittest.TestCase):
         measured["measures"]["machine"]["seams"] = 5  # why: (9 + 10 + 5) / 3 = 8.0
         before = self.scores.read_text()
         _, _, said = self.rescale_under("", measured)
-        self.assertEqual(["data 8.0: under its floor 9.3; set [options.lift] data = 1.3"], said)
+        self.assertEqual(["data 8.0: its floor is 9.3; set [options.lift] data = 1.3"], said)
+        self.assertEqual(before, self.scores.read_text())
+        # why: review #2585: a mistyped lift would lift the card past its floor; it is refused the same way
+        _, _, said = self.rescale_under("[options.lift]\ndata = 1.6\n", measured)
+        self.assertEqual(["data 9.6: its floor is 9.3; set [options.lift] data = 1.3"], said)
         self.assertEqual(before, self.scores.read_text())
         rec, digest, said = self.rescale_under("[options.lift]\ndata = 1.3\n", measured)
         self.assertEqual(["data 9.3: earlier points scaled by 0.978947"], said)

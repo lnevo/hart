@@ -145,8 +145,8 @@ ux_rubric = "ux-6"
 ux_scripted = ["Facts sourced", "Value to readers"]
 
 [options.lift]
-# why: R64 (owner D1214-05f7): the new areas at full weight (owner D1214-1ee5) measured both cards under the A+ floor
-# their last points earned, at de37075769a7 (measures 2db043d3735d): Project overall 9.236, Agent experience 9.344.
-# Each card gets the gap to 9.6 (report_cards_v2.py rescale names it); every area keeps its real value
-project = 0.364
-ax = 0.256
+# why: R64 (owner D1214-05f7): a rubric change never takes a card under the floor it earned; each lift is the gap
+# why: between the floor (A+, 9.6) and the card's mean under this rubric at d3026bcb53ac (measures c0abe53daed4):
+# why: Project overall 9.134, Agent experience 9.400. rescale refuses any other value.
+project = 0.466
+ax = 0.2
