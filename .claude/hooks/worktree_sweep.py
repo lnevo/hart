@@ -15,8 +15,8 @@ start factory/agent/progress_prune.py also runs beside the sweep, under PRUNE_TI
 lanes that are done. The sweep and the prune reach the session context as one summary line (what was removed, kept
 and archived, naming only the worktrees that need a look); their full lines go to LOG in the project, which the
 summary names. At session start it also checks the project's Claude Code auto-memory folder (memory_folder; file
-reads only) and adds at most one warning line (memory_line). A timeout or failure is one line. Never blocks: any
-failure exits 0.
+reads only) and adds at most one warning line (memory_line). Before the sweep it gives the session line and, after a
+/clear of a session that ran make clear-ready, its recap (clear_recap). A failure is one line; it never exits 2.
 """
 
 import importlib.util
@@ -135,6 +135,8 @@ def main() -> int:
         if linked:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": linked[0]}}))
         return 0
+    # why: first, so make clear-session sees the cleared line and the recap before a slow sweep (its wait is 30 s)
+    named = session_line(project, data) if event == "SessionStart" else []
     context = linked + (old_drivers_line(project) + driver_line(project) if event == "SessionStart" else [])
     orient = start_orient(project, cwd) if event == "SessionStart" else None
     prune = start_prune(project) if event == "SessionStart" else None
@@ -154,7 +156,7 @@ def main() -> int:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
     if event == "SessionStart":
-        context = session_line(project, data) + clock_line() + main_checkout_line(cwd) + context
+        context = named + clock_line() + main_checkout_line(cwd) + context
         context += memory_line(memory_folder(project))
     if context and event in ("PostToolUse", "SessionStart"):
         print(
@@ -243,13 +245,14 @@ def session_line(project: str, data: dict) -> list[str]:
         sid = str(data.get("session_id") or "")
         if hasattr(mod, "started"):  # why: resets the tab title and logs a /clear for the desk
             mod.started(sid, str(data.get("source") or ""))
-        return [mod.line(sid, Path(project)), *clear_recap(data)]
+        lines = [mod.line(sid, Path(project))]
     except Exception as err:  # noqa: BLE001 - the session start never fails on this line
-        return [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
+        lines = [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
+    return lines + clear_recap(data)  # why: a failed name line must not drop the recap
 
 
 def clear_recap(data: dict) -> list[str]:
-    # why: make clear-session (D1214-a2b3) recap; session_line already put factory/agent on sys.path
+    # why: make clear-session (D1214-a2b3) recap; loading session_line already put factory/agent on sys.path
     if data.get("source") != "clear":
         return []
     try:

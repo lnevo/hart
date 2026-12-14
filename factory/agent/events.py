@@ -11,7 +11,7 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   merge     pr, commit, text                                a PR merged through make land
   land      pr, exit, text                                  a land job ended without a merge
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
-  remote    branch, exit, text                              a make remote run ended
+  remote    branch, exit, text                              a make remote run ended; kind ready: a make ready run, + step, check
   note      text [project, lane, eta, blocker, what]        make note: an ETA, a blocker, an owner ruling
   sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
 
@@ -37,6 +37,7 @@ KINDS = (
     "land",
     "deploy",
     "remote",
+    "ready",
     "note",
     "sample",
     "ask",
@@ -44,6 +45,7 @@ KINDS = (
     "notice",
     "coordinator",
     "friction",
+    "context",  # why: session, context [lineage, projects]: every session's context %, posted by its statusline
 )
 # why: CM-1 of clean-merges; its own folder, so events.read and merge_flow's clean-merge count never see it
 FRICTION_DIR = "friction"

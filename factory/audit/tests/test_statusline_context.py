@@ -94,7 +94,7 @@ class PrintedLine(unittest.TestCase):
         line = sl.status_line({"context_window": {"used_percentage": "40"}, "rate_limits": "x", "cwd": 5})
         self.assertEqual(line, "")
 
-    def test_the_script_runs_with_no_events_and_exits_0(self) -> None:
+    def test_the_script_runs_with_no_events_and_exits_0_posting_only_the_session_reading(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             env = {**os.environ, "HART_EVENTS_DIR": tmp + "/ev", "HART_STATUSLINE_DIR": tmp + "/st"}
             for raw in (json.dumps(SAMPLES[0]), "garbage"):
@@ -104,7 +104,9 @@ class PrintedLine(unittest.TestCase):
                 self.assertEqual(run.returncode, 0)
                 self.assertEqual(run.stderr, "")
                 self.assertEqual(len(run.stdout.splitlines()), 1)
-            self.assertFalse(Path(tmp, "ev").exists())
+            (day,) = Path(tmp, "ev").glob("*.jsonl")
+            (ev,) = [json.loads(line) for line in day.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual((ev["kind"], ev["session"], ev["context"], ev["projects"]), ("context", LEAD, 43, []))
 
 
 class LeadReading(unittest.TestCase):
@@ -119,6 +121,9 @@ class LeadReading(unittest.TestCase):
 
     def takeover(self, project: str, session: str, at: datetime) -> None:
         events.append("coordinator", f"x takes over {project}", at=at, project=project, name="x", session=session)
+
+    def readings(self) -> list[dict[str, Any]]:
+        return [e for e in events.read(T0.date() - timedelta(days=1)) if e["kind"] == "context"]
 
     def notes(self) -> list[dict[str, Any]]:
         return [e for e in events.read(T0.date() - timedelta(days=1)) if e["kind"] == "note"]
@@ -146,11 +151,19 @@ class LeadReading(unittest.TestCase):
         evs.append({"kind": "note", "project": "pf", "lane": "P-L2", "at": T0.isoformat(), "text": "started"})
         self.assertEqual(lanes.last_activity("pf", done, evs), T0, "a lane's own note still counts")
 
-    def test_a_session_that_leads_nothing_writes_nothing(self) -> None:
+    def test_a_session_that_leads_nothing_writes_only_its_own_reading(self) -> None:
         self.takeover("pf", OTHER, T0)
         self.assertEqual(sl.record(payload(50), T0 + timedelta(minutes=1)), [])
         self.assertEqual(self.notes(), [])
-        self.assertFalse(Path(os.environ["HART_STATUSLINE_DIR"]).exists())
+        self.assertEqual([(e["session"], e["context"]) for e in self.readings()], [(LEAD, 50)])
+
+    def test_the_session_reading_has_the_lead_throttle_and_names_its_projects(self) -> None:
+        self.takeover("pf", LEAD, T0)
+        at = T0 + timedelta(minutes=1)
+        for pct, minute in ((30, 0), (34, 1), (35, 3), (36, 12), (36, 13)):
+            sl.record(payload(pct), at + timedelta(minutes=minute))
+        self.assertEqual([e["context"] for e in self.readings()], [30, 35, 36])
+        self.assertEqual({tuple(e["projects"]) for e in self.readings()}, {("pf",)})
 
     def test_a_later_takeover_by_another_session_ends_the_lead(self) -> None:
         self.takeover("pf", LEAD, T0)
