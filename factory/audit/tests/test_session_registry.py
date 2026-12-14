@@ -133,7 +133,11 @@ class SessionIds(unittest.TestCase):
     def test_make_takeover_with_another_sessions_name_stops_and_names_both(self) -> None:
         err = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
-            env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(self.registry(tmp)), "HART_TITLES_DIR": f"{tmp}/titles"}
+            env = {
+                "CLAUDE_PID": str(os.getpid()),
+                "HART_SESSIONS_DIR": str(self.registry(tmp)),
+                "HART_TITLES_DIR": f"{tmp}/titles",
+            }
             with (
                 mock.patch.dict(os.environ, env),
                 mock.patch.object(lanes, "require_project", side_effect=str),
