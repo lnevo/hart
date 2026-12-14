@@ -1,8 +1,8 @@
 # CI repeat work
 
 Status: active (2026-12-14; a freeze exception, owner D1214-e17c: serious repeated work in CI takes priority when found)
-Lead: hart-6e [bc113925]
-Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR, keeping every test that guards behaviour.
+Lead: hart-6e, since 2026-12-14 09:10
+Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR. Every test that guards behaviour stays.
 
 ## Done when
 
@@ -39,3 +39,5 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 
 - B (D1214-b34d): on a PR, GitHub runs the changed tests plus a core set (guards, mypy, imports, boundaries), with the full suite on main, weekly and nightly. The cost: a test the selector misses turns main red after the merge.
 - Per-domain CI: decided after B and after the deploy-script and portal test profile. The aim is no complete map that must be kept up to date: B uses the existing changed-tests selector, no new map.
+- Lean factory measures waste in the code (unreached files, helper copies, path edits), not in the cycle; nothing measured `make ready` time or runs per PR. A proposal: time from `make ready` to merge and runs per PR, both from `gh run list` and the ready logs.
+- Scripted /clear (parked, D1214-325a), researched 2026-12-14. The only way is typing into the terminal; every example found uses tmux (vnx-orchestration, the GGPrompts `/wipe` gist, `clear-claude`), none iTerm2. Reuse: the status line's context share, a decision at Stop while idle, a fixed-form handover loaded by a SessionStart hook. Avoid: fixed sleeps, keys sent into an open permission or question prompt, stale handovers, guessing the tab, clearing while subagents or shells run.
