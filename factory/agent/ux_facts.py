@@ -29,8 +29,8 @@ import ux_page_cache  # noqa: E402
 from ux_page import UxError  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-FACTS = "docs/data/site_facts.csv"
-SOURCES = "docs/data/site_sources.csv"
+FACTS = "factory/data/site_facts.csv"
+SOURCES = "factory/data/site_sources.csv"
 CHECKLIST = "factory/agent/ux_content.toml"
 # why: source urls name the site by its public origin; a page measured on another base (a local server) maps to it
 SITE = "https://www.hartrailroad.com"

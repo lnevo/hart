@@ -227,7 +227,7 @@ node, twelve)}`, the node `build_device_map.py` places each main and upper mast 
 
 The input of `factory/audit/check_hand_tables.py` (owner, 2026-11-26: anything kept by hand goes in a CSV read
 through hartlib). `railroad_names(entities, root)`: `{name or id: "kind (master)"}`, every value of the key column and
-the `NAME_COLUMNS` of each CSV master `docs/data/entities.csv` names (a cell's `;` items split, one- and two-character
+the `NAME_COLUMNS` of each CSV master `factory/data/entities.csv` names (a cell's `;` items split, one- and two-character
 values and numbers under 100 left out), so a new master adds its names with no change here; `masters()` and
 `master_files()` say which files that reads. A master that cannot be read stops with `HandTablesError` (a
 `ValueError`) naming the file.
@@ -317,7 +317,7 @@ non-empty field cell wins; a field row whose ID no generated row has stops, deci
 one source of the owner's cells, `{(level, id): row}`; `allocated_names()` its one read-back of its own output (the
 numbers it gave). `write_generated` and `write_field` are the only text writers; `one_file_copy` and `pair_copy` make
 a test's copy. `devices.columns.csv` (`column,file,description`, then the rule columns `factory/repo/check_data.py`
-checks, `docs/data/sidecars.md`) describes every column and which file may hold it, and a test holds the two to each
+checks, `factory/data/sidecars.md`) describes every column and which file may hold it, and a test holds the two to each
 other both ways. Every row with a level carries an `id` (ADR-033): a key derived from
 the plan, not from its name, unique on its level (`hartlib.layout.device_ids` holds the grammar). `hartlib.layout.track_names` is
 the name store (ADR-033 decision 2, naming-layers step 3): the field block rows with a track ID (`block:...`) and a

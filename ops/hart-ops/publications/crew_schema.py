@@ -1,7 +1,7 @@
 """Schema check of the crew master ops/hart-ops/data/crew.json (ADR-039).
 
 The master is nested JSON (jobs with steps, sequences and lineups; maps with tracks), which the column sidecar format
-(docs/data/sidecars.md) cannot describe, so this checks it instead: the keys are unique, the required fields are
+(factory/data/sidecars.md) cannot describe, so this checks it instead: the keys are unique, the required fields are
 there (every map has its tracks and the spot sheet its desk notes, which the site pages draw), every reference names
 a record that exists (a job's colors and maps, a map's connections and sheets, the spot
 sheet's industries in industries.csv, each with its served line, and every industries.csv industry on the spot sheet), and each `docx` object holds only the fields the docx scripts read (colors and the timetable hold none).

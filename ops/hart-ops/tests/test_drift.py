@@ -1,4 +1,4 @@
-"""Tests of make drift (docs/data/drift.md)."""
+"""Tests of make drift (ops/hart-ops/docs/drift.md)."""
 
 import json
 import shlex

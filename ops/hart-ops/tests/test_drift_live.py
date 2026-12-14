@@ -1,4 +1,4 @@
-"""Tests of make drift LIVE=1 with a fake Pi and a fake STS: no network, no host (docs/data/drift.md)."""
+"""Tests of make drift LIVE=1 with a fake Pi and a fake STS: no network, no host (ops/hart-ops/docs/drift.md)."""
 
 import functools
 import json

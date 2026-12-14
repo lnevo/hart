@@ -53,7 +53,7 @@ class Checkout(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.write("docs/data/entities.csv", ENTITIES)
+        self.write("factory/data/entities.csv", ENTITIES)
         self.write("data/stations.csv", STATIONS)
         self.git("init", "-q")
         env = {k: v for k, v in os.environ.items() if k != "CHECK_BASE"}
@@ -340,7 +340,7 @@ class Checkout(unittest.TestCase):
         self.assertEqual(self.run_check()[0], 1)
 
     def test_words_that_explain_a_key_pick_no_column(self):
-        self.write("docs/data/entities.csv", ENTITIES + "override,station_id by kind (split rows),data/over.csv\n")
+        self.write("factory/data/entities.csv", ENTITIES + "override,station_id by kind (split rows),data/over.csv\n")
         self.write("data/over.csv", "station_id,kind\nwest_yard,split\nnorth_yard,track\n")
         self.base()
         self.write("tools/cols.py", 'COLUMNS = ("split", "track", "level", "kind", "id", "name", "role", "node")\n')

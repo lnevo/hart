@@ -1,4 +1,4 @@
-"""The waybill card master HART_Spot_Waybills.csv and its reader (ADR-039; docs/data/sidecars.md)."""
+"""The waybill card master HART_Spot_Waybills.csv and its reader (ADR-039; factory/data/sidecars.md)."""
 
 from __future__ import annotations
 

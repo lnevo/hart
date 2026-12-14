@@ -1,4 +1,4 @@
-"""Tests of factory/repo/retired_keys.py (ADR-039 decision 4; docs/data/README.md, Retiring a key)."""
+"""Tests of factory/repo/retired_keys.py (ADR-039 decision 4; factory/data/README.md, Retiring a key)."""
 
 from __future__ import annotations
 
@@ -25,12 +25,12 @@ ENTITIES = (
     "kind,key,master,copies,outside_tools,wins_in_session\n"
     "thing,thing_id,data/things.csv (the things),none,none,repo\n"
     "part,thing_id + n,data/parts.csv,none,none,repo\n"
-    "retired key,kind + old_key,docs/data/retired_keys.csv,none,none,repo\n"
+    "retired key,kind + old_key,factory/data/retired_keys.csv,none,none,repo\n"
 )
 SIDECARS = {
     "data/things.columns.csv": "column,description,key\nthing_id,id,yes\nname,name,\n",
     "data/parts.columns.csv": "column,description,key\nthing_id,id,yes\nn,number,yes\n",
-    "docs/data/retired_keys.columns.csv": (
+    "factory/data/retired_keys.columns.csv": (
         "column,description,key\nkind,k,yes\nold_key,o,yes\nnew_key,n,\ndate,d,\ncommit,c,\nnote,w,\n"
     ),
 }
@@ -46,7 +46,7 @@ class Scratch(unittest.TestCase):
         patch = mock.patch.dict(os.environ, env, clear=True)
         patch.start()
         self.addCleanup(patch.stop)
-        self.write("docs/data/entities.csv", ENTITIES)
+        self.write("factory/data/entities.csv", ENTITIES)
         for path, text in SIDECARS.items():
             self.write(path, text)
         self.write("data/things.csv", "thing_id,name\nt:a,A\nt:b,B\n")
@@ -83,7 +83,7 @@ class Masters(Scratch):
         self.assertEqual(masters["data/things.columns.csv"].kinds, ("thing",))
 
     def test_a_pair_master_maps_to_the_pair_sidecar(self) -> None:
-        self.write("docs/data/entities.csv", ENTITIES + "dev,id,data/dev_field.csv (owner cells),none,none,repo\n")
+        self.write("factory/data/entities.csv", ENTITIES + "dev,id,data/dev_field.csv (owner cells),none,none,repo\n")
         self.write("data/dev.columns.csv", "column,description,key\nid,id,yes\n")
         self.assertIn("data/dev.columns.csv", R.read_masters(self.root))
 
@@ -199,9 +199,20 @@ class History(Scratch):
         self.assertEqual(problems, [])
         self.assertIn("1 not checked: data/things.columns.csv (the base copy does not read", note)
 
+    def test_a_master_moved_since_the_base_is_checked_at_its_old_path(self) -> None:
+        self.commit_base()
+        (self.root / "moved").mkdir()
+        self.git("mv", "data/things.csv", "moved/things.csv")
+        self.git("mv", "data/things.columns.csv", "moved/things.columns.csv")
+        self.write("factory/data/entities.csv", ENTITIES.replace("data/things.csv", "moved/things.csv"))
+        self.write("moved/things.csv", "thing_id,name\nt:a,A\n")
+        problems = R.history_problems(self.root)[0]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("moved/things.csv: key 't:b' was there", problems[0])
+
     def test_a_master_new_since_the_base_passes(self) -> None:
         self.commit_base()
-        self.write("docs/data/entities.csv", ENTITIES + "fresh,id,data/fresh.csv,none,none,repo\n")
+        self.write("factory/data/entities.csv", ENTITIES + "fresh,id,data/fresh.csv,none,none,repo\n")
         self.write("data/fresh.columns.csv", "column,description,key\nid,id,yes\n")
         self.write("data/fresh.csv", "id\nf:1\n")
         self.assertEqual(R.history_problems(self.root)[0], [])
