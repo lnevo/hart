@@ -119,20 +119,24 @@ class SessionIds(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
             folder = self.registry(tmp)
             env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(folder)}
-            with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str):
+            with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str), \
+                    mock.patch.object(lanes.tab_title, "set_title") as titled:  # why: never retitle the tty running the tests
                 self.assertEqual(lanes.main(["takeover", "process-reset"]), 0)
                 self.assertEqual(lanes.main(["takeover", "process-reset", "--name", "passkey lead"]), 0)
         self.assertEqual([c.args[0].session for c in took.call_args_list], ["sid-live", "sid-live"])
+        self.assertEqual([c.args for c in titled.call_args_list], [("process-reset lead",)] * 2)
         self.assertEqual(took.call_args_list[0].args[0].name, "passkey lead")
 
     def test_make_takeover_with_another_sessions_name_stops_and_names_both(self) -> None:
         err = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
             env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(self.registry(tmp))}
-            with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str):
+            with mock.patch.dict(os.environ, env), mock.patch.object(lanes, "require_project", side_effect=str), \
+                    mock.patch.object(lanes.tab_title, "set_title") as titled:
                 with mock.patch.object(sys, "stderr", err):
                     self.assertEqual(lanes.main(["takeover", "process-reset", "--name", "fresh"]), 2)
         took.assert_not_called()
+        titled.assert_not_called()
         self.assertIn("NAME=fresh is not this session's name, passkey lead", err.getvalue())
 
     def test_a_name_the_registry_does_not_know_is_taken_as_given(self) -> None:
