@@ -573,6 +573,7 @@ class WorkTest(unittest.TestCase):
             {"at": at("12:05"), "kind": "deploy", "host": "website", "exit": 1, "text": "site"},
             {"at": at("12:59"), "kind": "sample", "mac_load1": 2.0, "mac_cpus": 8},
             {"at": at("10:00", "2026-11-29"), "kind": "sample", "mac_load1": 1.0, "mac_cpus": 8},
+            {"at": at("12:30"), "kind": "ready", "exit": 0, "branch": "agent/claude/x"},
         ]
         prs = [
             pr(5, "x", "OPEN"),
@@ -590,7 +591,7 @@ class WorkTest(unittest.TestCase):
             (0, 0, 1),
         )
         self.assertEqual(len(d["samples"]), 1)
-        self.assertEqual([e["kind"] for e in d["events"]], ["deploy", "deploy"])  # samples stay out of the feed
+        self.assertEqual([e["kind"] for e in d["events"]], ["deploy", "deploy"])  # samples and make ready runs stay out
 
     def test_github_not_read_is_said(self):
         self.assertFalse(work.build(work.Logs([], None, {}, []), datetime(2026, 11, 30, tzinfo=TZ))["github"])

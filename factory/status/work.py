@@ -44,6 +44,7 @@ import github_prs
 import lane_waits
 import merge_flow
 import proposed
+import session_line
 import subprocess
 import summary
 import unowned
@@ -251,7 +252,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "main": logs.main,
         "lands_stopped": lands_stopped(evs, prs),
         "decisions": waiting,
-        "events": [e for e in evs if e["kind"] != "sample"][-EVENTS_SHOWN:][::-1],
+        # why: make ready logs every run (the context trial counts them); dozens a day would push the rest out
+        "events": [e for e in evs if e["kind"] not in ("sample", "ready")][-EVENTS_SHOWN:][::-1],
     }
 
 
@@ -296,6 +298,9 @@ def main(argv: list[str] | None = None) -> int:
     )  # fmt: skip
     data = build(logs, now)
     data["ctx_trial"] = ctx_trial.block(now, sample=not args.no_sample)
+    trial_from = date.fromisoformat(ctx_trial.BASELINE_FROM)
+    ran = evs if since <= trial_from else list(events.read(trial_from, kinds=("ready",)))
+    data["ctx_trial"]["process"] = ctx_trial.process_rows(ran, session_line.events_log(), now.date())
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
