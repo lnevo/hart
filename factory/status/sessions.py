@@ -62,7 +62,7 @@ def build(
     rows = []
     for sid, (when, ev) in latest.items():
         ids = [sid, *(i for i in ev.get("lineage") or () if isinstance(i, str))]
-        if sid in cleared or now - when > STALE or live is not None and not any(i in live for i in ids):
+        if sid in cleared or now - when > STALE or (live is not None and not any(i in live for i in ids)):
             continue  # why: a closed session's process is gone from the registry (desk, 14:05)
         name = next((known[i] for i in ids if i in known), UNTITLED)
         projects = [p for p in ev.get("projects") or () if isinstance(p, str) and p]
