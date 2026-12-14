@@ -1,7 +1,7 @@
 # Clear session
 
 Status: active (2026-12-14; an owner-asked freeze exception, D1214-a2b3)
-Lead: hart-3a, since 2026-12-14 09:28 (hand-off from hart-6e)
+Lead: hart-3a, since 2026-12-14 09:28
 Goal: Let the owner clear a session's context with one command and have it start again from its own recap. It runs only on an idle session that has confirmed it is ready and has every task closed.
 
 ## Done when
