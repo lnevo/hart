@@ -69,10 +69,6 @@ REASON: Mapping[Kind, str] = {
 }
 
 
-class StandardError(ValueError):
-    """The standard cannot be built from the inputs; the message names the mast or head."""
-
-
 @dataclass(frozen=True)
 class Route:
     """An SML pair of the mast, read for the standard: the switches in the order their OS blocks come (only those the

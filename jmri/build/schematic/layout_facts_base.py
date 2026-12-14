@@ -12,6 +12,7 @@ from collections import Counter
 
 import hartlib.root
 from hartlib.layout import level_masts
+from hartlib.layout import parked
 from hartlib.layout import paths
 from hartlib.layout import railroad
 
@@ -43,7 +44,7 @@ __all__ = [
 ROOT = paths.REPO_ROOT
 HART = paths.LAYOUT_DIR
 TABLES = paths.TABLES_XML
-GUI = HART / "parked/ctc/GUIObjects.xml"
+GUI = parked.FOLDER / "ctc/GUIObjects.xml"
 DESKS = (ROOT / "cats/panels/HART_CTC.xml", ROOT / "cats/panels/HART_ABS.xml")
 MASTS = railroad.Sources.under().masts  # masts.csv: each mast's level, facing and protected blocks
 # the staging level (its field masts and turnouts), and the main and upper levels (on virtual heads and turnouts)

@@ -322,32 +322,23 @@ class StepsRunAlone(GateHarness):
 
 
 class ParkedFeaturesAreNotInstalled(GateHarness):
-    """The parked skip list (hartlib.layout.parked) also governs the Mac install; the host packages are pinned in
-    test_deploy_stage and again here, so the split keeps one list for the gate and the ship steps."""
+    """The Dispatcher System and USS CTC files are not shipped: the Mac install and the host packages leave them
+    out, as test_deploy_stage pins for the packages."""
 
-    def parked(self) -> set[str]:
-        from hartlib.layout import parked
-
-        return set(parked.PARKED)
-
-    def test_mac_install_skips_parked_folders_and_says_so(self) -> None:
-        parked = self.parked()
+    def test_mac_install_leaves_the_parked_folders_out(self) -> None:
         done = self.deploy()
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         home = self.tmp / "home/JMRI_UserFiles"
-        self.assertEqual("dispatcher" in parked, "Dispatcher traininfo parked: not installed" in done.stdout)
-        self.assertEqual("uss" in parked, "USS CTC icons parked: not installed" in done.stdout)
-        self.assertEqual("dispatcher" not in parked, (home / "dispatcher").exists())
-        self.assertEqual("uss" not in parked, (home / "ctc").exists())
+        self.assertFalse((home / "dispatcher").exists())
+        self.assertFalse((home / "ctc").exists())
 
     def test_the_package_leaves_parked_folders_out_for_both_hosts(self) -> None:
-        parked = self.parked()
         out = self.tmp / "stage"
         done = self.deploy("--pi", "--win", "--stage-only", str(out))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         for host in ("pi", "win"):
-            self.assertEqual("dispatcher" not in parked, (out / host / "jmri/layouts/hart/dispatcher").exists())
-            self.assertEqual("uss" not in parked, (out / host / "ctc").exists())
+            self.assertFalse((out / host / "jmri/layouts/hart/dispatcher").exists())
+            self.assertFalse((out / host / "ctc").exists())
 
 
 class OperatingFlagRefusal(unittest.TestCase):

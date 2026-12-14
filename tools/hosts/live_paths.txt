@@ -10,8 +10,6 @@
 # (build_mimic_web.py reads the CSVs and hartlib below; publish_live.py --build-page reads its
 # own folder and the roster photos). The tests run both builders and fail if one opens or
 # imports a repo file this list does not cover.
-# Paths of a parked feature (hartlib.layout.parked.shipped_dirs / shipped_jython) are listed too;
-# the reader leaves them out while the feature is parked, as the deploy does.
 
 jmri/layouts/hart/output/tables.xml
 jmri/layouts/hart/operations
@@ -59,7 +57,6 @@ jmri/layouts/hart/scripts/panel_status_turnouts.py
 jmri/layouts/hart/scripts/discover_sml.py
 jmri/layouts/hart/scripts/hide_cats_desk_windows.py
 jmri/layouts/hart/scripts/hide_band_panels.py
-jmri/layouts/hart/parked/repair_dispatcher_traininfo.py
 jmri/layouts/hart/scripts/jmri_cmd_watcher.py
 jmri/layouts/hart/scripts/sts_car_sync.py
 jmri/layouts/hart/scripts/mimic_relay.py
@@ -80,5 +77,3 @@ jmri/layouts/hart/scripts/speedmatch/dashboard/static
 jmri/layouts/hart/data/block_lengths.csv
 jmri/layouts/hart/data/block_lengths_measured.csv
 jmri/layouts/hart/data/speed_by_step_2026-11-08.csv
-jmri/layouts/hart/parked/dispatcher
-jmri/layouts/hart/parked/ctc

@@ -211,12 +211,11 @@ color = "#7c3aed"
 paths = [
     "www/**",
     "docs/website/**",
-    "tools/promo/**",
     "tools/ctc_history/**",
     "docs/ctc/history/**",
 ]
-# the deploy manifest and the promo media folder
-outputs = [".deploy-manifest.json", "media/promo"]
+# the deploy manifest
+outputs = [".deploy-manifest.json"]
 publishes = [
     "www/data/briefing.json",
     "www/assets/behind/lcos-node-grid.svg",

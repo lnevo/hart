@@ -210,7 +210,7 @@ class Venv(unittest.TestCase):
 
 
 # why: archive/ and parked/ never run; ops/hart-ops runs under its own .venv (ops/hart-ops/README.md)
-HOST_SIDE_FOLDERS = ("tools/hosts/", "archive/", "jmri/layouts/hart/parked/", "ops/hart-ops/")
+HOST_SIDE_FOLDERS = ("tools/hosts/", "archive/", "ops/hart-ops/")
 # why: the hosts have no hart-python; these are the scripts tools/hosts/deploy/stage.sh ships outside tools/hosts/
 HOST_SIDE_FILES = {
     "cats/scripts/patch_jmri_startup.py",

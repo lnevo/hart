@@ -87,7 +87,6 @@ PARTS = pd.GRAPHS / "parts.json"
 GRAPH = pd.GRAPHS / "staging.json"
 MAIN_GRAPH = pd.GRAPHS / "main.json"  # main and upper's plan graph
 MAIN_UPPER = ("2", "3")
-RUN_TOLERANCE_CM = 0.1  # main.json's runs are the plan's, rounded to 0.1 cm
 PLAN = Path(os.environ.get("ANYRAIL_PLAN") or Path.home() / "Documents/Layout/Lee Nevo Design Version 5.3c.any")
 CM = 2.54
 # A turnout's class comes from its geometry, never from a maker's part name (any maker's track reads the same way).

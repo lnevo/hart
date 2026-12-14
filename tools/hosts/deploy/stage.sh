@@ -29,7 +29,6 @@ done
 hart_need HART_MQTT_BROKER || exit 1
 [[ "$DO_WIN" -eq 0 ]] || hart_need HART_WIN_USERFILES || exit 1
 
-load_parked
 deploy_facts
 tables_facts
 
@@ -135,50 +134,22 @@ stage_host_scripts() {
 stage_jython() {
   local stage="$1" f
   for f in "${HART_JYTHON_SCRIPTS[@]}"; do
-    # A script kept under parked/ is packaged at jmri/layouts/hart/scripts, where the hosts install it from.
-    local dest
-    dest="$(dirname "$f")"
-    [[ "$dest" == jmri/layouts/hart/parked ]] && dest=jmri/layouts/hart/scripts
-    [[ -f "$ROOT/$f" ]] && cp -f "$ROOT/$f" "$stage/$dest/"
+    [[ -f "$ROOT/$f" ]] && cp -f "$ROOT/$f" "$stage/$(dirname "$f")/"
   done
   cp -f "$ROOT/jmri/scripts/signal_coordinator.py" "${JYTHON_SIBLING_MODULES[@]}" "$stage/jmri/scripts/"
   cp -f "${JYTHON_PANEL_STATUS_PARTS[@]}" "$stage/jmri/layouts/hart/scripts/"
   # The Pi and Windows apply steps read jython_scripts.txt from the package and stop on a row whose script it lacks:
-  # a row the copies above leave out (a new row, a parked or missing script) stops here, before any host changes.
+  # a row the copies above leave out (a new row or a missing script) stops here, before any host changes.
   local jython_rows row_role row_rel jython_missing=()
   jython_rows="$(jython_list "$ROOT/tools/hosts/pi/jython_scripts.txt")" || exit 1
   while read -r row_role row_rel; do
     [[ -f "$stage/$row_rel" ]] || jython_missing+=("$row_role $row_rel")
   done <<<"$jython_rows"
   if [[ ${#jython_missing[@]} -gt 0 ]]; then
-    echo "stage: the package lacks jython that tools/hosts/pi/jython_scripts.txt lists (a parked, missing or" \
+    echo "stage: the package lacks jython that tools/hosts/pi/jython_scripts.txt lists (a missing or" \
       "unstaged script; HART_JYTHON_SCRIPTS in common.sh ships the startup, macpi and pi rows):" \
       "${jython_missing[*]}" >&2
     exit 1
-  fi
-}
-
-# stage_unparked STAGE: the Dispatcher traininfo and the USS CTC icons, each unless its feature is parked. A parked
-# feature's folder is left out of the package; the host apply scripts install only what the package holds, so the
-# copies already on a host stay as they are.
-stage_unparked() {
-  local stage="$1" traininfo="$ROOT/jmri/layouts/hart/parked/dispatcher/traininfo"
-  if ! parked_dir jmri/layouts/hart/parked/dispatcher; then
-    mkdir -p "$stage/jmri/layouts/hart/dispatcher"
-    if [[ -d "$traininfo" ]]; then
-      rsync -a "${LITTER_EXCLUDES[@]}" "$traininfo/" "$stage/jmri/layouts/hart/dispatcher/traininfo/"
-    fi
-    if [[ -f "$ROOT/jmri/layouts/hart/parked/dispatcher/dispatcheroptions.xml" ]]; then
-      cp -f "$ROOT/jmri/layouts/hart/parked/dispatcher/dispatcheroptions.xml" \
-        "$stage/jmri/layouts/hart/dispatcher/"
-    fi
-  fi
-  if ! parked_dir jmri/layouts/hart/parked/ctc && [[ -d "$ROOT/jmri/layouts/hart/parked/ctc/icons" ]]; then
-    mkdir -p "$stage/ctc/icons"
-    rsync -a "${LITTER_EXCLUDES[@]}" "$ROOT/jmri/layouts/hart/parked/ctc/icons/" "$stage/ctc/icons/"
-    if [[ -f "$ROOT/jmri/layouts/hart/parked/ctc/GUIObjects.xml" ]]; then
-      cp -f "$ROOT/jmri/layouts/hart/parked/ctc/GUIObjects.xml" "$stage/ctc/"
-    fi
   fi
 }
 
@@ -225,7 +196,6 @@ stage_package() {
   stage_speedmatch "$stage"
   stage_host_scripts "$stage"
   stage_jython "$stage"
-  stage_unparked "$stage"
   stage_tables_ops "$stage"
   stage_roster "$stage"
   stage_tidy "$stage"

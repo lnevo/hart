@@ -75,22 +75,6 @@ def load_occupancy(root: ET.Element | None = None, devices_path: Path | None = N
     return out
 
 
-def ensure_mqtt(root: ET.Element) -> None:
-    last = list(root.findall("JMRINAME"))[-1]
-    idx = list(root).index(last)
-    for prefix, xtype, cls in (
-        ("M2S", "Sensor", "jmri.jmrix.mqtt.MqttSensorManager"),
-        ("M2T", "Turnout", "jmri.jmrix.mqtt.MqttTurnoutManager"),
-        # M2R omitted — see wire_occupancy TRAINREPORTER note
-    ):
-        if any(j.get("JMRIPREFIX") == prefix for j in root.findall("JMRINAME")):
-            continue
-        el = ET.Element("JMRINAME", {"JMRIPREFIX": prefix, "XMLTYPE": xtype})
-        el.text = cls
-        idx += 1
-        root.insert(idx, el)
-
-
 def wire_occupancy(root: ET.Element, occ: dict[str, tuple[str, str]]) -> None:
     for b in root.iter("BLOCK"):
         name = b.get("NAME")

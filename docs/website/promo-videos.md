@@ -5,6 +5,9 @@ Describes the short promo videos for the website on TikTok and YouTube, where th
 Short videos that advertise www.hartrailroad.com on TikTok and YouTube, made
 2026-11-14.
 
+The code under `tools/promo/` was deleted on 2026-12-13 (owner, D1213-31af). The last commit that had it is
+`bed1c397b`: `git show bed1c397b:tools/promo/tiktok_promo.py`. The paths below name files in that commit.
+
 ## The videos
 
 All of them live in `media/promo/` (the gitignored media mirror, not in git).

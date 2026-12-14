@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# One PanelPro run on this Mac, shared by the wrappers in jmri/layouts/hart/scripts and jmri/layouts/hart/parked
-# (run_panelpro_smoke_test.sh, run_panelpro_stage1.sh, run_panelpro_traininfo_repair.sh,
-# run_sml_discover.sh, run_nx_discover.sh, run_ctc_logic_smoke.sh). Source it after ROOT is set.
+# One PanelPro run on this Mac, shared by the wrappers in jmri/layouts/hart/scripts
+# (run_panelpro_smoke_test.sh, run_sml_discover.sh). Source it after ROOT is set.
 # The profile steps are tools/hosts/panelpro_profile.py.
 #
 #   pp_profile            sets JMRI_HOME, STARTJMRI, PROFILE_XML, PROFILE_ID, PP_USER_FILES, TABLES_URI;

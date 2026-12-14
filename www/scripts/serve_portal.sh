@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Serve the operator portal (JSON fetch needs HTTP, not file://).
-# Prefer the login LaunchAgent so this survives Cursor/terminal exit:
-#   ./www/scripts/install_portal_launchagent.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT="${1:-8760}"

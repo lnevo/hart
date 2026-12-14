@@ -92,22 +92,22 @@ jmri/build/schematic/cats_panel_shapes.py,map-missing-links,imported by cats_pan
 jmri/build/schematic/device_map_slots.py,map-missing-links,also panels.toml:364,check_device_master.py:64,
 jmri/build/schematic/le_checks.py,keep,one importer build_layout_le.py:131,build_layout_le.py:131,
 jmri/build/schematic/pi_dialog.py,keep,imported by panel_items.py:27,panel_items.py:27,
-jmri/layouts/hart/parked/polish_hart_layout_editor.py,keep,run by run_panelpro_stage1.sh; parked README names it,run_panelpro_stage1.sh,
+archive/code/parked/polish_hart_layout_editor.py,keep,run by run_panelpro_stage1.sh; parked README names it,run_panelpro_stage1.sh,
 jmri/layouts/hart/scripts/apply_dispatcher_roster_profiles.py,deleted,deleted in P-11b (#2217); retired Jython; no caller; test_package_contents.py:129 pins it OUT of the package; commit 2026-08-22; only README:68 mentions it; (a hand run inside PanelPro is possible but unlogged),none,J1
 jmri/layouts/hart/scripts/bean_comment_format.py,merge,177 lines; one importer check_bean_comments.py:35; join it,check_bean_comments.py:35,J1
-jmri/layouts/hart/parked/build_ctc_full_15col.py,keep-parked,parked "unsafe to re-run" (ADR-005); callers only check_name_copies.py:134 and README; last commit 2026-11-19; no run stamp,parked/README.md:60,J1
+archive/code/parked/build_ctc_full_15col.py,keep-parked,parked "unsafe to re-run" (ADR-005); callers only check_name_copies.py:134 and README; last commit 2026-11-19; no run stamp,parked/README.md:60,J1
 jmri/layouts/hart/scripts/cleanup_uss_ctc_leftovers.py,deleted,deleted in P-11b (#2217); no live caller (README says its caller retired 2026-11-20); parked USS CTC list in docs/parked/UNPARK.md:128 keeps it; tests run it,parked/README.md:70,J1
-jmri/layouts/hart/parked/ctc_default_reverse_levers.py,keep,operator step in DISPATCHER_GUIDE.md:170; called by build_ctc_full_15col.py:98,DISPATCHER_GUIDE.md:170,J1
-jmri/layouts/hart/parked/ctc_logic_smoke.py,map-missing-links,run_ctc_logic_smoke.sh:12 runs it (drawn); also check_name_copies.py:130,run_ctc_logic_smoke.sh:12,J1
+archive/code/parked/ctc_default_reverse_levers.py,keep,operator step in DISPATCHER_GUIDE.md:170; called by build_ctc_full_15col.py:98,DISPATCHER_GUIDE.md:170,J1
+archive/code/parked/ctc_logic_smoke.py,map-missing-links,run_ctc_logic_smoke.sh:12 runs it (drawn); also check_name_copies.py:130,run_ctc_logic_smoke.sh:12,J1
 jmri/layouts/hart/scripts/ctc_plan_icons.py,keep,imported by gen_ctc_track_plan.py:33 (parked list keeps that alive),gen_ctc_track_plan.py:33,J1
 jmri/layouts/hart/scripts/dump_sml_criteria.py,deleted,deleted in P-11b (#2217); no caller (only a test allow-list); one-shot JMRI diagnostic; not in jython_scripts.txt; commit 2026-11-10 (31 days); cannot see hand runs,none,J1
 jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py,keep,operator step in intake-stages.md:61 and loco_roster_import.py:109,loco_roster_import.py:109,J1
 jmri/layouts/hart/scripts/loco_roster_import.py,keep,Python tool run by ops/hart-ops/bin/loco_roster_import.sh; locos.py,card_pipeline/locos.py,J1
 jmri/layouts/hart/scripts/panelpro_roundtrip.py,keep,Jython run by tools/hosts/run_panelpro_roundtrip.sh:24 (drawn),tools/hosts/run_panelpro_roundtrip.sh:24,J1
-jmri/layouts/hart/parked/repair_dispatcher_traininfo.py,keep,run_panelpro_traininfo_repair.sh:15; also parked.py and deploy/common.sh,run_panelpro_traininfo_repair.sh:15,J1
-jmri/layouts/hart/parked/run_dispatcher_stage1.py,keep,run_panelpro_stage1.sh:16,run_panelpro_stage1.sh:16,J1
+archive/code/parked/repair_dispatcher_traininfo.py,keep,run_panelpro_traininfo_repair.sh:15; also parked.py and deploy/common.sh,run_panelpro_traininfo_repair.sh:15,J1
+archive/code/parked/run_dispatcher_stage1.py,keep,run_panelpro_stage1.sh:16,run_panelpro_stage1.sh:16,J1
 jmri/layouts/hart/scripts/speedmatch/jython/jobkit.py,map-missing-links,imported by distance_runner.py:3; move_to.py; others in the folder,distance_runner.py:3,J1
-jmri/scripts/generate_nx_pairs.py,keep,parked NX; jmri/README.md:24; paths.py,jmri/README.md:24,
+archive/code/parked/generate_nx_pairs.py,keep,parked NX; jmri/README.md:24; paths.py,jmri/README.md:24,
 jmri/scripts/mqtt_race_repro/gen_tables.py,merge,19 lines; only caller run.sh:59; join retain.py,run.sh:59,
 jmri/scripts/mqtt_race_repro/retain.py,keep,run.sh:69,run.sh:69,
 ops/hart-ops/card_pipeline/cars.py,keep,used by Makefile; skills; checks.toml,Makefile,
@@ -117,7 +117,7 @@ tools/hartlib/src/hartlib/layout/store_split.py,map-missing-links,imported by sp
 tools/hartlib/src/hartlib/layout/tables_roundtrip.py,map-missing-links,imported by tables_build.py:5; tables_normal.py,tables_build.py:5,
 tools/hosts/deploy/ci_log.py,merge,25 lines; one importer ci_pass.py:60; join ci_pass.py,ci_pass.py:60,
 tools/hosts/mac/mumble/desk_logic.py,map-missing-links,imported by desk_bridge.py:27; dispatcher.py:29,desk_bridge.py:27,
-tools/hosts/pi-os,keep,folder (image build); sts-live skill; backup_win_push.sh:48,backup_win_push.sh:48,
+archive/code/pi-os,keep,folder (image build); sts-live skill; backup_win_push.sh:48,backup_win_push.sh:48,
 tools/hosts/pi/launch_trainstat_desktop.sh,keep,runs on the Pi from TrainStat.desktop:5 (installed by install_desktop_icons.sh:10); commit 2026-11-12,TrainStat.desktop:5,
 tools/hosts/sandbox/panel_snapshot.py,keep,run by panel_snapshot.sh:17,panel_snapshot.sh:17,
 tools/hosts/sandbox/sandbox_env.sh,merge,13 lines; sourced only by panel_snapshot.sh:11; join it,panel_snapshot.sh:11,
@@ -132,7 +132,6 @@ tools/signal_twin/jython/sml_probe.py,map-missing-links,loaded by probe.py:4; sc
 tools/signal_twin/train.py,keep,hand tool; check_train_symbols; build_hart_trains.py,cats/scripts/build_hart_trains.py,
 tools/signal_twin/twin_profile.py,map-missing-links,imported by run_twin.py:5; scenarios.py,run_twin.py:5,
 www/scripts/add_build_photos.py,keep,hand-run entry in www/README.md:25,www/README.md:25,
-www/scripts/install_portal_launchagent.sh,keep,Mac LaunchAgent installer; www/README.md:63; commit 2026-10-31,www/README.md:63,
 www/scripts/portal_common.py,map-missing-links,22 importers incl. portal_head.py:14; portal_photos.py; check_json.py,portal_head.py:14,
 www/scripts/portal_head.py,map-missing-links,imported by prepare_site.py:20; ux_changed.py:154,prepare_site.py:20,
 www/scripts/portal_nojs_crew.py,map-missing-links,imported by portal_nojs.py; portal_nojs_library.py,portal_nojs.py,

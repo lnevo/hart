@@ -11,7 +11,7 @@ The map's lanes don't follow ownership. About 221 of 924 boxes sit in a lane oth
 1. **Lane = owning domain; `extras` retired.** `lane(box) = domains.owner(box.path)`; a box with no path (`host:`, `ext:`, `human:`) names its domain. `factory/pipeline/map/extras.toml` (1,120 lines) is split among the lanes. The drawing will move.
 2. **Script boxes and links generated from the code.** Hosts, people, outside systems and descriptions stay hand-kept. Example of drift: `factory/pipeline/map/hosts.toml` links `tools/hosts/panel_window_sizes.py` to `tables.xml` with the label "reads", so the map can show it as a writer of the one tables file. Not yet checked: whether `factory/audit/traced.py` can supply reads for scripts outside `check.sh`.
 3. **One pipeline index built from the map.** `wiki/pipelines/README.md` is a third list beside the 7 domains and the 10 presets, with gaps in its numbering, two retired rows and stale status (speed matching says Parked; [the project](speedmatching.md) is done). Presets get a `page` key and the table is built from them.
-4. **Parked code in one folder.** 30 parked boxes, most in `jmri/layouts/hart/scripts/` beside live scripts; four of them still read `tables.xml`. The folder, `jmri/layouts/hart/parked/`, becomes the status.
+4. **Parked code in one folder.** 30 parked boxes, most in `jmri/layouts/hart/scripts/` beside live scripts; four of them still read `tables.xml`. The folder, `archive/code/parked/`, becomes the status.
 5. **Trim `wiki/pipelines/schematic-panels.md`.** Its per-row sections restate the 17 steps in `factory/pipeline/panels.toml`; keep the input layers and decisions. Judged from the headings only.
 
 ## Owner's choices (2026-12-11)
@@ -19,7 +19,7 @@ The map's lanes don't follow ownership. About 221 of 924 boxes sit in a lane oth
 - **Lanes:** one lane per owning domain; `extras` goes.
 - **Core and `archive/`:** a thin Core lane; archive boxes are not drawn.
 - **Hand-kept share:** script boxes and links generated from the code; hosts, people, outside systems and descriptions hand-kept.
-- **Parked scripts:** moved to `jmri/layouts/hart/parked/`.
+- **Parked scripts:** moved to `archive/code/parked/`.
 
 Plan change, 2026-12-11: the map has 594 script boxes; we fold Factory by default with dive-in, audit the lone scripts, merge small Factory scripts (P-10 to P-12). P-3 scope: import links from code, file links hand-kept with a staleness check.
 
@@ -27,7 +27,7 @@ Answers to the passes' open questions (2026-12-11):
 
 - **Wiring:** re-scoped to a Documents domain that reads masters and builds documents; `sml_snapshot.py` moves to Layout.
 - **`archive/`:** kept as it is and left off the map (no archive boxes).
-- **Parked dispatcher and USS data:** moved under `jmri/layouts/hart/parked/`.
+- **Parked dispatcher and USS data:** moved under `archive/code/parked/`.
 - **Operations Pro and roster folders:** owned by Ops in `domains.toml`; runtime paths unchanged.
 - **Layout fact checks:** one Layout runner with one parse; Factory keeps repo-wide checks only.
 - **Retired pipeline pages** (`jmri-anyrail.md`): moved to `archive/history/wiki/pipelines/`.
@@ -209,7 +209,7 @@ Each lane is its own worktree and PR, and this session lands it. Before launchin
 | P-3 | Script boxes and links built from the code; hosts, people, outside systems and descriptions stay hand-kept. First check whether `factory/audit/traced.py` can supply reads for scripts outside `check.sh`, and report before building if not. Files: `factory/pipeline/map_sources.py`, `build_pipeline_map.py`, the lane TOMLs shrink | tool-fixer | P-2 | 2–3 days | | merged #2196 |
 | P-4 | Writer-owns check: a file's owner, its lane and the owner of every script that writes it agree. Starts with a list of the 35 crossing writes that may only shrink. Files: `factory/audit/check_boundaries.py`, its test | tool-fixer | P-1 | 1 day | | merged #2190 |
 | P-5 | Writers moved to their owners in four PRs (P-5A, B0, B1, B2), with no `git mv` ([detail](#p-5-plan)) | tool-fixer (A), site-builder (B0), data-lane (B1, B2) | A after repo-trim R2 and P-6's map paths; B0 at the first free edit slot; B1 and B2 side by side after B0, landed in turn | A and B0 2026-12-11 20:00; B1 and B2 2026-12-12 13:00 | #2307 | A #2256, B0 #2247, B1 #2280, B2 #2272 and C #2307 merged |
-| P-6 | Parked code in `jmri/layouts/hart/parked/`: the 26 parked scripts in `jmri/layouts/hart/scripts/`, the dispatcher folder (377 files) and the USS/CTC data (72). Check first that nothing deployed or run reads the old paths (`sync_hart_package.sh`, hosts). Files: those folders, readers' paths, map boxes | tool-fixer | P-2 | 1 day | | merged #2241; P-6b #2255 merged |
+| P-6 | Parked code in `archive/code/parked/`: the 26 parked scripts in `jmri/layouts/hart/scripts/`, the dispatcher folder (377 files) and the USS/CTC data (72). Check first that nothing deployed or run reads the old paths (`sync_hart_package.sh`, hosts). Files: those folders, readers' paths, map boxes | tool-fixer | P-2 | 1 day | | merged #2241; P-6b #2255 merged |
 | P-7 | Layout fact checks as one Layout runner with one parse: `phase02`, `panel-contracts`, `sml-invariants`, `wiring-crosswalk`, `layout-facts`, `railroad-facts`, `devices`, `devices-one-path`, `digicon-disabled`, `parked`. Compare their assertions before merging; no check is lost. Edits `factory/checks.toml` (shared: tell every session first) | tool-fixer | P-6 | 2–3 days | #2305 | merged #2305 (`layout-runner`, 7 checks; `phase02` kept separate by F2) |
 | P-8 | Presets as the single record of a pipeline: `page`, `kind` (pipeline, tool, reference), computed status, and a check that every page has a preset and every preset a page. The 8 showcases, the merged "Track plan to JMRI tables", Wiring repointed at the inventory, Agent docs as a reference, the menu order, a Parked entry under Start, map links as `#focus=<id>&line=1`. Speed matching ends at the roster. Files: `presets.toml`, `pipeline_map_presets.py`, `pipeline_map_view_lanes.js`, the check | tool-fixer | P-1, P-2 | 1–2 days | | merged #2201 |
 | P-9 | Pipeline pages. Index built from the presets, numbers dropped and cited by name, tools and references in the same index. `tables.xml` wording fixed in `switch-facts.md`, `public-names.md`, `uss-ctc.md`, `native-sml.md`. `speed-matching.md` rewritten as live with the two leftovers, and `dispatcher-system.md`'s synthetic claim. Restated steps cut from `schematic-panels.md` and `wiring-docs.md`. `car-cards.md` merged into `car-workflow.md`. `jmri-anyrail.md` moved to `archive/history/wiki/pipelines/`. Short pages for showcases 7 and 8. Intake banner: check whether the plugin conversion happened and report before changing it. `wiki/platform.md` trimmed | docs-keeper | P-8 | 1 day | #2297 | merged #2297 |

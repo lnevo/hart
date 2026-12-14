@@ -29,24 +29,9 @@ from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
 SCRIPTS = "jmri/layouts/hart/scripts"
-PARKED = "jmri/layouts/hart/parked"
-# why: wrappers that serve a parked feature live in PARKED; the rest stay in SCRIPTS.
-PARKED_WRAPPERS = frozenset(
-    {"run_panelpro_stage1.sh", "run_panelpro_traininfo_repair.sh", "run_nx_discover.sh", "run_ctc_logic_smoke.sh"}
-)
-
-
-def wrapper_dir(wrapper: str) -> str:
-    return PARKED if wrapper in PARKED_WRAPPERS else SCRIPTS
-
-
 WRAPPERS = (
     "run_panelpro_smoke_test.sh",
-    "run_panelpro_stage1.sh",
-    "run_panelpro_traininfo_repair.sh",
     "run_sml_discover.sh",
-    "run_nx_discover.sh",
-    "run_ctc_logic_smoke.sh",
 )
 PUBLISHING = (
     "panel_status.py",
@@ -123,7 +108,6 @@ FAKE_STARTJMRI = """\
 #!/bin/bash
 cp "$FAKE_PROFILE_XML" "$FAKE_STATE/profile_at_launch.xml"
 env > "$FAKE_STATE/env"
-[[ -n "${HART_TRAININFO_DIR:-}" ]] && ls "$HART_TRAININFO_DIR" > "$FAKE_STATE/traininfo_at_launch"
 echo "$2" > "$FAKE_STATE/launch_arg"
 if [[ -n "${FAKE_MARKER_FROM:-}" ]]; then
   printf 'ok\nfake detail\n' > "${!FAKE_MARKER_FROM}"
@@ -155,7 +139,7 @@ class Sandbox:
     def __init__(self, tmp: Path) -> None:
         self.tmp = tmp
         self.root = tmp / "checkout"
-        for rel in [f"{wrapper_dir(w)}/{w}" for w in WRAPPERS] + [
+        for rel in [f"{SCRIPTS}/{w}" for w in WRAPPERS] + [
             "tools/hosts/profile_tables_guard.sh",
             "tools/hosts/panelpro_session.sh",
             "tools/env/repo_python.sh",
@@ -171,9 +155,6 @@ class Sandbox:
         )
         (self.root / "jmri/layouts/hart/output").mkdir(parents=True)
         (self.root / "jmri/layouts/hart/output/tables.xml").write_text(TABLES, encoding="utf-8")
-        traininfo = self.root / "jmri/layouts/hart/parked/dispatcher/traininfo"
-        traininfo.mkdir(parents=True)
-        (traininfo / "train1.xml").write_text("<traininfo/>", encoding="utf-8")
         # build_tables.py stands in for the generator (run_sml_discover.sh): it logs its arguments
         stub = self.root / "jmri/build/schematic/build_tables.py"
         stub.parent.mkdir(parents=True)
@@ -249,11 +230,7 @@ class Sandbox:
         )
         for name, marker in (
             ("SMOKE", "HART_PANELPRO_SMOKE"),
-            ("STAGE1", "HART_STAGE1"),
-            ("TRAININFO", "HART_TRAININFO"),
             ("SML", "HART_SML_DISCOVER"),
-            ("NX", "HART_NX_DISCOVER"),
-            ("CTC", "HART_CTC_LOGIC_SMOKE"),
         ):
             env[f"{marker}_MARKER"] = str(self.state / f"{name}.done")
             env[f"{marker}_LOG"] = str(self.state / f"{name}.log")
@@ -261,7 +238,7 @@ class Sandbox:
         return env
 
     def cmd(self, wrapper: str) -> list[str]:
-        return ["/bin/bash", str(self.root / wrapper_dir(wrapper) / wrapper)]
+        return ["/bin/bash", str(self.root / SCRIPTS / wrapper)]
 
     def run(self, wrapper: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -340,30 +317,14 @@ class StartupScriptsOff(WrapperCase):
                     if 'type="ScriptFile"' in l and 'enabled="yes"' in l and "hide_cats" not in l
                 ]
                 self.assertEqual(1, len(runs), runs)
-                self.assertTrue(
-                    runs[0].count(f"{self.box.root}/{SCRIPTS}/") + runs[0].count(f"{self.box.root}/{PARKED}/") == 1,
-                    runs[0],
-                )
+                self.assertEqual(1, runs[0].count(f"{self.box.root}/{SCRIPTS}/"), runs[0])
                 self.assertIn(f'name="{self.box.root}/jmri/layouts/hart/output/tables.xml"', launched)
                 self.assertEqual(LIVE_ID, (self.box.state / "launch_arg").read_text().strip())
                 self.assert_restored()
 
-    def test_traininfo_repair_works_on_the_profile_user_files_and_puts_them_back_on_failure(self) -> None:
-        user_traininfo = self.box.home / "JMRI_UserFiles/dispatcher/traininfo"
-        user_traininfo.mkdir(parents=True)
-        (user_traininfo / "train1.xml").write_text("<before/>", encoding="utf-8")
-        (user_traininfo / "only_before.xml").write_text("<kept/>", encoding="utf-8")
-        done = self.box.run("run_panelpro_traininfo_repair.sh", self.box.env())
-        self.assertEqual(1, done.returncode, done.stderr)
-        self.assertIn("train1.xml", (self.box.state / "traininfo_at_launch").read_text())
-        env = (self.box.state / "env").read_text()
-        self.assertIn(f"HART_TRAININFO_DIR={user_traininfo}\n", env)
-        self.assertEqual("<before/>", (user_traininfo / "train1.xml").read_text(encoding="utf-8"))
-        self.assertEqual("<kept/>", (user_traininfo / "only_before.xml").read_text(encoding="utf-8"))
-
-    def test_traininfo_is_not_touched_when_the_profile_is_locked(self) -> None:
+    def test_a_locked_profile_stops_the_run_before_anything_is_created(self) -> None:
         self.box.profile.with_name("profile.xml.hart-run.bak").write_bytes(self.box.original)
-        done = self.box.run("run_panelpro_traininfo_repair.sh", self.box.env())
+        done = self.box.run("run_panelpro_smoke_test.sh", self.box.env())
         self.assertEqual(1, done.returncode)
         self.assertFalse((self.box.home / "JMRI_UserFiles").exists())
 
@@ -432,16 +393,6 @@ class StartupScriptsOff(WrapperCase):
         self.assertIn("python3 jmri/build/schematic/build_tables.py", done.stderr)
         self.assert_restored()
 
-    def test_nx_defaults_paint_only(self) -> None:
-        done = self.box.run("run_nx_discover.sh", self.box.env())
-        self.assertEqual(1, done.returncode, done.stderr)
-        env = (self.box.state / "env").read_text()
-        self.assertIn("HART_NX_SMOKE=0\n", env)
-        self.assertIn("HART_NX_THROW=\n", env)
-        self.assertNotIn("commands MQTT turnouts", done.stderr)
-        done = self.box.run("run_nx_discover.sh", self.box.env(HART_NX_THROW="1"))
-        self.assertIn("HART_NX_THROW=1: the smoke sets a real NX route, which commands MQTT turnouts", done.stderr)
-
 
 class Rehearsal(WrapperCase):
     def setUp(self) -> None:
@@ -453,12 +404,10 @@ class Rehearsal(WrapperCase):
     def test_profile_xml_alone_runs_on_that_profile_and_its_user_files(self) -> None:
         live_mtime = self.box.profile.stat().st_mtime_ns
         env = self.box.env(profile=self.reh, JMRI_PROFILE_XML=str(self.reh))
-        done = self.box.run("run_panelpro_traininfo_repair.sh", env)
+        done = self.box.run("run_panelpro_smoke_test.sh", env)
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertEqual(str(self.reh.parent.parent), (self.box.state / "launch_arg").read_text().strip())
         self.assertIn('enabled="no"', (self.box.state / "profile_at_launch.xml").read_text(encoding="utf-8"))
-        self.assertIn("train1.xml", (self.box.state / "traininfo_at_launch").read_text())
-        self.assertIn(f"HART_TRAININFO_DIR={self.uf}/dispatcher/traininfo\n", (self.box.state / "env").read_text())
         self.assertFalse((self.box.home / "JMRI_UserFiles").exists())
         self.assertEqual(live_mtime, self.box.profile.stat().st_mtime_ns)
         self.assert_restored(self.reh, self.reh_original)
@@ -542,7 +491,7 @@ class OneSharedLifecycle(unittest.TestCase):
     def test_wrappers_use_the_shared_helper_and_no_live_paths(self) -> None:
         for wrapper in WRAPPERS:
             with self.subTest(wrapper=wrapper):
-                text = (ROOT / wrapper_dir(wrapper) / wrapper).read_text(encoding="utf-8")
+                text = (ROOT / SCRIPTS / wrapper).read_text(encoding="utf-8")
                 for needed in (
                     'source "$ROOT/tools/hosts/panelpro_session.sh"',
                     "pp_profile",

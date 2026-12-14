@@ -21,7 +21,6 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import parked  # noqa: E402
 from hartlib import root  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 
@@ -104,12 +103,12 @@ class ProfileResources(unittest.TestCase):
 
 
 def shipped_jython() -> list[str]:
-    """The Jython scripts stage.sh copies into the package: HART_JYTHON_SCRIPTS as common.sh's load_parked sets it."""
+    """The Jython scripts stage.sh copies into the package: HART_JYTHON_SCRIPTS as common.sh sets it."""
     done = subprocess.run(
         [
             "bash",
             "-c",
-            'source tools/hosts/deploy/common.sh && load_parked && printf "%s\\n" "${HART_JYTHON_SCRIPTS[@]}"',
+            'source tools/hosts/deploy/common.sh && printf "%s\\n" "${HART_JYTHON_SCRIPTS[@]}"',
         ],
         cwd=ROOT,
         capture_output=True,
@@ -118,7 +117,7 @@ def shipped_jython() -> list[str]:
         check=False,
     )
     if done.returncode != 0:
-        raise AssertionError(f"load_parked failed ({done.returncode}): {done.stderr.strip()}")
+        raise AssertionError(f"common.sh failed ({done.returncode}): {done.stderr.strip()}")
     return done.stdout.splitlines()
 
 
@@ -138,19 +137,10 @@ class ShippedScripts(unittest.TestCase):
 
 
 class ParkedFeatures(unittest.TestCase):
-    """While a feature is parked (hartlib.layout.parked) the deploy ships none of its files (StageOnly in
-    test_deploy_stage.py), and no apply step removes the copies already installed on a host: they stay until
-    removed by hand."""
+    """The deploy ships none of the Dispatcher System's files, and no apply step removes the copies already
+    installed on a host: they stay until removed by hand."""
 
     OLD = "JMRI_UserFiles/dispatcher/traininfo/Old_Route.xml"
-
-    def test_the_parked_setting_names_the_folders_left_out(self) -> None:
-        self.assertEqual(
-            parked.shipped_dirs(frozenset({"dispatcher", "uss"})),
-            ["jmri/layouts/hart/parked/dispatcher", "jmri/layouts/hart/parked/ctc"],
-        )
-        self.assertEqual(parked.shipped_jython(frozenset({"dispatcher"})), ["repair_dispatcher_traininfo.py"])
-        self.assertEqual(parked.shipped_dirs(frozenset()), [])
 
     def test_the_pi_keeps_its_traininfo_when_the_package_has_none(self) -> None:
         with applied({}, installed={self.OLD: "<old/>\n"}) as pi:
@@ -164,14 +154,10 @@ class ParkedFeatures(unittest.TestCase):
             self.assertEqual(pi.code, 0, pi.out)
             self.assertEqual(files_under(pi.user_files / "dispatcher"), ["traininfo/New_Route.xml"])
 
-    def test_windows_and_the_mac_mirror_only_from_the_package(self) -> None:
-        # the mirror that deletes (robocopy /PURGE, rsync --delete) runs only when the package holds the traininfo
+    def test_windows_mirrors_only_from_the_package(self) -> None:
+        # the mirror that deletes (robocopy /PURGE) runs only when the package holds the traininfo
         win = WIN[WIN.index("$trainInfoSrc = ") :]
         self.assertLess(win.index("if (Test-Path $trainInfoSrc)"), win.index("/PURGE"))
-        mac = MAC[MAC.index("install_jython_scripts() {") :]
-        self.assertLess(
-            mac.index("if parked_dir jmri/layouts/hart/parked/dispatcher; then"), mac.index("rsync -a --delete")
-        )
 
 
 if __name__ == "__main__":

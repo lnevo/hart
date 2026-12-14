@@ -61,21 +61,6 @@ def grid(table: Table, widths: list[int]) -> None:
     tbl.insert(0, g)
 
 
-def tbl_width_pct(table: Table, pct: int = 100) -> None:
-    pr = table._tbl.tblPr
-    el = pr.find(qn("w:tblW"))
-    if el is None:
-        el = OxmlElement("w:tblW")
-        pr.append(el)
-    el.set(qn("w:w"), str(pct * 50))
-    el.set(qn("w:type"), "pct")
-    lay = pr.find(qn("w:tblLayout"))
-    if lay is None:
-        lay = OxmlElement("w:tblLayout")
-        pr.append(lay)
-    lay.set(qn("w:type"), "fixed")
-
-
 def tbl_width_dxa(table: Table, twips: int, *, center: bool = True) -> None:
     pr = table._tbl.tblPr
     el = pr.find(qn("w:tblW"))

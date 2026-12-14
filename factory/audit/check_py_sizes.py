@@ -38,7 +38,7 @@ LIMITS = {".py": 800, ".js": 800, ".sh": 500}
 SCAN_GLOBS = tuple(f"**/*{suffix}" for suffix in LIMITS)
 # Code this repo does not grow: vendored or submodule code, the archive (the third-party STRR speed-match scripts
 # are there) and parked features (docs/parked/UNPARK.md). The same set ruff.toml leaves out.
-EXCLUDED = ("archive/", "external/", "reference/", "tools/cats/src-repo/", "jmri/layouts/hart/parked/")
+EXCLUDED = ("archive/", "external/", "reference/", "tools/cats/src-repo/")
 WARN_SHARE = 0.9
 
 

@@ -1,15 +1,9 @@
-"""The CPython scripts moved onto hartlib: paths, tables.xml reads and a clean save failure.
-
-Proves what the move relied on: each script finds this checkout's files through
-hartlib.layout.paths, reads tables.xml through hartlib.layout.tables (comments inside the file do not
-break it), and a refused ``doc.save`` (JMRI open) is a clean exit, not a traceback.
-"""
+"""The CPython scripts moved onto hartlib: each finds this checkout's files through hartlib.layout.paths."""
 
 from __future__ import annotations
 
 import importlib.util
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -24,33 +18,13 @@ TABLES = REPO / "jmri/layouts/hart/output/tables.xml"
 from hartlib.layout import devices  # noqa: E402
 
 
-def script_path(name):
-    """The script's file: in scripts/, or in parked/ for the ones moved there."""
-    here = SCRIPTS / f"{name}.py"
-    return here if here.is_file() else SCRIPTS.parent / "parked" / f"{name}.py"
-
-
 def load(name: str):
-    spec = importlib.util.spec_from_file_location(name, script_path(name))
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[name] = mod  # dataclasses look their module up here
     spec.loader.exec_module(mod)
     return mod
-
-
-MINI = """<?xml version="1.0" encoding="UTF-8"?>
-<layout-config>
-  <!-- a comment the old ElementTree parse would have dropped -->
-  <transits>
-    <transit systemName="IZ:AUTO:0001" userName="Run via OS Switch 7"/>
-    <!-- another -->
-    <transit systemName="IZ:AUTO:0002" userName="Run via OS Switch 9"/>
-  </transits>
-  <layoutblocks blockrouting="yes"/>
-  <LayoutEditor name="HART Railroad"/>
-</layout-config>
-"""
 
 
 class PathsTest(unittest.TestCase):
@@ -64,8 +38,6 @@ class PathsTest(unittest.TestCase):
                 "NEW_TABLES": TABLES,
                 "WIRING": REPO / "jmri/layouts/hart/data/wiring.csv",
             },
-            "polish_hart_layout_editor": {"ROOT": REPO, "DEFAULT_PANEL": TABLES},
-            "reconcile_dispatcher_stations": {"ROOT": REPO, "DEFAULT_PANEL": TABLES, "SYNC_PANEL": TABLES},
             "check_bean_comments": {
                 "ROOT": REPO,
                 "TABLES": TABLES,
@@ -77,24 +49,6 @@ class PathsTest(unittest.TestCase):
             for attr, want in attrs.items():
                 with self.subTest(script=name, attr=attr):
                     self.assertEqual(want, getattr(mod, attr))
-
-    def test_retarget_default_dirs_and_tables(self):
-        mod = load("retarget_dispatcher_traininfo_transits")
-        self.assertEqual(SCRIPTS.parent / "parked/dispatcher/traininfo", mod.DEFAULT_DIRS[1])
-        self.assertEqual(TABLES, mod.DEFAULT_TABLES[1])
-
-
-class ReadsThroughHartlibTest(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.mini = Path(self.tmp.name) / "tables.xml"
-        self.mini.write_text(MINI, encoding="utf-8")
-
-    def test_retarget_reads_transit_names_past_comments(self):
-        mod = load("retarget_dispatcher_traininfo_transits")
-        self.assertEqual({"Run via OS Switch 7", "Run via OS Switch 9"}, mod.live_transit_names(self.mini))
-        self.assertEqual("Run via OS Switch 7", mod.rewrite_name("Run via Track 7"))
 
 
 if __name__ == "__main__":

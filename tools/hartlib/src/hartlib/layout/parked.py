@@ -6,8 +6,8 @@ from the deployed tables.xml at a recorded commit (`freeze`, `python3 -m hartlib
 kept as data; nothing regenerates it. `PARKED` names the parked features; the Layout Editor cut-over build
 (build_layout_le.build, run by jmri/build/schematic/build_tables.py) calls `split` on the tables it writes and leaves their elements out.
 Unpark a feature by taking it out of `PARKED` and rebuilding: the snapshot is the data that comes back, and Stage 1
-or NX Discover then refresh it against the current geometry. The deploy (tools/hosts/sync_hart_package.sh) reads
-`PARKED` too, through `shipped_dirs`.
+or NX Discover then refresh it against the current geometry. The parked scripts are kept in
+archive/code/parked/ and the data in jmri/layouts/hart/parked/; the deploy ships none of them (docs/parked/UNPARK.md says how to bring one back).
 
 What each feature holds (`FEATURES`):
 - nx: <entryexitpairs>, the ISNX sensors (nx_contract.ISNX_SYSTEM), and every panel slot that binds one
@@ -46,18 +46,8 @@ FEATURES = {
     "dispatcher": "Dispatcher System",
     "uss": "USS CTC machine",
 }
-FOLDER = paths.LAYOUT_DIR / "parked"
+FOLDER = paths.REPO_ROOT / "jmri" / "layouts" / "hart" / "parked"
 PARKED_XML = FOLDER / "tables_parked.xml"
-
-# Files outside tables.xml that stop shipping while a feature is parked (repo paths; the deploy skips them and
-# leaves installed copies on the hosts alone).
-SHIPPED_DIRS = {
-    "dispatcher": ("jmri/layouts/hart/parked/dispatcher",),
-    "uss": ("jmri/layouts/hart/parked/ctc",),
-}
-SHIPPED_JYTHON = {
-    "dispatcher": ("repair_dispatcher_traininfo.py",),
-}
 
 # top-level tables sections that belong to one feature as a whole
 WHOLE = {
@@ -585,24 +575,14 @@ def check(tables_root: ET.Element, doc: ET.Element, parked: Collection[str] = PA
     return bad
 
 
-def shipped_dirs(parked: Collection[str] = PARKED) -> list[str]:
-    """Repo folders the deploy leaves out while their feature is parked."""
-    return [d for f in ORDER if f in parked for d in SHIPPED_DIRS.get(f, ())]
-
-
-def shipped_jython(parked: Collection[str] = PARKED) -> list[str]:
-    """Jython scripts the deploy leaves out while their feature is parked."""
-    return [j for f in ORDER if f in parked for j in SHIPPED_JYTHON.get(f, ())]
-
-
 def main(argv: list[str] | None = None) -> int:
-    """python3 -m hartlib.layout.parked [features|dirs|jython|check|freeze --from COMMIT]: the parked features, the folders
-    and jython the deploy skips (one per line), the check of tables.xml against the parked file, or (once, when a
-    feature is parked) the snapshot of its live elements from tables.xml at COMMIT."""
+    """python3 -m hartlib.layout.parked [features|check|freeze --from COMMIT]: the parked features (one per line),
+    the check of tables.xml against the parked file, or (once, when a feature is parked) the snapshot of its live
+    elements from tables.xml at COMMIT."""
     import argparse
 
     ap = argparse.ArgumentParser(description=main.__doc__)
-    ap.add_argument("what", choices=("features", "dirs", "jython", "check", "freeze"))
+    ap.add_argument("what", choices=("features", "check", "freeze"))
     ap.add_argument("--from", dest="commit", help="freeze: the commit whose tables.xml holds the live elements")
     args = ap.parse_args(argv)
     if args.what == "freeze":
@@ -616,10 +596,6 @@ def main(argv: list[str] | None = None) -> int:
         )
     elif args.what == "features":
         print("\n".join(f for f in ORDER if f in PARKED))
-    elif args.what == "dirs":
-        print("\n".join(shipped_dirs()))
-    elif args.what == "jython":
-        print("\n".join(shipped_jython()))
     else:
         from . import tables
 

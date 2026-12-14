@@ -45,17 +45,9 @@ ALLOWED: dict[str, tuple[str, frozenset[str] | None]] = {
         frozenset({"10.99.0.17"}),
     ),
     "factory/audit/tests/test_private_hosts.py": ("this list and the test's made-up values", None),
-    "tools/hosts/tests/test_pi_os_watchdog_settings.py": (
-        "made-up router and alternate hosts for the Pi's watchdog settings",
-        frozenset({"10.1.2.1", "10.1.2.5", "10.1.2.8"}),
-    ),
     "tools/hosts/tests/test_sts_jmri_ops_settings.py": (
         "a made-up Pi address for the restore",
         frozenset({"10.1.2.3"}),
-    ),
-    "tools/hosts/tests/test_wifi_watchdog.py": (
-        "made-up router and alternate hosts for the watchdog",
-        frozenset({"10.1.2.1", "10.1.2.5", "10.1.2.8"}),
     ),
     "tools/hosts/tests/test_patch_windows_mqtt.py": (
         "made-up broker addresses and Windows host for the profile patch",

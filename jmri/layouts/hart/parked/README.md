@@ -42,32 +42,24 @@ value). It is not a JMRI file.
 The Layout Editor build (`build_layout_le.build`, run by `jmri/build/schematic/build_tables.py`) leaves the same features out of the tables it builds
 it builds from the live `tables.xml` (which holds none of them since the release); it does not write this file.
 
-Files outside tables.xml stay in the repo but are not shipped while their feature is parked
-(`tools/hosts/sync_hart_package.sh`): the traininfo files and `dispatcheroptions.xml` (`jmri/layouts/hart/parked/dispatcher/`),
-the USS CTC icons and `GUIObjects.xml` (`jmri/layouts/hart/parked/ctc/`), and `repair_dispatcher_traininfo.py`. Copies
-already installed on a host stay until removed by hand.
+Files outside tables.xml stay in the repo but are not shipped while their feature is parked: the traininfo files and
+`dispatcheroptions.xml` (`jmri/layouts/hart/parked/dispatcher/`) and the USS CTC icons and `GUIObjects.xml`
+(`jmri/layouts/hart/parked/ctc/`). The deploy no longer reads them (D1213-5068). Copies already installed on a host stay
+until removed by hand.
 
 ## Scripts that serve the parked features
 
-They stay so the features can be unparked; nothing active runs them for the parked feature. Paths are under
-`jmri/layouts/hart/scripts/` unless named; scripts shown as `parked/…` are in this folder (owner, 2026-11-19, and
-the P-6 move of 2026-12-11). Their tests stay in `jmri/layouts/hart/scripts/tests/` (the wrapper tests are in
-`tools/hosts/tests/`).
-
-The dispatcher traininfo (`parked/dispatcher/`), the USS CTC data (`parked/ctc/`) and `repair_dispatcher_traininfo.py`
-moved here in P-6b. The deploy reads them from these paths (`tools/hosts/live_paths.txt`, `deploy/stage.sh`,
-`deploy/ship_mac.sh`, `hartlib.layout.parked`) and still packages them at the old paths (`jmri/layouts/hart/dispatcher`,
-`ctc`, `jmri/layouts/hart/scripts`), so the install paths on the hosts do not change.
+They moved to `archive/code/parked/` on 2026-12-13 (owner, D1213-5068), kept so the features can be unparked; nothing
+runs them. Scripts shown as `parked/…` below are in that folder. Their dedicated tests were cut.
 
 | Feature | Only for the parked feature |
 |---------|-----------------------------|
 | Dispatcher System | `parked/run_dispatcher_stage1.py`, `parked/run_panelpro_stage1.sh`, `parked/run_panelpro_traininfo_repair.sh`, `parked/repair_dispatcher_traininfo.py`, `parked/retarget_dispatcher_traininfo_transits.py`, `parked/fix_traininfo_detection.py`, `parked/polish_hart_layout_editor.py` (run by `run_panelpro_stage1.sh`; puts the lamps and block contents labels back after Stage 1), `parked/occupancy_lamps_display_only.py` (the lamps' display-only check, test in `parked/tests/`) |
-| NX | `parked/apply_nx_layer.py` (imports `nx_contract.py` from the scripts folder), `parked/discover_nx.py`, `parked/run_nx_discover.sh`, `jmri/scripts/generate_nx_pairs.py` |
+| NX | `parked/apply_nx_layer.py` (imports `nx_contract.py` from the scripts folder), `parked/discover_nx.py`, `parked/run_nx_discover.sh`, `parked/generate_nx_pairs.py` |
 | USS CTC | `parked/build_ctc_full_15col.py` (unsafe to re-run, ADR-005), `parked/ctc_default_reverse_levers.py`, `parked/ctc_logic_smoke.py`, `parked/run_ctc_logic_smoke.sh` |
 
 Still used by active tools, so they must keep working while parked:
 
-- `reconcile_dispatcher_stations.py`: `audit_panel_contracts.py` (in `factory/check.sh`) reads the stations through it.
 - `nx_contract.py`: `audit_panel_contracts.py` (in `factory/check.sh`) and `hartlib.layout.parked` import it.
 - `gen_ctc_track_plan.py` and `uss_switch_only_columns.py`, which it imports: the layout facts and the CATS desk
   tests read the USS board grid through them.
@@ -131,7 +123,7 @@ that is missing once the feature is back.
 
 ## Checks
 
-- `python3 -m hartlib.layout.parked check` (in `factory/check.sh`, with `PYTHONPATH=tools/hartlib/src`): tables.xml holds no
+- `python3 -m hartlib.layout.parked check` (the `parked` step of `check_layout_runner.py`, in `factory/check.sh`): tables.xml holds no
   element a split would still move and no reference to a parked name, and this file holds each parked feature's parts.
 - That check also needs the file to record its source commit.
 - The checks of a parked feature's data (layout facts, the USS CTC tests, the Dispatcher stations) read it put back

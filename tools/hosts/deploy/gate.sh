@@ -11,7 +11,7 @@
 #   --stage-dir  G7 builds the package into DIR and keeps it, for the run to ship (else a folder thrown away)
 #
 # Order (the first failure stops it; nothing has changed on any host or on the Mac):
-#   G0  the HART_TABLES and unrestored-profile refusals, the live paths list, the parked features; a real deploy to
+#   G0  the HART_TABLES and unrestored-profile refusals, the live paths list; a real deploy to
 #       a host ships origin/main itself (HART_ALLOW_UNMERGED=1 overrides); main's push run for the commit is not
 #       red (G0c, ci_pass.py --main-red; a dry run asks too)
 #   G1  one ssh no-op to each host named
@@ -63,7 +63,6 @@ if [[ "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ]]; then
   hart_need HART_MQTT_BROKER || exit 1
   [[ "$DO_WIN" -eq 0 ]] || hart_need HART_WIN_SSH HART_WIN_USERFILES || exit 1
 fi
-load_parked
 # The shipped paths are listed in tools/hosts/live_paths.txt (deploy_status.sh counts commits that touch them).
 # A run that stages or deploys stops if the list names a path that is gone, so the list cannot drift from the
 # checkout; --help, --check-only and --dry-run only read and are not blocked.

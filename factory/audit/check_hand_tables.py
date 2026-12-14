@@ -13,7 +13,7 @@ Measured against the base commit (factory/audit/ratchet_base.py: CHECK_BASE, els
 
 Exit 1 on a problem, 2 when it cannot run (no base commit, a master that cannot be read).
 
-What it reads. Every tracked .py outside archive/, external/, reference/ and jmri/layouts/hart/parked/, and every
+What it reads. Every tracked .py outside archive/, external/, reference/ and archive/code/parked/, and every
 tracked .js under www/ (untracked files git does not ignore too, as absent at the base), less tests (a tests/ folder,
 test_*.py) and minified or vendor files. A table is a top-level assignment of a dict, list, tuple or set literal
 (also one wrapped in a call, such as frozenset({...})) with at least MIN_ENTRIES entries and MIN_LITERALS string or

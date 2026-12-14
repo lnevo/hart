@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy step 3: install on this Mac, from the repo (the web override, tables.xml, Operations Pro files, the
-# DecoderPro roster, CATS panels, CTC icons, jython and the stamp). The gate has already run the Mac's Store check;
+# DecoderPro roster, CATS panels, jython and the stamp). The gate has already run the Mac's Store check;
 # it runs again here because this step changes the Mac and can be run alone.
 #
 # Usage: ship_mac.sh      (takes no staged folder: the Mac's panels name its own user files)
@@ -8,7 +8,6 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [[ $# -eq 0 ]] || { echo "Usage: ship_mac.sh" >&2; exit 1; }
 refuse_before_changing
-load_parked
 deploy_facts
 tables_facts
 
@@ -26,7 +25,6 @@ check_jython_sources() {
 }
 
 install_jython_scripts() {
-  local traininfo="$ROOT/jmri/layouts/hart/parked/dispatcher/traininfo"
   local patch_startup="$ROOT/cats/scripts/patch_jmri_startup.py"
   _install_jython_into() {
     local profile="$1"
@@ -39,13 +37,6 @@ install_jython_scripts() {
       rm -f "$dest/$(basename "$f" .py)\$py.class"
     done
     echo "preference:jython scripts -> $dest"
-    if parked_dir jmri/layouts/hart/parked/dispatcher; then
-      echo "Dispatcher traininfo parked: not installed; $profile/dispatcher left as it is"
-    elif [[ -d "$traininfo" ]] && compgen -G "$traininfo/*.xml" >/dev/null; then
-      mkdir -p "$profile/dispatcher/traininfo"
-      rsync -a --delete --exclude '.DS_Store' --exclude '._*' "$traininfo/" "$profile/dispatcher/traininfo/"  # Finder litter never copied
-      echo "Dispatcher traininfo -> $profile/dispatcher/traininfo"
-    fi
     local profxml="${HOME}/Library/Preferences/JMRI/My_JMRI_Railroad.jmri/profile/profile.xml"
     if [[ -f "$profxml" && -f "$patch_startup" ]]; then
       "$PY" "$patch_startup" retarget-jython \
@@ -101,18 +92,7 @@ install_cats_panels_local() {
   echo "CATS panels -> $dest"
 }
 
-install_ctc_icons_local() {
-  local src="$ROOT/jmri/layouts/hart/parked/ctc"
-  [[ -d "$src/icons" ]] || return 0
-  _install_ctc_into() {
-    local dest="$1/ctc"
-    mkdir -p "$dest/icons"
-    cp -f "$src/icons/"*.gif "$dest/icons/"
-    if [[ -f "$src/GUIObjects.xml" ]]; then
-      cp -f "$src/GUIObjects.xml" "$dest/GUIObjects.xml"
-    fi
-    echo "CTC icons -> $dest"
-  }
+install_resources_local() {
   _install_buttons_into() {
     local dest="$1/resources/buttons"
     mkdir -p "$dest"
@@ -149,11 +129,6 @@ install_ctc_icons_local() {
     echo "roster photos -> $dest"
   }
   mkdir -p "${HOME}/JMRI_UserFiles"
-  if parked_dir jmri/layouts/hart/parked/ctc; then
-    echo "USS CTC icons parked: not installed; ${HOME}/JMRI_UserFiles/ctc left as it is"
-  else
-    _install_ctc_into "${HOME}/JMRI_UserFiles"
-  fi
   _install_buttons_into "${HOME}/JMRI_UserFiles"
   _install_misc_into "${HOME}/JMRI_UserFiles"
   _install_uss_sensor_icons_into "${HOME}/JMRI_UserFiles"
@@ -164,14 +139,14 @@ install_ctc_icons_local() {
 check_mac_store || exit 1
 check_jython_sources || exit 1
 # Mac JMRI is for development: the STS and mimic links follow the page's host to the Mac's own
-# STS and mimic server (PORT as in tools/mqtt-mimic/install_mimic_launchagent.sh). The
+# STS and mimic server (MIMIC_PORT, default 8765). The
 # speed-match link names the Pi, the only host that serves that page (HART_PI_WEB_HOST, load_env.sh).
 HART_PI_HOST="$HART_PI_WEB_HOST" HART_MIMIC_PORT="${MIMIC_PORT:-8765}" bash "$ROOT/cats/scripts/install_jmri_web_override.sh"
 install_tables_local
 install_ops_local
 install_roster_local
 install_cats_panels_local
-install_ctc_icons_local
+install_resources_local
 install_jython_scripts
 # JMRI's MQTT startup race overlay for PanelPro.app and every other JMRI app on this Mac (ADR-034).
 "$PY" "$ROOT/jmri/scripts/mqtt_overlay/install_overlay.py" \

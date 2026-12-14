@@ -322,7 +322,7 @@ class Checkout(unittest.TestCase):
             ' `Barn`, "x", "y", "z", 1, 2];\nfunction f() { return {a: 1}; }\n',
         )
         self.write("archive/old.py", NAMES_PY)
-        self.write("jmri/layouts/hart/parked/nx.py", NAMES_PY)
+        self.write("archive/code/parked/nx.py", NAMES_PY)
         self.write("tools/tests/test_x.py", NAMES_PY)
         code, out = self.run_check()
         self.assertEqual(code, 1)
