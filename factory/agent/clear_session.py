@@ -26,6 +26,7 @@ HOOK_TTL = READY_TTL + timedelta(minutes=2)  # why: clear-session may pass at th
 SIGNAL_TIMEOUT = 30.0
 RECAP_WAIT = 5.0  # why: the hook logs the cleared line, then gives the recap in the same run
 POLL = 0.25
+CONTINUE = "Continue from your recap before /clear."  # why: /clear alone leaves the session idle until a prompt comes
 PS_TIMEOUT = 5
 SECTIONS = ("Goal", "Decisions", "Open PRs", "Next step")
 MAX_HANDOVER = 1400  # why: the session-start output is saved to a file past its limit; only ~2 KB show inline
@@ -44,6 +45,8 @@ BORDER = ("╰", "─", "━", "└")
 FIND_SESSION = """on run argv
   set target to item 1 of argv
   set action to item 2 of argv
+  set sendText to ""
+  if (count of argv) > 2 then set sendText to item 3 of argv
   tell application "iTerm2"
     repeat with w in windows
       repeat with t in tabs of w
@@ -51,7 +54,7 @@ FIND_SESSION = """on run argv
           if tty of s is target then
             if action is "type" then
               -- why: text and newline in one write are taken as a paste; the newline is dropped, nothing submits
-              tell s to write text "/clear" newline no
+              tell s to write text sendText newline no
               delay 0.5
               tell s to write text ""
               return "typed"
@@ -273,9 +276,11 @@ def tty_of(pid: int, w: World) -> str:
     return tty
 
 
-def iterm(tty: str, action: str, w: World) -> str:
+def iterm(tty: str, action: str, w: World, words: str = "") -> str:
     try:
-        out = w.run(["osascript", "-", tty, action], input=FIND_SESSION, capture_output=True, text=True, timeout=20)
+        out = w.run(
+            ["osascript", "-", tty, action, words], input=FIND_SESSION, capture_output=True, text=True, timeout=20
+        )
     except (OSError, subprocess.SubprocessError) as err:
         raise Refused(f"AppleScript to iTerm2 failed ({err})") from err
     if out.returncode != 0:
@@ -383,9 +388,10 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
             w.out(f"DRY: every check passed; would type '/clear' + Return into the iTerm2 session on {tty}: {what}")
             return 0
         since = w.now().replace(microsecond=0)  # why: the log has whole seconds
-        iterm(tty, "type", w)
+        iterm(tty, "type", w, "/clear")
         seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
         after = wait_for(lambda: settled(rec.pid, w), w, RECAP_WAIT) if seen else None
+        resumed = bool(after and after.get("used")) and resume(tty, w)
     if not seen:
         w.out(
             f"typed /clear into {what}; no 'cleared' line for {reg_name} in the session events log in {timeout:.0f} s:"
@@ -396,8 +402,22 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
         why = (after or {}).get("why") or "the hook did not mark the handover used"
         w.out(f"cleared {what} without the recap ({why})")
         return 1
-    w.out(f"cleared {what} with the recap; new session {str(after.get('by', ''))[:8]}")
+    new = str(after.get("by", ""))[:8]
+    if not resumed:
+        w.out(
+            f"cleared {what} with the recap (new session {new}); its input line was not empty, so {CONTINUE!r} was not typed"
+        )
+        return 1
+    w.out(f"cleared {what} with the recap; new session {new} was told: {CONTINUE}")
     return 0
+
+
+def resume(tty: str, w: World) -> bool:
+    # why: the recap is only context; the cleared session waits for a prompt, so one line sets it going
+    if not wait_for(lambda: input_empty(iterm(tty, "read", w)), w, RECAP_WAIT):
+        return False
+    iterm(tty, "type", w, CONTINUE)
+    return True
 
 
 def settled(pid: int, w: World) -> dict[str, Any] | None:

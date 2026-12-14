@@ -65,8 +65,8 @@ class Fake:
             if self.osascript_code:
                 return subprocess.CompletedProcess(args, 1, stdout="", stderr="not authorised")
             if args[3] == "type":
-                self.typed.append(args[2])
-                if self.on_type:
+                self.typed.append(args[4])
+                if self.on_type and args[4] == "/clear":
                     self.on_type()
                 return done("typed\n")
             return done(self.screen)
@@ -269,10 +269,24 @@ class Clear(Base):
 
         self.fake.on_type = typed
         self.assertEqual(clear_session.clear("hart-7a", False, self.world), 0)
-        self.assertEqual(self.fake.typed, [TTY])
-        self.assertIn("with the recap", self.out[-1])
+        self.assertEqual(self.fake.typed, ["/clear", clear_session.CONTINUE])
+        self.assertIn("was told: Continue from your recap", self.out[-1])
         self.assertEqual(self.marker()["by"], NEW)
         self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
+    def test_no_continue_prompt_over_typed_input(self) -> None:
+        self.make_ready()
+        payload = {"source": "clear", "session_id": NEW}
+
+        def typed() -> None:
+            self.log_cleared()
+            clear_session.recap(payload, self.world)
+            self.fake.screen = EMPTY_SCREEN.replace("│ >    │", "│ > hi │")  # why: the owner typed in the meantime
+
+        self.fake.on_type = typed
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world), 1)
+        self.assertEqual(self.fake.typed, ["/clear"])
+        self.assertIn("was not typed", self.out[-1])
 
     def test_no_cleared_line_times_out(self) -> None:
         self.make_ready()
