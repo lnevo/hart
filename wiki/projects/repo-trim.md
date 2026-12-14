@@ -1,6 +1,6 @@
 # Repo trim (2026-12-11)
 
-Status: active
+Status: done (2026-12-14)
 Lead: [95c405], since 2026-12-13 17:20
 
 Goal: A smaller repo after platform-modularity: Factory under a falling ceiling, files split at real seams, docs and Layout scripts sorted by subject, and tests cut only where their code is gone. Reusable seams stay.
@@ -16,6 +16,16 @@ An architecture review at `f7158f4`, after platform-modularity, found:
 - About 26k test lines sat outside the domain they test, and `tools/` still held four domains.
 - `hartlib.layout` was published whole (52 modules), and 28 non-test files had 700 lines or more.
 - Factory grew about 45 process files in a day (56,658 lines at `d9b7fd7da`); the bar for what existed at F0 is 45,000.
+
+## Closed (2026-12-14)
+
+Close-out report (criterion 18): https://claude.ai/artifact/GZ4mbfUchG3Tkav1qrQT6x, private to the owner. It has the before and after diagrams, the criteria (6 and 8 missed, by owner D1213-e443 and D1213-c048), the phase-2 lines, the #2551 incident and the comparison across the cleanup waves.
+
+- Merged in the last tenure: X2+X5 #2566, HL #2570, G0e #2571, CF1 #2565, CF2 #2573, Step 1b #2574, W1 #2576, W2 #2578. The new report-card areas went to a one-off (U-2579, #2579).
+- No manual rescore (owner): the daily ratchet records the scores.
+- Phase 2 (owner D1214-30a6): H1 is done; H2 and K are parked, saved, to be revisited with a packaging decision; J, M-a, Control and Jython stay parked.
+- Last step: main is tagged `clean-baseline-20261214` after this page lands, and `FLOOR_TAG` points at it in its own PR (high review). The tag lifts the freeze (D1213-c873) and switches on Rework after landing.
+- Follow-ups, none a lane yet: the land path refuses a PR the owner holds and stops a land job at hand-over (#2551 incident); a review of `hartlib.layout`'s 51 published modules; repeats per PR as a measure; CF2b (one PR-list reader, the work-state module); slimming the four film and evolution test files Step 1b restored; `without_track_word` has no caller.
 
 ## State (2026-12-13 17:2x, hand-over from le-lead to [95c405])
 
