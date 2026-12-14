@@ -45,6 +45,7 @@ KINDS = (
     "notice",
     "coordinator",
     "friction",
+    "context",  # why: session, context [lineage, projects]: every session's context %, posted by its statusline
 )
 # why: CM-1 of clean-merges; its own folder, so events.read and merge_flow's clean-merge count never see it
 FRICTION_DIR = "friction"
