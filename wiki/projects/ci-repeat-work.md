@@ -1,6 +1,7 @@
 # CI repeat work
 
 Status: active (2026-12-14: the owner's go on the plan at 09:38, D1214-0878, D1214-b34d, D1214-636a; a freeze exception, D1214-e17c)
+Lead: ci-repeat-work lead, since 2026-12-14 09:59
 Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR. Every test that guards behaviour stays.
 
 ## Done when
