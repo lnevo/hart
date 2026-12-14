@@ -2465,6 +2465,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/status/news.py"
+label = "status news.py"
+kind = "generator"
+status = "live"
+path = "factory/status/news.py"
+desc = "The portal news feed (owner D1214-6f9f, D1214-1e1e). Tagged: the 'Brief:' and 'Decision:' lines of the last 7 days in PR and issue bodies and comments on lnevo/hart (gh api), marked agent-written, each with its link, author and time; fetched at most every 10 minutes into ~/.cache/hart/status/news-tags.json, and a failed gh call keeps the last copy and warns. Facts: counts over 24 hours and 7 days of PRs merged (work.json), PRs opened (the same fetch), owner decisions asked (the event log) and answered (the decisions record), lanes started and blocked (work.json). Items: the owner's recorded decisions (~/.cache/hart/decisions/answers.jsonl) and the dated lines under Log in wiki/lessons.md, newest first, 40 at most. Every text holding a private name, LAN address, email, path, host or a session's date or time (either word order) is left out. Writes data/news.json, with its build time, in the portal build."
+links = [
+  { to = "factory/status/build.py", label = "data/news.json" },
+]
+
+[[node]]
 id = "factory/status/layout.py"
 label = "status layout.py"
 kind = "generator"
