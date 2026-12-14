@@ -12,6 +12,11 @@ Review a one-off PR (no project) with `lane`, not by hand: `{lanes:[{id:'U-<n>',
 
 ## One-off requests
 
-A single one-off request stays Unowned. When requests start to batch into several related changes, suggest a project page to the owner once and carry on either way: a project is offered, never required. A project page's Goal names a fault someone hit, never a card score; no new process project opens after loose-ends (owner D1213-6bde). Work for a project that already has a page names it (`make wt PROJECT= LANE=`).
+A single one-off request stays Unowned. When a second request of the same nature arrives, ask the owner one plain question, in plain words with no codes: "Are we working on <topic> as a project?" (D1214-6f9f).
+
+- **Yes:** propose (a) what done looks like, as a draft for the owner to edit; (b) for factory work, how we measure it, with a recommended pick; (c) a backlog item that offsets the new technical debt, with a recommended pick.
+- **No:** do the work as a one-off. If more requests follow on the same path, push back: "This looks like a project. Are we working on <topic> as a project?"
+
+A project page's Goal names a fault someone hit, never a card score; no new process project opens after loose-ends (owner D1213-6bde). Work for a project that already has a page names it (`make wt PROJECT= LANE=`).
 
 `make ready` refuses a new PR it would file under Unowned when the PR adds an ADR (a new file under `wiki/decisions/`) or the same session (its Claude-Session line) has another Unowned PR open or merged in the last 24 hours: start the project with `make takeover PROJECT=<slug>` or `make wt PROJECT=<slug>` and run it again. `ONEOFF=1` ships it under Unowned anyway and says so in the PR body. A PR that adds `wiki/projects/<slug>.md` is filed as `Lane P0` of that page before the page merges.

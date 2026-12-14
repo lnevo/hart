@@ -30,6 +30,7 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 
 - The owner decides safety, live writes, new looks and deletions; agents decide process and carry out reviewed plans without asking (R21). Several decisions at once, as multiple choice with the recommended option first.
 - A correction fixes the work, not the rules. Only a ruling the owner says stands ("always", "from now on", "never") becomes a row in `wiki/rulings.toml`, with its enforcer (R42). Memory holds private facts only.
+- A second request of the same nature: ask the owner, in plain words, "Are we working on <topic> as a project?" Yes: propose what done looks like, how to measure it and a debt-offsetting backlog item, each with a recommended pick; no: do it as a one-off and push back if more follow ([`one-off.md`](.claude/skills/coordinate/one-off.md)).
 - Show visible changes on the real host or page (R22). Say the plan and an ETA at the start, a line per milestone, and in the final report what was skipped, failed or not checked.
 
 ## Agents
