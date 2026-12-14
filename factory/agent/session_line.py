@@ -100,10 +100,33 @@ def started(session_id: str, source: str, env: dict[str, str] | None = None, fol
         print(f"session_line: {log} not written ({err})", file=sys.stderr)  # why: the session start goes on
 
 
+def cleared_since(since: datetime, env: dict[str, str] | None = None) -> list[str]:
+    # why: the log is append-only; a session cleared before the last brief may be working again, so only newer lines count
+    try:
+        rows = events_log(env).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for row in rows:
+        fields = row.split("\t")
+        try:
+            when = datetime.fromisoformat(fields[0])
+        except ValueError:
+            continue
+        if len(fields) == 4 and fields[3] == "cleared" and when > since:
+            out.append(f"{fields[2]} [{fields[1]}]")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--session", default=os.environ.get("CLAUDE_CODE_SESSION_ID", ""), help="the session id")
+    ap.add_argument("--cleared-since", type=datetime.fromisoformat, help="print the sessions cleared after this time")
     args = ap.parse_args(argv)
+    if args.cleared_since:
+        since = args.cleared_since if args.cleared_since.tzinfo else args.cleared_since.astimezone()
+        print("\n".join(cleared_since(since)) or "none cleared")
+        return 0
     print(line(args.session, ROOT))
     return 0
 
