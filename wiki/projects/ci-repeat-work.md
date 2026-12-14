@@ -25,17 +25,36 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 
 | Id | What | State |
 |----|------|-------|
-| A | `make ready` leaves the full suite to GitHub's `check`; the private-file gate and `REMOTE=1` still run it on Windows (D1214-b34d A) | building |
+| A | `make ready` leaves the full suite to GitHub's `check`; the private-file gate and `REMOTE=1` still run it on Windows (D1214-b34d A) | landed, #2595 (12-14) |
 | G1 | Golden compare: main's build starts from the nearest cached main build and rebuilds only changed steps | waits |
-| G2 | Golden compare: the PR's build reused nothing. A likely cause, seen in one log: "panels: built, factory/agent/report_cards_gate.py is no step's input", so a changed file that no step reads makes the whole build run | waits |
-| PM | Pipeline-map test: cheap graph checks in every run; drawing tests only when the map's code changes (D1214-0878) | waits |
+| G2 | Golden compare: the PR's build reused nothing. A likely cause, seen in one log: "panels: built, factory/agent/report_cards_gate.py is no step's input", so a changed file that no step reads makes the whole build run | building |
+| PM | Pipeline-map test: cheap graph checks in every run; drawing tests only when the map's code changes (D1214-0878) | building |
 | SW | Refresh the shard weights from measured times | waits |
 | G3 | One golden cache for the Mac and Windows, or warm both after each merge | waits |
-| CI | Cache CI's package installs; let the push to main save the report-cards cache | waits |
-| DS | Deploy tests: about 65 tests each rebuild the same deploy package (about 3.8 s each); build it once per run or cache it by tree hash (100–120 CI job-seconds) | waits |
+| CI | Cache CI's package installs; let the push to main save the report-cards cache | building |
+| DS | Deploy tests: about 65 tests each rebuild the same deploy package (about 3.8 s each); build it once per run or cache it by tree hash (100–120 CI job-seconds) | building |
 | SR | Small repeats: the roster test's clone per test (~20 s), portal photo builds (~12), the deploy-script template repo (~10), and ux_fragments' 0.5 s settle (~5) | waits |
 | D | (Go unless the advisor finds a reason not to, D1214-636a.) Checks run more than once per PR: the static checks twice in the Windows run (gone with A); guards in make ready, again in make land on the merge, and again in GitHub's `guards` job; the report-cards gate in make ready and again in CI; a full CI rerun after each `update-branch` in make land | waits |
 | E | (Go unless the advisor finds a reason not to, D1214-636a.) Merge main into a branch only on a conflict or once at land, and collect review fixes into one push; see [Lane E](#lane-e) | waits |
+
+## Owner decisions (09:32 to 09:38, following the advisor)
+
+- E uses the same-file rule: make ready merges origin/main only when main changed a file the branch also changes (`merge-base..origin/main` and `merge-base..HEAD` share a path); otherwise it prints "main moved, no shared file, no merge". Keep catch_up_own_branch, the conflict stop, make sync-main and all of make land. Fix merging.md's contradictions (the land queue, and when main is merged) in the same PR.
+- The golden compare runs against the branch's own merge base.
+- D keeps all three guard runs (land's 23 s on the merged tree stopped 3 bad landings in 261). It drops only the report-cards gate from make ready, and only after lane CI. Time one log for mypy, habits, py-sizes or ruff running twice before touching them.
+- R52's land-time `update-branch` (36% of CI runs) stays. It goes to the 12-24 review with B; for that, record the main-red count for 11-27 to 12-05, when strict was off.
+- Order: ready.py track, one at a time because they share files: A, G2, G1, E, D, G3. Side track in parallel: PM then SW, plus DS, SR and CI.
+
+## Measured detail (reports of 2026-12-14)
+
+- CI runs, 12-12 00:00 to 12-14 ~14:20 UTC: 681 PR runs of `check` on 296 branches (2.3 each). Triggers: a plain commit 41%, `update-branch` at land 36%, a local merge with new work 18%, a pure local merge 5%. A green run's median is 342–383 s; 11 of 681 failed.
+- Lane E saves 156 of 231 local merges (about 0.9 per PR) and up to 35 pure-merge CI runs. "Merge only on a conflict" is unsafe: GitHub calls PRs that touch factory_ceiling.csv or the map TOML (merge drivers) conflicting, so they would get no check until land. Measure check_failed, merged_tree, conflict and resync counts on the 5 measured PRs; the revert is one function.
+- CI job medians (20 runs): shard 1 204 s, shard 2 174, shard 3 357, report-cards 63 (p90 161), guards 46. Each shard spends about 25 s on setup.
+- Job-seconds per shard: 660, 433 and 1,028. Shard 3 holds 3 of the 4 slowest modules: test_pipeline_map 285, unit-portal 130, test_deploy_preflight.SshReuseTest 63. Proposed for SW, after the weights are refreshed: move SshReuseTest 63, test_deploy_main_red 37, StepsRunAlone 34, pipeline_map_eff 35, test_whois 29, test_map_lane 24, test_unit_imports 23 and public-text 22 from shard 3 to 2 (about 660 / 700 / 760; the slowest shard about 265 s).
+- make ready on Windows: the golden contract is a full panels build (260–280 s) plus site (about 90 s), run for the base and then the head, one after the other; the head shows no step reuse. Unsharded check.sh: test_pipeline_map 559 s, unit-portal 185–200, PanelStamps.AuditTest 90, SshReuseTest 89, PreflightTest 88, habits 49. Heavy-slot waits cost 5–12 min in 2 of 6 runs.
+- Not logged today, worth adding: a time on every make ready progress line, the bundle send and Windows setup, per-step "reused/built" in the golden build with the inputs that forced it, per-test seconds from run_tests.py so shard_weights.tsv is generated, and the holder of the heavy slot while waiting.
+- Small repeats (lane SR, Mac seconds): roster_master clones the repo per test (about 20 CI job-s), photo_skip builds the same 1400px site twice per test (about 12), deploy_script makes a template repo per test (about 10), ux_fragments settles 0.5 s per link check where its siblings use 0 (about 5). Chrome, axe and the real page builds are needed work.
+- Portal tests read data outside www/ (jmri, cats, the pipeline map, deploy code); their declared inputs are the honest rule.
 
 ## Lane E
 
