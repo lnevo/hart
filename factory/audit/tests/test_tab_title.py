@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
@@ -41,6 +43,23 @@ class TabTitle(unittest.TestCase):
 
     def test_control_characters_cannot_end_the_sequence(self) -> None:
         self.assertEqual("\033]1;a  b\007", tab_title.sequence("a\007\033b"))
+
+    def run_main(self, title: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with mock.patch.object(tab_title, "session_tty", return_value=""), contextlib.redirect_stdout(out):
+            code = tab_title.main([title])
+        return code, out.getvalue()
+
+    def test_done_title_prints_background_task_reminder_without_a_tty(self) -> None:
+        code, out = self.run_main("done - clear me")
+        self.assertEqual(0, code)
+        self.assertEqual(1, len(out.splitlines()))
+        self.assertIn("background tasks", out)
+        self.assertIn("stop or hand off by name", out)
+
+    def test_other_titles_print_nothing(self) -> None:
+        for title in ("rt lead", "done", "done - clear me later"):
+            self.assertEqual((0, ""), self.run_main(title))
 
 
 if __name__ == "__main__":
