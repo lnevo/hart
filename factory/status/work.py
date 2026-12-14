@@ -42,6 +42,7 @@ import events
 import github_prs
 import lane_waits
 import merge_flow
+import proposed
 import subprocess
 import summary
 import unowned
@@ -204,7 +205,10 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     unsampled = [e for e in evs if e["kind"] != "sample"]
     # why: the 'Starts after' cells place a planned lane (lane_waits.planned_start); a closed project's page is archived
     starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
+    topics = proposed.topics(prs, logs.pages, now)  # why: D1214-d939: on the bodies as GitHub holds them
+    prs = proposed.adopt(prs, logs.pages, pr_lane)
     projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees)
+    unowned.label_proposed(projects, proposed.by_pr(topics))
     waves.split_dependabot(projects, prs, now, Project, Lane)
     for p in projects:
         p.samples = project_samples(p, samples, now)
@@ -232,6 +236,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "projects": lane_waits.annotate([asdict(p) for p in projects], prs, starts, now),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
+        "proposed": [{**asdict(t), "state": t.state} for t in topics],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),
         "friction": flow,

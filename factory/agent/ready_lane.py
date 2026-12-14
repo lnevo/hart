@@ -21,6 +21,7 @@ hartlib.root.use("factory/agent")
 import eta  # noqa: E402
 import events  # noqa: E402
 import lanes  # noqa: E402
+import proposed  # noqa: E402
 from ready_text import (  # noqa: E402
     PAGE_LANE,
     PROJECT_PAGE,
@@ -37,6 +38,10 @@ UNOWNED_NOTE = (
     "or begin the body with 'Lane <id> of wiki/projects/<slug>.md'"
 )
 SCOPE_REFUSAL = "this looks like a project: make takeover PROJECT=<slug> (or make wt PROJECT=<slug>), then rerun"
+PROJECT_QUESTION = (
+    "Are we working on {topic} as a project? Ask the owner. Yes: add the page wiki/projects/{topic}.md to this PR "
+    "(or make takeover PROJECT={topic} once the page exists), then rerun. No: ONEOFF=1 files it as a one-off"
+)
 ONEOFF_LINE = "One-off (ONEOFF=1): filed under Unowned although "
 ADR_DIR = "wiki/decisions/"
 SESSION_HOURS = 24  # why: F13: a session's merged Unowned PRs count for a day; older ones are history
@@ -182,9 +187,9 @@ class Scope:
 
 # why: F13: an ADR or a second Unowned PR of one session is a project's start; a project-filed PR passes
 def scope_gate(scope: Scope, gh: GhCall, oneoff: bool, say: Callable[[str], None], now: datetime | None = None) -> str:
-    body = scope.body
-    if not files_unowned(body, scope.line):
-        return body
+    if not files_unowned(scope.body, scope.line):
+        return scope.body
+    body = proposed.with_line(scope.body, scope.branch)  # why: D1214-d939: the branch topic names the work
     reasons = [f"it adds {adr}" for adr in new_adrs(scope.added)]
     if not reasons:
         others = same_session(scope.session, scope.branch, gh, now or datetime.now(timezone.utc), say)
@@ -192,9 +197,11 @@ def scope_gate(scope: Scope, gh: GhCall, oneoff: bool, say: Callable[[str], None
     if not reasons:
         return body
     why = "; ".join(reasons)
+    if not oneoff and (topic := proposed.topic_of(scope.branch)):
+        raise ReadyError(f"{PROJECT_QUESTION.format(topic=topic)} ({why})")
     if not oneoff:
         raise ReadyError(f"{SCOPE_REFUSAL} ({why}); ONEOFF=1 files it under Unowned anyway")
-    if not body.strip():
+    if not scope.body.strip():
         # why: the one-off line alone would pass pr_body's check that a new PR has a body
         raise ReadyError(BODY_NEEDED)
     say(f"make ready: ONEOFF=1: filed under Unowned although {why}")

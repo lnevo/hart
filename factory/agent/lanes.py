@@ -20,6 +20,7 @@ import lane_truth
 from lead_takeover import Takeover, is_main_checkout, set_coordinator_line, takeover  # noqa: F401
 import orient_pages  # noqa: F401
 import project_idle
+import proposed
 import session_registry
 import tab_title
 from session_registry import alive, running_sessions, session_of, sessions_dir  # noqa: F401
@@ -181,7 +182,10 @@ def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -
     if prs is None:
         save_prs(found)
     pages = project_idle.open_pages(slugs(), page_text)  # why: in progress and watching pages are open too
-    return status_lines(Snapshot(pages, found, evs, running_sessions()), limit=10 if short else None)
+    out = status_lines(Snapshot(pages, found, evs, running_sessions()), limit=10 if short else None)
+    if short or isinstance(found, str):
+        return out
+    return out + proposed.orient_lines(proposed.topics(found, work_state.all_pages(), events.now()))
 
 
 def resolve_eta(eta: str, now: datetime | None = None) -> str:

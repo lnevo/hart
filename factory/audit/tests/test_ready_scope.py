@@ -28,6 +28,7 @@ NOW = datetime(2026, 12, 11, 18, 0, tzinfo=timezone.utc)
 BRANCH = "agent/claude/passkey-x"
 ADR = "wiki/decisions/ADR-045-passkey-login.md"
 NEW_PAGE = "wiki/projects/passkey-login.md"
+FILED = "Plain body.\n\nProposed: passkey-x"  # why: D1214-d939: a new Unowned PR names its branch topic
 
 
 def at(hours_ago: float) -> str:
@@ -85,7 +86,7 @@ class AdrTrigger(unittest.TestCase):
         gh = FakeGh()
         with self.assertRaises(RT.ReadyError) as caught:
             gate(gh, added=(ADR, "factory/x.py"))
-        self.assertIn(RL.SCOPE_REFUSAL, str(caught.exception))
+        self.assertIn("Are we working on passkey-x as a project?", str(caught.exception))
         self.assertIn(ADR, str(caught.exception))
         self.assertIn("ONEOFF=1", str(caught.exception))
         self.assertEqual(gh.calls, [])
@@ -95,7 +96,7 @@ class AdrTrigger(unittest.TestCase):
             gate(FakeGh(), body="Lane: U-12 of unowned\n\nx", added=(ADR,))
 
     def test_the_decisions_readme_is_no_adr(self) -> None:
-        self.assertEqual(gate(FakeGh(), added=("wiki/decisions/README.md",))[0], "Plain body.")
+        self.assertEqual(gate(FakeGh(), added=("wiki/decisions/README.md",))[0], FILED)
 
 
 class SameSessionTrigger(unittest.TestCase):
@@ -115,7 +116,7 @@ class SameSessionTrigger(unittest.TestCase):
             pr(4, lane="Lane F13 of wiki/projects/process-followups.md"),
             pr(5, state="CLOSED"),
         ]
-        self.assertEqual(gate(FakeGh(prs)), ("Plain body.", []))
+        self.assertEqual(gate(FakeGh(prs)), (FILED, []))
 
     def test_lane_u_without_a_colon_counts(self) -> None:
         with self.assertRaises(RT.ReadyError):
@@ -125,7 +126,7 @@ class SameSessionTrigger(unittest.TestCase):
 class OneOff(unittest.TestCase):
     def test_oneoff_ships_and_records_why_in_the_body(self) -> None:
         got, said = gate(FakeGh([pr(2234)]), added=(ADR,), oneoff=True)
-        self.assertTrue(got.startswith("Plain body.\n\n" + RL.ONEOFF_LINE), got)
+        self.assertTrue(got.startswith(FILED + "\n\n" + RL.ONEOFF_LINE), got)
         self.assertIn(ADR, got)
         self.assertEqual(len(said), 1)
 
@@ -145,17 +146,17 @@ class GhFailure(unittest.TestCase):
         for gh in (FakeGh(code=1), FakeGh(stdout="not json"), FakeGh(error=OSError("no gh")), FakeGh(stdout="{}")):
             with self.subTest(out=gh.out, code=gh.code):
                 got, said = gate(gh)
-                self.assertEqual(got, "Plain body.")
+                self.assertEqual(got, FILED)
                 self.assertLessEqual(len(said), 1)
 
     def test_a_refused_gh_call_never_refuses(self) -> None:
         got, said = gate(FakeGh(error=RT.ReadyError("make ready does not run gh x")))
-        self.assertEqual((got, len(said)), ("Plain body.", 1))
+        self.assertEqual((got, len(said)), (FILED, 1))
 
     def test_no_session_makes_no_call(self) -> None:
         gh = FakeGh([pr(1)])
         got = RL.scope_gate(RL.Scope("b", "", (), "", BRANCH), gh, False, print, NOW)
-        self.assertEqual((got, gh.calls), ("b", []))
+        self.assertEqual((got, gh.calls), ("b\n\nProposed: passkey-x", []))
 
 
 class ProjectFiled(unittest.TestCase):

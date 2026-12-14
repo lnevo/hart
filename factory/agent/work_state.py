@@ -26,6 +26,7 @@ import events  # noqa: E402
 import lane_truth  # noqa: E402
 from lane_eta import eta_at  # noqa: E402,F401  # why: the one ETA reader, which the portal reads through this module
 import orient_pages  # noqa: E402
+import proposed  # noqa: E402
 import session_registry  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -44,7 +45,7 @@ LANE_ROW = re.compile(r"^\|\s*(" + ID + r")(?![\w-])[^|]*\|", re.I)
 GH_TIMEOUT = 30
 OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
 MERGED_LIMIT = 200
-PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName"
+PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName,createdAt,updatedAt"
 RECENT = timedelta(days=1)
 ENDED = lane_truth.ENDED
 
@@ -195,7 +196,22 @@ def pull_requests(run: Callable[..., Any] = subprocess.run) -> list[dict[str, An
         if len(prs) >= limit:
             notes.append(f"Lanes: only the newest {limit} {state} PRs were read; older {state} lanes are not shown")
         found += prs
-    return PRList(found, notes)
+    return PRList(adopted(found), notes)
+
+
+def all_pages(root: Path = ROOT) -> dict[str, str]:
+    pages: dict[str, str] = {}
+    for slug in slugs(root):
+        try:
+            pages[slug] = page_text(slug, root)
+        except (OSError, UnicodeDecodeError):
+            continue
+    return pages
+
+
+def adopted(prs: list[dict[str, Any]], root: Path = ROOT) -> list[dict[str, Any]]:
+    # why: D1214-d939: an Unowned PR whose proposed topic a page adopts is that page's lane
+    return proposed.adopt(prs, all_pages(root), pr_lane)
 
 
 def read_prs(code: int | None, stdout: str, stderr: str) -> list[dict[str, Any]] | str:
