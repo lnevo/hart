@@ -2,31 +2,33 @@
 
 from __future__ import annotations
 
+import csv
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
+import hartlib.root  # why: on sys.path already; report_cards_v2.py, which imports this module, puts it there
+
 ADJUST = "adjust"
 RULE_DAY = "2026-12-14"
 # why: R65 (owner D1214-b7ea): the points already in scores.json are kept as scored, with no rebaseline. The points
 # why: with no v2 provenance on the rule's day (the v1 reviewer scores up to the v2 switch on 2026-12-08) are pinned
-# why: here by card, date and value before any rescale (a rescale keeps the first value in scaled.from), each one
+# why: in docs/report-cards/history-points.csv by card, date and value before any rescale (a rescale keeps the first value in scaled.from), each one
 # why: once, so a point added later with an old date is not history; every other point is v2 or an adjustment
-HISTORY: dict[str, tuple[tuple[str, float], ...]] = {
-    "project": (("2026-10-31", 7.5), ("2026-10-31", 8.0), ("2026-11-22", 8.5), ("2026-11-27", 9.0),
-                ("2026-12-07", 9.167), ("2026-12-08", 9.217)),
-    "code": (("2026-11-26", 7.04), ("2026-11-26", 7.56), ("2026-11-26", 7.8), ("2026-11-26", 7.96),
-             ("2026-11-27", 8.04), ("2026-11-27", 8.2), ("2026-11-27", 8.34), ("2026-11-27", 8.37),
-             ("2026-11-27", 8.37), ("2026-12-07", 8.73), ("2026-12-08", 9.41), ("2026-12-08", 9.5)),
-    "data": (("2026-11-25", 4.0), ("2026-11-27", 8.0), ("2026-12-07", 8.5), ("2026-12-08", 8.714),
-             ("2026-12-08", 9.143)),
-    "ux": (("2026-11-28", 6.813), ("2026-11-28", 7.25), ("2026-11-28", 7.611), ("2026-11-28", 7.833),
-           ("2026-12-07", 8.0), ("2026-12-07", 9.444), ("2026-12-07", 9.556)),
-    "ax": (("2026-11-25", 6.1), ("2026-11-25", 7.0), ("2026-11-27", 8.5), ("2026-11-28", 8.8),
-           ("2026-12-07", 8.9), ("2026-12-08", 9.0)),
-}  # fmt: skip
+HISTORY_CSV = hartlib.root.REPO_ROOT / "docs/report-cards/history-points.csv"
+
+
+def read_history(path: Path = HISTORY_CSV) -> dict[str, tuple[tuple[str, float], ...]]:
+    out: dict[str, list[tuple[str, float]]] = {}
+    with path.open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            out.setdefault(row["card"], []).append((row["date"], float(row["value"])))
+    return {card: tuple(points) for card, points in out.items()}
+
+
+HISTORY = read_history()
 # why: from and the base point's value are both rounded to 3 places, and a later rescale rounds each once more
 SCALE_ROUNDING = 0.0011
 # why: R57: the code card is the grader's grade point with nothing added or taken off, so it takes no adjustment
