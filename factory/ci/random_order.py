@@ -104,7 +104,7 @@ def interpreter(suite: str, root: Path = ROOT) -> str | None:
 
 def coverage_rc(folder: Path, source: Path = ROOT, contexts: bool = False, branch: bool = False) -> Path:
     rc = folder / "coveragerc"
-    # why: per-test contexts let factory/ci/mutant_sample.py and the redundant-test list name the tests behind a line
+    # why: per-test contexts let the redundant-test list name the tests behind a line
     per_test = "dynamic_context = test_function\n" if contexts else ""
     # why: factory/ci/trim_coverage.py compares branch coverage too when both of its runs recorded it
     per_test += "branch = true\n" if branch else ""
