@@ -2205,6 +2205,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/report_cards_adjust.py"
+label = "report_cards_adjust.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/report_cards_adjust.py"
+desc = "R65 (owner D1214-b7ea): no agent judgement is a report card metric. The one-off hand adjustment report_cards_v2.py adjust appends (method adjust: its reason, the v2 point it adjusts and that point's rubric; never on the code card, R57), the last scripted point that record, rescale, the cadence hold and the PR gate compare with (so no later run reads an adjustment), and the trace report_cards_v2.verify runs on every point: a point is v2 with provenance, a well-formed adjustment of the last scripted point before it (from is that point's value), or one of the v1 points pinned as history (HISTORY, by card, date and value). adjust refuses to run in the main checkout."
+links = [
+  { to = "factory/agent/report_cards_gate.py", label = "last scripted point" },
+]
+
+[[node]]
 id = "factory/agent/report_cards_rubric.toml"
 label = "report card rubric"
 kind = "structured"
@@ -2313,9 +2324,9 @@ label = "UX content checklist"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_content.toml"
-desc = "The fixed list of claims, known conflicts between pages and reader questions that the rescore's content pass answers one by one, with the audiences scored. Its ids are the denominators of Facts sourced and Value to readers in report_cards_v2_measures.py (lane UC-L4)."
+desc = "The fixed list of claims, known conflicts between pages and reader questions, with the audiences scored (lane UC-L4). From ux-5 on ux_facts.py scores Value to readers over its questions by script; no agent answers it for a score (R65), so report_cards_v2.py measure no longer reads ux_content_answers.csv."
 links = [
-  { to = "docs/report-cards/scores.json", label = "Facts sourced and Value to readers, through the rescore workflow" },
+  { to = "docs/report-cards/scores.json", label = "Value to readers, through ux_facts.py and record" },
   { to = "factory/agent/report_card_measures.py", label = "the question ids the rescore checks" },
   { to = "factory/agent/report_cards_v2_measures.py", label = "the ids each content share is taken over" },
 ]
