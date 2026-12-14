@@ -25,5 +25,6 @@ How it works:
 - 2026-12-14, process: whether make wt-submodules passes the auto-mode classifier in wf_* worktrees is unchecked.
 - 2026-12-14, process: CI's docs-only check job did not pass HART_PR_BODY, so a docs PR that grows AGENTS.md failed whatever its `AGENTS.md grows:` line said (#2586; fixed by the CI body PR tonight).
 - 2026-12-14, process: a new project's PRs no longer show as unowned (make ready writes 'Lane <id> of wiki/projects/<slug>.md' and the portal reads pages that exist only on a branch); only a hand-written 'Lane: <slug> <id>' line before the page lands still shows as unowned (factory/agent/work_state.py:164).
+- 2026-12-14, process: a worker kept re-running make ready on the Windows box after its PR (#2585) had merged, holding a Windows slot while capacity was full. make land or the lane workflow could stop a PR's worker automatically when the PR merges.
 
 ## Reviews
