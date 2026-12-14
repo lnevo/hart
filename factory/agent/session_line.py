@@ -92,9 +92,12 @@ def started(session_id: str, source: str, env: dict[str, str] | None = None, fol
     ref = str(data.get("sessionId") or session_id)[:8]
     name = str(data.get("name") or "").strip() or "-"
     log = events_log(env)
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a", encoding="utf-8") as out:
-        out.write(f"{datetime.now().astimezone().isoformat(timespec='seconds')}\t{ref}\t{name}\tcleared\n")
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as out:
+            out.write(f"{datetime.now().astimezone().isoformat(timespec='seconds')}\t{ref}\t{name}\tcleared\n")
+    except OSError as err:
+        print(f"session_line: {log} not written ({err})", file=sys.stderr)  # why: the session start goes on
 
 
 def main(argv: list[str] | None = None) -> int:
