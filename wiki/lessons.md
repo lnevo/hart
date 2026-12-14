@@ -15,7 +15,20 @@ How it works:
 - 2026-12-13, loose-ends (LE-11 + LE-22 batched in #2554, D1213-fd94): a PR body's Lane line names one lane id, so the batched lane (LE-22) kept an ETA that passed. No command marks a lane merged or clears its ETA; the lead moved the ETA to the close. Batching under D1213-fd94 needs a Lane line for several ids, or a way to end a lane's ETA.
 - 2026-12-14, desk: scoring churn came from poor communication: changes went ahead without a plan or an understanding of the problem.
 - 2026-12-14, desk: owner questions were in codes, so lanes and decision ids were unreadable. Ask in plain words, with the context and the advisor's advice.
+- 2026-12-14, process (D1214-54aa): make capacity only gates new launches. Tonight it held back the provisional-names worker while a Windows slot was held by a worker re-running make ready for #2585, which had already merged. Capacity should report jobs that hold slots for merged or closed PRs.
+- 2026-12-14, process: subagents of one session share its scratchpad, and two lane agents overwrote each other's PR body file there (#2584, #2587). Give each body file a unique name, such as the PR or lane id.
 - 2026-12-14, desk: keep one lead per project that the owner can talk to. Slim down what leads do, generate briefs automatically and feed the dashboard, and use more background agents so sessions need clearing less. Scripted /clear is parked.
 - 2026-12-14, desk: answers were sometimes taken from the wrong question or session. Rule: after a multiple-choice batch, read back all the final answers before starting; for a single question, go ahead unless the choice seems odd (for example, given in the wrong session), and then push back.
+- 2026-12-14, process: trace the CO-L4 worktree removal (wiki/projects/car-cards-optimize.md:71).
+- 2026-12-14, process: let the rescore and lane workflows pass LOCAL=1 (ux-facts.md:63).
+- 2026-12-14, process: warn at /clear while subagents run.
+- 2026-12-14, process: guard coverage for general-purpose workers: the subagent guard runs from named agents' frontmatter only.
+- 2026-12-14, process: the subagent_guard false-block rate is high, about 200 blocks since 12-12 (~/.cache/hart/hooks/blocks.jsonl).
+- 2026-12-14, process: whether make wt-submodules passes the auto-mode classifier in wf_* worktrees is unchecked.
+- 2026-12-14, process: CI's docs-only check job did not pass HART_PR_BODY, so a docs PR that grows AGENTS.md failed whatever its `AGENTS.md grows:` line said (#2586; fixed by the CI body PR tonight).
+- 2026-12-14, process: a new project's PRs no longer show as unowned (make ready writes 'Lane <id> of wiki/projects/<slug>.md' and the portal reads pages that exist only on a branch); only a hand-written 'Lane: <slug> <id>' line before the page lands still shows as unowned (factory/agent/work_state.py:164).
+- 2026-12-14, process: a worker kept re-running make ready on the Windows box after its PR (#2585) had merged, holding a Windows slot while capacity was full. make land or the lane workflow could stop a PR's worker automatically when the PR merges.
+- 2026-12-14, U-ready-merged: a worker re-ran make ready on a branch whose PR (#2585) had merged and held a Windows slot while capacity was full; make ready now refuses a branch whose PR is merged or closed.
+- 2026-12-14, process (#2589): when gh fails, make ready goes on but prints no note, because pr_view returns None for both a gh failure and no PR; for the 12-24 review.
 
 ## Reviews

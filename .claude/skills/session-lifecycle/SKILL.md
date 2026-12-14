@@ -32,6 +32,8 @@ After /clear, a lead reruns `make takeover PROJECT=<slug>`; this is now a fallba
 
 ## Ready to clear or exit
 
+Before saying done, setting 'done - clear me' or handing over: list your background tasks and stop or hand off by name every one still running.
+
 Before saying "ready to /clear" (or `/exit`), each must hold:
 
 - No background shell, task, Monitor or server of this session runs: stop each by its id or PID (never `pkill -f` on a shared name).

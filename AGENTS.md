@@ -30,11 +30,14 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 
 - The owner decides safety, live writes, new looks and deletions; agents decide process and carry out reviewed plans without asking (R21). Several decisions at once, as multiple choice with the recommended option first.
 - A correction fixes the work, not the rules. Only a ruling the owner says stands ("always", "from now on", "never") becomes a row in `wiki/rulings.toml`, with its enforcer (R42). Memory holds private facts only.
+- A second request of the same nature: ask the owner "Are we working on <topic> as a project?" ([`one-off.md`](.claude/skills/coordinate/one-off.md)).
 - Show visible changes on the real host or page (R22). Say the plan and an ETA at the start, a line per milestone, and in the final report what was skipped, failed or not checked.
+- Post a one-line `Brief:` or `Decision:` at the start of a PR body or comment; the portal's News feed copies it (D1214-1e1e).
 
 ## Agents
 
 - Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity` (R23) and a go from Dispatch when one runs (R61), and lands its PRs with `make land` (R52).
+- A lead plans with the owner, answers questions, launches background workers and lands their PRs; workers build, review and measure; the lead keeps its project page's hand-off current.
 - A `/code-review` finding goes through `finding-verifier` before it is fixed.
 - Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).
 
