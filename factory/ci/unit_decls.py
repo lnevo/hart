@@ -194,6 +194,16 @@ ENTITY_MASTERS = (
     "www/scripts/archive_catalogue.csv",
 )
 
+MAP_READS = (
+    "docs/pipeline-map/**/*",
+    "www/scripts/**/*",
+    "wiki/**/*",
+    "docs/INDEX.md",
+    "ops/hart-ops/AGENTS.md",
+    ".gitmodules",
+    "ops/hart-ops/card_pipeline/**/*",
+    *AGENT_DOCS,
+)
 # "kind test" (the test file, before any ".Class") -> patterns added to its kind's: the files that read the site.
 EXTRA: dict[str, tuple[str, ...]] = {
     # cs105_roster_sync.sh (bash) refuses when the submodule is not checked out, and the test skips on that answer
@@ -210,16 +220,8 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # the map build draws the agent-doc lane from the wiki and docs/INDEX.md too (factory/repo/agent_docs_map.py)
     # the map build also reads .gitmodules (the submodule nodes) and lists ops/hart-ops/card_pipeline (a folder node
     # of the map, declared in factory/pipeline/map/)
-    "unit-guards test_pipeline_map": (
-        "docs/pipeline-map/**/*",
-        "www/scripts/**/*",
-        "wiki/**/*",
-        "docs/INDEX.md",
-        "ops/hart-ops/AGENTS.md",
-        ".gitmodules",
-        "ops/hart-ops/card_pipeline/**/*",
-        *AGENT_DOCS,
-    ),
+    "unit-guards test_pipeline_map": MAP_READS,
+    "unit-guards test_pipeline_map_draw": MAP_READS,
     # the step manifest's loader checks domains, edge sides and local nodes against the map (manifest.repo())
     "unit-guards test_pipeline_manifest": ("factory/pipeline/map/**/*",),
     # and its DocsUnitTests list every tracked file under .claude/ (CLAUDE_CODE or AGENT_DOCS, never neither)
