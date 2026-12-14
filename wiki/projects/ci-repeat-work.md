@@ -1,7 +1,6 @@
 # CI repeat work
 
 Status: proposed (2026-12-14: waits for the owner's go; a freeze exception, owner D1214-e17c: serious repeated work in CI takes priority when found)
-Lead: hart-6e, since 2026-12-14 09:10
 Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR. Every test that guards behaviour stays.
 
 ## Done when
