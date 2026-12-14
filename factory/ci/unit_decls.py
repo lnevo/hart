@@ -337,6 +337,9 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # the website page shares the live page's ids; its node run reads stdin only
     "unit-jmri test_speedmatch_site_export": ("www/ai/speed-runs.html",),
 }
+# why: rows of EXTRA kept in a CSV, a table in code may not grow (check_hand_tables): job, pattern
+for _row in csv.DictReader((Path(__file__).with_name("unit_extra.csv")).read_text(encoding="utf-8").splitlines()):
+    EXTRA[_row["job"]] = (*EXTRA.get(_row["job"], ()), _row["pattern"])
 # "kind test" of EXTRA -> the -k filter factory/ci/docs_unit_tests.py runs it with: the one class that reads docs
 DOCS_K: dict[str, str] = {
     "unit-jmri test_speedmatch_distance": "RunnerSource.",
