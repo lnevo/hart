@@ -1,5 +1,6 @@
 #!/usr/bin/env hart-python
-"""Claude Code statusline line plus each lead's context % for the portal: lane F32 of wiki/projects/process-followups.md."""
+"""Claude Code statusline line plus context % for the portal: each lead's (lane F32 of wiki/projects/process-followups.md)
+and every session's own (a context event; D1214-7ad9)."""
 
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ EVERY = timedelta(minutes=10)  # why: or when this long passed since the last on
 SOURCE = "statusline"  # why: factory/status/work.py keeps a lane's blocker through a note a tool posted
 TEXT = "lead context"  # why: the text the leads' own make note CONTEXT= readings carry
 MARK = b'"coordinator"'
+ANY = "*"  # why: the state key of the session's own reading, beside one key per led project
 SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
 
 
@@ -149,11 +151,8 @@ def record(data: dict[str, Any], now: datetime) -> list[str]:
     if os.environ.get("HART_EVENTS_DIR") == "off":
         return []
     evs = coordinator_events(events.events_dir())
-    if not evs:
-        return []
-    led = led_projects(session, evs, session_registry.lineage(session))
-    if not led:
-        return []
+    ids = session_registry.lineage(session)
+    led = led_projects(session, evs, ids) if evs else {}
     path = state_dir() / f"{session}.json"
     state = load_state(path)
     wrote = []
@@ -162,8 +161,13 @@ def record(data: dict[str, Any], now: datetime) -> list[str]:
             events.append("note", TEXT, at=now, project=project, context=pct, source=SOURCE)
             state[project] = Reading(pct, now)
             wrote.append(project)
-    if wrote:
-        save_state(path, {p: r for p, r in state.items() if p in led})
+    if due(
+        state.get(ANY), pct, now, datetime.min.replace(tzinfo=now.tzinfo)
+    ):  # why: every session, lead or not; the desk and one-offs post nothing else
+        events.append("context", "", at=now, session=session, lineage=ids[1:], projects=sorted(led), context=pct)
+        state[ANY] = Reading(pct, now)
+    if wrote or state.get(ANY) == Reading(pct, now):
+        save_state(path, {p: r for p, r in state.items() if p in led or p == ANY})
     return wrote
 
 
