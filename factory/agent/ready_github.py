@@ -114,6 +114,18 @@ def check_friction(view: PrView | None) -> None:
         print(f"make ready: friction event not written: {exc}", file=sys.stderr)
 
 
+def refuse_finished(view: PrView | None) -> None:
+    # why: None is no PR or a gh failure, which pass, as pr_view treats them; a worker re-ran make ready on a merged branch and held a Windows slot (wiki/lessons.md, 2026-12-14)
+    if view is None:
+        return
+    if view.state == "MERGED":
+        raise ReadyError(
+            f"PR #{view.number} for this branch is already merged; start new work with make wt TOPIC=<topic>"
+        )
+    if view.state == "CLOSED":
+        raise ReadyError(f"PR #{view.number} for this branch is closed; reopen it or start a new branch")
+
+
 def open_pr_of(repo: Path, tools: Tools, branch: str) -> PrView | None:
     """The branch's open PR, or None. ReadyError when gh names a PR whose head is another branch."""
     found = pr_view(repo, tools, branch)

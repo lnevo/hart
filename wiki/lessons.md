@@ -17,5 +17,6 @@ How it works:
 - 2026-12-14, desk: owner questions were in codes, so lanes and decision ids were unreadable. Ask in plain words, with the context and the advisor's advice.
 - 2026-12-14, desk: keep one lead per project that the owner can talk to. Slim down what leads do, generate briefs automatically and feed the dashboard, and use more background agents so sessions need clearing less. Scripted /clear is parked.
 - 2026-12-14, desk: answers were sometimes taken from the wrong question or session. Rule: after a multiple-choice batch, read back all the final answers before starting; for a single question, go ahead unless the choice seems odd (for example, given in the wrong session), and then push back.
+- 2026-12-14, U-ready-merged: a worker re-ran make ready on a branch whose PR (#2585) had merged and held a Windows slot while capacity was full; make ready now refuses a branch whose PR is merged or closed.
 
 ## Reviews
