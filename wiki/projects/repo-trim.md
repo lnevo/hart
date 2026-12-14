@@ -27,6 +27,17 @@ Close-out report (criterion 18): https://claude.ai/artifact/GZ4mbfUchG3Tkav1qrQT
 - Last step: main is tagged `clean-baseline-20261214` after this page lands, and `FLOOR_TAG` points at it in its own PR (high review). The tag lifts the freeze (D1213-c873) and switches on Rework after landing.
 - Follow-ups, none a lane yet: the land path refuses a PR the owner holds and stops a land job at hand-over (#2551 incident); a review of `hartlib.layout`'s 51 published modules; repeats per PR as a measure; CF2b (one PR-list reader, the work-state module); slimming the four film and evolution test files Step 1b restored; `without_track_word` has no caller.
 
+## Tighten backlog (owner D1214-fb2a)
+
+Small CI-time and Lean-factory items any agent may pick up, each measured against the `clean-baseline-20261214` numbers in the Closed section. Take one, put its PR number here, strike it when merged.
+
+- Non-standard `sys.path` edits: the 69 the packaging advice lists (the habits count reads 9 non-test files; the advice counts every site, tests included). Replace each with the standard hartlib bootstrap.
+- Slow CI shards: the longest jobs in `check.yml`'s shards; split or cache the slowest.
+- Factory files nothing reaches: lone Factory scripts from P-11's list; cut or merge.
+- Facts in code: a real measure (literals equal to a master key, special cases keyed on one place) once the freeze lifts; the rough count is 1,484.
+- From the comparison: PR-list readers (12 to 1, CF2b); `main_checkout()` copies (6); `hartlib.layout`'s 51 published modules (review first).
+- Per-domain CI (run only the changed domains' checks): a project, not a lane.
+
 ## State (2026-12-13 17:2x, hand-over from le-lead to [95c405])
 
 - **Scope (owner D1213-83c9 A):** the project closes after CF2. What is left, in order: land Step 1b; the G0c ready_tools fix; CF1 beside X2+X5 (on `make capacity`); W1+W2 after 1b; CF2; Close with the criterion 18 report. LE-24 and the rescore interleave as queued. **Phase 2, parked to be re-evaluated (not just deferred):** H1+H2, K1+K2, J, M-a, Control and Jython. J conflicts with the owner's 2026-11-23 row "CPython repo tools in jmri/layouts/hart/scripts/ ... do not propose moving them". The Close report gives each parked lane a one-line value and cost case, so the owner can keep, reshape or drop it.
