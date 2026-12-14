@@ -122,7 +122,9 @@ def uncovered(
     return [
         p
         for p in changed
-        if p not in held and not covers(contract.ignored, p) and not any(covers(s.inputs, p) for s in steps)
+        if p not in held
+        and not covers(contract.ignored, p)
+        and (covers(contract.stamped, p) or not any(covers(s.inputs, p) for s in steps))
     ]
 
 
@@ -170,7 +172,7 @@ class Reuse:
             # why: G2 (D1214-e17c): the base's traced stamps show whether the step read a file no inputs name
             stamps = golden_reads.folder(self.base / so.LOGS, step.name)
             if loose and (unsure := golden_reads.unread(stamps, self.parts(step), loose, self.edited)):
-                return f"{loose[0]} is no step's input, and {unsure}"
+                return f"{loose[0]} is not its input, and {unsure}"
         for p, sha in mine.items():
             if sha and self.shot.files.get(f"{so.OUTPUTS}/{p}", (0, ""))[1] != sha:
                 return f"the base holds no copy of {p}"

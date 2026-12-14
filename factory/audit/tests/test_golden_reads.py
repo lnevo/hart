@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -178,6 +180,58 @@ class FallbackTest(unittest.TestCase):
         self.commit({"lib/x.py": b"y\n"})
         _, heads = self.golden()
         self.assertRegex(heads["gen"], r"^built \d+ s$")
+
+    # why: G2b: [reuse] stamped names files another step declares (site's www/** here, the map in HART)
+    def stamped_www(self, files: tuple[str, ...]) -> None:
+        self.stamped(files)
+        self.contract = dataclasses.replace(self.contract, stamped=("www/**",))
+        self.commit({"www/p.html": b"<p>two\n"})
+
+    def test_a_stamped_file_no_stamp_names_reuses_the_fallback_step(self) -> None:
+        self.stamped_www(("a/src.txt",))
+        _, heads = self.golden()
+        self.assertEqual(G.REUSED, heads["gen"])
+        self.assertRegex(heads["site"], r"^built \d+ s$")
+
+    def test_a_stamped_file_a_stamp_names_builds_the_fallback_step(self) -> None:
+        self.stamped_www(("a/src.txt", "www/p.html"))
+        _, heads = self.golden()
+        self.assertRegex(heads["gen"], r"^built \d+ s$")
+
+    def test_a_stamped_file_with_a_base_stamp_missing_builds_the_fallback_step(self) -> None:
+        self.stamped(("a/src.txt",))
+        self.commit({R.PANELS_TOML: panels_toml(("gen", "step"), ("other", "step"))})
+        self.base = T.git(self.repo, "rev-parse", "HEAD")  # why: the base lists a part it kept no stamp of
+        self.contract = dataclasses.replace(self.contract, stamped=("www/**",))
+        self.commit({"www/p.html": b"<p>two\n"})
+        _, heads = self.golden()
+        self.assertRegex(heads["gen"], r"^built \d+ s$")
+
+    def test_without_stamped_a_file_another_step_declares_reuses_the_fallback_step(self) -> None:
+        self.stamped(("a/src.txt", "www/p.html"))
+        self.commit({"www/p.html": b"<p>two\n"})
+        _, heads = self.golden()
+        self.assertEqual(G.REUSED, heads["gen"])
+
+
+class HartMapTest(unittest.TestCase):
+    # why: G2b: a map TOML edit builds panels only when the base's stamps show a panels step read it
+    def test_a_map_toml_is_no_panels_input_and_the_stamps_decide(self) -> None:
+        contract = S.read_contract(T.ROOT / S.GOLDEN_TOML)
+        steps = S.contract_build(contract).steps
+        path = "factory/pipeline/map/core.toml"
+        panels = next(s for s in steps if s.name == contract.fallback)
+        self.assertFalse(G.covers(panels.inputs, path))
+        self.assertEqual([path], G.uncovered([path], steps, contract))
+
+    def test_build_panels_reads_its_steps_without_loading_the_map(self) -> None:
+        # why: build_panels.sh and panel_stamps.py run untraced; the stamps cannot show what they read
+        code = (
+            "import sys; sys.path.insert(0, 'factory/pipeline'); import manifest, manifest_base; "
+            "manifest.panel_steps(); print(manifest_base.pipeline_map.cache_info().currsize)"
+        )
+        out = subprocess.run([sys.executable, "-c", code], cwd=T.ROOT, capture_output=True, text=True, check=True)
+        self.assertEqual("0", out.stdout.strip())
 
 
 class HookList(unittest.TestCase):

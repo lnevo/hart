@@ -44,7 +44,7 @@ inputs = ["ops/hart-ops/**", "ops/car-cards/**", "ops/intake/**", "ops/packages/
 panels = [
   "jmri/**", "cats/**", "tools/hartlib/**", "tools/hosts/**", "tools/env/**", "factory/pipeline/panels.toml",
   "factory/pipeline/manifest*.py", "factory/pipeline/step_timings.sh", "factory/pipeline/checks.toml",
-  "factory/pipeline/map/**", "factory/agent/bgjob.py", "factory/audit/traced.py", "ops/hart-ops/data/**",
+  "factory/agent/bgjob.py", "factory/audit/traced.py", "ops/hart-ops/data/**",
   "ops/hart-ops/sts/**", "external/model-railroad-skills",
   # why: in make panels' stamp key (panel_stamps CODE, the Python version) but in no traced read set
   ".python-version", "www/scripts/screenshot.py",
@@ -67,6 +67,10 @@ package = [
 [reuse]
 fallback = "panels"
 ignored = ["docs/**", "wiki/**", ".claude/**", "**/tests/**", "**/test/**"]
+# Files another step declares that the fallback still builds on, unless the base's stamps show no panels step read
+# them (Lane G2b, D1214-e17c). No panels step, guard or build_panels.sh itself reads the pipeline map: manifest.py
+# jobs panels and panel_stamps.py read panels.toml without it (manifest_panels.panel_steps).
+stamped = ["factory/pipeline/map/**"]
 
 # Gitignored paths a build reads, linked into the copy from the main checkout (worktrees link media/ the same way):
 # the photo originals and the sticker sheet the card template starts from.
