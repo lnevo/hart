@@ -392,6 +392,23 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.assertTrue(asks and f" roster:{want}" in asks[0], asks)
 
 
+def undo_worktrees(repo: Path) -> None:
+    # why: the Pull tests share one clone; an ops-pull-* worktree or branch an earlier test made must not leak
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
+
+    here = repo.resolve()
+    for line in git("worktree", "list", "--porcelain").splitlines():
+        path = Path(line.removeprefix("worktree ")) if line.startswith("worktree ") else None
+        if path and path.resolve() != here:
+            git("worktree", "remove", "--force", str(path))
+    git("worktree", "prune")
+    current = git("branch", "--show-current").strip()
+    for branch in git("for-each-ref", "--format=%(refname:short)", "refs/heads").split():
+        if branch != current:
+            git("branch", "-D", branch)
+
+
 def private_clone(tmp: Path) -> Path:
     """A clone of HEAD with this checkout's pull, check, host scripts, roster master and locos.csv copied in, so the
     pull writes into the clone, never into the live checkout."""
@@ -439,6 +456,7 @@ class Pull(Temp):
         self.repo = self.clone
         for args in (["reset", "-q", "--hard", self.clone_head], ["clean", "-qfdx"]):
             subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
+        undo_worktrees(self.repo)
         overlay(self.repo)
         self.uf = self.tmp / "pi-uf"
         shutil.copytree(MASTER, self.uf)

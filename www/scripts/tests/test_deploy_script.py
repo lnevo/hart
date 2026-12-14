@@ -46,7 +46,10 @@ class DeployScriptTest(unittest.TestCase):
         scripts = repo / "www" / "scripts"
         scripts.mkdir(parents=True)
         shutil.copy(SCRIPT, scripts / SCRIPT.name)
-        (scripts / "prepare_site.py").write_text("placeholder\n")
+        # why: committed, so each test's tree is clean as in a real deploy; it marks <test tmp>/built (repo's parent)
+        (scripts / "prepare_site.py").write_text(
+            "import pathlib, sys\n(pathlib.Path(__file__).resolve().parents[3] / 'built').touch()\nsys.exit(7)\n"
+        )
         (repo / "tools/hosts/deploy").mkdir(parents=True)
         for name in ("ci_pass.py",):
             shutil.copy(CI_PASS.parent / name, repo / "tools/hosts/deploy" / name)
@@ -73,9 +76,6 @@ class DeployScriptTest(unittest.TestCase):
         shutil.copytree(root / "origin.git", origin, symlinks=True)
         shutil.copytree(root / "repo", self.repo, symlinks=True)
         _git(self.repo, "remote", "set-url", "origin", str(origin))
-        (self.repo / "www" / "scripts" / "prepare_site.py").write_text(
-            f"import sys\nopen({str(self.tmp / 'built')!r}, 'w').close()\nsys.exit(7)\n"
-        )
         self.holds = self.tmp / "holds"
         self.lock = self.repo / ".git" / "hart-site-deploy.lock"
         self.bin = self.tmp / "bin"
