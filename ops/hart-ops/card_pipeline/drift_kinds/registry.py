@@ -1,4 +1,4 @@
-"""make drift, the kinds in report order: a new kind is a module with a KIND and one line in KINDS (docs/data/drift.md)."""
+"""make drift, the kinds in report order: a new kind is a module with a KIND and one line in KINDS (ops/hart-ops/docs/drift.md)."""
 
 from __future__ import annotations
 

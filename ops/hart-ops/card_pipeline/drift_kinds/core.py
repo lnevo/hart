@@ -1,4 +1,4 @@
-"""make drift, the part every kind shares (docs/data/drift.md)."""
+"""make drift, the part every kind shares (ops/hart-ops/docs/drift.md)."""
 
 from __future__ import annotations
 

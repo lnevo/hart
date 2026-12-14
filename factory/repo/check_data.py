@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Check every master CSV against the column sidecar beside it (ADR-039, decision 3; docs/data/sidecars.md).
+"""Check every master CSV against the column sidecar beside it (ADR-039, decision 3; factory/data/sidecars.md).
 
 A sidecar `<name>.columns.csv` has one row per column of its master, in the master's order. Its columns:
   column       the master column it describes
