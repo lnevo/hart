@@ -1,0 +1,398 @@
+#!/usr/bin/env hart-python
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import session_registry
+import tab_title
+
+READY_TTL = timedelta(minutes=10)
+HOOK_TTL = READY_TTL + timedelta(minutes=2)  # why: clear-session may pass at the last second; the hook runs after
+SIGNAL_TIMEOUT = 30.0
+POLL = 0.25
+PS_TIMEOUT = 5
+SECTIONS = ("Goal", "Decisions", "Open PRs", "Next step")
+DECISION_ID = re.compile(r"\b(D\d{4}-[0-9a-f]{4}|R\d+|ADR-\d+)\b")
+PR_REF = re.compile(r"#\d+\b")
+TTY = re.compile(r"\A/dev/ttys\d+\Z")
+SHELL_CHILD = "shell-snapshots/snapshot-"  # why: each Bash tool call, foreground or background, runs in one
+QUIET_CHILDREN = (
+    "/.claude/plugins/",
+    "caffeinate ",
+)  # why: MCP servers and the sleep blocker live as long as the session
+PROMPT = ("❯", ">")
+BOX = "│┃|"
+BORDER = ("╰", "─", "━", "└")
+FIND_SESSION = """on run argv
+  set target to item 1 of argv
+  set action to item 2 of argv
+  tell application "iTerm2"
+    repeat with w in windows
+      repeat with t in tabs of w
+        repeat with s in sessions of t
+          if tty of s is target then
+            if action is "type" then
+              tell s to write text "/clear"
+              return "typed"
+            end if
+            return contents of s
+          end if
+        end repeat
+      end repeat
+    end repeat
+  end tell
+  return "no-session"
+end run"""
+
+
+class Refused(Exception):
+    pass
+
+
+Run = Callable[..., "subprocess.CompletedProcess[str]"]
+
+
+@dataclass
+class World:
+    run: Run = subprocess.run
+    now: Callable[[], datetime] = lambda: datetime.now().astimezone()
+    monotonic: Callable[[], float] = time.monotonic
+    sleep: Callable[[float], None] = time.sleep
+    env: Mapping[str, str] = field(default_factory=lambda: os.environ)
+    out: Callable[[str], None] = print
+
+
+def clear_dir(env: Mapping[str, str]) -> Path:
+    return Path(env.get("HART_CLEAR_DIR") or Path.home() / ".cache" / "hart" / "clear")
+
+
+def marker_path(pid: int, env: Mapping[str, str]) -> Path:
+    return clear_dir(env) / f"{pid}.json"
+
+
+def handover_path(pid: int, env: Mapping[str, str]) -> Path:
+    return clear_dir(env) / f"{pid}-handover.md"
+
+
+def signal_path(pid: int, env: Mapping[str, str]) -> Path:
+    return clear_dir(env) / f"{pid}.cleared.json"
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def read_json(path: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def sections(text: str) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            current = line[3:].strip()
+            found.setdefault(current, [])
+        elif current is not None and line.strip():
+            found[current].append(line.strip())
+    return found
+
+
+def handover_problems(text: str) -> list[str]:
+    parts, bad = sections(text), []
+    for name in SECTIONS:
+        if not parts.get(name):
+            bad.append(f"no '## {name}' section with text")
+    none = {"none", "- none"}
+    decisions = [s for s in parts.get("Decisions", []) if s.lower() not in none]
+    bad += [f"decision without an id (D1214-xxxx, Rn or ADR-n): {s!r}" for s in decisions if not DECISION_ID.search(s)]
+    prs = [s for s in parts.get("Open PRs", []) if s.lower() not in none]
+    bad += [f"open PR line without #N: {s!r}" for s in prs if not PR_REF.search(s)]
+    return bad
+
+
+def processes(w: World) -> dict[int, tuple[int, str]]:
+    try:
+        out = w.run(["ps", "-A", "-o", "pid=,ppid=,command="], capture_output=True, text=True, timeout=PS_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise Refused(f"the process list could not be read ({err})") from err
+    if out.returncode != 0:
+        raise Refused("the process list could not be read (ps failed)")
+    table = {}
+    for line in out.stdout.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+            table[int(parts[0])] = (int(parts[1]), parts[2] if len(parts) > 2 else "")
+    return table
+
+
+def ancestors(pid: int, table: Mapping[int, tuple[int, str]]) -> set[int]:
+    seen: set[int] = set()
+    while pid in table and pid not in seen and pid > 1:
+        seen.add(pid)
+        pid = table[pid][0]
+    return seen
+
+
+def open_tasks(pid: int, session: str, w: World, skip: set[int] | None = None) -> list[str]:
+    # why: what the recorded state shows; in-process subagents and workflows leave no trace, so the session asserts them
+    table, tasks = processes(w), []
+    for child, (parent, command) in sorted(table.items()):
+        if parent != pid or child in (skip or set()):
+            continue
+        if SHELL_CHILD in command:
+            tasks.append(f"a shell (PID {child}) runs: a background shell, Monitor or command")
+        elif not any(q in command for q in QUIET_CHILDREN):
+            tasks.append(f"process {child} runs: {command[:100]}")
+    tasks += recorded_jobs(pid, session, w)
+    return tasks
+
+
+def recorded_jobs(pid: int, session: str, w: World) -> list[str]:
+    import bgjob
+    import pr_owner
+
+    out = []
+    jobs = Path(w.env.get("HART_JOB_LOGS") or Path.home() / ".cache" / "hart" / "jobs")
+    for owner in pr_owner.read_all():
+        if owner.pid != pid and (not session or owner.session != session):
+            continue
+        if pr_owner.landing(owner.pr):
+            out.append(f"make land runs for PR #{owner.pr}")
+        if owner.worktree and bgjob.job_pid(f"ready-{Path(owner.worktree).name}", jobs):
+            out.append(f"make ready BG=1 runs in {owner.worktree}")
+    return out
+
+
+def registry_entry(pid: int) -> dict[str, Any]:
+    entry = read_json(session_registry.sessions_dir() / f"{pid}.json")
+    if entry is None:
+        raise Refused(f"Claude Code's session registry has no readable entry for process {pid}")
+    return entry
+
+
+def ready(handover: Path, tasks_closed: bool, w: World) -> str:
+    pid_text, session = w.env.get("CLAUDE_PID", "").strip(), w.env.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    if not pid_text.isdigit() or not session:
+        raise Refused("run it inside the Claude Code session to be cleared (CLAUDE_PID and the session id unset)")
+    if not tasks_closed:
+        raise Refused("TASKS=closed is the session's word that no subagent, shell, Monitor, workflow or job runs")
+    pid = int(pid_text)
+    try:
+        text, written = handover.read_text(encoding="utf-8"), handover.stat().st_mtime
+    except OSError as err:
+        raise Refused(f"handover {handover} not readable ({err})") from err
+    if w.now() - datetime.fromtimestamp(written).astimezone() > READY_TTL:
+        raise Refused(f"handover {handover} is older than {READY_TTL}; write it again")
+    if bad := handover_problems(text):
+        raise Refused("handover not in the fixed form: " + "; ".join(bad))
+    table = processes(w)
+    if tasks := open_tasks(pid, session, w, skip=ancestors(os.getpid(), table)):
+        raise Refused("still open: " + "; ".join(tasks))
+    handover_path(pid, w.env).parent.mkdir(parents=True, exist_ok=True)
+    handover_path(pid, w.env).write_text(text, encoding="utf-8")
+    at = w.now().isoformat(timespec="seconds")
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    write_json(marker_path(pid, w.env), {"session": session, "pid": pid, "at": at, "sha256": digest, "tasks": "closed"})
+    return (
+        f"ready to clear until {(w.now() + READY_TTL):%H:%M}: the owner runs make clear-session NAME=<this tab title>"
+    )
+
+
+def parse_at(text: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(text))
+    except ValueError:
+        return None
+
+
+def check_marker(pid: int, session: str, w: World, ttl: timedelta = READY_TTL) -> dict[str, Any]:
+    marker = read_json(marker_path(pid, w.env))
+    if marker is None:
+        raise Refused("no ready marker: the session runs make clear-ready first")
+    at = parse_at(marker.get("at"))
+    if marker.get("pid") != pid or marker.get("session") != session:
+        raise Refused("the ready marker names another session; the session runs make clear-ready again")
+    if at is None or at.tzinfo is None or not timedelta(0) <= w.now() - at <= ttl:
+        raise Refused(f"the ready marker is older than {ttl} or undated; the session runs make clear-ready again")
+    if marker.get("tasks") != "closed" or marker.get("used"):
+        raise Refused("the ready marker is used or does not say all tasks are closed")
+    try:
+        text = handover_path(pid, w.env).read_text(encoding="utf-8")
+    except OSError as err:
+        raise Refused(f"the handover copy is missing ({err})") from err
+    if hashlib.sha256(text.encode()).hexdigest() != marker.get("sha256"):
+        raise Refused("the handover changed after make clear-ready; the session runs it again")
+    return marker
+
+
+def find_target(name: str, records: list[tab_title.Record]) -> tab_title.Record:
+    key = name.strip().casefold()
+    hits = [r for r in records if key and key in (r.title.casefold(), r.name.casefold())]
+    if not hits:
+        raise Refused(f"no running session has the tab title or name {name!r}")
+    if len(hits) > 1:
+        raise Refused(f"{name!r} names {len(hits)} sessions; use a title only one holds (make tab TITLE=...)")
+    return hits[0]
+
+
+def tty_of(pid: int, w: World) -> str:
+    try:
+        out = w.run(["ps", "-o", "tty=", "-p", str(pid)], capture_output=True, text=True, timeout=PS_TIMEOUT).stdout
+    except (OSError, subprocess.SubprocessError) as err:
+        raise Refused(f"the tty of process {pid} could not be read ({err})") from err
+    tty = f"/dev/{out.strip()}"
+    if not TTY.match(tty):
+        raise Refused(f"process {pid} has no terminal tty ({out.strip() or 'none'})")
+    return tty
+
+
+def iterm(tty: str, action: str, w: World) -> str:
+    try:
+        out = w.run(["osascript", "-", tty, action], input=FIND_SESSION, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise Refused(f"AppleScript to iTerm2 failed ({err})") from err
+    if out.returncode != 0:
+        raise Refused(f"AppleScript to iTerm2 failed: {out.stderr.strip()[:200]} (the Automation permission?)")
+    if out.stdout.strip() == "no-session":
+        raise Refused(f"no iTerm2 session has tty {tty}")
+    return out.stdout
+
+
+def input_empty(screen: str) -> bool:
+    lines = screen.splitlines()
+    for i in range(len(lines) - 1, -1, -1):
+        bare = lines[i].strip().strip(BOX).strip()
+        if bare[:1] not in PROMPT:
+            continue
+        if bare[1:].replace(" ", " ").strip():
+            return False
+        # why: a multi-line input goes on below the prompt line; the first line with text must be the lower border
+        below = [s for s in (ln.strip().strip(BOX).strip() for ln in lines[i + 1 :]) if s]
+        return bool(below) and below[0].startswith(BORDER)
+    return False
+
+
+def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, Any]]:
+    rec = find_target(name, tab_title.live_records())
+    entry = registry_entry(rec.pid)
+    session = str(entry.get("sessionId") or "")
+    if entry.get("status") != "idle":
+        raise Refused(f"{rec.title!r} is not idle (registry status {entry.get('status')!r})")
+    marker = check_marker(rec.pid, session, w)
+    if tasks := open_tasks(rec.pid, session, w):
+        raise Refused("still open: " + "; ".join(tasks))
+    tty = tty_of(rec.pid, w)
+    if not input_empty(iterm(tty, "read", w)):
+        raise Refused(f"the input line of {rec.title!r} is not empty, or its prompt was not found on screen")
+    return rec, tty, marker
+
+
+@contextlib.contextmanager
+def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
+    path = clear_dir(env) / f"{pid}.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError as err:
+        raise Refused(f"another clear-session runs for process {pid} ({path})") from err
+    os.close(fd)
+    try:
+        yield
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def wait_signal(pid: int, w: World, timeout: float) -> dict[str, Any] | None:
+    deadline = w.monotonic() + timeout
+    while True:
+        if (sig := read_json(signal_path(pid, w.env))) is not None:
+            return sig
+        if w.monotonic() >= deadline:
+            return None
+        w.sleep(POLL)
+
+
+def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> int:
+    # why: the checks run under the lock, just before typing, so two runs never type into one session
+    with lock(find_target(name, tab_title.live_records()).pid, w.env):
+        rec, tty, marker = check_target(name, w)
+        what = f"{rec.title!r} (process {rec.pid}, {tty}, ready since {marker['at']})"
+        if dry:
+            w.out(f"DRY: every check passed; would type '/clear' + Return into the iTerm2 session on {tty}: {what}")
+            return 0
+        signal_path(rec.pid, w.env).unlink(missing_ok=True)
+        iterm(tty, "type", w)
+        sig = wait_signal(rec.pid, w, timeout)
+    if sig is None:
+        w.out(f"typed /clear into {what}; no SessionStart(clear) signal in {timeout:.0f} s (hook line missing?)")
+        return 1
+    recap = "with the recap" if sig.get("recap") else f"without the recap ({sig.get('why', 'unknown')})"
+    w.out(f"cleared {what} {recap}; new session {str(sig.get('session', ''))[:8]}")
+    return 0 if sig.get("recap") else 1
+
+
+def recap(payload: Mapping[str, Any], w: World) -> str:
+    # why: the signal file tells clear-session the /clear happened, with the reason when no recap was given
+    pid_text, why, text = w.env.get("CLAUDE_PID", "").strip(), "", ""
+    if payload.get("source") != "clear" or not pid_text.isdigit():
+        return ""
+    pid, new = int(pid_text), str(payload.get("session_id") or "")
+    marker = read_json(marker_path(pid, w.env)) or {}
+    try:
+        check_marker(pid, str(marker.get("session") or ""), w, HOOK_TTL)
+        old = session_registry.cleared_from(new) if new else ""
+        if old and old != marker.get("session"):
+            raise Refused("the cleared session is not the one the marker names")
+        text = handover_path(pid, w.env).read_text(encoding="utf-8")
+        write_json(marker_path(pid, w.env), {**marker, "used": w.now().isoformat(timespec="seconds"), "by": new})
+    except (Refused, OSError) as err:
+        why, text = str(err), ""
+    write_json(signal_path(pid, w.env), {"at": w.now().isoformat(), "session": new, "recap": bool(text), "why": why})
+    return text
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="owner-triggered /clear with a recap (owner D1214-a2b3, proof of concept)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("ready", help="the session to be cleared confirms (make clear-ready)")
+    r.add_argument("--handover", required=True, type=Path)
+    r.add_argument("--tasks", default="", help="'closed': no subagent, shell, Monitor, workflow or job runs")
+    c = sub.add_parser("clear", help="the owner clears a confirmed idle session (make clear-session)")
+    c.add_argument("--name", required=True)
+    c.add_argument("--dry", default="", help="any value but empty or 0 runs the checks and types nothing")
+    args = ap.parse_args(argv)
+    w = World()
+    try:
+        if args.cmd == "ready":
+            w.out(ready(args.handover, args.tasks == "closed", w))
+            return 0
+        return clear(args.name, args.dry.strip() not in ("", "0"), w)
+    except Refused as err:
+        print(f"clear-session: refused: {err}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

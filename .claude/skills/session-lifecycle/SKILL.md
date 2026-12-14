@@ -44,6 +44,8 @@ Before saying "ready to /clear" (or `/exit`), each must hold:
 
 Then answer in one line: "Ready to clear: nothing running, handed off to hart-xx" or what is left and why.
 
+The owner may clear a confirmed idle session from another tab with a recap: [`clear-session.md`](clear-session.md) (proof of concept).
+
 ## Context
 
 On "how is your context": when the session has run several hours or many long jobs, say so and offer a hand-off (above) before the next big step, rather than starting it.
