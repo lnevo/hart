@@ -46,6 +46,8 @@ panels = [
   "factory/pipeline/manifest*.py", "factory/pipeline/step_timings.sh", "factory/pipeline/checks.toml",
   "factory/pipeline/map/**", "factory/agent/bgjob.py", "factory/audit/traced.py", "ops/hart-ops/data/**",
   "ops/hart-ops/sts/**", "external/model-railroad-skills",
+  # why: in make panels' stamp key (panel_stamps CODE, the Python version) but in no traced read set
+  ".python-version", "www/scripts/screenshot.py",
 ]
 publications = ["ops/**", "docs/ops/**", "tools/hartlib/**", "tools/env/**"]
 site-data = [
@@ -60,7 +62,8 @@ package = [
   "factory/agent/ready_repeat.py",
 ]
 
-# A changed file that is no step's input, and not under one of the ignored globs, builds the fallback step anyway.
+# A changed file that is no step's input, and not under one of the ignored globs, builds the fallback step anyway,
+# unless the base's traced stamps of every panels step show none of them read it (golden_reads.py, Lane G2).
 [reuse]
 fallback = "panels"
 ignored = ["docs/**", "wiki/**", ".claude/**", "**/tests/**", "**/test/**"]
