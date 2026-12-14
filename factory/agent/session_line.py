@@ -50,7 +50,7 @@ def entry(session_id: str, env: dict[str, str] | None = None, folder: Path | Non
     return {}
 
 
-def lead_of(name: str, pages: Path) -> list[str]:
+def lead_of(names: set[str], pages: Path) -> list[str]:
     out = []
     for page in sorted(pages.glob("*.md")):
         try:
@@ -58,22 +58,44 @@ def lead_of(name: str, pages: Path) -> list[str]:
         except OSError:
             continue
         status = STATUS.search(text)
-        if status and status.group(1).lower().startswith("active") and name in LEAD.findall(text):
+        if status and status.group(1).lower().startswith("active") and names & set(LEAD.findall(text)):
             out.append(page.stem)
     return out
 
 
-def line(session_id: str, project: Path, env: dict[str, str] | None = None, folder: Path | None = None) -> str:
+def line(
+    session_id: str,
+    project: Path,
+    env: dict[str, str] | None = None,
+    folder: Path | None = None,
+    titles: Path | None = None,
+) -> str:
     data = entry(session_id, env, folder)
     name = str(data.get("name") or "").strip()
     sid = session_id or str(data.get("sessionId") or "")
     ref = f" [{sid[:8]}]" if sid else ""
+    title = own_title(env, titles)
     if not name:
         why = "no name in Claude Code's session registry" if data else "not found in Claude Code's session registry"
-        return f"This session: {why}{ref}, no project known; {ADDRESS}"
-    leads = lead_of(name, project / PAGES)
+        known = f"tab title {title}{ref}" if title else f"{why}{ref}"
+        return f"This session: {known}, no project known; {ADDRESS}; {advice(title)}"
+    leads = lead_of({name, title} - {""}, project / PAGES)
     role = f"lead of {', '.join(leads)}" if leads else "no project"
-    return f"This session: {name}{ref}, {role} (messages to {name} are for this session; {ADDRESS})"
+    shown = f"{title}{ref} (ListAgents name {name})" if title and title != name else f"{name}{ref}"
+    return f"This session: {shown}, {role} (messages to {name} are for this session; {ADDRESS}); {advice(title)}"
+
+
+def own_title(env: dict[str, str] | None = None, folder: Path | None = None) -> str:
+    env = dict(os.environ) if env is None else env
+    pid = env.get("CLAUDE_PID", "")
+    found = tab_title.read_record((folder or tab_title.titles_dir(env)) / f"{pid}.json") if pid.isdigit() else None
+    return found.title if found else ""
+
+
+def advice(title: str) -> str:
+    # why: owner D1214-7363; sessions are named by their tab title, which the owner reads
+    named = "" if title else 'name this session with make tab TITLE="..." (one title per running session). '
+    return f"{named}{tab_title.RESTART_NOTE}"
 
 
 def events_log(env: dict[str, str] | None = None) -> Path:
@@ -86,7 +108,8 @@ def started(session_id: str, source: str, env: dict[str, str] | None = None, fol
     event = {"startup": "new", "clear": "cleared"}.get(source)
     if event is None:
         return
-    tab_title.set_title("new session", env)
+    tab_title.set_title(tab_title.NEW_TITLE, env)
+    tab_title.forget(env)  # why: the tab no longer shows the old title, so its record goes too
     data = entry(session_id, env, folder)
     ref = str(data.get("sessionId") or session_id)[:8]
     name = str(data.get("name") or "").strip() or "-"

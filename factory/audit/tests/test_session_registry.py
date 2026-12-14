@@ -118,7 +118,7 @@ class SessionIds(unittest.TestCase):
     def test_make_takeover_logs_this_sessions_id(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
             folder = self.registry(tmp)
-            env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(folder)}
+            env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(folder), "HART_TITLES_DIR": f"{tmp}/titles"}
             with (
                 mock.patch.dict(os.environ, env),
                 mock.patch.object(lanes, "require_project", side_effect=str),
@@ -133,7 +133,7 @@ class SessionIds(unittest.TestCase):
     def test_make_takeover_with_another_sessions_name_stops_and_names_both(self) -> None:
         err = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lanes, "takeover", return_value=[]) as took:
-            env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(self.registry(tmp))}
+            env = {"CLAUDE_PID": str(os.getpid()), "HART_SESSIONS_DIR": str(self.registry(tmp)), "HART_TITLES_DIR": f"{tmp}/titles"}
             with (
                 mock.patch.dict(os.environ, env),
                 mock.patch.object(lanes, "require_project", side_effect=str),
@@ -203,7 +203,7 @@ class SessionStarted(unittest.TestCase):
         folder.mkdir(exist_ok=True)
         (folder / "4242.json").write_text(json.dumps({"pid": 4242, "name": "rt-lead", "sessionId": "8ad879e9-old"}))
         log = Path(tmp) / "session-events.log"
-        env = {"CLAUDE_PID": "4242", "HART_SESSION_EVENTS": str(log)}
+        env = {"CLAUDE_PID": "4242", "HART_SESSION_EVENTS": str(log), "HART_TITLES_DIR": f"{tmp}/titles"}
         with mock.patch.object(session_line.tab_title, "set_title") as tab:
             session_line.started("new-id", source, env, folder)
         return tab, log
