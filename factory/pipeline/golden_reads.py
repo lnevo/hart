@@ -67,8 +67,7 @@ class Reads:
 
 
 def names_its_paths(argv: Sequence[str]) -> bool:
-    # why: fail safe: a stamp's git row is (cwd, "git", "-C", dir, subcommand, ...); it reads only the paths it names
-    # when they are plain repo paths (no glob, no REV:path), or it is rev-parse HEAD / --git-common-dir
+    # why: fail safe; a row (cwd, git, -C dir, cmd, ...) reads only plain paths it names, or is rev-parse HEAD
     rest = list(argv[1:])
     if rest[:1] == ["git"]:
         rest = rest[1:]
