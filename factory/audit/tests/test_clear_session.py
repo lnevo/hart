@@ -165,6 +165,13 @@ class Ready(Base):
         self.assertIn("decision without an id", why)
         self.assertIn("'## Next step'", why)
 
+    def test_ready_takes_none_in_any_common_form(self) -> None:
+        text = HANDOVER.replace("- D1214-a2b3: proof of concept, off by default", "None.").replace(
+            "- #2600 clear-session", "* none (all landed)"
+        )
+        self.assertEqual(clear_session.handover_problems(text), [])
+        self.assertTrue(clear_session.handover_problems(HANDOVER.replace("- #2600", "- nonexistent PR")))
+
     def test_ready_refuses_handover_too_long_to_show(self) -> None:
         long = HANDOVER.replace("Owner runs the DRY check.", "x" * clear_session.MAX_HANDOVER)
         self.assertIn("over 1400", self.refused(clear_session.ready, self.handover(long), True, self.world))
@@ -318,6 +325,13 @@ class Clear(Base):
         self.make_ready()
         self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
 
+    def test_empty_lock_of_a_killed_run_is_taken(self) -> None:
+        self.make_ready()
+        lock = self.base / "clear" / f"{PID}.lock"
+        lock.write_text("", encoding="utf-8")
+        os.utime(lock, (0, 0))
+        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
+
     def test_held_lock_refused(self) -> None:
         self.make_ready()
         (self.base / "clear" / f"{PID}.lock").write_text(str(os.getpid()), encoding="utf-8")
@@ -353,11 +367,21 @@ class Recap(Base):
     def test_session_start_hook_gives_the_recap_on_clear_only(self) -> None:
         self.make_ready()
         sweep = self.sweep()
-        self.assertEqual(sweep.clear_recap({"source": "startup", "session_id": NEW}), [])
-        (text,) = sweep.clear_recap({"source": "clear", "session_id": NEW})
+        agent = hartlib.root.REPO_ROOT / "factory/agent"
+        self.assertEqual(sweep.clear_recap({"source": "startup", "session_id": NEW}, agent), [])
+        (text,) = sweep.clear_recap({"source": "clear", "session_id": NEW}, agent)
         self.assertIn("Recap from before /clear", text)
         self.assertIn("D1214-a2b3", text)
-        self.assertEqual(sweep.clear_recap({"source": "clear", "session_id": NEW}), [])
+        self.assertEqual(sweep.clear_recap({"source": "clear", "session_id": NEW}, agent), [])
+
+    def test_recap_comes_even_when_the_name_line_fails(self) -> None:
+        self.make_ready()
+        project = self.base / "project"
+        (project / "factory/agent").mkdir(parents=True)
+        (project / "factory/agent/session_line.py").write_text("def line(sid, project):\n    raise OSError('boom')\n")
+        lines = self.sweep().session_line(str(project), {"source": "clear", "session_id": NEW})
+        self.assertIn("name not read (OSError: boom)", lines[0])
+        self.assertIn("Recap from before /clear", lines[1])
 
 
 class Screen(unittest.TestCase):

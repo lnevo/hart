@@ -28,6 +28,7 @@ RECAP_WAIT = 5.0  # why: the hook logs the cleared line, then gives the recap in
 POLL = 0.25
 CONTINUE = "Continue from your recap before /clear."  # why: /clear alone leaves the session idle until a prompt comes
 PS_TIMEOUT = 5
+LOCK_EMPTY = 2.0  # why: a run killed between creating the lock and writing its pid leaves it empty
 SECTIONS = ("Goal", "Decisions", "Open PRs", "Next step")
 MAX_HANDOVER = 1400  # why: the session-start output is saved to a file past its limit; only ~2 KB show inline
 DECISION_ID = re.compile(r"\b(D\d{4}-[0-9a-f]{4}|R\d+|ADR-\d+)\b")
@@ -38,7 +39,7 @@ QUIET_CHILDREN = (
     "/.claude/plugins/",
     "caffeinate ",
 )  # why: MCP servers and the sleep blocker live as long as the session
-GIT_WATCHER = ('"$@" & watcher=$!', "/git ")  # why: Claude Code's own git readers stay up 30-90 min (seen 2026-12-14)
+GIT_WATCHER = ('"$@" & watcher=$!', "/git ")  # why: Claude Code's own git readers stay up 30-90 min
 PROMPT = ("❯", ">")
 BOX = "│┃|"
 BORDER = ("╰", "─", "━", "└")
@@ -125,6 +126,11 @@ def sections(text: str) -> dict[str, list[str]]:
     return found
 
 
+def is_none(line: str) -> bool:
+    # why: 'none', '- None.', '* none (nothing decided)' all say the section is empty
+    return bool(re.match(r"[-*]?\s*none\b", line, re.IGNORECASE))
+
+
 def handover_problems(text: str) -> list[str]:
     parts, bad = sections(text), []
     if len(text) > MAX_HANDOVER:
@@ -132,10 +138,9 @@ def handover_problems(text: str) -> list[str]:
     for name in SECTIONS:
         if not parts.get(name):
             bad.append(f"no '## {name}' section with text")
-    none = {"none", "- none"}
-    decisions = [s for s in parts.get("Decisions", []) if s.lower() not in none]
+    decisions = [s for s in parts.get("Decisions", []) if not is_none(s)]
     bad += [f"decision without an id (D1214-xxxx, Rn or ADR-n): {s!r}" for s in decisions if not DECISION_ID.search(s)]
-    prs = [s for s in parts.get("Open PRs", []) if s.lower() not in none]
+    prs = [s for s in parts.get("Open PRs", []) if not is_none(s)]
     bad += [f"open PR line without #N: {s!r}" for s in prs if not PR_REF.search(s)]
     return bad
 
@@ -321,16 +326,6 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
     return rec, tty, marker, str(entry["name"]).strip()
 
 
-def alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
 @contextlib.contextmanager
 def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
     path = clear_dir(env) / f"{pid}.lock"
@@ -340,8 +335,11 @@ def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
             fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             break
         except FileExistsError as err:
-            holder = path.read_text(encoding="utf-8").strip() if path.exists() else ""
-            if holder.isdigit() and not alive(int(holder)):
+            try:
+                holder, age = path.read_text(encoding="utf-8").strip(), time.time() - path.stat().st_mtime
+            except FileNotFoundError:
+                continue  # why: the holder let go between the open and the read
+            if holder.isdigit() and not session_registry.alive(int(holder)) or not holder and age > LOCK_EMPTY:
                 path.unlink(missing_ok=True)  # why: a killed run (closed tab, SIGKILL) never reached its finally
                 continue
             raise Refused(f"another clear-session runs for process {pid} ({path})") from err
