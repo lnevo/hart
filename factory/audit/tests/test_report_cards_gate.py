@@ -28,6 +28,7 @@ import report_cards_gate as gate  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+SHIPPED_FLOOR_TAG = gate.FLOOR_TAG  # why: read before setUp sets it to None
 # why: broken_md_links is a tree measure; merges is a window one, which the gate fills from the kept file
 RUBRIC = (
     '[project."Knowledge"]\nbroken_md_links = [[0, 10], [10, 0]]\n'
@@ -95,6 +96,10 @@ class Gate(unittest.TestCase):
         self.base = self.repo.commit("base")
         self.repo.git("update-ref", "refs/remotes/origin/main", self.base)
         self.measures: dict[str, dict[str, float]] = {self.base: {"broken_md_links": 2, "files_over_1000_lines": 1}}
+        # why: these repos have no clean baseline tag, so the base is the floor unless a test sets FLOOR_TAG
+        patch = mock.patch.object(gate, "FLOOR_TAG", None)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def measurer(self, root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
         return dict(self.measures[commit])
@@ -342,6 +347,31 @@ class Gate(unittest.TestCase):
         self.assertIn("Knowledge 9.200 < 9.6", out)
         with mock.patch.object(gate, "FLOOR_TAG", tag):
             self.assertEqual(1, self.run_gate()[0])
+
+    def test_the_shipped_floor_tag_is_read_as_an_annotated_tag(self) -> None:
+        # why: FLOOR_TAG names the clean baseline tag (owner D1214-fb2a); an annotated tag peels to its commit
+        self.floors({"broken_md_links": 0, "stale_project_pages": 0})
+        name = "clean-baseline-20261214"
+        self.repo.git("tag", "-a", name, "-m", "clean baseline", self.base)
+        self.repo.write("main.txt", "main moved")
+        self.base = self.repo.commit("main moved")
+        self.repo.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.measures[self.base] = {"broken_md_links": 0.8, "stale_project_pages": 0}
+        self.head({"broken_md_links": 0.8, "stale_project_pages": 0})
+        self.assertEqual(0, self.run_gate()[0])
+        with mock.patch.object(gate, "FLOOR_TAG", name):
+            code, out = self.run_gate()
+        self.assertEqual(1, code, out)
+        self.assertIn("Knowledge 9.200 < 9.6", out)
+        self.assertEqual(name, SHIPPED_FLOOR_TAG)
+
+    def test_a_floor_tag_missing_from_the_clone_refuses_with_exit_2(self) -> None:
+        # why: a CI checkout without tags cannot read the floor, so the gate fails closed
+        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
+        with mock.patch.object(gate, "FLOOR_TAG", "no-such-tag"):
+            code, out = self.run_gate()
+        self.assertEqual(2, code, out)
+        self.assertIn("could not run", out)
 
     def test_with_a_tagged_floor_a_dip_under_mains_letter_but_not_the_floor_passes(self) -> None:
         # why: tag Knowledge 9.5 (floor 9.3); main raised it to 10 (floor 9.6); the head's 9.5 is under main's letter only
