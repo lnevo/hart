@@ -213,7 +213,7 @@ def ci_skips(path: Path = CI_SKIPS) -> list[CiSkip]:
     return out
 
 
-def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, not_sent: str = "", left_to_ci: Sequence[CiSkip] = ()) -> str:
+def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[CiSkip] = ()) -> str:
     try:
         skips = ci_skips(path)
     except (OSError, ValueError) as exc:
@@ -221,13 +221,11 @@ def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, not_sent: str = "", le
     left = [*left_to_ci, *(s for s in skips if not (remote_ran and s.remote))]
     if not left:
         return "CI checks make ready skipped: none (make remote ran the rest)"
-    where = f"GitHub runs them; not run on Windows: {not_sent}" if not_sent else "GitHub runs them"
-    return f"CI checks make ready skipped ({where}): " + "; ".join(f"{s.check}: {s.why}" for s in left)
+    return "CI checks make ready skipped (GitHub runs them): " + "; ".join(f"{s.check}: {s.why}" for s in left)
 
 
 # why: lane F16; the whole unit suites and the panels jobs are heavy: Windows runs them, the Mac only when it cannot
 HEAVY_CMD = "./factory/check.sh"  # why: CHECK_ONLY would reach the unit jobs; test_check_sh_guards fails under it
-HEAVY_PASS = "ALL PASSED"
 EXIT_BOX_DOWN = 3  # why: capacity.EXIT_BOX_DOWN, win_run.sh's exit when the box does not answer
 FAILED_JOB = re.compile(r"^--- (.+?) FAILED", re.M)
 
@@ -422,8 +420,8 @@ class Tools:
     log_dir: Path = LOG_DIR
     # why: None (the tests' default) runs the checks on the Mac; ship() sets the real ones
     probes: HeavyProbes | None = None
-    # why: None (the tests' default) sends no heavy run to Windows; ship() sets default_heavy_place
-    heavy_place: Callable[[Path], str] | None = None
+    # why: D1214-b34d; None (the tests' default) runs no portal build check; ship() sets default_portal
+    portal: Callable[[Path], str] | None = None
     remote_checks: Callable[[Path, Sequence[str], Path], int] = default_remote_checks
     # why: lane F17; None (the tests' default) has no Mac heavy slot to fall back on; ship() sets default_mac_slot
     mac_slot: Callable[[], str] | None = None
@@ -433,7 +431,7 @@ class Tools:
     trim_plan: TrimPlan = TrimPlan()  # why: F42; run_checks leaves habits to CI by it
     # why: G0; None (the tests' default) runs no golden contract; ship() sets default_golden
     golden: Callable[[Path, str, str, Callable[[str], None]], None] | None = None
-    heavy_cmd: tuple[str, ...] = (HEAVY_CMD,)  # why: F42; ready() sets heavy_cmd(True) for heavy_run on fell=true
+    heavy_cmd: tuple[str, ...] = (HEAVY_CMD,)  # why: F42; ready() sets heavy_cmd(True) for remote_run on fell=true
     # why: lane CM-2; None (the tests' default) skips the repeat-red gate; ship() sets ready_repeat.gate
     repeat_red: Callable[..., None] | None = None
     say: Callable[[str], None] = field(default=say_line)
@@ -506,33 +504,22 @@ def is_ancestor(repo: Path, older: str, newer: str) -> bool:
     )
 
 
-def heavy_run(repo: Path, tools: Tools, kind: str, branch: str, head: str) -> tuple[Path | None, str]:
-    # why: lane F16; (log, "") after ALL PASSED, (None, why) when it did not run; a failed run stops make ready
-    if not kind.startswith("full"):
-        return None, f"a {kind.partition(':')[0] or 'unknown'} change (make pr-kind)"
-    if tools.heavy_place is None:
-        return None, "no capacity probe in this run"
-    if why := tools.heavy_place(repo):
-        return None, why
-    tools.log_dir.mkdir(parents=True, exist_ok=True)
-    log = tools.log_dir / f"heavy-{branch.replace('/', '-')}-{head[:12]}.log"
-    argv = win_run_argv(tools.heavy_cmd != (HEAVY_CMD,))
-    tools.say(f"{time.strftime('%H:%M')} unit and panels jobs on Windows: {shlex.join(argv)} (log: {log})")
-    code = tools.remote_checks(repo, argv, log)
-    remote_event(code, branch)
-    where = "on Windows"
-    if reason := box_down(code, log):
-        mac_code, why, log = on_mac(repo, tools, "the unit and panels jobs", reason, log)
-        if mac_code is None:
-            return None, why
-        code, where = mac_code, "on the Mac"
-    text = read_log(log)
-    if code != 0 or HEAVY_PASS not in (line.strip() for line in text.splitlines()):
-        raise ReadyError(
-            f"the unit and panels jobs {where} did not end {HEAVY_PASS} (exit {code}); failed jobs: "
-            f"{', '.join(dict.fromkeys(FAILED_JOB.findall(text))) or 'none named'}; log: {log}"
-        )
-    return log, ""
+# why: D1214-b34d A; CI skips check.sh's portal job (no media/) and a site change takes no make remote, so it runs here
+PORTAL_INPUTS = (PY, "factory/audit/portal_inputs.py")
+PORTAL = Step("portal build", (PY, "www/scripts/check_portal_build.py"))
+
+
+def default_portal(repo: Path) -> str:
+    # why: as check.sh: only portal_inputs.py's exit 3 skips the check; a failed check stops make ready
+    inputs = subprocess.run(PORTAL_INPUTS, cwd=repo, capture_output=True, text=True)
+    why = inputs.stdout.strip().splitlines()[-1:] or [f"portal_inputs.py exit {inputs.returncode}"]
+    if inputs.returncode == 3:
+        return f"{PORTAL.name}: skipped, {why[0]}"
+    done = subprocess.run(PORTAL.argv, cwd=repo, capture_output=True, text=True)
+    if done.returncode != 0:
+        tail = (done.stdout + done.stderr).strip()[-4000:]
+        raise ReadyError(f"{PORTAL.name} failed ({done.returncode}); GitHub's check does not run it:\n{tail}")
+    return f"{PORTAL.name}: passed ({why[0]})"
 
 
 def remote_event(code: int, branch: str) -> None:

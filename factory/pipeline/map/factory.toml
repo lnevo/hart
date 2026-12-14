@@ -518,9 +518,10 @@ label = "portal_inputs.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/portal_inputs.py"
-desc = "Says whether this checkout changes anything the public site build reads; check.sh skips the portal build check when not."
+desc = "Says whether this checkout changes anything the public site build reads; check.sh and make ready (on a full change without make remote) skip the portal build check when not."
 links = [
   { to = "factory/check.sh", label = "portal build skip" },
+  { to = "factory/agent/ready_tools.py", label = "portal build skip" },
 ]
 
 [[node]]

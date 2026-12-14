@@ -54,7 +54,6 @@ class Fallback(ReadyCase):
         self.change()
         made: dict[str, Any] = dict(
             say=self.said.append,
-            heavy_place=lambda repo: "",
             remote_checks=self.windows,
             mac_slot=lambda: self.mac_busy,
             mac_run=self.mac_run,
@@ -72,91 +71,6 @@ class Fallback(ReadyCase):
         folder = Path(os.environ["HART_EVENTS_DIR"])
         found = [json.loads(line) for f in sorted(folder.glob("*.jsonl")) for line in f.read_text().splitlines()]
         return [(e["text"], e["exit"]) for e in found if e["kind"] == "remote" and e.get("branch")]
-
-
-class HeavyJobs(Fallback):
-    def setUp(self) -> None:
-        super().setUp()
-        self.gate = "github: nothing private"
-
-    def test_reachable_windows_runs_there_and_never_on_the_mac(self) -> None:
-        shipped = self.run_ship()
-        self.assertEqual(len(self.win), 1)
-        self.assertTrue(self.win[0][0].endswith("tools/hosts/win_run.sh"), self.win)
-        self.assertEqual(self.win[0][-1], ready_tools.HEAVY_CMD)
-        self.assertEqual(([], []), (self.mac, self.unreachable_lines()))
-        self.assertIn(R.ci_skip_line(True), self.said)
-        self.assertFalse(shipped.log.name.endswith("-mac.log"))
-
-    def test_unreachable_windows_runs_on_the_mac_with_one_line(self) -> None:
-        self.win_text, self.win_code = UNREACHABLE, 3
-        shipped = self.run_ship()
-        self.assertEqual(self.mac, [[ready_tools.HEAVY_CMD]])
-        lines = self.unreachable_lines()
-        self.assertEqual(len(lines), 1, self.said)
-        self.assertIn("the unit and panels jobs: Windows unreachable: could not reach the box;", lines[0])
-        self.assertTrue(shipped.log.name.endswith("-mac.log"))
-        self.assertIn(R.ci_skip_line(True), self.said)
-        self.assertTrue(self.opened())
-
-    def test_a_test_failure_on_windows_is_not_run_again_on_the_mac(self) -> None:
-        self.win_text, self.win_code = "--- unit-portal FAILED (2s)\n", 1
-        with self.assertRaisesRegex(R.ReadyError, "on Windows did not end ALL PASSED.*unit-portal"):
-            self.run_ship()
-        self.assertEqual(self.mac, [])
-        self.assertFalse(self.opened())
-
-    def test_exit_three_with_a_failed_job_is_a_failure_not_a_fallback(self) -> None:
-        self.win_text, self.win_code = UNREACHABLE + "--- unit-a FAILED (1s)\n", 3
-        with self.assertRaises(R.ReadyError):
-            self.run_ship()
-        self.assertEqual(self.mac, [])
-
-    def test_unreachable_with_no_mac_heavy_slot_names_the_job_as_skipped(self) -> None:
-        self.win_text, self.win_code = UNREACHABLE, 3
-        self.mac_busy = "hold: all 1 heavy slot(s) taken"
-        shipped = self.run_ship()
-        self.assertEqual(self.mac, [])
-        self.assertIsNone(shipped.log)
-        line = next(s for s in self.said if s.startswith("CI checks make ready skipped"))
-        self.assertIn("not run on Windows: Windows unreachable: could not reach the box; no Mac heavy slot", line)
-        self.assertIn("unit-*", line)
-        self.assertEqual(self.unreachable_lines(), [])
-
-    def test_unreachable_with_no_slot_probe_is_a_skip_too(self) -> None:
-        self.win_text, self.win_code = UNREACHABLE, 3
-        shipped = self.run_ship(mac_slot=None)
-        self.assertEqual((self.mac, shipped.log), ([], None))
-        self.assertTrue(any("no Mac heavy slot probe" in s for s in self.said), self.said)
-
-    def test_a_failure_on_the_mac_stops_make_ready(self) -> None:
-        self.win_text, self.win_code = UNREACHABLE, 3
-        self.mac_text, self.mac_code = "--- unit-b FAILED (1s)\n", 1
-        with self.assertRaisesRegex(R.ReadyError, "on the Mac did not end ALL PASSED.*unit-b.*-mac.log"):
-            self.run_ship()
-        self.assertFalse(self.opened())
-
-    def test_each_windows_run_logs_the_remote_event_with_its_exit(self) -> None:
-        self.run_ship()
-        self.assertEqual(self.remote_exits(), [("make remote exit 0", 0)])
-
-    def test_a_test_failure_logs_the_remote_event_with_exit_one(self) -> None:
-        self.win_text, self.win_code = "--- unit-portal FAILED (2s)\n", 1
-        with self.assertRaises(R.ReadyError):
-            self.run_ship()
-        self.assertEqual(self.remote_exits(), [("make remote exit 1", 1)])
-
-    def test_an_unreachable_box_logs_exit_three_and_the_mac_run_logs_none(self) -> None:
-        self.win_text, self.win_code = UNREACHABLE, 3
-        self.run_ship()
-        self.assertEqual(self.remote_exits(), [("make remote exit 3", 3)])
-
-    def test_a_failing_event_write_does_not_stop_make_ready(self) -> None:
-        err = io.StringIO()
-        with mock.patch.object(events, "append", side_effect=OSError("disk full")), contextlib.redirect_stderr(err):
-            self.run_ship()
-        self.assertTrue(self.opened())
-        self.assertIn("make ready: remote event not written: disk full", err.getvalue())
 
 
 class FullRun(Fallback):
@@ -205,6 +119,13 @@ class FullRun(Fallback):
         with self.assertRaises(R.ReadyError):
             self.run_ship()
         self.assertEqual(self.remote_exits(), [("make remote exit 3", 3)])
+
+    def test_a_failing_event_write_does_not_stop_make_ready(self) -> None:
+        err = io.StringIO()
+        with mock.patch.object(events, "append", side_effect=OSError("disk full")), contextlib.redirect_stderr(err):
+            self.run_ship()
+        self.assertTrue(self.opened())
+        self.assertIn("make ready: remote event not written: disk full", err.getvalue())
 
 
 class BoxDown(unittest.TestCase):
