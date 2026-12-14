@@ -424,7 +424,7 @@ function flowCharts(D){
   $('#flowtiles').innerHTML=Work.flowTiles(F).map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${esc(t.k)}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${esc(t.sub)}</span></div>`).join('');
   const CLEAN_LINE={key:'pct',color:'var(--accent)',text:'var(--fg)',label:'Clean %',top:100,unit:'%'};  // why: D1214-1f9a, the clean share per day back on its right axis; no point labels, which would sit on the bar labels
   const SEG=[Work.CLEAN_SERIES,...K.map(k=>({key:'b_'+k,color:Work.BREAK_COLORS[k],label:Work.BREAK_KINDS[k]}))];
-  $('#mergekey').innerHTML=SEG.map(m=>`<span><i style="background:${m.color}"></i>${esc(m.label)}</span>`).join(''+`<span><i style="background:${CLEAN_LINE.color};height:3px;vertical-align:3px"></i>${esc(CLEAN_LINE.label)} (right axis)</span>`;
+  $('#mergekey').innerHTML=SEG.map(m=>`<span><i style="background:${m.color}"></i>${esc(m.label)}</span>`).join('')+`<span><i style="background:${CLEAN_LINE.color};height:3px;vertical-align:3px"></i>${esc(CLEAN_LINE.label)} (right axis)</span>`;
   Portal.chart($('#c-merges'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,clean:d.clean,broken:d.broken,m:d.merges,pct:d.merges?Math.round(100*d.clean/d.merges):null,ev:d.breaks,...Object.fromEntries(K.map(k=>['b_'+k,(d.broken_by||{})[k]||0]))})),
     x0,x1,height:210,unit:'merges',kind:'bars',step:864e5,label:'Merges per day. Clean merges in grey; broken merges stacked above by the kind of their first break. Each bar is labelled with its clean and broken counts.',empty:'No merges yet.',
     series:SEG,line:CLEAN_LINE,barLabel:r=>`${r.clean}/${r.broken}`,
