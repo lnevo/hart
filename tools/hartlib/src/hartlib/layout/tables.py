@@ -55,6 +55,7 @@ from ..core.errors import HartlibError
 
 # Names the main Layout Editor panel has had; the first is the live one.
 MAIN_PANEL_NAMES = ("HART Railroad", "HART", "My Layout")
+DISPATCHER_PANEL_NAME = "Dispatcher System"
 # The hidden reference panels, one per band, by the level of the band (jmri/build/schematic/band_panels.py)
 BAND_PANEL_NAMES = {1: "Staging Level", 2: "Main Level", 3: "Upper Level"}
 
@@ -533,6 +534,12 @@ def generated_panel(panel: ET.Element | None) -> bool:
             f"Layout Editor panel {panel.get('name')!r} has {len(found)} generated-panel markers, expected one"
         )
     return bool(found)
+
+
+def without_track_word(text: str) -> str:
+    """What a generated panel's station button shows for `text`: no leading "Track " ("EH-1" fits
+    the loco marker). Read by reconcile_dispatcher_stations.station_display."""
+    return text.removeprefix("Track ")
 
 
 def require_generated(panel: ET.Element | None, what: str) -> ET.Element:

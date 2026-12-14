@@ -328,6 +328,12 @@ class GeneratedPanelMarkerTest(unittest.TestCase):
             tables.require_generated(None, "r")
 
 
+class WithoutTrackWordTest(unittest.TestCase):
+    def test_a_leading_track_word_is_dropped_and_other_text_is_kept(self):
+        self.assertEqual("EH-1", tables.without_track_word("Track EH-1"))
+        self.assertEqual("EH-1", tables.without_track_word("EH-1"))
+
+
 class BlockContentsTest(unittest.TestCase):
     def test_labels_go_on_the_label_layer_in_black_and_the_plugins_font_stays(self):
         le = ET.fromstring(
