@@ -21,8 +21,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
    CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
-   --private`) or with REMOTE=1, logged to LOG_DIR; it must end ALL PASSED, else no PR opens. Else a full change's unit
-   and panels jobs run on a free Windows slot (heavy_run), the PR opens as a draft and a line names CI's skipped checks.
+   --private`) or with REMOTE=1, logged to LOG_DIR; it must end ALL PASSED, else no PR opens. Else GitHub's `check` runs
+   the suites (D1214-b34d), a full change runs the portal check here (CI skips it), the PR is a draft, a line names skips.
 8. Open the PR with TITLE (default: MSG's first line), BODY or BODY_FILE, the Overlap lines (ready_overlap.py) and the
    footer. With the PR open, the body goes under `## Update <date time>` at the end of its description (or replaces it,
    REPLACE_BODY=1); the title stays. An untracked BODY_FILE in the worktree is then removed. Print number, head, log.
@@ -113,14 +113,13 @@ from ready_tools import (  # noqa: E402,F401
     default_gh,
     default_pr_kind,
     default_private_gate,
-    default_heavy_place,
+    default_portal,
     default_mac_slot,
     default_remote,
     default_trim,
     default_golden,
     heavy_cmd,
     git,
-    heavy_run,
     git_paths,
     is_ancestor,
     lines,
@@ -609,17 +608,16 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     edited = edit_open_pr(repo, tools, text, branch, head)
     push(repo, branch)
     lock_lane(repo, branch, tools.say)  # why: WL-1; Claude Code's worktree cleanup never lifts a lock it did not write
-    # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends either run to a free Mac heavy slot, one line
+    # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends the remote run to a free Mac heavy slot, one line
     # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
     placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
     tools.progress("gate")
-    if gate.startswith("remote"):
-        log, not_sent = remote_run(repo, placed, branch, head), ""
-    else:
-        log, not_sent = heavy_run(repo, placed, kind, branch, head)
+    log = remote_run(repo, placed, branch, head) if gate.startswith("remote") else None
+    if log is None and kind.startswith("full") and tools.portal:  # why: D1214-b34d; no Windows rerun of check.sh
+        tools.say(tools.portal(repo))
     # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)
     to_ci = [CiSkip(HABITS_JOB, habits.partition("; ")[2], False)] if habits else []
-    tools.say(ci_skip_line(log is not None and kind.startswith("full"), not_sent=not_sent, left_to_ci=to_ci))
+    tools.say(ci_skip_line(log is not None and kind.startswith("full"), left_to_ci=to_ci))
     tools.progress("pr")
     number, url, _ = open_pr(repo, tools, text, branch, draft)
     if not edited and (unowned := unowned_note(req.body, req.lane_line)):
@@ -696,7 +694,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         tools = Tools()
         tools.say, tools.detail = tee.say, tee.detail
         tools.probes = check_probes(Path.cwd())
-        tools.heavy_place = default_heavy_place
+        tools.portal = default_portal
         tools.mac_slot = default_mac_slot
         tools.trim = default_trim
         tools.golden = default_golden
