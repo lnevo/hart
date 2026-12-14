@@ -44,8 +44,10 @@ import hartlib.root
 CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is HART_REPO's checkout there
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 hartlib.root.use("factory/agent", "factory/status", root=CODE)
+import decisions
 import git_cmd
 import history
+import news
 import report_cards_cadence
 import report_cards_page
 import summary
@@ -55,6 +57,7 @@ NETDATA = Path(os.environ.get("HART_NETDATA") or Path.home() / "dev" / "net" / "
 FETCH_EVERY = 10 * 60
 SITE = "factory/status/site"
 SHELF = "factory/status/shelf.json"
+LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"
 DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "hart" / "report-cards")
 # why: work.py imports lanes, which needs hartlib and orient_pages
@@ -147,6 +150,7 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     warnings += warnings_cards
     warnings += summary_json(data, scores)
     warnings += shelf_json(data, from_checkout)
+    warnings += news_json(data, from_checkout)
     warnings += network_and_layout(data, built, netdata or NETDATA)
     return warnings
 
@@ -180,6 +184,14 @@ def shelf_json(data: Path, from_checkout: bool) -> list[str]:
         write(data / "shelf.json", json.loads(read(SHELF, from_checkout)))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
         return [f"shelf.json not built: {e}"]
+    return []
+
+
+def news_json(data: Path, from_checkout: bool) -> list[str]:
+    try:
+        write(data / "news.json", news.build(read(LESSONS, from_checkout), check=decisions.name_check(REPO)))
+    except (subprocess.SubprocessError, OSError, ValueError) as e:
+        return [f"news.json not built: {e}"]
     return []
 
 

@@ -2465,6 +2465,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/status/news.py"
+label = "status news.py"
+kind = "generator"
+status = "live"
+path = "factory/status/news.py"
+desc = "The portal news feed (owner D1214-6f9f): the owner's recorded decisions (question, option picked, note; ~/.cache/hart/decisions/answers.jsonl) and the dated lines under Log in wiki/lessons.md, newest first, 40 at most; an entry holding a private name, LAN address, email, path, host or a dated session is left out. Writes data/news.json in the portal build. No desk briefing store exists, so briefings are not in it."
+links = [
+  { to = "factory/status/build.py", label = "data/news.json" },
+]
+
+[[node]]
 id = "factory/status/layout.py"
 label = "status layout.py"
 kind = "generator"
