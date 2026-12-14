@@ -1,6 +1,6 @@
 # CI repeat work
 
-Status: active (2026-12-14; a freeze exception, owner D1214-e17c: serious repeated work in CI takes priority when found)
+Status: proposed (2026-12-14: waits for the owner's go; a freeze exception, owner D1214-e17c: serious repeated work in CI takes priority when found)
 Lead: hart-6e, since 2026-12-14 09:10
 Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR. Every test that guards behaviour stays.
 
@@ -35,7 +35,11 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 | DS | Deploy tests: about 65 tests each rebuild the same deploy package (about 3.8 s each); build it once per run or cache it by tree hash (100–120 CI job-seconds) | waits |
 | SR | Small repeats: the roster test's clone per test (~20 s), portal photo builds (~12), the deploy-script template repo (~10), and ux_fragments' 0.5 s settle (~5) | waits |
 | D | (Go unless the advisor finds a reason not to, D1214-636a.) Checks run more than once per PR: the static checks twice in the Windows run (gone with A); guards in make ready, again in make land on the merge, and again in GitHub's `guards` job; the report-cards gate in make ready and again in CI; a full CI rerun after each `update-branch` in make land | waits |
-| E | (Go unless the advisor finds a reason not to, D1214-636a.) The cycle: from 12-12 to 12-14, 135 PRs had 300 PR runs of `check` (2.2 each, up to 7), all full. Each fix round and each merge of main into the branch reruns everything: make ready merges main whenever it moved (a new merge base, so the golden base is rebuilt too), and make land's `update-branch` starts one more full run. Proposal: merge main only on a conflict or once at land, and collect review fixes into one push | waits |
+| E | (Go unless the advisor finds a reason not to, D1214-636a.) Merge main into a branch only on a conflict or once at land, and collect review fixes into one push; see [Lane E](#lane-e) | waits |
+
+## Lane E
+
+The cycle: from 12-12 to 12-14, 135 PRs had 300 PR runs of `check` (2.2 each, up to 7), all full. Each fix round and each merge of main into the branch reruns everything: make ready merges main whenever it moved (a new merge base, so the golden base is rebuilt too), and make land's `update-branch` starts one more full run. Proposal: merge main only on a conflict or once at land, and collect review fixes into one push
 
 ## For the 12-24 review
 
