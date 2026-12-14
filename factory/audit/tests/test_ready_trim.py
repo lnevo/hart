@@ -145,7 +145,7 @@ class StaticWithout(unittest.TestCase):
 
 
 class ReadyLeavesHabitsToCi(ReadyCase):
-    def test_the_skip_line_names_habits_and_check_sh_skips_the_guards(self) -> None:
+    def test_the_skip_line_names_habits_and_no_check_sh_runs_on_the_github_gate(self) -> None:
         said: list[str] = []
         sent: list[list[str]] = []
         self.gate = "github: nothing private"
@@ -160,14 +160,12 @@ class ReadyLeavesHabitsToCi(ReadyCase):
             say=said.append,
             checks=(R.Step(ready_tools.HABITS_STEP, ("false",)), R.Step("ok", ("true",))),
             trim=lambda repo, base, say: ready_tools.TrimPlan(True, False, base),
-            heavy_place=lambda repo: "",
             remote_checks=remote_checks,
         )
         self.assertTrue(any(s.startswith("habits ratchet: not run on the Mac") for s in said), said)
         line = next(s for s in said if s.startswith("CI checks make ready skipped"))
         self.assertIn("habits: the test count fell against", line)
-        self.assertEqual([ready_tools.win_run_argv(guards_ran=True)], sent)
-        self.assertIn("CHECK_GUARDS=elsewhere ./factory/check.sh", sent[0][-1])
+        self.assertEqual(([], []), (sent, self.remote_cmds))  # why: D1214-b34d; CI's habits job gives the verdict
 
     def test_the_remote_gate_skips_the_guards_on_a_fall(self) -> None:
         said: list[str] = []
