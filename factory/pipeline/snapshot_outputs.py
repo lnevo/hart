@@ -35,6 +35,7 @@ from hartlib.core.paths import main_checkout
 
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
+import golden_reads
 import manifest
 
 ROOT = hartlib.root.REPO_ROOT
@@ -86,6 +87,7 @@ class BuildStep:
     keep: str = ""  # why: a folder under the snapshot the step writes into ({snapshot}/<keep>), kept file by file
     outputs: tuple[str, ...] = ()  # why: kept even when the build leaves them unchanged against the commit
     inputs: tuple[str, ...] = ()  # why: globs of the files it reads; none means it is never reused from a base
+    reads: str = ""  # why: a folder of the copy where it leaves a traced stamp per part it ran (golden_reads.py)
 
 
 @dataclass(frozen=True)
@@ -115,7 +117,12 @@ GOLDEN_TOML = "factory/pipeline/golden.toml"
 GOLDEN_CACHE = Path.home() / ".cache/hart/golden"
 CACHE_KEEP = 10  # why: snapshots kept in the cache; each holds a whole site build, and parallel lanes share it
 # why: a change to any of these builds a new cache entry; snapshot_golden.py decides which steps a head reuses
-ENGINE = ("factory/pipeline/snapshot_outputs.py", "factory/pipeline/snapshot_golden.py", GOLDEN_TOML)
+ENGINE = (
+    "factory/pipeline/snapshot_outputs.py",
+    "factory/pipeline/snapshot_golden.py",
+    "factory/pipeline/golden_reads.py",
+    GOLDEN_TOML,
+)
 FIXED_TIME = "946684800"  # why: 2000-01-01 UTC; a zip holds no time before 1980, so 0 breaks the Office builders
 
 
@@ -163,7 +170,12 @@ def read_contract(path: Path) -> Contract:
 
 
 BUILD_STEPS = (
-    BuildStep("panels", ("bash", "jmri/build/schematic/build_panels.sh", "--full"), needs_plugin=True),
+    BuildStep(
+        "panels",
+        ("bash", "jmri/build/schematic/build_panels.sh", "--full"),
+        needs_plugin=True,
+        reads=".cache/panel-stamps",
+    ),
     BuildStep("publications", ("bash", "ops/hart-ops/bin/rebuild_publications.sh")),
     BuildStep("site-data", (sys.executable, SITE_VIEWS)),
 )
@@ -445,6 +457,7 @@ def run_step(step: BuildStep, copy: Path, dest: Path) -> StepResult:
     seconds = round(time.monotonic() - start, 1)
     status = "ok" if done.returncode == 0 else "failed"
     print(f"   {step.name}: {status} (exit {done.returncode}), {seconds} s", flush=True)
+    golden_reads.save(copy, step.reads, golden_reads.folder(dest / LOGS, step.name))
     return StepResult(step.name, status, done.returncode, seconds)
 
 
