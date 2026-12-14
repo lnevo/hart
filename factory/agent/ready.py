@@ -681,31 +681,18 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
     if Path.cwd().resolve() != hartlib.root.REPO_ROOT.resolve():
         steps.log = lambda *_: None  # why: a test's temporary repo; its seconds would skew the real ETAs
     steps.step("start")
+    code, error = 1, ""
     try:
-        if args.msg and args.msg_file:
-            raise ReadyError("give MSG or MSG_FILE, not both")
-        msg = read_body_file(Path.cwd(), args.msg_file, "MSG_FILE") if args.msg_file else args.msg
-        body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
-        same = {k: getattr(args, k) for k in ("title", "branch", "remote", "topic", "replace_body", "new_pr", "eta")}
-        # why: the Makefile's ready recipe passes no ONEOFF flag; make puts ONEOFF=1 in the recipe's environment
-        same["oneoff"] = args.oneoff or os.environ.get("ONEOFF", "") in {"1", "yes", "true"}
-        notes = (args.body_file, args.msg_file)
-        req = Request(tuple(args.files.split()), msg, body=body, notes=notes, pr=args.pr or 0, **same)
-        tools = Tools()
-        tools.say, tools.detail = tee.say, tee.detail
-        tools.probes = check_probes(Path.cwd())
-        tools.portal = default_portal
-        tools.mac_slot = default_mac_slot
-        tools.trim = default_trim
-        tools.golden = default_golden
-        tools.repeat_red = load("ready_repeat.py").gate
-        tools.progress = steps.step
-        shipped = ready(Path.cwd(), req, tools)
+        shipped = ship_run(args, tee, steps)
+        code = 0  # why: the run passed once ready() returns; a failure writing the report below is not a failed run
     except (OSError, ReadyError) as exc:
+        error = str(exc)
         steps.finish(False)
         tee.write(f"make ready: {exc}")
         print(f"make ready: {exc}\n{where}", file=sys.stderr)
         return 1
+    finally:  # why: a crash too; a run's event is how the context trial counts make ready runs
+        log_run(Path.cwd(), code, steps.stopped or (steps.current[0] if steps.current else ""), error)
     steps.finish(True)
     tee.say(
         f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
@@ -716,6 +703,48 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
     tee.say(f"remote log {shipped.log if shipped.log else '(none: no make remote run)'}")
     tee.say(where)
     return 0
+
+
+FAILED_CHECK = re.compile(r"\A(.{1,80}?) failed \(-?\d+\)")
+
+
+def log_run(repo: Path, code: int, step: str, error: str) -> None:
+    # why: a record, never a reason for make ready to fail
+    check = m.group(1) if (m := FAILED_CHECK.match(error)) else ""
+    text = "make ready passed" if code == 0 else f"make ready failed at {step or 'start'}"
+    text += f": {check}" if check else ""
+    try:
+        import events
+
+        found = subprocess.run(
+            ["git", "branch", "--show-current"], cwd=repo, capture_output=True, text=True, timeout=10
+        )  # fmt: skip
+        fields = {} if code == 0 else {"step": step, "check": check}
+        events.append("ready", text, branch=found.stdout.strip(), exit=code, **fields)
+    except (ImportError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"make ready: run not logged in the event log: {exc}", file=sys.stderr)
+
+
+def ship_run(args: argparse.Namespace, tee: Tee, steps: run_progress.Steps) -> Shipped:
+    if args.msg and args.msg_file:
+        raise ReadyError("give MSG or MSG_FILE, not both")
+    msg = read_body_file(Path.cwd(), args.msg_file, "MSG_FILE") if args.msg_file else args.msg
+    body = read_body_file(Path.cwd(), args.body_file) if args.body_file else args.body
+    same = {k: getattr(args, k) for k in ("title", "branch", "remote", "topic", "replace_body", "new_pr", "eta")}
+    # why: the Makefile's ready recipe passes no ONEOFF flag; make puts ONEOFF=1 in the recipe's environment
+    same["oneoff"] = args.oneoff or os.environ.get("ONEOFF", "") in {"1", "yes", "true"}
+    notes = (args.body_file, args.msg_file)
+    req = Request(tuple(args.files.split()), msg, body=body, notes=notes, pr=args.pr or 0, **same)
+    tools = Tools()
+    tools.say, tools.detail = tee.say, tee.detail
+    tools.probes = check_probes(Path.cwd())
+    tools.portal = default_portal
+    tools.mac_slot = default_mac_slot
+    tools.trim = default_trim
+    tools.golden = default_golden
+    tools.repeat_red = load("ready_repeat.py").gate
+    tools.progress = steps.step
+    return ready(Path.cwd(), req, tools)
 
 
 if __name__ == "__main__":
