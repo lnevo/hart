@@ -97,6 +97,10 @@ class Parse(unittest.TestCase):
         self.assertEqual(["With JS off: fetch the live HTML."], ux["per_slice"])
         self.assertEqual(QUESTIONS, ux["questions"])
 
+    def test_measure_lines_run_to_the_end_when_no_blank_line_follows(self) -> None:
+        lines = ["intro", "How to measure again:", "make a", "make b"]
+        self.assertEqual(rcm.measure_lines(lines), ["make a", "make b"])
+
     def test_the_areas_come_from_the_rubric_not_the_wiki_table(self) -> None:
         # why: the wiki table is the last scores, so an area the rubric split (Content and value, UC-L4) stays in it
         ux = parse(WIKI, CARDS)["ux"]
