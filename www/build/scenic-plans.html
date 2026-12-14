@@ -21,9 +21,11 @@
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
+          <li><a href="#how">How we planned it</a></li>
           <li><a href="#pcy-bridge">PC&amp;Y bridge</a></li>
           <li><a href="#fleming-park-bridge">Fleming Park Bridge</a></li>
           <li><a href="#both-bridges">Both bridges</a></li>
+          <li><a href="#drawings">Drawings</a></li>
         </ul>
       </nav>
     </div>
@@ -36,6 +38,15 @@
       Copy a scene below, change its text and photos, and add a link to the jump list above.
       Photos: own pictures in assets/build/<scene>/ (resized, no EXIF); pictures from the archive are resized copies there too.
     -->
+
+    <section class="scene" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How we planned it</h2>
+      <ul class="scene-steps">
+        <li>Prototype photos and history come from the site's <a href="../photos/index.html#historical">historical photos</a>.</li>
+        <li>The spans are laid out to scale against the wall, using commercial kits: a Central Valley Parker camelback cut to 2 of its 8 panels, a 150' Warren truss and a 72' through girder. The Fleming Park Bridge is planned from a double-track camelback kit with a two-lane road deck. The <a href="#drawings">drawings</a> show the result.</li>
+        <li>AI mockups (Gemini) were drawn on photos of the bare benchwork to try the look before building, and refined by prompt. The first Fleming Park mockup got the track wrong, which its caption says.</li>
+      </ul>
+    </section>
 
     <section class="scene" id="pcy-bridge" aria-labelledby="pcy-bridge-title">
       <h2 id="pcy-bridge-title">PC&amp;Y bridge</h2>
@@ -68,9 +79,10 @@
             </figcaption>
           </figure>
         </li>
-        <li style="--r: 1.33">
+        <li class="is-ai" style="--r: 1.33">
           <figure>
             <a class="scene-photo" href="../assets/build/bridge-scene/pcy-mockup.jpg">
+              <span class="scene-badge" aria-hidden="true">AI mockup</span>
               <img src="../assets/build/bridge-scene/pcy-mockup.jpg" width="1152" height="864" decoding="async" loading="lazy" alt="AI mockup of a model truss bridge with a boxcar crossing a river below the printed hill backdrop.">
             </a>
             <figcaption>
@@ -114,9 +126,10 @@
             </figcaption>
           </figure>
         </li>
-        <li style="--r: 1.33">
+        <li class="is-ai" style="--r: 1.33">
           <figure>
             <a class="scene-photo" href="../assets/build/bridge-scene/fleming-mockup.jpg">
+              <span class="scene-badge" aria-hidden="true">AI mockup</span>
               <img src="../assets/build/bridge-scene/fleming-mockup.jpg" width="1152" height="864" decoding="async" loading="lazy" alt="AI mockup of a light blue truss road bridge on concrete piers over a river, with a refinery and curved track at left.">
             </a>
             <figcaption>
@@ -156,6 +169,40 @@
               <span class="scene-label">Aerial B</span>
               <span class="scene-caption">Along the channel, the road bridge in front.</span>
               <span class="scene-credit">Allegheny County Government (Facebook photos)</span>
+            </figcaption>
+          </figure>
+        </li>
+      </ol>
+    </section>
+
+    <section class="scene" id="drawings" aria-labelledby="drawings-title">
+      <h2 id="drawings-title">Drawings</h2>
+      <p>
+        The bridge spans to scale against the wall: about 39-1/8 in of bridge in view, with the 72' girder at about 10 in, the 150' truss at about 20-3/4 in
+        and 2 panels of the 200' camelback at about 6-7/8 in. The upper deck at 4-1/4 in crosses in front, and the view block with its trees hides the island end.
+      </p>
+      <ol class="scene-row is-stack">
+        <li style="--r: 6.33">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/drawing-elevation.svg">
+              <img src="../assets/build/bridge-scene/drawing-elevation.svg" width="868" height="137" decoding="async" loading="lazy" alt="Elevation drawn to scale from the aisle looking west: the 200' camelback's first two panels at the south wall, the 150' truss with a boxcar, the 72' girder, the upper deck in front and the view block behind trees.">
+            </a>
+            <figcaption>
+              <span class="scene-label">From the aisle</span>
+              <span class="scene-caption">Looking west, to scale. The upper deck passes in front of the girder.</span>
+              <span class="scene-credit">HART drawing</span>
+            </figcaption>
+          </figure>
+        </li>
+        <li class="scene-narrow" style="--r: 0.74">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/drawing-plan.svg">
+              <img src="../assets/build/bridge-scene/drawing-plan.svg" width="650" height="880" decoding="async" loading="lazy" alt="Plan view of the bridge spans along the west wall, with the upper deck curving across the top right and the view block and trees beside the girder.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Looking down</span>
+              <span class="scene-caption">The three spans along the wall, the upper deck at 4-1/4 in and the view block.</span>
+              <span class="scene-credit">HART drawing</span>
             </figcaption>
           </figure>
         </li>

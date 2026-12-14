@@ -87,6 +87,60 @@
   color: var(--text-muted);
 }
 
+/* The AI mockups carry a badge and a stronger border in the accent colour. */
+.scene-row a.scene-photo {
+  position: relative;
+}
+
+.scene-row > li.is-ai a.scene-photo {
+  border: 2px solid var(--accent);
+  box-shadow: var(--shadow-pop);
+}
+
+.scene-badge {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.scene-row > li.is-ai .scene-credit {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.scene-steps {
+  max-width: 68ch;
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--text-soft);
+}
+
+.scene-steps li {
+  margin: 0 0 0.5rem;
+}
+
+/* A stack: each photo full width, one under the other. */
+.scene-row.is-stack {
+  flex-direction: column;
+}
+
+.scene-row.is-stack > li {
+  flex: none;
+  width: 100%;
+}
+
+.scene-row.is-stack > li.scene-narrow {
+  max-width: 34rem;
+}
+
 @media (max-width: 720px) {
   .scene-row {
     flex-direction: column;
