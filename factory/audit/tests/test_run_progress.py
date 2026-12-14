@@ -82,6 +82,14 @@ class Steps(unittest.TestCase):
         steps.step("checks")
         steps.finish(False)
         self.assertEqual(logged, [("ready", "checks", 0.0, "failed")])
+        self.assertEqual((steps.stopped, steps.current), ("checks", None))
+
+    def test_a_passed_run_names_no_stopped_step(self) -> None:
+        steps = P.Steps("make ready", "ready", NAMES, lambda _: None, {}, Clock())
+        steps.log = lambda *row: None
+        steps.step("checks")
+        steps.finish(True)
+        self.assertEqual(steps.stopped, "")
 
 
 class Store(unittest.TestCase):

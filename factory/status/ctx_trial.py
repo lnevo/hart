@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from datetime import date, datetime, timedelta
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,54 @@ def refresh(now: datetime, cache: Path = CACHE, script: Path = SCRIPT, run=subpr
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
         print(f"ctx_trial: kept the old cache: {e}", file=sys.stderr)
         return old
+
+
+def clear_days(log: Path) -> tuple[dict[str, int], str]:
+    # why: session_line.started writes "time<TAB>session<TAB>name<TAB>state"; its first line is the day the log began
+    counts: dict[str, int] = {}
+    first = ""
+    try:
+        rows = log.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return counts, first
+    for row in rows:
+        fields = row.split("\t")
+        try:
+            day = datetime.fromisoformat(fields[0]).date().isoformat()
+        except ValueError:
+            continue
+        first = min(first, day) if first else day
+        if len(fields) == 4 and fields[3] == "cleared":
+            counts[day] = counts.get(day, 0) + 1
+    return counts, first
+
+
+def process_rows(ready: Iterable[dict[str, Any]], clears: Path, today: date) -> list[dict[str, Any]]:
+    # why: a day before its source's first record is None, not 0: nothing was recorded then
+    cleared, clears_from = clear_days(clears)
+    ok: dict[str, int] = {}
+    failed: dict[str, int] = {}
+    ready_from = ""
+    for ev in ready:
+        day = str(ev.get("at", ""))[:10]
+        if ev.get("kind") != "ready" or not day or type(ev.get("exit")) is not int:
+            continue
+        ready_from = min(ready_from, day) if ready_from else day
+        counts = ok if ev["exit"] == 0 else failed
+        counts[day] = counts.get(day, 0) + 1
+    rows = []
+    day = date.fromisoformat(BASELINE_FROM)
+    while day <= today:
+        k = day.isoformat()
+        has_clears, has_ready = bool(clears_from) and k >= clears_from, bool(ready_from) and k >= ready_from
+        rows.append({
+            "day": k,
+            "clears": cleared.get(k, 0) if has_clears else None,
+            "ready_ok": ok.get(k, 0) if has_ready else None,
+            "ready_fail": failed.get(k, 0) if has_ready else None,
+        })  # fmt: skip
+        day += timedelta(days=1)
+    return rows
 
 
 def block(now: datetime, sample: bool = True, cache: Path = CACHE, script: Path = SCRIPT) -> dict[str, Any]:
