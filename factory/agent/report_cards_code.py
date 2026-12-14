@@ -40,8 +40,11 @@ SH_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.sh)[\"']")
 JS_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.js)[\"']")
 COMPONENTS = ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed")
 Table = Sequence[Sequence[float]]
-# why: the gate's cache line in CI (check.yml's report-cards jobs): file lookups read from the cache and files measured
+# why: the gate's cache line in CI (check.yml's report-cards jobs): lookups the restored cache answered, files measured
 TALLY: Counter[str] = Counter()
+# why: entries this process wrote (a later side reading one is no restored hit) and every entry it read or wrote
+WRITTEN: set[Path] = set()
+TOUCHED: set[Path] = set()
 _TALLY_LOCK = threading.Lock()
 
 
@@ -181,12 +184,17 @@ def measure_tree(
     wanted = [e for e in entries if in_scope(e.path)]
     out: dict[str, dict[str, Any]] = {}
     missing: list[Entry] = []
+    restored = 0
     for entry in wanted:
         hit = folder / cache_name(entry)
         try:
             out[entry.path] = json.loads(hit.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             missing.append(entry)
+            continue
+        with _TALLY_LOCK:
+            TOUCHED.add(hit)
+            restored += hit not in WRITTEN
     texts = read_blobs(root, (e.blob for e in missing))
     fresh = {e.path: measure_text(e.path, texts[e.blob]) for e in missing}
     lintable = {e.path: texts[e.blob] for e in missing if fresh[e.path].get("parsed") and not fresh[e.path]["jython"]}
@@ -198,19 +206,38 @@ def measure_tree(
         # why: the PR gate measures base and head at once; a rename keeps a reader from seeing half a file
         tmp = folder / f"{cache_name(entry)}.{os.getpid()}.{threading.get_ident()}.tmp"
         tmp.write_text(json.dumps(fresh[entry.path], sort_keys=True), encoding="utf-8")
+        with _TALLY_LOCK:
+            WRITTEN.add(folder / cache_name(entry))
+            TOUCHED.add(folder / cache_name(entry))
         os.replace(tmp, folder / cache_name(entry))
     out.update(fresh)
     with _TALLY_LOCK:
-        TALLY["cached"] += len(wanted) - len(missing)
+        TALLY["cached"] += restored
         TALLY["measured"] += len(missing)
     return dict(sorted(out.items())), len(missing)
 
 
 def cache_line() -> str:
-    # why: a hit means the restored cache held entries this run read; a miss is a cold start
+    # why: a hit means the cache held entries before this run; entries one side wrote and another read do not count
     with _TALLY_LOCK:
         cached, measured = TALLY["cached"], TALLY["measured"]
     return f"cache {'hit' if cached else 'miss'}, {measured} blobs measured ({cached} read from the cache)"
+
+
+def prune(base: Path = CACHE) -> int:
+    # why: check.yml's push run saves only what this run read or wrote, so restore-keys carry no old code version
+    with _TALLY_LOCK:
+        if not TOUCHED:
+            return 0  # why: a run that read and wrote nothing (a failed measure) keeps the cache it was given
+    gone = 0
+    for path in (base / "files").glob("*/*"):
+        if path.is_file() and path not in TOUCHED:
+            path.unlink()
+            gone += 1
+    for folder in (base / "files").glob("*"):
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+    return gone
 
 
 def commit_files(root: Path, ref: str, ruff: Path | None, cache: Path = CACHE) -> dict[str, dict[str, Any]]:

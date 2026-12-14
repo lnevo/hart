@@ -29,10 +29,15 @@ def jobs() -> dict[str, str]:
 
 
 def pyenv_key(text: str) -> str:
-    found = re.findall(r"key: (pyenv-[^\n]+)", text)
+    found = set(re.findall(r"key: (pyenv-[^\n]+)", text))
     if len(found) != 1:
-        raise AssertionError(f"{len(found)} pyenv keys in the job, not one")
-    return found[0]
+        raise AssertionError(f"{len(found)} different pyenv keys in the job, not one")
+    return found.pop()
+
+
+def cache_steps(text: str) -> list[str]:
+    # why: each step that names a pyenv key, from its `- ` line to the key
+    return re.findall(r"      - (?:(?!\n      - ).)*?key: pyenv-", text, re.S)
 
 
 class Caches(unittest.TestCase):
@@ -56,7 +61,18 @@ class Caches(unittest.TestCase):
 
     def test_a_pull_request_restores_the_packages_the_push_saved(self) -> None:
         self.assertEqual(pyenv_key(self.jobs["report-cards"]), pyenv_key(self.jobs["report-cards-warm"]))
-        self.assertIn("actions/cache/restore@", self.jobs["report-cards"].split("pyenv-")[0].rsplit("- ", 1)[-1])
+        (cards,) = cache_steps(self.jobs["report-cards"])
+        self.assertIn("actions/cache/restore@", cards)
+        (warm,) = cache_steps(self.jobs["report-cards-warm"])
+        self.assertIn("actions/cache@", warm)
+
+    def test_a_pull_requests_shard_never_saves_the_packages(self) -> None:
+        steps = cache_steps(self.jobs["shard"])
+        saving = [st for st in steps if "actions/cache@" in st]
+        restoring = [st for st in steps if "actions/cache/restore@" in st]
+        self.assertEqual((1, 1), (len(saving), len(restoring)), steps)
+        self.assertIn("if: github.event_name != 'pull_request'", saving[0])
+        self.assertIn("if: github.event_name == 'pull_request'", restoring[0])
 
     def test_the_push_saves_the_per_file_cache_under_the_pull_requests_key_scheme(self) -> None:
         warm, cards = self.jobs["report-cards-warm"], self.jobs["report-cards"]

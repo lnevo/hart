@@ -19,13 +19,15 @@ permissions:
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# Five jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
+# The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
 # when one fails; `plan` says which path the change takes; on the full path `shard` runs factory/check.sh on three runners,
 # each with CHECK_SHARD=<i>/3 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
 # balanced by their measured seconds); `report-cards` runs the report cards gate on a pull request (R59); `check`, the
 # required status check, passes only when the guards, every shard and (on a pull request) report-cards passed. A
 # docs-only or light change starts no shard: `check` runs its quick checks itself. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
+# `trim`, `trim-measure` and `habits` judge a fall in the test count. `report-cards-warm` (a push to main only)
+# fills the caches pull requests restore; it is outside `check`'s needs and gives no verdict.
 # The random-order run and its changed-line coverage are in nightly.yml, once a night on main.
 jobs:
   # Docs-only pull requests (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
@@ -147,7 +149,9 @@ jobs:
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       # The installed packages report-cards-warm saved on main's last push (restore only: a pull request's own copy
-      # would serve no other pull request). The installs below still run at the pins, so a stale copy is corrected.
+      # would serve no other pull request). The installs below still run, so every pinned package is at its pin;
+      # pip leaves a met requirement alone, so unpinned dependencies stay at the cached versions until a
+      # requirements file, the Python or the image changes the key.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -217,7 +221,9 @@ jobs:
           path: ${{ runner.temp }}/report-cards
           key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}
           restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-
-      # a measure that fails leaves the entries written so far, each one whole (report_cards_code.measure_tree)
+      # After both sides are measured, --warm deletes every entry neither side read or wrote (old code versions, files
+      # gone from main), so the saved cache does not grow with each push. A measure that fails prunes nothing and
+      # leaves the entries written so far, each one whole (report_cards_code.measure_tree).
       - continue-on-error: true
         run: python3 factory/agent/report_cards_gate.py --warm --base HEAD --head HEAD
         env:
@@ -385,10 +391,20 @@ jobs:
             ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
-      # The installed packages (unpacking the wheels took 6-8 s of each install), saved by main's push run. The
-      # installs below still run at the pins, so a copy that differs is corrected; the key is the Python, the image
-      # and both requirements files.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The installed packages (unpacking the wheels took 6-8 s of each install). Push and scheduled runs save them
+      # under main's ref; a pull request only restores them (its own copy would serve no other pull request). The
+      # installs below still run, so every pinned package is at its pin; pip leaves a met requirement alone, so
+      # unpinned dependencies stay at the cached versions until a requirements file, the Python or the image changes
+      # the key.
+      - if: github.event_name != 'pull_request'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.pythonLocation }}/lib/python*/site-packages
+            ${{ env.pythonLocation }}/bin
+          key: pyenv-shard-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+      - if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages

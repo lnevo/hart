@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -402,7 +403,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
     ap.add_argument("--floor", help="the commit whose letters are the floors (default: FLOOR_TAG, else the base)")
     ap.add_argument("--ci", action="store_true", help=f"CI's pull request run: {' '.join(CI_ARGS)}")
     ap.add_argument(
-        "--warm", action="store_true", help="measure the floor and --head only, to fill the per-file cache; no verdict"
+        "--warm",
+        action="store_true",
+        help="CI's push run: measure the floor and --head, then drop every other per-file cache entry; no verdict",
     )
     args = ap.parse_args(argv)
     if args.ci:
@@ -424,7 +427,10 @@ def main(argv: list[str] | None = None, root: Path = ROOT, measurer: Measurer = 
         )
         if args.warm:
             warm(root, (floor_side, head), measurer)
+            # why: only CI's own cache folder (HART_REPORT_CARDS_CACHE) is pruned, never ~/.cache on a Mac
+            gone = cc.prune() if os.environ.get("HART_REPORT_CARDS_CACHE") else 0
             print(f"report cards gate: warmed ({time.monotonic() - started:.0f} s, no verdict): {cc.cache_line()}")
+            print(f"report cards gate: pruned {gone} cache entries neither side read")
             return 0
         result = gate(root, base, head, measurer, Points(main_tip(root, args.main), floor_side))
     except CANNOT_RUN as err:

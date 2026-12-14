@@ -370,7 +370,11 @@ class Gate(unittest.TestCase):
         code, out = self.run_gate()
         self.assertEqual(0, code, out)
         lines = out.splitlines()
-        self.assertRegex(out, r"report cards gate: cache (hit|miss), \d+ blobs measured \(\d+ read from the cache\)")
+        cache = re.compile(r"report cards gate: cache (hit|miss), \d+ blobs measured \(\d+ read from the cache\)")
+        at = [i for i, line in enumerate(lines) if cache.fullmatch(line)]
+        verdict = [i for i, line in enumerate(lines) if line.startswith("report cards gate (floor ")]
+        self.assertEqual((1, 1), (len(at), len(verdict)), out)
+        self.assertLess(at[0], verdict[0])
         self.assertEqual("report cards gate: passed", lines[-1])
 
     def test_warm_measures_the_floor_and_head_once_each_and_gives_no_verdict(self) -> None:
@@ -383,16 +387,27 @@ class Gate(unittest.TestCase):
             return self.measurer(root, commit, rubric, clock)
 
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        env = {k: v for k, v in os.environ.items() if k != "HART_REPORT_CARDS_CACHE"}
+        with (
+            contextlib.redirect_stdout(out),
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch.object(gate.cc, "prune", return_value=0) as prune,
+        ):
             code = gate.main(["--warm", "--base", "HEAD", "--floor", self.base], root=self.repo.dir, measurer=measurer)
+        prune.assert_not_called()  # why: without CI's own cache folder named, a Mac's ~/.cache is never pruned
         self.assertEqual(0, code, out.getvalue())
         self.assertEqual(sorted([self.base, head]), sorted(seen))
         self.assertIn("warmed", out.getvalue())
         self.assertNotIn("REFUSED", out.getvalue())
         seen.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            mock.patch.dict(os.environ, {"HART_REPORT_CARDS_CACHE": str(self.repo.dir / "rc")}),
+            mock.patch.object(gate.cc, "prune", return_value=3) as prune,
+        ):
             gate.main(["--warm", "--base", "HEAD", "--floor", head], root=self.repo.dir, measurer=measurer)
         self.assertEqual([head], seen)
+        prune.assert_called_once_with()
 
     def test_warm_that_cannot_measure_exits_2(self) -> None:
         self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
@@ -401,9 +416,14 @@ class Gate(unittest.TestCase):
             raise gate.GateError("no ruff")
 
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with (
+            contextlib.redirect_stdout(out),
+            mock.patch.dict(os.environ, {"HART_REPORT_CARDS_CACHE": str(self.repo.dir / "rc")}),
+            mock.patch.object(gate.cc, "prune") as prune,
+        ):
             code = gate.main(["--warm", "--base", "HEAD"], root=self.repo.dir, measurer=broken)
         self.assertEqual(2, code, out.getvalue())
+        prune.assert_not_called()  # why: a failed measure keeps the restored cache whole
 
     def test_a_floor_tag_missing_from_the_clone_refuses_with_exit_2(self) -> None:
         # why: a CI checkout without tags cannot read the floor, so the gate fails closed
