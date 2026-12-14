@@ -212,8 +212,10 @@ class Reuse:
 def edited(source: Path, base: str, head: str) -> frozenset[str]:
     # why: the M rows only; an added, deleted or retyped file can change a folder listing a step made
     a, b = so.resolve(source, base), so.resolve(source, head)
-    words = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source).split("\0")
-    return frozenset(path for code, path in zip(words[::2], words[1::2]) if code == "M")
+    words = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source).removesuffix("\0").split("\0")
+    if len(words) % 2:  # why: rows it cannot pair count as added or removed, so a listing still builds the step
+        return frozenset()
+    return frozenset(path for code, path in zip(words[::2], words[1::2], strict=True) if code == "M")
 
 
 def parts(source: Path) -> Callable[[so.BuildStep], frozenset[str]]:
