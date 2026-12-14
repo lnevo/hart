@@ -10,6 +10,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
 
+import work_state  # why: lanes.ID and eta.LANE_START are built from work_state.ID
+
 BODY_ENV = "HART_PR_BODY"
 BODY_SUFFIXES = (".md", ".txt")
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
@@ -20,12 +22,12 @@ SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 # why: the scope trigger's one gh call (ready_lane.scope_gate); Tools.gh runs pr list only as this or PR_LIST
 SESSION_LIST_HEAD = ("pr", "list", "--state", "all", "--search")
 SESSION_LIST_TAIL = ("--limit", "100", "--json", "number,body,state,mergedAt,headRefName")
-PAGE_LANE = "P0"  # why: a project's page lane; lanes.ID needs a capital and a digit or hyphen, so not "page"
+PAGE_LANE = "P0"  # why: a project's page lane; lanes.ID starts with a capital, so not "page"
 PROJECT_PAGE = re.compile(r"wiki/projects/([a-z0-9][\w-]*)\.md")
 # why: factory/agent/takeover_ship.py names its branch f"{BRANCH_PREFIX}{slug}-{at:{STAMP}}"
 TAKEOVER_BRANCH = re.compile(r"agent/claude/takeover-(?P<slug>[a-z0-9][\w-]*?)-\d{8}-\d{6}")
 # why: read as eta.LANE_START reads a first line; "Lane-based" or "Lane briefs" is prose
-LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+[A-Z][A-Za-z0-9]*[-\d])")
+LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+" + work_state.ID + r"\b)")
 DRAFT_NOTE = (
     "GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
     "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
