@@ -239,11 +239,12 @@ class Merges(ReadyCase):
         self.main_commit("b.txt", "b2\n")
         self.change()
         out: list[str] = []
+        logged: list[str] = []
         bases: list[str] = []
-        self.ship(say=out.append, golden=lambda repo, at, body, say: bases.append(at))
+        self.ship(say=out.append, detail=logged.append, golden=lambda repo, at, body, say: bases.append(at))
         merges = sh("git", "log", "--merges", "--format=%H", "origin/main..HEAD", cwd=self.wt).split()
         self.assertEqual([], merges, "D1214-636a: no shared file, no merge")
-        self.assertIn("main moved, no shared file, no merge", out)
+        self.assertIn("main moved, no shared file, no merge", out, "on screen, not only in the log (detail)")
         self.assertEqual("b\n", (self.wt / "b.txt").read_text())
         self.assertEqual([base], bases, "the golden compare runs against the branch's own merge base")
 
@@ -347,7 +348,9 @@ class MakefileValues(unittest.TestCase):
     def setUp(self) -> None:
         logs = tempfile.TemporaryDirectory()
         self.addCleanup(logs.cleanup)
-        env = mock.patch.dict("os.environ", {"HART_QUIET_LOGS": logs.name})
+        env = mock.patch.dict(
+            "os.environ", {"HART_QUIET_LOGS": logs.name, "HART_EVENTS_DIR": "off"}
+        )  # why: R.main logs each run; a test run must not reach the real event log (Process events chart)
         env.start()
         self.addCleanup(env.stop)
 

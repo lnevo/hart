@@ -64,13 +64,13 @@ class Ship(ReadyCase):
         self.assertEqual([], self.remote_calls)
         self.assertEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
 
-    def test_a_check_failure_and_a_report_card_failure_show_together(self) -> None:
-        refuse = R.Step("report cards gate", ("sh", "-c", "echo 'project fell 9.448 -> 9.446'; exit 1"))
+    def test_a_check_failure_and_a_ux_page_failure_show_together(self) -> None:
+        refuse = R.Step("ux changed pages", ("sh", "-c", "echo 'status/work fell 9.4 -> 9.3'; exit 1"))
         with self.assertRaises(R.ReadyError) as caught:
-            self.ship_with((CEILING,), report_cards=refuse, light=(marker(self.ran, "public-text"),))
+            self.ship_with((CEILING,), ux_changed=refuse, light=(marker(self.ran, "public-text"),))
         text = str(caught.exception)
         self.assertIn("factory-ceiling: 12 over 10", text)
-        self.assertIn("project fell 9.448 -> 9.446", text)
+        self.assertIn("status/work fell 9.4 -> 9.3", text)
         self.assertEqual(["public-text"], self.ran_steps())  # why: the light step ran after both failures
 
     def test_all_passing_runs_the_tests_golden_and_remote_as_before(self) -> None:
@@ -104,20 +104,20 @@ class Message(unittest.TestCase):
             if steps:
                 raise raised
 
-        tools = ready_tools.Tools(say=lambda _: None, light=(), ux_changed=None, **over)  # type: ignore[arg-type]
+        tools = ready_tools.Tools(**{"say": lambda _: None, "light": (), "ux_changed": None, **over})  # type: ignore[arg-type]
         with self.assertRaises(R.ReadyError) as caught:
             ready_github.fast_checks(Path("."), tools, set(), local)
         return str(caught.exception)
 
     def test_an_empty_failure_message_still_reads(self) -> None:
-        text = self.fast(ready_tools.Failures([""]), checks=(), report_cards=PASSES)
+        text = self.fast(ready_tools.Failures([""]), checks=(), ux_changed=PASSES)
         self.assertIn("1 fast check(s) failed ((no message))", text)
 
     def test_the_habits_line_prints_with_the_failures(self) -> None:
         fell = ready_tools.TrimPlan(fell=True, records_here=False, base="b" * 40)
         habits = R.Step("habits ratchet", ("true",))
         text = self.fast(ready_tools.Failures(["ruff ratchet failed (1):"]), checks=(habits, RUFF),
-                         report_cards=None, trim_plan=fell)  # fmt: skip
+                         trim_plan=fell)  # fmt: skip
         self.assertIn("habits ratchet: not run on the Mac", text)
 
 
@@ -158,7 +158,7 @@ class OnWindows(unittest.TestCase):
 
         def on_mac(steps: Sequence[R.Step]) -> None:
             local.append([s.name for s in steps])
-            raise ready_tools.Failures(["report cards gate failed (1):\nproject fell"])
+            raise ready_tools.Failures(["ux changed pages failed (1):\nstatus/work fell"])
 
         tools = ready_tools.Tools(
             log_dir=tmp,
@@ -167,8 +167,7 @@ class OnWindows(unittest.TestCase):
             say=lambda _: None,
             checks=(RUFF, CEILING),
             light=(),
-            ux_changed=None,
-            report_cards=R.Step("report cards gate", ("false",)),
+            ux_changed=R.Step("ux changed pages", ("false",)),
         )
         with self.assertRaises(R.ReadyError) as caught:
             ready_github.fast_checks(tmp, tools, set(), on_mac)
@@ -177,9 +176,9 @@ class OnWindows(unittest.TestCase):
         log = tmp / f"checks-{tmp.name}.log"
         for name in ("ruff ratchet", "make static"):  # why: one entry per FAILED line, each with the log path
             self.assertIn(f"\n\n{name} failed on Windows (exit 1); log: {log}", text)
-        self.assertIn("project fell", text)
+        self.assertIn("status/work fell", text)
         self.assertIn("ok() { true; }", scripts[0])  # why: the Windows script keeps going past a failed step
-        self.assertEqual([["report cards gate"]], local)
+        self.assertEqual([["ux changed pages"]], local)
 
 
 if __name__ == "__main__":

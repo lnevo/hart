@@ -142,7 +142,6 @@ class ReadyCase(unittest.TestCase):
             regenerate=(R.Step("gen", ("python3", "-c", "open('gen.txt','w').write('made\\n')"), ("gen.txt",)),),
             checks=(R.Step("ok", ("true",)),),
             data_tests=(),
-            report_cards=None,
             light=(),
             log_dir=self.tmp / "logs",
             say=lambda text: None,

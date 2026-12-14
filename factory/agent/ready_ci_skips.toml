@@ -27,3 +27,9 @@ remote = true
 check = "panels-*"
 why = "make static leaves the panels jobs out (the schematic solve takes minutes)"
 remote = true
+
+# Lane D of wiki/projects/ci-repeat-work.md (D1214-636a): every PR's report-cards job restores main's per-file cache.
+[[skip]]
+check = "report_cards_gate.py"
+why = "the report cards gate (R59) runs in CI's report-cards job on every pull request"
+remote = false
