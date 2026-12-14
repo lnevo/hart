@@ -8,6 +8,8 @@ import sys
 from collections.abc import Mapping
 
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+DONE_TITLE = "done - clear me"
+DONE_REMINDER = "Before clearing: list your background tasks and stop or hand off by name every one still running."
 
 
 def session_tty(env: Mapping[str, str] | None = None) -> str:
@@ -42,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="set this session's tab title")
     ap.add_argument("title")
     args = ap.parse_args(argv)
+    if args.title == DONE_TITLE:
+        print(DONE_REMINDER)
     set_title(args.title)
     return 0
 

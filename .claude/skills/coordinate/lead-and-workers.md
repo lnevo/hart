@@ -4,4 +4,4 @@ Stays with the lead: `make land`, `make triage`, `make sync-main KEEP=`, `make w
 
 Workers ship only through `make ready`. On a refused command, a permission prompt or a Windows timeout they stop and report it in the hand-back; they never wait and never ask the owner. A fix round that leaves the head unmoved is not done. Workers never launch workers. Reviews go through the lane workflow.
 
-When a worker's PR lands or closes, the lead stops that worker (TaskStop). A lead or session is not done, and does not set 'done - clear me', while any task it started is still running: it stops the task or hands it off by name first.
+When a worker's PR lands or closes, the lead stops that worker (TaskStop). A lead or session is not done, and does not set 'done - clear me', while any task it started is still running: it stops the task or hands it off by name first. Before saying done, setting 'done - clear me' or handing over: list your background tasks and stop or hand off by name every one still running.
