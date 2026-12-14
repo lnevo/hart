@@ -37,6 +37,7 @@ import work_model
 work_model.REPO = REPO
 ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
 from work_model import DAYS as DAYS, PROJECTS as PROJECTS, REF as REF, Lane as Lane, Project as Project, Run as Run
+import ctx_trial
 import decisions
 import events
 import github_prs
@@ -294,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         flow=read_flow(now), trees=unowned.live_trees(REPO),
     )  # fmt: skip
     data = build(logs, now)
+    data["ctx_trial"] = ctx_trial.block(now, sample=not args.no_sample)
     tmp = args.out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
