@@ -18,6 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+import report_cards_adjust as adjust
 import report_cards_ratchet as ratchet
 
 Run = Callable[..., subprocess.CompletedProcess[str]]
@@ -178,7 +179,9 @@ def held(out: Path, cards: Mapping[str, Any], drops: Sequence[Any] = ()) -> dict
 
 def below_point(scores: Path, cards: Mapping[str, Any]) -> list[dict[str, str]]:
     # why: R62: the drops record_points would find (a full card below its last point), in the form held() reads
-    last = {c["id"]: c["scores"][-1]["value"] for c in json.loads(scores.read_text(encoding="utf-8"))["categories"]}
+    # why: R65: a one-off adjustment after the last scripted point is never the point a run is held against
+    cats = json.loads(scores.read_text(encoding="utf-8"))["categories"]
+    last = {c["id"]: adjust.last_scripted(c["scores"])["value"] for c in cats}
     return [{"card": k} for k, c in full_cards(cards).items() if round(c["value"], 3) < last.get(k, float("-inf"))]
 
 
@@ -269,11 +272,14 @@ def origin_scores(repo: Path) -> tuple[str, datetime]:
 
 
 def stored_point(text: str, card: str) -> float | None:
-    # why: the newest stored point of a card; None when it has none
+    # why: the newest scripted point of a card; None when it has none. R65: an adjustment after it never hides a drop
     for cat in json.loads(text)["categories"]:
         if cat.get("id") == card:
-            values = [s["value"] for s in cat.get("scores") or [] if isinstance(s.get("value"), (int, float))]
-            return float(values[-1]) if values else None
+            points = [s for s in cat.get("scores") or [] if isinstance(s.get("value"), (int, float))]
+            try:
+                return float(adjust.last_scripted(points)["value"])
+            except adjust.AdjustError:
+                return None
     return None
 
 
