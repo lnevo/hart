@@ -95,8 +95,10 @@ class TitleRecords(unittest.TestCase):
             "HART_TITLES_DIR": str(self.folder),
         }
 
-    def claim(self, title: str, pid: int) -> tab_title.Record | None:
-        return tab_title.claim(title, self.env(pid), self.registry)
+    def claim(self, title: str, pid: int) -> tab_title.Record:
+        rec = tab_title.claim(title, self.env(pid), self.registry)
+        assert rec is not None
+        return rec
 
     def test_make_tab_records_title_session_pid_name_and_time(self) -> None:
         self.claim("naming lead", self.me)
