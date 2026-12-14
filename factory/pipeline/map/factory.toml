@@ -1258,6 +1258,7 @@ path = "factory/agent/tab_title.py"
 desc = "make tab TITLE=\"...\": sets this session's iTerm tab title with OSC 1 written to the tty of CLAUDE_PID (from ps), so the owner never renames a tab; does nothing with no tty. A tab the owner renamed by hand keeps its name. make takeover sets '<slug> lead'; the session-lifecycle hand-over sets 'done - clear me'; the dispatch desk sets 'Dispatcher'."
 links = [
   { to = "factory/agent/lanes.py", label = "called by make takeover" },
+  { to = "factory/agent/session_line.py", label = "called at session start" },
 ]
 
 [[node]]
@@ -1266,7 +1267,7 @@ label = "session_line.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/session_line.py"
-desc = "The first line of the session-start context: 'This session: <name> [<first 8 of the session id>], lead of <project> | no project'. A session renamed with /rename keeps the name in Claude Code's session registry through a /clear, but the model starts without it while the desk still addresses the session by it. The registry entry is found by CLAUDE_PID, else by the hook's session id; the projects are the active wiki/projects pages whose Lead line names the session. With no name in the registry the line says so and names ListAgents. Also runs as python3 factory/agent/session_line.py [--session <id>]."
+desc = "The first line of the session-start context: 'This session: <name> [<first 8 of the session id>], lead of <project> | no project'. A session renamed with /rename keeps the name in Claude Code's session registry through a /clear, but the model starts without it while the desk still addresses the session by it. The registry entry is found by CLAUDE_PID, else by the hook's session id; the projects are the active wiki/projects pages whose Lead line names the session. With no name in the registry the line says so and names ListAgents. started(): on a startup or /clear it sets the tab title to 'new session' (tab_title.py), and on a /clear it appends time, ref, name and 'cleared' to ~/.cache/hart/session-events.log (HART_SESSION_EVENTS), which the desk reads at each brief. Also runs as python3 factory/agent/session_line.py [--session <id>]."
 links = [
   { to = ".claude/hooks/worktree_sweep.py", label = "loaded at session start" },
 ]

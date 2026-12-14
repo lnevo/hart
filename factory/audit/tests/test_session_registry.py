@@ -197,6 +197,39 @@ class SessionLine(unittest.TestCase):
             self.assertIn("no project known; ListAgents lists the names the desk can address", got)
 
 
+class SessionStarted(unittest.TestCase):
+    def run_start(self, tmp: str, source: str) -> tuple[mock.MagicMock, Path]:
+        folder = Path(tmp) / "sessions"
+        folder.mkdir(exist_ok=True)
+        (folder / "4242.json").write_text(json.dumps({"pid": 4242, "name": "rt-lead", "sessionId": "8ad879e9-old"}))
+        log = Path(tmp) / "session-events.log"
+        env = {"CLAUDE_PID": "4242", "HART_SESSION_EVENTS": str(log)}
+        with mock.patch.object(session_line.tab_title, "set_title") as tab:
+            session_line.started("new-id", source, env, folder)
+        return tab, log
+
+    def test_a_clear_resets_the_tab_and_logs_one_line_for_the_desk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tab, log = self.run_start(tmp, "clear")
+            tab.assert_called_once()
+            self.assertEqual("new session", tab.call_args.args[0])
+            fields = log.read_text().splitlines()[0].split("\t")
+            self.assertEqual(["8ad879e9", "rt-lead", "cleared"], fields[1:])
+
+    def test_a_startup_resets_the_tab_and_logs_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tab, log = self.run_start(tmp, "startup")
+            tab.assert_called_once()
+            self.assertFalse(log.exists())
+
+    def test_a_resume_or_compact_changes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for source in ("resume", "compact"):
+                tab, log = self.run_start(tmp, source)
+                tab.assert_not_called()
+                self.assertFalse(log.exists())
+
+
 class Registry(unittest.TestCase):
     def test_an_entry_that_is_not_an_object_or_has_no_name_is_a_registry_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

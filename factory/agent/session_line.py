@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.find_root(__file__)
 hartlib.root.use("factory/agent", root=ROOT)
 import session_registry  # noqa: E402
+import tab_title  # noqa: E402
 
 PAGES = Path("wiki") / "projects"
 LEAD = re.compile(r"^Lead: (.+?), since ", re.M)
@@ -72,6 +74,30 @@ def line(session_id: str, project: Path, env: dict[str, str] | None = None, fold
     leads = lead_of(name, project / PAGES)
     role = f"lead of {', '.join(leads)}" if leads else "no project"
     return f"This session: {name}{ref}, {role} (messages to {name} are for this session; {ADDRESS})"
+
+
+def events_log(env: dict[str, str] | None = None) -> Path:
+    env = dict(os.environ) if env is None else env
+    return Path(env.get("HART_SESSION_EVENTS") or Path.home() / ".cache" / "hart" / "session-events.log")
+
+
+def started(session_id: str, source: str, env: dict[str, str] | None = None, folder: Path | None = None) -> None:
+    # why: /clear keeps the tab title and the name, so the owner's tab and the desk's lists would go stale (owner)
+    if source not in ("clear", "startup"):
+        return
+    tab_title.set_title("new session", env)
+    if source != "clear":
+        return
+    data = entry(session_id, env, folder)
+    ref = str(data.get("sessionId") or session_id)[:8]
+    name = str(data.get("name") or "").strip() or "-"
+    log = events_log(env)
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as out:
+            out.write(f"{datetime.now().astimezone().isoformat(timespec='seconds')}\t{ref}\t{name}\tcleared\n")
+    except OSError as err:
+        print(f"session_line: {log} not written ({err})", file=sys.stderr)  # why: the session start goes on
 
 
 def main(argv: list[str] | None = None) -> int:
