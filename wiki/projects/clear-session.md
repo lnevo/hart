@@ -20,7 +20,7 @@ Goal: Let the owner clear a session's context with one command and have it start
 | F-events | Process events chart in the Context trial section: session clears and make ready runs a day (owner, 11:52) (#2610) | done |
 | R | High review of clear_session.py and the recap hook; continue prompt after the recap (desk gap) (#2608) | merged |
 | C | Context readings from every session, not only takeover leads (desk request, D1214-7ad9): a `context` event per session (#2609) | merged |
-| L | Session lifetime (D1214-8f89): an `ended` row with the reason and last context % from a SessionEnd hook | in review |
+| L | Session lifetime (D1214-8f89): an `ended` row with the reason and last context % from a SessionEnd hook (#2632) | merged |
 | C2 | Sessions table on the status portal's Projects tab: one row per live session (name, project, context %, time read), the 70% gauge named by tab title, never the automatic summary; look approved (#2614) | merged |
 
 ## Notes
