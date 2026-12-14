@@ -106,7 +106,7 @@ class Verify(unittest.TestCase):
 
     def scores(self, value: float) -> dict:
         point = {"date": "2026-12-09", "value": value, "method": "v2", "provenance": self.prov}
-        # why: the v1 point is one R65 pins as history (report_cards_adjust.HISTORY)
+        # why: the v1 point is one R65 pins as history (report_cards_adjust.read_history)
         return {"categories": [{"id": "data", "scores": [{"date": "2026-12-08", "value": 9.143}, point]}]}
 
     def test_a_score_that_its_kept_measures_give_passes(self) -> None:

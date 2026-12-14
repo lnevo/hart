@@ -383,7 +383,9 @@ def unscaled(s: Mapping[str, Any], where: str, kept: Path = KEPT) -> tuple[float
 
 
 def verify(
-    scores: Mapping[str, Any], kept: Path = KEPT, history: Mapping[str, Sequence[tuple[str, float]]] = adjust.HISTORY
+    scores: Mapping[str, Any],
+    kept: Path = KEPT,
+    history: Mapping[str, Sequence[tuple[str, float]]] | None = None,
 ) -> list[str]:
     problems: list[str] = []
     left = adjust.history_left(history)

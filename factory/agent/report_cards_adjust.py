@@ -28,7 +28,6 @@ def read_history(path: Path = HISTORY_CSV) -> dict[str, tuple[tuple[str, float],
     return {card: tuple(points) for card, points in out.items()}
 
 
-HISTORY = read_history()
 # why: from and the base point's value are both rounded to 3 places, and a later rescale rounds each once more
 SCALE_ROUNDING = 0.0011
 # why: R57: the code card is the grader's grade point with nothing added or taken off, so it takes no adjustment
@@ -95,9 +94,12 @@ def adjustment(points: Sequence[Mapping[str, Any]], ask: Ask) -> dict[str, Any]:
 
 
 def history_left(
-    history: Mapping[str, Sequence[tuple[str, float]]] = HISTORY,
+    history: Mapping[str, Sequence[tuple[str, float]]] | None = None,
 ) -> dict[str, list[tuple[str, float]]]:
-    return {card: list(points) for card, points in history.items()}
+    # why: read here, not at import: orient and the hooks import this module through report_cards_cadence, and a
+    # why: code copy without docs/ (the housekeeping sweep's test repo) must still import it
+    pinned = read_history() if history is None else history
+    return {card: list(points) for card, points in pinned.items()}
 
 
 @dataclass(frozen=True)

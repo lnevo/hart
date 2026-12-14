@@ -113,7 +113,7 @@ class Points(unittest.TestCase):
         scores = json.loads((v2.ROOT / "docs/report-cards/scores.json").read_text())
         got = {c["id"]: tuple((s["date"], float(s.get("scaled", {}).get("from", s["value"])))
                               for s in c["scores"] if s.get("method") not in ("v2", "adjust")) for c in scores["categories"]}  # fmt: skip
-        self.assertEqual({k: v for k, v in adjust.HISTORY.items()}, got)
+        self.assertEqual({k: v for k, v in adjust.read_history().items()}, got)
 
     def test_an_adjustment_is_recorded_with_its_reason_and_rubric_and_verifies(self) -> None:
         said = v2.adjusted(self.ask(to=9.5))
