@@ -367,12 +367,11 @@ class Recap(Base):
     def test_session_start_hook_gives_the_recap_on_clear_only(self) -> None:
         self.make_ready()
         sweep = self.sweep()
-        agent = hartlib.root.REPO_ROOT / "factory/agent"
-        self.assertEqual(sweep.clear_recap({"source": "startup", "session_id": NEW}, agent), [])
-        (text,) = sweep.clear_recap({"source": "clear", "session_id": NEW}, agent)
+        self.assertEqual(sweep.clear_recap({"source": "startup", "session_id": NEW}), [])
+        (text,) = sweep.clear_recap({"source": "clear", "session_id": NEW})
         self.assertIn("Recap from before /clear", text)
         self.assertIn("D1214-a2b3", text)
-        self.assertEqual(sweep.clear_recap({"source": "clear", "session_id": NEW}, agent), [])
+        self.assertEqual(sweep.clear_recap({"source": "clear", "session_id": NEW}), [])
 
     def test_recap_comes_even_when_the_name_line_fails(self) -> None:
         self.make_ready()

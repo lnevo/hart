@@ -15,9 +15,8 @@ start factory/agent/progress_prune.py also runs beside the sweep, under PRUNE_TI
 lanes that are done. The sweep and the prune reach the session context as one summary line (what was removed, kept
 and archived, naming only the worktrees that need a look); their full lines go to LOG in the project, which the
 summary names. At session start it also checks the project's Claude Code auto-memory folder (memory_folder; file
-reads only) and adds at most one warning line (memory_line). At session start, before the sweep, it gives the session
-line (session_line: name, tab title, the events-log line of a /clear) and, after a /clear of a session that ran make
-clear-ready, its recap (clear_recap). A timeout or failure is one line. Never blocks: it never exits 2.
+reads only) and adds at most one warning line (memory_line). Before the sweep it gives the session line and, after a
+/clear of a session that ran make clear-ready, its recap (clear_recap). A failure is one line; it never exits 2.
 """
 
 import importlib.util
@@ -249,16 +248,14 @@ def session_line(project: str, data: dict) -> list[str]:
         lines = [mod.line(sid, Path(project))]
     except Exception as err:  # noqa: BLE001 - the session start never fails on this line
         lines = [f"This session: name not read ({type(err).__name__}: {err}); ListAgents lists the names in use"]
-    return lines + clear_recap(data, script.parent)  # why: a failed name line must not drop the recap
+    return lines + clear_recap(data)  # why: a failed name line must not drop the recap
 
 
-def clear_recap(data: dict, agent_dir: Path) -> list[str]:
-    # why: make clear-session (D1214-a2b3) recap, given after the clear-ready handover of this session
+def clear_recap(data: dict) -> list[str]:
+    # why: make clear-session (D1214-a2b3) recap; loading session_line already put factory/agent on sys.path
     if data.get("source") != "clear":
         return []
     try:
-        if str(agent_dir) not in sys.path:
-            sys.path.insert(0, str(agent_dir))
         import clear_session
 
         text = clear_session.recap(data, clear_session.World())
