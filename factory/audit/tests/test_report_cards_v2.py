@@ -196,7 +196,7 @@ class TrimFigures(unittest.TestCase):
     }
 
     def test_the_scoreboard_items_become_the_measures(self) -> None:
-        got = m2.trim_figures(self.ITEMS, 5453, 45_000)
+        got = m2.trim_figures(self.ITEMS, 5453, 45_000, ("git() wrappers", "main_checkout() copies"))
         # why: copies past one per side: git 3 + 0, main_checkout 0 + 1
         self.assertEqual(
             {"foreign_test_lines": 5453.0, "boundary_baseline_rows": 159.0, "factory_helper_copies": 4.0,

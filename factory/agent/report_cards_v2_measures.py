@@ -621,7 +621,7 @@ def trim(root: Path) -> dict[str, float]:
         print(f"report cards: trim_score did not run: {err!r}", file=sys.stderr)
         return {}
     return {
-        **trim_figures(items, foreign, ts.F0_BAR),
+        **trim_figures(items, foreign, ts.F0_BAR, tuple(ts.HELPERS)[:2]),
         "factory_path_edits": float(edits),
         "factory_unreached_files": float(len(lone)),
     }
@@ -639,17 +639,15 @@ def unreached(
     return [p for p in left if not [x for x in named[p] if x != p and not is_test(x)]]
 
 
-TRIM_ITEMS = {
-    "rows": "baseline rows",
-    "f0": "F0-scope lines",
-    "checks": "check steps with a catch in 60 days",
-    "git": "git() wrappers",
-    "main": "main_checkout() copies",
-}
+TRIM_ITEMS = {"rows": "baseline rows", "f0": "F0-scope lines", "checks": "check steps with a catch in 60 days"}
 
 
-def trim_figures(items: Mapping[str, str], foreign: int | None, bar: int) -> dict[str, float]:
-    found = {k: next((v for n, v in items.items() if n.startswith(p)), "") for k, p in TRIM_ITEMS.items()}
+def trim_figures(
+    items: Mapping[str, str], foreign: int | None, bar: int, helpers: tuple[str, ...] = ()
+) -> dict[str, float]:
+    # why: helpers are trim_score.HELPERS' git() and main_checkout() names, the items criterion 13 prints
+    labels = {**TRIM_ITEMS, **{h: h for h in helpers}}
+    found = {k: next((v for n, v in items.items() if n.startswith(p)), "") for k, p in labels.items()}
     nums = {k: [int(x.replace(",", "")) for x in re.findall(r"\d[\d,]*", v)] for k, v in found.items()}
     out: dict[str, float] = {}
     if foreign is not None:
@@ -662,8 +660,9 @@ def trim_figures(items: Mapping[str, str], foreign: int | None, bar: int) -> dic
         out["checks_earning_share"] = nums["checks"][0] / nums["checks"][1]
     # why: owner D1214-e747: trim_score's target is one git() and one main_checkout() in factory/ and one in the
     # why: hooks, so every copy past one on a side is a duplicate
-    if len(nums["git"]) == 2 and len(nums["main"]) == 2:
-        out["factory_helper_copies"] = float(sum(max(n - 1, 0) for n in (*nums["git"], *nums["main"])))
+    sides = [nums[h] for h in helpers]
+    if sides and all(len(s) == 2 for s in sides):
+        out["factory_helper_copies"] = float(sum(max(n - 1, 0) for s in sides for n in s))
     return out
 
 
