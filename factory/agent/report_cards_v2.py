@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -76,10 +77,17 @@ def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str,
         scored = {a["area"]: a["score"] for a in areas if a["score"] is not None}
         # why: a measure that did not run must not lift the card by leaving its area out of the mean
         incomplete = sorted(k for a in areas for k in a["not_measured"])
-        value = weighted_mean(scored, weight) if scored and not incomplete else None
+        raw = weighted_mean(scored, weight) if scored and not incomplete else None
+        value = None if raw is None else min(raw + lift(rubric, card), 10.0)
         letter = report_cards_page.letter(value, 10) if value is not None else "incomplete"
-        cards[card] = {"value": value, "letter": letter, "areas": areas, "incomplete": incomplete}
+        cards[card] = {"value": value, "raw": raw, "letter": letter, "areas": areas, "incomplete": incomplete}
     return cards
+
+
+def lift(rubric: Mapping[str, Any], card: str) -> float:
+    # why: R64 (owner D1214-05f7): a rubric change that measures a card under its earned floor records it at the
+    # why: floor; [options.lift.<card>] is that gap, added to the card only, so each area keeps its real value
+    return float(rubric.get("options", {}).get("lift", {}).get(card, 0.0))
 
 
 def tree_measures(
@@ -255,6 +263,14 @@ def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str
         # why: a rescale follows a rubric change only; a lower run under the card's own rubric is a drop (review #2579)
         if (points_of(text, card)[-1].get("provenance") or {}).get("rubric") == rec["provenance"]["rubric"]:
             done.append(f"{card}: its last point is already under rubric {rec['provenance']['rubric']}, no rescale")
+            continue
+        # why: R64: the rubric never takes a card under the floor its last point earned; the gap goes in the rubric
+        # why: review #2585: a lift is exactly the gap to the floor, so a mistyped or stale one is refused too
+        floor = report_cards_page.cutoff(points_of(text, card)[-1]["value"], 10)
+        raw = rec["cards"][card].get("raw", value)
+        need = max(math.ceil(round((floor - raw) * 1000, 6)) / 1000, 0.0)
+        if abs((value - raw) - need) > 1e-6:
+            done.append(f"{card} {round(value, 3)}: its floor is {floor}; set [options.lift] {card} = {need}")
             continue
         text, factor = rescaled(text, card, value, rec["provenance"]["rubric"])
         # why: a card the new rubric leaves at or above its series high takes its point unscaled, as record would
