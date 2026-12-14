@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scenic plans — HART</title>
+  <meta name="description" content="Plans for the scenes on the layout, each shown as the prototype, the benchwork and a mockup. First scene: the PC&amp;Y and Fleming Park bridges over the back channel.">
+  <link rel="stylesheet" href="../css/ops.css">
+  <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../css/scenes.css">
+</head>
+<body>
+  <header class="site-header" data-ops-header></header>
+  <main>
+    <div class="page-head">
+      <h1>Scenic plans</h1>
+      <p class="section-note">
+        Scenes planned for the layout, each shown as the prototype, the benchwork it will stand on and a mockup of the finished scene.
+        The first is the pair of bridges over the back channel to Neville Island. Tap a photo to see it larger.
+      </p>
+      <nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>
+          <li><a href="#how">How we planned it</a></li>
+          <li><a href="#pcy-bridge">PC&amp;Y bridge</a></li>
+          <li><a href="#fleming-park-bridge">Fleming Park Bridge</a></li>
+          <li><a href="#both-bridges">Both bridges</a></li>
+          <li><a href="#drawings">Drawings</a></li>
+        </ul>
+      </nav>
+    </div>
+
+    <!--
+      A scene is one <section class="scene"> with an id, an h2, a line or two, and one .scene-row.
+      Each <li> in the row holds a figure: a.scene-photo around the img, then a figcaption with
+      .scene-label, .scene-caption and .scene-credit. Set --r on the li to the photo's width / height.
+      Add is-steps to the row for Prototype, Benchwork, Mockup (it draws the arrows); leave it off for other sets.
+      Copy a scene below, change its text and photos, and add a link to the jump list above.
+      Photos: own pictures in assets/build/<scene>/ (resized, no EXIF); pictures from the archive are resized copies there too.
+    -->
+
+    <section class="scene" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How we planned it</h2>
+      <ul class="scene-steps">
+        <li>Prototype photos and history come from the site's <a href="../photos/index.html">Photos</a> page, on its Historical tab.</li>
+        <li>The spans are laid out to scale against the wall, using commercial kits: a Central Valley Parker camelback used as the kit's two ends, 2 panels each, either side of the south wall, a 150' Warren truss and a 72' through girder. The Fleming Park Bridge is planned from a double-track camelback kit with a two-lane road deck. The <a href="#drawings">drawings</a> show the result.</li>
+        <li>AI mockups (Gemini) were drawn on photos of the bare benchwork to try the look before building, and refined by prompt. The Fleming Park mockup drew its own track plan, which its caption says.</li>
+      </ul>
+    </section>
+
+    <section class="scene" id="pcy-bridge" aria-labelledby="pcy-bridge-title">
+      <h2 id="pcy-bridge-title">PC&amp;Y bridge</h2>
+      <p>
+        The PC&amp;Y bridge carries the railroad over the back channel to Neville Island. It is a camelback Pennsylvania-Petit truss and a
+        Double Warren truss on stone piers, with girder spans at the island end.
+      </p>
+      <ol class="scene-row is-steps">
+        <li style="--r: 3.87">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/pcy-prototype.jpg">
+              <img src="../assets/build/bridge-scene/pcy-prototype.jpg" width="1161" height="300" decoding="async" loading="lazy" alt="Panorama of the PC&amp;Y bridge across the back channel, a camelback truss and a second truss span on stone piers, with trees on both banks.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Prototype</span>
+              <span class="scene-caption">The bridge in 2001.</span>
+              <span class="scene-credit">© 2001 Bruce S. Cridlebaugh, <a href="https://pghbridges.org/pittsburghW/0577-4482/pcyrrneville.htm">Bridges and Tunnels of Allegheny County, PA</a></span>
+            </figcaption>
+          </figure>
+        </li>
+        <li style="--r: 1.33">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/pcy-benchwork.jpg">
+              <img src="../assets/build/bridge-scene/pcy-benchwork.jpg" width="1600" height="1200" decoding="async" loading="lazy" alt="Bare upper-level benchwork along the back wall under the printed hill backdrop, with the finished lower level below.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Benchwork</span>
+              <span class="scene-caption">The upper level, framed and not yet decked.</span>
+              <span class="scene-credit">HART photo</span>
+            </figcaption>
+          </figure>
+        </li>
+        <li class="is-ai" style="--r: 1.33">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/pcy-mockup.jpg">
+              <span class="scene-badge" aria-hidden="true">AI mockup</span>
+              <img src="../assets/build/bridge-scene/pcy-mockup.jpg" width="1152" height="864" decoding="async" loading="lazy" alt="AI mockup of a model truss bridge with a boxcar crossing a river below the printed hill backdrop.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Mockup</span>
+              <span class="scene-caption">The finished scene.</span>
+              <span class="scene-credit">AI mockup</span>
+            </figcaption>
+          </figure>
+        </li>
+      </ol>
+    </section>
+
+    <section class="scene" id="fleming-park-bridge" aria-labelledby="fleming-title">
+      <h2 id="fleming-title">Fleming Park Bridge</h2>
+      <p>
+        A two-lane road bridge, a light blue curved-chord through truss on concrete piers. On the layout it is a view block and stands taller than
+        the PC&amp;Y bridge. The model is planned as a converted double-track camelback kit with a two-lane road deck, painted light blue, on concrete piers.
+      </p>
+      <ol class="scene-row is-steps">
+        <li style="--r: 1.39">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/fleming-prototype.jpg">
+              <img src="../assets/build/bridge-scene/fleming-prototype.jpg" width="968" height="696" decoding="async" loading="lazy" alt="The Fleming Park Bridge, a light blue curved-chord through truss carrying a road over the channel.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Prototype</span>
+              <span class="scene-caption">The bridge in 2023.</span>
+              <span class="scene-credit">Hot Stuff Nick Sterno, August 2023, via <a href="https://www.google.com/maps/place/Fleming+Park+Bridge">Google Maps</a></span>
+            </figcaption>
+          </figure>
+        </li>
+        <li style="--r: 1.33">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/fleming-benchwork.jpg">
+              <img src="../assets/build/bridge-scene/fleming-benchwork.jpg" width="1600" height="1200" decoding="async" loading="lazy" alt="Upper-level framing standing above the finished lower level, with the hill backdrop behind.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Benchwork</span>
+              <span class="scene-caption">The framing where the bridge will stand.</span>
+              <span class="scene-credit">HART photo</span>
+            </figcaption>
+          </figure>
+        </li>
+        <li class="is-ai" style="--r: 1.33">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/fleming-mockup.jpg">
+              <span class="scene-badge" aria-hidden="true">AI mockup</span>
+              <img src="../assets/build/bridge-scene/fleming-mockup.jpg" width="1152" height="864" decoding="async" loading="lazy" alt="AI mockup of a light blue truss road bridge on concrete piers over a river, with a refinery and curved track at left.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Mockup</span>
+              <span class="scene-caption">The plan has the track drop around the chemical plant, pass under the Fleming Park Bridge and swing toward the aisle to join the main on the right. Gemini drew the bridge well and its own track plan.</span>
+              <span class="scene-credit">AI mockup</span>
+            </figcaption>
+          </figure>
+        </li>
+      </ol>
+    </section>
+
+    <section class="scene" id="both-bridges" aria-labelledby="both-title">
+      <h2 id="both-title">Both bridges</h2>
+      <p>
+        Two aerials of the back channel with the Fleming Park Bridge and the PC&amp;Y bridge side by side, taken while the road bridge was under repair.
+      </p>
+      <ol class="scene-row">
+        <li style="--r: 1.78">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/aerial-a.jpg">
+              <img src="../assets/build/bridge-scene/aerial-a.jpg" width="1600" height="899" decoding="async" loading="lazy" alt="Aerial view of the Fleming Park Bridge wrapped for repair, with the railroad bridge beside it, Neville Island's plants at right and the mainland tracks at left.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Aerial A</span>
+              <span class="scene-caption">The road bridge wrapped, the railroad bridge beside it.</span>
+              <span class="scene-credit">Allegheny County Government (Facebook photos)</span>
+            </figcaption>
+          </figure>
+        </li>
+        <li style="--r: 1.78">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/aerial-b.jpg">
+              <img src="../assets/build/bridge-scene/aerial-b.jpg" width="1600" height="899" decoding="async" loading="lazy" alt="Aerial view along the back channel, the Fleming Park Bridge in front and the railroad bridge behind it, with the mainland hillside at left and tank farms at right.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Aerial B</span>
+              <span class="scene-caption">Along the channel, the road bridge in front.</span>
+              <span class="scene-credit">Allegheny County Government (Facebook photos)</span>
+            </figcaption>
+          </figure>
+        </li>
+      </ol>
+    </section>
+
+    <section class="scene" id="drawings" aria-labelledby="drawings-title">
+      <h2 id="drawings-title">Drawings</h2>
+      <p>
+        The bridge spans to scale against the wall: about 39-1/8 in of bridge in view, with the 72' girder at about 10 in, the 150' truss at about 20-3/4 in
+        and the 200' camelback's 2 end panels on this side of the south wall at about 6-7/8 in. The kit's other 2 end panels, about 6-7/8 in, stand south of the wall and show when it opens; the middle 4 are left out. The upper deck at 4-1/4 in crosses in front, and the view block with its trees hides the island end.
+      </p>
+      <ol class="scene-row is-stack">
+        <li style="--r: 6.94">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/drawing-elevation.svg">
+              <img src="../assets/build/bridge-scene/drawing-elevation.svg" width="952" height="137" decoding="async" loading="lazy" alt="Elevation drawn to scale from the aisle looking west: the 200' camelback's two end panels at the south wall, the 150' truss with a boxcar, the 72' girder, the upper deck in front and the view block behind trees.">
+            </a>
+            <figcaption>
+              <span class="scene-label">From the aisle</span>
+              <span class="scene-caption">Looking west, to scale. The upper deck passes in front of the girder.</span>
+              <span class="scene-credit">HART drawing</span>
+            </figcaption>
+          </figure>
+        </li>
+        <li class="scene-narrow" style="--r: 0.67">
+          <figure>
+            <a class="scene-photo" href="../assets/build/bridge-scene/drawing-plan.svg">
+              <img src="../assets/build/bridge-scene/drawing-plan.svg" width="650" height="970" decoding="async" loading="lazy" alt="Plan view of the bridge spans along the west wall, with the upper deck curving across the top right and the view block and trees beside the girder.">
+            </a>
+            <figcaption>
+              <span class="scene-label">Looking down</span>
+              <span class="scene-caption">The three spans along the wall, the upper deck at 4-1/4 in and the view block.</span>
+              <span class="scene-credit">HART drawing</span>
+            </figcaption>
+          </figure>
+        </li>
+      </ol>
+    </section>
+
+    <p class="back-top"><a href="#top">Back to top</a></p>
+  </main>
+  <footer class="site-footer" data-ops-footer></footer>
+  <script src="../js/nav.js"></script>
+  <script src="../js/a11y.js"></script>
+  <script src="../js/photo-viewer.js"></script>
+  <script src="../js/scenes.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      HARTOps.mountChrome("build-scenic").catch(function (err) {
+        console.error(err);
+      });
+    });
+  </script>
+</body>
+</html>
