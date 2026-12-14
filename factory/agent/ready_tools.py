@@ -505,21 +505,17 @@ def is_ancestor(repo: Path, older: str, newer: str) -> bool:
 
 
 # why: D1214-b34d A; CI skips check.sh's portal job (no media/) and a site change takes no make remote, so it runs here
-PORTAL_INPUTS = (PY, "factory/audit/portal_inputs.py")
-PORTAL = Step("portal build", (PY, "www/scripts/check_portal_build.py"))
+PORTAL = Step("portal build", ("env", *GUARDS_RAN[1:], "CHECK_ONLY=^portal( |$)", HEAVY_CMD))
 
 
 def default_portal(repo: Path) -> str:
-    # why: as check.sh: only portal_inputs.py's exit 3 skips the check; a failed check stops make ready
-    inputs = subprocess.run(PORTAL_INPUTS, cwd=repo, capture_output=True, text=True)
-    why = inputs.stdout.strip().splitlines()[-1:] or [f"portal_inputs.py exit {inputs.returncode}"]
-    if inputs.returncode == 3:
-        return f"{PORTAL.name}: skipped, {why[0]}"
+    # why: check.sh's portal job keeps its skip rule (portal_inputs.py exit 3), named "portal skipped: <why>" then
     done = subprocess.run(PORTAL.argv, cwd=repo, capture_output=True, text=True)
+    out = (done.stdout + done.stderr).strip()
     if done.returncode != 0:
-        tail = (done.stdout + done.stderr).strip()[-4000:]
-        raise ReadyError(f"{PORTAL.name} failed ({done.returncode}); GitHub's check does not run it:\n{tail}")
-    return f"{PORTAL.name}: passed ({why[0]})"
+        raise ReadyError(f"{PORTAL.name} failed ({done.returncode}); GitHub's check does not run it:\n{out[-4000:]}")
+    said = [line.removeprefix("--- ") for line in out.splitlines() if line.startswith("--- portal")]
+    return f"{PORTAL.name}: {'; '.join(said) or 'passed'}"
 
 
 def remote_event(code: int, branch: str) -> None:

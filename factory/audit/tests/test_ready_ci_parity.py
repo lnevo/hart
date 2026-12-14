@@ -328,13 +328,12 @@ class NoWindowsRerun(ReadyCase):
 
 
 class DefaultPortal(unittest.TestCase):
-    def runs(self, inputs_code: int, build_code: int = 0) -> tuple[list[tuple[str, ...]], Any]:
+    def runs(self, code: int, out: str) -> tuple[list[tuple[str, ...]], Any]:
         ran: list[tuple[str, ...]] = []
 
         def fake(argv: Any, **_kw: Any) -> subprocess.CompletedProcess[str]:
             ran.append(tuple(argv))
-            code = inputs_code if tuple(argv) == ready_tools.PORTAL_INPUTS else build_code
-            return subprocess.CompletedProcess(argv, code, "2 site inputs changed\n", "boom\n")
+            return subprocess.CompletedProcess(argv, code, out, "")
 
         with mock.patch.object(ready_tools.subprocess, "run", fake):
             try:
@@ -342,22 +341,28 @@ class DefaultPortal(unittest.TestCase):
             except R.ReadyError as exc:
                 return ran, exc
 
-    def test_exit_three_skips_the_build(self) -> None:
-        ran, line = self.runs(3)
-        self.assertEqual([ready_tools.PORTAL_INPUTS], ran)
-        self.assertEqual("portal build: skipped, 2 site inputs changed", line)
+    def only(self) -> str:
+        return next(a.partition("=")[2] for a in ready_tools.PORTAL.argv if a.startswith("CHECK_ONLY="))
 
-    def test_a_site_input_runs_the_build(self) -> None:
-        ran, line = self.runs(0)
-        self.assertEqual([ready_tools.PORTAL_INPUTS, ready_tools.PORTAL.argv], ran)
-        self.assertEqual("portal build: passed (2 site inputs changed)", line)
+    def test_it_runs_check_sh_s_portal_job_alone_without_the_guards(self) -> None:
+        ran, line = self.runs(0, "--- portal (60s)\nALL PASSED\n")
+        self.assertEqual([ready_tools.PORTAL.argv], ran)
+        self.assertEqual(ready_tools.HEAVY_CMD, ran[0][-1])
+        self.assertIn("CHECK_GUARDS=elsewhere", ran[0])
+        self.assertEqual("portal build: portal (60s)", line)
 
-    def test_a_crash_of_portal_inputs_runs_the_build(self) -> None:
-        ran, _ = self.runs(1)
-        self.assertEqual([ready_tools.PORTAL_INPUTS, ready_tools.PORTAL.argv], ran)
+    def test_the_pattern_takes_the_job_and_its_skip_and_nothing_else(self) -> None:
+        for name in ("portal", "portal skipped: 0 changed files against origin/main, none a site input"):
+            self.assertRegex(name, self.only())
+        for name in ("unit-portal", "unit-portal test_x", "public-text", "portals"):
+            self.assertNotRegex(name, self.only())
 
-    def test_a_failed_build_stops_make_ready(self) -> None:
-        _, err = self.runs(0, build_code=1)
+    def test_a_skip_is_said(self) -> None:
+        _, line = self.runs(0, "--- portal skipped: none a site input (0s)\nALL PASSED\n")
+        self.assertEqual("portal build: portal skipped: none a site input (0s)", line)
+
+    def test_a_failed_job_stops_make_ready(self) -> None:
+        _, err = self.runs(1, "--- portal FAILED (9s)\nFAILED\n")
         self.assertIsInstance(err, R.ReadyError)
         self.assertIn("portal build failed (1)", str(err))
 
