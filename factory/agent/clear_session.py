@@ -406,7 +406,8 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
             f"cleared {what} with the recap (new session {new}); its input line was not empty, so {CONTINUE!r} was not typed"
         )
         return 1
-    w.out(f"cleared {what} with the recap; new session {new} renamed {rec.title!r} and told: {CONTINUE}")
+    renamed = f" renamed {rec.title.strip()!r} and" if rec.title.strip() else ""
+    w.out(f"cleared {what} with the recap; new session {new}{renamed} told: {CONTINUE}")
     return 0
 
 
