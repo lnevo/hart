@@ -607,21 +607,59 @@ def trim(root: Path) -> dict[str, float]:
     # why: factory/audit/trim_score.py; one it prints as not measured (no F0 cache, a shallow clone) is left out
     import trim_score as ts
 
+    import check_habits as habits
+
     try:
         f = ts.load(root, ts.CACHE)
-        items = {i.name: i.value for c in (ts.c5(f), ts.c12(f), ts.c14(f)) for i in c.items}
+        items = {i.name: i.value for c in (ts.c5(f), ts.c12(f), ts.c13(f), ts.c14(f)) for i in c.items}
         foreign = ts.foreign_only_lines(f)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as err:
+        # why: owner D1214-e747: Lean factory counts waste; the habits ratchet's path-edit count leaves out the
+        # why: standard hartlib line, so what is left in Factory files is the non-standard sys.path edits
+        edits = sum(c.get("path-edit", 0) for rel, c in habits.scan(root).items() if rel.startswith("factory/"))
+        lone = unreached(root, f.tracked, f.text, ts.is_test, habits.imported_stems)
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        habits.HabitsError,
+        subprocess.SubprocessError,
+    ) as err:
         print(f"report cards: trim_score did not run: {err!r}", file=sys.stderr)
         return {}
-    return trim_figures(items, foreign, ts.F0_BAR)
+    return {
+        **trim_figures(items, foreign, ts.F0_BAR, tuple(ts.HELPERS)[:2]),
+        "factory_path_edits": float(edits),
+        "factory_unreached_files": float(len(lone)),
+    }
+
+
+def unreached(
+    root: Path, files: list[str], text: Callable[[str], str], is_test: Callable[[str], bool], stems: Callable[..., Any]
+) -> list[str]:
+    # why: owner D1214-e747 (a small new function, allowed): a Factory module is reached when another file imports
+    # why: its name (check_habits.imported_stems) or a tracked file other than it and its tests names its path.
+    # why: review #2585: a test's import is no use, and the size ledgers and the pipeline map list every file
+    imported = stems({p: text(p) for p in files if p.endswith(".py") and not is_test(p)})
+    mods = [p for p in files if p.startswith("factory/") and p.endswith(".py") and not is_test(p)]
+    left = [p for p in mods if Path(p).stem not in imported and not p.endswith("__init__.py")]
+    named = {p: run(["git", "grep", "-l", "-F", "--", p], root).split() for p in left}
+    return [p for p in left if not [x for x in named[p] if x != p and not is_test(x) and not x.startswith(LEDGERS)]]
+
+
+LEDGERS = ("factory/audit/factory_since_f0.csv", "factory/audit/factory_ceiling.csv", "factory/pipeline/map/")
 
 
 TRIM_ITEMS = {"rows": "baseline rows", "f0": "F0-scope lines", "checks": "check steps with a catch in 60 days"}
 
 
-def trim_figures(items: Mapping[str, str], foreign: int | None, bar: int) -> dict[str, float]:
-    found = {k: next((v for n, v in items.items() if n.startswith(p)), "") for k, p in TRIM_ITEMS.items()}
+def trim_figures(
+    items: Mapping[str, str], foreign: int | None, bar: int, helpers: tuple[str, ...] = ()
+) -> dict[str, float]:
+    # why: helpers are trim_score.HELPERS' git() and main_checkout() names, the items criterion 13 prints
+    labels = {**TRIM_ITEMS, **{h: h for h in helpers}}
+    found = {k: next((v for n, v in items.items() if n.startswith(p)), "") for k, p in labels.items()}
     nums = {k: [int(x.replace(",", "")) for x in re.findall(r"\d[\d,]*", v)] for k, v in found.items()}
     out: dict[str, float] = {}
     if foreign is not None:
@@ -632,6 +670,11 @@ def trim_figures(items: Mapping[str, str], foreign: int | None, bar: int) -> dic
         out["factory_f0_scope_over_bar"] = nums["f0"][0] / bar
     if len(nums["checks"]) == 2 and nums["checks"][1]:
         out["checks_earning_share"] = nums["checks"][0] / nums["checks"][1]
+    # why: owner D1214-e747: trim_score's target is one git() and one main_checkout() in factory/ and one in the
+    # why: hooks, so every copy past one on a side is a duplicate
+    sides = [nums[h] for h in helpers]
+    if sides and all(len(s) == 2 for s in sides):
+        out["factory_helper_copies"] = float(sum(max(n - 1, 0) for s in sides for n in s))
     return out
 
 

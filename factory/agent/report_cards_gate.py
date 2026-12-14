@@ -170,8 +170,10 @@ def compare(
             values[card] = (None, None)
             continue
         # why: the card's own area weights (report_cards_v2.weights), the same on both sides
-        weight = v2.weights(rubric, card)
-        was, now = (round(v2.weighted_mean({n: side[n]["score"] for n in names}, weight), 3) for side in (b, h))
+        weight, up = v2.weights(rubric, card), v2.lift(rubric, card)
+        # why: R64: the rubric's floor lift is on both sides, so the card's floor is the letter it earned
+        was, now = (round(min(v2.weighted_mean({n: side[n]["score"] for n in names}, weight) + up, 10.0), 3)
+                    for side in (b, h))  # fmt: skip
         values[card] = (was, now)
         low = tuple(n for n in names if round(h[n]["score"], 3) < floor(b[n]["score"]))
         if now >= floor(was) and not low:

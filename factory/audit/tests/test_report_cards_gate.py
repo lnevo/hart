@@ -199,6 +199,28 @@ class Gate(unittest.TestCase):
         self.assertNotIn("accept", out)
         self.assertGreaterEqual(gate.floor(9.773), 9.6)
 
+    def test_a_floor_lift_passes_the_rubric_change_and_a_later_product_drop_is_still_refused(self) -> None:
+        # why: R64: the rubric records the card at its A+ floor with a lift; the gate adds it on both sides, so the
+        # why: rubric change passes, and a code change that then lowers the card is a real drop under that floor
+        self.measures[self.base] = {"broken_md_links": 0, "files_over_1000_lines": 0}
+        lifted = RUBRIC + "[project.Seams]\nseams = [[0, 10], [10, 0]]\n[options.lift]\nproject = 1.267\n"
+        self.repo.write(gate.RUBRIC, lifted)
+        held = {**kept(100), "commit": "d" * 40}
+        held["measures"]["machine"] = {"seams": 5}  # why: (10 + 10 + 5) / 3 = 8.333, lifted to 9.6
+        self.repo.write(f"{gate.MEASURES}/dddddddddddd-eeeeeeeeeeee.json", json.dumps(held))
+        new = {"date": "2026-12-14", "value": 9.6, "label": "new areas", "method": "v2",
+               "provenance": {"commit": "dddddddddddd", "measures": "eeeeeeeeeeee", "rubric": "ffffffffffff"}}  # fmt: skip
+        cats = [{"id": "project", "scores": [new]}, {"id": "code", "scores": [new]}]
+        self.repo.write(gate.SCORES, json.dumps({"categories": cats}))
+        changed = self.head({"broken_md_links": 0, "files_over_1000_lines": 0}, msg="new rubric at its floor")
+        code, out = self.run_gate()
+        self.assertEqual(0, code, out)
+        self.assertIn("project 9.600 -> 9.600", out)
+        self.head({"broken_md_links": 1, "files_over_1000_lines": 0}, msg="a code change")
+        code, out = self.run_gate("--base", changed)
+        self.assertEqual(1, code, out)
+        self.assertIn("project fell 9.600 -> 9.267 (floor 9.6)", out)
+
     def test_a_measure_the_head_lost_is_refused(self) -> None:
         self.head({"files_over_1000_lines": 1})
         code, out = self.run_gate()
