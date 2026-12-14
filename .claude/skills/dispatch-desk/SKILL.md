@@ -33,6 +33,8 @@ The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
 
 A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. The successor reads `~/.cache/hart/desk-state.md` first.
 
+When the desk's context fills, it clears itself: [`clear-session.md`](../session-lifecycle/clear-session.md), "The desk" (D1214-8f14).
+
 ## What the desk does not do
 
 It does not brief or launch lanes, edit a project page, run `make land`, deploy or touch a host.
