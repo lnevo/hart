@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the layout Pi's Raspberry Pi OS image on the Mac (docs/hosts/PI_OS_REBUILD.md).
+# Build the layout Pi's Raspberry Pi OS image on the Mac (archive/code/pi-os/PI_OS_REBUILD.md).
 #
 #   archive/code/pi-os/pull_from_pi.sh      # once, and again after secrets or JMRI change
 #   archive/code/pi-os/build_image.sh       # about 13 minutes the first time, 5 once cached

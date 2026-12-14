@@ -1,6 +1,6 @@
 # Layout Pi OS image
 
-This folder (kept outside `tools/hosts/pi/`, which every deploy ships to the hosts) holds the build for the layout Pi's new 64-bit Raspberry Pi OS (trixie) card: an sdm pluglist, the files that only lived on the old card, and the scripts that build the image on the Mac. The plan, decisions and swap steps are in [`docs/hosts/PI_OS_REBUILD.md`](../../../docs/hosts/PI_OS_REBUILD.md).
+This folder (kept outside `tools/hosts/pi/`, which every deploy ships to the hosts) holds the build for the layout Pi's new 64-bit Raspberry Pi OS (trixie) card: an sdm pluglist, the files that only lived on the old card, and the scripts that build the image on the Mac. The plan, decisions and swap steps are in [`archive/code/pi-os/PI_OS_REBUILD.md`](PI_OS_REBUILD.md).
 
 ## Build
 
@@ -34,4 +34,4 @@ Secrets never enter the repo. `secrets.env` holds `HOUSE_WIFI_PSK`, `HOTSPOT_PSK
 
 The swap brings these from the old card: the `~/.jmri` profile, the DecoderPro roster, the STS database, `mosquitto.db`, the speed-match ledger and `~/lcos-bridge/.bridgerc`. The first `sync_hart_package.sh --pi --win` deploy installs `JMRI_UserFiles`, the desktop icons and the speed-match service. STS is built on the Pi after its database is restored.
 
-The display setup proven in the trial of 2026-11-23 is in the image: one forced `video=` per output, set by `rootfs/system/usr/local/lib/hart/display-setup.sh` at post-install; the stored EDID in the initramfs through `rootfs/system/etc/initramfs-tools/hooks/hart-edid`; a second menu bar on HDMI-A-2 (`wf-panel-pi-2.ini`, `autostart/hart-panel-2.desktop`); and kanshi profiles for both screens or either one alone. The JMRI background setting is in the image, but its picture lives in `JMRI_UserFiles`, so it shows once that is restored at the swap. trixie's first menu bar reads `~/.config/wf-panel-pi/wf-panel-pi.ini`, not the `~/.config/wf-panel-pi.ini` kept here, so it runs on trixie's defaults (open, docs/hosts/PI_OS_REBUILD.md).
+The display setup proven in the trial of 2026-11-23 is in the image: one forced `video=` per output, set by `rootfs/system/usr/local/lib/hart/display-setup.sh` at post-install; the stored EDID in the initramfs through `rootfs/system/etc/initramfs-tools/hooks/hart-edid`; a second menu bar on HDMI-A-2 (`wf-panel-pi-2.ini`, `autostart/hart-panel-2.desktop`); and kanshi profiles for both screens or either one alone. The JMRI background setting is in the image, but its picture lives in `JMRI_UserFiles`, so it shows once that is restored at the swap. trixie's first menu bar reads `~/.config/wf-panel-pi/wf-panel-pi.ini`, not the `~/.config/wf-panel-pi.ini` kept here, so it runs on trixie's defaults (open, archive/code/pi-os/PI_OS_REBUILD.md).

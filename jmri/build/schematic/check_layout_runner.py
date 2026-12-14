@@ -66,6 +66,12 @@ def _devices() -> int:
     return devices.main(["check"])
 
 
+def _parked() -> int:
+    from hartlib.layout import parked
+
+    return parked.main(["check"])
+
+
 def _phase02() -> int:
     code: int = load_script(REPO / "jmri/scripts/check_hart_phase02.py").main()
     return code
@@ -78,6 +84,7 @@ CHECKS: tuple[tuple[str, Callable[[], int]], ...] = (
     ("layout-facts", _layout_facts),
     ("railroad-facts", _railroad_facts),
     ("devices", _devices),
+    ("parked", _parked),
     ("phase02", _phase02),
 )
 

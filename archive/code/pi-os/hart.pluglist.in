@@ -1,4 +1,4 @@
-# sdm pluglist for the layout Pi (docs/hosts/PI_OS_REBUILD.md).
+# sdm pluglist for the layout Pi (archive/code/pi-os/PI_OS_REBUILD.md).
 # inside_vm.sh fills @STAGE@ (the staged copy of this folder, the secrets and the
 # checkouts), then runs sdm --customize with it.
 # Syntax: https://github.com/gitbls/sdm/blob/master/Docs/Plugins.md

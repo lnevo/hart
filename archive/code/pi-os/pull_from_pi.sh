@@ -13,7 +13,7 @@
 #     jmri/JMRI.5.16/    the JMRI install as it runs now (CATS is installed into it)
 #
 # Nothing secret is printed. Live data (profile, roster, STS database, mosquitto.db)
-# is not copied here: it is taken at swap time (docs/hosts/PI_OS_REBUILD.md, Phase 4).
+# is not copied here: it is taken at swap time (archive/code/pi-os/PI_OS_REBUILD.md, Phase 4).
 set -euo pipefail
 
 HOST="${PI_HOST:-${HART_PI_SSH:-pi}}"

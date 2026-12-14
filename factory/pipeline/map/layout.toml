@@ -2224,11 +2224,6 @@ to = "www/scripts/jmri_additions_page.py"
 label = "imports"
 
 [[link]]
-from = "tools/hartlib/src/hartlib/layout/parked.py"
-to = "tools/hosts/sync_hart_package.sh"
-label = "parked skip list"
-
-[[link]]
 from = "jmri/build/schematic/build_tables.py"
 to = "jmri/layouts/hart/scripts/run_sml_discover.sh"
 label = "--discovery-base"
@@ -2257,11 +2252,6 @@ label = "solved sheets"
 from = "jmri/build/schematic/build_panels.sh"
 to = "ext:panel-stamps"
 label = "records a stamp after a step passes"
-
-[[link]]
-from = "tools/hartlib/src/hartlib/layout/parked.py"
-to = "tools/hosts/deploy/common.sh"
-label = "hartlib.layout.parked dirs, jython"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/railroad.py"
@@ -3131,4 +3121,42 @@ path = "jmri/build/schematic/check_layout_facts.py"
 desc = "Audit: switches.csv, the device master (devices_generated.csv and devices_field.csv), tables.xml and CATS desk panels agree."
 links = [
   { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/parked/ctc"
+label = "USS CTC icons and GUIObjects.xml"
+kind = "unstructured"
+status = "parked"
+path = "jmri/layouts/hart/parked/ctc"
+desc = "USS CTC machine GUI objects and icons; the deploy does not install them while uss is parked."
+
+[[node]]
+id = "jmri/layouts/hart/parked/dispatcher"
+label = "dispatcher (options, traininfo, guide)"
+kind = "structured"
+status = "parked"
+path = "jmri/layouts/hart/parked/dispatcher"
+desc = "JMRI Dispatcher System options and traininfo files plus guide PDF; the deploy does not install them while dispatcher is parked."
+links = [
+  { to = "jmri/layouts/hart/parked/dispatcher/traininfo", label = "traininfo" },
+]
+
+[[node]]
+id = "jmri/layouts/hart/parked/tables_parked.xml"
+label = "tables_parked.xml"
+kind = "structured"
+status = "parked"
+path = "jmri/layouts/hart/parked/tables_parked.xml"
+desc = "Frozen snapshot of parked Entry/Exit, Dispatcher System and USS CTC elements split out of tables.xml."
+
+[[node]]
+id = "jmri/layouts/hart/parked/dispatcher/traininfo"
+label = "dispatcher traininfo"
+kind = "structured"
+status = "live"
+path = "jmri/layouts/hart/parked/dispatcher/traininfo"
+desc = "374 transit template files; no per-loco edit needed, loco picked in Dispatcher dialog."
+links = [
+  { to = "ext:decoderpro-roster", label = "templates, pick loco" },
 ]

@@ -27,5 +27,5 @@ else
 fi
 
 # STS (Docker) is not started here: its database is restored at swap time first
-# (docs/hosts/PI_OS_REBUILD.md, Phase 4).
+# (archive/code/pi-os/PI_OS_REBUILD.md, Phase 4).
 echo "hart-firstboot done"

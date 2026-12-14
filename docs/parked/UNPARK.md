@@ -38,12 +38,12 @@ run), with `reconcile_dispatcher_stations.py` and `generate_nx_pairs.py`, which 
   parked paths in `tools/hosts/live_paths.txt`);
 - the PanelPro wrappers `run_panelpro_stage1.sh`, `run_panelpro_traininfo_repair.sh`, `run_nx_discover.sh` and
   `run_ctc_logic_smoke.sh` and their cases in `tools/hosts/tests/`;
-- the `parked` step of `jmri/build/schematic/check_layout_runner.py` (`python3 -m hartlib.layout.parked check` still runs by hand);
 - the `ALLOW` rows of `factory/audit/check_name_copies.py` for the archived files, which that check no longer reads.
 
-To wake a feature, move its folder back, restore those steps from git (commit `bed1c397b` is the last with them) and
-follow section 2. `hartlib.layout.parked.FOLDER` and `PARKED_XML` point at the archive folder; the tables build, the
-USS board checks and the tests that put a parked feature back read the snapshot, the GUI file and the icons there.
+To wake a feature, move its scripts back from `archive/code/parked/`, restore those steps from git (commit `bed1c397b`
+is the last with them) and follow section 2. The data stayed: `hartlib.layout.parked.FOLDER` and `PARKED_XML` still point
+at `jmri/layouts/hart/parked/`, where the tables build, the USS board checks and the tests read the snapshot, the GUI file and
+the icons. The `parked` step of `check_layout_runner.py` still runs `python3 -m hartlib.layout.parked check`.
 
 ### Parked site pages
 

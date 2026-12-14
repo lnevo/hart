@@ -4,7 +4,7 @@
 #   archive/code/pi-os/check_image.sh [image]     (build_image.sh runs it at the end)
 #
 # It cannot boot the image (there is no Pi 5 emulator); first boot, the desktop, the
-# screens and the Wi-Fi are checked on the Pi (docs/hosts/PI_OS_REBUILD.md, Phase 5).
+# screens and the Wi-Fi are checked on the Pi (archive/code/pi-os/PI_OS_REBUILD.md, Phase 5).
 set -euo pipefail
 
 PRIV="${HART_PI_OS_PRIVATE:-$HOME/.config/hart/pi-os}"
