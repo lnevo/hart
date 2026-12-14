@@ -67,7 +67,7 @@ CHECKS = (
 )
 # why: R59; CI's report-cards job runs the same script with --ci
 REPORT_CARDS = Step("report cards gate", (PY, "factory/agent/report_cards_gate.py"), show_output=True)
-# why: lane F16; make static TESTS=changed's tests; past its limit the whole suites run on Windows or CI
+# why: lane F16; make static TESTS=changed's tests; past its limit GitHub's check runs the whole suites (D1214-b34d)
 DATA_TESTS = Step("changed tests", (PY, "factory/ci/changed_tests.py", "--quiet", "--over-limit-ok"), show_output=True)
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
 HOPS_PY = "ops/hart-ops/.venv/bin/python"
@@ -224,7 +224,7 @@ def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[C
     return "CI checks make ready skipped (GitHub runs them): " + "; ".join(f"{s.check}: {s.why}" for s in left)
 
 
-# why: lane F16; the whole unit suites and the panels jobs are heavy: Windows runs them, the Mac only when it cannot
+# why: D1214-b34d; the full check.sh, run by make ready only on the private-file gate or REMOTE=1, and its portal job
 HEAVY_CMD = "./factory/check.sh"  # why: CHECK_ONLY would reach the unit jobs; test_check_sh_guards fails under it
 EXIT_BOX_DOWN = 3  # why: capacity.EXIT_BOX_DOWN, win_run.sh's exit when the box does not answer
 FAILED_JOB = re.compile(r"^--- (.+?) FAILED", re.M)
@@ -506,11 +506,15 @@ def is_ancestor(repo: Path, older: str, newer: str) -> bool:
 
 # why: D1214-b34d A; CI skips check.sh's portal job (no media/) and a site change takes no make remote, so it runs here
 PORTAL = Step("portal build", ("env", *GUARDS_RAN[1:], "CHECK_ONLY=^portal( |$)", HEAVY_CMD))
+PORTAL_TIMEOUT = 900  # why: the job took 14 to 64 s in the timings log; a hung build must not stall make ready
 
 
 def default_portal(repo: Path) -> str:
     # why: check.sh's portal job keeps its skip rule (portal_inputs.py exit 3), named "portal skipped: <why>" then
-    done = subprocess.run(PORTAL.argv, cwd=repo, capture_output=True, text=True)
+    try:
+        done = subprocess.run(PORTAL.argv, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise ReadyError(f"{PORTAL.name} stopped after {PORTAL_TIMEOUT} s; GitHub's check does not run it") from exc
     out = (done.stdout + done.stderr).strip()
     if done.returncode != 0:
         raise ReadyError(f"{PORTAL.name} failed ({done.returncode}); GitHub's check does not run it:\n{out[-4000:]}")

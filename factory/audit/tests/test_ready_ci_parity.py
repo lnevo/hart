@@ -366,6 +366,16 @@ class DefaultPortal(unittest.TestCase):
         self.assertIsInstance(err, R.ReadyError)
         self.assertIn("portal build failed (1)", str(err))
 
+    def test_a_hung_job_stops_make_ready(self) -> None:
+        def hung(argv: Any, **kw: Any) -> subprocess.CompletedProcess[str]:
+            self.assertEqual(ready_tools.PORTAL_TIMEOUT, kw.get("timeout"))
+            raise subprocess.TimeoutExpired(argv, kw["timeout"])
+
+        with mock.patch.object(ready_tools.subprocess, "run", hung):
+            with self.assertRaises(R.ReadyError) as caught:
+                ready_tools.default_portal(Path("."))
+        self.assertIn("stopped after", str(caught.exception))
+
 
 class LightSteps(ReadyCase):
     def test_public_text_and_the_trim_gate_are_make_ready_steps(self) -> None:
