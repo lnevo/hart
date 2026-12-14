@@ -1,7 +1,7 @@
 # Clear session
 
 Status: active (2026-12-14; an owner-asked freeze exception, D1214-a2b3)
-Lead: hart-6e, since 2026-12-14 09:25
+Lead: hart-3a, since 2026-12-14 09:28 (hand-off from hart-6e)
 Goal: Let the owner clear a session's context with one command and have it start again from its own recap. It runs only on an idle session that has confirmed it is ready and has every task closed.
 
 ## Done when
@@ -14,12 +14,31 @@ Goal: Let the owner clear a session's context with one command and have it start
 
 | Id | What | State |
 |----|------|-------|
-| P1 | Proof of concept: `make clear-session NAME=<tab title>` with a DRY run, the session's own ready marker and recap, and a SessionStart hook the owner registers | building |
-| T1 | The owner's test on a throwaway session | waits on P1 |
-| F | Follow-ups from the test | waits on T1 |
+| P1 | Proof of concept: `make clear-session NAME=<tab title>` with a DRY run, the session's own ready marker, and the recap from the registered SessionStart hook (#2598) | merged |
+| T1 | The desk cleared by hart-88 at 10:29, recap loaded | done |
+| F | Follow-ups: desk steps (#2600), recap inside the inline preview, milestone clears (#2601, D1214-7ad9), trial measures | in review |
 
 ## Notes
 
 - Research and what to avoid: [CI repeat work](ci-repeat-work.md#for-the-12-24-review).
-- Agents may not edit settings, so the owner adds the hook line. Typing into iTerm2 needs the macOS Automation permission once.
+- No settings line: the recap rides on worktree_sweep.py, already registered. `/clear` and Return go as two writes; one write is taken as a paste and never submits.
 - If the test goes well it may go live before the 12-24 review.
+
+## 12-24 review (D1214-7ad9 trial)
+
+Baseline before the trial, `python3 factory/agent/ctx_measure.py --since 2026-12-10 --until 2026-12-14` (4 full days, main sessions):
+
+| Measure | Baseline |
+|---------|----------|
+| Turns above 200k context | 32% |
+| Input cost above 200k | 48% |
+| Auto-compactions | 20 (5.0 a day) |
+| Mean input-equivalent tokens a turn | 18k |
+| Total tokens a day | 599M |
+| Cold-cache rewrites after more than 60 min idle | 39 |
+
+At the review:
+
+1. Rerun the script with `--since 2026-12-15 --until 2026-12-24` and compare each row.
+2. Clears: `grep -c cleared ~/.cache/hart/session-events.log` for the window, per session and day.
+3. Lost-state incidents (a cleared session asked what it was doing or redid work): count the `make note` lines tagged ctx-trial that the desk logs.
