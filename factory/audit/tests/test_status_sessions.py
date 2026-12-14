@@ -3,7 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -14,12 +14,19 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/status", "factory/agent")
 import sessions  # noqa: E402
 
-NOW = datetime(2026, 12, 14, 14, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 14, 14, 0, tzinfo=UTC)
 
 
 def ev(sid: str, ago_min: int, pct: int, lineage: list[str] | None = None, projects: list[str] | None = None) -> dict:
     at = (NOW - timedelta(minutes=ago_min)).isoformat()
-    return {"at": at, "kind": "context", "session": sid, "lineage": lineage or [], "projects": projects or [], "context": pct}
+    return {
+        "at": at,
+        "kind": "context",
+        "session": sid,
+        "lineage": lineage or [],
+        "projects": projects or [],
+        "context": pct,
+    }
 
 
 class SessionRows(unittest.TestCase):

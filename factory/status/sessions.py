@@ -34,9 +34,7 @@ def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str,
     return out
 
 
-def build(
-    evs: list[dict[str, Any]], now: datetime, known: dict[str, str] | None = None
-) -> list[dict[str, Any]]:
+def build(evs: list[dict[str, Any]], now: datetime, known: dict[str, str] | None = None) -> list[dict[str, Any]]:
     known = names() if known is None else known
     latest: dict[str, tuple[datetime, dict[str, Any]]] = {}
     for ev in evs:
