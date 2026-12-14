@@ -1,4 +1,4 @@
-"""The pipeline map's graph checks, its layout on the repo's graph and its pages (factory/repo/build_pipeline_map.py)."""
+"""The pipeline map's graph checks (factory/repo/build_pipeline_map.py); its drawing tests are test_pipeline_map_draw.py."""
 
 from __future__ import annotations
 

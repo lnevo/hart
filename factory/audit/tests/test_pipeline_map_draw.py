@@ -1,5 +1,4 @@
-"""The pipeline map's drawing tests: the layout on the repo's graph under node, and both pages built and checked. They
-run when the page's code changes (docs/pipeline-map/checks-and-remote.md); the graph checks are in test_pipeline_map.py."""
+"""The map's drawing tests, run when the page's code changes: docs/pipeline-map/checks-and-remote.md"""
 
 from __future__ import annotations
 
@@ -19,8 +18,7 @@ from pipeline_map_fixtures import DOMAINS, MAP, NODE, ROOT, LayoutCase, js_layou
 
 class RepoPagesTest(unittest.TestCase):
     def test_repo_graph_loads_and_both_pages_build(self) -> None:
-        """The committed map: every tracked path exists, and both pages draw from it and pass their checks (the pages
-        are built, not committed: ADR-036)."""
+        # why: the committed map's pages are built, not committed (ADR-036)
         data = MAP.load(MAP.GRAPH)
         for public in (False, True):
             page = MAP.build(data, public, MAP.SITE_BACK if public else "")
@@ -45,8 +43,7 @@ class LayoutTest(LayoutCase):
                     self.assertLessEqual(upper["y"] + upper["h"], lower["y"] + 0.01, (upper["id"], lower["id"]))
 
     def test_no_link_crosses_another_box_on_the_real_map(self) -> None:
-        """layout and pathSegments on the repo's graph, compact and full: no link's drawn curve passes through a box
-        other than its own two ends (sampled along each segment)."""
+        # why: no link's drawn curve passes through a box other than its own two ends, compact and full
         script = r"""
 const m = require(process.argv[1]); const g = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
 const out = {};
@@ -74,8 +71,7 @@ process.stdout.write(JSON.stringify(out));"""
         self.assertEqual(out, {"NARROW": [], "WIDE": []})
 
     def test_cache_stops_a_chain(self) -> None:
-        """isCache: a .cache/ store saves time and feeds no content, so on the real map the line from staging.json to
-        publish_draft.py (which writes the schematic cache) lights publish_draft's own outputs, not all tables.xml feeds."""
+        # why: a .cache/ store feeds no content, so the line to publish_draft.py lights its own outputs only
         self.assertEqual(
             self.run_js(
                 "a.map(m.isCache)",
@@ -103,8 +99,7 @@ process.stdout.write(JSON.stringify(out));"""
             self.assertNotIn(past, lit)  # reached only through the cache
 
     def test_hovered_line_stops_at_hubs(self) -> None:
-        """hubs: a box with HUB_OUT or more links out and one in is a hub; on the real map a hovered line's chain stops
-        at hubs, so the line from staging.json to build_main_route.py lights its own pipeline, not what tables.xml feeds."""
+        # why: a hovered line's chain stops at a hub (HUB_OUT or more links out, one in)
         edges = (
             [{"from": "s", "to": "h"}]
             + [{"from": "h", "to": f"o{i}"} for i in range(6)]
@@ -129,9 +124,7 @@ process.stdout.write(JSON.stringify(out));"""
             self.assertNotIn(past, lit)  # reached only through a hub
 
     def test_hover_skips_side_links_and_runners(self) -> None:
-        """hoverStop, hoverWalks: a hovered line's chain stops at runners and hubs and does not walk side links or a
-        link bridged over a stop; on the real map every side value is known, and a line out of build_signals.py no
-        longer reaches through the Store pull or the page captures."""
+        # why: a hovered line's chain stops at runners and hubs and walks no side link or bridged link
         hub = "new Set(['h'])"
         self.assertEqual(
             self.run_js(
@@ -181,7 +174,7 @@ process.stdout.write(JSON.stringify(out));"""
 
 class PageTest(unittest.TestCase):
     def test_check_builds_both_pages_and_writes_nothing(self) -> None:
-        """The check check.sh and CI run: both pages drawn in memory and checked, no file written or compared."""
+        # why: the check check.sh and CI run draws both pages in memory and writes no file
         with (
             unittest.mock.patch.object(MAP, "write_page") as write,
             unittest.mock.patch.object(MAP, "build", wraps=MAP.build) as build,
