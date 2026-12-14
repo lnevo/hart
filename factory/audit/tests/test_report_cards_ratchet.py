@@ -206,6 +206,9 @@ class Record(unittest.TestCase):
             day.today.return_value = TODAY
             self.assertEqual(["data 7.667: earlier points scaled by 0.851889"], v2.rescale(rec, "new areas", ["data"]))
             done = v2.record_points(measured, cards, prov, "daily", TODAY + timedelta(days=1))
+            # why: a lower run under the same rubric is a drop for the ratchet, never a second rescale
+            lower = {**rec, "cards": {"data": {**cards["data"], "value": 7.0}}}
+            self.assertIn("already under rubric", v2.rescale(lower, "flaky run", ["data"])[0])
         self.assertEqual(([], []), (done.points, done.drops))
         self.assertEqual([], ratchet.read_rows(self.kept / "drops.csv"))
         series = json.loads(self.scores.read_text())["categories"][0]["scores"]

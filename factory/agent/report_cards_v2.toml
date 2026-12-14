@@ -148,5 +148,5 @@ ux_scripted = ["Facts sourced", "Value to readers"]
 
 [options.weights.ax]
 # why: owner 12-13 (Lane RC-A): at 432d3805f Shipping and merging 9.90, Housekeeping 9.80 and CI feedback 8.56
-# (median 6.5 minutes green): at 0.2 the card is 9.736, A+; at 1 it would be 9.42
+# (median 6.5 minutes green): at 0.2 the card is 9.734, A+; at 1 it would be 9.42
 "CI feedback" = 0.2

@@ -604,8 +604,8 @@ def trim(root: Path) -> dict[str, float]:
         f = ts.load(root, ts.CACHE)
         items = {i.name: i.value for c in (ts.c5(f), ts.c12(f), ts.c14(f)) for i in c.items}
         foreign = ts.foreign_only_lines(f)
-    except (OSError, ValueError, subprocess.SubprocessError) as err:
-        print(f"report cards: trim_score did not run: {err}", file=sys.stderr)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as err:
+        print(f"report cards: trim_score did not run: {err!r}", file=sys.stderr)
         return {}
     return trim_figures(items, foreign, ts.F0_BAR)
 

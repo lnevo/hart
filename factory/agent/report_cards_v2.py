@@ -252,6 +252,10 @@ def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str
             done.append(f"{card}: incomplete ({', '.join(rec['cards'][card]['incomplete'])}), no point")
             continue
         before = text
+        # why: a rescale follows a rubric change only; a lower run under the card's own rubric is a drop (review #2579)
+        if (points_of(text, card)[-1].get("provenance") or {}).get("rubric") == rec["provenance"]["rubric"]:
+            done.append(f"{card}: its last point is already under rubric {rec['provenance']['rubric']}, no rescale")
+            continue
         text, factor = rescaled(text, card, value, rec["provenance"]["rubric"])
         # why: a card the new rubric leaves at or above its series high takes its point unscaled, as record would
         if factor is None and round(value, 3) <= max(p["value"] for p in points_of(before, card)):
