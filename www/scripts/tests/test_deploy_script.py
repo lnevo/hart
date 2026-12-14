@@ -32,37 +32,52 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 class DeployScriptTest(unittest.TestCase):
+    # why: the repo, origin and pushed commit are built once per class; each test copies them
+    _template: tuple[Path, str]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        root = Path(tempfile.mkdtemp())
+        origin, repo = root / "origin.git", root / "repo"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+        for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+            _git(repo, "config", key, value)
+        scripts = repo / "www" / "scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy(SCRIPT, scripts / SCRIPT.name)
+        # why: committed, so each test's tree is clean as in a real deploy; it marks <test tmp>/built (repo's parent)
+        (scripts / "prepare_site.py").write_text(
+            "import pathlib, sys\n(pathlib.Path(__file__).resolve().parents[3] / 'built').touch()\nsys.exit(7)\n"
+        )
+        (repo / "tools/hosts/deploy").mkdir(parents=True)
+        for name in ("ci_pass.py",):
+            shutil.copy(CI_PASS.parent / name, repo / "tools/hosts/deploy" / name)
+        link = repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
+        link.parent.mkdir(parents=True)
+        link.symlink_to(HOLDS)  # why: it finds hartlib through the link
+        (repo / "ops" / "hart-ops" / "operator_logos").mkdir(parents=True)
+        (repo / "www" / "index.html").write_text("a\n")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-q", "-m", "one")
+        _git(repo, "remote", "add", "origin", str(origin))
+        _git(repo, "push", "-q", "origin", "main")
+        cls._template = (root, _git(repo, "rev-parse", "HEAD"))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls._template[0], True)
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
         origin, self.repo = self.tmp / "origin.git", self.tmp / "repo"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
-        subprocess.run(["git", "init", "-q", "-b", "main", str(self.repo)], check=True)
-        for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
-            _git(self.repo, "config", key, value)
-        scripts = self.repo / "www" / "scripts"
-        scripts.mkdir(parents=True)
-        shutil.copy(SCRIPT, scripts / SCRIPT.name)
-        (scripts / "prepare_site.py").write_text(
-            f"import sys\nopen({str(self.tmp / 'built')!r}, 'w').close()\nsys.exit(7)\n"
-        )
-        (self.repo / "tools/hosts/deploy").mkdir(parents=True)
-        for name in ("ci_pass.py",):
-            shutil.copy(CI_PASS.parent / name, self.repo / "tools/hosts/deploy" / name)
-        link = self.repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
-        link.parent.mkdir(parents=True)
-        link.symlink_to(HOLDS)  # why: it finds hartlib through the link
+        root, self.sha = self._template
+        shutil.copytree(root / "origin.git", origin, symlinks=True)
+        shutil.copytree(root / "repo", self.repo, symlinks=True)
+        _git(self.repo, "remote", "set-url", "origin", str(origin))
         self.holds = self.tmp / "holds"
-        (self.repo / "ops" / "hart-ops" / "operator_logos").mkdir(parents=True)
-        (self.repo / "www" / "index.html").write_text("a\n")
-        _git(self.repo, "add", ".")
-        _git(self.repo, "commit", "-q", "-m", "one")
-        _git(self.repo, "remote", "add", "origin", str(origin))
-        _git(self.repo, "push", "-q", "origin", "main")
-        self.sha = _git(self.repo, "rev-parse", "HEAD")
-        self.lock = (
-            Path(_git(self.repo, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "hart-site-deploy.lock"
-        )
+        self.lock = self.repo / ".git" / "hart-site-deploy.lock"
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         for name in ("ssh", "rsync"):

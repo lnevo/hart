@@ -75,6 +75,10 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
         <div class="head"><h2 id="exec-h">Executive summary</h2><span class="note" id="exec-note"></span></div>
         <dl class="exec" id="execrows"><dd class="note">Loading…</dd></dl>
       </section>
+      <section class="panel" id="sessions" hidden>
+        <div class="head"><h2>Sessions</h2><span class="note">One row per Claude session that reported its context in the last 2 hours. Hand off near 70%.</span></div>
+        <div class="tablewrap"><table id="sesstable"></table></div>
+      </section>
       <section class="panel" id="lanes">
         <div class="head"><h2>Lanes by project</h2><span class="note">Bar: start to ETA, or to the merge. Hover a lane for its job, PRs and what it waits on.</span></div>
         <div class="key" id="runkey"></div>
@@ -400,6 +404,14 @@ function prs(D){
   const head=p=>p.unowned&&p===rows.find(r=>r.unowned)?'<tr><th colspan="4">Other open PRs: no lane takes these</th></tr>':'';
   $('#prtable').innerHTML='<tbody>'+rows.map(p=>`${head(p)}<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';
 }
+/** The Sessions table: name, the projects the session leads (blank for none), its context gauge, when it was read. */
+function sessionsTable(D){
+  const R=D.sessions||[], byId=Object.fromEntries(D.projects.map(p=>[p.id,p]));
+  $('#sessions').hidden=!R.length; if(!R.length) return;
+  const proj=r=>r.projects.map(id=>byId[id]?`<a href="${esc(projectLink(byId[id]))}">${esc(byId[id].title)}</a>`:esc(id)).join(', ');
+  $('#sesstable').innerHTML='<thead><tr><th>Session</th><th>Project</th><th>Context</th><th>Read</th></tr></thead><tbody>'+R.map(r=>
+    `<tr><td class="mono">${esc(r.name)}</td><td>${proj(r)}</td><td>${Work.contextGauge({lead_context:r.context,lead_context_at:r.at},D.built,"The session's context reading")}</td><td class="mono">${esc(when(r.at.slice(0,16)))}</td></tr>`).join('')+'</tbody>';
+}
 function deploys(D){
   $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>
     `<tr><td class="mono">${esc(short(d.at.slice(0,10)))} ${esc(hm(d.at))}</td><td>${esc(d.host)}</td><td><span class="pill ${exitCls(d.exit)}">${esc(d.exit)}</span></td><td class="mono">${d.commit?`<a href="${REPO}/commit/${esc(d.commit)}"${Portal.out(REPO)}>${esc(String(d.commit).slice(0,9))}</a>`:''}</td></tr>`).join('')+'</tbody>'
@@ -447,7 +459,7 @@ Gantt.bind($('#gantt'),()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work));
 function drawWork(){const D=S.work; if(!D) return;
   Portal.freshness($('#fresh'),D.built,'Built');
   if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
-  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('breaks',()=>breaks(D)); run('flow',()=>flowCharts(D)); run('load',()=>load(D)); run('ctx',()=>ctxTrial(D));
+  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('sessions',()=>sessionsTable(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('breaks',()=>breaks(D)); run('flow',()=>flowCharts(D)); run('load',()=>load(D)); run('ctx',()=>ctxTrial(D));
 }
 function drawRuns(){run('runs',()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work)); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');
