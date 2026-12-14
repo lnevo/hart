@@ -314,6 +314,8 @@ class OneList(unittest.TestCase):
                 "#!/usr/bin/env bash\n"
                 f'if [[ "$*" == "factory/pipeline/manifest.py jobs check --docs-only" ]]; then cat "{repo}/lines"; exit 0; fi\n'
                 f'if [[ "$1" == factory/ci/docs_unit_tests.py ]]; then cat "{repo}/units"; exit 0; fi\n'
+                'if [[ "$1 ${2:-}" == "factory/ci/unit_env.py --defaults" ]]; then echo HART_EVENTS_DIR=off; exit 0; fi\n'
+                'if [[ "$1" == factory/ci/unit_env.py ]]; then echo GITHUB_REF; exit 0; fi\n'
                 'if [[ "$1" == factory/pipeline/manifest.py ]]; then echo "manifest.py: not the docs-only list: $*" >&2; exit 1; fi\n'
                 'echo "ran $1"\n[[ "$1" != *check_ai_speak.py ]]\n'
             )

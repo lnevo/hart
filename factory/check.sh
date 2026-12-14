@@ -279,10 +279,25 @@ if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "$unit_cleared" ]];
   exit 2
 fi
 while IFS= read -r v; do UNIT_UNSET+=(-u "$v"); done <<<"$unit_cleared"
+# It gets the NAME=value lines of `unit_env.py --defaults` (HART_EVENTS_DIR=off: no test writes the real event log)
+# unless this run set that name to a value of its own.
+UNIT_SET=()
+if ! unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)" || [[ -z "$unit_defaults" ]]; then
+  echo "STOP: factory/ci/unit_env.py --defaults listed no variable (its error is above); no check ran"
+  exit 2
+fi
+while IFS= read -r v; do
+  n="${v%%=*}"
+  if [[ "$v" != *=* || ! "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo "STOP: factory/ci/unit_env.py --defaults printed '$v', not NAME=value; no check ran"
+    exit 2
+  fi
+  [[ -n "${!n:-}" ]] || UNIT_SET+=("$v")
+done <<<"$unit_defaults"
 unit() {
   local name="$1"
   shift
-  later "$name" env "${UNIT_UNSET[@]}" "$@"
+  later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "$@"
 }
 # One step of the manifest as a job: run_line LINE [WORD...] evals the step's line (its name, then its command) inside
 # the job, and adds the words. A step runs python3 (env VAR=... python3), which runs on PY, or bash; any other program

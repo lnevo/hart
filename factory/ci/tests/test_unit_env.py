@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -64,7 +65,8 @@ class UnitEnv(unittest.TestCase):
 
     def test_drops_the_cleared_and_keeps_the_rest(self) -> None:
         self.assertEqual(
-            UE.unit_env({**CI_VALUES, "PATH": "/bin", "HART_KEPT": "kept"}), {"PATH": "/bin", "HART_KEPT": "kept"}
+            UE.unit_env({**CI_VALUES, "PATH": "/bin", "HART_KEPT": "kept"}),
+            {"PATH": "/bin", "HART_KEPT": "kept", "HART_EVENTS_DIR": "off"},
         )
 
     def test_prints_the_names_one_per_line(self) -> None:
@@ -93,7 +95,7 @@ class Launchers(unittest.TestCase):
 
     def test_github_parity_env_drops_them(self) -> None:
         env = GP.github_env({**CI_VALUES, "HART_KEPT": "kept"}, "UTC")
-        self.assertEqual(env, {"HART_KEPT": "kept", "TZ": "UTC"})
+        self.assertEqual(env, {"HART_KEPT": "kept", "HART_EVENTS_DIR": "off", "TZ": "UTC"})
 
     def test_check_sh_unit_jobs_run_without_them(self) -> None:
         text = (ROOT / "factory/check.sh").read_text()
@@ -149,6 +151,143 @@ class OuterRunSelection(unittest.TestCase):
         env = UE.unit_env({"CHECK_ONLY": "^(unit-|panels-)", "HART_KEPT": "kept"})
         self.assertNotIn("CHECK_ONLY", env)
         self.assertEqual("kept", env["HART_KEPT"])
+
+
+# why: tests that ran ready.main() wrote fake "ready" rows into the real ~/.cache/hart/events (2026-12-14)
+LOGGER = f"""import sys, unittest
+sys.path.insert(0, {str(ROOT / "factory/agent")!r})
+import events
+class T(unittest.TestCase):
+    def test_logs(self):
+        events.append("ready", "probe")
+"""
+
+
+def logged(folder: Path) -> list[Path]:
+    return sorted(folder.rglob("*.jsonl")) if folder.is_dir() else []
+
+
+# why: a unit test that appends an event through a real runner writes nothing to HOME's event log, unless the caller
+# why: set HART_EVENTS_DIR to a folder of its own, which then gets the event
+class EventLogOff(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "tests").mkdir()
+        (self.root / "tests/test_logger.py").write_text(LOGGER)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.real_log = self.home / ".cache/hart/events"
+        self.mine = self.root / "mine"
+
+    def env(self, given: str | None) -> dict[str, str]:
+        env = {k: v for k, v in os.environ.items() if k != "HART_EVENTS_DIR"} | {"HOME": str(self.home)}
+        return env | ({"HART_EVENTS_DIR": given} if given is not None else {})
+
+    def check(self, given: str | None, run: Any) -> None:
+        for folder in (self.real_log, self.mine):
+            shutil.rmtree(folder, ignore_errors=True)
+        with mock.patch.dict(os.environ, self.env(given), clear=True):
+            run()
+        self.assertEqual(logged(self.real_log), [])
+        self.assertEqual(len(logged(self.mine)), 1 if given == str(self.mine) else 0)
+
+    def test_unit_env_sets_off_unless_the_caller_set_a_value(self) -> None:
+        self.assertEqual(UE.unit_env({})["HART_EVENTS_DIR"], "off")
+        self.assertEqual(UE.unit_env({"HART_EVENTS_DIR": ""})["HART_EVENTS_DIR"], "off")
+        self.assertEqual(UE.unit_env({"HART_EVENTS_DIR": "/x"})["HART_EVENTS_DIR"], "/x")
+
+    def test_defaults_prints_name_value_lines(self) -> None:
+        script = str(ROOT / "factory/ci/unit_env.py")
+        done = subprocess.run([sys.executable, script, "--defaults"], capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.split(), ["HART_EVENTS_DIR=off"])
+        bad = subprocess.run([sys.executable, script, "--other"], capture_output=True, text=True, check=False)
+        self.assertEqual(bad.returncode, 2)
+
+    def test_make_test(self) -> None:
+        for given in (None, "", str(self.mine)):
+            with self.subTest(given=given):
+                self.check(given, lambda: self.assertEqual(RT.run_here(["tests"], root=self.root), 0))
+
+    def test_data_tests(self) -> None:
+        for given in (None, str(self.mine)):
+            with self.subTest(given=given):
+                self.check(given, lambda: self.assertTrue(*DT.run_test("tests/test_logger.py", root=self.root)))
+
+    def test_check_sh_unit_jobs(self) -> None:
+        text = (ROOT / "factory/check.sh").read_text()
+        start = text.index("UNIT_UNSET=()")
+        block = text[start : text.index("\n}\n", text.index("\nunit() {", start)) + 3]
+        script = f'later() {{ shift; "$@"; }}\n{block}unit probe "{sys.executable}" -m unittest discover -s tests -p test_logger.py\n'
+        (self.root / "factory/ci").mkdir(parents=True)
+        (self.root / "factory/ci/unit_env.py").write_text((ROOT / "factory/ci/unit_env.py").read_text())
+
+        def run() -> None:
+            env = {**os.environ, "PY": sys.executable}
+            done = subprocess.run(
+                ["bash", "-c", script], cwd=self.root, env=env, capture_output=True, text=True, check=False
+            )
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        for given in (None, "", str(self.mine)):
+            with self.subTest(given=given):
+                self.check(given, run)
+
+    def test_check_sh_stops_when_defaults_fail(self) -> None:
+        text = (ROOT / "factory/check.sh").read_text()
+        start = text.index("UNIT_UNSET=()")
+        block = text[start : text.index("\nunit() {", start)]
+        (self.root / "factory/ci").mkdir(parents=True)
+        for body in (
+            "import sys; sys.exit(1)",
+            "print('GITHUB_REF')",
+            "print('A B=1') if '--defaults' in sys.argv else print('X')",
+        ):
+            with self.subTest(body=body):
+                (self.root / "factory/ci/unit_env.py").write_text(f"import sys\n{body}\n")
+                done = subprocess.run(
+                    ["bash", "-c", block + "\necho reached\n"],
+                    cwd=self.root,
+                    env={**os.environ, "PY": sys.executable},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertNotIn("reached", done.stdout)
+
+    def test_docs_checks_unit_tests(self) -> None:
+        text = (ROOT / "factory/ci/docs_checks.sh").read_text()
+        start = text.index("# and with the NAME=value lines")
+        block = text[start : text.index('run_lines "$units"', start)]
+        self.assertLess(text.index('unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)"'), start)
+        script = f'unit_defaults=HART_EVENTS_DIR=off\n{block}"{sys.executable}" -m unittest discover -s tests -p test_logger.py\n'
+
+        def run() -> None:
+            done = subprocess.run(["bash", "-c", script], cwd=self.root, capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        for given in (None, "", str(self.mine)):
+            with self.subTest(given=given):
+                self.check(given, run)
+
+    def test_random_order(self) -> None:
+        RO = load("hart_random_order_events_test", "factory/ci/random_order.py")
+        seen: dict[str, Any] = {}
+
+        def fake_run(argv: list[str], **kw: Any) -> Any:
+            seen.update(kw["env"])
+            return subprocess.CompletedProcess(argv, 0, "", None)
+
+        for given, want in ((None, "off"), (str(self.mine), str(self.mine))):
+            seen.clear()
+            with (
+                mock.patch.dict(os.environ, self.env(given), clear=True),
+                mock.patch.object(RO.subprocess, "run", fake_run),
+            ):
+                RO.run_suite("factory/ci/tests", 1, None)
+            self.assertEqual(seen.get("HART_EVENTS_DIR"), want)
 
 
 if __name__ == "__main__":
