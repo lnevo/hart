@@ -52,6 +52,7 @@ class Fake:
         self.screen = EMPTY_SCREEN
         self.typed: list[str] = []
         self.on_type: Any = None
+        self.on_any_type: Any = None
         self.osascript_code = 0
 
     def __call__(self, args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
@@ -68,6 +69,8 @@ class Fake:
                 self.typed.append(args[4])
                 if self.on_type and args[4] == "/clear":
                     self.on_type()
+                if self.on_any_type:
+                    self.on_any_type()
                 return done("typed\n")
             return done(self.screen)
         raise AssertionError(f"unexpected command {args}")
@@ -276,8 +279,8 @@ class Clear(Base):
 
         self.fake.on_type = typed
         self.assertEqual(clear_session.clear("hart-7a", False, self.world), 0)
-        self.assertEqual(self.fake.typed, ["/clear", clear_session.CONTINUE])
-        self.assertIn("was told: Continue from your recap", self.out[-1])
+        self.assertEqual(self.fake.typed, ["/clear", "/rename hart-test lead", clear_session.CONTINUE])
+        self.assertIn("renamed 'hart-test lead' and told: Continue from your recap", self.out[-1])
         self.assertEqual(self.marker()["by"], NEW)
         self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
 
@@ -294,6 +297,18 @@ class Clear(Base):
         self.assertEqual(clear_session.clear("hart-7a", False, self.world), 1)
         self.assertEqual(self.fake.typed, ["/clear"])
         self.assertIn("was not typed", self.out[-1])
+
+    def test_no_title_types_no_rename(self) -> None:
+        self.assertEqual(clear_session.resume(TTY, self.world, "  "), True)
+        self.assertEqual(self.fake.typed, [clear_session.CONTINUE])
+
+    def test_input_not_clearing_after_the_rename_stops_before_the_prompt(self) -> None:
+        def busy() -> None:
+            self.fake.screen = EMPTY_SCREEN.replace("│ >    │", "│ > /r │")
+
+        self.fake.on_any_type = busy
+        self.assertEqual(clear_session.resume(TTY, self.world, "hart-test lead"), False)
+        self.assertEqual(self.fake.typed, ["/rename hart-test lead"])
 
     def test_no_cleared_line_times_out(self) -> None:
         self.make_ready()
