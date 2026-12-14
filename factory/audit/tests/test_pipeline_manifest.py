@@ -339,6 +339,7 @@ class DocsChecksShTest(unittest.TestCase):
                 "fi\n"
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then\n'
                 '  [[ -z "${STUB_UNIT_ENV_FAIL:-}" ]] || { echo "unit_env.py: stub error" >&2; exit 1; }\n'
+                '  [[ "${2:-}" != --defaults ]] || { echo HART_EVENTS_DIR=off; exit 0; }\n'
                 "  echo GITHUB_EVENT_NAME; exit 0\n"
                 "fi\n"
                 '[[ "$1" != tools/eat.py ]] || cat >/dev/null\n'  # a check that reads its stdin to the end
@@ -421,7 +422,8 @@ TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|[\w/]+/tests)/test\*\.py')
 # the only `later` calls with a command of their own: unit()'s, the manifest's static lines (run_line, the panels
 # jobs first), its own lines and the placeholders that run nothing (true)
 LATER_OK = re.compile(
-    r'later "\$name" env "\$\{UNIT_UNSET\[@\]\}" "\$@"$|eval "later \$line"$'
+    r'later "\$name" env "\$\{UNIT_UNSET\[@\]\}" \$\{UNIT_SET\[@\]\+"\$\{UNIT_SET\[@\]\}"\} "\$@"$'
+    r'|eval "later \$line"$'
     r'|later "\$\{line%% \*\}" run_line "\$line"$'
     r'|later "[^"]* skipped[^"]*" true$'
 )

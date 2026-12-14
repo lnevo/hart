@@ -43,6 +43,16 @@ if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "${unit_cleared//[[
   echo "STOP: factory/ci/unit_env.py listed no variable (its error is above); no docs check ran"
   exit 2
 fi
+if ! unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)" || [[ -z "${unit_defaults//[[:space:]]/}" ]]; then
+  echo "STOP: factory/ci/unit_env.py --defaults listed no variable (its error is above); no docs check ran"
+  exit 2
+fi
+while IFS= read -r v; do
+  if [[ "$v" != *=* || ! "${v%%=*}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo "STOP: factory/ci/unit_env.py --defaults printed '$v', not NAME=value; no docs check ran"
+    exit 2
+  fi
+done <<<"$unit_defaults"
 if [[ -z "${lines//[[:space:]]/}" ]]; then
   echo "STOP: factory/pipeline/manifest.py jobs check --docs-only listed no check; no docs check ran"
   exit 2
@@ -67,8 +77,13 @@ run_lines() {
 LOG_STEPS=1
 run_lines "$lines"
 LOG_STEPS=""
-# The unit tests run last, without the variables factory/ci/unit_env.py lists, as check.sh's unit jobs do.
+# The unit tests run last, without the variables factory/ci/unit_env.py lists, as check.sh's unit jobs do,
 while IFS= read -r v; do unset "$v"; done <<<"$unit_cleared"
+# and with the NAME=value lines of `unit_env.py --defaults` (HART_EVENTS_DIR=off) unless this run set that name.
+while IFS= read -r v; do
+  n="${v%%=*}"
+  [[ -n "${!n:-}" ]] || export "$v"
+done <<<"$unit_defaults"
 run_lines "$units"
 if (( ${#failed[@]} > 0 )); then
   echo "quick docs checks FAILED: ${failed[*]}"

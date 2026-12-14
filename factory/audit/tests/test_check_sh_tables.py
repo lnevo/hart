@@ -43,7 +43,7 @@ class CheckShTables(unittest.TestCase):
         self.assertTrue(steps)
         for line in steps:
             self.assertTrue(line.startswith("unit "), line)
-        self.assertIn('env "${UNIT_UNSET[@]}" "$@"', text)
+        self.assertIn('env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "$@"', text)
         listed = subprocess.run(
             [sys.executable, str(ROOT / "factory/ci/unit_env.py")], capture_output=True, text=True, check=True
         )

@@ -18,16 +18,31 @@ CLEARED = (
     # why: check.sh themselves, so test_check_sh_guards ran the wrong jobs (11 of 13 failed)
     "CHECK_ONLY",
 )
+# why: tests that ran ready.main() wrote fake "ready" rows into ~/.cache/hart/events (2026-12-14, #2629, #2634);
+# why: HART_EVENTS_DIR=off makes factory/agent/events.py write nothing. A caller's own value wins; "" counts as unset,
+# why: since events.py reads HART_EVENTS_DIR="" as the real log
+DEFAULTS = (("HART_EVENTS_DIR", "off"),)
+USAGE = "unit_env.py [--defaults]: the names a unit test never inherits, or the NAME=value lines it gets unless set"
 
 
 def unit_env(environ: Mapping[str, str]) -> dict[str, str]:
-    return {k: v for k, v in environ.items() if k not in CLEARED}
+    env = {k: v for k, v in environ.items() if k not in CLEARED}
+    for name, value in DEFAULTS:
+        if not env.get(name):
+            env[name] = value
+    return env
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
+    if argv == ["--defaults"]:
+        print("\n".join(f"{name}={value}" for name, value in DEFAULTS))
+        return 0
+    if argv:
+        print(USAGE, file=sys.stderr)
+        return 2
     print("\n".join(CLEARED))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
