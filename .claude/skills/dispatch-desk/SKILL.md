@@ -24,6 +24,21 @@ One foreground session named Dispatch is the owner's front desk (owner, 2026-12-
 - **Keep a state file.** Write `~/.cache/hart/desk-state.md` (untracked) at each brief: projects and leads, the queue, decisions waiting, what the last brief said. A compacted or fresh desk session reads it first and loses nothing.
 - **Park the owner's decisions overnight.** Collect each lead's decisions with the project's name first. For a process call, ask the `advisor` first and give the owner its pick as the recommended option. Ask the owner the rest together as multiple choice, recommended first (`make ask`).
 
+## Owner decisions
+
+The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
+
+- The owner answers in the session that asked. The desk only alerts the owner that a session has a question; it may take the answer itself.
+- The session that hears an answer records it with `make answer` before acting on it.
+- Before relaying, re-asking or acting on a decision, read `make answer`: the newest id wins; cite it.
+- A reversal is confirmed by stating what main will look like afterwards, not a PR number.
+- An answer that seems meant for other work, or contradicts the record: ask before switching tasks.
+- A lead never sits waiting on a prompt: it files `make ask` and goes on with its unblocked lanes.
+
+## Hand-off
+
+A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. The successor reads `~/.cache/hart/desk-state.md` first.
+
 ## What the desk does not do
 
 It does not brief or launch lanes, edit a project page, run `make land`, deploy or touch a host.

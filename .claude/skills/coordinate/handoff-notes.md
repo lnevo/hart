@@ -35,7 +35,22 @@ After the merge `make land` prints the project page and lane. Lane agents may no
 
 Batch lanes only when they have the same lead, the same review tier and the same domain, share no files with another open PR, and would revert as one. Never batch cuts with new helpers, and never batch ready or gate files with anything else (D1213-fd94).
 
-A lead that leaves, or one past about 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `make orient` computes it from the PRs' `Lane P-Lx of <slug>` lines. A lead past about 70% tells Dispatch, launches no new lanes and keeps this current. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make wt TOPIC=<slug>-page`, then `make takeover PROJECT=<slug>` in it (the `Lead:` line, a portal event, the Next list and the open lane PRs), posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="..." ETA=HH:MM`, and tells each running lane it is the lead now.
+A lead that leaves, or one past about 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `make orient` computes it from the PRs' `Lane P-Lx of <slug>` lines. A lead past about 70% tells Dispatch, launches no new lanes and keeps this current. A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make wt TOPIC=<slug>-page`, then `make takeover PROJECT=<slug>` in it (the `Lead:` line, a portal event, the Next list and the open lane PRs), posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="..." ETA=HH:MM`, and tells each running lane it is the lead now.
+
+## Owner decisions
+
+The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
+
+- The owner answers in the session that asked. The desk only alerts the owner that a session has a question; it may take the answer itself.
+- The session that hears an answer records it with `make answer` before acting on it.
+- Before relaying, re-asking or acting on a decision, read `make answer`: the newest id wins; cite it.
+- A reversal is confirmed by stating what main will look like afterwards, not a PR number.
+- An answer that seems meant for other work, or contradicts the record: ask before switching tasks.
+- A lead never sits waiting on a prompt: it files `make ask` and goes on with its unblocked lanes.
+
+## Process freeze until the review on Thu 2026-12-24
+
+From the merge of the hold PR (#2582) and this wording until the review on Thursday 2026-12-24, which replaces the monthly lessons review (D1214-bb56): no change to skills, hooks, checks, gates, make targets, agent definitions, AGENTS.md files, `wiki/rulings.toml` or report-card rubrics. Allowed without asking: a fix to a process tool that is broken (main red, `make ready` or `make land` failing for everyone) that restores behaviour and adds none. An owner exception is a recorded decision (`make answer`) that names the incident and the one change; a word in a window is not one until recorded. Every other lesson is one line in `wiki/lessons.md` with date, project and what happened: no fix, no lane, no loose end. On 12-24: count, pick at most 3, drop or mark the rest watching.
 
 ## Ship
 
