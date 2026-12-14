@@ -72,6 +72,12 @@ class NewsTest(unittest.TestCase):
             self.assertFalse(news.clean(text, check=no_name), text)
         self.assertTrue(news.clean("a session ended and its worktree was swept", check=no_name))
 
+    def test_day_first_session_dates_are_private_in_either_order(self):
+        for when in ("20 December", "20th Dec", "1st of Jan", "22nd Feb.", "3rd-Mar", "20.12", "20-12", "20 dec"):
+            for text in (f"operating session on {when}", f"{when} operating session"):
+                self.assertFalse(news.clean(text, check=no_name), text)
+        self.assertTrue(news.clean("a session ran 20 checks", check=no_name))
+
     def test_a_lesson_dated_line_about_sessions_is_kept(self):
         lessons = "## Log\n\n- 2026-12-13, desk: a session left its worktree.\n"
         self.assertEqual([i["project"] for i in news.build(lessons, Path("/nonexistent"), no_name)["items"]], ["desk"])
