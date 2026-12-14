@@ -13,8 +13,8 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE) and the
    attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,
    so the same command runs again after a fix.
-3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` whenever main has moved
-   past the branch's merge base (merging.md). A conflict aborts, stops and writes a friction event (events.py).
+3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when both changed a
+   shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
 4. After the merge, fast_checks runs CHECKS (manifest, pipeline map, mypy, habits, py sizes, ruff, make static), then
 5. ux changed pages, the report cards gate and public text; all run and failures print together, then changed_tests.py
    and github_parity.py. CHECKS and the tests go to Windows when the Mac is busy and a slot is free (capacity.py).
@@ -332,7 +332,7 @@ def stage_and_commit(repo: Path, req: Request, attribution: Attribution) -> None
 
 
 def merge_main_if_needed(repo: Path, say: Callable[[str], None]) -> bool:
-    """Merge origin/main whenever main has moved past the branch's merge base; True when merged."""
+    """Merge origin/main when main and the branch change a shared path (style_merge.merge_if_needed); True when merged."""
     try:
         return bool(
             load("style_merge.py").merge_if_needed(
