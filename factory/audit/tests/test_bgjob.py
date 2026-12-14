@@ -139,7 +139,9 @@ class ReadyOptions(unittest.TestCase):
             seen.append(request)
             raise ready_py.ReadyError("stop here")
 
-        with tempfile.TemporaryDirectory() as logs, mock.patch.dict(os.environ, {"HART_QUIET_LOGS": logs}):
+        with tempfile.TemporaryDirectory() as logs, mock.patch.dict(
+            os.environ, {"HART_QUIET_LOGS": logs, "HART_EVENTS_DIR": "off"}
+        ):
             with mock.patch.object(ready_py, "ready", fake_ready):
                 self.assertEqual(quiet(ready_py.main, ran[0][2:])[0], 1)
         self.assertEqual((seen[0].eta, seen[0].topic, seen[0].title, seen[0].body), ("+30m", "p-l45", "t", "b"))
