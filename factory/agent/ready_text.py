@@ -9,7 +9,6 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
-
 import work_state  # why: lanes.ID and eta.LANE_START are built from work_state.ID
 
 BODY_ENV = "HART_PR_BODY"
