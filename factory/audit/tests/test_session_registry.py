@@ -208,11 +208,14 @@ class SessionLine(unittest.TestCase):
             env = {"CLAUDE_PID": "4242", "HART_TITLES_DIR": f"{tmp}/titles"}  # why: /clear removed the title record
             took = {"at": "2026-12-14T01:00:00+00:00", "project": "loose-ends", "name": "fresh", "title": "loose lead"}
             log = self.takeovers(tmp, {**took, "session": "old-id"})
-            by_name = session_line.line("new-id", project, env, folder, log=log)
-            by_id = session_line.line("old-id", project, env, self.registry(tmp + "/b", name="renamed"), log=log)
+            env["HART_EVENTS_DIR"] = str(log)
+            by_name = session_line.line("new-id", project, env, folder)
+            by_id = session_line.line("old-id", project, env, self.registry(tmp + "/b", name="renamed"))
             later = {**took, "at": "2026-12-14T02:00:00+00:00", "name": "other", "session": "x"}
-            taken = session_line.line("new-id", project, env, folder, log=self.takeovers(tmp + "/c", took, later))
-            none = session_line.line("new-id", project, env, folder, log=Path(tmp) / "missing")
+            env["HART_EVENTS_DIR"] = str(self.takeovers(tmp + "/c", took, later))
+            taken = session_line.line("new-id", project, env, folder)
+            env["HART_EVENTS_DIR"] = str(Path(tmp) / "missing")
+            none = session_line.line("new-id", project, env, folder)
         self.assertTrue(by_name.startswith("This session: fresh [new-id], lead of loose-ends ("), by_name)
         self.assertIn("lead of loose-ends (", by_id)
         self.assertIn(", no project (", taken)
@@ -222,9 +225,8 @@ class SessionLine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = self.registry(tmp, name="fresh")
             took = {"at": "2026-12-14T01:00:00+00:00", "project": "loose-ends", "name": "fresh", "title": "loose lead"}
-            got = session_line.line(
-                "", self.project(tmp, "someone else"), {"CLAUDE_PID": "4242"}, folder, log=self.takeovers(tmp, took)
-            )
+            env = {"CLAUDE_PID": "4242", "HART_EVENTS_DIR": str(self.takeovers(tmp, took))}
+            got = session_line.line("", self.project(tmp, "someone else"), env, folder)
         self.assertIn(", no project (", got)
 
     def test_no_name_says_so_and_how_to_find_the_names(self) -> None:

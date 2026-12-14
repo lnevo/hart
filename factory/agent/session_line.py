@@ -65,8 +65,10 @@ def lead_of(names: set[str], pages: Path, claimed: dict[str, str] | None = None)
     return out
 
 
-def claimed_titles(name: str, session_id: str, folder: Path | None = None) -> dict[str, str]:
+def claimed_titles(name: str, session_id: str, env: dict[str, str] | None = None) -> dict[str, str]:
     # why: /clear removes the tab title record, and the Lead line holds the title, so the takeover event links the two
+    given = (env or {}).get("HART_EVENTS_DIR")
+    folder = Path(given) if given else None
     latest: dict[str, dict[str, Any]] = {}
     try:
         for ev in events.read(date.min, folder, kinds=("coordinator",)):
@@ -87,7 +89,6 @@ def line(
     env: dict[str, str] | None = None,
     folder: Path | None = None,
     titles: Path | None = None,
-    log: Path | None = None,
 ) -> str:
     data = entry(session_id, env, folder)
     name = str(data.get("name") or "").strip()
@@ -98,7 +99,7 @@ def line(
         why = "no name in Claude Code's session registry" if data else "not found in Claude Code's session registry"
         known = f"tab title {title}{ref}" if title else f"{why}{ref}"
         return f"This session: {known}, no project known; {ADDRESS}; {advice(title)}"
-    leads = lead_of({name, title} - {""}, project / PAGES, claimed_titles(name, sid, log))
+    leads = lead_of({name, title} - {""}, project / PAGES, claimed_titles(name, sid, env))
     role = f"lead of {', '.join(leads)}" if leads else "no project"
     shown = f"{title}{ref} (ListAgents name {name})" if title and title != name else f"{name}{ref}"
     return f"This session: {shown}, {role} (messages to {name} are for this session; {ADDRESS}); {advice(title)}"
