@@ -156,7 +156,7 @@ def last_context(session_id: str, env: dict[str, str] | None = None) -> str:
 def ended(session_id: str, reason: str, env: dict[str, str] | None = None, folder: Path | None = None) -> None:
     # why: D1214-8f89 session lifetime and fill rate; a fifth and sixth field, so the four-field readers skip the row
     data = entry(session_id, env, folder)
-    ref = (session_id or str(data.get("sessionId") or ""))[:8] or "-"
+    ref = str(data.get("sessionId") or session_id)[:8] or "-"  # why: as started(), so start and end rows pair by id
     name = str(data.get("name") or "").strip() or "-"
     row = [datetime.now().astimezone().isoformat(timespec="seconds"), ref, name, "ended"]
     row += [re.sub(r"\W", "", reason) or "other", last_context(session_id, env)]
