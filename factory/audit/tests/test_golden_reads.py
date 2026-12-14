@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
+import io
 import json
 import subprocess
 import sys
@@ -23,6 +25,19 @@ import test_snapshot_golden as T  # noqa: E402
 
 
 STAMPS = ".cache/stamps"
+MAP, MAP_SCRIPT = "factory/pipeline/map/", "factory/repo/build_pipeline_map.py"
+# why: the step-list paths build_panels.sh and panel_stamps.py take, with every file they open printed (repo-relative)
+DRIVER = """
+import contextlib, io, os, sys
+root, seen = os.getcwd() + "/", set()
+sys.addaudithook(lambda ev, a: seen.add(str(a[0])) if ev == "open" and isinstance(a[0], str) else None)
+sys.path[:0] = ["factory/pipeline", "jmri/build/schematic"]
+import manifest, panel_stamps
+with contextlib.redirect_stdout(io.StringIO()):
+    assert manifest.main(["jobs", "panels"]) == 0
+assert panel_stamps.steps()
+print("\\n".join(sorted(f.removeprefix(root) for f in seen)))
+"""
 
 
 def stamp(files: tuple[str, ...] = (), dirs: tuple[str, ...] = (), **meta: object) -> dict[str, object]:
@@ -208,6 +223,16 @@ class FallbackTest(unittest.TestCase):
         _, heads = self.golden()
         self.assertRegex(heads["gen"], r"^built \d+ s$")
 
+    def test_the_reason_names_the_file_the_stamps_flagged(self) -> None:
+        self.stamped(("a/src.txt", "www/p.html"))
+        self.contract = dataclasses.replace(self.contract, stamped=("www/**",))
+        self.commit({"lib/x.py": b"y\n", "www/p.html": b"<p>two\n"})
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.golden()
+        why = "gen: built, www/p.html is not an input of this step, and may be read: a step read it"
+        self.assertIn(why, said.getvalue())
+
     def test_without_stamped_a_file_another_step_declares_reuses_the_fallback_step(self) -> None:
         self.stamped(("a/src.txt", "www/p.html"))
         self.commit({"www/p.html": b"<p>two\n"})
@@ -225,14 +250,19 @@ class HartMapTest(unittest.TestCase):
         self.assertFalse(G.covers(panels.inputs, path))
         self.assertEqual([path], G.uncovered([path], steps, contract))
 
-    def test_build_panels_reads_its_steps_without_loading_the_map(self) -> None:
-        # why: build_panels.sh and panel_stamps.py run untraced; the stamps cannot show what they read
-        code = (
-            "import sys; sys.path.insert(0, 'factory/pipeline'); import manifest, manifest_base; "
-            "manifest.panel_steps(); print(manifest_base.pipeline_map.cache_info().currsize)"
-        )
-        out = subprocess.run([sys.executable, "-c", code], cwd=T.ROOT, capture_output=True, text=True, check=True)
-        self.assertEqual("0", out.stdout.strip())
+    def test_build_panels_reads_its_steps_without_opening_the_map(self) -> None:
+        # why: build_panels.sh (manifest.py jobs panels) and panel_stamps.py run untraced; no stamp shows their reads
+        out = subprocess.run([sys.executable, "-c", DRIVER], cwd=T.ROOT, capture_output=True, text=True, check=True)
+        opened = out.stdout.splitlines()
+        self.assertIn(R.PANELS_TOML, opened)
+        self.assertEqual([], [f for f in opened if f.startswith(MAP) or f == MAP_SCRIPT])
+
+    def test_a_stamped_glob_the_fallback_declares_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            golden = Path(tmp) / "golden.toml"
+            golden.write_text('[inputs]\npanels = ["a/**"]\n[reuse]\nfallback = "panels"\nstamped = ["a/b/**"]\n')
+            with self.assertRaisesRegex(S.SnapshotError, r"stamped a/b/\*\* is an input of panels"):
+                S.read_contract(golden)
 
 
 class HookList(unittest.TestCase):

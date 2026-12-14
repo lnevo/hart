@@ -168,6 +168,10 @@ def read_contract(path: Path) -> Contract:
         raise SnapshotError(f"{shown} reuse: fallback must be a step name")
     ignored = _strings(reuse, "ignored", f"{shown} reuse")
     stamped = _strings(reuse, "stamped", f"{shown} reuse")
+    own = dict(inputs).get(fallback) or next((s.inputs for s in steps if s.name == fallback), ())
+    # why: the fallback builds on its own inputs, so a stamped glob they cover would never reach its stamps
+    if clash := next((g for g in stamped for i in own if g == i or manifest.glob_regex(i).fullmatch(g)), None):
+        raise SnapshotError(f"{shown} reuse: stamped {clash} is an input of {fallback}; its stamps would not decide")
     return Contract(tuple(steps), links, submodules, tuple(kinds), projects, inputs, fallback, ignored, stamped)
 
 

@@ -172,7 +172,8 @@ class Reuse:
             # why: G2 (D1214-e17c): the base's traced stamps show whether the step read a file no inputs name
             stamps = golden_reads.folder(self.base / so.LOGS, step.name)
             if loose and (unsure := golden_reads.unread(stamps, self.parts(step), loose, self.edited)):
-                return f"{loose[0]} is not its input, and {unsure}"
+                named = next((p for p in loose if unsure.startswith(f"{p} ")), loose[0])  # why: the file it flagged
+                return f"{named} is not an input of this step, and {unsure.removeprefix(f'{named} ')}"
         for p, sha in mine.items():
             if sha and self.shot.files.get(f"{so.OUTPUTS}/{p}", (0, ""))[1] != sha:
                 return f"the base holds no copy of {p}"

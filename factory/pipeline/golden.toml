@@ -62,14 +62,13 @@ package = [
   "factory/agent/ready_repeat.py",
 ]
 
-# A changed file that is no step's input, and not under one of the ignored globs, builds the fallback step anyway,
-# unless the base's traced stamps of every panels step show none of them read it (golden_reads.py, Lane G2).
+# A changed file that is no step's input, or matches a stamped glob, and is not under an ignored glob, builds the
+# fallback step anyway, unless the base's traced stamps of every panels step show none of them read it
+# (golden_reads.py, Lanes G2 and G2b, D1214-e17c). A stamped glob is another step's input that no fallback input may
+# cover: no panels step, guard or build_panels.sh reads the pipeline map (manifest_panels.panel_steps skips it).
 [reuse]
 fallback = "panels"
 ignored = ["docs/**", "wiki/**", ".claude/**", "**/tests/**", "**/test/**"]
-# Files another step declares that the fallback still builds on, unless the base's stamps show no panels step read
-# them (Lane G2b, D1214-e17c). No panels step, guard or build_panels.sh itself reads the pipeline map: manifest.py
-# jobs panels and panel_stamps.py read panels.toml without it (manifest_panels.panel_steps).
 stamped = ["factory/pipeline/map/**"]
 
 # Gitignored paths a build reads, linked into the copy from the main checkout (worktrees link media/ the same way):
