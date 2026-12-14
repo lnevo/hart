@@ -246,7 +246,7 @@ class ReadyPrintsTheLine(ReadyCase):
         self.gate = "github: nothing private"
         self.change()
         self.ship(say=said.append)
-        self.assertIn(ready_tools.ci_skip_line(False, not_sent="no capacity probe in this run"), said)
+        self.assertIn(ready_tools.ci_skip_line(False), said)
 
     def test_a_remote_gate_prints_only_what_make_remote_did_not_run(self) -> None:
         said: list[str] = []
@@ -263,65 +263,118 @@ class ReadyPrintsTheLine(ReadyCase):
         self.assertIn(R.ci_skip_line(False), said)
 
 
-class HeavyOnWindows(ReadyCase):
+class NoWindowsRerun(ReadyCase):
+    # why: D1214-b34d A; GitHub's check runs the suites, check.sh runs here only on the private gate or REMOTE=1
     def setUp(self) -> None:
         super().setUp()
         self.gate = "github: nothing private"
         self.sent: list[list[str]] = []
         self.said: list[str] = []
-        self.text, self.code = "--- unit-guards (3s)\nALL PASSED\n", 0
+        self.portals: list[Path] = []
 
     def remote_checks(self, repo: Path, argv: list[str], log: Path) -> int:
         self.sent.append(list(argv))
-        log.write_text(self.text)
-        return self.code
+        log.write_text("ALL PASSED\n")
+        return 0
 
-    def run_ship(self, place: str = "") -> Any:
+    def portal(self, repo: Path) -> str:
+        self.portals.append(repo)
+        return "portal build: passed (1 site input)"
+
+    def run_ship(self, remote: bool = False) -> Any:
         self.change()
-        return self.ship(say=self.said.append, heavy_place=lambda repo: place, remote_checks=self.remote_checks)
+        return self.ship(say=self.said.append, remote_checks=self.remote_checks, portal=self.portal, remote=remote)
 
-    def test_a_free_windows_slot_runs_the_unit_and_panels_jobs_there(self) -> None:
+    def test_a_full_change_on_the_github_gate_runs_no_check_sh(self) -> None:
         shipped = self.run_ship()
-        self.assertEqual([ready_tools.win_run_argv()], self.sent)
-        self.assertNotIn("CHECK_ONLY", ready_tools.HEAVY_CMD)  # why: a unit job inherits it (test_check_sh_guards)
-        self.assertIn(R.ci_skip_line(True), self.said)
-        self.assertNotIn("unit-*", R.ci_skip_line(True))
-        self.assertTrue(shipped.log.name.startswith("heavy-"))
-
-    def test_no_windows_slot_names_the_skips_and_why_and_does_not_fail(self) -> None:
-        shipped = self.run_ship("no Windows slot (2 of 2 busy)")
-        self.assertEqual([], self.sent)
-        line = next(s for s in self.said if s.startswith("CI checks make ready skipped"))
-        self.assertIn("not run on Windows: no Windows slot (2 of 2 busy)", line)
-        self.assertIn("unit-*", line)
+        self.assertEqual(([], []), (self.sent, self.remote_cmds))
         self.assertIsNone(shipped.log)
+        self.assertIn(R.ci_skip_line(False), self.said)
+        self.assertFalse(any("not run on Windows" in s for s in self.said), self.said)
+        self.assertTrue(shipped.draft)
 
-    def test_a_failed_run_names_the_jobs_and_opens_no_pr(self) -> None:
-        self.text, self.code = "--- unit-portal test_x FAILED (2s)\n", 1
-        with self.assertRaisesRegex(R.ReadyError, "failed jobs: unit-portal test_x;"):
-            self.run_ship()
-        self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
-
-    def test_an_exit_zero_without_all_passed_fails(self) -> None:
-        self.text = "--- unit-guards (3s)\n"
-        with self.assertRaisesRegex(R.ReadyError, "did not end ALL PASSED"):
-            self.run_ship()
-
-    def test_a_box_that_does_not_answer_is_a_skip_with_why(self) -> None:
-        self.text, self.code = "win_run.sh: setup on Windows failed\n", 3
+    def test_a_full_change_on_the_github_gate_runs_the_portal_check(self) -> None:
         self.run_ship()
-        self.assertTrue(any("not run on Windows: Windows unreachable: setup on Windows failed" in s for s in self.said))
+        self.assertEqual(1, len(self.portals))
+        self.assertIn("portal build: passed (1 site input)", self.said)
 
-    def test_exit_three_with_a_failed_job_still_fails(self) -> None:
-        self.text, self.code = "--- unit-a FAILED (1s)\n", 3
-        with self.assertRaises(R.ReadyError):
-            self.run_ship()
-
-    def test_a_docs_change_sends_nothing(self) -> None:
+    def test_a_docs_change_runs_neither(self) -> None:
         self.kind = "docs: markdown only"
         self.run_ship()
-        self.assertEqual([], self.sent)
-        self.assertTrue(any("not run on Windows: a docs change (make pr-kind)" in s for s in self.said))
+        self.assertEqual(([], [], []), (self.sent, self.remote_cmds, self.portals))
+
+    def test_the_private_gate_still_runs_the_full_remote(self) -> None:
+        self.gate = "remote: a.txt feeds tools/plan.py, which reads ext:plan (check plan)"
+        shipped = self.run_ship()
+        self.assertEqual([(ready_tools.HEAVY_CMD,)], self.remote_cmds)
+        self.assertIsNotNone(shipped.log)
+        self.assertEqual([], self.portals)  # why: the remote check.sh runs the portal job itself
+        self.assertIn(R.ci_skip_line(True), self.said)
+
+    def test_remote_1_still_runs_the_full_remote(self) -> None:
+        shipped = self.run_ship(remote=True)
+        self.assertEqual([(ready_tools.HEAVY_CMD,)], self.remote_cmds)
+        self.assertIsNotNone(shipped.log)
+        self.assertIn(R.ci_skip_line(True), self.said)
+
+    def test_a_failed_portal_check_opens_no_pr(self) -> None:
+        def failed(repo: Path) -> str:
+            raise R.ReadyError("portal build failed (1); GitHub's check does not run it")
+
+        self.change()
+        with self.assertRaisesRegex(R.ReadyError, "portal build failed"):
+            self.ship(say=self.said.append, portal=failed)
+        self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
+
+
+class DefaultPortal(unittest.TestCase):
+    def runs(self, code: int, out: str) -> tuple[list[tuple[str, ...]], Any]:
+        ran: list[tuple[str, ...]] = []
+
+        def fake(argv: Any, **_kw: Any) -> subprocess.CompletedProcess[str]:
+            ran.append(tuple(argv))
+            return subprocess.CompletedProcess(argv, code, out, "")
+
+        with mock.patch.object(ready_tools.subprocess, "run", fake):
+            try:
+                return ran, ready_tools.default_portal(Path("."))
+            except R.ReadyError as exc:
+                return ran, exc
+
+    def only(self) -> str:
+        return next(a.partition("=")[2] for a in ready_tools.PORTAL.argv if a.startswith("CHECK_ONLY="))
+
+    def test_it_runs_check_sh_s_portal_job_alone_without_the_guards(self) -> None:
+        ran, line = self.runs(0, "--- portal (60s)\nALL PASSED\n")
+        self.assertEqual([ready_tools.PORTAL.argv], ran)
+        self.assertEqual(ready_tools.HEAVY_CMD, ran[0][-1])
+        self.assertIn("CHECK_GUARDS=elsewhere", ran[0])
+        self.assertEqual("portal build: portal (60s)", line)
+
+    def test_the_pattern_takes_the_job_and_its_skip_and_nothing_else(self) -> None:
+        for name in ("portal", "portal skipped: 0 changed files against origin/main, none a site input"):
+            self.assertRegex(name, self.only())
+        for name in ("unit-portal", "unit-portal test_x", "public-text", "portals"):
+            self.assertNotRegex(name, self.only())
+
+    def test_a_skip_is_said(self) -> None:
+        _, line = self.runs(0, "--- portal skipped: none a site input (0s)\nALL PASSED\n")
+        self.assertEqual("portal build: portal skipped: none a site input (0s)", line)
+
+    def test_a_failed_job_stops_make_ready(self) -> None:
+        _, err = self.runs(1, "--- portal FAILED (9s)\nFAILED\n")
+        self.assertIsInstance(err, R.ReadyError)
+        self.assertIn("portal build failed (1)", str(err))
+
+    def test_a_hung_job_stops_make_ready(self) -> None:
+        def hung(argv: Any, **kw: Any) -> subprocess.CompletedProcess[str]:
+            self.assertEqual(ready_tools.PORTAL_TIMEOUT, kw.get("timeout"))
+            raise subprocess.TimeoutExpired(argv, kw["timeout"])
+
+        with mock.patch.object(ready_tools.subprocess, "run", hung):
+            with self.assertRaises(R.ReadyError) as caught:
+                ready_tools.default_portal(Path("."))
+        self.assertIn("stopped after", str(caught.exception))
 
 
 class LightSteps(ReadyCase):

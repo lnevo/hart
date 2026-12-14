@@ -6,8 +6,8 @@
 # (factory/agent/ready_tools.py) runs the same script, or `make static` queues the step.
 # factory/audit/tests/test_ready_ci_parity.py fails when a CI check is neither covered nor matched here, and when an
 # entry here matches no CI check or a covered one.
-# make ready prints one line naming these entries and why. A full change sends the remote ones to a free Windows slot
-# (ready_tools.heavy_run: make remote's whole check.sh) and the line leaves them out; with no slot it says why.
+# make ready prints one line naming these entries and why. When make remote ran (the private gate or REMOTE=1) the
+# line leaves out the remote ones; otherwise GitHub's check runs them before merge (D1214-b34d).
 # habits has no entry: make ready runs it, except when trim_coverage.py --fewer says the test count fell and the
 # host running it lacks the coverage records; the line then names habits too (ready_tools.TrimPlan, lane F42).
 #
