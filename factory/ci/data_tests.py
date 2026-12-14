@@ -34,6 +34,7 @@ import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit", "factory/ci")
+from hartlib.core.paths import main_checkout
 from portal_inputs import ChangedFilesError, changed_files, git_lines
 from unit_env import unit_env
 
@@ -89,16 +90,6 @@ def tests_for(data: list[str], graph: dict, test_files: list[str], read=lambda p
         if any(name in text for name in names):
             found.append(rel)
     return found
-
-
-def main_checkout(root: Path) -> Path | None:
-    """The main checkout of the repo `root` is a worktree of (git's common dir's parent), or None when git cannot
-    say."""
-    try:
-        common = git_lines(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    except (ChangedFilesError, OSError):
-        return None
-    return Path(common[0]).parent if common else None
 
 
 def ops_python(root: Path, main: Path | None) -> str | None:

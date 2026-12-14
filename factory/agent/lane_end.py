@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
-from git_cmd import main_checkout  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 import lane_truth  # noqa: E402
 import lanes  # noqa: E402
 

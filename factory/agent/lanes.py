@@ -16,7 +16,7 @@ import work_state  # why: first, since it puts hartlib, factory/repo and factory
 import events
 from lane_eta import ETA, WEEKDAYS, eta_at, eta_ok  # noqa: F401
 import lane_truth
-from lead_takeover import Takeover, main_checkout, set_coordinator_line, takeover  # noqa: F401
+from lead_takeover import Takeover, is_main_checkout, set_coordinator_line, takeover  # noqa: F401
 import orient_pages  # noqa: F401
 import project_idle
 import session_registry

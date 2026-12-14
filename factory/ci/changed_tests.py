@@ -21,6 +21,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci", "factory/audit")
 import changed_kind
 import data_tests
+from hartlib.core.paths import main_checkout
 from portal_inputs import ChangedFilesError, changed_files, git_lines
 
 CODE = (".py", ".sh", ".js")
@@ -129,7 +130,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
             f"Run the suites on Windows: {REMOTE} (or --limit N)"
         )
         return 0 if args.over_limit_ok else EXIT_TOO_MANY
-    main_root = data_tests.main_checkout(root) if any(t.startswith(data_tests.OPS) for t in tests) else None
+    main_root = main_checkout(root) if any(t.startswith(data_tests.OPS) for t in tests) else None
     with ThreadPoolExecutor(workers()) as pool:
         results = list(pool.map(lambda t: run(t, root, main=main_root), tests))
     for rel, (ok, output) in zip(tests, results, strict=True):

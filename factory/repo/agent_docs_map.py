@@ -106,11 +106,7 @@ class AgentDocsMapError(Exception):
 def _ls(*pathspecs: str, others: bool = False) -> list[str]:
     """Tracked files matching `pathspecs`, or with others=True the new ones git does not ignore."""
     try:
-        found: list[str] = (
-            DOCS_CHECK._git("ls-files", "-z", "--others", "--exclude-standard", "--", *pathspecs)
-            if others
-            else DOCS_CHECK._tracked(*pathspecs)
-        )
+        found: list[str] = DOCS_CHECK.untracked(*pathspecs) if others else DOCS_CHECK._tracked(*pathspecs)
         return found
     except DOCS_CHECK.AgentDocsError as err:
         raise AgentDocsMapError(str(err)) from err

@@ -362,10 +362,6 @@ class SessionLines(unittest.TestCase):
         self.where.stamp.write_text(json.dumps({"built": built}), encoding="utf-8")
         self.assertEqual(self.lines("s1")[1:], [f"  text of portal-stale:{built}"])
 
-    def test_the_main_checkout_is_found_from_a_worktree(self) -> None:
-        self.assertEqual(N.main_checkout(Path("/r/.claude/worktrees/w")), Path("/r"))
-        self.assertEqual(N.main_checkout(Path("/r")), Path("/r"))
-
     def test_a_new_alarm_is_shown_after_an_old_one(self) -> None:
         self.raise_one("portal-stale", "portal-stale:a")
         self.lines("s1")

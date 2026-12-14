@@ -11,17 +11,6 @@ class GitCommandError(RuntimeError):
     pass
 
 
-def main_checkout(here: Path | None = None) -> Path:
-    # why: an agent worktree sits at <main checkout>/.claude/worktrees/<folder>, so its path names the main checkout
-    if here is None:
-        import hartlib.root  # why: only this default needs hartlib; the status build's code archive runs git() without it
-
-        here = hartlib.root.REPO_ROOT
-    parts = here.parts
-    cut = next((i for i in range(len(parts) - 1) if parts[i : i + 2] == (".claude", "worktrees")), len(parts))
-    return Path(*parts[:cut])
-
-
 @dataclass(frozen=True)
 class GitFailure:
     # why: `done` when git exited non-zero, `cause` when it hung or could not start; a caller's `say` reads it
@@ -85,7 +74,7 @@ def git(
     # why: `say` keeps a module's own failure text or exception; check=False reads a non-zero exit as None
     try:
         done = git_proc(*args, cwd=cwd, **run)
-    except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as err:
+    except (OSError, subprocess.SubprocessError, ValueError) as err:  # why: a NUL in an argument is a ValueError
         _raise(say(GitFailure(args, cwd, cause=err)), error, err)
     if done.returncode != 0:
         if not check:

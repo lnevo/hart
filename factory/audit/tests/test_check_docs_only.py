@@ -26,7 +26,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit", "factory/ci")
 import changed_kind  # noqa: E402
 import docs_unit_tests  # noqa: E402
-import portal_inputs  # noqa: E402
 import unit_decls  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
@@ -87,6 +86,7 @@ class Scratch:
                 "factory/check.sh",
                 "factory/ci/changed_kind.py",
                 "factory/audit/portal_inputs.py",
+                "factory/agent/git_cmd.py",
                 "factory/ci/unit_env.py",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/root.py",
@@ -205,7 +205,7 @@ class Verdict(unittest.TestCase):
     def test_git_that_cannot_run_is_unknown_and_not_blamed_on_the_merge_base(self) -> None:
         for err in (FileNotFoundError("git"), subprocess.TimeoutExpired(["git"], 60)):
             with self.subTest(err=type(err).__name__):
-                with mock.patch.object(portal_inputs.subprocess, "run", side_effect=err):
+                with mock.patch.object(subprocess, "run", side_effect=err):
                     verdict = checkout_line(self.s.repo, "origin/main")
                 self.assertTrue(verdict.startswith("unknown: git merge-base could not run"), verdict)
                 self.assertNotIn("no merge base", verdict)
