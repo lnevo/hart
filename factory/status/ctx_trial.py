@@ -10,9 +10,11 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import hartlib.root  # why: on sys.path already; work.py, the only importer, puts tools/hartlib/src there
+
 CACHE = Path(os.environ.get("HART_CTX_TRIAL_CACHE") or Path.home() / ".cache" / "hart" / "status" / "ctx-trial.json")
 # why: the script is found from this file, not the cwd: cron runs the status code from a copy of origin/main
-SCRIPT = Path(__file__).resolve().parents[1] / "agent" / "ctx_measure.py"
+SCRIPT = hartlib.root.find_root(__file__) / "factory" / "agent" / "ctx_measure.py"
 REFRESH = timedelta(minutes=30)
 TIMEOUT = 120
 

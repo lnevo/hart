@@ -15,7 +15,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-sys.path.insert(0, str(ROOT / "factory/status"))
+hartlib.root.use("factory/status")
 import ctx_trial  # noqa: E402
 
 NOW = datetime.fromisoformat("2026-12-14T12:00:00-05:00")
