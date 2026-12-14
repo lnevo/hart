@@ -226,10 +226,11 @@ class Runs(Scratch):
                     self.assertTrue(ok, out)
 
     def test_make_with_no_flags_writes_only_the_assignments(self) -> None:
+        # why: unit_env's defaults (HART_EVENTS_DIR=off, #2637) are part of the job's environment, like on GitHub
         got = GP.github_env({"MAKEFLAGS": "PR=1770", "PR": "1770", "HOME": "/h"}, "")
-        self.assertEqual(got, {"HOME": "/h"})
+        self.assertEqual(got, {"HOME": "/h", "HART_EVENTS_DIR": "off"})
         got = GP.github_env({"MAKEFLAGS": "-j4 --jobserver-auth=3,4", "HOME": "/h"}, "UTC")
-        self.assertEqual(got, {"HOME": "/h", "TZ": "UTC"})
+        self.assertEqual(got, {"HOME": "/h", "HART_EVENTS_DIR": "off", "TZ": "UTC"})
 
     def test_a_k_name_that_matches_nothing_fails(self) -> None:
         rel = self.write("t/tests/test_zone.py", UTC_ONLY)
