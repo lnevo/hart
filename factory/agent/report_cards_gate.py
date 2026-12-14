@@ -42,8 +42,8 @@ DROPS = "docs/report-cards/drops.csv"
 MEASURES = "docs/report-cards/measures"
 ADVISOR = ".claude/skills/advisor"
 # why: R59 (owner D1213-1e89): the floor is the letter each card and area holds at the clean baseline tag
-# why: no such tag is made yet, so this is None and the PR's base stands as the floor; its name goes here once made
-FLOOR_TAG: str | None = None
+# why: the tag is on a9b21cf83 (merge of #2585); check.yml's report-cards job fetches it (fetch-depth: 0)
+FLOOR_TAG: str | None = "clean-baseline-20261214"
 
 
 class GateError(RuntimeError):
@@ -82,7 +82,7 @@ class CardDrop(Fell):
 
 @dataclass(frozen=True)
 class Result:
-    base: str  # why: the floor side: FLOOR_TAG's commit, or the PR's base until the tag is made
+    base: str  # why: the floor side: the --floor commit, else FLOOR_TAG's commit
     head: str
     cards: dict[str, tuple[float | None, float | None]]
     drops: list[CardDrop]

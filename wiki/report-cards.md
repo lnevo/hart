@@ -2,7 +2,7 @@
 
 Five report cards in one place: the project as a whole, the code, the data, the website's UX and the agent experience (owner D1213-7668). Each is a reviewer's judgment resting on the measurements beside it. Recommendations on these cards are kept for the next review; they are not owed work and are not in the Open work list.
 
-The owner monitors the project through these cards and asks for updates when things change or at intervals, to catch slippage (owner, 2026-11-28). A card gets a new point only when it is complete and higher than its last recorded point. A lower point is recorded only for a drop accepted in `docs/report-cards/drops.csv`, or for a drop not caused by code (UX counts as code) that is still unfixed 7 days after it was first seen. The daily portal run records these points (R59; [ratchet](projects/report-card-ratchet.md)). Each card and each area has a floor, the cutoff of the letter it holds at the clean baseline tag (owner D1213-1e89): `report_cards_gate.py` passes a dip that stays inside its letter with no verdict and refuses a PR that takes a card or area under its floor unless the PR adds an accept row. Until the tag is made, `FLOOR_TAG` in the gate is unset and the PR's base stands as the floor. A card's score for the day is its best full run on main: a same-day `record` on main updates the cards it measured in full on the portal and in `make orient`, a re-measure at or above the last point clears the drop, and a partial run does not count (R62). Every score is also kept in [`docs/report-cards/scores.json`](../docs/report-cards/scores.json), and the status portal's Work page (www.hartrailroad.com/status/work/, ADR-040 amendment of 2026-11-30) shows each category's latest score, its change and its history within a minute of a merge. The [`dashboard`](../.claude/skills/dashboard/SKILL.md) skill ([`report-cards.md`](../.claude/skills/dashboard/report-cards.md)) says how to rescore and check for slippage; `factory/agent/report_cards_page.py check` validates the file.
+The owner monitors the project through these cards and asks for updates when things change or at intervals, to catch slippage (owner, 2026-11-28). A card gets a new point only when it is complete and higher than its last recorded point. A lower point is recorded only for a drop accepted in `docs/report-cards/drops.csv`, or for a drop not caused by code (UX counts as code) that is still unfixed 7 days after it was first seen. The daily portal run records these points (R59; [ratchet](projects/report-card-ratchet.md)). Each card and each area has a floor, the cutoff of the letter it holds at the clean baseline tag (owner D1213-1e89): `report_cards_gate.py` passes a dip that stays inside its letter with no verdict and refuses a PR that takes a card or area under its floor unless the PR adds an accept row. `FLOOR_TAG` in the gate is `clean-baseline-20261214`; the numbers measured there are under "Baseline at clean-baseline-20261214". A card's score for the day is its best full run on main: a same-day `record` on main updates the cards it measured in full on the portal and in `make orient`, a re-measure at or above the last point clears the drop, and a partial run does not count (R62). Every score is also kept in [`docs/report-cards/scores.json`](../docs/report-cards/scores.json), and the status portal's Work page (www.hartrailroad.com/status/work/, ADR-040 amendment of 2026-11-30) shows each category's latest score, its change and its history within a minute of a merge. The [`dashboard`](../.claude/skills/dashboard/SKILL.md) skill ([`report-cards.md`](../.claude/skills/dashboard/report-cards.md)) says how to rescore and check for slippage; `factory/agent/report_cards_page.py check` validates the file.
 
 Every card shows its score as a letter with + or -, the number beside it (owner, 2026-11-28). Every card is on the 10-point scale and takes the school percent cutoffs: A+ 9.6, A 9.3, A- 9.0, B+ 8.7, B 8.3, B- 8.0, C+ 7.7, C 7.3, C- 7.0, D+ 6.7, D 6.3, D- 6.0 (A+ and the code card on 10 points: owner, 2026-12-08; R57). A score under the lowest cutoff is F. A file's grade point (4-point) takes the same cutoffs as a share of 4: A+ 3.84, A 3.72, A- 3.6, B+ 3.48, B 3.32, B- 3.2. `factory/agent/report_cards_page.py` holds the cutoffs; the page and the slippage lines take the letter from it.
 
@@ -30,6 +30,30 @@ Measured once on 2026-12-14 with today's measures at seven commits: the tag `pre
 | String literals equal to a master value (rough, unreviewed) | n/p | 436 | 1,073 | 1,603 | 1,585 | 1,596 | 1,484 |
 
 Commits: 10-31 `e5ab848c4` (tag `pre-cleanup-20261031`), 11-24 `b8c5b922d`, 11-27 `b8ab3694d`, 12-03 `7a799feaf`, 12-08 `bcb4e6f45`, 12-10 `f6b1b7c10`, 12-13 `6a41783bf`. Paths are mapped to today's by git rename detection and today's `domains.toml`; one-source counts use `trim_score.py`'s helper patterns and `check_habits.climbs_and_edits()`; CI covers only the 100 runs before each commit (one to two days); land and merge events begin 11-28 and 11-30.
+
+## Baseline at clean-baseline-20261214
+
+Measured once at the tag `clean-baseline-20261214`, commit `a9b21cf83` (the merge of #2585), with the existing tools (owner D1214-fb2a). Every later project measures its close gain against these numbers. The cards' letters here are also the floors the gate holds (R59).
+
+| Measure | At the tag | How |
+|---|---|---|
+| CI run, median minutes | 6.65 | `gh run list --workflow check.yml`, the 100 runs before the tag, cancelled runs left out (83 runs), start to last update |
+| CI run, mean minutes | 6.83 | the same runs |
+| CI runs per PR branch | 1.97 | the same runs: 57 pull request runs on 29 branches |
+| Factory non-test Python lines (the Factory ceiling) | 54,966 | `check_factory_ceiling.py`, the head count |
+| Railroad code lines (every other domain) | 113,506 | `trim_score.py` non-test Python lines (168,472) less Factory |
+| Factory / railroad code | 0.48 | the two lines above |
+| Boundary baseline rows | 155 | rows of `factory/audit/boundaries_baseline.csv` |
+| Crossings | 155 | `check_boundaries.py --list` rows |
+| Files that cross a domain boundary | 97 | distinct `from` files in the same list |
+| `factory_unreached_files` | 0 | `report_cards_v2.py measure`, Lean factory |
+| `factory_helper_copies` | 4 | the same |
+| `factory_path_edits` | 2 | the same |
+| `checks_earning_share` | 1.0 | the same |
+| Project overall | A+ 9.635 | Workflow 9.17, Subagents 9.93, Privacy and security 10.00, Reusable seams 7.49, Lean factory 9.25 |
+| Agent experience | A 9.589 | Shipping and merging 9.88, Housekeeping 9.80, CI feedback 8.48 |
+
+The cards' window measures cover 2026-12-08 to 2026-12-14. Crossings here are the list's rows, one per pair of file and domain path, so they are not the Reference table's count.
 
 ## Project overall
 
