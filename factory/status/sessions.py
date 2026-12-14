@@ -17,7 +17,7 @@ SHORT = 8  # why: the name of a session no registry or title record knows
 
 
 def names(sessions: Path | None = None, titles: Path | None = None) -> dict[str, str]:
-    # why: owner D1214-7ad9: the make tab title, else a hart-xx registry name; the registry's automatic summary is never shown
+    # why: the make tab title, else a hart-xx registry name; the registry's automatic summary is never shown publicly
     out: dict[str, str] = {}
     folder = sessions or session_registry.sessions_dir()
     for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
