@@ -1,4 +1,5 @@
-"""film_le.py smoke test: a wide screenshot is fitted and centred over the caption band, on a made-up screenshot."""
+"""compose of the CATS and Layout Editor films (tools/ctc_history/film_cats.py, film_le.py): where a screenshot lands
+on the canvas, how it is scaled, and the caption band, on small made-up screenshots."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/ctc_history")
+import film_cats  # noqa: E402
 import film_common  # noqa: E402
 import film_le  # noqa: E402
 
@@ -66,6 +68,36 @@ class LayoutEditor(Shot):
         top = film_le.CANVAS[1] - film_le.CAPTION_H
         self.assertEqual(canvas.getpixel((0, top)), film_le.CAPTION_BG)
         self.assertCaptionInBand(canvas, top)
+
+    def test_a_missing_shot_is_a_film_error(self) -> None:
+        with self.assertRaisesRegex(film_common.FilmError, "gone.png"):
+            film_le.compose(self.dir / "gone.png", "x", self.font)
+
+
+class Cats(Shot):
+    def test_a_boxed_shot_is_cropped_scaled_and_anchored_top_left(self) -> None:
+        canvas = film_cats.compose(self.shot((400, 200)), (0, 0, 100, 50), "First draft", self.font)
+        self.assertEqual(canvas.size, film_cats.CANVAS)
+        # the box scales by SCALE (0.88) to 88 x 44
+        self.assertEqual(canvas.getpixel((0, 0)), RED)
+        self.assertEqual(canvas.getpixel((87, 43)), RED)
+        self.assertEqual(canvas.getpixel((89, 10)), film_cats.BG)
+        self.assertEqual(canvas.getpixel((10, 45)), film_cats.BG)
+        self.assertCaptionInBand(canvas, film_cats.CANVAS[1] - film_cats.CAPTION_H)
+
+    def test_a_whole_shot_is_fitted_but_never_enlarged(self) -> None:
+        small = film_cats.compose(self.shot((100, 100)), None, "Live", self.font)
+        self.assertEqual(small.getpixel((99, 99)), RED)
+        self.assertEqual(small.getpixel((100, 50)), film_cats.BG)
+        wide = film_cats.compose(self.shot((2560, 400)), None, "Live", self.font)
+        self.assertEqual(wide.getpixel((1279, 199)), RED)  # halved to the canvas width
+        self.assertEqual(wide.getpixel((640, 201)), film_cats.BG)
+
+    def test_the_caption_band_hides_a_tall_shot(self) -> None:
+        canvas = film_cats.compose(self.shot((400, 2000)), (0, 0, 400, 2000), "x", self.font)
+        top = film_cats.CANVAS[1] - film_cats.CAPTION_H
+        self.assertEqual(canvas.getpixel((10, top - 1)), RED)
+        self.assertEqual(canvas.getpixel((10, top + 1)), film_cats.BG)
 
 
 if __name__ == "__main__":

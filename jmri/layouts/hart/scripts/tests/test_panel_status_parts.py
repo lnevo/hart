@@ -80,6 +80,15 @@ class Parts(unittest.TestCase):
         self.assertIs(env["sync_turnout_fb_lamp"], sys.modules["panel_status_turnouts"].sync_turnout_fb_lamp)
         self.assertIs(env["_raise_block_labels"], sys.modules["panel_status_clicks"]._raise_block_labels)
 
+    def test_a_first_run_imports_the_loader_and_a_second_reloads_it(self) -> None:
+        with mock.patch.dict(sys.modules):
+            sys.modules.pop("jython_siblings", None)
+            self.load()
+            first = sys.modules["jython_siblings"]
+            self.load()
+            self.assertIn("jython_siblings", sys.modules)
+            self.assertEqual(first.__name__, sys.modules["jython_siblings"].__name__)
+
     def test_a_rerun_reads_a_changed_part_and_starts_from_fresh_state(self) -> None:
         first = self.load()
         turnouts = sys.modules["panel_status_turnouts"]

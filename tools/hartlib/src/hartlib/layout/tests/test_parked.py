@@ -1,6 +1,9 @@
 """hartlib.layout.parked: the build splits the parked features out of the tables, the check holds both files to it, and a
 restore puts them back."""
 
+import contextlib
+import io
+import runpy
 import sys
 import tempfile
 import unittest
@@ -177,6 +180,25 @@ class Parked(unittest.TestCase):
     def test_unknown_feature_stops(self):
         with self.assertRaises(parked.ParkError):
             parked.split(ET.fromstring(TABLES), {"signals"})
+
+    def test_a_panel_binding_sets_an_attribute_or_adds_a_child_on_the_named_panel_only(self):
+        root = ET.fromstring(
+            '<r><panel name="A"><icon ident="x"/><icon ident="y"/></panel><panel name="B"><icon ident="x"/></panel></r>'
+        )
+        parked._rebind(root, ET.fromstring('<b panel="A" element="icon" ident="x" attribute="mast" value="M1"/>'))
+        parked._rebind(root, ET.fromstring('<b panel="A" element="icon" ident="y" child="note" value="n"/>'))
+        a, b = root.findall("panel")
+        self.assertEqual("M1", a[0].get("mast"))
+        self.assertEqual("n", a[1].find("note").text)
+        self.assertIsNone(b[0].get("mast"))
+
+    def test_run_as_a_script_prints_the_parked_features_and_exits_clean(self):
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["parked", "features"]), contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit) as end:
+                runpy.run_module("hartlib.layout.parked", run_name="__main__")
+        self.assertEqual(0, end.exception.code)
+        self.assertEqual(sorted(parked.PARKED), sorted(out.getvalue().split()))
 
 
 if __name__ == "__main__":
