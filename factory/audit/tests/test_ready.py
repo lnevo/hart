@@ -389,14 +389,19 @@ class MsgFile(ReadyCase):
             self.ship(checks=(R.Step("broken", ("false",)),))
         self.assertEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
 
-    def test_a_lower_report_card_stops_before_the_push(self) -> None:
-        # why: R59; the default step is report_cards_gate.py, whose refusal exits 1 with the card and the way on
-        self.assertEqual(R.REPORT_CARDS, R.Tools().report_cards)
+    def test_a_failed_ux_page_check_stops_before_the_push(self) -> None:
         self.change()
-        refuse = R.Step("report cards gate", ("sh", "-c", "echo 'project fell 9.448 -> 9.446'; exit 1"))
-        with self.assertRaisesRegex(R.ReadyError, "(?s)report cards gate failed.*project fell 9.448 -> 9.446"):
-            self.ship(report_cards=refuse)
+        refuse = R.Step("ux changed pages", ("sh", "-c", "echo 'status/work fell 9.4 -> 9.3'; exit 1"))
+        with self.assertRaisesRegex(R.ReadyError, "(?s)ux changed pages failed.*status/work fell 9.4 -> 9.3"):
+            self.ship(ux_changed=refuse)
         self.assertEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
+
+    def test_the_report_cards_gate_is_left_to_ci(self) -> None:
+        # why: lane D (D1214-636a); CI's report-cards job runs report_cards_gate.py on every PR with main's cache
+        tools = R.Tools()
+        steps = [*tools.regenerate, *tools.checks, *tools.light, *tools.data_tests, tools.ux_changed]
+        self.assertEqual([], [s.name for s in steps if s and "factory/agent/report_cards_gate.py" in s.argv])
+        self.assertIn("report_cards_gate.py: the report cards gate (R59) runs in CI", R.ci_skip_line(False))
 
 
 class Gates(ReadyCase):
