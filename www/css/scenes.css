@@ -1,0 +1,102 @@
+/* Scenic plans (build/scenic-plans.html): a scene is a heading, a line or two, and a row of photos
+   (.scene-row). Each photo is a figure with a label, a caption and a credit. The photos share one height, so a wide
+   photo takes more of the row; on a phone they stack. Colours are the tokens in ops.css. */
+
+.scene {
+  margin: 0 0 2.5rem;
+  scroll-margin-top: 5rem;
+}
+
+.scene > h2 {
+  font-family: var(--font-display);
+  color: var(--brand);
+  margin: 0 0 0.4rem;
+}
+
+.scene > p {
+  max-width: 68ch;
+  margin: 0 0 1rem;
+  color: var(--text-soft);
+}
+
+.scene-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* --r is the photo's width / height, so every photo in the row comes out the same height. */
+.scene-row > li {
+  flex: var(--r, 1.33) 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.scene-row figure {
+  margin: 0;
+}
+
+.scene-row a.scene-photo {
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.scene-row a.scene-photo:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.scene-row img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--r, 1.33);
+  object-fit: cover;
+}
+
+.scene-row figcaption {
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+  color: var(--text-soft);
+}
+
+.scene-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-2);
+}
+
+/* A row of steps (Prototype, Benchwork, Mockup) points from one photo to the next. */
+.scene-row.is-steps > li + li .scene-label::before {
+  content: "\2192\00a0";
+}
+
+.scene-credit {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .scene-row {
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+  .scene-row > li {
+    flex: none;
+    width: 100%;
+  }
+  .scene-row.is-steps > li + li .scene-label::before {
+    content: "\2193\00a0";
+  }
+}
