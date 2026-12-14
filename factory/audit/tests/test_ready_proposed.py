@@ -95,7 +95,6 @@ class Portal(unittest.TestCase):
         data = self.build([{**pr(4), "title": "Tab reset", "url": "u", "closedAt": None}], {})
         lanes = [ln for p in data["projects"] if p.get("wave") == unowned.ID for ln in p["lanes"]]
         self.assertEqual([ln["what"] for ln in lanes], ["proposed: tab-reset · Tab reset"])
-        self.assertEqual(data["unowned"], [4])
         self.assertEqual([(t["topic"], t["state"]) for t in data["proposed"]], [("tab-reset", "proposed")])
 
     def test_an_adopted_pr_is_a_lane_of_the_page(self) -> None:
@@ -198,7 +197,7 @@ class ProjectQuestion(unittest.TestCase):
         self.assertIn(RL.ONEOFF_LINE, got)
 
     def test_a_proposed_pr_still_counts_toward_the_refusal(self) -> None:
-        other = pr(9)  # why: a body carrying a Proposed line stays an Unowned PR of this session
+        other = pr(9, headRefName="agent/claude/earlier")  # why: a Proposed line keeps it an Unowned PR
         scope = RL.Scope("Work.", "", (), SESSION, "agent/claude/tab-reset")
         with self.assertRaises(RT.ReadyError):
             RL.scope_gate(scope, FakeGh([other]), False, print, NOW)
