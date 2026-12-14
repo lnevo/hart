@@ -33,10 +33,7 @@ The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
 
 A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. The successor reads `~/.cache/hart/desk-state.md` first.
 
-When the desk's context fills, it clears itself (D1214-8f14, [`clear-session.md`](../session-lifecycle/clear-session.md)):
-
-1. With a free session: hand it the desk as above (Holder line, start-up). The desk then writes its handover, stops everything it runs and runs `make clear-ready`. The successor runs `make clear-session NAME=<the old desk's tab title>` and checks that it printed "with the recap".
-2. With no free session: the desk writes its handover with the desk role in `## Next step`, runs `make clear-ready`, and asks a lead to run `make clear-session` on it. The cleared session takes the desk back from its handover.
+When the desk's context fills, it clears itself: [`clear-session.md`](../session-lifecycle/clear-session.md), "The desk" (D1214-8f14).
 
 ## What the desk does not do
 
