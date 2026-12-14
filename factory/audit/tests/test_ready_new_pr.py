@@ -188,7 +188,9 @@ class MakefileNewPr(unittest.TestCase):
     def setUp(self) -> None:
         logs = tempfile.TemporaryDirectory()
         self.addCleanup(logs.cleanup)
-        env = mock.patch.dict("os.environ", {"HART_QUIET_LOGS": logs.name})
+        env = mock.patch.dict(
+            "os.environ", {"HART_QUIET_LOGS": logs.name, "HART_EVENTS_DIR": "off"}
+        )  # why: R.main logs each run; a test run must not reach the real event log (Process events chart)
         env.start()
         self.addCleanup(env.stop)
 
