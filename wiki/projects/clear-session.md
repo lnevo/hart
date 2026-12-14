@@ -20,14 +20,15 @@ Goal: Let the owner clear a session's context with one command and have it start
 | F-graphs | Context trial graphs on the status Activity tab (#2605, D1214-c590), live with real data | done |
 | F-events | Process events chart in the Context trial section: session clears and make ready runs a day (owner, 11:52) (#2610) | done |
 | R | High review of clear_session.py and the recap hook; continue prompt after the recap (desk gap) (#2608) | merged |
-| C | Context readings from every session, not only takeover leads (desk request, D1214-7ad9): a `context` event per session; how the portal shows sessions without a project waits for a look decision | in review |
-| C2 | Sessions table on the status portal's Projects tab: one row per live session (name, project, context %, time read), the 70% gauge (owner look, D1214-7ad9); owner approves the look before it publishes | in review |
+| C | Context readings from every session, not only takeover leads (desk request, D1214-7ad9): a `context` event per session (#2609) | merged |
+| C2 | Sessions table on the status portal's Projects tab: one row per live session (name, project, context %, time read), the 70% gauge named by tab title, never the automatic summary; look approved (#2614) | merged |
 
 ## Notes
 
 - Research and what to avoid: [CI repeat work](ci-repeat-work.md#for-the-12-24-review).
 - No settings line: the recap rides on worktree_sweep.py, already registered. `/clear` and Return go as two writes; one write is taken as a paste and never submits.
 - If the test goes well it may go live before the 12-24 review.
+- Open: the first real `make clear-session` with the continue prompt (#2608); the live typing into iTerm2 is untested.
 
 ## 12-24 review (D1214-7ad9 trial)
 
