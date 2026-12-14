@@ -11,7 +11,6 @@ import importlib.util
 import io
 import json
 import os
-import plistlib
 import shutil
 import subprocess
 import sys
@@ -724,44 +723,6 @@ class Trim(unittest.TestCase):
             log.write_text("a\n", encoding="utf-8")
             HK.trim(log, limit=100)
             self.assertEqual(log.read_text(encoding="utf-8"), "a\n")
-
-
-class Launchd(unittest.TestCase):
-    def test_plist_runs_make_housekeeping_hourly_in_the_main_checkout(self) -> None:
-        data = plistlib.loads(HK.plist(Path("/repo"), "/opt/bin:/usr/bin", Path("/home/u/.cache/hart/housekeeping")))
-        self.assertEqual(data["Label"], HK.LABEL)
-        self.assertEqual(data["ProgramArguments"], ["/usr/bin/make", "-C", "/repo", "housekeeping"])
-        self.assertEqual(data["WorkingDirectory"], "/repo")
-        self.assertEqual(data["StartInterval"], 3600)
-        self.assertEqual(data["EnvironmentVariables"], {"PATH": "/opt/bin:/usr/bin"})
-        self.assertEqual(data["StandardOutPath"], "/home/u/.cache/hart/housekeeping/housekeeping.log")
-        self.assertEqual(data["StandardErrorPath"], data["StandardOutPath"])
-
-    def test_install_and_uninstall_write_and_remove_the_file(self) -> None:
-        calls: list[list[str]] = []
-
-        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
-            calls.append(cmd)
-            return subprocess.CompletedProcess(cmd, 0, "", "")
-
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(os.path.realpath(tmp))
-            repo = new_repo(base)
-            agents, logs = base / "LaunchAgents", base / "logs"
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(HK.install(repo, run, agents, logs), 0)
-            target = agents / f"{HK.LABEL}.plist"
-            self.assertEqual(plistlib.loads(target.read_bytes())["ProgramArguments"][2], str(repo))
-            self.assertTrue(logs.is_dir())
-            domain = f"gui/{os.getuid()}"
-            self.assertEqual(
-                calls,
-                [["launchctl", "bootout", f"{domain}/{HK.LABEL}"], ["launchctl", "bootstrap", domain, str(target)]],
-            )
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(HK.uninstall(repo, run, agents), 0)
-            self.assertFalse(target.exists())
-            self.assertEqual(calls[-1], ["launchctl", "bootout", f"{domain}/{HK.LABEL}"])
 
 
 class MakeTargets(unittest.TestCase):

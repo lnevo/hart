@@ -21,6 +21,7 @@ import hartlib.root
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci", "factory/audit")
 import data_tests
+from hartlib.core.paths import main_checkout
 from unit_env import unit_env
 from portal_inputs import ChangedFilesError, changed_files, git_lines, git_paths
 
@@ -216,7 +217,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_job) -> int:
     if args.list:
         print("\n".join(map(label, todo)))
         return 0
-    main_root = data_tests.main_checkout(root) if any(j[0].startswith(data_tests.OPS) for j in todo) else None
+    main_root = main_checkout(root) if any(j[0].startswith(data_tests.OPS) for j in todo) else None
     with ThreadPoolExecutor(data_tests.WORKERS) as pool:
         results = list(pool.map(lambda j: run(j, root, main_root), todo))
     failed = []

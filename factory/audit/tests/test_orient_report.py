@@ -426,7 +426,7 @@ class ReportTest(Repo):
         self.assertEqual(str(late.exception), "git status took over 1 s (in /x)")  # why: orient's text as before F1b
         with mock.patch.object(OR.subprocess, "run", side_effect=FileNotFoundError("git")):
             with self.assertRaisesRegex(OR.OrientError, "git status could not run in") as caught:
-                OR.git("status")
+                OR.git("status", cwd=OR.ROOT)
         self.assertIsInstance(caught.exception.__cause__, FileNotFoundError)
 
     def test_full_report_says_when_the_network_parts_fail(self):

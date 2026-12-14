@@ -72,6 +72,11 @@ class SayKeepsTheCallersTextAndCheckFalseReadsAnExitAsNone(unittest.TestCase):
             with self.assertRaises(UnicodeDecodeError):
                 git_cmd.git("status", cwd="/r")
 
+    def test_a_nul_in_an_argument_is_the_callers_error(self) -> None:
+        with self.assertRaisesRegex(git_cmd.GitCommandError, "could not run in /r") as caught:
+            git_cmd.git("show", "a\0b", cwd="/r")
+        self.assertIsInstance(caught.exception.__cause__, ValueError)
+
     def test_check_false_returns_none_on_exit_but_raises_when_git_cannot_start(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(git_cmd.git("status", cwd=tmp, check=False))
@@ -132,12 +137,6 @@ class RaisedGivesWhatSubprocessRunWithCheckRaised(unittest.TestCase):
             with self.assertRaises(subprocess.TimeoutExpired) as hung:
                 git_cmd.git("status", cwd="/r", say=git_cmd.raised)
         self.assertIs(hung.exception, err)
-
-
-class MainCheckoutFromThePath(unittest.TestCase):
-    def test_a_worktree_folder_names_its_main_checkout(self) -> None:
-        self.assertEqual(git_cmd.main_checkout(Path("/r/.claude/worktrees/w")), Path("/r"))
-        self.assertEqual(git_cmd.main_checkout(Path("/r")), Path("/r"))
 
 
 if __name__ == "__main__":
