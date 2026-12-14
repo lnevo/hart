@@ -24,7 +24,6 @@ PREFIX = "style(ruff): "
 FIXED_MESSAGE = PREFIX + "fix and format this branch's files as the style commit {sha} does"
 MAIN_MESSAGE = PREFIX + "fix and format what the merge of {ref} brought in"
 TEMP_CONFIG = ".style-merge-ruff.toml"
-NO_SHARED = "main moved, no shared file, no merge"
 Commit = Callable[[Sequence[str], str], None]
 Passes = tuple[tuple[str, ...], ...] | None
 
@@ -209,19 +208,15 @@ def merge_if_needed(
             say(f"{ref} has not moved past this branch's merge base; no merge")
             return False
         base = git("merge-base", "HEAD", ref, cwd=repo)
-        # why: --no-renames lists both paths of a move, so main's change to a file the branch moved counts as shared
         theirs, mine = (paths(repo, "diff", "--name-only", "--no-renames", base, tip) for tip in (ref, "HEAD"))
     except StyleMergeError as err:
         raise fail(str(err)) from err
-    # why: D1214-636a; merge only for a shared path, merge-driver files too (GitHub merges those by line: conflicting)
-    both = sorted(set(theirs) & set(mine))
-    if not both:
-        say(NO_SHARED)
+    # why: D1214-636a; only a shared path merges, a merge-driver file too; --no-renames counts a moved file's old path
+    if not (both := sorted(set(theirs) & set(mine))):
+        say("main moved, no shared file, no merge")
         return False
-    say(
-        f"merging {ref}: main changed {len(theirs)} file(s) since the merge base; both changed "
-        f"{', '.join(both[:5])}{' ...' if len(both) > 5 else ''}"
-    )
+    shared = f"{', '.join(both[:5])}{' ...' if len(both) > 5 else ''}"
+    say(f"merging {ref}: main changed {len(theirs)} file(s) since the merge base; both changed {shared}")
     merge(repo, ref, say, commit, fail)
     return True
 
