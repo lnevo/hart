@@ -71,17 +71,19 @@ class Fragments(unittest.TestCase):
         cls.server.shutdown()
         cls.tmp.cleanup()
 
-    def navigation(self, targets: list[str], measured: dict[str, list[str]] | None = None) -> tuple[list[str], Any]:
+    def navigation(
+        self, targets: list[str], measured: dict[str, list[str]] | None = None, settle_s: float = 0
+    ) -> tuple[list[str], Any]:
         links = [{"url": f"{self.base}/{t.split('#')[0]}", "fragment": t.split("#")[1], "same": False} for t in targets]
         pages = {"/src.html": base.Rules().page_data(links={"links": links, "ids": []})}
         for path, ids in (measured or {}).items():
             pages[path] = base.Rules().page_data(links={"links": [], "ids": ids})
-        run_cfg = {**base.RUBRIC["run"], "settle_s": 0.5}
+        run_cfg = {**base.RUBRIC["run"], "settle_s": settle_s}
         linked = ux_measure.check_links(pages, self.base, 2, run_cfg)
         return ux_measure.faults("/src.html", pages["/src.html"], linked, base.RUBRIC)["navigation"], linked
 
     def test_an_id_a_script_adds_after_load_counts(self) -> None:
-        got, linked = self.navigation(["script-id.html#late", "plain.html#here", "plain.html#gone"])
+        got, linked = self.navigation(["script-id.html#late", "plain.html#here", "plain.html#gone"], settle_s=0.5)
         self.assertEqual([f"no id for {self.base}/plain.html#gone"], got)
         self.assertEqual([], ux_measure.unreached(linked))
 
