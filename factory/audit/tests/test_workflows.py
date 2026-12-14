@@ -8,7 +8,6 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -453,68 +452,6 @@ class Lane(unittest.TestCase):
         self.assertEqual("", verify["model"])
         front = (ROOT / ".claude/agents/finding-verifier.md").read_text().split("---")[1]
         self.assertIn("\nmodel: sonnet\n", front)
-
-    # why: the rescore fixtures stay here; test_workflows_rescore*.py borrow them from Lane
-    AREAS = {
-        "commit": "c",
-        "areas": [{"area": "a", "score": 8, "measured": "m"}],
-        "value": 8,
-        "not_run": [],
-        "held_back": "",
-    }
-    # why: ax is measured only with its six areas and the memory, skill and guard-split reads (lane AX-L5)
-    AX_AREAS = ("Instructions", "Skills and agents", "Memory", "Session start", "Shipping and merging", "Housekeeping")
-    AX: dict[str, Any] = {
-        **AREAS,
-        "areas": [{"area": a, "score": 9, "measured": f"{a} m"} for a in AX_AREAS],
-        "value": 9,
-        "memory": {
-            "files": 2,
-            "read": [{"file": f, "verdict": "helps", "example": "e"} for f in ("MEMORY.md", "a.md")],
-        },
-        "skills": [{"skill": s, "words": 900, "verdict": "helps", "example": "e"} for s in ("x", "y", "z")],
-        "guard_split": {"real": 91, "false": 63, "unsorted": 362, "test": 25},
-    }
-    CARDS: dict[str, Any] = {
-        "measures": {"data": ["Run check_data.py."], "ax": ["Run the agent audit."], "ux": []},
-        "ax": {
-            "memory_dir": "/home/u/.claude/projects/-r/memory",
-            "memory_files": ["MEMORY.md", "a.md"],
-            "skills": ["x", "y", "z"],
-        },
-        "ux": {
-            "slices": [
-                {"n": 1, "name": "hubs", "count": 2, "pages": "about, history", "also": []},
-                {"n": 2, "name": "crew", "count": 1, "pages": "crew/ck1", "also": ["the /ai/ pages"]},
-            ],
-            "areas": ["Nav", "Mobile", "Facts", "Value"],
-            "site_wide": {
-                "Facts": "Facts: one site-reviewer, site-wide.",
-                "Value": "Value: the same pass, per audience.",
-            },
-            "per_slice": ["With JS off: fetch the live HTML."],
-            "questions": ["q1", "q2"],
-        },
-    }
-    QUESTIONS = [{"id": "q1", "answer": "partly", "why": "w"}, {"id": "q2", "answer": "yes", "why": "w"}]
-    UX_SHA = "0123456789ab" + "c" * 28
-    UX_FILE = "/Users/u/.cache/hart/ux-measure/ux2-0123456789ab-0123456789.json"
-
-    def ux_answers(self, nav: float = 7.5) -> dict:
-        def got(scores: dict) -> dict:
-            areas = [{"area": k, "score": v, "measured": f"{k} m"} for k, v in scores.items()]
-            return {**self.AREAS, "areas": areas, "commit": self.UX_SHA}
-
-        return {
-            "read cards": self.CARDS,
-            "measure ux script": {
-                **got({"Nav": nav, "Mobile": 6.5}),
-                "errors": {},
-                "unreached": [],
-                "path": self.UX_FILE,
-            },
-            "measure ux content": {**got({"Facts": 9, "Value": 8}), "questions": self.QUESTIONS},
-        }
 
 
 if __name__ == "__main__":

@@ -106,7 +106,8 @@ class Verify(unittest.TestCase):
 
     def scores(self, value: float) -> dict:
         point = {"date": "2026-12-09", "value": value, "method": "v2", "provenance": self.prov}
-        return {"categories": [{"id": "data", "scores": [{"date": "2026-12-08", "value": 9.1}, point]}]}
+        # why: the v1 point is one R65 pins as history (report_cards_adjust.read_history)
+        return {"categories": [{"id": "data", "scores": [{"date": "2026-12-08", "value": 9.143}, point]}]}
 
     def test_a_score_that_its_kept_measures_give_passes(self) -> None:
         self.assertEqual(v2.verify(self.scores(9.0), self.kept), [])
@@ -184,7 +185,8 @@ class Rescale(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "rubrics").mkdir()
             (Path(tmp) / "rubrics/abcdefabcdef.toml").write_text("", encoding="utf-8")
-            self.assertEqual([], v2.verify(json.loads(text), Path(tmp)))
+            history = {"project": (("2026-12-07", 8.0), ("2026-12-08", 10.0), ("2026-12-09", 9.5))}
+            self.assertEqual([], v2.verify(json.loads(text), Path(tmp), history))
 
 
 class TrimFigures(unittest.TestCase):
@@ -491,7 +493,8 @@ class Content(unittest.TestCase):
         self.assertIn("audience_answered_share", card["incomplete"])
 
     def test_the_repo_checklist_and_answers_read_without_error(self) -> None:
-        got = m2.content(v2.CONTENT, v2.CHECKLIST)
+        agent = v2.ROOT / "factory/agent"
+        got = m2.content(agent / "ux_content_answers.csv", agent / "ux_content.toml")
         self.assertGreater(got["content_items"], 0)
         self.assertGreater(got["audience_items"], 0)
 
