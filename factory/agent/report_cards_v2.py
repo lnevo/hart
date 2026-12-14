@@ -249,7 +249,8 @@ def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str
     for card in only:
         value = rec["cards"][card]["value"]
         if value is None:
-            raise SystemExit(f"rescale: {card} is incomplete ({', '.join(rec['cards'][card]['incomplete'])})")
+            done.append(f"{card}: incomplete ({', '.join(rec['cards'][card]['incomplete'])}), no point")
+            continue
         before = text
         text, factor = rescaled(text, card, value, rec["provenance"]["rubric"])
         # why: a card the new rubric leaves at or above its series high takes its point unscaled, as record would
