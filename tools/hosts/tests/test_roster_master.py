@@ -416,8 +416,7 @@ def overlay(repo: Path) -> None:
 
 class Pull(Temp):
     """ops/hart-ops/bin/pull_roster.sh against a fake Pi (the ssh stand-in runs the piped script here)."""
-
-    # why: one clone for the class (the checkout is the slow part); each test resets it to the first state and
+    # why: one clone per class (the checkout is slow); each test resets it and copies the overlay in again
     # copies the overlay in again, so a test that writes the master or locos.csv leaves nothing for the next.
     clone_root: Path
     clone: Path

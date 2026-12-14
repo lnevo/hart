@@ -32,8 +32,7 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 class DeployScriptTest(unittest.TestCase):
-    # why: the repo, its bare origin and the pushed commit are the same in every test: build them once per class and
-    # give each test a copy (the origin url and the build stub's marker path are then set for that copy).
+    # why: the repo, origin and pushed commit are built once per class; each test copies them
     _template: tuple[Path, str]
 
     @classmethod
