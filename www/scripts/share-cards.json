@@ -125,6 +125,11 @@
       "from": "docs/benchwork/main_level/main_level_joist_construction.pdf page 1 (top of the sheet)",
       "shared": true
     },
+    "build/scenic-plans.html": {
+      "image": "assets/share/build-scenic-plans.jpg",
+      "alt": "AI mockup of a model truss bridge with a boxcar crossing a river below the printed hill backdrop.",
+      "from": "www/assets/build/bridge-scene/pcy-mockup.jpg (AI mockup), centre crop focus 50,52"
+    },
     "build/track-plan.html": {
       "image": "assets/share/build-track-plan.jpg",
       "alt": "The staging, main and upper level track plans side by side, drawn to scale, with the helix ramps dotted in orange.",
