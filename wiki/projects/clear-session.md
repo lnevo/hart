@@ -16,7 +16,10 @@ Goal: Let the owner clear a session's context with one command and have it start
 |----|------|-------|
 | P1 | Proof of concept: `make clear-session NAME=<tab title>` with a DRY run, the session's own ready marker, and the recap from the registered SessionStart hook (#2598) | merged |
 | T1 | The desk cleared by hart-88 at 10:29, recap loaded | done |
-| F | Follow-ups: desk steps (#2600), recap inside the inline preview, milestone clears (#2601, D1214-7ad9), trial measures | in review |
+| F | Follow-ups: desk steps (#2600), recap inside the inline preview (#2602), milestone clears (#2601, D1214-7ad9), trial measures | merged |
+| F-graphs | Context trial graphs on the status Activity tab (#2605, D1214-c590), live with real data | done |
+| F-events | Process events chart in the Context trial section: session clears and make ready runs a day (owner, 11:52) | in progress, hart-10, ETA 13:30 |
+| R | High review of clear_session.py and the recap hook; continue prompt after the recap (desk gap) | in review |
 
 ## Notes
 
