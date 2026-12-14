@@ -30,11 +30,7 @@ def day_row(rec: dict[str, Any]) -> dict[str, Any]:
 
 
 def parse(out: str) -> list[dict[str, Any]]:
-    rows = []
-    for line in out.splitlines():
-        if line.lstrip().startswith("{"):
-            rows.append(day_row(json.loads(line)))
-    return rows
+    return [day_row(json.loads(line)) for line in out.splitlines() if line.lstrip().startswith("{")]
 
 
 def load(cache: Path = CACHE) -> dict[str, Any] | None:
