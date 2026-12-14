@@ -1,0 +1,13 @@
+pattern
+factory/repo/build_pipeline_map.py
+factory/repo/pipeline_map*
+factory/repo/agent_docs_map.py
+factory/pipeline/map/*
+factory/pipeline/map_*.py
+factory/pipeline/domains.py
+.gitmodules
+factory/audit/tests/pipeline_map_fixtures.py
+factory/audit/tests/test_pipeline_map_draw.py
+factory/ci/map_draw_gate.py
+factory/ci/unit_extra.csv
+factory/ci/map_draw_code.csv
