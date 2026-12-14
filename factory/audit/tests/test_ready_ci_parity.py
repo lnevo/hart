@@ -120,7 +120,6 @@ def ready_scripts() -> set[str]:
         *tools.checks,
         *tools.data_tests,
         *tools.light,
-        tools.report_cards,
         tools.ux_changed,
         ready_tools.TRIM_GATE,
     ]
@@ -132,10 +131,13 @@ def ready_covers() -> set[str]:
     scripts = ready_scripts()
     names = {PurePosixPath(s).name for s in scripts}
     covered = set(names)
-    if ("make", "static") in {s.argv for s in ready_tools.CHECKS}:
-        covered |= {line.split()[0] for line in manifest_lines("--group", "static")} - {
-            n for n in check_sh_jobs() if n.startswith("panels-")
-        }
+    if static := next((s for s in ready_tools.CHECKS if s.name == "make static"), None):
+        left_out = set(static.argv[len(ready_tools.STATIC_WITHOUT) :]) if static.argv != ready_tools.STATIC else set()
+        covered |= (
+            {line.split()[0] for line in manifest_lines("--group", "static")}
+            - left_out
+            - {n for n in check_sh_jobs() if n.startswith("panels-")}
+        )
     for line in manifest_lines("--group", "static") + manifest_lines("--ungrouped"):
         if step_script(line) in scripts:
             covered.add(line.split()[0])
@@ -182,6 +184,17 @@ class Parity(unittest.TestCase):
                     self.assertEqual(set(), hit - jobs, "remote = true, but make remote's check.sh does not run these")
                 else:
                     self.assertEqual(set(), hit & jobs, "remote = false, but make remote's check.sh runs these")
+
+    def test_make_static_leaves_out_only_jobs_checks_ran_by_the_same_script(self) -> None:
+        # why: lane D (D1214-636a); a job left out of make ready's make static must have run once already
+        static = {line.split()[0]: step_script(line) for line in manifest_lines("--group", "static")}
+        ran = {s.argv[1] for s in ready_tools.CHECKS if len(s.argv) == 2 and s.argv[0] == ready_tools.PY}
+        self.assertEqual(("habits", "py-sizes"), ready_tools.STATIC_REPEATS)
+        for job in ready_tools.STATIC_REPEATS:
+            with self.subTest(job=job):
+                self.assertIn(static.get(job), ran, "no CHECKS step runs this job's script with no arguments")
+        made = next(s.argv for s in ready_tools.CHECKS if s.name == "make static")
+        self.assertEqual((*ready_tools.STATIC_WITHOUT, *ready_tools.STATIC_REPEATS), made)
 
     def test_the_known_ci_scripts_are_there(self) -> None:
         scripts = ci_scripts()
@@ -371,9 +384,8 @@ class DefaultPortal(unittest.TestCase):
             self.assertEqual(ready_tools.PORTAL_TIMEOUT, kw.get("timeout"))
             raise subprocess.TimeoutExpired(argv, kw["timeout"])
 
-        with mock.patch.object(ready_tools.subprocess, "run", hung):
-            with self.assertRaises(R.ReadyError) as caught:
-                ready_tools.default_portal(Path("."))
+        with mock.patch.object(ready_tools.subprocess, "run", hung), self.assertRaises(R.ReadyError) as caught:
+            ready_tools.default_portal(Path("."))
         self.assertIn("stopped after", str(caught.exception))
 
 

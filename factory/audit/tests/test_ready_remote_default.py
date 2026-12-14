@@ -170,13 +170,13 @@ from ready_case import R, ReadyCase  # noqa: E402
 
 
 class Order(ReadyCase):
-    def test_a_failed_report_card_gate_stops_before_the_data_tests(self) -> None:
+    def test_a_failed_ux_page_check_stops_before_the_data_tests(self) -> None:
         self.change()
         marker = self.tmp / "data-tests-ran"
         data = R.Step("data tests", ("touch", str(marker)))
-        refuse = R.Step("report cards gate", ("false",))
-        with self.assertRaisesRegex(ReadyError, "report cards gate failed"):
-            self.ship(report_cards=refuse, data_tests=(data,))
+        refuse = R.Step("ux changed pages", ("false",))
+        with self.assertRaisesRegex(ReadyError, "ux changed pages failed"):
+            self.ship(ux_changed=refuse, data_tests=(data,))
         self.assertFalse(marker.exists())
 
     def test_regenerated_outputs_are_committed_so_the_checks_can_go_to_windows(self) -> None:
