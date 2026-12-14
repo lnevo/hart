@@ -92,6 +92,13 @@ class FullRun(Fallback):
         self.assertEqual(self.mac, [])
         self.assertFalse(self.opened())
 
+    def test_unreachable_with_no_slot_probe_stops_before_the_pr(self) -> None:
+        self.win_text, self.win_code = UNREACHABLE, 3
+        with self.assertRaisesRegex(R.ReadyError, "did not run: .*no Mac heavy slot probe in this run"):
+            self.run_ship(mac_slot=None)
+        self.assertEqual(self.mac, [])
+        self.assertFalse(self.opened())
+
     def test_a_test_failure_on_windows_is_not_run_again_on_the_mac(self) -> None:
         self.win_text, self.win_code = "--- unit-a FAILED (3s)\nFAILED\n", 1
         with self.assertRaisesRegex(R.ReadyError, "the remote run did not end ALL PASSED"):
