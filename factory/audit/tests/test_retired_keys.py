@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -138,6 +140,20 @@ class History(Scratch):
             mock.patch.object(R, "history_problems", side_effect=ratchet_base.BaseError("no merge base")),
         ):
             self.assertEqual(check_data.check_retired_keys(), 2)
+
+    def test_check_data_prints_each_problem_and_fails(self) -> None:
+        import check_data
+
+        err, out = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(R, "live_problems", return_value=["'t:b' is retired"]),
+            mock.patch.object(R, "history_problems", return_value=([], "1 changed master")),
+            contextlib.redirect_stderr(err),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertTrue(check_data.check_retired_keys())
+        self.assertIn("check_data: retired keys: 't:b' is retired", err.getvalue())
+        self.assertIn("1 problem(s); 1 changed master", out.getvalue())
 
     def test_a_key_lost_since_the_base_needs_a_row(self) -> None:
         self.commit_base()
