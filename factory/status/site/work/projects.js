@@ -225,15 +225,15 @@ function contextReading(p, built){
   return {pct,at,cls:pct>70?'bad':pct>=50?'warn':'good',old:age>GAUGE_FADE,
     ago:mins<60?`${mins}m`:`${Math.floor(mins/60)}h${mins%60?String(mins%60).padStart(2,'0'):''}`};
 }
-/** The gauge for a project's lead as HTML, or '' when there is no estimate or it is older than 3 hours. */
-function contextGauge(p, built){
+/** The gauge for a project's lead (or, with `what`, a session: Sessions table) as HTML, or '' when there is no estimate or it is older than 3 hours. */
+function contextGauge(p, built, what="Lead's own context estimate"){
   const r=contextReading(p,built); if(!r) return '';
   const {pct,at,cls,ago}=r;
   const pt=f=>{const a=(135+270*f)*Math.PI/180; return [14+GAUGE_R*Math.cos(a),14+GAUGE_R*Math.sin(a)];};
   const arc=f=>{const [x0,y0]=pt(0),[x1,y1]=pt(f); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${GAUGE_R} ${GAUGE_R} 0 ${f>2/3?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;};
   const [tx0,ty0]=[14+(GAUGE_R-4)*Math.cos((135+270*.7)*Math.PI/180),14+(GAUGE_R-4)*Math.sin((135+270*.7)*Math.PI/180)];
   const [tx1,ty1]=[14+(GAUGE_R+3)*Math.cos((135+270*.7)*Math.PI/180),14+(GAUGE_R+3)*Math.sin((135+270*.7)*Math.PI/180)];
-  const tip=`Lead's own context estimate, ${when(at.slice(0,16))}; hand off near 70%`;
+  const tip=`${what}, ${when(at.slice(0,16))}; hand off near 70%`;
   return `<span class="ctx${r.old?' old':''}" title="${esc(tip)}"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">`+
     `<path class="ctxbg" d="${arc(1)}"/>${pct?`<path class="ctxfill ${cls}" d="${arc(pct/100)}"/>`:''}`+
     `<line class="ctxtick" x1="${tx0.toFixed(2)}" y1="${ty0.toFixed(2)}" x2="${tx1.toFixed(2)}" y2="${ty1.toFixed(2)}"/></svg>`+
