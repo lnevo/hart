@@ -68,7 +68,7 @@ def line(session_id: str, project: Path, env: dict[str, str] | None = None, fold
     ref = f" [{sid[:8]}]" if sid else ""
     if not name:
         why = "no name in Claude Code's session registry" if data else "not found in Claude Code's session registry"
-        return f"This session: {why}{ref}, no project known; /rename names it, and {ADDRESS}"
+        return f"This session: {why}{ref}, no project known; {ADDRESS}"
     leads = lead_of(name, project / PAGES)
     role = f"lead of {', '.join(leads)}" if leads else "no project"
     return f"This session: {name}{ref}, {role} (messages to {name} are for this session; {ADDRESS})"

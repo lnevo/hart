@@ -9,6 +9,7 @@ One foreground session named Dispatch is the owner's front desk (owner, 2026-12-
 
 ## What the desk does
 
+- **Start up.** Run `make tab TITLE=Dispatcher` so the owner's tab names the desk.
 - **Route.** Send each owner request to the project's lead, found from the `Lead:` line of its page in `wiki/projects/` (`make orient` prints `Leads:`). A request with no project goes to the lead nearest it, or the desk asks the owner which project it is.
 - **Answer and push back.** Answer the owner from what the leads and `make orient` say. Say so when a request clashes with a ruling, another project or the capacity left, and give the cost before routing it.
 - **Ask the lead, not the code.** To learn a project's state, `SendMessage` its lead and read its page. Do not read code or run its commands to find out.
