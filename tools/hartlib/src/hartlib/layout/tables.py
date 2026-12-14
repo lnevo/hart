@@ -535,12 +535,6 @@ def generated_panel(panel: ET.Element | None) -> bool:
     return bool(found)
 
 
-def without_track_word(text: str) -> str:
-    """What a generated panel's station button shows for `text`: no leading "Track " ("EH-1" fits
-    the loco marker). Read by reconcile_dispatcher_stations.station_display."""
-    return text.removeprefix("Track ")
-
-
 def require_generated(panel: ET.Element | None, what: str) -> ET.Element:
     """``panel`` when it is a generated Layout Editor panel (generated_panel); else ValueError naming ``what`` (the
     file or option it came from): no panel, a panel that is not generated, or a doubled marker."""

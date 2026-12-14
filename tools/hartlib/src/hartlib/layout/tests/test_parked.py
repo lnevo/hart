@@ -181,6 +181,19 @@ class Parked(unittest.TestCase):
         with self.assertRaises(parked.ParkError):
             parked.split(ET.fromstring(TABLES), {"signals"})
 
+    def test_a_mast_logic_binding_reaches_only_its_source_and_destination(self):
+        root = ET.fromstring(
+            '<r><signalmastlogic source="S1"><destinationMast destination="D1"/><destinationMast destination="D2"/>'
+            '</signalmastlogic><signalmastlogic source="S2"><destinationMast destination="D1"/></signalmastlogic></r>'
+        )
+        parked._rebind(
+            root, ET.fromstring('<b element="signalmastlogic" ident="S1" destination="D2" child="a" value="v"/>')
+        )
+        first, second = root.findall("signalmastlogic")
+        self.assertIsNone(first[0].find("a"))
+        self.assertEqual("v", first[1].find("a").text)
+        self.assertIsNone(second[0].find("a"))
+
     def test_a_panel_binding_sets_an_attribute_or_adds_a_child_on_the_named_panel_only(self):
         root = ET.fromstring(
             '<r><panel name="A"><icon ident="x"/><icon ident="y"/></panel><panel name="B"><icon ident="x"/></panel></r>'

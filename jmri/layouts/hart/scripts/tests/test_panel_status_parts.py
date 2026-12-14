@@ -83,9 +83,10 @@ class Parts(unittest.TestCase):
     def test_a_first_run_imports_the_loader_and_a_second_reloads_it(self) -> None:
         with mock.patch.dict(sys.modules):
             sys.modules.pop("jython_siblings", None)
-            self.load()
+            # why: coverage counts the repo's own file, not the staged copy self.load() runs
+            jf.load_script(coordinator.PANEL_STATUS, jf.Layout(mqtt=False))
             first = sys.modules["jython_siblings"]
-            self.load()
+            jf.load_script(coordinator.PANEL_STATUS, jf.Layout(mqtt=False))
             self.assertIn("jython_siblings", sys.modules)
             self.assertEqual(first.__name__, sys.modules["jython_siblings"].__name__)
 
