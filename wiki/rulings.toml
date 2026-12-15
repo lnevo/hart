@@ -536,6 +536,21 @@ enforcer = [
 motive = "owner"
 gap = "the parked lamps (jmri/layouts/hart/parked/) are read by no live check until they are unparked"
 
+[[ruling]]
+id = "R66"
+date = "2026-12-15"
+kind = "owner"
+text = "A fingerprint is committed only when it proves a published output matches its inputs, and is replaced only on republish (an owner approval or a publish step); every other fingerprint is a local speed cache under .cache/hart/<name>/, safe to delete, where a miss runs the real step and never fails a check."
+scope = ["tools/hartlib/src/hartlib/core/**"]
+enforcer = [
+  "test:tools/hartlib/tests/test_fingerprint.py::TrackedStampsTest::test_no_new_tracked_fingerprint_files",
+  "test:tools/hartlib/tests/test_fingerprint.py::CacheTest::test_get_put_and_miss",
+  "test:tools/hartlib/tests/test_fingerprint.py::CacheTest::test_prune_by_age",
+  "test:tools/hartlib/tests/test_fingerprint.py::KeyTest::test_path_is_its_contents_and_crlf_only_on_request",
+]
+motive = "owner"
+gap = "the test names the known committed forms (approved_*.sha256, discovered_sml.stamp, the publish_draft fingerprint json, PNG stamps); it cannot tell whether a new committed fingerprint proves a published output, and callers are not yet moved onto hartlib.core.fingerprint"
+
 [[withdrawn]]
 id = "R49"
 date = "2026-11-22"
