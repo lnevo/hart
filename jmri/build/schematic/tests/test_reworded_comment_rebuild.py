@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -32,6 +33,12 @@ def reword(field: Path) -> str:
 
 
 class ARewordedTemplatedComment(unittest.TestCase):
+    tmp: tempfile.TemporaryDirectory[str]
+    data: Path
+    old: str
+    files: devices.Files
+    patches: list[Any]
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
