@@ -2,7 +2,8 @@
 # factory/check.sh and factory/ci/docs_checks.sh run what is listed here, through `factory/pipeline/manifest.py jobs check`;
 # a file that does not load, or a list with no step, stops them before any job. To add a check, add a [[step]] and run
 # `python3 factory/pipeline/manifest.py check` (docs/pipeline-map/checks-and-remote.md). Every step is a job of its own
-# under its name (ADR-037 stage 4b), and every queued job runs each time (ADR-037, amendment of 2026-12-04).
+# under its name (ADR-037 stage 4b), and every queued job runs each time (ADR-037, amendment of 2026-12-04); on a pull
+# request the path gate leaves out the deploy and layout unit jobs whose inputs did not change (amendment of 2026-12-15).
 #
 # Fields (manifest.py checks each one and refuses any other):
 #   name        the job name as check.sh prints it

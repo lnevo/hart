@@ -478,7 +478,9 @@ class DocsUnitTests(unittest.TestCase):
                 self.assertEqual([], [k for k, pats in units.items() if any(_glob(doc, p) for p in pats)])
         for code in (".claude/hooks/main_guard.py", ".claude/settings.json", "factory/agent/events.py"):
             with self.subTest(code):
-                self.assertEqual([], [k for k, pats in units.items() if not any(_glob(code, p) for p in pats)])
+                # why: the path-gated kinds declare their traced reads only (ADR-037, amendment of 2026-12-15)
+                missed = [k for k, pats in units.items() if not any(_glob(code, p) for p in pats)]
+                self.assertEqual([], [k for k in missed if k not in unit_decls.GATED])
 
     def test_check_sh_lists_are_read(self) -> None:
         self.assertIn("test_build_layout_le", check_sh_list("LE_TESTS"))

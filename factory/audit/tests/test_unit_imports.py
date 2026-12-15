@@ -35,6 +35,7 @@ def jobs(root: Path = ROOT) -> dict[str, list[str]]:
 
 def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
     run = set(re.findall(r'^\s*unit "?(unit-[\w-]+(?: \w+)?)["\s]', check_sh, re.M))
+    run |= set(re.findall(r"^\s*unit_folder (unit-[\w-]+) ", check_sh, re.M))
     run |= {m.split(" ", 1)[0] for m in run}
     kinds = set(re.findall(r"\bkind=(unit-[\w-]+)$", check_sh, re.M))
     return [
@@ -65,7 +66,8 @@ class UnitImportsTest(unittest.TestCase):
 
     def test_check_sh_runs_no_test_folder_this_does_not_know(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-        run = set(re.findall(r"discover -b -q -s (\S+)", text)) - {'"$d"', '"$JMRI_TESTS"'}
+        run = set(re.findall(r"discover -b -q -s (\S+)", text)) - {'"$d"', '"$JMRI_TESTS"', '"$dir"'}
+        run |= set(re.findall(r"^\s*unit_folder unit-[\w-]+ (\S+)$", text, re.M)) - {'"$JMRI_TESTS"'}
         run |= set(PER_FILE)
         self.assertEqual(set(FOLDERS), run, "a test folder is a row of factory/ci/unit_folders.csv and run by check.sh")
 
@@ -88,7 +90,7 @@ class UnitImportsTest(unittest.TestCase):
         )
 
     def test_a_listed_kind_with_no_reads_of_its_own_reads_the_code(self) -> None:
-        self.assertEqual(unit_decls.BY_KIND["unit-wiring"], unit_decls.CODE)
+        self.assertEqual(unit_decls.BY_KIND["unit-mimic"], unit_decls.CODE)
         self.assertIn("ops/hart-ops/card_pipeline/**/*", unit_decls.BY_KIND["unit-cats"])
 
     def test_every_imported_module_is_declared(self) -> None:
