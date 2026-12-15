@@ -289,5 +289,4 @@ def history(industry_id: str) -> list[str]:
 
 
 def car_names(items: tuple[str, ...]) -> str:
-    """The cars of a spot's in or out column as one line; "Empty cars" when there are none."""
     return ", ".join(items) or "Empty cars"
