@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import industry_facts  # a sibling module: its folder is on sys.path for every caller; it puts hartlib there too
+from industry_facts import car_names
 from hartops import operations
 from hartlib.root import REPO_ROOT
 
@@ -91,10 +92,6 @@ def _site_job(j: dict) -> dict:
 IDLE_TEXT = {"off spot": ("None: cars wait here off spot", "None"), "storage": ("None: cars are stored here", "None")}
 
 
-def _names(items: tuple[str, ...]) -> str:
-    return ", ".join(items) or "Empty cars"
-
-
 def site_spots(industry_id: str) -> list[list[str]]:
     """The spot table the site prints: spot, usage, cars, in, out (industry_facts.spots)."""
     return [
@@ -102,7 +99,7 @@ def site_spots(industry_id: str) -> list[list[str]]:
             s.spot,
             s.usage,
             ", ".join(s.cars),
-            *(IDLE_TEXT[s.idle] if s.idle else (_names(s.inbound), _names(s.outbound))),
+            *(IDLE_TEXT[s.idle] if s.idle else (car_names(s.inbound), car_names(s.outbound))),
         ]
         for s in industry_facts.spots(industry_id)
     ]

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -49,6 +52,32 @@ class ReadyTextTest(unittest.TestCase):
         got = RT.with_session(lines, Path("f.json"), "session_new")
         self.assertEqual((got.commit, got.pr), (("x session_new",), ("y session_new",)))
         self.assertIn("check it is this session's", RT.with_session(lines, Path("f.json"), "").source)
+
+    def test_a_callers_file_is_kept_and_no_session_adds_nothing(self) -> None:
+        # why: D1214-9ab2: these two paths used to copy the file and swap session_<id>
+        import ready as R
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mine.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "commit": ["Co-Authored-By: Grok (Cursor)"],
+                        "pr": ["Written by Grok in Cursor session_OLD1"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {R.ATTRIBUTION_ENV: str(path), R.SESSION_ENV: "session_NEW2"}):
+                got = R.read_attribution(Path(tmp))
+            self.assertEqual(got.commit, ("Co-Authored-By: Grok (Cursor)",))
+            self.assertIn("session_OLD1", got.pr[0])
+            self.assertNotIn("session_NEW2", "\n".join(got.commit + got.pr))
+            self.assertIn(f"{R.ATTRIBUTION_ENV}, no session swap", got.source)
+            with mock.patch.dict(os.environ, {R.ATTRIBUTION_ENV: "", R.SESSION_ENV: ""}):
+                none = R.read_attribution(Path(tmp))
+            self.assertEqual((none.commit, none.pr), ((), ()))
+            self.assertIn("attribution: none", none.source)
 
     def test_body_file_is_a_text_file_in_the_temp_folder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

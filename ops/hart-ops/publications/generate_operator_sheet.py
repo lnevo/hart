@@ -497,10 +497,6 @@ def _add_yard_section(doc: DocxDocument, page: YardPage, *, page_break: bool) ->
             _add_bullet(doc, item)
 
 
-def _names(items: tuple[str, ...]) -> str:
-    return ", ".join(items) or "Empty cars"
-
-
 def _load_all_spot_rows() -> dict[str, list[SpotRow]]:
     """Each sheet industry's spot table by name (the coke works has none: it prints track rows). An off-spot
     or storage spot carries no load: its In and Out print a dash."""
@@ -513,8 +509,8 @@ def _load_all_spot_rows() -> dict[str, list[SpotRow]]:
                 "spot": s.spot,
                 "usage": s.usage,
                 "cars": ", ".join(s.cars),
-                "inbound": "—" if s.idle else _names(s.inbound),
-                "outbound": "—" if s.idle else _names(s.outbound),
+                "inbound": "—" if s.idle else industry_facts.car_names(s.inbound),
+                "outbound": "—" if s.idle else industry_facts.car_names(s.outbound),
                 "sort": int(s.spot.split("-")[0].split(",")[0]),
             }
             for s in industry_facts.spots(industry_id)
