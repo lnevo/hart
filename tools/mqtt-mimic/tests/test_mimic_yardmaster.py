@@ -1,5 +1,3 @@
-"""mimic_bus.py under wiki/rulings.toml, the Yardmaster, points 5 and 6 (check_call faked)."""
-
 from __future__ import annotations
 
 import os

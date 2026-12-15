@@ -1,5 +1,3 @@
-"""main_guard.py and subagent_guard.py under wiki/rulings.toml, the Yardmaster, points 3, 4 and 6."""
-
 from __future__ import annotations
 
 import contextlib
@@ -128,7 +126,6 @@ class MainGuard(unittest.TestCase):
 
 
 class SubagentGuard(unittest.TestCase):
-
     def test_host_actions_and_layout_commands_are_blocked_under_every_holder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             own = Path(os.path.realpath(tmp)) / ".claude/worktrees/fix-l5"
