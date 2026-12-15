@@ -4,8 +4,9 @@ globbed, sorted.
 
     audit_reads.py SCRIPT [ARG ...]
 
-For finding a step's inputs; tests/test_builders_read_field.py runs builders under it. Reads by a subprocess of the
-script are not seen. The script's own exit code is ignored; its
+Used by tests/test_panel_stamps.py to pin each make panels step's declared inputs (panel_stamps.STEPS): a file a step
+reads that its declaration does not cover is missing from its inputs. Reads by a subprocess of the script
+are not seen (the test names those steps; their declarations are coarse). The script's own exit code is ignored; its
 output goes to stderr so stdout holds only the list.
 With the pycache redirected (PYTHONPYCACHEPREFIX, empty), imports are read from source and show up as reads.
 """

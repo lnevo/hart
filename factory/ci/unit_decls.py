@@ -108,8 +108,8 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         "www/data/crew.json",
         "external/sts-helpers/**/*",
     ),
-    # build_panels.sh (bash, untraced) runs stand-in steps in test_build_panels. Outside CODE the real steps read
-    # only what the schematic step
+    # build_panels.sh (bash, untraced) runs stand-in steps in test_build_panels; test_panel_stamps runs every real
+    # step under its own audit hook (untraced here too). Outside CODE those steps read only what the schematic step
     # does: docs/ops, the crew master and industries.csv through the publications code, the station map pages and
     # the site's crew.json and publications.json (factory/pipeline/panels.toml, step "schematic")
     "unit-schematic": (
