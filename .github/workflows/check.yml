@@ -83,12 +83,6 @@ jobs:
           shards="$(python3 factory/ci/shards.py labels 3)"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "shard labels: $shards"
-      # The signal twin's note (tools/signal_twin/twin_warning.py): one line, a notice and a job summary line when the
-      # change touches what `make twin` validates, on every pull request (light and docs ones too); it never fails the job
-      - name: Signal twin note
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        run: python3 tools/signal_twin/twin_warning.py --base HEAD^1 --github || true
   # The guards: 8 of 11 sampled failed runs failed on one of them, in 1-5 s, yet the run turned red only after the
   # shards (3-4 min). A guard that fails here cancels a pull request's run, and `check` (always()) reports red at
   # once. Push and scheduled runs are not cancelled: they save main's schematic cache. The shards and the light path

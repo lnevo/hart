@@ -31,4 +31,4 @@ Never in CI or `make ready`: it needs a PanelPro window on the Mac. Run `make tw
 
 > signal twin: this change touches the block layer data; run `make twin` (about 10 minutes, on the Mac) before relying on the signals
 
-The line shows in `make ready`'s gate line and in GitHub Actions, as a notice and in the job summary, from an always-passing step of the `plan` job on every pull request. The triggers (`TRIGGERS` in the script) are signalling data only: `tables.xml` (tables, Layout Editor panel and SML), `discovered_sml.xml`, `block_overrides.csv`, `block_numbering.csv`, `signals.json`, `masts.csv` and the `plan_*.json` files. A change to the twin's own code is covered by its unit tests.
+The line shows in `make ready`'s gate line (GitHub Actions no longer shows it, since D1215-c035). The triggers (`TRIGGERS` in the script) are signalling data only: `tables.xml` (tables, Layout Editor panel and SML), `discovered_sml.xml`, `block_overrides.csv`, `block_numbering.csv`, `signals.json`, `masts.csv` and the `plan_*.json` files. A change to the twin's own code is covered by its unit tests.

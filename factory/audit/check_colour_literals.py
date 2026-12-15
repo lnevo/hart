@@ -157,5 +157,11 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+def run_step(argv: list[str]) -> int:
+    import check_token_contrast  # why: a script of this folder, run here so one step holds both checks
+
+    return int(max(main(argv), check_token_contrast.main(argv)))
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(run_step(sys.argv[1:]))

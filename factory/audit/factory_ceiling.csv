@@ -79,3 +79,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-15,agent/claude/api-pg2-074622,140,"path gate (D1214-12a6, owner exception to BO 1): path_gate.py decides which deploy and layout unit jobs a pull request skips; it reuses changed_kind and unit_decls instead of a second matcher"
 2026-12-15,agent/claude/bulletin-board,38,"D1215-e842: the SessionStart hook prints the desk bulletins first, with a size cap and silent failure; nothing to cut instead"
 2026-12-15,agent/claude/agent-a9ccd96ee1513a7e2,80,"D1215-904a: make land-wait watches a PR no land job drives (merged, closed, checks failed) so sessions stop writing their own polling loops; extends land-wait, nothing to cut instead"
+2026-12-15,agent/claude/api-cs1-144704,18,"D1215-c035: three check steps merged into their neighbours; each kept script runs the merged one in run_step so one step fails on what both failed on; the removed steps, shard rows and a workflow step are the cut"

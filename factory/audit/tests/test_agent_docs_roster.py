@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -25,6 +26,20 @@ PAGE = """# Agents
 
 | `not-an-agent` | other table | x | y |
 """
+
+
+class Step(unittest.TestCase):
+    def test_the_step_runs_the_skill_triggers_even_when_the_path_audit_fails(self) -> None:
+        import check_skill_triggers
+
+        for audit, triggers, want in ((0, 0, 0), (1, 0, 1), (0, 2, 2), (1, 1, 1)):
+            with (
+                self.subTest(audit=audit, triggers=triggers),
+                mock.patch.object(DOCS, "main", return_value=audit),
+                mock.patch.object(check_skill_triggers, "main", return_value=triggers) as st,
+            ):
+                self.assertEqual(DOCS.run_step(), want)
+                st.assert_called_once_with([])
 
 
 class Roster(unittest.TestCase):

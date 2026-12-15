@@ -505,8 +505,17 @@ group = "static"
 cmd = ["python3", "factory/repo/check_data.py"]
 domain = "factory"
 label = "check_data.py"
-desc = "Checks every master CSV against its <name>.columns.csv sidecar: types, enum values, required cells, unique keys and references into other masters, and that no master holds or drops a key without retired_keys.csv (ADR-039)."
+desc = "Checks every master CSV against its <name>.columns.csv sidecar: types, enum values, required cells, unique keys and references into other masters, and that no master holds or drops a key without retired_keys.csv (ADR-039). Then, in the same step, check_json.py checks the hand-kept JSON masters (plan_overrides.json, preferences.json, panel_items.json, published-files.json, gallery.json, invites.json, share-cards.json, provenance.json, party_logo_map.json) against a schema each: the keys, types and values their readers depend on."
 inputs = [
+  { path = "jmri/layouts/hart/data/schematic/plan_overrides.json", label = "json schema (check_json.py)", side = "check" },
+  { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "json schema (check_json.py)", side = "check" },
+  { path = "jmri/layouts/hart/data/schematic/panel_items.json", label = "json schema (check_json.py)", side = "check" },
+  { path = "www/scripts/published-files.json", label = "json schema (check_json.py)", side = "check" },
+  { path = "www/data/gallery.json", label = "json schema (check_json.py); album counts", side = "check" },
+  { path = "www/data/invites.json", label = "json schema (check_json.py)", side = "check" },
+  { path = "www/scripts/share-cards.json", label = "json schema (check_json.py); each image a file", side = "check" },
+  { path = "www/scripts/provenance.json", label = "json schema (check_json.py)", side = "check" },
+  { path = "ops/hart-ops/operator_logos/party_logo_map.json", label = "json schema (check_json.py); each logo a file", side = "check" },
   { path = "jmri/layouts/hart/data/devices_field.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/devices_generated.csv", label = "rules", side = "check" },
   { path = "jmri/layouts/hart/data/switches.csv", label = "rules", side = "check" },
@@ -559,28 +568,6 @@ inputs = [
 ]
 # the sidecars it lists (check_data.SCAN_GLOBS)
 quiet_inputs = ["**/*.columns.csv"]
-
-# The hand-kept JSON files that builds read, each against its schema in check_json.py (ADR-039 lane L11): the keys
-# and types their readers depend on, that each published-files.json source is a file, and the site's JSON masters.
-[[step]]
-name = "json-schemas"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/repo/check_json.py"]
-domain = "factory"
-label = "check_json.py"
-desc = "Checks the hand-kept JSON masters (plan_overrides.json, preferences.json, panel_items.json, published-files.json, gallery.json, invites.json, share-cards.json, provenance.json, party_logo_map.json) against a schema each: the keys, types and values their readers depend on (ADR-039)."
-inputs = [
-  { path = "jmri/layouts/hart/data/schematic/plan_overrides.json", label = "schema", side = "check" },
-  { path = "jmri/layouts/hart/data/schematic/preferences.json", label = "schema", side = "check" },
-  { path = "jmri/layouts/hart/data/schematic/panel_items.json", label = "schema", side = "check" },
-  { path = "www/scripts/published-files.json", label = "schema", side = "check" },
-  { path = "www/data/gallery.json", label = "schema; album counts", side = "check" },
-  { path = "www/data/invites.json", label = "schema", side = "check" },
-  { path = "www/scripts/share-cards.json", label = "schema; each image a file", side = "check" },
-  { path = "www/scripts/provenance.json", label = "schema", side = "check" },
-  { path = "ops/hart-ops/operator_logos/party_logo_map.json", label = "schema; each logo a file", side = "check" },
-]
 
 # The loco master against its copies (ADR-039 lane L4d): every engine of the Operations Pro roster and every
 # train's engine must be a locos.csv row, or a gap the script reports by name until the owner settles it.
@@ -847,25 +834,13 @@ group = "static"
 cmd = ["python3", "factory/audit/check_colour_literals.py"]
 domain = "factory"
 label = "check_colour_literals"
-desc = "Fails when a site stylesheet, page or page generator has more colour literals than at the base commit (CHECK_BASE, else the merge base with origin/main); SVG fill, stroke and stop-color attributes count too; token definitions, print rules, share_card_recipes and lines marked colour-ok are left out. The test is per file, against the total: a literal swapped between files passes."
+desc = "Fails when a site stylesheet, page or page generator has more colour literals than at the base commit (CHECK_BASE, else the merge base with origin/main); SVG fill, stroke and stop-color attributes count too; token definitions, print rules, share_card_recipes and lines marked colour-ok are left out. The test is per file, against the total: a literal swapped between files passes. Then, in the same step, check_token_contrast.py fails when a listed text pair of the ops.css tokens is under 4.5:1, or a UI pair under 3:1, in light or dark."
 # it counts the literals of the files in check_colour_literals.SCAN_GLOBS
 quiet_inputs = [
   "www/**",
   "jmri/build/anyrail/levels_page.py",
   "factory/repo/*pipeline_map*",
 ]
-
-# The WCAG contrast of the text and UI colour pairs of www/css/ops.css's tokens in light and dark.
-[[step]]
-name = "token-contrast"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_token_contrast.py"]
-domain = "factory"
-label = "check_token_contrast"
-desc = "Fails when a listed text pair of the ops.css tokens is under 4.5:1, or a UI pair under 3:1, in light or dark."
-# it reads the tokens of check_token_contrast.CSS
-quiet_inputs = ["www/css/ops.css"]
 
 # A ratchet on seven code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
 # parts, repo-root climbs, sys.path edits) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
@@ -922,7 +897,7 @@ group = "static"
 cmd = ["python3", "factory/audit/check_agent_docs.py"]
 domain = "factory"
 label = "check_agent_docs"
-desc = "Audit that repo paths named in agent docs (AGENTS.md etc.) exist."
+desc = "Audit that repo paths named in agent docs (AGENTS.md etc.) exist. Then, in the same step, check_skill_triggers.py fails when a skill or agent has no sample prompts in skill_triggers.toml, a pick prompt's key words are not in its prompt and its description, another description holds them all, or two entries list one pick prompt (no model; docs/pipeline-map/checks-and-remote.md, \"Skill trigger prompts\")."
 docs_only = true
 inputs = [
   { path = ".claude/agents/archive-researcher.md", label = "check", side = "check" },
@@ -951,28 +926,12 @@ inputs = [
   { path = "wiki/AGENTS_GIT.md", label = "check", side = "check" },
   { path = "wiki/home.md", label = "check", side = "check" },
   { path = "factory/agent/report_cards_v2_measures.py", label = "words()", side = "check" },
+  { path = "factory/audit/skill_triggers.toml", label = "sample prompts (check_skill_triggers.py)", side = "check" },
 ]
 # the agent docs and the wiki pages the cell rule covers (check_agent_docs.SCAN_GLOBS, less wiki/home.md and
 # wiki/AGENTS_GIT.md, drawn above with the boxes of the other agent docs). The script drops external/ (submodules,
 # whose files git does not list here), which **/AGENTS.md would also match
-quiet_inputs = ["**/AGENTS.md", ".cursor/**", ".claude/**", "**/.claude/skills/**", "wiki/**/*.md"]
-
-# The sample prompts of each skill and agent against the descriptions; no model (docs/pipeline-map/checks-and-remote.md,
-# "Skill trigger prompts"). make skill-evals runs the model eval by hand.
-[[step]]
-name = "skill-triggers"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_skill_triggers.py"]
-domain = "factory"
-label = "check_skill_triggers"
-desc = "Fails when a skill or agent has no sample prompts in skill_triggers.toml, a pick prompt's key words are not in its prompt and its description, another description holds them all, or two entries list one pick prompt."
-docs_only = true
-inputs = [
-  { path = "factory/audit/skill_triggers.toml", label = "sample prompts", side = "check" },
-]
-# the skill and agent files (check_skill_triggers.SCAN_GLOBS)
-quiet_inputs = ["**/.claude/skills/*/SKILL.md", ".claude/agents/*.md"]
+quiet_inputs = ["**/AGENTS.md", ".cursor/**", ".claude/**", "**/.claude/skills/**", "wiki/**/*.md"]  # the skill and agent files of check_skill_triggers.SCAN_GLOBS are under .claude
 
 # .cursor/ is generated from the Claude files (wiki/decisions/ADR-043-cursor-mirror.md).
 [[step]]

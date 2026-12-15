@@ -286,6 +286,30 @@ class Glob(Base):
         self.assertIn("0 of 1 sidecars pass", out.getvalue())
 
 
+class Step(unittest.TestCase):
+    def run_step(self, argv: list[str], data: int, schemas: int) -> tuple[int, mock.Mock]:
+        fake = mock.Mock()
+        fake.main.return_value = schemas
+        with (
+            mock.patch.object(C, "main", return_value=data),
+            mock.patch.dict(sys.modules, {"check_json": fake}),
+            mock.patch.object(sys, "argv", ["check_data.py", *argv]),
+        ):
+            return C.run_step(), fake.main
+
+    def test_the_step_runs_the_json_schemas_even_when_the_sidecars_fail(self) -> None:
+        for data, schemas, want in ((0, 0, 0), (1, 0, 1), (0, 2, 2), (1, 1, 1)):
+            with self.subTest(data=data, schemas=schemas):
+                rc, json_main = self.run_step([], data, schemas)
+                self.assertEqual(rc, want)
+                json_main.assert_called_once_with([])
+
+    def test_named_sidecars_leave_the_json_schemas_out(self) -> None:
+        rc, json_main = self.run_step(["x.columns.csv"], 0, 1)
+        self.assertEqual(rc, 0)
+        json_main.assert_not_called()
+
+
 class TheRepo(unittest.TestCase):
     """The repo's sidecars pass, and the readers of the extended format still read them."""
 

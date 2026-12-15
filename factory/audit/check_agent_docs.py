@@ -537,5 +537,11 @@ def main() -> int:
     return 1 if problems else 0
 
 
+def run_step() -> int:
+    import check_skill_triggers  # why: it imports this module, so it loads only once this one runs
+
+    return int(max(main(), check_skill_triggers.main([])))
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_step())

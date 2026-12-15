@@ -378,5 +378,11 @@ def check_retired_keys() -> int:
     return bool(live or history)
 
 
+def run_step() -> int:
+    import check_json  # why: a script of this folder, run here so one step holds both checks
+
+    return int(max(main(), check_json.main([]) if len(sys.argv) == 1 else 0))
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_step())

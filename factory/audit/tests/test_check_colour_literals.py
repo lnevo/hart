@@ -152,6 +152,20 @@ class Ratchet(ScratchRepo):
         self.assertIn("check_colour_literals:", err)
 
 
+class Step(unittest.TestCase):
+    def test_the_step_runs_the_contrast_check_even_when_the_literals_fail(self) -> None:
+        import check_token_contrast
+
+        for literals, contrast, want in ((0, 0, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1), (2, 0, 2)):
+            with (
+                self.subTest(literals=literals, contrast=contrast),
+                mock.patch.object(CCL, "main", return_value=literals),
+                mock.patch.object(check_token_contrast, "main", return_value=contrast) as tc,
+            ):
+                self.assertEqual(CCL.run_step([]), want)
+                tc.assert_called_once_with([])
+
+
 class RealRepo(unittest.TestCase):
     def test_ops_css_has_no_literals_outside_tokens_and_print(self) -> None:
         text = (hartlib.root.REPO_ROOT / "www/css/ops.css").read_text(encoding="utf-8")
