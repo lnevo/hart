@@ -407,7 +407,9 @@ def measure(root: Path, sha: str, suites: Sequence[str] = (), folder: Path | Non
     tree, data, report = work / "tree", work / "coverage", work / "coverage.json"
     env = dict(os.environ)
     # why: the measured tree is a detached worktree, where CI's shallow clone has no merge base with origin/main; ratchet checks (ratchet_base.py) then stop with "no base commit". The commit itself as base measures the suites, not a diff.
-    env.setdefault("CHECK_BASE", sha)
+    # why: only then: a base commit's own suites may predate tests that drop an inherited CHECK_BASE
+    if "CHECK_BASE" not in env and git_proc("merge-base", sha, "origin/main", cwd=root, timeout=None, binary=True).returncode:
+        env["CHECK_BASE"] = sha
     key = content_key(root, sha)
     out = record_path(key, folder)
     # why: the failure log stays under the commit, where a reader of one run looks for it
