@@ -67,10 +67,8 @@ class StampTest(unittest.TestCase):
 
 
 class TrackedStampsTest(unittest.TestCase):
-    """R66: no new committed fingerprint file beyond the known publish-proof forms."""
-
     KNOWN = (
-        "approved_",  # approved_*.sha256
+        "approved_",
         "discovered_sml.stamp",
         "schematic-system-draft.fingerprint.json",
     )
@@ -88,7 +86,12 @@ class TrackedStampsTest(unittest.TestCase):
             low = name.lower()
             if not (low.endswith(".sha256") or "stamp" in low or "fingerprint" in low):
                 continue
-            if low.endswith((".py", ".md", ".sh")) or "/tests/" in f or f.startswith(("wiki/", "docs/")) and "fingerprint.json" not in low:
+            if (
+                low.endswith((".py", ".md", ".sh"))
+                or "/tests/" in f
+                or f.startswith(("wiki/", "docs/"))
+                and "fingerprint.json" not in low
+            ):
                 continue
             if name.endswith(".png") or name.startswith(self.KNOWN[0]) or name in self.KNOWN[1:]:
                 continue
