@@ -198,18 +198,19 @@ function flow(D){
 }
 /** The merges-per-day chart's bottom segment: clean merges in the neutral text-mute grey. Broken merges stack above it, one segment per BREAK_COLORS kind. */
 const CLEAN_SERIES={key:'clean',label:'Clean',color:'var(--mute)'};
-/** The tiles above the clean-merges charts: each shows the 7-day value, today beside it. Dropped: median CI duration
+/** The tiles above the clean-merges charts: each leads with today's value (v, u), then a smaller line `wk` with the 7-day
+ *  figure, then `sub` for any extra context. The colour class follows today's value. Dropped: median CI duration
  *  (the github cache keeps no run durations for past days) and first-pass CI % (it needs per-PR run history). */
 function flowTiles(F){
-  const wk=F.rate_week, cls=wk==null?'':wk>=85?'good':wk>=70?'warn':'bad';
+  const rt=F.rate_today, cls=rt==null?'':rt>=85?'good':rt>=70?'warn':'bad';
   const zero=(n,c)=>n?c:'good';
   return [
-    {k:'Merges',v:F.merges_week,u:'in 7 days',sub:`today ${F.merges_today} · broken ${F.broken_week} in 7 days`,cls:''},
-    {k:'Clean merges',v:wk??'—',u:'%',sub:`today ${F.rate_today==null?'—':F.rate_today+'%'}`,cls:cls},
-    {k:'Median to merge',v:F.median_week==null?'—':F.median_week,u:F.median_week==null?'':'min',sub:`today ${mins(F.median_today)} · make land to merged`,cls:''},
-    {k:'Repeated checks',v:F.repeat_week,u:'in 7 days',sub:`today ${F.repeat_today}`,cls:zero(F.repeat_week,'warn')},
-    {k:'Main broken',v:F.main_week,u:'in 7 days',sub:`today ${F.main_today}`,cls:zero(F.main_week,'bad')},
-    {k:'Friction events',v:F.friction_week,u:'in 7 days',sub:`today ${F.friction_today} · the process logged a snag`,cls:''},
+    {k:'Merges',v:F.merges_today,u:'today',wk:`7 days: ${F.merges_week}`,sub:`broken ${F.broken_week} in 7 days`,cls:''},
+    {k:'Clean merges',v:rt??'—',u:rt==null?'':'%',wk:`7 days: ${F.rate_week==null?'—':F.rate_week+'%'}`,sub:'',cls:cls},
+    {k:'Median to merge',v:F.median_today==null?'—':F.median_today,u:F.median_today==null?'':'min',wk:`7 days: ${mins(F.median_week)}`,sub:'make land to merged',cls:''},
+    {k:'Repeated checks',v:F.repeat_today,u:'today',wk:`7 days: ${F.repeat_week}`,sub:'',cls:zero(F.repeat_today,'warn')},
+    {k:'Main broken',v:F.main_today,u:'today',wk:`7 days: ${F.main_week}`,sub:'',cls:zero(F.main_today,'bad')},
+    {k:'Friction events',v:F.friction_today,u:'today',wk:`7 days: ${F.friction_week}`,sub:'the process logged a snag',cls:''},
   ];
 }
 

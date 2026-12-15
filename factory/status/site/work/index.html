@@ -421,7 +421,7 @@ function flowCharts(D){
   const x0=day(F.days[0].day).getTime(), x1=day(F.days[F.days.length-1].day).getTime()+864e5;
   const iso=(d,h)=>{const t=day(d); t.setHours(h); return t.toISOString();};
   const total=r=>K.reduce((a,k)=>a+(r[k]||0),0);
-  $('#flowtiles').innerHTML=Work.flowTiles(F).map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${esc(t.k)}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${esc(t.sub)}</span></div>`).join('');
+  $('#flowtiles').innerHTML=Work.flowTiles(F).map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${esc(t.k)}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub wk">${esc(t.wk)}</span>${t.sub?`<span class="sub">${esc(t.sub)}</span>`:''}</div>`).join('');
   const CLEAN_LINE={key:'pct',color:'var(--accent)',text:'var(--fg)',label:'Clean %',top:100,unit:'%',labels:true,lift:true};  // why: D1214-1f9a, the clean share per day on its right axis; the owner asked for its % labels (2026-12-14). lift holds the line above the bars.
   const SEG=[Work.CLEAN_SERIES,...K.map(k=>({key:'b_'+k,color:Work.BREAK_COLORS[k],label:Work.BREAK_KINDS[k]}))];
   $('#mergekey').innerHTML=SEG.map(m=>`<span><i style="background:${m.color}"></i>${esc(m.label)}</span>`).join('')+`<span><i style="background:${CLEAN_LINE.color};height:3px;vertical-align:3px"></i>${esc(CLEAN_LINE.label)} (right axis)</span>`;
