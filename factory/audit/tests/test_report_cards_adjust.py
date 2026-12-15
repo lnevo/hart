@@ -315,8 +315,9 @@ class Points(unittest.TestCase):
         rubric = v2.load(v2.ROOT / "factory/agent/report_cards_v2.toml")[0]
         rubric = {**rubric, "options": {**rubric["options"], "ux_rubric": "ux-4"}}
         args = argparse.Namespace(skip_window=True, skip_machine=True)
+        # why: the answers reader was deleted (D1214-af7a); it must not come back
+        self.assertFalse(hasattr(v2.m2, "content"))
         with (
-            mock.patch.object(v2.m2, "content", side_effect=AssertionError("read the agent answers file")),
             mock.patch.object(v2, "tree_measures", return_value={}),
         ):
             out = v2.measure(args, rubric)

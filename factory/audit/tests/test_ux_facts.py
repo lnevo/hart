@@ -195,8 +195,9 @@ class Card(unittest.TestCase):
         )
         self.assertEqual((0.5, 1 / 3), (measures["content_answered_share"], measures["audience_answered_share"]))
         args = argparse.Namespace(skip_window=True, skip_machine=True, content=None)
+        # why: the answers reader was deleted (D1214-af7a); it must not come back
+        self.assertFalse(hasattr(m2, "content"))
         with (
-            mock.patch.object(m2, "content", side_effect=AssertionError("read the answers file")),
             mock.patch.object(v2, "tree_measures", return_value={}),
         ):
             out = v2.measure(args, v2.load()[0])
@@ -304,7 +305,7 @@ class Changed(unittest.TestCase):
         files = {"HEAD": {"www/a/index.html": head}, "base": {"www/a/index.html": base}}
         sources = ux_changed.Sources(
             lambda commit, path: files[commit].get(path),
-            lambda: [],
+            list,
             disk=lambda f: None,
             facts=ux_changed.facts_check(register()),
         )
@@ -326,7 +327,7 @@ class Changed(unittest.TestCase):
     def new_page(self, head: str) -> list[str]:
         sources = ux_changed.Sources(
             lambda commit, path: head if commit == "HEAD" else None,
-            lambda: [],
+            list,
             disk=lambda f: None,
             facts=ux_changed.facts_check(register()),
         )
