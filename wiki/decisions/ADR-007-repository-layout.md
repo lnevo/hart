@@ -1,6 +1,6 @@
 # ADR-007 — Repository layout
 
-- **Status:** Accepted. Amended 2026-10-31: the dissolve in decision 3 is complete. The leftover `archive/consolidation/` folder was removed the same day and remains in git history. Amended 2026-11-12: the deploy exception in decision 2 is retired (see the amendment below). Amended 2026-11-26: `archive/` is grouped into `code/`, `data/` and `history/` (decision 4). Amended 2026-12-09 by ADR-044: the target root in decision 4 gains `factory/`.
+- **Status:** Replaced by [ADR-044](ADR-044-platform-domains.md) (2026-12-15): the seven domains now set where things live; the amendments below stay as history. Was: Accepted. Amended 2026-10-31: the dissolve in decision 3 is complete. The leftover `archive/consolidation/` folder was removed the same day and remains in git history. Amended 2026-11-12: the deploy exception in decision 2 is retired (see the amendment below). Amended 2026-11-26: `archive/` is grouped into `code/`, `data/` and `history/` (decision 4). Amended 2026-12-09 by ADR-044: the target root in decision 4 gains `factory/`.
 - **Date:** 2026-10-31
 - **Deciders:** lnevo
 

@@ -1,6 +1,6 @@
 # ADR-012 — One Digicon source, two desks
 
-- **Status:** Accepted
+- **Status:** Replaced by [ADR-030](ADR-030-level-is-a-column.md) (2026-12-15): the hand-drawn source and its script are archived; the desks are generated from the device data. Was: Accepted
 - **Date:** 2026-10-31
 - **Deciders:** lnevo
 

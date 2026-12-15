@@ -1,9 +1,9 @@
 # Layout fixtures for the solver and the signal twin (2026-11-29)
 
-Status: proposed (owner asked for the plan 2026-11-29 00:30; not started, no date set)
+Status: abandoned (2026-12-15, owner review): proposed 2026-11-29, no work started
 Goal: Cuts small layouts with known answers from existing plans, to test the schematic solver and the signal twin. The plan is written and no work has started; it waits on the owner's go.
 
-Two tools would gain from small layouts with known answers: the `schematic-maps` solver, which times out on its largest sample, and the signal twin, which today can test only HART's own tables. The owner ruled that no new AnyRail files are made: every fixture is cut from plans we already have. It follows [future directions](../../archive/history/wiki/projects/future-directions.md) C (the AnyRail tool) and B (the signal twin).
+Two tools would gain from small layouts with known answers: the `schematic-maps` solver, which times out on its largest sample, and the signal twin, which today can test only HART's own tables. The owner ruled that no new AnyRail files are made: every fixture is cut from plans we already have. It follows [future directions](future-directions.md) C (the AnyRail tool) and B (the signal twin).
 
 ## What we have
 
@@ -26,7 +26,7 @@ The twin needs tables, not just a panel, so the samples can feed it only once C'
 
 1. Generate tables for the small feature cases and run `make twin` on each: minutes, not an hour.
 2. Record each fixture's results as its expected answers, checked by hand once.
-3. Use them as the check the owner asked the twin to be: a validation tool for the plugin and for new layouts ([signal-twin.md](../pipelines/signal-twin.md)).
+3. Use them as the check the owner asked the twin to be: a validation tool for the plugin and for new layouts ([signal-twin.md](../../../../wiki/pipelines/signal-twin.md)).
 
 Until then, a twin question on HART runs against the full tables, narrowed with `scenarios.py --only "<source mast>"`. A HART slice (one control point and its neighbours) is possible but fiddly: its blocks, masts and SML would have to be trimmed to match and JMRI left to rediscover the SML.
 
