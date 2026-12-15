@@ -25,6 +25,14 @@ One foreground session named Dispatch is the owner's front desk (owner, 2026-12-
 - **Keep a state file.** Write `~/.cache/hart/desk-state.md` (untracked) at each brief: projects and leads, the queue, decisions waiting, the time and text of the last brief. A compacted or fresh desk session reads it first and loses nothing.
 - **Park the owner's decisions overnight.** Collect each lead's decisions with the project's name first. For a process call, ask the `advisor` first and give the owner its pick as the recommended option. Ask the owner the rest together as multiple choice, recommended first (`make ask`).
 
+## Bulletins
+
+The desk keeps the bulletin board in `~/.cache/hart/bulletins.toml` (untracked, D1215-e842). Each active order is a `[[bulletin]]` entry: `no` (SI n or BO n), `decision`, `effective`, `expires`, `text` and `acked`. The SessionStart hook prints the active entries first, cut at 1.5 KB (`BULLETIN_CAP` in `.claude/hooks/worktree_sweep.py`), so keep their total under that.
+
+- **Issue:** add the entry, then `SendMessage` it to every running session and ask for "ack <no>".
+- **Record acks:** add each session's tab title to `acked` as it replies.
+- **Retire:** when an order expires or is replaced, move its entry to a `[[retired]]` table in the same file. The hook reads only `[[bulletin]]`.
+
 ## Owner decisions
 
 The record (`make answer`) is the only channel for owner decisions (D1214-ebe7). Who records an answer, how to cite it and how to confirm a reversal: [owner-decisions.md](owner-decisions.md).
