@@ -70,4 +70,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-14,agent/claude/u-ready-merged,14,"U-ready-merged (owner D1214-54aa): make ready refuses a branch whose PR is merged or closed, from the gh pr view start_branch already makes; nothing to cut instead"
 2026-12-14,agent/claude/merged-lane-no-eta,2,"one-off (D1214-a67b): lane_word shows an ETA only for a lane not ended, with the why comment; nothing to cut instead"
 2026-12-14,agent/claude/ready-attribution-cursor,17,"D1214-9ab2: read_attribution uses a caller's file as written, swaps the checkout file only when a Claude session is set, and ships with no lines otherwise; the empty commit adds no blank trailer block; nothing to cut instead"
-2026-12-15,agent/claude/bulletin-board,34,"D1215-e842: the SessionStart hook prints the desk bulletins first, with a size cap and silent failure; nothing to cut instead"
+2026-12-15,agent/claude/bulletin-board,37,"D1215-e842: the SessionStart hook prints the desk bulletins first, with a size cap and silent failure; nothing to cut instead"
