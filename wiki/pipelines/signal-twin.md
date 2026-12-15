@@ -14,7 +14,7 @@ The signal twin checks the Signal Mast Logic of the real `tables.xml` in a twin 
 
 ```bash
 make twin        # every case, about 10 minutes on the Mac; the report is in .cache/hart/twin/<date-time>/scenarios.txt
-make twin-smoke  # about 3 minutes: every clear and conflict case, one occupied case per occupancy sensor
+make twin SMOKE=1  # about 3 minutes: every clear and conflict case, one occupied case per occupancy sensor
 ```
 
 Either run exits 1 when a case fails. JMRI 5.16 can throw a `ConcurrentModificationException` in `LayoutBlock.getNextPacketID` while it builds layout-block routing at start (`jmri.log`). The routing then stops early, and many pairs fail with "JMRI resolved no protected block" before any case runs (smoke run of 2026-12-09, 144 pairs). That is JMRI's start-up, not the signals: run again.
@@ -27,7 +27,7 @@ Leave the twin's PanelPro window open while it runs: closing it ends the run. `s
 
 ## When to run it
 
-Never in CI or `make ready`: it needs a PanelPro window on the Mac. Run `make twin` by hand before relying on the signals after a change to what it validates. An agent whose PR touches what the twin validates runs `make twin-smoke` by hand before handing the PR over and gives its result in the PR body. `tools/signal_twin/twin_warning.py` names those changes and prints one line, never a failure:
+Never in CI or `make ready`: it needs a PanelPro window on the Mac. Run `make twin` by hand before relying on the signals after a change to what it validates. An agent whose PR touches what the twin validates runs `make twin SMOKE=1` by hand before handing the PR over and gives its result in the PR body. `tools/signal_twin/twin_warning.py` names those changes and prints one line, never a failure:
 
 > signal twin: this change touches the block layer data; run `make twin` (about 10 minutes, on the Mac) before relying on the signals
 

@@ -1,4 +1,4 @@
-"""The work state make orient, make lanes and the status portal render (wiki/projects/repo-trim.md, seam 1)."""
+"""The work state make orient, make note and the status portal render (wiki/projects/repo-trim.md, seam 1)."""
 
 from __future__ import annotations
 

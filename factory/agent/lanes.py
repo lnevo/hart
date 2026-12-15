@@ -133,7 +133,7 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         live = [ln for ln in lanes if ln.state != "merged"]
         coord = coordinator(slug, text, evs)
         fix = f"make takeover PROJECT={slug}"
-        held = project_idle.kind(text) != "active"  # why: takeover and make lanes take active pages only
+        held = project_idle.kind(text) != "active"  # why: takeover and make note take active pages only
         if live and coord is None and not held:
             warnings.append(f"  warning: {slug} has {len(live)} open lane(s) and no Lead line; {fix}")
         elif live and coord is not None and not held and running is not None and not lead_running(coord, running):
@@ -144,7 +144,7 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         for ln in lanes:
             if ln.state in NO_ETA and not held and not ln.eta:
                 warnings.append(
-                    f'  warning: {slug} {ln.id} is {ln.state} with no ETA; make lanes PROJECT={slug} LANES="{ln.id}" '
+                    f'  warning: {slug} {ln.id} is {ln.state} with no ETA; make note PROJECT={slug} LANE="{ln.id}" '
                     "ETA=HH:MM"
                 )
     if limit is not None and 1 + len(out) + len(warnings) > limit:
@@ -269,7 +269,7 @@ def late_line(p: ProjectEtas, now: datetime) -> str:
     if not lanes:  # why: the lead's own ETA; a takeover ends it (open_etas)
         return f'{p.project}: ETA passed ({what}); make note PROJECT={p.project} ETA=+30m TEXT="..."'
     if len(lanes) > 1:
-        fix = f'make lanes PROJECT={p.project} LANES="{" ".join(lanes)}" ETA=+30m'
+        fix = f'make note PROJECT={p.project} LANE="{" ".join(lanes)}" ETA=+30m'
     else:
         fix = f'make note PROJECT={p.project} LANE={lanes[0]} ETA=+30m TEXT="..."'
     # why: a merged lane is dropped before this line unless its PR body's first line names no project page
@@ -281,7 +281,7 @@ def late_line(p: ProjectEtas, now: datetime) -> str:
 def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
     eta = resolve_eta(eta)
     if not lanes:
-        raise LaneError('name the lanes: LANES="P-L1 P-L2"')
+        raise LaneError('name the lanes: LANE="P-L1 P-L2"')
     bad = [ln for ln in lanes if not LANE_ID.match(ln)]
     if bad:
         raise LaneError(f"not a lane id: {', '.join(bad)}")
@@ -296,6 +296,12 @@ def post_note(note: Note) -> list[str]:
     if context is None and not (text.strip() or eta.strip() or blocker.strip()):
         raise LaneError('give TEXT="...", ETA=, BLOCKED= or CONTEXT=NN')
     lane = lane.strip()
+    if len(lane.split()) > 1:  # why: LANE="P-L1 P-L2" is one planning ETA for several lanes
+        if not eta.strip() or text.strip() or blocker.strip() or what.strip() or context is not None:
+            raise LaneError('several lanes in LANE="P-L1 P-L2" take only ETA=')
+        if not project.strip():
+            raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
+        return post_etas(require_project(project, unowned=True), lane.split(), eta)
     if eta.strip() and not project.strip():
         raise LaneError("ETA needs PROJECT=<wiki/projects page>: an ETA with no project shows nowhere")
     if context is not None and not project.strip():
@@ -332,10 +338,6 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("takeover", help="become the project's lead")
     t.add_argument("project")
     t.add_argument("--name", default="", help="the session name; must be this session's when the registry knows it")
-    e = sub.add_parser("eta", help="post one ETA for several lanes")
-    e.add_argument("project")
-    e.add_argument("--lanes", required=True, help='lane ids, space separated: "P-L1 P-L2"')
-    e.add_argument("--eta", required=True)
     n = sub.add_parser("note", help="make note: an ETA (HH:MM or +Nm), a blocker or a ruling on the portal")
     n.add_argument("text", nargs="?", default="")
     for name in ("project", "lane", "eta", "blocker", "what", "context"):
@@ -353,8 +355,6 @@ def main(argv: list[str] | None = None) -> int:
             title = lead_title(slug)
             lines = takeover(Takeover(slug, name, session=session_of(name), title=title))
             lines += retitle(title)
-        elif args.cmd == "eta":
-            lines = post_etas(require_project(args.project, unowned=True), args.lanes.split(), args.eta)
         elif args.cmd == "note":
             lines = post_note(Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what, args.context))
         else:

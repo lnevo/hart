@@ -146,7 +146,7 @@ class Reading(unittest.TestCase):
         )
         self.assertIn('make note PROJECT=process-reset LANE=P-L1 ETA=+30m TEXT="..."', line(note("11:00", "P-L1")))
         self.assertIn(
-            'make lanes PROJECT=process-reset LANES="P-L1 P-L2" ETA=+30m',
+            'make note PROJECT=process-reset LANE="P-L1 P-L2" ETA=+30m',
             line(note("11:00", "P-L1"), note("11:15", "P-L2")),
         )
         self.assertEqual("", line(note("13:00", "P-L1")))
@@ -363,8 +363,8 @@ class Gate(Posting):
         ]
         self.assertEqual(
             [
-                "warning: process-reset: ETA passed (P-L1 11:00, P-L2 11:30); make lanes "
-                f'PROJECT=process-reset LANES="P-L1 P-L2" ETA=+30m; {MERGED_HINT}',
+                "warning: process-reset: ETA passed (P-L1 11:00, P-L2 11:30); make note "
+                f'PROJECT=process-reset LANE="P-L1 P-L2" ETA=+30m; {MERGED_HINT}',
                 'warning: slim-down: ETA passed (project 10:00); make note PROJECT=slim-down ETA=+30m TEXT="..."',
             ],
             eta.late_lines(NOW, evs),

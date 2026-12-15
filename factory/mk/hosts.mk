@@ -1,18 +1,12 @@
 # Deploy to the layout hosts and the website; deploy and backup status.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: deploy-layout deploy-all deploy-status backup-status data-backups redeploy deploy-site
+.PHONY: deploy-layout deploy-status data-backups redeploy deploy-site
 
 deploy-layout:  ## Deploy to the Pi and Windows (kept on the same commit)
 	./tools/hosts/sync_hart_package.sh --pi --win
 
-deploy-all:  ## Deploy to every layout host
-	./tools/hosts/sync_hart_package.sh --all
-
-backup-status:  ## When the Pi and Windows backups last ran in full (ADR-035)
-	@./tools/hosts/backup_launchagents.sh status
-
-data-backups:  ## Size, newest file and newest local backup of each gitignored data set, read-only (ADR-035)
-	@$(PY) tools/hosts/gitignored_data_status.py
+data-backups:  ## Backup report, read-only (ADR-035): when the Pi and Windows backups last ran in full (OVERDUE after 2 days Pi, 9 days Windows), then the size, newest file and newest local backup of each gitignored data set
+	@./tools/hosts/backup_launchagents.sh status; $(PY) tools/hosts/gitignored_data_status.py
 
 deploy-status:  ## Show which commit each layout host last got: make deploy-status HOSTS="--pi --win"
 	./tools/hosts/deploy_status.sh $(call sh_args,HOSTS)

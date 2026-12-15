@@ -1,6 +1,6 @@
 # The repo's Python, the checks and tests, and make remote on the Windows box.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: venv check static pr-kind remote portal-check timings
+.PHONY: venv check static pr-kind remote timings
 
 # why: Homebrew installs python@<version> without linking python<version> onto PATH when another version is linked
 venv:  ## Build or update the repo's Python: HART_VENV (default ~/.cache/hart/venv-<version>) at the version in .python-version, with requirements.txt and the ruff and mypy pins (PyMuPDF is installed with --no-deps); make ready, land and check refuse a Python that does not match
@@ -27,17 +27,16 @@ remote:  ## Run a command on the Windows box's WSL (this commit; one origin lack
 	@rc=0; ./tools/hosts/win_run.sh -- bash -c $(call sh_arg,CMD) || rc=$$?; \
 	  $(PY) factory/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc
 
-portal-check:  ## Build the website and test its links
-	$(PY) www/scripts/check_portal_build.py
 
 timings:  ## Summarize the local step-timings log (make panels, check.sh) into docs/pipeline-map/timings.json
 	$(PY) factory/pipeline/timings.py summarize
 
-.PHONY: snapshot snapshot-compare
-snapshot:  ## Rebuild every generated output of a commit in a temporary clone and keep it in a folder (panels, publications, site data and factory/pipeline/golden.toml's builds: the full site, wiring deck, LCOS plan, card template): make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1] (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
-	@test -n $(call sh_arg,DIR) || { echo "make snapshot needs DIR=<empty folder>"; exit 2; }
-	$(PY) factory/agent/capacity.py heavy -- $(PY) factory/pipeline/snapshot_outputs.py snapshot $(call sh_arg,DIR) $(if $(value REV),--rev $(call sh_arg,REV)) $(if $(value PACKAGE),--package)
-
-snapshot-compare:  ## Compare two snapshots: make snapshot-compare A=<folder> B=<folder>; exit 0 only when every file, step and deletion matches, each file by its kind in factory/pipeline/golden.toml (bytes, photos by name, Office files by zip contents, the LE panel by structure)
-	@test -n $(call sh_arg,A) -a -n $(call sh_arg,B) || { echo "make snapshot-compare needs A=<folder> B=<folder>"; exit 2; }
-	$(PY) factory/pipeline/snapshot_outputs.py compare $(call sh_arg,A) $(call sh_arg,B)
+.PHONY: snapshot
+snapshot:  ## Rebuild every generated output of a commit in a temporary clone and keep it in a folder (panels, publications, site data and factory/pipeline/golden.toml's builds: the full site, wiring deck, LCOS plan, card template): make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1]; make snapshot A=<folder> B=<folder> compares two snapshots instead (exit 0 only when every file, step and deletion matches, each file by its kind in factory/pipeline/golden.toml: bytes, photos by name, Office files by zip contents, the LE panel by structure) (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
+	@if test -n $(call sh_arg,A) -o -n $(call sh_arg,B); then \
+	  test -n $(call sh_arg,A) -a -n $(call sh_arg,B) || { echo "make snapshot compares with A=<folder> B=<folder>"; exit 2; }; \
+	  $(PY) factory/pipeline/snapshot_outputs.py compare $(call sh_arg,A) $(call sh_arg,B); \
+	else \
+	  test -n $(call sh_arg,DIR) || { echo "make snapshot needs DIR=<empty folder>, or A=<folder> B=<folder> to compare"; exit 2; }; \
+	  $(PY) factory/agent/capacity.py heavy -- $(PY) factory/pipeline/snapshot_outputs.py snapshot $(call sh_arg,DIR) $(if $(value REV),--rev $(call sh_arg,REV)) $(if $(value PACKAGE),--package); \
+	fi

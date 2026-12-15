@@ -11,7 +11,7 @@ Plan: one report, `make drift`, with one module per kind, reading files. The liv
 | Lane | Job | Owns | Starts after | Agent, review |
 |---|---|---|---|---|
 | H0 Drift package | Split `ops/hart-ops/card_pipeline/drift.py` into a package with one module per kind and a shared report, output unchanged, so H1 to H3 can run side by side. | `ops/hart-ops/card_pipeline/drift*`, `tests/test_drift.py` | this page | `tool-fixer`; low review |
-| H1 STS | `make drift` takes in what `make sts-compare` reports (STS locations, shipments, stations, jobs). The snapshot pull adds STS cars (GET only), so cars are compared with STS too. | the drift STS module, `ops/hart-ops/sts/sts_snapshot.py` | H0 | `data-lane`; high review |
+| H1 STS | `make drift` takes in what `make sts-review` reports (STS locations, shipments, stations, jobs). The snapshot pull adds STS cars (GET only), so cars are compared with STS too. | the drift STS module, `ops/hart-ops/sts/sts_snapshot.py` | H0 | `data-lane`; high review |
 | H2 Operations Pro | Trains (`trains.csv`) against `OperationsTrainRoster.xml` and `cats/data/hart_trains.csv`; industries and spots against `OperationsLocationRoster.xml`. | the drift trains and industries modules | H0 | `data-lane`; high review |
 | H3 Waybills | `HART_Spot_Waybills.csv` against STS shipments in the snapshot and the CC waybill inventory. | the drift waybills module | H0 | `data-lane`; high review |
 | H4 Live | `make drift LIVE=1`: read-only copies of the Pi's Operations Pro files and roster (ssh) and of STS (GET) into a temporary folder, then the same report. Refuses while the operating flag is set; writes nothing on a host or in the repo. | the drift live module, `Makefile` drift recipe | H1, H2, H3 | `data-lane`; high review |

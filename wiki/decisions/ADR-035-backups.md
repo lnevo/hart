@@ -15,11 +15,11 @@ A read-only review on 2026-11-25 found the repo safe on GitHub, the Mac in Time 
 3. **Time Machine** stays the Mac's own backup, and so covers everything in 1 and 2 that lands on the Mac.
 4. **No card image** of the Pi (owner): a new card is built from `archive/code/pi-os/` (ADR-032), and the live data comes back from the snapshots in 1.
 5. **No off-site copy for now** (owner): the Windows box is a second machine in the same house. Since 2026-11-25 (owner) the weekly copy also takes the secrets, owner-only on the Windows side (group and other access removed, replaced copies too; a run that cannot make them so fails): `~/.config/hart/pi-os`, the router notes in `~/dev/net` and `.env.local`. `~/.ssh` is not copied: agents may not read it, so the owner adds it to the job by hand if wanted.
-6. `make backup-status` prints when each job last ran in full and says OVERDUE after 2 days (Pi) or 9 days (Windows). `tools/hosts/backup_launchagents.sh install` sets both jobs up again on a new Mac.
+6. `make data-backups` prints when each job last ran in full and says OVERDUE after 2 days (Pi) or 9 days (Windows). `tools/hosts/backup_launchagents.sh install` sets both jobs up again on a new Mac.
 
 ## Consequences
 
-- Before calling data safe, check it is in this list and that `make backup-status` is current. Data not listed here (the website's Hestia homes and mail, the Windows JMRI profile preferences, `mosquitto.db`) has no copy beyond its own host or Lightsail's snapshots.
+- Before calling data safe, check it is in this list and that `make data-backups` is current. Data not listed here (the website's Hestia homes and mail, the Windows JMRI profile preferences, `mosquitto.db`) has no copy beyond its own host or Lightsail's snapshots.
 - A Pi rebuild restores `~/.jmri`, the roster and `~/speedmatch` from the newest snapshot, and the STS from the newest dump (load it into the sandbox first to look, never straight into the Pi); see [`archive/code/pi-os/PI_OS_REBUILD.md`](../../archive/code/pi-os/PI_OS_REBUILD.md).
-- A Mac that is asleep at the scheduled time runs the job when it wakes; a Mac away from home misses the Pi and Windows until it is back, and `backup-status` shows it.
+- A Mac that is asleep at the scheduled time runs the job when it wakes; a Mac away from home misses the Pi and Windows until it is back, and `make data-backups` shows it.
 - The Windows copy lives inside the WSL disk image; resetting that WSL distribution deletes it.

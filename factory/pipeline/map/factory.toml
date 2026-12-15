@@ -390,7 +390,7 @@ kind = "output"
 status = "live"
 path = "docs/pipeline-map/index.html"
 local = true
-desc = "The repo copy of the pipeline map page; not committed (ADR-036): make map builds it, check.sh and CI build it in memory (--check)."
+desc = "The repo copy of the pipeline map page; not committed (ADR-036): make site-data builds it, check.sh and CI build it in memory (--check)."
 
 [[node]]
 id = "factory/repo/pipeline_query.py"
@@ -461,7 +461,6 @@ links = [
   { to = "factory/check.sh", label = "runs in CI" },
   { to = "factory/ci/light_checks.sh", label = "Light checks job" },
   { to = "factory/ci/docs_checks.sh", label = "Quick docs checks job" },
-  { to = "factory/ci/watch_jmri_pr.sh", label = "watch-jmri-pr workflow" },
   { to = "factory/ci/nightly_due.py", label = "nightly workflow's due job" },
   { to = "factory/ci/random_order.py", label = "nightly workflow" },
   { to = "factory/agent/land.py", label = "the PR's check and main's push run" },
@@ -628,14 +627,6 @@ desc = "check.sh job seconds, each job's median over recent passed check runs on
 links = [
   { to = "factory/ci/shards.py", label = "job seconds" },
 ]
-
-[[node]]
-id = "factory/ci/watch_jmri_pr.sh"
-label = "watch_jmri_pr.sh"
-kind = "generator"
-status = "live"
-path = "factory/ci/watch_jmri_pr.sh"
-desc = "GitHub Actions job: watches JMRI/JMRI#16004 and #16003 and comments on a tracking issue when something is new; only the last comment, when the pull request is merged or closed, mentions the owner."
 
 [[node]]
 id = "factory/pipeline/manifest_base.py"
@@ -1178,7 +1169,7 @@ label = "lanes.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/lanes.py"
-desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions, matched by the session id its takeover event logs, else by name) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (tab title '<slug> lead' by tab_title.py; Lead line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make lanes (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions, matched by the session id its takeover event logs, else by name) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (tab title '<slug> lead' by tab_title.py; Lead line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make note (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
 links = [
   { to = "factory/agent/events.py", label = "coordinator and note events" },
   { to = "factory/repo/orient.py", label = "lane lines" },
@@ -1192,7 +1183,7 @@ label = "work_state.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/work_state.py"
-desc = "The one work-state reader make orient, make lanes and the status portal render (repo-trim seam 1): the project pages and their Lanes rows, each PR's Lane line (pr_lane), the lane PR lists from gh (open and merged) and ~/.cache/hart/lanes/prs.json, lane states from those PRs and the events of the last day (lane_states), and each project's lead from its Lead line and coordinator events."
+desc = "The one work-state reader make orient, make note and the status portal render (repo-trim seam 1): the project pages and their Lanes rows, each PR's Lane line (pr_lane), the lane PR lists from gh (open and merged) and ~/.cache/hart/lanes/prs.json, lane states from those PRs and the events of the last day (lane_states), and each project's lead from its Lead line and coordinator events."
 links = [
   { to = "factory/agent/events.py", label = "reads events" },
   { to = "factory/agent/lanes.py", label = "imported by" },
@@ -2009,7 +2000,7 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/owner_notify.py"
-desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make notify, make housekeeping hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_unlanded.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
+desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make housekeeping, make housekeeping hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_unlanded.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
 links = [
   { to = "factory/agent/events.py", label = "notice events" },
 ]
@@ -2463,7 +2454,7 @@ label = "reconcile.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/reconcile.py"
-desc = "make reconcile (lane HK-L4 of housekeeping-rest): replays the last 14 days of the event log into lane rows (a row opens with a worktree, lane (not queued) or build note event and ends with a lane-end, sweep removal, merge, 'merged #N' note naming the row's own PR that GitHub lists merged with none of its PRs open, or project done event), reads the PRs (gh pr list: the open ones, then every PR updated in the 14 days in 4-day search windows; a window that fills its 1000-result page counts as GitHub not read) and the worktrees (ahead, uncommitted, lock_held, worktree_busy, live sessions from ~/.claude/sessions), and asks lane_truth.judge about each open row. Writes, through events.append with source=reconcile: a lane event (status merged or done, the reason as text, pr and branch) per row with no carrier; a note with eta_cleared per open row whose ETA is 30 min past with its session gone; project unowned status=running when the unowned project has a carrier (an open unowned row, an open agent PR no project lane claims, an unclaimed agent worktree with work, a lock, a process or under 1 h old) and its last project event is not running, and status=done when it has none and its last event is running. GitHub not read: writes nothing. Prints the lines after writing and exits 1 when a write failed. Never touches a worktree or lock (the sweep owns those). The dependabot lane keeps its own rule. --dry-run prints what it would write and stale_rows and passed_etas (--json: one object, null when GitHub was not read), the counts the housekeeping card reads. Run by make housekeeping (hourly), make land-wait after a merge, and the session-start hook."
+desc = "the reconcile step of make housekeeping (lane HK-L4 of housekeeping-rest): replays the last 14 days of the event log into lane rows (a row opens with a worktree, lane (not queued) or build note event and ends with a lane-end, sweep removal, merge, 'merged #N' note naming the row's own PR that GitHub lists merged with none of its PRs open, or project done event), reads the PRs (gh pr list: the open ones, then every PR updated in the 14 days in 4-day search windows; a window that fills its 1000-result page counts as GitHub not read) and the worktrees (ahead, uncommitted, lock_held, worktree_busy, live sessions from ~/.claude/sessions), and asks lane_truth.judge about each open row. Writes, through events.append with source=reconcile: a lane event (status merged or done, the reason as text, pr and branch) per row with no carrier; a note with eta_cleared per open row whose ETA is 30 min past with its session gone; project unowned status=running when the unowned project has a carrier (an open unowned row, an open agent PR no project lane claims, an unclaimed agent worktree with work, a lock, a process or under 1 h old) and its last project event is not running, and status=done when it has none and its last event is running. GitHub not read: writes nothing. Prints the lines after writing and exits 1 when a write failed. Never touches a worktree or lock (the sweep owns those). The dependabot lane keeps its own rule. --dry-run prints what it would write and stale_rows and passed_etas (--json: one object, null when GitHub was not read), the counts the housekeeping card reads. Run by make housekeeping (hourly), make land-wait after a merge, and the session-start hook."
 links = [
   { to = "factory/agent/events.py", label = "lane, note and project events" },
   { to = "factory/status/work.py", label = "lane-end and project events" },

@@ -5,7 +5,7 @@
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
   housekeeping.py plist                 print the launchd agent's plist
   housekeeping.py install | uninstall   write or remove ~/Library/LaunchAgents/LABEL.plist and load or unload it
-                                        (make housekeeping-install, make housekeeping-uninstall)
+                                        (make housekeeping-install, UNINSTALL=1 to remove)
 
 `run` works on the repository of the folder it runs from, judged from its main checkout:
 1. `factory/agent/worktrees.py sweep` with `--keep` for the folder it runs from and for every worktree whose lock
@@ -232,7 +232,7 @@ def after_wait(number: int, here: Sequence[str], root: Path = ROOT, run: Run = r
         ]
     except Exception as err:  # why: the merge stands; a failed sweep is one line and the hourly run takes it
         return [f"landed sweep not run ({type(err).__name__}: {err})"]
-    return lines + [f"landed sweep: this shell is inside {p}: cd out of it; make wt-sweep then removes it" for p in own]
+    return lines + [f"landed sweep: this shell is inside {p}: cd out of it; make housekeeping then removes it" for p in own]
 
 
 def plan_branches(repo: Path, run: Run = run_cmd) -> BranchPlan:

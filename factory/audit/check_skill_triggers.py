@@ -4,10 +4,7 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
-import shlex
-import subprocess
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -27,8 +24,6 @@ SCAN_GLOBS = check_agent_docs.DESCRIBED
 MIN_PICK = 2
 MIN_MISS = 2
 NONE = "none"
-BATCH = 20
-TIMEOUT = 300
 
 
 @dataclass(frozen=True)
@@ -132,86 +127,9 @@ def problems(entries: list[Entry], described: dict[str, str]) -> list[str]:
     return out
 
 
-def cases(entries: list[Entry], only: set[str]) -> list[tuple[str, str, str]]:
-    out = []
-    for e in entries:
-        if only and e.id not in only:
-            continue
-        out += [(p.prompt, e.id, f"={e.id}") for p in e.pick]
-        out += [(m.prompt, e.id, f"={m.instead}" if m.instead else f"!{e.id}") for m in e.miss]
-    return out
-
-
-def ask_text(described: dict[str, str], prompts: list[str]) -> str:
-    menu = "\n".join(f"- {i}: {d}" for i, d in sorted(described.items()))
-    asked = "\n".join(f"{n}. {p}" for n, p in enumerate(prompts, 1))
-    return (
-        "A coding assistant has these skills and agents. It picks one by its description.\n\n"
-        f"{menu}\n\nFor each numbered user message below, give the one id it should load or launch first, or "
-        f'"{NONE}" when none fits. Answer with only a JSON array of the ids, in order, nothing else.\n\n{asked}\n'
-    )
-
-
-def answers(raw: str, count: int) -> list[str]:
-    try:
-        text = json.loads(raw)["result"]
-        found = re.search(r"\[.*\]", text, re.S)
-        picks = json.loads(found.group(0)) if found else None
-    except (ValueError, KeyError, TypeError) as err:
-        raise TriggersError(f"claude -p output is not a result with a JSON array ({err}): {raw[:200]}") from err
-    if not isinstance(picks, list) or len(picks) != count:
-        raise TriggersError(f"expected a JSON array of {count} ids, got: {text[:200]}")
-    return [str(p).strip() for p in picks]
-
-
-def claude_argv(model: str | None) -> list[str]:
-    argv = ["claude", "-p", "--output-format", "json", "--tools", "", "--no-session-persistence"]
-    return argv + (["--model", model] if model else [])
-
-
-def passed(want: str, got: str) -> bool:
-    return got == want[1:] if want.startswith("=") else got != want[1:]
-
-
-def live(entries: list[Entry], described: dict[str, str], only: set[str], model: str | None, dry: bool) -> int:
-    unknown = sorted(only - {e.id for e in entries})
-    if unknown:
-        raise TriggersError(f"--only names ids with no entry in {TRIGGERS}: {', '.join(unknown)}")
-    todo = cases(entries, only)
-    if not todo:
-        raise TriggersError("no prompts to ask")
-    failed = 0
-    for start in range(0, len(todo), BATCH):
-        chunk = todo[start : start + BATCH]
-        text = ask_text(described, [c[0] for c in chunk])
-        if dry:
-            print(shlex.join(claude_argv(model)) + " <<EOF\n" + text + "EOF")
-            continue
-        try:
-            run = subprocess.run(
-                claude_argv(model), input=text, capture_output=True, text=True, check=False, timeout=TIMEOUT
-            )
-        except subprocess.TimeoutExpired as err:
-            raise TriggersError(f"claude -p gave no answer in {TIMEOUT} s") from err
-        if run.returncode != 0:
-            raise TriggersError(f"claude -p exited {run.returncode}: {run.stderr.strip()[:300]}")
-        for (prompt, ident, want), got in zip(chunk, answers(run.stdout, len(chunk))):
-            if not passed(want, got):
-                failed += 1
-                rule = f"should pick {want[1:]}" if want.startswith("=") else f"should not pick {ident}"
-                print(f"{ident}: {prompt!r} picked {got}; {rule}")
-    if not dry:
-        print(f"{len(todo) - failed} of {len(todo)} prompts picked as the file says")
-    return 1 if failed else 0
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--live", action="store_true", help="ask Claude for the real picks (by hand only)")
-    ap.add_argument("--only", nargs="*", default=[], help="with --live: only these entry ids")
-    ap.add_argument("--model", help="with --live: the model claude -p uses")
-    ap.add_argument("--dry-run", action="store_true", help="with --live: print the claude -p calls, run none")
-    args = ap.parse_args(argv)
+    ap.parse_args(argv)
     try:
         entries = load(ROOT / TRIGGERS)
         described = descriptions()
@@ -220,8 +138,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"skill-triggers: {line}")
         if found:
             return 1
-        if args.live:
-            return live(entries, described, set(args.only), args.model, args.dry_run)
     except (TriggersError, check_agent_docs.AgentDocsError, OSError) as err:
         print(f"skill-triggers: {err}", file=sys.stderr)
         return 2

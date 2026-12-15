@@ -19,6 +19,6 @@ The pull leaves out owners (a personal name), tokens and backups, and drops any 
 
 This folder takes only a pull from the stack `/health` calls `live`. `--out <folder>` writes a pull of UAT or the sandbox elsewhere.
 
-After a session, `make sts-snapshot` then `make sts-compare` lists what changed in STS against the masters `sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv` and `sts_jobs.csv`; the owner decides each difference. The masters were seeded from this folder's pull of 2026-11-29, so that comparison was empty.
+After a session, `make sts-review` lists what changed in STS against the masters `sts_locations.csv`, `sts_shipments.csv`, `sts_stations.csv` and `sts_jobs.csv`; the owner decides each difference. The masters were seeded from this folder's pull of 2026-11-29, so that comparison was empty.
 
 `make drift` reports the same differences, and compares `cars.json` with the car master `image_metadata.csv` by reporting marks (road and number) and remarks (type and length); the session state in `cars.json` is not compared.

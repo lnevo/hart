@@ -21,7 +21,7 @@ Rules:
 - One master per kind of record. A copy is built from the master or checked against it. A spreadsheet, a deck or a site JSON is never a master.
 - Each master has a `<name>.columns.csv` sidecar in the extended format (`factory/data/sidecars.md`). Add the master and its refs targets to the `data-schemas` step's inputs in `factory/pipeline/checks.toml`; `test_every_master_is_an_input_of_the_step` fails otherwise.
 - A new check is a `checks.toml` step with a `label` and tracked inputs and outputs. A folder walk declares its scan as `quiet_inputs`, matching `factory/audit/tests/test_manifest_scans.py`.
-- A new script needs a pipeline map node (a file in no box sends `changed_kind.py` to the full checks). Run `make map`, then `python3 factory/pipeline/manifest.py check` and `python3 factory/repo/build_pipeline_map.py --check`.
+- A new script needs a pipeline map node (a file in no box sends `changed_kind.py` to the full checks). Run `make site-data`, then `python3 factory/pipeline/manifest.py check` and `python3 factory/repo/build_pipeline_map.py --check`.
 - A `.py` over 800 lines, `.js` over 800 or `.sh` over 500 may not grow against the base commit (`factory/audit/check_py_sizes.py`).
 - Do not edit `factory/check.sh` or `factory/ci/unit_decls.py`; name the change for the main session.
 - Do not write to the live STS, Operations Pro on the Pi, DecoderPro or any host. Do not run a publish (`bin/cars publish`, card printing) or the waybill generator against the master.
