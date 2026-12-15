@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 import unittest
 import unittest.mock
@@ -36,6 +37,21 @@ class SiteWaitBuildersTest(unittest.TestCase):
         self.assertTrue(writers)
         missing = sorted(p for p in writers if site_wait.kind(site_wait.Change(p), frozenset()) != site_wait.BUILDER)
         self.assertEqual([], missing, "add them as builder rows of tools/hosts/deploy/site_wait.csv")
+
+    def test_every_tool_the_site_build_loads_by_path_is_a_builder_row(self) -> None:
+        # why: site_views.py and prepare_site.py load or run repo tools outside www/scripts by path; the graph
+        # above misses those, so a change to one would deploy the site without waiting for main's run.
+        root = hartlib.root.REPO_ROOT
+        loaded = set()
+        for rel in ("www/scripts/site_views.py", "www/scripts/prepare_site.py"):
+            text = (root / rel).read_text(encoding="utf-8")
+            loaded |= {p for p in LOADED_PATH.findall(text) if (root / p).is_file()}
+        self.assertIn("factory/repo/build_pipeline_map.py", loaded)
+        missing = sorted(p for p in loaded if site_wait.kind(site_wait.Change(p), frozenset()) != site_wait.BUILDER)
+        self.assertEqual([], missing, "add them as builder rows of tools/hosts/deploy/site_wait.csv")
+
+
+LOADED_PATH = re.compile(r"[\"']([\w.-]+(?:/[\w.-]+)+\.(?:py|sh|js))[\"']")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import unittest
 import unittest.mock
 from contextlib import redirect_stderr, redirect_stdout
 
-from ci_pass_fixtures import RUN_ID, SLUG, GhRepoCase
+from ci_pass_fixtures import RUN_ID, SLUG, GhRepoCase, git
 from hartlib import root
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
@@ -151,6 +151,23 @@ class SiteCliTest(GhRepoCase):
         self.assertEqual(0, rc)
         self.assertIn("not waiting for it, not blocking", out.getvalue())
         self.assertEqual(1, len(self.gh.calls))
+
+
+class ChangesSinceTest(GhRepoCase):
+    def test_only_a_folder_that_held_a_feed_is_an_old_feed_folder(self) -> None:
+        for rel in ("www/page/index.html", "www/runs/a.json"):
+            (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / rel).write_text("x", encoding="utf-8")
+        git(self.repo, "add", "www")
+        git(self.repo, "commit", "-q", "-m", "a page and a feed")
+        base = git(self.repo, "rev-parse", "HEAD")
+        for rel in ("www/page/feed.json", "www/runs/b.json"):
+            (self.repo / rel).write_text("{}", encoding="utf-8")
+        git(self.repo, "add", "www")
+        git(self.repo, "commit", "-q", "-m", "two new json files")
+        changes, old_dirs = ci_wait.changes_since(self.repo, base, git(self.repo, "rev-parse", "HEAD"))
+        self.assertEqual(frozenset({"www/runs"}), old_dirs)
+        self.assertEqual([("www/page/feed.json", ci_wait.site_wait.FEED)], ci_wait.site_wait.reasons(changes, old_dirs))
 
 
 if __name__ == "__main__":

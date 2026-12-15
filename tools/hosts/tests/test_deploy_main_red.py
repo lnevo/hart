@@ -264,6 +264,36 @@ exec "{self.tmp / "bin2/python3"}" "$@"
                 self.assertIn("ran G4: ", done.stdout)
                 self.assertIn("STOP: tables.xml is not what", done.stderr)
 
+    def test_a_flag_set_during_the_wait_stops_the_deploy(self) -> None:
+        self.hosts_ok()
+        self.main_run(conclusion="success")
+        flag = Path(self.env["HART_OPERATING_FLAG"])
+        wait = self.tmp / "bin3/python3"
+        wait.parent.mkdir(exist_ok=True)
+        wait.write_text(
+            f"""#!/bin/bash
+for a in "$@"; do
+  if [[ "$a" == */ci_wait.py ]]; then printf 'by=owner\\nsince=now\\nreason=test\\n' >"{flag}"; fi
+done
+exec "{self.tmp / "bin2/python3"}" "$@"
+""",
+            encoding="utf-8",
+        )
+        wait.chmod(0o755)
+        self.env["PATH"] = f"{wait.parent}:{self.env['PATH']}"
+        for flags in (("--pi",), ("--pi", "--win")):
+            with self.subTest(flags=flags):
+                flag.unlink(missing_ok=True)
+                done = self.deploy(*flags)
+                self.assertTrue(flag.exists(), "the stand-in did not run ci_wait.py")
+                self.assertIn(f"passed ({self.URL})", done.stdout)
+                self.assertIn("REFUSED: the operating flag is set (by=owner", done.stderr)
+                self.assertEqual(3, done.returncode, done.stderr[-2000:])  # operating.sh guard's exit
+                self.assertEqual([], self.shipped(), self.calls())
+                self.assertEqual([], self.calls(), "a host was asked after the flag was set")
+                self.assertFalse(self.mac_installed())
+        flag.unlink()
+
     def test_check_only_staging_and_the_mac_alone_do_not_ask(self) -> None:
         self.main_run(conclusion="failure")
         self.hosts_ok()

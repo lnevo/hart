@@ -99,7 +99,9 @@ def changes_since(root: Path, base: str, sha: str) -> tuple[list[site_wait.Chang
         site_wait.Change(path, added=status == "A") for status, path in zip(fields[0::2], fields[1::2]) if status
     ]
     tracked = ci_pass.git(root, "ls-tree", "-r", "--name-only", "-z", base, "--", "www").split("\0")
-    return changes, frozenset(str(Path(p).parent) for p in tracked if p)
+    # why: a folder is an existing feed's only if it already held a feed file; an index.html alone does not count
+    pats = site_wait.Patterns.read()
+    return changes, frozenset(str(Path(p).parent) for p in tracked if p and pats.has("feed", Path(p).name))
 
 
 def site_needs_wait(root: Path, sha: str, manifest: Path) -> tuple[bool, str]:

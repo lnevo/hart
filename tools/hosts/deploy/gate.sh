@@ -93,6 +93,11 @@ main_not_red() {
 }
 if [[ ( "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ) && "$CHECK_ONLY" -eq 0 && "$STAGE_ONLY" -eq 0 && -z "${HART_REDEPLOY_FROM:-}" ]]; then
   main_not_red || exit 1
+  # The wait can take up to HART_CI_WAIT_MINUTES; sync_hart_package.sh read the operating flag before it. A flag set
+  # during the wait stops a real deploy here, before G1's ssh and G2's autopull (which quits PanelPro).
+  if [[ "$DRY_RUN" -eq 0 ]]; then
+    "$ROOT/tools/hosts/operating.sh" guard "a deploy to the Pi or Windows" || exit $?
+  fi
 fi
 ssh_mux_open
 
