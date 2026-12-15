@@ -12,6 +12,7 @@ Scripts and tools that were taken out of use. Nothing here runs, and the paths i
 | `cats-scripts/` | Old CATS desk builders (Digicon, CP panels, West Yard sheets) |
 | `f-root-review/` | The local review desk for the old Desktop files, from `www/` |
 | `jmri-scripts/` | Old JMRI scripts for the linear layouts and the hart panel |
+| `mqtt-scripts/` | `sync_mqtt_turnouts_from_fb.py`, which published retained turnout state from the FB sensors and skipped Switch 7, 9, 11 and 13 as not FB-driven; those are wired now; from `tools/mqtt/`; retired 2026-12-15 |
 | `nexttrain-dispatcher/` | The NextTrain dispatcher workbook export |
 | `parked/` | The parked Entry/Exit, Dispatcher System and USS CTC scripts and notes, from `jmri/layouts/hart/parked/`, `jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py` and `jmri/scripts/generate_nx_pairs.py`; archived 2026-12-13, with the revival guide in `docs/parked/UNPARK.md`. The data (`tables_parked.xml`, traininfo, CTC icons) stays in `jmri/layouts/hart/parked/` because the build and the checks read it (`hartlib.layout.parked`) |
 | `pi-os/` | The Pi's trixie SD card image build and the Wi-Fi watchdog file, from `tools/hosts/pi-os/`, with `PI_OS_REBUILD.md` from `docs/hosts/`; archived 2026-12-13 (the watchdog is on the Pi already, no deploy ships from here) |

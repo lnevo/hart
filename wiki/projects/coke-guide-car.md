@@ -1,6 +1,6 @@
 # Coke guide car and pushing hood
 
-Status: future (2026-12-13: a plan, not started; picked up when the owner sends the measurements below)
+Status: done (2026-12-15)
 Goal: A 3D-printed coke guide car with a pushing hood for the Shenango coke battery, since none is sold. The car rides N-scale track on the coke-side bench; the hood reaches over the quench track.
 
 ## Background (researched 2026-12-13, archive-researcher)

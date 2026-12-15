@@ -1,6 +1,6 @@
 ---
 name: schematic-builder
-description: Edits the schematic and panel build code under jmri/build/schematic/, tools/hartlib/ and the Layout Editor scripts. Use for schematic, Layout Editor, panel and device-map changes. Give it one bounded job; it always runs in a worktree.
+description: Edits the schematic and panel build code under jmri/build/schematic/, tools/hartlib/ and the Layout Editor scripts. Use for schematic, Layout Editor, panel and device-map changes. Give it one bounded job; it always runs in a worktree. (max 200 turns: size the brief to fit)
 model: opus
 maxTurns: 200
 isolation: worktree

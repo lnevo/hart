@@ -1,6 +1,6 @@
 ---
 name: panel-tracer
-description: Read-only diagnosis of JMRI, CATS, SML and MQTT behaviour on the HART layout. Use for questions like why a mast stays red, why a CATS desk shows a block wrong, or where a device name or value comes from.
+description: Read-only diagnosis of JMRI, CATS, SML and MQTT behaviour on the HART layout. Use for questions like why a mast stays red, why a CATS desk shows a block wrong, or where a device name or value comes from. (max 150 turns: size the brief to fit)
 model: opus
 maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow

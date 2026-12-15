@@ -159,6 +159,12 @@ class TheOccupancyMark(unittest.TestCase):
         with self.assertRaisesRegex(D.DevicesError, r"needs its \{occupancy\} filled"):
             D.merge([block(jmri_comment="Brick, Switch 1; occupancy Block 4-2 / M2S401")], [self.F])
 
+    def test_a_reworded_comment_leaves_the_names_view_readable(self):
+        stale = block(jmri_comment="Brick, Switch 1; occupancy Block 4-2 / M2S401")
+        got = D.merge([stale], [self.F], comments=False)
+        self.assertEqual(got[0]["jmri_comment"], stale["jmri_comment"])
+        self.assertEqual(got[0]["user_name"], "OS Switch 1")
+
     def test_fill_and_unmerge_keep_the_composed_comment(self):
         self.assertEqual(
             D.fill_occupancy(self.F["jmri_comment"], "occupancy Block 4-3 / M2S402"),

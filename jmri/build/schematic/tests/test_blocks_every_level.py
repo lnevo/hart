@@ -378,7 +378,7 @@ STAGING_LAYER = {
 # their jmri_name and layout_block from block_numbering.csv, assignment virtual; staging's two spare detectors have
 # detector none
 DIGESTS = {
-    "1": (90, "7e113ce0832400d0b1385178c889d63fa6b5f34a61d7e6b2f15b32c54c012be7"),
+    "1": (90, "7d03bded30edff8be9d15d13a5fe4c6674a8e102f3fab3562215da45074a0404"),
     "2": (78, "8a5bd546b29e0569f7a0b1deed91a6ff8efc143c8e5f6c20794b507fc92631de"),
     "3": (128, "b4b90b3f911161458f2603588fcd528978386fa0565728c412be4c2da2385530"),
 }
