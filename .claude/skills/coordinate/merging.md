@@ -33,6 +33,10 @@ Whoever merged watches main's push run of `check.yml` for the merge commit and r
 
 **Main red (owner, 2026-11-27):** while main's push run of `check` is red (failure, cancelled or timed out), `make land` refuses every PR. The PR that broke it fixes forward, or one PR reverts it. The fixing PR says `Fixes main red: <run id>` in its description, and `make land` lets one such PR through per red run. Nothing deploys: the deploy gate stops a red main itself (G0c, `ci_pass.py --main-red`).
 
+## Waiting on a PR
+
+Sessions and leads wait with `make land-wait PR=N`, started with Bash `run_in_background`, one per PR, so the session wakes once. Never write an until-loop, a Monitor script or `gh` polling for it. With a land job for the PR (`make land`) it waits for the job's result and exits with the job's code. With none (a draft, or a PR landed by hand) it reads the PR itself, never faster than every 30 s, prints a line only when the state changes, and ends once with one last line: `#N merged <sha>` (exit 0), `#N closed unmerged` (1), `#N checks failed: <check>` (3), or `#N unwatched: ...` after 20 failed reads (5). `factory/agent/pr_watch.py` holds the no-job half.
+
 ## Ratchets
 
 The mypy, habits and py-sizes ratchets measure against the base commit (`factory/audit/ratchet_base.py`: `CHECK_BASE`, else the merge base with `origin/main`), and so does `check_hand_tables.py` (a railroad table may not be added, and tables in code may not grow in total), so there is no baseline file to lower or merge and nothing to sweep at the end of a wave.

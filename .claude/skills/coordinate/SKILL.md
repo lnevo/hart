@@ -42,7 +42,7 @@ The lead names each lane once with `make wt PROJECT= LANE=` and types only ETAs,
 
 ## Merging
 
-Each lead lands its own PRs; there is no queue, no `ready #N` and no `go #N`. Finish the PR's reviews first (`make triage`), then `make land PR=N`. The steps, the exit codes, Main red and what a PR ships are in [`merging.md`](merging.md), "Lead's landing". A lane session that is not its project's lead hands its PR back to the lead with the head commit and a finished review.
+Each lead lands its own PRs: reviews first (`make triage`), then `make land PR=N`. Wait on a PR with `make land-wait PR=N` in `run_in_background`, one per PR, never until-loops, Monitor scripts or `gh` polling ([`merging.md`](merging.md), "Waiting on a PR"). Exit codes, Main red, what a PR ships: [`merging.md`](merging.md), "Lead's landing". A lane session that is not its project's lead hands its PR to the lead with the head commit and a finished review.
 
 ## Messages
 

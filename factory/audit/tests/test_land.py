@@ -380,9 +380,10 @@ class Job(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(LAND.wait(12, self.dir, sleep=lambda s: None), 4)
 
-    def test_wait_with_no_job_and_no_result(self) -> None:
+    def test_wait_when_the_job_ends_with_no_result(self) -> None:
+        (self.dir / "12.pid").write_text(str(self.sleeper("land.py")))
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(LAND.wait(12, self.dir, sleep=lambda s: None), 2)
+            self.assertEqual(LAND.wait(12, self.dir, sleep=lambda s: (self.dir / "12.pid").unlink()), 2)
         self.assertIn("no result for a land of #12", out.getvalue())
 
 
