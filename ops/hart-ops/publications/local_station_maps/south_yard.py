@@ -154,17 +154,26 @@ def _draw_main_east(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
 
 
 def _draw_barn(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
-    """Barn crossover, West Lead ↔ the raised Main East. It is not motorised, so it has no LED spots."""
+    """Barn crossover (Switch 7), West Lead ↔ the raised Main East. Motorised and wired: an LED spot at each end."""
     _line(draw, g.barn_top, g.barn_bot, w=RAIL_W)
+    _dot(draw, g.barn_top, r=DOT_R)
+    _dot(draw, g.barn_bot, r=DOT_R)
     mid_x = (g.barn_top[0] + g.barn_bot[0]) / 2
+    _sw_badge(draw, (mid_x - 40, (g.barn_top[1] + g.barn_bot[1]) / 2), "7", fonts.sw)
     _label(draw, (mid_x, g.barn_bot[1] + 36), "Barn", fonts.cp, anchor="mm")
 
 
-def _draw_engine_terminal(draw: ImageDraw.ImageDraw, g: _Yard, et_font: ImageFont.FreeTypeFont) -> None:
-    """ET-1 and ET-2 off a short ladder from West Lead; ET-3 a spur off ET-2."""
+def _draw_engine_terminal(
+    draw: ImageDraw.ImageDraw, g: _Yard, et_font: ImageFont.FreeTypeFont, sw_font: ImageFont.FreeTypeFont
+) -> None:
+    """ET-1 and ET-2 off a short ladder from West Lead; ET-3 a spur off ET-2.
+
+    Switches 13 (West Lead takeoff), 11 (ET-2 off the ladder) and 9 (ET-3 off ET-2) are motorised and wired:
+    an LED spot and number on each.
+    """
     lead_y = g.lead_y
     takeoff = ((g.barn_top[0] + g.top[0]) / 2, lead_y)
-    stub_gap = LADDER_TRACK_GAP / 6
+    stub_gap = 2 * DOT_R + 4  # room for a spot on each ET track
     et3_y = lead_y - stub_gap
     et2_y = lead_y - 2 * stub_gap
     et1_y = lead_y - 3 * stub_gap
@@ -180,11 +189,19 @@ def _draw_engine_terminal(draw: ImageDraw.ImageDraw, g: _Yard, et_font: ImageFon
         _label(draw, (stub_end - 4, sy), f"ET-{et_num}", et_font, anchor="rm", fill=INK)
 
     # ET-3 splits off ET-2 just west of the ladder and drops down-left at 45°.
-    spur_on_et2 = (stub_ladder_x(et2_y) - 12, et2_y)
+    spur_on_et2 = (stub_ladder_x(et2_y) - (2 * DOT_R + 8), et2_y)  # a spot clear of Switch 11's
     et3_sx = spur_on_et2[0] - (et3_y - et2_y)
     _line(draw, spur_on_et2, (et3_sx, et3_y), w=RAIL_W)
     _line(draw, (et3_sx, et3_y), (stub_end, et3_y), w=RAIL_W)
     _label(draw, (stub_end - 4, et3_y), "ET-3", et_font, anchor="rm", fill=INK)
+
+    for num, spot, badge_at in (
+        (13, takeoff, (takeoff[0] + 4, lead_y + 30)),
+        (11, (stub_ladder_x(et2_y), et2_y), (stub_ladder_x(et2_y) + 44, et2_y)),
+        (9, spur_on_et2, (spur_on_et2[0] + 12, et3_y + 8)),
+    ):
+        _dot(draw, spot, r=DOT_R)
+        _sw_badge(draw, badge_at, str(num), sw_font)
 
 
 def draw_south_yard(title: str, hooks: Hooks) -> Image.Image:
@@ -203,7 +220,7 @@ def draw_south_yard(title: str, hooks: Hooks) -> Image.Image:
     _draw_yard_tracks(draw, g, fonts)
     _draw_main_east(draw, g, fonts)
     _draw_barn(draw, g, fonts)
-    _draw_engine_terminal(draw, g, hooks.font(ARIAL_BOLD, 16))
+    _draw_engine_terminal(draw, g, hooks.font(ARIAL_BOLD, 16), fonts.sw)
     _label(draw, (g.wl_label_x, g.lead_y - 18), "West Lead", fonts.track, anchor="mm")
     _arrow(draw, (g.x_left, g.lead_y), direction="left", size=14)
     # Geographic north points right (the rose of SM-01 and the linear5 panel).
