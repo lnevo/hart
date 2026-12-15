@@ -10,6 +10,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import inspect
+import io
 import json
 import os
 import re
@@ -24,6 +25,7 @@ import portal_common
 import portal_thumb_webp
 import portal_webp
 import share_cards
+from hartlib.core import fingerprint as fp
 from portal_common import MIRROR_PREFIXES, PORTAL, PortalBuildError, _manifest, _source
 from portal_webp import _webp_companions
 
@@ -144,9 +146,6 @@ def _jpeg_cache_at(value: str | None) -> Path | None:
     if value:
         path = Path(value).expanduser()
     else:  # the shared default, resolved only now (hartlib needs git)
-        sys.path[:0] = [
-            str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-        ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
         from hartlib.core import paths as hart_paths
 
         path = hart_paths.cache_dir("web-jpeg")
@@ -176,24 +175,17 @@ def _web_jpeg(src: Path, out: Path, max_px: int) -> None:
     if cache is None:
         _render_jpeg(src, out, max_px)
         return
-    h = hashlib.sha256(_render_key() + f"|{max_px}|".encode())
-    with open(src, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    kept = cache / f"{h.hexdigest()}.jpg"
-    try:
-        shutil.copyfile(kept, out)  # a fresh time stamp on the output, so rsync never passes over a changed photo
-        os.utime(kept)  # last use, for pruning
-        return
-    except FileNotFoundError:  # not cached yet, or pruned by a build running at the same time
-        pass
-    tmp = kept.with_name(f"{kept.stem}.{os.getpid()}.tmp")
-    try:
-        _render_jpeg(src, tmp, max_px)
-        os.replace(tmp, kept)  # atomic: a parallel build never reads half a file
-    finally:
-        tmp.unlink(missing_ok=True)
-    shutil.copyfile(kept, out)
+    store = fp.Cache(cache)
+    k = fp.key(_render_key(), f"|{max_px}|", src) + ".jpg"
+    data = store.get(k)
+    if data is None:
+        buf = io.BytesIO()
+        _render_jpeg(src, buf, max_px)
+        data = buf.getvalue()
+        store.put(k, data)  # atomic: a parallel build never reads half a file
+    else:
+        os.utime(store.path(k))  # last use, for pruning
+    out.write_bytes(data)  # a fresh time stamp on the output, so rsync never passes over a changed photo
 
 
 def _prune_jpeg_cache(keep_days: int = JPEG_CACHE_KEEP_DAYS) -> None:
@@ -213,7 +205,7 @@ def _prune_jpeg_cache(keep_days: int = JPEG_CACHE_KEEP_DAYS) -> None:
             pass
 
 
-def _render_jpeg(src: Path, out: Path, max_px: int) -> None:
+def _render_jpeg(src: Path, out, max_px: int) -> None:
     from PIL import Image
 
     with Image.open(src) as im:
