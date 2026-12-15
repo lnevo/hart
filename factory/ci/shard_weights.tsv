@@ -506,6 +506,7 @@ unit-schematic test_masts_file	0
 unit-schematic test_one_row_path	4
 unit-schematic test_override_refs	0
 unit-schematic test_panel_items	0
+unit-schematic test_panel_steps	4
 unit-schematic test_pi_dialog	0
 unit-schematic test_plan_lengths	0
 unit-schematic test_plugin_needed	0

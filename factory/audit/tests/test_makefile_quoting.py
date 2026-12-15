@@ -73,7 +73,7 @@ FLAGS = [
     ("static", ["TESTS"]),
     ("ready", ["TITLE=t", "BG", "REMOTE", "REPLACE_BODY", "NEW_PR", "PR", "ETA"]),
     ("sync-main", ["CONTINUE", "ABORT", "PR"]),
-    ("panels", ["BG", "CHECK", "FULL"]),
+    ("panels", ["BG", "CHECK"]),
     ("drift", ["LIVE", "ALL"]),
     ("housekeeping", ["DRY"]),
     ("inflight", ["OFFLINE"]),
