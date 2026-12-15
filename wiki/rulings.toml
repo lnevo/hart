@@ -59,7 +59,7 @@ adr = "ADR-025"
 id = "R4"
 date = "2026-10-31"
 kind = "safety"
-text = "No file, commit, PR or page spells out what HART stands for: the repo and site are public."
+text = "No file, commit, PR or page spells out what HART stands for: the initials expand to personal information, and the repo and site are public."
 scope = "all"
 state = "dormant"
 enforcer = [
@@ -67,6 +67,7 @@ enforcer = [
   "test:factory/audit/tests/test_guards_names.py::PrivateNameAndTables::test_private_name_blocked_in_publishing_text",
   "check:public-text",
 ]
+why = "the private-name checks (the main_guard private-name rule, check_public_text) are its enforcers; the initials expand to personal information"
 motive = "owner"
 
 [[ruling]]
@@ -130,7 +131,7 @@ motive = "owner"
 id = "R9"
 date = "2026-12-06"
 kind = "owner"
-text = "The Layout Editor panel and the CATS desks ship only as the owner approved them. The owner gives the approval; an agent records the fingerprint."
+text = "The Layout Editor panel and the CATS desks ship only as the owner approved them. The owner gives the approval, and the owner's word in chat is enough (verbal approval is sufficient); an agent records the fingerprint. A remark in a hand-off is never turned into a layout change unasked."
 scope = ["jmri/build/schematic/**"]
 enforcer = [
   "tool:jmri/build/schematic/check_approved.py",
@@ -165,9 +166,9 @@ adr = "ADR-008"
 id = "R13"
 date = "2026-11-17"
 kind = "owner"
-text = "The parked features (Entry/Exit, the Dispatcher System, the USS CTC machine) stay parked: never listed as pending or fixed, and unparking is the owner's call."
-scope = ["jmri/layouts/hart/parked/**", "docs/parked/**"]
-enforcer = ["check:layout-runner"]
+text = "The parked features (Entry/Exit, the Dispatcher System, the USS CTC machine) stay parked: never listed as to-do, pending or fixed, and unparking is the owner's call. Parked code is kept only as reference, out of tests and normal runs; a feature that comes back takes every track, block and mast name from the device master."
+scope = ["jmri/layouts/hart/parked/**", "docs/parked/**", "jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
+enforcer = ["check:layout-runner", "check:name-copies"]
 motive = "owner"
 gap = "listing them as pending is judgment; wiki/not-pending.md holds the rule"
 
@@ -238,7 +239,7 @@ motive = "owner"
 id = "R21"
 date = "2026-11-21"
 kind = "owner"
-text = "Agents ask the owner only for new decisions (a new look or design choice, a live write, deleting something) and carry out reviewed plans and refreshes without asking."
+text = "Agents carry out reviewed plans without asking. Questions go to the advisor (Fable) first; a confident answer is acted on and listed for the owner's review; an unsure one goes to the owner with context, a pick and a confidence. New looks, live writes, deletions and safety always go to the owner."
 scope = "all"
 enforcer = ["judgment"]
 why = "what counts as new is a judgment"
@@ -270,7 +271,7 @@ motive = "owner"
 id = "R24"
 date = "2026-11-21"
 kind = "owner"
-text = "An item the owner said never to list as pending has a row in wiki/not-pending.md, and no pending list names it."
+text = "Parked and pending are two states: parked is set aside to revisit, kept off to-do lists, and only the owner unparks it (a row in wiki/not-pending.md); pending is waiting to go or paused, and is listed."
 scope = "session"
 state = "dormant"
 carried_by = [".claude/skills/whats-left/SKILL.md"]
@@ -292,7 +293,7 @@ motive = "owner"
 id = "R26"
 date = "2026-11-25"
 kind = "safety"
-text = "Web server logins, keys, hosts and paths and the LAN addresses stay out of tracked files: server details in the gitignored private/web-server/, host addresses and the Windows login in the gitignored tools/env/hart.env."
+text = "Web server logins, keys, hosts, paths and public IP addresses stay out of tracked files: server details in the gitignored private/web-server/, host addresses and the Windows login in the gitignored tools/env/hart.env (the private LAN addresses are kept out too, by the test, but are not the owner's concern). The Pi's default hostname RPi-JMRI.local, from the JMRI docs, may be published: it counts like localhost."
 scope = "all"
 enforcer = [
   "test:factory/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_lan_address_or_private_mdns_host_in_tracked_files",
@@ -400,16 +401,6 @@ motive = "owner"
 adr = "ADR-024"
 
 [[ruling]]
-id = "R33"
-date = "2026-11-22"
-kind = "owner"
-text = "A parked feature that comes back takes every track, block and mast name from the device master."
-scope = ["jmri/layouts/hart/parked/**", "jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
-state = "dormant"
-enforcer = ["check:name-copies"]
-motive = "owner"
-
-[[ruling]]
 id = "R34"
 date = "2026-11-29"
 kind = "owner"
@@ -431,23 +422,16 @@ motive = "owner"
 gap = "wiki/projects/lcos-standard-build.md holds the full text until it moves to an ADR"
 
 [[ruling]]
-id = "R36"
-date = "2026-12-03"
-kind = "owner"
-text = "An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first (ruling 16)."
-scope = ["docs/wiring/scripts/build_*.py", "docs/wiring/scripts/check_*.py", "docs/wiring/scripts/create_*.py", "docs/wiring/scripts/head_*.py", "docs/wiring/scripts/lcos_*.py", "docs/wiring/scripts/node_*.py", "docs/wiring/scripts/write_*.py", "docs/wiring/scripts/tests/**", "docs/wiring/scripts/sml_snapshot.py"]
-state = "dormant"
-enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16"]
-motive = "owner"
-
-[[ruling]]
 id = "R37"
 date = "2026-12-03"
 kind = "owner"
-text = "Past 8 remote slots a node drops optional blocks, then next-signal Approach blocks, farthest first, and only a required block past 8 is an error (ruling 17)."
+text = "An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first (ruling 16); past 8 it drops optional blocks, then next-signal Approach blocks, farthest first, and only a required block past 8 is an error (ruling 17)."
 scope = ["docs/wiring/scripts/build_*.py", "docs/wiring/scripts/check_*.py", "docs/wiring/scripts/create_*.py", "docs/wiring/scripts/head_*.py", "docs/wiring/scripts/lcos_*.py", "docs/wiring/scripts/node_*.py", "docs/wiring/scripts/write_*.py", "docs/wiring/scripts/tests/**", "docs/wiring/scripts/sml_snapshot.py"]
 state = "dormant"
-enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_over_eight_drops_optional_then_a_next_and_caps_the_head"]
+enforcer = [
+  "test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16",
+  "test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_over_eight_drops_optional_then_a_next_and_caps_the_head",
+]
 motive = "owner"
 
 [[ruling]]
@@ -459,16 +443,6 @@ scope = ["docs/wiring/scripts/build_*.py", "docs/wiring/scripts/check_*.py", "do
 state = "dormant"
 enforcer = ["test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_moves_whole_masts_within_the_zone_fewest_first"]
 motive = "owner"
-
-[[ruling]]
-id = "R39"
-date = "2026-11-16"
-kind = "owner"
-text = "Approved panel geometry stays as approved; an observation in a hand-off is not turned into a layout change unasked."
-scope = ["jmri/build/schematic/**"]
-state = "dormant"
-enforcer = ["tool:jmri/build/schematic/check_approved.py"]
-motive = "incident: a staging panel was spread to fit readouts"
 
 [[ruling]]
 id = "R40"
@@ -698,23 +672,10 @@ motive = "owner"
 gap = "a PR with no Lane line is not checked; a lane merged outside make land counts as open until a \"merged #N\" note; ETAs older than a day are not read"
 
 [[ruling]]
-id = "R57"
-date = "2026-12-08"
-kind = "owner"
-text = "A code quality score is the automatic grader's grade point as measured, put on the 10-point scale and nothing else: no bias correction or other adjustment is added to it or taken off it."
-scope = ["docs/report-cards/**"]
-enforcer = [
-  "tool:factory/agent/report_cards_code.py",
-  "test:factory/audit/tests/test_report_cards_code.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
-]
-motive = "owner"
-gap = "the test holds the grader's output; no check compares a score in scores.json with the grader at its commit"
-
-[[ruling]]
 id = "R58"
 date = "2026-12-08"
 kind = "owner"
-text = "A session that takes a hand-off starts the project's lanes that are ready without waiting for a go, unless the owner says to wait."
+text = "A session that takes a hand-off starts the project's lanes that are ready with the desk's standing go, without waiting for a second go, unless the owner says to wait."
 scope = "session"
 enforcer = ["judgment"]
 why = "the hand-off, or the owner's heads-up before it, is the go; waiting for a second go after make takeover only stalls the project. The session-lifecycle skill's take-the-hand-off step says so"
@@ -807,7 +768,7 @@ gap = "nothing starts the same-day re-measure: the agent that lands the fix runs
 id = "R63"
 date = "2026-12-12"
 kind = "owner"
-text = "Layout Editor panel changes that move things but keep the structure (the same turnouts, block graph, masts, labels and items) need no owner approval when the strict audit, mast, SML and layout-facts checks pass. A change of structure still goes to the owner."
+text = "Panel placements are the agents' call within the overlaps already generated and approved with the schematic: a change that moves things but keeps the structure (the same turnouts, block graph, masts, labels and items) needs no owner approval when the strict audit, mast, SML and layout-facts checks pass. Owner approval is needed only when the track plan or the general layout changes."
 scope = ["jmri/build/schematic/**"]
 enforcer = [
   "tool:jmri/build/schematic/check_approved.py",
@@ -821,7 +782,7 @@ gap = "check_approved.py checks the structure; the four checks are their own pip
 id = "R64"
 date = "2026-12-14"
 kind = "owner"
-text = "A rubric change (a new or changed measure, area or weight) never takes a card below the floor it has earned (A+ today). If the new rubric measures a card lower, the card is recorded at its floor and its past points are rescaled by the same factor, so the curve keeps its shape. Every area still shows its real value, so a gap is room to improve, never hidden. A drop caused by a product or code change, not a rubric change, is a real drop: it is fixed, or, when a deliberate product decision makes it hard to improve, accepted with that reason through drops.csv."
+text = "The nightly scorer records the report card scores. A PR may not drop a score below its floor (R59 says how a PR under the floor is decided); a small drop is allowed when something changes or the owner accepts it. A change of metric (a new or changed measure, area or weight) gets a case-by-case baseline plan, either a rebaseline or holding publishing, agreed with the owner before it lands."
 scope = ["docs/report-cards/**"]
 enforcer = [
   "tool:factory/agent/report_cards_v2.py",
@@ -829,18 +790,21 @@ enforcer = [
   "test:factory/audit/tests/test_report_cards_v2.py::Score::test_a_floor_lift_raises_the_card_only_and_every_area_keeps_its_real_value",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_floor_lift_passes_the_rubric_change_and_a_later_product_drop_is_still_refused",
 ]
+why = "R59 is the floor itself, the letter cutoff each card and area holds at the clean baseline tag, and its PR gate; this row is the whole scoring rule: who records, what a small drop may do, and that a metric change needs the owner's baseline plan first"
 motive = "owner"
-gap = "the lift in [options.lift] is written by hand from the line report_cards_v2.py rescale prints, in the same PR as the rubric change; rescale refuses any lift other than the exact gap to the floor"
+gap = "the baseline plan for a metric change is judgment (no check reads it); the tests cover only the floor lift. The lift in [options.lift] is written by hand from the line report_cards_v2.py rescale prints, in the same PR as the rubric change; rescale refuses any lift other than the exact gap to the floor"
 
 [[ruling]]
 id = "R65"
 date = "2026-12-14"
 kind = "owner"
-text = "No agent judgement is ever a metric in the report card scores: every score point comes from a scripted measure. Adjusting a score for a new rubric, or to cancel a wrong finding, is a one-off: it is recorded with a reason and is never carried into a later run."
+text = "No agent judgement is ever a metric in the report card scores: every score point comes from a scripted measure. Adjusting a score for a new rubric, or to cancel a wrong finding, is a one-off: it is recorded with a reason and is never carried into a later run. The code card's score is the automatic grader's grade point as measured, on the 10-point scale, with no bias correction or other adjustment added or taken off."
 scope = ["docs/report-cards/**", "factory/agent/report_cards*", ".claude/workflows/rescore.js"]
 enforcer = [
   "check:report-card-points",
   "tool:factory/agent/report_cards_adjust.py",
+  "tool:factory/agent/report_cards_code.py",
+  "test:factory/audit/tests/test_report_cards_code.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_point_without_provenance_fails",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_grandfathered_history_before_the_rule_passes",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_new_point_back_dated_before_the_rule_fails",
@@ -850,8 +814,8 @@ enforcer = [
   "test:factory/audit/tests/test_workflows_rescore.py::Rescore::test_no_agent_judges_a_card_and_record_writes_every_point",
 ]
 motive = "owner"
-why = "Owner decision D1214-b7ea (A), a standing rule with a one-off: no rebaseline, so the points already in scores.json stay as scored and the next manual rescore follows the split. report_cards_v2.py measure and record (and rescale after a rubric change) write every scripted point with its v2 provenance; report_cards_v2.py adjust is the one hand path, a point with method adjust that names its reason, the v2 point it adjusts and that point's rubric, refused on the code card (R57). Record, rescale, the cadence hold and the PR gate compare with the last scripted point, so no later run reads an adjustment. The rescore workflow runs measures and copies what the scripts print; an agent's findings go in the notes only."
-gap = "a hand-written point with method adjust and well-formed fields passes the check: the check proves the shape, the reason and the scripted point it adjusts, not who wrote it; the v1 points kept as history are pinned by card, date and value in report_cards_adjust.HISTORY"
+why = "Owner decision D1214-b7ea (A), a standing rule with a one-off: no rebaseline, so the points already in scores.json stay as scored and the next manual rescore follows the split. report_cards_v2.py measure and record (and rescale after a rubric change) write every scripted point with its v2 provenance; report_cards_v2.py adjust is the one hand path, a point with method adjust that names its reason, the v2 point it adjusts and that point's rubric, refused on the code card. Record, rescale, the cadence hold and the PR gate compare with the last scripted point, so no later run reads an adjustment. The rescore workflow runs measures and copies what the scripts print; an agent's findings go in the notes only."
+gap = "no check compares a code score in scores.json with the grader at its commit; a hand-written point with method adjust and well-formed fields passes the check: the check proves the shape, the reason and the scripted point it adjusts, not who wrote it; the v1 points kept as history are pinned by card, date and value in report_cards_adjust.HISTORY"
 
 [[withdrawn]]
 id = "R11"
@@ -866,3 +830,106 @@ date = "2026-08-07"
 withdrawn = "2026-12-11"
 text = "A push to Google Sheets with the .env.local credentials is done by the owner only."
 why = "the Sheets pipeline is abandoned (repo-trim D3)"
+
+[[withdrawn]]
+id = "R33"
+date = "2026-11-22"
+withdrawn = "2026-12-15"
+text = "A parked feature that comes back takes every track, block and mast name from the device master."
+why = "merged into R13 (rules-trim L1, owner)"
+
+[[withdrawn]]
+id = "R36"
+date = "2026-12-03"
+withdrawn = "2026-12-15"
+text = "An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first (ruling 16)."
+why = "merged into R37 (rules-trim L1, owner)"
+
+[[withdrawn]]
+id = "R39"
+date = "2026-11-16"
+withdrawn = "2026-12-15"
+text = "Approved panel geometry stays as approved; an observation in a hand-off is not turned into a layout change unasked."
+why = "merged into R9 (rules-trim L1, owner)"
+
+[[withdrawn]]
+id = "R57"
+date = "2026-12-08"
+withdrawn = "2026-12-15"
+text = "A code quality score is the automatic grader's grade point as measured, put on the 10-point scale and nothing else: no bias correction or other adjustment is added to it or taken off it."
+why = "merged into R65 (rules-trim L1, owner)"
+
+[[ruling]]
+id = "R67"
+date = "2026-12-15"
+kind = "owner"
+text = "Keep every test that states an owner rule on the built panel; cut only tests that repeat built values."
+scope = "session"
+enforcer = ["judgment"]
+why = "which test states an owner rule is read by a reviewer during a test trim (owner D1213-d3f4)"
+motive = "owner"
+
+[[ruling]]
+id = "R68"
+date = "2026-12-15"
+kind = "owner"
+text = "Hold a retro only after a miss, an incident or an owner ask, with at most three fixes; other lessons go to one log reviewed on a schedule."
+scope = "session"
+enforcer = ["judgment"]
+why = "when a retro is due is a judgment (owner D1213-8412)"
+motive = "owner"
+
+[[ruling]]
+id = "R69"
+date = "2026-12-15"
+kind = "owner"
+text = "Delete a file only when nothing reaches it and no living page explains it; young files tied to live projects wait. Use session transcripts and shell history as evidence, never quoted publicly, and keep the two-month age test before deleting code."
+scope = "session"
+enforcer = ["judgment"]
+why = "the repo-trim tools measure reach, but the decision to delete is a review judgment (owner D1213-93bd, D1213-bdf7, D1213-7550)"
+motive = "owner"
+
+[[ruling]]
+id = "R70"
+date = "2026-12-15"
+kind = "owner"
+text = "After a merge the layout computer deploy waits for main's checks, the test computer never waits, and the website waits only for code or data changes."
+scope = ["tools/hosts/deploy/**"]
+enforcer = [
+  "tool:tools/hosts/deploy/ci_wait.py",
+  "tool:tools/hosts/deploy/site_wait.py",
+  "test:tools/hosts/tests/test_ci_wait.py::PiWaitTest::test_pending_then_failure_stops",
+  "test:tools/hosts/tests/test_ci_wait.py::PiWaitTest::test_pending_then_success_goes_on",
+]
+why = "the deploy gate runs ci_wait.py for a real deploy to the Pi (owner D1214-1fbf, docs/hosts/DEPLOY.md G0c)"
+motive = "owner"
+
+[[ruling]]
+id = "R71"
+date = "2026-12-15"
+kind = "owner"
+text = "Running the railroad (moving a car, setting a train, running a session, restarting or watching a program) is done live in the railroad's own tools and stops there; only building the railroad or the factory (panels, config, data masters, tools, checks, site) goes through the repo."
+scope = "session"
+enforcer = ["judgment"]
+why = "whether a request is running or building is a judgment; AGENTS.md Working with the owner carries it (owner, memory ephemeral-host-tweaks)"
+motive = "owner"
+
+[[ruling]]
+id = "R72"
+date = "2026-12-15"
+kind = "owner"
+text = "Operating session dates, times and places never appear anywhere public; sessions are invite only."
+scope = "session"
+enforcer = ["judgment"]
+why = "no check scans for session dates or times; the owner reviews public text (owner, memory session-schedule-private)"
+motive = "owner"
+
+[[ruling]]
+id = "R73"
+date = "2026-12-15"
+kind = "owner"
+text = "Portal status fields come from data already collected, never from text an agent writes."
+scope = "session"
+enforcer = ["judgment"]
+why = "the portal builders read data files, but nothing stops an agent hand-writing a field (owner, memory derived-status-values)"
+motive = "owner"

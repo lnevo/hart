@@ -58,7 +58,7 @@ PANEL_EDGE_KEYS = {"inputs": ("path", "label", "side", "written_later"), "output
 @dataclass(frozen=True)
 class PanelStep:
     name: str
-    mode: str  # "step" (writes) or "guard" (checks only)
+    mode: str  # "step" (writes; stamped) or "guard" (checks only; always runs)
     cmd: tuple[str, ...]
     check_args: tuple[str, ...]  # what --check adds to cmd
     script: str  # the file cmd runs
@@ -72,7 +72,7 @@ class PanelStep:
     programs: tuple[tuple[str, tuple[str, ...]], ...] = ()
     publishes: bool = False
     written_later: tuple[tuple[str, tuple[str, ...]], ...] = ()  # input path -> steps that write it later
-    undrawn: tuple[str, ...] = ()  # outputs the map leaves out (drawn = false): declared, not drawn
+    undrawn: tuple[str, ...] = ()  # outputs the map leaves out (drawn = false): stamped, not drawn
 
 
 def load_panels(path: Path = PANELS, where: Repo | None = None) -> tuple[PanelStep, ...]:
@@ -84,7 +84,7 @@ def load_panels(path: Path = PANELS, where: Repo | None = None) -> tuple[PanelSt
 
 def panel_steps(path: Path = PANELS) -> tuple[PanelStep, ...]:
     """panels.toml's steps in file order, checked without git or the map: every field, the order (writers before
-    readers), and each command's script on disk. build_panels.sh (through `jobs panels`) reads it
+    readers), and each command's script on disk. build_panels.sh (through `jobs panels`) and panel_stamps.py read it
     this way, so a scratch checkout with stub scripts runs; the full checks run in check.sh's map and manifest checks."""
     data, shown = read(path)
     return parse_panels(data, shown, None)
@@ -143,7 +143,7 @@ def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
     if out:
         return out
     if not NAME_RE.fullmatch(entry["name"]):
-        out.append(f"name: {entry['name']!r} must be lower case letters, digits and hyphens")
+        out.append(f"name: {entry['name']!r} must be lower case letters, digits and hyphens (stamps key on it)")
     if entry["mode"] not in PANEL_MODES:
         out.append(f"mode: {entry['mode']!r} is not one of {', '.join(PANEL_MODES)}")
     out += _panel_cmd_problems(entry, where)

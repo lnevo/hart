@@ -226,7 +226,7 @@ class Points(unittest.TestCase):
         self.refused(self.ask(by=-9.5), "not on the 0 to 10 scale")
 
     def test_the_code_card_takes_no_adjustment(self) -> None:
-        self.refused(self.ask(card="code", to=9.5), "R57")
+        self.refused(self.ask(card="code", to=9.5), "R65")
 
     def test_a_card_with_no_v2_point_takes_no_adjustment(self) -> None:
         self.write([{"date": "2026-12-08", "value": 9.0, "label": "v1"}])
