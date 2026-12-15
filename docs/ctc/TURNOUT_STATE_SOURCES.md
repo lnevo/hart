@@ -4,7 +4,7 @@ Fixes where the Digicon desk gets each turnout's state (feedback versus command)
 
 ## Rules
 
-1. **Live Digicon state follows FB** for every turnout **except 116–119**.
+1. **Live Digicon state follows FB** for every turnout.
 2. Digicon `SELECTEDREPORT` and `ROUTECOMMAND` always share the **same**
    close/throw polarity. Remapping report-only to chase MQTT makes frogs look
    right and **reverses commands**.

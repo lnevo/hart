@@ -36,6 +36,9 @@ TIMEOUT = 45  # seconds for the whole sweep, under the hook's 60 s
 BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
 PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it runs beside the sweep
+BULLETIN_ENV = "HART_BULLETINS"  # why: tests point this at a sample board
+BULLETIN_CAP = 1500  # why: a session's preview shows only the first ~2 KB of the start-up text
+BULLETIN_HEAD = "BULLETIN BOARD (Timetable = wiki/rulings.toml; SI = special instruction; BO = bulletin order. Ack new ones to the desk.)"
 PRUNE_SCRIPT = "factory/agent/progress_prune.py"
 LANES_TIMEOUT = 25
 LANES_SCRIPT = "factory/agent/lanes.py"
@@ -156,7 +159,7 @@ def main() -> int:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
     if event == "SessionStart":
-        context = named + clock_line() + main_checkout_line(cwd) + context
+        context = bulletin_lines() + named + clock_line() + main_checkout_line(cwd) + context
         context += memory_line(memory_folder(project))
     if context and event in ("PostToolUse", "SessionStart"):
         print(
@@ -170,6 +173,41 @@ def main() -> int:
             )
         )
     return 0
+
+
+def bulletin_lines(now: datetime | None = None) -> list[str]:
+    import tomllib  # why: not at load, so a Python without it still starts the hook
+
+    try:
+        path = Path(os.environ.get(BULLETIN_ENV) or Path.home() / ".cache/hart/bulletins.toml")
+        entries = tomllib.loads(path.read_text(encoding="utf-8")).get("bulletin", [])
+        today = (now or datetime.now()).date()
+        out: list[str] = []
+        used = len(BULLETIN_HEAD) + 1
+        for e in entries:
+            expires = str(e.get("expires", ""))
+            try:
+                if datetime.fromisoformat(expires).date() < today:
+                    continue
+            except ValueError:
+                pass  # why: free text such as "when written into the agents" stays active
+            line = f"{e['no']} ({e['decision']}, expires {expires}): {e['text']}"
+            if used + len(line) + 1 > BULLETIN_CAP:
+                line = line[: max(0, BULLETIN_CAP - used - 4)].rstrip() + "..."
+                if len(line) > 3:
+                    out.append(line)
+                break
+            out.append(line)
+            used += len(line) + 1
+        return [BULLETIN_HEAD, *out] if out else []
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ):  # why: a missing or bad board must never break start-up
+        return []
 
 
 def mirror_lines(project: str, cwd: str) -> list[str]:

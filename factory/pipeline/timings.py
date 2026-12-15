@@ -116,6 +116,8 @@ def parse_line(line: str) -> Run | None:
     cols = line.rstrip("\r\n").split("\t")
     if len(cols) == 5:
         cols.append("")  # an empty mode at the end of a line some editor trimmed
+    if len(cols) == 8:
+        cols.pop()  # why: the via column (2026-12-14), read by trim_catches.py
     if len(cols) == 7:
         cols.pop()  # why: the worktree column (2026-12-11); a line from before it has six
     if len(cols) != 6:

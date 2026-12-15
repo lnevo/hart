@@ -41,6 +41,9 @@ def _load(name: str, path: Path) -> ModuleType:
 
 WT = _load("hart_worktrees_extras_test", ROOT / "factory/agent/worktrees.py")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
+hartlib.root.use("factory/audit/tests")
+from host_case import hermetic  # noqa: E402
+
 MERGED_AT = "2026-01-01T12:00:00Z"
 
 
@@ -65,6 +68,7 @@ class Extras(unittest.TestCase):
     """main has a worktree on agent/claude/x whose PR (one commit) was merged into main with a merge commit."""
 
     def setUp(self) -> None:
+        hermetic(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = os.path.realpath(tmp.name)
@@ -246,6 +250,7 @@ class ReusedName(Extras):  # why: lane F38, a new worktree from main under a bra
 
 class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges are on no remote after its lane landed
     def setUp(self) -> None:
+        hermetic(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = os.path.realpath(tmp.name)

@@ -1,6 +1,6 @@
 ---
 name: archive-researcher
-description: Researches railroad and local history and curates archive material for the site: photos, web sources, plant history. Returns proposals with sources; it does not change data files.
+description: Researches railroad and local history and curates archive material for the site: photos, web sources, plant history. Returns proposals with sources; it does not change data files. (max 150 turns: size the brief to fit)
 model: sonnet
 maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow

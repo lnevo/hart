@@ -1,6 +1,6 @@
 ---
 name: docs-keeper
-description: Writes and tidies the wiki and documents under wiki/, wiki/projects/, wiki/decisions/ and docs/ (project pages, ADRs, READMEs, pipeline pages) and moves finished pages to archive/. Use for a docs, project-page, ADR or archiving job instead of general-purpose; it changes no code or data. Give it one bounded job; it always runs in a worktree.
+description: Writes and tidies the wiki and documents under wiki/, wiki/projects/, wiki/decisions/ and docs/ (project pages, ADRs, READMEs, pipeline pages) and moves finished pages to archive/. Use for a docs, project-page, ADR or archiving job instead of general-purpose; it changes no code or data. One bounded job, in a worktree. (max 300 turns: size the brief to fit)
 model: sonnet
 maxTurns: 300
 isolation: worktree

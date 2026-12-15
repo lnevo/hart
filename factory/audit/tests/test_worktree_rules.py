@@ -43,6 +43,9 @@ mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).s
 import worktree_rules as RULES  # noqa: E402  (worktrees.py put its folder on sys.path)
 import worktree_closed  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from host_case import hermetic  # noqa: E402
+
 HOUR = 3600
 
 
@@ -52,6 +55,7 @@ def sh(*args: str, cwd: str) -> str:
 
 class Trees(unittest.TestCase):
     def setUp(self) -> None:
+        hermetic(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = os.path.realpath(tmp.name)

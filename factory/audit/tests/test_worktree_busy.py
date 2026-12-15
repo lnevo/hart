@@ -39,6 +39,9 @@ def load(path: Path, name: str) -> ModuleType:
 WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_busy_test")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 WB = load(ROOT / "factory/agent/worktree_busy.py", "hart_worktree_busy_test")
+hartlib.root.use("factory/audit/tests")
+from host_case import no_host  # noqa: E402
+
 MERGED_AT = "2026-01-01T00:00:00Z"
 
 
@@ -49,6 +52,31 @@ def sh(*args: str, cwd: str) -> str:
 class Parse(unittest.TestCase):
     def test_lsof_fields_give_pid_and_folder(self) -> None:
         self.assertEqual(WB.parse_lsof("p12\nfcwd\nn/a b\np13\nfcwd\nn/c\n"), [(12, "/a b"), (13, "/c")])
+
+    def test_the_scan_reads_lsof_and_keeps_its_output_when_it_exits_1(self) -> None:
+        asked: list[list[str]] = []
+
+        def lsof(argv: list[str]) -> subprocess.CompletedProcess[str]:
+            asked.append(argv)
+            return subprocess.CompletedProcess(argv, 1, stdout="p12\nfcwd\nn/w/x\n", stderr="")
+
+        with mock.patch.object(WB.shutil, "which", return_value="/usr/sbin/lsof"), no_host():
+            self.assertEqual(WB.process_cwds(run=lsof, proc=Path("/nowhere")), [(12, "/w/x")])
+        self.assertEqual(asked, [["lsof", "-nP", "-w", "-a", "-d", "cwd", "-Fpn"]])
+
+    def test_with_no_lsof_output_the_scan_reads_proc_and_with_neither_there_is_none(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = Path(tmp)
+            (proc / "12").mkdir()
+            (proc / "12" / "cwd").symlink_to("/w/x")
+            (proc / "13").mkdir()  # why: a process whose cwd cannot be read is left out
+            (proc / "self").mkdir()
+            failed = subprocess.CompletedProcess([], 1, stdout="", stderr="")
+            with mock.patch.object(WB.shutil, "which", return_value="/usr/sbin/lsof"), no_host():
+                self.assertEqual(WB.process_cwds(run=lambda argv: failed, proc=proc), [(12, "/w/x")])
+            with mock.patch.object(WB.shutil, "which", return_value=None), no_host():
+                self.assertEqual(WB.process_cwds(proc=proc), [(12, "/w/x")])
+                self.assertIsNone(WB.process_cwds(proc=proc / "gone"))
 
     def test_no_scan_counts_every_worktree_busy(self) -> None:
         self.assertIn("no process scan", WB.Busy(None).why("/any"))
@@ -319,12 +347,19 @@ class Sweep(unittest.TestCase):
     def test_a_live_process_in_it_keeps_it_even_unlocked(self) -> None:
         path = self.tree("agent-a3", lock_pid=None)
         os.makedirs(path + "/sub")
-        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], cwd=path + "/sub")
-        self.addCleanup(proc.wait)
-        self.addCleanup(proc.kill)
-        lines = self.sweep(WB.Busy.scan())
+        lsof = subprocess.CompletedProcess([], 0, stdout=f"p{os.getpid()}\nn/elsewhere\np4242\nfcwd\nn{path}/sub\n")
+        with mock.patch.object(WB.shutil, "which", return_value="/usr/sbin/lsof"):
+            busy = WB.Busy(
+                None,
+                load=lambda: WB.process_cwds(run=lambda argv: lsof),
+                procs=lambda: {4242: (999, "python3 -c import time; time.sleep(60)")},
+                kill=lambda pid, sig: self.fail("a live process is never ended"),
+            )
+            with no_host(worktree_list=True):
+                lines = self.sweep(busy)
         self.assertTrue(os.path.exists(path), lines)
-        self.assertTrue(any(f"process {proc.pid}" in line for line in lines), lines)
+        self.assertTrue(any("process 4242" in line for line in lines), lines)
+        self.assertEqual(busy.scans, 1)
 
     def held(self, path: str, table: dict) -> Any:
         self.killed: list[int] = []
@@ -406,7 +441,8 @@ class Sweep(unittest.TestCase):
             time.sleep(0.1)
         if (WB.list_processes() or {}).get(pid, (0, ""))[0] != 1:
             self.skipTest("the orphan went to a subreaper, not pid 1")
-        lines = self.sweep(WB.Busy.scan())
+        # why: the scan is given; ps and the kill are real, on this test's own server only
+        lines = self.sweep(WB.Busy([(pid, path + "/www")]))
         self.assertFalse(os.path.exists(path), lines)
         self.assertNotIn(pid, WB.list_processes() or {})
 
