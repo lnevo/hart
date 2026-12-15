@@ -109,8 +109,10 @@ Most of the credit stays unspent. The $0.012 per turn was measured on short jobs
 
 - P4 test fixes and the deploy wait merged | 2026-12-15 | done (#2654, #2655, #2662, #2663, #2665)
 - Path-gating baseline (median green code PR check 368 s → 315 s after P4) | 2026-12-15 07:50 | done
-- Path-gating phase 2: deploy and layout unit jobs | lands ~09:30 12-15 | in progress (PG2)
-- Path-gating phase 3: factory audit and portal unit jobs | lands ~11:00 12-15 | queued (PG3)
+- Path-gating phase 2: deploy and layout unit jobs | 2026-12-15 09:16 | done (#2678)
+- Path-gating phase 3: factory audit and portal unit jobs | 2026-12-15 | closed, not worth it (#2685)
+- Fingerprint rule R66 and helper; caches moved | 2026-12-15 11:30 | done (#2684, #2683, #2686, #2687)
+- FP5: remove the panel-step skip and golden panels reuse (D1215-70c3) | lands ~14:30 12-15 | in progress
 - Sweep check: run sweeps or not, by the owner's Max capacity left | Wed 2026-12-16 night | waiting
 - Owner decides the cleaning plan (BO 2's standing go ends) | Thu 2026-12-17 19:00 | waiting
 - Cleaning plan review: P2 list, B (P5) | 2026-12-24 | waiting
@@ -164,21 +166,25 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 | SOQ | Retire the SOQ check and R49; archive the generator | #2658, merged 12-15. Its trim-measure run (the test count fell) found three things that were already wrong: `check_hand_tables`' repo test had no merge base in CI's detached tree (the test now passes `CHECK_BASE=HEAD` then), the guard test inherited `CHECK_BASE` (now hermetic), and the `ready_tools` warm-cache branch was covered only by chance (now has its own test). Nit: `www/behind/agents.html` still lists R49 |
 | DW | Pi deploys wait for main's push run; website waits for 4 kinds of change (D1214-1fbf) | #2662, merged 12-15 after an Opus review: 3 verified fixes (re-check the operating flag after the wait, 4 builder rows, the new-feed folder rule); 1 finding wrong |
 | SC | Schematic check: narrow committed fingerprint, parallel level sheets, clear failures | #2665, merged 12-15 after an Opus review: the script's hash is in the fingerprint; a dirty plugin submodule forces a draw |
+
 | TM | trim-measure installs ruff | #2669 closed: ruff was not the cause (see SOQ) |
-| FP | Fingerprint audit | done (12-15, $0.23); proposal below, waiting on the owner |
+| PG2 | Path gate: the deploy and layout unit jobs skip when nothing they read changed (D1214-12a6) | #2678, merged 12-15 after an Opus review (1 fix: `tools/env/` read through bash). Saves about 78 job-seconds per code PR; it shortens the wall time only when the slowest shard shrinks. `factory/ci/path_gate.py` logs every skip in the plan job's summary |
+| PG3 | Path gate for unit-guards and unit-portal | #2685 closed, not landed. The worker ran out of turns, and the Opus review found 4 false-skip gaps (unit-guards lacks RUNNER and the skills submodule; three wiring tests; four ready/land tests outside the floor). Measured over 94 code PRs: unit-guards would skip on 8 (about 30 s net per PR, since 53% of its files are floor), unit-portal on 0. A real gain needs unit-guards split by domain (12-24 review) |
+| FP1 | `hartlib.core.fingerprint` and ruling R66 (commit a fingerprint only when it proves a published output; the rest are deletable caches) | #2684, merged 12-15 |
+| FP4 | Dead `.cache/hart/check-stamps` deleted; `step-timings.tsv` rotates to 30 days; stamp savings measured (about 346 s in 3 weeks) | #2683, merged 12-15 |
+| FP2 | Photo caches on the helper (web-jpeg goes cold once) | #2686, merged 12-15 |
+| FP3 | UX, report-card and plan caches on the helper (they go cold once) | #2687, landing 11:25 |
+| FP5 | Remove the panel-step skip and golden G2's panels reuse, about 1,500 lines (owner D1215-70c3: "No to skip things") | API job `fp5` (schematic-builder) running since about 11:25; its PR needs an Opus review, then land. Panels and the approval fingerprints must not change |
 
 Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 
-## Queued for the next session (none started)
+## Queued for the next session
 
-1. Fix #2658 (failing test) and rerun #2655 (submodule 403), then land both.
-2. Review #2662 (DW) and #2665 (SC) on the API (Opus for #2662: it is the deploy gate), verify findings, fix on the PR with `claude-api-job --cwd <its worktree>`, then land. #2662 must land before any gating PR.
-3. Path-gating phase 2 (deploy and layout suites), then phase 3 (factory audit and portal), one suite group per PR, process-engineer on Opus with a high review (D1214-12a6). Check first: `unit_decls.py` gives every unit job the same code set (narrow it from traces), and `checks.toml`'s header cites ADR-037's "every queued job runs each time", which may need an amendment.
-4. The owner's answers on the check steps page: apply what they approve as small lanes.
-5. Fingerprint proposal, for the owner to decide: one rule (commit a fingerprint only when it proves a published output and replace it only on republish; everything else is a local cache, safe to delete) and a shared helper `hartlib.core.fingerprint`; delete the dead `.cache/hart/check-stamps` (26 MB, unused since 12-04); measure what `panel_stamps.py` and `traced_read.py` (about 950 lines) save before simplifying; rotate `step-timings.tsv` (7.5 MB). About $1.85 in five lanes. Photos: nothing compares photos; their hashes only skip re-encoding, which saves about 27 s a build, so keep that local cache.
-6. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
-7. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
+1. FP5: when job `fp5` ends (`~/.cache/hart/api-jobs/*-fp5/result.md`), run an Opus review on the API (brief pattern: `~/.cache/hart/api-jobs/briefs/rv-2678.md`; focus: nothing still reads the removed stamps, the panels check unchanged, the golden compare still builds and compares), verify each finding with a `finding-verifier` job, fix it on the PR (`claude-api-job --cwd <worktree>`), then `make land` and one `make land-wait`.
+2. The owner's answers on the check steps page (D1214-5d17; panels-schematic stays on PRs): apply what they approve as small lanes; nothing moves to nightly against them.
+3. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
+4. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
 
-## Hand-off (2026-12-15 06:40, api-offload lead)
+## Hand-off (2026-12-15 11:30, api-offload lead)
 
-Spend: $31.45 by the ledger (a job stopped part-way records no cost, so the Console is the truth). All jobs, briefs and results are under `~/.cache/hart/api-jobs/` (`ledger.tsv`, `<id>/result.md`, `briefs/`). Reviews ran on Opus as read-only API jobs ($0.67 each), each finding through a `finding-verifier` job ($0.05–0.10), and fixes as API jobs in the PR's own worktree (`--cwd`). A worker's PR needs the lead to land it; a job never lands. No open PRs. Lesson: reverting a merge of a branch cut from a newer main also reverts what that main brought; reapply, do not merge main again. Next: path-gating phases 2 and 3 (queue above).
+Spend: $50.10 by the ledger; the Console read $32.22 at 07:34 when the ledger said $31.45, so the ledger runs about 2% low. Today's work came to about $18.65, matching the owner's estimate of $12–18 plus the fingerprint lanes. Jobs, briefs and results are under `~/.cache/hart/api-jobs/`. Watch each PR with one `make land-wait` (desk rule, D1215-904a). Launch jobs one at a time: two `make wt` at once raced on `.git/config` (FP3's first launch). A worker on Opus can run out of its 100 turns (PG3): keep briefs to one suite group. Next: the queue above, FP5 first.
