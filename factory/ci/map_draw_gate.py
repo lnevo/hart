@@ -6,9 +6,9 @@ from __future__ import annotations
 import csv
 import fnmatch
 import os
+import re
 import subprocess
 import sys
-import tomllib
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -32,22 +32,8 @@ MAP_DIR = "factory/pipeline/map"
 
 def py_nodes(root: Path = ROOT) -> set[str]:
     # why: the imports lane draws a link for each import between the map's Python nodes
-    found: set[str] = set()
-
-    def walk(obj: object) -> None:
-        if isinstance(obj, dict):
-            path = obj.get("path")
-            if isinstance(path, str) and path.endswith(".py"):
-                found.add(path)
-            for v in obj.values():
-                walk(v)
-        elif isinstance(obj, list):
-            for v in obj:
-                walk(v)
-
-    for f in sorted((root / MAP_DIR).glob("*.toml")):
-        walk(tomllib.loads(f.read_text("utf-8")))
-    return found
+    texts = (f.read_text("utf-8") for f in (root / MAP_DIR).glob("*.toml"))
+    return {m for t in texts for m in re.findall(r'^path = "([^"]+\.py)"', t, re.M)}
 
 
 def hits(paths: list[str], root: Path = ROOT) -> list[str]:
