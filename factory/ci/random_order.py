@@ -25,6 +25,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci", "factory/agent")
 import run_progress
 import unit_decls
+from git_cmd import _text as text
 from unit_env import unit_env
 
 SUITES = tuple(unit_decls.TEST_FOLDERS)
@@ -131,10 +132,6 @@ def command(suite: str, seed: int, py: str, rc: Path | None) -> list[str]:
     return [*head, "--seed", str(seed), "--one", suite]
 
 
-def _text(out: str | bytes | None) -> str:
-    return out.decode(errors="replace") if isinstance(out, bytes) else out or ""
-
-
 def run_suite(suite: str, seed: int, rc: Path | None, root: Path = ROOT, timeout: float = SUITE_TIMEOUT) -> Outcome:
     py = interpreter(suite, root)
     if py is None:
@@ -154,7 +151,7 @@ def run_suite(suite: str, seed: int, rc: Path | None, root: Path = ROOT, timeout
             check=False,  # why: the return code is read and reported per suite
         )
     except subprocess.TimeoutExpired as e:
-        return Outcome(suite, 1, time.monotonic() - start, f"{_text(e.output)}\ntimed out after {timeout:.0f}s\n")
+        return Outcome(suite, 1, time.monotonic() - start, f"{text(e.output)}\ntimed out after {timeout:.0f}s\n")
     except OSError as e:
         return Outcome(suite, 1, time.monotonic() - start, f"could not start: {e}\n")
     return Outcome(suite, done.returncode, time.monotonic() - start, done.stdout)
