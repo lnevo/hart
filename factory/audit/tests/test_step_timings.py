@@ -281,7 +281,7 @@ class Shell(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             text = log.read_text(encoding="utf-8")
             runs, bad = T.parse_log(text)
-        self.assertEqual({ln.split("\t")[7] for ln in text.splitlines()}, {"check.sh"})  # CHECK_VIA unset
+        self.assertEqual({ln.split("\t")[7] for ln in text.splitlines()}, {"check.sh"})
         self.assertEqual((bad, len({r.day for r in runs})), (0, 1))
         self.assertEqual(
             [(r.step, r.seconds, r.result, r.mode) for r in runs],

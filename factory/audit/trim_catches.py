@@ -250,7 +250,7 @@ def catches(
 
 
 def local_catches(log: Path | None, since: str = "") -> dict[str, dict[str, int]]:
-    """Failed runs per step in the local step-timings log, by where they ran (ready, static, check.sh; older lines: unknown)."""
+    # why: failed runs per step in the local log, by where they ran (ready, static, check.sh; older lines: unknown)
     out: dict[str, dict[str, int]] = {}
     if log is None or not log.is_file():
         return out
