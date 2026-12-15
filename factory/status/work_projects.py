@@ -248,9 +248,11 @@ class ProjectBuilder:
                 page = self.pages.get(p.id, "")
                 p.waits = close_rules.waits_on(page, summary.owner_questions(page))
             whats = lane_whats(self.pages.get(p.id) or self.archived.get(p.id, ""))
+            titles = {int(pr["number"]): str(pr.get("title", "")) for pr in self.prs if "number" in pr}
             for ln in p.lanes:
                 # why: the page row wins; a side branch's WHAT= logged on a lane must not replace it
                 ln.what = lane_what(whats, ln.id) or self.logged.get((p.id, ln.id), "")
+                ln.what = ln.what or next((titles[n] for n in sorted(ln.prs) if titles.get(n)), "")  # why: no row
             started = {ln.id for ln in p.lanes} | {m.group(1) for ln in p.lanes if (m := LANE_SUFFIX.match(ln.id))}
             states = lane_states(self.pages.get(p.id) or self.archived.get(p.id, ""))
             kinds = [

@@ -111,6 +111,14 @@ class FixtureTest(NewYorkClock):
         self.assertEqual(work_check.gaps(data), {c.name: [] for c in work_check.CHECKS})
         self.assertEqual(work_check.line(work_check.gaps(data)), "")
 
+    def test_a_lane_with_a_pr_and_no_page_row_reads_as_the_pr_title(self) -> None:
+        evs = [*EVENTS, worktree("08:40", "F-L5")]
+        data = json.loads(
+            json.dumps(work.build(work.Logs(evs, [*PRS, pr(5, "F-L5", "MERGED")], {"fix": PAGE}, []), NOW))
+        )
+        p = next(x for x in data["projects"] if x["id"] == "fix")
+        self.assertEqual(next(ln["what"] for ln in p["lanes"] if ln["id"] == "F-L5"), "PR 5")
+
     def test_work_py_dropping_a_field_fails_the_check(self) -> None:
         for field, check in (("what", "what"), ("eta_at", "eta"), ("status", "status")):
             with self.subTest(field=field):
@@ -129,10 +137,10 @@ class CheckTest(unittest.TestCase):
         work_json = {
             "projects": [
                 self.project(
-                    A=ok | {"what": ""},
+                    A=ok | {"what": "", "prs": [7]},
                     B=ok | {"eta_at": ""},
                     C=ok | {"status": "parked"},
-                    D=ok | {"what": " ", "eta_at": ""},
+                    D=ok | {"what": " ", "eta_at": "", "text": "t"},
                     E=ok | {"status": "review", "eta_at": ""},
                 ),
                 {"id": "q", "status": "running", "lanes": [{"id": "Z", "what": "z", "status": "merged"}]},
@@ -162,8 +170,25 @@ class CheckTest(unittest.TestCase):
             "projects running with no lanes and no waits line: s",
         )
 
+    def test_a_lane_with_no_source_or_a_finished_one_in_a_paused_project_is_no_gap(self) -> None:
+        bare = {"what": "", "status": "running", "eta_at": "2026-12-07T13:00:00-05:00"}
+        work_json = {
+            "projects": [
+                {
+                    "id": "p",
+                    "status": "paused",
+                    "lanes": [
+                        {"id": "N", **bare},
+                        {"id": "M", **bare, "status": "merged", "prs": [1]},
+                        {"id": "R", **bare, "prs": [2]},
+                    ],
+                }
+            ]
+        }
+        self.assertEqual(work_check.gaps(work_json)["what"], ["p/R"])
+
     def test_the_portal_shows_the_line_under_agents_are_handling(self) -> None:
-        work_json = {"projects": [self.project("running", A={"what": "", "status": "queued"})]}
+        work_json = {"projects": [self.project("running", A={"what": "", "prs": [3], "status": "queued"})]}
         main = summary.main_state(None)
         self.assertEqual(
             summary.handling(work_json, main),
@@ -175,7 +200,7 @@ class CheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "work.json"
             cases: tuple[tuple[object, int], ...] = (
-                ({"projects": [self.project(A={"what": "", "status": "done"})]}, 1),
+                ({"projects": [self.project(A={"what": "", "prs": [3], "status": "done"})]}, 1),
                 ({"projects": [self.project("done", A={"what": "a", "status": "done"})]}, 0),
                 ([], 2),
                 ({"projects": [5]}, 2),
