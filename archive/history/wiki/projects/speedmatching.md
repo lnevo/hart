@@ -3,14 +3,14 @@
 Status: done (2026-11-30)
 
 - **Owner:** lnevo
-- **Status:** Re-run done on the layout 2026-11-13: both locos profiled both ways, 2738 matched to 2121 within 4% from step 24 up (CV66, CV69, CV70 on 2738), momentum matched, roster profiles written. Left: programming-track read-back, and the loop 2 lengths still plan only (Track S-R, OS Switch 31, OS Switch 23b, OS Switch 7). Record: [`profile-2026-11-13/`](../../docs/jmri/speedmatching/profile-2026-11-13/README.md).
+- **Status:** Re-run done on the layout 2026-11-13: both locos profiled both ways, 2738 matched to 2121 within 4% from step 24 up (CV66, CV69, CV70 on 2738), momentum matched, roster profiles written. Left: programming-track read-back, and the loop 2 lengths still plan only (Track S-R, OS Switch 31, OS Switch 23b, OS Switch 7). Record: [`profile-2026-11-13/`](../../../../docs/jmri/speedmatching/profile-2026-11-13/README.md).
 - **Saved:** 2026-08-21 from [jmriusers #254859](https://groups.io/g/jmriusers/message/254859)
 
 HART auto-dispatcher needs **measured** roster speed profiles for station stops. Apart from 2121 and 2738, every live DecoderPro loco still has the same synthetic 10-step / 400 mm/s profile. This thread is a working club procedure for a detected track circle plus JMRI POM scripts.
 
 ## Handoff after the re-run (2026-11-13, evening)
 
-Done on the layout, results in [`profile-2026-11-13/`](../../docs/jmri/speedmatching/profile-2026-11-13/README.md):
+Done on the layout, results in [`profile-2026-11-13/`](../../../../docs/jmri/speedmatching/profile-2026-11-13/README.md):
 both locos in both directions, Switch 13 and Switch 7 placed on loop 2, 2738 adjusted on the main
 (CV66 128 to 135, CV69 50 to 51, CV70 73 to 74; 2121 unchanged), solo stop tests matched within
 0.2 s, consist remade (flags 0x0A both ways: follower reversed, functions linked except F0),
@@ -21,7 +21,7 @@ Watching and publishing: during a session the Pi serves the live view at
 `http://RPi-JMRI.local:12080/web/speedmatch/` (user service `hart-speedmatch-live`, house network or
 throttle Wi-Fi), so the Mac dashboard is not needed. After a session, label the runs in
 `profile-<date>/site_labels.json` and publish them to the website run viewer with
-`export_site_runs.py` ([`DASHBOARD.md`](../../docs/jmri/speedmatching/DASHBOARD.md)).
+`export_site_runs.py` ([`DASHBOARD.md`](../../../../docs/jmri/speedmatching/DASHBOARD.md)).
 
 Owner decisions: tolerance 5% (run-to-run repeat is about ±2%, more at slow steps); change only
 2738, never 2121; the consist does not link F0, so the trailing headlight stays off.
@@ -30,7 +30,7 @@ Left, in order:
 
 1. **Read back** both decoders on the programming track, update the roster (on the Pi, then
    `make roster-pull`, commit and merge), then `pom_guard.py archive-ledger "CSX 2738" --ledger-dir ...` on
-   the Pi ([`POM_GUARD.md`](../../docs/jmri/speedmatching/POM_GUARD.md), ledger commands). Until then the roster holds 2738's old CV66, CV69 and CV70.
+   the Pi ([`POM_GUARD.md`](../../../../docs/jmri/speedmatching/POM_GUARD.md), ledger commands). Until then the roster holds 2738's old CV66, CV69 and CV70.
 2. **Loop 2 lengths:** Scale (144.9 in) and Barn (34.1 in) are timed in `block_lengths_measured.csv` (the operating length over `block_lengths.csv`'s plan length; the block names come from the device master). Track S-R, OS Switch 31, OS Switch 23b and OS Switch 7 are still plan lengths; time them with PanelPro closed. A proper survey needs
    a higher `--max` so each step gets 3 or more laps; the 2026-11-13 survey got one.
 3. **Pair stop test:** the coupled run was spoiled (Switch 33 closed under it); repeat it from East
@@ -50,11 +50,11 @@ the throttle steps around the full loop and times laps from the East Ext block s
 the same top speed (about 420 to 430 mm/s) but 2738 is 47 to 70% of 2121's speed from step 12
 to 64, because 2738's speed table was switched off (CV25 = 0, CV29 bit 4 clear) and it has no
 momentum (CV3/CV4 = 0/0). The owner chose to match 2738 to 2121, momentum included. Draft:
-[`CV_CHANGES_DRAFT.md`](../../docs/jmri/speedmatching/profile-2026-11-08/CV_CHANGES_DRAFT.md).
+[`CV_CHANGES_DRAFT.md`](../../../../docs/jmri/speedmatching/profile-2026-11-08/CV_CHANGES_DRAFT.md).
 The owner wanted no programming on the main while other engines were on the track; since
 2026-11-12 it is allowed behind guardrails that rule out broadcast commands (re-run plan, Part C).
 
-**Next (2026-11-12):** [`RERUN_PLAN.md`](../../docs/jmri/speedmatching/RERUN_PLAN.md):
+**Next (2026-11-12):** [`RERUN_PLAN.md`](../../../../docs/jmri/speedmatching/RERUN_PLAN.md):
 block lengths from the AnyRail plan as a source of record, better tools, programming on the
 main behind guardrails, and a re-run of 2121 and 2738. No fleet target curve until more locos
 are profiled.
@@ -86,7 +86,7 @@ Open: consist testing; step 126 drift check; opposite-direction check; a clean t
 |------|------|
 | [`STRR Speed Match-Measure Table SOP Rev2.pdf`](../../docs/ops/STRR%20Speed%20Match-Measure%20Table%20SOP%20Rev2.pdf) | Club SOP (37 pages) |
 | [`STRR_Speed_Match_Script_N-Scale_v4.2(NC+STRR_99_XtraSteps).py`](../../archive/code/speedmatching/STRR_Speed_Match_Script_N-Scale_v4.2%28NC+STRR_99_XtraSteps%29.py) | Automated speed **matching** (load this first) |
-| [`STRR_Speed_Measure_Script_v1.1.py`](../../archive/code/speedmatching/STRR_Speed_Measure_Script_v1.1.py) | Live speed **measuring** + stddev (sound / POM workaround) |
+| [`STRR_Speed_Measure_Script_v1.1.py`](../../../code/speedmatching/STRR_Speed_Measure_Script_v1.1.py) | Live speed **measuring** + stddev (sound / POM workaround) |
 
 Load Matching, then Measuring. Reverse order throws errors (Bradford has not fixed that yet).
 

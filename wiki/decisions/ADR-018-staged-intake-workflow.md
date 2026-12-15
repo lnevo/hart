@@ -31,4 +31,4 @@ At the next intake of new cars or locomotives, convert stage 1 (photo intake and
 
 ## Amendment 2026-12-11
 
-Supersedes the amendment of 2026-11-12: HART doesn't convert any stage to the car-cards plugin (owner). The plugin is a generic export of this workflow for other layouts; `ops/hart-ops/card_pipeline` stays HART's source of truth for every stage. The two are kept aligned without HART depending on the plugin ([car-cards-optimize](../projects/car-cards-optimize.md)).
+Supersedes the amendment of 2026-11-12: HART doesn't convert any stage to the car-cards plugin (owner). The plugin is a generic export of this workflow for other layouts; `ops/hart-ops/card_pipeline` stays HART's source of truth for every stage. The two are kept aligned without HART depending on the plugin ([car-cards-optimize](../../archive/history/wiki/projects/car-cards-optimize.md)).

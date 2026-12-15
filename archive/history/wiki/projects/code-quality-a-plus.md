@@ -21,7 +21,7 @@ Goal: Lift the code card from A (9.558) to A+ (9.6, grade point 3.84) by fixing 
 
 ## Left to repo-trim and the other projects
 
-Read [repo-trim](repo-trim.md) before adding a lane here. This project does not touch:
+Read [repo-trim](../../../../wiki/projects/repo-trim.md) before adding a lane here. This project does not touch:
 
 - **repo-trim moves and seams:** everything under `jmri/layouts/hart/scripts/` (J1 and J2 move the CPython tools and speedmatch), `tools/signal_twin/` (M2), `factory/status/work.py`, `factory/agent/lanes.py` and `factory/repo/orient.py` (F1), `cats_panel.py`, `device_map_staging.py` and `device_map_masts.py` (X1, X2), `.claude/hooks/shell_parse.py` (X3), `hand_tables.py` and `check_hand_tables.py` (W2), `factory/ci/changed_kind.py`, and any check F2 retires.
 - **repo-trim's test work:** no test is cut, moved or folded here (M1, T2–T6). A lane adds a test only for a changed function that has none.
@@ -45,7 +45,7 @@ The worst files left out this way (`work.py` 2.20, `changed_kind.py` 2.75, `pom_
 - **Proof of no change:** existing tests pass unedited unless a test pinned a private signature; the lane's outputs are byte-identical by `make snapshot` at base and head and its compare (heavy slot, about 4 minutes; on Windows when the Mac is full). The PR body shows the compare.
 - Each PR gets `/code-review medium` (high for `land.py` and `ci_pass.py`). Every finding goes through `finding-verifier` before it is fixed.
 - No lane deploys, acts on a layout host, publishes to MQTT or pushes to STS (R1, R2, R3).
-- Each PR body starts "Lane <id> of wiki/projects/code-quality-a-plus.md" and ends "Ready: <head sha>, review done" when ready. Lane agents don't edit this page; the lead updates the rows.
+- Each PR body starts "Lane <id> of archive/history/wiki/projects/code-quality-a-plus.md" and ends "Ready: <head sha>, review done" when ready. Lane agents don't edit this page; the lead updates the rows.
 
 ## Lanes
 
@@ -100,7 +100,7 @@ Lessons so far:
 
 ### Q2 brief (as launched)
 
-Lane Q2 of wiki/projects/code-quality-a-plus.md: raise the code grade of the Ops card pipeline and STS files without changing behaviour, and split sts_push.py. Write your PR body to a file of your own, named q2-body.md, in your scratchpad.
+Lane Q2 of archive/history/wiki/projects/code-quality-a-plus.md: raise the code grade of the Ops card pipeline and STS files without changing behaviour, and split sts_push.py. Write your PR body to a file of your own, named q2-body.md, in your scratchpad.
 
 Files (grade at 2026-12-11 dbc7e9458, lines; what costs points). Re-measure at origin/main first:
 - ops/hart-ops/card_pipeline/crop_span.py: 2.79, 437 (args 1.08, complexity, long defs)
@@ -143,7 +143,7 @@ Leave alone:
 - Merge rule (until CM-3): never merge `factory/audit/boundaries_baseline.csv` by hand; rebuild it with `check_boundaries.py --list`.
 
 Ship:
-- Run `make ready`. It now merges main itself and refuses to re-push a red. The body starts with "Lane Q2 of wiki/projects/code-quality-a-plus.md".
+- Run `make ready`. It now merges main itself and refuses to re-push a red. The body starts with "Lane Q2 of archive/history/wiki/projects/code-quality-a-plus.md".
 - Review: run `/code-review medium`. Write the findings to a file and run `make triage PR=<n> FINDINGS=<file>`. Fix only what it confirms, push, and end the body "Ready: <the actual head sha>, review done". If triage cannot run, say so in the body, list the findings, and fix none.
 - Don't land. Report the PR number, both grade runs, the split's seam, the offline plan proof and the snapshot compare.
 
