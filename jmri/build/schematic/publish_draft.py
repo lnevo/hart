@@ -11,11 +11,11 @@ in a new worktree), or SCHEMATIC_PLUGIN=<plugin folder> for a trial of other plu
 --check draws and compares with the published SVG and the station sheets without writing anything (exit 1 if
 any differ). Car counts and mileposts use the plan's lengths on every level (the layer files hold no measured
 lengths since 2026-11-20: block_lengths.csv is the one record).
-A pass records a digest of what the comparison read (check_digest: the plugin's code, every file in the layer
-folder and its graphs, the published SVG and station sheets, this script, the Python) in publish_draft.check in the
-plugin's cache folder, which keeps the last STAMP_KEEP so worktrees that take turns do not push each other out; a
-later --check with a digest in it skips the drawing (24 s measured), and any change to one of them draws again. The station map pages are checked every time. SCHEMATIC_CACHE= (empty)
-turns the stamp off with the cache.
+A publish writes schematic-system-draft.fingerprint.json beside the SVG (fingerprint: the pinned plugin commit,
+the graphs, the merged view's layer files the plugin reads, the published SVG and station sheets, one sha256 each).
+While the fingerprint taken now equals it, --check skips the drawing; otherwise it draws, compares, and on a
+difference names the inputs that changed, the first differing lines of each sheet, and the commands to republish
+or preview. The station sheets draw in parallel (station_jobs). The station map pages are checked every time.
 --preview DIR draws the SVG and its PDF into DIR for the owner to look at; docs/ops, the layer files and the
 title block's date and revision are left alone.
 When the drawing itself (everything but the title block), or a station sheet's, differs from main's, publishing sets `date` to today and
@@ -39,11 +39,14 @@ grids there (cache_on). SCHEMATIC_CACHE= (empty) turns it off, as must any test 
 to the same folder for every job, the unit tests included.
 """
 
+import concurrent.futures
 import contextlib
 import datetime
+import difflib
 import functools
 import hashlib
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -59,7 +62,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("ops/lib")
-from hartlib.layout import devices  # noqa: E402
 from hartlib.layout import layer_files  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from hartops import map_revision  # noqa: E402
@@ -229,119 +231,154 @@ def apply_host_screen(opts, data=DATA):
     return host_screen.apply(opts, sections, map_revision.PAGE_SHEET)
 
 
-STAMP_VERSION = b"publish_draft check 4"
-HARTLIB = Path(devices.__file__).resolve().parents[2]  # the hartlib source tree this run imports (tools/hartlib/src)
-STAMP_KEEP = 8  # digests kept, newest first: one per worktree that runs --check in turn
+FINGERPRINT = OUT / "schematic-system-draft.fingerprint.json"
+FINGERPRINT_VERSION = 1
+SCRIPT = Path(__file__).resolve()
+# why: the plugin reads <kind>.json, <input>.<kind>.json and sheet.preferences.json (layers.py, cache.read_files)
+LAYER_KINDS = ("plan_overrides", "hints", "preferences", "signals")
+REPUBLISH = "python3 jmri/build/schematic/publish_draft.py"
+PREVIEW = "python3 jmri/build/schematic/publish_draft.py --preview DIR"
 
 
-def stamp_file():
-    """Where --check keeps the digests of the inputs of its last passes (check_digest): publish_draft.check in the
-    plugin's cache folder (cache_env), whose pruning removes only its own entries. None with the cache off."""
-    where = cache_env()["SCHEMATIC_CACHE"].strip()
-    return Path(where).expanduser() / "publish_draft.check" if where else None
-
-
-def _tree(h, root, label):
-    """Hash every file under root (Python's own caches aside), by its path below root and its bytes."""
-    h.update(f"{label}\0".encode())
-    files = sorted(f for f in root.rglob("*") if f.is_file() and "__pycache__" not in f.relative_to(root).parts)
-    for f in files:
-        h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
-
-
-def check_digest(plugin_dir):
-    """A hex digest of everything the --check drawing comparison reads: the plugin's code (the folder bin/schematic
-    runs from), every file in DATA (the layer files and the graphs in GRAPHS below it), devices_field.csv beside it
-    (the owner's track names, which the plugin's view carries), the merged plan overrides and preferences the view
-    writes (hartlib.layout.layer_files.merged: preferences.json's block IDs take generated names from devices_generated.csv,
-    which is not hashed whole), the hartlib code that builds that view (the whole HARTLIB tree: layer_files,
-    track_names, devices and what they import, so a change there draws again before the data changes), the published
-    SVG and the station sheets it is compared with, this script, and the Python the plugin runs under (bin/schematic runs the
-    python3 on PATH, the real file it names, with the caller's PYTHONPATH). The station map pages and the staging
-    lengths are not in it: --check reads those each time. Raises OSError when a file cannot be read."""
-    h = hashlib.sha256(STAMP_VERSION + b"\0" + sys.version.encode() + b"\0")
-    python = shutil.which("python3")
-    h.update(f"{python and os.path.realpath(python)}\0{os.environ.get('PYTHONPATH')}\0".encode())
-    h.update(Path(__file__).read_bytes() + b"\0")
-    _tree(h, Path(plugin_dir), "plugin")
-    _tree(h, DATA, "data")
-    _tree(h, HARTLIB, "hartlib")
-    field = devices.field_path(DATA.parent)  # the owner's track names the view draws (hartlib.layout.track_names)
-    h.update(b"field\0" + (field.read_bytes() if field.exists() else b"-") + b"\0")
-    for kind in ("plan_overrides", "preferences"):  # what the plugin's view holds, its track names resolved
-        try:
-            merged = layer_files.dumps(layer_files.merged(DATA, kind)).encode()
-        except layer_files.LayerFileError:
-            merged = b"-"  # the drawing stops on it; the hand files above are hashed whole
-        h.update(kind.encode() + b"\0" + merged + b"\0")
-    target = OUT / "schematic-system-draft.svg"
-    h.update(b"target\0" + (b"+" + target.read_bytes() if target.exists() else b"-") + b"\0")
-    if STATIONS.exists():
-        _tree(h, STATIONS, "stations")
-    return h.hexdigest()
-
-
-def read_stamp(stamp):
-    """The digests in the stamp, newest first ([] when there is none). One that cannot be read counts as empty
-    (said on stderr)."""
-    if stamp is None:
-        return []
-    try:
-        return stamp.read_text().split()
-    except FileNotFoundError:
-        return []
-    except OSError as e:
-        print(f"cannot read {stamp} ({e}); drawing to compare", file=sys.stderr)
-        return []
-
-
-def write_stamp(stamp, digest):
-    """Record a passing check's digest ahead of the STAMP_KEEP - 1 newest others, through a temp file so a parallel
-    reader never sees half of it. Two writers at once may lose one digest, which costs only a drawing. A write that
-    fails is said on stderr: the stamp only saves time."""
-    if stamp is None:
-        return
-    kept = [digest] + [d for d in read_stamp(stamp) if d != digest][: STAMP_KEEP - 1]
-    tmp = None
-    try:
-        stamp.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=stamp.parent, suffix=".tmp")
-        with os.fdopen(fd, "w") as f:
-            f.write("\n".join(kept) + "\n")
-        os.replace(tmp, stamp)
-        tmp = None
-    except OSError as e:
-        print(f"cannot write {stamp} ({e}); the next --check draws again", file=sys.stderr)
-    finally:
-        if tmp is not None and os.path.exists(tmp):
-            os.unlink(tmp)
-
-
-def _digest_or_none(where):
-    """check_digest, or None (said on stderr) when a file went away or could not be read while it was taken."""
-    try:
-        return check_digest(where)
-    except OSError as e:
-        print(f"cannot take the --check digest ({e}); drawing to compare", file=sys.stderr)
+def pinned_commit() -> str | None:
+    if os.environ.get("SCHEMATIC_PLUGIN"):
         return None
+    sub = REPO / "external/model-railroad-skills"
+    # why: uncommitted edits in the submodule are not in its commit: no fingerprint, so --check draws
+    if (sub / ".git").exists():
+        dirty = subprocess.run(["git", "-C", str(sub), "status", "--porcelain"], capture_output=True, text=True)
+        if dirty.returncode != 0 or dirty.stdout.strip():
+            return None
+    r = subprocess.run(
+        ["git", "-C", str(REPO), "ls-files", "-s", "external/model-railroad-skills"], capture_output=True, text=True
+    )
+    fields = r.stdout.split()
+    return fields[1] if r.returncode == 0 and len(fields) > 1 else None
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def view_files() -> list[str]:
+    names = [n for _, n in INPUTS]
+    return (
+        [f"{k}.json" for k in LAYER_KINDS]
+        + [f"{n}.{k}.json" for n in names for k in LAYER_KINDS]
+        + ["sheet.preferences.json"]
+    )
+
+
+# why: plan_generated.json, preferences_generated.json, devices_field.csv, devices_generated.csv and
+# why: label_track_keys.csv reach the drawing only through the merged view, so the view's files are hashed
+def fingerprint(commit: str | None) -> dict | None:
+    if commit is None:
+        return None
+    try:
+        view = layer_files.view(DATA)
+        inputs = {"plugin": commit, "script": _sha(SCRIPT)}
+        inputs.update({f"inputs/{g}": _sha(GRAPHS / g) for g, _ in INPUTS})
+        inputs.update({n: _sha(view / n) for n in view_files() if (view / n).is_file()})
+        target = OUT / "schematic-system-draft.svg"
+        sheets = {target.name: _sha(target)} if target.exists() else {}
+        if STATIONS.exists():
+            sheets.update({f"stations/{f.name}": _sha(f) for f in sorted(STATIONS.glob("*.svg"))})
+    except (OSError, ValueError) as e:
+        print(f"cannot take the drawing fingerprint ({e}); drawing to compare", file=sys.stderr)
+        return None
+    return {"version": FINGERPRINT_VERSION, "inputs": inputs, "sheets": sheets}
+
+
+def read_fingerprint() -> dict | None:
+    try:
+        fp = json.loads(FINGERPRINT.read_text())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        print(f"cannot read {FINGERPRINT.name} ({e}); drawing to compare", file=sys.stderr)
+        return None
+    return fp if isinstance(fp, dict) else None
+
+
+def write_fingerprint() -> None:
+    fp = fingerprint(pinned_commit())
+    if fp is None:
+        print(f"{FINGERPRINT.name} not written: no pinned plugin commit (SCHEMATIC_PLUGIN) or a file could not be read")
+        return
+    fp = {"_note": "written by publish_draft.py when it publishes; --check skips the drawing while it matches", **fp}
+    text = json.dumps(fp, indent=2, sort_keys=True) + "\n"
+    if FINGERPRINT.exists() and FINGERPRINT.read_text() == text:
+        return
+    FINGERPRINT.write_text(text)
+    print(f"wrote {FINGERPRINT.relative_to(REPO)}")
+
+
+def _same(fp, committed):
+    return bool(fp) and bool(committed) and all(fp[k] == committed.get(k) for k in ("version", "inputs", "sheets"))
+
+
+def changed_keys(fp, committed, part):
+    now, was = (fp or {}).get(part) or {}, (committed or {}).get(part) or {}
+    return sorted(k for k in now.keys() | was.keys() if now.get(k) != was.get(k))
+
+
+def first_differences(published: str, drawn: str, lines: int = 6) -> list[str]:
+    diff = difflib.unified_diff(published.splitlines(), drawn.splitlines(), "published", "drawn", n=0, lineterm="")
+    out = []
+    for line in diff:
+        out.append(line if len(line) <= 160 else line[:157] + "...")
+        if len(out) >= lines + 2:
+            break
+    return out
+
+
+def report_failure(fp, committed, sheet, stations):
+    if committed is None:
+        print(f"no committed fingerprint ({FINGERPRINT.relative_to(REPO)})")
+    elif fp is None:
+        print("the current fingerprint could not be taken")
+    else:
+        keys = changed_keys(fp, committed, "inputs")
+        print(f"inputs changed since the committed fingerprint: {', '.join(keys) if keys else 'none'}")
+        keys = changed_keys(fp, committed, "sheets")
+        if keys:
+            print(f"published sheets changed since the committed fingerprint: {', '.join(keys)}")
+    target = OUT / "schematic-system-draft.svg"
+    pairs = [(target, sheet)] + [(STATIONS / n, svg) for n, svg in stations]
+    for path, drawn in pairs:
+        published = path.read_text() if path.exists() else None
+        if published == drawn:
+            continue
+        print(f"{path.relative_to(REPO)} differs from the drawing:")
+        if published is None:
+            print("  not published")
+        elif drawn is None:
+            print("  no longer drawn")
+        else:
+            print("\n".join(f"  {line}" for line in first_differences(published, drawn)))
+    print(f"to republish: {REPUBLISH}")
+    print(f"when the look is new, the owner approves it first: {PREVIEW}")
 
 
 def compare_drawing():
-    """(sheet current, [station sheets that differ]) for --check. When the stamp holds the digest of these inputs
-    (check_digest), an earlier --check found them current and nothing is drawn; otherwise both are drawn and
-    compared, and a pass records the digest, taken before and after the drawing so an edit made meanwhile records
-    nothing."""
-    target, stamp = OUT / "schematic-system-draft.svg", stamp_file()
-    where = plugin() if stamp else None
-    before = _digest_or_none(where) if stamp else None
-    if before and before in read_stamp(stamp):
-        print("drawing inputs unchanged since a passing --check: not drawn again")
+    """(sheet current, [station sheets that differ]) for --check. When the fingerprint of the drawing's inputs and the
+    published sheets equals the committed one, nothing is drawn; otherwise both are drawn and compared, and a
+    difference is explained (report_failure)."""
+    committed = read_fingerprint()
+    fp = fingerprint(pinned_commit()) if plugin() else None
+    if _same(fp, committed):
+        print(f"drawing inputs and sheets match {FINGERPRINT.name}: not drawn again")
         return True, []
-    sheet = draw()
+    target = OUT / "schematic-system-draft.svg"
+    sheet, sheets = draw(), draw_stations()
     same = target.exists() and target.read_text() == sheet
-    differ = stations_differ(draw_stations())
-    if before and same and not differ and _digest_or_none(where) == before:
-        write_stamp(stamp, before)
+    differ = stations_differ(sheets)
+    if same and not differ:
+        if committed is not None and fp is not None:
+            keys = changed_keys(fp, committed, "inputs") + changed_keys(fp, committed, "sheets")
+            print(f"sheets current; {FINGERPRINT.name} is behind ({', '.join(keys)}): {REPUBLISH} records it")
+    else:
+        report_failure(fp, committed, sheet, [(n, sheets.get(n)) for n in differ])
     return same, differ
 
 
@@ -372,24 +409,46 @@ def draw_stations() -> dict[str, str]:
     """{file name: SVG} of every station detail sheet (the detail_sheets preference), drawn from both
     inputs so the sheet-wide look (helix coils, mileposts) reaches them as it does the overall sheet. DrawFailed
     when bin/schematic fails."""
+    plugin_bin, view = str(plugin() / "bin/schematic"), str(layer_files.view(DATA))
+    jobs = station_jobs()
     with tempfile.TemporaryDirectory() as tmp:
-        run = subprocess.run(
-            [
-                str(plugin() / "bin/schematic"),
-                "detail",
-                f"{tmp}/",
-                "--data",
-                str(layer_files.view(DATA)),
-                *(f"{GRAPHS}/{g}:{n}" for g, n in INPUTS),
-            ],
-            capture_output=True,
-            text=True,
-            env=cache_env(),
-        )
-        print(run.stdout + run.stderr, end="")
-        if run.returncode:
-            raise DrawFailed(run.returncode)
-        return {f.name: f.read_text() for f in sorted(Path(tmp).glob("*.svg"))}
+
+        def one(n):
+            return subprocess.run(
+                [
+                    plugin_bin,
+                    "detail",
+                    f"{tmp}/{n}/",
+                    "--data",
+                    view,
+                    *(f"{GRAPHS}/{g}:{name}" for g, name in INPUTS),
+                    *(a for s in jobs[n] for a in ("--station", s)),
+                ],
+                capture_output=True,
+                text=True,
+                env=cache_env(),
+            )
+
+        with concurrent.futures.ThreadPoolExecutor(len(jobs)) as pool:
+            runs = list(pool.map(one, range(len(jobs))))
+        for run in runs:
+            print(run.stdout + run.stderr, end="")
+        for run in runs:
+            if run.returncode:
+                raise DrawFailed(run.returncode)
+        return {f.name: f.read_text() for f in sorted(Path(tmp).glob("*/*.svg"), key=lambda f: f.name)}
+
+
+# why: level sheets take most of the time (6.9, 6.0, 1.8 s; station cuts under 1 s), so each gets its own process
+def station_jobs() -> list[list[str]]:
+    try:
+        sections = layer_files.merged(DATA, "preferences").values()
+        names = list(dict.fromkeys(n for s in sections if isinstance(s, dict) for n in s.get("detail_sheets") or {}))
+    except (OSError, ValueError):
+        names = []
+    levels = [[n] for n in names if n.lower().endswith("level")]
+    rest = [n for n in names if not n.lower().endswith("level")]
+    return (levels + [rest] if rest else levels) or [[]]
 
 
 def stations_differ(sheets):
@@ -550,6 +609,7 @@ def run_publish(target: Path) -> int:
         write_stations(draw_stations(), STATIONS)
         print(f"wrote the station sheets in {STATIONS.relative_to(REPO)}")
         write_station_map_pages(site_views)
+        write_fingerprint()
     except BaseException:
         for p, text in kept.items():
             if p.read_text() != text:

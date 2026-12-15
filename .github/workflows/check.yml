@@ -301,6 +301,9 @@ jobs:
         run: |
           set -euo pipefail
           pip install -r ops/hart-ops/requirements-test.txt $(grep -E '^(coverage|mypy)==' requirements.txt)
+          # why: the shards and nightly.yml install ruff at the pin before the unit suites; without it two
+          # why: test_check_sh_guards tests failed on both sides here (run 49491073494)
+          pip install "$(python3 factory/audit/check_ruff.py --pin)"
           err="$RUNNER_TEMP/trim-measure.err"
           rc=0
           python3 factory/ci/trim_coverage.py "${{ matrix.rev }}" 2> "$err" || rc=$?
