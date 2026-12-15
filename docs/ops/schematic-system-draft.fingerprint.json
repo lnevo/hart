@@ -1,0 +1,24 @@
+{
+  "_note": "written by publish_draft.py when it publishes; --check skips the drawing while it matches",
+  "inputs": {
+    "inputs/main.json": "34bebe10f6a573d5efb2b7b968b504b566dee93dff80a02d8098c6e39c4b63e6",
+    "inputs/staging.json": "7ee0d745489befc7a74ee464bd4d1a550207592f6243716045e26dc95e88263d",
+    "plan_overrides.json": "f4ace5924cb3a7c7f395af901e13d2caec1ebb3bb6528dd78cb0fa7085463ef9",
+    "plugin": "2437afd5912d37adc19b284638e822f335464c2e",
+    "preferences.json": "9dcd247098f89717a3ac7cb45a2f3bb4185c12f5c332a32db6bc8a430e84f7c6",
+    "signals.json": "baa58d6e8923e88d558a9a1ca8a9a867dcdb29faf13018b9a931aa2f5fc51ddd"
+  },
+  "sheets": {
+    "schematic-system-draft.svg": "ad631cd4f2c1c0f8c4403c5d4605e51963fc8c4daee265ead88f2601f32cae6f",
+    "stations/barn.svg": "91e956bcd593178db69cff094283c5e063ba77e7f77c006876431313625cc696",
+    "stations/brick-and-plane.svg": "ce2b54484e102489f08a37cacf96cb9a1b5268ad66f9de9a7e4f2543ea3a93a4",
+    "stations/east-end.svg": "1a2ad444b9c9270df5fb2ede06940659f562e3788033d6da51d1680ca0ed7e71",
+    "stations/main-level.svg": "dfa598cdda94f68a3f15274670fed839bcd4682b913a14eb4188ce5098656f0b",
+    "stations/princess.svg": "657158d060b51383aa19e5e3ef332ccb86a0bdfc0d6892197ba706bb0ed21ff2",
+    "stations/south-yard-and-east-end.svg": "cb62a97c3e1cd9e445f00db6c9118a2aafede9100e0cfc7d619e30fdc37606df",
+    "stations/south-yard.svg": "4764edde5de66e5e59089dc7602d1a244ca5ad3b26572533f77cfd4a327ae26b",
+    "stations/staging-level.svg": "5bbf6d5995037bfc57d55e8303dc5e7e7fb1ed5552476ccd81074f145b51d6b0",
+    "stations/upper-level.svg": "9de593f0a6fa2206f60fa7c4a8f2eec354b63a550ba1d4184df55a33b70c6ad8"
+  },
+  "version": 1
+}
