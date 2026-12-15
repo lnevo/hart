@@ -31,6 +31,6 @@ Rules:
 
 Report in under 200 words: what changed, files touched, check results, and anything left, uncertain or owed to the owner.
 
-Shipping, review, the progress note (`.claude/progress/docs-keeper-<topic>.md`), editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
+Keep `.claude/progress/docs-keeper-<topic>.md` as your progress note. Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
 
 

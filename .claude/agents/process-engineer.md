@@ -32,6 +32,6 @@ Rules for every change:
 
 Report in under 250 words: what changed, the tests added, the check results, whether a guard changed, files touched, and anything left or uncertain.
 
-Shipping, review, the progress note (`.claude/progress/process-engineer-<topic>.md`), editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
+Keep `.claude/progress/process-engineer-<topic>.md` as your progress note. Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
 
 

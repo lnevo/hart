@@ -31,6 +31,6 @@ Rules:
 
 Report in under 250 words: what changed, which outputs changed (or that all are byte-identical), the check results, the approval fingerprint state, files touched and anything left or uncertain.
 
-Shipping, review, the progress note (`.claude/progress/schematic-builder-<topic>.md`), editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
+Keep `.claude/progress/schematic-builder-<topic>.md` as your progress note. Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
 
 

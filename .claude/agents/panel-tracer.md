@@ -24,5 +24,5 @@ Start with `wiki/home.md`, then only what the question needs: `wiki/pipelines/RE
 
 Report in under 300 words: the cause, the evidence chain, the confidence, and the smallest next step.
 
-The close-out, no progress file and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
+Keep no progress file. The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
 

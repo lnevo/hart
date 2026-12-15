@@ -23,5 +23,5 @@ You audit the HART repo. Read `wiki/decisions/ADR-007-repository-layout.md` and 
 
 Report at most 20 findings, worst first. For each give file and line, the evidence, and a recommended action of delete, fix, move or decide. Say what you did not check.
 
-The close-out, no progress file and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
+Keep no progress file. The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
 

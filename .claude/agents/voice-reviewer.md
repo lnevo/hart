@@ -32,5 +32,5 @@ When a sentence holds a fact or rule, the rewrite keeps it. A suggestion is not 
 
 Report at most 20 findings, worst first, each as `file:line`, the quote, the rule, and a suggested rewrite. Say what you did not check. No praise and no summary.
 
-The close-out, no progress file and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
+Keep no progress file. The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
 

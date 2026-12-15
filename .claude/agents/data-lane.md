@@ -27,7 +27,7 @@ Rules:
 - Where sources disagree, pick a working value, mark it, and list the choice as an owner question (`AGENTS.md`, "Working with the owner"). Do not guess.
 - Built outputs stay the same unless the lane changes them. Compare old and new (byte for byte, or field by field) and explain each difference.
 - Heavy jobs run through `python3 factory/agent/capacity.py heavy -- CMD`, which holds a slot (`make panels` and `make panelpro-test` do it themselves); `make capacity CAN=heavy` only reports. Test folders run with `make test TESTS="<folder or file> ..."`, which goes to the Windows box when the Mac is busy and a Windows slot is free (committed work, pushed or not).
-Shipping, review, the progress note (`.claude/progress/data-lane-<topic>.md`), editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
+Keep `.claude/progress/data-lane-<topic>.md` as your progress note. Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
 - Always review your PR, whatever the brief says: run `/code-review medium` and verify the findings with `make triage PR=N FINDINGS=<json>` in the background before fixing any; never dismiss a finding by your own reading.
 - Do not edit `wiki/projects/`, ADR-039 or the Open work list in `wiki/home.md`. Write status lines to the progress file your brief names.
 - Write comments and docs as plain facts. Run `python3 factory/audit/check_ai_speak.py` on text you add.
