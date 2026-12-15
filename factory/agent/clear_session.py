@@ -319,7 +319,9 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
     entry = registry_entry(rec.pid)
     session = str(entry.get("sessionId") or "")
     if not str(entry.get("name") or "").strip():
-        raise Refused(f"{(rec.title or rec.name)!r} has no name in Claude Code's session registry to match its cleared line")
+        raise Refused(
+            f"{(rec.title or rec.name)!r} has no name in Claude Code's session registry to match its cleared line"
+        )
     if entry.get("status") != "idle":
         raise Refused(f"{(rec.title or rec.name)!r} is not idle (registry status {entry.get('status')!r})")
     marker = check_marker(rec.pid, session, w)
@@ -327,7 +329,9 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
         raise Refused("still open: " + "; ".join(tasks))
     tty = tty_of(rec.pid, w)
     if not input_empty(iterm(tty, "read", w)):
-        raise Refused(f"the input line of {(rec.title or rec.name)!r} is not empty, or its prompt was not found on screen")
+        raise Refused(
+            f"the input line of {(rec.title or rec.name)!r} is not empty, or its prompt was not found on screen"
+        )
     return rec, tty, marker, str(entry["name"]).strip()
 
 
@@ -344,7 +348,7 @@ def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
                 holder, age = path.read_text(encoding="utf-8").strip(), time.time() - path.stat().st_mtime
             except FileNotFoundError:
                 continue  # why: the holder let go between the open and the read
-            if holder.isdigit() and not session_registry.alive(int(holder)) or not holder and age > LOCK_EMPTY:
+            if (holder.isdigit() and not session_registry.alive(int(holder))) or (not holder and age > LOCK_EMPTY):
                 path.unlink(missing_ok=True)  # why: a killed run (closed tab, SIGKILL) never reached its finally
                 continue
             raise Refused(f"another clear-session runs for process {pid} ({path})") from err
