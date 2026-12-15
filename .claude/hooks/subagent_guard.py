@@ -151,7 +151,7 @@ READY_OPTIONS = {
 }
 # why: make ready BG=1 runs ready.py through bgjob.py, so its line is read as ready's
 BGJOB_SCRIPTS = tuple(d + "bgjob.py" for d in AGENT_DIRS)
-PANELS = {"--check", "--full"}
+PANELS = {"--check"}
 BG_FORMS = {("wait", "ready"): set(), ("wait", "panels"): set(), ("start", "panels"): PANELS, ("run", "panels"): PANELS}
 SYNC_SCRIPTS = tuple(d + "sync_main.py" for d in AGENT_DIRS)
 SYNC_VARS = {"CONTINUE=1", "ABORT=1"}

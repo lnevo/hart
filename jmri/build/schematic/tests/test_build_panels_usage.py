@@ -29,7 +29,7 @@ class BuildPanelsUsage(unittest.TestCase):
                     ["bash", str(ROOT / SCRIPT), arg], capture_output=True, text=True, timeout=30, cwd=ROOT
                 )
                 self.assertEqual(done.returncode, 2, done.stderr)
-                self.assertRegex(done.stderr, r"^usage: \S*build_panels\.sh \[--check\] \[--full\]\n$")
+                self.assertRegex(done.stderr, r"^usage: \S*build_panels\.sh \[--check\]\n$")
                 self.assertEqual(done.stdout, "")
 
 

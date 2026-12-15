@@ -111,7 +111,7 @@ class CheckShTables(unittest.TestCase):
         self.assertIn("key: schematic-${{ steps.pin.outputs.pin }}-", text)
         self.assertIn("            schematic-${{ steps.pin.outputs.pin }}-\n            schematic-\n", text)
         warm = text.index("name: Warm the schematic cache when its exact key missed")
-        self.assertIn("bash jmri/build/schematic/build_panels.sh --check --full", text[warm:])
+        self.assertIn("bash jmri/build/schematic/build_panels.sh --check", text[warm:])
         # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
         # docs-only or light run
         # (the shards run only on the full path; shard 1 saves the cache, the others restore it)
