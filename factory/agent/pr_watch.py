@@ -1,5 +1,3 @@
-"""make land-wait for a PR no land job drives: ends once, one outcome line (map desc)."""
-
 from __future__ import annotations
 
 import json
