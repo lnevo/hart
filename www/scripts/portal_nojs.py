@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 
 import portal_nojs_crew
-from portal_nojs_crew import esc  # the one esc, as HARTOps.esc in js/nav.js
+from portal_nojs_crew import esc
 import portal_nojs_library
 import portal_nojs_pages
 import portal_nojs_photos

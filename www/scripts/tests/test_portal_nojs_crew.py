@@ -201,14 +201,12 @@ class CrewPages(unittest.TestCase):
 
 
 class Esc(unittest.TestCase):
-    """esc() is HARTOps.esc in js/nav.js: & < > and the double quote, not the single quote; one copy for every builder."""
-
-    def test_four_characters(self):
+    def test_matches_nav_js_four_characters(self):
         self.assertEqual(portal_nojs_crew.esc("""a&b<c>d"e'f"""), "a&amp;b&lt;c&gt;d&quot;e'f")
         self.assertEqual(portal_nojs_crew.esc(None), "")
         self.assertEqual(portal_nojs_crew.esc(7), "7")
 
-    def test_one_definition(self):
+    def test_every_builder_shares_one_esc(self):
         import portal_nojs
         import portal_nojs_library
         import portal_nojs_pages
