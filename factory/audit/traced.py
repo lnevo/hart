@@ -109,7 +109,11 @@ def _hook(event: str, args: Args) -> None:
     try:
         _EVENTS[event](args)
     except Exception as err:  # noqa: BLE001
-        _write("e", _words([event, f"{type(err).__name__}: {err}"]))
+        try:
+            said = f"{type(err).__name__}: {err}"
+        except Exception:  # noqa: BLE001
+            said = type(err).__name__
+        _write("e", _words([event, said]))
     finally:
         busy.on = False
 

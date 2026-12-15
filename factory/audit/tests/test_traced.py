@@ -326,6 +326,24 @@ class ProblemTest(unittest.TestCase):
         self.assertEqual(t.errors, ["open RuntimeError: boom"])
         self.assertIn("the trace hook failed: open RuntimeError: boom", traced.problem(t) or "")
 
+    def test_a_hook_error_that_cannot_be_printed_is_logged_by_its_type(self) -> None:
+        class Mute(RuntimeError):
+            def __str__(self) -> str:
+                raise ValueError("no text")
+
+        def broken(_args: object) -> None:
+            raise Mute
+
+        fd = os.open(self.log, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+        self.addCleanup(os.close, fd)
+        with (
+            unittest.mock.patch.dict(traced._EVENTS, {"open": broken}),
+            unittest.mock.patch.dict(traced._state, {"fd": fd, "pid": 7, "busy": types.SimpleNamespace()}),
+        ):
+            traced._hook("open", ("x", "r", 0))
+        self.log.write_text(f"0\tb\n7\ts\t1\t\t5\tpy\n{self.log.read_text()}")
+        self.assertEqual(traced.parse(self.log).errors, ["open Mute"])
+
     def test_hook_chain_runs_the_next_sitecustomize_once(self) -> None:
         spec = importlib.util.spec_from_file_location("_hook_chain", HOOK / "hook_chain.py")
         assert spec is not None and spec.loader is not None

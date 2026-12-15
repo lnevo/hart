@@ -143,7 +143,7 @@ class Declarations:
     nodes: list[MapNode]
     edges: list[MapEdge]
     # manifest.covers(pattern, path): a declared path or glob. The unit jobs' stamp declarations are matched by it
-    # too: on a plain path (plain()) it agrees with the stamps' own glob rule, which a test checks on every
+    # too: on a plain path (plain()) it agrees with docs_unit_tests.glob_match, which a test checks on every
     # declared pattern
     covers: Callable[[str, str], bool]
 
