@@ -32,6 +32,7 @@ from docx import Document  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import rebuild_local_station_maps as rlsm  # noqa: E402
+from local_station_maps import south_yard  # noqa: E402,F401  (the drawer these tests snapshot)
 from golden_support import check_golden  # noqa: E402
 
 TEST_ID = "test_local_station_maps_behaviour"
@@ -126,7 +127,11 @@ class GoldenDrawings(unittest.TestCase):
         self.assertTrue(any(c.startswith("text") and "'WEST YARD'" in c for c in calls))
 
     def test_south_yard(self):
-        self.snapshot("maps_south_yard.txt", "south_yard")
+        calls = self.snapshot("maps_south_yard.txt", "south_yard")
+        for num in ("7", "9", "11", "13"):
+            self.assertTrue(
+                any(c.startswith("text") and f"'{num}'" in c for c in calls), f"south_yard: no Switch {num}"
+            )
 
     def test_industries_is_titled_from_the_meta(self):
         calls = self.snapshot("maps_east_end.txt", "industries")

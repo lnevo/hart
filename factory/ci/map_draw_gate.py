@@ -6,6 +6,7 @@ from __future__ import annotations
 import csv
 import fnmatch
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -21,22 +22,28 @@ hartlib.root.use("factory/audit")
 from portal_inputs import ChangedFilesError, changed_files, git_paths
 
 NO_CHANGE = 3
-JOB = "unit-guards test_pipeline_map_draw"
 CODE = tuple(
     r["pattern"] for r in csv.DictReader(Path(__file__).with_name("map_draw_code.csv").read_text("utf-8").splitlines())
 )
+INPUTS = tuple(p for p in CODE if not p.startswith("!"))
+EXCLUDED = tuple(p[1:] for p in CODE if p.startswith("!"))
+MAP_DIR = "factory/pipeline/map"
 
 
-def declared() -> tuple[str, ...]:
-    rows = csv.DictReader((Path(__file__).with_name("unit_extra.csv")).read_text(encoding="utf-8").splitlines())
-    return tuple(r["pattern"].replace("/**/", "/") for r in rows if r["job"] == JOB)
+def py_nodes(root: Path = ROOT) -> set[str]:
+    # why: the imports lane draws a link for each import between the map's Python nodes
+    texts = (f.read_text("utf-8") for f in (root / MAP_DIR).glob("*.toml"))
+    return {m for t in texts for m in re.findall(r'^path = "([^"]+\.py)"', t, re.M)}
 
 
-INPUTS = (*CODE, *declared())
-
-
-def hits(paths: list[str]) -> list[str]:
-    return [p for p in paths if any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS)]
+def hits(paths: list[str], root: Path = ROOT) -> list[str]:
+    nodes = py_nodes(root)
+    return [
+        p
+        for p in paths
+        if not any(fnmatch.fnmatchcase(p, x) for x in EXCLUDED)
+        and (p in nodes or any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS))
+    ]
 
 
 def pr_paths(root: Path) -> list[str]:
