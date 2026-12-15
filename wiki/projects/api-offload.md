@@ -1,6 +1,7 @@
 # API offload (2026-12-14)
 
-Status: watching (every lane merged or closed by 2026-12-15; waits on the owner's answers on the check steps page, D1214-5d17, and the night sweep check of 2026-12-16; the cleaning phases start 2026-12-24)
+Status: active (reopened 2026-12-15 14:50 for lane CS1, the owner's check steps answers D1215-c035; the cleaning phases start 2026-12-24)
+Lead: api-offload lead, since 2026-12-15 14:50
 Goal: Run the owner's requested and ongoing work on the owner's Anthropic API credits (promotional until 2027-01-08) through a private `claude-api-job` script, starting with cutting the time each PR waits. About $27 of the $100 cap is spent, and the first cleaning PRs have landed.
 
 ## Scope (owner, 21:05; supersedes 20:53 and 21:03)
@@ -174,13 +175,14 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 | FP2 | Photo caches on the helper (web-jpeg goes cold once) | #2686, merged 12-15 |
 | FP3 | UX, report-card and plan caches on the helper (they go cold once) | #2687, merged 12-15 11:26 |
 | R49 | Drop the withdrawn R49 from the Agents page; the #2654 cache `mv` race (owner D1215-3697) | #2692, merged 12-15 13:20. #2658 was checked: it removed nothing the SOQ pages link to |
+| CS1 | Check steps: drop the signal twin note; merge json-schemas, skill-triggers and token-contrast into their neighbours (owner D1215-c035; 5 and 6 declined) | API job `cs1` (process-engineer, $10 cap) running since 14:50; Opus review, then land |
 | FP5 | Remove the panel-step skip and golden G2's panels reuse (owner D1215-70c3: "No to skip things") | #2690, merged 12-15 12:50: about 3,140 lines removed net; panels and approval fingerprints unchanged. The API job hit its $4 cap before its PR; the lead fixed four leftover `--full` uses (one was CI's cache-warm step, which would have stopped warming), ran a local Opus review (7 nits: stale text fixed, golden's wider panels rebuild and the end of the inputs audit accepted as intended) |
 
 Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 
 ## Queued for the next session
 
-1. The owner's answers on the check steps page (D1214-5d17; panels-schematic stays on PRs): apply what they approve as small lanes; nothing moves to nightly against them.
+1. CS1: when job `cs1` ends, an Opus review on the API, a verifier per finding, fix on the PR, `make land`, one `make land-wait`; tell the desk the cost.
 2. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
 
 ## Hand-off (2026-12-15 14:35, api-offload lead)
