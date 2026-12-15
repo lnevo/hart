@@ -165,6 +165,7 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assertEqual(3, len(self.mac_files()))
 
     def test_a_staging_failure_stops_before_the_mac_install(self) -> None:
+        self.env.pop("HART_STAGE_REUSE")  # why: the build must run to fail
         (self.tmp / "fail_stage").touch()
         done = self.deploy("--pi", "--win")
         self.assertIn("stand-in: staging failed", done.stderr)
@@ -294,6 +295,7 @@ class StepsRunAlone(GateHarness):
 
     def test_a_real_run_builds_the_package_once(self) -> None:
         self.hosts_ok()
+        self.env.pop("HART_STAGE_REUSE")  # why: the build count is the test
         for flags in (("--pi", "--win"), ("--pi",), ("--win",)):
             (self.tmp / "builds.log").unlink(missing_ok=True)
             done = self.deploy(*flags)
@@ -301,6 +303,7 @@ class StepsRunAlone(GateHarness):
             self.assertEqual(1, self.builds(), flags)
 
     def test_a_dry_run_builds_it_once_too(self) -> None:
+        self.env.pop("HART_STAGE_REUSE")  # why: the build count is the test
         done = self.deploy("--pi", "--win", "--dry-run")
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
         self.assertEqual(1, self.builds())

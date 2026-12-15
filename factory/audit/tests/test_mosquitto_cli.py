@@ -97,5 +97,25 @@ class TurnoutRetain(unittest.TestCase):
             tf.mqtt_retain("broker", 7, run=FakeRunner(14, "", "Error: Connection refused\n"))
 
 
+def _row(name: str, user: str, *active: str) -> dict[str, object]:
+    sensors = [{"data": {"userName": f"{user} {s}", "state": 4}} for s in active]
+    return {"data": {"name": name, "userName": user, "sensor": sensors}}
+
+
+class FeedbackHelpers(unittest.TestCase):
+    def test_fb_state(self) -> None:
+        self.assertEqual(tf.fb_state(_row("M2T1", "Switch 1", "FB N")["data"]), "CLOSED")
+        self.assertEqual(tf.fb_state(_row("M2T1", "Switch 1", "FB R")["data"]), "THROWN")
+        self.assertIsNone(tf.fb_state(_row("M2T1", "Switch 1", "FB N", "FB R")["data"]))
+        self.assertIsNone(tf.fb_state({"sensor": [None, {"data": None, "state": 2}]}))
+
+    def test_names(self) -> None:
+        self.assertEqual(tf.m2t_address("M2T117"), 117)
+        self.assertIsNone(tf.m2t_address("M2Tx"))
+        self.assertIsNone(tf.m2t_address("IT5"))
+        self.assertEqual(tf.switch_number("Switch 37"), 37)
+        self.assertIsNone(tf.switch_number("Engine house"))
+
+
 if __name__ == "__main__":
     unittest.main()

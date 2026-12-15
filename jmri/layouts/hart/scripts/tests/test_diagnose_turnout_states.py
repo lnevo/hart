@@ -73,7 +73,7 @@ class Unreachable(unittest.TestCase):
 
 
 class Table(unittest.TestCase):
-    def test_rows_skip_yard_switches_and_flag_mismatches(self) -> None:
+    def test_rows_include_every_switch_and_flag_mismatches(self) -> None:
         mod = _load()
         by_name = {
             "M2T5": _turnout("M2T5", "Switch 5", 2, "R"),
@@ -86,11 +86,11 @@ class Table(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(mod.diagnose(by_name, retained.get), 0)
         lines = out.getvalue().splitlines()
-        rows = [ln for ln in lines if ln.strip().startswith(("1 ", "5 "))]
-        self.assertEqual(len(rows), 2, lines)
+        rows = [ln for ln in lines if ln.strip().startswith(("1 ", "5 ", "13 "))]
+        self.assertEqual(len(rows), 3, lines)
         self.assertIn("not-thrown(starts-thrown)", rows[0])
         self.assertIn("mqtt≠fb", rows[1])
-        self.assertNotIn("M2T116", out.getvalue())
+        self.assertIn("M2T116", rows[2])
 
 
 if __name__ == "__main__":
