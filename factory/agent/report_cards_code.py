@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import json
 import os
 import re
@@ -17,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import hartlib.root
+from hartlib.core import fingerprint
 
 hartlib.root.use("factory/audit", "factory/agent")
 
@@ -163,11 +163,8 @@ def ruff_counts(ruff: Path, texts: Mapping[str, str]) -> dict[str, dict[str, int
 
 def code_version() -> str:
     # why: a change to any code that measures a file, or to the ruff rules, must miss the old cache entries
-    digest = hashlib.sha1(" ".join(RUFF_RULES).encode(), usedforsecurity=False)
-    for module in (check_habits, check_py_sizes, python_scope, lint_ratchet, tests_held):
-        digest.update(Path(module.__file__).read_bytes())
-    digest.update(Path(__file__).read_bytes())
-    return digest.hexdigest()[:12]
+    modules = (check_habits, check_py_sizes, python_scope, lint_ratchet, tests_held)
+    return fingerprint.key(" ".join(RUFF_RULES), *(Path(m.__file__) for m in modules), Path(__file__))[:12]
 
 
 def cache_dir(ruff_version: str, base: Path = CACHE) -> Path:
@@ -175,7 +172,7 @@ def cache_dir(ruff_version: str, base: Path = CACHE) -> Path:
 
 
 def cache_name(entry: Entry) -> str:
-    return f"{entry.blob}-{hashlib.sha1(entry.path.encode(), usedforsecurity=False).hexdigest()[:10]}.json"
+    return f"{entry.blob}-{fingerprint.key(entry.path)[:10]}.json"
 
 
 def measure_tree(

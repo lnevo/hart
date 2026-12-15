@@ -9,13 +9,13 @@ an item before its id; _numbered gives the ids. Every failure is a SplitError.""
 from __future__ import annotations
 
 import copy
-import hashlib
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Final, Literal, NamedTuple
 
+from ..core import fingerprint
 from . import devices
 from . import jmri_bean
 from . import tables, tables_sections
@@ -389,12 +389,9 @@ def _numbered(drafts: list[Draft]) -> list[Item]:
 
 
 def _fingerprint(items: list[Item], *roots: ET.Element | None) -> str:
-    h = hashlib.sha256()
-    for root in roots:
-        h.update(b"-" if root is None else hashlib.sha256(canon(root).encode()).digest())
-    for i in items:
-        h.update(repr((i.id, i.kind, i.key, i.what, i.edits)).encode())
-    return h.hexdigest()[:12]
+    parts = ["-" if root is None else fingerprint.key(canon(root)) for root in roots]
+    parts += [repr((i.id, i.kind, i.key, i.what, i.edits)) for i in items]
+    return fingerprint.key(*parts)[:12]
 
 
 def _only(el: ET.Element, keep: list[str]) -> ET.Element:
