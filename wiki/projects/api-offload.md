@@ -148,9 +148,9 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 | P0 | Per-step check log, so local catches count (D1214-e6f2) | merged, #2653 (12-15) |
 | P2 | Audit of the 72 check steps; owner review page | page published (12-14 22:08); waiting on the owner's answers |
 | P4a | Deploy tests build their package once | merged, #2654 (12-15); about 52 s on the Mac, little waiting in CI |
-| P4b | Crossing drawing test 171 s → 20 s | merged, #2655 (12-15) |
+| P4b | Crossing drawing test 171 s → 20 s | #2655 (12-15), not merged: CI could not clone the `external/model-railroad-skills` submodule (HTTP 403), not the change; rerun `make land PR=2655` once the clone works |
 | P4c | Drawing tests stop triggering on wiki and www/scripts (D1214-5829) | #2663 (12-15), landing. The review found files the drawing reads that never triggered it (every `AGENTS.md`, `.claude/commands`, `checks.toml`, every `.py` the map draws); with those added the tests run on 152 of the last 195 merged PRs, so the gate is now correct but saves no time. The run is cheap since #2655 (about 20 s) |
-| SOQ | Retire the SOQ check and R49; archive the generator | #2658 (12-15), landing; nit: `www/behind/agents.html` still lists R49 (that table was already stale) |
+| SOQ | Retire the SOQ check and R49; archive the generator | #2658 (12-15), not merged: trim-measure at its head fails `factory/audit/tests` (seed 0; replay `python3 factory/ci/random_order.py --seed 0 factory/audit/tests`), likely a test still expecting the removed SOQ check; fix on the PR, then land. Nit: `www/behind/agents.html` still lists R49 (that table was already stale) |
 | DW | Pi deploys wait for main's push run; website waits for 4 kinds of change (D1214-1fbf) | #2662 (12-15, $6.02), draft, checks passed; not reviewed. Needs `/code-review high` (it changes the deploy gate, `gate.sh` step G0c) before `make land`. Overlaps #2660 on `factory/pipeline/map/control.toml` (merges cleanly) |
 | SC | Schematic check: narrow committed fingerprint, parallel level sheets, clear failures | #2665 (12-15, $4.07), draft, checks passed; not reviewed. Needs `/code-review high` (jmri/build/schematic rule) before `make land` |
 | FP | Fingerprint audit | done (12-15, $0.23); proposal below, waiting on the owner |
@@ -159,12 +159,13 @@ Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 
 ## Queued for the next session (none started)
 
-1. Review #2662 (DW) and #2665 (SC) on the API (Opus for #2662: it is the deploy gate), verify findings, fix on the PR with `claude-api-job --cwd <its worktree>`, then land. #2662 must land before any gating PR.
-2. Path-gating phase 2 (deploy and layout suites), then phase 3 (factory audit and portal), one suite group per PR, process-engineer on Opus with a high review (D1214-12a6). Check first: `unit_decls.py` gives every unit job the same code set (narrow it from traces), and `checks.toml`'s header cites ADR-037's "every queued job runs each time", which may need an amendment.
-3. The owner's answers on the check steps page: apply what they approve as small lanes.
-4. Fingerprint proposal, for the owner to decide: one rule (commit a fingerprint only when it proves a published output and replace it only on republish; everything else is a local cache, safe to delete) and a shared helper `hartlib.core.fingerprint`; delete the dead `.cache/hart/check-stamps` (26 MB, unused since 12-04); measure what `panel_stamps.py` and `traced_read.py` (about 950 lines) save before simplifying; rotate `step-timings.tsv` (7.5 MB). About $1.85 in five lanes. Photos: nothing compares photos; their hashes only skip re-encoding, which saves about 27 s a build, so keep that local cache.
-5. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
-6. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
+1. Fix #2658 (failing test) and rerun #2655 (submodule 403), then land both.
+2. Review #2662 (DW) and #2665 (SC) on the API (Opus for #2662: it is the deploy gate), verify findings, fix on the PR with `claude-api-job --cwd <its worktree>`, then land. #2662 must land before any gating PR.
+3. Path-gating phase 2 (deploy and layout suites), then phase 3 (factory audit and portal), one suite group per PR, process-engineer on Opus with a high review (D1214-12a6). Check first: `unit_decls.py` gives every unit job the same code set (narrow it from traces), and `checks.toml`'s header cites ADR-037's "every queued job runs each time", which may need an amendment.
+4. The owner's answers on the check steps page: apply what they approve as small lanes.
+5. Fingerprint proposal, for the owner to decide: one rule (commit a fingerprint only when it proves a published output and replace it only on republish; everything else is a local cache, safe to delete) and a shared helper `hartlib.core.fingerprint`; delete the dead `.cache/hart/check-stamps` (26 MB, unused since 12-04); measure what `panel_stamps.py` and `traced_read.py` (about 950 lines) save before simplifying; rotate `step-timings.tsv` (7.5 MB). About $1.85 in five lanes. Photos: nothing compares photos; their hashes only skip re-encoding, which saves about 27 s a build, so keep that local cache.
+6. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
+7. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
 
 ## Hand-off (2026-12-15 01:55, api-offload lead)
 
