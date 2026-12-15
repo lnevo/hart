@@ -115,7 +115,9 @@ exit 1
             "HART_CI_NO_RUN_SECONDS": "0",
             "HART_HOLDS_DIR": str(self.holds),
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-            "HOME": str(self.home),  # why: the portal keeps its upload hash and known_hosts file under $HOME/.cache/hart
+            "HOME": str(
+                self.home
+            ),  # why: the portal keeps its upload hash and known_hosts file under $HOME/.cache/hart
         }
         return subprocess.run(
             ["bash", str(self.repo / "www" / "scripts" / SCRIPT.name), *args], capture_output=True, text=True, env=env
@@ -235,8 +237,7 @@ exit 1
     # ---- --portal (ADR-040 amendment of 2026-11-30): the status portal, every minute from cron ----
 
     def portal_stubs(self, status: str = "401", start: str = "401", known: bool = True) -> None:
-        """A build stub that writes one page and a data file (a new "built" time each run, content from `payload`), an
-        rsync that logs and succeeds, a curl that answers `status`, and the owner's known_hosts file when `known`."""
+        """A build stub (a new "built" time each run), an rsync that logs, a curl that answers `status`."""
         (self.repo / "factory/status").mkdir(parents=True)
         (self.repo / "factory/status/build.py").write_text(
             "import pathlib, sys, time\nout = pathlib.Path(sys.argv[1]); (out / 'data').mkdir(parents=True)\n"
@@ -489,8 +490,6 @@ exit 1
 if __name__ == "__main__":
     unittest.main()
 
-    # ---- D1215-b904: the upload is skipped when nothing changed; ssh checks a host-key file the owner makes ----
-
     def portal_run(self):
         os.environ["HART_RSYNC"] = str(self.bin / "rsync")
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
@@ -505,7 +504,7 @@ if __name__ == "__main__":
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(len(self.rsyncs()), 1)
         self.assertEqual(len((self.cache / "portal-upload.sha256").read_text().strip()), 64)
-        (self.tmp / "payload").write_text("two")  # real change: goes up again, hash replaced
+        (self.tmp / "payload").write_text("two")
         before = (self.cache / "portal-upload.sha256").read_text()
         self.assertEqual(self.portal_run().returncode, 0)
         self.assertEqual(len(self.rsyncs()), 2)
@@ -513,13 +512,13 @@ if __name__ == "__main__":
 
     def test_portal_unchanged_skips_only_the_upload_and_still_probes(self):
         self.portal_stubs()
-        self.assertEqual(self.portal_run().returncode, 0)  # first run uploads; the "built" time differs on the next build
+        self.assertEqual(self.portal_run().returncode, 0)
         (self.tmp / "network.log").unlink()
         done = self.portal_run()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("portal: unchanged since the last upload, no upload", done.stdout)
         log = self.network()
-        self.assertTrue(log and all(line.startswith("curl") for line in log), log)  # the login probe ran, no rsync
+        self.assertTrue(log and all(line.startswith("curl") for line in log), log)
 
     def test_portal_failed_probe_still_refuses_when_nothing_changed(self):
         self.portal_stubs()
@@ -533,7 +532,7 @@ if __name__ == "__main__":
     def test_portal_a_failed_upload_leaves_no_hash(self):
         self.portal_stubs()
         rsync = self.bin / "rsync"
-        rsync.write_text('#!/bin/sh\nexit 23\n')
+        rsync.write_text("#!/bin/sh\nexit 23\n")
         self.assertNotEqual(self.portal_run().returncode, 0)
         self.assertFalse((self.cache / "portal-upload.sha256").exists())
 
@@ -543,8 +542,8 @@ if __name__ == "__main__":
         self.assertEqual(done.returncode, 1)
         self.assertIn("deploy_known_hosts is missing or empty; the owner must create it", done.stderr)
         self.assertEqual(self.rsyncs(), [])
-        self.assertTrue(any(line.startswith("curl") for line in self.network()))  # the probe ran first
-        (self.cache / "deploy_known_hosts").write_text("")  # an empty file counts as missing
+        self.assertTrue(any(line.startswith("curl") for line in self.network()))
+        (self.cache / "deploy_known_hosts").write_text("")
         self.assertEqual(self.portal_run().returncode, 1)
         self.assertEqual(self.rsyncs(), [])
 
