@@ -25,6 +25,10 @@ One foreground session named Dispatch is the owner's front desk (owner, 2026-12-
 - **Keep a state file.** Write `~/.cache/hart/desk-state.md` (untracked) at each brief: projects and leads, the queue, decisions waiting, the time and text of the last brief. A compacted or fresh desk session reads it first and loses nothing.
 - **Park the owner's decisions overnight.** Collect each lead's decisions with the project's name first. For a process call, ask the `advisor` first and give the owner its pick as the recommended option. Ask the owner the rest together as multiple choice, recommended first (`make ask`).
 
+## Bulletins
+
+The desk issues, acks and retires bulletins in `~/.cache/hart/bulletins.toml`: [bulletins.md](bulletins.md).
+
 ## Owner decisions
 
 The record (`make answer`) is the only channel for owner decisions (D1214-ebe7). Who records an answer, how to cite it and how to confirm a reversal: [owner-decisions.md](owner-decisions.md).
