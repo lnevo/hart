@@ -150,10 +150,10 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 | P4a | Deploy tests build their package once | merged, #2654 (12-15); about 52 s on the Mac, little waiting in CI |
 | P4b | Crossing drawing test 171 s → 20 s | #2655, merged 12-15 (the submodule 403 was transient) |
 | P4c | Drawing tests stop triggering on wiki and www/scripts (D1214-5829) | #2663 (12-15), landing. The review found files the drawing reads that never triggered it (every `AGENTS.md`, `.claude/commands`, `checks.toml`, every `.py` the map draws); with those added the tests run on 152 of the last 195 merged PRs, so the gate is now correct but saves no time. The run is cheap since #2655 (about 20 s) |
-| SOQ | Retire the SOQ check and R49; archive the generator | #2658, open. Its trim-measure (runs because the test count fell) hit two bugs that were already in that job: `check_hand_tables` had no base in the detached tree (fixed on the PR: `trim_coverage.py` sets `CHECK_BASE`), and no ruff (lane TM, merged into the PR to prove it in one run). Land #2669, then #2658, once green. Nit: `www/behind/agents.html` still lists R49 |
+| SOQ | Retire the SOQ check and R49; archive the generator | #2658, merged 12-15. Its trim-measure run (the test count fell) found three things that were already wrong: `check_hand_tables`' repo test had no merge base in CI's detached tree (the test now passes `CHECK_BASE=HEAD` then), the guard test inherited `CHECK_BASE` (now hermetic), and the `ready_tools` warm-cache branch was covered only by chance (now has its own test). Nit: `www/behind/agents.html` still lists R49 |
 | DW | Pi deploys wait for main's push run; website waits for 4 kinds of change (D1214-1fbf) | #2662, merged 12-15 after an Opus review: 3 verified fixes (re-check the operating flag after the wait, 4 builder rows, the new-feed folder rule); 1 finding wrong |
 | SC | Schematic check: narrow committed fingerprint, parallel level sheets, clear failures | #2665, merged 12-15 after an Opus review: the script's hash is in the fingerprint; a dirty plugin submodule forces a draw |
-| TM | trim-measure installs ruff, so the guard tests pass there | #2669 (12-15, process-engineer), open; proven by #2658's run |
+| TM | trim-measure installs ruff | #2669 closed: ruff was not the cause (see SOQ) |
 | FP | Fingerprint audit | done (12-15, $0.23); proposal below, waiting on the owner |
 
 Out of scope: process-engineer's model (D1214-ba1c, done by another session).
@@ -168,6 +168,6 @@ Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 6. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
 7. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
 
-## Hand-off (2026-12-15 03:50, api-offload lead)
+## Hand-off (2026-12-15 06:40, api-offload lead)
 
-Spend: $31.45 by the ledger (a job stopped part-way records no cost, so the Console is the truth). All jobs, briefs and results are under `~/.cache/hart/api-jobs/` (`ledger.tsv`, `<id>/result.md`, `briefs/`). Reviews ran on Opus as read-only API jobs ($0.67 each), each finding through a `finding-verifier` job ($0.05–0.10), and fixes as API jobs in the PR's own worktree (`--cwd`). A worker's PR needs the lead to land it; a job never lands. Next: land #2669 and #2658 once #2658's run is green, then path-gating phases 2 and 3 (queue above).
+Spend: $31.45 by the ledger (a job stopped part-way records no cost, so the Console is the truth). All jobs, briefs and results are under `~/.cache/hart/api-jobs/` (`ledger.tsv`, `<id>/result.md`, `briefs/`). Reviews ran on Opus as read-only API jobs ($0.67 each), each finding through a `finding-verifier` job ($0.05–0.10), and fixes as API jobs in the PR's own worktree (`--cwd`). A worker's PR needs the lead to land it; a job never lands. No open PRs. Lesson: reverting a merge of a branch cut from a newer main also reverts what that main brought; reapply, do not merge main again. Next: path-gating phases 2 and 3 (queue above).
