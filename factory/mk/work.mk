@@ -1,6 +1,6 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects lanes ask answer wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects ask answer wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
@@ -62,7 +62,7 @@ triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDIN
 	@$(PY) factory/agent/triage.py $(call sh_arg,PR) --findings $(call sh_arg,FINDINGS) $(if $(value OUT),--out $(call sh_arg,OUT))
 
 .PHONY: land-wait
-land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts make housekeeping in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code). The sweep's waiting and kept lines of other worktrees go to ~/.cache/hart/logs/landed-sweep-N.log; VERBOSE=1 prints them
+land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code). The sweep's waiting and kept lines of other worktrees go to ~/.cache/hart/logs/landed-sweep-N.log; VERBOSE=1 prints them
 	@test -n $(call sh_arg,PR) || { echo 'make land-wait: set PR=N' >&2; exit 2; }
 	@$(PY) factory/agent/land.py $(call sh_arg,PR) --wait && { $(PY) factory/agent/housekeeping.py landed $(call sh_arg,PR) $(verbose_flag); rc=$$?; \
 	$(PY) factory/agent/reconcile.py --detach "$$HOME/.cache/hart/housekeeping/reconcile-land-"$(call sh_arg,PR)".log" || echo 'make land-wait: reconcile not started; run make housekeeping' >&2; exit $$rc; }

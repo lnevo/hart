@@ -339,7 +339,6 @@ unit-guards test_ux_facts	0
 unit-guards test_ux_remote	0
 unit-guards test_ux_slices_sitemap	0
 unit-guards test_watch_discard	0
-unit-guards test_watch_jmri_pr	0
 unit-guards test_whois	33
 unit-guards test_wiring_csv_readers	1
 unit-guards test_wiring_layout_callers	1

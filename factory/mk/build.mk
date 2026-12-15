@@ -1,6 +1,6 @@
 # Rebuild generated panels, desks, docs, the pipeline map and site data; the signal twin.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: panels desks panelpro-test docs-index map site-data publications submodules shot
+.PHONY: panels desks panelpro-test docs-index site-data publications submodules
 
 panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks, on Windows when the Mac is busy, as make test); holds a heavy slot; BG=1 runs it in the background (make panels-wait for the result)
 	$(PY) factory/agent/bgjob.py $(if $(filter 1 yes true,$(value BG)),start,run) panels $(if $(filter 1 yes true,$(value CHECK)),--check)
