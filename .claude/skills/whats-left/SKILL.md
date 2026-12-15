@@ -10,14 +10,14 @@ Build the list from the repo, not from memory.
 1. Read the Open work list in `wiki/home.md`.
 2. Read the active hand-offs in `wiki/projects/`: files with `Status: active`. If none carries that line, use "Active projects" in `wiki/home.md`.
 3. Run `gh pr list` for open PRs and `git worktree list` for work in progress.
-4. Read `wiki/not-pending.md` and drop every item it excludes (R24). Do not mention what you dropped.
+4. Read `wiki/not-pending.md` (R24). It has two states. Parked: set aside to revisit; drop every parked item and do not mention it; only the owner unparks one. Pending: waiting to go or paused; list every pending item, each with its reason.
 5. Answer in five groups, one line per item, each with its source (file or PR number):
    - In progress
    - Next
    - Waiting on the owner
-   - Future goals (only items the page allows there)
+   - Pending: items waiting to go or paused (from the page's pending list and any paused project), each with its reason
    - Scheduled later: items that cannot start before a set date, such as a re-measure on a given day. Give the date and sort by it. Once the date has come (`date +%F`), the item moves to Next.
 
 List each item once. When an item has agent and owner parts, give it one line in the first group that fits and name both parts there.
 
-If an item has no source you can point to, leave it out. When the owner gives a new "never list this" rule, add a row to `wiki/not-pending.md` in the same PR.
+If an item has no source you can point to, leave it out. When the owner parks an item ("never list this"), add a row under Parked in `wiki/not-pending.md` in the same PR; when an item only waits or is paused, add it under Pending with its reason. An agent never moves an item out of Parked.

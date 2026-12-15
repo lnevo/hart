@@ -1,6 +1,6 @@
 # ADR-002 — Public naming contract (CP / OS / tracks)
 
-- **Status:** Accepted (amended 2026-08-20 by [ADR-005](ADR-005-public-equipment-names.md))
+- **Status:** Replaced by [ADR-005](ADR-005-public-equipment-names.md) (2026-12-15): it amended this record's naming patterns and replaced them. Was: Accepted (amended 2026-08-20 by [ADR-005](ADR-005-public-equipment-names.md))
 - **Date:** 2026-08-07
 - **Deciders:** lnevo
 
