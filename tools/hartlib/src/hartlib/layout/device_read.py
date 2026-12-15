@@ -88,13 +88,14 @@ def field_index(files: Files | Path | str | None = None) -> Mapping[tuple[str, .
 
 @lru_cache(maxsize=8)
 def _merged(
-    gname: str, gdata: bytes, fname: str | None, fdata: bytes | None, table: places.Table
+    gname: str, gdata: bytes, field: tuple[str, bytes] | None, table: places.Table, comments: bool = True
 ) -> tuple[MasterRow, ...]:
     generated = _read(gname, gdata, table)
-    (check_rows if fname is None else check_generated)(generated, gname)  # a one-file copy holds every cell
-    return as_device_rows(
-        generated if fname is None else merge(generated, _read(fname, fdata, table), (gname, fname)), gname
-    )
+    (check_rows if field is None else check_generated)(generated, gname)  # a one-file copy holds every cell
+    if field is None:
+        return as_device_rows(generated, gname)
+    fname, fdata = field
+    return as_device_rows(merge(generated, _read(fname, fdata, table), (gname, fname), comments), gname)
 
 
 def as_device_rows(rows: Iterable[Mapping[str, str]], name: str = MASTER_FILE) -> tuple[MasterRow, ...]:
@@ -117,16 +118,23 @@ def parse(text: str, name: str = MASTER_FILE, files: Files | None = None) -> tup
     DevicesError naming the file on any problem."""
     table = places_of(files)
     if files is None or files.field is None:
-        return _merged(name, text.encode("utf-8"), None, None, table)
-    return _merged(name, text.encode("utf-8"), files.field.name, _field_bytes(files), table)
+        return _merged(name, text.encode("utf-8"), None, table)
+    return _merged(name, text.encode("utf-8"), (files.field.name, _field_bytes(files)), table)
 
 
 def load(files: Files | Path | str | None = None) -> tuple[MasterRow, ...]:
     """The master's rows (DeviceRow; MasterRow for a Store's level-less one): the generated file merged with the field
-    file (merge), checked (check_rows). Read once per state of the two files: the merge is cached on both files' bytes, so every reader of
-    one run shares it and a changed file is always read again. `files` is the Files of a copy, or a master's path
-    (Files.of). A bad row ANYWHERE stops the load (check_rows names its key and file); there is no way round it.
-    DevicesError on any problem."""
+    file (merge), checked (check_rows), cached on both files' bytes. `files` is the Files of a copy, or a master's path
+    (Files.of). A bad row ANYWHERE stops the load (check_rows names its key and file). DevicesError on any problem."""
+    return _load(files, True)
+
+
+# why: a writer reads names before it fills a reworded templated comment; a stale one must not stop it (ADR-029).
+def load_names(files: Files | Path | str | None = None) -> tuple[MasterRow, ...]:
+    return _load(files, False)
+
+
+def _load(files: Files | Path | str | None, comments: bool) -> tuple[MasterRow, ...]:
     f = Files.of(files)
     try:
         gdata = f.master.read_bytes()
@@ -134,5 +142,5 @@ def load(files: Files | Path | str | None = None) -> tuple[MasterRow, ...]:
         raise DevicesError(f"{f.master}: cannot read it ({exc.strerror})") from exc
     table = places_of(f)
     if f.field is None:
-        return _merged(f.master.name, gdata, None, None, table)
-    return _merged(f.master.name, gdata, f.field.name, _field_bytes(f), table)
+        return _merged(f.master.name, gdata, None, table, comments)
+    return _merged(f.master.name, gdata, (f.field.name, _field_bytes(f)), table, comments)
