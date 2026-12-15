@@ -1,6 +1,6 @@
 ---
 name: process-engineer
-description: Changes the agent and CI process under factory/agent/, factory/ci/, .claude/hooks/, .github/ and the Makefile, with their tests. Use for a process, guard or CI fix instead of general-purpose. A guard change takes a test and a high review. For a guard or hook change, launch it with model: opus. Give it one bounded job; it always runs in a worktree.
+description: Changes the agent and CI process under factory/agent/, factory/ci/, .claude/hooks/, .github/ and the Makefile (make ready, land, wt), with their tests. Use for a process, guard or CI fix instead of general-purpose. A guard change takes a test and a high review. For a guard or hook change, launch it with model: opus. One bounded job; always in a worktree.
 model: sonnet
 maxTurns: 100
 isolation: worktree
