@@ -98,7 +98,9 @@ class Replay:
 def event_key(ev: Mapping[str, Any], rp: Replay) -> tuple[str, str] | None:
     project, lane = str(ev.get("project") or ""), str(ev.get("lane") or "")
     if project and events.plain_lane(lane) and not close_rules.event_lane(lane):
-        return project, lane.casefold()
+        key = project, lane.casefold()
+        # why: an owner-decision ask or answer names a free-text lane; it opens none (work_projects.add_event)
+        return None if ev.get("kind") in ("ask", "answer") and key not in rp.drafts else key
     if project:
         return None
     branch, pr = str(ev.get("branch") or ""), ev.get("pr")
