@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-LANES_HEAD = re.compile(r"\|\s*Lane\s*\|")
+# why: api-offload and clear-session name the first column Id
+LANES_HEAD = re.compile(r"\|\s*(?:Lane|Id)\s*\|")
 # why: scores-uplift's Lanes table names the column Work, platform-modularity's "Work and files"
 WHAT_COLUMNS = ("what", "work", "work and files")
 STARTS_COLUMNS = ("starts after",)

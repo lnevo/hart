@@ -21,6 +21,10 @@ class LaneTableTest(unittest.TestCase):
         self.assertEqual(lane_table.lane_whats(PAGE), {"A1": "First thing."})
         self.assertEqual(lane_table.lane_cells(PAGE, lane_table.STARTS_COLUMNS), {"A1": "B1"})
 
+    def test_an_id_headed_table_is_read(self):
+        page = "| Id | What | State |\n|---|---|---|\n| S | A script. | built |\n"
+        self.assertEqual(lane_table.lane_whats(page), {"S": "A script."})
+
     def test_work_keeps_the_names(self):
         for name in (
             "plain",
