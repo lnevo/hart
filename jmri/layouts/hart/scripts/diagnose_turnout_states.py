@@ -2,8 +2,7 @@
 """Diagnose Digicon turnout MQTT vs FB (read-only).
 
 Rules (SoR):
-  - Live Digicon state follows **FB** for all turnouts except Switch 13/7/11/9
-    (DCC 116–119; yard / engine-house, not FB-driven Digicon SoR).
+  - Live Digicon state follows **FB** for every turnout.
   - Digicon SEL+CMD share one polarity. No switch is inverted: closed is the straight
     (normal) leg everywhere. Switches 1 and 33 start up thrown in the field (the main
     runs through their diverging legs, STARTS_THROWN); the rest start up closed.
@@ -16,7 +15,7 @@ Rules (SoR):
     python3 jmri/layouts/hart/scripts/diagnose_turnout_states.py
     python3 jmri/layouts/hart/scripts/diagnose_turnout_states.py --diagnose
 
-Read-only. Use tools/mqtt/sync_mqtt_turnouts_from_fb.py only when Digicon must track FB.
+Read-only.
 Exits 1 when JMRI or the MQTT broker cannot be read.
 """
 
@@ -68,8 +67,6 @@ def diagnose(by_name: Mapping[str, Mapping[str, object]], retain: Callable[[int]
         if addr is None:
             continue
         sw = tf.switch_number(str(d.get("userName") or ""))
-        if sw is not None and sw in tf.SKIP_FB:
-            continue
         mqtt = retain(addr) or "(none)"
         state = d.get("state")
         jmri = STATE.get(state, str(state)) if isinstance(state, int) else str(state)
@@ -91,7 +88,7 @@ def diagnose(by_name: Mapping[str, Mapping[str, object]], retain: Callable[[int]
             note += "mqtt≠fb "
         print(f"{sw_s:>4} {name:8} {mqtt:8} {jmri:12} {fb:8} {mode_s:12}  {note}")
     print()
-    print("Digicon paints MQTT retain. Live SoR = FB (except Switch 13/7/11/9).")
+    print("Digicon paints MQTT retain. Live SoR = FB.")
     print("Wrong Digicon frog → fix that one switch in data/switches.csv only — do not command points.")
     print("mqtt≠fb → Digicon disagrees with field until broker retain matches FB.")
     return 0
