@@ -74,3 +74,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-15,agent/claude/bulletin-board,38,"D1215-e842: the SessionStart hook prints the desk bulletins first, with a size cap and silent failure; nothing to cut instead"
 2026-12-15,agent/claude/api-p4c-011005,10,"P4c review fix (D1214-5829): the gate excludes www/scripts/tests by a ! row and adds the map's Python nodes as inputs, so no change that can alter the drawing skips the tests; nothing to cut instead"
 2026-12-15,agent/claude/agent-acc9561a165e7df89,4,"Desk one-off: orient --short prints one answers line instead of the 3-day block (41 KB to 3.5 KB); the full list stays for make answer, so the short path adds lines"
+2026-12-15,agent/claude/agent-acb5b64c8d2fbf869,4,"Desk one-off: an owner-decision ask or answer opens no lane (work_projects.add_event, reconcile.event_key), which clears four lanes stuck queued on the portal; nothing to cut instead"
