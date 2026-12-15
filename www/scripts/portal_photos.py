@@ -25,6 +25,7 @@ import portal_common
 import portal_thumb_webp
 import portal_webp
 import share_cards
+from hartlib.core import fingerprint as fp
 from portal_common import MIRROR_PREFIXES, PORTAL, PortalBuildError, _manifest, _source
 from portal_webp import _webp_companions
 
@@ -145,7 +146,6 @@ def _jpeg_cache_at(value: str | None) -> Path | None:
     if value:
         path = Path(value).expanduser()
     else:  # the shared default, resolved only now (hartlib needs git)
-        portal_thumb_webp.fingerprint()  # puts hartlib on sys.path
         from hartlib.core import paths as hart_paths
 
         path = hart_paths.cache_dir("web-jpeg")
@@ -175,7 +175,6 @@ def _web_jpeg(src: Path, out: Path, max_px: int) -> None:
     if cache is None:
         _render_jpeg(src, out, max_px)
         return
-    fp = portal_thumb_webp.fingerprint()
     store = fp.Cache(cache)
     k = fp.key(_render_key(), f"|{max_px}|", src) + ".jpg"
     data = store.get(k)

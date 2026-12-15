@@ -112,7 +112,7 @@ class WebJpegCache(unittest.TestCase):
     def test_an_entry_pruned_by_another_build_is_resized_again(self):
         self.renders(self.src, self.tmp / "o.jpg")
         for entry in self.cache.glob("*.jpg"):
-            entry.unlink()  # what a prune by another build leaves: a miss, so the real resize runs
+            entry.unlink()
         self.assertEqual(self.renders(self.src, self.tmp / "o.jpg"), 1)
         self.assertTrue((self.tmp / "o.jpg").stat().st_size > 0)
 
