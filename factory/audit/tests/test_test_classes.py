@@ -82,7 +82,7 @@ class TestClasses(unittest.TestCase):
                 m = re.search(r'BY_CLASS\+?="([^"]*)"', x)
                 self.assertIsNotNone(m, f"check.sh: a BY_CLASS line with no double-quoted value: {x!r}")
                 names += m.group(1).split()
-        for need in ("test_worktrees.py", "test_deploy_gates.py", "test_deploy_preflight.py"):
+        for need in ("test_worktrees.py", "test_panel_stamps.py", "test_deploy_gates.py", "test_deploy_preflight.py"):
             self.assertIn(need, names)
         folders = [ROOT / d for d in ("factory/audit/tests", "tools/hosts/tests", "jmri/build/schematic/tests")]
         for name in names:
