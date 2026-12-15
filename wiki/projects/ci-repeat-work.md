@@ -1,8 +1,8 @@
 # CI repeat work
 
-Status: active (2026-12-14: the owner's go on the plan at 09:38, D1214-0878, D1214-b34d, D1214-636a; a freeze exception, D1214-e17c)
+Status: watching (every lane landed, closed or parked 2026-12-14; closes after the done-when measure on 5 code PRs, or at the 12-24 review if fewer have run; the owner's go at 09:38, D1214-0878, D1214-b34d, D1214-636a; a freeze exception, D1214-e17c)
 Lead: ci-repeat-work lead, since 2026-12-14 09:59
-Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR. Every test that guards behaviour stays.
+Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR, and keep every test that guards behaviour. Every lane has landed, closed or parked; the timing of 5 code PRs is still to come.
 
 ## Done when
 
@@ -26,14 +26,14 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 | Id | What | State |
 |----|------|-------|
 | A | `make ready` leaves the full suite to GitHub's `check`; the private-file gate and `REMOTE=1` still run it on Windows (D1214-b34d A) | landed, #2595 (12-14) |
-| G1 | Golden compare: main's build starts from the nearest cached main build and rebuilds only changed steps | held, #2612: no saving while the golden gates no project (see G3); close it, or redo it with G3's warm-after-merge if a project joins [gate] |
+| G1 | Golden compare: main's build starts from the nearest cached main build and rebuilds only changed steps | closed (12-14): #2612 closed with no saving while the golden gates no project (see G3); the commits are kept on its remote branch and the worktree is removed; redo it with G3's warm-after-merge if a project joins [gate] |
 | G2 | Golden compare: the PR's build reused nothing. A likely cause, seen in one log: "panels: built, factory/agent/report_cards_gate.py is no step's input", so a changed file that no step reads makes the whole build run | landed, #2606 (12-14) |
 | G2b | Golden compare: `factory/pipeline/map/**` was a declared panels input, so most code PRs rebuilt panels; no panels step reads it, so map edits now go to G2's stamp rule | landed, #2615 (12-14); no saving until a golden base is built with G2's stamps |
 | PM | Pipeline-map test: cheap graph checks in every run; drawing tests only when the map's code changes (D1214-0878) | landed, #2611 (12-14): the map test 238 s → 5 s; the drawing tests skip on about 13% of PRs (wiki and agent Markdown are inputs); one drawing test is 190 s of the 194 |
 | SW | Refresh the shard weights from measured times | landed, #2626 (12-14): the latest main run's job-seconds per shard 577 / 955 / 499 become 664 / 738 / 629 by the lane's count; judge on the next main runs (its own run hit the 190 s drawing test in shard 1) |
 | G3 | One golden cache for the Mac and Windows, or warm both after each merge | dropped (12-14): no saving. The golden runs only on the Mac (GOLDEN_GATE has no --remote-ok), and since 12-14 03:43 it runs on no PR: golden.toml's [gate] lists only repo-trim.md, which is done. Before that, 16 of 20 bases were built cold (about 327 s each). Warming after each merge pays only if a project is added to [gate] |
 | CI | Cache CI's package installs; let the push to main save the report-cards cache | landed, #2607 (12-14); the warm job and the cache saves show from the first push to main |
-| DS | Deploy tests: about 65 tests each rebuild the same deploy package (about 3.8 s each); build it once per run or cache it by tree hash (100–120 CI job-seconds) | parked: the deploy tests fail on main's own code on the Mac; redo where they pass (Windows or CI). Edits kept in worktree agent-a68eccfce96455bc1 |
+| DS | Deploy tests: about 65 tests each rebuild the same deploy package (about 3.8 s each); build it once per run or cache it by tree hash (100–120 CI job-seconds) | parked (12-14): the deploy tests fail on main's own code on the Mac; redo where they pass (Windows or CI). Edits kept in worktree agent-a68eccfce96455bc1 |
 | SR | Small repeats: the roster test's clone per test (~20 s), portal photo builds (~12), the deploy-script template repo (~10), and ux_fragments' 0.5 s settle (~5) | landed, #2613 (12-14); the photo-skip item was dropped, because fixing it changes the build, not the tests |
 | D | (Go unless the advisor finds a reason not to, D1214-636a.) Checks run more than once per PR: the static checks twice in the Windows run (gone with A); guards in make ready, again in make land on the merge, and again in GitHub's `guards` job; the report-cards gate in make ready and again in CI; a full CI rerun after each `update-branch` in make land | landed, #2628 (12-14): make ready drops the report-cards gate (CI runs it with main's warm cache) and the second habits and py-sizes runs; plain lane ids such as E or SW are read; the "no merge" line shows on screen |
 | FC | (Owner ask, 12:40 via the desk.) make ready runs every fast check in one pass and reports all failures before anything slow | landed, #2618 (12-14) |
@@ -43,7 +43,8 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 ## Hand-off (2026-12-14 15:40, hart-8c)
 
 - Landed today: A #2595, G2 #2606, SR #2613, PM #2611, G2b #2615, CI #2607, FC #2618, E #2625, SW #2626, D #2628; the lesson on stray kills #2617.
-- Dropped: G3 (no saving; see its row). Held: G1 #2612, for the same reason.
+- Dropped: G3 (no saving; see its row). Closed: G1 #2612, for the same reason; its commits are kept on the remote branch.
+- 20:10: the landed lanes' ETAs were ended with make lane-end, and Status moved to watching for the done-when measure.
 - Parked: DS. The deploy tests fail on main's own code on the Mac (14 of 27). Edits kept uncommitted in worktree agent-a68eccfce96455bc1; redo where the tests pass (Windows or CI).
 - Left: a lane to split or cache the 190 s drawing test (side track); check SW's split on the next main runs.
 - Done-when measure: time make ready on 5 code PRs opened after D (#2628, 15:27), against 21–45 min (median 34), with E's counts.
