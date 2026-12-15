@@ -463,9 +463,17 @@ def recent_questions(now: datetime, folder: Path | None = None) -> list[Waiting]
     return questions(events.read((now - timedelta(days=LOOKBACK_DAYS)).date(), folder))
 
 
-def orient_lines(path: Path | None = None, now: datetime | None = None, branch: str = "") -> list[str]:
+def answer_summary(path: Path | None = None, now: datetime | None = None) -> list[str]:
+    n = len(recorded(path, (now or events.now()) - timedelta(days=ANSWER_DAYS)))
+    return [f"Owner answers: {n} in {ANSWER_DAYS} days; make answer lists them"] if n else []
+
+
+def orient_lines(
+    path: Path | None = None, now: datetime | None = None, branch: str = "", short: bool = False
+) -> list[str]:
     when = now or events.now()
-    return question_lines(recent_questions(when), ORIENT_HEAD) + answer_lines(path, when, branch)
+    tail = answer_summary(path, when) if short else answer_lines(path, when, branch)  # why: --short feeds SessionStart
+    return question_lines(recent_questions(when), ORIENT_HEAD) + tail
 
 
 def shown_file(session: str) -> Path:
