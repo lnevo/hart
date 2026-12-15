@@ -1,7 +1,6 @@
 # API offload (2026-12-14)
 
 Status: watching (every lane merged or closed by 2026-12-15; waits on the owner's answers on the check steps page, D1214-5d17, and the night sweep check of 2026-12-16; the cleaning phases start 2026-12-24)
-Lead: api-offload lead, since 2026-12-15 11:35
 Goal: Run the owner's requested and ongoing work on the owner's Anthropic API credits (promotional until 2027-01-08) through a private `claude-api-job` script, starting with cutting the time each PR waits. About $27 of the $100 cap is spent, and the first cleaning PRs have landed.
 
 ## Scope (owner, 21:05; supersedes 20:53 and 21:03)
