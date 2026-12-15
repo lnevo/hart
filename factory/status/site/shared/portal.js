@@ -119,6 +119,8 @@
    *    right axis from 0 to top, its tick labels in the line's colour; a null value leaves a gap.
    *    line.labels: print each point's value (with line.unit) over it, thinned from the latest day back; line.fade: bar fill-opacity;
    *    line.label titles the right axis; line.text is the colour of the axis, its title and the % labels (default line.color).
+   *    line.lift: the tallest bar reaches about 60% of the plot and the line's 0–top range sits in the band above it,
+   *    clear of the bars and their labels.
    *  - barLabel(row): bars only: text printed over each bar's top, centred (e.g. '12/3'); on a phone it is turned to read upward.
    *  - tip(row): HTML for the hover box.
    *  - values(v): one series only; the text drawn over each point (say v + '%').
@@ -135,7 +137,20 @@
       const vals = rows.flatMap(r => (opts.kind === 'bars' ? [tot(r)] : keys.map(k => r[k]))).concat(refs.filter(f => !f.right).map(f => f.at)).filter(v => v != null);
       if (!vals.length) { el.innerHTML = `<p class="note">${esc(opts.empty || 'No data yet.')}</p>`; return; }
       const max = Math.max(...vals), p98 = pct(vals, 0.98);
-      const top = opts.top || niceTop(opts.kind === 'line' && max > 1.6 * p98 ? p98 * 1.15 : max), Y = v => pad.t + (1 - Math.min(v, top) / top) * (H - pad.t - pad.b);
+      const top = opts.top || niceTop(opts.kind === 'line' && max > 1.6 * p98 ? p98 * 1.15 : max);
+      // why: a lifted line stays above the tallest bar and the label on it; both used to share the full plot height
+      const lift = opts.kind === 'bars' && opts.line && opts.line.lift, plotH = H - pad.t - pad.b;
+      const labelRise = narrow ? 34 : 16, pointDrop = 8, bandGap = 6, overhead = labelRise + pointDrop + bandGap;
+      let barSpan = plotH, lineSpan = plotH;
+      if (lift) {
+        barSpan = Math.round(plotH * 0.6);
+        lineSpan = plotH - barSpan - overhead;
+        if (lineSpan < 44) { lineSpan = 44; barSpan = Math.max(1, plotH - lineSpan - overhead); }
+      }
+      const yBarTop = lift ? H - pad.b - barSpan : pad.t, yLineZero = lift ? pad.t + lineSpan : H - pad.b;
+      const Y = v => yBarTop + (1 - Math.min(v, top) / top) * (H - pad.b - yBarTop);
+      const ltop = (opts.line && opts.line.top) || 100;
+      const Y2 = v => yLineZero + (pad.t - yLineZero) * (Math.min(v, ltop) / ltop);
       let g = '';
       [0, top / 2, top].forEach(v => {
         g += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pad.l - 5}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
@@ -145,7 +160,7 @@
         g += `<line class="mark" x1="${pad.l}" x2="${W - pad.r}" y1="${my}" y2="${my}"/><text x="${W - pad.r - 2}" y="${my - 3}" text-anchor="end" class="marklabel">${esc(opts.mark.label || opts.mark.at)}</text>`;
       }
       refs.filter(f => f.at != null).forEach(f => {  // baselines (none when its window had no data): dashed, in the series' colour; a right-axis one is placed by the line option's scale
-        const ft = f.right && opts.line ? (opts.line.top || 100) : top, fy = pad.t + (1 - Math.min(f.at, ft) / ft) * (H - pad.t - pad.b);
+        const fy = f.right && opts.line ? Y2(f.at) : Y(f.at);
         g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${fy}" y2="${fy}" stroke="${f.color}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".8"/>`;
         if (f.label) g += `<text x="${pad.l + 3}" y="${fy - 3}" class="marklabel" style="fill:${f.color}">${esc(f.label)}</text>`;
       });
@@ -190,7 +205,7 @@
           }
         });
         if (opts.line) {  // a second series on its own right axis, drawn over the bars at each bar's centre; a null value is a gap
-          const L = opts.line, ltop = L.top || 100, col = L.color, tc = L.text || col, Y2 = v => pad.t + (1 - Math.min(v, ltop) / ltop) * (H - pad.t - pad.b);
+          const L = opts.line, col = L.color, tc = L.text || col;
           [0, ltop / 2, ltop].forEach(v => { g += `<text x="${W - pad.r + 5}" y="${Y2(v) + 4}" text-anchor="start" style="fill:${tc}">${v}</text>`; });
           g += `<text x="${W - 2}" y="${pad.t - 9}" text-anchor="end" class="linetitle" style="fill:${tc}">${esc(L.label || L.unit || '')}</text>`;
           let path = '', up = false; const pts = rows.filter(r => r[L.key] != null);
