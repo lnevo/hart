@@ -166,14 +166,10 @@ def _draw_barn(draw: ImageDraw.ImageDraw, g: _Yard, fonts: _Fonts) -> None:
 def _draw_engine_terminal(
     draw: ImageDraw.ImageDraw, g: _Yard, et_font: ImageFont.FreeTypeFont, sw_font: ImageFont.FreeTypeFont
 ) -> None:
-    """ET-1 and ET-2 off a short ladder from West Lead; ET-3 a spur off ET-2.
-
-    Switches 13 (West Lead takeoff), 11 (ET-2 off the ladder) and 9 (ET-3 off ET-2) are motorised and wired:
-    an LED spot and number on each.
-    """
+    """ET-1 and ET-2 off a short ladder from West Lead; ET-3 a spur off ET-2."""
     lead_y = g.lead_y
     takeoff = ((g.barn_top[0] + g.top[0]) / 2, lead_y)
-    stub_gap = 2 * DOT_R + 4  # room for a spot on each ET track
+    stub_gap = 2 * DOT_R + 4
     et3_y = lead_y - stub_gap
     et2_y = lead_y - 2 * stub_gap
     et1_y = lead_y - 3 * stub_gap
@@ -189,7 +185,7 @@ def _draw_engine_terminal(
         _label(draw, (stub_end - 4, sy), f"ET-{et_num}", et_font, anchor="rm", fill=INK)
 
     # ET-3 splits off ET-2 just west of the ladder and drops down-left at 45°.
-    spur_on_et2 = (stub_ladder_x(et2_y) - (2 * DOT_R + 8), et2_y)  # a spot clear of Switch 11's
+    spur_on_et2 = (stub_ladder_x(et2_y) - (2 * DOT_R + 8), et2_y)
     et3_sx = spur_on_et2[0] - (et3_y - et2_y)
     _line(draw, spur_on_et2, (et3_sx, et3_y), w=RAIL_W)
     _line(draw, (et3_sx, et3_y), (stub_end, et3_y), w=RAIL_W)
