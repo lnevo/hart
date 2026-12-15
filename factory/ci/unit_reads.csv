@@ -13,6 +13,7 @@ LAYOUT_READS,@LAYOUT
 LAYOUT_READS,tools/hartlib/**/*
 LAYOUT_READS,ops/lib/**/*
 LAYOUT_READS,tools/mqtt/**/*
+LAYOUT_READS,tools/env/**/*
 LAYOUT_READS,docs/wiring/scripts/**/*.py
 LAYOUT_READS,external/model-railroad-skills
 LAYOUT_READS,external/model-railroad-skills/**/*
