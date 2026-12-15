@@ -1958,6 +1958,17 @@ path = "factory/agent/land_wait.py"
 desc = "make land's waits, the Waits half of land.py's Lander: its turn in land_queue.py (a line when the PRs ahead change or every HEARTBEAT s), auto-merge armed on the head read (a moved head re-armed, MERGE_TRIES at most), the poll until GitHub merges (update-branch when BEHIND, a STOPPING check or a conflict refuses, READ_FAILS failed reads or STALL s with no change leave it unwatched, a PR clean with check passed for STUCK_GRACE s merged directly) and main's push run of check.yml watched to the end. It also holds make land's errors, exit codes and gh error patterns; land.py imports and re-exports them."
 
 [[node]]
+id = "factory/agent/pr_watch.py"
+label = "pr_watch.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/pr_watch.py"
+desc = "make land-wait for a PR no land job drives (a draft, or one landed by hand): reads the PR at most every 30 s, prints a line only when its state changes and ends once with one line: merged <sha> (exit 0), closed unmerged (1), checks failed: <check> (3) or unwatched after 20 failed reads (5). land.py wait() calls it when there is no job and no result."
+links = [
+  { to = "factory/agent/land.py", label = "called by wait()" },
+]
+
+[[node]]
 id = "factory/agent/risky_paths.csv"
 label = "risky_paths.csv"
 kind = "structured"

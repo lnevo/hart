@@ -56,6 +56,7 @@ import land_main_red  # noqa: E402
 import land_queue  # noqa: E402
 import land_resync  # noqa: E402
 import pr_mix  # noqa: E402
+import pr_watch  # noqa: E402
 from land_wait import (  # noqa: E402,F401
     CHECK,
     GH_NETWORK_ERROR,
@@ -596,6 +597,9 @@ def detach(a: argparse.Namespace, log_dir: Path = LOG_DIR, spawn: Callable[..., 
 
 def wait(number: int, log_dir: Path = LOG_DIR, sleep: Callable[[float], None] = time.sleep) -> int:
     result, log = log_dir / f"{number}.result", log_dir / f"{number}.log"
+    if not result.exists() and job_pid(number, log_dir) is None:
+        # why: no land job drives this PR (a draft, or one merged by hand): watch GitHub itself
+        return pr_watch.watch(number, run_gh, sleep)
     while not result.exists() and job_pid(number, log_dir) is not None:
         sleep(5)
     try:
