@@ -23,6 +23,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from orient_case import CLAIM, OR, ROOT, load, page  # noqa: E402
+from host_case import fake_worktrees  # noqa: E402
 import orient_pages as PAGES  # noqa: E402  # why: on the path once orient_case has loaded orient.py
 
 HOOK = load(ROOT / ".claude/hooks/worktree_sweep.py", "hart_sweep_hook_for_orient_test")
@@ -493,17 +494,26 @@ class HookTest(unittest.TestCase):
             line, _ = HOOK.start_orient(str(ROOT), str(ROOT))
         self.assertEqual(line, "Orient did not start (no python); run make orient")
 
-    def test_the_real_short_form_runs_fast_and_without_network(self):
+    def test_the_real_short_form_runs_fast_and_without_network_or_the_hosts_worktrees(self):
         import time
 
-        with mock.patch.object(OR.subprocess, "run", wraps=subprocess.run) as run:
-            start = time.monotonic()
-            lines = OR.report(short=True, here=str(ROOT))
-            took = time.monotonic() - start
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            agent = os.path.join(os.path.realpath(tmp), "agent-x")
+            os.mkdir(agent)
+            trees = [(str(ROOT), head, None), (agent, head, "agent/claude/x", True, "claude agent agent-x (pid 4242)")]
+            with (
+                fake_worktrees(OR, trees),
+                mock.patch.object(OR.subprocess, "run", wraps=subprocess.run) as run,
+            ):
+                start = time.monotonic()
+                lines = OR.report(short=True, here=str(ROOT))
+                took = time.monotonic() - start
         self.assertTrue(any(l.startswith("Worktrees in progress") for l in lines))
+        self.assertTrue(any(agent in l and "session running" in l for l in lines), lines)
         self.assertLess(took, HOOK.ORIENT_TIMEOUT)
         programs = {call.args[0][0] for call in run.call_args_list}
-        self.assertLessEqual(programs, {"git", "ps"})
+        self.assertLessEqual(programs, {"git"})
         self.assertFalse(any("fetch" in call.args[0] for call in run.call_args_list))
 
 

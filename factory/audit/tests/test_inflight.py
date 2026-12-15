@@ -22,6 +22,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/agent", "factory/audit/tests")
 import inflight  # noqa: E402
+from host_case import no_host  # noqa: E402
 from test_workflows import Lane  # noqa: E402
 from test_worktree_sweep_hook import HOOK  # noqa: E402
 
@@ -136,6 +137,11 @@ class Lines(unittest.TestCase):
 
 
 class Refresh(unittest.TestCase):
+    def setUp(self) -> None:
+        guard = no_host(worktree_list=True)  # why: each test lists the worktrees of its own temporary repo
+        guard.__enter__()
+        self.addCleanup(guard.__exit__, None, None, None)
+
     def test_the_list_holds_live_worktrees_and_open_prs_in_the_common_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             main = os.path.realpath(tmp)
@@ -201,12 +207,19 @@ class MakeTargets(unittest.TestCase):
 
     def test_orient_succeeds_when_the_in_flight_refresh_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            fake = Path(tmp, "python3")
-            fake.write_text('#!/bin/sh\ncase "$1" in *inflight.py) exit 1;; esac\nexit 0\n', encoding="utf-8")
+            fake, ran = Path(tmp, "python3"), Path(tmp, "ran")
+            fake.write_text(
+                f'#!/bin/sh\necho "$*" >> "{ran}"\ncase "$1" in *inflight.py) exit 1;; esac\nexit 0\n', encoding="utf-8"
+            )
             fake.chmod(0o755)
             env = dict(os.environ, PATH=f"{tmp}{os.pathsep}{os.environ['PATH']}")
-            done = subprocess.run(["make", "-s", "-C", str(ROOT), "orient"], capture_output=True, text=True, env=env)
+            # why: PY=python3 so the fake runs; the default PY (the repo venv) would run the real orient on the host
+            done = subprocess.run(
+                ["make", "-s", "-C", str(ROOT), "PY=python3", "orient"], capture_output=True, text=True, env=env
+            )
+            calls = ran.read_text(encoding="utf-8").splitlines() if ran.is_file() else []
         self.assertEqual(0, done.returncode, done.stderr)
+        self.assertEqual(["factory/repo/orient.py", "factory/agent/inflight.py refresh --quiet"], calls)
         self.assertIn("inflight.py show --offline", self.dry("inflight", "OFFLINE=1"))
 
 

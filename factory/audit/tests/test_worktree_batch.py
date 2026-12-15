@@ -34,6 +34,9 @@ def load(path: Path, name: str):
 WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_batch_test")
 import worktree_batch as BATCH  # noqa: E402  (worktrees.py put its folder on sys.path)
 
+hartlib.root.use("factory/audit/tests")
+from host_case import hermetic  # noqa: E402
+
 
 def sh(*args: str, cwd: str) -> str:
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
@@ -139,6 +142,7 @@ class Search(unittest.TestCase):
 
 class Repo(unittest.TestCase):
     def setUp(self) -> None:
+        hermetic(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))

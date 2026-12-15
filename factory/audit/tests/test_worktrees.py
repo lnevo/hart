@@ -26,12 +26,14 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from worktrees_case import ROOT, WT, sh  # noqa: E402
+from host_case import hermetic  # noqa: E402
 
 
 class Repo(unittest.TestCase):
     """A repo that uses agent worktrees (it holds factory/agent/worktrees.py) plus one worktree."""
 
     def setUp(self) -> None:
+        hermetic(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.main = os.path.realpath(tmp.name) + "/repo"
