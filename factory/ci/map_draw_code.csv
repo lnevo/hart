@@ -4,6 +4,13 @@ factory/repo/pipeline_map*
 factory/repo/agent_docs_map.py
 factory/pipeline/map/*
 factory/pipeline/map_*.py
+factory/pipeline/map_*.csv
+factory/pipeline/checks.toml
+factory/audit/check_agent_docs.py
+AGENTS.md
+*/AGENTS.md
+.claude/commands/*.md
+.cursor/*
 factory/pipeline/domains.py
 .gitmodules
 factory/audit/tests/pipeline_map_fixtures.py
@@ -12,8 +19,8 @@ factory/ci/map_draw_gate.py
 factory/ci/unit_extra.csv
 factory/ci/map_draw_code.csv
 docs/pipeline-map/timings.json
-www/scripts/[!t]*.py
-www/scripts/tables_*.py
+www/scripts/*.py
+!www/scripts/tests/*
 www/scripts/build_exam_answers.js
 www/scripts/deploy_hartrailroad.sh
 www/scripts/repo_guide_submodules.csv

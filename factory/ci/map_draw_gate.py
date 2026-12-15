@@ -8,6 +8,7 @@ import fnmatch
 import os
 import subprocess
 import sys
+import tomllib
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -24,11 +25,39 @@ NO_CHANGE = 3
 CODE = tuple(
     r["pattern"] for r in csv.DictReader(Path(__file__).with_name("map_draw_code.csv").read_text("utf-8").splitlines())
 )
-INPUTS = CODE
+INPUTS = tuple(p for p in CODE if not p.startswith("!"))
+EXCLUDED = tuple(p[1:] for p in CODE if p.startswith("!"))
+MAP_DIR = "factory/pipeline/map"
 
 
-def hits(paths: list[str]) -> list[str]:
-    return [p for p in paths if any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS)]
+def py_nodes(root: Path = ROOT) -> set[str]:
+    # why: the imports lane draws a link for each import between the map's Python nodes
+    found: set[str] = set()
+
+    def walk(obj: object) -> None:
+        if isinstance(obj, dict):
+            path = obj.get("path")
+            if isinstance(path, str) and path.endswith(".py"):
+                found.add(path)
+            for v in obj.values():
+                walk(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                walk(v)
+
+    for f in sorted((root / MAP_DIR).glob("*.toml")):
+        walk(tomllib.loads(f.read_text("utf-8")))
+    return found
+
+
+def hits(paths: list[str], root: Path = ROOT) -> list[str]:
+    nodes = py_nodes(root)
+    return [
+        p
+        for p in paths
+        if not any(fnmatch.fnmatchcase(p, x) for x in EXCLUDED)
+        and (p in nodes or any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS))
+    ]
 
 
 def pr_paths(root: Path) -> list[str]:
