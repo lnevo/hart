@@ -587,6 +587,11 @@ def main_red(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> tuple[bool, str]:
         return False, f"main red check: no push run of check.yml on main for {sha[:12]} yet; {NOT_BLOCKING}"
     except CiPassError as e:
         return False, f"main red check: could not ask GitHub ({e}); {NOT_BLOCKING}"
+    return run_verdict(slug, sha, run)
+
+
+def run_verdict(slug: str, sha: str, run: WorkflowRun) -> tuple[bool, str]:
+    # why: ci_wait.py reads each poll's run through this, so a wait ends with the same line and stop as one check
     url = run_url(slug, run)
     status, conclusion = run.status, run.conclusion
     if status != "completed":

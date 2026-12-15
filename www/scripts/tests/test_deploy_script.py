@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -51,7 +52,7 @@ class DeployScriptTest(unittest.TestCase):
             "import pathlib, sys\n(pathlib.Path(__file__).resolve().parents[3] / 'built').touch()\nsys.exit(7)\n"
         )
         (repo / "tools/hosts/deploy").mkdir(parents=True)
-        for name in ("ci_pass.py",):
+        for name in ("ci_pass.py", "ci_wait.py", "site_wait.py", "site_wait.csv"):
             shutil.copy(CI_PASS.parent / name, repo / "tools/hosts/deploy" / name)
         link = repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
         link.parent.mkdir(parents=True)
@@ -89,13 +90,17 @@ class DeployScriptTest(unittest.TestCase):
 echo "gh $*" >>"{self.tmp}/gh.log"
 for a in "$@"; do
   if [[ "$a" == repos/owner/repo/actions/workflows/check.yml/runs && -f "{self.tmp}/runs.json" ]]; then
-    cat "{self.tmp}/runs.json"; exit 0
+    cat "{self.tmp}/runs.json"
+    [[ ! -f "{self.tmp}/runs_next.json" ]] || mv "{self.tmp}/runs_next.json" "{self.tmp}/runs.json"
+    exit 0
   fi
 done
 echo "HTTP 401: Bad credentials (stand-in)" >&2
 exit 1
 """)
         gh.chmod(0o755)
+        self.manifest = self.repo / ".deploy-manifest.json"
+        self.manifest.write_text(json.dumps({"deploy": {"commit": self.sha}}))
 
     def deploy(self, *args: str) -> subprocess.CompletedProcess:
         env = {
@@ -103,6 +108,8 @@ exit 1
             "HART_WEB_HOST": "nowhere.invalid",
             "HART_WEB_DOCROOT": "/nowhere/",  # skips the openrsync check; rsync is never reached
             "HART_CI_REPO": "owner/repo",
+            "HART_CI_POLL_SECONDS": "0",
+            "HART_CI_NO_RUN_SECONDS": "0",
             "HART_HOLDS_DIR": str(self.holds),
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
         }
@@ -216,6 +223,7 @@ exit 1
         self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_status_prints_the_record(self):
+        self.manifest.unlink()
         done = self.deploy("--status")
         self.assertEqual(done.returncode, 0)
         self.assertIn("No deploy record", done.stdout)
@@ -426,6 +434,45 @@ exit 1
         self.assertEqual(done.returncode, 7, done.stderr)
         self.assertIn("ModuleNotFoundError", done.stderr)
         self.assertNotIn("main is red", done.stderr)
+
+    def commit_and_push(self, path: str) -> None:
+        (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.repo / path).write_text("x\n")
+        _git(self.repo, "add", path)
+        _git(self.repo, "commit", "-q", "-m", "change")
+        _git(self.repo, "push", "-q", "origin", "main")
+        self.sha = _git(self.repo, "rev-parse", "HEAD")
+
+    def test_server_config_since_the_last_deploy_waits_for_a_pending_run(self):
+        self.commit_and_push("www/.htaccess")
+        self.main_run(status="in_progress", conclusion=None)
+        first = (self.tmp / "runs.json").read_text()
+        self.main_run()
+        (self.tmp / "runs.json").rename(self.tmp / "runs_next.json")
+        (self.tmp / "runs.json").write_text(first)
+        done = self.deploy()
+        self.assertEqual(done.returncode, 7, done.stderr)
+        self.assertIn("site wait: waiting for main's push run: 1 path(s) changed since the last deploy", done.stderr)
+        self.assertIn("www/.htaccess (server config)", done.stderr)
+        self.assertIn(f"main red check: main's push run for {self.sha[:12]} passed ({URL})", done.stdout)
+
+    def test_a_run_still_going_when_the_wait_runs_out_stops_before_the_build(self):
+        self.commit_and_push("www/scripts/portal_new.py")
+        self.main_run(status="in_progress", conclusion=None)
+        with unittest.mock.patch.dict(os.environ, {"HART_CI_WAIT_MINUTES": "0"}):
+            done = self.deploy()
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(f"for {self.sha[:12]} is still in_progress after 0 min ({URL})", done.stderr)
+        self.assertFalse((self.tmp / "built").exists())
+        self.assertEqual([], self.network())
+
+    def test_page_text_since_the_last_deploy_does_not_wait(self):
+        self.commit_and_push("www/about/index.html")
+        self.main_run(status="in_progress", conclusion=None)
+        done = self.deploy()
+        self.assertEqual(done.returncode, 7, done.stderr)
+        self.assertIn("site wait: not waiting for main's push run: none of the 1 path(s)", done.stderr)
+        self.assertIn(f"is in_progress ({URL}); not waiting for it, {NOT_BLOCKING}", done.stdout)
 
 
 if __name__ == "__main__":
