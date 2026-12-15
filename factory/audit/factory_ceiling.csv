@@ -80,3 +80,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-15,agent/claude/bulletin-board,38,"D1215-e842: the SessionStart hook prints the desk bulletins first, with a size cap and silent failure; nothing to cut instead"
 2026-12-15,agent/claude/agent-a9ccd96ee1513a7e2,80,"D1215-904a: make land-wait watches a PR no land job drives (merged, closed, checks failed) so sessions stop writing their own polling loops; extends land-wait, nothing to cut instead"
 2026-12-15,agent/claude/api-cs1-144704,18,"D1215-c035: three check steps merged into their neighbours; each kept script runs the merged one in run_step so one step fails on what both failed on; the removed steps, shard rows and a workflow step are the cut"
+2026-12-15,agent/claude/api-fp6-170900,1101,"D1215-0a81: restores the tracer and golden G2 stamp reuse that #2690 removed (owner reversed D1215-70c3); make panels still runs every step; nothing to cut instead"
