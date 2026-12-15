@@ -1,6 +1,6 @@
 ---
 name: data-lane
-description: Builds one ADR-039 data-masters lane (a master file, its sidecar, its readers and checks) outside jmri/build/schematic/ and tools/hartlib/. Use for data-masters work on ops/, cats/data/, www/data/, factory/data/ and jmri/layouts/hart/data/. Give it one lane; it always runs in a worktree.
+description: Builds one ADR-039 data-masters lane (a master file, its sidecar, its readers and checks) outside jmri/build/schematic/ and tools/hartlib/. Use for data-masters work on ops/, cats/data/, www/data/, factory/data/ and jmri/layouts/hart/data/. Give it one lane; it always runs in a worktree. (max 200 turns: size the brief to fit)
 model: opus
 maxTurns: 200
 isolation: worktree

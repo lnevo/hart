@@ -7,6 +7,7 @@ cats/scripts/pi and cats/scripts/windows inside it.
 
 from __future__ import annotations
 
+import atexit
 import filecmp
 import hashlib
 import os
@@ -182,6 +183,19 @@ def stage_env(tmp: Path) -> dict[str, str]:
         PYTHONPYCACHEPREFIX=str(tmp / "pycache"),
     )
     return env
+
+
+_REUSE_ROOT: Path | None = None
+
+
+def stage_reuse_dir(env: dict[str, str]) -> str:
+    # why: one folder per process and per copied-in settings; tests whose build must run drop HART_STAGE_REUSE
+    global _REUSE_ROOT
+    if _REUSE_ROOT is None:
+        _REUSE_ROOT = Path(tempfile.mkdtemp(prefix="hart-stage-reuse-"))
+        atexit.register(shutil.rmtree, _REUSE_ROOT, True)
+    key = "\0".join(env.get(n, "") for n in ("HART_MQTT_BROKER", "HART_PI_USERFILES", "HART_WIN_USERFILES"))
+    return str(_REUSE_ROOT / hashlib.sha256(key.encode()).hexdigest()[:16])
 
 
 def run(script: Path, out: Path, env: dict[str, str], *flags: str, cwd: Path = ROOT) -> subprocess.CompletedProcess:

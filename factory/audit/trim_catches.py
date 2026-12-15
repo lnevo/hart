@@ -24,6 +24,7 @@ import hartlib.root
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/audit")
 import manifest_base
+import timings
 import trim_factory
 
 CACHE = Path.home() / ".cache/hart/trim/f0"
@@ -248,6 +249,21 @@ def catches(
     return {"steps": out, "unread_runs": sorted(unread)}
 
 
+def local_catches(log: Path | None, since: str = "") -> dict[str, dict[str, int]]:
+    # why: failed runs per step in the local log, by where they ran (ready, static, check.sh; older lines: unknown)
+    out: dict[str, dict[str, int]] = {}
+    if log is None or not log.is_file():
+        return out
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        cols = line.split("\t")
+        if len(cols) < 5 or cols[1] != "check" or cols[4] != "failed" or cols[0] < since:
+            continue
+        via = cols[7] if len(cols) == 8 and cols[7] else "unknown"
+        row = out.setdefault(cols[2], {})
+        row[via] = row.get(via, 0) + 1
+    return out
+
+
 def load_steps(root: Path, quiet: bool = True) -> dict[str, list[str]]:
     rows = tomllib.loads((root / "factory/pipeline/checks.toml").read_text(encoding="utf-8")).get("step", [])
     return {s["name"]: step_reads(s, quiet) for s in rows}
@@ -268,6 +284,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
                      lambda a, b: branch_changes(root, a, b), trim_factory.renames(root, args.days + 7))  # fmt: skip
     result |= {
         "generated": datetime.now(UTC).isoformat(timespec="seconds"), "days": args.days,
+        "local_failures": local_catches(timings.default_log(), (date.today() - timedelta(days=args.days)).isoformat()),
         "runs": len(runs), "failed_runs": sum(r.conclusion == "failure" for r in runs),
     }  # fmt: skip
     (args.cache / "catches.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8")
