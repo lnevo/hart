@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from worktrees_case import WT  # noqa: E402
+from host_case import hermetic  # noqa: E402
 
 SWEEP_NOW = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
 
@@ -117,6 +119,24 @@ class SubmodulePlanTest(unittest.TestCase):
             self.assertFalse(WT.pid_running(12345))
         self.assertTrue(WT.pid_running(os.getpid()))
 
+    @unittest.skipUnless(shutil.which("ps"), "ps not installed")
+    def test_process_start_of_this_process_is_a_time_before_now(self):
+        started = WT.process_start(os.getpid())
+        self.assertIsInstance(started, datetime)
+        self.assertLessEqual(started, datetime.now())
+
+    def test_process_start_reads_ps_and_a_failing_or_blank_ps_is_none(self):
+        said = subprocess.CompletedProcess([], 0, stdout="Sat Nov 21 14:25:32 2026\n", stderr="")
+        with mock.patch.object(WT.subprocess, "run", return_value=said) as run:
+            self.assertEqual(WT.process_start(4242), datetime(2026, 11, 21, 14, 25, 32))
+        self.assertEqual(run.call_args.args[0], ["ps", "-o", "lstart=", "-p", "4242"])
+        for failure in (OSError("no ps"), subprocess.TimeoutExpired("ps", 10)):
+            with self.subTest(failure=failure), mock.patch.object(WT.subprocess, "run", side_effect=failure):
+                self.assertIsNone(WT.process_start(4242))
+        gone = subprocess.CompletedProcess([], 1, stdout="", stderr="")
+        with mock.patch.object(WT.subprocess, "run", return_value=gone):
+            self.assertIsNone(WT.process_start(4242))
+
     def test_a_merged_worktree_outside_the_home_folder_is_kept(self):
         inside, outside = fake_tree("main/.claude/worktrees/a"), fake_tree("elsewhere/b")
         when = {t.path: SWEEP_NOW - timedelta(days=1) for t in (inside, outside)}
@@ -144,6 +164,7 @@ class SubmoduleSweepTest(unittest.TestCase):
     """A parent repository whose submodule has a merged and an unmerged worktree."""
 
     def setUp(self):
+        hermetic(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = Path(os.path.realpath(tmp.name))
