@@ -418,7 +418,7 @@ CHECK_SH_MACHINERY = {
     "factory/ci/unit_env.py",
 }
 SCRIPT_RE = re.compile(r"[\w$\"{}./*-]*/[\w*.-]*\.(?:py|sh)\b")
-TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|[\w/]+/tests)/test\*\.py')
+TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|"\$dir"|[\w/]+/tests)/test\*\.py')
 # the only `later` calls with a command of their own: unit()'s, the manifest's static lines (run_line, the panels
 # jobs first), its own lines and the placeholders that run nothing (true)
 LATER_OK = re.compile(

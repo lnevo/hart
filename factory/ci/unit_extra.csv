@@ -8,3 +8,4 @@ unit-guards test_pipeline_map_draw,.gitmodules
 unit-guards test_pipeline_map_draw,ops/hart-ops/card_pipeline/**/*
 unit-guards test_pipeline_map_draw,.claude/skills/**/*.md
 unit-guards test_pipeline_map_draw,.claude/agents/**/*.md
+unit-hosts test_operating,wiki/decisions/ADR-025-operating-flag.md

@@ -35,6 +35,13 @@ REPO_FILES = (
 )
 CODE = (*TOOLS, *LAYOUT, "ops/lib/**/*", *REPO_FILES)  # what a unit job reads unless it says more
 SITE = ("www/**/*", "ops/**/*", "docs/**/*", "wiki/**/*", "media/**/*", "archive/**/*", "external/**/*")
+# why: the path-gated kinds' traced reads and their groups, rows in unit_reads.csv (check_hand_tables): "@NAME" is a group
+READS: dict[str, tuple[str, ...]] = {"CODE": CODE, "LAYOUT": LAYOUT}
+for _row in csv.DictReader(Path(__file__).with_name("unit_reads.csv").read_text(encoding="utf-8").splitlines()):
+    _p = _row["pattern"]
+    READS[_row["name"]] = (*READS.get(_row["name"], ()), *(READS[_p[1:]] if _p.startswith("@") else (_p,)))
+RUNNER, LAYOUT_READS = READS["RUNNER"], READS["LAYOUT_READS"]
+GATED = ("unit-hosts", "unit-jmri", "unit-jmri-scripts", "unit-schematic", "unit-cats", "unit-anyrail", "unit-wiring")
 # The files of ops/hart-ops/data/ that unit-hart-ops reads (a trace of the whole suite, the sts-helpers tests
 # included): the rest of that folder (trains.csv, the queues, the sidecars) is not its input.
 UNIT_HART_OPS_DATA = (
@@ -107,6 +114,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # the site's crew.json and publications.json (factory/pipeline/panels.toml, step "schematic")
     "unit-schematic": (
         *CODE,
+        *LAYOUT_READS,
         "docs/ops/**/*",
         "factory/pipeline/map/**/*",
         "wiki/pipelines/**/*",
@@ -118,7 +126,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         "ops/hart-ops/publications/**/*",
     ),
     # test_levels_page compares the article it builds; nothing under docs/ is read
-    "unit-anyrail": (*CODE, "www/build/**/*"),
+    "unit-anyrail": (*LAYOUT_READS, "www/build/**/*"),
     # every tracked .py (test_block_lengths), and the car pipeline's masters its tests read, with their .columns.csv
     "unit-hartlib": (
         *CODE,
@@ -139,8 +147,9 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         ),
     ),
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
-    "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
+    "unit-cats": (*LAYOUT_READS, "ops/hart-ops/card_pipeline/**/*", "tools/hosts/**/*"),
 }
+BY_KIND.update({k: v for k, v in READS.items() if k.startswith("unit-")})
 LISTED_KINDS = frozenset(BY_KIND)
 for _job in filter(None, TEST_FOLDERS.values()):
     BY_KIND.setdefault(_job.split(" ", 1)[0], CODE)

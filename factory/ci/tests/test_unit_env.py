@@ -121,7 +121,7 @@ class Launchers(unittest.TestCase):
         lines = [ln.strip() for ln in (ROOT / "factory/check.sh").read_text().splitlines() if "-m unittest" in ln]
         self.assertTrue(lines)
         for line in lines:
-            self.assertTrue(line.startswith("unit "), line)
+            self.assertRegex(line, r"(?:^|; then |\|\| )unit ", line)  # why: unit_folder's calls are guarded
 
     def test_docs_checks_clears_them_before_its_unit_tests(self) -> None:
         text = (ROOT / "factory/ci/docs_checks.sh").read_text()

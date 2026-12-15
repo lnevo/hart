@@ -85,8 +85,22 @@ fi
 # A schematic check that cannot load the plugin fails, as in CI: no ALL PASSED without the submodule. SCHEMATIC_REQUIRED=0 skips them.
 export SCHEMATIC_REQUIRED="${SCHEMATIC_REQUIRED:-1}"
 fail=0
-# Every queued job runs each time; check.sh keeps no state between runs (ADR-037, amendment of 2026-12-04).
-# CHECK_ONLY=<regex> runs the jobs whose name matches.
+# Every queued job runs each time, no state kept (ADR-037, amendments of 2026-12-04 and 2026-12-15). CHECK_ONLY=<regex>
+# runs the jobs whose name matches. CHECK_GATE_SKIP: unit kinds a pull request skips (factory/ci/path_gate.py);
+# CHECK_GATE_KEEP: their ruling-enforcer test files, queued anyway. unit_folder KIND DIR: one job, or the kept files.
+GATE_SKIP=" ${CHECK_GATE_SKIP:-} " GATE_KEEP=" ${CHECK_GATE_KEEP:-} " gate_skipped=()
+unset CHECK_GATE_SKIP CHECK_GATE_KEEP
+gated() { [[ "$GATE_SKIP" == *" $1 "* ]]; }
+gate_out() { gated "$1" && [[ "$GATE_KEEP" != *" $2 "* ]] && gate_skipped+=("$1 $(basename "${2%.py}")"); }
+unit_folder() {
+  local kind=$1 dir=$2 t
+  if ! gated "$kind"; then
+    unit "$kind" "$PY" -m unittest discover -b -q -s "$dir"
+  else for t in "$dir"/test*.py; do
+    gate_out "$kind" "$t" && continue
+    unit "$kind $(basename "${t%.py}")" "$PY" -m unittest discover -b -q -s "$dir" -p "${t##*/}"
+  done; fi
+}
 SHARD="${CHECK_SHARD:-}" GUARDS_HOW="${CHECK_GUARDS:-first}"   # both below; never in a job's environment (a job's test runs check.sh)
 unset CHECK_SHARD CHECK_GUARDS
 # CHECK_RESULTS_TO=<file>: once every job is done, "<name><TAB>passed|failed" per queued job, which
@@ -361,9 +375,10 @@ done
 # one job: its four cores are full for minutes, so a split would only add some 50 interpreter starts.
 JMRI_TESTS=jmri/layouts/hart/scripts/tests
 if [[ -n "${CI:-}" ]]; then
-  unit unit-jmri "$PY" -m unittest discover -b -q -s jmri/layouts/hart/scripts/tests
+  unit_folder unit-jmri "$JMRI_TESTS"
 else
   for t in $(slow_first "$JMRI_TESTS"/test*.py); do
+    gate_out unit-jmri "$t" && continue
     f="$(basename "$t")"
     unit "unit-jmri ${f%.py}" "$PY" -m unittest discover -b -q -s "$JMRI_TESTS" -p "$f"
   done
@@ -397,6 +412,7 @@ for t in $(slow_first tools/hosts/tests/test*.py factory/audit/tests/test*.py jm
   fi
   [[ "$d" == tools/hosts/tests ]] && kind=unit-hosts
   [[ "$d" == jmri/build/schematic/tests ]] && kind=unit-schematic
+  gate_out "$kind" "$t" && continue
   if [[ "$BY_CLASS" == *" $f "* ]]; then
     classes="$("$PY" factory/audit/test_classes.py "$t")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
     for c in $classes; do
@@ -412,15 +428,15 @@ for t in $(slow_first tools/hosts/tests/test*.py factory/audit/tests/test*.py jm
     unit "$kind ${f%.py}" "$PY" -m unittest discover -b -q -s "$d" -p "$f"
   fi
 done
-unit unit-jmri-scripts "$PY" -m unittest discover -b -q -s jmri/scripts/tests
-unit unit-cats "$PY" -m unittest discover -b -q -s cats/scripts/tests
-unit unit-wiring "$PY" -m unittest discover -b -q -s docs/wiring/scripts/tests
+unit_folder unit-jmri-scripts jmri/scripts/tests
+unit_folder unit-cats cats/scripts/tests
+unit_folder unit-wiring docs/wiring/scripts/tests
 unit unit-mimic "$PY" -m unittest discover -b -q -s tools/mqtt-mimic/tests
 unit "unit-mimic signal_twin" "$PY" -m unittest discover -b -q -s tools/signal_twin/tests
 unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
 unit "unit-hartlib layout" "$PY" -m unittest discover -b -q -s tools/hartlib/src/hartlib/layout/tests
 unit "unit-hartlib ops" "$PY" -m unittest discover -b -q -s ops/lib/hartops/tests
-unit unit-anyrail "$PY" -m unittest discover -b -q -s jmri/build/anyrail/tests
+unit_folder unit-anyrail jmri/build/anyrail/tests
 unit unit-portal "$PY" -m unittest discover -b -q -s www/scripts/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
 # without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.
@@ -453,8 +469,10 @@ done
 # CHECK_SHARD=I/N (.github/workflows/check.yml, one shard per runner): keep only shard I's share of the queued jobs,
 # in queue order (factory/ci/shards.py pick: the panels jobs together on shard 1, the rest balanced by their measured
 # seconds; every job on exactly one shard). Unset, every queued job runs, as on the Mac, make remote and win_run.sh.
+(( ${#gate_skipped[@]} == 0 )) || printf -- "--- path gate skipped (inputs unchanged; the plan job's summary says why): %s\n" "${gate_skipped[@]}"
 if [[ -n "$SHARD" ]] && (( ${#names[@]} > 0 )); then
   printf '%s\n' "${names[@]}" >"$JOBS/all-names"
+  [[ -z "${GATE_SKIP// /}" ]] || unset CHECK_SHARD_LABEL  # why: plan labelled every job; the gate's skips are no drift
   picked="$("$PY" factory/ci/shards.py pick "$SHARD" "$JOBS/all-names" --count "${#names[@]}")" ||
     { echo "STOP: factory/ci/shards.py pick $SHARD failed (its error is above); no check ran" >&2; exit 2; }
   keep_names=() keep_cmds=()
