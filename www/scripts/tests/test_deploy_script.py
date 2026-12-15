@@ -78,6 +78,9 @@ class DeployScriptTest(unittest.TestCase):
         shutil.copytree(root / "repo", self.repo, symlinks=True)
         _git(self.repo, "remote", "set-url", "origin", str(origin))
         self.holds = self.tmp / "holds"
+        self.home = self.tmp / "home"
+        self.cache = self.home / ".cache" / "hart"
+        self.cache.mkdir(parents=True)
         self.lock = self.repo / ".git" / "hart-site-deploy.lock"
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
@@ -112,6 +115,9 @@ exit 1
             "HART_CI_NO_RUN_SECONDS": "0",
             "HART_HOLDS_DIR": str(self.holds),
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+            "HOME": str(
+                self.home
+            ),  # why: the portal keeps its upload hash and known_hosts file under $HOME/.cache/hart
         }
         return subprocess.run(
             ["bash", str(self.repo / "www" / "scripts" / SCRIPT.name), *args], capture_output=True, text=True, env=env
@@ -230,12 +236,18 @@ exit 1
 
     # ---- --portal (ADR-040 amendment of 2026-11-30): the status portal, every minute from cron ----
 
-    def portal_stubs(self, status: str = "401", start: str = "401") -> None:
-        """A build stub that writes one page, an rsync that logs and succeeds, and a curl that answers `status`."""
+    def portal_stubs(self, status: str = "401", start: str = "401", known: bool = True) -> None:
+        """A build stub (a new "built" time each run), an rsync that logs, a curl that answers `status`."""
         (self.repo / "factory/status").mkdir(parents=True)
         (self.repo / "factory/status/build.py").write_text(
-            "import pathlib, sys\nout = pathlib.Path(sys.argv[1]); out.mkdir(parents=True); (out / 'index.html').write_text('x')\n"
+            "import pathlib, sys, time\nout = pathlib.Path(sys.argv[1]); (out / 'data').mkdir(parents=True)\n"
+            "(out / 'index.html').write_text('x')\n"
+            f"p = pathlib.Path({str(self.tmp / 'payload')!r})\n"
+            "body = p.read_text() if p.exists() else 'one'\n"
+            '(out / \'data\' / \'work.json\').write_text(\'{"built": "%s", "v": "%s"}\' % (time.time_ns(), body))\n'
         )
+        if known:
+            (self.cache / "deploy_known_hosts").write_text("server.invalid ssh-ed25519 AAAA\n")
         rsync = self.bin / "rsync"
         rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
         rsync.chmod(0o755)
@@ -477,3 +489,69 @@ exit 1
 
 if __name__ == "__main__":
     unittest.main()
+
+    def portal_run(self):
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        return self.deploy("--portal")
+
+    def rsyncs(self) -> list[str]:
+        return [line for line in self.network() if line.startswith("rsync")]
+
+    def test_portal_changed_data_uploads_and_writes_the_hash(self):
+        self.portal_stubs()
+        done = self.portal_run()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(len(self.rsyncs()), 1)
+        self.assertEqual(len((self.cache / "portal-upload.sha256").read_text().strip()), 64)
+        (self.tmp / "payload").write_text("two")
+        before = (self.cache / "portal-upload.sha256").read_text()
+        self.assertEqual(self.portal_run().returncode, 0)
+        self.assertEqual(len(self.rsyncs()), 2)
+        self.assertNotEqual((self.cache / "portal-upload.sha256").read_text(), before)
+
+    def test_portal_unchanged_skips_only_the_upload_and_still_probes(self):
+        self.portal_stubs()
+        self.assertEqual(self.portal_run().returncode, 0)
+        (self.tmp / "network.log").unlink()
+        done = self.portal_run()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("portal: unchanged since the last upload, no upload", done.stdout)
+        log = self.network()
+        self.assertTrue(log and all(line.startswith("curl") for line in log), log)
+
+    def test_portal_failed_probe_still_refuses_when_nothing_changed(self):
+        self.portal_stubs()
+        self.assertEqual(self.portal_run().returncode, 0)
+        shutil.rmtree(self.repo / "factory/status")
+        self.portal_stubs(status="200")
+        done = self.portal_run()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("answered 200", done.stderr)
+
+    def test_portal_a_failed_upload_leaves_no_hash(self):
+        self.portal_stubs()
+        rsync = self.bin / "rsync"
+        rsync.write_text("#!/bin/sh\nexit 23\n")
+        self.assertNotEqual(self.portal_run().returncode, 0)
+        self.assertFalse((self.cache / "portal-upload.sha256").exists())
+
+    def test_portal_without_the_known_hosts_file_refuses_the_upload(self):
+        self.portal_stubs(known=False)
+        done = self.portal_run()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("deploy_known_hosts is missing or empty; the owner must create it", done.stderr)
+        self.assertEqual(self.rsyncs(), [])
+        self.assertTrue(any(line.startswith("curl") for line in self.network()))
+        (self.cache / "deploy_known_hosts").write_text("")
+        self.assertEqual(self.portal_run().returncode, 1)
+        self.assertEqual(self.rsyncs(), [])
+
+    def test_portal_ssh_options_check_the_owners_host_key_file(self):
+        self.portal_stubs()
+        self.assertEqual(self.portal_run().returncode, 0)
+        (line,) = self.rsyncs()
+        self.assertIn("StrictHostKeyChecking=yes", line)
+        self.assertIn(f"UserKnownHostsFile={self.cache}/deploy_known_hosts", line)
+        for loose in ("LogLevel", "/dev/null", "accept-new", "StrictHostKeyChecking=no"):
+            self.assertNotIn(loose, line)
