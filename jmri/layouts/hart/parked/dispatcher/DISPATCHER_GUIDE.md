@@ -227,4 +227,4 @@ Signal Mode**. Store from PanelPro if you change it there.
    **NX Mast 4RA → NX Mast 2L** (OS W-1 out).
 
 Do not click Dispatcher System **MoveTo** labels as NX points — those are a
-different desk. Hand-throws 116/118/119 and yard stubs are not NX ends.
+different desk. Yard stubs are not NX ends (switches 7, 9, 11 and 13 are wired with motors).
