@@ -16,7 +16,11 @@
 # reaches. A write stops at the first failure, since what follows reads that step's output (step) or the files it
 # checks (guard); --check runs every step and names each stale one.
 #
-# Every step and guard runs on every run (owner, D1215-70c3: no skipping).
+# Every step and guard runs on every run. A step runs under a hook that logs the repo files its Python processes read,
+# probe and list (factory/audit/traced.py); after a successful run it records a stamp of those files, its outputs, its
+# code and the plugin's commit (jmri/build/schematic/panel_stamps.py, kept per checkout in .cache/panel-stamps/). The
+# stamps are recorded only for golden's reuse (factory/pipeline/golden_reads.py) and never skip a step (D1215-0a81). A
+# step that ran a program the hook cannot see records nothing.
 #
 # SML discovery: when sml-current says stale (exit 4) in a write, the run discovers and goes on to tables, but only
 # on the Mac (uname Darwin), outside CI, while the operating flag is clear (tools/hosts/operating.sh) and with
@@ -67,15 +71,39 @@ for line in "${STEP_LINES[@]}"; do
   case "${w[2]:-x}" in *[!0-9]*) manifest_stop "manifest.py printed \"$line\", not a step line" ;; esac
   [ ${#w[@]} -ge $((w[2] + 5)) ] || manifest_stop "manifest.py printed \"$line\", with no command"
 done
+STAMPS=(python3 jmri/build/schematic/panel_stamps.py)
+# No stamps while HART_TABLES is set or the plugin is off its pin: nothing is recorded (said once).
+why=$("${STAMPS[@]}" unstampable) && unstamped=0 || unstamped=1
+if [ "$unstamped" -eq 1 ]; then
+  echo "stamps off for this run: $why"
+  nostamp=1
+else
+  nostamp=0
+fi
+
 failed=()
-# run_step STOP KIND NAME CMD...: KIND is "step" for a step that writes (or checks, with --check) and "guard" for a
-# check.
+# traced LOG CMD...: run CMD with the trace hook logging into LOG (factory/audit/traced.py), or plainly when LOG is empty.
+traced() {
+  local log=$1
+  shift
+  if [ -z "$log" ]; then "$@"; return; fi
+  env -u HART_TRACE_SPAWN HART_TRACE_LOG="$log" HART_TRACE_ROOT="$PWD" \
+    PYTHONPATH="$PWD/factory/audit/trace_hook${PYTHONPATH:+:$PYTHONPATH}" "$@"
+}
+# run_step STOP KIND NAME CMD...: KIND is "stamped" for a step (it records a stamp after a successful run,
+# jmri/build/schematic/panel_stamps.py) and "guard" for a check, which records none.
 run_step() {
   local stop=$1 kind=$2 name=$3 start=$SECONDS
   shift 3
   echo "== $name"
   local out; out=$(mktemp)
-  "$@" ${cargs[@]+"${cargs[@]}"} | tee "$out"
+  local trace=""
+  if [ "$kind" = stamped ] && [ "$nostamp" -eq 0 ]; then
+    trace=$(mktemp)
+    printf '0\tb\n' >"$trace"      # the runner starts one Python process: its start must be in the trace
+    "${STAMPS[@]}" snapshot "$trace.before"     # git and plugin state now: a change while the step runs records nothing
+  fi
+  traced "$trace" "$@" ${cargs[@]+"${cargs[@]}"} | tee "$out"
   local rc=${PIPESTATUS[0]} tee_rc=${PIPESTATUS[1]}
   [ "$rc" -eq 0 ] && [ "$tee_rc" -ne 0 ] && { echo "   $name: could not save its output ($out)"; rc=$tee_rc; }
   if [ "$rc" -eq 0 ]; then
@@ -85,10 +113,20 @@ run_step() {
     else
       step_timing panels "$name" $((SECONDS - start)) ok "$timing_mode"
     fi
-    rm -f "$out"
+    # a step that printed SKIPPED did not really run (plugin off its pin): it must not stamp
+    if [ -n "$trace" ]; then
+      if grep -q '^SKIPPED' "$out"; then
+        echo "   $name: printed SKIPPED, no stamp"
+        "${STAMPS[@]}" forget "$name"
+      else
+        "${STAMPS[@]}" record "$name" --trace "$trace" --snapshot "$trace.before" "$@"
+      fi
+    fi
+    rm -f "$out" ${trace:+"$trace" "$trace.before"}
   else
-    rm -f "$out"
+    rm -f "$out" ${trace:+"$trace" "$trace.before"}
     echo "   $name: FAILED, $((SECONDS - start)) s"
+    [ "$kind" = stamped ] && "${STAMPS[@]}" forget "$name"
     if [ "$name" = sml-current ] && [ "$rc" -eq 4 ] && [ "$discovered" -eq 0 ] && discover_sml; then
       run_step "$stop" "$kind" "$name" "$@"     # once: discovered=1 now, so a second stale verdict stops the run
       return                                    # (the retry logs the step's one timing line)
@@ -148,7 +186,7 @@ discover_sml() {
   echo "   sml-discover: ok, $((SECONDS - t0)) s"
 }
 # A step that writes its outputs (or checks them, with --check).
-step() { run_step "later steps read what $1 writes" step "$@"; }
+step() { run_step "later steps read what $1 writes" stamped "$@"; }
 # A step that only checks, in both modes: it writes nothing, and its message names what to run by hand.
 guard() { run_step "$1 only checks and it failed; later steps read the files it checks" guard "$@"; }
 

@@ -3,6 +3,6 @@
 Rules for `jmri/build/schematic/`, on top of the root [`AGENTS.md`](../../../AGENTS.md). Background and the owner's words: [`docs/agent/folder-rules-background.md`](../../../docs/agent/folder-rules-background.md).
 
 - Geometry **1:1**; new track is **Mainline → Yes**. `make panels CHECK=1` before a commit; outputs stay byte-identical unless the task changes them. Approval fingerprints: the `panel-approval` skill. Code here gets `/code-review high`.
-- Approved track geometry is frozen during label work (R39): change no coordinate, and never stretch the layout to fit a label.
-- Main and upper are yours to decide. Only staging must match exactly. A main or upper change that moves things but keeps the structure needs no owner approval when the checks pass (R63); a change of structure goes to the owner.
+- Approved track geometry is frozen during label work (R9): change no coordinate, and never stretch the layout to fit a label.
+- Main and upper are yours to decide. Only staging must match exactly. Placements are your call within the overlaps already approved with the schematic (R63); a change to the track plan or the general layout goes to the owner.
 - A switch is named by its switch number, never by its DCC address (R40). A DCC twin's name follows the switch number and its address is the `dcc` column: "DCC Switch 101" has address 120 (`MTT120`); address 101 is staging Switch 3. Give both.
