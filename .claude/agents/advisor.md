@@ -1,6 +1,6 @@
 ---
 name: advisor
-description: Read-only second opinion from Fable on one small, hard problem (a signalling rule, a data-model choice, an edge case). Give it the problem, facts, files, rulings and options tried. It returns a recommendation with its reasoning and the cases it checked; it does not edit. (max 80 turns: size the brief to fit)
+description: Read-only second opinion from Fable on one small, hard problem (a signalling rule, a data-model choice, an edge case). Give it the problem, facts, files, the rulings it must keep and the options already tried. It returns a recommendation and the cases it checked; it does not edit. (max 80 turns: size the brief to fit)
 model: fable
 maxTurns: 80
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow

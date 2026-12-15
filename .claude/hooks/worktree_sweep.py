@@ -38,7 +38,7 @@ BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
 PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it runs beside the sweep
 BULLETIN_ENV = "HART_BULLETINS"  # why: tests point this at a sample board
-BULLETIN_CAP = 1500  # bytes; a session's preview shows only the first ~2 KB of the start-up text
+BULLETIN_CAP = 1500  # why: a session's preview shows only the first ~2 KB of the start-up text
 BULLETIN_HEAD = "BULLETIN BOARD (Timetable = wiki/rulings.toml; SI = special instruction; BO = bulletin order. Ack new ones to the desk.)"
 PRUNE_SCRIPT = "factory/agent/progress_prune.py"
 LANES_TIMEOUT = 25
@@ -177,7 +177,6 @@ def main() -> int:
 
 
 def bulletin_lines(now: datetime | None = None) -> list[str]:
-    """The active bulletins of the desk's board, one line each, capped; nothing when the file is missing or bad."""
     try:
         path = Path(os.environ.get(BULLETIN_ENV) or Path.home() / ".cache/hart/bulletins.toml")
         entries = tomllib.loads(path.read_text(encoding="utf-8")).get("bulletin", [])
@@ -190,7 +189,7 @@ def bulletin_lines(now: datetime | None = None) -> list[str]:
                 if datetime.fromisoformat(expires).date() < today:
                     continue
             except ValueError:
-                pass  # free text ("when written into every agent description") stays active
+                pass  # why: free text such as "when written into the agents" stays active
             line = f"{e['no']} ({e['decision']}, expires {expires}): {e['text']}"
             if used + len(line) + 1 > BULLETIN_CAP:
                 line = line[: max(0, BULLETIN_CAP - used - 4)].rstrip() + "..."
@@ -200,7 +199,7 @@ def bulletin_lines(now: datetime | None = None) -> list[str]:
             out.append(line)
             used += len(line) + 1
         return [BULLETIN_HEAD, *out] if out else []
-    except Exception:  # why: a missing or invalid board must never break the start-up hook
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # why: a missing or bad board must never break start-up
         return []
 
 
