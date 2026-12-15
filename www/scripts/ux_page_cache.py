@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shutil
@@ -13,6 +12,8 @@ from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, TypedDict
+
+from hartlib.core import fingerprint
 
 import ux_cdp
 import ux_contrast
@@ -32,11 +33,13 @@ class Entry(TypedDict):
 
 
 def measure_version(rubric: Mapping[str, Any]) -> str:
-    digest = hashlib.sha1(usedforsecurity=False)
-    for path in (Path(ux_page.__file__), Path(ux_cdp.__file__), Path(ux_contrast.__file__), ux_page.PROBE):
-        digest.update(path.read_bytes())
-    digest.update(json.dumps({"run": rubric["run"], "axe": rubric["axe"]}, sort_keys=True).encode())
-    return digest.hexdigest()[:12]
+    return fingerprint.key(
+        Path(ux_page.__file__),
+        Path(ux_cdp.__file__),
+        Path(ux_contrast.__file__),
+        ux_page.PROBE,
+        json.dumps({"run": rubric["run"], "axe": rubric["axe"]}, sort_keys=True),
+    )[:12]
 
 
 def _open(url: str, method: str) -> tuple[int, bytes, dict[str, str]] | None:
@@ -61,7 +64,7 @@ def body_digest(url: str) -> str | None:
     got = _open(url, "GET")
     if got is None or not 200 <= got[0] < 300:
         return None
-    return hashlib.sha1(got[1], usedforsecurity=False).hexdigest()
+    return fingerprint.key(got[1])
 
 
 def token(url: str, kind: str) -> str | None:
@@ -74,7 +77,7 @@ def token(url: str, kind: str) -> str | None:
     got = _open(url, "GET")
     if got is None:
         return None
-    return f"{got[0]} {hashlib.sha1(got[1], usedforsecurity=False).hexdigest()}"
+    return f"{got[0]} {fingerprint.key(got[1])}"
 
 
 def tokens(wanted: Mapping[str, str], workers: int) -> dict[str, str | None]:
@@ -92,11 +95,9 @@ def html_digests(base: str, paths: Iterable[str], workers: int) -> dict[str, str
 def site_key(html: Mapping[str, str | None], deps: Mapping[str, Mapping[str, str]]) -> str | None:
     if any(v is None for v in html.values()):
         return None
-    digest = hashlib.sha1(usedforsecurity=False)
-    for path in sorted(html):
-        got = deps.get(path, {})
-        digest.update(json.dumps([path, html[path], sorted(got.items())]).encode())
-    return digest.hexdigest()[:12]
+    return fingerprint.key(
+        *(json.dumps([p, html[p], sorted(deps.get(p, {}).items())]) for p in sorted(html))
+    )[:12]
 
 
 class Store:
@@ -105,9 +106,7 @@ class Store:
         self.base = base.rstrip("/")
 
     def file(self, path: str) -> Path:
-        return self.folder / (
-            hashlib.sha1((self.base + path).encode(), usedforsecurity=False).hexdigest()[:20] + ".json"
-        )
+        return self.folder / (fingerprint.key(self.base + path)[:20] + ".json")
 
     def load(self, path: str) -> Entry | None:
         try:
