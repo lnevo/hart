@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import shutil
+import re
 import sys
 import tempfile
 import tomllib
@@ -153,10 +154,12 @@ class PrivateNameAndTables(unittest.TestCase):
         # unit-jmri is a unit-test job, not a manifest step (ADR-037 point 4): check.sh runs it as the hook does.
         # why: check.sh runs it on the repo's Python ("$PY") where the hook names python3
         self.assertEqual(after.UNIT_JMRI_ARGV[0], "python3")
-        self.assertIn(
-            f'unit {after.UNIT_JMRI} "$PY" ' + " ".join(after.UNIT_JMRI_ARGV[1:]),
-            (ROOT / "factory/check.sh").read_text(encoding="utf-8"),
-        )
+        # why: check.sh queues it through unit_folder (the path gate), which runs discover -b -q -s on the folder
+        text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
+        self.assertEqual(after.UNIT_JMRI_ARGV[1:-1], ["-m", "unittest", "discover", "-b", "-q", "-s"])
+        self.assertIn(f"JMRI_TESTS={after.UNIT_JMRI_ARGV[-1]}\n", text)
+        self.assertIn(f'unit_folder {after.UNIT_JMRI} "$JMRI_TESTS"', text)
+        self.assertIn('unit "$kind" "$PY" -m unittest discover -b -q -s "$dir"', text)
 
     def test_after_edit_manifest_problems_are_errors_not_an_empty_list(self) -> None:
         after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_broken_test")
@@ -204,7 +207,12 @@ class PrivateNameAndTables(unittest.TestCase):
             )
         check_sh = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
         for folder in after.TEST_DIRS:  # each searched folder is a unit job of check.sh, so nothing only runs here
-            self.assertIn(f'"$PY" -m unittest discover -b -q -s {folder}\n', check_sh, folder)
+            # why: a folder run through unit_folder (the path gate) names it after the kind, not after -s
+            queued = f'"$PY" -m unittest discover -b -q -s {folder}\n' in check_sh
+            self.assertTrue(
+                queued or re.search(rf"^\s*(unit_folder unit-[\w-]+ |JMRI_TESTS=){re.escape(folder)}$", check_sh, re.M),
+                folder,
+            )
 
     def test_real_name_check_loads_and_passes_clean_text(self) -> None:
         guard = load(MAIN_GUARD, "hart_main_guard_real_name_test")
