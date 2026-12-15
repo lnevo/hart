@@ -40,7 +40,8 @@ class CommittedFingerprint(unittest.TestCase):
         (data / "masts.csv").write_text("a\n")
         (out / "schematic-system-draft.svg").write_text("<svg/>")
         (out / "stations/barn.svg").write_text("<svg>barn</svg>")
-        self.data, self.out, self.commit = data, out, ["abc123"]
+        self.data, self.out = data, out
+        self.commit: list[str | None] = ["abc123"]
         self.drawn = 0
 
         def draw():

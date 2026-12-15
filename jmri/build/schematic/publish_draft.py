@@ -262,6 +262,8 @@ def view_files() -> list[str]:
     )
 
 
+# why: plan_generated.json, preferences_generated.json, devices_field.csv, devices_generated.csv and
+# why: label_track_keys.csv reach the drawing only through the merged view, so the view's files are hashed
 def fingerprint(commit: str | None) -> dict | None:
     if commit is None:
         return None
