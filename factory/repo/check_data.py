@@ -379,13 +379,9 @@ def check_retired_keys() -> int:
 
 
 def run_step() -> int:
-    """The data-schemas step: the CSV sidecars, then (with no arguments) the JSON schemas; both always run."""
-    codes = [main()]
-    if len(sys.argv) == 1:
-        import check_json  # why: a separate script in this folder, run here so one step holds both checks
+    import check_json  # why: a script of this folder, run here so one step holds both checks
 
-        codes.append(check_json.main([]))
-    return max(codes)
+    return int(max(main(), check_json.main([]) if len(sys.argv) == 1 else 0))
 
 
 if __name__ == "__main__":
