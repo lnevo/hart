@@ -263,6 +263,11 @@ def check_marker(pid: int, session: str, w: World, ttl: timedelta = READY_TTL) -
 def find_target(name: str, records: list[tab_title.Record]) -> tab_title.Record:
     key = name.strip().casefold()
     hits = [r for r in records if key and key in (r.title.casefold(), r.name.casefold())]
+    if not hits and key:
+        # why: a session that never ran make tab has no title record; its /rename name is in the registry
+        by_name = {k.casefold(): pid for k, pid in (session_registry.running_sessions() or {}).items()}
+        if key in by_name:
+            return tab_title.Record(title="", session="", pid=by_name[key], name=name.strip(), at="")
     if not hits:
         raise Refused(f"no running session has the tab title or name {name!r}")
     if len(hits) > 1:
@@ -314,15 +319,15 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
     entry = registry_entry(rec.pid)
     session = str(entry.get("sessionId") or "")
     if not str(entry.get("name") or "").strip():
-        raise Refused(f"{rec.title!r} has no name in Claude Code's session registry to match its cleared line")
+        raise Refused(f"{(rec.title or rec.name)!r} has no name in Claude Code's session registry to match its cleared line")
     if entry.get("status") != "idle":
-        raise Refused(f"{rec.title!r} is not idle (registry status {entry.get('status')!r})")
+        raise Refused(f"{(rec.title or rec.name)!r} is not idle (registry status {entry.get('status')!r})")
     marker = check_marker(rec.pid, session, w)
     if tasks := open_tasks(rec.pid, session, w):
         raise Refused("still open: " + "; ".join(tasks))
     tty = tty_of(rec.pid, w)
     if not input_empty(iterm(tty, "read", w)):
-        raise Refused(f"the input line of {rec.title!r} is not empty, or its prompt was not found on screen")
+        raise Refused(f"the input line of {(rec.title or rec.name)!r} is not empty, or its prompt was not found on screen")
     return rec, tty, marker, str(entry["name"]).strip()
 
 
@@ -381,7 +386,7 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
     # why: the checks run under the lock, just before typing, so two runs never type into one session
     with lock(find_target(name, tab_title.live_records()).pid, w.env):
         rec, tty, marker, reg_name = check_target(name, w)
-        what = f"{rec.title!r} (process {rec.pid}, {tty}, ready since {marker['at']})"
+        what = f"{(rec.title or rec.name)!r} (process {rec.pid}, {tty}, ready since {marker['at']})"
         if dry:
             w.out(f"DRY: every check passed; would type '/clear' + Return into the iTerm2 session on {tty}: {what}")
             return 0

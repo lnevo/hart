@@ -195,6 +195,21 @@ class Clear(Base):
         self.make_ready()
         self.assertIn("no running session", self.refused(clear_session.clear, "nobody", True, self.world))
 
+    def test_registry_name_without_title_record_found(self) -> None:
+        (self.base / "titles" / f"{PID}.json").unlink()
+        self.registry("idle")  # why: hart-7a is in the registry only, as for a session that never ran make tab
+        rec = clear_session.find_target("hart-7a", [])
+        self.assertEqual((rec.pid, rec.title), (PID, ""))
+        self.make_ready()
+        self.assertEqual(clear_session.check_target("HART-7A", self.world)[0].pid, PID)
+
+    def test_registry_name_of_dead_pid_refused(self) -> None:
+        (self.base / "titles" / f"{PID}.json").unlink()
+        dead = 2**22 + 12345
+        entry = {"pid": dead, "sessionId": "s-dead", "name": "gone", "status": "idle"}
+        (self.base / "sessions" / f"{dead}.json").write_text(json.dumps(entry), encoding="utf-8")
+        self.assertIn("no running session", self.refused(clear_session.find_target, "gone", []))
+
     def test_ambiguous_name_refused(self) -> None:
         self.title("hart-test lead", "hart-9z", pid=os.getppid())
         self.assertIn("names 2 sessions", self.refused(clear_session.check_target, "hart-test lead", self.world))
