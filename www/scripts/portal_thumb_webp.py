@@ -1,16 +1,28 @@
 from __future__ import annotations
 
-import hashlib
 import inspect
+import io
 import os
-import shutil
+import sys
 from pathlib import Path
 
 THUMB_WEBP_QUALITY = 74
 THUMB_WEBP_MIN_GAIN = 0.15
 
 
-def _render(jpg: Path, out: Path) -> None:
+def fingerprint():
+    """hartlib.core.fingerprint, found by walking up to tools/hartlib/src (hartlib needs git, so it is loaded late)."""
+    src = [str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()]
+    if not src:
+        sys.exit(f"no tools/hartlib/src above {__file__}")
+    if src[0] not in sys.path:
+        sys.path.insert(0, src[0])
+    from hartlib.core import fingerprint as fp
+
+    return fp
+
+
+def _render(jpg: Path, out) -> None:
     from PIL import Image, ImageOps
 
     with Image.open(jpg) as im:
@@ -28,20 +40,18 @@ def make(jpg: Path, cache: Path | None, key: bytes) -> bool:
     if cache is None:
         _render(jpg, webp)
     else:
-        h = hashlib.sha256(f"{_SOURCE}|{THUMB_WEBP_QUALITY}|".encode() + key + b"|")
-        h.update(jpg.read_bytes())
-        kept = cache / f"{h.hexdigest()}.webp"
-        try:
-            shutil.copyfile(kept, webp)
-            os.utime(kept)
-        except FileNotFoundError:
-            tmp = kept.with_name(f"{kept.stem}.{os.getpid()}.tmp")
-            try:
-                _render(jpg, tmp)
-                os.replace(tmp, kept)
-            finally:
-                tmp.unlink(missing_ok=True)
-            shutil.copyfile(kept, webp)
+        fp = fingerprint()
+        store = fp.Cache(cache)
+        k = fp.key(f"{_SOURCE}|{THUMB_WEBP_QUALITY}|", key, jpg) + ".webp"
+        data = store.get(k)
+        if data is None:
+            buf = io.BytesIO()
+            _render(jpg, buf)
+            data = buf.getvalue()
+            store.put(k, data)
+        else:
+            os.utime(store.path(k))  # last use, for pruning
+        webp.write_bytes(data)
     if webp.stat().st_size > jpg.stat().st_size * (1 - THUMB_WEBP_MIN_GAIN):
         webp.unlink()
         return False
