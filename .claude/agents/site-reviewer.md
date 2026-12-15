@@ -1,6 +1,6 @@
 ---
 name: site-reviewer
-description: Read-only review of the public website through a lens named in the brief: UX, first-time reader, historian, designer, writer or security. Use for audits of www/ and hartrailroad.com.
+description: Read-only review of the public website through a lens named in the brief: UX, first-time reader, historian, designer, writer or security. Use for audits of www/ and hartrailroad.com. (max 150 turns: size the brief to fit)
 model: sonnet
 maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow
