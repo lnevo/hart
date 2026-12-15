@@ -199,7 +199,7 @@ def render(summary: Summary) -> str:
 
 
 def _manifest():
-    """factory/pipeline/manifest.py, loaded by path as its docstring asks (changed_kind.py loads it the same way)."""
+    """factory/pipeline/manifest.py, loaded by path as its docstring asks (panel_stamps.py loads it the same way)."""
     if "pipeline_manifest" not in sys.modules:
         spec = importlib.util.spec_from_file_location("pipeline_manifest", HERE / "manifest.py")
         assert spec and spec.loader

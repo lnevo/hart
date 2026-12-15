@@ -22,13 +22,14 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 
 - Command field turnouts or publish to MQTT from an agent, script or test (R2). Act on the layout hosts while the operating flag is set (R3).
 - Deploy before saving what the Pi wrote live (R1).
-- Spell out what HART stands for anywhere (R4). Put server details or LAN addresses in tracked files (R26).
+- Spell out what HART stands for anywhere (R4). Put server details, logins, keys or public IP addresses in tracked files (R26).
 - Patch or wrap JMRI or CATS (R10); store JMRI tables from a CATS session (R12).
 - Edit vendor source (R17); leave the LCOS bridge stopped or start a second one (R16).
 
 ## Working with the owner
 
-- The owner decides safety, live writes, new looks and deletions; agents decide process and carry out reviewed plans without asking (R21). Several decisions at once, as multiple choice with the recommended option first.
+- Agents decide process and carry out reviewed plans without asking. Questions go to the advisor (Fable) first: a confident answer is acted on and listed for the owner's review, an unsure one goes to the owner with context, a pick and a confidence. Safety, live writes, new looks and deletions always go to the owner (R21). Several decisions at once, as multiple choice with the recommended option first.
+- Running the railroad (moving a car, setting a train, a session) is done live in its own tools; only building the railroad or the factory goes through the repo (R71).
 - A correction fixes the work, not the rules. Only a ruling the owner says stands ("always", "from now on", "never") becomes a row in `wiki/rulings.toml`, with its enforcer (R42). Memory holds private facts only.
 - A second request of the same nature: ask the owner "Are we working on <topic> as a project?" ([`one-off.md`](.claude/skills/coordinate/one-off.md)).
 - Show visible changes on the real host or page (R22). Say the plan and an ETA at the start, a line per milestone, and in the final report what was skipped, failed or not checked.

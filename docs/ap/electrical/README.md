@@ -2,7 +2,7 @@
 
 Index of the Model Railroad Engineer Electrical SOQ package: its source, builders, photographs and the frozen submitted PDF.
 
-**Submitted 15 November 2026 and frozen.** See [SUBMITTED.md](SUBMITTED.md). The build is kept as a record and is not run or tested (owner, 2026-11-25): its tests were removed and no check builds it.
+**Submitted 15 November 2026 and frozen.** The SOQ was emailed to the member's evaluator that day. If the evaluator asks for changes, make them as a one-off edit by hand to the PDF or the member copy, and note it here. The public build is `MRE-Electrical-SOQ.pdf` (commit 18eb9478, SHA-256 `c05a7c7d63bbafc59a56f70028820f476967306cd28dd59684bc82f77bdd56da`). The member copy (form filled, signed) is in `~/Documents/NMRA AP/submitted/`, outside the repo, SHA-256 `a01e041122d470364ab3470f1554d2649db62f38e7e164809b17a8c602ab1ed8`; it was regenerated two minutes after the emailed attachment, so its bytes may differ, and the file sent is in Mail's Sent folder. The build is kept as a record and is not run or tested (owner, 2026-11-25): its tests were removed and no check builds it.
 
 **Not part of the pipeline (owner, 2026-11-22).** Nothing reads from this folder, and the build is not kept working against the live sources it once read (`block_lengths.csv` has since gained part rows, so its 43-section check would now fail). An evaluator's change is a one-off edit by hand. The layout documentation that grew out of the SOQ is maintained on its own at `www/behind/layout-docs.html` (`www/scripts/build_layout_docs.py`) and follows the live data (owner, 2026-11-25).
 
@@ -14,12 +14,12 @@ The Statement of Qualifications for the NMRA Achievement Program certificate, re
 | `soq.html`, `soq.css` | In [`archive/code/ap-electrical/`](../../../archive/code/ap-electrical/) since 2026-12-15, kept as a reference for a future AP certification. Source of the document. Numbers, cross-references, contents and page numbers are filled in by the build. |
 | `build_soq.py` | In [`archive/code/ap-electrical/`](../../../archive/code/ap-electrical/) since 2026-11-25; kept as a record, not run. Built the PDF: drawings, numbering, two Chrome print passes for page numbers, the form ticks, Keynote export of the two wiring decks, footers and bookmarks. `--html-only` writes `build/` without printing. |
 | `make_drawings.py` | In [`archive/code/ap-electrical/`](../../../archive/code/ap-electrical/) since 2026-11-25; kept as a record, not run. Wrote plan clips P1 to P5 (the staging level copied from the system schematic, its own names removed, generic labels added) and drawings D1 to D6. The build also wrote P0, the staging level to scale from `www/build/track-plan.html`. |
-| `PHOTO_PUNCH_LIST.md` | Finished record of the photographs the SOQ needed, with file names (all in the SOQ since 2026-11-15). |
+| `PHOTO_PUNCH_LIST.md` | In [`archive/history/docs/ap/electrical/`](../../../archive/history/docs/ap/electrical/PHOTO_PUNCH_LIST.md): the photographs the SOQ needed, all in it since 2026-11-15. |
 | `photos/` | Photographs used, downsized from `media/photos-layout` (IMG_7226, 7471, 7813, 8070, 8414, 8415, 8940, 8947, 8954, 9231, 9288). |
 | `MRE-Electrical-SOQ-form.pdf` | The blank NMRA 2025 fillable form. The build ticks the claimed items and fills Region and Division only. |
 | Tests | Removed 2026-11-25 (`test_build_soq.py`, `test_make_drawings.py`; git history keeps them): the SOQ is frozen and its build is not kept working. |
 
-How it was built (Mac, record only; `SUBMITTED.md` makes it refuse): `/Users/lnevo/hart/.venv/bin/python archive/code/ap-electrical/build_soq.py`. It needed Google Chrome, Keynote and PyMuPDF (in the root `.venv`).
+How it was built (Mac, record only; it refuses to build): `/Users/lnevo/hart/.venv/bin/python archive/code/ap-electrical/build_soq.py`. It needed Google Chrome, Keynote and PyMuPDF (in the root `.venv`).
 
 ## Claims
 

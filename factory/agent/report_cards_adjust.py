@@ -30,7 +30,7 @@ def read_history(path: Path = HISTORY_CSV) -> dict[str, tuple[tuple[str, float],
 
 # why: from and the base point's value are both rounded to 3 places, and a later rescale rounds each once more
 SCALE_ROUNDING = 0.0011
-# why: R57: the code card is the grader's grade point with nothing added or taken off, so it takes no adjustment
+# why: R65: the code card is the grader's grade point with nothing added or taken off, so it takes no adjustment
 NO_ADJUST = ("code",)
 PROVENANCE = ("commit", "measures", "rubric")
 
@@ -63,7 +63,7 @@ def scripted_high(points: Sequence[Mapping[str, Any]]) -> float:
 
 def adjustment(points: Sequence[Mapping[str, Any]], ask: Ask) -> dict[str, Any]:
     if ask.card in NO_ADJUST:
-        raise AdjustError(f"{ask.card}: the code card is the grader's number with nothing added or taken off (R57)")
+        raise AdjustError(f"{ask.card}: the code card is the grader's number with nothing added or taken off (R65)")
     if not ask.reason.strip():
         raise AdjustError("an adjustment needs --reason")
     if (ask.to is None) == (ask.by is None):
@@ -133,7 +133,7 @@ def adjustment_problems(seen: Seen, kept: Path) -> list[str]:
     card, point, was = seen.card, seen.point, seen.was
     where = f"{card} {point.get('date')}"
     if card in NO_ADJUST:
-        return [f"{where}: an adjustment on the code card (R57 takes the grader's number as measured)"]
+        return [f"{where}: an adjustment on the code card (R65 takes the grader's number as measured)"]
     adj = point.get("adjusted")
     if not isinstance(adj, Mapping):
         return [f"{where}: method adjust with no adjusted record"]

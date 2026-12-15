@@ -91,3 +91,5 @@ cd ops/hart-ops && .venv/bin/python publications/rebuild_operator_primer.py
 |------|-------|
 | `HART_Railroad_Publication_Standards_v1.0.docx` | Visual / numbering standards |
 | `TT-23_Route23_NevilleQueen_RevisionB.pptx` | Route 23 employee timetable (trifold) |
+
+Remote dispatchers use the invite page at [`www/remote/index.html`](../../www/remote/index.html), made at `/remote/admin/` ([project](../../wiki/projects/remote-dispatch.md)).

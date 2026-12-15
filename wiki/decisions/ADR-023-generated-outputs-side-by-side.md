@@ -1,6 +1,6 @@
 # ADR-023 — Generated panels and pages sit beside the ones they replace
 
-- **Status:** Accepted
+- **Status:** Replaced by ruling R9 in `wiki/rulings.toml` (2026-12-15): the approval ruling and its fingerprint check enforce the same thing. Was: Accepted
 - **Date:** 2026-11-14
 - **Deciders:** lnevo
 

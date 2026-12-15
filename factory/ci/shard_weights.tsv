@@ -132,6 +132,7 @@ unit-guards test_films_cli	0
 unit-guards test_friction	0
 unit-guards test_generated_tables_writers	0
 unit-guards test_git_cmd	0
+unit-guards test_golden_reads	3
 unit-guards test_golden_renames	2
 unit-guards test_guards	4
 unit-guards test_guards_after_edit	1
@@ -326,6 +327,7 @@ unit-guards test_takeover_ship	2
 unit-guards test_test_classes	1
 unit-guards test_tests_held	0
 unit-guards test_toml_entry_merge	1
+unit-guards test_traced	4
 unit-guards test_tracked_policy	0
 unit-guards test_triage	5
 unit-guards test_triage_gate	0
@@ -503,7 +505,19 @@ unit-schematic test_masts_file	0
 unit-schematic test_one_row_path	4
 unit-schematic test_override_refs	0
 unit-schematic test_panel_items	0
-unit-schematic test_panel_steps	4
+unit-schematic test_panel_stamps.AuditTest	30
+unit-schematic test_panel_stamps.BrokenManifestTest	0
+unit-schematic test_panel_stamps.DeclarationTest	0
+unit-schematic test_panel_stamps.ShellTest.test_a_failed_step_forgets_its_stamp	5
+unit-schematic test_panel_stamps.ShellTest.test_a_plugin_off_its_pin_turns_the_stamps_off	1
+unit-schematic test_panel_stamps.ShellTest.test_a_step_that_printed_skipped_is_never_stamped	6
+unit-schematic test_panel_stamps.ShellTest.test_a_step_with_an_untraceable_subprocess_records_no_stamp	6
+unit-schematic test_panel_stamps.ShellTest.test_check_mode_runs_every_step	12
+unit-schematic test_panel_stamps.ShellTest.test_hart_tables_turns_the_stamps_off_and_says_so_once	6
+unit-schematic test_panel_stamps.ShellTest.test_every_run_runs_every_step_and_records_the_stamps	12
+unit-schematic test_panel_stamps.SmlCurrentTest	4
+unit-schematic test_panel_stamps.StampTest	1
+unit-schematic test_panel_stamps.UnstampableTest	0
 unit-schematic test_pi_dialog	0
 unit-schematic test_plan_lengths	0
 unit-schematic test_plugin_needed	0
