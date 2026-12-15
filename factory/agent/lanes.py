@@ -112,7 +112,9 @@ def retitle(title: str) -> list[str]:
 
 
 def lane_word(ln: Lane) -> str:
-    return f"{ln.id} {ln.state}" + (f" #{ln.prs[-1]}" if ln.prs else "") + (f" (ETA {ln.eta})" if ln.eta else "")
+    # why: an ended lane's last ETA reads as a stuck lane (D1214-a67b); only a lane still open shows one
+    eta = f" (ETA {ln.eta})" if ln.eta and ln.state not in ENDED else ""
+    return f"{ln.id} {ln.state}" + (f" #{ln.prs[-1]}" if ln.prs else "") + eta
 
 
 def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
