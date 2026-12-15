@@ -323,7 +323,6 @@ unit-guards test_statusline_context	0
 unit-guards test_step_timings	1
 unit-guards test_style_merge	2
 unit-guards test_sync_main	6
-unit-guards test_sync_mqtt_turnouts	0
 unit-guards test_tab_names	0
 unit-guards test_tab_title	0
 unit-guards test_takeover_ship	2

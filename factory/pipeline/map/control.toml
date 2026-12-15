@@ -38,7 +38,6 @@ links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "ssh targets" },
   { to = "tools/mqtt-mimic/lcos_mqtt_mimic.py", label = "broker" },
   { to = "tools/mqtt/clear_mqtt_cmd_sensor_retain.py", label = "broker" },
-  { to = "tools/mqtt/sync_mqtt_turnouts_from_fb.py", label = "broker" },
   { to = "tools/mqtt/watch_discard.py", label = "broker" },
 ]
 
@@ -129,17 +128,6 @@ path = "tools/mqtt/watch_discard.py"
 desc = "Prints each _discard write on the broker with its time, read-only (make mqtt-watch), to find what writes them."
 
 [[node]]
-id = "tools/mqtt/sync_mqtt_turnouts_from_fb.py"
-label = "sync_mqtt_turnouts_from_fb.py"
-kind = "generator"
-status = "live"
-path = "tools/mqtt/sync_mqtt_turnouts_from_fb.py"
-desc = "Publishes retained MQTT turnout state from JMRI FB N/R sensors via JMRI JSON; skips yard switches."
-links = [
-  { to = "host:mosquitto", label = "retained turnouts" },
-]
-
-[[node]]
 id = "tools/mqtt/mosquitto_cli.py"
 label = "mosquitto_cli.py"
 kind = "generator"
@@ -156,7 +144,7 @@ label = "turnout_feedback.py"
 kind = "generator"
 status = "live"
 path = "tools/mqtt/turnout_feedback.py"
-desc = "Shared read-only turnout feedback helpers (FB N/R state, M2T address, retained turnout read) for the turnout diagnose and sync scripts."
+desc = "Shared read-only turnout feedback helpers (FB N/R state, M2T address, retained turnout read) for the turnout diagnose script."
 links = [
   { to = "jmri/layouts/hart/scripts/diagnose_turnout_states.py", label = "imports" },
 ]
@@ -406,7 +394,6 @@ links = [
   { to = "host:mac", label = "runs on" },
   { to = "host:pi", label = "runs on" },
   { to = "host:windows", label = "runs on" },
-  { to = "tools/mqtt/sync_mqtt_turnouts_from_fb.py", label = "FB sensors via JSON" },
 ]
 
 [[node]]

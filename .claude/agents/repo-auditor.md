@@ -1,6 +1,6 @@
 ---
 name: repo-auditor
-description: Read-only audit of repository health: dead code, stale docs and wiki pages, structure and duplication. Use for periodic reviews, not for reviewing a diff.
+description: Read-only audit of repository health: dead code, stale docs and wiki pages, structure and duplication. Use for periodic reviews, not for reviewing a diff. (max 150 turns: size the brief to fit)
 model: sonnet
 maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow
