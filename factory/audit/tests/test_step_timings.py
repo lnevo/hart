@@ -4,6 +4,7 @@ from them (medians, skip rate, the steps the manifests no longer name), its byte
 from __future__ import annotations
 
 import contextlib
+import datetime
 import importlib.util
 import io
 import json
@@ -378,6 +379,23 @@ class Shell(unittest.TestCase):
         self.assertRegex(
             runs["broken"][3]["step-timings.err"], r"^\S+\tpanels\tsource factory/pipeline/step_timings.sh failed\n$"
         )
+
+    def test_an_old_log_is_cut_to_30_days_on_open_and_a_recent_one_is_left(self):
+        def day(n):
+            now = datetime.datetime.now(datetime.timezone.utc)
+            return (now - datetime.timedelta(days=n)).strftime("%Y-%m-%dT10:00:00Z")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "step-timings.tsv"
+            rows = [line(when=day(n)) for n in (40, 35, 29, 3)]
+            log.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            r = self.bash('step_timings_open "$PWD" check', HART_STEP_TIMINGS_LOG=str(log))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(log.read_text(encoding="utf-8").splitlines(), rows[2:])
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["step-timings.tsv"])
+            before = log.read_text(encoding="utf-8")
+            self.bash('step_timings_open "$PWD" check', HART_STEP_TIMINGS_LOG=str(log))
+            self.assertEqual(log.read_text(encoding="utf-8"), before)
 
     def test_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
