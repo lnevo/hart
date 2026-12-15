@@ -782,7 +782,7 @@ gap = "check_approved.py checks the structure; the four checks are their own pip
 id = "R64"
 date = "2026-12-14"
 kind = "owner"
-text = "The nightly scorer records the report card scores. A PR may not drop a score below its floor; a small drop is allowed when something changes or the owner accepts it. A change of metric (a new or changed measure, area or weight) gets a case-by-case baseline plan, either a rebaseline or holding publishing, agreed with the owner before it lands."
+text = "The nightly scorer records the report card scores. A PR may not drop a score below its floor (R59 says how a PR under the floor is decided); a small drop is allowed when something changes or the owner accepts it. A change of metric (a new or changed measure, area or weight) gets a case-by-case baseline plan, either a rebaseline or holding publishing, agreed with the owner before it lands."
 scope = ["docs/report-cards/**"]
 enforcer = [
   "tool:factory/agent/report_cards_v2.py",
@@ -792,7 +792,7 @@ enforcer = [
 ]
 why = "R59 is the floor itself, the letter cutoff each card and area holds at the clean baseline tag, and its PR gate; this row is the whole scoring rule: who records, what a small drop may do, and that a metric change needs the owner's baseline plan first"
 motive = "owner"
-gap = "the lift in [options.lift] is written by hand from the line report_cards_v2.py rescale prints, in the same PR as the rubric change; rescale refuses any lift other than the exact gap to the floor"
+gap = "the baseline plan for a metric change is judgment (no check reads it); the tests cover only the floor lift. The lift in [options.lift] is written by hand from the line report_cards_v2.py rescale prints, in the same PR as the rubric change; rescale refuses any lift other than the exact gap to the floor"
 
 [[ruling]]
 id = "R65"
