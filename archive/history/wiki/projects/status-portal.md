@@ -2,7 +2,7 @@
 
 Status: done (2026-11-30)
 
-Decision: [ADR-040, 2026-11-30 amendment](../decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md). Owner's choices, 2026-11-30: one portal at `/status/` on the web server, basic auth and `noindex`; HART builds and deploys every page; the network project writes data only; the work page builds from logs; updates every minute; claude.ai dashboards retired.
+Decision: [ADR-040, 2026-11-30 amendment](../../../../wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md). Owner's choices, 2026-11-30: one portal at `/status/` on the web server, basic auth and `noindex`; HART builds and deploys every page; the network project writes data only; the work page builds from logs; updates every minute; claude.ai dashboards retired.
 
 ## Steps
 

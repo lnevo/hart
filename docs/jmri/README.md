@@ -15,7 +15,7 @@ Reference notes for JMRI work on the layout: block lengths, mast names, the MQTT
 | `speedmatching/prompts/` | Two generic AI-agent prompts for block lengths and speed matching | Reusable |
 | `speedmatching/README.md` | The STRR club scripts and procedure the work started from; not run on the layout as they are | Reference |
 
-The living status of speed matching is in `wiki/projects/speedmatching.md`.
+The living status of speed matching is in `archive/history/wiki/projects/speedmatching.md`.
 
 ## make panelpro-test and traininfo
 

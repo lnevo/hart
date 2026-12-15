@@ -2,9 +2,9 @@
 
 Status: done (2026-11-28)
 
-Phase 1 is done. Phase 2 is now drift reports only (the SQLite was dropped on 2026-12-08), in [data-phase2](data-phase2.md).
+Phase 1 is done. Phase 2 is now drift reports only (the SQLite was dropped on 2026-12-08), in [data-phase2](../../../../wiki/projects/data-phase2.md).
 
-Plan for [ADR-039](../decisions/ADR-039-data-masters-in-git.md): one master per kind of record in git, column sidecars checked by `check.sh`, stable keys, and no spreadsheet as an input. Phase 1's lanes L8 to L15 merged on 2026-11-26 and are deployed to the Pi, Windows and the site (a1b762ca); L7 was done on 2026-11-25 (#1173). Phase 2 (drift reports against STS, Operations Pro and JMRI, the SQLite view, and a database if one is ever needed) starts once phase 1 is done.
+Plan for [ADR-039](../../../../wiki/decisions/ADR-039-data-masters-in-git.md): one master per kind of record in git, column sidecars checked by `check.sh`, stable keys, and no spreadsheet as an input. Phase 1's lanes L8 to L15 merged on 2026-11-26 and are deployed to the Pi, Windows and the site (a1b762ca); L7 was done on 2026-11-25 (#1173). Phase 2 (drift reports against STS, Operations Pro and JMRI, the SQLite view, and a database if one is ever needed) starts once phase 1 is done.
 
 ## Lanes
 
@@ -55,9 +55,9 @@ The owner's rule (2026-11-25): a block length has two sources. `plan_in` comes o
 
 - Lanes L9 to L14 come from a data-cleanup audit the owner approved on 2026-11-25 (session data-cleanup-lanes-l9-l14). Owner's answers on 2026-11-25: loco ids are road name plus road number, formatted for each system; 2091 is POHC; the live Operations Pro roster wins over the snapshot; Route 23 runs 4678; industry `name` takes the Operations Pro spelling (the spot and waybill name columns follow with sts-helpers); Interchange is a kind of traffic, not an industry; the waybill generator stays as it is (STS holds live waybills and the print queue); D749 says "toward McKeesport" and CK1's engine is "Assigned by Yardmaster"; Operations Pro keeps "D749 Return", mapped to D749R; the gallery keeps one photo of PRR 371604, as PRR.
 - The 2026-11-25 open questions (L2's spare `detector` cells and `switches.csv` `area`, L4b's staging trains, L4d's locos and DCC addresses, and the rest of that list) were all answered and applied in #1196 on 2026-11-26.
-- Left from the reviews, now lane N1 of [night-plunge](../../archive/history/wiki/projects/night-plunge-handoff.md): `places.table()` and `names()` still read the repo's own lists even for a copied master (L15 fixed `switch_places` only); `places.py` name uniqueness per level; `FactsError` against `DevicesError`; `railroad_facts` `station_group_rows` naming of `cp_id`; a stricter turnout id check in `devices.check_rows`.
+- Left from the reviews, now lane N1 of [night-plunge](night-plunge-handoff.md): `places.table()` and `names()` still read the repo's own lists even for a copied master (L15 fixed `switch_places` only); `places.py` name uniqueness per level; `FactsError` against `DevicesError`; `railroad_facts` `station_group_rows` naming of `cp_id`; a stricter turnout id check in `devices.check_rows`.
 - Owner's answers on 2026-11-26 (about 02:45, in session hart-95):
-  1. Colour key: full names everywhere ("Demmler Yard; McKeesport", "Scully Yard; McKees Rocks"); the docx `key_label` overrides go. Lane N7 of [night-plunge](../../archive/history/wiki/projects/night-plunge-handoff.md).
+  1. Colour key: full names everywhere ("Demmler Yard; McKeesport", "Scully Yard; McKees Rocks"); the docx `key_label` overrides go. Lane N7 of [night-plunge](night-plunge-handoff.md).
   2. TT-23: the site wording everywhere; the docx subtitle and note overrides go. Lane N7.
   3. YM-01: the NONE row ("No card color", "Yard storage") shows on the site legend too. Lane N7.
-  4. The DecoderPro roster becomes a repo master, like the cars and locos. Done in lane N8 of [night-plunge](../../archive/history/wiki/projects/night-plunge-handoff.md) (#1220, 2026-11-26; [ADR-039 amendment](../decisions/ADR-039-data-masters-in-git.md#amendment-2026-11-26-the-decoderpro-roster-is-a-master-lane-n8)).
+  4. The DecoderPro roster becomes a repo master, like the cars and locos. Done in lane N8 of [night-plunge](night-plunge-handoff.md) (#1220, 2026-11-26; [ADR-039 amendment](../../../../wiki/decisions/ADR-039-data-masters-in-git.md#amendment-2026-11-26-the-decoderpro-roster-is-a-master-lane-n8)).

@@ -169,7 +169,7 @@ the Pi, and the owner not operating. Only the test loco moves.
 6. Write the measured profiles into each roster entry's speed profile, which Dispatcher uses,
    then sync the roster.
 7. Record the results in a new dated folder next to `profile-2026-11-08/`, and update
-   `wiki/projects/speedmatching.md` and its Open work line in `wiki/home.md`.
+   `archive/history/wiki/projects/speedmatching.md` and its Open work line in `wiki/home.md`.
 
 ## Not in this plan
 
