@@ -587,6 +587,12 @@ def main_red(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> tuple[bool, str]:
         return False, f"main red check: no push run of check.yml on main for {sha[:12]} yet; {NOT_BLOCKING}"
     except CiPassError as e:
         return False, f"main red check: could not ask GitHub ({e}); {NOT_BLOCKING}"
+    return run_verdict(slug, sha, run)
+
+
+def run_verdict(slug: str, sha: str, run: WorkflowRun) -> tuple[bool, str]:
+    """Whether `run` (main's newest push run for `sha`) makes main red, and the gate's line; a run not finished never
+    does (ci_wait.py waits for it first where a deploy must)."""
     url = run_url(slug, run)
     status, conclusion = run.status, run.conclusion
     if status != "completed":

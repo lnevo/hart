@@ -68,7 +68,9 @@ class MainRedStopsTheDeploy(GateHarness):
 echo "gh $*" >>"{self.tmp}/gh.log"
 for a in "$@"; do
   if [[ "$a" == repos/*/actions/workflows/check.yml/runs && -f "{self.tmp}/runs.json" ]]; then
-    cat "{self.tmp}/runs.json"; exit 0
+    cat "{self.tmp}/runs.json"
+    [[ ! -f "{self.tmp}/runs_next.json" ]] || mv "{self.tmp}/runs_next.json" "{self.tmp}/runs.json"
+    exit 0
   fi
 done
 echo "stand-in: no GitHub in the tests" >&2
@@ -77,6 +79,14 @@ exit 4
             encoding="utf-8",
         )
         gh.chmod(0o755)
+        self.env.update(HART_CI_NO_RUN_SECONDS="0", HART_CI_POLL_SECONDS="0")
+
+    def then(self, status: str = "completed", conclusion: str | None = "success") -> None:
+        runs = self.tmp / "runs.json"
+        first = runs.read_text(encoding="utf-8")
+        self.main_run(status, conclusion)
+        runs.rename(self.tmp / "runs_next.json")
+        runs.write_text(first, encoding="utf-8")
 
     def main_run(self, status: str = "completed", conclusion: str | None = "success") -> None:
         run = {
@@ -131,15 +141,57 @@ exit 4
         self.assertIn("STOP: tables.xml is not what", done.stderr)
         self.assert_nothing_shipped(done)
 
-    def test_a_run_still_going_is_not_waited_for(self) -> None:
-        """Pending: the gate neither waits nor stops, as it treats a pending run today (G4 runs, no skip)."""
+    def test_a_pi_deploy_waits_for_a_pending_run_that_passes(self) -> None:
         (self.tmp / "tables_stale").touch()
-        for status in ("in_progress", "queued"):
-            with self.subTest(status=status):
+        self.main_run(status="in_progress", conclusion=None)
+        self.then(conclusion="success")
+        done = self.deploy("--pi", "--win")
+        self.assertIn(
+            f"main red check: waiting for main's push run for {self.sha[:12]}: it is in_progress", done.stderr
+        )
+        self.assertIn(f"main red check: main's push run for {self.sha[:12]} passed ({self.URL})", done.stdout)
+        self.assertIn("ran G4: ", done.stdout)
+        self.assertIn("STOP: tables.xml is not what", done.stderr)
+
+    def test_a_pi_deploy_waits_for_a_pending_run_and_stops_when_it_fails(self) -> None:
+        self.hosts_ok()
+        self.main_run(status="queued", conclusion=None)
+        self.then(conclusion="failure")
+        done = self.deploy("--pi")
+        self.assertIn("waiting for main's push run", done.stderr)
+        self.assert_red_stop(done, "failure")
+
+    def test_a_pi_deploy_stops_when_the_wait_runs_out(self) -> None:
+        self.hosts_ok()
+        self.main_run(status="in_progress", conclusion=None)
+        self.env["HART_CI_WAIT_MINUTES"] = "0"
+        done = self.deploy("--pi", "--win")
+        self.assertIn(
+            f"STOP: main's push run of .github/workflows/check.yml for {self.sha[:12]} is still in_progress after "
+            f"0 min ({self.URL}). Nothing was sent to any host.",
+            done.stderr,
+        )
+        self.assert_nothing_shipped(done)
+        self.assertEqual([], self.calls(), "a host was asked while main's run was still going")
+
+    def test_a_pi_deploy_with_no_run_goes_on_after_the_grace(self) -> None:
+        (self.tmp / "tables_stale").touch()
+        (self.tmp / "runs.json").write_text(json.dumps({"total_count": 0, "workflow_runs": []}), encoding="utf-8")
+        done = self.deploy("--pi")
+        self.assertIn(
+            f"main red check: no push run of check.yml on main for {self.sha[:12]} after 0 s; {NOT_BLOCKING}",
+            done.stdout,
+        )
+        self.assertIn("ran G4: ", done.stdout)
+
+    def test_windows_alone_and_a_dry_run_do_not_wait(self) -> None:
+        (self.tmp / "tables_stale").touch()
+        for status, flags in (("in_progress", ("--win",)), ("queued", ("--pi", "--win", "--dry-run"))):
+            with self.subTest(status=status, flags=flags):
                 self.main_run(status=status, conclusion=None)
-                done = self.deploy("--pi", "--win")
+                done = self.deploy(*flags)
                 self.assertIn(f"is {status} ({self.URL}); not waiting for it, {NOT_BLOCKING}", done.stdout)
-                self.assertIn("ran G4: no CI pass", done.stdout)
+                self.assertIn("ran G4: ", done.stdout)
                 self.assertIn("STOP: tables.xml is not what", done.stderr)
                 self.assertNotIn("main is red", done.stderr)
 
@@ -149,7 +201,7 @@ exit 4
         cases = {
             "no run yet": (
                 {"total_count": 0, "workflow_runs": []},
-                f"main red check: no push run of check.yml on main for {self.sha[:12]} yet; {NOT_BLOCKING}",
+                f"main red check: no push run of check.yml on main for {self.sha[:12]} after 0 s; {NOT_BLOCKING}",
             ),
             "another ending": (
                 None,
@@ -183,7 +235,7 @@ exit 4
         crash.write_text(
             f"""#!/bin/bash
 for a in "$@"; do
-  if [[ "$a" == --main-red ]]; then printf '%s' '{stdout}'; echo "Traceback (stand-in): ImportError" >&2; exit {rc}; fi
+  if [[ "$a" == --main-red || "$a" == */ci_wait.py ]]; then printf '%s' '{stdout}'; echo "Traceback (stand-in): ImportError" >&2; exit {rc}; fi
 done
 exec "{self.tmp / "bin2/python3"}" "$@"
 """,
@@ -197,14 +249,15 @@ exec "{self.tmp / "bin2/python3"}" "$@"
         to G4, and the gate prints the not-blocking line the script could not."""
         (self.tmp / "tables_stale").touch()
         self.main_run(conclusion="failure")
-        for rc, stdout in ((1, ""), (0, ""), (1, "half a line")):
-            with self.subTest(rc=rc, stdout=stdout):
+        cases = [(rc, out, flags) for rc, out in ((1, ""), (0, ""), (1, "half a line")) for flags in ("--pi", "--win")]
+        for rc, stdout, flags in cases:
+            with self.subTest(rc=rc, stdout=stdout, flags=flags):
                 self.crash_check(rc, stdout)
-                done = self.deploy("--pi", "--win")
+                done = self.deploy(flags)
                 self.assertIn("Traceback (stand-in): ImportError", done.stderr)
+                check = "ci_wait.py" if flags == "--pi" else "ci_pass.py --main-red"
                 self.assertIn(
-                    f"main red check: ci_pass.py --main-red exited {rc} without its verdict (see any error "
-                    f"above); {NOT_BLOCKING}",
+                    f"main red check: {check} exited {rc} without its verdict (see any error above); {NOT_BLOCKING}",
                     done.stdout,
                 )
                 self.assertNotIn("main is red", done.stderr)
