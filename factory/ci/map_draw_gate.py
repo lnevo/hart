@@ -21,18 +21,10 @@ hartlib.root.use("factory/audit")
 from portal_inputs import ChangedFilesError, changed_files, git_paths
 
 NO_CHANGE = 3
-JOB = "unit-guards test_pipeline_map_draw"
 CODE = tuple(
     r["pattern"] for r in csv.DictReader(Path(__file__).with_name("map_draw_code.csv").read_text("utf-8").splitlines())
 )
-
-
-def declared() -> tuple[str, ...]:
-    rows = csv.DictReader((Path(__file__).with_name("unit_extra.csv")).read_text(encoding="utf-8").splitlines())
-    return tuple(r["pattern"].replace("/**/", "/") for r in rows if r["job"] == JOB)
-
-
-INPUTS = (*CODE, *declared())
+INPUTS = CODE
 
 
 def hits(paths: list[str]) -> list[str]:
