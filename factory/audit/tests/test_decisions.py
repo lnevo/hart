@@ -296,7 +296,16 @@ class Orient(Folders):
         spec.loader.exec_module(orient)
         with fake_worktrees(orient, [(str(ROOT), "0" * 40, "agent/claude/p-l27")]):
             lines = orient.report(short=True, here=str(ROOT))
-        self.assertIn(f"  {did} process-reset P-L27: A. Yes, one file", lines)
+        self.assertNotIn(f"  {did} process-reset P-L27: A. Yes, one file", lines)
+        self.assertIn(f"Owner answers: 1 in {decisions.ANSWER_DAYS} days; make answer lists them", lines)
+
+    def test_short_orient_gives_one_summary_line_and_none_when_empty(self) -> None:
+        self.assertEqual(decisions.orient_lines(short=True), [])
+        for i in range(2):
+            did = self.ask(f"Question {i}?")["id"]
+            decisions.answer(decisions.Pick(did, "A", "note"), now=AT)
+        got = decisions.orient_lines(now=AT + timedelta(hours=1), short=True)
+        self.assertEqual(got, [f"Owner answers: 2 in {decisions.ANSWER_DAYS} days; make answer lists them"])
 
     def test_a_missing_or_broken_file_gives_no_lines(self) -> None:
         self.assertEqual(decisions.orient_lines(), [])
