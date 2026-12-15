@@ -1,6 +1,6 @@
 # ADR-001 — Layout identity is `hart`
 
-- **Status:** Accepted
+- **Status:** Replaced (2026-12-15): the layout name is set in the agent rules (`AGENTS.md`); the older layouts and the panel files this record names no longer exist. Was: Accepted
 - **Date:** 2026-08-07
 - **Deciders:** lnevo
 

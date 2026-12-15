@@ -1,6 +1,6 @@
 # ADR-021 — Shared library and switch facts
 
-- **Status:** Accepted
+- **Status:** Replaced by [ADR-030](ADR-030-level-is-a-column.md) (switch facts, one file for every level) and [ADR-044](ADR-044-platform-domains.md) (the shared library, split by domain) (2026-12-15). Was: Accepted
 - **Date:** 2026-11-13
 - **Deciders:** lnevo
 

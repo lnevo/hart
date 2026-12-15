@@ -1,6 +1,6 @@
 # ADR-019 — hart-ops moves into the hart repo
 
-- **Status:** Accepted. Amends ADR-007, ADR-010, ADR-013 and ADR-015 where they name `external/hart-ops`.
+- **Status:** Done (2026-12-15): the move into this repo is complete. The rule that nothing public spells out the railroad's name is ruling R4 in `wiki/rulings.toml`. Was: Accepted. Amends ADR-007, ADR-010, ADR-013 and ADR-015 where they name `external/hart-ops`.
 - **Date:** 2026-11-09
 - **Deciders:** lnevo
 

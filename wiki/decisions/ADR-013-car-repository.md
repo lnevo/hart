@@ -1,6 +1,6 @@
 # ADR-013 — One car repository
 
-- **Status:** Accepted. Paths updated 2026-11-09: hart-ops is now `ops/hart-ops/` (ADR-019).
+- **Status:** Replaced by [ADR-039](ADR-039-data-masters-in-git.md) (2026-12-15): one master per kind of record covers the car list; the fixed car-number detail stays in the car tool's docs. Was: Accepted. Paths updated 2026-11-09: hart-ops is now `ops/hart-ops/` (ADR-019).
 - **Date:** 2026-10-31
 - **Deciders:** lnevo
 

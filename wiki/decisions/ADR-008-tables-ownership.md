@@ -1,6 +1,6 @@
 # ADR-008 — One tables file
 
-- **Status:** Accepted, amended by [ADR-014](ADR-014-jmri-user-files.md). Supersedes ADR-003's "panel XML only" scope and consolidation D3.
+- **Status:** Replaced by [ADR-014](ADR-014-jmri-user-files.md) (the shared folder) and [ADR-029](ADR-029-tables-xml-is-an-output.md) (the built tables file) (2026-12-15). `output/tables.xml` is still the one tables file. Was: Accepted, amended by [ADR-014](ADR-014-jmri-user-files.md). Supersedes ADR-003's "panel XML only" scope and consolidation D3.
 - **Date:** 2026-10-31
 - **Deciders:** lnevo
 

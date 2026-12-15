@@ -1,6 +1,6 @@
 # ADR-027 — Staging is built from its device map
 
-- **Status:** Accepted
+- **Status:** Replaced by [ADR-030](ADR-030-level-is-a-column.md) (2026-12-15): every panel, not only staging, is built from the device files, with the level as a column. Was: Accepted
 - **Date:** 2026-11-17 (recorded 2026-11-19)
 - **Deciders:** lnevo
 - **Amended by:** ADR-029. `device_map_staging.csv` was retired (R9e); its rows are the level 1 rows of the device master (`devices_field.csv` and `devices_generated.csv`, read through `hartlib.devices`; ADR-029 amendment of 2026-11-21).
@@ -11,7 +11,7 @@ The main and upper levels were built from a device map from the start. Staging's
 
 ## Decision
 
-Every level of the "HART Railroad" panel is built from its device map (owner, 2026-11-17). The hand-drawn inputs, the conversion and the overlay are retired.
+Every level of the "HART Railroad" panel is built from its device map (owner, 2026-11-17). Update 2026-12-15 (owner): this now covers every panel, not just staging; see [ADR-030](ADR-030-level-is-a-column.md). The hand-drawn inputs, the conversion and the overlay are retired.
 
 **Staging's files**, in `jmri/layouts/hart/data/schematic/`:
 - `device_map_staging.csv` (since R9e, the level 1 rows of the device master), in the columns of the main and upper map: turnouts, feedback, blocks, occupancy, masts and heads.

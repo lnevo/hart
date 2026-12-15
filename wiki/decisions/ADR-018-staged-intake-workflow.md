@@ -1,6 +1,6 @@
 # ADR-018 — Staged intake for cars and locomotives
 
-- **Status:** Accepted. Extends ADR-013. Built 2026-11-08.
+- **Status:** Accepted. Extends ADR-013. Built 2026-11-08. Note (2026-12-15): its rule that each stage is approved by the owner before the next starts is a candidate ruling for `wiki/rulings.toml` (rules-trim lane L1).
 - **Date:** 2026-11-08
 - **Deciders:** lnevo
 
