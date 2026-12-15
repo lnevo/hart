@@ -1,11 +1,9 @@
-"""jmri/build/schematic/publish_draft.py: drawing fingerprint, station jobs, revision base (wiki/projects/code-sweep.md)."""
+"""jmri/build/schematic/publish_draft.py: the --check stamp and the revision base (wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 
 import contextlib
-import importlib
 import io
-import json
 import os
 import sys
 import tempfile
@@ -20,29 +18,31 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 import publish_draft_case  # noqa: E402
-from publish_draft_case import PD, REAL_READ_FINGERPRINT, REAL_WRITE_FINGERPRINT, ROOT, page_prefs  # noqa: E402
+from publish_draft_case import PD, REAL_HARTLIB, REAL_STAMP_FILE, ROOT, page_prefs  # noqa: E402
 
 setUpModule = publish_draft_case.setUpModule
-PLUGIN = ROOT / "external/model-railroad-skills/plugins/schematic-maps"
 
 
-class CommittedFingerprint(unittest.TestCase):
+class CheckStamp(unittest.TestCase):
+    """--check skips the drawing when its inputs match the last pass (the stamp), and draws on any change to the
+    plugin, the hartlib code that builds its view, a layer file, a graph, the published SVG or a station sheet, and
+    when the stamp is missing or unreadable."""
+
     def setUp(self) -> None:
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: __import__("shutil").rmtree(tmp))
-        data, out = tmp / "data", tmp / "ops"
-        for d in (data / "inputs", out / "stations"):
+        self.plugin, data, out = tmp / "plugin", tmp / "data", tmp / "ops"
+        self.hartlib = tmp / "hartlib_src"
+        for d in (self.plugin / "schematic", data / "inputs", out / "stations", self.hartlib / "hartlib/layout"):
             d.mkdir(parents=True)
-        for g, _ in PD.INPUTS:
-            (data / "inputs" / g).write_text("{}\n")
-        for name in ("plan_overrides.json", "preferences.json", "signals.json"):
-            (data / name).write_text("{}\n")
-        (data / "masts.csv").write_text("a\n")
+        (self.plugin / "schematic/sheet.py").write_text("SOLVE = 1\n")
+        (self.plugin / "schematic/__pycache__").mkdir()
+        (self.hartlib / "hartlib/layout/track_names.py").write_text("RULE = 1\n")
+        (data / "preferences.json").write_text("{}\n")
+        (data / "inputs/staging.json").write_text("{}\n")
         (out / "schematic-system-draft.svg").write_text("<svg/>")
         (out / "stations/barn.svg").write_text("<svg>barn</svg>")
-        (tmp / "publish_draft.py").write_text('INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]\n')
-        self.data, self.out, self.script = data, out, tmp / "publish_draft.py"
-        self.commit: list[str | None] = ["abc123"]
+        self.data, self.out, self.stamp = data, out, tmp / "cache/publish_draft.check"
         self.drawn = 0
 
         def draw():
@@ -50,249 +50,152 @@ class CommittedFingerprint(unittest.TestCase):
             return "<svg/>"
 
         for name, value in (
-            ("plugin", lambda: tmp),
-            ("pinned_commit", lambda: self.commit[0]),
+            ("plugin", lambda: self.plugin),
             ("DATA", data),
-            ("GRAPHS", data / "inputs"),
             ("OUT", out),
+            ("HARTLIB", self.hartlib),
             ("STATIONS", out / "stations"),
-            ("FINGERPRINT", out / "schematic-system-draft.fingerprint.json"),
-            ("SCRIPT", tmp / "publish_draft.py"),
-            ("read_fingerprint", REAL_READ_FINGERPRINT),
-            ("write_fingerprint", REAL_WRITE_FINGERPRINT),
-            ("REPO", tmp),
+            ("stamp_file", lambda: self.stamp),
             ("draw", draw),
             ("draw_stations", lambda: {"barn.svg": "<svg>barn</svg>"}),
         ):
             patcher = mock.patch.object(PD, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        patcher = mock.patch.object(PD.layer_files, "view", lambda d: Path(d))
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
     def check(self):
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            result = PD.compare_drawing()
-        self.printed = out.getvalue()
-        return result
-
-    def publish(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            PD.write_fingerprint()
+            return PD.compare_drawing()
 
-    def test_no_committed_fingerprint_draws_and_check_writes_none(self) -> None:
+    def test_a_pass_records_and_the_same_inputs_draw_nothing(self) -> None:
         self.assertEqual(self.check(), (True, []))
         self.assertEqual(self.drawn, 1)
-        self.assertFalse(PD.FINGERPRINT.exists())
-
-    def test_the_committed_fingerprint_skips_the_drawing(self) -> None:
-        self.publish()
+        self.assertTrue(self.stamp.exists())
         self.assertEqual(self.check(), (True, []))
-        self.assertEqual(self.drawn, 0)
-        self.assertIn("not drawn again", self.printed)
+        self.assertEqual(self.drawn, 1)
 
-    def test_any_input_or_sheet_change_draws_again(self) -> None:
+    def test_the_hartlib_hashed_is_the_one_imported(self) -> None:
+        self.assertEqual(REAL_HARTLIB, ROOT / "tools/hartlib/src")
+        self.assertTrue((REAL_HARTLIB / "hartlib/layout/layer_files.py").is_file())
+
+    def test_python_caches_are_not_inputs(self) -> None:
+        self.check()
+        (self.plugin / "schematic/__pycache__/sheet.cpython-313.pyc").write_bytes(b"\0")
+        self.check()
+        self.assertEqual(self.drawn, 1)
+
+    def test_a_name_the_view_resolves_differently_draws_again(self) -> None:
+        # preferences.json names tracks by block ID (naming-layers step 5b); a generated name comes from
+        # devices_generated.csv, which is not hashed whole, so the merged view the plugin reads is
+        name = ["Brick-Plane"]
+        with mock.patch.object(PD.layer_files, "merged", side_effect=lambda data, kind: {"turnbacks": list(name)}):
+            self.check()
+            self.check()
+            self.assertEqual(self.drawn, 1)
+            name[0] = "Brick West"
+            self.check()
+        self.assertEqual(self.drawn, 2)
+
+    def test_any_input_change_draws_again(self) -> None:
         for change in (
-            lambda: self.commit.__setitem__(0, "def456"),
-            lambda: (self.data / "inputs/main.json").write_text('{"x": 1}\n'),
-            lambda: (self.data / "inputs/staging.json").write_text('{"x": 1}\n'),
-            lambda: (self.data / "plan_overrides.json").write_text('{"x": 1}\n'),
+            lambda: (self.plugin / "schematic/sheet.py").write_text("SOLVE = 2\n"),
+            lambda: (self.plugin / "schematic/new.py").write_text(""),
+            lambda: (self.hartlib / "hartlib/layout/track_names.py").write_text("RULE = 2\n"),
+            lambda: (self.hartlib / "hartlib/new.py").write_text(""),
             lambda: (self.data / "preferences.json").write_text('{"x": 1}\n'),
-            lambda: (self.data / "signals.json").write_text('{"x": 1}\n'),
-            lambda: (self.data / "hints.json").write_text("{}\n"),
-            lambda: (self.data / "staging.preferences.json").write_text("{}\n"),
-            lambda: (self.data / "sheet.preferences.json").write_text("{}\n"),
+            lambda: (self.data / "inputs/staging.json").write_text('{"x": 1}\n'),
             lambda: (self.out / "stations/barn.svg").write_text("<svg>barn</svg>\n"),
-            lambda: (self.out / "stations/new.svg").write_text("<svg/>"),
             lambda: (self.out / "schematic-system-draft.svg").write_text("<svg/>\n"),
         ):
-            self.publish()
+            self.check()
             drawn = self.drawn
             change()
             self.check()
             self.assertEqual(self.drawn, drawn + 1)
 
-    def test_a_change_to_the_script_draws_again(self) -> None:
-        self.publish()
-        self.script.write_text('INPUTS = [("main.json", "main_upper"), ("staging.json", "staging")]\n')
-        self.check()
-        self.assertEqual(self.drawn, 1)
-
-    def test_the_script_is_read_with_crlf_as_lf(self) -> None:
-        self.publish()
-        self.script.write_bytes(self.script.read_bytes().replace(b"\n", b"\r\n"))
-        self.check()
-        self.assertEqual(self.drawn, 0)
-
-    def test_files_the_plugin_does_not_read_are_not_inputs(self) -> None:
-        self.publish()
-        (self.data / "masts.csv").write_text("b\n")
-        (self.data / "approved_le_panel.sha256").write_text("x\n")
-        self.check()
-        self.assertEqual(self.drawn, 0)
-
-    def test_the_fingerprint_holds_no_machine_detail(self) -> None:
-        before = PD.fingerprint("abc123")
-        with (
-            mock.patch.object(PD.sys, "version", "2.7.0"),
-            mock.patch.object(PD.shutil, "which", return_value="/elsewhere/python3"),
-            mock.patch.dict(os.environ, {"PYTHONPATH": "/elsewhere"}),
-        ):
-            self.assertEqual(PD.fingerprint("abc123"), before)
-        (self.data / "signals.json").write_bytes(b"{\r\n}\r\n")
-        lf = PD.fingerprint("abc123")
-        (self.data / "signals.json").write_bytes(b"{\n}\n")
-        self.assertEqual(PD.fingerprint("abc123"), lf)
-
-    def test_another_plugin_has_no_fingerprint(self) -> None:
-        self.assertIsNone(PD.fingerprint(None))
-        self.commit[0] = None
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            PD.write_fingerprint()
-        self.assertFalse(PD.FINGERPRINT.exists())
-        self.assertIn("not written", out.getvalue())
-
-    def test_a_pass_with_inputs_changed_says_to_republish(self) -> None:
-        self.publish()
-        (self.data / "signals.json").write_text('{"x": 1}\n')
-        self.assertEqual(self.check(), (True, []))
-        self.assertIn("is behind (signals.json)", self.printed)
-        self.assertIn(PD.REPUBLISH, self.printed)
-
-    def test_a_failure_names_the_inputs_the_sheet_its_lines_and_the_commands(self) -> None:
-        self.publish()
-        (self.data / "preferences.json").write_text('{"x": 1}\n')
-        with mock.patch.object(PD, "draw_stations", lambda: {"barn.svg": "<svg>barn, new</svg>"}):
-            self.assertEqual(self.check(), (True, ["barn.svg"]))
-        self.assertIn("inputs changed since the committed fingerprint: preferences.json", self.printed)
-        self.assertIn("ops/stations/barn.svg differs from the drawing:", self.printed)
-        self.assertIn("  -<svg>barn</svg>", self.printed)
-        self.assertIn("  +<svg>barn, new</svg>", self.printed)
-        self.assertIn(f"to republish: {PD.REPUBLISH}", self.printed)
-        self.assertIn(PD.PREVIEW, self.printed)
-
-    def test_a_failure_with_no_fingerprint_says_so(self) -> None:
+    def test_a_failed_check_records_nothing(self) -> None:
         (self.out / "schematic-system-draft.svg").write_text("<svg>old</svg>")
         self.assertEqual(self.check(), (False, []))
-        self.assertIn("no committed fingerprint", self.printed)
-        self.assertIn("ops/schematic-system-draft.svg differs", self.printed)
+        self.assertFalse(self.stamp.exists())
+        self.assertEqual(self.check(), (False, []))
+        self.assertEqual(self.drawn, 2)
 
-    def test_an_unreadable_fingerprint_draws(self) -> None:
-        PD.FINGERPRINT.write_text("not json")
+    def test_a_station_difference_records_nothing(self) -> None:
+        (self.out / "stations/barn.svg").write_text("<svg>old</svg>")
+        self.assertEqual(self.check(), (True, ["barn.svg"]))
+        self.assertFalse(self.stamp.exists())
+
+    def test_a_missing_or_unreadable_stamp_draws(self) -> None:
+        self.check()
+        self.stamp.unlink()
+        self.check()
+        self.assertEqual(self.drawn, 2)
+        self.stamp.write_text("not a digest\n")
+        self.check()
+        self.assertEqual(self.drawn, 3)
+        self.stamp.unlink()
+        self.stamp.mkdir()  # an OSError other than a missing file
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.check()
-        self.assertEqual(self.drawn, 1)
+        self.assertEqual(self.drawn, 4)
         self.assertIn("drawing to compare", err.getvalue())
 
-    def test_a_publish_rewrites_only_a_changed_fingerprint(self) -> None:
-        self.publish()
-        stamp = PD.FINGERPRINT.stat().st_mtime_ns
-        text = PD.FINGERPRINT.read_text()
-        self.publish()
-        self.assertEqual(PD.FINGERPRINT.stat().st_mtime_ns, stamp)
-        self.assertEqual(json.loads(text)["inputs"]["plugin"], "abc123")
+    def test_checkouts_taking_turns_keep_their_digests(self) -> None:
+        layer = self.data / "preferences.json"
+        for text in ("{}\n", '{"b": 1}\n', "{}\n", '{"b": 1}\n'):  # two checkouts' inputs, in turn
+            layer.write_text(text)
+            self.check()
+        self.assertEqual(self.drawn, 2)
+        for n in range(PD.STAMP_KEEP + 2):
+            layer.write_text(f'{{"n": {n}}}\n')
+            self.check()
+        self.assertEqual(len(PD.read_stamp(self.stamp)), PD.STAMP_KEEP)
+
+    def test_a_file_that_cannot_be_read_draws_and_records_nothing(self) -> None:
+        with (
+            mock.patch.object(PD, "check_digest", side_effect=FileNotFoundError("gone")),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            self.assertEqual(self.check(), (True, []))
+        self.assertEqual(self.drawn, 1)
+        self.assertFalse(self.stamp.exists())
+        self.assertIn("drawing to compare", err.getvalue())
+
+    def test_another_python_on_path_draws_again(self) -> None:
+        self.check()
+        with mock.patch.object(PD.shutil, "which", return_value="/no/such/python3"):
+            self.check()
+        self.assertEqual(self.drawn, 2)
+        with mock.patch.dict(os.environ, {"PYTHONPATH": "/elsewhere"}):
+            self.check()
+        self.assertEqual(self.drawn, 3)
+
+    def test_an_edit_during_the_drawing_records_nothing(self) -> None:
+        def edit_then_draw():
+            self.drawn += 1
+            (self.data / "preferences.json").write_text('{"edited": 1}\n')
+            return "<svg/>"
+
+        with mock.patch.object(PD, "draw", edit_then_draw):
+            self.assertEqual(self.check(), (True, []))
+        self.assertFalse(self.stamp.exists())
+
+    def test_the_cache_off_turns_the_stamp_off(self) -> None:
+        with mock.patch.dict(os.environ, {"SCHEMATIC_CACHE": ""}):
+            self.assertIsNone(REAL_STAMP_FILE())
+        with mock.patch.dict(os.environ, {"SCHEMATIC_CACHE": str(self.stamp.parent)}):
+            self.assertEqual(REAL_STAMP_FILE(), self.stamp)
 
     def test_check_reports_a_hit_as_current(self) -> None:
-        self.publish()
+        self.check()
         with (
             mock.patch.object(PD.map_revision, "drift", return_value=[]),
             contextlib.redirect_stdout(io.StringIO()) as out,
         ):
             self.assertEqual(PD.main(["--check"]), 0)
-        self.assertEqual(self.drawn, 0)
+        self.assertEqual(self.drawn, 1)
+        self.assertIn("not drawn again", out.getvalue())
         self.assertIn("published draft is current", out.getvalue())
-
-
-class PluginReads(unittest.TestCase):
-    def test_the_layer_kinds_and_read_files_are_the_plugins(self) -> None:
-        if not (PLUGIN / "schematic/layers.py").is_file():
-            self.skipTest("plugin submodule not checked out")
-        hartlib.root.use(PLUGIN.relative_to(ROOT).as_posix())
-        layers, cache = importlib.import_module("schematic.layers"), importlib.import_module("schematic.cache")
-        self.assertEqual(tuple(layers.LAYER_KINDS), PD.LAYER_KINDS)
-        read = {p.name for p in cache.read_files([(g, n) for g, n in PD.INPUTS], "/d")}
-        self.assertLessEqual(read, set(PD.view_files()))
-        self.assertLessEqual({layers.combined_path(k, "/d").name for k in layers.LAYER_KINDS}, set(PD.view_files()))
-
-    def test_another_plugin_has_no_pinned_commit(self) -> None:
-        with mock.patch.dict(os.environ, {"SCHEMATIC_PLUGIN": "/trial"}):
-            self.assertIsNone(PD.pinned_commit())
-
-    def run_git(self, porcelain: str):
-        tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: __import__("shutil").rmtree(tmp))
-        (tmp / "external/model-railroad-skills/.git").mkdir(parents=True)
-
-        def run(cmd, **kwargs):
-            out = porcelain if "status" in cmd else "160000 abc123 0\texternal/model-railroad-skills\n"
-            return mock.Mock(returncode=0, stdout=out)
-
-        with (
-            mock.patch.dict(os.environ, {"SCHEMATIC_PLUGIN": ""}),
-            mock.patch.object(PD, "REPO", tmp),
-            mock.patch.object(PD.subprocess, "run", side_effect=run),
-        ):
-            return PD.pinned_commit()
-
-    def test_uncommitted_plugin_edits_have_no_pinned_commit(self) -> None:
-        self.assertIsNone(self.run_git(" M plugins/schematic-maps/schematic/layers.py\n"))
-
-    def test_a_clean_plugin_has_its_pinned_commit(self) -> None:
-        self.assertEqual(self.run_git(""), "abc123")
-
-
-class StationJobs(unittest.TestCase):
-    def jobs(self, sections):
-        with mock.patch.object(PD.layer_files, "merged", return_value=sections):
-            return PD.station_jobs()
-
-    def test_each_level_alone_the_rest_together(self) -> None:
-        sections = {
-            "_sections": True,
-            "staging": {"detail_sheets": {"Barn": [1], "Princess": [2], "Staging level": [3]}},
-            "main_upper": {"detail_sheets": {"Main level": [4], "Upper level": [5]}},
-        }
-        self.assertEqual(
-            self.jobs(sections), [["Staging level"], ["Main level"], ["Upper level"], ["Barn", "Princess"]]
-        )
-
-    def test_no_named_sheets_is_one_run_of_all(self) -> None:
-        self.assertEqual(self.jobs({"_sections": True, "staging": {}}), [[]])
-        with mock.patch.object(PD.layer_files, "merged", side_effect=ValueError("bad")):
-            self.assertEqual(PD.station_jobs(), [[]])
-
-    def test_only_levels_or_only_stations(self) -> None:
-        self.assertEqual(self.jobs({"s": {"detail_sheets": {"A level": [1]}}}), [["A level"]])
-        self.assertEqual(self.jobs({"s": {"detail_sheets": {"A": [1], "B": [2]}}}), [["A", "B"]])
-
-    def test_the_runs_are_merged_and_a_failure_stops(self) -> None:
-        calls = []
-
-        def run(cmd, **kwargs):
-            calls.append(cmd)
-            folder = Path(cmd[2])
-            folder.mkdir(parents=True, exist_ok=True)
-            names = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--station"]
-            for n in names:
-                (folder / f"{n.lower().replace(' ', '-')}.svg").write_text(f"<svg>{n}</svg>")
-            return mock.Mock(returncode=0, stdout=f"{names}\n", stderr="")
-
-        with (
-            mock.patch.object(PD, "plugin", return_value=Path("/p")),
-            mock.patch.object(PD.layer_files, "view", return_value=Path("/v")),
-            mock.patch.object(PD, "station_jobs", return_value=[["Main level"], ["Barn", "East End"]]),
-            mock.patch.object(PD.subprocess, "run", run),
-            contextlib.redirect_stdout(io.StringIO()),
-        ):
-            sheets = PD.draw_stations()
-            self.assertEqual(list(sheets), ["barn.svg", "east-end.svg", "main-level.svg"])
-            self.assertEqual(sheets["main-level.svg"], "<svg>Main level</svg>")
-            self.assertEqual(len(calls), 2)
-            self.assertTrue(all(c[1] == "detail" and c[4] == "/v" for c in calls))
-            fail = mock.Mock(returncode=3, stdout="", stderr="boom\n")
-            with mock.patch.object(PD.subprocess, "run", return_value=fail), self.assertRaises(PD.DrawFailed):
-                PD.draw_stations()
 
 
 class MainBase(unittest.TestCase):

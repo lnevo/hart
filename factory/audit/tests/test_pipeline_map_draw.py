@@ -52,18 +52,10 @@ for (const geo of ['NARROW', 'WIDE']) {
   const ids = new Set(nodes.map(n => n.id));
   const lay = m.layout(nodes, g.edges.filter(e => ids.has(e.from) && ids.has(e.to)), g.domains, 0, m[geo]);
   const bad = new Set();
-  for (const e of lay.edges) for (const [p, c1, c2, q] of m.pathSegments(e.pts)) {
-    // a Bezier curve stays inside the box of its control points, so only boxes touching it can be crossed
-    const pts = c1 ? [p, c1, c2, q] : [p, q];
-    const x0 = Math.min(...pts.map(v => v[0])), x1 = Math.max(...pts.map(v => v[0]));
-    const y0 = Math.min(...pts.map(v => v[1])), y1 = Math.max(...pts.map(v => v[1]));
-    const near = lay.nodes.filter(n => n.id !== e.from && n.id !== e.to && x1 > n.x + 1 && x0 < n.x + n.w - 1 && y1 > n.y + 1 && y0 < n.y + n.h - 1);
-    if (!near.length) continue;
-    for (let t = 0.02; t < 1; t += 0.04) {
+  for (const e of lay.edges) for (const [p, c1, c2, q] of m.pathSegments(e.pts)) for (let t = 0.02; t < 1; t += 0.04) {
     const u = 1 - t, x = c1 ? u*u*u*p[0] + 3*u*u*t*c1[0] + 3*u*t*t*c2[0] + t*t*t*q[0] : p[0] + t * (q[0] - p[0]);
     const y = c1 ? u*u*u*p[1] + 3*u*u*t*c1[1] + 3*u*t*t*c2[1] + t*t*t*q[1] : p[1] + t * (q[1] - p[1]);
-    for (const n of near) if (x > n.x + 1 && x < n.x + n.w - 1 && y > n.y + 1 && y < n.y + n.h - 1) bad.add(e.from + ' -> ' + e.to + ' over ' + n.id);
-    }
+    for (const n of lay.nodes) if (n.id !== e.from && n.id !== e.to && x > n.x + 1 && x < n.x + n.w - 1 && y > n.y + 1 && y < n.y + n.h - 1) bad.add(e.from + ' -> ' + e.to + ' over ' + n.id);
   }
   out[geo] = [...bad].slice(0, 5);
 }

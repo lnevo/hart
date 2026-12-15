@@ -7,7 +7,7 @@
 # shared git dir), never from a checkout behind origin/main (--allow-behind overrides), and
 # the last deploy's commit, branch, dirty flag, worktree and time are kept in the manifest
 # (make orient shows them; --status prints them). It stops before the build when main's push run of check.yml for
-# HEAD ended red, and waits for a run still going when the changes need it (tools/hosts/deploy/ci_wait.py --site).
+# HEAD ended red (tools/hosts/deploy/ci_pass.py --main-red).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
 # --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies only status/; cron runs it every
 # minute, under its own lock (a run still going skips the minute). It copies nothing unless status/ asks for a login,
@@ -161,12 +161,10 @@ elif ! git -C "$ROOT" merge-base --is-ancestor origin/main HEAD; then
 fi
 BRANCH="$(git -C "$ROOT" symbolic-ref --quiet --short HEAD || echo detached)"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
-# Main is not red: ci_wait.py --site decides and prints the line; only its exit 4 (HEAD's push run of check.yml on
-# main finished red, or was still going when the wait ran out) stops here, before the build and the upload. It waits
-# for a run still going only when the commits since the last deploy change what site_wait.py lists (owner decision
-# D1214-1fbf). Any other exit, a crash included, goes on.
+# Main is not red: ci_pass.py --main-red decides and prints the line; only its exit 4 (HEAD's push run of check.yml
+# on main finished red) stops here, before the build and the upload. Any other exit, a crash included, goes on.
 main_red_rc=0
-main_red_line="$(python3 "$REPO/tools/hosts/deploy/ci_wait.py" --site "$MANIFEST" --commit "$COMMIT")" || main_red_rc=$?
+main_red_line="$(python3 "$REPO/tools/hosts/deploy/ci_pass.py" --main-red --commit "$COMMIT")" || main_red_rc=$?
 if [[ "$main_red_rc" -eq 4 ]]; then echo "$main_red_line" >&2; exit 1; fi
 [[ -z "$main_red_line" ]] || echo "$main_red_line"
 DIRTY=no

@@ -22,12 +22,6 @@ A deploy to the Pi or Windows ships `origin/main` itself: it fetches `origin/mai
 
 A deploy or `--dry-run` to the Pi or Windows stops before any ssh when the commit's push run of `check.yml` on main ended failure, cancelled or timed out (owner 2026-11-27): `STOP: main is red: ... (<run URL>). Fix forward or revert first`. A run still going, no push run for the commit yet, another ending or a GitHub error (gh missing, logged out, a timeout, an odd answer) do not block, and a pass goes on; the gate prints a `main red check:` line saying which, naming the error. `--check-only`, `--stage-only`, a Mac-only run and a redeploy do not ask. `python3 tools/hosts/deploy/ci_pass.py --main-red --commit $(git rev-parse HEAD)` shows the answer without deploying. The website deploy has the same check before its build and upload.
 
-When to wait for a run still going (owner decision D1214-1fbf, `tools/hosts/deploy/ci_wait.py`):
-
-- A real deploy to the Pi waits for the commit's push run to finish, saying so every two minutes, then stops if it ended red. A run still going after `HART_CI_WAIT_MINUTES` (30) stops the deploy: `STOP: main's push run ... is still in_progress after 30 min`. No run after 90 seconds, or GitHub not answering, does not block. `python3 tools/hosts/deploy/ci_wait.py --commit $(git rev-parse HEAD)` waits the same way without deploying.
-- Windows alone and a dry run never wait.
-- The website deploy waits only when the commits since its last deploy (the manifest's commit) change one of the kinds in `tools/hosts/deploy/site_wait.py`: the deploy script or its gate, code that builds pages or data, server config (`.htaccess`, headers, redirects, robots, sitemap), or a new data feed. Wording, CSS, images, page HTML, docs, the wiki and media never wait. With no record of the last deploy it waits. It prints `site wait: waiting for` or `not waiting for`, with the paths.
-
 ## G2: the Pi's unpulled files
 
 A Pi deploy stops before sending anything when the Pi's Operations Pro files, `tables.xml` or DecoderPro roster changed since the last deploy or pull, and it saves them first:
