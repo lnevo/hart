@@ -293,6 +293,7 @@ RULES = {
     "make-target": Rule(
         "This make target deploys, merges, pulls from a host, publishes to the broker or removes a worktree.", TO_MAIN
     ),
+    "layout-command": Rule("A subagent never commands a turnout, signal or route (the Yardmaster).", TO_MAIN),
     "host-program": Rule("This program deploys, publishes, reaches a host, merges or removes a worktree.", TO_MAIN),
     "ssh-not-read-only": Rule(
         "ssh runs only plain read-only commands from the guard's READ_ONLY list.",
@@ -590,6 +591,8 @@ def git_env_names(cmd: SimpleCommand) -> list[str]:
 
 def find(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> Found | None:
     command = strip_harmless_redirects(command)
+    if shell_parse.JMRI_WRITE.search(command):
+        return "layout-command", ""
     try:
         try:
             parsed = shell_parse.spelled_commands(command)

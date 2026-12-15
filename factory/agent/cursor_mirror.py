@@ -101,7 +101,7 @@ Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home
 {runs}
 - **Not run under Cursor:**
 {gaps}
-- **MQTT:** never publish to MQTT from an agent, a script launch or a test, even as sample text piped to a tool. Field turnouts are the owner's, except speed-matching runs and the on-duty dispatcher through JMRI (ADR-025, 2026-11-28 amendment).
+- **MQTT:** never publish to MQTT from a script launch or a test, even as sample text piped to a tool. Field turnouts and signals are commanded only by the Yardmaster, through JMRI (R74 in wiki/rulings.toml, the `operating-flag` skill).
 - **Subagents:** the Claude agents in `.claude/agents/` ({agents}) each hold their scope and read-only rules in the file. A Cursor agent doing the same job follows that file's rules.
 """
 

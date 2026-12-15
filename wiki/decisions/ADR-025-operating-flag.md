@@ -1,6 +1,6 @@
 # ADR-025 — An operating flag guards the Pi and Windows while the layout is in use
 
-- **Status:** Accepted
+- **Status:** Superseded (2026-12-15) by R74, the Yardmaster, in [`wiki/rulings.toml`](../rulings.toml) (owner, D1215-2925); [the operating-flag skill](../../.claude/skills/operating-flag/SKILL.md) holds its six points.
 - **Date:** 2026-11-18 (recorded 2026-11-19)
 - **Deciders:** lnevo
 - **Amended:** 2026-11-23: the layout deploy scripts check the flag themselves (below). 2026-11-28: speed-matching runs and the on-duty dispatcher may command turnouts through JMRI (below).

@@ -68,7 +68,57 @@ class OperatingFlag(unittest.TestCase):
         self.assertTrue(self.flag.exists())
         self.assertEqual(list(self.flag.parent.glob("operating.*")), [])  # no temp file left behind
 
+    def test_an_agent_holder_names_its_task_and_only_it_or_the_owner_clears_it(self) -> None:
+        self.assertEqual(self.run_it("on", "--by", "agent", "fix-l5", "--layout-off", "mimic run").returncode, 0)
+        got = self.fields()
+        self.assertEqual(
+            (got["by"], got["task"], got["layout_off"], got["reason"]), ("agent", "fix-l5", "yes", "mimic run")
+        )
+        self.assertIn("task=fix-l5", self.run_it("status").stdout)
+        for wrong in (("off",), ("off", "--by", "speedmatch"), ("off", "--by", "agent", "other")):
+            self.assertEqual(self.run_it(*wrong).returncode, 1, wrong)
+            self.assertTrue(self.flag.exists())
+        self.assertIn("already set", self.run_it("on", "--by", "agent", "other").stdout)
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 0)
+        self.assertFalse(self.flag.exists())
+        self.run_it("on", "--by", "agent", "fix-l5")
+        self.assertEqual(self.fields()["layout_off"], "no")
+        self.assertEqual(self.run_it("off", "--owner").returncode, 0)
+
+    def test_an_agent_cannot_clear_the_owner_or_speedmatch_flag(self) -> None:
+        self.run_it("on", "ops")
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 1)
+        self.assertEqual(self.fields()["by"], "owner")
+        self.flag.unlink()
+        self.run_it("on", "--by", "speedmatch", "job")
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 1)
+        self.assertEqual(self.run_it("off", "--by", "speedmatch").returncode, 0)
+
+    def test_the_owner_takes_over_an_agent_flag(self) -> None:
+        self.run_it("on", "--by", "agent", "fix-l5")
+        self.assertIn("was agent", self.run_it("on", "ops").stdout)
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 1)
+
+    def test_the_guard_passes_only_the_agent_holders_own_task(self) -> None:
+        self.run_it("on", "--by", "agent", "fix-l5")
+        for task, code in (("fix-l5", 0), ("other", 3), ("", 3)):
+            env = dict(os.environ, HART_OPERATING_FLAG=str(self.flag), HART_YARDMASTER_TASK=task)
+            done = subprocess.run(["bash", str(SCRIPT), "guard"], capture_output=True, text=True, env=env)
+            self.assertEqual(done.returncode, code, task)
+        self.flag.unlink()
+        self.run_it("on", "ops")
+        env = dict(os.environ, HART_OPERATING_FLAG=str(self.flag), HART_YARDMASTER_TASK="")
+        self.assertEqual(subprocess.run(["bash", str(SCRIPT), "guard"], env=env, capture_output=True).returncode, 3)
+
     def test_bad_arguments_stop(self) -> None:
+        for bad in (
+            ("--by", "agent"),
+            ("--by", "agent", "a b"),
+            ("--layout-off",),
+            ("--by", "speedmatch", "--layout-off"),
+        ):
+            self.assertEqual(self.run_it("on", *bad).returncode, 2, bad)
+            self.assertFalse(self.flag.exists())
         self.assertEqual(self.run_it("on", "--by", "someone").returncode, 2)
         self.assertFalse(self.flag.exists())
         self.assertEqual(self.run_it("sideways").returncode, 2)

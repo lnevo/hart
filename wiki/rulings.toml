@@ -27,33 +27,25 @@ adr = "ADR-015"
 gap = "the gate cannot tell who set the discard variable"
 
 [[ruling]]
-id = "R2"
-date = "2026-08-07"
+id = "R74"
+date = "2026-12-15"
 kind = "safety"
-text = "No agent, script launch or test commands field turnouts or publishes to MQTT, except speed-matching runs and the on-duty dispatcher through JMRI."
+text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder acts on the layout computers or commands the layout, and only through JMRI, while tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything."
 scope = "all"
-enforcer = [
-  "hook:.claude/hooks/main_guard.py:PUBLISH",
-  "test:factory/audit/tests/test_guards.py::MainGuard::test_publish_asks",
-]
-motive = "owner"
-adr = "ADR-025"
-gap = "the main session is only asked; scripts and tests are not scanned"
-
-[[ruling]]
-id = "R3"
-date = "2026-11-18"
-kind = "safety"
-text = "While the operating flag is set, nothing reaches the layout hosts: no deploy, PanelPro start or stop, STS update or host shell."
-scope = "all"
-state = "dormant"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
-  "test:factory/audit/tests/test_guards.py::OperatingFlag::test_only_what_reaches_the_layout_hosts_waits",
+  "hook:.claude/hooks/main_guard.py:field-command",
+  "hook:.claude/hooks/main_guard.py:layout-command",
+  "hook:.claude/hooks/subagent_guard.py:layout-command",
   "tool:tools/hosts/operating.sh",
+  "test:factory/audit/tests/test_guards_yardmaster.py::MainGuard",
+  "test:factory/audit/tests/test_guards_yardmaster.py::SubagentGuard",
+  "test:tools/hosts/tests/test_operating.py::OperatingFlag::test_an_agent_holder_names_its_task_and_only_it_or_the_owner_clears_it",
+  "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_only_an_agent_holder_with_the_layout_off_publishes",
+  "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_a_test_run_with_any_holder_reaches_only_the_fake_broker",
 ]
-motive = "owner"
-adr = "ADR-025"
+motive = "owner, D1215-2925"
+gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI"
 
 [[ruling]]
 id = "R4"
@@ -933,3 +925,17 @@ scope = "session"
 enforcer = ["judgment"]
 why = "the portal builders read data files, but nothing stops an agent hand-writing a field (owner, memory derived-status-values)"
 motive = "owner"
+
+[[withdrawn]]
+id = "R2"
+date = "2026-08-07"
+withdrawn = "2026-12-15"
+text = "No agent, script launch or test commands field turnouts or publishes to MQTT, except speed-matching runs and the on-duty dispatcher through JMRI."
+why = "replaced by R74, the Yardmaster (owner, D1215-2925)"
+
+[[withdrawn]]
+id = "R3"
+date = "2026-11-18"
+withdrawn = "2026-12-15"
+text = "While the operating flag is set, nothing reaches the layout hosts: no deploy, PanelPro start or stop, STS update or host shell."
+why = "replaced by R74, the Yardmaster (owner, D1215-2925)"

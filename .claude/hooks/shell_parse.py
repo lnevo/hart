@@ -34,6 +34,11 @@ MAX_DEPTH = 8  # nested substitutions, shells and wrappers
 _IDS = itertools.count(1)
 ROUGH_SPLIT = re.compile(r"&&|\|\||[;|\n]")
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.S)
+# why: a write to JMRI's JSON API for a turnout, signal or route is a layout command (the Yardmaster, point 4)
+JMRI_WRITE = re.compile(
+    r"\bcurl\b(?=.*/json/(turnout|signal|route))(?=.*(\s-X\s*(POST|PUT)|\s-d\b|\s--data|\s-F\b|\s--json\b))",
+    re.S | re.I,
+)
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}
 CLOSERS = {"fi", "done", "esac", "}", "]]"}

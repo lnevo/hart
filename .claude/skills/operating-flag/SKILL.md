@@ -1,38 +1,48 @@
 ---
 name: operating-flag
-description: Use when the owner says they are operating or done operating, when a speed-matching job is dropped on the layout or its run ends, when a hook blocks a Pi or Windows action because the operating flag is set, or when asked to run tools/hosts/operating.sh.
+description: Use when the owner says they are operating or done operating, hands the layout to an agent task or takes it back, when a speed-matching job starts or ends, before running the sensor mimic, when a hook blocks a host or layout action because the operating flag is set, or when asked to run tools/hosts/operating.sh.
 ---
 
-# Operating flag
+# The Yardmaster flag
 
-The flag says the layout is in use. `tools/hosts/operating.sh` keeps it in `~/.hart_operating` on the Mac, where the agents run.
+The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.hart_operating` on the Mac, where the agents run. The rule is R74 in `wiki/rulings.toml` (owner, D1215-2925).
+
+## The Yardmaster (R74)
+
+1. One Yardmaster at a time. The flag names the holder: owner (operating or working on the layout), speedmatch (set when a job starts), or agent (one agent, one named task the owner ordered). No holder = idle.
+2. The owner sets and clears owner and hands agent to one named task; the agent clears it when done; speed-match sets and clears its own. A flag left set stays set: only whoever set it, or the owner, clears it.
+3. Layout computers (Pi, Windows: deploys, PanelPro, STS, shell): agents act only when idle or holding it for that task; never under owner unless the owner says so.
+4. Layout commands (turnouts, signals): only the current Yardmaster, only through JMRI, never by publishing to command topics directly, never onto an occupied block, every command logged.
+5. Sensor mimic: only an agent Yardmaster, after the owner confirms the layout is off (normally LCOS nodes and the command station powered down); clear its retained sensor messages before releasing.
+6. Tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything, whoever holds the flag; they use a fake broker.
 
 ## Commands
 
 | Do | Command |
 |---|---|
-| Set it when the owner says they are operating | `tools/hosts/operating.sh on [reason]` |
-| Clear it when the owner says they are done | `tools/hosts/operating.sh off --owner` |
-| Read it | `tools/hosts/operating.sh status` (exit 0 when set, 1 when clear) |
-| Deploy anyway (owner only) | `HART_DEPLOY_WHILE_OPERATING=1` before the deploy: `sync_hart_package.sh` and `redeploy_commit.sh` to the Pi or Windows refuse on their own while the flag is set (ADR-025 amendment) |
-| Set it for a speed-matching job | `tools/hosts/operating.sh on --by speedmatch [reason]`; a job drop sets it |
-| Clear it after a speed-matching run | `tools/hosts/operating.sh off`, once the run's log ends |
+| The owner is operating | `tools/hosts/operating.sh on [reason]` (same as `--by owner`) |
+| The owner is done | `tools/hosts/operating.sh off --owner` |
+| The owner hands the layout to one task | `tools/hosts/operating.sh on --by agent <worktree folder> [reason]`; add `--layout-off` when the owner confirms the layout is off (the sensor mimic needs it) |
+| That task is done | `tools/hosts/operating.sh off --by agent <worktree folder>`, after the mimic cleared its retained messages |
+| A speed-matching job | `drop_job.sh` sets `--by speedmatch` itself; clear it with `tools/hosts/operating.sh off --by speedmatch` once the run's log ends |
+| Read it | `tools/hosts/operating.sh status` (exit 0 when set, 1 when clear; prints the holder and task) |
+| Deploy anyway (owner only) | `HART_DEPLOY_WHILE_OPERATING=1` before the deploy: `sync_hart_package.sh` and `redeploy_commit.sh` refuse on their own while the flag is set |
 
-An agent clears only a flag it set (`--by speedmatch`). Clearing the owner's takes `--owner`, which an agent passes only when the owner says the session is over. An owner `on` takes over a speed-matching flag, so the session is not cleared with the run. Any other second `on` keeps the first.
+The task name is the folder of the session's worktree (`.claude/worktrees/<task>`): the main guard matches a session to the task by its working directory, and blocks a session it cannot match. An owner `on` takes over a speedmatch or agent flag; any other second `on` keeps the first. A flag left set is cleared only by its holder or the owner.
 
-## What it blocks
+## What the guards block
 
-While it is set, the guard hook (`.claude/hooks/main_guard.py`) blocks what reaches the Pi and Windows:
+`.claude/hooks/main_guard.py`, while the flag is set, in every session but the agent holder's task:
 
-- host deploys (`sync_hart_package.sh`, `make redeploy`)
-- `pi_quit_panelpro.sh` and `pi_start_panelpro.sh`
-- `pi_sts_update.sh`
-- ssh commands there that touch JMRI, CATS, java, docker or a reboot
-- new speed-matching jobs, when the owner set the flag
+- host deploys (`sync_hart_package.sh`, `make redeploy`), `pi_quit_panelpro.sh`, `pi_start_panelpro.sh`, `pi_sts_update.sh`
+- ssh commands to the Pi or Windows that touch JMRI, CATS, java, docker, a shell or a reboot
+- new speed-matching jobs, unless speed matching holds the flag
+
+Whoever holds the flag: a publish to `track/cmd`. A curl write to JMRI's JSON turnout, signal or route API passes only for the agent holder's task. `subagent_guard.py` blocks all of these for subagents under every holder. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
 
 Mac-only work stays open: tables pull, Mac install, the Mac's PanelPro, `make panelpro-test`.
 
 ## Sources
 
-- `tools/hosts/operating.sh`, `.claude/hooks/main_guard.py`
-- [ADR-025](../../../wiki/decisions/ADR-025-operating-flag.md), `docs/jmri/speedmatching/RUNBOOK.md` (`drop_job.sh`)
+- `tools/hosts/operating.sh`, `.claude/hooks/main_guard.py`, `.claude/hooks/subagent_guard.py`, `tools/mqtt-mimic/mimic_bus.py`
+- [ADR-025](../../../wiki/decisions/ADR-025-operating-flag.md) (superseded by R74), `docs/jmri/speedmatching/RUNBOOK.md` (`drop_job.sh`)
