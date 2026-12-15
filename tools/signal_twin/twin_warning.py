@@ -10,8 +10,8 @@ is one of TRIGGERS, this prints
 and nothing otherwise. The paths come from git (the branch against its merge base with origin/main, plus
 uncommitted and untracked files, as factory/ci/changed_kind.py reads them) or, with ``--stdin``, one per line on
 stdin (factory/agent/ready.py passes the branch's paths). When git cannot say what changed it prints one line saying
-so. ``--github`` (the plan job of .github/workflows/check.yml) also writes the line as a notice annotation and to
-the job summary. It always exits 0: that job runs it as an always-passing step on every pull request.
+so. ``--github`` also writes the line as a notice annotation and to the job summary (no workflow runs it since
+D1215-c035). It always exits 0.
 
     python3 tools/signal_twin/twin_warning.py [--base origin/main] [--stdin] [--github]
 """
