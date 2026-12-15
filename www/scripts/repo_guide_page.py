@@ -172,6 +172,7 @@ HARTLIB_OTHER = {
     "drawing_keys": "which device each piece of the drawing is, keyed by device ID",
     "film_pace": "the pace of the panel and schematic films",
     "files": "an atomic file write and the list of tracked files",
+    "fingerprint": "a sha256 key for any inputs, a deletable local cache and the committed sha256 list",
     "root": "the checkout a script sits in, and the repo folders it imports from",
     "operations": "the Operations Pro rosters' cars, engines and trains",
     "coordinator": "the signal coordinator script and the modules it loads",
