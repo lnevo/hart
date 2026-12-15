@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import io
 import os
-import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -238,13 +239,30 @@ class RemoteBox(unittest.TestCase):
         self.assertEqual(len(calls), 3)
 
     def test_the_probe_gives_up_after_its_timeout(self) -> None:
-        listener = socket.socket()
-        listener.bind(("127.0.0.1", 0))
-        port = listener.getsockname()[1]
-        listener.close()
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def hang(address: tuple[str, int], timeout: float) -> contextlib.nullcontext[None]:
+            release.wait(10)
+            return contextlib.nullcontext()
+
         started = time.monotonic()
-        self.assertFalse(capacity.reachable("127.0.0.1", port, timeout=0.5))
+        with mock.patch.object(capacity.socket, "create_connection", hang):
+            self.assertFalse(capacity.reachable("box.example", 22, timeout=0.2))
         self.assertLess(time.monotonic() - started, 2.0)
+
+    def test_the_probe_is_true_when_the_port_answers_and_false_when_it_refuses(self) -> None:
+        asked: list[tuple[tuple[str, int], float]] = []
+
+        def answer(address: tuple[str, int], timeout: float) -> contextlib.nullcontext[None]:
+            asked.append((address, timeout))
+            return contextlib.nullcontext()
+
+        with mock.patch.object(capacity.socket, "create_connection", answer):
+            self.assertTrue(capacity.reachable("box.example", 22, timeout=1.0))
+        self.assertEqual(asked, [(("box.example", 22), 1.0)])
+        with mock.patch.object(capacity.socket, "create_connection", side_effect=ConnectionRefusedError):
+            self.assertFalse(capacity.reachable("box.example", 22, timeout=1.0))
 
 
 class RemoteHeavy(unittest.TestCase):
