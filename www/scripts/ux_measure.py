@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import subprocess
 import sys
@@ -25,6 +24,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts", "factory/agent")
 import report_card_measures  # noqa: E402
+from hartlib.core import fingerprint  # noqa: E402
 import ux_cdp  # noqa: E402
 import ux_facts  # noqa: E402
 import ux_page_cache  # noqa: E402
@@ -343,22 +343,17 @@ def contrast_note(pages: Mapping[str, dict[str, Any]]) -> dict[str, int]:
 
 def score_version() -> str:
     # why: what turns kept measurements into areas; a change here scores the kept pages again without measuring them
-    digest = hashlib.sha1(usedforsecurity=False)
-    for path in (
+    return fingerprint.key(
         Path(__file__),
         *VERSIONS.values(),
         *(SCRIPTS / f"ux_{m}.py" for m in ("pages", "strict", "page_cache", "dark")),
         REPO / "factory/agent/ux_facts.py",
-    ):
-        digest.update(path.read_bytes())
-    return digest.hexdigest()[:12]
+    )[:12]
 
 
 def code_version() -> str:
     # why: the run file's key; every rubric measures with ux_rubric.toml's run and axe settings
-    return hashlib.sha1(
-        (ux_page_cache.measure_version(load_rubric()) + score_version()).encode(), usedforsecurity=False
-    ).hexdigest()[:12]
+    return fingerprint.key(ux_page_cache.measure_version(load_rubric()), score_version())[:12]
 
 
 def slice_pages(commit: str, base: str, rubric: Mapping[str, Any]) -> dict[int, list[str]]:
@@ -467,9 +462,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
     every = sorted({p for ps in slices.values() for p in ps})
     pages, site = measure_changed(every, args, rubric, log)
     pages, dark = dark_pass(pages, args, rubric, log)
-    key = hashlib.sha1(
-        json.dumps([code_version(), args.base, every, site]).encode(), usedforsecurity=False
-    ).hexdigest()[:10]
+    key = fingerprint.key(json.dumps([code_version(), args.base, every, site]))[:10]
     # why: report_cards_v2_measures.ux reads the newest run of the card's rubric by its prefix, so each rubric has its own
     out_path = CACHE / f"{PREFIX[version]}-{commit[:12]}-{key}.json"
     measured = {p: d for p, d in pages.items() if "error" not in d}

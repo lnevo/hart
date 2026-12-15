@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
+
+from hartlib.core import fingerprint
 
 import ux_cdp
 import ux_contrast
@@ -118,9 +119,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Any, dict
     slices = {0: sorted(args.pages)} if args.pages else ux_measure.slice_pages(commit, args.base, rubric)
     every = sorted({p for ps in slices.values() for p in ps})
     pages = measure(every, args.base, rubric, args.workers, log)
-    key = hashlib.sha1(
-        json.dumps([ux_measure.code_version(), args.base, every, "dark"]).encode(), usedforsecurity=False
-    ).hexdigest()[:10]
+    key = fingerprint.key(json.dumps([ux_measure.code_version(), args.base, every, "dark"]))[:10]
     bad = failing(pages, rubric)
     result = {
         "commit": commit,
