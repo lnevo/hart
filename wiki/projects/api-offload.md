@@ -1,7 +1,7 @@
 # API offload (2026-12-14)
 
 Status: active (owner's go 2026-12-14 20:37; cap $100; the cleaning plan was decided 2026-12-14 21:57 to 2026-12-15 00:47 and is under way)
-Lead: api-offload lead, since 2026-12-14 20:39
+Lead: api-offload lead 2, since 2026-12-15 11:35
 Goal: Run the owner's requested and ongoing work on the owner's Anthropic API credits (promotional until 2027-01-08) through a private `claude-api-job` script, starting with cutting the time each PR waits. About $27 of the $100 cap is spent, and the first cleaning PRs have landed.
 
 ## Scope (owner, 21:05; supersedes 20:53 and 21:03)
