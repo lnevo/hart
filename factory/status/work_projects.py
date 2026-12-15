@@ -194,6 +194,8 @@ class ProjectBuilder:
         lead_context.note_context(p, ev)
         if ev["kind"] == "project":
             self.project_event(p, ev, own[0])
+        if ev["kind"] in ("ask", "answer") and own[1] and all(ln.id != own[1] for ln in p.lanes):
+            return  # why: an owner-decision ask or answer names a free-text lane; it opens none
         if not own[1]:
             if ev["kind"] == "note" and "eta" in ev:
                 p.eta, p.eta_at = ev["eta"], eta_time(ev["eta"], ev["at"])
