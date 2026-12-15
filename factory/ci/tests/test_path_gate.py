@@ -106,16 +106,21 @@ class Cli(unittest.TestCase):
     def test_an_error_writes_nothing_so_every_job_runs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp, "out")
-            err = io.StringIO()
             with (
                 mock.patch.object(path_gate, "enforcer_tests", side_effect=OSError("no rulings")),
                 mock.patch("sys.stdin", io.StringIO("www/index.html")),
-                contextlib.redirect_stderr(err),
+                self.assertRaises(OSError),
             ):
-                rc = path_gate.main(["--event", "pull_request", "--github-output", str(out)])
-            self.assertEqual(2, rc)
+                path_gate.main(["--event", "pull_request", "--github-output", str(out)])
             self.assertFalse(out.exists())
-            self.assertIn("every job runs", err.getvalue())
+
+    def test_the_workflow_copies_the_outputs_only_after_the_gate_passed(self) -> None:
+        text = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
+        step = text[text.index("- name: Path gate") : text.index("# Each shard's label")]
+        self.assertIn("continue-on-error: true", step)
+        self.assertIn("set -euo pipefail", step)
+        self.assertLess(step.index("path_gate.py"), step.index('cat "$RUNNER_TEMP/gate.out" >> "$GITHUB_OUTPUT"'))
+        self.assertNotIn('--github-output "$GITHUB_OUTPUT"', step)
 
 
 def gate_block() -> str:
@@ -137,7 +142,9 @@ class CheckShQueue(unittest.TestCase):
         env = {"PATH": "/usr/bin:/bin", "CHECK_GATE_SKIP": skip, "CHECK_GATE_KEEP": keep}
         out = subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
         lines = out.stdout.splitlines()
-        return [x[7:] for x in lines if x.startswith("QUEUED ")], [x[8:] for x in lines if x.startswith("SKIPPED ") and x[8:]]
+        return [x[7:] for x in lines if x.startswith("QUEUED ")], [
+            x[8:] for x in lines if x.startswith("SKIPPED ") and x[8:]
+        ]
 
     def test_a_gated_folder_queues_only_its_enforcer_files(self) -> None:
         jmri = "jmri/layouts/hart/scripts/tests"

@@ -1,6 +1,4 @@
 #!/usr/bin/env hart-python
-"""The pull request path gate (D1214-12a6, ADR-037 amendment of 2026-12-15); the map box says what it does."""
-
 from __future__ import annotations
 
 import argparse
@@ -10,8 +8,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root
+
+hartlib.root.use("factory/ci")
 import changed_kind
 import unit_decls
 
@@ -99,7 +101,7 @@ def summary(gate: Gate) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description="the deploy and layout unit jobs a pull request skips (D1214-12a6)")
     ap.add_argument("-z", dest="nul", action="store_true", help="the paths on stdin are NUL-separated")
     ap.add_argument("--event", required=True, help="github.event_name")
     ap.add_argument("--github-output", type=Path, help="append skip= and keep= lines here")
@@ -107,11 +109,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     text = sys.stdin.read()
     paths = text.split("\0") if a.nul else text.splitlines()
-    try:
-        gate = plan(paths, a.event, changed_kind.load_declarations(), enforcer_tests())
-    except Exception as e:  # why: any failure runs every job (the outputs stay empty)
-        print(f"path_gate.py: {type(e).__name__}: {e}; every job runs", file=sys.stderr)
-        return 2
+    # why: no catch: a failure exits non-zero, and check.yml copies the outputs only after the step passed
+    gate = plan(paths, a.event, changed_kind.load_declarations(), enforcer_tests())
     print("\n".join(gate.lines()))
     if a.github_output:
         with a.github_output.open("a", encoding="utf-8") as f:
