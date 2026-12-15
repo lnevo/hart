@@ -84,7 +84,7 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("docs/wiring/lcos/lcos_signal_logic.columns.csv", "ops/hart-ops/data/car_queue.csv"),
     ),
     "unit-guards test_check_fleet_gallery": ((LOCOS, "ops/hart-ops/data/image_metadata.csv"), (TRAINS,)),
-    "unit-guards test_check_locos": ((LOCOS, "ops/hart-ops/data/loco_queue.csv"), (TRAINS,)),
+    "unit-guards test_check_locos": ((LOCOS, "ops/hart-ops/data/loco_queue.csv", TRAINS), ()),
     "unit-guards test_check_roster": ((LOCOS,), ("ops/hart-ops/data/loco_queue.csv",)),
     "unit-guards test_check_json": (
         (
@@ -119,12 +119,12 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 # Data files that the real declarations call light: no unit job reads them, and only make static's checks do.
 LIGHT = (f"{PROFILE_13}/profile.csv", f"{PROFILE_13}/site_labels.json", f"{PROFILE_08}/block_summary.csv")
 # Files the real declarations call full, with the reason's words: code, a master a unit job reads (trains.csv by the
-# data check's test, no longer by the ops suites), and www/, which the portal job reads whole.
+# data check's and the loco check's tests, no longer by the ops suites), and www/, which the portal job reads whole.
 FULL = {
     "factory/ci/changed_kind.py": "is code or configuration",
     LCOS_LOGIC: "may be read by unit-guards test_check_data",
     f"{PROFILE_08}/results.csv": "may be read by unit-jmri test_speedmatch_speed_table",
-    TRAINS: "may be read by unit-guards test_check_data and 1 more",
+    TRAINS: "may be read by unit-guards test_check_data and 2 more",
     CREW: "may be read by unit-portal",
     "www/data/site.json": "is read by check.sh job portal",
 }

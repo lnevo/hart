@@ -41,7 +41,9 @@ for _row in csv.DictReader(Path(__file__).with_name("unit_reads.csv").read_text(
     _p = _row["pattern"]
     READS[_row["name"]] = (*READS.get(_row["name"], ()), *(READS[_p[1:]] if _p.startswith("@") else (_p,)))
 RUNNER, LAYOUT_READS = READS["RUNNER"], READS["LAYOUT_READS"]
+GATE_FLOOR = READS["GATE_FLOOR"]  # test files (globs) a skipped kind still runs: the guards' and CI's own tests
 GATED = ("unit-hosts", "unit-jmri", "unit-jmri-scripts", "unit-schematic", "unit-cats", "unit-anyrail", "unit-wiring")
+GATED += ("unit-guards", "unit-portal")
 # The files of ops/hart-ops/data/ that unit-hart-ops reads (a trace of the whole suite, the sts-helpers tests
 # included): the rest of that folder (trains.csv, the queues, the sidecars) is not its input.
 UNIT_HART_OPS_DATA = (
@@ -71,19 +73,25 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # docs/wiring), the crew master and the waybill data the crew pages use, and the card and publication code. The
     # wiki and agent-doc Markdown it reads for the repo guide and the map lanes is in its trace only (docs-path files,
     # left off on purpose). www/ stays whole: node and the deploy script's bash run untraced, and its Python and node
-    # read files in most of www/'s folders
+    # read files in most of www/'s folders. A traced run of 2026-12-15 (path gate phase 3) added the wiring scripts
+    # the pages import, the sys.path probes under ops/tools and RUNNER (test_station_maps' data is in unit_extra.csv).
+    # test_site_views and test_prepare_pages_photos read most of the checkout and list all of it (git ls-files,
+    # untraced): they are in GATE_FLOOR and run on every pull request
     "unit-portal": (
         *CODE,
+        *RUNNER,
         "www/**/*",
         "package.json",
         "docs/ops/**/*",
         "docs/benchwork/**/*",
         "docs/pipeline-map/**/*",
         "docs/wiring/*.xlsx",
+        "docs/wiring/scripts/**/*.py",
         "ops/hart-ops/AGENTS.md",
         "ops/hart-ops/card_pipeline/**/*",
         "ops/hart-ops/publications/**/*",
         "ops/station_maps/**/*",
+        "ops/tools/**/*",
         "ops/hart-ops/data/crew.json",
         "ops/hart-ops/data/HART_Spot_Waybills.csv",
         "ops/hart-ops/data/industries.csv",

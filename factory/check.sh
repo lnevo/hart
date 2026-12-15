@@ -364,9 +364,9 @@ slow_first() {
   for f in "$@"; do [[ "$SLOW" == *" ${f##*/} "* ]] || echo "$f"; done
   return 0
 }
-# PYTHONPATH is extended inside the job (bash execs python: one process)
-# shellcheck disable=SC2016  # expanded by the inner bash
-unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m unittest -b -q '"$LE_TESTS"
+# shellcheck disable=SC2016,SC2015  # the inner bash (one process) extends PYTHONPATH; a gate skipping unit-guards skips it unless it keeps one of its files
+gated unit-guards && [[ ! "$GATE_KEEP" =~ /(${LE_TESTS// /|})\.py ]] && gate_skipped+=("unit-guards layout-editor") ||
+  unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m unittest -b -q '"$LE_TESTS"
 for line in "${STATIC_LINES[@]}"; do
   [[ "${line%% *}" == panels-* ]] && continue
   later "${line%% *}" run_line "$line"
@@ -437,7 +437,7 @@ unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
 unit "unit-hartlib layout" "$PY" -m unittest discover -b -q -s tools/hartlib/src/hartlib/layout/tests
 unit "unit-hartlib ops" "$PY" -m unittest discover -b -q -s ops/lib/hartops/tests
 unit_folder unit-anyrail jmri/build/anyrail/tests
-unit unit-portal "$PY" -m unittest discover -b -q -s www/scripts/tests
+unit_folder unit-portal www/scripts/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
 # without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.
 if [[ -n "${CI:-}" ]] || "$HOPS_PY" -c "import numpy, scipy, docx, pytesseract" 2>/dev/null; then

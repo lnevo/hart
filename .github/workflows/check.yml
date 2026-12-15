@@ -34,7 +34,7 @@ jobs:
   # schematic cache and its hand-off. Light pull requests (docs, or data that only static checks read) run
   # factory/ci/light_checks.sh instead of the full check.sh, with the schematic cache restored but not warmed. Every
   # other pull request, a push to main and the weekly run take the full path, which runs every check.sh job, less the
-  # deploy and layout unit jobs a pull request's path gate skips.
+  # unit test files a pull request's path gate skips.
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -60,9 +60,10 @@ jobs:
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
       # The path gate (factory/ci/path_gate.py, D1214-12a6, ADR-037 amendment of 2026-12-15): on a full-path pull
-      # request, the deploy and layout unit job kinds none of whose declared inputs changed, and the ruling-enforcer
-      # test files among them, which run anyway. Its verdict per kind goes to the log and the job summary. The outputs
-      # are written only after the whole step passed: a failure leaves them empty, and every job runs.
+      # request, the unit job kinds none of whose declared inputs changed, and the test files among them that run
+      # anyway (ruling enforcers, the floor, a file whose own inputs changed). Its verdict goes to the log and the job
+      # summary. The outputs are written only after the whole step passed: a failure leaves them empty, and every
+      # job runs.
       - name: Path gate
         id: gate
         if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'

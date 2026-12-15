@@ -21,7 +21,9 @@ import changed_kind
 import path_gate
 import unit_decls
 
-LAYOUT_AND_DEPLOY = set(unit_decls.GATED)
+GATED = set(unit_decls.GATED)
+LAYOUT_AND_DEPLOY = GATED - {"unit-guards", "unit-portal"}
+AUDIT = "factory/audit/tests"
 
 
 class RealDeclarations(unittest.TestCase):
@@ -38,8 +40,45 @@ class RealDeclarations(unittest.TestCase):
 
     def test_a_change_only_under_www_skips_the_layout_and_deploy_jobs(self) -> None:
         g = self.gate(["www/index.html", "www/css/site.css"])
-        self.assertEqual(LAYOUT_AND_DEPLOY, set(g.skip))
-        self.assertEqual({}, g.run)
+        self.assertEqual(GATED - {"unit-portal"}, set(g.skip))
+        self.assertEqual({"unit-portal"}, set(g.run))
+
+    def test_a_www_change_runs_unit_portal_and_only_the_floor_of_unit_guards(self) -> None:
+        g = self.gate(["www/index.html"])
+        self.assertIn("www/index.html", g.run["unit-portal"])
+        self.assertIn("unit-guards", g.skip)
+        for name in ("test_guards.py", "test_check_sh_tables.py", "test_ready.py", "test_private_hosts.py"):
+            self.assertIn(f"{AUDIT}/{name}", g.keep)
+        self.assertNotIn(f"{AUDIT}/test_worktree_extras.py", g.keep)
+        self.assertNotIn(f"{AUDIT}/test_check_colour_literals.py", g.keep)
+
+    def test_a_file_whose_extra_lines_read_the_change_runs_alone(self) -> None:
+        g = self.gate(["www/css/site.css"])
+        self.assertIn("unit-guards", g.skip)
+        self.assertIn("unit_decls.EXTRA", g.why[f"{AUDIT}/test_check_colour_literals.py"])
+        self.assertNotIn(f"{AUDIT}/test_remote_portal.py", g.keep)
+
+    def test_a_factory_audit_change_runs_unit_guards_and_unit_portal(self) -> None:
+        g = self.gate(["factory/audit/check_ai_speak.py"])
+        self.assertIn("unit-guards", g.run)
+        self.assertIn("unit-portal", g.run)
+        self.assertFalse([f for f in g.keep if f.startswith(AUDIT)])
+
+    def test_every_guard_and_ci_test_is_in_the_floor(self) -> None:
+        g = self.gate(["ops/hart-ops/data/trains.csv"])
+        self.assertTrue({"unit-guards", "unit-portal"} <= set(g.skip))
+        names = [p for p in sorted((ROOT / AUDIT).glob("test*.py")) if p.name.startswith(("test_guards", "test_check_sh"))]
+        self.assertTrue(names)
+        for p in names:
+            self.assertIn(f"{AUDIT}/{p.name}", g.keep)
+        for f in ("www/scripts/tests/test_site_views.py", "www/scripts/tests/test_prepare_pages_photos.py"):
+            self.assertIn(f, g.keep)
+
+    def test_each_floor_row_names_a_test_file(self) -> None:
+        for pat in unit_decls.GATE_FLOOR:
+            with self.subTest(pat=pat):
+                self.assertTrue(list(ROOT.glob(pat)), f"GATE_FLOOR row {pat} names no file")
+                self.assertTrue(path_gate.kind_of(pat) in GATED, pat)
 
     def test_a_change_in_tools_hosts_runs_unit_hosts(self) -> None:
         g = self.gate(["tools/hosts/deploy/gate.sh"])
@@ -54,28 +93,31 @@ class RealDeclarations(unittest.TestCase):
     def test_the_runner_files_run_every_gated_job(self) -> None:
         for path in ("factory/check.sh", "factory/ci/shards.py", ".github/workflows/check.yml", "requirements.txt"):
             with self.subTest(path=path):
-                self.assertEqual(LAYOUT_AND_DEPLOY, set(self.gate([path]).run))
+                self.assertEqual(GATED, set(self.gate([path]).run))
 
     def test_an_unknown_path_runs_all(self) -> None:
         g = self.gate(["www/index.html", "nowhere-declared/x.dat"])
-        self.assertEqual(LAYOUT_AND_DEPLOY, set(g.run))
-        self.assertIn("nowhere-declared/x.dat", g.run["unit-hosts"])
-        self.assertEqual(LAYOUT_AND_DEPLOY, set(self.gate(['"quoted\\303"']).run))
-        self.assertEqual(LAYOUT_AND_DEPLOY, set(self.gate([]).run))
+        self.assertEqual(GATED, set(g.run))
+        self.assertIn("nowhere-declared/x.dat", g.run["unit-guards"])
+        self.assertEqual(GATED, set(self.gate(['"quoted\\303"']).run))
+        self.assertEqual(GATED, set(self.gate([]).run))
 
     def test_a_push_and_every_other_event_run_all(self) -> None:
         for event in ("push", "schedule", "workflow_dispatch", ""):
             with self.subTest(event=event):
                 g = self.gate(["www/index.html"], event)
-                self.assertEqual(LAYOUT_AND_DEPLOY, set(g.run))
+                self.assertEqual(GATED, set(g.run))
                 self.assertEqual([], g.keep)
 
     def test_every_ruling_enforcer_test_of_a_skipped_kind_is_kept(self) -> None:
         self.assertTrue(self.enforcers, "wiki/rulings.toml names test files as enforcers")
-        g = self.gate(["www/index.html"])
-        gated = [f for f in self.enforcers if path_gate.kind_of(f) in LAYOUT_AND_DEPLOY]
-        self.assertTrue(gated, "some enforcer tests are in the gated folders")
-        self.assertEqual(sorted(gated), sorted(g.keep))
+        g = self.gate(["ops/hart-ops/data/trains.csv"])
+        self.assertTrue({"unit-guards", "unit-portal"} <= set(g.skip))
+        gated = [f for f in self.enforcers if path_gate.kind_of(f) in g.skip]
+        self.assertTrue([f for f in gated if f.startswith(AUDIT)], "unit-guards holds enforcer tests")
+        self.assertLessEqual(set(gated), set(g.keep))
+        for f in gated:
+            self.assertIn("rulings.toml", g.why[f])
         for f in g.keep:
             self.assertTrue((ROOT / f).is_file(), f)
 
@@ -165,6 +207,25 @@ class CheckShQueue(unittest.TestCase):
         queued, skipped = self.queue("unit-hosts", "tools/hosts/tests/test_deploy_gates.py", calls)
         self.assertEqual(["deploy_gates", "guards"], queued)
         self.assertEqual(["unit-hosts test_live_paths"], skipped)
+
+    def test_the_layout_editor_job_skips_with_unit_guards_unless_a_file_of_it_is_kept(self) -> None:
+        text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
+        lines = text.splitlines()
+        i = next(i for i, x in enumerate(lines) if x.startswith("gated unit-guards && ") and "layout-editor" in x)
+        line = lines[i] + "\n" + lines[i + 1]
+        calls = 'LE_TESTS="test_build_layout_le test_le_cutover test_le_mast_parity"\n' + line
+        self.assertEqual(([], ["unit-guards layout-editor"]), self.queue("unit-guards", "", calls))
+        kept = self.queue("unit-guards", f"{AUDIT}/test_le_cutover.py", calls)
+        self.assertEqual((["unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)"], []), kept)
+        self.assertEqual(1, len(self.queue("", "", calls)[0]))
+
+    def test_unit_portal_is_one_folder_job_the_gate_can_split(self) -> None:
+        text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
+        self.assertIn("unit_folder unit-portal www/scripts/tests", text)
+        keep = "www/scripts/tests/test_site_views.py"
+        queued, skipped = self.queue("unit-portal", keep, "unit_folder unit-portal www/scripts/tests")
+        self.assertEqual(["unit-portal test_site_views"], queued)
+        self.assertIn("unit-portal test_404_page", skipped)
 
     def test_no_gate_queues_every_folder_whole(self) -> None:
         queued, skipped = self.queue("", "", "unit_folder unit-jmri jmri/layouts/hart/scripts/tests")
