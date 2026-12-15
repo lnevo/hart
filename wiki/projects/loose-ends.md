@@ -116,7 +116,7 @@ The lead is le-lead (since 09:06; took over from hart-13 via "fresh"). Page edit
 
 - Owner decisions this tenure: D1213-7085 (keep the paused AI dispatcher; LE-19d done as a refactor), D1213-fd94 (one page PR per tenure, no lane-row-only PRs, batch only same lead, tier and domain; ready and gate files alone), D1213-0fe5 (P1's live progress lines are fine). The desk added LE-24 for the owner. Close: a C and D re-measure only, no scores.json write (D1213-6bde, D1213-6e87).
 - Closed 2026-12-13 12:5x: every lane merged or parked (LE-13 and CO-L5 parked by the owner). LE-1d's `drops.csv` accept row citing D1213-d44c moves to the next monthly rescore (D1213-6e87). LE-22 merged inside #2554, so its portal ETA ended at close (see `wiki/lessons.md`).
-- Left, recorded only (no lanes): `worktrees.py` at 799 lines (split when next touched); lane.js still asks lane agents for a progress file; some docs name the raw submodule git command instead of `make wt-submodules`; orient fetches `origin main` only; a stray tracked `tools/hosts/win_run.sh-e` (from 3f45ac2e7); `plan.py` `best_path` has 6 arguments.
+- Left, recorded only (no lanes): `worktrees.py` at 799 lines (split when next touched); lane.js still asks lane agents for a progress file; some docs name the raw submodule git command instead of `make wt-submodules`; orient fetches `origin main` only; `plan.py` `best_path` has 6 arguments.
 - Learned: a watcher keyed on "Lane P1 of repo-trim" missed P1 because its body says "Lane P1 of wiki/projects/repo-trim.md"; match the page path. A tenure page branch must be a fresh name (see `wiki/lessons.md`).
 
 ## Shared files

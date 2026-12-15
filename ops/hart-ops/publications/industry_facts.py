@@ -286,3 +286,7 @@ def history(industry_id: str) -> list[str]:
     """The texts of the industry's verified history rows, in line order."""
     _industry(industry_id)
     return [r.text for r in _tables()[5].get(industry_id, []) if r.verified == "yes"]
+
+
+def car_names(items: tuple[str, ...]) -> str:
+    return ", ".join(items) or "Empty cars"
