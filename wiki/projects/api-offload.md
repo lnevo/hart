@@ -174,6 +174,7 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 | FP4 | Dead `.cache/hart/check-stamps` deleted; `step-timings.tsv` rotates to 30 days; stamp savings measured (about 346 s in 3 weeks) | #2683, merged 12-15 |
 | FP2 | Photo caches on the helper (web-jpeg goes cold once) | #2686, merged 12-15 |
 | FP3 | UX, report-card and plan caches on the helper (they go cold once) | #2687, landing 11:25 |
+| R49 | Drop the withdrawn R49 from the Agents page; the #2654 cache `mv` race (owner D1215-3697) | #2692, merged 12-15 13:20. #2658 was checked: it removed nothing the SOQ pages link to |
 | FP5 | Remove the panel-step skip and golden G2's panels reuse (owner D1215-70c3: "No to skip things") | #2690, merged 12-15 12:50: about 3,140 lines removed net; panels and approval fingerprints unchanged. The API job hit its $4 cap before its PR; the lead fixed four leftover `--full` uses (one was CI's cache-warm step, which would have stopped warming), ran a local Opus review (7 nits: stale text fixed, golden's wider panels rebuild and the end of the inputs audit accepted as intended) |
 
 Out of scope: process-engineer's model (D1214-ba1c, done by another session).
@@ -181,8 +182,7 @@ Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 ## Queued for the next session
 
 1. The owner's answers on the check steps page (D1214-5d17; panels-schematic stays on PRs): apply what they approve as small lanes; nothing moves to nightly against them.
-2. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
-3. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
+2. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
 
 ## Hand-off (2026-12-15 11:30, api-offload lead)
 
