@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
@@ -268,6 +270,23 @@ class RemoteTimeout(unittest.TestCase):
         ):
             ready_tools.default_remote_checks(self.repo, ["true"], self.repo / "log")
         self.assertEqual(seen, [ready_tools.COLD_TIMEOUT])
+
+    def test_default_remote_checks_on_a_warm_cache_keeps_the_usual_limit_and_says_nothing(self) -> None:
+        seen: list[float | None] = []
+
+        def stream(_repo: Path, _argv: Sequence[str], _log: Path, timeout: float | None) -> int:
+            seen.append(timeout)
+            return 0
+
+        out = io.StringIO()
+        with (
+            mock.patch.object(ready_tools, "stream_logged", stream),
+            mock.patch.object(ready_tools, "remote_timeout", lambda repo: ready_tools.REMOTE_CHECKS_TIMEOUT),
+            contextlib.redirect_stdout(out),
+        ):
+            ready_tools.default_remote_checks(self.repo, ["true"], self.repo / "log")
+        self.assertEqual(seen, [ready_tools.REMOTE_CHECKS_TIMEOUT])
+        self.assertNotIn("rebuild the plugin cache cold", out.getvalue())
 
 
 if __name__ == "__main__":

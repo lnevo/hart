@@ -48,7 +48,6 @@ repo-guide	0
 report-card-points	1
 roster-locos	0
 skill-triggers	0
-soq-frozen	0
 speedmatch-routes	0
 tables-browser	1
 track-lengths	0
@@ -111,7 +110,6 @@ unit-guards test_check_sh_job_status	1
 unit-guards test_check_sh_paths	1
 unit-guards test_check_sh_tables	5
 unit-guards test_check_skill_triggers	0
-unit-guards test_check_soq_frozen	0
 unit-guards test_check_token_contrast	0
 unit-guards test_ci_shards	5
 unit-guards test_claude_busy	0

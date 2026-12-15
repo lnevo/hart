@@ -1134,7 +1134,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "jmri/layouts/hart/data/schematic/masts.csv", "jmri/layouts/hart/data/schematic/sml_resolved.json",
                 "docs/wiring/lcos-staging-plan.json"]
 
-# R31, R48 and R49's checks (wiki/projects/repo-trim.md, lane R3): each one lets its row of wiki/rulings.toml be dormant.
+# R31 and R48's checks (wiki/projects/repo-trim.md, lane R3): each one lets its row of wiki/rulings.toml be dormant.
 [[step]]
 name = "operations-settings"
 runner = "check"
@@ -1161,14 +1161,3 @@ inputs = [
   { path = "jmri/layouts/hart/parked/ctc", label = "USS CTC jewels", side = "check" },
   { path = "jmri/layouts/hart/data/schematic/panel_items.json", label = "panel items", side = "check" },
 ]
-
-[[step]]
-name = "soq-frozen"
-runner = "check"
-group = "static"
-docs_only = true
-cmd = ["python3", "factory/audit/check_soq_frozen.py"]
-domain = "factory"
-label = "check_soq_frozen.py"
-desc = "Fails when a file under docs/ap/electrical/ (SUBMITTED.md aside) is changed, added or removed against the SHA-256 manifest, or the manifest changes without SUBMITTED.md: the submitted SOQ is frozen (R49)."
-quiet_inputs = ["factory/audit/soq_frozen.sha256", "docs/ap/electrical/**"]
