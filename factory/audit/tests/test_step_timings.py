@@ -47,6 +47,9 @@ class Parse(unittest.TestCase):
         self.assertEqual(T.parse_line(line() + "\trepo-trim-f2\n"), T.parse_line(line()))
         self.assertEqual(T.parse_line(line() + "\t"), T.parse_line(line()))
 
+    def test_a_line_with_the_via_column_reads_as_the_same_run(self):
+        self.assertEqual(T.parse_line(line() + "\trepo-trim-f2\tready\n"), T.parse_line(line()))
+
     def test_bad_lines_are_counted_not_read(self):
         bad = [
             line(runner="make"),
@@ -58,7 +61,7 @@ class Parse(unittest.TestCase):
             line(step="/Users/me/x"),
             line(when="yesterday"),
             "a\tb",
-            line() + "\tworktree\textra",
+            line() + "\tworktree\tready\textra",
         ]
         runs, n = T.parse_log("\n".join([line(), "", *bad, line(step="cats")]) + "\n")
         self.assertEqual(([r.step for r in runs], n), (["hands", "cats"], len(bad)))
@@ -276,7 +279,9 @@ class Shell(unittest.TestCase):
                 SCHEMATIC_CACHE="",
             )
             self.assertEqual(r.returncode, 0, r.stderr)
-            runs, bad = T.parse_log(log.read_text(encoding="utf-8"))
+            text = log.read_text(encoding="utf-8")
+            runs, bad = T.parse_log(text)
+        self.assertEqual({ln.split("\t")[7] for ln in text.splitlines()}, {"check.sh"})  # CHECK_VIA unset
         self.assertEqual((bad, len({r.day for r in runs})), (0, 1))
         self.assertEqual(
             [(r.step, r.seconds, r.result, r.mode) for r in runs],

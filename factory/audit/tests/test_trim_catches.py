@@ -31,6 +31,25 @@ def run(i: int, branch: str, sha: str, conclusion: str) -> tc.Run:
     return tc.Run(i, branch, sha, f"2026-12-0{i}T00:00:00Z", conclusion, (100 + i,))
 
 
+class LocalLog(unittest.TestCase):
+    def test_local_failures_are_counted_by_step_and_where_they_ran(self) -> None:
+        rows = [
+            "2026-12-14T10:00:00Z\tcheck\truff\t3\tfailed\twarm\twt\tready",
+            "2026-12-14T10:01:00Z\tcheck\truff\t3\tfailed\twarm\twt\tstatic",
+            "2026-12-14T10:02:00Z\tcheck\truff\t3\tok\twarm\twt\tstatic",
+            "2026-12-14T10:03:00Z\tcheck\tmypy\t3\tfailed\twarm\twt",
+            "2026-12-14T10:04:00Z\tpanels\ttables\t3\tfailed\twarm\twt",
+            "2026-11-01T10:00:00Z\tcheck\tmypy\t3\tfailed\twarm\twt\tready",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "t.tsv"
+            log.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            self.assertEqual(
+                tc.local_catches(log, "2026-12-01"), {"ruff": {"ready": 1, "static": 1}, "mypy": {"unknown": 1}}
+            )
+            self.assertEqual(tc.local_catches(Path(tmp) / "none"), {})
+
+
 class Logs(unittest.TestCase):
     def test_the_failed_jobs_are_read_from_check_sh_lines(self) -> None:
         self.assertEqual(tc.failed_steps(LOG), {"unit-portal", "ruff", "unit-guards"})

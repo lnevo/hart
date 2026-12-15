@@ -4,7 +4,8 @@
 # step-timings.tsv in the shared cache (hart_cache_dir: <main checkout>/.cache/hart, gitignored, so every worktree
 # appends to one log). factory/pipeline/timings.py summarize (make timings) turns it into docs/pipeline-map/timings.json.
 # Each line, tab-separated:
-#   iso_time  runner  step  seconds  result  mode  worktree
+#   iso_time  runner  step  seconds  result  mode  worktree  [via]
+# via (check lines only) is where the run came from: ready, static or check.sh (CHECK_VIA; trim_catches.py counts local catches).
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
 # result ok, failed or skipped (a make panels step whose stamp said current, or a step that printed SKIPPED), mode cold (the schematic cache off or
 # empty), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
@@ -69,7 +70,8 @@ step_timing() {
   [[ -n "${STEP_TIMINGS_LOG:-}" ]] || return 0
   local now="${STEP_TIMINGS_NOW:-}"
   [[ -n "$now" ]] || now="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" || return 0
-  { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$1" "$2" "$3" "$4" "$5" "${STEP_TIMINGS_WORKTREE:-}" \
+  local via="${6:+$'\t'$6}"   # an eighth column, set by step_timings_jobs only
+  { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' "$now" "$1" "$2" "$3" "$4" "$5" "${STEP_TIMINGS_WORKTREE:-}" "$via" \
       >>"$STEP_TIMINGS_LOG"; } 2>/dev/null ||
     step_timings_err "cannot append to $STEP_TIMINGS_LOG"
   return 0
@@ -93,7 +95,7 @@ step_timings_jobs() {
       [[ "$(cat "$jobs/$i.rc" 2>/dev/null)" == 0 ]] && res=ok
       [[ "$res" == ok ]] && grep -q SKIPPED "$jobs/$i.log" 2>/dev/null && res=skipped
       secs="$(cat "$jobs/$i.time" 2>/dev/null)" || secs=""
-      step_timing check "$name" "$secs" "$res" "$mode"
+      step_timing check "$name" "$secs" "$res" "$mode" "${CHECK_VIA:-check.sh}"
     fi
     i=$((i + 1))
   done
