@@ -95,9 +95,7 @@ def html_digests(base: str, paths: Iterable[str], workers: int) -> dict[str, str
 def site_key(html: Mapping[str, str | None], deps: Mapping[str, Mapping[str, str]]) -> str | None:
     if any(v is None for v in html.values()):
         return None
-    return fingerprint.key(
-        *(json.dumps([p, html[p], sorted(deps.get(p, {}).items())]) for p in sorted(html))
-    )[:12]
+    return fingerprint.key(*(json.dumps([p, html[p], sorted(deps.get(p, {}).items())]) for p in sorted(html)))[:12]
 
 
 class Store:
