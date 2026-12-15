@@ -26,7 +26,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
-    from test_deploy_stage import git, keep_repo_tables, stage_env
+    from test_deploy_stage import git, keep_repo_tables, stage_env, stage_reuse_dir
 
 ROOT = root.REPO_ROOT
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
@@ -142,6 +142,7 @@ class DeployHarness(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.env = stage_env(self.tmp)
         keep_repo_tables(self.tmp)
+        self.env["HART_STAGE_REUSE"] = stage_reuse_dir(self.env)
         self.scratch = self.tmp / "scratch"
         self.scratch.mkdir()
         self.env.update(HOME=str(self.tmp / "home"), TMPDIR=str(self.scratch), HART_EVENTS_DIR="off")
