@@ -73,3 +73,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-14,agent/claude/u-ready-merged,14,"U-ready-merged (owner D1214-54aa): make ready refuses a branch whose PR is merged or closed, from the gh pr view start_branch already makes; nothing to cut instead"
 2026-12-15,agent/claude/bulletin-board,38,"D1215-e842: the SessionStart hook prints the desk bulletins first, with a size cap and silent failure; nothing to cut instead"
 2026-12-15,agent/claude/api-p4c-011005,10,"P4c review fix (D1214-5829): the gate excludes www/scripts/tests by a ! row and adds the map's Python nodes as inputs, so no change that can alter the drawing skips the tests; nothing to cut instead"
+2026-12-15,agent/claude/api-pg2-074622,140,"path gate (D1214-12a6, owner exception to BO 1): path_gate.py decides which deploy and layout unit jobs a pull request skips; it reuses changed_kind and unit_decls instead of a second matcher"
