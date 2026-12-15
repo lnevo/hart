@@ -8,7 +8,7 @@
 | [004](ADR-004-cats-ctc.md) | CATS CTC | Accepted, amended 2026-10-31 |
 | [005](ADR-005-public-equipment-names.md) | Public equipment names | Accepted, amends 002 |
 | [006](../../archive/history/wiki/decisions/ADR-006-co-1980-signals.md) | Signal rulebook trial | Superseded by 011 |
-| [007](ADR-007-repository-layout.md) | Repository layout | Accepted, amended 2026-10-31, 2026-11-09, 2026-11-12 and 2026-11-18, and by 019 |
+| [007](ADR-007-repository-layout.md) | Repository layout | Accepted, amended 2026-10-31, 2026-11-09, 2026-11-12, 2026-11-18 and 2026-11-26, and by 019 and 044 |
 | [008](ADR-008-tables-ownership.md) | One tables file | Accepted, amended by 014 |
 | [009](ADR-009-website-hosting.md) | Website hosting | Accepted |
 | [010](ADR-010-ops-source.md) | Ops source of record | Accepted, amended 2026-10-31 and by 019 |
