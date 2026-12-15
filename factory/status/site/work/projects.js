@@ -132,11 +132,11 @@ function laneWhat(l){
 /** The start date of a lane the Unowned day view carries from an earlier day (work.json `carried`, factory/status/unowned.py). */
 const fromDay=l=>l.carried&&l.started?`<br><span class="mute">from ${esc(l.started.slice(0,10))}</span>`:'';
 
-/** A project's lanes as a table: lane (with its name), state, what it is doing (with any blocker), PRs, ETA, last change. */
+/** A project's lanes as a table: lane (with its name), state, what it is doing (with any blocker), PRs, ETA (an OPEN lane's only), last change. */
 function lanesTable(p){
   if(!p.lanes.length) return '';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
+    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${OPEN.includes(l.status)?esc(l.eta):''}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** The lane states that are still open: factory/status/unowned.py OPEN, the set lane_waits.py writes `waits` for. */
