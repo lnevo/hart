@@ -128,9 +128,10 @@ class GoldenDrawings(unittest.TestCase):
 
     def test_south_yard(self):
         calls = self.snapshot("maps_south_yard.txt", "south_yard")
-        # D1215-f3d1: the barn crossover and engine terminal switches are motorised, so each has a number pill.
         for num in ("7", "9", "11", "13"):
-            self.assertTrue(any(c.startswith("text") and f"'{num}'" in c for c in calls), f"south_yard: no Switch {num}")
+            self.assertTrue(
+                any(c.startswith("text") and f"'{num}'" in c for c in calls), f"south_yard: no Switch {num}"
+            )
 
     def test_industries_is_titled_from_the_meta(self):
         calls = self.snapshot("maps_east_end.txt", "industries")
