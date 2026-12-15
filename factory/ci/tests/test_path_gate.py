@@ -67,7 +67,9 @@ class RealDeclarations(unittest.TestCase):
     def test_every_guard_and_ci_test_is_in_the_floor(self) -> None:
         g = self.gate(["ops/hart-ops/data/trains.csv"])
         self.assertTrue({"unit-guards", "unit-portal"} <= set(g.skip))
-        names = [p for p in sorted((ROOT / AUDIT).glob("test*.py")) if p.name.startswith(("test_guards", "test_check_sh"))]
+        names = [
+            p for p in sorted((ROOT / AUDIT).glob("test*.py")) if p.name.startswith(("test_guards", "test_check_sh"))
+        ]
         self.assertTrue(names)
         for p in names:
             self.assertIn(f"{AUDIT}/{p.name}", g.keep)
@@ -216,7 +218,9 @@ class CheckShQueue(unittest.TestCase):
         calls = 'LE_TESTS="test_build_layout_le test_le_cutover test_le_mast_parity"\n' + line
         self.assertEqual(([], ["unit-guards layout-editor"]), self.queue("unit-guards", "", calls))
         kept = self.queue("unit-guards", f"{AUDIT}/test_le_cutover.py", calls)
-        self.assertEqual((["unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)"], []), kept)
+        self.assertEqual(
+            (["unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)"], []), kept
+        )
         self.assertEqual(1, len(self.queue("", "", calls)[0]))
 
     def test_unit_portal_is_one_folder_job_the_gate_can_split(self) -> None:
