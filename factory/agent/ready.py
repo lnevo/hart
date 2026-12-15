@@ -29,10 +29,10 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 
 It never merges a PR, deploys or touches a layout host: gh is called only for `pr view`, `pr create`, `pr list` (PR_LIST)
 and `pr edit <number of this branch's PR> --body-file` (GH_ALLOWED); git pushes only HEAD to the branch's own name. The
-attribution lines come from the JSON file named by HART_READY_ATTRIBUTION, else .claude/ready-attribution.json in the
-main checkout (gitignored; the main session writes it): {"commit": [lines], "pr": [lines]}. When Claude Code's
-CLAUDE_CODE_BRIDGE_SESSION_ID is set (a subagent inherits it), it replaces every session_<id> in those lines, so a file
-written in an earlier session needs no rewrite; the run prints the session it uses and where it came from. The subagent guard sees only the `make ready` command line, so
+attribution lines: HART_READY_ATTRIBUTION names a JSON file ({"commit": [lines], "pr": [lines]}) used as written, with no
+session swap. Else, with CLAUDE_CODE_BRIDGE_SESSION_ID set, .claude/ready-attribution.json (gitignored, in the main
+checkout) supplies them and every session_<id> becomes that id. With neither set there are no attribution lines and the
+run prints one line; it does not stop. The subagent guard sees only the `make ready` command line, so
 this script holds the rules its git and gh calls need: place and branch, files, push, the gh allowlist and the
 private-name check on MSG, TITLE and the body.
 """
@@ -277,8 +277,7 @@ def private_name_check(repo: Path) -> Callable[[str], bool]:
     return check
 
 
-def read_attribution(repo: Path) -> Attribution:
-    path = Path(os.environ.get(ATTRIBUTION_ENV) or main_checkout(repo) / ATTRIBUTION_FILE)
+def load_attribution(path: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -292,7 +291,22 @@ def read_attribution(repo: Path) -> Attribution:
         if not (isinstance(value, list) and value and all(isinstance(v, str) for v in value)):
             raise ReadyError(f"{path}: {key!r} must be a list of lines")
         found[key] = tuple(value)
-    return with_session(Attribution(found["commit"], found["pr"]), path, os.environ.get(SESSION_ENV, ""))
+    return found["commit"], found["pr"]
+
+
+def read_attribution(repo: Path) -> Attribution:
+    # why: D1214-9ab2: the checkout file is a Claude session's; a Cursor run must not copy those lines
+    named = os.environ.get(ATTRIBUTION_ENV, "").strip()
+    session = os.environ.get(SESSION_ENV, "")
+    if named:
+        path = Path(named)
+        commit, pr = load_attribution(path)
+        return Attribution(commit, pr, f"attribution: lines from {path} ({ATTRIBUTION_ENV}, no session swap)")
+    if not SESSION_ID.fullmatch(session):
+        return Attribution((), (), f"attribution: none ({SESSION_ENV} is not set and {ATTRIBUTION_ENV} is not set)")
+    path = main_checkout(repo) / ATTRIBUTION_FILE
+    commit, pr = load_attribution(path)
+    return with_session(Attribution(commit, pr), path, session)
 
 
 def commit(repo: Path, paths: Sequence[str], message: str, attribution: Attribution) -> None:
@@ -303,7 +317,10 @@ def commit(repo: Path, paths: Sequence[str], message: str, attribution: Attribut
     to_add = [p for p in paths if (repo / p).exists() or os.path.normpath(p) in indexed]
     if to_add:
         run(repo, "git", "add", "--", *to_add, env=env)
-    text = without_trailers(message, attribution.commit) + "\n\n" + "\n".join(attribution.commit) + "\n"
+    text = without_trailers(message, attribution.commit)
+    if attribution.commit:
+        text += "\n\n" + "\n".join(attribution.commit)
+    text += "\n"
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write(text)
     try:
