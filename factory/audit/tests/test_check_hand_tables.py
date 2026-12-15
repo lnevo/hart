@@ -380,8 +380,19 @@ class JavaScript(unittest.TestCase):
 
 class Repo(unittest.TestCase):
     def test_the_repo_passes(self):
+        env = dict(os.environ)
+        # why: a detached tree with no origin/main (CI's trim-measure) has no merge base; the tables are then checked against HEAD
+        if (
+            "CHECK_BASE" not in env
+            and subprocess.run(["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, capture_output=True).returncode
+        ):
+            env["CHECK_BASE"] = "HEAD"
         done = subprocess.run(
-            [sys.executable, str(ROOT / "factory/audit/check_hand_tables.py")], cwd=ROOT, capture_output=True, text=True
+            [sys.executable, str(ROOT / "factory/audit/check_hand_tables.py")],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env=env,
         )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
