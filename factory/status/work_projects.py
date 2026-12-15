@@ -252,8 +252,7 @@ class ProjectBuilder:
             for ln in p.lanes:
                 # why: the page row wins; a side branch's WHAT= logged on a lane must not replace it
                 ln.what = lane_what(whats, ln.id) or self.logged.get((p.id, ln.id), "")
-                # why: a lane the page has no row for (an Id list, a one-off) reads as its first PR's title
-                ln.what = ln.what or next((titles[n] for n in sorted(ln.prs) if titles.get(n)), "")
+                ln.what = ln.what or next((titles[n] for n in sorted(ln.prs) if titles.get(n)), "")  # why: no row
             started = {ln.id for ln in p.lanes} | {m.group(1) for ln in p.lanes if (m := LANE_SUFFIX.match(ln.id))}
             states = lane_states(self.pages.get(p.id) or self.archived.get(p.id, ""))
             kinds = [

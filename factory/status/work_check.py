@@ -51,8 +51,8 @@ def waits_on_pr(p: Item, ln: Item) -> bool:  # why: close_rules.close keeps a la
 
 
 def closed(p: Item, ln: Item) -> bool:
-    over = p.get("status") in ("done", "paused", "parked")  # why: a finished lane of a stopped project is no gap
-    return over and ln.get("status") in SHOWN_DONE and ln.get("status") != "review"
+    stopped = p.get("status") in ("done", "paused", "parked")  # why: a finished lane there is no gap
+    return stopped and ln.get("status") in SHOWN_DONE and ln.get("status") != "review"
 
 
 def lacks_eta(p: Item, ln: Item) -> bool:
@@ -62,9 +62,8 @@ def lacks_eta(p: Item, ln: Item) -> bool:
 
 @check("what", "no description", "lane")
 def no_what(p: Item, ln: Item) -> bool:
-    # why: portal text comes only from existing data; a lane with no PR, text or branch has none to derive
-    has_source = bool(ln.get("prs") or ln.get("text") or ln.get("branch"))
-    return has_source and not closed(p, ln) and not str(ln.get("what") or "").strip()
+    has_source = ln.get("prs") or ln.get("text") or ln.get("branch")  # why: portal text is derived, never written
+    return bool(has_source) and not closed(p, ln) and not str(ln.get("what") or "").strip()
 
 
 @check("eta", "running with no ETA", "lane")

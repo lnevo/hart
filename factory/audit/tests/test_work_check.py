@@ -113,7 +113,9 @@ class FixtureTest(NewYorkClock):
 
     def test_a_lane_with_a_pr_and_no_page_row_reads_as_the_pr_title(self) -> None:
         evs = [*EVENTS, worktree("08:40", "F-L5")]
-        data = json.loads(json.dumps(work.build(work.Logs(evs, [*PRS, pr(5, "F-L5", "MERGED")], {"fix": PAGE}, []), NOW)))
+        data = json.loads(
+            json.dumps(work.build(work.Logs(evs, [*PRS, pr(5, "F-L5", "MERGED")], {"fix": PAGE}, []), NOW))
+        )
         p = next(x for x in data["projects"] if x["id"] == "fix")
         self.assertEqual(next(ln["what"] for ln in p["lanes"] if ln["id"] == "F-L5"), "PR 5")
 
