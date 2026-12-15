@@ -41,7 +41,7 @@ class GateTest(unittest.TestCase):
     def test_a_change_outside_the_page_code_skips(self) -> None:
         for env in ({}, {"CI": "true", "GITHUB_EVENT_NAME": "pull_request"}):
             with self.subTest(env=env):
-                run, why = decide(env, ["factory/pipeline/checks.toml", "tools/hosts/x.sh", "docs/ops/x.pdf"])
+                run, why = decide(env, ["README.md", "tools/hosts/x.sh", "docs/ops/x.pdf"])
                 self.assertFalse(run, why)
 
     def test_each_page_file_runs_them(self) -> None:
@@ -105,14 +105,37 @@ class GateTest(unittest.TestCase):
             ".claude/skills/deploy/SKILL.md",
             ".claude/agents/tool-fixer.md",
             "www/scripts/build_x.py",
+            "www/scripts/timeline.py",
+            "factory/pipeline/checks.toml",
+            "factory/pipeline/map_imports_drawn.csv",
+            "factory/pipeline/map_stale_baseline.csv",
+            "factory/audit/check_agent_docs.py",
+            "AGENTS.md",
+            "jmri/AGENTS.md",
+            "jmri/build/schematic/AGENTS.md",
+            ".claude/commands/done.md",
+            ".cursor/hooks.json",
+            "tools/hartlib/src/hartlib/root.py",
         ):
             with self.subTest(path=path):
                 self.assertTrue(decide({}, [path])[0], path)
 
-    def test_every_declared_read_of_the_job_is_an_input(self) -> None:
-        decls = load("unit_decls_inputs_test", "factory/ci/unit_decls.py")
-        for pattern in decls.EXTRA[GATE.JOB]:
-            self.assertIn(pattern.replace("/**/", "/"), GATE.INPUTS)
+    def test_a_declared_read_the_drawing_tests_never_open_skips(self) -> None:
+        # why: a trace of the drawing tests opened none of these (D1214-5829); the graph job still declares them
+        for path in (
+            "wiki/rulings.toml",
+            "wiki/lessons.md",
+            "wiki/assets/uss_ctc_preview.png",
+            "www/scripts/tests/test_site_views.py",
+            "www/scripts/tests/helper.py",
+            "www/scripts/tests/map_view_test.js",
+            "www/scripts/archive_catalogue.csv",
+            "docs/pipeline-map/checks-and-remote.md",
+            "ops/hart-ops/card_pipeline/assets/Logo.png",
+            ".claude/skills/coordinate/merging.md",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(decide({}, [path])[0], path)
 
     def test_main_exits_0_to_run_and_no_change_to_skip(self) -> None:
         for verdict, code in ((True, 0), (False, GATE.NO_CHANGE)):
