@@ -1,4 +1,4 @@
-"""publish_draft.py loaded as PD, sheet fixtures and the stamp patch, no tests (wiki/projects/code-sweep.md)."""
+"""publish_draft.py loaded as PD, sheet fixtures and the fingerprint patch, no tests (wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 
@@ -21,16 +21,16 @@ PD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PD)
 
 TODAY = datetime.date(2026, 12, 1)
-REAL_STAMP_FILE = PD.stamp_file
-REAL_HARTLIB = PD.HARTLIB
+REAL_READ_FINGERPRINT = PD.read_fingerprint
+REAL_WRITE_FINGERPRINT = PD.write_fingerprint
 
 
 def setUpModule() -> None:
-    # The --check stamp lives in the real cache folder: a test that mocks the drawing must never read or write it
-    # (CheckStamp points it at a temp file).
-    patcher = mock.patch.object(PD, "stamp_file", lambda: None)
-    patcher.start()
-    unittest.addModuleCleanup(patcher.stop)
+    # why: the committed fingerprint is a real file in docs/ops; a test that mocks the drawing never reads or writes it
+    for name, value in (("read_fingerprint", lambda: None), ("write_fingerprint", lambda: None)):
+        patcher = mock.patch.object(PD, name, value)
+        patcher.start()
+        unittest.addModuleCleanup(patcher.stop)
 
 
 def sheet(track="M0,0", box_w=330, rev=1, col_w=104):
