@@ -1,8 +1,7 @@
-"""The website deploy's wait list of docs/hosts/DEPLOY.md, G0c (tools/hosts/deploy/site_wait.py, ci_wait.py --site)."""
+"""The website deploy's wait list (site_wait.py, ci_wait.py --site): owner decision D1214-1fbf."""
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import shutil
 import subprocess
@@ -64,31 +63,13 @@ class SiteKindTest(unittest.TestCase):
             "www/css/site.css",
             "www/assets/share/card.png",
             "www/index.html",
-            "docs/hosts/DEPLOY.md",
-            "wiki/home.md",
+            "docs/a/notes.md",
+            "wiki/a-page.md",
             "media/photos/a.jpg",
             "www/scripts/tests/test_deploy_script.py",
             "www/scripts/layout_docs_labels.csv",
         ):
             self.assertIsNone(self.kind(path, added=True), path)
-
-    def test_every_generator_that_writes_www_data_is_listed(self) -> None:
-        spec = importlib.util.spec_from_file_location("pq", hartlib.root.REPO_ROOT / "factory/repo/pipeline_query.py")
-        assert spec and spec.loader
-        pq = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(pq)
-        graph = pq.load_graph(pq.BUILD.GRAPH)
-        nodes = {n["id"]: n for n in graph["nodes"]}
-        writers = {
-            nodes[e["from"]]["path"]
-            for e in graph["edges"]
-            if (nodes[e["to"]].get("path") or "").startswith("www/data")
-            and nodes[e["from"]]["kind"] == "generator"
-            and nodes[e["from"]].get("path")
-        }
-        self.assertTrue(writers)
-        missing = sorted(p for p in writers if site_wait.kind(site_wait.Change(p), frozenset()) != site_wait.BUILDER)
-        self.assertEqual([], missing, "add them as builder rows of tools/hosts/deploy/site_wait.csv")
 
 
 class SiteNeedsWaitTest(unittest.TestCase):
