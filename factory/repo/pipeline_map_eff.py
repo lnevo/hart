@@ -7,14 +7,14 @@ efficiency overlay draw from these, so the page needs no layout of the whole map
 
 - eff, on a box that runs as a step: one entry per step of factory/pipeline/panels.toml (make panels) or
   factory/pipeline/checks.toml (check.sh) drawn in it, {"r": "panels" | "check", "s": step name, "m": mode}. Mode
-  "step" is a make panels step, skipped while its inputs are unchanged (panel_stamps.py), or a check.sh job, which
+  "step" is a make panels step or a check.sh job, each of which
   runs every time; "guard" is a make panels check that always runs. A step is matched to its
   box by the box id (a panels step's box) or the box's path (the step's script), as the manifest lane draws them.
 - w, on an output box: {"n": writers} counts the generator boxes with a content link into it (side links, a check's
   read, a doc pointer or a Store pull, carry nothing and are not counted). Two or more writers carry "ok": why the
   manifests allow it, "updates" when every writer is a panels step that lists the file in its updates (each rewrites
   only its part) or "shared" when SHARED_OUTPUTS (manifest_panels.py) lists it.
-- lanes: per domain, its box count, counts by kind and by status, and its steps (panels steps, stamped ones, guards,
+- lanes: per domain, its box count, counts by kind and by status, and its steps (panels steps, steps, guards,
   check.sh jobs, how many have a time). bundles: each pair of lanes a link joins, {"from", "to", "n", "side"}, with
   "side" the links among them that carry nothing on.
 - timings: docs/pipeline-map/timings.json when the file exists, {"updated", "source", "steps": {"<runner>:<step>":

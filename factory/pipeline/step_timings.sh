@@ -7,7 +7,7 @@
 #   iso_time  runner  step  seconds  result  mode  worktree  [via]
 # via (check lines only) is where the run came from: ready, static or check.sh (CHECK_VIA; trim_catches.py counts local catches).
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
-# result ok, failed or skipped (a make panels step whose stamp said current, or a step that printed SKIPPED), mode cold (the schematic cache off or
+# result ok, failed or skipped (a step that printed SKIPPED), mode cold (the schematic cache off or
 # empty), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
 # HART_STEP_TIMINGS_LOG names another log (spaces trimmed, a leading ~ expanded); set and
 # empty or spaces, nothing is written (tests that run a runner on stubs).

@@ -525,7 +525,7 @@ jobs:
           SCHEMATIC_REQUIRED: "1"
         run: |
           start=$SECONDS
-          bash jmri/build/schematic/build_panels.sh --check --full > /tmp/warm.log 2>&1 || echo "panels --check reported stale or failed steps; check.sh reports them"
+          bash jmri/build/schematic/build_panels.sh --check > /tmp/warm.log 2>&1 || echo "panels --check reported stale or failed steps; check.sh reports them"
           grep -E '^== |: (ok|FAILED)' /tmp/warm.log || true
           echo "cache warmed in $((SECONDS - start)) s: $(find .cache/hart/schematic -name '*.pickle' | wc -l) entries"
       # Every queued job of this shard runs (no state from another run). CHECK_RESULTS_TO: each job's result (passed

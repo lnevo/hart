@@ -17,8 +17,7 @@ tab-separated:
 runner is panels, check or docs; step is the panels.toml step name (runner panels), check.sh's job name (runner check:
 a checks.toml step's name, panels-<step> for the jobs the panels step expands into) or a docs_only step's name (runner
 docs: factory/ci/docs_checks.sh, the docs-only path, kept apart from check.sh's runs of it); result ok, failed or skipped
-(its stamp held, or it printed SKIPPED); mode cold (the schematic cache off or empty; make panels FULL=1 ignores only
-the stamps, so it can be warm), warm or empty; worktree, the checkout's folder name, is absent before 2026-12-11.
+(it printed SKIPPED; before D1215-70c3 also a held stamp); mode cold (the schematic cache off or empty), warm or empty; worktree, the checkout's folder name, is absent before 2026-12-11.
 A line that does not read so is left out and counted.
 
 The summary holds step names, counts, seconds and dates only, so it is safe to publish:
@@ -200,7 +199,7 @@ def render(summary: Summary) -> str:
 
 
 def _manifest():
-    """factory/pipeline/manifest.py, loaded by path as its docstring asks (panel_stamps.py loads it the same way)."""
+    """factory/pipeline/manifest.py, loaded by path as its docstring asks (changed_kind.py loads it the same way)."""
     if "pipeline_manifest" not in sys.modules:
         spec = importlib.util.spec_from_file_location("pipeline_manifest", HERE / "manifest.py")
         assert spec and spec.loader

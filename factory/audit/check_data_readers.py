@@ -56,7 +56,6 @@ TEXT_ONLY = {"README.md"}  # a doc beside the data, named by many docs tools as 
 WRITES = "writes it (its own output)"
 THROUGH = "names the path only to hand it to a hartlib reader"
 PLAN = "a schematic plan input (inputs/*.json) the panel build and the plugin read"
-STAMP = "hashes the file's bytes for a build stamp; reads no row"
 TEXT = "a text search for names (check_name_copies), not a read of the rows"
 PI = (
     "runs on the Pi with copies of the block length files and no hartlib (tools/hosts/deploy/stage.sh); reads "
@@ -128,7 +127,6 @@ ALLOWED: dict[str, dict[str, str]] = {
     "jmri/build/schematic/le_common.py": {"stations.csv": THROUGH},
     "jmri/build/schematic/panel_items.py": {"panel_items.json": TAG},
     # the steps' data files are named in factory/pipeline/panels.toml since ADR-037 stage 5; only these stay here
-    "jmri/build/schematic/panel_stamps.py": dict.fromkeys(("devices_field.csv", "devices_generated.csv"), STAMP),
     "jmri/build/schematic/plan_lengths.py": {"main.json": PLAN, "parts.json": PLAN, "staging.json": PLAN},
     "jmri/build/schematic/publish_draft.py": {"main.json": PLAN, "staging.json": PLAN},
     "jmri/build/schematic/split_store.py": {"tables_template.xml": WRITES + " from a PanelPro Store"},

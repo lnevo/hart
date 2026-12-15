@@ -29,7 +29,7 @@ class BackgroundForms(unittest.TestCase):
             "python3 factory/agent/bgjob.py wait ready",
             "python3 factory/agent/bgjob.py wait panels",
             "python3 factory/agent/bgjob.py start panels --check",
-            "python3 factory/agent/bgjob.py run panels --full",
+            "python3 factory/agent/bgjob.py run panels --check",
             "cd /tmp/wt && make ready BG=1 TITLE=t > /tmp/r.log 2>&1",
         ):
             with self.subTest(command=command):

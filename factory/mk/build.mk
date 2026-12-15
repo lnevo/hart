@@ -3,7 +3,7 @@
 .PHONY: panels desks panelpro-test docs-index map site-data publications submodules shot
 
 panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks, on Windows when the Mac is busy, as make test); holds a heavy slot; BG=1 runs it in the background (make panels-wait for the result)
-	$(PY) factory/agent/bgjob.py $(if $(filter 1 yes true,$(value BG)),start,run) panels $(if $(filter 1 yes true,$(value CHECK)),--check) $(if $(filter 1 yes true,$(value FULL)),--full)
+	$(PY) factory/agent/bgjob.py $(if $(filter 1 yes true,$(value BG)),start,run) panels $(if $(filter 1 yes true,$(value CHECK)),--check)
 
 .PHONY: panels-wait
 panels-wait:  ## Wait for this checkout's make panels BG=1 job; prints its log's end and exits with its code

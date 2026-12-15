@@ -52,11 +52,10 @@ class Command(unittest.TestCase):
         )
 
     def test_panels_runs_build_panels_in_a_heavy_slot(self) -> None:
-        for args in ([], ["--full"]):
-            argv = bgjob.command("panels", args)
-            self.assertEqual(
-                argv[1:], ["factory/agent/capacity.py", "heavy", "--", "./jmri/build/schematic/build_panels.sh", *args]
-            )
+        argv = bgjob.command("panels", [])
+        self.assertEqual(
+            argv[1:], ["factory/agent/capacity.py", "heavy", "--", "./jmri/build/schematic/build_panels.sh"]
+        )
 
     def test_panels_check_may_go_to_the_windows_box_since_it_writes_nothing_back(self) -> None:
         argv = bgjob.command("panels", ["--check"])

@@ -23,8 +23,8 @@
   const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
   function stepLine(l) {  // the card's line of efficiency figures
     const s = l.steps, out = [];
-    if (s.panels) out.push(`${plural(s.panels, "make panels step")}: ${[s.stamped && `${s.stamped} stamped`, s.guards && plural(s.guards, "guard")].filter(Boolean).join(", ")}`);
-    if (s.checks) out.push(`${plural(s.checks, "check.sh job")}, all stamped`);
+    if (s.panels) out.push(`${plural(s.panels, "make panels step")}: ${[s.stamped && plural(s.stamped, "step"), s.guards && plural(s.guards, "guard")].filter(Boolean).join(", ")}`);
+    if (s.checks) out.push(`${plural(s.checks, "check.sh job")}`);
     if (!out.length) return "No make panels or check.sh steps";
     const timed = laneTimes(l.id);
     if (timed.length) out.push(`slowest: ${timed[0].s}, ${secs(timed[0].t)}`);
@@ -159,7 +159,7 @@
   const closedLaneName = d => `${domainLabel[d]} (closed)`;
 
   /* ---- efficiency overlay (E, or the Efficiency button): badges drawn with every box (effMarks), shown while the page
-     has the class "eff". A stamped step is skipped while its inputs are unchanged; a guard always runs. */
+     has the class "eff". Steps and guards both run every time. */
   const SLOW = 10, VERY_SLOW = 60;  // seconds: amber from SLOW, red from VERY_SLOW
   const runTime = t => (t.warm_s ?? t.cold_s ?? null);  // a usual run: the warm time when the timings have one
   const secs = s => (s >= 10 ? `${Math.round(s)} s` : `${+s.toFixed(1)} s`);
@@ -185,7 +185,7 @@
     ring: (x, y, w, h) => `<rect class="ring" x="${x}" y="${y}" width="${w}" height="${h}" rx="9"/>`,
   };
   const timeClass = s => (s >= VERY_SLOW ? "vslow" : s >= SLOW ? "slow" : "quick");
-  const modeText = e => (e.m === "guard" ? "a guard: always runs" : "stamped: skipped while its inputs are unchanged");
+  const modeText = e => (e.m === "guard" ? "a guard: always runs" : "a step: runs every time");
   const runnerText = e => (e.r === "panels" ? `make panels step ${e.s}` : `check.sh job ${e.s}`);
   function writerText(w) {
     if (w.n === 0) return "No script on the map writes this output";
