@@ -1,6 +1,3 @@
-"""panel_stamps: the traced stamps that let `make panels` skip a step whose reads and outputs are what its last run
-left, the sml-current guard, and the audit that the trace sees at least what an independent audit hook sees."""
-
 from __future__ import annotations
 
 import contextlib
@@ -26,9 +23,7 @@ hartlib.root.use("jmri/build/schematic")
 import panel_stamps as ps  # noqa: E402
 
 REPO = ps.ROOT
-# (mode, name, cmd) of each step build_panels.sh runs, from the panels manifest (factory/pipeline/panels.toml)
 LINES = [(s.mode, s.name, list(s.cmd)) for s in ps._load_manifest().panel_steps()]
-# why: coverage.py's subprocess measurement (random_order.py --coverage) lists the whole repo at a child's exit
 COVERAGE_ENV = ("COVERAGE_PROCESS_CONFIG", "COVERAGE_PROCESS_START")
 
 
@@ -59,13 +54,13 @@ class DeclarationTest(unittest.TestCase):
                     self.assertTrue(ps.expand([pat]), f"{pat} matches nothing")
 
     def test_the_device_master_is_two_files(self) -> None:
-        """The device-map and panel-items steps write devices_generated.csv (hartlib.layout.devices.WRITERS: build_masts.py
-        only reads it since naming-layers step 12); no step writes the owner's field file, so a hand edit there is an
-        input (the trace sees every step that reads it). The names are pinned to hartlib.layout.devices by
-        test_devices_one_path."""
-        generated, field = f"{ps.DATA}/{ps.DEVICES_FILE}", f"{ps.DATA}/{ps.DEVICES_FIELD_FILE}"
-        self.assertEqual([n for n, s in ps.STEPS.items() if generated in s.outputs], ["device-map", "panel-items"])
-        self.assertFalse([n for n, s in ps.STEPS.items() if field in s.outputs])
+        from hartlib.layout import devices
+
+        def writers(name: str) -> list[str]:
+            return [n for n, s in ps.STEPS.items() if any(Path(o).name == name for o in s.outputs)]
+
+        self.assertEqual(writers(devices.MASTER_FILE), ["device-map", "panel-items"])
+        self.assertFalse(writers(devices.FIELD_FILE))
 
     def test_the_trace_hook_is_code_of_every_step(self) -> None:
         for f in ps.traced.HOOK_FILES:
@@ -73,7 +68,6 @@ class DeclarationTest(unittest.TestCase):
             self.assertTrue((REPO / f).is_file(), f)
 
     def test_the_coordinator_and_its_modules_are_code_of_every_step(self) -> None:
-        # le_names.lcos_rule imports sml_lcos.py, one of these files (hartlib.layout.coordinator.lcos_rule)
         from hartlib.layout import coordinator
 
         for path in coordinator.files():
@@ -88,8 +82,6 @@ class DeclarationTest(unittest.TestCase):
 
 
 class StampTest(unittest.TestCase):
-    """A fake repo holding the head-plan step's output; the step is a script run under the real trace hook."""
-
     STEP = (
         "import os\n"
         "open('jmri/layouts/hart/data/wiring.csv').read()\n"
@@ -183,14 +175,18 @@ class StampTest(unittest.TestCase):
         log.write_text("0\tb\n")
         self.assertIn("did not load", ps.record("head-plan", log, self.cmd, ps.Place(self.root, self.store)))
         self.assertFalse(self.current(), "the old stamp is dropped")
-        self.assertIn("1 of the 2", self.record(roots=2))
+        reason = self.record(roots=2)
+        assert reason is not None
+        self.assertIn("1 of the 2", reason)
         self.assertFalse(self.current())
 
     def test_an_untraceable_subprocess_is_never_stamped_unless_declared(self) -> None:
         code = (
             self.STEP + "import subprocess\nsubprocess.run(['sh', '-c', 'cat jmri/layouts/hart/data/switches.csv'])\n"
         )
-        self.assertIn("ran sh", self.record(code))
+        reason = self.record(code)
+        assert reason is not None
+        self.assertIn("ran sh", reason)
         self.assertFalse(self.current())
         with unittest.mock.patch.dict(
             ps.STEPS,
@@ -267,9 +263,6 @@ class UnstampableTest(unittest.TestCase):
 
 
 class BrokenManifestTest(unittest.TestCase):
-    """STEPS is read on first use: a broken panels.toml is a message and exit 2 from the commands that need it, and
-    forget (after a failed step) still drops the stamp."""
-
     def test_forget_works_and_the_others_name_the_problem(self) -> None:
         broken = unittest.mock.patch.object(ps, "steps", side_effect=ps.StepsError("panels.toml: step 'x': broken"))
         err = io.StringIO()
@@ -297,8 +290,6 @@ class BrokenManifestTest(unittest.TestCase):
 
 
 class ShellTest(unittest.TestCase):
-    """build_panels.sh in a scratch repo whose scripts are stubs that log their runs."""
-
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
@@ -307,7 +298,6 @@ class ShellTest(unittest.TestCase):
         for _kind, _name, cmd in LINES:
             script = self.root / cmd[1]
             script.parent.mkdir(parents=True, exist_ok=True)
-            # each stub reads a file of its own (head-plan: wiring.csv), so an edit there reaches only that step
             own = "jmri/layouts/hart/data/wiring.csv" if _name == "head-plan" else f"jmri/layouts/hart/data/{_name}.in"
             script.write_text(
                 "import os, sys\n"
@@ -317,11 +307,13 @@ class ShellTest(unittest.TestCase):
         (self.root / "jmri/build/schematic").mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / "jmri/build/schematic/build_panels.sh", self.root / "jmri/build/schematic/build_panels.sh")
         shutil.copy(REPO / "jmri/build/schematic/panel_stamps.py", self.root / "jmri/build/schematic/panel_stamps.py")
+        shutil.copy(ps.CODE_LIST, self.root / "jmri/build/schematic" / ps.CODE_LIST.name)
         (self.root / "tools/hartlib/src/hartlib").mkdir(parents=True)
         for f in ("__init__.py", "root.py"):
             shutil.copy(REPO / "tools/hartlib/src/hartlib" / f, self.root / "tools/hartlib/src/hartlib" / f)
-        (self.root / "factory/pipeline").mkdir(parents=True, exist_ok=True)
-        for f in (*ps._load_manifest().FILES, "factory/pipeline/panels.toml"):  # the step list: loader and parts
+        manifest = ps._load_manifest()
+        for f in (*manifest.FILES, Path(manifest.PANELS).resolve().relative_to(REPO.resolve()).as_posix()):
+            (self.root / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / f, self.root / f)
         for f in ps.traced.HOOK_FILES:
             (self.root / f).parent.mkdir(parents=True, exist_ok=True)
@@ -340,8 +332,9 @@ class ShellTest(unittest.TestCase):
             "GIT_COMMITTER_EMAIL": "t@e.invalid",
         }
         self.env = child_env(env, lambda k: k in ("HART_TABLES", "SCHEMATIC_PLUGIN"))
-        plugin = self.root / "external/model-railroad-skills"
-        plugin.mkdir(parents=True)
+        plugin = self.plugin = self.root / "external" / "plugin"
+        (plugin / ps.PLUGIN_MARK).parent.mkdir(parents=True)
+        (plugin / ps.PLUGIN_MARK).write_text("x\n")
         (plugin / "a.py").write_text("x\n")
 
         def git(cwd, *args):
@@ -350,16 +343,15 @@ class ShellTest(unittest.TestCase):
             ).stdout.strip()
 
         git(plugin, "init", "-q")
-        git(plugin, "add", "a.py")
+        git(plugin, "add", "a.py", ps.PLUGIN_MARK)
         git(plugin, "commit", "-q", "-m", "p")
         git(self.root, "init", "-q")
-        # the plugin stands as a submodule at its pinned commit: a gitlink in the scratch repo's HEAD
         git(
             self.root,
             "update-index",
             "--add",
             "--cacheinfo",
-            f"160000,{git(plugin, 'rev-parse', 'HEAD')},external/model-railroad-skills",
+            f"160000,{git(plugin, 'rev-parse', 'HEAD')},{plugin.relative_to(self.root).as_posix()}",
         )
         git(self.root, "commit", "-q", "-m", "pin")
 
@@ -420,13 +412,11 @@ class ShellTest(unittest.TestCase):
         self.assertEqual(len(again), len(LINES))
 
     def test_a_plugin_off_its_pin_turns_the_stamps_off(self) -> None:
-        (self.root / "external/model-railroad-skills/a.py").write_text("y\n")
-        subprocess.run(
-            ["git", "add", "a.py"], cwd=self.root / "external/model-railroad-skills", check=True, env=self.env
-        )
+        (self.plugin / "a.py").write_text("y\n")
+        subprocess.run(["git", "add", "a.py"], cwd=self.plugin, check=True, env=self.env)
         subprocess.run(
             ["git", "commit", "-q", "-m", "moved"],
-            cwd=self.root / "external/model-railroad-skills",
+            cwd=self.plugin,
             check=True,
             env=self.env,
         )
@@ -451,10 +441,6 @@ class ShellTest(unittest.TestCase):
 
 
 class AuditTest(unittest.TestCase):
-    """Each step run once under two hooks: jmri/build/schematic/audit_reads.py (in the process) and the trace hook. Every
-    repo file the audit sees read or found absent and every folder it sees listed must be in the trace's read set, so
-    the stamp misses nothing the step's own process touches; the trace also covers its Python children."""
-
     def test_the_list_is_out_before_the_exit_handlers_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "step.py"
@@ -495,7 +481,7 @@ class AuditTest(unittest.TestCase):
                     HART_TRACE_LOG=str(log),
                     HART_TRACE_ROOT=str(REPO),
                     PYTHONPATH=ps.traced.HOOK_DIR,
-                )  # imports read their source
+                )
                 r = subprocess.run(
                     [sys.executable, str(REPO / "jmri/build/schematic/audit_reads.py"), *cmd[1:], "--check"],
                     cwd=REPO,

@@ -1,31 +1,4 @@
 #!/usr/bin/env hart-python
-"""Traced stamps for the `step`s of build_panels.sh: what each step read and wrote in its last successful run.
-
-    panel_stamps.py snapshot FILE                        what the key takes from git and the plugin, before a run
-    panel_stamps.py record  NAME --trace LOG [--snapshot FILE] [CMD ...]
-                                                         record NAME's stamp from the trace of the run that just passed
-    panel_stamps.py why     NAME [CMD ...]               say why NAME is not current
-    panel_stamps.py unstampable                          prints why no stamp is recorded now and exits 1, or exits 0
-    panel_stamps.py forget  NAME                         drop NAME's stamp (after a failure)
-
-build_panels.sh runs each step with the trace hook of factory/audit/traced.py, which logs every repo file the step's
-Python processes open, every file they probe and find absent, every folder they list and every subprocess they
-start. After a pass the stamp records that read set with its hashes, and a key: the sha256 over the step's command
-line, its outputs (STEPS, read from factory/pipeline/panels.toml), the code every step may run (CODE, whole), the
-schematic-maps plugin's commit and uncommitted changes (of the SCHEMATIC_PLUGIN folder when set), the Python
-(version, real path, PYTHONPATH), SCHEMATIC_REQUIRED, and, for the steps that publish, the merge base with origin/main. The stamp holds
-only while the key and every read-set entry match: each file's content, each miss's absence, each listing's names,
-and the output of each read-only git command the step ran (run again). Golden's reuse (factory/pipeline/golden_reads.py)
-reads the stamps; build_panels.sh runs every step every time and no stamp skips one (D1215-0a81).
-
-What the hook cannot see is a subprocess that is not a traced Python (bash, Chrome, git that writes). A step that
-ran one records nothing, unless STEPS names that program with the files it reads (`programs`;
-an output it reads is hashed already). Nothing is recorded while HART_TABLES is set or the
-plugin is not at its pinned commit (unstampable), when the trace is missing or a Python child did not load the
-hook, or when a file the step read and did not write changed while it ran; build_panels.sh records nothing for a
-step that printed SKIPPED. The stamps are kept per checkout in .cache/panel-stamps/ (gitignored). Guards
-record none.
-"""
 
 from __future__ import annotations
 
@@ -49,7 +22,12 @@ import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 STORE = ROOT / ".cache" / "panel-stamps"
-PLUGIN = ROOT / "external" / "model-railroad-skills"
+PLUGIN_MARK = "plugins/schematic-maps/bin/schematic"
+CODE_LIST = Path(__file__).with_name("panel_code.csv")
+USAGE = (
+    "usage: panel_stamps.py snapshot FILE | record NAME --trace LOG [--snapshot FILE] [CMD ...] | why NAME [CMD ...]"
+    " | unstampable | forget NAME"
+)
 
 
 def _module_at(name: str, path: Path) -> tuple[ModuleType, Loader]:
@@ -60,7 +38,6 @@ def _module_at(name: str, path: Path) -> tuple[ModuleType, Loader]:
 
 
 def _load_traced() -> ModuleType:
-    """factory/audit/traced.py, by path (the shell test runs a copy of this script with hartlib.root alone)."""
     if "_hart_traced" in sys.modules:
         return sys.modules["_hart_traced"]
     mod, loader = _module_at("_hart_traced", ROOT / "factory" / "audit" / "traced.py")
@@ -71,38 +48,23 @@ def _load_traced() -> ModuleType:
 
 traced = _load_traced()
 
-DATA = "jmri/layouts/hart/data"
-# The device master's file names: the generated file the device-map and panel-items steps write, and the
-# owner's field file. The shell test runs a copy of this script with hartlib.root alone, so the names are
-# here, and test_devices_one_path pins them to hartlib.layout.devices.
-DEVICES_FILE = "devices_generated.csv"
-DEVICES_FIELD_FILE = "devices_field.csv"
 
-# The code every step may run, declared whole: hartlib, the schematic tools, the helpers they import, the trace hook.
-CODE = (
-    "tools/hartlib/src/**/*.py",
-    "jmri/build/schematic/*.py",
-    "www/scripts/screenshot.py",
-    "cats/scripts/*.py",
-    "jmri/layouts/hart/scripts/layout_facts.py",
-    "jmri/layouts/hart/scripts/build_hart_signal_heads.py",
-    "jmri/scripts/signal_coordinator.py",
-    "jmri/scripts/sml_*.py",  # its modules: le_names.lcos_rule imports the LCOS head rule, sml_lcos.py
-    *traced.HOOK_FILES,
-)
+def _code_patterns() -> tuple[str, ...]:
+    rows = CODE_LIST.read_text(encoding="utf-8").splitlines()[1:]
+    return (*(r.strip() for r in rows if r.strip()), *traced.HOOK_FILES)
+
+
+CODE = _code_patterns()
 
 
 @dataclass(frozen=True)
 class Step:
     outputs: tuple[str, ...]
-    publishes: bool = False  # reads main's published files through git: the merge base with origin/main is input
-    # untraceable programs the step may run (matched by name, case-insensitive substring) -> the files they read
+    publishes: bool = False
     programs: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def _load_manifest() -> ModuleType:
-    """factory/pipeline/manifest.py, by path, under the name factory/ci/changed_kind.py and the map lane load it by: its
-    dataclasses look their module up in sys.modules, so it is put there before it runs."""
     if "pipeline_manifest" not in sys.modules:
         mod, loader = _module_at("pipeline_manifest", ROOT / "factory" / "pipeline" / "manifest.py")
         sys.modules["pipeline_manifest"] = mod
@@ -115,16 +77,13 @@ def _load_manifest() -> ModuleType:
 
 
 class StepsError(Exception):
-    """The panels manifest does not load, or lists no step; the message says why."""
+    pass
 
 
 _STEPS: dict[str, Step] | None = None
 
 
 def steps() -> dict[str, Step]:
-    """The `step`s of the panels manifest (factory/pipeline/panels.toml; guards have no stamp), each with its outputs,
-    publish flag and programs, read on first use (importing this module reads nothing); StepsError when the manifest
-    does not load or lists no step."""
     global _STEPS
     if _STEPS is None:
         manifest = _load_manifest()
@@ -144,7 +103,6 @@ def steps() -> dict[str, Step]:
 
 
 def __getattr__(name: str) -> dict[str, Step]:
-    """STEPS, the module attribute, is steps()."""
     if name == "STEPS":
         return steps()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
@@ -154,7 +112,6 @@ SKIP_PARTS = {"__pycache__", ".DS_Store"}
 
 
 def expand(patterns: Iterable[str], root: Path = ROOT) -> list[Path]:
-    """Every file under `root` the patterns name (** crosses folders), sorted, caches and Finder litter left out."""
     found: set[Path] = set()
     for pat in patterns:
         for p in root.glob(pat):
@@ -193,7 +150,6 @@ def _git(*args: str, cwd: Path) -> str:
 
 
 def _tree_state(folder: Path) -> str:
-    """A folder's git HEAD, its uncommitted changes (status and a hash of the diff against HEAD)."""
     diff = subprocess.run(["git", "diff", "HEAD"], cwd=folder, capture_output=True, timeout=60)
     return "|".join(
         (
@@ -204,30 +160,35 @@ def _tree_state(folder: Path) -> str:
     )
 
 
+def plugin_submodule(root: Path = ROOT) -> tuple[str, str] | None:
+    for line in _git("ls-tree", "-r", "HEAD", cwd=root).splitlines():
+        meta, _, path = line.partition("\t")
+        parts = meta.split()
+        if len(parts) == 3 and parts[0] == "160000" and (root / path / PLUGIN_MARK).is_file():
+            return path, parts[2]
+    return None
+
+
 def plugin_state(root: Path = ROOT) -> str:
-    """The plugin code the steps run: the SCHEMATIC_PLUGIN folder when a trial points at one, else this checkout's
-    submodule; in both, its commit and what is uncommitted in it."""
     trial = os.environ.get("SCHEMATIC_PLUGIN", "")
-    plugin = Path(trial) if trial else root / "external" / "model-railroad-skills"
-    if not plugin.is_dir():
+    pin = plugin_submodule(root)
+    plugin = Path(trial) if trial else root / pin[0] if pin else None
+    if plugin is None or not plugin.is_dir():
         return f"{trial}|no-plugin"
     return f"{trial}|{_tree_state(plugin)}"
 
 
 def unstampable(root: Path = ROOT) -> str | None:
-    """Why no stamp may be recorded (or trusted) now, or None: a step that did not really run must never stamp.
-    HART_TABLES points the checks at another tables file; the plugin must be at its pinned commit (or a trial folder
-    named by SCHEMATIC_PLUGIN, which the stamp then holds by its own state)."""
     if os.environ.get("HART_TABLES"):
         return f"HART_TABLES is set ({os.environ['HART_TABLES']}): the steps run on another tables file"
     if os.environ.get("SCHEMATIC_PLUGIN"):
         plugin = Path(os.environ["SCHEMATIC_PLUGIN"])
         return None if plugin.is_dir() else f"SCHEMATIC_PLUGIN={plugin} is not a folder"
-    plugin = root / "external" / "model-railroad-skills"
-    if not plugin.is_dir() or not any(plugin.iterdir()):
+    pin = plugin_submodule(root)
+    if pin is None:
         return "the schematic-maps plugin submodule is not checked out"
-    pinned = _git("rev-parse", "HEAD:external/model-railroad-skills", cwd=root)
-    have = _git("rev-parse", "HEAD", cwd=plugin)
+    pinned = pin[1]
+    have = _git("rev-parse", "HEAD", cwd=root / pin[0])
     if pinned != have:
         return f"the schematic-maps plugin is at {have[:8]}, not its pinned commit {pinned[:8]}"
     return None
@@ -247,8 +208,6 @@ class Place(NamedTuple):
 
 
 def digest(job: Job, root: Path = ROOT) -> str:
-    """The sha256 over `job`'s label and command line, the Python, SCHEMATIC_REQUIRED, the plugin's state, its
-    `extra`, the merge base with origin/main when it publishes, and every file its patterns name."""
     label, cmd, patterns, publishes, extra = job
     h = hashlib.sha256()
 
@@ -270,15 +229,12 @@ def digest(job: Job, root: Path = ROOT) -> str:
 
 
 def allowed(name: str, programs: list[str]) -> tuple[list[str], list[str]]:
-    """(the programs STEPS lets `name` run untraced, the ones it does not)."""
     rules = steps()[name].programs
     ok = [p for p in programs if any(k.lower() in p.lower() for k in rules)]
     return ok, [p for p in programs if p not in ok]
 
 
 def key(name: str, cmd: Sequence[str], root: Path, programs: list[str], gits: list[list[str]]) -> str:
-    """The stamp key: the step's command, outputs, code, plugin, interpreter and environment, the untraced programs it
-    ran with the files STEPS says they read, and its git commands' output now."""
     step = steps()[name]
     extra_pats = [
         pat for k, pats in step.programs.items() if any(k.lower() in p.lower() for p in programs) for pat in pats
@@ -292,7 +248,6 @@ def _file(name: str, store: Path) -> Path:
 
 
 def why_not_current(name: str, cmd: Sequence[str] = (), root: Path = ROOT, store: Path = STORE) -> str | None:
-    """None when step `name` may be skipped, else why it must run."""
     reason = unstampable(root)
     if reason:
         return reason
@@ -307,7 +262,6 @@ def is_current(name: str, cmd: Sequence[str] = (), root: Path = ROOT, store: Pat
 
 
 def snapshot(root: Path = ROOT) -> str:
-    """traced.snapshot with the plugin's state: taken before a step runs and compared when it records."""
     return traced.snapshot(root, plugin_state(root))
 
 
@@ -318,8 +272,6 @@ def record(
     place: Place = Place(),
     before: str | None = None,
 ) -> str | None:
-    """Record `name`'s stamp from `trace_log` in `place`; None when recorded, else why not (and any old stamp is
-    dropped). `before` is the snapshot() taken before the step ran: a different one now records nothing."""
     root, store = place
     reason = unstampable(root)
     if reason is None and before is not None and before != snapshot(root):
@@ -357,7 +309,7 @@ def _main_checkout(root: Path) -> str | None:
 
 def forget(name: str, store: Path = STORE) -> None:
     _file(name, store).unlink(missing_ok=True)
-    (store / f"{name}.sha256").unlink(missing_ok=True)  # the declared-input stamps before the traced ones
+    (store / f"{name}.sha256").unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -371,10 +323,10 @@ def main(argv: list[str] | None = None) -> int:
         Path(argv[1]).write_text(snapshot() + "\n")
         return 0
     if len(argv) < 2 or argv[0] not in ("record", "forget", "why"):
-        print(__doc__.split("\n\n")[0], file=sys.stderr)
+        print(USAGE, file=sys.stderr)
         return 2
     action, name, rest = argv[0], argv[1], argv[2:]
-    if action == "forget":  # needs no manifest: a failed step's stamp goes even when panels.toml is broken
+    if action == "forget":
         return _forget_cli(name)
     unknown = _unknown_step(name)
     if unknown is not None:

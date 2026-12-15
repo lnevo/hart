@@ -5,6 +5,7 @@ Git-only: temp repos, no ssh (a fake ssh stands in for the stamp read), no MQTT.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -23,6 +24,17 @@ from hartlib import root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
+
+
+def _trace_hook_files() -> tuple[str, ...]:
+    spec = importlib.util.spec_from_file_location("_hart_traced", ROOT / "factory/audit/traced.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("_hart_traced", mod)
+    spec.loader.exec_module(sys.modules["_hart_traced"])
+    return tuple(sys.modules["_hart_traced"].HOOK_FILES)
+
+
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts")
     import live_paths
@@ -273,8 +285,7 @@ class RealList(unittest.TestCase):
             timeout=120,
         )
         self.assertEqual(done.returncode, 0, done.stderr)
-        # make panels' trace hook loads in every Python there: it is no builder input
-        hooks = ("factory/audit/traced.py", "factory/audit/traced_read.py", "factory/audit/trace_hook/")
+        hooks = _trace_hook_files()
         return {p for p in json.loads(done.stdout.strip().splitlines()[-1]) if not p.startswith(hooks)}
 
     def assert_inputs_listed(self, files: set[str]) -> None:

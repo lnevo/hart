@@ -430,7 +430,6 @@ path = "factory/pipeline/panels.toml"
 desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step or guard, in run order, with its command, check_args, outputs (the stamps') and the files it reads; build_panels.sh runs them, panel_stamps.py takes the outputs, and the map draws each step's box from it."
 links = [
   { to = "factory/pipeline/manifest.py", label = "loads" },
-  { to = "jmri/build/schematic/panel_stamps.py", label = "step keys" },
   { to = "factory/pipeline/manifest_panels.py", label = "reads" },
   { to = "factory/pipeline/timings.py", label = "step names" },
   { to = "factory/pipeline/snapshot_outputs.py", label = "outputs to keep" },

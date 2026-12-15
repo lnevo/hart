@@ -1,45 +1,35 @@
-"""The reading half of factory/audit/traced.py: parse a trace log, judge it (problem, untraced), turn it into a read
-set and a stamp, and compare a stamp with the checkout now (mismatch). traced.py imports this module from its own
-folder and imports its names as its own (the hook and the callers know only traced); the capture half calls
-listing() and kind_of() from here. It imports nothing of the repo, so it loads from any cwd with nothing on
-sys.path."""
-
 from __future__ import annotations
 
 import os
 import sys
 
-TYPE_CHECKING = False  # typing is not imported: traced.py loads this file in every traced process
+TYPE_CHECKING = False
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
-    _Hasher = Callable[[str], str]  # a file path to its sha256
+    _Hasher = Callable[[str], str]
 
 VERSION = 1
 LITTER_NAMES = {"__pycache__", ".DS_Store"}
 
 
-# ---------------------------------------------------------------- reading a log
-
-
 class Trace:
-    """A parsed HART_TRACE_LOG."""
-
     def __init__(self) -> None:
         self.reads: set[str] = set()
-        self.code: set[str] = set()  # "c" lines: reads (in reads too) that loaded code
+        self.code: set[str] = set()
         self.writes: set[str] = set()
         self.misses: set[str] = set()
         self.present: dict[str, str] = {}
         self.listed: set[str] = set()
-        self.listed_as: dict[str, str] = {}  # folder -> its names' hash when first listed
-        self.starts: list[tuple[int, int, str, int]] = []  # pid, ppid, token, time ns
-        self.start_argv: list[list[str]] = []  # the argv of each start, in the same order
-        self.spawns: list[tuple[int, str, str, list[str]]] = []  # pid, token, cwd, argv
+        self.listed_as: dict[str, str] = {}
+        self.starts: list[tuple[int, int, str, int]] = []
+        self.start_argv: list[list[str]] = []
+        self.spawns: list[tuple[int, str, str, list[str]]] = []
         self.expected_roots = 0
-        self.runner_ns: list[int] = []  # "t" lines: when the runner started a program
-        self.skips: list[tuple[str, str]] = []  # (test id, reason), one per skip reported
-        self.which: set[tuple[str, str]] = set()  # (name, what shutil.which found or "")
+        self.runner_ns: list[int] = []
+        self.skips: list[tuple[str, str]] = []
+        self.which: set[tuple[str, str]] = set()
+        self.errors: list[str] = []
 
     RUN_KINDS = ("b", "s", "x", "t")
 
@@ -65,10 +55,12 @@ class Trace:
             self.present.setdefault(rest[1], rest[0])
         elif kind == "k" and len(rest) == 2:
             self.skips.append((rest[0], rest[1]))
+        elif kind == "e":
+            self.errors.append(" ".join(rest))
         elif kind == "h" and len(rest) == 2:
             self.which.add((rest[0], rest[1]))
         elif kind == "c" and rest:
-            self.reads.add(rest[0])  # code is read like data for the stamps; self.code says which
+            self.reads.add(rest[0])
             self.code.add(rest[0])
         elif rest:
             {"r": self.reads, "w": self.writes, "m": self.misses, "d": self.listed}.get(kind, set()).add(rest[0])
@@ -106,10 +98,6 @@ PYTHON_NAME = __import__("re").compile(r"python[0-9.]*$|Python$")
 
 
 def traced_spawns(t: Trace) -> set[str]:
-    """The tokens of the spawns whose child loaded the hook: a "s" line carrying the token, from the spawner's child
-    (fork and exec) or from the spawner itself (exec), whose own argv ends with the spawn's arguments. So a Python
-    started by a shell's -c string (its other commands unseen), or one that inherited a stale token, matches nothing;
-    a bare interpreter spawn (no arguments) matches only when it was a Python."""
     by_token = {s[1]: (s[0], s[3]) for s in t.spawns}
     done = set()
     for (pid, ppid, token, _t), child in zip(t.starts, t.start_argv):
@@ -123,18 +111,16 @@ def traced_spawns(t: Trace) -> set[str]:
     return done
 
 
-RUNNER_PID = 0  # the pid a runner writes its own lines with ("b", and "x" for a program it starts unhooked)
+RUNNER_PID = 0
 
 
 def problem(t: Trace) -> str | None:
-    """Why the log is no trace to record, or None: no process loaded the hook, or fewer than the runner started. A
-    log with no process start is a trace only when the runner expected no Python process, wrote every spawn in it
-    itself and said when it started them ("t"): a job that is one program the hook cannot see (check.sh's panels
-    check, bash), whose stamp then falls back to its declaration."""
     if not t.starts:
         if t.expected_roots == 0 and t.spawns and all(s[0] == RUNNER_PID for s in t.spawns) and t.runner_ns:
             return None
         return "the trace hook did not load (no process start in the log)"
+    if t.errors:
+        return f"the trace hook failed: {t.errors[0]}"
     tokens = {s[1] for s in t.spawns}
     roots = [s for s in t.starts if s[2] not in tokens and s[2] != "fork"]
     if len(roots) < t.expected_roots:
@@ -142,8 +128,6 @@ def problem(t: Trace) -> str | None:
     return None
 
 
-# git subcommands that only read (refs, index, objects, the working tree): a recorded one is run again at compare
-# time and its output compared (git_replay), so what it read is covered whatever it was
 GIT_READ = {
     "rev-parse",
     "merge-base",
@@ -168,7 +152,6 @@ ROOT_MARK = "{root}"
 
 
 def git_subcommand(argv: list[str]) -> tuple[str | None, str | None, int]:
-    """git's subcommand, its -C folder and the subcommand's index in argv (None, None, len when there is none)."""
     i, where = 1, None
     while i < len(argv):
         a = argv[i]
@@ -203,11 +186,6 @@ def _replay_cmd(cwd: str, argv: list[str], root: str) -> list[str]:
 
 
 def untraced(t: Trace, root: str, also_inside: tuple[str, ...] = ()) -> tuple[list[str], list[list[str]]]:
-    """The programs the hook could not see that may have read the checkout (sorted, one entry per program), and the
-    read-only git commands (cwd first, then argv, the root written as {root}) to replay at compare time. A spawn is
-    left out when its child loaded the hook, or when it ran outside the checkout: its folder (cwd, git -C) is outside
-    `root` and every `also_inside` folder (the main checkout of a worktree) and no argument names one of them (a
-    test's git in a scratch repo). A Python child that did not load the hook counts as a program."""
     done = traced_spawns(t)
     homes = [f for p in (root, *also_inside) if p for f in _root_forms(p)]
     progs, gits = set(), []
@@ -239,9 +217,6 @@ def untraced(t: Trace, root: str, also_inside: tuple[str, ...] = ()) -> tuple[li
 
 
 def git_replay(cmds: list[list[str]], root: str) -> list[str]:
-    """sha256 of each recorded git command's exit code and output, run now in this checkout. The checkout's own path
-    in the output is hashed as ROOT_MARK, as it is in the arguments: `rev-parse --show-toplevel` names the checkout,
-    and make remote runs each check in a worktree of its own, so its stamps never matched the next run's (2026-11-25)."""
     import hashlib
     import subprocess
 
@@ -259,9 +234,6 @@ def git_replay(cmds: list[list[str]], root: str) -> list[str]:
         except (OSError, subprocess.SubprocessError) as exc:
             out.append(f"unavailable:{type(exc).__name__}")
     return out
-
-
-# ---------------------------------------------------------------- the read set
 
 
 def _skip_prefixes(root: str) -> tuple[str, ...]:
@@ -303,12 +275,9 @@ def _root_forms(root: str) -> tuple[str, ...]:
 
 
 def keep(path: str, root: str, skip: tuple[str, ...]) -> str | None:
-    """The stamp's name for a traced path (relative to `root`, or absolute outside it), or None for one a stamp
-    leaves out: any .cache folder (shared caches keyed on content), __pycache__ and Finder litter, .git internals,
-    the schematic plugin (its commit is in the key), the system and the interpreter, temp folders."""
     p = os.path.normpath(path)
     rel = None
-    for r in _root_forms(root):  # the root as given and its real path (a process's cwd is the real one)
+    for r in _root_forms(root):
         if p == r:
             rel = "."
         elif p.startswith(r + os.sep):
@@ -330,7 +299,7 @@ def keep(path: str, root: str, skip: tuple[str, ...]) -> str | None:
         return rel
     if p.startswith(skip) or p + os.sep in skip:
         return None
-    real = os.path.realpath(p)  # a link to the interpreter (uv's cpython-3.13-<platform> folder)
+    real = os.path.realpath(p)
     if real != p and (real.startswith(skip) or real + os.sep in skip):
         return None
     return p
@@ -347,7 +316,6 @@ def sha_file(p: str) -> str:
 
 
 def listing(p: str) -> str | None:
-    """sha256 of a folder's names (litter left out), or None when it is no folder."""
     import hashlib
 
     try:
@@ -358,7 +326,6 @@ def listing(p: str) -> str | None:
 
 
 def kind_of(p: str) -> str:
-    """ "d" for a folder, "f:<size>" for a file (a check may decide on the size alone), "-" when absent."""
     if os.path.isdir(p):
         return "d"
     try:
@@ -368,7 +335,6 @@ def kind_of(p: str) -> str:
 
 
 def read_set(t: Trace, root: str) -> dict[str, list[str]]:
-    """{files, missing, dirs, present}: the stamp names of what the trace read, probed absent, listed and stat'ed."""
     skip = _skip_prefixes(root)
 
     def names(paths: Iterable[str]) -> set[str]:
@@ -386,8 +352,6 @@ def _abs(name: str, root: str) -> str:
 
 
 def hash_entries(rs: dict[str, list[str]], root: str, hasher: _Hasher | None = None) -> dict[str, dict[str, str]]:
-    """The read set's state now: a file's sha256 (or "-" when it is gone: a temp file the job made and removed),
-    a folder's listing, a missing or stat'ed path's kind."""
     hasher = hasher or sha_file
     out: dict[str, dict[str, str]] = {"files": {}, "missing": {}, "dirs": {}, "present": {}}
     for n in rs["files"]:
@@ -409,13 +373,11 @@ def _modified_since(names: list[str], root: str, since: int) -> list[str]:
             if os.stat(_abs(n, root)).st_mtime_ns >= since:
                 late.append(n)
         except OSError:
-            late.append(n)  # read, not written by the job, and gone now
+            late.append(n)
     return late
 
 
 def changed_since(t: Trace, rs: dict[str, list[str]], root: str, extra_files: Iterable[str] = ()) -> list[str]:
-    """The read files (and `extra_files`) the job did not write that were modified after it started: their content
-    now may not be what the job read, so nothing may be recorded."""
     since = t.started_ns
     if since is None:
         return ["(no start time)"]
@@ -426,10 +388,10 @@ def changed_since(t: Trace, rs: dict[str, list[str]], root: str, extra_files: It
     as_listed = {n: v for n, v in ((keep(p, root, skip), v) for p, v in t.listed_as.items()) if n is not None}
     for n in rs["dirs"]:
         if n in holders:
-            continue  # the job made or removed something in it itself
+            continue
         p = _abs(n, root)
         if as_listed.get(n) not in (None, listing(p) or kind_of(p)):
-            late.append(n)  # its names now are not the ones the job listed
+            late.append(n)
     seen = {n: v for n, v in ((keep(p, root, skip), v) for p, v in t.present.items()) if n is not None}
     for n in rs["missing"]:
         if n not in written and kind_of(_abs(n, root)) != "-":
@@ -452,7 +414,6 @@ def make_stamp(key: str, t: Trace, root: str, hasher: _Hasher | None = None, **m
 
 
 def mismatch(stamp: dict | None, key: str, root: str, hasher: _Hasher | None = None) -> str | None:
-    """None when `stamp` holds `key` and its read set is as recorded, else the first difference (for a message)."""
     if not stamp or stamp.get("version") != VERSION:
         return "no traced stamp"
     if stamp.get("key") != key:
@@ -495,10 +456,6 @@ def save(path: str | os.PathLike[str], stamp: dict) -> None:
 
 
 def snapshot(root: str | os.PathLike[str], *parts: str) -> str:
-    """What the stamp key takes from outside the traced files and may change while a job runs (HEAD, origin/main,
-    their merge base, and the callers' `parts`: the plugin state, the outside state), as one sha256. A runner takes
-    it before the job and the recorder again after: a difference records nothing, since the key is worked out after
-    the job and would hold the new state as if the job had seen it."""
     import hashlib
     import subprocess
 

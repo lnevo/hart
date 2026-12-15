@@ -1,8 +1,3 @@
-"""traced: the trace hook and the read sets that make panels' and check.sh's stamps are built from (factory/audit/traced.py).
-
-Each test runs a small Python script in a scratch repo under the real hook, records a stamp from its trace and then
-changes the repo the way an edit would."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -31,7 +26,6 @@ HOOK = Path(traced.HOOK_DIR)
 
 
 def run_traced(root: Path, code: str, log: Path, roots: int = 1, env_extra: dict | None = None) -> int:
-    """Run `code` as a script in `root` under the hook, logging into `log` (the runner's "b" lines first)."""
     log.write_text("0\tb\n" * roots)
     script = root / "job.py"
     script.write_text(textwrap.dedent(code))
@@ -125,14 +119,11 @@ class ReadSetTest(unittest.TestCase):
         (self.root / "lib").mkdir()
         (self.root / "lib/mod.py").write_text("X = 1\n")
         code = "import sys\nsys.path.insert(0, 'lib')\nimport mod\n"
-        self.record(code)  # writes the .pyc: the second run reads it instead of the source
+        self.record(code)
         stamp = self.record(code)
         self.assertIn("lib/mod.py", stamp["state"]["files"])
 
     def test_code_is_marked_and_data_is_not(self) -> None:
-        """The "c" lines (ADR-037 stage 4c): the main script, an import (from its source and from its .pyc), runpy and
-        a traceback's source are code; a .py read with open(), pkgutil.get_data and a file under tools/ are data.
-        Every one of them is still a read, which the stamps hash."""
         for rel, text in (
             ("lib/mod.py", "X = 1\n"),
             ("lib/pkg/__init__.py", ""),
@@ -150,14 +141,14 @@ class ReadSetTest(unittest.TestCase):
             "open('tools/levels/main.svg').read()\n"
             "try:\n    boom.f()\nexcept ZeroDivisionError:\n    traceback.format_exc()\n"
         )
-        for _ in range(2):  # the second run imports mod and boom from their .pyc
+        for _ in range(2):
             self.record(code)
             t = traced.parse(self.log)
             reads = {r for r in (traced.keep(p, str(self.root), ()) for p in t.reads) if r and not os.path.isabs(r)}
             marked = {r for r in (traced.keep(p, str(self.root), ()) for p in t.code) if r and not os.path.isabs(r)}
             self.assertEqual(marked, {"job.py", "lib/mod.py", "lib/pkg/__init__.py", "lib/run.py", "lib/boom.py"})
             self.assertLessEqual(marked, reads)
-            self.assertNotIn(f"\tr\t{self.root}/job.py\n", self.log.read_text())  # a code open is no data read
+            self.assertNotIn(f"\tr\t{self.root}/job.py\n", self.log.read_text())
             self.assertLessEqual({"lib/text.py", "lib/pkg/res.txt", "tools/levels/main.svg"}, reads - marked)
 
     def test_opened_as_code_reads_the_calling_frame(self) -> None:
@@ -218,8 +209,6 @@ class ReadSetTest(unittest.TestCase):
         self.assertNotEqual(traced.git_replay(cmds, str(self.root)), before)
 
     def test_a_replayed_answer_that_names_the_checkout_holds_in_a_copy_of_it(self) -> None:
-        """make remote runs each check in a new worktree: `rev-parse --show-toplevel` names it, so the checkout's
-        path is hashed as {root}; a path outside the checkout is still compared as it is."""
         env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull}
         copy = self.root.parent / "copy"
         for root in (self.root, copy):
@@ -237,14 +226,11 @@ class ReadSetTest(unittest.TestCase):
 
 
 class ReviewTest(ReadSetTest):
-    """Cases from the code review of the traced stamps: each could have recorded a stamp that skips a stale job."""
-
     def untraced(self, code: str) -> list[str]:
         self.assertEqual(run_traced(self.root, code, self.log), 0)
         return traced.untraced(traced.parse(self.log), str(self.root))[0]
 
     def late(self, code: str, meanwhile) -> list[str]:
-        """changed_since after `code` ran and `meanwhile` changed the repo (as another session would, mid-run)."""
         self.assertEqual(run_traced(self.root, code, self.log), 0)
         meanwhile()
         t = traced.parse(self.log)
@@ -257,7 +243,6 @@ class ReviewTest(ReadSetTest):
         self.assertIn("data/sub", late)
 
     def test_litter_or_a_missing_folder_mid_run_still_records(self) -> None:
-        # a first run elsewhere makes __pycache__ in listed folders (the Windows box's fresh worktrees did)
         late = self.late(
             "import os\nos.listdir('data/sub')\ntry:\n    os.listdir('data/none')\nexcept OSError:\n    pass\n",
             lambda: (self.root / "data/sub/__pycache__").mkdir(),
@@ -286,7 +271,6 @@ class ReviewTest(ReadSetTest):
         self.assertEqual(self.untraced(code), ["sh"])
 
     def test_a_stale_token_in_the_environment_does_not_mark_a_spawn_traced(self) -> None:
-        # the sh spawn leaves its token in os.environ; a multiprocessing worker (no Popen event) inherits it
         code = (
             "import multiprocessing, subprocess\n"
             "def work():\n    pass\n"
@@ -310,8 +294,8 @@ class ReviewTest(ReadSetTest):
     def test_a_glob_with_a_root_dir_lists_that_folder(self) -> None:
         stamp = self.record("import glob\nglob.glob('*.csv', root_dir='data/sub')\n")
         self.assertIn("data/sub", stamp["state"]["dirs"])
-        self.assertIn("glob.glob/2", traced._EVENTS)  # the event that carries root_dir
-        self.assertNotIn("glob.glob", traced._EVENTS)  # the same call's plain event has none
+        self.assertIn("glob.glob/2", traced._EVENTS)
+        self.assertNotIn("glob.glob", traced._EVENTS)
 
 
 class ProblemTest(unittest.TestCase):
@@ -322,21 +306,50 @@ class ProblemTest(unittest.TestCase):
         self.root.mkdir()
 
     def test_no_trace_is_a_problem(self) -> None:
-        self.assertIsNotNone(traced.problem(traced.parse(self.log)))  # no file at all
+        self.assertIsNotNone(traced.problem(traced.parse(self.log)))
         self.log.write_text("0\tb\n")
         self.assertIn("did not load", traced.problem(traced.parse(self.log)))
 
+    def test_a_hook_error_is_logged_and_makes_the_trace_no_trace(self) -> None:
+        def broken(_args: object) -> None:
+            raise RuntimeError("boom")
+
+        fd = os.open(self.log, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+        self.addCleanup(os.close, fd)
+        with (
+            unittest.mock.patch.dict(traced._EVENTS, {"open": broken}),
+            unittest.mock.patch.dict(traced._state, {"fd": fd, "pid": 7, "busy": types.SimpleNamespace()}),
+        ):
+            traced._hook("open", ("x", "r", 0))
+        self.log.write_text(f"0\tb\n7\ts\t1\t\t5\tpy\n{self.log.read_text()}")
+        t = traced.parse(self.log)
+        self.assertEqual(t.errors, ["open RuntimeError: boom"])
+        self.assertIn("the trace hook failed: open RuntimeError: boom", traced.problem(t) or "")
+
+    def test_hook_chain_runs_the_next_sitecustomize_once(self) -> None:
+        spec = importlib.util.spec_from_file_location("_hook_chain", HOOK / "hook_chain.py")
+        assert spec is not None and spec.loader is not None
+        hook_chain = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook_chain)
+        first, second, third = (self.root / n for n in ("a", "b", "c"))
+        for folder in (first, second, third):
+            folder.mkdir()
+            (folder / "sitecustomize.py").write_text(f"import sys\nsys.modules[__name__].ran = {folder.name!r}\n")
+        with unittest.mock.patch.object(sys, "path", [str(third), str(first), str(second)]):
+            hook_chain.run_next(str(first), "_chained_site")
+        self.addCleanup(sys.modules.pop, "_chained_site", None)
+        self.assertEqual(sys.modules["_chained_site"].ran, "b")
+
     def test_a_runner_spawned_program_alone_is_a_trace(self) -> None:
-        """check.sh's panels job: bash, written into the log by check.sh itself, and no Python process expected."""
         self.log.write_text(f"0\tt\t1700000000000000000\n0\tx\tcheck.sh-run\t{self.root}\tbash\ttools/b.sh\n")
         t = traced.parse(self.log)
         self.assertIsNone(traced.problem(t))
         self.assertEqual(t.started_ns, 1700000000000000000)
         self.assertEqual(traced.untraced(t, str(self.root)), (["bash"], []))
         for text in (
-            f"0\tt\t1\n0\tb\n0\tx\tcheck.sh-run\t{self.root}\tbash\tx.sh\n",  # Python expected
-            f"0\tx\tcheck.sh-run\t{self.root}\tbash\tx.sh\n",  # no start time
-            f"5\tx\ttok\t{self.root}\tbash\tx.sh\n",  # a hooked process's spawn, no start
+            f"0\tt\t1\n0\tb\n0\tx\tcheck.sh-run\t{self.root}\tbash\tx.sh\n",
+            f"0\tx\tcheck.sh-run\t{self.root}\tbash\tx.sh\n",
+            f"5\tx\ttok\t{self.root}\tbash\tx.sh\n",
             "",
         ):
             with self.subTest(text=text):
@@ -348,7 +361,6 @@ class ProblemTest(unittest.TestCase):
         self.assertIn("1 of the 2", traced.problem(traced.parse(self.log)))
 
     def test_a_crash_still_parses_but_the_runner_records_nothing(self) -> None:
-        # the runners record only after a pass; what a crashed process logged stays readable and harmless
         self.assertNotEqual(run_traced(self.root, "open('nope.txt')\n", self.log), 0)
         self.assertIsNone(traced.problem(traced.parse(self.log)))
 
@@ -371,8 +383,6 @@ class ProblemTest(unittest.TestCase):
 
 
 class WhichAndSkipTest(unittest.TestCase):
-    """The tool lookups and unittest skips the hook logs: what a test that skips on a missing tool skipped on."""
-
     def setUp(self) -> None:
         tmp = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, tmp)
@@ -409,7 +419,6 @@ class WhichAndSkipTest(unittest.TestCase):
         self.assertEqual(traced.parse(self.log).which, set())
 
     def test_a_child_started_on_a_stub_path_notes_nothing(self) -> None:
-        """A test's Python child whose PATH puts a stub folder first finds the stub: no input of the job."""
         self.install_tool()
         code = (
             "import os, subprocess, sys\n"
@@ -451,7 +460,6 @@ class WhichAndSkipTest(unittest.TestCase):
         done = self.run_unittest("-m", "unittest", "-q", "test_s")
         self.assertIn("OK (skipped=1)", done.stderr)
         t = traced.parse(self.log)
-        # the tab in the reason (the log's separator) is written as a space
         self.assertEqual(t.skips, [("test_s.S.test_needs_the_tool", "no hart-no-such-tool here")])
         self.assertEqual(t.which, {("hart-no-such-tool", "")})
 
@@ -483,11 +491,11 @@ class KeepTest(unittest.TestCase):
         ):
             with self.subTest(path=p):
                 self.assertIsNone(traced.keep(p, root, skip))
-        self.assertEqual(traced.keep("/r/.git", root, skip), ".git")  # a worktree's .git file
+        self.assertEqual(traced.keep("/r/.git", root, skip), ".git")
         with tempfile.TemporaryDirectory() as home:
             target = Path(home) / "cpython-3.13.7-platform"
             target.mkdir()
-            link = Path(home) / "cpython-3.13-platform"  # uv's link to the interpreter it installed
+            link = Path(home) / "cpython-3.13-platform"
             link.symlink_to(target)
             only_interpreter = (os.path.realpath(target) + os.sep,)
             self.assertEqual(traced.keep(str(target / "x"), root, ()), str(target / "x"))
@@ -520,16 +528,12 @@ class LoadTest(unittest.TestCase):
     )
 
     def probe(self, path: Path) -> subprocess.CompletedProcess:
-        """Load `path` as the hook and panel_stamps do: by path, isolated (-I: nothing of the repo on sys.path),
-        from another folder."""
         with tempfile.TemporaryDirectory() as cwd:
             return subprocess.run(
                 [sys.executable, "-I", "-c", self.PROBE, str(path)], cwd=cwd, capture_output=True, text=True, timeout=60
             )
 
     def test_traced_and_its_parts_load_by_path_from_any_cwd(self) -> None:
-        """The part is imported as a module of its own, its names are traced's, sys.path is left as it was, and
-        every part is in HOOK_FILES."""
         done = self.probe(Path(traced.__file__))
         self.assertEqual(done.returncode, 0, done.stderr)
         files, parse, listing, version, trace, registered, path_kept, same = json.loads(done.stdout)
@@ -565,6 +569,7 @@ class LoadTest(unittest.TestCase):
             shutil.copy(traced.__file__, folder / "traced.py")
             shutil.copy(Path(traced.__file__).with_name("traced_read.py"), folder / "traced_read.py")
             spec = importlib.util.spec_from_file_location("traced_copy_test", folder / "traced.py")
+            assert spec is not None and spec.loader is not None
             mod = importlib.util.module_from_spec(spec)
             with self.assertRaisesRegex(ImportError, r"traced: its part traced_read was imported from .*, not from"):
                 spec.loader.exec_module(mod)

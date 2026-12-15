@@ -29,7 +29,6 @@ import docs_unit_tests  # noqa: E402
 import unit_decls  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
-import panel_stamps  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("agent_docs_map", ROOT / "factory/repo/agent_docs_map.py")
@@ -39,7 +38,7 @@ _spec.loader.exec_module(AGENT_DOCS_MAP)
 
 FIELD_MASTER = devices.field_path().relative_to(ROOT).as_posix()  # a CSV master, by the one path
 
-manifest = panel_stamps._load_manifest()  # factory/pipeline/manifest.py, as changed_kind loads it
+manifest = changed_kind._by_path("pipeline_manifest", "factory/pipeline/manifest.py")
 
 
 def kind_of(paths: list[str]) -> str:
@@ -623,7 +622,7 @@ class RealDeclarations(unittest.TestCase):
 
     def test_unit_declarations_match_as_make_panels_matches_them(self) -> None:
         # the unit jobs' patterns go through manifest.covers here; on plain repo paths it must agree with
-        # make panels' glob rule (panel_stamps), on every declared pattern
+        # docs_unit_tests.glob_match, on every declared pattern
         paths = subprocess.run(
             ["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True
         ).stdout.splitlines()
@@ -707,7 +706,7 @@ def _covers(pattern: str, path: str) -> bool:
 
 
 def _glob(path: str, pattern: str) -> bool:
-    return panel_stamps._glob_match(path, pattern)
+    return docs_unit_tests.glob_match(path, pattern)
 
 
 class PipelineMap(unittest.TestCase):
