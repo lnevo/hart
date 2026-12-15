@@ -44,6 +44,7 @@ class CheckState(unittest.TestCase):
     def test_no_check_run(self) -> None:
         self.assertEqual(land_wait.check_state({}), ("", ""))
 
+
 def view(state: str = "OPEN", merge: str = "", rollup: list[dict[str, str]] | None = None) -> str:
     commit = {"oid": merge} if merge else None
     return json.dumps({"state": state, "isDraft": True, "mergeCommit": commit, "statusCheckRollup": rollup or []})
