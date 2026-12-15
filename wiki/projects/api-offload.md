@@ -1,7 +1,6 @@
 # API offload (2026-12-14)
 
-Status: active (owner's go 2026-12-14 20:37; cap $100; the cleaning plan was decided 2026-12-14 21:57 to 2026-12-15 00:47 and is under way)
-Lead: api-offload lead, since 2026-12-15 11:35
+Status: watching (every lane merged or closed by 2026-12-15; waits on the owner's answers on the check steps page, D1214-5d17, and the night sweep check of 2026-12-16; the cleaning phases start 2026-12-24)
 Goal: Run the owner's requested and ongoing work on the owner's Anthropic API credits (promotional until 2027-01-08) through a private `claude-api-job` script, starting with cutting the time each PR waits. About $27 of the $100 cap is spent, and the first cleaning PRs have landed.
 
 ## Scope (owner, 21:05; supersedes 20:53 and 21:03)
@@ -173,7 +172,7 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 | FP1 | `hartlib.core.fingerprint` and ruling R66 (commit a fingerprint only when it proves a published output; the rest are deletable caches) | #2684, merged 12-15 |
 | FP4 | Dead `.cache/hart/check-stamps` deleted; `step-timings.tsv` rotates to 30 days; stamp savings measured (about 346 s in 3 weeks) | #2683, merged 12-15 |
 | FP2 | Photo caches on the helper (web-jpeg goes cold once) | #2686, merged 12-15 |
-| FP3 | UX, report-card and plan caches on the helper (they go cold once) | #2687, landing 11:25 |
+| FP3 | UX, report-card and plan caches on the helper (they go cold once) | #2687, merged 12-15 11:26 |
 | R49 | Drop the withdrawn R49 from the Agents page; the #2654 cache `mv` race (owner D1215-3697) | #2692, merged 12-15 13:20. #2658 was checked: it removed nothing the SOQ pages link to |
 | FP5 | Remove the panel-step skip and golden G2's panels reuse (owner D1215-70c3: "No to skip things") | #2690, merged 12-15 12:50: about 3,140 lines removed net; panels and approval fingerprints unchanged. The API job hit its $4 cap before its PR; the lead fixed four leftover `--full` uses (one was CI's cache-warm step, which would have stopped warming), ran a local Opus review (7 nits: stale text fixed, golden's wider panels rebuild and the end of the inputs audit accepted as intended) |
 
@@ -184,6 +183,6 @@ Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 1. The owner's answers on the check steps page (D1214-5d17; panels-schematic stays on PRs): apply what they approve as small lanes; nothing moves to nightly against them.
 2. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
 
-## Hand-off (2026-12-15 11:30, api-offload lead)
+## Hand-off (2026-12-15 14:35, api-offload lead)
 
-Spend: $50.10 by the ledger; the Console read $32.22 at 07:34 when the ledger said $31.45, so the ledger runs about 2% low. Today's work came to about $18.65, matching the owner's estimate of $12–18 plus the fingerprint lanes. Jobs, briefs and results are under `~/.cache/hart/api-jobs/`. Watch each PR with one `make land-wait` (desk rule, D1215-904a). Launch jobs one at a time: two `make wt` at once raced on `.git/config` (FP3's first launch). A worker on Opus can run out of its 100 turns (PG3): keep briefs to one suite group. Next: the queue above, FP5 first.
+Spend: $54.01 by the ledger (it runs about 2% low against the Console). FP5's job cost $3.91 and stopped at its $4 cap before its PR; the lead finished it locally (#2690), and R49 (#2692) was done locally too. Every lane is merged or closed (PG3 #2685 closed; its worktree and branch are removed). No job is running and no PR is open. Jobs, briefs and results are under `~/.cache/hart/api-jobs/`. Watch each PR with one `make land-wait` (desk rule, D1215-904a); launch jobs one at a time; keep an Opus worker's brief to one suite group. A worktree without the plugin submodule needs `SCHEMATIC_PLUGIN=<main checkout>/external/model-railroad-skills/plugins/schematic-maps` for `make ready`. Next: the queue above; the weekly usage resets Thursday, so new lanes wait for the desk's go.
