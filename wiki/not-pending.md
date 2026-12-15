@@ -25,6 +25,7 @@ The `whats-left` skill reads this page: it drops every parked item and lists eve
 | Periodic LCOS subscription replay proposal (event 125) | Dropped. Never list or revive from old docs; check the archived `STATUS_LOG.md` before moving old open items into live pages. | [`STATUS_LOG.md`](../archive/history/wiki/STATUS_LOG.md) | 2026-10-31 |
 | Camera car identification (OCR plus image comparison) | Written up, never a to-do. Pick up only when the owner raises it. | [`archive/history/docs/ops/CAMERA_CAR_ID.md`](../archive/history/docs/ops/CAMERA_CAR_ID.md) | 2026-11-16 |
 | Web server move leftovers: deleting the old server's final snapshot, the panel's own certificate, mail for one of the other hosted sites, a cloud budget alarm (names in the owner's private notes) | The move is closed. Never list these as pending; take one up only if the owner raises it. | private notes | 2026-11-23 |
+| JMRI 5.19.2 (the test release with the MQTT race fix) and removing the MQTT overlay | Never list as waiting or pending. The hosts move to the 5.20 production release, a while off; the overlay goes then. | [ADR-034](decisions/ADR-034-jmri-mqtt-race-overlay.md) | 2026-11-27 |
 | The clinic's venue ("From One Chat to a Crew") | Never list as pending or an open owner decision; the owner books it. | [`projects/future-directions.md`](../archive/history/wiki/projects/future-directions.md), E | 2026-11-28 |
 | A pipeline-map check that flags hovered lines lighting 50 or more boxes (untagged hubs, side links or runners) | Built only if the map gets noisy again. Never list as pending. | None; the hover stop rules are in `factory/repo/pipeline_map_layout.js` | 2026-11-22 |
 | CATS label edge cases from the schematic-maps plugin (title fallback row, `trim_columns`, `--band` page prefs, two window validators, `--window` alone) | Nice-to-have. Never list; take up only if the owner asks or a desk hits one. | None; not tracked | 2026-11-18 |
@@ -44,13 +45,12 @@ The `whats-left` skill reads this page: it drops every parked item and lists eve
 
 ## Pending: waiting to go
 
-Listed on what's-left under future goals, each with its reason. Not next; do not raise the follow-up lists in what's-next answers.
+Listed on what's-left under Pending, each with its reason. Not next; do not raise the follow-up lists in what's-next answers.
 
 | Item | Waiting for | Recorded in | Owner date |
 |------|-------------|-------------|------------|
 | Operations Pro build follow-up (R1-R8, plugin fixes P1-P19) | A side project: no start date; the owner starts it when ready. | [`docs/ops/OPSPRO_FOLLOWUP.md`](../docs/ops/OPSPRO_FOLLOWUP.md); Open work in [`home.md`](home.md) | 2026-11-21 |
 | Speed matching follow-ups (decoder read-back, loop 2 lap survey) | A future goal: no start date. | Open work in [`home.md`](home.md); [`projects/speedmatching.md`](../archive/history/wiki/projects/speedmatching.md) | 2026-11-21 |
-| JMRI 5.19.2 (the test release with the MQTT race fix) and removing the MQTT overlay | The 5.20 production release, a while off. The hosts move to it and the overlay goes then. | [ADR-034](decisions/ADR-034-jmri-mqtt-race-overlay.md) | 2026-11-27 |
 
 ## Parked: watch-only items
 
