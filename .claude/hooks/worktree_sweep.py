@@ -199,7 +199,13 @@ def bulletin_lines(now: datetime | None = None) -> list[str]:
             out.append(line)
             used += len(line) + 1
         return [BULLETIN_HEAD, *out] if out else []
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # why: a missing or bad board must never break start-up
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ):  # why: a missing or bad board must never break start-up
         return []
 
 
