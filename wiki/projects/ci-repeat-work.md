@@ -1,7 +1,6 @@
 # CI repeat work
 
 Status: watching (every lane landed, closed or parked 2026-12-14; closes after the done-when measure on 5 code PRs, or at the 12-24 review if fewer have run; the owner's go at 09:38, D1214-0878, D1214-b34d, D1214-636a; a freeze exception, D1214-e17c)
-Lead: ci-repeat-work lead, since 2026-12-14 09:59
 Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR, and keep every test that guards behaviour. Every lane has landed, closed or parked; the timing of 5 code PRs is still to come.
 
 ## Done when
@@ -44,7 +43,7 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 
 - Landed today: A #2595, G2 #2606, SR #2613, PM #2611, G2b #2615, CI #2607, FC #2618, E #2625, SW #2626, D #2628; the lesson on stray kills #2617.
 - Dropped: G3 (no saving; see its row). Closed: G1 #2612, for the same reason; its commits are kept on the remote branch.
-- 20:10: the landed lanes' ETAs were ended with make lane-end, and Status moved to watching for the done-when measure.
+- 20:10: the landed lanes' ETAs were ended with make lane-end; Status moved to watching and the Lead line came off. Whoever runs the done-when measure (or the 12-24 review) takes it with make takeover if a lane is needed.
 - Parked: DS. The deploy tests fail on main's own code on the Mac (14 of 27). Edits kept uncommitted in worktree agent-a68eccfce96455bc1; redo where the tests pass (Windows or CI).
 - Left: a lane to split or cache the 190 s drawing test (side track); check SW's split on the next main runs.
 - Done-when measure: time make ready on 5 code PRs opened after D (#2628, 15:27), against 21–45 min (median 34), with E's counts.
