@@ -1,6 +1,7 @@
 # API offload (2026-12-14)
 
-Status: watching (every lane merged or closed by 2026-12-15; waits on the night sweep check of 2026-12-16; the cleaning phases start 2026-12-24)
+Status: active (FP6, D1215-0a81; then the night sweep check of 2026-12-16; the cleaning phases start 2026-12-24)
+Lead: api-offload lead, since 2026-12-15 17:07
 Goal: Run the owner's requested and ongoing work on the owner's Anthropic API credits (promotional until 2027-01-08) through a private `claude-api-job` script, starting with cutting the time each PR waits. About $27 of the $100 cap is spent, and the first cleaning PRs have landed.
 
 ## Scope (owner, 21:05; supersedes 20:53 and 21:03)
@@ -111,7 +112,8 @@ Most of the credit stays unspent. The $0.012 per turn was measured on short jobs
 - Path-gating phase 2: deploy and layout unit jobs | 2026-12-15 09:16 | done (#2678)
 - Path-gating phase 3: factory audit and portal unit jobs | 2026-12-15 | closed, not worth it (#2685)
 - Fingerprint rule R66 and helper; caches moved | 2026-12-15 11:30 | done (#2684, #2683, #2686, #2687)
-- FP5: remove the panel-step skip and golden panels reuse (D1215-70c3) | lands ~14:30 12-15 | in progress
+- FP5: remove the panel-step skip and golden panels reuse (D1215-70c3) | 12-15 12:50 | done (#2690)
+- FP6: golden stamp reuse and the tracer back; make panels still runs every step (D1215-0a81, reverses D1215-70c3) | lands ~21:00 12-15 | in progress
 - Sweep check: run sweeps or not, by the owner's Max capacity left | Wed 2026-12-16 night | waiting
 - Owner decides the cleaning plan (BO 2's standing go ends) | Thu 2026-12-17 19:00 | waiting
 - Cleaning plan review: P2 list, B (P5) | 2026-12-24 | waiting
