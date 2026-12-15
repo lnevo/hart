@@ -163,7 +163,5 @@ tools/hartlib/src/hartlib/root.py,tools/hosts/remote/build_remote_profile.py
 tools/hosts/mac/mumble/desk_logic.py,tools/hosts/mac/mumble/desk_bridge.py
 tools/mqtt-mimic/mimic_records.py,tools/mqtt-mimic/lcos_mqtt_mimic.py
 tools/mqtt/mosquitto_cli.py,tools/mqtt/clear_mqtt_cmd_sensor_retain.py
-tools/mqtt/mosquitto_cli.py,tools/mqtt/sync_mqtt_turnouts_from_fb.py
 tools/mqtt/mosquitto_cli.py,tools/mqtt/turnout_feedback.py
-tools/mqtt/turnout_feedback.py,tools/mqtt/sync_mqtt_turnouts_from_fb.py
 www/scripts/wiring_sheet.py,www/scripts/wiring_inventory.py
