@@ -171,7 +171,11 @@ def c2(f: Facts) -> Criterion:
     state = {r.get("id"): "withdrawn" for r in toml(f, "wiki/rulings.toml", "withdrawn")}
     state |= {r.get("id"): r.get("state", "active") for r in toml(f, "wiki/rulings.toml", "ruling")}
     got = ", ".join(f"{i} {state.get(i, 'missing')}" for i in ("R31", "R48", "R49"))
-    return Criterion(2, "R31, R48, R49 dormant", (Item("state", got, "all three dormant, each behind a guard, or withdrawn by the owner"),))
+    return Criterion(
+        2,
+        "R31, R48, R49 dormant",
+        (Item("state", got, "all three dormant, each behind a guard, or withdrawn by the owner"),),
+    )
 
 
 def c3(f: Facts) -> Criterion:
