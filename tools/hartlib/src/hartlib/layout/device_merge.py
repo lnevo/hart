@@ -107,6 +107,7 @@ def merge(
     generated: Iterable[Mapping[str, str]],
     field: Iterable[Mapping[str, str]],
     names: tuple[str, str] = (GENERATED_FILE, FIELD_FILE),
+    comments: bool = True,
 ) -> tuple[Mapping[str, str], ...]:
     """The one view every reader gets: each generated row with its field row's cells over it (a non-empty field cell
     replaces the generated one; an empty one means no override), then the field file's level-less rows (a Store's
@@ -116,7 +117,7 @@ def merge(
     outside FIELD_COLUMNS, a field row whose id no generated row has (the plan no longer has that device: the owner
     moves its cells to the device's new id or drops them, decision 3 of the naming-layers hand-off), a field row of
     another layer than its id's row, a templated comment the generated cell does not follow, or a merged row that
-    breaks check_rows."""
+    breaks check_rows; with `comments` False (load_names), a stale templated comment keeps its generated cell."""
     gname, fname = names
     field, generated = list(field), list(generated)
     check_field(field, fname)
@@ -138,7 +139,7 @@ def merge(
             if not v:
                 continue
             if c == "jmri_comment" and OCCUPANCY_MARK in v:
-                if not is_templated(v, g[c]):
+                if comments and not is_templated(v, g[c]):
                     bad.append(
                         f"{fname}: {row_text(f)}: jmri_comment {v!r} needs its {OCCUPANCY_MARK} filled from "
                         f"wiring.csv, but {gname} has {g[c]!r} (run make panels)"
