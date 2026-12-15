@@ -3353,7 +3353,7 @@
     <block systemName="IB1" length="452.1" curve="0">
       <systemName>IB1</systemName>
       <userName>OS Switch 13</userName>
-      <comment>Block 3-1 / M2S300; Hand-throw west of South Yard Switch 15</comment>
+      <comment>Block 3-1 / M2S300; Engine House, Switch 13, west of South Yard Switch 15</comment>
       <permissive>no</permissive>
       <occupancysensor>BS Switch 13</occupancysensor>
     </block>
@@ -3388,14 +3388,14 @@
     <block systemName="IB18" length="233.7" curve="0">
       <systemName>IB18</systemName>
       <userName>OS Switch 9</userName>
-      <comment>Block 13-8 / M2S1307; Hand-throw Engine House</comment>
+      <comment>Block 13-8 / M2S1307; Engine House, Switch 9</comment>
       <permissive>no</permissive>
       <occupancysensor>BS Switch 9</occupancysensor>
     </block>
     <block systemName="IB19" length="281.9" curve="0">
       <systemName>IB19</systemName>
       <userName>OS Switch 11</userName>
-      <comment>Block 13-2 / M2S1301; Hand-throw Engine House lead</comment>
+      <comment>Block 13-2 / M2S1301; Engine House lead, Switch 11</comment>
       <permissive>no</permissive>
       <occupancysensor>BS Switch 11</occupancysensor>
     </block>

@@ -1,4 +1,4 @@
-"""Turnout feedback reading shared by diagnose_turnout_states.py and sync_mqtt_turnouts_from_fb.py.
+"""Turnout feedback reading shared by diagnose_turnout_states.py.
 
 TWOSENSOR convention in tables.xml: FB R active means THROWN, FB N active means CLOSED.
 Reads only: the JMRI JSON turnout table and one retained turnout topic. Nothing here publishes.
@@ -14,9 +14,6 @@ from typing import Literal
 import mosquitto_cli  # sibling module: tools/mqtt is on sys.path wherever this module is imported
 
 FbState = Literal["CLOSED", "THROWN"]
-
-# Yard / engine-house switches (DCC 116-119): Digicon is not driven by their feedback.
-SKIP_FB = frozenset({13, 7, 11, 9})
 
 _ACTIVE = 4
 

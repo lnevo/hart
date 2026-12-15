@@ -74,6 +74,7 @@ from .device_read import (  # noqa: F401  re-exported (tests clear _read's and _
     field_rows,
     generated_rows,
     load,
+    load_names,
     parse,
 )
 from .device_rows import row_cells
@@ -178,7 +179,7 @@ def user_names(source: Files | Path | str | None = None) -> Mapping[tuple[str, s
     store's answer for a device ID. The data files keyed by ID (wiring.csv, block_lengths.csv, block_numbering.csv,
     block_overrides.csv, mast_cells.csv) read their names here, so a rename in the field file
     reaches them with no row of theirs changed."""
-    return MappingProxyType({(r.level_cell, r.id): r.user_name for r in load(source) if r.level and r.id})
+    return MappingProxyType({(r.level_cell, r.id): r.user_name for r in load_names(source) if r.level and r.id})
 
 
 def name_of(names: Mapping[tuple[str, str], str], level: str, ident: str, where: str) -> str:
