@@ -21,6 +21,9 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/repo")
 import whois as W  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from host_case import fake_worktrees  # noqa: E402
+
 GRAPH = {
     "nodes": [
         {"id": "src/a.py", "kind": "generator", "path": "src/a.py", "domain": "x", "desc": "makes b"},
@@ -261,13 +264,65 @@ class CommandLine(unittest.TestCase):
         self.assertIn("Owner: tool-fixer (its description names factory/repo/)", text)
         self.assertIn("Rules: factory/AGENTS.md (then AGENTS.md)", text)
 
+    def test_a_path_not_in_this_checkout_is_said_on_the_first_line(self) -> None:
+        out = io.StringIO()
+        with mock.patch.object(W, "claims_part", return_value=[]), redirect_stdout(out):
+            self.assertEqual(W.main(["it's 'x'", "--offline"]), 0)
+        self.assertEqual(out.getvalue().splitlines()[0], "whois it's 'x' (not in this checkout)")
+
+
+class ClaimsPart(unittest.TestCase):
+    def test_claims_and_work_come_from_the_worktree_list_not_the_hosts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            main, agent = Path(tmp, "main"), Path(tmp, "agent-x")
+            text = (
+                f"# Paint\n\nStatus: active\nClaimed: agent/claude/x, {agent}, since 2026-12-05 09:00\n\ntools/ops/\n"
+            )
+            for repo in (main, agent):
+                (repo / "wiki/projects").mkdir(parents=True)
+                (repo / "wiki/projects/paint.md").write_text(text, encoding="utf-8")
+            trees = [
+                (str(main), "0" * 40, "main"),
+                (str(agent), "0" * 40, "agent/claude/x", True, "claude agent (pid 7)"),
+            ]
+            with (
+                fake_worktrees(W.orient, trees),
+                mock.patch.object(
+                    W.orient_overlap, "collect", return_value=({"tools/ops/a.py": ["agent/claude/x"]}, [])
+                ),
+            ):
+                got = W.claims_part("tools/ops/a.py")
+        self.assertEqual(
+            got,
+            [
+                "Claims (a wiki/projects page that names it):",
+                "  agent/claude/x, since 2026-12-05 09:00 (wiki/projects/paint.md names tools/ops/; session running)",
+                "Worktrees changing it (commits since origin/main and uncommitted files):",
+                "  agent/claude/x",
+            ],
+        )
+
+    def test_a_worktree_list_that_cannot_be_read_is_one_line(self) -> None:
+        with mock.patch.object(W.orient, "load_worktrees_module", side_effect=W.orient.OrientError("no git")):
+            self.assertEqual(W.claims_part("x"), ["Claims and work: not read (no git)"])
+
+
+def recorder(folder: Path, *names: str) -> Path:
+    # why: a stand-in python under each name; it writes its arguments, one per line, to the returned file
+    said = folder / "said"
+    for name in names:
+        (folder / name).write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{said}"\n', encoding="utf-8")
+        (folder / name).chmod(0o755)
+    return said
+
 
 @unittest.skipUnless(shutil.which("make"), "make not installed")
 class MakeTarget(unittest.TestCase):
-    def run_make(self, path: str) -> subprocess.CompletedProcess[str]:
+    # why: a stand-in python receives the arguments; the real whois would read the host's worktrees and locks
+    def run_make(self, path: str, py: Path) -> subprocess.CompletedProcess[str]:
         env = {k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
         return subprocess.run(
-            ["make", "--no-print-directory", "whois", f"FILE={path}", "OFFLINE=1"],
+            ["make", "--no-print-directory", "whois", f"FILE={path}", "OFFLINE=1", f"PY={py}"],
             cwd=hartlib.root.REPO_ROOT,
             env=env,
             capture_output=True,
@@ -277,25 +332,31 @@ class MakeTarget(unittest.TestCase):
         )
 
     def test_path_with_quotes_and_shell_characters_reaches_whois_unchanged(self) -> None:
-        for path in ("a'b", "it's 'x'", 'a"b $HOME `true` c,d;e'):
-            with self.subTest(path=path):
-                done = self.run_make(path)
-                self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertEqual(done.stdout.splitlines()[0], f"whois {path} (not in this checkout)")
+        with tempfile.TemporaryDirectory() as tmp:
+            said = recorder(Path(tmp), "py")
+            for path in ("a'b", "it's 'x'", 'a"b $HOME `true` c,d;e'):
+                with self.subTest(path=path):
+                    done = self.run_make(path, Path(tmp, "py"))
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertEqual(said.read_text().splitlines(), ["factory/repo/whois.py", path, "--offline"])
 
     def test_the_recipe_keeps_the_callers_path_so_python3_is_found(self) -> None:
-        env = {k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")}
-        env["PATH"] = os.path.dirname(sys.executable) + ":/usr/bin:/bin"
-        done = subprocess.run(
-            ["make", "--no-print-directory", "whois", "FILE=Makefile", "OFFLINE=1"],
-            cwd=hartlib.root.REPO_ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
+        version = (hartlib.root.REPO_ROOT / ".python-version").read_text(encoding="utf-8").strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            said = recorder(Path(tmp), f"python{version}", "python3")
+            env = {k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "PY")}
+            env.update(PATH=f"{tmp}:/usr/bin:/bin", HART_VENV=str(Path(tmp, "no-venv")))
+            done = subprocess.run(
+                ["make", "--no-print-directory", "whois", "FILE=Makefile", "OFFLINE=1"],
+                cwd=hartlib.root.REPO_ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(said.read_text().splitlines(), ["factory/repo/whois.py", "Makefile", "--offline"])
 
     def test_no_file_says_how_to_call_it(self) -> None:
         done = subprocess.run(

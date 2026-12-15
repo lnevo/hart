@@ -38,6 +38,7 @@ def _load(name: str, path: Path) -> ModuleType:
     return mod
 
 
+os.environ["HART_BULLETINS"] = "/nonexistent/bulletins.toml"  # why: the desk's real board must not reach these tests
 HOOK = _load("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
@@ -512,3 +513,69 @@ class ReconcileAtSessionStart(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BulletinBoard(unittest.TestCase):
+    BOARD = (
+        '[[bulletin]]\nno = "SI 1"\ndecision = "D1"\nexpires = "when written into the agents"\ntext = "keep it short"\n\n'
+        '[[bulletin]]\nno = "BO 2"\ndecision = "D2"\nexpires = "2020-01-01"\ntext = "old order"\n\n'
+        '[[bulletin]]\nno = "BO 3"\ndecision = "D3"\nexpires = "2099-01-01"\ntext = "future order"\n'
+    )
+
+    def lines(self, body: str | None) -> list[str]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "bulletins.toml"
+        if body is not None:
+            path.write_text(body, encoding="utf-8")
+        with mock.patch.dict(os.environ, {HOOK.BULLETIN_ENV: str(path)}):
+            return HOOK.bulletin_lines()
+
+    def test_active_entries_print_and_an_expired_one_is_skipped(self) -> None:
+        got = self.lines(self.BOARD)
+        self.assertTrue(got[0].startswith("BULLETIN BOARD"))
+        self.assertEqual(
+            got[1:],
+            [
+                "SI 1 (D1, expires when written into the agents): keep it short",
+                "BO 3 (D3, expires 2099-01-01): future order",
+            ],
+        )
+
+    def test_a_missing_or_bad_file_is_silent(self) -> None:
+        self.assertEqual(self.lines(None), [])
+        self.assertEqual(self.lines("[[bulletin\nnot toml"), [])
+        self.assertEqual(self.lines('[[bulletin]]\nno = "BO 1"\n'), [])
+
+    def test_the_block_stays_under_the_cap(self) -> None:
+        entry = '[[bulletin]]\nno = "BO {n}"\ndecision = "D"\nexpires = "2099-01-01"\ntext = "{t}"\n'
+        got = self.lines("".join(entry.format(n=n, t="x" * 300) for n in range(20)))
+        self.assertLessEqual(len("\n".join(got)), HOOK.BULLETIN_CAP)
+        self.assertGreater(len(got), 2)
+
+    def test_the_board_is_the_first_block_at_session_start(self) -> None:
+        event = {"hook_event_name": "SessionStart", "source": "clear", "cwd": "/nowhere", "session_id": "s1"}
+        out = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
+            mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
+            mock.patch.object(HOOK, "old_drivers_line", return_value=[]),
+            mock.patch.object(HOOK, "driver_line", return_value=[]),
+            mock.patch.object(HOOK, "start_orient", return_value=None),
+            mock.patch.object(HOOK, "start_prune", return_value=None),
+            mock.patch.object(HOOK, "start_lanes", return_value=None),
+            mock.patch.object(HOOK, "start_reconcile", return_value=None),
+            mock.patch.object(HOOK, "start_unlanded", return_value=None),
+            mock.patch.object(HOOK, "start_inflight", return_value=[]),
+            mock.patch.object(HOOK, "main_checkout_line", return_value=[]),
+            mock.patch.object(HOOK, "session_line", return_value=["This session: fresh [s1]"]),
+            mock.patch.object(HOOK, "clock_line", return_value=[]),
+            mock.patch.object(HOOK, "memory_line", return_value=[]),
+            mock.patch.object(HOOK, "bulletin_lines", return_value=["BULLETIN BOARD (x)", "SI 1 (D1, expires y): z"]),
+            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
+            mock.patch.object(sys, "stdout", out),
+        ):
+            self.assertEqual(HOOK.main(), 0)
+        context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"].splitlines()
+        self.assertEqual(context[0], "BULLETIN BOARD (x)")
+        self.assertEqual(context[2], "This session: fresh [s1]")

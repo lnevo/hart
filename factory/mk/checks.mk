@@ -11,7 +11,7 @@ check:  ## Run every repo check
 	./factory/check.sh
 
 static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm); TESTS=changed adds the unit tests that import or name a changed file
-	CHECK_ONLY="^($$($(PY) factory/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" ./factory/check.sh
+	CHECK_VIA=static CHECK_ONLY="^($$($(PY) factory/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" ./factory/check.sh
 	$(if $(filter changed,$(value TESTS)),$(PY) factory/ci/changed_tests.py)
 
 .PHONY: test

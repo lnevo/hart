@@ -189,7 +189,7 @@ def static_without(repo: Path, drop: Sequence[str]) -> int:
         print(f"ready_tools.py static-without: not static jobs: {', '.join(missing)}", file=sys.stderr)
         return 2
     keep = [n for n in names if not n.startswith("panels-") and n not in drop]
-    env = {**os.environ, "CHECK_ONLY": "^(" + "|".join(keep) + ")$"}
+    env = {**os.environ, "CHECK_VIA": "ready", "CHECK_ONLY": "^(" + "|".join(keep) + ")$"}
     return subprocess.run(["./factory/check.sh"], cwd=repo, env=env).returncode
 
 
