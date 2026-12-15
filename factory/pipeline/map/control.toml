@@ -689,7 +689,7 @@ label = "site_wait.py"
 kind = "generator"
 status = "live"
 path = "tools/hosts/deploy/site_wait.py"
-desc = "The one list of changes that make a website deploy wait for main's push run (owner decision D1214-1fbf): the deploy script or its gate, code that builds pages or data (www/scripts and the generators that write www/data/), server config (.htaccess, headers, redirects, robots, sitemap, PHP), and a data file added in a www/ folder that had none at the last deploy. Wording, CSS, images, page HTML, docs, wiki and media never wait. A test per kind in tools/hosts/tests/test_ci_wait.py, which also holds the builders to this map's www/data/ writers."
+desc = "Reads site_wait.csv, the one list of changes that make a website deploy wait for main's push run (owner decision D1214-1fbf): the deploy script or its gate, code that builds pages or data (www/scripts and the generators that write www/data/), server config (.htaccess, headers, redirects, robots, sitemap, PHP), and a data file added in a www/ folder that had none at the last deploy. Wording, CSS, images, page HTML, docs, wiki and media never wait. A test per kind in www/scripts/tests/test_site_wait.py, which also holds the builder rows to this map's www/data/ writers."
 links = [
   { to = "tools/hosts/deploy/ci_wait.py", label = "site wait paths" },
 ]

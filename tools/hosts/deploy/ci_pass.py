@@ -591,8 +591,7 @@ def main_red(sha: str, root: Path = ROOT, gh: Gh = run_gh) -> tuple[bool, str]:
 
 
 def run_verdict(slug: str, sha: str, run: WorkflowRun) -> tuple[bool, str]:
-    """Whether `run` (main's newest push run for `sha`) makes main red, and the gate's line; a run not finished never
-    does (ci_wait.py waits for it first where a deploy must)."""
+    # why: ci_wait.py reads each poll's run through this, so a wait ends with the same line and stop as one check
     url = run_url(slug, run)
     status, conclusion = run.status, run.conclusion
     if status != "completed":

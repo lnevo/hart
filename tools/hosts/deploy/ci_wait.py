@@ -49,7 +49,7 @@ def wait_for_main(
     except ci_pass.CiPassError as e:
         return False, f"main red check: could not ask GitHub ({e}); {NOT_BLOCKING}"
     start = clock.now()
-    said = -SAY_EVERY
+    said: float = -SAY_EVERY
     while True:
         try:
             run = ci_pass.newest_run(slug, sha, gh)

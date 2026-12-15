@@ -52,7 +52,7 @@ class DeployScriptTest(unittest.TestCase):
             "import pathlib, sys\n(pathlib.Path(__file__).resolve().parents[3] / 'built').touch()\nsys.exit(7)\n"
         )
         (repo / "tools/hosts/deploy").mkdir(parents=True)
-        for name in ("ci_pass.py", "ci_wait.py", "site_wait.py"):
+        for name in ("ci_pass.py", "ci_wait.py", "site_wait.py", "site_wait.csv"):
             shutil.copy(CI_PASS.parent / name, repo / "tools/hosts/deploy" / name)
         link = repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
         link.parent.mkdir(parents=True)

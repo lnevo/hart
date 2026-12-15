@@ -28,7 +28,7 @@ Stops and what to do:
 - **`the deploy lock is held` (exit 3):** wait, or set `HART_DEPLOY_WAIT=<seconds>`.
 - **Operating flag set:** a hook blocks every Pi and Windows action (`ship_pi.sh`, `ship_win.sh`, `gate.sh --pi/--win` too). See the `operating-flag` skill.
 - **G0b, HEAD is not on `origin/main` or is behind it:** merge first and deploy from the updated main. An older commit goes through `make redeploy`. `HART_ALLOW_UNMERGED=1` deploys another commit (a test on the hosts, a fix that cannot wait); say so in the report. `--dry-run`, `--check-only` and a Mac-only run are not held.
-- **G0c, `STOP: main is red: ... (<run URL>)`:** the commit's push run of `check.yml` on main failed, was cancelled or timed out. Fix forward or revert first. A real Pi deploy first waits for a run still going (up to `HART_CI_WAIT_MINUTES`, 30, then `STOP: ... is still in_progress`); Windows alone and a dry run do not wait. No run yet or a GitHub error do not block (the `main red check:` line says which; checking without deploying: [`DEPLOY.md`](../../../docs/hosts/DEPLOY.md), "G0c").
+- **G0c, `STOP: main is red: ... (<run URL>)`:** the commit's push run of `check.yml` on main failed, was cancelled or timed out. Fix forward or revert first. A Pi deploy waits for a run still going (30 min, `HART_CI_WAIT_MINUTES`), then stops. No run yet or a GitHub error do not block (the `main red check:` line says which; checking without deploying: [`DEPLOY.md`](../../../docs/hosts/DEPLOY.md), "G0c").
 - **G2, the Pi's Operations Pro files, `tables.xml` or DecoderPro roster changed since the last deploy or pull:** the deploy saves them and stops.
   - Store: kept in `media/pulled-stores/` ("kept the Pi's Store as <path>; split it ..."); split and merge it (`tables-pull` skill).
   - Operations files: it quits PanelPro, runs `ops/hart-ops/bin/pull_ops.sh --no-mark` into an `ops-pull-<stamp>` worktree the message names (from the main checkout, else the checkout it runs from). Commit and merge the files, then deploy from the updated main (`ops-pull` skill). The Pi counts as pulled only after that merge.
@@ -51,7 +51,7 @@ Before you run it:
 
 - The build needs the gitignored originals in `media/` and `ops/car-cards/`, only in the main checkout. `make wt` links both into a new worktree; for an older worktree, symlink them first. Without them the run stops at the `--require-mirrors` check, which `--force` does not skip.
 - `ops/hart-ops/operator_logos/` must exist, or the deploy refuses to run.
-- It stops with the same `STOP: main is red` line as G0c when HEAD's push run of `check.yml` on main failed. It waits for a run still going only when the commits since the last deploy change the deploy script or its gate, page or data builders, server config or add a data feed (`tools/hosts/deploy/site_wait.py`); the `site wait:` line says which.
+- G0c applies too; it waits for a run still going only for the changes `tools/hosts/deploy/site_wait.csv` lists.
 - It needs a real rsync on the Mac (`brew install rsync`), or `HART_WEB_HOST` and `HART_WEB_DOCROOT` (in `private/web-server/` in the main checkout only).
 
 After it runs:
