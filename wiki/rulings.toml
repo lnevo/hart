@@ -536,19 +536,12 @@ enforcer = [
 motive = "owner"
 gap = "the parked lamps (jmri/layouts/hart/parked/) are read by no live check until they are unparked"
 
-[[ruling]]
+[[withdrawn]]
 id = "R49"
 date = "2026-11-22"
-kind = "owner"
+withdrawn = "2026-12-15"
 text = "The submitted MRE Electrical SOQ is frozen: it is never rebuilt, refilled or tidied, and evaluator changes are one-off hand edits noted in SUBMITTED.md."
-scope = ["docs/ap/electrical/**"]
-state = "dormant"
-enforcer = [
-  "check:soq-frozen",
-  "test:factory/audit/tests/test_check_soq_frozen.py::SoqFrozen",
-]
-motive = "owner"
-gap = "the check sees that SUBMITTED.md changed with the manifest, not what the note says"
+why = "owner, 2026-12-15: 'we no longer have to update the soq, so nothing should be testing and the code to generate it can be archived'; the submitted PDFs stay as the record"
 
 [[ruling]]
 id = "R50"

@@ -5,7 +5,7 @@ Scripts and tools that were taken out of use. Nothing here runs, and the paths i
 | Folder | Was |
 |---|---|
 | `anyrail-prototype/` | The first AnyRail plan reader, from `tools/anyrail/prototype/` |
-| `ap-electrical/` | The electrical drawing and SOQ build scripts, from `docs/ap/electrical/` |
+| `ap-electrical/` | The electrical drawing and SOQ build scripts and the SOQ source (`soq.html`, `soq.css`, since 2026-12-15), from `docs/ap/electrical/`; kept as a reference for a future AP certification |
 | `benchwork-docs-scripts/` | The main-level and staging-level drawing scripts, from `docs/benchwork/` |
 | `benchwork-tools/` | Helix, main-level and station-map 3D generators, from `tools/benchwork/` |
 | `card-pipeline/` | Car-card scripts that `bin/cars` replaced, from `ops/hart-ops/card_pipeline/` |
