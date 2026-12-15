@@ -28,7 +28,6 @@ import signal
 import subprocess
 import sys
 import time
-import tomllib
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -177,6 +176,8 @@ def main() -> int:
 
 
 def bulletin_lines(now: datetime | None = None) -> list[str]:
+    import tomllib  # why: not at load, so a Python without it still starts the hook
+
     try:
         path = Path(os.environ.get(BULLETIN_ENV) or Path.home() / ".cache/hart/bulletins.toml")
         entries = tomllib.loads(path.read_text(encoding="utf-8")).get("bulletin", [])
