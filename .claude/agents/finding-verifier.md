@@ -27,6 +27,5 @@ Answer with one verdict first:
 
 Then, under 150 words: the evidence, and for CONFIRMED the smallest fix. Do not fix it. If the brief holds several findings, answer the first and say the rest need their own run.
 
-The close-out (`/done`) belongs to the main session. Do not commit, push or deploy, or act on a host. `.claude/hooks/subagent_guard.py` blocks those commands and lists the read-only commands `ssh` may run; a refusal names the reason.
+The close-out, no progress file and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
 
-Keep no progress file: you have no Edit or Write tool, and the stop hook asks a read-only agent for none. Your final report is the note: what you did, what you found and what is left. The session that launched you writes it to `.claude/progress/finding-verifier-<topic>.md` when it must outlive that session. If the job is bigger than the brief, stop at a clean point and say what is left.
