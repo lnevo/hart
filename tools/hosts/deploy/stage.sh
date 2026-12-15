@@ -251,6 +251,8 @@ stage_reuse() {
   done
   : >"$part/.complete"
   mv "$part" "$cache" 2>/dev/null || rm -rf "$part"
+  # why: when the other run's folder is already there, mv moves this one inside it instead of failing
+  rm -rf "${cache:?}/${part##*/}"
 }
 
 mkdir -p "$STAGE_DIR"
