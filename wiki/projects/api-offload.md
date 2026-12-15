@@ -1,7 +1,7 @@
 # API offload (2026-12-14)
 
 Status: active (owner's go 2026-12-14 20:37; cap $100; the cleaning plan was decided 2026-12-14 21:57 to 2026-12-15 00:47 and is under way)
-Lead: api-offload lead 2, since 2026-12-15 11:35
+Lead: api-offload lead, since 2026-12-15 11:35
 Goal: Run the owner's requested and ongoing work on the owner's Anthropic API credits (promotional until 2027-01-08) through a private `claude-api-job` script, starting with cutting the time each PR waits. About $27 of the $100 cap is spent, and the first cleaning PRs have landed.
 
 ## Scope (owner, 21:05; supersedes 20:53 and 21:03)
@@ -174,16 +174,15 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 | FP4 | Dead `.cache/hart/check-stamps` deleted; `step-timings.tsv` rotates to 30 days; stamp savings measured (about 346 s in 3 weeks) | #2683, merged 12-15 |
 | FP2 | Photo caches on the helper (web-jpeg goes cold once) | #2686, merged 12-15 |
 | FP3 | UX, report-card and plan caches on the helper (they go cold once) | #2687, landing 11:25 |
-| FP5 | Remove the panel-step skip and golden G2's panels reuse, about 1,500 lines (owner D1215-70c3: "No to skip things") | API job `fp5` (schematic-builder) running since about 11:25; its PR needs an Opus review, then land. Panels and the approval fingerprints must not change |
+| FP5 | Remove the panel-step skip and golden G2's panels reuse (owner D1215-70c3: "No to skip things") | #2690, merged 12-15 12:50: about 3,140 lines removed net; panels and approval fingerprints unchanged. The API job hit its $4 cap before its PR; the lead fixed four leftover `--full` uses (one was CI's cache-warm step, which would have stopped warming), ran a local Opus review (7 nits: stale text fixed, golden's wider panels rebuild and the end of the inputs audit accepted as intended) |
 
 Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 
 ## Queued for the next session
 
-1. FP5: when job `fp5` ends (`~/.cache/hart/api-jobs/*-fp5/result.md`), run an Opus review on the API (brief pattern: `~/.cache/hart/api-jobs/briefs/rv-2678.md`; focus: nothing still reads the removed stamps, the panels check unchanged, the golden compare still builds and compares), verify each finding with a `finding-verifier` job, fix it on the PR (`claude-api-job --cwd <worktree>`), then `make land` and one `make land-wait`.
-2. The owner's answers on the check steps page (D1214-5d17; panels-schematic stays on PRs): apply what they approve as small lanes; nothing moves to nightly against them.
-3. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
-4. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
+1. The owner's answers on the check steps page (D1214-5d17; panels-schematic stays on PRs): apply what they approve as small lanes; nothing moves to nightly against them.
+2. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
+3. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
 
 ## Hand-off (2026-12-15 11:30, api-offload lead)
 
