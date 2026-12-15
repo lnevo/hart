@@ -469,7 +469,7 @@ def report(short: bool, here: str) -> list[str]:
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
-    out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""))
+    out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""), short=short)
     leads = queue_lines(queue_trees(trees))
     out += eta_lines() + leads + desk_lines()
     out += [line] if (line := hand_check_line(ROOT)) else []
