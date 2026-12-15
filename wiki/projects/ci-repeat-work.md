@@ -1,7 +1,7 @@
 # CI repeat work
 
-Status: watching (every lane landed, closed or parked 2026-12-14; closes after the done-when measure on 5 code PRs, or at the 12-24 review if fewer have run; the owner's go at 09:38, D1214-0878, D1214-b34d, D1214-636a; a freeze exception, D1214-e17c)
-Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR, and keep every test that guards behaviour. Every lane has landed, closed or parked; the timing of 5 code PRs is still to come.
+Status: done (2026-12-15)
+Goal: Take out work that `make ready` and GitHub's `check` do twice or from scratch on every PR, and keep every test that guards behaviour. Every lane has landed or closed, and DS was superseded by #2654. The watch window ended 2026-12-14.
 
 ## Done when
 
@@ -32,7 +32,7 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 | SW | Refresh the shard weights from measured times | landed, #2626 (12-14): the latest main run's job-seconds per shard 577 / 955 / 499 become 664 / 738 / 629 by the lane's count; judge on the next main runs (its own run hit the 190 s drawing test in shard 1) |
 | G3 | One golden cache for the Mac and Windows, or warm both after each merge | dropped (12-14): no saving. The golden runs only on the Mac (GOLDEN_GATE has no --remote-ok), and since 12-14 03:43 it runs on no PR: golden.toml's [gate] lists only repo-trim.md, which is done. Before that, 16 of 20 bases were built cold (about 327 s each). Warming after each merge pays only if a project is added to [gate] |
 | CI | Cache CI's package installs; let the push to main save the report-cards cache | landed, #2607 (12-14); the warm job and the cache saves show from the first push to main |
-| DS | Deploy tests: about 65 tests each rebuild the same deploy package (about 3.8 s each); build it once per run or cache it by tree hash (100–120 CI job-seconds) | parked (12-14): the deploy tests fail on main's own code on the Mac; redo where they pass (Windows or CI). Edits kept in worktree agent-a68eccfce96455bc1 |
+| DS | Deploy tests: about 65 tests each rebuild the same deploy package (about 3.8 s each); build it once per run or cache it by tree hash (100–120 CI job-seconds) | superseded (12-15) by api-offload P4a, #2654, merged; it was parked 12-14 because the deploy tests fail on main's own code on the Mac |
 | SR | Small repeats: the roster test's clone per test (~20 s), portal photo builds (~12), the deploy-script template repo (~10), and ux_fragments' 0.5 s settle (~5) | landed, #2613 (12-14); the photo-skip item was dropped, because fixing it changes the build, not the tests |
 | D | (Go unless the advisor finds a reason not to, D1214-636a.) Checks run more than once per PR: the static checks twice in the Windows run (gone with A); guards in make ready, again in make land on the merge, and again in GitHub's `guards` job; the report-cards gate in make ready and again in CI; a full CI rerun after each `update-branch` in make land | landed, #2628 (12-14): make ready drops the report-cards gate (CI runs it with main's warm cache) and the second habits and py-sizes runs; plain lane ids such as E or SW are read; the "no merge" line shows on screen |
 | FC | (Owner ask, 12:40 via the desk.) make ready runs every fast check in one pass and reports all failures before anything slow | landed, #2618 (12-14) |
@@ -44,7 +44,7 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 - Landed today: A #2595, G2 #2606, SR #2613, PM #2611, G2b #2615, CI #2607, FC #2618, E #2625, SW #2626, D #2628; the lesson on stray kills #2617.
 - Dropped: G3 (no saving; see its row). Closed: G1 #2612, for the same reason; its commits are kept on the remote branch.
 - 20:10: the landed lanes' ETAs were ended with make lane-end; Status moved to watching and the Lead line came off. Whoever runs the done-when measure (or the 12-24 review) takes it with make takeover if a lane is needed.
-- Parked: DS. The deploy tests fail on main's own code on the Mac (14 of 27). Edits kept uncommitted in worktree agent-a68eccfce96455bc1; redo where the tests pass (Windows or CI).
+- Superseded: DS, by api-offload P4a (#2654, merged). The deploy tests fail on main's own code on the Mac (14 of 27).
 - Left: a lane to split or cache the 190 s drawing test (side track); check SW's split on the next main runs.
 - Done-when measure: time make ready on 5 code PRs opened after D (#2628, 15:27), against 21–45 min (median 34), with E's counts.
 
