@@ -40,7 +40,8 @@ class CommittedFingerprint(unittest.TestCase):
         (data / "masts.csv").write_text("a\n")
         (out / "schematic-system-draft.svg").write_text("<svg/>")
         (out / "stations/barn.svg").write_text("<svg>barn</svg>")
-        self.data, self.out = data, out
+        (tmp / "publish_draft.py").write_text('INPUTS = [("staging.json", "staging"), ("main.json", "main_upper")]\n')
+        self.data, self.out, self.script = data, out, tmp / "publish_draft.py"
         self.commit: list[str | None] = ["abc123"]
         self.drawn = 0
 
@@ -56,6 +57,7 @@ class CommittedFingerprint(unittest.TestCase):
             ("OUT", out),
             ("STATIONS", out / "stations"),
             ("FINGERPRINT", out / "schematic-system-draft.fingerprint.json"),
+            ("SCRIPT", tmp / "publish_draft.py"),
             ("read_fingerprint", REAL_READ_FINGERPRINT),
             ("write_fingerprint", REAL_WRITE_FINGERPRINT),
             ("REPO", tmp),
@@ -110,6 +112,18 @@ class CommittedFingerprint(unittest.TestCase):
             change()
             self.check()
             self.assertEqual(self.drawn, drawn + 1)
+
+    def test_a_change_to_the_script_draws_again(self) -> None:
+        self.publish()
+        self.script.write_text('INPUTS = [("main.json", "main_upper"), ("staging.json", "staging")]\n')
+        self.check()
+        self.assertEqual(self.drawn, 1)
+
+    def test_the_script_is_read_with_crlf_as_lf(self) -> None:
+        self.publish()
+        self.script.write_bytes(self.script.read_bytes().replace(b"\n", b"\r\n"))
+        self.check()
+        self.assertEqual(self.drawn, 0)
 
     def test_files_the_plugin_does_not_read_are_not_inputs(self) -> None:
         self.publish()
@@ -204,6 +218,28 @@ class PluginReads(unittest.TestCase):
     def test_another_plugin_has_no_pinned_commit(self) -> None:
         with mock.patch.dict(os.environ, {"SCHEMATIC_PLUGIN": "/trial"}):
             self.assertIsNone(PD.pinned_commit())
+
+    def run_git(self, porcelain: str):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(tmp))
+        (tmp / "external/model-railroad-skills/.git").mkdir(parents=True)
+
+        def run(cmd, **kwargs):
+            out = porcelain if "status" in cmd else "160000 abc123 0\texternal/model-railroad-skills\n"
+            return mock.Mock(returncode=0, stdout=out)
+
+        with (
+            mock.patch.dict(os.environ, {"SCHEMATIC_PLUGIN": ""}),
+            mock.patch.object(PD, "REPO", tmp),
+            mock.patch.object(PD.subprocess, "run", side_effect=run),
+        ):
+            return PD.pinned_commit()
+
+    def test_uncommitted_plugin_edits_have_no_pinned_commit(self) -> None:
+        self.assertIsNone(self.run_git(" M plugins/schematic-maps/schematic/layers.py\n"))
+
+    def test_a_clean_plugin_has_its_pinned_commit(self) -> None:
+        self.assertEqual(self.run_git(""), "abc123")
 
 
 class StationJobs(unittest.TestCase):

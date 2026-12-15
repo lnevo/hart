@@ -233,6 +233,7 @@ def apply_host_screen(opts, data=DATA):
 
 FINGERPRINT = OUT / "schematic-system-draft.fingerprint.json"
 FINGERPRINT_VERSION = 1
+SCRIPT = Path(__file__).resolve()
 # why: the plugin reads <kind>.json, <input>.<kind>.json and sheet.preferences.json (layers.py, cache.read_files)
 LAYER_KINDS = ("plan_overrides", "hints", "preferences", "signals")
 REPUBLISH = "python3 jmri/build/schematic/publish_draft.py"
@@ -242,6 +243,12 @@ PREVIEW = "python3 jmri/build/schematic/publish_draft.py --preview DIR"
 def pinned_commit() -> str | None:
     if os.environ.get("SCHEMATIC_PLUGIN"):
         return None
+    sub = REPO / "external/model-railroad-skills"
+    # why: uncommitted edits in the submodule are not in its commit: no fingerprint, so --check draws
+    if (sub / ".git").exists():
+        dirty = subprocess.run(["git", "-C", str(sub), "status", "--porcelain"], capture_output=True, text=True)
+        if dirty.returncode != 0 or dirty.stdout.strip():
+            return None
     r = subprocess.run(
         ["git", "-C", str(REPO), "ls-files", "-s", "external/model-railroad-skills"], capture_output=True, text=True
     )
@@ -269,7 +276,7 @@ def fingerprint(commit: str | None) -> dict | None:
         return None
     try:
         view = layer_files.view(DATA)
-        inputs = {"plugin": commit}
+        inputs = {"plugin": commit, "script": _sha(SCRIPT)}
         inputs.update({f"inputs/{g}": _sha(GRAPHS / g) for g, _ in INPUTS})
         inputs.update({n: _sha(view / n) for n in view_files() if (view / n).is_file()})
         target = OUT / "schematic-system-draft.svg"
