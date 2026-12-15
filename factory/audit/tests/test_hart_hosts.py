@@ -17,7 +17,6 @@ ROOT = hartlib.root.REPO_ROOT
 
 SCRIPTS = (
     "jmri/layouts/hart/scripts/diagnose_turnout_states.py",
-    "tools/mqtt/sync_mqtt_turnouts_from_fb.py",
     "tools/mqtt/clear_mqtt_cmd_sensor_retain.py",
     "tools/mqtt-mimic/lcos_mqtt_mimic.py",
     "tools/mqtt-mimic/qa/run_native_sml_qa.py",

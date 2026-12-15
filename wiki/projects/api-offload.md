@@ -1,8 +1,8 @@
 # API offload (2026-12-14)
 
-Status: active (owner's go 2026-12-14 20:37; cap raised to $100 at 20:47; scope settled 21:05)
+Status: active (owner's go 2026-12-14 20:37; cap $100; the cleaning plan was decided 2026-12-14 21:57 to 2026-12-15 00:47 and is under way)
 Lead: api-offload lead, since 2026-12-14 20:39
-Goal: Run the owner's requested and ongoing work on the owner's Anthropic API credits through a private `claude-api-job` script while Max usage runs low, until it resets on Thursday 2026-12-17, within $100. The script works for read-only and building jobs; about $3 is spent.
+Goal: Run the owner's requested and ongoing work on the owner's Anthropic API credits (promotional until 2027-01-08) through a private `claude-api-job` script, starting with cutting the time each PR waits. About $27 of the $100 cap is spent, and the first cleaning PRs have landed.
 
 ## Scope (owner, 21:05; supersedes 20:53 and 21:03)
 
@@ -10,7 +10,21 @@ Goal: Run the owner's requested and ongoing work on the owner's Anthropic API cr
 - No busy work and no sweeps run for their own sake. No scheduled or cron jobs.
 - **Wednesday 2026-12-16, night:** once the day's work is done, decide whether to run sweeps, based on how much Max capacity the owner has left. A list of candidate quality jobs is kept for that check in `~/.cache/hart/api-jobs/joblist.md`.
 
-## Cleaning plan, 2026-12-24 to 2027-01-08 (draft for the owner, Thu 2026-12-17 19:00)
+## Decisions, 2026-12-14 21:57 to 2026-12-15 00:47 (these supersede the draft below)
+
+- Start now, phased; freeze exceptions for P0 and P4 (D1214-e6f2). CodeQL: java-kotlin off (D1214-3cfa); done in GitHub settings on 12-15 00:50. It scanned one copied JMRI file (ADR-034) 222 times on 12-14: 281 runner-minutes and no waiting time.
+- Idle check steps: the owner reviews them on the [check steps review page](https://claude.ai/artifact/4pZdoX1Bkq6BSyH6SkJQJZ) (D1214-5d17). The panels steps stay on every PR (D1214-53be). Nothing goes to nightly that guards the panel or a deploy: a break found the next day is hard to trace.
+- P6 (overlapping tests) dropped; trim through P4 instead (D1214-5829).
+- Path-gating: gate now, no shadow week (D1214-12a6, supersedes D1214-b88d). The always-run floor: guards, the report-cards and trim gates, every static step including all 17 panels steps and both approval fingerprints, mypy, ruff, public-text, the 38 ruling-enforcer test files, and CodeQL. Unknown paths run everything; a push to main runs everything; each gated run logs what it skipped.
+- Deploy wait (D1214-1fbf, supersedes D1214-01b4 and D1214-fbe6): the Pi waits for main's push run; Windows (UAT) never waits; the website waits only when a deploy touches the deploy script or its gate, page or data builders, server config, or a new data feed. It lands before any gating PR.
+- Schematic check: keep on PRs; narrow its fingerprint to what the drawings read, commit it beside the sheets (replaced only on republish), draw the level sheets in parallel, and name what broke (owner, 12-14 22:3x and 12-15 00:45; Fable's advice in `~/.cache/hart/api-jobs/adv-schematic.md`).
+- SOQ: no longer updated; its check and R49 retired, the generator archived for a future AP certification (owner, 12-15 00:45).
+
+### Waiting time saved (measured on 12-14's 48 code PRs, by an API job)
+
+About 9.5 hours over the day (8 to 10.5): `make ready` without the Windows full suite (#2595) about 5.6 h; the CI test fixes (#2611, #2626, #2613, #2607) about 1.9 h; the crossing test (#2655) about 55 min; fewer reruns (#2625) about 30 min; a lighter `make ready` (#2628) about 27 min; deploy tests once (#2654) 0 to 20 min. Not landed: path-gating about 150 min a day. Still to confirm on real PRs (ci-repeat-work's 5-PR measure).
+
+## Cleaning plan, 2026-12-24 to 2027-01-08 (draft; decided early, see above)
 
 Owner (21:29): the API credit is promotional until 2027-01-08. Spend it on the next cleaning phases of the code, starting with duplicate checks and CI that does no useful work. This is a plan only: nothing runs until the owner says go. The core of six phases costs about $11–16. The limits are the Mac and the owner's review, not money.
 
@@ -128,16 +142,30 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 
 | Id | What | State |
 |----|------|-------|
-| S | `claude-api-job` script | built (12-14 20:38), private; branch name fixed and project lanes added 21:08 |
-| J1 | First measured job: a repo-auditor pass | done (12-14 20:44), $0.42; 9 findings, 7 confirmed and 2 plausible |
-| F1 | Wiki fixes: repo trim off open work, ADR-007 notes ADR-044 (v1-2, v1-5) | merged, #2645 (12-14) |
-| F2 | Delete `win_run.sh-e` (owner, 20:51); share `_names` and `_text` (v1-1, v1-6, v1-8) | #2649 (12-14), landing |
-| F3 | One `esc()` for the no-JS portal builders (v1-7) | #2648 (12-14), landing |
-| F4 | Move the 36 done project pages and the CSV to the archive (owner, 20:51; v1-3, v1-4); hold back any page that code or tests use | running (12-14 21:40) on the API; the first try rewrote code and tests and was undone |
-| P | Cleaning plan for 12-24 to 2027-01-08 (owner, 21:29) | drafted (12-14 21:46, $1.13); the owner decides on Thu 12-17 19:00 |
+| S | `claude-api-job` script | built (12-14), private; `--project`/`--lane` and `--cwd` (fix an open PR in its worktree) added |
+| J1, F1–F4 | First audit and its fixes | merged: #2645, #2648, #2649, #2652 (12-14); F4 held back 24 done pages that code or tests name |
+| P | Cleaning plan | decided (see Decisions) |
+| P0 | Per-step check log, so local catches count (D1214-e6f2) | merged, #2653 (12-15) |
+| P2 | Audit of the 72 check steps; owner review page | page published (12-14 22:08); waiting on the owner's answers |
+| P4a | Deploy tests build their package once | merged, #2654 (12-15); about 52 s on the Mac, little waiting in CI |
+| P4b | Crossing drawing test 171 s → 20 s | merged, #2655 (12-15) |
+| P4c | Drawing tests stop triggering on wiki and www/scripts (D1214-5829) | #2663 (12-15), landing. The review found files the drawing reads that never triggered it (every `AGENTS.md`, `.claude/commands`, `checks.toml`, every `.py` the map draws); with those added the tests run on 152 of the last 195 merged PRs, so the gate is now correct but saves no time. The run is cheap since #2655 (about 20 s) |
+| SOQ | Retire the SOQ check and R49; archive the generator | #2658 (12-15), landing; nit: `www/behind/agents.html` still lists R49 (that table was already stale) |
+| DW | Pi deploys wait for main's push run; website waits for 4 kinds of change (D1214-1fbf) | #2662 (12-15, $6.02), draft, checks passed; not reviewed. Needs `/code-review high` (it changes the deploy gate, `gate.sh` step G0c) before `make land`. Overlaps #2660 on `factory/pipeline/map/control.toml` (merges cleanly) |
+| SC | Schematic check: narrow committed fingerprint, parallel level sheets, clear failures | #2665 (12-15, $4.07), draft, checks passed; not reviewed. Needs `/code-review high` (jmri/build/schematic rule) before `make land` |
+| FP | Fingerprint audit | done (12-15, $0.23); proposal below, waiting on the owner |
 
-Out of scope: process-engineer's model, which the owner settled as Sonnet (D1214-ba1c) and another session is changing.
+Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 
-## Hand-off (2026-12-14 21:50, api-offload lead)
+## Queued for the next session (none started)
 
-F1 has merged. F2 and F3 are landing, and F4 is running on the API. The cleaning plan is drafted above for the owner's Thursday 19:00 discussion. Next: land F2 to F4, make the Wednesday-night check on sweeps, then bring the plan's questions to the owner on Thursday.
+1. Review #2662 (DW) and #2665 (SC) on the API (Opus for #2662: it is the deploy gate), verify findings, fix on the PR with `claude-api-job --cwd <its worktree>`, then land. #2662 must land before any gating PR.
+2. Path-gating phase 2 (deploy and layout suites), then phase 3 (factory audit and portal), one suite group per PR, process-engineer on Opus with a high review (D1214-12a6). Check first: `unit_decls.py` gives every unit job the same code set (narrow it from traces), and `checks.toml`'s header cites ADR-037's "every queued job runs each time", which may need an amendment.
+3. The owner's answers on the check steps page: apply what they approve as small lanes.
+4. Fingerprint proposal, for the owner to decide: one rule (commit a fingerprint only when it proves a published output and replace it only on republish; everything else is a local cache, safe to delete) and a shared helper `hartlib.core.fingerprint`; delete the dead `.cache/hart/check-stamps` (26 MB, unused since 12-04); measure what `panel_stamps.py` and `traced_read.py` (about 950 lines) save before simplifying; rotate `step-timings.tsv` (7.5 MB). About $1.85 in five lanes. Photos: nothing compares photos; their hashes only skip re-encoding, which saves about 27 s a build, so keep that local cache.
+5. Small: drop R49 from `www/behind/agents.html` with the table's other stale counts; the #2654 nit (a cache-dir `mv` race, harmless).
+6. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
+
+## Hand-off (2026-12-15 01:55, api-offload lead)
+
+Spend: $26.63 by the ledger (a job stopped part-way records no cost, so the Console is the truth). All jobs, briefs and results are under `~/.cache/hart/api-jobs/` (`ledger.tsv`, `<id>/result.md`, `briefs/`). Read-only jobs cannot write files (their shell is read-only): put their output in the final answer. A worker's PR needs the lead to land it; a job never lands. Next: the queue above, in order.
