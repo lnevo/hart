@@ -39,8 +39,7 @@ class SiteWaitBuildersTest(unittest.TestCase):
         self.assertEqual([], missing, "add them as builder rows of tools/hosts/deploy/site_wait.csv")
 
     def test_every_tool_the_site_build_loads_by_path_is_a_builder_row(self) -> None:
-        # why: site_views.py and prepare_site.py load or run repo tools outside www/scripts by path; the graph
-        # above misses those, so a change to one would deploy the site without waiting for main's run.
+        # why: the graph misses tools site_views.py and prepare_site.py load by path; a change to one must wait
         root = hartlib.root.REPO_ROOT
         loaded = set()
         for rel in ("www/scripts/site_views.py", "www/scripts/prepare_site.py"):

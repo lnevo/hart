@@ -288,7 +288,7 @@ exec "{self.tmp / "bin2/python3"}" "$@"
                 self.assertTrue(flag.exists(), "the stand-in did not run ci_wait.py")
                 self.assertIn(f"passed ({self.URL})", done.stdout)
                 self.assertIn("REFUSED: the operating flag is set (by=owner", done.stderr)
-                self.assertEqual(3, done.returncode, done.stderr[-2000:])  # operating.sh guard's exit
+                self.assertEqual(3, done.returncode, done.stderr[-2000:])
                 self.assertEqual([], self.shipped(), self.calls())
                 self.assertEqual([], self.calls(), "a host was asked after the flag was set")
                 self.assertFalse(self.mac_installed())
