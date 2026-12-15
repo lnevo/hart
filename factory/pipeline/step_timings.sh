@@ -52,6 +52,22 @@ step_timings_open() {
     step_timings_err "cannot make the log's folder $(dirname "$STEP_TIMINGS_LOG")"
     STEP_TIMINGS_LOG=""
   fi
+  [[ -z "$STEP_TIMINGS_LOG" ]] || step_timings_rotate "$STEP_TIMINGS_LOG"
+  return 0
+}
+
+# step_timings_rotate LOG: drop the lines older than 30 days. Runs only when the first line is older than 31 days
+# (lines are in time order), so a log is rewritten at most once a day. Any failure leaves the log as it was.
+step_timings_rotate() {
+  local first cutoff
+  [[ -f "$1" ]] || return 0
+  first="$(head -n 1 "$1" 2>/dev/null | cut -c1-10)"
+  [[ "$first" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || return 0
+  [[ "$first" < "$(date -u -v-31d +%Y-%m-%d 2>/dev/null || date -u -d '31 days ago' +%Y-%m-%d 2>/dev/null)" ]] || return 0
+  cutoff="$(date -u -v-30d +%Y-%m-%d 2>/dev/null || date -u -d '30 days ago' +%Y-%m-%d 2>/dev/null)" || return 0
+  [[ -n "$cutoff" ]] || return 0
+  { awk -v c="$cutoff" 'substr($0, 1, 10) >= c' "$1" >"$1.tmp.$$" && mv "$1.tmp.$$" "$1"; } 2>/dev/null ||
+    rm -f "$1.tmp.$$" 2>/dev/null
   return 0
 }
 
