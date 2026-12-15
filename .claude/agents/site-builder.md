@@ -1,6 +1,6 @@
 ---
 name: site-builder
-description: Builds and changes pages and data in the public website under www/. Use for portal pages, rebuilds and content changes. Give it one bounded job; split large rebuilds into stages.
+description: Builds and changes pages and data in the public website under www/. Use for portal pages, rebuilds and content changes. Give it one bounded job; split large rebuilds into stages. (max 300 turns: size the brief to fit)
 model: sonnet
 maxTurns: 300
 isolation: worktree

@@ -1,6 +1,6 @@
 ---
 name: finding-verifier
-description: Read-only check of one claimed bug against the code. Use for every /code-review or audit finding before it is fixed, one finding per launch. It answers CONFIRMED, PLAUSIBLE or WRONG with the file and line that show it.
+description: Read-only check of one claimed bug against the code. Use for every /code-review or audit finding before it is fixed, one finding per launch. It answers CONFIRMED, PLAUSIBLE or WRONG with the file and line that show it. (max 150 turns: size the brief to fit)
 model: sonnet
 maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow
