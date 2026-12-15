@@ -200,6 +200,24 @@ class CrewPages(unittest.TestCase):
         self.assertNotIn("None", out)
 
 
+class Esc(unittest.TestCase):
+    """esc() is HARTOps.esc in js/nav.js: & < > and the double quote, not the single quote; one copy for every builder."""
+
+    def test_four_characters(self):
+        self.assertEqual(portal_nojs_crew.esc("""a&b<c>d"e'f"""), "a&amp;b&lt;c&gt;d&quot;e'f")
+        self.assertEqual(portal_nojs_crew.esc(None), "")
+        self.assertEqual(portal_nojs_crew.esc(7), "7")
+
+    def test_one_definition(self):
+        import portal_nojs
+        import portal_nojs_library
+        import portal_nojs_pages
+        import portal_nojs_wiring
+
+        for mod in (portal_nojs, portal_nojs_library, portal_nojs_pages, portal_nojs_photos, portal_nojs_wiring):
+            self.assertIs(mod.esc, portal_nojs_crew.esc, mod.__name__)
+
+
 class ChipInk(unittest.TestCase):
     def test_pure_red_with_white_turns_black(self) -> None:
         self.assertEqual(portal_nojs_crew.Crew.ink({"hex": "#FF0000", "ink": "#fff"}), "#000")

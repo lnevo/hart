@@ -16,12 +16,12 @@ Reads the built tree only (data/site.json after the scrub stage, so engDesk and 
 
 from __future__ import annotations
 
-import html
 import json
 import re
 from pathlib import Path
 
 import portal_nojs_crew
+from portal_nojs_crew import esc  # the one esc, as HARTOps.esc in js/nav.js
 import portal_nojs_library
 import portal_nojs_pages
 import portal_nojs_photos
@@ -34,10 +34,6 @@ _EMPTY_FOOTER = re.compile(r"(<footer\b[^>]*\bdata-ops-footer\b[^>]*>)\s*(</foot
 _NAV_SRC = re.compile(r"""<script\b[^>]*\bsrc=["']((?:\.\./)*|/)js/nav\.js(?:\?[^"']*)?["']""")
 PRIMER_REL = Path("briefing/index.html")
 _PRIMER_BODY = re.compile(r'(<div id="briefing-body">)(<p class="muted">Loading…</p>)(</div>)')
-
-
-def esc(s: object) -> str:
-    return html.escape("" if s is None else str(s), quote=True)
 
 
 def header_html(site: dict, base: str, main_id: str = "main") -> str:
