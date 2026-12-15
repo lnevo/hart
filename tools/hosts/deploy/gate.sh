@@ -79,17 +79,25 @@ fi
 # check.yml on main finished red) stops the deploy, before any ssh. Any other exit, a crash included, goes on; when
 # the script did not end with its verdict (another exit, or no line), the gate says so in a line of its own. A
 # deploy or dry run to the Pi or Windows asks; a redeploy, --check-only, --stage-only and the Mac alone do not.
+# A real deploy to the Pi first waits for that run to finish (ci_wait.py, owner decision D1214-1fbf): a pending run
+# is waited for up to HART_CI_WAIT_MINUTES (30), then a run still going stops it; Windows alone and a dry run never wait.
 main_not_red() {
-  local line rc=0
-  line="$("$PY" "$DEPLOY_STEPS_DIR/ci_pass.py" --main-red --commit "$DEPLOY_COMMIT")" || rc=$?
+  local line rc=0 check=("$DEPLOY_STEPS_DIR/ci_pass.py" --main-red)
+  if [[ "$DO_PI" -eq 1 && "$DRY_RUN" -eq 0 ]]; then check=("$DEPLOY_STEPS_DIR/ci_wait.py"); fi
+  line="$("$PY" "${check[@]}" --commit "$DEPLOY_COMMIT")" || rc=$?
   if [[ "$rc" -eq 4 ]]; then echo "$line" >&2; return 1; fi
   [[ -z "$line" ]] || echo "$line"
   if [[ "$rc" -ne 0 || -z "$line" ]]; then
-    echo "main red check: ci_pass.py --main-red exited $rc without its verdict (see any error above); not blocking"
+    echo "main red check: ${check[*]##*/} exited $rc without its verdict (see any error above); not blocking"
   fi
 }
 if [[ ( "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ) && "$CHECK_ONLY" -eq 0 && "$STAGE_ONLY" -eq 0 && -z "${HART_REDEPLOY_FROM:-}" ]]; then
   main_not_red || exit 1
+  # The wait can take up to HART_CI_WAIT_MINUTES; sync_hart_package.sh read the operating flag before it. A flag set
+  # during the wait stops a real deploy here, before G1's ssh and G2's autopull (which quits PanelPro).
+  if [[ "$DRY_RUN" -eq 0 ]]; then
+    "$ROOT/tools/hosts/operating.sh" guard "a deploy to the Pi or Windows" || exit $?
+  fi
 fi
 ssh_mux_open
 
