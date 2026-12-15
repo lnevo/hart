@@ -58,7 +58,6 @@ factory/audit/check_soq_frozen.py,0,103,repo-trim,"R3 #2233: guards so R31, R48 
 factory/audit/portal_inputs.py,148,151,pipeline-clarity,P-10 #2289: fold Factory and library modules in the default map view
 factory/audit/ratchet_base.py,93,112,repo-trim,F1c #2400: Factory helpers: the copies F1a left use the shared helpers
 factory/audit/tests_held.py,116,192,passkey-login,PK-3p #2262: tests_held: a test deleted with the non-Python file it names leaves the count
-factory/audit/traced.py,492,502,code-quality-a-plus,"Q5 #2386: factory files graded up (ux_changed, ux_measure, traced; build and land split)"
 factory/audit/trim_catches.py,0,279,repo-trim,"F0 #2209: Factory catches, helpers and ceiling measured; F2 #2300: retire zero-catch checks"
 factory/audit/trim_factory.py,0,108,repo-trim,"F0 #2209: Factory catches, helpers and ceiling measured"
 factory/audit/trim_score.py,399,541,repo-trim,P0 #2325: the repo-trim scoreboard; F1b #2417 work-state line; E1: criterion 12's three numbers from factory_since_f0.csv

@@ -281,8 +281,7 @@ paths = [
     "ruff.toml",
 ]
 publishes = [
-    "factory/audit/traced.py",  # make panels' stamps (jmri/build/schematic/panel_stamps.py) load it by path, as the hook does
-    "factory/pipeline/manifest.py",  # make panels' steps: build_panels.sh and panel_stamps.py read the panels manifest
+    "factory/pipeline/manifest.py",  # make panels' steps: build_panels.sh reads the panels manifest
     "factory/pipeline/step_timings.sh",  # build_panels.sh sources it to log each step's time
     "factory/agent/report_card_measures.py",  # ux_measure.py reads the card slices' page lists through it
     "factory/agent/ux_facts.py",  # ux_measure.py scores rubric ux-5's facts with it

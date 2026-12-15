@@ -273,9 +273,7 @@ class RealList(unittest.TestCase):
             timeout=120,
         )
         self.assertEqual(done.returncode, 0, done.stderr)
-        # make panels' trace hook loads in every Python there: it is no builder input
-        hooks = ("factory/audit/traced.py", "factory/audit/traced_read.py", "factory/audit/trace_hook/")
-        return {p for p in json.loads(done.stdout.strip().splitlines()[-1]) if not p.startswith(hooks)}
+        return set(json.loads(done.stdout.strip().splitlines()[-1]))
 
     def assert_inputs_listed(self, files: set[str]) -> None:
         listed = live_paths.read_list()

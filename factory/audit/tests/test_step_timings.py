@@ -332,7 +332,7 @@ class Shell(unittest.TestCase):
         guard = (ROOT / "tools/hosts/profile_tables_guard.sh").read_text(encoding="utf-8")
         fake = (
             '#!/bin/sh\ncase "$1" in */manifest.py) echo "step hands 1 --check python3 tools/x.py"; exit 0 ;; '
-            '*/panel_stamps.py) [ "$2" = current ] && exit 1 ;; esac\nexit 0\n'
+            'esac\nexit 0\n'
         )
         runs = {}
         for helper in ("good", "broken"):

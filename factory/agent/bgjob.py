@@ -43,7 +43,7 @@ JOBS: dict[str, Job] = {
     "ready": Job([READY], set(), set(), READY),  # why: BG=1 takes what ready.py takes, --eta included (P-L45)
     "panels": Job(
         ["factory/agent/capacity.py", "heavy", "--", "./jmri/build/schematic/build_panels.sh"],
-        {"--check", "--full"},
+        {"--check"},
         set(),
         remote_if="--check",
     ),

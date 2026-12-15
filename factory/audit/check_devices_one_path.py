@@ -12,10 +12,9 @@ write_field). Tests count as code here: a test that needs a devices file builds 
 
 Limits. A message sentence that names devices.csv holds whitespace, so it is allowed; a path built from pieces
 ("dev" + "ices.csv") or read from a config is not seen; a master path passed through a variable with another name
-into open() is not seen; Python 2 files (Jython) get a text scan for the quoted name only. ALLOWED lists the one
-file that may name them (tools/hartlib/src/hartlib/layout/tests/test_devices_one_path.py pins its copies to hartlib); CHECKS the checks
+into open() is not seen; Python 2 files (Jython) get a text scan for the quoted name only. CHECKS lists the checks
 whose own tables or patterns name the files (factory/audit/check_data_readers.py holds every layout data file the same
-way, and lists panel_stamps' two names too).
+way).
 """
 
 from __future__ import annotations
@@ -43,7 +42,6 @@ SKIP = (
     "archive/",
     "external/",
 )  # hartlib, hartops and their tests; vendor and retired code
-ALLOWED = ("jmri/build/schematic/panel_stamps.py",)  # cannot import hartlib in its shell test; pinned by a hartlib test
 CHECKS = (
     "factory/audit/check_data_readers.py",  # the data-readers check: its table names the files it allows
     "factory/audit/check_devices_one_path.py",
@@ -61,7 +59,7 @@ HINT = "reach the master through hartlib.layout.devices (load, index, field_inde
 
 
 def in_scope(rel: str) -> bool:
-    return rel.endswith(".py") and not rel.startswith(SKIP) and rel not in ALLOWED + CHECKS
+    return rel.endswith(".py") and not rel.startswith(SKIP) and rel not in CHECKS
 
 
 def offences(rel: str, src: str) -> list[str]:

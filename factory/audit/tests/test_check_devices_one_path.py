@@ -74,8 +74,8 @@ class OnePathCheckTest(unittest.TestCase):
         self.tree({"jmri/jython/old.py": JYTHON})
         self.assertEqual(C.problems(self.repo), ["jmri/jython/old.py:2: names the master's file"])
 
-    def test_hartlib_the_allowed_file_and_untracked_files_are_left_out(self) -> None:
-        self.tree({"tools/hartlib/src/hartlib/x.py": BAD_NAME, C.ALLOWED[0]: BAD_NAME, "tools/good.py": GOOD})
+    def test_hartlib_and_untracked_files_are_left_out(self) -> None:
+        self.tree({"tools/hartlib/src/hartlib/x.py": BAD_NAME, "tools/good.py": GOOD})
         (self.repo / "tools/untracked.py").write_text(BAD_NAME, encoding="utf-8")
         code, out = self.run_check()
         self.assertEqual((code, out.splitlines()[0][:3]), (0, "OK:"))

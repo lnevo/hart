@@ -1,15 +1,15 @@
 # The steps of make panels (jmri/build/schematic/build_panels.sh), one [[step]] each, in the order they run (ADR-037,
 # docs/pipeline-map/build-graph-design.md). build_panels.sh reads this list through
-# `python3 factory/pipeline/manifest.py jobs panels`, jmri/build/schematic/panel_stamps.py takes each step's outputs, publish
-# flag and programs from it, and the map draws each step's script from it (factory/pipeline/map_lane.py). A file that
+# `python3 factory/pipeline/manifest.py jobs panels`, check.sh's panels-<step> jobs take each step's reads, outputs and
+# programs from it, and the map draws each step's script from it (factory/pipeline/map_lane.py). A file that
 # does not load, or a list with no step, stops make panels before any step runs. The order is the file order: the
 # loader checks it (writers before readers), it does not sort it. Check an edit with
 # `python3 factory/pipeline/manifest.py check`.
 #
 # Fields (manifest.py checks each one and refuses any other):
-#   name        the step name as build_panels.sh prints it; the stamps key on it, so a rename reruns the step once
-#   mode        "step" (writes its outputs; skipped while its traced stamp holds) or "guard" (only checks, in both
-#               modes; always runs, and a failed guard stops a write)
+#   name        the step name as build_panels.sh prints it
+#   mode        "step" (writes its outputs, or checks them with CHECK=1) or "guard" (only checks, in both modes; a
+#               failed guard stops a write)
 #   cmd         argv: python3 and the script, then its arguments (letters, digits and . _ / = - only)
 #   check_args  what make panels CHECK=1 adds to cmd ([] when cmd already only checks)
 #   box         the map box the script is drawn in, when it is not the script's own (approval.py's box holds
@@ -19,15 +19,14 @@
 #   inputs      what the step reads, as map edges into its box: a path, or { path, label, side, written_later }.
 #               written_later names the steps that write the file after this one runs (it reads the last run's
 #               file, or rows those steps do not write); without it every writer of the file must come earlier
-#   outputs     what the step writes: the paths and globs the stamp hashes (panel_stamps.py) and the map's edges out
+#   outputs     what the step writes: its paths and globs, and the map's edges out
 #               of its box. A glob is drawn to the boxes it matches that no other item names, else to the box of
-#               its folder. { path, drawn = false } is stamped but left off the map (the schematic's title-block
+#               its folder. { path, drawn = false } is declared but left off the map (the schematic's title-block
 #               write to preferences.json would draw a cycle through every reader of the plan)
 #   updates     outputs the step also reads and rewrites in part, carrying the other writers' parts over. Two steps
 #               may write one file only when both list it here; a step's read of a file it updates is not ordered
-#   programs    a program the trace cannot see into (matched by name) and the files it reads; panel_stamps.py
-#               stamps a step that ran only these
-#   publishes   reads main's published files through git: the merge base with origin/main is in the stamp key
+#   programs    a program the step runs that is not Python (matched by name) and the files it reads
+#   publishes   reads main's published files through git
 # Every path is from the repo root and names a tracked file or folder, or a map node marked "local". Inputs were
 # taken from the map's edges into each script (2026-11-25); code, the plugin and the schematic cache stay hand-kept
 # links in factory/pipeline/map/<lane>.toml.

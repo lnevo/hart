@@ -427,10 +427,9 @@ label = "panels.toml"
 kind = "structured"
 status = "live"
 path = "factory/pipeline/panels.toml"
-desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step or guard, in run order, with its command, check_args, outputs (the stamps') and the files it reads; build_panels.sh runs them, panel_stamps.py takes the outputs, and the map draws each step's box from it."
+desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step or guard, in run order, with its command, check_args, outputs and the files it reads; build_panels.sh runs them, and the map draws each step's box from it."
 links = [
   { to = "factory/pipeline/manifest.py", label = "loads" },
-  { to = "jmri/build/schematic/panel_stamps.py", label = "step keys" },
   { to = "factory/pipeline/manifest_panels.py", label = "reads" },
   { to = "factory/pipeline/timings.py", label = "step names" },
   { to = "factory/pipeline/snapshot_outputs.py", label = "outputs to keep" },
@@ -466,50 +465,6 @@ links = [
   { to = "factory/ci/nightly_due.py", label = "nightly workflow's due job" },
   { to = "factory/ci/random_order.py", label = "nightly workflow" },
   { to = "factory/agent/land.py", label = "the PR's check and main's push run" },
-]
-
-[[node]]
-id = "factory/audit/traced.py"
-label = "traced.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/traced.py"
-desc = "Traced stamps' shared half: records what a step's Python processes read; used by panel_stamps.py (make panels)."
-links = [
-  { to = "jmri/build/schematic/panel_stamps.py", label = "imports" },
-]
-
-[[node]]
-id = "factory/audit/traced_read.py"
-label = "traced_read.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/traced_read.py"
-desc = "traced.py's reading half: parses a trace log, makes the read set and the stamp, and compares a stamp with the checkout."
-links = [
-  { to = "factory/audit/traced.py", label = "re-exported" },
-]
-
-[[node]]
-id = "factory/audit/trace_hook/sitecustomize.py"
-label = "sitecustomize.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trace_hook/sitecustomize.py"
-desc = "Starts traced.py's hook in a Python process when HART_TRACE_LOG is set, then the next sitecustomize."
-links = [
-  { to = "factory/audit/traced.py", label = "starts the hook" },
-]
-
-[[node]]
-id = "factory/audit/trace_hook/hook_chain.py"
-label = "hook_chain.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trace_hook/hook_chain.py"
-desc = "Runs the next sitecustomize on sys.path after the trace hook, which would hide it."
-links = [
-  { to = "factory/audit/trace_hook/sitecustomize.py", label = "loaded by path" },
 ]
 
 [[node]]
@@ -826,17 +781,6 @@ path = "factory/pipeline/golden_counts.py"
 desc = "The golden check's inventory count normalisation (repo-trim Lane G0e, D1213-7af2). From the A and D rows of git diff --no-renames between base and head, it runs the repository guide's own counting (www/scripts/repo_guide_page.py counts) over the base's file list before and after those rows and sets the base page's count regions to the new values; the page passes only when the result equals the head's page, and the notes name each count change and the files behind it. Any other difference still fails."
 links = [
   { to = "factory/pipeline/snapshot_golden.py", label = "counts" },
-]
-
-[[node]]
-id = "factory/pipeline/golden_reads.py"
-label = "golden_reads.py"
-kind = "generator"
-status = "live"
-path = "factory/pipeline/golden_reads.py"
-desc = "What the golden check's base build read (ci-repeat-work Lane G2, D1214-e17c). The snapshot keeps the traced stamps make panels leaves for each step (jmri/build/schematic/panel_stamps.py) beside the panels log. When a changed file is no step's input, the fallback step is reused only if every step of panels.toml left a stamp in the known format, none ran a program the trace cannot see, and no stamp read, probed or stat'ed the file, nor listed a folder above it when the PR adds or removes it (nor is it trace hook code or named by a step's git command). Anything else builds the step."
-links = [
-  { to = "factory/pipeline/snapshot_golden.py", label = "unread changed files" },
 ]
 
 [[node]]

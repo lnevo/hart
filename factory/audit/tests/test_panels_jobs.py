@@ -15,11 +15,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("jmri/build/schematic")
+hartlib.root.use("factory/ci")
 
-import panel_stamps  # noqa: E402
+import changed_kind  # noqa: E402
 
-M = panel_stamps._load_manifest()
+M = changed_kind._by_path("pipeline_manifest", "factory/pipeline/manifest.py")
 REAL_PANELS = M.PANELS.read_text(encoding="utf-8")
 ANCHOR = (
     '[[step]]\nname = "panels"\nrunner = "check"\ngroup = "static"\n'
