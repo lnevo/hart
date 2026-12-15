@@ -35,6 +35,32 @@ REPO_FILES = (
 )
 CODE = (*TOOLS, *LAYOUT, "ops/lib/**/*", *REPO_FILES)  # what a unit job reads unless it says more
 SITE = ("www/**/*", "ops/**/*", "docs/**/*", "wiki/**/*", "media/**/*", "archive/**/*", "external/**/*")
+# why: what runs any unit job in CI (declared() adds factory/check.sh); path_gate.py skips a GATED kind on a PR
+RUNNER = (
+    ".python-version",
+    "requirements*.txt",
+    "ops/hart-ops/requirements*.txt",
+    ".github/**/*",
+    "factory/ci/**/*",
+    "factory/bin/**/*",
+    "factory/audit/trace_hook/**/*",
+    "Makefile",
+    ".gitmodules",
+)
+# why: the layout suites' shared reads in traced runs of each (2026-12-15), screenshot.py imported through hartlib
+LAYOUT_READS = (
+    *RUNNER,
+    *LAYOUT,
+    "tools/hartlib/**/*",
+    "ops/lib/**/*",
+    "tools/mqtt/**/*",
+    "docs/wiring/scripts/**/*.py",
+    "external/model-railroad-skills",
+    "external/model-railroad-skills/**/*",
+    "archive/data/panels/**/*",
+    "www/scripts/screenshot.py",
+)
+GATED = ("unit-hosts", "unit-jmri", "unit-jmri-scripts", "unit-schematic", "unit-cats", "unit-anyrail", "unit-wiring")
 # The files of ops/hart-ops/data/ that unit-hart-ops reads (a trace of the whole suite, the sts-helpers tests
 # included): the rest of that folder (trains.csv, the queues, the sidecars) is not its input.
 UNIT_HART_OPS_DATA = (
@@ -107,6 +133,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
     # the site's crew.json and publications.json (factory/pipeline/panels.toml, step "schematic")
     "unit-schematic": (
         *CODE,
+        *LAYOUT_READS,
         "docs/ops/**/*",
         "factory/pipeline/map/**/*",
         "wiki/pipelines/**/*",
@@ -118,7 +145,7 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         "ops/hart-ops/publications/**/*",
     ),
     # test_levels_page compares the article it builds; nothing under docs/ is read
-    "unit-anyrail": (*CODE, "www/build/**/*"),
+    "unit-anyrail": (*LAYOUT_READS, "www/build/**/*"),
     # every tracked .py (test_block_lengths), and the car pipeline's masters its tests read, with their .columns.csv
     "unit-hartlib": (
         *CODE,
@@ -139,7 +166,21 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         ),
     ),
     # build_hart_trains imports locos.cats_engine from the car pipeline (data review R6)
-    "unit-cats": (*CODE, "ops/hart-ops/card_pipeline/**/*"),
+    # why: its tests run the deploy scripts (bash, untraced) over the repo: all code, the paths the deploy ships
+    # (tools/hosts/live_paths.txt), the hart-ops shell tools and STS helpers it calls
+    "unit-hosts": (
+        *CODE,
+        *LAYOUT_READS,
+        "ops/hart-ops/bin/**/*",
+        "ops/packages/**/*",
+        "ops/crew-call/**/*",
+        "external/jmri-cs105-roster-sync/**/*",
+    ),
+    "unit-cats": (*LAYOUT_READS, "ops/hart-ops/card_pipeline/**/*", "tools/hosts/**/*"),
+    # why: traced: the deploy scripts and the Pi's script list, the speed page (docs/jmri reads are its EXTRA lines)
+    "unit-jmri": (*LAYOUT_READS, "tools/hosts/**/*", "www/ai/speed-runs.html"),
+    "unit-jmri-scripts": (*LAYOUT_READS, "docs/wiring/README.md", "docs/wiring/lcos-staging-plan.json"),
+    "unit-wiring": LAYOUT_READS,
 }
 LISTED_KINDS = frozenset(BY_KIND)
 for _job in filter(None, TEST_FOLDERS.values()):
@@ -321,6 +362,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_check_data_readers": ("**/*.py",),
     # the card pipeline's car tools and the host packages' files it compares with the hosts' copies
     "unit-hosts test_host_copies": ("ops/hart-ops/card_pipeline/**/*", "ops/packages/**/*"),
+    "unit-hosts test_operating": ("wiki/decisions/ADR-025-operating-flag.md",),  # why: traced, it quotes the ADR
     # the roster master's link to the loco master
     "unit-hosts test_roster_master": ("ops/hart-ops/data/locos.csv",),
     # test_docs_index, test_live_paths and test_pull_tables run their tools in scratch trees only: no line here

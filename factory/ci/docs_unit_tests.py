@@ -48,6 +48,7 @@ LEFT_OUT = {
     "it also reads is left off on purpose)",
     "unit-hart-ops": "whole suite (car cards, publications); reads docs only in part",
     "unit-schematic": "whole suite; reads wiki/pipelines/ only in part",
+    "unit-jmri-scripts": "whole suite; reads docs/wiring/README.md only in part",
     "unit-guards test_pipeline_map": "its real-map tests read the graph and the pages, which only a full-path change "
     "(docs/pipeline-map/) alters; both pages are the pipeline-map check",
     "unit-guards test_pipeline_map_draw": "its tests draw the real graph's pages, which only a full-path change "
