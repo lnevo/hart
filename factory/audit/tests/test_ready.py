@@ -286,8 +286,10 @@ class OpenPr(ReadyCase):
 class Session(ReadyCase):
     """The session id in the trailers comes from CLAUDE_CODE_BRIDGE_SESSION_ID when it is set; the run says which."""
 
-    def write(self, session: str) -> None:
-        self.attribution.write_text(
+    def write(self, session: str, path: Path | None = None) -> Path:
+        dest = path or self.attribution
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(
             json.dumps(
                 {
                     "commit": [
@@ -298,9 +300,14 @@ class Session(ReadyCase):
                 }
             )
         )
+        return dest
+
+    def claude_file(self, session: str) -> Path:
+        os.environ.pop(R.ATTRIBUTION_ENV, None)
+        return self.write(session, self.main / R.ATTRIBUTION_FILE)
 
     def test_a_stale_file_takes_the_session_from_the_environment_without_a_warning(self) -> None:
-        self.write("session_OLD1")
+        path = self.claude_file("session_OLD1")
         said: list[str] = []
         self.change()
         with mock.patch.dict(os.environ, {R.SESSION_ENV: "session_NEW2"}):
@@ -310,27 +317,38 @@ class Session(ReadyCase):
         self.assertNotIn("session_OLD1", log)
         self.assertIn("https://claude.ai/code/session_NEW2", self.gh.bodies[0])
         self.assertNotIn("session_OLD1", self.gh.bodies[0])
-        self.assertIn(f"attribution: session_NEW2 from {R.SESSION_ENV}, the other lines from {self.attribution}", said)
+        self.assertIn(f"attribution: session_NEW2 from {R.SESSION_ENV}, the other lines from {path}", said)
         self.assertFalse([line for line in said if "stale" in line or "session_OLD1" in line], said)
 
-    def test_a_matching_file_is_used_as_written(self) -> None:
-        self.write("session_SAME")
-        with mock.patch.dict(os.environ, {R.SESSION_ENV: "session_SAME"}):
+    def test_a_callers_file_is_not_swapped(self) -> None:
+        self.write("session_OLD1")
+        with mock.patch.dict(os.environ, {R.SESSION_ENV: "session_NEW2"}):
             got = R.read_attribution(self.wt)
-        self.assertIn("Claude-Session: https://claude.ai/code/session_SAME", got.commit)
-        self.assertEqual(
-            f"attribution: session_SAME from {R.SESSION_ENV}, the other lines from {self.attribution}", got.source
-        )
+        self.assertIn("session_OLD1", got.commit[1])
+        self.assertNotIn("session_NEW2", "\n".join(got.commit + got.pr))
+        self.assertIn(f"{R.ATTRIBUTION_ENV}, no session swap", got.source)
 
-    def test_no_session_in_the_environment_prints_the_files_session(self) -> None:
+    def test_no_claude_session_drops_the_checkout_file(self) -> None:
+        self.claude_file("session_FILE")
+        said: list[str] = []
+        self.change()
+        self.ship(say=said.append)
+        log = sh("git", "log", "--format=%B", "origin/main..HEAD", cwd=self.wt)
+        self.assertNotIn("Co-Authored-By:", log)
+        self.assertNotIn("Claude-Session:", log)
+        self.assertNotIn("claude.ai", self.gh.bodies[0])
+        self.assertNotIn("Generated", self.gh.bodies[0])
+        self.assertTrue(any("attribution: none" in line for line in said), said)
+
+    def test_no_session_in_the_environment_keeps_a_callers_file(self) -> None:
         self.write("session_FILE")
         got = R.read_attribution(self.wt)
         self.assertIn("session_FILE", got.commit[1])
-        self.assertIn(f"{R.SESSION_ENV} is not set; check it is this session's", got.source)
+        self.assertIn(f"{R.ATTRIBUTION_ENV}, no session swap", got.source)
         with mock.patch.dict(os.environ, {R.SESSION_ENV: "not a session; rm -rf"}):
             got = R.read_attribution(self.wt)
         self.assertIn("session_FILE", got.commit[1])
-        self.assertIn("holds no session id", got.source)
+        self.assertIn("no session swap", got.source)
 
 
 class MsgFile(ReadyCase):
