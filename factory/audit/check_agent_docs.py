@@ -537,5 +537,12 @@ def main() -> int:
     return 1 if problems else 0
 
 
+def run_step() -> int:
+    """The agent-docs step: the path audit, then the skill trigger prompts; both always run."""
+    import check_skill_triggers  # why: it imports this module, so it loads only once this one runs
+
+    return max(main(), check_skill_triggers.main([]))
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_step())

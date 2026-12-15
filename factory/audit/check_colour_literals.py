@@ -157,5 +157,12 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+def run_step(argv: list[str]) -> int:
+    """The colour-literals step: the literal count, then the token contrast; both always run."""
+    import check_token_contrast  # why: a separate script in this folder, run here so one step holds both checks
+
+    return max(main(argv), check_token_contrast.main(argv))
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(run_step(sys.argv[1:]))
