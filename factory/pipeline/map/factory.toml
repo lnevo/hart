@@ -2324,7 +2324,7 @@ label = "UX content checklist"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_content.toml"
-desc = "The fixed list of claims, known conflicts between pages and reader questions, with the audiences scored (lane UC-L4). From ux-5 on ux_facts.py scores Value to readers over its questions by script; no agent answers it for a score (R65), so report_cards_v2.py measure no longer reads ux_content_answers.csv."
+desc = "The fixed list of claims, known conflicts between pages and reader questions, with the audiences scored (lane UC-L4). From ux-5 on ux_facts.py scores Value to readers over its questions by script; no agent answers it for a score (R65), and the agent answers file it once read is deleted (D1214-af7a)."
 links = [
   { to = "docs/report-cards/scores.json", label = "Value to readers, through ux_facts.py and record" },
   { to = "factory/agent/report_card_measures.py", label = "the question ids the rescore checks" },

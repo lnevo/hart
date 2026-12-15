@@ -12,7 +12,6 @@ import statistics
 import subprocess
 import sys
 import time
-import tomllib
 import urllib.parse
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
@@ -581,25 +580,6 @@ def ux_areas(got: Mapping[str, Any]) -> dict[str, float]:
         out["content_items"] = float(facts["facts"])
         out["audience_items"] = float(facts["questions"])
     return out
-
-
-def content(path: Path, checklist: Path) -> dict[str, float]:
-    # why: the checklist's ids are the denominators (UC-L4); an id with no row leaves its share absent
-    if not path.is_file():
-        return {}
-    worth = {"fixed": 1.0, "confirmed": 1.0, "partly": 0.5, "not found": 0.0, "contradicted": -1.0}
-    heard = {"yes": 1.0, "partly": 0.5, "no": 0.0}
-    listed = tomllib.loads(checklist.read_text(encoding="utf-8"))
-    facts = [e["id"] for kind in ("conflict", "claim") for e in listed.get(kind, [])]
-    questions = [e["id"] for e in listed.get("question", [])]
-    rows = csv.DictReader(io.StringIO(path.read_text(encoding="utf-8")))
-    answer = {r["id"]: r["answer"] for r in rows}
-    got = {"content_items": float(len(facts)), "audience_items": float(len(questions))}
-    if facts and all(i in answer for i in facts):
-        got["content_answered_share"] = sum(worth.get(answer[i], 0.0) for i in facts) / len(facts)
-    if questions and all(i in answer for i in questions):
-        got["audience_answered_share"] = sum(heard.get(answer[i], 0.0) for i in questions) / len(questions)
-    return got
 
 
 def trim(root: Path) -> dict[str, float]:
