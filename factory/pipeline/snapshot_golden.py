@@ -121,9 +121,7 @@ def uncovered(
     return [
         p
         for p in changed
-        if p not in held
-        and not covers(contract.ignored, p)
-        and not any(covers(s.inputs, p) for s in steps)
+        if p not in held and not covers(contract.ignored, p) and not any(covers(s.inputs, p) for s in steps)
     ]
 
 

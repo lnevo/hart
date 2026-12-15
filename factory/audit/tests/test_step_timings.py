@@ -332,7 +332,7 @@ class Shell(unittest.TestCase):
         guard = (ROOT / "tools/hosts/profile_tables_guard.sh").read_text(encoding="utf-8")
         fake = (
             '#!/bin/sh\ncase "$1" in */manifest.py) echo "step hands 1 --check python3 tools/x.py"; exit 0 ;; '
-            'esac\nexit 0\n'
+            "esac\nexit 0\n"
         )
         runs = {}
         for helper in ("good", "broken"):
@@ -382,7 +382,7 @@ class Shell(unittest.TestCase):
 
     def test_an_old_log_is_cut_to_30_days_on_open_and_a_recent_one_is_left(self):
         def day(n):
-            now = datetime.datetime.now(datetime.timezone.utc)
+            now = datetime.datetime.now(datetime.UTC)
             return (now - datetime.timedelta(days=n)).strftime("%Y-%m-%dT10:00:00Z")
 
         with tempfile.TemporaryDirectory() as tmp:

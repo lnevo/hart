@@ -3,6 +3,7 @@ discovery stamp (check_sml_current.py)."""
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import shutil
@@ -18,14 +19,17 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/ci", "jmri/build/schematic")
+hartlib.root.use("jmri/build/schematic")
 
-import changed_kind  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data"
-MANIFEST = changed_kind._by_path("pipeline_manifest", "factory/pipeline/manifest.py")
+if "pipeline_manifest" not in sys.modules:  # the name changed_kind.py loads it by; its dataclasses look it up there
+    _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "factory/pipeline/manifest.py")
+    sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(sys.modules["pipeline_manifest"])
+MANIFEST = sys.modules["pipeline_manifest"]
 # (mode, name, cmd) of each step build_panels.sh runs, from the panels manifest
 LINES = [(s.mode, s.name, list(s.cmd)) for s in MANIFEST.panel_steps()]
 # name -> output patterns of each writing step
