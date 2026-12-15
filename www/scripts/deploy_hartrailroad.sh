@@ -10,7 +10,7 @@
 # HEAD ended red, and waits for a run still going when the changes need it (tools/hosts/deploy/ci_wait.py --site).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
 # --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies only status/; cron runs it every
-# minute, under its own lock (a run still going skips the minute). It copies nothing unless status/ asks for a login,
+# minute, under its own lock (a run still going skips the minute). It copies nothing unless status/ asks for a login, nothing when the built files are unchanged since the last upload (D1215-b904),
 # and the site deploy never deletes status/.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -134,7 +134,29 @@ if [[ -n "$PORTAL" ]]; then
     echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 or a redirect to the passkey login (its login is missing)." >&2
     exit 1
   fi
-  "$RSYNC" -az --delete "$WORK/status/" "${DEST}status/"
+  # why: the build stamps "built" into every data file, so each build differs; the hash blanks that one field, so only
+  # a real change in the data goes up. Written after a successful upload, never before.
+  cache="$HOME/.cache/hart"
+  last="$cache/portal-upload.sha256"
+  # why: a function, because bash 3.2 cannot parse a case pattern inside $( )
+  hash_one() {
+    echo "$1"
+    if [[ "$1" == *.json ]]; then LC_ALL=C sed -E 's/"built": ?"[^"]*"/"built":""/g' "$1" | shasum; else shasum <"$1"; fi
+  }
+  now="$(cd "$WORK/status" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
+  if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" ]]; then
+    echo "portal: unchanged since the last upload, no upload"
+    exit 0
+  fi
+  # why: the host key is checked against a file the owner makes (the server's line from ~/.ssh/known_hosts), so ssh
+  # never adds a key on its own (the "Permanently added" warning) and a changed key stops the copy
+  known="$cache/deploy_known_hosts"
+  if [[ ! -s "$known" ]]; then
+    echo "portal: not uploading, $known is missing or empty; the owner must create it with the deploy server's host key line" >&2
+    exit 1
+  fi
+  "$RSYNC" -az --delete -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
+  mkdir -p "$cache" && echo "$now" >"$last.new" && mv "$last.new" "$last"
   exit 0
 fi
 
