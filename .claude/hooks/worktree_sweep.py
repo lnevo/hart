@@ -470,7 +470,9 @@ def reconcile_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
         return [f"Reconcile took over {RECONCILE_TIMEOUT} s and was stopped; run make housekeeping"]
     if proc.returncode != 0:
         errors = [l.strip() for l in err.splitlines() if l.strip()]
-        return [f"Lane rows not reconciled: {errors[-1] if errors else f'exit {proc.returncode}'}; run make housekeeping"]
+        return [
+            f"Lane rows not reconciled: {errors[-1] if errors else f'exit {proc.returncode}'}; run make housekeeping"
+        ]
     lines = [l for l in out.splitlines() if l.startswith(RECONCILE_WORDS)]
     if not lines:
         return []
@@ -507,7 +509,8 @@ def sweep_lines(project: str, cwd: str) -> Lines:
     if done.returncode != 0:
         errors = [l.strip() for l in done.stderr.splitlines() if l.strip()]
         return Lines(
-            lines, [f"Worktree sweep failed: {errors[-1] if errors else f'exit {done.returncode}'}; run make housekeeping"]
+            lines,
+            [f"Worktree sweep failed: {errors[-1] if errors else f'exit {done.returncode}'}; run make housekeeping"],
         )
     return Lines(lines, [])
 

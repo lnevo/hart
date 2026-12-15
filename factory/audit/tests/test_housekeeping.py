@@ -751,7 +751,9 @@ class MakeTargets(unittest.TestCase):
 
     def test_the_targets_call_housekeeping_py(self) -> None:
         self.assertEqual(self.dry("housekeeping-install"), "python3 factory/agent/housekeeping.py install")
-        self.assertEqual(self.dry("housekeeping-install", "UNINSTALL=1"), "python3 factory/agent/housekeeping.py uninstall")
+        self.assertEqual(
+            self.dry("housekeeping-install", "UNINSTALL=1"), "python3 factory/agent/housekeeping.py uninstall"
+        )
 
 
 if __name__ == "__main__":

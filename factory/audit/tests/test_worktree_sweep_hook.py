@@ -145,7 +145,9 @@ class SweepLines(unittest.TestCase):
         project = self.project("time.sleep(5)")
         with mock.patch.object(HOOK, "TIMEOUT", 0.5):
             lines = HOOK.sweep_lines(project, project)
-        self.assertEqual(lines, HOOK.Lines([], ["Worktree sweep took over 0.5 s and was stopped; run make housekeeping"]))
+        self.assertEqual(
+            lines, HOOK.Lines([], ["Worktree sweep took over 0.5 s and was stopped; run make housekeeping"])
+        )
 
     def test_a_checkout_without_the_script_has_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

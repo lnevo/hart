@@ -232,7 +232,9 @@ def after_wait(number: int, here: Sequence[str], root: Path = ROOT, run: Run = r
         ]
     except Exception as err:  # why: the merge stands; a failed sweep is one line and the hourly run takes it
         return [f"landed sweep not run ({type(err).__name__}: {err})"]
-    return lines + [f"landed sweep: this shell is inside {p}: cd out of it; make housekeeping then removes it" for p in own]
+    return lines + [
+        f"landed sweep: this shell is inside {p}: cd out of it; make housekeeping then removes it" for p in own
+    ]
 
 
 def plan_branches(repo: Path, run: Run = run_cmd) -> BranchPlan:
