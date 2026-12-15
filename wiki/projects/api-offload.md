@@ -105,6 +105,17 @@ Most of the credit stays unspent. The $0.012 per turn was measured on short jobs
 - The Wednesday-night check is made, and the ledger shows the total spent.
 - The owner has decided the cleaning plan on Thursday 2026-12-17.
 
+## Milestones
+
+- P4 test fixes and the deploy wait merged | 2026-12-15 | done (#2654, #2655, #2662, #2663, #2665)
+- Path-gating baseline (median green code PR check 368 s → 315 s after P4) | 2026-12-15 07:50 | done
+- Path-gating phase 2: deploy and layout unit jobs | lands ~09:30 12-15 | in progress (PG2)
+- Path-gating phase 3: factory audit and portal unit jobs | lands ~11:00 12-15 | queued (PG3)
+- Sweep check: run sweeps or not, by the owner's Max capacity left | Wed 2026-12-16 night | waiting
+- Owner decides the cleaning plan (BO 2's standing go ends) | Thu 2026-12-17 19:00 | waiting
+- Cleaning plan review: P2 list, B (P5) | 2026-12-24 | waiting
+- API credit ends; cost recorded in the ledger | 2027-01-08 | waiting
+
 ## The script
 
 - Private and gitignored (owner, 20:37): `private/api-jobs/claude-api-job`, so the process freeze does not apply.
