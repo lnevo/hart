@@ -113,6 +113,8 @@ if [[ -n "$PORTAL" ]]; then
     # why: a moved script would otherwise stop the daily run with no line in the cron log
     echo "warning: no $REPO/factory/agent/report_cards_v2.py; the report cards' daily run did not start" >&2
   fi
+  # why: the dispatch desk's optional snapshot (D1215-10cf) runs detached, so it never slows or fails this run; the helper exits quietly when the private tick.sh is absent
+  [[ ! -f "$ROOT/scripts/desk_tick.sh" ]] || nohup /bin/bash "$ROOT/scripts/desk_tick.sh" >/dev/null 2>&1 </dev/null &
   WORK="$(mktemp -d)"
   python3 "$REPO/factory/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
