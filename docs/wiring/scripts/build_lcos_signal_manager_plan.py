@@ -92,7 +92,7 @@ LEGEND = [
     "block sets STOP or APPROACH. 2-head top = Main/Stop; bottom = "
     "Diverged/Stop (unused disc stays red). Diverge dwarfs = Diverged/Stop. "
     "Balloon 2035/2036 = — / Approach.",
-    "  C13: motors on OU2; 8LA/8LB Digicon on OU3. Switch 7/11/13 are TWOSENSOR. Switch 7/9/11 are on Node 13 OU2.",
+    "  C13: motors on OU2; 8LA/8LB Digicon on OU3. Switch 7/9/11/13 are TWOSENSOR. Switch 7/9/11 are on Node 13 OU2.",
     "",
     "Turnouts / Blocks Node:id match JMRI comments:",
     "  Node: N Turnout: T   (T is 0-based LCOS turnout index on that client)",
