@@ -34,6 +34,9 @@ def _load(name: str, path: Path) -> ModuleType:
 
 WT = _load("hart_worktrees_closed_test", ROOT / "factory/agent/worktrees.py")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
+hartlib.root.use("factory/audit/tests")
+from host_case import hermetic  # noqa: E402
+
 HOOK = _load("hart_worktree_sweep_closed_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
@@ -43,6 +46,7 @@ def git(*args: str, cwd: str) -> str:
 
 class ClosedUnmerged(unittest.TestCase):
     def setUp(self) -> None:
+        hermetic(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         base = os.path.realpath(tmp.name)

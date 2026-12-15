@@ -1,6 +1,6 @@
 ---
 name: data-lane
-description: Builds one ADR-039 data-masters lane (a master file, its sidecar, its readers and checks) outside jmri/build/schematic/ and tools/hartlib/. Use for data-masters work on ops/, cats/data/, www/data/, factory/data/ and jmri/layouts/hart/data/. Give it one lane; it always runs in a worktree.
+description: Builds one ADR-039 data-masters lane (a master file, its sidecar, its readers and checks) outside jmri/build/schematic/ and tools/hartlib/. Use for data-masters work on ops/, cats/data/, www/data/, factory/data/ and jmri/layouts/hart/data/. Give it one lane; it always runs in a worktree. (max 200 turns: size the brief to fit)
 model: opus
 maxTurns: 200
 isolation: worktree
@@ -13,7 +13,7 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'
 ---
 
-You build one lane of ADR-039 (data masters in git). Read `wiki/decisions/ADR-039-data-masters-in-git.md`, your lane's row on `wiki/projects/data-masters.md`, `factory/data/README.md`, `factory/data/sidecars.md` and `factory/data/entities.csv` first, then only what the job needs. `python3 factory/repo/pipeline_query.py node <path>` shows what writes, reads or sits downstream of a file; find every reader and writer before you change a file.
+You build one lane of ADR-039 (data masters in git). Read `wiki/decisions/ADR-039-data-masters-in-git.md`, your lane's row on `archive/history/wiki/projects/data-masters.md`, `factory/data/README.md`, `factory/data/sidecars.md` and `factory/data/entities.csv` first, then only what the job needs. `python3 factory/repo/pipeline_query.py node <path>` shows what writes, reads or sits downstream of a file; find every reader and writer before you change a file.
 
 Scope: the files your lane's row names, plus their sidecars, readers and tests. Another lane may be working at the same time; stay inside your row. A lane that changes `jmri/build/schematic/`, `tools/hartlib/` or the CATS builders goes to `schematic-builder` instead.
 

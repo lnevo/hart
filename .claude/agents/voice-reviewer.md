@@ -1,6 +1,6 @@
 ---
 name: voice-reviewer
-description: Read-only review of any text (docs, wiki, site pages, slides, commit and PR text, deck cards) against the writing rules. Returns findings with suggested rewrites; it does not edit.
+description: Read-only review of any text (docs, wiki, site pages, slides, commit and PR text, deck cards) against the writing rules. Returns findings with suggested rewrites; it does not edit. (max 150 turns: size the brief to fit)
 model: sonnet
 maxTurns: 150
 disallowedTools: Edit, Write, NotebookEdit, Agent, Workflow

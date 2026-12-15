@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-25
 - **Deciders:** lnevo
-- **Plan:** [data masters project](../projects/data-masters.md) (lanes, order, who works on what)
+- **Plan:** [data masters project](../../archive/history/wiki/projects/data-masters.md) (lanes, order, who works on what)
 
 ## Context
 
@@ -42,7 +42,7 @@ The gaps are about kinds of record, not files. A review on 2026-11-25 found:
 
 ## Parallel work
 
-Phase 1 runs as parallel lanes, and a lane owns its files. The [project page](../projects/data-masters.md) lists them.
+Phase 1 runs as parallel lanes, and a lane owns its files. The [project page](../../archive/history/wiki/projects/data-masters.md) lists them.
 
 - **Shared files have one owner.** `tools/pipeline/checks.toml`, `tools/check.sh` and `check_stamps.py` belong to the ADR-037 session. The validator lane writes `check_data.py` and the sidecar format. The ADR-037 session adds the `data-schemas` step after its stage 4b. Later lanes add sidecar files and edit only their own masters and readers.
 - **Merges are serialized across sessions** ([R52](../rulings.toml)), because merges after a stale CI pass broke `main`. GitHub serializes them: main's branch protection requires branches to be up to date before merging, so every PR merges with `check` passed on a head that holds the latest `main`. The coordinator lands each PR with `make land`, which arms auto-merge and brings a PR that is behind up to date with `gh pr update-branch` ([ADR-042](ADR-042-strict-off-main-push-run-watched.md), 2026-12-05 amendment; [`merging.md`](../../.claude/skills/coordinate/merging.md)).

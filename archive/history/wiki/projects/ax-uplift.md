@@ -6,7 +6,7 @@ All lanes merged. Agent experience went from 8.9 to 9.0 (A-) on 2026-12-08 (#189
 
 Goal: Lifts the agent experience card above 8.9 (B+, 2026-12-07 at `be7cb45a`) by fixing what that rescore says holds it back, then rescoring with a separate reviewer. The data run's PRs merge first.
 
-On 2026-12-08 the owner asked for items 1 to 5 of the 8.9 card's "held back" list as their own project, apart from the data run. Every measurement below is from [`report-cards.md`](../report-cards.md#agent-experience) at `be7cb45a`.
+On 2026-12-08 the owner asked for items 1 to 5 of the 8.9 card's "held back" list as their own project, apart from the data run. Every measurement below is from [`report-cards.md`](../../../../wiki/report-cards.md#agent-experience) at `be7cb45a`.
 
 ## How this project works
 

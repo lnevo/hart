@@ -2,7 +2,7 @@
 
 Status: done (2026-12-07)
 
-Goal: Clears what [UX eight](ux-eight.md) left: the seven review nits in the portal, notification and land code, and the two pages that show little with JS off. Weight is left out on the owner's word (2026-12-07).
+Goal: Clears what [UX eight](../../../../wiki/projects/ux-eight.md) left: the seven review nits in the portal, notification and land code, and the two pages that show little with JS off. Weight is left out on the owner's word (2026-12-07).
 
 UX eight closed with Website UX at 9.4 (#1867), every area at 8 or more by `make ux-measure`. Clarity is 9 because two pages fail its JS-off rule; the nits came from two `/code-review high` runs on #1858 and have not been verified.
 

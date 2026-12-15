@@ -28,6 +28,9 @@ import events  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from host_case import fake_worktrees  # noqa: E402
+
 TZ = timezone(timedelta(hours=-5))
 AT = datetime(2026, 12, 5, 22, 30, tzinfo=TZ)
 
@@ -291,7 +294,8 @@ class Orient(Folders):
         sys.modules[spec.name] = orient
         self.addCleanup(sys.modules.pop, spec.name, None)
         spec.loader.exec_module(orient)
-        lines = orient.report(short=True, here=str(ROOT))
+        with fake_worktrees(orient, [(str(ROOT), "0" * 40, "agent/claude/p-l27")]):
+            lines = orient.report(short=True, here=str(ROOT))
         self.assertIn(f"  {did} process-reset P-L27: A. Yes, one file", lines)
 
     def test_a_missing_or_broken_file_gives_no_lines(self) -> None:

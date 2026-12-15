@@ -4,8 +4,8 @@ Status: done (2026-11-30)
 
 - **Owner:** lnevo
 - **Status:** Done 2026-11-30 — live desks are **CATS CTC** + **CATS ABS**; the upstream item stays in the Open work list (`wiki/home.md`)
-- **ADR:** [`../decisions/ADR-004-cats-ctc.md`](../decisions/ADR-004-cats-ctc.md)
-- **Code/docs:** [`cats/`](../../cats/) · system: [`../../docs/ctc/HART_DIGICON_SYSTEM.md`](../../docs/ctc/HART_DIGICON_SYSTEM.md)
+- **ADR:** [`../decisions/ADR-004-cats-ctc.md`](../../../../wiki/decisions/ADR-004-cats-ctc.md)
+- **Code/docs:** [`cats/`](../../../../cats/) · system: [`../../docs/ctc/HART_DIGICON_SYSTEM.md`](../../../../docs/ctc/HART_DIGICON_SYSTEM.md)
 
 ## Locked
 
@@ -34,9 +34,9 @@ Status: done (2026-11-30)
 
 ## Notes
 
-Node 13 occupancy walk-down is done (1301=OS Switch 11, 1304=EH-3, 1305=EH-2, 1306=EH-1, 1307=OS Switch 9). EH-1/EH-3 MQTT channels stay swapped vs geographic labels (`Block 13-7` = EH-1, `Block 13-5` = EH-3). Plant map: [`DIGICON_SCHEMATIC.md`](../../archive/history/docs/ctc/DIGICON_SCHEMATIC.md).
+Node 13 occupancy walk-down is done (1301=OS Switch 11, 1304=EH-3, 1305=EH-2, 1306=EH-1, 1307=OS Switch 9). EH-1/EH-3 MQTT channels stay swapped vs geographic labels (`Block 13-7` = EH-1, `Block 13-5` = EH-3). Plant map: [`DIGICON_SCHEMATIC.md`](../../docs/ctc/DIGICON_SCHEMATIC.md).
 
 ## Related
 
-- Dispatcher guide: [`../../docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../docs/ctc/DISPATCHER_GUIDE_CTC.md)
+- Dispatcher guide: [`../../docs/ctc/DISPATCHER_GUIDE_CTC.md`](../../../../docs/ctc/DISPATCHER_GUIDE_CTC.md)
 - Deploy: `./tools/hosts/sync_hart_package.sh --pi` (add `--win` / `--all`)

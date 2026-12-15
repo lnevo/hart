@@ -4,7 +4,7 @@ Status: done (2026-12-08)
 
 Goal: find where the repo's masters and the live tools disagree. Phase 2 of [ADR-039](../decisions/ADR-039-data-masters-in-git.md) is drift reports only: the owner dropped the read-only SQLite on 2026-12-08.
 
-Plan: [data masters](data-masters.md) finished phase 1 on 2026-11-28. This phase restarts with reports that read the masters and the Operations Pro and STS snapshots, and change nothing. A database as master stays out until several people edit records at once.
+Plan: [data masters](../../archive/history/wiki/projects/data-masters.md) finished phase 1 on 2026-11-28. This phase restarts with reports that read the masters and the Operations Pro and STS snapshots, and change nothing. A database as master stays out until several people edit records at once.
 
 ## Lanes
 
