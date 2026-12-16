@@ -27,6 +27,7 @@ REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data"
 if "pipeline_manifest" not in sys.modules:  # the name changed_kind.py loads it by; its dataclasses look it up there
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "factory/pipeline/manifest.py")
+    assert _spec and _spec.loader
     sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(sys.modules["pipeline_manifest"])
 MANIFEST = sys.modules["pipeline_manifest"]
