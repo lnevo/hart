@@ -328,7 +328,7 @@ quiet_inputs = [
 # it; make tables-pull and split_store.py). check.sh does not run this command: this step stands for one job per step
 # of panels.toml, panels-<step>, which runs that step's check (its cmd and check_args) (ADR-037 stage 6;
 # factory/pipeline/manifest_jobs.py panel_jobs). A check writes nothing, so the jobs run side by side in any order; make
-# panels CHECK=1 (this command) still runs them in build order with make panels' stamps.
+# panels CHECK=1 (this command) still runs them all in build order.
 # A step fails when the schematic-maps plugin submodule is not checked out (SCHEMATIC_REQUIRED=1, as in CI).
 [[step]]
 name = "panels"
@@ -338,7 +338,6 @@ cmd = ["bash", "jmri/build/schematic/build_panels.sh", "--check"]
 domain = "layout"
 label = "build_panels.sh (make panels)"
 desc = "make panels: runs the schematic builders and guards in order (hands to CATS: head-plan and panel-items steps and the sml-current guard included), every step every time."
-# not a repo path, so not listed: writes ext:panel-stamps (records a stamp after a step passes)
 # Its links to the steps it runs, and the guards' links back to it, come from factory/pipeline/panels.toml.
 inputs = [
   { path = "factory/pipeline/panels.toml", label = "the steps, in order" },

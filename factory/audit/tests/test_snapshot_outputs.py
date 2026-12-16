@@ -201,17 +201,6 @@ class ManifestTest(unittest.TestCase):
 
 
 class OutputListTest(unittest.TestCase):
-    def test_panels_manifest_outputs(self) -> None:
-        outs = S.panel_outputs(ROOT / S.PANELS_TOML)
-        for path in (
-            "jmri/layouts/hart/output/tables.xml",
-            "cats/panels/HART_ABS.xml",
-            "cats/panels/HART_CTC.xml",
-            "docs/ops/stations/*",
-        ):
-            self.assertIn(path, outs)
-        self.assertEqual(len(outs), len(set(outs)))
-
     def test_written_by_follows_content_links_only(self) -> None:
         graph = {
             "nodes": [

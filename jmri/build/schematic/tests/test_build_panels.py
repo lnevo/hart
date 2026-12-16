@@ -31,7 +31,7 @@ HERE = REPO / "jmri/build/schematic"
 SCRIPT = HERE / "build_panels.sh"
 WIKI = REPO / "wiki/pipelines/schematic-panels.md"
 hartlib.root.use("jmri/build/schematic")
-if "pipeline_manifest" not in sys.modules:  # the name panel_stamps.py and changed_kind.py load it by
+if "pipeline_manifest" not in sys.modules:  # the name changed_kind.py loads it by
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "factory/pipeline/manifest.py")
     sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)  # its dataclasses look it up there
     _spec.loader.exec_module(sys.modules["pipeline_manifest"])
@@ -41,7 +41,6 @@ M = sys.modules["pipeline_manifest"]
 STEPS = [(s.name, " ".join(s.cmd[1:]), " ".join(s.check_args), s.mode == "guard") for s in M.panel_steps()]
 NAMES = [name for name, _cmd, _check, _only in STEPS]
 FAKE_PYTHON = """#!/bin/sh
-case "$1" in */panel_stamps.py) exit 0 ;; esac    # the stamps: recorded, never read here
 case "$1" in */manifest.py)
   case "${MANIFEST_STUB:-}" in
     fail) echo "manifest.py: panels.toml: step 'x': mode: 'run' is not one of step, guard" >&2; exit 1 ;;
@@ -375,7 +374,6 @@ class DryRun(unittest.TestCase):
 # discovery has run, and which fails it with SML_RC when that is set (1: a crash, 2: a build error; not staleness).
 SML_PYTHON = """#!/bin/sh
 case "$1" in */manifest.py) exec "$REAL_PYTHON" "$@" ;; esac
-case "$1" in */panel_stamps.py) exit 0 ;; esac
 echo "$*" >> "$PANELS_LOG"
 case "$1" in */check_sml_current.py)
   [ -n "$SML_RC" ] && exit "$SML_RC"
@@ -526,7 +524,6 @@ class SmlDiscovery(unittest.TestCase):
 STALE_SYNC_PYTHON = """#!/bin/sh
 case "$1" in */manifest.py) exec "$REAL_PYTHON" "$@" ;; esac
 case "$1" in
-  */panel_stamps.py) exit 0 ;;
   */sync_signals.py) shift; exec "$REAL_PYTHON" "$STALE_RUNNER" "$SCHEMATIC_DIR" "$STALE_CSV" "$@" ;;
 esac
 echo "$*" >> "$PANELS_LOG"

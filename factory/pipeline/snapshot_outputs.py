@@ -35,7 +35,6 @@ from hartlib.core.paths import main_checkout
 
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
-import golden_reads
 import manifest
 
 ROOT = hartlib.root.REPO_ROOT
@@ -48,7 +47,6 @@ VENV = "ops/hart-ops/.venv"
 HART_ENV = "tools/env/hart.env"
 OFFICE = (".docx", ".pptx", ".xlsx")
 OFFICE_DATES = re.compile(rb"(<dcterms:(created|modified)\b[^>]*>)[^<]*(</dcterms:\2>)")
-PANELS_TOML = "factory/pipeline/panels.toml"
 SITE_VIEWS = "www/scripts/site_views.py"
 # why: the map boxes that write the publications: make publications' script, its scripts folder, the crew.json writer
 PUBLICATION_WRITERS = (
@@ -87,7 +85,6 @@ class BuildStep:
     keep: str = ""  # why: a folder under the snapshot the step writes into ({snapshot}/<keep>), kept file by file
     outputs: tuple[str, ...] = ()  # why: kept even when the build leaves them unchanged against the commit
     inputs: tuple[str, ...] = ()  # why: globs of the files it reads; none means it is never reused from a base
-    reads: str = ""  # why: a folder of the copy where it leaves a traced stamp per part it ran (golden_reads.py)
 
 
 @dataclass(frozen=True)
@@ -104,11 +101,6 @@ class Contract:
     submodules: tuple[str, ...] = ()
     kinds: tuple[Kind, ...] = ()
     inputs: tuple[tuple[str, tuple[str, ...]], ...] = ()  # why: [inputs]: the globs of each built-in step
-    fallback: str = ""  # why: [reuse] fallback: the step built when a changed file is no step's input
-    ignored: tuple[str, ...] = ()  # why: [reuse] ignored: changed files that never call the fallback
-    stamped: tuple[str, ...] = ()  # why: [reuse] stamped: another step's inputs the fallback's stamps still decide on
-    gate_skip: tuple[str, ...] = ()  # why: [gate] skip: changed files that never start golden by themselves
-    gate_keep: tuple[str, ...] = ()  # why: [gate] keep: wins over skip
 
     def kind_of(self, path: str) -> Kind:
         return next((k for k in self.kinds if any(manifest.glob_regex(g).fullmatch(path) for g in k.paths)), BYTES)
@@ -122,7 +114,6 @@ CACHE_KEEP = 10  # why: snapshots kept in the cache; each holds a whole site bui
 ENGINE = (
     "factory/pipeline/snapshot_outputs.py",
     "factory/pipeline/snapshot_golden.py",
-    "factory/pipeline/golden_reads.py",
     GOLDEN_TOML,
 )
 FIXED_TIME = "946684800"  # why: 2000-01-01 UTC; a zip holds no time before 1980, so 0 breaks the Office builders
@@ -162,28 +153,10 @@ def read_contract(path: Path) -> Contract:
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
     table = data.get("inputs", {})
     inputs = tuple((name, _strings(table, name, f"{shown} inputs")) for name in table)
-    reuse = data.get("reuse", {})
-    fallback = reuse.get("fallback", "")
-    if not isinstance(fallback, str):
-        raise SnapshotError(f"{shown} reuse: fallback must be a step name")
-    ignored = _strings(reuse, "ignored", f"{shown} reuse")
-    stamped = _strings(reuse, "stamped", f"{shown} reuse")
-    own = dict(inputs).get(fallback) or next((s.inputs for s in steps if s.name == fallback), ())
-    # why: the fallback builds on its own inputs, so a stamped glob they cover would never reach its stamps
-    if clash := next((g for g in stamped for i in own if g == i or manifest.glob_regex(i).fullmatch(g)), None):
-        raise SnapshotError(f"{shown} reuse: stamped {clash} is an input of {fallback}; its stamps would not decide")
-    gate = data.get("gate", {})
-    skip, keep = _strings(gate, "skip", f"{shown} gate"), _strings(gate, "keep", f"{shown} gate")
-    return Contract(tuple(steps), links, submodules, tuple(kinds), inputs, fallback, ignored, stamped, skip, keep)
+    return Contract(tuple(steps), links, submodules, tuple(kinds), inputs)
 
 
 BUILD_STEPS = (
-    BuildStep(
-        "panels",
-        ("bash", "jmri/build/schematic/build_panels.sh"),
-        needs_plugin=True,
-        reads=".cache/panel-stamps",
-    ),
     BuildStep("publications", ("bash", "ops/hart-ops/bin/rebuild_publications.sh")),
     BuildStep("site-data", (sys.executable, SITE_VIEWS)),
 )
@@ -270,20 +243,6 @@ def files_under(root: Path, rel: str) -> list[str]:
     return sorted(p for p in found if _kept(p))
 
 
-def panel_outputs(panels_toml: Path) -> list[str]:
-    try:
-        data, _shown = manifest.read(panels_toml)
-    except manifest.ManifestError as err:
-        raise SnapshotError(str(err)) from err
-    out: list[str] = []
-    for step in data.get("step", []):
-        for item in step.get("outputs", []):
-            path = item if isinstance(item, str) else item.get("path", "")
-            if path and path not in out:
-                out.append(path)
-    return out
-
-
 def map_graph(copy: Path) -> dict[str, Any]:
     done = subprocess.run(
         [sys.executable, MAP_BUILDER, "--json"], cwd=copy, env=clean_env(), capture_output=True, text=True, check=False
@@ -326,7 +285,7 @@ def site_view_outputs(copy: Path) -> list[str]:
 
 def output_paths(copy: Path) -> list[str]:
     paths: list[str] = []
-    for group in (panel_outputs(copy / PANELS_TOML), publication_outputs(copy), site_view_outputs(copy), PARKED):
+    for group in (publication_outputs(copy), site_view_outputs(copy), PARKED):
         paths += [p for p in group if p not in paths]
     return paths
 
@@ -465,7 +424,6 @@ def run_step(step: BuildStep, copy: Path, dest: Path) -> StepResult:
     seconds = round(time.monotonic() - start, 1)
     status = "ok" if done.returncode == 0 else "failed"
     print(f"   {step.name}: {status} (exit {done.returncode}), {seconds} s", flush=True)
-    golden_reads.save(copy, step.reads, golden_reads.folder(dest / LOGS, step.name))
     return StepResult(step.name, status, done.returncode, seconds)
 
 
@@ -499,7 +457,7 @@ class Build:
 def contract_build(contract: Contract, package: bool = False) -> Build:
     builtin = dict(contract.inputs)
     names = {s.name for s in (*BUILD_STEPS, PACKAGE_STEP, *contract.steps)}
-    if unknown := sorted({*builtin, *([contract.fallback] if contract.fallback else [])} - names):
+    if unknown := sorted(set(builtin) - names):
         raise SnapshotError(f"{GOLDEN_TOML}: no build step is named {', '.join(unknown)}")
     steps = (*BUILD_STEPS, *contract.steps, *((PACKAGE_STEP,) if package else ()))
     steps = tuple(dataclasses.replace(s, inputs=builtin.get(s.name, s.inputs)) for s in steps)
