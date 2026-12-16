@@ -260,7 +260,7 @@ class RealRegistry(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         lines = done.stdout.splitlines()
         self.assertTrue(lines[0].startswith("Rulings for DOMAIN=layout:"), lines[0])
-        self.assertIn("- R2 (safety):", done.stdout)
+        self.assertIn("- R74 (safety):", done.stdout)
         self.assertTrue(lines[-1].startswith("Dormant"), lines[-1])
         self.assertNotIn("- R3 ", done.stdout)
 
