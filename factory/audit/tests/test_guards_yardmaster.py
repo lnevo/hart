@@ -1,0 +1,291 @@
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/audit/tests", ".claude/hooks")
+
+from guards_case import ROOT, load, mock_env, run  # noqa: E402
+
+MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
+SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
+HOSTS = {
+    "HART_PI_SSH": "fakepi.test",
+    "HART_PI_WEB_HOST": "fakeweb.test",
+    "HART_MQTT_BROKER": "192.0.2.1",
+    "HART_WIN_SSH": "user@fakewin.test",
+}
+HOLDERS = {
+    "owner": "by=owner\nsince=x\nreason=ops\n",
+    "speedmatch": "by=speedmatch\nsince=x\nreason=job\n",
+    "agent": "by=agent\ntask=fix-l5\nlayout_off=no\nsince=x\n",
+    "agent, no task": "by=agent\ntask=\nsince=x\n",
+}
+HOST_ACTIONS = (
+    "./tools/hosts/sync_hart_package.sh --pi",
+    "tools/hosts/pi_quit_panelpro.sh --for-deploy",
+    "tools/hosts/pi_sts_update.sh",
+    "ssh fakepi.test pkill java",
+    "ssh user@fakewin.test taskkill /IM java.exe",
+)
+FIELD_PUBLISH = " ".join(["mosquitto_pub", "-h", "example.invalid", "-t", "track/cmd/TEST", "-m", "NONE"])
+JMRI_WRITES = (
+    'curl -X POST http://fakeweb.test:12080/json/turnout/IT1 -d \'{"data":{"state":4}}\'',
+    "curl -s --data '{}' http://fakeweb.test:12080/json/signalMast/SM1",
+    "curl --request PUT 'http://192.0.2.7:12080/json/route/R1'",
+    "wget --post-data='{}' http://fakeweb.test/json/turnout/IT2",
+    'wget --method=PUT -O- "http://192.0.2.7:12080/json/light/IL1"',
+    "http POST fakeweb.test:12080/json/turnout/IT1 data:='{\"state\":2}'",
+    "https fakeweb.test/json/signalHead/SH1 state:=4",
+    "python3 -c \"import requests; requests.post('http://192.0.2.7:12080/json/turnout/IT1', json={})\"",
+    'python3 -c \'import urllib.request as u; u.urlopen(u.Request("http://h:12080/json/lights/IL1", data=b"{}"))\'',
+    'bash -c "curl -X PUT http://h/json/turnout/IT3"',
+)
+GRANTS = (
+    "tools/hosts/operating.sh on --by agent fix-l5",
+    "tools/hosts/operating.sh on --by agent fix-l5 --layout-off",
+    "tools/hosts/operating.sh on --layout-off",
+    "tools/hosts/operating.sh on",
+    "tools/hosts/operating.sh on ops session",
+    "tools/hosts/operating.sh on --by owner",
+    "tools/hosts/operating.sh on --by speedmatch",
+    "tools/hosts/operating.sh off --owner",
+    "tools/hosts/operating.sh off --by agent other-task",
+    "bash tools/hosts/operating.sh on --by agent fix-l5",
+    "sh ./tools/hosts/operating.sh off --owner",
+    "env A=1 /abs/path/tools/hosts/operating.sh on --by agent fix-l5",
+    "'tools/hosts/operating.sh' 'on' '--by' 'agent' 'fix-l5'",
+    "O=tools/hosts/operating.sh; $O on --by agent fix-l5",
+    "bash -c 'tools/hosts/operating.sh on --by agent fix-l5 --layout-off'",
+    "cd tools/hosts && ./operating.sh on --by agent fix-l5",
+    "echo on | xargs tools/hosts/operating.sh",
+    "cp tools/hosts/operating.sh /tmp/o.sh && /tmp/o.sh on --by agent fix-l5",
+    "printf 'by=agent\\ntask=fix-l5\\n' > ~/.hart_operating",
+    "HART_OPERATING_FLAG=/tmp/f tools/hosts/operating.sh on --by agent fix-l5",
+    "cat tools/hosts/operating.sh > /tmp/o.sh",
+)
+OWN_CLEARS = (
+    "tools/hosts/operating.sh status",
+    "tools/hosts/operating.sh guard 'a deploy'",
+    "tools/hosts/operating.sh off --by agent fix-l5",
+    "cat tools/hosts/operating.sh",
+    'grep -n "operating.sh on" docs/x.md 2>&1',
+    "cat ~/.hart_operating",
+)
+SPEEDMATCH_CLEARS = ("tools/hosts/operating.sh off --by speedmatch", "tools/hosts/operating.sh off")
+MIMIC_STARTS = (
+    "python3 tools/mqtt-mimic/lcos_mqtt_mimic.py --host broker.invalid",
+    "tools/mqtt-mimic/lcos_mqtt_mimic.py",
+    "cd tools/mqtt-mimic && python3 -m mimic_http",
+    "nohup python3 lcos_mqtt_mimic.py &",
+)
+MIMIC_READS = ("cat tools/mqtt-mimic/mimic_bus.py", "grep -n publish tools/mqtt-mimic/mimic_bus.py")
+
+
+class Mimic(unittest.TestCase):
+    def test_a_mimic_start_is_named_and_a_read_is_not(self) -> None:
+        guard = load(MAIN_GUARD, "hart_main_guard_mimic_test")
+        for cmd in MIMIC_STARTS:
+            self.assertTrue(guard.yardmaster.mimic_start(cmd), cmd)
+        for cmd in MIMIC_READS:
+            self.assertFalse(guard.yardmaster.mimic_start(cmd), cmd)
+
+
+JMRI_READS = ("curl -s http://fakeweb.test:12080/json/turnouts", "curl http://fakeweb.test:12080/json/route/R1")
+
+
+class MainGuard(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(os.path.realpath(tmp.name))
+        self.flag = self.tmp / "operating"
+        self.own = self.tmp / ".claude/worktrees/fix-l5"
+        self.other = self.tmp / ".claude/worktrees/other-task"
+        self.spoof = self.tmp / "spoof/.claude/worktrees/fix-l5"
+        for d in (self.own, self.other, self.spoof):
+            d.mkdir(parents=True)
+        self.out = ""
+
+    def code(self, command: str, flag: str | None, cwd: Path | str, session: str = "s1") -> int:
+        self.flag.unlink(missing_ok=True)
+        if flag is not None:
+            self.flag.write_text(flag, encoding="utf-8")
+        guard = load(MAIN_GUARD, "hart_main_guard_yardmaster_test")
+        guard.OPERATING_FLAG = str(self.flag)
+        guard.main_checkout = lambda target: False
+        guard.on_main = lambda target, branched: False
+        guard.yardmaster.ROOT = str(self.tmp)
+        self.addCleanup(setattr, guard.yardmaster, "ROOT", None)
+        saved = sys.stdin
+        data = {"tool_input": {"command": command}, "cwd": str(cwd), "session_id": session}
+        sys.stdin = io.StringIO(json.dumps(data))
+        err = io.StringIO()
+        try:
+            with (
+                mock_env(CLAUDE_PROJECT_DIR=str(ROOT), HART_GUARD_OPERATING="", **HOSTS),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(err),
+            ):
+                return guard.main()
+        finally:
+            sys.stdin = saved
+            self.out = err.getvalue()
+
+    def test_host_actions_pass_idle_and_for_the_agent_holders_own_task_only(self) -> None:
+        for cmd in HOST_ACTIONS:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, None, self.other), 0)
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own), 0)
+                for name, flag in HOLDERS.items():
+                    self.assertEqual(self.code(cmd, flag, self.other), 2, name)
+                    self.assertEqual(self.code(cmd, flag, ROOT), 2, name)
+                for name in ("owner", "speedmatch", "agent, no task"):
+                    self.assertEqual(self.code(cmd, HOLDERS[name], self.own), 2, name)
+
+    def test_a_speed_matching_job_waits_unless_speed_matching_holds_the_flag(self) -> None:
+        job = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py"
+        self.assertEqual(self.code(job, HOLDERS["speedmatch"], self.other), 0)
+        for name in ("owner", "agent", "agent, no task"):
+            self.assertEqual(self.code(job, HOLDERS[name], self.other), 2, name)
+
+    def test_a_field_command_publish_is_blocked_whoever_holds_the_flag(self) -> None:
+        self.assertEqual(self.code(FIELD_PUBLISH, None, self.own), 2)
+        for name, flag in HOLDERS.items():
+            self.assertEqual(self.code(FIELD_PUBLISH, flag, self.own), 2, name)
+
+    def test_a_jmri_layout_command_passes_only_for_the_agent_holders_task(self) -> None:
+        for cmd in JMRI_WRITES:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own), 0)
+                self.assertEqual(self.code(cmd, None, self.own), 2)
+                for name, flag in HOLDERS.items():
+                    self.assertEqual(self.code(cmd, flag, self.other), 2, name)
+        for cmd in JMRI_READS:
+            self.assertEqual(self.code(cmd, None, self.other), 0, cmd)
+
+    def test_an_agent_never_grants_or_takes_the_flag_in_any_form(self) -> None:
+        for cmd in GRANTS:
+            for name, flag in {"idle": None, **HOLDERS}.items():
+                with self.subTest(cmd=cmd, holder=name):
+                    self.assertEqual(self.code(cmd, flag, self.own), 2)
+        self.code(GRANTS[1], None, self.own)
+        self.assertIn("! tools/hosts/operating.sh on --by agent fix-l5 --layout-off", self.out)
+
+    def test_an_agent_reads_the_flag_and_clears_only_its_own_task(self) -> None:
+        for cmd in OWN_CLEARS:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own), 0)
+        self.assertEqual(self.code(OWN_CLEARS[2], HOLDERS["agent"], self.other), 2)
+        self.assertEqual(self.code(OWN_CLEARS[2], HOLDERS["agent"], self.spoof), 2)
+
+    def test_an_agent_never_clears_a_speedmatch_holder(self) -> None:
+        for cmd in SPEEDMATCH_CLEARS:
+            for name in ("speedmatch", "agent"):
+                with self.subTest(cmd=cmd, holder=name):
+                    self.assertEqual(self.code(cmd, HOLDERS[name], self.own), 2)
+        job = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py"
+        self.assertEqual(self.code(job, HOLDERS["speedmatch"], self.other), 0)
+
+    def test_only_the_holder_session_in_its_worktree_starts_the_mimic(self) -> None:
+        for cmd in MIMIC_STARTS:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s1"), 0)
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s2"), 2)
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.other, session="s1"), 2)
+                self.assertEqual(self.code(cmd, None, self.own), 2)
+                self.assertEqual(self.code(cmd, HOLDERS["owner"], self.own), 2)
+        for cmd in MIMIC_READS:
+            self.assertEqual(self.code(cmd, None, self.other), 0, cmd)
+
+    def test_the_speed_match_job_still_sets_its_own_flag_and_gives_no_rights(self) -> None:
+        job = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py"
+        self.assertEqual(self.code(job, None, self.other), 0)
+        self.assertEqual(self.code(job, HOLDERS["speedmatch"], self.other), 0)
+        for cmd in (*HOST_ACTIONS, *JMRI_WRITES):
+            self.assertEqual(self.code(cmd, HOLDERS["speedmatch"], self.own), 2, cmd)
+
+    def test_only_a_cwd_inside_the_main_checkouts_worktree_holds_the_layout(self) -> None:
+        cmd = HOST_ACTIONS[0]
+        for cwd in (self.spoof, self.other, self.tmp, "", self.tmp / "gone/.claude/worktrees/fix-l5", "/tmp"):
+            with self.subTest(cwd=cwd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], cwd), 2)
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own / "."), 0)
+
+    def test_only_the_first_session_of_the_task_holds_the_layout(self) -> None:
+        cmd = JMRI_WRITES[0]
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session=""), 2)
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s1"), 0)
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s2"), 2)
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s1"), 0)
+        renewed = HOLDERS["agent"].replace("since=x", "since=y")
+        self.assertEqual(self.code(cmd, renewed, self.own, session="s2"), 0)
+
+    def test_an_unreadable_flag_blocks_host_actions(self) -> None:
+        if os.geteuid() == 0:
+            self.skipTest("root reads any file")
+        self.flag.write_text(HOLDERS["agent"], encoding="utf-8")
+        self.flag.chmod(0)
+        try:
+            guard = load(MAIN_GUARD, "hart_main_guard_yardmaster_unreadable")
+            guard.OPERATING_FLAG = str(self.flag)
+            with mock_env(HART_GUARD_OPERATING=""):
+                flag = guard.operating()
+            self.assertFalse(guard.holds_layout(flag, str(self.own), "s1"))
+        finally:
+            self.flag.chmod(0o600)
+
+
+class YardmasterModule(unittest.TestCase):
+    def setUp(self) -> None:
+        import yardmaster  # noqa: PLC0415
+
+        self.ym = yardmaster
+
+    def test_the_main_checkout_comes_from_git_not_the_cwd(self) -> None:
+        root = self.ym.repo_root()
+        self.assertTrue(root and Path(root, ".git").is_dir(), root)
+        self.assertEqual(self.ym.session_task("/tmp"), "")
+        self.assertEqual(self.ym.session_task(""), "")
+
+    def test_a_grant_message_names_the_owner_command(self) -> None:
+        found = self.ym.grant_problem("tools/hosts/operating.sh off --owner", "")
+        self.assertIn("! tools/hosts/operating.sh off --owner", found or "")
+        self.assertIsNone(self.ym.grant_problem("tools/hosts/operating.sh status", ""))
+
+    def test_reads_of_the_json_api_are_not_writes(self) -> None:
+        for cmd in JMRI_READS:
+            self.assertFalse(self.ym.jmri_write(cmd), cmd)
+        for cmd in JMRI_WRITES:
+            self.assertTrue(self.ym.jmri_write(cmd), cmd)
+
+
+class SubagentGuard(unittest.TestCase):
+    def test_host_actions_and_layout_commands_are_blocked_under_every_holder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            own = Path(os.path.realpath(tmp)) / ".claude/worktrees/fix-l5"
+            own.mkdir(parents=True)
+            flag = Path(tmp) / "operating"
+            for name, text in {"idle": None, **HOLDERS}.items():
+                flag.unlink(missing_ok=True)
+                if text is not None:
+                    flag.write_text(text, encoding="utf-8")
+                for cmd in (*HOST_ACTIONS, FIELD_PUBLISH, *JMRI_WRITES, *GRANTS, *MIMIC_STARTS):
+                    with self.subTest(holder=name, cmd=cmd), mock_env(HART_OPERATING_FLAG=str(flag), **HOSTS):
+                        done = run(SUBAGENT_GUARD, cmd, str(own), agent="process-engineer", agent_id="a1")
+                        self.assertEqual(done.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

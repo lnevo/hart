@@ -28,7 +28,7 @@ Internal docs name a machine by its role, not by make or model.
 
 - Scripts with the most need of tests start at `jmri/scripts/signal_coordinator.py` and `jmri/layouts/hart/scripts/panel_status.py`.
 - Parked features (Entry/Exit, the Dispatcher System with its occupancy lamps, stations and yard throats, the USS CTC machine) live in `jmri/layouts/hart/parked/`, their scripts in `archive/code/parked/`. Do not list or fix them; their rules for the day they return are in [`docs/parked/UNPARK.md`](../parked/UNPARK.md).
-- Launch or "fix paint" scripts never command field turnouts or publish `track/cmd` (R2).
+- Launch or "fix paint" scripts never command field turnouts or publish `track/cmd` (R74).
 - **LCOS bridge (R16).** `serial_to_mqtt` runs on the Pi as the `lcos-bridge` systemd service (`~/lcos-bridge`, `./bridge start|stop|status|log`). A lab test that needs the Nano's port stops it first and starts it again before the turn ends.
 - **Signal Mast Logic (R30, ruled 2026-11-16).** JMRI's own discovery (stock Discover, Stage 1 in a sandbox rehearsal) is the reference. Judge signal logic by what it stores, not by a home-made SML model, and build no SML prediction tool; raise a disagreement only when the owner finds one ("I'd prefer to go with SML discovery if that makes things work more correctly, if I find a disagreement later we can discuss it"). The earlier model disagreed with discovery and failed on the hand-drawn tables, so its red results meant nothing.
 - **Staging masts (ruled 2026-11-17).** They are all virtual. Gained or lost SML pairs among them need no review: take stock discovery, mention the pair count in one line at most, and ask nothing.
