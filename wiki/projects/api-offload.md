@@ -115,6 +115,7 @@ Most of the credit stays unspent. The $0.012 per turn was measured on short jobs
 - FP5: remove the panel-step skip and golden panels reuse (D1215-70c3) | 12-15 12:50 | done (#2690)
 - FP6: golden stamp reuse and the tracer back; make panels still runs every step (D1215-0a81, reverses D1215-70c3) | 12-15 18:40 | done (#2699)
 - FP9: golden runs on every PR that changes a panels input (D1215-c464); FP8 dropped, FP7 moot under FP9 | lands ~21:30 12-15 | in progress
+- FP11: golden stops rebuilding panels (CHECK=1 covers them); site and document builds only | lands ~22:15 12-15 | in progress
 - Sweep check: run sweeps or not, by the owner's Max capacity left | Wed 2026-12-16 night | waiting
 - Owner decides the cleaning plan (BO 2's standing go ends) | Thu 2026-12-17 19:00 | waiting
 - Cleaning plan review: P2 list, B (P5) | 2026-12-24 | waiting
@@ -197,4 +198,5 @@ Spend: $55.82 by the ledger before FP6 (CS1 added $1.81); FP6 added $5.99 (it ru
 - G2's saving is 0 s today. On a one-file `factory/agent` change, panels still built (199 s): the schematic step is never stamped. Since #2665 (12-15 02:33), `publish_draft.py` runs `git status` in the plugin, and `status` is not in `traced_read.GIT_READ`. Fix: FP7.
 - Corrected: wiring-deck fails only when golden runs under an interpreter without python-pptx (the 19:20 measure used Homebrew python3). make ready runs it under hart-python, where it passes and the base cache is reused (FP8 dropped).
 - FP7 would have saved about 200 s per golden run, but FP9 runs golden only when a panels input changed, and then panels builds anyway; FP7 dropped (desk, 12-15 20:10).
+- FP11 also removes G2, the panel stamps and the tracer (owner via the desk, 12-15 21:03): with no panels build in golden nothing reads them.
 

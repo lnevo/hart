@@ -199,19 +199,15 @@ class ManifestTest(unittest.TestCase):
             with self.assertRaisesRegex(S.SnapshotError, "not a snapshot manifest"):
                 S.read_manifest(path)
 
+    def test_an_inputs_entry_that_is_not_a_list_of_strings_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            golden = Path(tmp) / "golden.toml"
+            golden.write_text('[inputs]\npublications = "a/**"\n')
+            with self.assertRaisesRegex(S.SnapshotError, "publications must be a list of strings"):
+                S.read_contract(golden)
+
 
 class OutputListTest(unittest.TestCase):
-    def test_panels_manifest_outputs(self) -> None:
-        outs = S.panel_outputs(ROOT / S.PANELS_TOML)
-        for path in (
-            "jmri/layouts/hart/output/tables.xml",
-            "cats/panels/HART_ABS.xml",
-            "cats/panels/HART_CTC.xml",
-            "docs/ops/stations/*",
-        ):
-            self.assertIn(path, outs)
-        self.assertEqual(len(outs), len(set(outs)))
-
     def test_written_by_follows_content_links_only(self) -> None:
         graph = {
             "nodes": [

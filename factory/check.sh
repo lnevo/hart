@@ -357,7 +357,7 @@ SLOW+="test_main_panel_names_copies.py "
 # test_build_layout_le.built(), cached per process, so three jobs solved the sheet three times side by side with an
 # empty schematic cache (about 5 minutes each).
 LE_TESTS="test_build_layout_le test_le_cutover test_le_mast_parity"
-SLOW+=" test_panel_stamps.py test_build_tables.py test_build_panels.py "
+SLOW+=" test_build_tables.py test_build_panels.py "
 slow_first() {
   local f
   for f in "$@"; do [[ "$SLOW" == *" ${f##*/} "* ]] && echo "$f"; done
@@ -392,12 +392,11 @@ for d in "$JMRI_TESTS" tools/hosts/tests factory/audit/tests jmri/build/schemati
   fi
 done
 BY_CLASS=" test_worktrees.py "
-BY_CLASS+=" test_panel_stamps.py "      # in jmri/build/schematic/tests
 # in tools/hosts/tests: the deploy scripts in scratch repos took 456 s and 274 s per file, 94 s at most per class side
 # by side. Unsharded CI keeps one job per file (its cores are full); CHECK_SHARD splits them, for shards.py to spread.
 [[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
-# A class in BY_METHOD runs one job per test (test_panel_stamps.ShellTest: eight runs of build_panels.sh in scratch repos).
-BY_METHOD=" test_panel_stamps.ShellTest "
+# A class in BY_METHOD runs one job per test.
+BY_METHOD=" "
 # The map's drawing tests run only when factory/ci/map_draw_gate.py exits 0 (docs/pipeline-map/checks-and-remote.md).
 draw_why="$("$PY" factory/ci/map_draw_gate.py)"
 draw_rc=$?

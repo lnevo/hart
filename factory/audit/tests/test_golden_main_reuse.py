@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import shutil
 import sys
 import tempfile
@@ -45,7 +44,7 @@ class AncestorReuseTest(unittest.TestCase):
             ),
         )
         self.build = S.Build(self.steps, outputs=lambda copy: [])
-        self.gate = G.Gate(self.tmp / "cache", S.Contract(ignored=("wiki/**",)), (self.engine,), self.build)
+        self.gate = G.Gate(self.tmp / "cache", S.Contract(), (self.engine,), self.build)
 
     def commit(self, files: dict[str, bytes]) -> str:
         write(self.repo, files)
@@ -120,44 +119,37 @@ class AncestorReuseTest(unittest.TestCase):
 
 class GateTriggerTest(unittest.TestCase):
     def runs(self, *paths: str) -> bool:
-        with mock.patch.object(G, "changed_files", return_value=paths):
-            return ready_tools.panels_changed(G, ROOT, "b" * 40)
+        with (
+            mock.patch.object(G, "has_contract", return_value=True),
+            mock.patch.object(G, "changed_files", return_value=paths),
+        ):
+            return not ready_tools.golden_skip(G, ROOT, "b" * 40)
 
-    def test_a_data_file_runs_golden(self) -> None:
+    def test_a_data_csv_runs_golden_and_its_panels_outputs_are_not_compared(self) -> None:
         self.assertTrue(self.runs("jmri/layouts/hart/data/x.csv"))
+        with (
+            mock.patch.object(S, "publication_outputs", return_value=[]),
+            mock.patch.object(S, "site_view_outputs", return_value=[]),
+        ):
+            self.assertEqual(list(S.PARKED), S.output_paths(ROOT))
 
-    def test_a_note_alone_skips(self) -> None:
-        self.assertFalse(self.runs("jmri/AGENTS.md"))
+    def test_the_site_inputs_cover_a_schematic_build_script_so_it_runs_golden(self) -> None:
+        self.assertTrue(self.runs("jmri/build/schematic/build_masts.py"))
 
-    def test_runner_plumbing_alone_skips(self) -> None:
-        self.assertFalse(self.runs("tools/hosts/x.sh"))
+    def test_a_factory_agent_script_alone_does_not_run_golden(self) -> None:
+        self.assertFalse(self.runs("factory/agent/x.py"))
 
-    def test_a_kept_script_runs(self) -> None:
-        self.assertTrue(self.runs("jmri/layouts/hart/scripts/layout_facts.py"))
+    def test_a_note_under_no_input_does_not_run_golden(self) -> None:
+        self.assertFalse(self.runs("wiki/x.md", "factory/audit/y.py"))
 
-    def test_an_unused_script_skips(self) -> None:
-        self.assertFalse(self.runs("jmri/layouts/hart/scripts/diagnose_x.py"))
+    def test_parked_ctc_alone_runs_golden(self) -> None:
+        self.assertTrue(self.runs(S.PARKED[0] + "/x.xml"))
 
-    def test_one_consequential_file_among_skipped_ones_runs(self) -> None:
-        self.assertTrue(self.runs("jmri/AGENTS.md", "tools/hosts/x.sh", "jmri/layouts/hart/data/x.csv"))
-
-    def test_a_test_file_under_a_panels_input_skips(self) -> None:
-        self.assertFalse(self.runs("jmri/build/schematic/test_x.py", "cats/tests/t.py"))
-
-    def test_every_script_a_panels_step_runs_is_kept(self) -> None:
+    def test_the_hart_contract_names_no_panels_build_fallback_or_gate(self) -> None:
         contract = S.read_contract(ROOT / S.GOLDEN_TOML)
-        with (ROOT / "jmri/build/schematic/panel_code.csv").open() as f:
-            patterns = [r["pattern"] for r in csv.DictReader(f)]
-        scripts = [p for p in patterns if p.startswith("jmri/layouts/hart/scripts/")]
-        self.assertTrue(scripts)
-        self.assertEqual([], [p for p in scripts if p not in contract.gate_keep])
-
-    def test_a_gate_table_must_hold_lists_of_strings(self) -> None:
-        bad = Path(tempfile.mkdtemp()) / "g.toml"
-        self.addCleanup(shutil.rmtree, bad.parent)
-        bad.write_text('[gate]\nskip = "x"\n')
-        with self.assertRaisesRegex(S.SnapshotError, "skip must be a list of strings"):
-            S.read_contract(bad)
+        self.assertNotIn("panels", [s.name for s in S.contract_build(contract).steps])
+        self.assertNotIn("panels", dict(contract.inputs))
+        self.assertFalse(hasattr(contract, "fallback"))
 
 
 if __name__ == "__main__":
