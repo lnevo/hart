@@ -60,7 +60,7 @@ The CC waybill inventory is compared by shipment code both ways: a code STS has 
 
 ### STS masters
 
-These are the same comparisons as `make sts-compare`. `sts_snapshot.compare_kind` reads each master and the snapshot rows. A master column that the snapshot rows have no field for is listed in the note as not compared. The STS car side needs `cars.json`, which `make sts-snapshot` writes; without it the report says so and lists the side as not compared.
+These are the same comparisons as `make sts-review`. `sts_snapshot.compare_kind` reads each master and the snapshot rows. A master column that the snapshot rows have no field for is listed in the note as not compared. The STS car side needs `cars.json`, which `make sts-snapshot` writes; without it the report says so and lists the side as not compared.
 
 ## What is not compared
 

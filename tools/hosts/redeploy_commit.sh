@@ -199,6 +199,6 @@ if [[ "$rc" -ne 0 ]]; then
 elif [[ -n "$STAGE_ONLY" ]]; then
   echo "Staged $SHORT into $STAGE_ONLY (nothing deployed)."
 else
-  echo "Redeployed $SHORT. Go forward again with make deploy-layout (or deploy-all) from main."
+  echo "Redeployed $SHORT. Go forward again with make deploy-layout from main."
 fi
 exit "$rc"

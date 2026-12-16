@@ -1148,7 +1148,7 @@ kind = "output"
 status = "live"
 path = "www/library/pipeline-map.html"
 local = true
-desc = "Local copy of the website's pipeline map, for the site preview; not committed (ADR-036): make map builds it, and the website build writes its own copy (site_page())."
+desc = "Local copy of the website's pipeline map, for the site preview; not committed (ADR-036): make site-data builds it, and the website build writes its own copy (site_page())."
 
 [[node]]
 id = "www/assets/behind/panel-evolution"
@@ -1401,7 +1401,7 @@ label = "screenshot.py"
 kind = "generator"
 status = "live"
 path = "www/scripts/screenshot.py"
-desc = "make shot: screenshots a page at desktop and phone width for a check by eye; writes only scratch images."
+desc = "Screenshots a page at desktop and phone width for a check by eye; writes only scratch images."
 
 [[node]]
 id = "www/scripts/ux_measure.py"

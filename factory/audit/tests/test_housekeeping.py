@@ -426,7 +426,7 @@ class AfterWait(unittest.TestCase):
         lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
         self.assertEqual(self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {here} --landed agent/claude/x"])
         self.assertIn(
-            f"landed sweep: this shell is inside {self.landed}: cd out of it; make wt-sweep then removes it", lines
+            f"landed sweep: this shell is inside {self.landed}: cd out of it; make housekeeping then removes it", lines
         )
 
     def test_the_cd_out_line_follows_a_keep_for_this_session(self) -> None:
@@ -434,7 +434,7 @@ class AfterWait(unittest.TestCase):
         self.sweep_out = f"waiting {self.landed} (agent/claude/x): in use by this session; a later sweep removes it\n"
         lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
         self.assertIn(
-            f"landed sweep: this shell is inside {self.landed}: cd out of it; make wt-sweep then removes it", lines
+            f"landed sweep: this shell is inside {self.landed}: cd out of it; make housekeeping then removes it", lines
         )
 
     def test_a_worktree_kept_for_another_reason_gets_no_cd_out_line(self) -> None:
@@ -751,7 +751,9 @@ class MakeTargets(unittest.TestCase):
 
     def test_the_targets_call_housekeeping_py(self) -> None:
         self.assertEqual(self.dry("housekeeping-install"), "python3 factory/agent/housekeeping.py install")
-        self.assertEqual(self.dry("housekeeping-uninstall"), "python3 factory/agent/housekeeping.py uninstall")
+        self.assertEqual(
+            self.dry("housekeeping-install", "UNINSTALL=1"), "python3 factory/agent/housekeeping.py uninstall"
+        )
 
 
 if __name__ == "__main__":

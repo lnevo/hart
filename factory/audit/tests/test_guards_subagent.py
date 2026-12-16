@@ -200,7 +200,7 @@ class SubagentGuard(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        for command in ("make wt-sweep", "python3 factory/agent/worktrees.py sweep --dry-run", "make wt TOPIC=x"):
+        for command in ("make housekeeping", "python3 factory/agent/worktrees.py sweep --dry-run", "make wt TOPIC=x"):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
 

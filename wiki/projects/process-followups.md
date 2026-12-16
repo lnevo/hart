@@ -181,7 +181,7 @@ Notes for the closing retro (second lead, 2026-12-11 14:14 to 17:00).
 - Broke: 11 CI breaks on 2026-12-11 came from check.sh unit jobs `make ready` never ran (F16 stage 1 found it; stage 2 closes it). Why: make ready grew its own step list and nothing compared it with CI. Change: the parity test now fails on drift.
 - Broke: orient showed a stale "ax fell" warning from the 00:10 cache after scores.json was rebaselined (F14), then a ValueError because `git log -- <path>` ran from `factory/agent/`, where the pathspec matched nothing (#2266). Change: pathspecs that start at the repo root (`:(top)`), and a test run from a subfolder.
 - Broke: the AX card counted wall-clock orient time, so a busy Mac lowered a repo score (F20 switched to CPU time).
-- Broke: the lead's clock times in messages ran about 50 minutes ahead of the real clock; the portal ETAs from `make lanes` were right. Change: take times from `date` or the tools, never from memory.
+- Broke: the lead's clock times in messages ran about 50 minutes ahead of the real clock; the portal ETAs from `make note` were right. Change: take times from `date` or the tools, never from memory.
 - Broke: a lead's guess of its own context % is only an estimate; F19b makes it visible (`make note CONTEXT=`) so the desk can plan hand-offs.
 - Friction: new `.js` files lower `tested_share` though their Python side is tested (F22); a CI runner failing to start Chrome stopped a land once (rerun fixed it).
 

@@ -2,29 +2,17 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: status-preview capacity orient inflight whois skill-usage
 
-.PHONY: housekeeping housekeeping-install housekeeping-uninstall reconcile
-housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then make reconcile (its failure does not change the exit code); DRY=1 names them only. The launchd agent runs it hourly
+.PHONY: housekeeping housekeeping-install
+housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. The launchd agent runs it hourly
 	@rc=0; $(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) || rc=$$?; \
-	$(PY) factory/agent/reconcile.py $(if $(filter 1 yes true,$(value DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make reconcile' >&2; exit $$rc
+	$(PY) factory/agent/reconcile.py $(if $(filter 1 yes true,$(value DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make housekeeping again' >&2; exit $$rc
 
-reconcile:  ## Close lane rows, passed ETAs and the unowned project from ground truth (PRs, worktrees, live sessions) with lane-end, ETA-clear and project events; DRY=1 prints what it would write and the stale_rows and passed_etas counts. Closes nothing when GitHub cannot be read
-	@$(PY) factory/agent/reconcile.py $(if $(filter 1 yes true,$(value DRY)),--dry-run)
-
-.PHONY: notify
-notify:  ## Raise the owner alarms (main red twice, portal stale, a worktree kept over 24 h); the session the owner talks to shows each once; DRY=1 names them only. make housekeeping runs it hourly
-	@$(PY) factory/agent/owner_notify.py check $(if $(filter 1 yes true,$(value DRY)),--dry-run)
-
-housekeeping-install:  ## Install the per-user launchd agent that runs make housekeeping in the main checkout every hour (log in ~/.cache/hart/housekeeping/)
-	@$(PY) factory/agent/housekeeping.py install
-
-housekeeping-uninstall:  ## Unload and remove the hourly housekeeping launchd agent
-	@$(PY) factory/agent/housekeeping.py uninstall
+housekeeping-install:  ## Install the per-user launchd agent that runs make housekeeping in the main checkout every hour (log in ~/.cache/hart/housekeeping/); UNINSTALL=1 unloads and removes it instead
+	@$(PY) factory/agent/housekeeping.py $(if $(value UNINSTALL),uninstall,install)
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@$(PY) factory/agent/skill_usage.py --days $${DAYS:-30}
 
-skill-evals:  ## By hand only, costs model calls: ask Claude which skill or agent each sample prompt in factory/audit/skill_triggers.toml picks: make skill-evals [ONLY="skill:deploy agent:tool-fixer"] [MODEL=sonnet] [DRY=1 (print the calls)]
-	@$(PY) factory/audit/check_skill_triggers.py --live $(if $(value ONLY),--only $(call sh_args,ONLY)) $(if $(value MODEL),--model $(call sh_arg,MODEL)) $(if $(value DRY),--dry-run)
 
 ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-5, factory/agent/ux_rubric_5.toml, written to ux5-*.json: the eight measured areas and Facts sourced and Value to readers from the facts register, factory/agent/ux_facts.py) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-6: factory/agent/ux_rubric_6.toml, Facts sourced weighted by source tier, written to ux6-*.json; ux-2: factory/agent/ux_rubric_2.toml, written to ux2-*.json; ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac is busy (load over HART_BUSY_LOAD, default 3/8 of the cores) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
 	@$(PY) factory/agent/ux_remote.py $(if $(filter 1 yes true,$(value LOCAL)),--local) -- --commit $(if $(value COMMIT),$(call sh_arg,COMMIT),HEAD) $(if $(value BASE),--base $(call sh_arg,BASE)) $(if $(value PAGES),--pages $(call sh_args,PAGES)) $(if $(filter 1 yes true,$(value FRESH)),--fresh) $(if $(filter 1 yes true,$(value JSON)),--json) $(if $(value RUBRIC),--rubric $(call sh_arg,RUBRIC))

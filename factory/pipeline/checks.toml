@@ -79,7 +79,7 @@ group = "static"
 cmd = ["python3", "factory/repo/build_pipeline_map.py", "--check"]
 domain = "factory"
 label = "build_pipeline_map.py"
-desc = "Derives the map from its declarations (factory/pipeline/map) and the generated lanes, and checks both map pages build; --check writes nothing and warns on a box whose path git does not track. Neither the graph nor the pages are committed (ADR-036, ADR-037): make map locally, the site build for the website."
+desc = "Derives the map from its declarations (factory/pipeline/map) and the generated lanes, and checks both map pages build; --check writes nothing and warns on a box whose path git does not track. Neither the graph nor the pages are committed (ADR-036, ADR-037): make site-data locally, the site build for the website."
 docs_only = true
 inputs = [
   { path = "factory/pipeline/map", label = "declarations" },
@@ -98,7 +98,7 @@ inputs = [
   { path = "factory/pipeline/panels.toml", label = "manifest lane" },
 ]
 outputs = [
-  { path = "docs/pipeline-map/index.html", label = "make map" },
+  { path = "docs/pipeline-map/index.html", label = "make site-data" },
   { path = "www/library/pipeline-map.html", label = "--public" },
 ]
 # what the agent-doc lane reads (factory/repo/agent_docs_map.scan_globs()), then .gitmodules (the submodule boxes)

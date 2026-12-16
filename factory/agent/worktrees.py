@@ -397,7 +397,7 @@ def sweep(
         if run.out_of_time():
             lines.append(
                 f"left the remaining submodules for the next sweep (time budget {budget:g}s; "
-                f"make wt-sweep sweeps them now){tag}"
+                f"make housekeeping sweeps them now){tag}"
             )
             break
         try:
@@ -569,7 +569,7 @@ def removal_lines(remove: list[Worktree], main: str, run: SweepRun, busy: Busy, 
         if not run.dry_run and spent(run.budget, run.clock):
             lines.append(
                 f"left {len(remove) - i} merged worktree(s) for the next sweep (time budget {run.budget:g}s; "
-                "make wt-sweep removes them now)"
+                "make housekeeping removes them now)"
             )
             break
         note = tree.note or worktree_rules.Note("merged")
