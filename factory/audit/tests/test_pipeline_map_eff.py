@@ -4,7 +4,6 @@ helpers in factory/repo/pipeline_map_helpers.js."""
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 import shutil
@@ -22,10 +21,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "factory/repo/build_pipeline_map.py")
-assert SPEC is not None and SPEC.loader is not None
-MAP = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MAP)
+from pipeline_map_fixtures import MAP  # noqa: E402  (its MAP.load derives the repo's graph once per process)
 EFF = MAP.EFF
 hartlib.root.use("factory/repo")
 import pipeline_map_eff  # noqa: E402

@@ -27,6 +27,10 @@ class RepoPagesTest(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node is not installed")
 class LayoutTest(LayoutCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.page = MAP.render(json.loads(MAP.graph_text(MAP.graph())))
+
     def test_nodes_stay_in_their_lane_without_overlap(self) -> None:
         for graph in (self.graph(), json.loads(MAP.graph_text(MAP.graph()))):
             lay = js_layout(graph)
@@ -163,7 +167,7 @@ process.stdout.write(JSON.stringify(out));"""
             "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
         )
         lit = self.run_js(call, str(MAP.graph_file()))
-        page = MAP.render(graph)  # the page carries both marks, or the hover cannot see them
+        page = self.page  # the page carries both marks, or the hover cannot see them
         self.assertIn('"side":"pull"', page)
         self.assertIn('"runner":true', page)
         self.assertIn("jmri/build/schematic/build_cats_panel.py", lit)  # signals.json's reader
@@ -181,6 +185,12 @@ process.stdout.write(JSON.stringify(out));"""
 
 
 class PageTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        # why: the real graph's plain page is rendered once for the tests that only read it
+        cls.data = MAP.load(MAP.GRAPH)
+        cls.page = MAP.render(cls.data)
+
     def test_check_builds_both_pages_and_writes_nothing(self) -> None:
         # why: the check check.sh and CI run draws both pages in memory and writes no file
         with (
@@ -239,8 +249,7 @@ class PageTest(unittest.TestCase):
                 MAP.site_page(graph)
 
     def test_a_page_that_lost_its_parts_fails_its_check(self) -> None:
-        data = MAP.load(MAP.GRAPH)
-        page = MAP.render(data)
+        data, page = self.data, self.page
         MAP.check_page(page, data, site=False)
         cases = (
             (page.replace("const DATA = ", "const XDATA = "), "no graph data"),
@@ -268,7 +277,7 @@ class PageTest(unittest.TestCase):
             MAP.check_page(page, data, site=True)
 
     def test_a_swapped_box_fails_even_when_the_counts_match(self) -> None:
-        data = MAP.load(MAP.GRAPH)
+        data = self.data
         first, second = data["nodes"][0]["id"], data["nodes"][1]["id"]
         swapped = {**data, "nodes": [data["nodes"][1], *data["nodes"][1:]]}  # first box gone, second twice
         page = MAP.render(swapped)
