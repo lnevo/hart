@@ -10,7 +10,7 @@ Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home
 - **Docs in the close-out:** step 1 of that file covers the `docs/` summary line and index rerun, the Open work list in `wiki/home.md`, the `Status:` line on hand-off pages and `wiki/not-pending.md`.
 - **Guards:** [`.cursor/hooks.json`](../hooks.json) runs the Claude Code hooks themselves through [`.claude/hooks/cursor_adapter.py`](../../.claude/hooks/cursor_adapter.py), so a block reads the same in both tools. Do not work around a deny.
   - `main_guard.py` (PreToolUse Bash) on `beforeShellExecution`
-  - `edit_guard.py` (PreToolUse Edit|Write|MultiEdit|NotebookEdit) on `preToolUse Write`
+  - `edit_guard.py` (PreToolUse Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob) on `preToolUse Write`
   - `check_after_edit.py` (PostToolUse Edit|Write|MultiEdit) on `postToolUse Write`
   - `worktree_sweep.py` (PostToolUse Bash) on `postToolUse Shell`
   - `worktree_sweep.py` (SessionStart) on `sessionStart`
