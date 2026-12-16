@@ -313,13 +313,15 @@ class PiChangedSinceLastDeploy(GateHarness):
         self.assertFalse(any("bash -s --" in c for c in self.calls()), self.calls())
         self.assertIn("Windows deploy done.", done.stdout)
 
-    def test_discarding_skips_the_check(self) -> None:
+    def test_discarding_goes_on_to_ship_to_both(self) -> None:
         self.unpulled("ops", "tables")
+        self.hosts_ok()
         self.env["HART_DISCARD_PI_CHANGES"] = "1"
-        done = gate_step(self, "DO_PI=1\ncheck_pi_unpulled")
+        done = self.deploy("--pi", "--win")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertEqual([], self.calls())
-        self.assertNotIn("STOP", done.stderr)
+        self.assertFalse(any("bash -s --" in c for c in self.calls()), self.calls())
+        self.assertIn("Pi deploy done.", done.stdout)
+        self.assertIn("Windows deploy done.", done.stdout)
 
     def test_a_failed_check_stops_too(self) -> None:
         """The check itself failing (ssh drops) is a stop with its own text, not a pass."""
