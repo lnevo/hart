@@ -211,6 +211,32 @@ class MainGuard(unittest.TestCase):
             self.flag.chmod(0o600)
 
 
+class YardmasterModule(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, str(ROOT / ".claude/hooks"))
+        self.addCleanup(sys.path.remove, str(ROOT / ".claude/hooks"))
+        import yardmaster  # noqa: PLC0415
+
+        self.ym = yardmaster
+
+    def test_the_main_checkout_comes_from_git_not_the_cwd(self) -> None:
+        root = self.ym.repo_root()
+        self.assertTrue(root and Path(root, ".git").is_dir(), root)
+        self.assertEqual(self.ym.session_task("/tmp"), "")
+        self.assertEqual(self.ym.session_task(""), "")
+
+    def test_a_grant_message_names_the_owner_command(self) -> None:
+        found = self.ym.grant_problem("tools/hosts/operating.sh off --owner", "")
+        self.assertIn("! tools/hosts/operating.sh off --owner", found or "")
+        self.assertIsNone(self.ym.grant_problem("tools/hosts/operating.sh status", ""))
+
+    def test_reads_of_the_json_api_are_not_writes(self) -> None:
+        for cmd in JMRI_READS:
+            self.assertFalse(self.ym.jmri_write(cmd), cmd)
+        for cmd in JMRI_WRITES:
+            self.assertTrue(self.ym.jmri_write(cmd), cmd)
+
+
 class SubagentGuard(unittest.TestCase):
     def test_host_actions_and_layout_commands_are_blocked_under_every_holder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

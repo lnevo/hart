@@ -155,8 +155,7 @@ RULES = {
         "tools/hosts/operating.sh status, and wait for the holder to release it or ask the owner",
     ),
     "yardmaster-grant": Rule(
-        "Only the owner grants, hands over or takes the Yardmaster flag (R74).",
-        "ask the owner to run it themselves in this session: `! tools/hosts/operating.sh ...`",
+        "Only the owner grants or takes the Yardmaster flag (R74).", "the owner runs `! tools/hosts/operating.sh ...`"
     ),
     "field-command": Rule(
         "Publishing to the field command topics commands turnouts directly; no one does that (the Yardmaster).",
@@ -782,11 +781,9 @@ def decide(data: dict) -> int:
         return refuse(
             data, GUARD, "field-command", command, "This publishes to track/cmd, which commands field turnouts."
         )
-    grant = yardmaster.grant_problem(command, cwd)
-    if grant:
+    if grant := yardmaster.grant_problem(command, cwd):
         return refuse(data, GUARD, "yardmaster-grant", command, grant)
-    flag = operating()
-    session = str(data.get("session_id") or "")
+    flag, session = operating(), str(data.get("session_id") or "")
     if yardmaster.jmri_write(command) and not holds_layout(flag, cwd, session):
         holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
         return refuse(data, GUARD, "layout-command", command, f"This sends a layout command through JMRI; {holder}.")
