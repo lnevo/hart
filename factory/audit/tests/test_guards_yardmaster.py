@@ -43,6 +43,47 @@ FIELD_PUBLISH = " ".join(["mosquitto_pub", "-h", "example.invalid", "-t", "track
 JMRI_WRITES = (
     'curl -X POST http://fakeweb.test:12080/json/turnout/IT1 -d \'{"data":{"state":4}}\'',
     "curl -s --data '{}' http://fakeweb.test:12080/json/signalMast/SM1",
+    "curl --request PUT 'http://192.0.2.7:12080/json/route/R1'",
+    "wget --post-data='{}' http://fakeweb.test/json/turnout/IT2",
+    'wget --method=PUT -O- "http://192.0.2.7:12080/json/light/IL1"',
+    "http POST fakeweb.test:12080/json/turnout/IT1 data:='{\"state\":2}'",
+    "https fakeweb.test/json/signalHead/SH1 state:=4",
+    "python3 -c \"import requests; requests.post('http://192.0.2.7:12080/json/turnout/IT1', json={})\"",
+    'python3 -c \'import urllib.request as u; u.urlopen(u.Request("http://h:12080/json/lights/IL1", data=b"{}"))\'',
+    'bash -c "curl -X PUT http://h/json/turnout/IT3"',
+)
+GRANTS = (
+    "tools/hosts/operating.sh on --by agent fix-l5",
+    "tools/hosts/operating.sh on --by agent fix-l5 --layout-off",
+    "tools/hosts/operating.sh on --layout-off",
+    "tools/hosts/operating.sh on",
+    "tools/hosts/operating.sh on ops session",
+    "tools/hosts/operating.sh on --by owner",
+    "tools/hosts/operating.sh on --by speedmatch",
+    "tools/hosts/operating.sh off --owner",
+    "tools/hosts/operating.sh off --by agent other-task",
+    "bash tools/hosts/operating.sh on --by agent fix-l5",
+    "sh ./tools/hosts/operating.sh off --owner",
+    "env A=1 /abs/path/tools/hosts/operating.sh on --by agent fix-l5",
+    "'tools/hosts/operating.sh' 'on' '--by' 'agent' 'fix-l5'",
+    "O=tools/hosts/operating.sh; $O on --by agent fix-l5",
+    "bash -c 'tools/hosts/operating.sh on --by agent fix-l5 --layout-off'",
+    "cd tools/hosts && ./operating.sh on --by agent fix-l5",
+    "echo on | xargs tools/hosts/operating.sh",
+    "cp tools/hosts/operating.sh /tmp/o.sh && /tmp/o.sh on --by agent fix-l5",
+    "printf 'by=agent\\ntask=fix-l5\\n' > ~/.hart_operating",
+    "HART_OPERATING_FLAG=/tmp/f tools/hosts/operating.sh on --by agent fix-l5",
+    "cat tools/hosts/operating.sh > /tmp/o.sh",
+)
+OWN_CLEARS = (
+    "tools/hosts/operating.sh status",
+    "tools/hosts/operating.sh guard 'a deploy'",
+    "tools/hosts/operating.sh off --by agent fix-l5",
+    "tools/hosts/operating.sh off --by speedmatch",
+    "tools/hosts/operating.sh off",
+    "cat tools/hosts/operating.sh",
+    'grep -n "operating.sh on" docs/x.md 2>&1',
+    "cat ~/.hart_operating",
 )
 JMRI_READS = ("curl -s http://fakeweb.test:12080/json/turnouts", "curl http://fakeweb.test:12080/json/route/R1")
 
@@ -55,10 +96,12 @@ class MainGuard(unittest.TestCase):
         self.flag = self.tmp / "operating"
         self.own = self.tmp / ".claude/worktrees/fix-l5"
         self.other = self.tmp / ".claude/worktrees/other-task"
-        for d in (self.own, self.other):
+        self.spoof = self.tmp / "spoof/.claude/worktrees/fix-l5"
+        for d in (self.own, self.other, self.spoof):
             d.mkdir(parents=True)
+        self.out = ""
 
-    def code(self, command: str, flag: str | None, cwd: Path) -> int:
+    def code(self, command: str, flag: str | None, cwd: Path | str, session: str = "s1") -> int:
         self.flag.unlink(missing_ok=True)
         if flag is not None:
             self.flag.write_text(flag, encoding="utf-8")
@@ -66,17 +109,22 @@ class MainGuard(unittest.TestCase):
         guard.OPERATING_FLAG = str(self.flag)
         guard.main_checkout = lambda target: False
         guard.on_main = lambda target, branched: False
+        guard.yardmaster.ROOT = str(self.tmp)
+        self.addCleanup(setattr, guard.yardmaster, "ROOT", None)
         saved = sys.stdin
-        sys.stdin = io.StringIO(json.dumps({"tool_input": {"command": command}, "cwd": str(cwd)}))
+        data = {"tool_input": {"command": command}, "cwd": str(cwd), "session_id": session}
+        sys.stdin = io.StringIO(json.dumps(data))
+        err = io.StringIO()
         try:
             with (
                 mock_env(CLAUDE_PROJECT_DIR=str(ROOT), HART_GUARD_OPERATING="", **HOSTS),
                 contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(io.StringIO()),
+                contextlib.redirect_stderr(err),
             ):
                 return guard.main()
         finally:
             sys.stdin = saved
+            self.out = err.getvalue()
 
     def test_host_actions_pass_idle_and_for_the_agent_holders_own_task_only(self) -> None:
         for cmd in HOST_ACTIONS:
@@ -110,6 +158,44 @@ class MainGuard(unittest.TestCase):
         for cmd in JMRI_READS:
             self.assertEqual(self.code(cmd, None, self.other), 0, cmd)
 
+    def test_an_agent_never_grants_or_takes_the_flag_in_any_form(self) -> None:
+        for cmd in GRANTS:
+            for name, flag in {"idle": None, **HOLDERS}.items():
+                with self.subTest(cmd=cmd, holder=name):
+                    self.assertEqual(self.code(cmd, flag, self.own), 2)
+        self.code(GRANTS[1], None, self.own)
+        self.assertIn("! tools/hosts/operating.sh on --by agent fix-l5 --layout-off", self.out)
+
+    def test_an_agent_reads_the_flag_and_clears_only_its_own_task(self) -> None:
+        for cmd in OWN_CLEARS:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own), 0)
+        self.assertEqual(self.code(OWN_CLEARS[2], HOLDERS["agent"], self.other), 2)
+        self.assertEqual(self.code(OWN_CLEARS[2], HOLDERS["agent"], self.spoof), 2)
+
+    def test_the_speed_match_job_still_sets_its_own_flag_and_gives_no_rights(self) -> None:
+        job = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py"
+        self.assertEqual(self.code(job, None, self.other), 0)
+        self.assertEqual(self.code(job, HOLDERS["speedmatch"], self.other), 0)
+        for cmd in (*HOST_ACTIONS, *JMRI_WRITES):
+            self.assertEqual(self.code(cmd, HOLDERS["speedmatch"], self.own), 2, cmd)
+
+    def test_only_a_cwd_inside_the_main_checkouts_worktree_holds_the_layout(self) -> None:
+        cmd = HOST_ACTIONS[0]
+        for cwd in (self.spoof, self.other, self.tmp, "", self.tmp / "gone/.claude/worktrees/fix-l5", "/tmp"):
+            with self.subTest(cwd=cwd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], cwd), 2)
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own / "."), 0)
+
+    def test_only_the_first_session_of_the_task_holds_the_layout(self) -> None:
+        cmd = JMRI_WRITES[0]
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session=""), 2)
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s1"), 0)
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s2"), 2)
+        self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s1"), 0)
+        renewed = HOLDERS["agent"].replace("since=x", "since=y")
+        self.assertEqual(self.code(cmd, renewed, self.own, session="s2"), 0)
+
     def test_an_unreadable_flag_blocks_host_actions(self) -> None:
         if os.geteuid() == 0:
             self.skipTest("root reads any file")
@@ -120,7 +206,7 @@ class MainGuard(unittest.TestCase):
             guard.OPERATING_FLAG = str(self.flag)
             with mock_env(HART_GUARD_OPERATING=""):
                 flag = guard.operating()
-            self.assertFalse(guard.holds_layout(flag, str(self.own)))
+            self.assertFalse(guard.holds_layout(flag, str(self.own), "s1"))
         finally:
             self.flag.chmod(0o600)
 
@@ -135,7 +221,7 @@ class SubagentGuard(unittest.TestCase):
                 flag.unlink(missing_ok=True)
                 if text is not None:
                     flag.write_text(text, encoding="utf-8")
-                for cmd in (*HOST_ACTIONS, FIELD_PUBLISH, *JMRI_WRITES):
+                for cmd in (*HOST_ACTIONS, FIELD_PUBLISH, *JMRI_WRITES, *GRANTS):
                     with self.subTest(holder=name, cmd=cmd), mock_env(HART_OPERATING_FLAG=str(flag), **HOSTS):
                         done = run(SUBAGENT_GUARD, cmd, str(own), agent="process-engineer", agent_id="a1")
                         self.assertEqual(done.returncode, 2)

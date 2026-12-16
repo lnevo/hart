@@ -308,7 +308,6 @@ class OperatingFlag(unittest.TestCase):
             "ssh other-host pkill java",
             "ssh -p 2222 owner@winbox.local hostname",
             "cat tools/hosts/pi_quit_panelpro.sh",
-            "tools/hosts/operating.sh off --owner",
             "tools/hosts/operating.sh status",
             "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --fetch /tmp/x.log",
             "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --kill",

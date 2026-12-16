@@ -28,7 +28,7 @@ The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.h
 | Read it | `tools/hosts/operating.sh status` (exit 0 when set, 1 when clear; prints the holder and task) |
 | Deploy anyway (owner only) | `HART_DEPLOY_WHILE_OPERATING=1` before the deploy: `sync_hart_package.sh` and `redeploy_commit.sh` refuse on their own while the flag is set |
 
-The task name is the folder of the session's worktree (`.claude/worktrees/<task>`): the main guard matches a session to the task by its working directory, and blocks a session it cannot match. An owner `on` takes over a speedmatch or agent flag; any other second `on` keeps the first. A flag left set is cleared only by its holder or the owner.
+Only the owner runs the `on` lines, `--layout-off` and `off --owner`, typing them with `!` in the session (`! tools/hosts/operating.sh on --by agent <task>`); the guards refuse them from an agent in every form. An agent runs `status`, `guard`, `off --by speedmatch` and `off --by agent <its own task>`. The task name is the folder of the session's worktree: the main guard matches a session whose working directory resolves inside `<main checkout>/.claude/worktrees/<task>`, then ties the task to the first such session that acts after the flag is set (its session id, kept in `<flag>.session`); any other session, or one it cannot resolve, is blocked. An owner `on` takes over a speedmatch or agent flag; any other second `on` keeps the first. A flag left set is cleared only by its holder or the owner.
 
 ## What the guards block
 

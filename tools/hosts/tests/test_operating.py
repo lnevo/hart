@@ -110,6 +110,23 @@ class OperatingFlag(unittest.TestCase):
         env = dict(os.environ, HART_OPERATING_FLAG=str(self.flag), HART_YARDMASTER_TASK="")
         self.assertEqual(subprocess.run(["bash", str(SCRIPT), "guard"], env=env, capture_output=True).returncode, 3)
 
+    def test_a_task_name_starting_with_a_dash_is_refused(self) -> None:
+        for args in (("on", "--by", "agent", "--layout-off"), ("on", "--by", "agent", "-x")):
+            with self.subTest(args=args):
+                done = self.run_it(*args)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("not starting with -", done.stderr)
+                self.assertFalse(self.flag.exists())
+
+    def test_setting_and_clearing_drops_the_recorded_session(self) -> None:
+        record = Path(f"{self.flag}.session")
+        record.write_text("since=old\nsession=s1\n")
+        self.assertEqual(self.run_it("on", "--by", "agent", "fix-l5").returncode, 0)
+        self.assertFalse(record.exists())
+        record.write_text("since=x\nsession=s1\n")
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 0)
+        self.assertFalse(record.exists())
+
     def test_bad_arguments_stop(self) -> None:
         for bad in (
             ("--by", "agent"),

@@ -45,7 +45,7 @@ enforcer = [
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_a_test_run_with_any_holder_reaches_only_the_fake_broker",
 ]
 motive = "owner, D1215-2925"
-gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI"
+gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI. The guards read command text: an agent cannot run the flag's owner commands as typed, wrapped or copied, but a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The holder session is the first session with that task's worktree as its cwd after the flag was set (main_guard records its session id); the owner sets the flag before the agent acts"
 
 [[ruling]]
 id = "R4"

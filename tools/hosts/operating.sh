@@ -26,7 +26,7 @@ FLAG="${HART_OPERATING_FLAG:-$HOME/.hart_operating}"
 usage() { sed -n '2,23p' "$0"; }
 
 field() { sed -n "s/^$1=//p" "$FLAG" 2>/dev/null | head -1; }
-valid_task() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; }
+valid_task() { [[ "$1" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*$ ]]; }  # why: a task never starts with -, so a flag is not read as one
 shown() {
   local task; task="$(field task)"
   echo "by=$(field by)${task:+ task=$task} since=$(field since) layout_off=$(field layout_off) reason=$(field reason)"
@@ -48,7 +48,7 @@ case "${1:-}" in
       echo "operating.sh: --by must be owner, speedmatch or agent TASK, not '${by}'" >&2; exit 2
     fi
     if [[ "$by" == agent ]] && ! valid_task "$task"; then
-      echo "operating.sh: --by agent needs the task's worktree folder (letters, digits, . _ -), not '${task}'" >&2; exit 2
+      echo "operating.sh: --by agent needs the task's worktree folder (letters, digits, . _ -, not starting with -), not '${task}'" >&2; exit 2
     fi
     if [[ "$layout_off" == yes && "$by" != agent ]]; then
       echo "operating.sh: --layout-off goes with --by agent TASK only" >&2; exit 2
@@ -59,13 +59,14 @@ case "${1:-}" in
       "$by" "$task" "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$layout_off" "$reason" > "$tmp"
     if [[ -f "$FLAG" && "$by" == owner && "$(field by)" != owner ]]; then
       was="$(field by)"
+      rm -f "$FLAG.session"
       mv "$tmp" "$FLAG"            # the owner outranks any other holder: only --owner clears it now
       echo "operating flag taken over by the owner${reason:+: $reason} (was $was)"
       exit 0
     fi
     # ln without -f fails when the flag exists: two calls at once cannot both set it
     if ln "$tmp" "$FLAG" 2>/dev/null; then
-      rm -f "$tmp"
+      rm -f "$tmp" "$FLAG.session"  # why: main_guard records the agent holder's session there
       echo "operating flag set: by=$by${task:+ task=$task}${reason:+ reason=$reason}"
     else
       rm -f "$tmp"
@@ -92,7 +93,7 @@ case "${1:-}" in
       echo "operating.sh: the flag is held by $holder${task:+ (task $task)} since $(field since); only that holder or the owner (--owner, when the owner says) clears it" >&2
       exit 1
     fi
-    rm -f "$FLAG"
+    rm -f "$FLAG" "$FLAG.session"
     echo "operating flag cleared"
     ;;
   status)

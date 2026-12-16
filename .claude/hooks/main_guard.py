@@ -52,13 +52,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import hook_git  # noqa: E402
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
+import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from cd_places import UNSHOWN, Place, cd_dest, places, uncommented, without_redirects  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
 
 SPLIT = shell_parse.ROUGH_SPLIT
 PUBLISH = re.compile(r"\bmosquitto_pub\b.*track/cmd|track/cmd.*\bmosquitto_pub\b", re.S)
-WORKTREE_TASK = re.compile(r"/\.claude/worktrees/([A-Za-z0-9._-]+)(?:/|$)")
 MERGE = re.compile(r"^\s*gh\s+pr\s+merge\b")
 BRANCHED = re.compile(r"^\s*git\s+(checkout\s+(-q\s+)?-[bB]|switch\s+(-q\s+)?-[cC])\s+\S+")
 # Commands that publish text: commits, tags, PRs, issues, comments, reviews and releases.
@@ -153,6 +153,10 @@ RULES = {
     "operating-flag": Rule(
         "The Yardmaster flag is set: the layout has a holder, and this session is not its task.",
         "tools/hosts/operating.sh status, and wait for the holder to release it or ask the owner",
+    ),
+    "yardmaster-grant": Rule(
+        "Only the owner grants, hands over or takes the Yardmaster flag (R74).",
+        "ask the owner to run it themselves in this session: `! tools/hosts/operating.sh ...`",
     ),
     "field-command": Rule(
         "Publishing to the field command topics commands turnouts directly; no one does that (the Yardmaster).",
@@ -250,13 +254,8 @@ def operating() -> OperatingFlag | None:
     )
 
 
-def session_task(cwd: str) -> str:
-    found = WORKTREE_TASK.search(os.path.realpath(cwd) if cwd else "")
-    return found.group(1) if found else ""
-
-
-def holds_layout(flag: OperatingFlag | None, cwd: str) -> bool:
-    return bool(flag and flag.by == "agent" and flag.task and session_task(cwd) == flag.task)
+def holds_layout(flag: OperatingFlag | None, cwd: str, session_id: str = "") -> bool:
+    return bool(flag) and yardmaster.holds_layout(flag, cwd, session_id, OPERATING_FLAG)
 
 
 def layout_env() -> LayoutEnv:
@@ -756,8 +755,8 @@ def operating_message(what: str, flag: OperatingFlag) -> str:
     what, _, more = what.partition("\n")
     if flag.by == "agent":
         more = (
-            f"Only the session working in .claude/worktrees/{flag.task or '?'} acts on the layout hosts now; "
-            f"this session is not matched to that task.\n{more}"
+            f"Only the session that took task {flag.task or '?'} in its worktree (.claude/worktrees/{flag.task or '?'} "
+            f"of the main checkout) acts on the layout hosts now; this session is not matched to it.\n{more}"
         )
     return f"While the Yardmaster flag is set (by {flag.by}{task}{since}{reason}), {what} must wait.\n{more}".rstrip()
 
@@ -783,11 +782,15 @@ def decide(data: dict) -> int:
         return refuse(
             data, GUARD, "field-command", command, "This publishes to track/cmd, which commands field turnouts."
         )
+    grant = yardmaster.grant_problem(command, cwd)
+    if grant:
+        return refuse(data, GUARD, "yardmaster-grant", command, grant)
     flag = operating()
-    if shell_parse.JMRI_WRITE.search(command) and not holds_layout(flag, cwd):
+    session = str(data.get("session_id") or "")
+    if yardmaster.jmri_write(command) and not holds_layout(flag, cwd, session):
         holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
         return refuse(data, GUARD, "layout-command", command, f"This sends a layout command through JMRI; {holder}.")
-    if flag is not None and not holds_layout(flag, cwd):
+    if flag is not None and not holds_layout(flag, cwd, session):
         what = host_problem(command, flag, layout_env())
         if what:
             return refuse(data, GUARD, "operating-flag", command, operating_message(what, flag))

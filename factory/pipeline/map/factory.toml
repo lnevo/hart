@@ -1061,6 +1061,7 @@ path = ".claude/hooks/main_guard.py"
 desc = "PreToolUse hook: blocks a commit or push on main, a force-push, an admin merge, git add -A / . / --all and git commit -a in any checkout, and pkill -f on a pattern that names neither a worktree nor this checkout's path, or killall; asks before a track/cmd publish, and holds the operating-flag host gates. Each rule has an id and a Do instead line (RULES)."
 links = [
   { to = ".claude/hooks/edit_guard.py", label = "imports" },
+  { to = ".claude/hooks/yardmaster.py", label = "imports" },
 ]
 
 [[node]]
@@ -1078,6 +1079,14 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/subagent_guard.py"
 desc = "PreToolUse hook of the subagents (.claude/agents/*.md): blocks commands that publish, touch hosts or act on the railroad, by program name; resolves no variables (an expansion blocks only in the program word or the git, gh or make subcommand). Read-only gh run and git fetch pass. As the SubagentStop hook (.claude/settings.json) it hands the event to progress_stop.py."
+
+[[node]]
+id = ".claude/hooks/yardmaster.py"
+label = "yardmaster.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/yardmaster.py"
+desc = "The Yardmaster rule's checks (R74) for main_guard.py and subagent_guard.py: refuses an agent's operating.sh grant, takeover or owner clear (any wrapper, copy or flag-file write; the owner types it with !), matches the agent holder's session by a cwd inside the main checkout's .claude/worktrees/<task> plus the first session id recorded in <flag>.session, and finds a JMRI JSON write to a turnout, signal, route or light from curl, wget, httpie or python."
 
 [[node]]
 id = ".claude/hooks/subagent_git.py"

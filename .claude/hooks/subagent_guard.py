@@ -49,6 +49,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use(".claude/hooks")  # loaded by path from the tests
 import shell_parse  # noqa: E402
 import subagent_allow  # noqa: E402
+import yardmaster  # noqa: E402
 import subagent_edit  # noqa: E402
 from subagent_git import (  # noqa: E402
     BLOCKED_GIT,
@@ -294,6 +295,11 @@ RULES = {
         "This make target deploys, merges, pulls from a host, publishes to the broker or removes a worktree.", TO_MAIN
     ),
     "layout-command": Rule("A subagent never commands a turnout, signal or route (the Yardmaster).", TO_MAIN),
+    "yardmaster-grant": Rule(
+        "Only the owner grants, hands over or takes the Yardmaster flag (R74); the owner runs it with "
+        "`! tools/hosts/operating.sh ...`.",
+        TO_MAIN,
+    ),
     "host-program": Rule("This program deploys, publishes, reaches a host, merges or removes a worktree.", TO_MAIN),
     "ssh-not-read-only": Rule(
         "ssh runs only plain read-only commands from the guard's READ_ONLY list.",
@@ -591,8 +597,10 @@ def git_env_names(cmd: SimpleCommand) -> list[str]:
 
 def find(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> Found | None:
     command = strip_harmless_redirects(command)
-    if shell_parse.JMRI_WRITE.search(command):
+    if yardmaster.jmri_write(command):
         return "layout-command", ""
+    if yardmaster.grant_problem(command, cwd):
+        return "yardmaster-grant", ""
     try:
         try:
             parsed = shell_parse.spelled_commands(command)
