@@ -16,6 +16,12 @@ import hartlib.root  # noqa: E402
 def main() -> int:
     raw = sys.stdin.read()
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
+    try:
+        hartlib.root.use(".claude/hooks", root=project)
+        importlib.import_module("yardmaster").record_grant(raw)
+    # why: D1215-b8e3: a grant that cannot be logged is no grant; the prompt still goes on
+    except (OSError, ValueError, ImportError, AttributeError, TypeError) as err:
+        print(f"owner_questions: yardmaster grant not logged ({type(err).__name__}: {err})", file=sys.stderr)
     # why: the questions (decisions.py) and the alarms (owner_notify.py); one failing still lets the other print
     for name in ("decisions", "owner_notify"):
         try:

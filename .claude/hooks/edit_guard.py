@@ -24,6 +24,7 @@ hartlib.root.use(".claude/hooks")  # loaded by path from the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
 import inflight_warn  # noqa: E402
 import subagent_edit  # noqa: E402
+import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 
 VENDOR = re.compile(r"(^|/)external/lcos-bridge/(lcos|reference)(/|$)")
@@ -42,6 +43,10 @@ RULES = {
     "edit-no-path": Rule(
         "The edit names no file path, so the guard cannot tell whether it is in the main checkout or vendor source.",
         "retry the edit with its file path; report it to the main session if the tool sent none",
+    ),
+    "edit-approvals-log": Rule(
+        "Only the owner's typed prompt writes the Yardmaster approvals log (D1215-b8e3); the attempt is recorded.",
+        "ask the owner to type \"yardmaster agent: <task>\" in this session",
     ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
@@ -126,6 +131,9 @@ def decide(data: dict) -> int:
     if not isinstance(path, str) or not path:
         return refuse(data, GUARD, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
+    if yardmaster.LOG_NAMES.search(path):
+        yardmaster.record_attempt(str(data.get("session_id") or ""), f"{data.get('tool_name', 'edit')} {path}")
+        return refuse(data, GUARD, "edit-approvals-log", f"edit {path}")
     found = subagent_edit.problem(data) if subagent_edit.is_subagent(data) else None
     if found:
         return refuse(data, Guard("edit_guard", subagent_edit.RULES), found[0], f"edit {path}", found[1])

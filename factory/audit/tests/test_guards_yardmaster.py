@@ -181,7 +181,7 @@ class MainGuard(unittest.TestCase):
                 with self.subTest(cmd=cmd, holder=name):
                     self.assertEqual(self.code(cmd, flag, self.own), 2)
         self.code(GRANTS[1], None, self.own)
-        self.assertIn("! tools/hosts/operating.sh on --by agent fix-l5 --layout-off", self.out)
+        self.assertIn('the owner types "yardmaster agent: fix-l5"', self.out)
 
     def test_an_agent_reads_the_flag_and_clears_only_its_own_task(self) -> None:
         for cmd in OWN_CLEARS:

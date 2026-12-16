@@ -22,13 +22,15 @@ The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.h
 |---|---|
 | The owner is operating | `tools/hosts/operating.sh on [reason]` (same as `--by owner`) |
 | The owner is done | `tools/hosts/operating.sh off --owner` |
-| The owner hands the layout to one task | `tools/hosts/operating.sh on --by agent <worktree folder> [reason]`; add `--layout-off` when the owner confirms the layout is off (the sensor mimic needs it) |
+| The owner hands the layout to one task | The owner types `yardmaster agent: <worktree folder>` in that task's session; the prompt hook logs the grant to `~/.cache/hart/yardmaster-approvals.jsonl`. Within 30 minutes that session runs `tools/hosts/operating.sh on --by agent <worktree folder> --approved <the grant's at> [reason]`; the main guard passes it only for that session, task and time (D1215-b8e3). Add `--layout-off` when the owner confirms the layout is off (the sensor mimic needs it) |
+
+The grant check is a guard, not a lock: the guards refuse any agent command, Write or Edit that names the approvals log and record the attempt in `~/.cache/hart/yardmaster-attempts.jsonl`, but an agent could still forge the flag or the log by a route the guards do not read. The parked password grant closes that (D1215-334d).
 | That task is done | `tools/hosts/operating.sh off --by agent <worktree folder>`, after the mimic cleared its retained messages |
 | A speed-matching job | `drop_job.sh` sets `--by speedmatch` itself; clear it with `tools/hosts/operating.sh off --by speedmatch` once the run's log ends |
 | Read it | `tools/hosts/operating.sh status` (exit 0 when set, 1 when clear; prints the holder and task) |
 | Deploy anyway (owner only) | `HART_DEPLOY_WHILE_OPERATING=1` before the deploy: `sync_hart_package.sh` and `redeploy_commit.sh` refuse on their own while the flag is set |
 
-Only the owner runs the `on` lines, `--layout-off` and `off --owner`, typing them with `!` in the session (`! tools/hosts/operating.sh on --by agent <task>`); the guards refuse them from an agent in every form. An agent runs `status`, `guard`, `off --by speedmatch` and `off --by agent <its own task>`. The task name is the folder of the session's worktree: the main guard matches a session whose working directory resolves inside `<main checkout>/.claude/worktrees/<task>`, then ties the task to the first such session that acts after the flag is set (its session id, kept in `<flag>.session`); any other session, or one it cannot resolve, is blocked. An owner `on` takes over a speedmatch or agent flag; any other second `on` keeps the first. A flag left set is cleared only by its holder or the owner.
+Only the owner runs `on`, `on --by owner`, `on --by speedmatch` and `off --owner`, typing them with `!` in the session; the guards refuse them from an agent in every form. An agent runs `on --by agent <task> --approved <at>` only behind the owner's typed grant above. An agent runs `status`, `guard`, `off --by speedmatch` and `off --by agent <its own task>`. The task name is the folder of the session's worktree: the main guard matches a session whose working directory resolves inside `<main checkout>/.claude/worktrees/<task>`, then ties the task to the first such session that acts after the flag is set (its session id, kept in `<flag>.session`); any other session, or one it cannot resolve, is blocked. An owner `on` takes over a speedmatch or agent flag; any other second `on` keeps the first. A flag left set is cleared only by its holder or the owner.
 
 ## What the guards block
 

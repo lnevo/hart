@@ -46,12 +46,13 @@ holder_here() {
 case "${1:-}" in
   on)
     shift
-    by=owner task="" layout_off=no
+    by=owner task="" layout_off=no approved=""
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --by) by="${2:-}"; shift 2 || shift
               if [[ "$by" == agent ]]; then task="${1:-}"; shift || true; fi ;;
         --layout-off) layout_off=yes; shift ;;
+        --approved) approved="${2:-}"; shift 2 || shift ;;
         *) break ;;
       esac
     done
@@ -64,10 +65,13 @@ case "${1:-}" in
     if [[ "$layout_off" == yes && "$by" != agent ]]; then
       echo "operating.sh: --layout-off goes with --by agent TASK only" >&2; exit 2
     fi
+    if [[ "$by" == agent && -z "$approved" ]]; then
+      echo "operating.sh: --by agent needs --approved AT, the time of the owner's grant in the approvals log" >&2; exit 2
+    fi
     reason="${*:-}"
     tmp="$(mktemp "${FLAG}.XXXXXX")"
-    printf 'by=%s\ntask=%s\nsince=%s\nlayout_off=%s\nreason=%s\n' \
-      "$by" "$task" "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$layout_off" "$reason" > "$tmp"
+    printf 'by=%s\ntask=%s\nsince=%s\nlayout_off=%s\napproved=%s\nreason=%s\n' \
+      "$by" "$task" "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$layout_off" "$approved" "$reason" > "$tmp"
     if [[ -f "$FLAG" && "$by" == owner && "$(field by)" != owner ]]; then
       was="$(field by)"
       rm -f "$FLAG.session"
