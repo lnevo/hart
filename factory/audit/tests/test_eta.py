@@ -205,6 +205,11 @@ class Posting(unittest.TestCase):
             lanes.post_note(lanes.Note("", "", "P-L1 P-L2", "23:30"))
         self.assertEqual([], self.logged())
 
+    def test_a_lane_that_is_not_a_lane_id_is_refused(self) -> None:
+        with self.assertRaisesRegex(lanes.LaneError, "is not a lane id"):
+            lanes.post_note(lanes.Note("build started", "process-reset", "P;L1"))
+        self.assertEqual([], self.logged())
+
     def test_make_note_resolves_plus_minutes_and_checks_before_writing(self) -> None:
         with mock.patch.object(events, "now", return_value=NOW):
             self.assertEqual(
