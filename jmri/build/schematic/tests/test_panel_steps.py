@@ -1,6 +1,3 @@
-"""The panels manifest's step declarations (factory/pipeline/panels.toml), audit_reads.py, and the committed SML
-discovery stamp (check_sml_current.py)."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -25,17 +22,14 @@ from hartlib.layout import devices  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data"
-if "pipeline_manifest" not in sys.modules:  # the name changed_kind.py loads it by; its dataclasses look it up there
+if "pipeline_manifest" not in sys.modules:
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "factory/pipeline/manifest.py")
     assert _spec and _spec.loader
     sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(sys.modules["pipeline_manifest"])
 MANIFEST = sys.modules["pipeline_manifest"]
-# (mode, name, cmd) of each step build_panels.sh runs, from the panels manifest
 LINES = [(s.mode, s.name, list(s.cmd)) for s in MANIFEST.panel_steps()]
-# name -> output patterns of each writing step
 STEPS = {s.name: tuple(o.path for o in s.outputs) for s in MANIFEST.panel_steps() if s.mode == "step"}
-# why: coverage.py's subprocess measurement (random_order.py --coverage) lists the whole repo at a child's exit
 COVERAGE_ENV = ("COVERAGE_PROCESS_CONFIG", "COVERAGE_PROCESS_START")
 
 
@@ -66,17 +60,12 @@ class DeclarationTest(unittest.TestCase):
                     self.assertTrue(sorted(REPO.glob(pat)), f"{pat} matches nothing")
 
     def test_the_device_master_is_two_files(self) -> None:
-        """The device-map and panel-items steps write devices_generated.csv (hartlib.layout.devices.WRITERS: build_masts.py
-        only reads it since naming-layers step 12); no step writes the owner's field file, so a hand edit there is an
-        input."""
         generated, field = f"{DATA}/{devices.GENERATED_FILE}", f"{DATA}/{devices.FIELD_FILE}"
         self.assertEqual([n for n, s in STEPS.items() if generated in s], ["device-map", "panel-items"])
         self.assertFalse([n for n, s in STEPS.items() if field in s])
 
 
 class AuditTest(unittest.TestCase):
-    """jmri/build/schematic/audit_reads.py lists a script's reads before its exit handlers run."""
-
     def test_the_list_is_out_before_the_exit_handlers_run(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "step.py"
