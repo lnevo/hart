@@ -62,6 +62,17 @@ package = [
   "factory/agent/ready_repeat.py",
 ]
 
+# make ready starts golden when a changed file matches [inputs].panels and is not skipped here (D1215-a66e, V3): a
+# file matching skip never starts it by itself, one matching keep always does. [inputs].panels still decides which
+# steps build.
+[gate]
+skip = [
+  "**/*.md", "**/*.txt", "**/tests/**", "**/test/**", "**/test_*.py", "tools/hosts/**", "tools/env/**",
+  "factory/pipeline/checks.toml", "factory/pipeline/step_timings.sh", "factory/agent/bgjob.py",
+  "factory/audit/traced.py", "jmri/resources/**", "jmri/layouts/hart/parked/**", "jmri/layouts/hart/scripts/**",
+]
+keep = ["jmri/layouts/hart/scripts/layout_facts.py", "jmri/layouts/hart/scripts/build_hart_signal_heads.py"]
+
 # A changed file that is no step's input, or matches a stamped glob, and is not under an ignored glob, builds the
 # fallback step anyway, unless the base's traced stamps of every panels step show none of them read it
 # (golden_reads.py, Lanes G2 and G2b, D1214-e17c). A stamped glob is another step's input that no fallback input may
