@@ -258,6 +258,40 @@ def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterabl
     return folder, f"built in {round(time.monotonic() - start)} s"
 
 
+def newest_ancestor(source: Path, commit: str, cache: Path, engine: Iterable[Path]) -> Path | None:
+    suffix = cache_key("", engine)
+    if not cache.is_dir():
+        return None
+    try:
+        revs = so.git("rev-list", "--max-count=500", "--skip=1", commit, cwd=source).split()
+    except so.SnapshotError:
+        return None
+    return next((cache / f"{r}{suffix}" for r in revs if all_ok(cache / f"{r}{suffix}")), None)
+
+
+def from_ancestor(
+    source: Path, commit: str, build: so.Build, gate: Gate, contract: so.Contract
+) -> tuple[so.Build, str]:
+    ref = (
+        None
+        if all_ok(gate.cache / cache_key(commit, gate.engine))
+        else newest_ancestor(source, commit, gate.cache, gate.engine)
+    )
+    if ref is None:
+        return build, ""
+    shot, old = so.read_manifest(ref / so.MANIFEST_NAME), ref.name.split("-")[0]
+    reuse = Reuse(
+        ref,
+        shot,
+        changed_files(source, old, commit),
+        tuple(build.steps),
+        contract,
+        parts(source),
+        edited(source, old, commit),
+    )
+    return dataclasses.replace(build, reuse=reuse), old
+
+
 @dataclass(frozen=True)
 class Gate:
     cache: Path = so.GOLDEN_CACHE
@@ -273,7 +307,8 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     cache = gate.cache
     moves = renames(source, base, head)  # why: a git row it cannot read fails before any build
     found = counts(source, base, head)
-    a, how_a = cached(source, base, cache, build, gate.engine)
+    base_build, old = from_ancestor(source, so.resolve(source, base), build, gate, contract)
+    a, how_a = cached(source, base, cache, base_build, gate.engine)
     try:
         shot = so.read_manifest(a / so.MANIFEST_NAME)
     except so.SnapshotError:
@@ -282,6 +317,9 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     reuse = Reuse(a, shot, changed, tuple(build.steps), contract, parts(source), edited(source, base, head))
     b, how_b = cached(source, head, cache, dataclasses.replace(build, reuse=reuse), gate.engine)
     notes = [f"base {a.name[:12]}: {how_a}", f"head {b.name[:12]}: {how_b}"]
+    if old and how_a != "reused":
+        used = [x.name for x in so.read_manifest(a / so.MANIFEST_NAME).steps if x.why == REUSED]
+        notes.insert(1, f"base built from cached ancestor {old[:12]}, reused steps: {', '.join(used) or 'none'}")
     notes += [
         *(step_lines("base", a) if how_a != "reused" else []),
         *(step_lines("head", b) if how_b != "reused" else []),

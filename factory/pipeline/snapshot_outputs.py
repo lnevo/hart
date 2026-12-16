@@ -107,6 +107,8 @@ class Contract:
     fallback: str = ""  # why: [reuse] fallback: the step built when a changed file is no step's input
     ignored: tuple[str, ...] = ()  # why: [reuse] ignored: changed files that never call the fallback
     stamped: tuple[str, ...] = ()  # why: [reuse] stamped: another step's inputs the fallback's stamps still decide on
+    gate_skip: tuple[str, ...] = ()  # why: [gate] skip: changed files that never start golden by themselves
+    gate_keep: tuple[str, ...] = ()  # why: [gate] keep: wins over skip
 
     def kind_of(self, path: str) -> Kind:
         return next((k for k in self.kinds if any(manifest.glob_regex(g).fullmatch(path) for g in k.paths)), BYTES)
@@ -170,7 +172,9 @@ def read_contract(path: Path) -> Contract:
     # why: the fallback builds on its own inputs, so a stamped glob they cover would never reach its stamps
     if clash := next((g for g in stamped for i in own if g == i or manifest.glob_regex(i).fullmatch(g)), None):
         raise SnapshotError(f"{shown} reuse: stamped {clash} is an input of {fallback}; its stamps would not decide")
-    return Contract(tuple(steps), links, submodules, tuple(kinds), inputs, fallback, ignored, stamped)
+    gate = data.get("gate", {})
+    skip, keep = _strings(gate, "skip", f"{shown} gate"), _strings(gate, "keep", f"{shown} gate")
+    return Contract(tuple(steps), links, submodules, tuple(kinds), inputs, fallback, ignored, stamped, skip, keep)
 
 
 BUILD_STEPS = (
