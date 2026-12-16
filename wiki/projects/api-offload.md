@@ -114,7 +114,7 @@ Most of the credit stays unspent. The $0.012 per turn was measured on short jobs
 - Fingerprint rule R66 and helper; caches moved | 2026-12-15 11:30 | done (#2684, #2683, #2686, #2687)
 - FP5: remove the panel-step skip and golden panels reuse (D1215-70c3) | 12-15 12:50 | done (#2690)
 - FP6: golden stamp reuse and the tracer back; make panels still runs every step (D1215-0a81, reverses D1215-70c3) | 12-15 18:40 | done (#2699)
-- FP7 and FP8: let golden reuse panels (schematic stamp) and its base cache (wiring-deck) | waits on the desk's go | proposed
+- FP9: golden runs on every PR that changes a panels input (D1215-c464); FP8 dropped, FP7 moot under FP9 | lands ~21:30 12-15 | in progress
 - Sweep check: run sweeps or not, by the owner's Max capacity left | Wed 2026-12-16 night | waiting
 - Owner decides the cleaning plan (BO 2's standing go ends) | Thu 2026-12-17 19:00 | waiting
 - Cleaning plan review: P2 list, B (P5) | 2026-12-24 | waiting
@@ -195,6 +195,6 @@ Spend: $55.82 by the ledger before FP6 (CS1 added $1.81); FP6 added $5.99 (it ru
 
 - A docs-only PR builds nothing: golden.toml ignores `docs/**`, `wiki/**`, `.claude/**` and tests, so G2 has no part in it.
 - G2's saving is 0 s today. On a one-file `factory/agent` change, panels still built (199 s): the schematic step is never stamped. Since #2665 (12-15 02:33), `publish_draft.py` runs `git status` in the plugin, and `status` is not in `traced_read.GIT_READ`. Fix: FP7.
-- Golden's base build is never reused from its cache: its wiring-deck step fails in the copy (no `pptx`), and a cached build with a failed step is built again (about 310 s a run). Fix: FP8.
-- What the two fixes would save: about 200 s (FP7) and 310 s (FP8) per golden run, on the PRs of the projects golden.toml names.
+- Corrected: wiring-deck fails only when golden runs under an interpreter without python-pptx (the 19:20 measure used Homebrew python3). make ready runs it under hart-python, where it passes and the base cache is reused (FP8 dropped).
+- What the two fixes would save: about 200 s (FP7) per golden run, on the PRs of the projects golden.toml names.
 

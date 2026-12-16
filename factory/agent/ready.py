@@ -573,7 +573,7 @@ def commit_and_check(
     tools.progress("tests")
     run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
     if tools.golden:  # why: G0; the outputs of HEAD against its merge base's cached snapshot (D1213-8624)
-        tools.golden(repo, base, f"{req.body}\n{project_lane_line(touched, branch, repo)}", tools.say)
+        tools.golden(repo, base, tools.say)
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
     if dirty:
         tools.say("left uncommitted (not in FILES): " + " ".join(d[3:] for d in dirty))

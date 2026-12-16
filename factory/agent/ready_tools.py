@@ -149,13 +149,21 @@ def golden_skip(gold: ModuleType, repo: Path, base: str) -> str:
     return "" if build else str(gold.SKIPPED)
 
 
-def default_golden(repo: Path, base: str, text: str, say: Callable[[str], None]) -> None:
-    # why: only a PR of a project golden.toml names (its Lane line or body); a difference or a failed build stops it
+def panels_changed(gold: ModuleType, repo: Path, base: str) -> bool:
+    try:
+        globs = dict(gold.so.default_contract().inputs).get("panels", ())
+        return any(gold.covers(globs, p) for p in gold.changed_files(repo, base, "HEAD"))
+    except gold.so.SnapshotError:
+        return True
+
+
+def default_golden(repo: Path, base: str, say: Callable[[str], None]) -> None:
     if not (repo / GOLDEN_SCRIPT).is_file():
         say(f"golden contract: skipped, {GOLDEN_SCRIPT} is missing here")
         return
     gold = load(repo / GOLDEN_SCRIPT)
-    if not gold.applies(text):
+    if not panels_changed(gold, repo, base):
+        say("golden contract: skipped, no panels input changed")
         return
     if skipped := golden_skip(gold, repo, base):
         say(skipped)

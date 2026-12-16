@@ -300,10 +300,6 @@ def has_contract(source: Path, base: str) -> bool:
     return bool(so.git("ls-tree", "--name-only", so.resolve(source, base), "--", so.GOLDEN_TOML, cwd=source).strip())
 
 
-def applies(text: str, contract: so.Contract | None = None) -> bool:
-    return any(p in text for p in (contract or so.default_contract()).projects)
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=DESCRIPTION)
     ap.add_argument("--base", required=True, help="the base commit, as make ready gives it: the PR's merge base")
