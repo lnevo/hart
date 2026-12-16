@@ -427,7 +427,7 @@ label = "panels.toml"
 kind = "structured"
 status = "live"
 path = "factory/pipeline/panels.toml"
-desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step or guard, in run order, with its command, check_args, outputs (the stamps') and the files it reads; build_panels.sh runs them, panel_stamps.py takes the outputs, and the map draws each step's box from it."
+desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step or guard, in run order, with its command, check_args, outputs and the files it reads; build_panels.sh runs them, and the map draws each step's box from it."
 links = [
   { to = "factory/pipeline/manifest.py", label = "loads" },
   { to = "factory/pipeline/manifest_panels.py", label = "reads" },
@@ -464,50 +464,6 @@ links = [
   { to = "factory/ci/nightly_due.py", label = "nightly workflow's due job" },
   { to = "factory/ci/random_order.py", label = "nightly workflow" },
   { to = "factory/agent/land.py", label = "the PR's check and main's push run" },
-]
-
-[[node]]
-id = "factory/audit/traced.py"
-label = "traced.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/traced.py"
-desc = "Traced stamps' shared half: records what a step's Python processes read; used by panel_stamps.py (make panels)."
-links = [
-  { to = "jmri/build/schematic/panel_stamps.py", label = "imports" },
-]
-
-[[node]]
-id = "factory/audit/traced_read.py"
-label = "traced_read.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/traced_read.py"
-desc = "traced.py's reading half: parses a trace log, makes the read set and the stamp, and compares a stamp with the checkout."
-links = [
-  { to = "factory/audit/traced.py", label = "re-exported" },
-]
-
-[[node]]
-id = "factory/audit/trace_hook/sitecustomize.py"
-label = "sitecustomize.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trace_hook/sitecustomize.py"
-desc = "Starts traced.py's hook in a Python process when HART_TRACE_LOG is set, then the next sitecustomize."
-links = [
-  { to = "factory/audit/traced.py", label = "starts the hook" },
-]
-
-[[node]]
-id = "factory/audit/trace_hook/hook_chain.py"
-label = "hook_chain.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trace_hook/hook_chain.py"
-desc = "Runs the next sitecustomize on sys.path after the trace hook, which would hide it."
-links = [
-  { to = "factory/audit/trace_hook/sitecustomize.py", label = "loaded by path" },
 ]
 
 [[node]]
@@ -768,7 +724,7 @@ label = "snapshot_outputs.py"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/snapshot_outputs.py"
-desc = "snapshot DIR: rebuilds one commit's outputs (make panels, publications, site data, the builds golden.toml adds: the full site, the wiring deck, the LCOS signal plan and the card template; the host packages with --package) in a temporary clone and keeps them in DIR with a manifest; the list comes from panels.toml, the map, site_views.py --list and golden.toml. compare A B names each file that differs and its kind, with the comparator golden.toml gives that kind (bytes, names, zip, structure). A move PR shows the compare of its base and head (platform modularity, Lane W0). Each snapshot records the files each step wrote, so the golden check can reuse a step's output."
+desc = "snapshot DIR: rebuilds one commit's outputs (publications, site data, the builds golden.toml adds: the full site, the wiring deck, the LCOS signal plan and the card template; the host packages with --package) in a temporary clone and keeps them in DIR with a manifest; the list comes from the map, site_views.py --list, golden.toml and the parked/ctc files. compare A B names each file that differs and its kind, with the comparator golden.toml gives that kind (bytes, names, zip, structure). A move PR shows the compare of its base and head (platform modularity, Lane W0). Each snapshot records the files each step wrote, so the golden check can reuse a step's output."
 links = [
   { to = "factory/pipeline/snapshot_golden.py", label = "snapshots and compare" },
 ]
@@ -779,7 +735,7 @@ label = "golden.toml"
 kind = "structured"
 status = "live"
 path = "factory/pipeline/golden.toml"
-desc = "The golden check's data (repo-trim Lane G0): the builds it adds, the files each build step reads, the gitignored paths it links from the main checkout, how each kind of file is compared, and the projects whose make ready runs the check."
+desc = "The golden check's data (repo-trim Lane G0): the builds it makes, the files each build step reads, the gitignored paths it links from the main checkout, how each kind of file is compared, and the builds' inputs that start the check in make ready."
 links = [
   { to = "factory/pipeline/snapshot_outputs.py", label = "steps, links, kinds" },
   { to = "factory/pipeline/snapshot_golden.py", label = "projects" },
@@ -791,7 +747,7 @@ label = "snapshot_golden.py"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/snapshot_golden.py"
-desc = "make ready's golden check (D1213-8624): it rebuilds the outputs a change could affect and compares them with main's. It runs for every PR that changes a panels input (D1215-c464), and only for the build steps whose inputs changed: a change no build reads (docs, wiki, a web page no build reads) skips it, and a step whose inputs are unchanged takes main's output from the cache (~/.cache/hart/golden, by commit). Exit 1 names each file that differs and its kind."
+desc = "make ready's golden check (D1213-8624): it rebuilds the site, site data, publications, wiring deck, LCOS plan and card template and compares them, and parked/ctc, with main's. It does not build the panels: make panels CHECK=1 compares them with their committed copies. It runs only when a changed file matches an input of one of those builds or parked/ctc, and only for the build steps whose inputs changed: a change no build reads (docs, wiki, a web page no build reads) skips it, and a step whose inputs are unchanged takes main's output from the cache (~/.cache/hart/golden, by commit). Exit 1 names each file that differs and its kind."
 links = [
   { to = "factory/agent/ready_tools.py", label = "gate verdict" },
 ]
@@ -816,17 +772,6 @@ path = "factory/pipeline/golden_counts.py"
 desc = "The golden check's inventory count normalisation (repo-trim Lane G0e, D1213-7af2). From the A and D rows of git diff --no-renames between base and head, it runs the repository guide's own counting (www/scripts/repo_guide_page.py counts) over the base's file list before and after those rows and sets the base page's count regions to the new values; the page passes only when the result equals the head's page, and the notes name each count change and the files behind it. Any other difference still fails."
 links = [
   { to = "factory/pipeline/snapshot_golden.py", label = "counts" },
-]
-
-[[node]]
-id = "factory/pipeline/golden_reads.py"
-label = "golden_reads.py"
-kind = "generator"
-status = "live"
-path = "factory/pipeline/golden_reads.py"
-desc = "What the golden check's base build read (ci-repeat-work Lane G2, D1214-e17c). The snapshot keeps the traced stamps make panels leaves for each step (jmri/build/schematic/panel_stamps.py) beside the panels log. When a changed file is no step's input, the fallback step is reused only if every step of panels.toml left a stamp in the known format, none ran a program the trace cannot see, and no stamp read, probed or stat'ed the file, nor listed a folder above it when the PR adds or removes it (nor is it trace hook code or named by a step's git command). Anything else builds the step."
-links = [
-  { to = "factory/pipeline/snapshot_golden.py", label = "unread changed files" },
 ]
 
 [[node]]

@@ -263,7 +263,7 @@ class ReuseTest(unittest.TestCase):
                 inputs=("www/**",),
             ),
         )
-        self.contract = S.Contract(fallback="gen", ignored=("docs/**", "wiki/**", "**/tests/**"))
+        self.contract = S.Contract()
         self.cache = self.tmp / "cache"
 
     def commit(self, files: dict[str, bytes]) -> None:
@@ -296,14 +296,10 @@ class ReuseTest(unittest.TestCase):
         self.assertEqual(G.REUSED, heads["site"])
         self.assertEqual(["changed outputs/out/a.txt (bytes)", "changed outputs/out/b.txt (bytes)"], lines)
 
-    def test_a_file_no_step_reads_builds_the_fallback_step(self) -> None:
-        self.commit({"lib/x.py": b"y\n"})
-        _, heads = self.golden()
-        self.assertRegex(heads["gen"], r"^built \d+ s$")
-        self.assertEqual(G.REUSED, heads["site"])
-
-    def test_a_test_folder_change_does_not_call_the_fallback(self) -> None:
-        self.commit({"lib/tests/test_x.py": b"t\n", "www/p.html": b"<p>two\n"})
+    def test_a_file_no_step_reads_builds_nothing(self) -> None:
+        self.assertFalse(G.needs_build(("lib/x.py", "lib/tests/test_x.py"), self.steps, self.contract))
+        self.assertTrue(G.needs_build((S.PARKED[0] + "/x.xml",), self.steps, self.contract))
+        self.commit({"lib/x.py": b"y\n", "www/p.html": b"<p>two\n"})
         _, heads = self.golden()
         self.assertEqual(G.REUSED, heads["gen"])
 
@@ -341,6 +337,15 @@ class ReuseTest(unittest.TestCase):
         self.assertEqual([], [s.name for s in steps if not s.inputs])
         self.assertFalse(G.needs_build(("wiki/projects/repo-trim.md",), steps, contract))
         self.assertEqual(["site"], [s.name for s in steps if G.covers(s.inputs, "www/index.html")])
+        self.assertNotIn("panels", [s.name for s in steps])
+        self.assertNotIn("panels", dict(contract.inputs))
+
+    def test_the_compared_outputs_hold_no_panels_output_and_keep_parked_ctc(self) -> None:
+        with (
+            mock.patch.object(S, "publication_outputs", return_value=[]),
+            mock.patch.object(S, "site_view_outputs", return_value=[]),
+        ):
+            self.assertEqual(list(S.PARKED), S.output_paths(ROOT))
 
     def test_a_reused_file_under_a_linked_folder_is_built_not_written_through_the_link(self) -> None:
         base, copy, outside = self.tmp / "base", self.tmp / "copy", self.tmp / "checkout"
@@ -362,8 +367,6 @@ class ReuseTest(unittest.TestCase):
     def test_inputs_for_a_step_that_does_not_exist_are_refused(self) -> None:
         with self.assertRaisesRegex(S.SnapshotError, "no build step is named nosuch"):
             S.contract_build(S.Contract(inputs=(("nosuch", ("a/**",)),)))
-        with self.assertRaisesRegex(S.SnapshotError, "no build step is named gone"):
-            S.contract_build(S.Contract(fallback="gone"))
 
     def test_prune_keeps_ten(self) -> None:
         self.assertEqual(10, S.CACHE_KEEP)
@@ -393,7 +396,7 @@ class ReadyGateTest(unittest.TestCase):
                 ready_tools.default_golden(ROOT, "b" * 40, lambda _l: None)
         self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
 
-    def test_a_pr_with_no_panels_input_takes_no_heavy_slot_and_says_the_prefix_once(self) -> None:
+    def test_a_pr_no_build_reads_takes_no_heavy_slot_and_says_the_prefix_once(self) -> None:
         said: list[str] = []
         with (
             mock.patch.object(ready_tools, "load", return_value=G),
@@ -401,7 +404,7 @@ class ReadyGateTest(unittest.TestCase):
             mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("took the heavy slot")),
         ):
             ready_tools.default_golden(ROOT, "b" * 40, said.append)
-        self.assertEqual(["golden contract: skipped, no panels input changed"], said)
+        self.assertEqual([G.SKIPPED], said)
         self.assertEqual(1, said[0].count("golden contract:"))
 
     def test_a_base_without_the_contract_takes_no_heavy_slot(self) -> None:
@@ -449,7 +452,7 @@ class ReadyGateTest(unittest.TestCase):
             mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("ran")),
         ):
             ready_tools.default_golden(ROOT, "b" * 40, said.append)
-        self.assertEqual(["golden contract: skipped, no panels input changed"], said)
+        self.assertEqual([G.SKIPPED], said)
 
     def test_a_pr_changing_jmri_x_runs_the_gate_whatever_its_project(self) -> None:
         done = subprocess.CompletedProcess([], 0, "golden contract: the outputs equal the base's\n", "")

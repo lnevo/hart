@@ -5,7 +5,6 @@ RUNNER,ops/hart-ops/requirements*.txt
 RUNNER,.github/**/*
 RUNNER,factory/ci/**/*
 RUNNER,factory/bin/**/*
-RUNNER,factory/audit/trace_hook/**/*
 RUNNER,Makefile
 RUNNER,.gitmodules
 LAYOUT_READS,@RUNNER

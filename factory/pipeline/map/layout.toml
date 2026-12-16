@@ -1008,18 +1008,6 @@ links = [
 ]
 
 [[node]]
-id = "ext:panel-stamps"
-label = ".cache/panel-stamps (per checkout)"
-kind = "output"
-status = "live"
-domain = "layout"
-path = ""
-desc = "make panels step stamps (panel_stamps.py): what each step read and wrote in its last good run, recorded for golden's reuse; no stamp skips a step (D1215-0a81)."
-links = [
-  { to = "factory/pipeline/golden_reads.py", label = "read in golden's copy" },
-]
-
-[[node]]
 id = "jmri/layouts/hart/data/schematic/discovered_sml.stamp"
 label = "discovered_sml.stamp"
 kind = "structured"
@@ -2007,19 +1995,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/build/schematic/panel_stamps.py"
-label = "panel_stamps.py"
-kind = "generator"
-status = "live"
-path = "jmri/build/schematic/panel_stamps.py"
-desc = "Traced stamps of the make panels steps: what each step read and wrote, recorded for golden's reuse (D1215-0a81)."
-links = [
-  { to = "jmri/build/schematic/build_panels.sh", label = "snapshot, record, forget" },
-  { to = "ext:panel-stamps", label = "writes" },
-  { to = "jmri/build/schematic/audit_reads.py", label = "imports" },
-]
-
-[[node]]
 id = "jmri/build/schematic/audit_reads.py"
 label = "audit_reads.py"
 kind = "generator"
@@ -2247,11 +2222,6 @@ label = "placed items"
 from = "jmri/build/schematic/publish_draft.py"
 to = "ext:schematic-cache"
 label = "solved sheets"
-
-[[link]]
-from = "jmri/build/schematic/build_panels.sh"
-to = "ext:panel-stamps"
-label = "records a stamp after a step passes"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/railroad.py"
