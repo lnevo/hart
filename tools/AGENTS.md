@@ -16,5 +16,5 @@ Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENT
 `external/model-railroad-skills` is public; do not edit the submodule here.
 - Its skills stay generic: JMRI, stock MQTT, CATS and STS behaviour. No railroad detail, no LCOS or bridge methods, no owner hosts or setup.
 - Confirm every rule in the vendor source before it is published. Lessons from this railroad alone stay in this repo's wiki.
-- Its MCP servers are read-only except Operations Pro, which may write (owner, 2026-11-01).
+- Its MCP servers are read-only except Operations Pro, which may write.
 - Scan for railroad and personal names before any publish.
