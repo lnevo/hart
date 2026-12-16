@@ -191,7 +191,7 @@ def data(root: Path, live: bool = True) -> dict[str, float]:
 
 def drift(root: Path) -> dict[str, float]:
     main = Path(run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], root).strip()).parent
-    # why: only the live run compares the Pi and STS sides; while operating the card is left incomplete (R3)
+    # why: only the live run compares the Pi and STS sides; while operating the card is left incomplete (R74)
     if run(["bash", "tools/hosts/operating.sh", "status"], main).strip() != "not operating":
         return {}
     raw = run(["make", "-s", "drift", "LIVE=1", "ALL=1", "JSON=-"], main)

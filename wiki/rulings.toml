@@ -30,7 +30,7 @@ gap = "the gate cannot tell who set the discard variable"
 id = "R74"
 date = "2026-12-15"
 kind = "safety"
-text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder acts on the layout computers or commands the layout, and only through JMRI, while tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything."
+text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder acts on the layout computers or commands the layout, and only through JMRI; only the owner sets or clears an owner or agent holder; while tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything."
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
@@ -45,7 +45,7 @@ enforcer = [
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_a_test_run_with_any_holder_reaches_only_the_fake_broker",
 ]
 motive = "owner, D1215-2925"
-gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI. The guards read command text: an agent cannot run the flag's owner commands as typed, wrapped or copied, but a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The holder session is the first session with that task's worktree as its cwd after the flag was set (main_guard records its session id); the owner sets the flag before the agent acts"
+gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI. The guards read command text: an agent cannot run the flag's owner commands as typed, wrapped or copied, but a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The holder session is the first session with that task's worktree as its cwd after the flag was set (main_guard records its session id); the owner sets the flag before the agent acts. The flag is a file an agent could write; the password grant closes this later (D1215-334d)"
 
 [[ruling]]
 id = "R4"

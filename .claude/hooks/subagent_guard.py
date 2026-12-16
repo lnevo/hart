@@ -597,7 +597,7 @@ def git_env_names(cmd: SimpleCommand) -> list[str]:
 
 def find(command: str, cwd: str = "", agent: str = "", agent_id: str = "") -> Found | None:
     command = strip_harmless_redirects(command)
-    if yardmaster.jmri_write(command):
+    if yardmaster.jmri_write(command) or yardmaster.mimic_start(command):
         return "layout-command", ""
     if yardmaster.grant_problem(command, cwd):
         return "yardmaster-grant", ""

@@ -11,12 +11,12 @@
 #                              owner handed the layout to. --layout-off (agent only) records the owner's word
 #                              that the layout is off, which the sensor mimic needs.
 #   operating.sh off [--owner | --by speedmatch | --by agent TASK]
-#                              clear it; only the holder or the owner (--owner) clears it. Plain `off` is
-#                              --by speedmatch.
+#                              clear it; only the holder or the owner (--owner) clears it. Plain `off`
+#                              clears nothing; --by speedmatch is drop_job.sh's own clear (agents are blocked).
 #   operating.sh status        print it; exit 0 when set, 1 when clear
 #   operating.sh guard WHAT    for a layout deploy: exit 0 when clear, else say so and exit 3;
-#                              HART_DEPLOY_WHILE_OPERATING=1 is the owner's override; HART_YARDMASTER_TASK
-#                              equal to an agent holder's task passes. An unreadable flag counts as set.
+#                              HART_DEPLOY_WHILE_OPERATING=1 is the owner's override; an agent holder's task
+#                              passes from its worktree once FLAG.session is recorded. An unreadable flag is set.
 #
 # The owner sets and clears owner and hands agent to one named task; the agent clears it when done;
 # speed matching sets and clears its own. A flag left set stays set. An owner `on` takes over a
@@ -30,6 +30,17 @@ valid_task() { [[ "$1" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*$ ]]; }  # why: a task ne
 shown() {
   local task; task="$(field task)"
   echo "by=$(field by)${task:+ task=$task} since=$(field since) layout_off=$(field layout_off) reason=$(field reason)"
+}
+
+holder_here() {
+  local common root cwd
+  common="$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 1
+  [[ "$common" == */.git ]] || return 1
+  root="$(cd "${common%/.git}" && pwd -P)" || return 1
+  cwd="$(pwd -P)/"
+  [[ "$cwd" == "$root/.claude/worktrees/$1/"* ]] || return 1
+  [[ -r "$FLAG.session" ]] || return 1
+  [[ "$(sed -n 1p "$FLAG.session")" == "since=$(field since)" && -n "$(sed -n 's/^session=//p' "$FLAG.session")" ]]
 }
 
 case "${1:-}" in
@@ -86,7 +97,7 @@ case "${1:-}" in
               agent) [[ "$holder" == agent && -n "$task" && "${3:-}" == "$task" ]] && ok=1 || ok=0 ;;
               *) echo "operating.sh: off --by takes speedmatch or agent TASK" >&2; exit 2 ;;
             esac ;;
-      "") [[ "$holder" == speedmatch ]] && ok=1 || ok=0 ;;
+      "") ok=0 ;;  # why: a plain off clears nothing; speedmatch is cleared by drop_job.sh (--by speedmatch) or the owner
       *) usage >&2; exit 2 ;;
     esac
     if [[ "$ok" != 1 ]]; then
@@ -112,7 +123,9 @@ case "${1:-}" in
       exit 0
     fi
     # the agent holder's own task: the main guard lets only that task's session run the deploy
-    if [[ -r "$FLAG" && "$(field by)" == agent && -n "$(field task)" && "${HART_YARDMASTER_TASK:-}" == "$(field task)" ]]; then
+    # why: the same holder check as main_guard: the cwd is that task's worktree of the main checkout (read from git,
+    # not from the cwd or the environment) and the holder session's record matches this flag
+    if [[ -r "$FLAG" && "$(field by)" == agent && -n "$(field task)" ]] && holder_here "$(field task)"; then
       echo "operating flag held by agent task $(field task): going ahead with $what for it" >&2
       exit 0
     fi

@@ -787,6 +787,9 @@ def decide(data: dict) -> int:
     if yardmaster.jmri_write(command) and not holds_layout(flag, cwd, session):
         holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
         return refuse(data, GUARD, "layout-command", command, f"This sends a layout command through JMRI; {holder}.")
+    if yardmaster.mimic_start(command) and not holds_layout(flag, cwd, session):
+        holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
+        return refuse(data, GUARD, "layout-command", command, f"This starts the sensor mimic; {holder}.")
     if flag is not None and not holds_layout(flag, cwd, session):
         what = host_problem(command, flag, layout_env())
         if what:

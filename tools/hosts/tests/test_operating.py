@@ -50,13 +50,17 @@ class OperatingFlag(unittest.TestCase):
         self.assertFalse(self.flag.exists())
         self.assertEqual(self.run_it("off").returncode, 0)  # already clear
 
-    def test_speedmatch_flag_cleared_by_the_agent_and_never_overwritten(self) -> None:
+    def test_speedmatch_flag_cleared_only_by_its_own_clear_and_never_overwritten(self) -> None:
         self.assertEqual(self.run_it("on", "--by", "speedmatch", "job x").returncode, 0)
         again = self.run_it("on", "--by", "speedmatch", "other")  # a second run's on keeps the first
         self.assertIn("already set", again.stdout)
         self.assertEqual(self.fields()["by"], "speedmatch")
-        self.assertEqual(self.run_it("off").returncode, 0)
+        self.assertEqual(self.run_it("off").returncode, 1)
+        self.assertEqual(self.fields()["by"], "speedmatch")
+        self.assertEqual(self.run_it("off", "--by", "speedmatch").returncode, 0)
         self.assertFalse(self.flag.exists())
+        status = self.run_it("status")
+        self.assertEqual((status.returncode, status.stdout), (1, "not operating\n"))
 
     def test_the_owner_takes_over_a_speedmatch_flag(self) -> None:
         self.run_it("on", "--by", "speedmatch", "job x")
@@ -99,16 +103,32 @@ class OperatingFlag(unittest.TestCase):
         self.assertIn("was agent", self.run_it("on", "ops").stdout)
         self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 1)
 
-    def test_the_guard_passes_only_the_agent_holders_own_task(self) -> None:
+    def test_the_guard_passes_only_the_recorded_holder_in_its_own_worktree(self) -> None:
+        main = Path(self.tmp.name) / "main"
+        (main / "tools/hosts").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(main)], check=True)
+        script = main / "tools/hosts/operating.sh"
+        script.write_text(SCRIPT.read_text())
+        for task in ("fix-l5", "other"):
+            (main / ".claude/worktrees" / task).mkdir(parents=True)
         self.run_it("on", "--by", "agent", "fix-l5")
-        for task, code in (("fix-l5", 0), ("other", 3), ("", 3)):
-            env = dict(os.environ, HART_OPERATING_FLAG=str(self.flag), HART_YARDMASTER_TASK=task)
-            done = subprocess.run(["bash", str(SCRIPT), "guard"], capture_output=True, text=True, env=env)
-            self.assertEqual(done.returncode, code, task)
+        record = Path(f"{self.flag}.session")
+
+        def guard(cwd: Path, task_env: str = "") -> int:
+            env = dict(os.environ, HART_OPERATING_FLAG=str(self.flag), HART_YARDMASTER_TASK=task_env)
+            return subprocess.run(["bash", str(script), "guard"], cwd=cwd, env=env, capture_output=True).returncode
+
+        own = main / ".claude/worktrees/fix-l5"
+        self.assertEqual(guard(own), 3)
+        record.write_text(f"since={self.fields()['since']}\nsession=s1\n")
+        self.assertEqual(guard(own), 0)
+        self.assertEqual(guard(main / ".claude/worktrees/other", "fix-l5"), 3)
+        self.assertEqual(guard(main, "fix-l5"), 3)
+        record.write_text("since=older\nsession=s1\n")
+        self.assertEqual(guard(own), 3)
         self.flag.unlink()
         self.run_it("on", "ops")
-        env = dict(os.environ, HART_OPERATING_FLAG=str(self.flag), HART_YARDMASTER_TASK="")
-        self.assertEqual(subprocess.run(["bash", str(SCRIPT), "guard"], env=env, capture_output=True).returncode, 3)
+        self.assertEqual(guard(own), 3)
 
     def test_a_task_name_starting_with_a_dash_is_refused(self) -> None:
         for args in (("on", "--by", "agent", "--layout-off"), ("on", "--by", "agent", "-x")):

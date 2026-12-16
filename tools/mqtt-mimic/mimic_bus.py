@@ -62,7 +62,49 @@ def yardmaster_refusal() -> str:
         return f"the Yardmaster flag is held by {fields.get('by', '?')}, not by an agent for a named task"
     if fields.get("layout_off") != "yes":
         return "the owner's word that the layout is off is not recorded with the flag (--layout-off)"
+    if worktree_task() != fields["task"]:
+        return f"the mimic runs from the worktree of task {fields['task']}, not {Path.cwd()}"
+    try:
+        held = Path(f"{path}.session").read_text(encoding="utf-8")
+    except OSError:
+        return "the holder session is not recorded with the flag (the main guard records it)"
+    if not held.startswith(f"since={fields.get('since', '')}\nsession=") or held.rstrip().endswith("session="):
+        return "the recorded holder session belongs to an older flag"
     return ""
+
+
+def main_checkout() -> Path | None:
+    # why: read from git for this file, never from the cwd or the environment, as the main guard does
+    try:
+        out = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(Path(__file__).resolve().parent),
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-common-dir",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    common = Path(out.stdout.strip()).resolve() if out.returncode == 0 and out.stdout.strip() else None
+    return common.parent if common and common.name == ".git" else None
+
+
+def worktree_task() -> str:
+    root = main_checkout()
+    if root is None:
+        return ""
+    try:
+        rel = Path.cwd().resolve().relative_to(root.resolve() / ".claude" / "worktrees")
+    except ValueError:
+        return ""
+    return rel.parts[0] if rel.parts else ""
 
 
 class Connection(TypedDict):

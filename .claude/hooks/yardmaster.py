@@ -109,9 +109,31 @@ def _allowed(args: list[str], own_task: str) -> bool:
     if args[0] != "off":
         return False
     rest = args[1:]
-    if rest in ([], ["--by", "speedmatch"]):
-        return True
+    # why: a speedmatch holder is cleared by drop_job.sh itself or by the owner (--owner), never by an agent
     return len(rest) == 3 and rest[:2] == ["--by", "agent"] and bool(own_task) and rest[2] == own_task
+
+
+MIMIC = re.compile(r"(lcos_mqtt_mimic|mimic_bus|mimic_http)(\.py)?")
+LAUNCHERS = re.compile(r"python[0-9.]*|uv|pipx|env|exec|nohup|caffeinate")
+
+
+def mimic_start(command: str) -> bool:
+    """True when the command starts the sensor mimic (it may publish); fails closed on a command it cannot read."""
+    if "mimic" not in command:
+        return False
+    try:
+        commands = shell_parse.spelled_commands(command)
+    except shell_parse.ParseError:
+        return True
+    for cmd in commands:
+        names = [base(w) for w in cmd.words]
+        if not names:
+            continue
+        if MIMIC.fullmatch(names[0]):
+            return True
+        if LAUNCHERS.fullmatch(names[0]) and any(MIMIC.fullmatch(n) for n in names[1:]):
+            return True
+    return False
 
 
 def grant_problem(command: str, cwd: str) -> str | None:

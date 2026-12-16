@@ -15,6 +15,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("tools/mqtt-mimic")
 import mimic_bus as MB  # noqa: E402
 
+WORKTREE_TASK = MB.worktree_task
+
 FAKE_HOST = "broker.invalid"
 HOLDERS = {
     "idle": None,
@@ -39,11 +41,47 @@ class Yardmaster(unittest.TestCase):
         calls = mock.patch.object(MB.subprocess, "check_call")
         self.calls = calls.start()
         self.addCleanup(calls.stop)
+        self.task = "fix-l5"
+        where = mock.patch.object(MB, "worktree_task", lambda: self.task)
+        where.start()
+        self.addCleanup(where.stop)
 
-    def hold(self, text: str | None) -> None:
+    def hold(self, text: str | None, session: str = "since=x\nsession=s1\n") -> None:
         self.flag.unlink(missing_ok=True)
+        Path(f"{self.flag}.session").unlink(missing_ok=True)
         if text is not None:
             self.flag.write_text(text, encoding="utf-8")
+        if session:
+            Path(f"{self.flag}.session").write_text(session, encoding="utf-8")
+
+    def test_only_the_recorded_holder_in_its_own_worktree_publishes(self) -> None:
+        self.hold(HOLDERS["agent, layout off"])
+        self.assertEqual(MB.yardmaster_refusal(), "")
+        self.task = "other"
+        self.assertIn("worktree of task fix-l5", MB.yardmaster_refusal())
+        self.task = ""
+        self.assertIn("worktree of task fix-l5", MB.yardmaster_refusal())
+        self.task = "fix-l5"
+        for record in ("", "since=old\nsession=s1\n", "since=x\nsession=\n"):
+            with self.subTest(record=record):
+                self.hold(HOLDERS["agent, layout off"], record)
+                self.assertIn("holder session", MB.yardmaster_refusal())
+                with self.assertRaises(MB.YardmasterRefused):
+                    self.bus.set_occupancy("100", "ACTIVE")
+                self.calls.assert_not_called()
+
+    def test_the_worktree_task_is_read_from_the_main_checkout_not_the_cwd(self) -> None:
+        root = MB.main_checkout()
+        self.assertIsNotNone(root)
+        with tempfile.TemporaryDirectory() as other:
+            fake = Path(other) / ".claude/worktrees/fix-l5"
+            fake.mkdir(parents=True)
+            here = os.getcwd()
+            os.chdir(fake)
+            try:
+                self.assertEqual(WORKTREE_TASK(), "")
+            finally:
+                os.chdir(here)
 
     def test_only_an_agent_holder_with_the_layout_off_publishes(self) -> None:
         for name, text in HOLDERS.items():

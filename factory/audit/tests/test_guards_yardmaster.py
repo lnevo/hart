@@ -79,12 +79,29 @@ OWN_CLEARS = (
     "tools/hosts/operating.sh status",
     "tools/hosts/operating.sh guard 'a deploy'",
     "tools/hosts/operating.sh off --by agent fix-l5",
-    "tools/hosts/operating.sh off --by speedmatch",
-    "tools/hosts/operating.sh off",
     "cat tools/hosts/operating.sh",
     'grep -n "operating.sh on" docs/x.md 2>&1',
     "cat ~/.hart_operating",
 )
+SPEEDMATCH_CLEARS = ("tools/hosts/operating.sh off --by speedmatch", "tools/hosts/operating.sh off")
+MIMIC_STARTS = (
+    "python3 tools/mqtt-mimic/lcos_mqtt_mimic.py --host broker.invalid",
+    "tools/mqtt-mimic/lcos_mqtt_mimic.py",
+    "cd tools/mqtt-mimic && python3 -m mimic_http",
+    "nohup python3 lcos_mqtt_mimic.py &",
+)
+MIMIC_READS = ("cat tools/mqtt-mimic/mimic_bus.py", "grep -n publish tools/mqtt-mimic/mimic_bus.py")
+
+
+class Mimic(unittest.TestCase):
+    def test_a_mimic_start_is_named_and_a_read_is_not(self) -> None:
+        guard = load(MAIN_GUARD, "hart_main_guard_mimic_test")
+        for cmd in MIMIC_STARTS:
+            self.assertTrue(guard.yardmaster.mimic_start(cmd), cmd)
+        for cmd in MIMIC_READS:
+            self.assertFalse(guard.yardmaster.mimic_start(cmd), cmd)
+
+
 JMRI_READS = ("curl -s http://fakeweb.test:12080/json/turnouts", "curl http://fakeweb.test:12080/json/route/R1")
 
 
@@ -173,6 +190,25 @@ class MainGuard(unittest.TestCase):
         self.assertEqual(self.code(OWN_CLEARS[2], HOLDERS["agent"], self.other), 2)
         self.assertEqual(self.code(OWN_CLEARS[2], HOLDERS["agent"], self.spoof), 2)
 
+    def test_an_agent_never_clears_a_speedmatch_holder(self) -> None:
+        for cmd in SPEEDMATCH_CLEARS:
+            for name in ("speedmatch", "agent"):
+                with self.subTest(cmd=cmd, holder=name):
+                    self.assertEqual(self.code(cmd, HOLDERS[name], self.own), 2)
+        job = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py"
+        self.assertEqual(self.code(job, HOLDERS["speedmatch"], self.other), 0)
+
+    def test_only_the_holder_session_in_its_worktree_starts_the_mimic(self) -> None:
+        for cmd in MIMIC_STARTS:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s1"), 0)
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own, session="s2"), 2)
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.other, session="s1"), 2)
+                self.assertEqual(self.code(cmd, None, self.own), 2)
+                self.assertEqual(self.code(cmd, HOLDERS["owner"], self.own), 2)
+        for cmd in MIMIC_READS:
+            self.assertEqual(self.code(cmd, None, self.other), 0, cmd)
+
     def test_the_speed_match_job_still_sets_its_own_flag_and_gives_no_rights(self) -> None:
         job = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py"
         self.assertEqual(self.code(job, None, self.other), 0)
@@ -245,7 +281,7 @@ class SubagentGuard(unittest.TestCase):
                 flag.unlink(missing_ok=True)
                 if text is not None:
                     flag.write_text(text, encoding="utf-8")
-                for cmd in (*HOST_ACTIONS, FIELD_PUBLISH, *JMRI_WRITES, *GRANTS):
+                for cmd in (*HOST_ACTIONS, FIELD_PUBLISH, *JMRI_WRITES, *GRANTS, *MIMIC_STARTS):
                     with self.subTest(holder=name, cmd=cmd), mock_env(HART_OPERATING_FLAG=str(flag), **HOSTS):
                         done = run(SUBAGENT_GUARD, cmd, str(own), agent="process-engineer", agent_id="a1")
                         self.assertEqual(done.returncode, 2)
