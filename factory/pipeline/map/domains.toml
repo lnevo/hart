@@ -257,6 +257,7 @@ paths = [
     "factory/**",
     ".claude/**",
     ".cursor/**",
+    ".cursorignore",
     ".github/**",
     ".githooks/**",
     ".vscode/**",

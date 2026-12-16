@@ -23,6 +23,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use(".claude/hooks")  # loaded by path from the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
 import inflight_warn  # noqa: E402
+import private_paths  # noqa: E402
 import subagent_edit  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 
@@ -42,6 +43,10 @@ RULES = {
     "edit-no-path": Rule(
         "The edit names no file path, so the guard cannot tell whether it is in the main checkout or vendor source.",
         "retry the edit with its file path; report it to the main session if the tool sent none",
+    ),
+    "private-folder": Rule(
+        "The gitignored folders private/ and .secrets hold the owner's logins, hosts and keys; agents do not read or write them.",
+        "ask the owner for the value you need; a program kept there, or a deploy script that reads its own config, still runs",
     ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
@@ -95,7 +100,7 @@ def main() -> int:
         code = decide(data)
     except Exception as exc:  # noqa: BLE001 - a broken guard must block, not wave the edit through
         return refuse(data, GUARD, "guard-error", "", f"The edit guard failed ({exc!r}).")
-    if code == 0:
+    if code == 0 and data.get("tool_name") not in READS:
         warn(data)
     return code
 
@@ -119,13 +124,35 @@ def warn(data: dict) -> None:
         )
 
 
+READS = {"Read", "Grep", "Glob"}
+
+
+def private_tops(path: str) -> list[str]:
+    top = lexical_top(path)
+    tops = [top] if top else []
+    if top and not os.path.isdir(os.path.join(top, ".git")):
+        main = load_guard().main_of(top)
+        tops += [main] if main else []
+    return tops
+
+
 def decide(data: dict) -> int:
     tool_input = data.get("tool_input")
     tool_input = tool_input if isinstance(tool_input, dict) else {}
-    path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
+    reading = data.get("tool_name") in READS
+    path = tool_input.get("file_path") or tool_input.get("notebook_path") or (reading and tool_input.get("path")) or ""
+    if reading and not path:
+        path = data.get("cwd") or os.getcwd()
     if not isinstance(path, str) or not path:
         return refuse(data, GUARD, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
+    pattern = tool_input.get("pattern") if data.get("tool_name") == "Glob" else ""
+    if private_paths.inside(path, private_tops(path)) or (
+        isinstance(pattern, str) and private_paths.names_private(pattern)
+    ):
+        return refuse(data, GUARD, "private-folder", f"{data.get('tool_name', 'edit')} {path}")
+    if reading:
+        return 0
     found = subagent_edit.problem(data) if subagent_edit.is_subagent(data) else None
     if found:
         return refuse(data, Guard("edit_guard", subagent_edit.RULES), found[0], f"edit {path}", found[1])

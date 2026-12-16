@@ -1,16 +1,14 @@
 #!/usr/bin/env hart-python
 """Stop or question the shell commands AGENTS.md rules out, in every session.
 
-Blocks a commit on main, a push to main, any force-push from this repo, an admin merge,
-staging everything (`git add -A`, `.`, `--all`, `git commit -a`), `pkill -f` on a pattern
-naming neither a worktree nor this checkout, and killall (RULES: an id and a Do instead
-line each), a track/cmd publish, a JMRI JSON layout command outside the agent Yardmaster's session (R74). A push or
-gh pr create runs the docs checks when its commit has no recorded pass (push_gate.py). Submodules keep their own rules.
-
-It also blocks a commit, tag, PR, issue, comment, review or release whose text or body
-file holds the railroad's private name (checked by fingerprint, never spelled out); if that
-check cannot load, publishing is blocked. A running PanelPro or CATS on this machine blocks
-nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
+Blocks a commit on main, a push to main, any force-push from this repo, an admin merge, staging everything (`git add
+-A`, `.`, `--all`, `git commit -a`), `pkill -f` on a pattern naming neither a worktree nor this checkout, and killall
+(RULES: an id and a Do instead line each), a track/cmd publish, a JMRI JSON layout command outside the agent
+Yardmaster's session (R74). A push or gh pr create runs the docs checks when its commit has no recorded pass
+(push_gate.py). Submodules keep their own rules.
+It also blocks a commit, tag, PR, issue, comment, review or release whose text or body file holds the railroad's private
+name (checked by fingerprint, never spelled out); if that check cannot load, publishing is blocked. A running PanelPro
+or CATS on this machine blocks nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
 
 While the Yardmaster flag is set (tools/hosts/operating.sh, R74), outside the agent holder's session (cwd in
 .claude/worktrees/<task>), it blocks what reaches the layout hosts (host_control): a deploy
@@ -50,6 +48,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use(".claude/hooks")  # loaded by path from edit_guard.py, worktree_sweep.py and the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
 import hook_git  # noqa: E402
+import private_paths  # noqa: E402
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
@@ -179,7 +178,7 @@ RULES = {
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
     ),
 }
-GUARD = Guard("main_guard", RULES)
+GUARD = Guard("main_guard", RULES | private_paths.RULES)
 STAGE_ALL = {"-A", "--all", ".", "./", ":/"}
 COMMIT_ALL = re.compile(r"-[avnsqe]*a[avnsqe]*m?")
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
@@ -744,6 +743,7 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     found = next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
+    found = found or private_paths.problem(command, commands, cwd, main_of, git)
     return found or (checkout_problem(commands, cwd) if cwd else None)
 
 
