@@ -241,7 +241,7 @@ class Merges(ReadyCase):
         out: list[str] = []
         logged: list[str] = []
         bases: list[str] = []
-        self.ship(say=out.append, detail=logged.append, golden=lambda repo, at, body, say: bases.append(at))
+        self.ship(say=out.append, detail=logged.append, golden=lambda repo, at, say: bases.append(at))
         merges = sh("git", "log", "--merges", "--format=%H", "origin/main..HEAD", cwd=self.wt).split()
         self.assertEqual([], merges, "D1214-636a: no shared file, no merge")
         self.assertIn("main moved, no shared file, no merge", out, "on screen, not only in the log (detail)")
