@@ -227,26 +227,29 @@ def grant_problem(command: str, cwd: str, session: str = "") -> str | None:
         return "a command the guard cannot read names operating.sh or the flag file; " + OWNER_RUNS.format(args="...")
     own = session_task(cwd)
     for cmd in commands:
-        words = list(cmd.words)
-        names = [base(w) for w in words]
-        if FLAG_NAMES.search(" ".join(words) + " " + " ".join(f"{k}={v}" for k, v in cmd.assigned.items())):
-            if not names or names[0] not in READERS or WRITES_FILE.search(command):
-                return "this writes the Yardmaster flag file; " + OWNER_RUNS.format(args="...")
-        if "operating.sh" not in names and not any("operating.sh" in w for w in words):
-            continue
-        if names[0] in READERS and not WRITES_FILE.search(command):
-            continue
-        if (
-            cmd.from_input
-            or (names and names[0] in COPIERS)
-            or any(n != "operating.sh" and "operating.sh" in w for n, w in zip(names, words))
-        ):
-            return "this copies, renames or feeds operating.sh; " + OWNER_RUNS.format(args="...")
-        at = names.index("operating.sh")
-        args = words[at + 1 :]
-        if problem := _args_problem(args, own, session):
+        if problem := _command_problem(cmd, command, own, session):
             return problem
     return None
+
+
+def _command_problem(cmd, command: str, own: str, session: str) -> str | None:
+    words = list(cmd.words)
+    names = [base(w) for w in words]
+    if FLAG_NAMES.search(" ".join(words) + " " + " ".join(f"{k}={v}" for k, v in cmd.assigned.items())):
+        if not names or names[0] not in READERS or WRITES_FILE.search(command):
+            return "this writes the Yardmaster flag file; " + OWNER_RUNS.format(args="...")
+    if "operating.sh" not in names and not any("operating.sh" in w for w in words):
+        return None
+    if names[0] in READERS and not WRITES_FILE.search(command):
+        return None
+    if (
+        cmd.from_input
+        or (names and names[0] in COPIERS)
+        or any(n != "operating.sh" and "operating.sh" in w for n, w in zip(names, words))
+    ):
+        return "this copies, renames or feeds operating.sh; " + OWNER_RUNS.format(args="...")
+    at = names.index("operating.sh")
+    return _args_problem(words[at + 1 :], own, session)
 
 
 def _args_problem(args: list[str], own: str, session: str) -> str | None:
