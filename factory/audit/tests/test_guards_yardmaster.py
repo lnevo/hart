@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("factory/audit/tests", ".claude/hooks")
 
 from guards_case import ROOT, load, mock_env, run  # noqa: E402
 
@@ -213,8 +213,6 @@ class MainGuard(unittest.TestCase):
 
 class YardmasterModule(unittest.TestCase):
     def setUp(self) -> None:
-        sys.path.insert(0, str(ROOT / ".claude/hooks"))
-        self.addCleanup(sys.path.remove, str(ROOT / ".claude/hooks"))
         import yardmaster  # noqa: PLC0415
 
         self.ym = yardmaster
