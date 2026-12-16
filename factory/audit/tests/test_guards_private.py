@@ -13,6 +13,7 @@ from guards_case import ROOT, run
 
 SHELL = ROOT / ".claude/hooks/main_guard.py"
 EDIT = ROOT / ".claude/hooks/edit_guard.py"
+HELPER = ROOT / ".claude/hooks/private_paths.py"  # private_paths, run through both guards
 
 
 def sh(*args: str, cwd: str) -> str:

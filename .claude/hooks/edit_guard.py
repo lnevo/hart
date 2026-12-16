@@ -44,7 +44,10 @@ RULES = {
         "The edit names no file path, so the guard cannot tell whether it is in the main checkout or vendor source.",
         "retry the edit with its file path; report it to the main session if the tool sent none",
     ),
-    "private-folder": Rule(private_paths.RULE_WHY, private_paths.RULE_DO),
+    "private-folder": Rule(
+        "The gitignored folders private/ and .secrets hold the owner's logins, hosts and keys; agents do not read or write them.",
+        "ask the owner for the value you need; a program kept there, or a deploy script that reads its own config, still runs",
+    ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
 GUARD = Guard("edit_guard", RULES)

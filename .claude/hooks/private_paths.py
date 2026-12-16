@@ -1,26 +1,17 @@
-"""Private folders (/private/, /.secrets in .gitignore): main_guard and edit_guard refuse paths in them."""
-
 from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from typing import Any
+
+from block_log import Rule
 
 FOLDERS = ("private", ".secrets")
 _NAMES = "|".join(re.escape(f) for f in FOLDERS)
 # why: macOS's own /private/var and /private/tmp start with a slash, so they do not match.
 _RELATIVE = re.compile(r"(?:^|[\s'\"=(,:])(?:\.{1,2}/)*(?:" + _NAMES + r")(?:/|$)")
 _WORKTREE = re.compile(r"/\.claude/worktrees/[^/\s'\"]+/(?:" + _NAMES + r")(?=/|$|[\s'\")\];,])")
-
-RULE_WHY = (
-    "The gitignored folders private/ and .secrets hold the owner's logins, hosts and keys; "
-    "agents do not read or write them."
-)
-RULE_DO = (
-    "ask the owner for the value you need; running a program kept there (private/api-jobs/claude-api-job) "
-    "or a deploy script that reads its own config still works"
-)
-
 
 def _absolute(tops: Iterable[str]) -> re.Pattern[str] | None:
     spelled = set()
@@ -64,7 +55,7 @@ def _arguments(words: Sequence[str]) -> list[str]:
     return kept
 
 
-# why: the program word may sit in a private folder; running it is allowed (owner, 2026-12-15)
+# why: the program word may sit in a private folder; running it is allowed
 def command_problem(words: Sequence[str], assigned: Iterable[str], tops: Iterable[str]) -> str | None:
     tops = list(tops)
     for word in [*_arguments(words), *assigned]:
@@ -82,3 +73,28 @@ def inside(path: str, tops: Iterable[str]) -> bool:
         if rel.split(os.sep)[0] in FOLDERS:
             return True
     return bool(_WORKTREE.search(real))
+
+
+RULES = {
+    "private-folder": Rule(
+        "The gitignored folders private/ and .secrets hold the owner's logins, hosts and keys; agents do not read or write them.",
+        "ask the owner for the value you need; a program kept there, or a deploy script that reads its own config, still runs",
+    )
+}
+
+
+def problem(
+    command: str,
+    commands: Sequence[Any],
+    cwd: str,
+    main_of: Callable[[str], str | None],
+    git: Callable[..., str],
+) -> tuple[str, str] | None:
+    if not any(name in command for name in FOLDERS):
+        return None
+    tops = [main_of(cwd) or "", git(cwd, "rev-parse", "--show-toplevel")] if cwd else []
+    for cmd in commands:
+        what = command_problem(cmd.words, cmd.assigned.values(), tops)
+        if what:
+            return "private-folder", what
+    return None

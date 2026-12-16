@@ -1,16 +1,15 @@
 #!/usr/bin/env hart-python
 """Stop or question the shell commands AGENTS.md rules out, in every session.
 
-Blocks a commit on main, a push to main, any force-push from this repo, an admin merge,
-staging everything (`git add -A`, `.`, `--all`, `git commit -a`), `pkill -f` on a pattern
-naming neither a worktree nor this checkout, and killall (RULES: an id and a Do instead
-line each), a track/cmd publish, a JMRI JSON layout command outside the agent Yardmaster's session (R74). A push or
-gh pr create runs the docs checks when its commit has no recorded pass (push_gate.py). Submodules keep their own rules.
+Blocks a commit on main, a push to main, any force-push from this repo, an admin merge, staging everything (`git add
+-A`, `.`, `--all`, `git commit -a`), `pkill -f` on a pattern naming neither a worktree nor this checkout, and killall
+(RULES: an id and a Do instead line each), a track/cmd publish, a JMRI JSON layout command outside the agent
+Yardmaster's session (R74). A push or gh pr create runs the docs checks when its commit has no recorded pass
+(push_gate.py). Submodules keep their own rules.
 
-It also blocks a commit, tag, PR, issue, comment, review or release whose text or body
-file holds the railroad's private name (checked by fingerprint, never spelled out); if that
-check cannot load, publishing is blocked. A running PanelPro or CATS on this machine blocks
-nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
+It also blocks a commit, tag, PR, issue, comment, review or release whose text or body file holds the railroad's private
+name (checked by fingerprint, never spelled out); if that check cannot load, publishing is blocked. A running PanelPro
+or CATS on this machine blocks nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
 
 While the Yardmaster flag is set (tools/hosts/operating.sh, R74), outside the agent holder's session (cwd in
 .claude/worktrees/<task>), it blocks what reaches the layout hosts (host_control): a deploy
@@ -174,14 +173,13 @@ RULES = {
         "The line nests shells or substitutions deeper than the guard reads.",
         "the same commands one level deep, one per line",
     ),
-    "private-folder": Rule(private_paths.RULE_WHY, private_paths.RULE_DO),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
     "kill-shared-name": Rule(
         "A name pattern also stops the same script run by other sessions and worktrees.",
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
     ),
 }
-GUARD = Guard("main_guard", RULES)
+GUARD = Guard("main_guard", RULES | private_paths.RULES)
 STAGE_ALL = {"-A", "--all", ".", "./", ":/"}
 COMMIT_ALL = re.compile(r"-[avnsqe]*a[avnsqe]*m?")
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
@@ -746,19 +744,7 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     found = next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
-    found = found or private_problem(command, commands, cwd)
-    return found or (checkout_problem(commands, cwd) if cwd else None)
-
-
-def private_problem(command: str, commands: Sequence[SimpleCommand], cwd: str) -> Found | None:
-    if not any(name in command for name in private_paths.FOLDERS):
-        return None
-    tops = [main_of(cwd), git(cwd, "rev-parse", "--show-toplevel")] if cwd else []
-    for cmd in commands:
-        what = private_paths.command_problem(cmd.words, cmd.assigned.values(), tops)
-        if what:
-            return "private-folder", what
-    return None
+    return found or private_paths.problem(command, commands, cwd, main_of, git) or (checkout_problem(commands, cwd) if cwd else None)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
