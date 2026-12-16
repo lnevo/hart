@@ -113,7 +113,8 @@ Most of the credit stays unspent. The $0.012 per turn was measured on short jobs
 - Path-gating phase 3: factory audit and portal unit jobs | 2026-12-15 | closed, not worth it (#2685)
 - Fingerprint rule R66 and helper; caches moved | 2026-12-15 11:30 | done (#2684, #2683, #2686, #2687)
 - FP5: remove the panel-step skip and golden panels reuse (D1215-70c3) | 12-15 12:50 | done (#2690)
-- FP6: golden stamp reuse and the tracer back; make panels still runs every step (D1215-0a81, reverses D1215-70c3) | lands ~21:00 12-15 | in progress
+- FP6: golden stamp reuse and the tracer back; make panels still runs every step (D1215-0a81, reverses D1215-70c3) | 12-15 18:40 | done (#2699)
+- FP7 and FP8: let golden reuse panels (schematic stamp) and its base cache (wiring-deck) | waits on the desk's go | proposed
 - Sweep check: run sweeps or not, by the owner's Max capacity left | Wed 2026-12-16 night | waiting
 - Owner decides the cleaning plan (BO 2's standing go ends) | Thu 2026-12-17 19:00 | waiting
 - Cleaning plan review: P2 list, B (P5) | 2026-12-24 | waiting
@@ -177,6 +178,7 @@ Write the worker's brief to a file, as you would for the Agent tool. It must sta
 | FP3 | UX, report-card and plan caches on the helper (they go cold once) | #2687, merged 12-15 11:26 |
 | R49 | Drop the withdrawn R49 from the Agents page; the #2654 cache `mv` race (owner D1215-3697) | #2692, merged 12-15 13:20. #2658 was checked: it removed nothing the SOQ pages link to |
 | CS1 | Check steps: drop the signal twin note; merge json-schemas, skill-triggers and token-contrast into their neighbours (owner D1215-c035; 5 and 6 declined) | #2696, merged 12-15 15:45; $1.81 on the API (job $1.10, Opus review $0.72: no important findings, 2 doc nits fixed) |
+| FP6 | Golden G2's stamp reuse, the tracer and the inputs audit back; only the hand-rebuild skip and `--full` stay removed (owner D1215-0a81) | #2699, merged 12-15 18:40, $5.99: the restore passed the ratchets with no baseline raised (one factory ceiling row, 1,105 lines); panels and approval fingerprints unchanged; Opus review 0 important, 2 nits fixed |
 | FP5 | Remove the panel-step skip and golden G2's panels reuse (owner D1215-70c3: "No to skip things") | #2690, merged 12-15 12:50: about 3,140 lines removed net; panels and approval fingerprints unchanged. The API job hit its $4 cap before its PR; the lead fixed four leftover `--full` uses (one was CI's cache-warm step, which would have stopped warming), ran a local Opus review (7 nits: stale text fixed, golden's wider panels rebuild and the end of the inputs audit accepted as intended) |
 
 Out of scope: process-engineer's model (D1214-ba1c, done by another session).
@@ -187,4 +189,12 @@ Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 
 ## Hand-off (2026-12-15 14:35, api-offload lead)
 
-Spend: $55.82 by the ledger (CS1 added $1.81) (it runs about 2% low against the Console). FP5's job cost $3.91 and stopped at its $4 cap before its PR; the lead finished it locally (#2690), and R49 (#2692) was done locally too. Every lane is merged or closed (PG3 #2685 closed; its worktree and branch are removed). No job is running and no PR is open. Jobs, briefs and results are under `~/.cache/hart/api-jobs/`. Watch each PR with one `make land-wait` (desk rule, D1215-904a); launch jobs one at a time; keep an Opus worker's brief to one suite group. A worktree without the plugin submodule needs `SCHEMATIC_PLUGIN=<main checkout>/external/model-railroad-skills/plugins/schematic-maps` for `make ready`. Next: the queue above; the weekly usage resets Thursday, so new lanes wait for the desk's go.
+Spend: $55.82 by the ledger before FP6 (CS1 added $1.81); FP6 added $5.99 (it runs about 2% low against the Console). FP5's job cost $3.91 and stopped at its $4 cap before its PR; the lead finished it locally (#2690), and R49 (#2692) was done locally too. Every lane is merged or closed (PG3 #2685 closed; its worktree and branch are removed). No job is running and no PR is open. Jobs, briefs and results are under `~/.cache/hart/api-jobs/`. Watch each PR with one `make land-wait` (desk rule, D1215-904a); launch jobs one at a time; keep an Opus worker's brief to one suite group. A worktree without the plugin submodule needs `SCHEMATIC_PLUGIN=<main checkout>/external/model-railroad-skills/plugins/schematic-maps` for `make ready`. Next: the queue above; the weekly usage resets Thursday, so new lanes wait for the desk's go.
+
+## Golden measured (2026-12-15 19:20, after FP6)
+
+- A docs-only PR builds nothing: golden.toml ignores `docs/**`, `wiki/**`, `.claude/**` and tests, so G2 has no part in it.
+- G2's saving is 0 s today. On a one-file `factory/agent` change, panels still built (199 s): the schematic step is never stamped. Since #2665 (12-15 02:33), `publish_draft.py` runs `git status` in the plugin, and `status` is not in `traced_read.GIT_READ`. Fix: FP7.
+- Golden's base build is never reused from its cache: its wiring-deck step fails in the copy (no `pptx`), and a cached build with a failed step is built again (about 310 s a run). Fix: FP8.
+- What the two fixes would save: about 200 s (FP7) and 310 s (FP8) per golden run, on the PRs of the projects golden.toml names.
+
