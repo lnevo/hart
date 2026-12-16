@@ -50,6 +50,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use(".claude/hooks")  # loaded by path from edit_guard.py, worktree_sweep.py and the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
 import hook_git  # noqa: E402
+import private_paths  # noqa: E402
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
@@ -161,6 +162,7 @@ RULES = {
         "The line nests shells or substitutions deeper than the guard reads.",
         "the same commands one level deep, one per line",
     ),
+    "private-folder": Rule(private_paths.RULE_WHY, private_paths.RULE_DO),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
     "kill-shared-name": Rule(
         "A name pattern also stops the same script run by other sessions and worktrees.",
@@ -715,7 +717,19 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     found = next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
+    found = found or private_problem(command, commands, cwd)
     return found or (checkout_problem(commands, cwd) if cwd else None)
+
+
+def private_problem(command: str, commands: Sequence[SimpleCommand], cwd: str) -> Found | None:
+    if not any(name in command for name in private_paths.FOLDERS):
+        return None
+    tops = [main_of(cwd), git(cwd, "rev-parse", "--show-toplevel")] if cwd else []
+    for cmd in commands:
+        what = private_paths.command_problem(cmd.words, cmd.assigned.values(), tops)
+        if what:
+            return "private-folder", what
+    return None
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
