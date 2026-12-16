@@ -176,7 +176,7 @@ links = [
 
 [[node]]
 id = "tools/hosts/backup_launchagents.sh"
-label = "backup_launchagents.sh (make backup-status)"
+label = "backup_launchagents.sh (make data-backups)"
 kind = "generator"
 status = "live"
 path = "tools/hosts/backup_launchagents.sh"
@@ -354,7 +354,6 @@ links = [
   { to = "tools/hosts/win_run.sh", label = "make remote" },
   { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "make speedmatch" },
   { to = "factory/agent/worktrees.py", label = "make wt" },
-  { to = "www/scripts/screenshot.py", label = "make shot" },
   { to = "factory/repo/agent_launch_count.py", label = "~/.claude/projects transcripts" },
   { to = "factory/agent/ready.py", label = "make ready" },
   { to = "factory/agent/sync_main.py", label = "make sync-main" },

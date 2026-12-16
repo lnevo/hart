@@ -149,7 +149,7 @@ class LaneLine(unittest.TestCase):
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane-based routing of unowned")))
 
     def test_every_lane_id_is_a_plain_lane_for_the_event_log(self) -> None:
-        # why: events.LANE_ID checks a stored lane name and also takes names make lanes logs (1-L4, guard-fp)
+        # why: events.LANE_ID checks a stored lane name and also takes names make note logs (1-L4, guard-fp)
         for lid in ("U-fix-forward", "U-growth-test-push", "P-L2b", "U-2004", "G6b"):
             self.assertTrue(re.fullmatch(lanes.ID, lid), lid)
             self.assertTrue(lanes.LANE_ID.match(lid), lid)
@@ -269,7 +269,7 @@ class States(unittest.TestCase):
 
     def test_a_coordinators_planning_eta_starts_no_lane(self) -> None:
         evs = [
-            # why: the real 2026-12-08 notes: make lanes / make note from the main checkout before H4 began
+            # why: the real 2026-12-08 notes: make note from the main checkout before H4 began
             ev("note", 60, project="data-phase3", lane="H4", eta="21:00", text="starts when H1-H3 land"),
             ev("note", 60, project="data-phase3", lane="H5", eta="21:30", text="docs and rescore after H4"),
         ]
@@ -426,7 +426,7 @@ class Warnings(unittest.TestCase):
         self.assertEqual(
             [l for l in out if "warning" in l],
             [
-                '  warning: process-reset P-L2 is open with no ETA; make lanes PROJECT=process-reset LANES="P-L2" '
+                '  warning: process-reset P-L2 is open with no ETA; make note PROJECT=process-reset LANE="P-L2" '
                 "ETA=HH:MM"
             ],
         )
@@ -591,7 +591,7 @@ class Orient(unittest.TestCase):
                 "Lanes (from the PRs' Lane lines):",
                 "  p: X-1 open #9",
                 "  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p",
-                '  warning: p X-1 is open with no ETA; make lanes PROJECT=p LANES="X-1" ETA=HH:MM',
+                '  warning: p X-1 is open with no ETA; make note PROJECT=p LANE="X-1" ETA=HH:MM',
             ],
         )
         self.assertEqual(lanes.read_prs(1, "", "x\noffline"), "gh pr list failed: offline")
@@ -778,6 +778,13 @@ class Etas(Repo):
             [(e["kind"], e["lane"], e["eta"]) for e in self.logged()],
             [("note", "P-L1", "23:30"), ("note", "P-L2", "23:30")],
         )
+
+    def test_a_note_with_several_lanes_posts_one_eta_each(self) -> None:
+        got = lanes.post_note(lanes.Note("", "process-reset", "P-L1 P-L2", "23:30"))
+        self.assertEqual(got, ["process-reset P-L1: ETA 23:30", "process-reset P-L2: ETA 23:30"])
+        for note in (("", "process-reset", "P-L1 P-L2"), ("words", "process-reset", "P-L1 P-L2", "23:30")):
+            self.assertRaises(lanes.LaneError, lanes.post_note, lanes.Note(*note))
+        self.assertEqual(len(self.logged()), 2)
 
     def test_a_bad_eta_or_lane_writes_nothing(self) -> None:
         bad = ("soon", "25:99", "2360", "Foo 14:00", "2026-02-30 08:00", "2026-12-06 24:00")

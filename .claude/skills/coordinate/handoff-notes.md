@@ -21,7 +21,7 @@ The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`
 
 ## Shared files
 
-A lane edits its own steps in `factory/pipeline/checks.toml` (each step's label, tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks; `make map` and the three map checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` is claimed first with `make claim FILE=<path>` and given back with `make unclaim FILE=<path>` once it lands; the PR that carries it also carries the move and its declaration, so they land together.
+A lane edits its own steps in `factory/pipeline/checks.toml` (each step's label, tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks; `make site-data` and the three map checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` is claimed first with `make claim FILE=<path>` and given back with `make unclaim FILE=<path>` once it lands; the PR that carries it also carries the move and its declaration, so they land together.
 
 ## Model
 
@@ -35,7 +35,7 @@ After the merge `make land` prints the project page and lane. Lane agents may no
 
 Batch lanes only when they have the same lead, the same review tier and the same domain, share no files with another open PR, and would revert as one. Never batch cuts with new helpers, and never batch ready or gate files with anything else (D1213-fd94).
 
-A lead that leaves, or one past about 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `make orient` computes it from the PRs' `Lane P-Lx of <slug>` lines. A lead past about 70% tells Dispatch, launches no new lanes and keeps this current. A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make wt TOPIC=<slug>-page`, then `make takeover PROJECT=<slug>` in it (the `Lead:` line, a portal event, the Next list and the open lane PRs), posts each running lane's ETA with `make lanes PROJECT=<slug> LANES="..." ETA=HH:MM`, and tells each running lane it is the lead now.
+A lead that leaves, or one past about 70% of its context, puts what only a person can write (decisions, owner allows, learned, the order in Next, what waits on the owner) on the project page; lane status needs nothing written, since `make orient` computes it from the PRs' `Lane P-Lx of <slug>` lines. A lead past about 70% tells Dispatch, launches no new lanes and keeps this current. A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. It messages Dispatch and the sessions that work on the project the new lead's name. The new lead runs `make wt TOPIC=<slug>-page`, then `make takeover PROJECT=<slug>` in it (the `Lead:` line, a portal event, the Next list and the open lane PRs), posts each running lane's ETA with `make note PROJECT=<slug> LANE="..." ETA=HH:MM`, and tells each running lane it is the lead now.
 
 ## Owner decisions
 

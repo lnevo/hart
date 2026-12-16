@@ -6,7 +6,7 @@ Calls factory/agent/worktrees.py sweep, keeping the session's working and projec
 on GitHub is caught at the next session start. The sweep also covers the worktrees of the checked-out submodules
 (agent/* branches only). The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
-backlog waits for the next sweep, or `make wt-sweep`, instead of being cut off mid-delete. At session start it
+backlog waits for the next sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it
 removes the git config sections of the repo's old merge drivers (OLD_DRIVERS; one line names what it removed), and
 starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and factory/agent/lanes.py status
 --short (lanes from PR bodies, coordinator and ETA warnings) beside the sweep. Their lines come first in the
@@ -452,7 +452,7 @@ def start_reconcile(project: str) -> tuple[subprocess.Popen | str, float] | None
             start_new_session=True,  # why: a timeout kills the group, so the gh and lsof it started go too
         )
     except OSError as err:
-        return f"Lane rows not reconciled ({err}); run make reconcile", time.monotonic()
+        return f"Lane rows not reconciled ({err}); run make housekeeping", time.monotonic()
     return proc, time.monotonic()
 
 
@@ -467,10 +467,12 @@ def reconcile_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
         except OSError:
             proc.kill()
         proc.communicate()
-        return [f"Reconcile took over {RECONCILE_TIMEOUT} s and was stopped; run make reconcile"]
+        return [f"Reconcile took over {RECONCILE_TIMEOUT} s and was stopped; run make housekeeping"]
     if proc.returncode != 0:
         errors = [l.strip() for l in err.splitlines() if l.strip()]
-        return [f"Lane rows not reconciled: {errors[-1] if errors else f'exit {proc.returncode}'}; run make reconcile"]
+        return [
+            f"Lane rows not reconciled: {errors[-1] if errors else f'exit {proc.returncode}'}; run make housekeeping"
+        ]
     lines = [l for l in out.splitlines() if l.startswith(RECONCILE_WORDS)]
     if not lines:
         return []
@@ -500,14 +502,15 @@ def sweep_lines(project: str, cwd: str) -> Lines:
             timeout=TIMEOUT,
         )
     except subprocess.TimeoutExpired:
-        return Lines([], [f"Worktree sweep took over {TIMEOUT} s and was stopped; run make wt-sweep"])
+        return Lines([], [f"Worktree sweep took over {TIMEOUT} s and was stopped; run make housekeeping"])
     except (OSError, subprocess.SubprocessError) as err:
-        return Lines([], [f"Worktree sweep did not run ({err}); run make wt-sweep"])
+        return Lines([], [f"Worktree sweep did not run ({err}); run make housekeeping"])
     lines = [l for l in done.stdout.splitlines() if l.startswith(("removed", "kept", "waiting", "left"))]
     if done.returncode != 0:
         errors = [l.strip() for l in done.stderr.splitlines() if l.strip()]
         return Lines(
-            lines, [f"Worktree sweep failed: {errors[-1] if errors else f'exit {done.returncode}'}; run make wt-sweep"]
+            lines,
+            [f"Worktree sweep failed: {errors[-1] if errors else f'exit {done.returncode}'}; run make housekeeping"],
         )
     return Lines(lines, [])
 
@@ -561,7 +564,7 @@ def summary(swept: list[str], pruned: list[str]) -> str:
     if look:
         text += f" ({len(look)} need a look: {', '.join(look)})"
     if count(swept, "left"):
-        text += "; some left for the next sweep (make wt-sweep)"
+        text += "; some left for the next sweep (make housekeeping)"
     if pruned:
         text += f"; progress files archived {count(pruned, 'archived')}"
         if count(pruned, "left"):

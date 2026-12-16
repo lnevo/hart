@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Lane HK-L4 of wiki/projects/housekeeping-rest.md: make reconcile; the map desc says what it closes and when."""
+"""Lane HK-L4 of wiki/projects/housekeeping-rest.md: make housekeeping; the map desc says what it closes and when."""
 
 from __future__ import annotations
 
@@ -408,7 +408,7 @@ def detach(argv: list[str], log: Path, popen: Run | None = None) -> int:
                 start_new_session=True,
             )
     except OSError as err:
-        print(f"reconcile: not started in the background ({err}); run make reconcile", file=sys.stderr)
+        print(f"reconcile: not started in the background ({err}); run make housekeeping", file=sys.stderr)
         return 1
     return 0
 

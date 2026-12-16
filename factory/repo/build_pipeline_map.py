@@ -6,7 +6,7 @@ at run time from its declarations (factory/pipeline/map/, read by factory/pipeli
 lanes. No graph file is committed (ADR-037, 2026-11-29 amendment), and the pages are views built where they are
 used, not committed either (ADR-036).
 
-    python3 factory/repo/build_pipeline_map.py            (make map) write both local pages: docs/pipeline-map/index.html
+    python3 factory/repo/build_pipeline_map.py            (make site-data) write both local pages: docs/pipeline-map/index.html
                                                        and the website copy www/library/pipeline-map.html (gitignored)
     python3 factory/repo/build_pipeline_map.py --check    build both pages in memory and write nothing; exit 1 when the
                                                        graph cannot be derived or a page fails its checks (check.sh,
@@ -98,7 +98,7 @@ SCRIPTS = (
 SITE_REL = "library/pipeline-map.html"
 SITE_BACK = "repository-guide.html"
 SITE_PAGE = ROOT / "www" / SITE_REL
-BUILD = "python3 factory/repo/build_pipeline_map.py"  # (make map) both local pages
+BUILD = "python3 factory/repo/build_pipeline_map.py"  # (make site-data) both local pages
 
 KINDS = {
     "structured": ("Structured data", "#dbeafe", "#1e40af"),

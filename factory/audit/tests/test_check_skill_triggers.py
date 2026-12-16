@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import contextlib
 import io
-import json
-import subprocess
 import sys
 import unittest
-from pathlib import Path
 from unittest import mock
+from pathlib import Path
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -58,6 +56,12 @@ class TheRepoFile(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = T.main([])
         self.assertEqual(code, 0, out.getvalue())
+
+    def test_an_unreadable_file_exits_2(self) -> None:
+        err = io.StringIO()
+        with mock.patch.object(T, "load", side_effect=OSError("gone")), contextlib.redirect_stderr(err):
+            self.assertEqual(T.main([]), 2)
+        self.assertIn("skill-triggers: gone", err.getvalue())
 
     def test_ids_come_from_the_folder_or_the_file_name(self) -> None:
         self.assertEqual(T.entry_id(".claude/skills/signals/SKILL.md"), "skill:signals")
@@ -129,91 +133,6 @@ class Check(unittest.TestCase):
     def test_a_prompt_with_no_text_is_refused(self) -> None:
         with self.assertRaises(T.TriggersError):
             T.parse({"skill:deploy": {"pick": [{"keys": ["deploy"]}]}})
-
-
-class Live(unittest.TestCase):
-    def entries(self) -> list:
-        return T.parse(good())
-
-    def test_cases_say_what_each_prompt_should_get(self) -> None:
-        got = T.cases(self.entries(), {"agent:tool-fixer"})
-        self.assertEqual(
-            got,
-            [
-                ("Fix a check in factory/audit/.", "agent:tool-fixer", "=agent:tool-fixer"),
-                ("Fix one of the checks.", "agent:tool-fixer", "=agent:tool-fixer"),
-                ("Deploy it.", "agent:tool-fixer", "!agent:tool-fixer"),
-                ("Nothing fits.", "agent:tool-fixer", "=none"),
-            ],
-        )
-        self.assertTrue(T.passed("!agent:tool-fixer", "skill:deploy"))
-        self.assertFalse(T.passed("=none", "skill:deploy"))
-
-    def test_answers_read_the_json_array_from_the_result(self) -> None:
-        raw = json.dumps({"result": 'Here:\n["skill:deploy", "none"]'})
-        self.assertEqual(T.answers(raw, 2), ["skill:deploy", "none"])
-        with self.assertRaises(T.TriggersError):
-            T.answers(raw, 3)
-
-    def test_the_run_uses_no_tools_and_reports_wrong_picks(self) -> None:
-        picks = ["agent:tool-fixer", "skill:deploy", "agent:tool-fixer", "none"]
-        done = subprocess.CompletedProcess([], 0, stdout=json.dumps({"result": json.dumps(picks)}), stderr="")
-        out = io.StringIO()
-        with mock.patch.object(T.subprocess, "run", return_value=done) as run, contextlib.redirect_stdout(out):
-            code = T.live(self.entries(), DESCRIBED, {"agent:tool-fixer"}, "sonnet", dry=False)
-        self.assertEqual(code, 1)
-        argv = run.call_args.args[0]
-        self.assertEqual(argv[:2], ["claude", "-p"])
-        self.assertEqual(argv[argv.index("--tools") + 1], "")
-        self.assertEqual(argv[-2:], ["--model", "sonnet"])
-        self.assertIn("Fix one of the checks.", run.call_args.kwargs["input"])
-        text = out.getvalue()
-        self.assertIn("'Fix one of the checks.' picked skill:deploy; should pick agent:tool-fixer", text)
-        self.assertIn("'Deploy it.' picked agent:tool-fixer; should not pick agent:tool-fixer", text)
-        self.assertIn("2 of 4 prompts picked as the file says", text)
-
-    def test_an_unknown_only_id_is_refused_before_any_call(self) -> None:
-        with mock.patch.object(T.subprocess, "run") as run:
-            for dry in (False, True):
-                with self.assertRaisesRegex(T.TriggersError, "skill:deplyo"):
-                    T.live(self.entries(), DESCRIBED, {"skill:deplyo"}, None, dry=dry)
-        run.assert_not_called()
-
-    def test_no_prompts_to_ask_is_refused(self) -> None:
-        with self.assertRaisesRegex(T.TriggersError, "no prompts"):
-            T.live([], DESCRIBED, set(), None, dry=False)
-
-    def test_an_unknown_only_id_exits_2(self) -> None:
-        err = io.StringIO()
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-            code = T.main(["--live", "--dry-run", "--only", "skill:deplyo"])
-        self.assertEqual(code, 2)
-        self.assertIn("skill:deplyo", err.getvalue())
-
-    def test_malformed_claude_output_is_a_triggers_error(self) -> None:
-        for raw in (
-            "not json",
-            json.dumps({"subtype": "error_max_turns"}),
-            json.dumps({"result": 'see [below]: ["a"]'}),
-            json.dumps({"result": None}),
-        ):
-            with self.subTest(raw=raw), self.assertRaises(T.TriggersError):
-                T.answers(raw, 1)
-
-    def test_a_stalled_claude_is_a_triggers_error(self) -> None:
-        stalled = subprocess.TimeoutExpired(["claude"], T.TIMEOUT)
-        with mock.patch.object(T.subprocess, "run", side_effect=stalled) as run:
-            with self.assertRaisesRegex(T.TriggersError, "no answer"):
-                T.live(self.entries(), DESCRIBED, {"agent:tool-fixer"}, None, dry=False)
-        self.assertEqual(run.call_args.kwargs["timeout"], T.TIMEOUT)
-
-    def test_a_dry_run_calls_nothing(self) -> None:
-        out = io.StringIO()
-        with mock.patch.object(T.subprocess, "run") as run, contextlib.redirect_stdout(out):
-            code = T.live(self.entries(), DESCRIBED, set(), None, dry=True)
-        self.assertEqual(code, 0)
-        run.assert_not_called()
-        self.assertIn("claude -p --output-format json --tools '' --no-session-persistence <<EOF", out.getvalue())
 
 
 if __name__ == "__main__":

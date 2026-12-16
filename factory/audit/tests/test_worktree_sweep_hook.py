@@ -132,20 +132,22 @@ class SweepLines(unittest.TestCase):
         project = self.project('print("removed a"); sys.stderr.write("Traceback\\nOSError: disk full\\n"); sys.exit(1)')
         self.assertEqual(
             HOOK.sweep_lines(project, project),
-            HOOK.Lines(["removed a"], ["Worktree sweep failed: OSError: disk full; run make wt-sweep"]),
+            HOOK.Lines(["removed a"], ["Worktree sweep failed: OSError: disk full; run make housekeeping"]),
         )
 
     def test_a_silent_failure_names_the_exit_code(self) -> None:
         project = self.project("sys.exit(3)")
         self.assertEqual(
-            HOOK.sweep_lines(project, project), HOOK.Lines([], ["Worktree sweep failed: exit 3; run make wt-sweep"])
+            HOOK.sweep_lines(project, project), HOOK.Lines([], ["Worktree sweep failed: exit 3; run make housekeeping"])
         )
 
     def test_a_timeout_is_one_line(self) -> None:
         project = self.project("time.sleep(5)")
         with mock.patch.object(HOOK, "TIMEOUT", 0.5):
             lines = HOOK.sweep_lines(project, project)
-        self.assertEqual(lines, HOOK.Lines([], ["Worktree sweep took over 0.5 s and was stopped; run make wt-sweep"]))
+        self.assertEqual(
+            lines, HOOK.Lines([], ["Worktree sweep took over 0.5 s and was stopped; run make housekeeping"])
+        )
 
     def test_a_checkout_without_the_script_has_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -188,7 +190,7 @@ class Report(unittest.TestCase):
         self.assertEqual(log.read_text(encoding="utf-8").splitlines()[1:], swept.details + pruned.details)
 
     def test_problems_follow_the_summary_and_stand_alone_when_nothing_else_was_said(self) -> None:
-        problem = "Worktree sweep failed: exit 3; run make wt-sweep"
+        problem = "Worktree sweep failed: exit 3; run make housekeeping"
         self.assertEqual(HOOK.report(HOOK.Lines([], [problem]), HOOK.Lines([], []), self.log()), [problem])
         lines = HOOK.report(
             HOOK.Lines(["left 2 merged worktree(s) for the next sweep"], [problem]), HOOK.Lines([], []), self.log()
@@ -499,11 +501,11 @@ class ReconcileAtSessionStart(unittest.TestCase):
     def test_a_failure_and_a_timeout_are_one_line(self) -> None:
         self.assertEqual(
             self.lines('sys.stderr.write("reconcile: boom\\n"); sys.exit(1)'),
-            ["Lane rows not reconciled: reconcile: boom; run make reconcile"],
+            ["Lane rows not reconciled: reconcile: boom; run make housekeeping"],
         )
         with mock.patch.object(HOOK, "RECONCILE_TIMEOUT", 0.5):
             self.assertEqual(
-                self.lines("time.sleep(5)"), ["Reconcile took over 0.5 s and was stopped; run make reconcile"]
+                self.lines("time.sleep(5)"), ["Reconcile took over 0.5 s and was stopped; run make housekeeping"]
             )
 
     def test_a_checkout_without_the_script_starts_nothing(self) -> None:

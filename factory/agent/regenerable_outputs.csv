@@ -1,6 +1,6 @@
 path,generator
-docs/pipeline-map/index.html,make map (factory/repo/build_pipeline_map.py)
-www/library/pipeline-map.html,make map or make site-data (factory/repo/build_pipeline_map.py)
+docs/pipeline-map/index.html,make site-data (factory/repo/build_pipeline_map.py)
+www/library/pipeline-map.html,make site-data (factory/repo/build_pipeline_map.py)
 docs/INDEX.md,make docs-index (factory/repo/build_docs_index.py)
 www/data/tables-browser.json,make site-data (www/scripts/build_tables_browser.py)
 www/data/layout-index.json,make site-data (www/scripts/build_layout_index.py)
