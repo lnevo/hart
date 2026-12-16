@@ -43,6 +43,8 @@ class CpuSeconds(unittest.TestCase):
             with (
                 mock.patch.object(m2, "housekeeping", return_value={}),
                 mock.patch.object(m2, "memory", return_value={}),
+                mock.patch.object(m2, "trim", return_value={}),
+                mock.patch.object(m2.capacity, "worktrees_live", return_value=0),
             ):
                 got = m2.machine(ROOT)
         self.assertEqual((2.0, 4.0), (got["orient_cpu_seconds"], got["orient_wall_seconds"]))

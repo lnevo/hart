@@ -4,7 +4,6 @@ it puts new boxes and links, what it refuses, and the map derived with it (an ed
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import json
 import sys
@@ -18,9 +17,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-_spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "factory/repo/build_pipeline_map.py")
-MAP = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(MAP)
+from pipeline_map_fixtures import MAP  # noqa: E402  (its MAP.load derives the repo's graph once per process)
+
 LANE = MAP.MANIFEST_LANE
 M = LANE.MANIFEST
 hartlib.root.use("factory/pipeline")
@@ -296,7 +294,7 @@ class BuildTest(unittest.TestCase):
     """The map derived with both lanes from the declarations."""
 
     def test_the_derived_graph_holds_the_lane_for_every_step(self) -> None:
-        data = MAP.read(MAP.GRAPH)
+        data = MAP.load(MAP.GRAPH)
         self.assertEqual(MAP.graph_text(MAP.validate(MAP.regenerate(data))), MAP.graph_text(data))
         drawn = {n["id"] for n in data["nodes"] if n.get("gen") == LANE.GEN}
         steps = M.load()
@@ -324,10 +322,10 @@ class BuildTest(unittest.TestCase):
         self.assertTrue((ROOT / runner).is_file())
         self.assertIs(map_lane.MANIFEST.PANELS_RUNNER, runner)
         self.assertEqual([s.name for s in M.load() if manifest_panels.runs_panels(s.cmd)], ["panels"])
-        self.assertIn(runner, {n["id"] for n in MAP.read(MAP.GRAPH)["nodes"]})
+        self.assertIn(runner, {n["id"] for n in MAP.load(MAP.GRAPH)["nodes"]})
 
     def test_an_edited_dropped_or_extra_generated_entry_is_rebuilt(self) -> None:
-        data = MAP.read(MAP.GRAPH)
+        data = MAP.load(MAP.GRAPH)
         edited = json.loads(MAP.graph_text(data))
         box_ = next(n for n in edited["nodes"] if n.get("gen") == LANE.GEN)
         box_["desc"] = "edited by hand"
