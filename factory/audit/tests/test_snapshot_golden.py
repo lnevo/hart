@@ -376,8 +376,6 @@ class ReuseTest(unittest.TestCase):
 
 
 class ReadyGateTest(unittest.TestCase):
-    TRIM = "Lane G1 of wiki/projects/repo-trim.md"
-
     def changed(self, *paths: str) -> Any:
         # why: default_golden reads the real HART contract; the diff and the base's golden.toml are planted
         return mock.patch.multiple(
@@ -388,32 +386,33 @@ class ReadyGateTest(unittest.TestCase):
         done = subprocess.CompletedProcess([], 1, "changed outputs/www/data/x.json (bytes)\n", "")
         with (
             mock.patch.object(ready_tools, "load", return_value=G),
-            self.changed("www/index.html"),
+            self.changed("jmri/x"),
             mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run,
         ):
             with self.assertRaisesRegex(ready_tools.ReadyError, r"changed outputs/www/data/x.json \(bytes\)"):
-                ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, lambda _l: None)
+                ready_tools.default_golden(ROOT, "b" * 40, lambda _l: None)
         self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
 
-    def test_a_skip_takes_no_heavy_slot_and_says_the_prefix_once(self) -> None:
+    def test_a_pr_with_no_panels_input_takes_no_heavy_slot_and_says_the_prefix_once(self) -> None:
         said: list[str] = []
         with (
             mock.patch.object(ready_tools, "load", return_value=G),
             self.changed("wiki/projects/repo-trim.md"),
             mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("took the heavy slot")),
         ):
-            ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, said.append)
-        self.assertEqual([G.SKIPPED], said)
+            ready_tools.default_golden(ROOT, "b" * 40, said.append)
+        self.assertEqual(["golden contract: skipped, no panels input changed"], said)
         self.assertEqual(1, said[0].count("golden contract:"))
 
     def test_a_base_without_the_contract_takes_no_heavy_slot(self) -> None:
         said: list[str] = []
         with (
             mock.patch.object(ready_tools, "load", return_value=G),
+            self.changed("jmri/x"),
             mock.patch.object(G, "has_contract", return_value=False),
             mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("took the heavy slot")),
         ):
-            ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, said.append)
+            ready_tools.default_golden(ROOT, "b" * 40, said.append)
         self.assertEqual(
             [f"golden contract: skipped, the base {'b' * 12} has no {S.GOLDEN_TOML} (the PR that adds it)"], said
         )
@@ -424,10 +423,10 @@ class ReadyGateTest(unittest.TestCase):
         done = subprocess.CompletedProcess([], 0, text + "\n", "")
         with (
             mock.patch.object(ready_tools, "load", return_value=G),
-            self.changed("www/index.html"),
+            self.changed("jmri/x"),
             mock.patch.object(ready_tools.subprocess, "run", return_value=done),
         ):
-            ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, said.append)
+            ready_tools.default_golden(ROOT, "b" * 40, said.append)
         self.assertEqual([text], said)
         self.assertEqual(1, said[0].count("golden contract:"))
 
@@ -435,20 +434,37 @@ class ReadyGateTest(unittest.TestCase):
         done = subprocess.CompletedProcess([], 0, "golden contract: the outputs equal the base's\n", "")
         with (
             mock.patch.object(ready_tools, "load", return_value=G),
+            self.changed("jmri/x"),
             mock.patch.object(G, "has_contract", side_effect=S.SnapshotError("no such commit")),
             mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run,
         ):
-            ready_tools.default_golden(ROOT, "b" * 40, self.TRIM, lambda _l: None)
+            ready_tools.default_golden(ROOT, "b" * 40, lambda _l: None)
         self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
 
-    def test_a_pr_of_another_project_runs_no_compare(self) -> None:
-        with mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("ran")):
-            ready_tools.default_golden(ROOT, "b" * 40, "Lane X of wiki/projects/other.md", lambda _l: None)
+    def test_a_pr_changing_only_factory_agent_skips_the_gate_without_a_heavy_slot(self) -> None:
+        said: list[str] = []
+        with (
+            mock.patch.object(ready_tools, "load", return_value=G),
+            self.changed("factory/agent/x.py"),
+            mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("ran")),
+        ):
+            ready_tools.default_golden(ROOT, "b" * 40, said.append)
+        self.assertEqual(["golden contract: skipped, no panels input changed"], said)
+
+    def test_a_pr_changing_jmri_x_runs_the_gate_whatever_its_project(self) -> None:
+        done = subprocess.CompletedProcess([], 0, "golden contract: the outputs equal the base's\n", "")
+        with (
+            mock.patch.object(ready_tools, "load", return_value=G),
+            self.changed("jmri/x"),
+            mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run,
+        ):
+            ready_tools.default_golden(ROOT, "b" * 40, lambda _l: None)
+        self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
 
 
 class ReadyShipTest(ReadyCase):
     def test_make_ready_stops_before_the_push_on_a_difference(self) -> None:
-        def planted(repo: Path, base: str, text: str, say: Any) -> None:
+        def planted(repo: Path, base: str, say: Any) -> None:
             raise R.ReadyError("golden contract: changed outputs/out.txt (bytes)")
 
         self.change()
@@ -456,12 +472,11 @@ class ReadyShipTest(ReadyCase):
             self.ship(golden=planted)
         self.assertEqual("", git(self.wt, "ls-remote", "--heads", "origin", "agent/claude/topic"))
 
-    def test_make_ready_gives_the_gate_the_merge_base_and_the_body(self) -> None:
-        seen: list[tuple[str, str]] = []
+    def test_make_ready_gives_the_gate_the_merge_base(self) -> None:
+        seen: list[str] = []
         self.change()
-        self.ship(body="Lane G9 of wiki/projects/repo-trim.md", golden=lambda r, b, t, s: seen.append((b, t)))
-        self.assertEqual(git(self.main, "rev-parse", "origin/main"), seen[0][0])
-        self.assertIn("wiki/projects/repo-trim.md", seen[0][1])
+        self.ship(golden=lambda r, b, s: seen.append(b))
+        self.assertEqual(git(self.main, "rev-parse", "origin/main"), seen[0])
 
 
 if __name__ == "__main__":

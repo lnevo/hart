@@ -800,7 +800,7 @@ label = "snapshot_golden.py"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/snapshot_golden.py"
-desc = "make ready's golden check (D1213-8624): it rebuilds the outputs a change could affect and compares them with main's. It runs only for the projects golden.toml names, and only for the build steps whose inputs changed: a change no build reads (docs, wiki, a web page no build reads) skips it, and a step whose inputs are unchanged takes main's output from the cache (~/.cache/hart/golden, by commit). Exit 1 names each file that differs and its kind."
+desc = "make ready's golden check (D1213-8624): it rebuilds the outputs a change could affect and compares them with main's. It runs for every PR that changes a panels input (D1215-c464), and only for the build steps whose inputs changed: a change no build reads (docs, wiki, a web page no build reads) skips it, and a step whose inputs are unchanged takes main's output from the cache (~/.cache/hart/golden, by commit). Exit 1 names each file that differs and its kind."
 links = [
   { to = "factory/agent/ready_tools.py", label = "gate verdict" },
 ]

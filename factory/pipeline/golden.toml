@@ -1,8 +1,8 @@
 # The golden check (Lane G0 of wiki/projects/repo-trim.md, D1213-8624): it rebuilds the outputs a change could affect
-# and compares them with main's. It runs in make ready only for the projects in [gate], and only for the build steps
-# whose inputs changed; a docs, wiki or web page edit that no build reads builds nothing. snapshot_outputs.py and
-# snapshot_golden.py read every HART path from here: the builds, their inputs, the gitignored folders linked into the
-# copy, and how each kind of file is compared.
+# and compares them with main's. It runs in make ready for every PR that changes a panels input (D1215-c464), and
+# only for the build steps whose inputs changed; a docs, wiki or web page edit that no build reads builds nothing.
+# snapshot_outputs.py and snapshot_golden.py read every HART path from here: the builds, their inputs, the
+# gitignored folders linked into the copy, and how each kind of file is compared.
 
 # Builds run after panels, publications and site data. In argv, {python} is the interpreter running the build and
 # {snapshot} the folder the outputs go to; keep names a folder under it whose files the build writes; outputs names
@@ -102,7 +102,3 @@ paths = ["**/*.docx", "**/*.pptx", "**/*.xlsx"]
 name = "structure"
 paths = ["outputs/jmri/layouts/hart/output/tables.xml"]
 module = "jmri/build/schematic/le_structure.py"
-
-# The projects whose PRs run the golden check in make ready.
-[gate]
-projects = ["wiki/projects/repo-trim.md"]
