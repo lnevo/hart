@@ -30,10 +30,12 @@ gap = "the gate cannot tell who set the discard variable"
 id = "R74"
 date = "2026-12-15"
 kind = "safety"
-text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder acts on the layout computers or commands the layout, and only through JMRI; only the owner sets or clears an owner or agent holder, typing the command with `!` in the session. Tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything."
+text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder acts on the layout computers or commands the layout, and only through JMRI; only the owner sets any holder or clears an owner holder, typing the command with `!` in the session; an agent clears only its own agent task, and a speedmatch holder is cleared by the owner or by drop_job.sh when its job does not start. Tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything."
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
+  "hook:.claude/hooks/main_guard.py:yardmaster-grant",
+  "hook:.claude/hooks/subagent_guard.py:yardmaster-grant",
   "hook:.claude/hooks/main_guard.py:field-command",
   "hook:.claude/hooks/main_guard.py:layout-command",
   "hook:.claude/hooks/subagent_guard.py:layout-command",

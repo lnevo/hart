@@ -24,7 +24,7 @@ The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.h
 | The owner is done | `tools/hosts/operating.sh off --owner` |
 | The owner hands the layout to one task | `tools/hosts/operating.sh on --by agent <worktree folder> [reason]`; add `--layout-off` when the owner confirms the layout is off (the sensor mimic needs it) |
 | That task is done | `tools/hosts/operating.sh off --by agent <worktree folder>`, after the mimic cleared its retained messages |
-| A speed-matching job | `drop_job.sh` sets `--by speedmatch` itself; clear it with `tools/hosts/operating.sh off --by speedmatch` once the run's log ends |
+| A speed-matching job | `drop_job.sh` sets `--by speedmatch` itself; once the run's log ends, ask the owner to clear it (`! tools/hosts/operating.sh off --by speedmatch`); the guards refuse it from an agent |
 | Read it | `tools/hosts/operating.sh status` (exit 0 when set, 1 when clear; prints the holder and task) |
 | Deploy anyway (owner only) | `HART_DEPLOY_WHILE_OPERATING=1` before the deploy: `sync_hart_package.sh` and `redeploy_commit.sh` refuse on their own while the flag is set |
 
