@@ -10,3 +10,11 @@ Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENT
 - Avoid: copied helpers, `from None`, `sys.exit` in library code, dates in comments, tests that search source, bare dicts for records, `exec` or `globals()` parts. The background page lists the habits.
 - Fix the cause, not the symptom: a check that fails stays failing until the code or data it checks is right; never loosen a check or add an exclusion to make it pass unless the brief says so.
 - A file over its line limit may not grow against the base commit; new files go under it (`python3 factory/audit/check_py_sizes.py`). A new script gets a box in `factory/pipeline/map/<lane>.toml` (`make map`, then `python3 factory/repo/build_pipeline_map.py --check`).
+
+## Shared skills plugin
+
+`external/model-railroad-skills` is public; do not edit the submodule here.
+- Its skills stay generic: JMRI, stock MQTT, CATS and STS behaviour. No railroad detail, no LCOS or bridge methods, no owner hosts or setup.
+- Confirm every rule in the vendor source before it is published. Lessons from this railroad alone stay in this repo's wiki.
+- Its MCP servers are read-only except Operations Pro, which may write.
+- Scan for railroad and personal names before any publish.

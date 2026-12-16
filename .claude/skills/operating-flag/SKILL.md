@@ -42,6 +42,8 @@ Whoever holds the flag: a publish to `track/cmd`. A curl write to JMRI's JSON tu
 
 Mac-only work stays open: tables pull, Mac install, the Mac's PanelPro, `make panelpro-test`.
 
+Agents may ssh to the Pi themselves (host from `HART_PI_SSH` via `tools/env/load_env.sh`, BatchMode); while the flag is set it still blocks JMRI, CATS, java, docker and reboot commands there.
+
 ## Sources
 
 - `tools/hosts/operating.sh`, `.claude/hooks/main_guard.py`, `.claude/hooks/subagent_guard.py`, `tools/mqtt-mimic/mimic_bus.py`
