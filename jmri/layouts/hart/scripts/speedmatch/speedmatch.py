@@ -226,7 +226,7 @@ def pom(argv):
     if rc == 0:
         print(
             "then: speedmatch.py drop --fetch %s until its last line is END, and clear the operating flag "
-            "(tools/hosts/operating.sh off)" % a.log
+            "(tools/hosts/operating.sh off --by speedmatch)" % a.log
         )
     return rc
 

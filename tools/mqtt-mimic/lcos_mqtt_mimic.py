@@ -47,7 +47,7 @@ from hartlib.control.hosts import default as host_default, mqtt_broker, mqtt_por
 
 # the mimic's parts beside it: the page's records, the MQTT clients, the web server
 hartlib.root.use("tools/mqtt-mimic")
-from mimic_bus import Bus, BusError, head_leaf, probe  # noqa: E402
+from mimic_bus import Bus, BusError, head_leaf, probe, yardmaster_refusal  # noqa: E402
 from mimic_http import make_handler  # noqa: E402
 from mimic_records import Block, Head, Layout, Turnout  # noqa: E402
 
@@ -474,6 +474,12 @@ def main() -> int:
         if not page.is_file():
             raise SystemExit(f"missing UI {page}")
 
+    why = yardmaster_refusal()
+    if why:
+        raise SystemExit(
+            f"lcos_mqtt_mimic.py: {why}. The sensor mimic runs only for an agent Yardmaster after the owner confirms"
+            " the layout is off: tools/hosts/operating.sh on --by agent <task> --layout-off (wiki/rulings.toml)."
+        )
     try:
         host = pick_mqtt_host(args.mqtt_host, port)
         # This server talks only MQTT, so it cannot set the main and upper levels' virtual JMRI devices.
@@ -502,6 +508,9 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\nstopping")
     finally:
+        failed = bus.release()
+        if failed:
+            print(f"could not clear the retained messages of {', '.join(failed)}; clear them before releasing the flag")
         bus.stop()
         httpd.shutdown()
     return 0

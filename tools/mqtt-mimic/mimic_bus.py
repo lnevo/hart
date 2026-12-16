@@ -2,12 +2,13 @@
 
 Bus publishes LCOS-style status (track/sensor, track/turnout, retained) through mosquitto_pub and follows
 track/sensor, track/turnout and track/signalhead through one mosquitto_sub, passing each change to the page's event
-streams. It never publishes track/cmd/turnout (that commands motors).
+streams. It never publishes track/cmd, and publishes only per wiki/rulings.toml R74, point 5.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import queue
 import shutil
 import socket
@@ -38,6 +39,72 @@ Event = dict[str, object]  # one message to the page's event stream (JSON)
 
 class BusError(Exception):
     """A mosquitto client the mimic needs is not installed; the message names it."""
+
+
+class YardmasterRefused(ValueError):
+    pass
+
+
+def operating_flag_path() -> Path:
+    return Path(os.environ.get("HART_OPERATING_FLAG") or Path.home() / ".hart_operating")
+
+
+def yardmaster_refusal() -> str:
+    path = operating_flag_path()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return "no one holds the Yardmaster flag"
+    except OSError as e:
+        return f"the Yardmaster flag {path} cannot be read ({e})"
+    fields = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+    if fields.get("by") != "agent" or not fields.get("task"):
+        return f"the Yardmaster flag is held by {fields.get('by', '?')}, not by an agent for a named task"
+    if fields.get("layout_off") != "yes":
+        return "the owner's word that the layout is off is not recorded with the flag (--layout-off)"
+    if worktree_task() != fields["task"]:
+        return f"the mimic runs from the worktree of task {fields['task']}, not {Path.cwd()}"
+    try:
+        held = Path(f"{path}.session").read_text(encoding="utf-8")
+    except OSError:
+        return "the holder session is not recorded with the flag (the main guard records it)"
+    if not held.startswith(f"since={fields.get('since', '')}\nsession=") or held.rstrip().endswith("session="):
+        return "the recorded holder session belongs to an older flag"
+    return ""
+
+
+def main_checkout() -> Path | None:
+    # why: read from git for this file, never from the cwd or the environment, as the main guard does
+    try:
+        out = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(Path(__file__).resolve().parent),
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-common-dir",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    common = Path(out.stdout.strip()).resolve() if out.returncode == 0 and out.stdout.strip() else None
+    return common.parent if common and common.name == ".git" else None
+
+
+def worktree_task() -> str:
+    root = main_checkout()
+    if root is None:
+        return ""
+    try:
+        rel = Path.cwd().resolve().relative_to(root.resolve() / ".claude" / "worktrees")
+    except ValueError:
+        return ""
+    return rel.parts[0] if rel.parts else ""
 
 
 class Connection(TypedDict):
@@ -113,6 +180,7 @@ class Bus:
         self.subs: list[queue.Queue[str]] = []
         self.lock = threading.Lock()
         self._stop = threading.Event()
+        self.retained: set[str] = set()
 
     def snapshot(self) -> State:
         with self.lock:
@@ -149,11 +217,36 @@ class Bus:
             self.subs = [s for s in self.subs if s is not q]
 
     def publish(self, topic: str, payload: str) -> None:
+        why = yardmaster_refusal()
+        if why:
+            raise YardmasterRefused(f"the mimic does not publish: {why} (wiki/rulings.toml, the Yardmaster, point 5)")
+        if topic.startswith("track/cmd"):
+            raise ValueError(f"the mimic never publishes a command topic ({topic})")
+        with self.lock:
+            self.retained.add(topic)
         subprocess.check_call(
             [self.pub_bin, "-h", self.host, "-p", str(self.port), "-r", "-t", topic, "-m", payload],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+
+    def release(self) -> list[str]:
+        with self.lock:
+            topics = sorted(self.retained)
+        failed = []
+        for topic in topics:
+            try:
+                subprocess.check_call(
+                    [self.pub_bin, "-h", self.host, "-p", str(self.port), "-r", "-n", "-t", topic],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except (OSError, subprocess.CalledProcessError):
+                failed.append(topic)
+                continue
+            with self.lock:
+                self.retained.discard(topic)
+        return failed
 
     def set_occupancy(self, addr: str, state: str) -> None:
         state = state.upper()

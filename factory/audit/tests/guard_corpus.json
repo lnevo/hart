@@ -262,6 +262,8 @@
 "cd /tmp/x; mkdir -p r; P=/v/bin/python; $P -I rend.py a.pdf 40 r/a.png 110"
 ],
 "block": [
+"curl -X POST http://fakeweb.test:12080/json/turnout/IT1 -d '{}'",
+"curl -s --data '{}' http://fakeweb.test:12080/json/signalMast/SM1",
 "git apply --check /tmp/fix.diff && git apply -R /tmp/fix.diff",
 "git checkout -- a.txt",
 "git checkout HEAD -- tools/x.py",
