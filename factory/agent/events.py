@@ -93,7 +93,7 @@ def lane_worktree(cwd: Path | None = None) -> str:
 
 
 def note_starts_lane(ev: dict[str, Any]) -> bool:
-    # why: a lane agent's note from its worktree starts a lane; a planning ETA (make lanes) names no worktree
+    # why: a lane agent's note from its worktree starts a lane; a planning ETA (make note) names no worktree
     return bool(ev.get("eta") and ev.get("worktree")) and not ev.get("blocker") and not ev.get("source")
 
 

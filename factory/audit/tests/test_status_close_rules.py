@@ -337,7 +337,7 @@ class ItemSixPortalNotice(unittest.TestCase):
         self.stamp.write_text(json.dumps({"built": NOW.isoformat()}))
         seen = self.dir / "seen.json"
         found = owner_notify.stale_reading(NOW + timedelta(hours=1), self.stamp, seen, dry_run=True)
-        self.assertEqual((found, seen.exists()), ([], False), "make notify DRY=1 changes nothing")
+        self.assertEqual((found, seen.exists()), ([], False), "owner_notify.py check --dry-run changes nothing")
         self.assertEqual(self.check_stale(NOW + timedelta(hours=1, minutes=11)), [], "the real first reading")
 
     def test_a_check_after_a_wake_that_cron_then_answers_raises_nothing(self) -> None:

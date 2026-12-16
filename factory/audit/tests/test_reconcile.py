@@ -331,7 +331,7 @@ class DetachTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stderr", new_callable=io.StringIO) as err:
             popen = mock.Mock(side_effect=OSError("no python"))
             self.assertEqual(reconcile.detach([], Path(tmp) / "r.log", popen=popen), 1)
-        self.assertIn("make reconcile", err.getvalue())
+        self.assertIn("make housekeeping", err.getvalue())
 
 
 class JudgeTest(unittest.TestCase):

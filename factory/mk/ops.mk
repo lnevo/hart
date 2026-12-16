@@ -1,6 +1,6 @@
 # Bring layout data into the repo (Stores, Operations, roster, STS) and the operating-session tools.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: mqtt-clean mqtt-watch waybills tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-compare sts-review drift speedmatch
+.PHONY: mqtt-clean mqtt-watch waybills tables-pull tables-pull-pi ops-pull roster-pull sts-pull sts-snapshot sts-review drift speedmatch
 
 tables-pull:  ## Keep a Mac PanelPro Store in media/pulled-stores in the main checkout for jmri/build/schematic/split_store.py (tables.xml is generated)
 	./jmri/scripts/pull_tables.sh
@@ -20,10 +20,7 @@ sts-pull:  ## Copy the live STS backups and a database dump off the Pi
 sts-snapshot:  ## Read the live STS (GET only) into ops/hart-ops/data/sts_snapshot/ (STS_API_URL overrides the Pi; HART_STS_HELPERS names sts-helpers)
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" $(PY) ops/hart-ops/sts/sts_snapshot.py pull
 
-sts-compare:  ## After a session: the STS snapshot against the masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv
-	$(PY) ops/hart-ops/sts/sts_snapshot.py compare
-
-sts-review:  ## After a session: a fresh snapshot of the live STS (GET only), then what the push tool would change (ops/hart-ops/sts/sts_push.py)
+sts-review:  ## After a session: a fresh snapshot of the live STS (GET only), then what differs from the masters sts_locations.csv, sts_shipments.csv, sts_stations.csv and sts_jobs.csv and what the push tool would change (ops/hart-ops/sts/sts_push.py)
 	STS_API_URL="$${STS_API_URL:-http://RPi-JMRI.local:8980/sts/api/v1}" $(PY) ops/hart-ops/sts/sts_push.py review
 
 drift:  ## The masters (locos, cars, trains, industries, spots, STS masters) against their copies in the repo, read only; LIVE=1 against copies fetched read only from the Pi and the STS now (STS_API_URL overrides the Pi; refused while operating) (JSON=- or JSON=<file>, ALL=1; ops/hart-ops/docs/drift.md)

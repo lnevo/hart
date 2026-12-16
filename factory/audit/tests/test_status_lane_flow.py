@@ -103,7 +103,7 @@ class LaneRun(unittest.TestCase):
         projects = work.build_projects(evs, self.prs, {PROJECT: PAGE}, now=now)
         portal = {ln.id: ln.status for p in projects if p.id == PROJECT for ln in p.lanes}
         orient = {ln.id: ln.state for ln in lanes.lane_states(self.prs, evs, now).get(PROJECT, [])}
-        self.assertLessEqual(set(portal), {"S9"}, "the portal shows a lane the run never named")
+        self.assertLessEqual(set(portal), {"S8", "S9"}, "the portal shows a lane the run never named")
         return portal.get("S9", "none"), orient.get("S9", "none")
 
     def open_pr(self, prompt: str) -> None:
@@ -184,8 +184,8 @@ class LaneRun(unittest.TestCase):
         with unittest.mock.patch.object(events, "lane_worktree", return_value=""):
             self.assertEqual(0, lanes.main(note_argv('make note PROJECT=flow-test LANE=S9 ETA=+30m TEXT="starts"')))
         self.assertEqual(("queued", "none"), self.states())
-        self.assertEqual(0, lanes.main(["eta", PROJECT, "--lanes", "S9", "--eta", "+30m"]))
-        self.assertEqual(("queued", "none"), self.states(), "make lanes")
+        self.assertEqual(0, lanes.main(["note", "", "--project", PROJECT, "--lane", "S9 S8", "--eta", "+30m"]))
+        self.assertEqual(("queued", "none"), self.states(), "make note")
 
     def test_old_events_with_a_lane_id_with_a_space_draw_no_lane(self) -> None:
         # why: the real 2026-12-08 log: make wt split LANE= at a space, so the branch was cut short too

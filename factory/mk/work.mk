@@ -1,13 +1,13 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects lanes ask answer wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects ask answer wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
 	@$(PY) factory/agent/wt_place.py && $(if $(value PROJECT),$(PY) factory/agent/lanes.py known "$$PROJECT" &&) $(if $(and $(value PROJECT),$(value LANE)),$(PY) factory/agent/lane_row.py "$$PROJECT" "$$LANE" --what="$$WHAT" &&) $(PY) factory/agent/worktrees.py new $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude) $(if $(value PROJECT),--project $(call sh_arg,PROJECT)) $(if $(value LANE),--lane $(call sh_arg,LANE)) $(if $(value WHAT),--what="$$WHAT")
 	@$(if $(value PROJECT),$(PY) factory/audit/check_goal_lines.py --form $(call sh_arg,PROJECT))
 
-note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>" CONTEXT=<0-100, the lead's own context %>]
+note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id, or "P-L1 P-L2" with ETA= only: one ETA for several lanes> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>" CONTEXT=<0-100, the lead's own context %>]
 	@$(PY) factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT" --context "$$CONTEXT"  # values reach the shell through the environment, never re-parsed
 
 tab:  ## Name this session: make tab TITLE="..." sets the iTerm tab title (OSC 1 to the session's tty; a tab the owner renamed by hand keeps its name) and records it in ~/.cache/hart/titles; refuses a title another running session holds. A session started before CLAUDE_CODE_DISABLE_TERMINAL_TITLE was set needs /exit and a restart (/clear is not enough)
@@ -21,9 +21,6 @@ close-project:  ## Close a finished project, in a worktree: make close-project P
 
 home-projects:  ## Write wiki/home.md's Active projects line from the wiki/projects pages whose Status is active (oldest title date first); make static fails when it is out of date; make takeover and make close-project run it
 	@$(PY) factory/agent/home_projects.py
-
-lanes:  ## Post one ETA for several lanes: make lanes PROJECT=<slug> LANES="P-L1 P-L2" ETA=HH:MM|+Nm
-	@$(PY) factory/agent/lanes.py eta "$$PROJECT" --lanes "$$LANES" --eta "$$ETA"
 
 lane-end:  ## End a lane that has no PR (a measure, a decision, a host job), so its ETA leaves orient and the portal: make lane-end PROJECT=<slug> LANE=<id> [NOTE="..."]; PROJECT=unowned takes LANE=U-<worktree folder>
 	@$(PY) factory/agent/lane_end.py "$$PROJECT" "$$LANE" --note="$$NOTE"
@@ -65,10 +62,10 @@ triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDIN
 	@$(PY) factory/agent/triage.py $(call sh_arg,PR) --findings $(call sh_arg,FINDINGS) $(if $(value OUT),--out $(call sh_arg,OUT))
 
 .PHONY: land-wait
-land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts make reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code). The sweep's waiting and kept lines of other worktrees go to ~/.cache/hart/logs/landed-sweep-N.log; VERBOSE=1 prints them
+land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code). The sweep's waiting and kept lines of other worktrees go to ~/.cache/hart/logs/landed-sweep-N.log; VERBOSE=1 prints them
 	@test -n $(call sh_arg,PR) || { echo 'make land-wait: set PR=N' >&2; exit 2; }
 	@$(PY) factory/agent/land.py $(call sh_arg,PR) --wait && { $(PY) factory/agent/housekeeping.py landed $(call sh_arg,PR) $(verbose_flag); rc=$$?; \
-	$(PY) factory/agent/reconcile.py --detach "$$HOME/.cache/hart/housekeeping/reconcile-land-"$(call sh_arg,PR)".log" || echo 'make land-wait: reconcile not started; run make reconcile' >&2; exit $$rc; }
+	$(PY) factory/agent/reconcile.py --detach "$$HOME/.cache/hart/housekeeping/reconcile-land-"$(call sh_arg,PR)".log" || echo 'make land-wait: reconcile not started; run make housekeeping' >&2; exit $$rc; }
 
 claim:  ## Claim a file every lane shares (factory/pipeline/checks.toml, factory/check.sh, factory/ci/unit_decls.py) for this session: make claim FILE=<path> [PID=<session pid>]; a live claim by another session stops it and names the holder
 	@$(PY) factory/agent/holds.py claim "$$FILE" $(if $(value PID),--pid $(call sh_arg,PID))

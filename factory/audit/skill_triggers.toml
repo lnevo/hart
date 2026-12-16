@@ -9,7 +9,7 @@
 #          description holds every key of the prompt.
 #   miss   near-misses that should not pick it: { prompt, instead }. instead is the entry that should pick it, "none"
 #          when no repo skill or agent should, or left out when any other answer is right.
-# The check (no model) runs on every pull request; `make skill-evals` asks Claude for the real picks, by hand only.
+# The check (no model) runs on every pull request.
 
 ["skill:advisor"]
 pick = [

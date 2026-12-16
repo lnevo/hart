@@ -88,7 +88,7 @@ name = "names"
 paths = [
   "site/**/*.jpg", "site/**/*.jpeg", "site/**/*.png", "site/**/*.webp", "site/**/*.gif", "site/**/*.pdf",
   "site/**/*.mp4", "package/**/*.jpg", "package/**/*.jpeg", "package/**/*.png", "package/**/*.pdf",
-  # why: the pipeline map page draws the repo's own files, so every split or move changes it by design; make map checks it
+  # why: the pipeline map page draws the repo's own files, so every split or move changes it by design; make site-data checks it
   "site/library/pipeline-map.html", "outputs/www/library/pipeline-map.html",
 ]
 
