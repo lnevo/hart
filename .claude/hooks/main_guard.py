@@ -744,7 +744,11 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     found = next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
-    return found or private_paths.problem(command, commands, cwd, main_of, git) or (checkout_problem(commands, cwd) if cwd else None)
+    return (
+        found
+        or private_paths.problem(command, commands, cwd, main_of, git)
+        or (checkout_problem(commands, cwd) if cwd else None)
+    )
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:

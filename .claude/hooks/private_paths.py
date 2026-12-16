@@ -13,6 +13,7 @@ _NAMES = "|".join(re.escape(f) for f in FOLDERS)
 _RELATIVE = re.compile(r"(?:^|[\s'\"=(,:])(?:\.{1,2}/)*(?:" + _NAMES + r")(?:/|$)")
 _WORKTREE = re.compile(r"/\.claude/worktrees/[^/\s'\"]+/(?:" + _NAMES + r")(?=/|$|[\s'\")\];,])")
 
+
 def _absolute(tops: Iterable[str]) -> re.Pattern[str] | None:
     spelled = set()
     home = os.path.expanduser("~")
