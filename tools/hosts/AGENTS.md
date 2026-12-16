@@ -2,7 +2,7 @@
 
 Rules for the deploy and host scripts in `tools/hosts/`, on top of [`tools/AGENTS.md`](../AGENTS.md) and the root [`AGENTS.md`](../../AGENTS.md). Deploy steps and stops: [`docs/hosts/DEPLOY.md`](../../docs/hosts/DEPLOY.md).
 
-- Operating flag (R3): read it with `tools/hosts/operating.sh status`; the [`operating-flag` skill](../../.claude/skills/operating-flag/SKILL.md) says who sets and clears it.
+- Operating flag (R74): read it with `tools/hosts/operating.sh status`; the [`operating-flag` skill](../../.claude/skills/operating-flag/SKILL.md) says who sets and clears it.
 - Before a deploy replaces them (R1), a Pi Store comes back through the [`tables-pull` skill](../../.claude/skills/tables-pull/SKILL.md) and Operations Pro files through the [`ops-pull` skill](../../.claude/skills/ops-pull/SKILL.md). `deploy/gate.sh` holds the gate; only the owner sets `HART_DISCARD_PI_CHANGES=1`.
 - The LCOS bridge is the Pi's `lcos-bridge` service; a deploy never stops, restarts or doubles it (R16).
 - The remote dispatcher's profile (`remote/`) carries the one VPN address R47 names. Other LAN, VPN and host addresses stay in the gitignored `tools/env/hart.env` (R26).

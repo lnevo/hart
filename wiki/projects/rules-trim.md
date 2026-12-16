@@ -32,6 +32,10 @@ Each lane gets its answer list from the review (`~/.cache/hart/api-jobs/rules-tr
 - Score floors and score-only goals: saved for a later conversation; not touched.
 - One ruling the owner denied is waiting on the owner's question back; not touched.
 
+## Parked
+
+- Password-grant agent holder (sudo, root-owned flag) so an agent cannot forge the Yardmaster flag; parked 2026-12-15 (D1215-334d).
+
 ## Hand-off
 
 Lead started 2026-12-15 18:05. Next: land this page, then launch L1 to L4 one at a time.

@@ -264,13 +264,15 @@ class PomSend(Base):
         self.assertFalse((self.pi / "jmri_cmd.py").exists())
         self.assertFalse((self.dir / "d.py").exists())
 
-    def test_the_owners_session_stops_the_drop(self):
-        self.flag.write_text("by=owner\nsince=2026-11-25T10:00:00-0500\nreason=ops\n")
-        r = self.send()
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("the owner is operating", r.stderr)
-        self.assertFalse((self.pi / "jmri_cmd.py").exists())
-        self.assertIn("by=owner", self.flag.read_text())
+    def test_the_owner_or_an_agent_yardmaster_stops_the_drop(self):
+        for holder in ("by=owner\n", "by=agent\ntask=fix-l5\n"):
+            with self.subTest(holder=holder):
+                self.flag.write_text(holder + "since=2026-11-25T10:00:00-0500\nreason=ops\n")
+                r = self.send()
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("another Yardmaster", r.stderr)
+                self.assertFalse((self.pi / "jmri_cmd.py").exists())
+                self.assertIn(holder, self.flag.read_text())
 
     def test_a_clear_layout_gets_the_drop_and_the_flag_is_set(self):
         r = self.send()

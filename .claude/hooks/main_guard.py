@@ -4,19 +4,19 @@
 Blocks a commit on main, a push to main, any force-push from this repo, an admin merge,
 staging everything (`git add -A`, `.`, `--all`, `git commit -a`), `pkill -f` on a pattern
 naming neither a worktree nor this checkout, and killall (RULES: an id and a Do instead
-line each). Asks first for a track/cmd publish. A push or gh pr create runs the docs checks
-when its commit has no recorded pass (push_gate.py). Submodules keep their own rules.
+line each), a track/cmd publish, a JMRI JSON layout command outside the agent Yardmaster's session (R74). A push or
+gh pr create runs the docs checks when its commit has no recorded pass (push_gate.py). Submodules keep their own rules.
 
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body
 file holds the railroad's private name (checked by fingerprint, never spelled out); if that
 check cannot load, publishing is blocked. A running PanelPro or CATS on this machine blocks
 nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
 
-While the operating flag is set (tools/hosts/operating.sh: the owner is running trains, or a
-speed-matching run is on the layout) it blocks what reaches the layout hosts (host_control): a deploy
+While the Yardmaster flag is set (tools/hosts/operating.sh, R74), outside the agent holder's session (cwd in
+.claude/worktrees/<task>), it blocks what reaches the layout hosts (host_control): a deploy
 to the Pi or Windows, quitting or starting PanelPro on the Pi, an STS update there, an ssh command to
 either host that touches JMRI, PanelPro, CATS, java, STS's docker, a shell, a kill or a reboot, an ssh
-shell on either host with no remote command, and, under the owner's flag, a new speed-matching job.
+shell on either host with no remote command, and, unless speed matching holds it, a new speed-matching job.
 Windows stays guarded because it takes the layout deploys and runs LCOS MASTER; the Mac stays open. Every command the line runs
 counts, as shell_parse.py finds them: behind `$(...)`, backticks, xargs, find -exec, a shell's -c text
 and wrappers such as env, timeout or sudo. An ssh target the text does not show (xargs' `{}`, a
@@ -53,6 +53,7 @@ import hook_git  # noqa: E402
 import private_paths  # noqa: E402
 import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
+import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from cd_places import UNSHOWN, Place, cd_dest, places, uncommented, without_redirects  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
@@ -151,8 +152,19 @@ RULES = {
         f"bash {push_gate.DOCS_CHECKS}, fix what it names, commit, then push again",
     ),
     "operating-flag": Rule(
-        "The operating flag is set: the layout is in use.",
-        "tools/hosts/operating.sh status, and wait for the run to end or ask the owner",
+        "The Yardmaster flag is set: the layout has a holder, and this session is not its task.",
+        "tools/hosts/operating.sh status, and wait for the holder to release it or ask the owner",
+    ),
+    "yardmaster-grant": Rule(
+        "Only the owner grants or takes the Yardmaster flag (R74).", "the owner runs `! tools/hosts/operating.sh ...`"
+    ),
+    "field-command": Rule(
+        "Publishing to the field command topics commands turnouts directly; no one does that (the Yardmaster).",
+        "the agent Yardmaster commands through JMRI; tests use a fake broker",
+    ),
+    "layout-command": Rule(
+        "Only the current Yardmaster commands turnouts, signals or routes, through JMRI (the Yardmaster).",
+        "ask the owner to hand this task the flag: tools/hosts/operating.sh on --by agent <worktree folder>",
     ),
     "stage-everything": Rule(
         "Staging everything can take in another session's files, .env.local or credentials.",
@@ -204,6 +216,8 @@ class OperatingFlag:
     by: str = "?"
     since: str = ""
     reason: str = ""
+    task: str = ""
+    layout_off: str = ""
 
 
 @dataclass(frozen=True)
@@ -232,7 +246,17 @@ def operating() -> OperatingFlag | None:
     except OSError:
         return OperatingFlag(reason="the flag file cannot be read")
     fields = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
-    return OperatingFlag(by=fields.get("by", "?"), since=fields.get("since", ""), reason=fields.get("reason", ""))
+    return OperatingFlag(
+        by=fields.get("by", "?"),
+        since=fields.get("since", ""),
+        reason=fields.get("reason", ""),
+        task=fields.get("task", ""),
+        layout_off=fields.get("layout_off", ""),
+    )
+
+
+def holds_layout(flag: OperatingFlag | None, cwd: str, session_id: str = "") -> bool:
+    return bool(flag) and yardmaster.holds_layout(flag, cwd, session_id, OPERATING_FLAG)
 
 
 def layout_env() -> LayoutEnv:
@@ -363,11 +387,16 @@ def host_control(
     found = deploy_problem(head, args, assigned)
     if found:
         return found
-    if head == "drop_job.sh" and flag.by == "owner" and args and args[0] not in ("--fetch", "--kill", "-h", "--help"):
-        return "a speed-matching job during the owner's session"
+    if (
+        head == "drop_job.sh"
+        and flag.by != "speedmatch"
+        and args
+        and args[0] not in ("--fetch", "--kill", "-h", "--help")
+    ):
+        return f"a speed-matching job while {flag.by} holds the layout"
     head, args = speedmatch_call(head, args, assigned)
-    if head == "speedmatch.py" and flag.by == "owner" and speedmatch_sends(args):
-        return "a speed-matching job during the owner's session"
+    if head == "speedmatch.py" and flag.by != "speedmatch" and speedmatch_sends(args):
+        return f"a speed-matching job while {flag.by} holds the layout"
     if head == "ssh":
         return ssh_problem(cmd, args, {**env.values, **assigned}, env, line)
     if re.search(r"[$`]", cmd.words[0]):  # a program the text does not show may be ssh
@@ -735,8 +764,14 @@ def private_problem(command: str, commands: Sequence[SimpleCommand], cwd: str) -
 def operating_message(what: str, flag: OperatingFlag) -> str:
     since = f", since {flag.since}" if flag.since else ""
     reason = f": {flag.reason}" if flag.reason else ""
+    task = f" for task {flag.task}" if flag.task else ""
     what, _, more = what.partition("\n")
-    return f"While the operating flag is set (by {flag.by}{since}{reason}), {what} must wait.\n{more}".rstrip()
+    if flag.by == "agent":
+        more = (
+            f"Only the session that took task {flag.task or '?'} in its worktree (.claude/worktrees/{flag.task or '?'} "
+            f"of the main checkout) acts on the layout hosts now; this session is not matched to it.\n{more}"
+        )
+    return f"While the Yardmaster flag is set (by {flag.by}{task}{since}{reason}), {what} must wait.\n{more}".rstrip()
 
 
 def main() -> int:
@@ -756,23 +791,22 @@ def decide(data: dict) -> int:
     if found:
         shown = "" if found[0] == "private-name" else command
         return refuse(data, GUARD, found[0], shown, found[1])
-    flag = operating()
-    if flag is not None:
+    if PUBLISH.search(command):
+        return refuse(
+            data, GUARD, "field-command", command, "This publishes to track/cmd, which commands field turnouts."
+        )
+    if grant := yardmaster.grant_problem(command, cwd):
+        return refuse(data, GUARD, "yardmaster-grant", command, grant)
+    flag, session = operating(), str(data.get("session_id") or "")
+    acts = "sends a layout command through JMRI" if yardmaster.jmri_write(command) else ""
+    acts = acts or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
+    if acts and not holds_layout(flag, cwd, session):
+        holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
+        return refuse(data, GUARD, "layout-command", command, f"This {acts}; {holder}.")
+    if flag is not None and not holds_layout(flag, cwd, session):
         what = host_problem(command, flag, layout_env())
         if what:
             return refuse(data, GUARD, "operating-flag", command, operating_message(what, flag))
-    if PUBLISH.search(command):
-        print(
-            json.dumps(
-                {
-                    "hookSpecificOutput": {
-                        "hookEventName": "PreToolUse",
-                        "permissionDecision": "ask",
-                        "permissionDecisionReason": "This publishes to track/cmd, which commands field turnouts.",
-                    }
-                }
-            )
-        )
     return 0
 
 

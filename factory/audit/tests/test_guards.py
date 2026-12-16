@@ -146,10 +146,9 @@ class MainGuard(unittest.TestCase):
             self.assertEqual(code(f"git -C {other} push origin main", tree), 0)
             self.assertEqual(code(f"cd {other} && git commit -m x", tree), 0)
 
-    def test_publish_asks(self) -> None:
+    def test_a_field_command_publish_is_blocked(self) -> None:
         code, out = in_process(PUBLISH_CMD, self.repo)
-        self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertEqual((code, out), (2, ""))
 
     def test_plain_merge_passes_quietly(self) -> None:
         done = run(MAIN_GUARD, "gh pr merge 3 --merge", self.repo)
@@ -186,8 +185,8 @@ class CursorGuard(unittest.TestCase):
         self.assertEqual(self.permission("git push origin main"), "deny")
         self.assertEqual(self.permission("gh pr merge 3 --admin"), "deny")
 
-    def test_publish_asks(self) -> None:
-        self.assertEqual(self.permission(PUBLISH_CMD), "ask")
+    def test_a_field_command_publish_is_denied(self) -> None:
+        self.assertEqual(self.permission(PUBLISH_CMD), "deny")
 
     def test_ordinary_commands_allow(self) -> None:
         self.assertEqual(self.permission("git status"), "allow")
@@ -309,7 +308,6 @@ class OperatingFlag(unittest.TestCase):
             "ssh other-host pkill java",
             "ssh -p 2222 owner@winbox.local hostname",
             "cat tools/hosts/pi_quit_panelpro.sh",
-            "tools/hosts/operating.sh off --owner",
             "tools/hosts/operating.sh status",
             "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --fetch /tmp/x.log",
             "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --kill",

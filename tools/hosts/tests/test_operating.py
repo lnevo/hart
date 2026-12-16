@@ -50,13 +50,17 @@ class OperatingFlag(unittest.TestCase):
         self.assertFalse(self.flag.exists())
         self.assertEqual(self.run_it("off").returncode, 0)  # already clear
 
-    def test_speedmatch_flag_cleared_by_the_agent_and_never_overwritten(self) -> None:
+    def test_speedmatch_flag_cleared_only_by_its_own_clear_and_never_overwritten(self) -> None:
         self.assertEqual(self.run_it("on", "--by", "speedmatch", "job x").returncode, 0)
         again = self.run_it("on", "--by", "speedmatch", "other")  # a second run's on keeps the first
         self.assertIn("already set", again.stdout)
         self.assertEqual(self.fields()["by"], "speedmatch")
-        self.assertEqual(self.run_it("off").returncode, 0)
+        self.assertEqual(self.run_it("off").returncode, 1)
+        self.assertEqual(self.fields()["by"], "speedmatch")
+        self.assertEqual(self.run_it("off", "--by", "speedmatch").returncode, 0)
         self.assertFalse(self.flag.exists())
+        status = self.run_it("status")
+        self.assertEqual((status.returncode, status.stdout), (1, "not operating\n"))
 
     def test_the_owner_takes_over_a_speedmatch_flag(self) -> None:
         self.run_it("on", "--by", "speedmatch", "job x")
@@ -68,7 +72,90 @@ class OperatingFlag(unittest.TestCase):
         self.assertTrue(self.flag.exists())
         self.assertEqual(list(self.flag.parent.glob("operating.*")), [])  # no temp file left behind
 
+    def test_an_agent_holder_names_its_task_and_only_it_or_the_owner_clears_it(self) -> None:
+        self.assertEqual(self.run_it("on", "--by", "agent", "fix-l5", "--layout-off", "mimic run").returncode, 0)
+        got = self.fields()
+        self.assertEqual(
+            (got["by"], got["task"], got["layout_off"], got["reason"]), ("agent", "fix-l5", "yes", "mimic run")
+        )
+        self.assertIn("task=fix-l5", self.run_it("status").stdout)
+        for wrong in (("off",), ("off", "--by", "speedmatch"), ("off", "--by", "agent", "other")):
+            self.assertEqual(self.run_it(*wrong).returncode, 1, wrong)
+            self.assertTrue(self.flag.exists())
+        self.assertIn("already set", self.run_it("on", "--by", "agent", "other").stdout)
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 0)
+        self.assertFalse(self.flag.exists())
+        self.run_it("on", "--by", "agent", "fix-l5")
+        self.assertEqual(self.fields()["layout_off"], "no")
+        self.assertEqual(self.run_it("off", "--owner").returncode, 0)
+
+    def test_an_agent_cannot_clear_the_owner_or_speedmatch_flag(self) -> None:
+        self.run_it("on", "ops")
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 1)
+        self.assertEqual(self.fields()["by"], "owner")
+        self.flag.unlink()
+        self.run_it("on", "--by", "speedmatch", "job")
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 1)
+        self.assertEqual(self.run_it("off", "--by", "speedmatch").returncode, 0)
+
+    def test_the_owner_takes_over_an_agent_flag(self) -> None:
+        self.run_it("on", "--by", "agent", "fix-l5")
+        self.assertIn("was agent", self.run_it("on", "ops").stdout)
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 1)
+
+    def test_the_guard_passes_only_the_recorded_holder_in_its_own_worktree(self) -> None:
+        main = Path(self.tmp.name) / "main"
+        (main / "tools/hosts").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(main)], check=True)
+        script = main / "tools/hosts/operating.sh"
+        script.write_text(SCRIPT.read_text())
+        for task in ("fix-l5", "other"):
+            (main / ".claude/worktrees" / task).mkdir(parents=True)
+        self.run_it("on", "--by", "agent", "fix-l5")
+        record = Path(f"{self.flag}.session")
+
+        def guard(cwd: Path, task_env: str = "") -> int:
+            env = dict(os.environ, HART_OPERATING_FLAG=str(self.flag), HART_YARDMASTER_TASK=task_env)
+            return subprocess.run(["bash", str(script), "guard"], cwd=cwd, env=env, capture_output=True).returncode
+
+        own = main / ".claude/worktrees/fix-l5"
+        self.assertEqual(guard(own), 3)
+        record.write_text(f"since={self.fields()['since']}\nsession=s1\n")
+        self.assertEqual(guard(own), 0)
+        self.assertEqual(guard(main / ".claude/worktrees/other", "fix-l5"), 3)
+        self.assertEqual(guard(main, "fix-l5"), 3)
+        record.write_text("since=older\nsession=s1\n")
+        self.assertEqual(guard(own), 3)
+        self.flag.unlink()
+        self.run_it("on", "ops")
+        self.assertEqual(guard(own), 3)
+
+    def test_a_task_name_starting_with_a_dash_is_refused(self) -> None:
+        for args in (("on", "--by", "agent", "--layout-off"), ("on", "--by", "agent", "-x")):
+            with self.subTest(args=args):
+                done = self.run_it(*args)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("not starting with -", done.stderr)
+                self.assertFalse(self.flag.exists())
+
+    def test_setting_and_clearing_drops_the_recorded_session(self) -> None:
+        record = Path(f"{self.flag}.session")
+        record.write_text("since=old\nsession=s1\n")
+        self.assertEqual(self.run_it("on", "--by", "agent", "fix-l5").returncode, 0)
+        self.assertFalse(record.exists())
+        record.write_text("since=x\nsession=s1\n")
+        self.assertEqual(self.run_it("off", "--by", "agent", "fix-l5").returncode, 0)
+        self.assertFalse(record.exists())
+
     def test_bad_arguments_stop(self) -> None:
+        for bad in (
+            ("--by", "agent"),
+            ("--by", "agent", "a b"),
+            ("--layout-off",),
+            ("--by", "speedmatch", "--layout-off"),
+        ):
+            self.assertEqual(self.run_it("on", *bad).returncode, 2, bad)
+            self.assertFalse(self.flag.exists())
         self.assertEqual(self.run_it("on", "--by", "someone").returncode, 2)
         self.assertFalse(self.flag.exists())
         self.assertEqual(self.run_it("sideways").returncode, 2)

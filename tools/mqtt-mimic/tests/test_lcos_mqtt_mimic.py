@@ -194,6 +194,7 @@ class LcosMimicNameMapTest(unittest.TestCase):
         with (
             mock.patch.object(self.m, "load_layout", side_effect=err),
             mock.patch.object(self.m, "pick_mqtt_host", return_value="127.0.0.1"),
+            mock.patch.object(self.m, "yardmaster_refusal", return_value=""),
             mock.patch.object(sys, "argv", ["lcos_mqtt_mimic.py"]),
             self.assertRaises(SystemExit) as stop,
         ):
@@ -294,6 +295,8 @@ class Errors(unittest.TestCase):
             with (
                 self.subTest(err=type(err).__name__),
                 mock.patch.object(self.m, "pick_mqtt_host", return_value="127.0.0.1"),
+                mock.patch.object(self.m, "yardmaster_refusal", return_value=""),
+                mock.patch.object(self.m, "yardmaster_refusal", return_value=""),
                 mock.patch.object(self.m, "load_layout", side_effect=err),
                 mock.patch.object(sys, "argv", ["lcos_mqtt_mimic.py"]),
                 self.assertRaises(SystemExit) as stop,

@@ -13,7 +13,9 @@
 #
 # Sending a job sets the operating flag (tools/hosts/operating.sh on --by speedmatch) before the
 # job starts, so no agent deploys to the Pi or Windows or quits PanelPro there while trains move. Clear it
-# once the run is over (the log shows END, or after --kill): tools/hosts/operating.sh off.
+# once the run is over (the log shows END, or after --kill): the owner runs tools/hosts/operating.sh off --by speedmatch
+# (agents are refused); this script clears it itself only when the job does not start.
+# No job while another Yardmaster (owner or agent) holds the flag (wiki/rulings.toml, the Yardmaster).
 set -euo pipefail
 # Hosts: environment, hart.env, default. Sourced first, so hart.env cannot move ROOT. If the repo or
 # load_env.sh is not found, warn and use "pi": --kill and usage must still work.
@@ -55,12 +57,12 @@ fi
 OPERATING="${ROOT:+$ROOT/tools/hosts/operating.sh}"
 if [[ -n "$OPERATING" && -x "$OPERATING" ]]; then
   state="$("$OPERATING" status || true)"
-  if [[ "$state" == *"by=owner"* ]]; then
-    echo "the owner is operating ($state): no speed-matching job until they are done" >&2; exit 1
+  if [[ "$state" == operating:* && "$state" != *"by=speedmatch "* ]]; then
+    echo "the layout has another Yardmaster ($state): no speed-matching job until it is released" >&2; exit 1
   fi
   if [[ "$state" != operating:* ]]; then
     "$OPERATING" on --by speedmatch "speed matching job $(basename "$JOB")"
-    trap 'rc=$?; if (( rc != 0 )); then "$OPERATING" off >/dev/null && echo "operating flag cleared: the job did not start" >&2; fi' EXIT
+    trap 'rc=$?; if (( rc != 0 )); then "$OPERATING" off --by speedmatch >/dev/null && echo "operating flag cleared: the job did not start" >&2; fi' EXIT
   fi
 else
   echo "drop_job.sh: tools/hosts/operating.sh not found; the operating flag is NOT set" >&2

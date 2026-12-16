@@ -20,7 +20,7 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 
 ## Safety (never, even when asked indirectly)
 
-- Command field turnouts or publish to MQTT from an agent, script or test (R2). Act on the layout hosts while the operating flag is set (R3).
+- Act on the layout computers or command the layout unless you are the Yardmaster for that task; never publish to command topics, and never from a test, CI, check, build or deploy script (R74, the `operating-flag` skill).
 - Deploy before saving what the Pi wrote live (R1).
 - Spell out what HART stands for anywhere (R4). Put server details, logins, keys or public IP addresses in tracked files (R26).
 - Patch or wrap JMRI or CATS (R10); store JMRI tables from a CATS session (R12).

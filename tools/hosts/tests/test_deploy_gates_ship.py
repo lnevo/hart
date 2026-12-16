@@ -422,7 +422,7 @@ class OperatingFlagRefusal(unittest.TestCase):
             with self.subTest(command=command):
                 done = self.hook(command)
                 self.assertEqual(2, done.returncode, done.stdout + done.stderr)
-                self.assertIn("the operating flag is set", done.stderr)
+                self.assertIn("the Yardmaster flag is set", done.stderr)
                 self.assertIn("a deploy to the Pi or Windows", done.stderr)
 
     def test_the_split_deploy_scripts_are_refused_while_the_flag_is_set(self) -> None:
@@ -440,7 +440,7 @@ class OperatingFlagRefusal(unittest.TestCase):
             with self.subTest(command=command):
                 done = self.hook(command)
                 self.assertEqual(2, done.returncode, done.stdout + done.stderr)
-                self.assertIn("the operating flag is set", done.stderr)
+                self.assertIn("the Yardmaster flag is set", done.stderr)
         for command in (
             "./tools/hosts/deploy/ship_mac.sh",
             "./tools/hosts/deploy/stage.sh --pi --win /tmp/stage",
