@@ -781,7 +781,7 @@ def decide(data: dict) -> int:
         return refuse(
             data, GUARD, "field-command", command, "This publishes to track/cmd, which commands field turnouts."
         )
-    if grant := yardmaster.grant_problem(command, cwd, str(data.get("session_id") or "")):
+    if grant := yardmaster.grant_problem(command, cwd):
         return refuse(data, GUARD, "yardmaster-grant", command, grant)
     flag, session = operating(), str(data.get("session_id") or "")
     acts = "sends a layout command through JMRI" if yardmaster.jmri_write(command) else ""

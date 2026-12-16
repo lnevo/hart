@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import datetime
-import json
 import os
 import re
 import subprocess
@@ -27,83 +25,6 @@ WRITE_MARK = re.compile(
     r"|\s[\w.-]+(:=|==?)\S",
     re.I,
 )
-
-
-# why: D1215-b8e3: the owner's typed prompt is the grant; only the UserPromptSubmit hook writes this log
-GRANT_PHRASE = re.compile(r"^\s*yardmaster agent:\s*([A-Za-z0-9._][A-Za-z0-9._-]*)\s*$", re.I | re.M)
-GRANT_MINUTES = 30
-LOG_NAMES = re.compile(r"yardmaster-(approvals|attempts)|HART_YARDMASTER_(APPROVALS|ATTEMPTS)", re.I)
-ASK_OWNER = 'the owner types "yardmaster agent: {task}" in this session, then this session runs ' + (
-    "`tools/hosts/operating.sh on --by agent {task} --approved <at>` with that grant's time"
-)
-
-
-def approvals_path() -> str:
-    return os.environ.get("HART_YARDMASTER_APPROVALS") or os.path.expanduser("~/.cache/hart/yardmaster-approvals.jsonl")
-
-
-def attempts_path() -> str:
-    return os.environ.get("HART_YARDMASTER_ATTEMPTS") or os.path.expanduser("~/.cache/hart/yardmaster-attempts.jsonl")
-
-
-def _append(path: str, record: dict) -> None:
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record) + "\n")
-
-
-def _now() -> datetime.datetime:
-    return datetime.datetime.now(datetime.timezone.utc).astimezone()
-
-
-def record_grant(raw: str) -> str | None:
-    # why: UserPromptSubmit logs the owner's `yardmaster agent: <task>` prompt; returns the task or None
-    data = json.loads(raw or "{}")
-    prompt = str(data.get("prompt") or "") if isinstance(data, dict) else ""
-    found = GRANT_PHRASE.search(prompt)
-    if not found or not data.get("session_id"):
-        return None
-    at = _now().isoformat(timespec="seconds")
-    record = {"at": at, "session": str(data["session_id"]), "task": found.group(1), "excerpt": prompt[:120]}
-    _append(approvals_path(), record)
-    return found.group(1)
-
-
-def record_attempt(session: str, what: str) -> None:
-    try:
-        _append(attempts_path(), {"at": _now().isoformat(timespec="seconds"), "session": session, "what": what[:300]})
-    except OSError:
-        pass  # why: the refusal stands whether or not the record is written
-
-
-def fresh_grant(session: str, task: str, approved: str) -> bool:
-    # why: a grant counts for this session, this task and its own `at`, under GRANT_MINUTES old
-    if not session or not task or not approved:
-        return False
-    try:
-        with open(approvals_path(), encoding="utf-8") as fh:
-            lines = fh.read().splitlines()
-    except OSError:
-        return False
-    now = _now()
-    for line in lines:
-        try:
-            rec = json.loads(line)
-            at = datetime.datetime.fromisoformat(rec["at"])
-        except (ValueError, KeyError, TypeError):
-            continue
-        if (rec.get("session"), rec.get("task"), rec.get("at")) != (session, task, approved):
-            continue
-        if datetime.timedelta(0) <= now - at <= datetime.timedelta(minutes=GRANT_MINUTES):
-            return True
-    return False
-
-
-def _granted_on(args: list[str], session: str) -> bool:
-    # why: `on --by agent T --approved AT ...` passes only with a fresh grant from this session
-    if args[:3] != ["on", "--by", "agent"] or len(args) < 6 or args[4] != "--approved":
-        return False
-    return bool(TASK.fullmatch(args[3])) and fresh_grant(session, args[3], args[5])
 
 
 def jmri_write(command: str) -> bool:
@@ -214,11 +135,7 @@ def mimic_start(command: str) -> bool:
     return False
 
 
-def grant_problem(command: str, cwd: str, session: str = "") -> str | None:
-    # why: no session (a subagent) never matches a grant
-    if LOG_NAMES.search(command):
-        record_attempt(session, command)
-        return "this names the Yardmaster approvals log, which only the owner's typed prompt writes (D1215-b8e3)"
+def grant_problem(command: str, cwd: str) -> str | None:
     if "operating.sh" not in command and not FLAG_NAMES.search(command):
         return None
     try:
@@ -244,18 +161,8 @@ def grant_problem(command: str, cwd: str, session: str = "") -> str | None:
             return "this copies, renames or feeds operating.sh; " + OWNER_RUNS.format(args="...")
         at = names.index("operating.sh")
         args = words[at + 1 :]
-        if problem := _args_problem(args, own, session):
-            return problem
-    return None
-
-
-def _args_problem(args: list[str], own: str, session: str) -> str | None:
-    if args[:3] == ["on", "--by", "agent"]:
-        if _granted_on(args, session):
-            return None
-        task = args[3] if len(args) > 3 else "<task>"
-        return "no fresh owner grant for this session and task; " + ASK_OWNER.format(task=task)
-    if not _allowed(args, own):
-        joined = " ".join(args)
-        return f"`operating.sh {joined}` is not this session's to run; " + OWNER_RUNS.format(args=joined)
+        if not _allowed(args, own):
+            return f"`operating.sh {' '.join(args)}` is not this session's to run; " + OWNER_RUNS.format(
+                args=" ".join(args)
+            )
     return None
