@@ -118,7 +118,6 @@ LAUNCHERS = re.compile(r"python[0-9.]*|uv|pipx|env|exec|nohup|caffeinate")
 
 
 def mimic_start(command: str) -> bool:
-    """True when the command starts the sensor mimic (it may publish); fails closed on a command it cannot read."""
     if "mimic" not in command:
         return False
     try:

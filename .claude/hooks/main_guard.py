@@ -784,12 +784,11 @@ def decide(data: dict) -> int:
     if grant := yardmaster.grant_problem(command, cwd):
         return refuse(data, GUARD, "yardmaster-grant", command, grant)
     flag, session = operating(), str(data.get("session_id") or "")
-    if yardmaster.jmri_write(command) and not holds_layout(flag, cwd, session):
+    acts = "sends a layout command through JMRI" if yardmaster.jmri_write(command) else ""
+    acts = acts or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
+    if acts and not holds_layout(flag, cwd, session):
         holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
-        return refuse(data, GUARD, "layout-command", command, f"This sends a layout command through JMRI; {holder}.")
-    if yardmaster.mimic_start(command) and not holds_layout(flag, cwd, session):
-        holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
-        return refuse(data, GUARD, "layout-command", command, f"This starts the sensor mimic; {holder}.")
+        return refuse(data, GUARD, "layout-command", command, f"This {acts}; {holder}.")
     if flag is not None and not holds_layout(flag, cwd, session):
         what = host_problem(command, flag, layout_env())
         if what:
