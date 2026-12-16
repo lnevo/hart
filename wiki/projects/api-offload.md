@@ -196,5 +196,5 @@ Spend: $55.82 by the ledger before FP6 (CS1 added $1.81); FP6 added $5.99 (it ru
 - A docs-only PR builds nothing: golden.toml ignores `docs/**`, `wiki/**`, `.claude/**` and tests, so G2 has no part in it.
 - G2's saving is 0 s today. On a one-file `factory/agent` change, panels still built (199 s): the schematic step is never stamped. Since #2665 (12-15 02:33), `publish_draft.py` runs `git status` in the plugin, and `status` is not in `traced_read.GIT_READ`. Fix: FP7.
 - Corrected: wiring-deck fails only when golden runs under an interpreter without python-pptx (the 19:20 measure used Homebrew python3). make ready runs it under hart-python, where it passes and the base cache is reused (FP8 dropped).
-- What the two fixes would save: about 200 s (FP7) per golden run, on the PRs of the projects golden.toml names.
+- FP7 would have saved about 200 s per golden run, but FP9 runs golden only when a panels input changed, and then panels builds anyway; FP7 dropped (desk, 12-15 20:10).
 
