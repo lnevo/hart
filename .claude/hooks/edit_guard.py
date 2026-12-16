@@ -46,7 +46,7 @@ RULES = {
     ),
     "edit-approvals-log": Rule(
         "Only the owner's typed prompt writes the Yardmaster approvals log (D1215-b8e3); the attempt is recorded.",
-        'ask the owner to type "yardmaster agent: <task>" in this session',
+        "ask the owner to type \"yardmaster agent: <task>\" in this session",
     ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
