@@ -366,7 +366,7 @@ class Generator(unittest.TestCase):
         x, guard = launched("x.py"), launched("main_guard.py")
         for settings in (
             {"hooks": {"Notification": [{"hooks": [{"command": x}]}]}},
-            {"hooks": {"PreToolUse": [{"matcher": "Glob", "hooks": [{"command": x}]}]}},
+            {"hooks": {"PreToolUse": [{"matcher": "WebFetch", "hooks": [{"command": x}]}]}},
             {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"command": "tools/x.py"}]}]}},
             {"hooks": {"SessionStart": [{"hooks": [{"command": guard}]}]}},
             {"hooks": {"SessionStart": [{"hooks": [{"command": x, "timeout": 5}]}]}},
