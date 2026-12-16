@@ -151,8 +151,12 @@ def golden_skip(gold: ModuleType, repo: Path, base: str) -> str:
 
 def panels_changed(gold: ModuleType, repo: Path, base: str) -> bool:
     try:
-        globs = dict(gold.so.default_contract().inputs).get("panels", ())
-        return any(gold.covers(globs, p) for p in gold.changed_files(repo, base, "HEAD"))
+        contract = gold.so.default_contract()
+        globs = dict(contract.inputs).get("panels", ())
+        return any(
+            gold.covers(globs, p) and (gold.covers(contract.gate_keep, p) or not gold.covers(contract.gate_skip, p))
+            for p in gold.changed_files(repo, base, "HEAD")
+        )
     except gold.so.SnapshotError:
         return True
 
