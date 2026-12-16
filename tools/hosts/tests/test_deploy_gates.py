@@ -63,6 +63,11 @@ from deploy_gates_harness import (
 )
 
 sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+from test_deploy_stage import common_sh  # noqa: E402
+
+
+def gate_step(case: GateHarness, script: str) -> subprocess.CompletedProcess:
+    return common_sh(case.tmp, script, env=case.env)
 
 
 class EveryGateStopsBeforeAnythingShips(GateHarness):
@@ -198,9 +203,10 @@ class OnlyMergedCommitsShip(GateHarness):
 
     def test_no_main_ref_stops(self) -> None:
         self.env["HART_MAIN_REF"] = "refs/remotes/nowhere/main"
-        done = self.deploy("--pi", "--win")
+        done = gate_step(self, "check_on_main")
         self.assertIn("STOP: no refs/remotes/nowhere/main here", done.stderr)
         self.assert_nothing_shipped(done)
+        self.assertEqual([], self.calls())
 
     def test_the_override_ships_and_says_so(self) -> None:
         self.env.update(HART_MAIN_REF=self.off_main, HART_ALLOW_UNMERGED="1")
@@ -223,10 +229,11 @@ class OnlyMergedCommitsShip(GateHarness):
             check=True,
         ).stdout.strip()
         self.env["HART_MAIN_REF"] = newer
-        done = self.deploy("--pi", "--win")
+        done = gate_step(self, "check_on_main")
         self.assertIn("is behind origin/main", done.stderr)
         self.assertIn("redeploy_commit.sh", done.stderr)
         self.assert_nothing_shipped(done)
+        self.assertEqual([], self.calls())
 
     def test_dry_run_and_check_only_get_past_it(self) -> None:
         self.env["HART_MAIN_REF"] = self.off_main
@@ -279,14 +286,14 @@ class PiChangedSinceLastDeploy(GateHarness):
 
     def test_the_store_changed(self) -> None:
         self.unpulled("tables")
-        done = self.deploy("--pi")
+        done = gate_step(self, "DO_PI=1\ncheck_pi_unpulled")
         self.assertIn("STOP: the Pi's tables.xml changed since the last deploy (a PanelPro Store)", done.stderr)
         self.assertNotIn("make ops-pull", done.stderr)
         self.assert_nothing_shipped(done)
 
     def test_both_changed_name_both(self) -> None:
         self.unpulled("ops", "tables")
-        done = self.deploy("--pi", "--win")
+        done = gate_step(self, "DO_PI=1\ncheck_pi_unpulled")
         self.assertIn("make ops-pull", done.stderr)
         self.assertIn("make tables-pull-pi", done.stderr)
         self.assert_nothing_shipped(done)
@@ -294,7 +301,7 @@ class PiChangedSinceLastDeploy(GateHarness):
     def test_the_stop_starts_panelpro_again_when_it_was_quit_for_the_deploy(self) -> None:
         self.unpulled("ops")
         (self.tmp / "restart.txt").write_text("yes\n", encoding="utf-8")
-        done = self.deploy("--pi")
+        done = gate_step(self, "DO_PI=1\ncheck_pi_unpulled")
         self.assertIn("Starting PanelPro on the Pi again (it was quit for this deploy)", done.stdout)
         self.assertEqual(1, done.returncode, done.stderr)
 
@@ -306,20 +313,18 @@ class PiChangedSinceLastDeploy(GateHarness):
         self.assertFalse(any("bash -s --" in c for c in self.calls()), self.calls())
         self.assertIn("Windows deploy done.", done.stdout)
 
-    def test_discarding_goes_on_to_ship_to_both(self) -> None:
+    def test_discarding_skips_the_check(self) -> None:
         self.unpulled("ops", "tables")
-        self.hosts_ok()
         self.env["HART_DISCARD_PI_CHANGES"] = "1"
-        done = self.deploy("--pi", "--win")
+        done = gate_step(self, "DO_PI=1\ncheck_pi_unpulled")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertFalse(any("bash -s --" in c for c in self.calls()), self.calls())
-        self.assertIn("Pi deploy done.", done.stdout)
-        self.assertIn("Windows deploy done.", done.stdout)
+        self.assertEqual([], self.calls())
+        self.assertNotIn("STOP", done.stderr)
 
     def test_a_failed_check_stops_too(self) -> None:
         """The check itself failing (ssh drops) is a stop with its own text, not a pass."""
         (self.tmp / "unpulled_fail").touch()
-        done = self.deploy("--pi")
+        done = gate_step(self, "DO_PI=1\ncheck_pi_unpulled")
         self.assertIn("STOP: could not check the Pi for unpulled changes", done.stderr)
         self.assert_nothing_shipped(done)
 

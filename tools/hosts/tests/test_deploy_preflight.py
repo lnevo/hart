@@ -26,7 +26,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
-    from test_deploy_stage import git, keep_repo_tables, stage_env, stage_reuse_dir
+    from test_deploy_stage import common_sh, git, keep_repo_tables, stage_env, stage_reuse_dir
 
 ROOT = root.REPO_ROOT
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
@@ -168,6 +168,9 @@ class DeployHarness(unittest.TestCase):
             ["bash", str(SYNC), *flags], cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=600
         )
 
+    def preflight(self, *, pi: int, win: int) -> subprocess.CompletedProcess:
+        return common_sh(self.tmp, f"DO_PI={pi}\nDO_WIN={win}\npreflight_hosts", env=self.env)
+
 
 class CheckoutGuardTest(unittest.TestCase):
     """The guard ignores another job's temporary file and still sees what a deploy could change."""
@@ -235,7 +238,7 @@ class PreflightTest(DeployHarness):
     def test_stop_says_that_panelpro_quit_for_the_deploy_is_started_again(self) -> None:
         self.down(WIN)
         (self.tmp / "restart.txt").write_text("yes\n", encoding="utf-8")
-        done = self.deploy("--pi", "--win")
+        done = self.preflight(pi=1, win=1)
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertIn(NO_FILE, done.stderr)
         self.assertIn("The Pi answered: PanelPro there is started again if it was quit for this deploy", done.stderr)
@@ -246,7 +249,7 @@ class PreflightTest(DeployHarness):
 
     def test_pi_down_names_the_pi_not_the_unpulled_check(self) -> None:
         self.down(PI)
-        done = self.deploy("--pi", "--win")
+        done = self.preflight(pi=1, win=1)
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertIn(PI_DOWN, done.stderr)
         self.assertNotIn(WIN_DOWN, done.stderr)
@@ -258,7 +261,7 @@ class PreflightTest(DeployHarness):
 
     def test_both_down_names_both_and_skips_the_restart_check(self) -> None:
         self.down(PI, WIN)
-        done = self.deploy("--all")
+        done = self.preflight(pi=1, win=1)
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertIn(PI_DOWN, done.stderr)
         self.assertIn(WIN_DOWN, done.stderr)
@@ -266,14 +269,14 @@ class PreflightTest(DeployHarness):
 
     def test_single_host_checks_only_that_host(self) -> None:
         self.down(PI, WIN)
-        pi = self.deploy("--pi")
+        pi = self.preflight(pi=1, win=0)
         self.assertEqual(1, pi.returncode, pi.stderr)
         self.assertIn(PI_DOWN, pi.stderr)
         self.assertNotIn(WIN_DOWN, pi.stderr)
         self.assertEqual(1, len(self.calls()), self.calls())
         self.assertFalse(any(WIN in c for c in self.calls()), self.calls())
         (self.tmp / "network.log").unlink()
-        win = self.deploy("--win")
+        win = self.preflight(pi=0, win=1)
         self.assertEqual(1, win.returncode, win.stderr)
         self.assertIn(WIN_DOWN, win.stderr)
         self.assertNotIn(PI_DOWN, win.stderr)
