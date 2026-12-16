@@ -6,7 +6,6 @@ Blocks a commit on main, a push to main, any force-push from this repo, an admin
 (RULES: an id and a Do instead line each), a track/cmd publish, a JMRI JSON layout command outside the agent
 Yardmaster's session (R74). A push or gh pr create runs the docs checks when its commit has no recorded pass
 (push_gate.py). Submodules keep their own rules.
-
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body file holds the railroad's private
 name (checked by fingerprint, never spelled out); if that check cannot load, publishing is blocked. A running PanelPro
 or CATS on this machine blocks nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
@@ -744,11 +743,8 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     found = next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
-    return (
-        found
-        or private_paths.problem(command, commands, cwd, main_of, git)
-        or (checkout_problem(commands, cwd) if cwd else None)
-    )
+    found = found or private_paths.problem(command, commands, cwd, main_of, git)
+    return found or (checkout_problem(commands, cwd) if cwd else None)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
