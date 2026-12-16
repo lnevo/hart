@@ -103,7 +103,6 @@ class Contract:
     links: tuple[str, ...] = ()
     submodules: tuple[str, ...] = ()
     kinds: tuple[Kind, ...] = ()
-    projects: tuple[str, ...] = ()
     inputs: tuple[tuple[str, tuple[str, ...]], ...] = ()  # why: [inputs]: the globs of each built-in step
     fallback: str = ""  # why: [reuse] fallback: the step built when a changed file is no step's input
     ignored: tuple[str, ...] = ()  # why: [reuse] ignored: changed files that never call the fallback
@@ -158,7 +157,6 @@ def read_contract(path: Path) -> Contract:
             raise SnapshotError(f"{where}: a structure kind names its module")
         kinds.append(Kind(k["name"], _strings(k, "paths", where), module))
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
-    projects = _strings(data.get("gate", {}), "projects", f"{shown} gate")
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
     table = data.get("inputs", {})
     inputs = tuple((name, _strings(table, name, f"{shown} inputs")) for name in table)
@@ -172,7 +170,7 @@ def read_contract(path: Path) -> Contract:
     # why: the fallback builds on its own inputs, so a stamped glob they cover would never reach its stamps
     if clash := next((g for g in stamped for i in own if g == i or manifest.glob_regex(i).fullmatch(g)), None):
         raise SnapshotError(f"{shown} reuse: stamped {clash} is an input of {fallback}; its stamps would not decide")
-    return Contract(tuple(steps), links, submodules, tuple(kinds), projects, inputs, fallback, ignored, stamped)
+    return Contract(tuple(steps), links, submodules, tuple(kinds), inputs, fallback, ignored, stamped)
 
 
 BUILD_STEPS = (

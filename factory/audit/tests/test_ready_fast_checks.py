@@ -41,7 +41,7 @@ class Ship(ReadyCase):
         return self.ship(
             checks=tuple(checks),
             data_tests=(marker(self.ran, "changed tests"),),
-            golden=lambda repo, base, body, say: self.golden.append(base),
+            golden=lambda repo, base, say: self.golden.append(base),
             **over,
         )
 
