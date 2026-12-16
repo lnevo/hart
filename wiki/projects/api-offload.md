@@ -114,8 +114,8 @@ Most of the credit stays unspent. The $0.012 per turn was measured on short jobs
 - Fingerprint rule R66 and helper; caches moved | 2026-12-15 11:30 | done (#2684, #2683, #2686, #2687)
 - FP5: remove the panel-step skip and golden panels reuse (D1215-70c3) | 12-15 12:50 | done (#2690)
 - FP6: golden stamp reuse and the tracer back; make panels still runs every step (D1215-0a81, reverses D1215-70c3) | 12-15 18:40 | done (#2699)
-- FP9: golden runs on every PR that changes a panels input (D1215-c464); FP8 dropped, FP7 moot under FP9 | lands ~21:30 12-15 | in progress
-- FP11: golden stops rebuilding panels (CHECK=1 covers them); site and document builds only | lands ~22:15 12-15 | in progress
+- FP9: golden runs on every PR that changes a panels input (D1215-c464) | 12-15 20:22 | done (#2707)
+- FP11: golden stops rebuilding panels; G2, panel stamps and the tracer removed | 12-15 23:40 | done (#2710)
 - Sweep check: run sweeps or not, by the owner's Max capacity left | Wed 2026-12-16 night | waiting
 - Owner decides the cleaning plan (BO 2's standing go ends) | Thu 2026-12-17 19:00 | waiting
 - Cleaning plan review: P2 list, B (P5) | 2026-12-24 | waiting
@@ -189,6 +189,8 @@ Out of scope: process-engineer's model (D1214-ba1c, done by another session).
 1. The Wednesday 12-16 night check on sweeps stands; the quality list is in `~/.cache/hart/api-jobs/joblist.md`.
 
 ## Hand-off (2026-12-15 14:35, api-offload lead)
+
+Hand-off (2026-12-15 23:40): FP6 (#2699, $5.99), FP9 (#2707, $0.67), FP10 (#2708, $1.06) and FP11 (#2710, $2.52) are merged; FP7 and FP8 dropped. Golden now rebuilds only the site and document builds and the parked CTC folder, and reuses main's newest cached build; `make panels CHECK=1` is the panels check. G2, the panel stamps and the tracer are deleted, so the "Golden measured" bullets above are history. Not measured: golden's time per run after FP10 and FP11. No job is running and no PR is open. Leads run on Sonnet and stay thin (owner, 12-15 21:25). Next: the sweep check of 12-16 and the cleaning plan of 12-17.
 
 Spend: $55.82 by the ledger before FP6 (CS1 added $1.81); FP6 added $5.99 (it runs about 2% low against the Console). FP5's job cost $3.91 and stopped at its $4 cap before its PR; the lead finished it locally (#2690), and R49 (#2692) was done locally too. Every lane is merged or closed (PG3 #2685 closed; its worktree and branch are removed). No job is running and no PR is open. Jobs, briefs and results are under `~/.cache/hart/api-jobs/`. Watch each PR with one `make land-wait` (desk rule, D1215-904a); launch jobs one at a time; keep an Opus worker's brief to one suite group. A worktree without the plugin submodule needs `SCHEMATIC_PLUGIN=<main checkout>/external/model-railroad-skills/plugins/schematic-maps` for `make ready`. Next: the queue above; the weekly usage resets Thursday, so new lanes wait for the desk's go.
 
