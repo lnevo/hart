@@ -185,6 +185,9 @@ process.stdout.write(JSON.stringify(out));"""
 
 
 class PageTest(unittest.TestCase):
+    data: dict
+    page: str
+
     @classmethod
     def setUpClass(cls) -> None:
         # why: the real graph's plain page is rendered once for the tests that only read it

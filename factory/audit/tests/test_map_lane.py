@@ -18,6 +18,7 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 from pipeline_map_fixtures import MAP  # noqa: E402  (its MAP.load derives the repo's graph once per process)
+
 LANE = MAP.MANIFEST_LANE
 M = LANE.MANIFEST
 hartlib.root.use("factory/pipeline")
