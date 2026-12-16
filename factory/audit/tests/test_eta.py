@@ -200,6 +200,11 @@ class Posting(unittest.TestCase):
     def logged(self) -> list[dict[str, Any]]:
         return list(events.read(date.min, self.folder))
 
+    def test_an_eta_for_several_lanes_needs_a_project(self) -> None:
+        with self.assertRaisesRegex(lanes.LaneError, "ETA needs PROJECT"):
+            lanes.post_note(lanes.Note("", "", "P-L1 P-L2", "23:30"))
+        self.assertEqual([], self.logged())
+
     def test_make_note_resolves_plus_minutes_and_checks_before_writing(self) -> None:
         with mock.patch.object(events, "now", return_value=NOW):
             self.assertEqual(

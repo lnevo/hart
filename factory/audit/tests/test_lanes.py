@@ -782,11 +782,7 @@ class Etas(Repo):
     def test_a_note_with_several_lanes_posts_one_eta_each(self) -> None:
         got = lanes.post_note(lanes.Note("", "process-reset", "P-L1 P-L2", "23:30"))
         self.assertEqual(got, ["process-reset P-L1: ETA 23:30", "process-reset P-L2: ETA 23:30"])
-        for note in (
-            ("", "process-reset", "P-L1 P-L2"),
-            ("words", "process-reset", "P-L1 P-L2", "23:30"),
-            ("", "", "P-L1 P-L2", "23:30"),
-        ):
+        for note in (("", "process-reset", "P-L1 P-L2"), ("words", "process-reset", "P-L1 P-L2", "23:30")):
             self.assertRaises(lanes.LaneError, lanes.post_note, lanes.Note(*note))
         self.assertEqual(len(self.logged()), 2)
 
