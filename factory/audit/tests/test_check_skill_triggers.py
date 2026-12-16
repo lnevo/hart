@@ -4,6 +4,7 @@ import contextlib
 import io
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -55,6 +56,12 @@ class TheRepoFile(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = T.main([])
         self.assertEqual(code, 0, out.getvalue())
+
+    def test_an_unreadable_file_exits_2(self) -> None:
+        err = io.StringIO()
+        with mock.patch.object(T, "load", side_effect=OSError("gone")), contextlib.redirect_stderr(err):
+            self.assertEqual(T.main([]), 2)
+        self.assertIn("skill-triggers: gone", err.getvalue())
 
     def test_ids_come_from_the_folder_or_the_file_name(self) -> None:
         self.assertEqual(T.entry_id(".claude/skills/signals/SKILL.md"), "skill:signals")
