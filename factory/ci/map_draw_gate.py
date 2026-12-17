@@ -6,7 +6,6 @@ from __future__ import annotations
 import csv
 import fnmatch
 import os
-import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -27,22 +26,13 @@ CODE = tuple(
 )
 INPUTS = tuple(p for p in CODE if not p.startswith("!"))
 EXCLUDED = tuple(p[1:] for p in CODE if p.startswith("!"))
-MAP_DIR = "factory/pipeline/map"
 
 
-def py_nodes(root: Path = ROOT) -> set[str]:
-    # why: the imports lane draws a link for each import between the map's Python nodes
-    texts = (f.read_text("utf-8") for f in (root / MAP_DIR).glob("*.toml"))
-    return {m for t in texts for m in re.findall(r'^path = "([^"]+\.py)"', t, re.M)}
-
-
-def hits(paths: list[str], root: Path = ROOT) -> list[str]:
-    nodes = py_nodes(root)
+def hits(paths: list[str]) -> list[str]:
     return [
         p
         for p in paths
-        if not any(fnmatch.fnmatchcase(p, x) for x in EXCLUDED)
-        and (p in nodes or any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS))
+        if not any(fnmatch.fnmatchcase(p, x) for x in EXCLUDED) and any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS)
     ]
 
 
@@ -65,8 +55,8 @@ def decide(
         if env.get(name) == "1":
             return True, f"{name}=1"
     event = env.get("GITHUB_EVENT_NAME", "")
-    if env.get("CI") and event != "pull_request":
-        return True, f"a {event or 'CI'} run, not a pull request"
+    if env.get("CI") and event not in ("pull_request", "push"):
+        return True, f"a {event or 'CI'} run, not a pull request or push"
     try:
         paths = pr(root) if env.get("CI") else local(root)
     except ChangedFilesError as e:
