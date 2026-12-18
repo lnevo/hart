@@ -45,17 +45,22 @@ CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 hartlib.root.use("factory/agent", "factory/status", root=CODE)
 import decisions
+import gh_gate
 import git_cmd
 import headquarters
 import history
 import news
 import report_cards_cadence
 import report_cards_page
+import step_timer
 import summary
 import work
 
 NETDATA = Path(os.environ.get("HART_NETDATA") or Path.home() / "dev" / "net" / "out" / "netdata.json")
 FETCH_EVERY = 10 * 60
+FETCH_TIMEOUT = 20  # why: a fetch that hangs must not take the cron's whole minute
+FETCHED_ENV = "HART_STATUS_FETCHED"  # why: set for the re-run from origin/main's code, which then does not fetch again
+GH_DOWN_ENV = "HART_STATUS_GH_DOWN"  # why: the outer run's GitHub verdict, so the re-run does not probe again
 SITE = "factory/status/site"
 SHELF = "factory/status/shelf.json"
 LESSONS = "wiki/lessons.md"
@@ -75,13 +80,24 @@ git = functools.partial(git_cmd.git, cwd=REPO, say=git_cmd.raised, strip=False, 
 
 def fetch_if_due() -> None:
     """Fetch origin/main when the last fetch is older than FETCH_EVERY; a failure keeps the last one."""
+    # why: the outer run already fetched (or failed to) this minute; with GitHub down a second try only adds its timeout
+    if os.environ.get(FETCHED_ENV) or gh_gate.down():
+        return
     try:
         head = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "FETCH_HEAD"
         if head.exists() and time.time() - head.stat().st_mtime < FETCH_EVERY:
             return
-        git("fetch", "--quiet", "origin", "main")
+        git("fetch", "--quiet", "origin", "main", timeout=FETCH_TIMEOUT)
     except subprocess.SubprocessError as e:
         print(f"status build: fetch failed, building from the last fetch: {e}", file=sys.stderr)
+
+
+def github_verdict() -> None:
+    # why: one short connect test per run; the outer run's verdict, passed on in GH_DOWN_ENV, holds for the re-run
+    if os.environ.get(GH_DOWN_ENV):
+        gh_gate.mark_down(os.environ[GH_DOWN_ENV])
+    elif not gh_gate.down():
+        gh_gate.probe()
 
 
 def pages(out: Path, from_checkout: bool) -> None:
@@ -137,23 +153,39 @@ def portal_notice(work_json: Path) -> list[str]:
 def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: Path | None = None) -> list[str]:
     """Build the portal into `out`; return the warnings (a part that could not be built; the page shows its error)."""
     warnings: list[str] = []
+    steps = step_timer.Steps("status build")  # why: the cron log shows where each minute's run spends its time
+    with steps.step("github_probe"):
+        github_verdict()
+    if gh_gate.down():
+        warnings.append(f"GitHub not reached, its gh calls and the fetch skipped this run: {gh_gate.down()}")
     if not from_checkout:
-        fetch_if_due()
+        with steps.step("fetch"):
+            fetch_if_due()
     out.mkdir(parents=True, exist_ok=True)
-    pages(out, from_checkout)
+    with steps.step("pages"):
+        pages(out, from_checkout)
     data = out / "data"
     data.mkdir(exist_ok=True)
     built = work.events.now().isoformat(timespec="seconds")
-    work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
+    with steps.step("work"):
+        work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
     if sample:  # why: only cron's minute build samples; a scratch or preview build raises no owner notice
-        warnings += portal_notice(data / "work.json")
-    scores, warnings_cards = cards_and_history(data, built, from_checkout)
+        with steps.step("owner_notice"):
+            warnings += portal_notice(data / "work.json")
+    with steps.step("cards"):
+        scores, warnings_cards = cards_and_history(data, built, from_checkout)
     warnings += warnings_cards
-    warnings += summary_json(data, scores)
-    warnings += shelf_json(data, from_checkout)
-    warnings += news_json(data, from_checkout)
-    warnings += headquarters_json(data, from_checkout)
-    warnings += network_and_layout(data, built, netdata or NETDATA)
+    with steps.step("summary"):
+        warnings += summary_json(data, scores)
+    with steps.step("shelf"):
+        warnings += shelf_json(data, from_checkout)
+    with steps.step("news"):
+        warnings += news_json(data, from_checkout)
+    with steps.step("headquarters"):
+        warnings += headquarters_json(data, from_checkout)
+    with steps.step("layout"):
+        warnings += network_and_layout(data, built, netdata or NETDATA)
+    steps.total()
     return warnings
 
 
@@ -167,7 +199,9 @@ def headquarters_json(data: Path, from_checkout: bool) -> list[str]:
     def exists(path: str) -> bool:
         return (REPO / path).exists() if from_checkout else path in paths()
 
-    report, warnings = headquarters.build(work.events.now(), ref, git, lambda p: read(p, from_checkout), exists)
+    # why: the rules' enforcer checks read the same few files again and again (~110 git show calls for ~60 files)
+    text = functools.cache(lambda p: read(p, from_checkout))
+    report, warnings = headquarters.build(work.events.now(), ref, git, text, exists)
     try:
         write(data / "headquarters.json", report)
     except OSError:
@@ -279,10 +313,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     if not (args.from_checkout or args.this_code):
+        github_verdict()
         fetch_if_due()
         code = main_code()
         if code and code.resolve() != Path(__file__).resolve():
-            env = {**os.environ, "HART_REPO": str(REPO)}
+            env = {**os.environ, "HART_REPO": str(REPO), FETCHED_ENV: "1"}
+            if gh_gate.down():
+                env[GH_DOWN_ENV] = gh_gate.down()
             rc = subprocess.run(
                 [sys.executable, str(code), str(args.out.resolve()), "--this-code"]
                 + (["--no-sample"] if args.no_sample else []),

@@ -164,6 +164,8 @@ class LocalData(unittest.TestCase):
             with (
                 patch.multiple(build, **{k: unittest.mock.MagicMock(return_value=v) for k, v in stubs.items()}),
                 patch.object(build.work, "main"),
+                patch.object(build, "github_verdict"),
+                patch.object(build.gh_gate, "down", return_value=""),
                 patch.object(build.work.events, "now", return_value=NOW),
             ):
                 warnings = build.build(Path(tmp), from_checkout=True, sample=False)
