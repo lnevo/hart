@@ -21,7 +21,7 @@ Goal: Land the freeze patches in the plan's order, each as its own PR that appli
 7. Redesign patch, rebased on step 5 (test_deploy_stage.py:430 isolated env; move deploy's Mac-store test to a real ship_mac.sh run).
 8. Close #2715, naming the redesign PR.
 9. Cleanup list, all seven.
-10. Follow-ups: the late Pi save PR (ship_pi.sh:68); drop_job.sh:64 and :73; the stale R2 mention in AGENTS.md; the CS-105 ping moved onto the Pi (needs a Pi deploy, the owner's go, ops-pull first, R1).
+10. Follow-ups: the late Pi save PR (ship_pi.sh:68); drop_job.sh:64 and :73; the stale R2 mention in AGENTS.md; the CS-105 ping moved onto the Pi (needs a Pi deploy, ops-pull first, R1).
 Step 4 (Headquarters pages) belongs to the HQ lead. Then the safety-gap lane (3.1, 3.3, 3.6 first).
 
 ## Hand-off notes
