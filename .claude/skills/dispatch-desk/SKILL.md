@@ -5,7 +5,7 @@ description: Use when the owner says "dispatch" or "front desk", or when a sessi
 
 # The Dispatch desk
 
-One foreground session named Dispatch is the owner's front desk (owner, 2026-12-11; R61). It is never a subagent. It runs no project work and approves no merges; each project's lead still lands its own PRs. The owner decides safety, live writes, new looks and deletions (R21).
+One foreground session named Dispatch is the owner's front desk (owner, 2026-12-11; R61). It is never a subagent. It runs no project work and approves no merges; each project's lead still lands its own PRs. The owner decides safety, live writes, new looks and deletions, except Pi and Windows deploys by the defined process (R21, R78).
 
 ## What the desk does
 

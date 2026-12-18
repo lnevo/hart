@@ -26,7 +26,12 @@ REGISTRY = "wiki/rulings.toml"
 CHECKS = "factory/pipeline/checks.toml"
 KINDS = ("safety", "owner")
 REQUIRED = ("id", "date", "kind", "text", "scope", "enforcer", "motive")
-OPTIONAL = ("why", "adr", "gap", "superseded_by", "state", "carried_by")
+OPTIONAL = ("why", "adr", "gap", "superseded_by", "state", "carried_by", "reviewed", "accepted")
+# why: R76 and R77 bind rows recorded after them; the rows already here carry neither field
+PROVENANCE = {
+    "reviewed": "the model that reviewed it and did not draft it, R76",
+    "accepted": "the owner's decision record, R77",
+}
 DOMAINS = "factory/pipeline/map/domains.toml"
 WIDE = ("all", "session")
 # why: R21, R42 and R54 bind every agent in every folder (repo-trim D1); other owner rows name the folders they rule
@@ -276,8 +281,24 @@ def numbers(before: list[dict], rows: list[dict]) -> list[str]:
         if was and was.get("text") == row.get("text") and was.get("enforcer") == row.get("enforcer"):
             continue
         strong = any(str(e).startswith(STRONG) for e in row.get("enforcer") or [])
-        if re.search(r"\d", str(row.get("text", ""))) and not strong:
+        # why: a cited ruling id such as R78 is a reference, not a number the rule sets
+        if re.search(r"\d", CITE.sub("", str(row.get("text", "")))) and not strong:
             out.append(f"{row.get('id')}: its text holds a number, so a check or test enforces it")
+    return out
+
+
+def provenance(before: tuple[list[dict], list[dict]], rows: list[dict]) -> list[str]:
+    known = {r.get("id") for r in before[0]} | {w.get("id") for w in before[1]}
+    out = []
+    for row in rows:
+        rid = row.get("id", "?")
+        for key, what in PROVENANCE.items():
+            value = row.get(key)
+            if value is None:
+                if rid not in known:
+                    out.append(f"{rid}: a new row needs {key} ({what})")
+            elif not (isinstance(value, str) and value.strip()):
+                out.append(f"{rid}: {key} is text ({what})")
     return out
 
 
@@ -393,6 +414,7 @@ def report(root: Path, base: str) -> tuple[list[str], list[str]]:
         raise RulingsError(str(err)) from err
     before = parse(old_text, f"{REGISTRY} at {base[:12]}") if old_text is not None else ([], [])
     out = schema(*now) + enforcers(root, now[0]) + history(before, now) + numbers(before[0], now[0])
+    out += provenance(before, now[0])
     out += [p for row in now[0] for p in scope_shape(row) + dormancy(root, row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
     found = scopes(now[0], Domains(root))
