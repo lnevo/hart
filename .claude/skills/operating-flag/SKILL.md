@@ -14,7 +14,7 @@ The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.h
 3. Layout computers (Pi, Windows: deploys, PanelPro, STS, shell): agents act only when idle or holding it for that task; never under owner unless the owner says so.
 4. Layout commands (turnouts, signals): only the current Yardmaster, only through JMRI, never by publishing to command topics directly, never onto an occupied block, every command logged.
 5. Sensor mimic: only an agent Yardmaster, after the owner confirms the layout is off (normally LCOS nodes and the command station powered down); clear its retained sensor messages before releasing.
-6. Tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything, whoever holds the flag; they use a fake broker.
+6. Tests, CI, checks, builds, deploy scripts and all no-holder host operations never publish to the layout broker or command the layout, directly or indirectly, whoever holds the flag; they use a fake broker. With no holder, agents use only the defined host scripts (deploy, STS update, PanelPro start and stop, ops-pull) with their documented operations, never ad-hoc shell, directly or through a script.
 
 ## Commands
 
