@@ -98,10 +98,9 @@ if [[ -d "$HART/cats/resources/icons/USS/sensor" ]]; then
 fi
 
 if [[ -d "$HART/cats/resources/roster" ]]; then
-  # By content, not size and mtime; a photo it replaces is kept in backups/roster_photos (R1).
+  # By content, not size and mtime.
   mkdir -p "$UF/resources/roster"
-  rsync -a --checksum --backup --backup-dir="$UF/backups/roster_photos/pre_deploy_$(date +%Y%m%d_%H%M%S)" \
-    "$HART/cats/resources/roster/" "$UF/resources/roster/"
+  rsync -a --checksum "$HART/cats/resources/roster/" "$UF/resources/roster/"
   echo "Pi roster photos updated"
 fi
 
