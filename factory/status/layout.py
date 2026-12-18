@@ -113,7 +113,7 @@ def parse(out: str, token: str) -> dict[str, str]:
     cs = "unknown"
     if len(words) >= 2 and words[0] == token:
         cs = {"up": "on", "down": "off"}.get(words[1], "unknown")
-    else:  # no answer to this build's ping (none sent, busy, timeout): the cache still counts while it is fresh
+    else:  # why: no answer to this build's ping (none sent, busy, timeout); a fresh cache still counts
         cs = cached_cs(kv.get("cache", ""), kv.get("now", ""))
     return {"bridge": bridge, "mqtt": mqtt, "cs": cs}
 
