@@ -45,7 +45,7 @@ ops/hart-ops/bin/cs105.sh consist attach 06.01.00.00.CA.B2 06.01.00.00.C8.49 --f
 ops/hart-ops/bin/cs105.sh consist detach 06.01.00.00.C8.49 06.01.00.00.CA.B2      # drop the listener on both, query both
 ```
 
-Drops `jmri/layouts/hart/scripts/cs105_consist.py` with its settings into the same channel and prints its log (`/tmp/cs105_consist.<time>.<pid>.log` on the Pi, one per run, ending with `END`). A consist takes one attach per side. Flags: 0x02 reverse, 0x04 link F0, 0x08 link the other functions; the default 6 runs the follower in reverse with its headlight on the lead's F0. A train node is six hex bytes: long address n is `06.01.00.00.(C0+high).low`. The command sends LCC Train Control messages, so it is refused while the operating flag is set (`tools/hosts/operating.sh`), with no override.
+Drops `jmri/layouts/hart/scripts/cs105_consist.py` with its settings into the same channel and prints its log (`/tmp/cs105_consist.<time>.<pid>.log` on the Pi, one per run, ending with `END`). A consist takes one attach per side. Flags: 0x02 reverse, 0x04 link F0, 0x08 link the other functions; the default 6 runs the follower in reverse with its headlight on the lead's F0. A train node is six hex bytes: long address n is `06.01.00.00.(C0+high).low`. `attach` and `detach` send LCC Train Control messages, so they are refused while the operating flag is set (`tools/hosts/operating.sh`), with no override. `query` only lists listeners and runs during a session. `roster-sync --apply` writes trains to the CS-105 and is refused the same way; the plan, without `--apply`, runs.
 
 ## Doing it by hand in JMRI
 

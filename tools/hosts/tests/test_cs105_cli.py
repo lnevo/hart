@@ -168,10 +168,24 @@ class Cs105Cli(unittest.TestCase):
             self.assertEqual(done.returncode, 2, (args, done.stderr))
         self.assertEqual(self.ssh_calls(), "")
 
+    def test_roster_sync_apply_is_refused_while_operating_but_the_plan_runs(self) -> None:
+        self.flag.write_text("by=owner\nsince=now\nreason=session\n", encoding="utf-8")
+        done = self.run_cli("roster-sync", "--apply")
+        self.assertEqual(done.returncode, 3, done.stderr)
+        self.assertIn("REFUSED: the operating flag is set, so cs105.sh roster-sync --apply", done.stderr)
+        self.assertEqual(self.ssh_calls(), "")
+        if ROSTER.is_file():
+            self.assertEqual(self.run_cli("roster-sync").returncode, 0)
+
+    def test_consist_query_runs_while_operating(self) -> None:
+        self.flag.write_text("by=owner\nsince=now\nreason=session\n", encoding="utf-8")
+        done = self.run_cli("consist", "query", "06.01.00.00.C8.49")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('ACTION = "query"', self.dropped())
+
     def test_consist_is_refused_while_operating(self) -> None:
         self.flag.write_text("by=owner\nsince=now\nreason=session\n", encoding="utf-8")
         for args in (
-            ("query", "06.01.00.00.C8.49"),
             ("attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2"),
             ("detach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2"),
         ):
@@ -183,7 +197,7 @@ class Cs105Cli(unittest.TestCase):
 
     def test_an_unreadable_flag_still_refuses(self) -> None:
         self.flag.mkdir()  # exists, but is no readable flag file
-        done = self.run_cli("consist", "query", "06.01.00.00.C8.49")
+        done = self.run_cli("consist", "attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2")
         self.assertEqual(done.returncode, 3, done.stderr)
         self.assertEqual(self.ssh_calls(), "")
 

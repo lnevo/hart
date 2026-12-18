@@ -43,11 +43,14 @@ enforcer = [
   "test:factory/audit/tests/test_guards_yardmaster.py::MainGuard",
   "test:factory/audit/tests/test_guards_yardmaster.py::SubagentGuard",
   "test:tools/hosts/tests/test_operating.py::OperatingFlag::test_an_agent_holder_names_its_task_and_only_it_or_the_owner_clears_it",
+  "test:tools/hosts/tests/test_jmri_cmd_writers.py::WritersAreKnown",
+  "test:tools/hosts/tests/test_jmri_cmd_writers.py::ImportApplyWaitsForTheFlag",
+  "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_roster_sync_apply_is_refused_while_operating_but_the_plan_runs",
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_only_an_agent_holder_with_the_layout_off_publishes",
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_a_test_run_with_any_holder_reaches_only_the_fake_broker",
 ]
 motive = "owner, D1215-2925"
-gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI. The guards read command text: an agent cannot run the flag's owner commands as typed, wrapped or copied, but a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The holder session is the first session with that task's worktree as its cwd after the flag was set (main_guard records its session id); the owner sets the flag before the agent acts. The flag is a file an agent could write; the password grant closes this later (D1215-334d)"
+gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI. The guards read command text: an agent cannot run the flag's owner commands as typed, wrapped or copied, but a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The holder session is the first session with that task's worktree as its cwd after the flag was set (main_guard records its session id); the owner sets the flag before the agent acts. The flag is a file an agent could write; the password grant closes this later (D1215-334d). The Pi's jmri_cmd_watcher.py checks no flag: it runs a command typed by hand over ssh while the layout is idle, a gap kept on purpose"
 
 [[ruling]]
 id = "R4"
