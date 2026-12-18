@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import atexit
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+REPO = root.REPO_ROOT
+ORIGIN = "https://github.com/example/hart.git"  # why: ci_pass.py reads the repository name from origin
+SPLIT_SHA = "a" * 64
+OPERATIONS = (
+    "Operations.xml",
+    "OperationsCarRoster.xml",
+    "OperationsEngineRoster.xml",
+    "OperationsLocationRoster.xml",
+    "OperationsRouteRoster.xml",
+    "OperationsTrainRoster.xml",
+)
+NOOP_PY = "raise SystemExit(0)\n"
+PLACEHOLDER_PY = (
+    "jmri/layouts/hart/scripts/audit_panel_contracts.py",
+    "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py",
+    "jmri/build/schematic/build_tables.py",
+    "jmri/build/schematic/check_approved.py",
+    "external/model-railroad-skills/plugins/schematic-maps/schematic/slots.py",
+    "factory/agent/holds.py",
+    "factory/agent/events.py",
+    "tools/hosts/live_paths.py",
+)
+STAGE_RECORDER = r"""#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+dir=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --pi) DO_PI=1 ;;
+    --win) DO_WIN=1 ;;
+    -*) echo "stage.sh: unknown option: $1" >&2; exit 1 ;;
+    *) dir="$1" ;;
+  esac
+  shift
+done
+[[ -n "$dir" ]] || { echo "Usage: stage.sh [--pi] [--win] DIR" >&2; exit 1; }
+[[ "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ]] || { DO_PI=1; DO_WIN=1; }
+echo "stage pi=$DO_PI win=$DO_WIN" >>"$HART_TEST_TMP/builds.log"
+[[ ! -f "$HART_TEST_TMP/fail_stage" ]] || { echo "stand-in: staging failed" >&2; exit 1; }
+rm -rf "$dir"
+[[ "$DO_PI" -eq 0 ]] || { mkdir -p "$dir/pi"; cp "$TABLES" "$dir/pi/tables.xml"; }
+[[ "$DO_WIN" -eq 0 ]] || { mkdir -p "$dir/win"; cp "$TABLES" "$dir/win/tables.xml"; }
+"""
+SHIP_MAC_RECORDER = r"""#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+[[ $# -eq 0 ]] || { echo "Usage: ship_mac.sh" >&2; exit 1; }
+refuse_before_changing
+deploy_facts
+tables_facts
+check_mac_store || exit 1
+echo "ship_mac" >>"$HART_TEST_TMP/ship_mac.log"
+write_deploy_stamp "${HOME}/JMRI_UserFiles/cats/deploy_stamp.txt" mac
+echo "deploy stamp -> ${HOME}/JMRI_UserFiles/cats/deploy_stamp.txt"
+"""
+ROSTER = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n<roster-config><roster>\n'
+    '<locomotive id="a" fileName="a.xml" dccAddress="3"/>\n</roster></roster-config>\n'
+)
+
+_TREE: Path | None = None
+
+
+def git(tree: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-c", "commit.gpgsign=false", "-C", str(tree), *args],
+        env={
+            "PATH": os.environ["PATH"],
+            "HOME": str(tree),
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@example.invalid",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@example.invalid",
+        },
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+def write(tree: Path, rel: str, text: str, mode: int | None = None) -> None:
+    path = tree / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    if mode is not None:
+        path.chmod(mode)
+
+
+def build(tree: Path) -> Path:
+    tree.mkdir(parents=True)
+    shutil.copytree(
+        REPO / "tools/hosts",
+        tree / "tools/hosts",
+        ignore=shutil.ignore_patterns("tests", "__pycache__", "web", "sandbox", "remote"),
+    )
+    (tree / "tools/env").mkdir(parents=True)
+    for name in ("load_env.sh", "defaults.env", "repo_python.sh"):
+        shutil.copy2(REPO / "tools/env" / name, tree / "tools/env" / name)
+    for rel in PLACEHOLDER_PY:
+        write(tree, rel, NOOP_PY)
+    write(tree, "tools/hosts/deploy/stage.sh", STAGE_RECORDER, 0o755)
+    write(tree, "tools/hosts/deploy/ship_mac.sh", SHIP_MAC_RECORDER, 0o755)
+    write(tree, "jmri/layouts/hart/output/tables.xml", "<x/>\n")
+    for name in OPERATIONS:
+        write(tree, f"jmri/layouts/hart/operations/{name}", f"<{name[:-4]}/>\n")
+    write(tree, "jmri/layouts/hart/roster/roster.xml", ROSTER)
+    write(tree, "jmri/layouts/hart/roster/roster/a.xml", "<locomotive-config/>\n")
+    write(tree, "jmri/layouts/hart/data/store_splits.csv", f"sha256,note\n{SPLIT_SHA},a merged Store\n")
+    git(tree, "init", "-q", "-b", "main")
+    git(tree, "add", "-A")
+    git(tree, "commit", "-q", "-m", "small tree")
+    git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(tree, "remote", "add", "origin", ORIGIN)
+    return tree
+
+
+def get() -> Path:
+    global _TREE
+    if _TREE is None:
+        base = Path(tempfile.mkdtemp(prefix="hart-small-tree-"))
+        atexit.register(shutil.rmtree, base, True)
+        _TREE = build(base / "hart")
+    return _TREE
+
+
+def status(tree: Path) -> str:
+    return git(tree, "status", "--porcelain", "-uall")
+
+
+def check_unchanged(case: unittest.TestCase, tree: Path) -> None:
+    before = status(tree)
+    case.assertEqual("", before, "the small tree was not clean before the test")
+    case.addCleanup(lambda: case.assertEqual(before, status(tree), "the deploy changed the small tree"))

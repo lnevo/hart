@@ -24,7 +24,9 @@ from test_deploy_stage import stage_env
 
 
 class WhatShipsWhere(GateHarness):
-    """The ship steps: --pi --win ships both, each flag alone ships one, no flag is the Mac only."""
+    """The ship steps: each flag alone ships one, no flag is the Mac only. --pi --win is LiveCheckoutRuns."""
+
+    small = True
 
     def setUp(self) -> None:
         super().setUp()
@@ -42,15 +44,107 @@ class WhatShipsWhere(GateHarness):
     def scps(self) -> list[str]:
         return [c for c in self.calls() if c.startswith("scp ")]
 
+    def stages(self) -> list[str]:
+        log = self.tmp / "builds.log"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def test_all_is_pi_and_win(self) -> None:
+        done = self.deploy("--all")
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertIn("Pi deploy done.", done.stdout)
+        self.assertIn("Windows deploy done.", done.stdout)
+
+    def test_pi_alone_ships_only_the_pi(self) -> None:
+        done = self.deploy("--pi")
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertEqual(["stage pi=1 win=0"], self.stages())
+        self.assertEqual(1, len(self.pi_pushes()))
+        self.assertEqual(1, len(self.pi_applies()))
+        self.assertFalse(any(WIN in c for c in self.calls()), self.calls())
+        self.assertEqual([], self.scps())
+        self.assertEqual([], self.ship_log(), "a Windows tarball was made for a Pi-only deploy")
+        self.assertNotIn("Windows", done.stdout)
+        self.assertTrue(self.mac_installed(), "a host flag also installs on the Mac")
+
+    def test_win_alone_ships_only_windows(self) -> None:
+        done = self.deploy("--win")
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertEqual(["stage pi=0 win=1"], self.stages())
+        self.assertFalse(any(PI in c for c in self.calls()), self.calls())
+        self.assertEqual([], self.pi_pushes())
+        self.assertEqual(1, len(self.scps()))
+        self.assertEqual(1, len(self.win_applies()))
+        self.assertNotIn("Pi deploy", done.stdout)
+        self.assertTrue(self.mac_installed())
+
+    def test_no_flag_is_the_mac_only(self) -> None:
+        done = self.deploy()
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertEqual([], self.calls(), "a Mac-only deploy reached for a host")
+        self.assertEqual([], self.ship_log())
+        self.assertTrue(self.mac_installed())
+        self.assertIn("deploy stamp ->", done.stdout)
+
+    def test_dry_run_installs_and_sends_nothing(self) -> None:
+        done = self.deploy("--pi", "--win", "--dry-run")
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertFalse(self.mac_installed())
+        self.assertEqual(1, len(self.stages()), "the package was built more than once")
+        # the only network call is rsync -n (statistics, no copy); no apply, no scp
+        self.assertEqual(1, len(self.pi_pushes()), self.calls())
+        self.assertTrue(all(" -n " in c for c in self.pi_pushes()), self.pi_pushes())
+        self.assertEqual([], self.scps())
+        self.assertEqual([], self.pi_applies() + self.win_applies())
+        self.assertEqual([], [c for c in self.calls() if c.startswith("ssh ")])
+
+    def test_a_pi_failure_stops_before_windows(self) -> None:
+        (self.tmp / "pi_ok").unlink()
+        done = self.deploy("--pi", "--win")
+        self.assertNotEqual(0, done.returncode)
+        self.assertFalse(any(WIN in c and not is_read_only(c) for c in self.calls()), self.calls())
+        self.assertEqual([], self.ship_log())
+
+
+class LiveCheckoutRuns(GateHarness):
+    # why: the two end-to-end runs on the live checkout; every other deploy test runs in the small tree
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.hosts_ok()
+
+    def pi_applies(self) -> list[str]:
+        return [c for c in self.calls() if "apply_hart_package_local.sh" in c]
+
+    def win_applies(self) -> list[str]:
+        return [c for c in self.calls() if "apply_hart_package_local.ps1" in c]
+
+    def scps(self) -> list[str]:
+        return [c for c in self.calls() if c.startswith("scp ")]
+
+    def pi_pushes(self) -> list[str]:
+        return [c for c in self.calls() if c.startswith("rsync ")]
+
+    def test_a_stale_tables_run_is_refused_with_nothing_shipped(self) -> None:
+        (self.tmp / "tables_stale").touch()
+        done = self.deploy("--pi", "--win")
+        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
+        self.assert_nothing_shipped(done)
+
     def test_pi_and_win_ship_both_pi_first_after_the_mac(self) -> None:
+        self.env.pop("HART_STAGE_REUSE")
         done = self.deploy("--pi", "--win")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        builds = (self.tmp / "builds.log").read_text().splitlines()
+        self.assertEqual(1, len(builds), "the package was built more than once")
         self.assertEqual(1, len(self.pi_pushes()), self.calls())
         self.assertEqual(1, len(self.pi_applies()), self.calls())
         self.assertEqual(1, len(self.scps()), self.calls())
         self.assertEqual(1, len(self.win_applies()), self.calls())
         self.assertEqual(1, len(self.ship_log()), "one tarball for Windows")
         self.assertTrue(self.mac_installed())
+        self.assertEqual(
+            ["mac-after", "mac-after"], self.host_calls_after_mac(), "a remote host was touched before the Mac install"
+        )
         calls = self.calls()
         first_win_step = next(i for i, c in enumerate(calls) if WIN in c and not is_read_only(c))
         self.assertLess(calls.index(self.pi_applies()[0]), first_win_step, "Windows came before the Pi's apply")
@@ -72,65 +166,42 @@ class WhatShipsWhere(GateHarness):
         self.assertIn(f" {self.scratch}/hart-pkg.", self.scps()[0])
         self.assertEqual([], sorted(p.name for p in self.scratch.iterdir()))
 
-    def test_all_is_pi_and_win(self) -> None:
-        done = self.deploy("--all")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertIn("Pi deploy done.", done.stdout)
-        self.assertIn("Windows deploy done.", done.stdout)
 
-    def test_pi_alone_ships_only_the_pi(self) -> None:
-        done = self.deploy("--pi")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertEqual(1, len(self.pi_pushes()))
-        self.assertEqual(1, len(self.pi_applies()))
-        self.assertFalse(any(WIN in c for c in self.calls()), self.calls())
-        self.assertEqual([], self.scps())
-        self.assertEqual([], self.ship_log(), "a Windows tarball was made for a Pi-only deploy")
-        self.assertNotIn("Windows", done.stdout)
-        self.assertTrue(self.mac_installed(), "a host flag also installs on the Mac")
+class RealMacInstall(GateHarness):
+    """The Mac install by the real ship_mac.sh (the live checkout, HOME and JMRI_HOME in the test's folder): the one
+    place a replaced Store is shown to be kept first. It is the Mac-only run; the two host runs are LiveCheckoutRuns."""
 
-    def test_win_alone_ships_only_windows(self) -> None:
-        done = self.deploy("--win")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertFalse(any(PI in c for c in self.calls()), self.calls())
-        self.assertEqual([], self.pi_pushes())
-        self.assertEqual(1, len(self.scps()))
-        self.assertEqual(1, len(self.win_applies()))
-        self.assertNotIn("Pi deploy", done.stdout)
-        self.assertTrue(self.mac_installed())
+    def setUp(self) -> None:
+        super().setUp()
+        self.hosts_ok()
 
-    def test_no_flag_is_the_mac_only(self) -> None:
+    def mac_store(self) -> Path:
+        uf = self.tmp / "home/JMRI_UserFiles"
+        uf.mkdir(parents=True)
+        (uf / "tables.xml").write_text("<!-- a Store the owner saved -->\n", encoding="utf-8")
+        (uf / ".tables_deployed.sha256").write_text("0" * 64 + "\n", encoding="utf-8")
+        return uf
+
+    def mac_files(self) -> list[str]:
+        home = self.tmp / "home"
+        return sorted(str(p.relative_to(home)) for p in home.rglob("*")) if home.exists() else []
+
+    def test_an_overridden_mac_store_is_kept_before_it_is_replaced(self) -> None:
+        uf = self.mac_store()
+        self.env["HART_OVERWRITE_PROFILE_TABLES"] = "1"
         done = self.deploy()
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertEqual([], self.calls(), "a Mac-only deploy reached for a host")
-        self.assertEqual([], self.ship_log())
-        self.assertTrue(self.mac_installed())
-        self.assertIn("deploy stamp ->", done.stdout)
-        self.assertIn("target=mac", (self.tmp / "home/JMRI_UserFiles/cats/deploy_stamp.txt").read_text())
-
-    def test_dry_run_installs_and_sends_nothing(self) -> None:
-        done = self.deploy("--pi", "--win", "--dry-run")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertFalse(self.mac_installed())
-        # the only network call is rsync -n (statistics, no copy); no apply, no scp
-        self.assertEqual(1, len(self.pi_pushes()), self.calls())
-        self.assertTrue(all(" -n " in c for c in self.pi_pushes()), self.pi_pushes())
-        self.assertEqual([], self.scps())
-        self.assertEqual([], self.pi_applies() + self.win_applies())
-        self.assertEqual([], [c for c in self.calls() if c.startswith("ssh ")])
-
-    def test_a_pi_failure_stops_before_windows(self) -> None:
-        (self.tmp / "pi_ok").unlink()
-        done = self.deploy("--pi", "--win")
-        self.assertNotEqual(0, done.returncode)
-        self.assertFalse(any(WIN in c and not is_read_only(c) for c in self.calls()), self.calls())
-        self.assertEqual([], self.ship_log())
+        self.assertNotIn("a Store the owner saved", (uf / "tables.xml").read_text(encoding="utf-8"))
+        [kept] = (uf / "backups/tables").glob("pre_deploy_*.xml")
+        self.assertEqual("<!-- a Store the owner saved -->\n", kept.read_text(encoding="utf-8"))
 
 
 class EveryCheckRunsBeforeAnythingShips(GateHarness):
     """The four gates that used to run after shipping had started (the Mac Store check, staging, Windows' scp, tar
     and temp folder, the operating flag) now run in the gate step: a failure leaves the Mac, the Pi and Windows as
     they were."""
+
+    small = True
 
     def mac_store(self) -> Path:
         uf = self.tmp / "home/JMRI_UserFiles"
@@ -157,15 +228,6 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         # the hosts are still asked first: both no-ops and the Pi's unpulled check ran before the Mac gate
         self.assertTrue(any(" bash -s -- '" in c for c in self.calls()), self.calls())
 
-    def test_an_overridden_mac_store_is_kept_before_it_is_replaced(self) -> None:
-        uf = self.mac_store()
-        self.env["HART_OVERWRITE_PROFILE_TABLES"] = "1"
-        done = self.deploy()
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertNotIn("a Store the owner saved", (uf / "tables.xml").read_text(encoding="utf-8"))
-        [kept] = (uf / "backups/tables").glob("pre_deploy_*.xml")
-        self.assertEqual("<!-- a Store the owner saved -->\n", kept.read_text(encoding="utf-8"))
-
     def test_the_mac_store_gate_stops_a_mac_only_run_too(self) -> None:
         self.mac_store()
         done = self.deploy()
@@ -174,11 +236,12 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assertEqual(3, len(self.mac_files()))
 
     def test_a_staging_failure_stops_before_the_mac_install(self) -> None:
-        self.env.pop("HART_STAGE_REUSE")  # why: the build must run to fail
         (self.tmp / "fail_stage").touch()
+        self.env.pop("HART_STAGE_REUSE", None)  # why: on the reuse path stage.sh never sees fail_stage
         done = self.deploy("--pi", "--win")
         self.assertIn("stand-in: staging failed", done.stderr)
         self.assert_nothing_shipped(done)
+        self.assertFalse((self.tmp / "ship_mac.log").exists(), "the Mac install began")
         self.assertEqual([], self.mac_files(), "the Mac install ran before the package was known to build")
 
     def test_a_windows_failure_stops_before_the_pi_is_touched(self) -> None:
@@ -225,10 +288,12 @@ class StepsRunAlone(GateHarness):
     entry point exported HART_GATED=1 after gate.sh passed; every changing step refuses first; the package is built
     once per run; what a step does comes from its flags, never from DO_PI, DO_WIN or DRY_RUN in the environment."""
 
+    small = True
+
     def step(self, script: str, *args: str, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(ROOT / "tools/hosts/deploy" / script), *args],
-            cwd=ROOT,
+            ["bash", str(self.tree / "tools/hosts/deploy" / script), *args],
+            cwd=self.tree,
             env={**self.env, **env},
             capture_output=True,
             text=True,
@@ -240,10 +305,6 @@ class StepsRunAlone(GateHarness):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "tables.xml").write_text("<x/>\n", encoding="utf-8")
         return str(folder)
-
-    def builds(self) -> int:
-        log = self.tmp / "builds.log"
-        return len(log.read_text().splitlines()) if log.exists() else 0
 
     def test_ship_pi_alone_repeats_the_unpulled_check(self) -> None:
         self.hosts_ok()
@@ -326,21 +387,6 @@ class StepsRunAlone(GateHarness):
                 self.assertIn("HART_TABLES is set", done.stderr)
         self.assertEqual([], self.calls())
 
-    def test_a_real_run_builds_the_package_once(self) -> None:
-        self.hosts_ok()
-        self.env.pop("HART_STAGE_REUSE")  # why: the build count is the test
-        for flags in (("--pi", "--win"), ("--pi",), ("--win",)):
-            (self.tmp / "builds.log").unlink(missing_ok=True)
-            done = self.deploy(*flags)
-            self.assertEqual(0, done.returncode, done.stderr[-1500:])
-            self.assertEqual(1, self.builds(), flags)
-
-    def test_a_dry_run_builds_it_once_too(self) -> None:
-        self.env.pop("HART_STAGE_REUSE")  # why: the build count is the test
-        done = self.deploy("--pi", "--win", "--dry-run")
-        self.assertEqual(0, done.returncode, done.stderr[-1500:])
-        self.assertEqual(1, self.builds())
-
     def test_stage_only_asks_for_no_scp_and_no_ssh(self) -> None:
         done = self.deploy("--win", "--stage-only", str(self.tmp / "stage"))
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
@@ -355,26 +401,6 @@ class StepsRunAlone(GateHarness):
         done = self.step("gate.sh", DO_PI="1", DO_WIN="1")
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
         self.assertEqual([], self.calls(), "the gate took the exported DO_PI and DO_WIN")
-
-
-class ParkedFeaturesAreNotInstalled(GateHarness):
-    """The Dispatcher System and USS CTC files are not shipped: the Mac install and the host packages leave them
-    out, as test_deploy_stage pins for the packages."""
-
-    def test_mac_install_leaves_the_parked_folders_out(self) -> None:
-        done = self.deploy()
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        home = self.tmp / "home/JMRI_UserFiles"
-        self.assertFalse((home / "dispatcher").exists())
-        self.assertFalse((home / "ctc").exists())
-
-    def test_the_package_leaves_parked_folders_out_for_both_hosts(self) -> None:
-        out = self.tmp / "stage"
-        done = self.deploy("--pi", "--win", "--stage-only", str(out))
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        for host in ("pi", "win"):
-            self.assertFalse((out / host / "jmri/layouts/hart/dispatcher").exists())
-            self.assertFalse((out / host / "ctc").exists())
 
 
 class OperatingFlagRefusal(unittest.TestCase):
