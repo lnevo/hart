@@ -159,7 +159,7 @@ class Housekeeping(Fixture):
         self.assertEqual(sw.week_start(datetime.fromisoformat("2026-12-17T19:00:00-05:00")).day, 17)
 
     def test_budget_alerts_highest_crossed_once_to_superintendent(self) -> None:
-        self.ledger("20261217-200000-a\tx\tsuccess\t160.0\t1\t1")
+        self.ledger("20261218-060000-a\tx\tsuccess\t160.0\t1\t1")
         c = self.ctx()
         (a,) = sw.budget_checks(c)
         self.assertEqual(a.to, "superintendent")
@@ -167,7 +167,7 @@ class Housekeeping(Fixture):
         self.assertEqual(sw.budget_checks(c), [])
 
     def test_budget_ignores_spend_before_the_week(self) -> None:
-        self.ledger("20261217-180000-a\tx\tsuccess\t199.0\t1\t1")
+        self.ledger("20261217-120000-a\tx\tsuccess\t199.0\t1\t1")
         self.assertEqual(sw.budget_checks(self.ctx()), [])
 
     def test_jobs_first_run_seeds_then_alerts_on_new_finished_and_capped(self) -> None:
