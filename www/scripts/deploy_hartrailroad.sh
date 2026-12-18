@@ -93,8 +93,13 @@ if ! take_lock; then
 fi
 WORK=""
 SHIPPING=0   # 1 once the copy to the server starts: only then is there a deploy event to write
+# The portal's cron log gets one "portal: step <name> <seconds>s" line per step and a total line on every exit.
+clock() { perl -MTime::HiRes=time -e 'printf "%.2f\n", time'; }
+T0="$(clock)"; TSTEP="$T0"
+step_done() { local t; t="$(clock)"; echo "portal: step $1 $(awk -v a="$TSTEP" -v b="$t" 'BEGIN{printf "%.2f", b-a}')s"; TSTEP="$t"; }
 cleanup() {
   local code=$?
+  [[ -z "$PORTAL" ]] || echo "portal: total $(awk -v a="$T0" -v b="$(clock)" 'BEGIN{printf "%.2f", b-a}')s exit $code"
   [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"
   [[ "$DEPLOY_LOCK" -eq 0 ]] || python3 "$REPO/factory/agent/holds.py" deploy-release --pid $$ || true
   # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
@@ -115,9 +120,11 @@ if [[ -n "$PORTAL" ]]; then
   fi
   # why: the dispatch desk's optional snapshot (D1215-10cf) runs detached, so it never slows or fails this run; the helper exits quietly when the private tick.sh is absent
   [[ ! -f "$ROOT/scripts/desk_tick.sh" ]] || nohup /bin/bash "$ROOT/scripts/desk_tick.sh" >/dev/null 2>&1 </dev/null &
+  step_done start
   WORK="$(mktemp -d)"
   python3 "$REPO/factory/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
+  step_done build
   # The portal shows LAN addresses and device names: copy nothing unless the server asks for the login there.
   # The passkey login (ADR-045) sends a visitor without its cookie to /oauth2/start, which must hand over to the
   # identity provider's /authorize.
@@ -134,6 +141,7 @@ if [[ -n "$PORTAL" ]]; then
     echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 or a redirect to the passkey login (its login is missing)." >&2
     exit 1
   fi
+  step_done login_check
   # why: the build stamps "built" into every data file, so each build differs; the hash blanks that one field, so only
   # a real change in the data goes up. Written after a successful upload, never before.
   cache="$HOME/.cache/hart"
@@ -144,6 +152,7 @@ if [[ -n "$PORTAL" ]]; then
     if [[ "$1" == *.json ]]; then LC_ALL=C sed -E 's/"built": ?"[^"]*"/"built":""/g' "$1" | shasum; else shasum <"$1"; fi
   }
   now="$(cd "$WORK/status" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
+  step_done hash
   if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" ]]; then
     echo "portal: unchanged since the last upload, no upload"
     exit 0
@@ -156,6 +165,7 @@ if [[ -n "$PORTAL" ]]; then
     exit 1
   fi
   "$RSYNC" -az --delete -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
+  step_done upload
   mkdir -p "$cache" && echo "$now" >"$last.new" && mv "$last.new" "$last"
   exit 0
 fi

@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
@@ -25,6 +26,8 @@ STUCK_GAP = timedelta(minutes=30)
 REPEAT_STOP_GAP = timedelta(minutes=15)  # why: land events before the head was logged; a fix takes longer than this
 BREAKS_SHOWN = 60
 REFRESH_DAYS = 1  # why: a PR merged just before midnight, or a run finished late, is read again the next day
+# why: the cron builds every minute; the merge chart counts per day, so reading GitHub at most every 5 minutes is enough
+TTL = 5 * 60
 
 # why: a make land STOP that matches none of these is routine (a review line, a passed ETA), not a break
 LAND_KINDS: tuple[tuple[Kind, re.Pattern[str]], ...] = (
@@ -108,12 +111,26 @@ def load_cache(path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def kept(
+    merged: list[dict[str, Any]], runs: list[dict[str, Any]], since: date
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
+    keep_from = since.isoformat()
+    m = [p for p in merged if (p.get("mergedAt") or "")[:10] >= keep_from]
+    r = [x for x in runs if (x.get("createdAt") or "")[:10] >= keep_from]
+    return m, r, True
+
+
 def github(
-    run: Run, today: date, days: int, path: Path = CACHE
+    run: Run, today: date, days: int, path: Path = CACHE, ttl: float = TTL, now: float | None = None
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
     since = today - timedelta(days=days)
     cache = load_cache(path)
     warm = cache.get("since") and cache["since"] <= since.isoformat()
+    stamp = time.time() if now is None else now
+    read_at = cache.get("read_at")
+    fresh = isinstance(read_at, (int, float)) and 0 <= stamp - read_at < ttl and cache.get("today") == today.isoformat()
+    if warm and fresh:
+        return kept(cache.get("merged", []), cache.get("runs", []), since)
     window = today - timedelta(days=REFRESH_DAYS) if warm else since
     merged: list[dict[str, Any]] = []
     runs: list[dict[str, Any]] = []
@@ -129,14 +146,13 @@ def github(
     by_run = {str(r["databaseId"]): r for r in cache.get("runs", [])} if warm else {}
     by_pr.update({str(p["number"]): p for p in merged})
     by_run.update({str(r["databaseId"]): r for r in runs})
-    keep_from = since.isoformat()
-    m = [p for p in by_pr.values() if (p.get("mergedAt") or "")[:10] >= keep_from]
-    r = [x for x in by_run.values() if (x.get("createdAt") or "")[:10] >= keep_from]
+    m, r, _ok = kept(list(by_pr.values()), list(by_run.values()), since)
     if ok:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"since": since.isoformat(), "merged": m, "runs": r}), encoding="utf-8")
+            body = {"since": since.isoformat(), "today": today.isoformat(), "read_at": stamp, "merged": m, "runs": r}
+            tmp.write_text(json.dumps(body), encoding="utf-8")
             tmp.replace(path)
         except OSError as e:
             print(f"merge_flow: cache not written: {e}", file=sys.stderr)
