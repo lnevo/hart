@@ -1835,6 +1835,7 @@ function hqPaintOffice(work, news) {
   }
 }
 
+let hartDrawn = "";
 function hartRefresh() {
   return Promise.all([
     hartLoad("summary.json"),
@@ -1842,16 +1843,21 @@ function hartRefresh() {
     hartLoad("news.json")
   ]).then(([summary, work, news]) => {
     const now = Date.now();
-    hartPaintSuperLetters(summary);
-    hartPaintSuperWork(work, summary, now);
-    hartPaintLedger(work);
-    hartPaintOwner(summary);
-    hartPaintFeed(news);
-    hqPaintOffice(work, news);
     const isos = [];
     if (summary.ok && summary.data) isos.push(summary.data.built);
     if (work.ok && work.data) isos.push(work.data.built);
     if (news.ok && news.data) isos.push(news.data.built);
+    // Draw once per build: a refresh whose feeds carry the same build stamps leaves the graphs and lane bars alone.
+    const stamp = [summary, work, news].map(g => g.ok && g.data ? g.data.built : "x").join("|");
+    if (stamp !== hartDrawn) {
+      hartDrawn = stamp;
+      hartPaintSuperLetters(summary);
+      hartPaintSuperWork(work, summary, now);
+      hartPaintLedger(work);
+      hartPaintOwner(summary);
+      hartPaintFeed(news);
+      hqPaintOffice(work, news);
+    }
     hartPaintTaken(isos, !summary.ok || !work.ok || !news.ok);
   });
 }
