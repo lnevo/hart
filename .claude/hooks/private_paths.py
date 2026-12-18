@@ -15,8 +15,8 @@ SECRET, ROOT, UNDER = "secret", "root", "under"
 # why: a word may hold several paths (python3 -c "open('a')", --out=a, a:b)
 _TOKEN = re.compile(r"[^\s'\"=(),;:<>|&`]+")
 # why: a command with none of these words is not parsed
-KEYWORDS = ("private", ".secrets", ".ssh", ".env", "credentials", "secrets-", "id_", ".key", "config.php", "web-server")
-KEYWORDS += KEY_SUFFIXES
+KEYWORDS: tuple[str, ...] = ("private", ".secrets", ".ssh", ".env", "credentials", "secrets-", "id_", ".key")
+KEYWORDS += ("config.php", "web-server", *KEY_SUFFIXES)
 
 # why: handed the whole private/ folder, these read, copy or pack private/web-server/ with it
 BULK = frozenset("grep egrep fgrep rg ag ack cp mv rsync scp sftp tar zip 7z rclone ditto cpio git".split())
