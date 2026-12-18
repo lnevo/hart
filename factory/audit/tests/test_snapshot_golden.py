@@ -169,10 +169,10 @@ class KindsTest(unittest.TestCase):
         lines, _ = self.source({}, {"site/admin/b.html": b"x"}, ("www/scripts/portal_head.py",))
         self.assertEqual(["added site/admin/b.html"], lines)
 
-    def test_source_leaves_site_remote_admin_as_bytes(self) -> None:
-        old, new = {"site/remote/admin/a.html": b"1"}, {"site/remote/admin/a.html": b"2"}
+    def test_source_leaves_site_remote_as_bytes(self) -> None:
+        old, new = {"site/remote/a.html": b"1"}, {"site/remote/a.html": b"2"}
         lines, _ = self.source(old, new, ("www/admin/a.html",))
-        self.assertEqual(["changed site/remote/admin/a.html (bytes)"], lines)
+        self.assertEqual(["changed site/remote/a.html (bytes)"], lines)
 
     def test_source_without_diff_data_compares_bytes(self) -> None:
         self.contract = S.Contract(kinds=(S.Kind("source", ("site/admin/**",), source=("www/admin/**",)),))
@@ -189,7 +189,7 @@ class KindsTest(unittest.TestCase):
         contract = S.read_contract(ROOT / S.GOLDEN_TOML)
         kind = contract.kind_of("site/admin/logo.png")
         self.assertEqual(("source", ("www/admin/**",)), (kind.name, kind.source))
-        self.assertEqual("names", contract.kind_of("site/remote/admin/logo.png").name)
+        self.assertEqual("names", contract.kind_of("site/remote/logo.png").name)
 
     def test_a_source_kind_without_source_globs_is_refused(self) -> None:
         bad = self.tmp / "golden.toml"

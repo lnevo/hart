@@ -103,7 +103,7 @@ class Ratchet(unittest.TestCase):
         for page, exempt in (
             ("www/admin/x.html", True),
             ("www/library/x.html", False),
-            ("www/remote/admin/x.html", False),
+            ("www/remote/x.html", False),
         ):
             failures, _ = run({page: bad, "www/maps/index.html": MAPS}, {}, [page])
             if exempt:
