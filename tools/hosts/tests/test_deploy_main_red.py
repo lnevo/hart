@@ -9,6 +9,7 @@ ci_pass.py decision itself is tested in test_ci_pass_main_red.py.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -181,9 +182,11 @@ exit 4
         (self.tmp / "tables_stale").touch()
         (self.tmp / "runs.json").write_text(json.dumps({"total_count": 0, "workflow_runs": []}), encoding="utf-8")
         done = self.deploy("--pi")
-        self.assertIn(
-            f"main red check: no push run of check.yml on main for {self.sha[:12]} after 0 s; {NOT_BLOCKING}",
+        # why: the wait is the real clock, so a loaded machine reports 1 s, not 0 s
+        self.assertRegex(
             done.stdout,
+            re.escape(f"main red check: no push run of check.yml on main for {self.sha[:12]} after ")
+            + rf"\d+ s; {re.escape(NOT_BLOCKING)}",
         )
         self.assertIn("ran G4: ", done.stdout)
 
