@@ -60,7 +60,7 @@ class Session:
 
     @property
     def key(self) -> str:
-        return self.role if self.role in (DESK, SUPER) else self.name
+        return session_inbox.slug(self.role if self.role in (DESK, SUPER) else self.name)
 
 
 @dataclass(frozen=True)
@@ -119,16 +119,29 @@ def event_states(log: Path) -> dict[str, tuple[str, str]]:
 
 
 def desk_holders(base: Path) -> dict[str, str]:
+    # why: desk-state.md names the holder by registry name or hart-xx id; both are kept, slugged, so either matches
     try:
         head = (base / "desk-state.md").read_text(encoding="utf-8")[:600]
     except OSError:
         return {}
     found: dict[str, str] = {}
-    if m := re.search(r"Holder:[^(\n]*\((hart-[0-9a-f]+)", head):
-        found[m.group(1)] = DESK
-    if m := re.search(r"Superintendent: (hart-[0-9a-f]+)", head):
-        found[m.group(1)] = SUPER
+    if m := re.search(r"Holder:\s*([^(\n.]+?)\s*(?:[(.\n]|$)", head):
+        found[session_inbox.slug(m.group(1))] = DESK
+    if m := re.search(r"Holder:[^\n]*?\((hart-[0-9a-f]+)", head):
+        found[session_inbox.slug(m.group(1))] = DESK
+    if m := re.search(r"Superintendent:\s*([^\s(,.]+)", head):
+        found[session_inbox.slug(m.group(1))] = SUPER
     return found
+
+
+NAME_ROLES = {"dispatcher": DESK, "desk": DESK, "superintendent": SUPER}
+
+
+def role_of(name: str, holders: dict[str, str], leads: list[str]) -> str:
+    slug = session_inbox.slug(name)
+    if role := holders.get(slug) or NAME_ROLES.get(slug):
+        return role
+    return "lead" if leads or slug.endswith("-lead") else "other"
 
 
 def live_sessions(base: Path, now: datetime, root: Path, registry: Path | None = None) -> list[Session]:
@@ -154,7 +167,7 @@ def live_sessions(base: Path, now: datetime, root: Path, registry: Path | None =
         if known[1] == "ended" or not name or name == "-" or (entry and not session_registry.alive(pid)):
             continue
         leads = session_line.lead_of({name}, root / session_line.PAGES)
-        role = holders.get(name) or ("lead" if leads else "other")
+        role = role_of(name, holders, leads)
         out.append(Session(f.stem, name, role, reading["pct"], pid))
     return out
 

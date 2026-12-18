@@ -95,3 +95,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-18,agent/claude/cost-timings,177,"make cost (owner ask 09:19: granular check timings): cost_report.py ranks the step-timings log and GitHub job times, and four timed waits (heavy slot, load, land queue, land CI) are the costs that were not logged; nothing to cut instead"
 2026-12-18,agent/claude/hq-colour-tokens,5,"The colour check exempts only the one HQ token file instead of all of www/admin/; ruff writes the longer exclusion list over 6 lines; nothing to cut instead"
 2026-12-18,agent/claude/session-watch,610,"owner: a session watch keeps role sessions at low context and reports PRs, API jobs, budget and desk-state through inboxes, with a usage record; nothing existing reads the statusline files or waits on an inbox"
+2026-12-18,agent/claude/api-session-watch-names-095345,12,"The slug function and the name-to-role mapping the session watch needs for the names sessions have today; nothing to cut instead"
