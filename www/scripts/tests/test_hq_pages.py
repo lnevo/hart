@@ -64,6 +64,11 @@ class HeadquartersPages(unittest.TestCase):
             self.assertEqual(PRIVATE_ADDRESS.findall(text), [], rel)
             self.assertNotRegex(text, r'netdata\.json"\s*:\s*\{')
 
+    def test_superintendent_summary_shows_the_clean_merge_percent_beside_merges(self) -> None:
+        text = (WWW / "admin/super/index.html").read_text(encoding="utf-8")
+        self.assertRegex(text, r'id="ribbon-merges">[^<]*</span><span id="ribbon-clean">')
+        self.assertIn("flow.rate_today", text)
+
     def test_live_figures_still_fetch_status_data(self) -> None:
         for rel in PAGES:
             if rel == "admin/eng/index.html":

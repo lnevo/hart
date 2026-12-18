@@ -676,7 +676,7 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 </script>
 <main>
 <div class=switch role="navigation" aria-label="Office reports"><a href="#projects">Projects</a><a href="#cards">Report cards</a><a href="#news">News</a><a href="#activity">Activity</a><a href="#prs">Pull requests</a><a href="#sessions">Sessions</a><a href="#lanes">Lanes</a><a href="#hostload">Host load</a><a href="#deploys">Deploys</a><a href="#breaks">Process breaks</a><a href="#events">Events</a></div>
-<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><span id="ribbon-merges">…</span><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a></div>
+<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><span id="ribbon-merges">…</span><span id="ribbon-clean">…</span><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a></div>
 <section class="box "><h2>Active projects</h2><div class="scroll">
 <table><thead>
 <tr><th>Project</th><th>Status</th><th>Lanes</th><th>Lead context</th><th>Next / end</th></tr></thead><tbody id="active-body">
@@ -1257,6 +1257,7 @@ function hartPaintSuperWork(got, summary, now) {
     hartSet("ribbon-main", got.error);
     hartSet("ribbon-active", got.error);
     hartSet("ribbon-merges", got.error);
+    hartSet("ribbon-clean", got.error);
     hartSet("ribbon-lanes", got.error);
     hartSet("ribbon-handoff", got.error);
     hartSet("ribbon-prs", got.error);
@@ -1273,6 +1274,9 @@ function hartPaintSuperWork(got, summary, now) {
   else hartSet("ribbon-main", hartMainText(work.main, "ribbon"));
   const merges = hartNum(work, "merged_today");
   hartSet("ribbon-merges", merges == null ? "Missing merged_today" : hartNword(merges, "merge today", "merges today"));
+  // Clean merges: the status page's own figure (merge_flow.py rate_today; a merge is clean when no collision, repeat, main or tooling break carries its number).
+  const flow = work.friction && typeof work.friction === "object" ? work.friction : null;
+  hartSet("ribbon-clean", !flow || !("rate_today" in flow) ? "Missing rate_today" : typeof flow.rate_today === "number" ? flow.rate_today + "% clean" : "No merges yet");
   if (work.github === false) hartSet("ribbon-prs", "Could not read open PRs");
   else if (!Array.isArray(work.open_prs)) hartSet("ribbon-prs", "Missing open_prs");
   else hartSet("ribbon-prs", hartNword(work.open_prs.length, "open PR", "open PRs"));
