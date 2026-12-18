@@ -612,7 +612,9 @@ def start_refusals(
         held["req"] = check_scope(repo, tools, req, branch, attribution)
 
     def body() -> None:
-        held["first"] = check_text_first(repo, tools, branch, PrText(held["req"], "", attribution, private_name_check(repo)))
+        held["first"] = check_text_first(
+            repo, tools, branch, PrText(held["req"], "", attribution, private_name_check(repo))
+        )
 
     try:
         collect([scope, body])
