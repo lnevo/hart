@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 import stat
@@ -13,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import api_spend as api_spend_rows
 import model_pools
 
 BACKUPS = {
@@ -219,26 +219,13 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
         return None
     opened = week_open(now)
     local = as_ny(now)
-    spent = 0.0
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()[1:]
-    except OSError:
+    summary = api_spend_rows.summarize(
+        path, Path(os.environ.get("HART_API_JOBS_DIR") or Path.home() / ".cache/hart/api-jobs"), opened, local
+    )
+    if summary is None:
         return None
-    for line in lines:
-        parts = line.split("\t")
-        if len(parts) < 4:
-            continue
-        try:
-            when = datetime.strptime(parts[0][:15], "%Y%m%d-%H%M%S").replace(tzinfo=NY)
-            cost = float(parts[3])
-        except ValueError:
-            continue
-        if not math.isfinite(cost) or cost < 0:
-            continue
-        if opened <= when <= local:
-            spent += cost
     reset = opened + timedelta(days=7)
-    return {"spent": round(spent, 2), "cap": API_CAP, "resets_at": int(reset.timestamp())}
+    return {**summary, "cap": API_CAP, "resets_at": int(reset.timestamp())}
 
 
 def build(
