@@ -266,7 +266,9 @@ exit 1
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
         done = self.deploy("--portal")
         self.assertEqual(done.returncode, 0, done.stderr)
-        curl, line = self.network()
+        curl, pages, line = self.network()
+        # why: the first run has no pages hash, so the pages go up before the data
+        self.assertTrue(pages.endswith("/status/ nowhere.invalid:/nowhere/status/"), pages)
         self.assertIn("https://www.hartrailroad.com/status/", curl)
         self.assertTrue(
             line.startswith("rsync -az --delete ")
@@ -303,9 +305,14 @@ exit 1
     def test_portal_cron_sends_only_the_data_json_files(self):
         self.portal_stubs()
         self.local_rsync()
-        self.seed_server()
         os.environ["HART_RSYNC"] = str(self.bin / "rsync")
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        self.seed_server()  # why: the local rsync needs the server folder to exist
+        self.assertEqual(
+            self.deploy("--portal").returncode, 0
+        )  # why: the first run sends the pages and sets their hash
+        self.seed_server()
+        (self.tmp / "payload").write_text("two")
         done = self.deploy("--portal")
         self.assertEqual(done.returncode, 0, done.stderr)
         # why: work.json is replaced, gone.json (a .json the build no longer makes) is deleted, pages and other files stay
@@ -320,7 +327,7 @@ exit 1
             },
         )
         self.assertEqual((self.tmp / "server/status/index.html").read_text(), "old")  # why: the page is not sent
-        self.assertIn('"v": "one"', (self.tmp / "server/status/data/work.json").read_text())
+        self.assertIn('"v": "two"', (self.tmp / "server/status/data/work.json").read_text())
         self.assertIn("portal: step upload ", done.stdout)
         self.assertIn("portal: total ", done.stdout)
 
@@ -587,14 +594,14 @@ exit 1
         self.portal_stubs()
         done = self.portal_run()
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(len(self.rsyncs()), 1)
+        self.assertEqual(len(self.rsyncs()), 2)  # why: the pages, then the data
         self.assertEqual(
             len((self.cache / "portal-upload.sha256").read_text().strip()), 40
         )  # why: shasum, a SHA-1 hex digest
         (self.tmp / "payload").write_text("two")
         before = (self.cache / "portal-upload.sha256").read_text()
         self.assertEqual(self.portal_run().returncode, 0)
-        self.assertEqual(len(self.rsyncs()), 2)
+        self.assertEqual(len(self.rsyncs()), 3)  # why: the pages are unchanged, only the data went up
         self.assertNotEqual((self.cache / "portal-upload.sha256").read_text(), before)
 
     def test_portal_unchanged_skips_only_the_upload_and_still_probes(self):
@@ -637,11 +644,24 @@ exit 1
     def test_portal_ssh_options_check_the_owners_host_key_file(self):
         self.portal_stubs()
         self.assertEqual(self.portal_run().returncode, 0)
-        (line,) = self.rsyncs()
-        self.assertIn("StrictHostKeyChecking=yes", line)
-        self.assertIn(f"UserKnownHostsFile={self.cache}/deploy_known_hosts", line)
-        for loose in ("LogLevel", "/dev/null", "accept-new", "StrictHostKeyChecking=no"):
-            self.assertNotIn(loose, line)
+        lines = self.rsyncs()
+        self.assertEqual(len(lines), 2)  # why: the pages and the data
+        for line in lines:
+            self.assertIn("StrictHostKeyChecking=yes", line)
+            self.assertIn(f"UserKnownHostsFile={self.cache}/deploy_known_hosts", line)
+            for loose in ("LogLevel", "/dev/null", "accept-new", "StrictHostKeyChecking=no"):
+                self.assertNotIn(loose, line)
+
+    def test_portal_a_changed_page_goes_up_before_the_data_even_when_the_data_is_the_same(self):
+        self.portal_stubs()
+        self.assertEqual(self.portal_run().returncode, 0)
+        (self.tmp / "network.log").unlink()
+        stub = self.repo / "factory/status/build.py"
+        stub.write_text(stub.read_text().replace("write_text('x')", "write_text('y')"))
+        self.assertEqual(self.portal_run().returncode, 0)
+        first, second = self.rsyncs()
+        self.assertIn("--exclude=/data/", first)
+        self.assertIn("--include=*.json", second)
 
 
 if __name__ == "__main__":

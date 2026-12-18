@@ -160,13 +160,17 @@ if [[ -n "$PORTAL" ]]; then
     echo "$1"
     if [[ "$1" == *.json ]]; then LC_ALL=C sed -E 's/"built": ?"[^"]*"/"built":""/g' "$1" | shasum; else shasum <"$1"; fi
   }
-  # why: only data/*.json goes up from cron, so only those files are hashed
+  # why: the cron sends data/*.json and, when the pages changed, the pages too, so the data and the pages that read it
+  # never come from two builds; the pages have their own hash, kept apart from the data's
   now=""
+  pages_now=""
+  pages_last="$cache/portal-pages-upload.sha256"
   if [[ -z "$PAGES" ]]; then
     [[ -d "$WORK/status/data" ]] || { echo "portal: not uploading, the build made no data/ folder" >&2; exit 1; }
     now="$(cd "$WORK/status/data" && find . -maxdepth 1 -type f -name '*.json' | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
+    pages_now="$(cd "$WORK/status" && find . -path ./data -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
     step_done hash
-    if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" ]]; then
+    if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" && -n "$pages_now" && -f "$pages_last" && "$(cat "$pages_last")" == "$pages_now" ]]; then
       echo "portal: unchanged since the last upload, no upload"
       exit 0
     fi
@@ -183,6 +187,12 @@ if [[ -n "$PORTAL" ]]; then
     "$RSYNC" -az --delete --exclude='/data/' --filter='P /data/' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
     step_done upload_pages
     exit 0
+  fi
+  if [[ -n "$pages_now" ]] && ! { [[ -f "$pages_last" ]] && [[ "$(cat "$pages_last")" == "$pages_now" ]]; }; then
+    # why: pages first, so a page that reads a new data field is live before the data that has it
+    "$RSYNC" -az --delete --exclude='/data/' --filter='P /data/' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
+    step_done upload_pages
+    mkdir -p "$cache" && echo "$pages_now" >"$pages_last.new" && mv "$pages_last.new" "$pages_last"
   fi
   # why: the include list sends data/*.json only; the excluded rest of status/data/ on the server is not deleted
   "$RSYNC" -az --delete --include='*.json' --exclude='*' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/data/" "${DEST}status/data/"
