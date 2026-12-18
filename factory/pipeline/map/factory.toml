@@ -130,6 +130,14 @@ links = [
 ]
 
 [[node]]
+id = "factory/ci/job_timings.toml"
+label = "job_timings.toml"
+kind = "structured"
+status = "live"
+path = "factory/ci/job_timings.toml"
+desc = "The scheduled and repeated jobs (R75), each with the script that runs it and when, and the unprofiled list of jobs that record no step timings yet; that list only shrinks."
+
+[[node]]
 id = "factory/audit/retired_paths.csv"
 label = "retired_paths.csv"
 kind = "structured"
