@@ -43,6 +43,7 @@ GIT_WATCHER = ('"$@" & watcher=$!', "/git ")  # why: Claude Code's own git reade
 PROMPT = ("❯", ">")
 BOX = "│┃|"
 BORDER = ("╰", "─", "━", "└")
+PLACEHOLDER = re.compile(r'Try "[^"\n]*"')
 FIND_SESSION = """on run argv
   set target to item 1 of argv
   set action to item 2 of argv
@@ -306,6 +307,9 @@ def input_empty(screen: str) -> bool:
         bare = lines[i].strip().strip(BOX).strip()
         if bare[:1] not in PROMPT:
             continue
+        # why: Claude Code shows a dim hint (Try "...") on an empty prompt; the screen text cannot tell it from typing
+        if PLACEHOLDER.fullmatch(bare[1:].strip()):
+            bare = bare[:1]
         if bare[1:].replace(" ", " ").strip():
             return False
         # why: a multi-line input goes on below the prompt line; the first line with text must be the lower border

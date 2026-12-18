@@ -421,6 +421,13 @@ class Screen(unittest.TestCase):
         self.assertFalse(clear_session.input_empty("────\n❯ x\n────\n"))
         self.assertFalse(clear_session.input_empty(""))
 
+    def test_placeholder_hint_counts_as_empty(self) -> None:
+        hint = '────\n❯ Try "write a test for <filepath>"\n────\n  status line\n'
+        self.assertTrue(clear_session.input_empty(hint))
+        self.assertTrue(clear_session.input_empty('╭──╮\n│ > Try "fix lint errors" │\n╰──╯\n'))
+        self.assertFalse(clear_session.input_empty('────\n❯ Try "fix lint errors" now\n────\n'))
+        self.assertFalse(clear_session.input_empty('────\n❯ Try "a"\nmore text\n────\n'))
+
 
 if __name__ == "__main__":
     unittest.main()
