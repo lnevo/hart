@@ -274,6 +274,53 @@ class PomSend(Base):
                 self.assertFalse((self.pi / "jmri_cmd.py").exists())
                 self.assertIn(holder, self.flag.read_text())
 
+    def test_a_refused_forced_drop_leaves_the_runner_marker(self):
+        (self.pi / "speedrun.active").write_text("steps CSX 2121")
+        self.flag.write_text("by=owner\nsince=2026-11-25T10:00:00-0500\nreason=ops\n")
+        job = self.dir / "job.py"
+        job.write_text("# job: speedrun.active\n")
+        r = subprocess.run(
+            ["bash", str(SM / "drop_job.sh"), str(job), "--force"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            cwd=self.dir,
+            timeout=60,
+        )
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("another Yardmaster", r.stderr)
+        self.assertTrue((self.pi / "speedrun.active").exists())
+
+    def test_a_forced_drop_that_goes_through_clears_the_old_marker(self):
+        (self.pi / "speedrun.active").write_text("steps CSX 2121")
+        job = self.dir / "job.py"
+        job.write_text("# job: speedrun.active\n")
+        r = subprocess.run(
+            ["bash", str(SM / "drop_job.sh"), str(job), "--force"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            cwd=self.dir,
+            timeout=60,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((self.pi / "speedrun.active").exists())
+
+    def test_a_missing_operating_helper_stops_the_drop(self):
+        lone = self.dir / "lone"
+        lone.mkdir()
+        script = lone / "drop_job.sh"
+        script.write_text((SM / "drop_job.sh").read_text())
+        script.chmod(0o755)
+        job = self.dir / "job.py"
+        job.write_text("# job\n")
+        r = subprocess.run(
+            ["bash", str(script), str(job)], env=self.env, capture_output=True, text=True, cwd=self.dir, timeout=60
+        )
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no job is sent without the operating flag", r.stderr)
+        self.assertFalse((self.pi / "jmri_cmd.py").exists())
+
     def test_a_clear_layout_gets_the_drop_and_the_flag_is_set(self):
         r = self.send()
         self.assertEqual(r.returncode, 0, r.stderr)

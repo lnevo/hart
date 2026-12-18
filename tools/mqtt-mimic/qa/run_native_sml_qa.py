@@ -4,8 +4,8 @@
 Covers the masts in LIVE_MASTS. Writes native_sml_qa_notes.md and the baseline here (gitignored run output).
 Never publishes track/cmd/*. Captures retained baseline and restores it.
 
-    python3 tools/mqtt-mimic/qa/run_native_sml_qa.py           run the steps (the broker and JMRI JSON)
-    python3 tools/mqtt-mimic/qa/run_native_sml_qa.py --list    print the steps and their messages; publish nothing
+    python3 tools/mqtt-mimic/qa/run_native_sml_qa.py                          print the steps and their messages; publish nothing
+    python3 tools/mqtt-mimic/qa/run_native_sml_qa.py --run --broker HOST      run the steps on the isolated broker HOST
 
 The steps are jmri/layouts/hart/data/native_sml_qa.csv, read through hartlib.control.sml_qa: each names the staging devices
 it drives by device ID, and their LCOS MQTT addresses and feedback sensors come from the device master.
@@ -23,6 +23,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -44,14 +45,13 @@ from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import tables as tables_mod  # noqa: E402
 from hartlib.control import sml_qa  # noqa: E402
-from hartlib.control.hosts import jmri_json_url, mqtt_broker  # noqa: E402
+from hartlib.control.hosts import mqtt_broker  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 from check_wiring_crosswalk import read_tables  # noqa: E402
 
 HOST = mqtt_broker()
-JMRI_JSON = jmri_json_url()
-LOCAL_JMRI_JSON = "http://127.0.0.1:12080/json"
+JMRI_JSON: list[str] = []  # why: only a URL given with --jmri-json; the layout's own JMRI never grades a test broker
 
 TABLES = paths.TABLES_XML
 SETTLE = 4.5
@@ -100,9 +100,10 @@ STOPLIKE = {"Stop", "Unlit", "Dark", "Held", None, ""}
 Write = tuple[str, str]  # (topic, payload) of one retained message
 
 
-def pub(topic: str, payload: str) -> None:
+def pub(topic: str, payload: str | None) -> None:
+    body = ["-n"] if payload is None else ["-m", payload]
     subprocess.check_call(
-        [client("mosquitto_pub"), "-h", HOST, "-r", "-t", topic, "-m", payload],
+        [client("mosquitto_pub"), "-h", HOST, "-r", "-t", topic, *body],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -151,7 +152,7 @@ def capture_baseline(topics: Sequence[str]) -> dict:
     """Read current retained value of every topic we will touch (none for a topic with no retained message)."""
     base: dict[str, str] = {}
     for topic in topics:
-        line = subscribe(topic, "-C", "1").strip()
+        line = subscribe(topic, "-C", "1", "-R").strip()
         if line:
             t, _, payload = line.partition(" ")
             base[t] = payload
@@ -199,15 +200,15 @@ def _mast_table_from_json(data: Sequence[Mapping[str, Mapping[str, object]]]) ->
 
 
 def jmri_snapshot() -> dict[str, MastState]:
-    """JMRI JSON from the Pi or this Mac. CATS alone has no web server, so with neither answering the aspects come
-    from the MQTT heads; each server that did not answer is named on stderr."""
-    for base in dict.fromkeys((JMRI_JSON, LOCAL_JMRI_JSON)):
+    """JMRI JSON from the --jmri-json URL, if one was given. Otherwise, or when it does not answer, the aspects come
+    from the MQTT heads; a server that did not answer is named on stderr."""
+    for base in JMRI_JSON:
         try:
             with urllib.request.urlopen(f"{base}/signalMast", timeout=2) as r:
                 return _mast_table_from_json(json.load(r))
         except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, KeyError, TypeError) as err:
             print(f"JMRI JSON at {base}: {err}", file=sys.stderr)
-    print("no JMRI JSON: the aspects come from the MQTT heads", file=sys.stderr)
+    print("no JMRI JSON answered: the aspects come from the MQTT heads", file=sys.stderr)
     return snap_from_mqtt(mqtt_heads())
 
 
@@ -354,17 +355,59 @@ def step_list(steps: Sequence[sml_qa.Step], drives: Mapping[str, sml_qa.Drive]) 
     return lines
 
 
+def use_test_broker(broker: str | None) -> str | None:
+    # why: a run writes retained feedback, so only an isolated test broker takes it; returns the refusal, else None
+    global HOST
+    if not broker:
+        return "--run needs --broker HOST, an isolated test broker"
+    if broker.lower() == mqtt_broker().lower():
+        return f"{broker} is the layout broker; use an isolated test broker"
+    try:
+        mine = {a[4][0] for a in socket.getaddrinfo(broker, None)}
+        live = {a[4][0] for a in socket.getaddrinfo(mqtt_broker(), None)}
+    except OSError as err:
+        return (
+            f"cannot tell whether {broker} is the layout broker ({err}); use an isolated test broker by name or address"
+        )
+    if mine & live:
+        return f"{broker} is the layout broker by address; use an isolated test broker"
+    HOST = broker
+    return None
+
+
+def restore_baseline(run: Run, topics: Iterable[str], baseline: Mapping[str, str]) -> None:
+    # why: one failed publish must not leave the later topics unrestored
+    failed = []
+    for topic in topics:
+        try:
+            pub(topic, baseline.get(topic))
+        except (subprocess.CalledProcessError, OSError):
+            failed.append(topic)
+    if failed:
+        run.notes.append("## restore failed\n" + "\n".join(f"  {t}" for t in failed) + "\n")
+        print(f"run_native_sml_qa: could not restore {len(failed)} topic(s): {', '.join(failed)}", file=sys.stderr)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument(
         "--list",
         action="store_true",
-        help="print the steps and the retained messages each writes; nothing is published or read",
+        help="print the steps and the retained messages each writes; nothing is published or read (the default)",
+    )
+    ap.add_argument("--run", action="store_true", help="run the steps; needs --broker")
+    ap.add_argument("--broker", help="the isolated test broker a run publishes to (never the layout broker)")
+    ap.add_argument(
+        "--jmri-json", help="a JMRI JSON URL of the same test setup; without it the aspects come from the MQTT heads"
     )
     args = ap.parse_args(argv)
+    JMRI_JSON[:] = [args.jmri_json] if args.jmri_json else []
+    if args.run and (refused := use_test_broker(args.broker)):
+        print(f"run_native_sml_qa: {refused}", file=sys.stderr)
+        return 2
     try:
         steps, drives = load_steps()
-        if args.list:
+        if not args.run:
             print("\n".join(step_list(steps, drives)))
             return 0
         for name in ("mosquitto_pub", "mosquitto_sub"):
@@ -388,8 +431,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_scenario(run, steps, drives)
         finally:
             print("restoring retained baseline…")
-            for topic, payload in baseline.items():
-                pub(topic, payload)
+            restore_baseline(run, touched_topics(drives), baseline)
             time.sleep(SETTLE)
             observe(run, "qa99_restored", "Retained baseline restored.")
     except SubscribeError as err:  # the baseline was published back before this
