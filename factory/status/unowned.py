@@ -19,6 +19,7 @@ GOAL = (
 # why: the sweep's rule (factory/agent/worktrees.py): only agent/* is agent work; harness worktrees add their own two
 AGENT_BRANCHES = ("agent/", "worktree-agent-", "worktree-wf_")
 OPEN = ("queued", "running", "remote", "review", "ci", "blocked")
+STALE_DAYS = 2  # why: an open lane with no sign of life for this long no longer keeps its wave open (waves.lane_span)
 Run = Callable[..., Any]
 
 
@@ -160,11 +161,15 @@ def finish(
         ln.text = ln.text or f"worktree {tree.folder}, no PR yet"
     prs = list(prs)
     titles = {int(pr["number"]): str(pr.get("title", "")) for pr in prs if "number" in pr}
+    open_prs = {int(pr["number"]) for pr in prs if "number" in pr and pr.get("state") == "OPEN"}
+    merged = {int(pr["number"]) for pr in prs if "number" in pr and pr.get("state") == "MERGED"}
     shut = {
         int(pr["number"]): str(pr.get("closedAt") or "") for pr in prs if "number" in pr and pr.get("state") == "CLOSED"
     }
     for ln in p.lanes:
         ln.what = lane_what(ln, titles)
+        if ln.status == "done" and ln.prs and set(ln.prs) & merged and not set(ln.prs) & open_prs:
+            ln.status = "merged"  # why: one word for a merged PR's lane; a sweep's "removed <worktree>" note said done
         if ln.prs and set(ln.prs) <= shut.keys():
             ln.updated = latest([ln.updated, *(shut[n] for n in ln.prs)])  # why: its wave ends when it closed
             # why: a PR closed unmerged ends its lane unless a live worktree still works on it (#1630, F31)
