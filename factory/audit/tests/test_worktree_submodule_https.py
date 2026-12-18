@@ -13,10 +13,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from worktrees_case import ROOT  # noqa: E402
+from worktrees_case import ROOT, load  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "factory/agent"))
-import worktree_submodule as WS  # noqa: E402
+WS = load(ROOT / "factory/agent/worktree_submodule.py", "hart_worktree_submodule_test")
 
 
 class HttpsRewriteTest(unittest.TestCase):
