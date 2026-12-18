@@ -33,7 +33,9 @@ class Refusals(unittest.TestCase):
 
     def test_publishes_when_the_link_is_down_and_power_is_not_on(self):
         layout, env = relay()
-        self.assertEqual(self.published(layout, env, request("track/turnout/5 THROWN")), [("track/turnout/5", "THROWN", True)])
+        self.assertEqual(
+            self.published(layout, env, request("track/turnout/5 THROWN")), [("track/turnout/5", "THROWN", True)]
+        )
 
     def test_refuses_every_state_but_inactive(self):
         for state in (Sensor.ACTIVE, Sensor.UNKNOWN, Sensor.INCONSISTENT, None):
@@ -59,7 +61,9 @@ class Refusals(unittest.TestCase):
 
     def test_never_publishes_the_link_lamp_topic_itself(self):
         layout, env = relay()
-        out = self.published(layout, env, request("track/sensor/1567 INACTIVE", "track/sensor/01567 INACTIVE", "track/sensor/9 ACTIVE"))
+        out = self.published(
+            layout, env, request("track/sensor/1567 INACTIVE", "track/sensor/01567 INACTIVE", "track/sensor/9 ACTIVE")
+        )
         self.assertEqual(out, [("track/sensor/9", "ACTIVE", True)])
 
     def test_command_topics_stay_dropped(self):
