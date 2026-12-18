@@ -41,7 +41,6 @@ FOLDERS=(
   "wiring-bench|$MAIN/docs/wiring/bench"
   "sts-pi|$MAIN/external/sts-docker-data/pi"
   "pi-snapshots|$ROOT/pi"
-  "Layout|$HOME/Documents/Layout"
   "NMRA-AP|$HOME/Documents/NMRA AP"
   # secrets (owner, 2026-11-25): the Pi image's keys and passwords, the router notes, the
   # Sheets credentials. ~/.ssh is not here: agents cannot read it; the owner adds it by hand.
