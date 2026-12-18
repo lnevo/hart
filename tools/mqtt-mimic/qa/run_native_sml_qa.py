@@ -376,7 +376,7 @@ def use_test_broker(broker: str | None) -> str | None:
 
 
 def restore_baseline(run: Run, topics: Iterable[str], baseline: Mapping[str, str]) -> None:
-    """Publish every topic's baseline back; one that fails is noted and the rest are still tried."""
+    # why: one failed publish must not leave the later topics unrestored
     failed = []
     for topic in topics:
         try:
