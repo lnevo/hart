@@ -20,9 +20,10 @@ import check_colour_literals as CCL  # noqa: E402
 
 
 class Scope(unittest.TestCase):
-    def test_only_www_admin_is_exempt(self) -> None:
-        self.assertFalse(CCL.in_scope("www/admin/index.html"))
-        self.assertFalse(CCL.in_scope("www/admin/css/hq.css"))
+    def test_only_the_admin_token_file_is_exempt(self) -> None:
+        self.assertFalse(CCL.in_scope("www/admin/admin-tokens.css"))
+        self.assertTrue(CCL.in_scope("www/admin/index.html"))
+        self.assertTrue(CCL.in_scope("www/admin/admin-shell.css"))
         self.assertTrue(CCL.in_scope("www/library/x.html"))
         self.assertTrue(CCL.in_scope("www/remote/admin/index.html"))
         html = "<style>p { color: #abc; }</style>"

@@ -103,6 +103,7 @@ publishes = [
     "jmri/scripts/sml_lcos.py",  # why: a sibling row of jython_scripts.txt; stage.sh copies it
     "jmri/layouts/hart/scripts/audit_panel_contracts.py",  # why: the deploy gate runs it; the small deploy-test tree holds a placeholder
     "jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py",  # why: the deploy gate runs it; the small tree holds a placeholder
+    "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",  # why: the deploy tests run it against stub ssh (test_drop_job_flag)
     "jmri/layouts/hart/scripts/hide_cats_desk_windows.py",  # why: common.sh's Jython list; stage.sh copies it
     "jmri/layouts/hart/scripts/mimic_relay.py",  # why: a row of jython_scripts.txt; stage.sh copies it
     "jmri/layouts/hart/scripts/sts_car_sync.py",  # why: a row of jython_scripts.txt; stage.sh copies it

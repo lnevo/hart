@@ -69,6 +69,12 @@ class HeadquartersPages(unittest.TestCase):
         self.assertRegex(text, r'id="ribbon-merges">[^<]*</span><span id="ribbon-clean">')
         self.assertIn("flow.rate_today", text)
 
+    def test_signals_tiles_keep_their_chart_when_live_figures_fill_them(self) -> None:
+        text = (WWW / "admin/signals/index.html").read_text(encoding="utf-8")
+        body = text[text.index("function hartFillStat(") : text.index("function hartWasLive(")]
+        self.assertNotIn("svg.remove()", body, "a live fill must redraw the tile's chart, not delete it")
+        self.assertIn("hartSpark(svg, series)", body)
+
     def test_live_figures_still_fetch_status_data(self) -> None:
         for rel in PAGES:
             if rel == "admin/eng/index.html":
