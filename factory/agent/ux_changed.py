@@ -359,7 +359,11 @@ def main(argv: list[str] | None = None) -> int:
         failures, notes = check(
             changed,
             base,
-            Sources(git_show, lambda: [p for p in git_lines("ls-files", "www/*.html", "www/**/*.html") if not p.startswith(PRIVATE)], facts=card_facts()),
+            Sources(
+                git_show,
+                lambda: git_lines("ls-files", "www/*.html", "www/**/*.html", f":!{PRIVATE}"),
+                facts=card_facts(),
+            ),
             areas,
             renamed=renamed,
         )
