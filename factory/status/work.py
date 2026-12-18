@@ -74,12 +74,12 @@ from work_github import (
     read_pages as read_pages,
     wiki_pages,
 )
-from work_projects import (
+from work_projects import (  # noqa: F401  # why: the old names other modules and tests import
     ProjectBuilder as ProjectBuilder,
     _LANES as _LANES,
     apply_lane_note as apply_lane_note,
     apply_lane_prs as apply_lane_prs,
-    eta_time as eta_at,  # noqa: F401  # why: the old names other modules and tests import
+    eta_time as eta_at,
     lane_branches as lane_branches,
     lane_in as lane_in,
     lane_of as pr_lane,
@@ -87,9 +87,9 @@ from work_projects import (
     ms,
     old_head as old_head,
     pid_status_from_events as pid_status_from_events,
-    portal_lane_event as apply_lane_event,  # noqa: F401
+    portal_lane_event as apply_lane_event,
     wiki_status as wiki_status,
-    work_state_module as lanes_module,  # noqa: F401
+    work_state_module as lanes_module,
 )
 
 SCHEMA = 1
@@ -152,7 +152,7 @@ def samples_span(p: Project, now: datetime) -> list[int]:
 
 
 def inside_spans(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[int]:
-    """Indexes (in list order) of the samples whose time in epoch ms lies inside at least one [from, to] span."""
+    # why: indexes in list order of the samples inside at least one [from, to] span (epoch ms)
     times = [round(ms(s["at"]) * 1000) for s in samples]
     order = sorted(range(len(times)), key=lambda i: times[i])
     ordered = [times[i] for i in order]
@@ -313,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     now = events.now()
     since = (now - timedelta(days=DAYS)).date()
     steps = step_timer.Steps("status build")  # why: the cron log shows where each minute's run spends its time
+
     def read_logs() -> tuple[Any, ...]:
         # why: the sample is logged first so this build's own sample is in the events it reads
         if not args.no_sample:
