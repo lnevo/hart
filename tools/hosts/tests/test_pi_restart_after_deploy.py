@@ -142,7 +142,7 @@ class ScriptsAgreeTest(unittest.TestCase):
             src = path.read_text(encoding="utf-8")
             if path.name == "ship_pi.sh":
                 self.assertEqual(1, src.count(quit_call))
-                late = src.index("  check_pi_unpulled\n  # The owner may have taken")
+                late = src.index('"$ROOT/tools/hosts/operating.sh" guard')
                 self.assertLess(src.index('push_rsync "$STAGE"'), src.index(quit_call))
                 self.assertLess(src.index(quit_call), late)
                 self.assertLess(late, src.index("bash ${PI_DROP}/cats/scripts/pi/apply_hart_package_local.sh"))

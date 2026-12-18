@@ -362,6 +362,22 @@ class StepsRunAlone(GateHarness):
         self.assertEqual([], [c for c in self.calls() if "apply_hart_package_local.sh" in c], self.calls())
         self.assertTrue(any("rm -rf '/tmp/hart-deploy" in c for c in self.calls()), "the unapplied drop was left")
 
+    def test_ship_pi_goes_on_when_the_quit_cannot_reach_jmri_and_the_pi_is_clean(self) -> None:
+        self.hosts_ok()
+        (self.tmp / "fail_quit").write_text("2", encoding="utf-8")
+        done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
+        self.assertEqual(0, done.returncode, done.stderr[-1500:])
+        self.assertIn("could not be quit by the script", done.stderr)
+        self.assertTrue(any("apply_hart_package_local.sh" in c for c in self.calls()), self.calls())
+
+    def test_ship_pi_keeps_the_layout_in_use_exit_when_the_quit_refuses_for_it(self) -> None:
+        self.hosts_ok()
+        (self.tmp / "fail_quit").write_text("3", encoding="utf-8")
+        done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
+        self.assertEqual(3, done.returncode, done.stderr[-1500:])
+        self.assertEqual([], [c for c in self.calls() if "apply_hart_package_local.sh" in c], self.calls())
+        self.assertTrue(any("rm -rf '/tmp/hart-deploy" in c for c in self.calls()), "the unapplied drop was left")
+
     def test_ship_pi_discarding_changes_does_not_quit_or_pull(self) -> None:
         self.hosts_ok()
         self.unpulled("ops")
