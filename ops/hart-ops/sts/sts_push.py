@@ -50,6 +50,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -62,7 +63,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.core.paths import main_checkout  # noqa: E402
-from hartlib.root import use  # noqa: E402
+from hartlib.root import REPO_ROOT, use  # noqa: E402
 
 use("ops/hart-ops/sts")
 import sts_snapshot  # noqa: E402
@@ -178,7 +179,12 @@ BACKUP_MAX_AGE_HOURS = 24
 
 def newest_dump_age() -> float | None:
     folder = Path(os.environ.get("STS_PI_COPY") or main_checkout() / "external/sts-docker-data/pi") / "db"
-    stamps = [p.stat().st_mtime for p in folder.glob("sts_db3_*.sql.gz")]
+    check = REPO_ROOT / "tools/hosts/sts_dump_ok.sh"
+    stamps = [
+        p.stat().st_mtime
+        for p in folder.glob("sts_db3_*.sql.gz")
+        if subprocess.run(["bash", str(check), str(p)], capture_output=True).returncode == 0
+    ]
     return (time.time() - max(stamps)) / 3600 if stamps else None
 
 

@@ -281,6 +281,17 @@ class StepsRunAlone(GateHarness):
         self.assertEqual([], [c for c in self.calls() if "apply_hart_package_local.sh" in c], self.calls())
         self.assertTrue(any("rm -rf '/tmp/hart-deploy" in c for c in self.calls()), "the unapplied drop was left")
 
+    def test_ship_pi_applies_nothing_when_the_flag_is_set_before_the_apply(self) -> None:
+        self.hosts_ok()
+        flag = self.tmp / "operating"
+        flag.write_text("by=owner\ntask=\nsince=now\nlayout_off=no\nreason=x\n", encoding="utf-8")
+        done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1", HART_OPERATING_FLAG=str(flag))
+        self.assertEqual(3, done.returncode, done.stderr[-1500:])
+        calls = self.calls()
+        self.assertTrue(any(c.startswith("rsync ") for c in calls), calls)
+        self.assertEqual([], [c for c in calls if "apply_hart_package_local.sh" in c], calls)
+        self.assertTrue(any("rm -rf '/tmp/hart-deploy" in c for c in calls), "the unapplied drop was left")
+
     def test_ship_win_alone_repeats_the_ssh_and_package_checks(self) -> None:
         self.hosts_ok()
         self.down(WIN)

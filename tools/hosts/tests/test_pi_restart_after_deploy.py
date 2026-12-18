@@ -90,7 +90,7 @@ class DeploySendsTheHelperTest(unittest.TestCase):
     """common.sh pi_restart_if_due sends jmri_profile_match.sh ahead of panelpro_restart_due.sh: a stand-in ssh runs
     what it is sent with bash on this machine (HOME a temporary folder, pgrep a stub), so nothing reaches a host."""
 
-    def restart(self, pgrep_exit: int) -> subprocess.CompletedProcess[str]:
+    def restart(self, pgrep_exit: int, flag: bool = False) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as name:
             tmp = Path(name)
             stub = tmp / "bin"
@@ -100,6 +100,8 @@ class DeploySendsTheHelperTest(unittest.TestCase):
             for tool in ("ssh", "pgrep"):
                 (stub / tool).chmod(0o755)
             (tmp / ".hart_panelpro_quit_for_deploy").write_text("quit", encoding="utf-8")
+            if flag:
+                (tmp / ".hart_operating").write_text("by=owner\ntask=\nsince=now\nlayout_off=no\nreason=x\n")
             env = {
                 "HOME": str(tmp),
                 "PATH": f"{stub}:/usr/bin:/bin",
@@ -123,6 +125,13 @@ class DeploySendsTheHelperTest(unittest.TestCase):
         done = self.restart(2)
         self.assertIn("Could not check whether to start PanelPro on the Pi", done.stderr)
         self.assertNotIn("Starting PanelPro", done.stdout)
+
+    def test_a_refused_start_says_panelpro_stays_stopped(self) -> None:
+        done = self.restart(1, flag=True)
+        self.assertIn(
+            "PanelPro left stopped: the operating flag is set; run pi_start_panelpro.sh when clear", done.stderr
+        )
+        self.assertNotIn("PanelPro did not start", done.stderr)
 
 
 class ScriptsAgreeTest(unittest.TestCase):

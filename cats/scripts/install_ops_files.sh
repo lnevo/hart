@@ -19,6 +19,9 @@ hash_of() {
     | { command -v sha256sum >/dev/null && sha256sum || shasum -a 256; } | cut -d' ' -f1
 }
 
+for f in "${FILES[@]}"; do
+  [[ -f "$SRC/$f" ]] || { echo "STOP: the package lacks $SRC/$f; no Operations file was changed." >&2; exit 1; }
+done
 mkdir -p "$DEST"
 want="$(hash_of "$SRC")"
 have="$(hash_of "$DEST")"
@@ -37,11 +40,8 @@ if [[ "$GUARD" == "--guard" && -f "$STAMP" && "$have" != "$(cat "$STAMP")" \
   echo "STOP: $DEST changed since the last deploy. Run make ops-pull to bring the changes into the repo." >&2
   exit 1
 fi
-for f in "${FILES[@]}"; do
-  [[ -f "$SRC/$f" ]] || { echo "STOP: the package lacks $SRC/$f; no Operations file was changed." >&2; exit 1; }
-done
-backup="$DEST/backups/pre_deploy_$(date +%Y%m%d_%H%M%S)"
-mkdir -p "$backup"
+mkdir -p "$DEST/backups"
+backup="$(mktemp -d "$DEST/backups/pre_deploy_$(date +%Y%m%d_%H%M%S).XXXXXX")"
 # All six destinations are saved before the first write; a file the destination lacks is noted so a restore removes it.
 for f in "${FILES[@]}"; do
   if [[ -f "$DEST/$f" ]]; then cp -f "$DEST/$f" "$backup/"; else : >"$backup/$f.absent"; fi

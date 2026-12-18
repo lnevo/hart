@@ -196,7 +196,15 @@ if (Test-Path $rosterSrc) {
     if (-not (Test-Path $r)) { continue }
     $dest = Join-Path $r 'resources\roster'
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    Copy-Item (Join-Path $rosterSrc '*.jpg') $dest -Force
+    $photoBackup = Join-Path $r ('backups\roster_photos\pre_deploy_' + (Get-Date -Format 'yyyyMMdd_HHmmss'))
+    foreach ($p in @(Get-ChildItem $rosterSrc -Filter '*.jpg')) {
+      $target = Join-Path $dest $p.Name
+      if ((Test-Path $target) -and ((Get-FileHash $target).Hash -ne (Get-FileHash $p.FullName).Hash)) {
+        New-Item -ItemType Directory -Force -Path $photoBackup | Out-Null
+        Copy-Item $target $photoBackup -Force
+      }
+      Copy-Item $p.FullName $dest -Force
+    }
     Write-Host ("roster photos -> {0}" -f $dest)
   }
 }

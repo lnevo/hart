@@ -78,6 +78,31 @@ class InstallOpsFilesTest(unittest.TestCase):
         want = {n: f"old {n}" for n in FILES if n != "OperationsRouteRoster.xml"}
         self.assertEqual(want, self.installed())
 
+    def test_a_file_missing_from_package_and_destination_is_not_stamped_current(self) -> None:
+        (self.src / "OperationsTrainRoster.xml").unlink()
+        (self.dest / "OperationsTrainRoster.xml").unlink()
+        for name in FILES[:-1]:
+            (self.dest / name).write_text(f"new {name}")
+        done = self.run_install()
+        self.assertEqual(1, done.returncode, done.stderr)
+        self.assertIn("the package lacks", done.stderr)
+        self.assertFalse((self.dest / ".deployed.sha256").exists())
+
+    def test_two_installs_in_the_same_second_keep_separate_backups(self) -> None:
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        date = bin_dir / "date"
+        date.write_text("#!/bin/sh\necho 20261218_000000\n", encoding="utf-8")
+        date.chmod(0o755)
+        (self.dest / "OperationsTrainRoster.xml").unlink()
+        self.assertEqual(0, self.run_install(bin_dir).returncode)
+        for name in FILES:
+            (self.src / name).write_text(f"newer {name}")
+        self.assertEqual(0, self.run_install(bin_dir).returncode)
+        backups = sorted((self.dest / "backups").iterdir())
+        self.assertEqual(2, len(backups), backups)
+        self.assertEqual(1, sum((b / "OperationsTrainRoster.xml.absent").exists() for b in backups))
+
     def test_a_good_install_saves_all_six_first(self) -> None:
         done = self.run_install()
         self.assertEqual(0, done.returncode, done.stderr)

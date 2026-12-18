@@ -24,8 +24,14 @@ if [[ -n "$dirty" ]]; then
   echo "$dirty" >&2
   exit 1
 fi
+# why: a copy that fails midway must not leave a mixed set, which the dirty check above would then refuse to retry
+stage="$(mktemp -d "${TMPDIR:-/tmp}/ops-pull.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
 for f in "${FILES[@]}"; do
-  scp -q "$PI_HOST:$PI_DIR/$f" "$DEST/$f"
+  scp -q "$PI_HOST:$PI_DIR/$f" "$stage/$f"
+done
+for f in "${FILES[@]}"; do
+  cp -f "$stage/$f" "$DEST/$f"
 done
 git -C "$ROOT" status --short -- "$DEST"
 echo "Operations files -> $DEST. Commit any changes."

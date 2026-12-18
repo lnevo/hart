@@ -64,6 +64,9 @@ autopull_target() {
   existing="$(reusable_ops_pull_worktree "${HART_AUTOPULL_WT_REPO:-$ROOT}" "$wtdir")"
   if [[ -n "$existing" && -d "$existing" ]]; then
     AUTOPULL_TARGET="$existing"   # an earlier auto-pull not merged yet
+    if [[ -n "$(git -C "$existing" status --porcelain 2>/dev/null)" ]]; then
+      echo "NOTE: the $what pull reuses $existing, which still holds an earlier auto-pull that is not committed; the pull stops there on those changes. Commit and merge it, or remove that worktree, then deploy." >&2
+    fi
     return 0
   fi
   topic="ops-pull-$(date +%Y%m%d-%H%M%S)"

@@ -1,3 +1,4 @@
+import gzip
 import io
 import os
 import sys
@@ -254,11 +255,16 @@ class TheApply(PushCase):
             with unittest.mock.patch.dict(os.environ, {"STS_PI_COPY": name}):
                 self.assertIsNone(sts_push.newest_dump_age())
                 old, new = dumps / "sts_db3_1.sql.gz", dumps / "sts_db3_2.sql.gz"
-                old.write_bytes(b"x")
-                new.write_bytes(b"x")
+                finished = gzip.compress(b"CREATE TABLE t;\n-- Dump completed on 2026-12-16\n")
+                old.write_bytes(finished)
+                new.write_bytes(finished)
                 os.utime(old, (time.time() - 90000, time.time() - 90000))
                 self.assertLess(sts_push.newest_dump_age(), 0.1)
                 new.unlink()
+                self.assertGreater(sts_push.newest_dump_age(), 24)
+                for bad in ("sts_db3_3.sql.gz", "sts_db3_4.sql.gz"):
+                    (dumps / bad).write_bytes(b"not gzip" if bad.endswith("3.sql.gz") else gzip.compress(b"CREATE;\n"))
+                (dumps / "sts_db3_5.sql.gz").mkdir()
                 self.assertGreater(sts_push.newest_dump_age(), 24)
 
     def test_a_stack_other_than_the_expected_one_is_refused(self):

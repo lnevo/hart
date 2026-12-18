@@ -66,6 +66,8 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
   # The gate ran before the rsync: a Store or an Operations save made since then would be replaced, so ask again
   # right before the apply (R1). A stop removes the drop (on_exit).
   check_pi_unpulled
+  # The owner may have taken the layout during the transfer: PanelPro's restart is refused then, so apply nothing.
+  "$ROOT/tools/hosts/operating.sh" guard "applying the package on the Pi" || exit $?
   DROP_PENDING=0   # the apply removes the drop itself
   # JMRI_USERFILES: the apply installs where the panel paths and the stamp say (HART_PI_USERFILES).
   # HART_PI_PROFILE: the profile whose saved panel window sizes it sets (load_env.sh).
