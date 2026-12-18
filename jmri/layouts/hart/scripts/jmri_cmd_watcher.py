@@ -108,17 +108,33 @@ def _discard_stale():
     # why: a command dropped while JMRI was down would run at this start with nobody watching
     if not os.path.exists(CMD):
         return
-    if os.path.exists(STALE):
-        os.remove(STALE)
-    os.rename(CMD, STALE)
-    _write_out("error\njmri_cmd_watcher: a command left from before this start was not run\n")
+    try:
+        if os.path.exists(STALE):
+            os.remove(STALE)
+        os.rename(CMD, STALE)
+    except (Exception, SystemExit, java.lang.Throwable):
+        os.remove(CMD)  # why: the command is never run, kept aside or not; a failure here is the caller's to retry
+    try:
+        _write_out("error\njmri_cmd_watcher: a command left from before this start was not run\n")
+    except (Exception, SystemExit, java.lang.Throwable) as e:
+        print("jmri_cmd_watcher: the command was set aside but no result could be written: %s" % _describe(e))
+
+
+def _clear_ready_and_stale():
+    # why: the ready file outlives JMRI; with it gone, wrappers say "not running" while JMRI is down
+    if os.path.exists(READY):
+        os.remove(READY)
+    while True:
+        try:
+            _discard_stale()
+            return
+        except (Exception, SystemExit, java.lang.Throwable) as e:
+            print("jmri_cmd_watcher: a stale command could not be removed, not polling yet: %s" % _describe(e))
+            time.sleep(0.5)
 
 
 def _loop():
-    try:
-        _discard_stale()
-    except (Exception, SystemExit, java.lang.Throwable) as e:
-        print("jmri_cmd_watcher: could not set aside a stale command: %s" % _describe(e))
+    _clear_ready_and_stale()
     f = open(READY, "w")
     f.write("ready")
     f.close()

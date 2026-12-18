@@ -44,6 +44,8 @@ enforcer = [
   "test:factory/audit/tests/test_guards_yardmaster.py::SubagentGuard",
   "test:tools/hosts/tests/test_operating.py::OperatingFlag::test_an_agent_holder_names_its_task_and_only_it_or_the_owner_clears_it",
   "test:tools/hosts/tests/test_jmri_cmd_writers.py::WritersAreKnown",
+  "test:tools/hosts/tests/test_drop_job_flag.py::DropJobFlag::test_a_flag_taken_first_is_refused_and_left_alone",
+  "test:tools/hosts/tests/test_pi_quit_panelpro.py::PiLifecycleWaitsForTheYardmaster::test_start_and_quit_are_refused_while_the_flag_is_set",
   "test:tools/hosts/tests/test_jmri_cmd_writers.py::ImportApplyWaitsForTheFlag",
   "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_roster_sync_apply_is_refused_while_operating_but_the_plan_runs",
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_only_an_agent_holder_with_the_layout_off_publishes",

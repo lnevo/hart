@@ -123,6 +123,37 @@ class CmdWatcher(unittest.TestCase):
         self.run_loop()
         self.assertEqual(Path(self.env["STALE"]).read_text(), "new\n")
 
+    def test_the_ready_file_of_an_earlier_run_is_cleared_at_start(self):
+        Path(self.env["READY"]).write_text("old")
+        seen = []
+        self.env["_discard_stale"] = lambda: seen.append(Path(self.env["READY"]).exists())
+        self.run_loop()
+        self.assertEqual([False], seen)
+        self.assertEqual(Path(self.env["READY"]).read_text(), "ready")
+
+    def test_a_stale_command_that_cannot_be_set_aside_is_removed_not_run(self):
+        self.env["_discard_stale"] = self.discard_stale
+        Path(self.env["STALE"]).mkdir()
+        (Path(self.env["STALE"]) / "keep").write_text("x")
+        self.drop("RESULT = 'must not run'\n")
+        self.run_loop()
+        self.assertFalse(self.cmd.exists())
+        self.assertFalse(Path(self.env["LAST"]).exists())
+        self.assertIn("was not run", self.out.read_text())
+
+    def test_polling_waits_while_a_stale_command_cannot_be_removed(self):
+        attempts = []
+
+        def discard():
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise OSError("busy")
+
+        self.env["_discard_stale"] = discard
+        printed = self.run_loop(lambda: None, lambda: None)
+        self.assertEqual(3, len(attempts))
+        self.assertEqual(printed.count("not polling yet"), 2)
+
     def test_command_sees_jmri_and_java(self):
         self.drop("RESULT = (jmri.__name__, java.__name__)\n")
         self.run_loop()

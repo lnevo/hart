@@ -174,8 +174,9 @@ class Cs105Cli(unittest.TestCase):
         self.assertEqual(done.returncode, 3, done.stderr)
         self.assertIn("REFUSED: the operating flag is set, so cs105.sh roster-sync --apply", done.stderr)
         self.assertEqual(self.ssh_calls(), "")
-        if ROSTER.is_file():
-            self.assertEqual(self.run_cli("roster-sync").returncode, 0)
+        if not ROSTER.is_file():
+            self.skipTest("external/jmri-cs105-roster-sync is not checked out here")
+        self.assertEqual(self.run_cli("roster-sync").returncode, 0)
 
     def test_consist_query_runs_while_operating(self) -> None:
         self.flag.write_text("by=owner\nsince=now\nreason=session\n", encoding="utf-8")

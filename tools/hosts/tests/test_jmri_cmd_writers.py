@@ -1,4 +1,4 @@
-# why: every script that drops a command at /tmp/jmri_cmd.py is listed with a class, and an acting one holds the operating-flag check (R74)
+# why: every script that drops a command at /tmp/jmri_cmd.py is listed, so a new one fails until its flag check is decided (R74)
 from __future__ import annotations
 
 import os
@@ -14,16 +14,17 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-# why: "reads" sends one harmless bus message or only reads; "acts" is guarded by the check named, and the watcher is no writer
-WRITERS = {
-    "factory/status/layout.py": ("reads", ""),
-    "jmri/layouts/hart/scripts/speedmatch/drop_job.sh": ("acts", "operating.sh"),
-    "ops/hart-ops/bin/cs105.sh": ("acts", "refuse_while_operating"),
-    "ops/hart-ops/bin/loco_roster_import.sh": ("acts", 'operating.sh" guard'),
-    "tools/hosts/pi_quit_panelpro.sh": ("acts", "operating.sh"),
-}
+# why: layout.py only reads (one bus message); the others act and refuse while the flag is held, each by its own test
+WRITERS = (
+    "factory/status/layout.py",
+    "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",
+    "ops/hart-ops/bin/cs105.sh",
+    "ops/hart-ops/bin/loco_roster_import.sh",
+    "tools/hosts/pi_quit_panelpro.sh",
+)
 READER = "jmri/layouts/hart/scripts/jmri_cmd_watcher.py"
 CODE = (".sh", ".py")
+DROP_NAMES = ("jmri_cmd.py", "jmri_cmd.out", "jmri_watcher.ready")
 
 
 def tracked_code_naming_the_drop() -> list[str]:
@@ -37,7 +38,7 @@ def tracked_code_naming_the_drop() -> list[str]:
         if "/tests/" in rel or Path(rel).name.startswith("test_"):
             continue
         path = ROOT / rel
-        if path.is_file() and "jmri_cmd.py" in path.read_text(encoding="utf-8", errors="replace"):
+        if path.is_file() and any(name in path.read_text(encoding="utf-8", errors="replace") for name in DROP_NAMES):
             found.append(rel)
     return found
 
