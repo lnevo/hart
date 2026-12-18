@@ -25,10 +25,13 @@ $sig = (string) ($_GET['sig'] ?? '');
 if (!feed_signature_ok(feed_secret($dir), $since, $t, $sig, time())) {
     not_found();
 }
-$lines = array_values(array_filter(read_lines($dir . '/answers.jsonl'), fn($r) => $r['seq'] > (int) $since));
+$all = read_lines($dir . '/answers.jsonl');
+// the Mac does not need who sent a line, and the signed URL can sit in access logs: leave the user out
+$lines = array_values(array_map(fn($r) => array_diff_key($r, ['user' => 1]), array_filter($all, fn($r) => $r['seq'] > (int) $since)));
+$top = $all ? max(array_column($all, 'seq')) : 0;
 http_response_code(200);
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 if ($method === 'GET') {
-    echo json_encode(['ok' => true, 'lines' => $lines], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => true, 'max_seq' => $top, 'lines' => $lines], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }

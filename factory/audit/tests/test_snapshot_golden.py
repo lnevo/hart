@@ -188,7 +188,7 @@ class KindsTest(unittest.TestCase):
     def test_the_hart_contract_has_the_admin_source_kind_before_names(self) -> None:
         contract = S.read_contract(ROOT / S.GOLDEN_TOML)
         kind = contract.kind_of("site/admin/logo.png")
-        self.assertEqual(("source", ("www/admin/**",)), (kind.name, kind.source))
+        self.assertEqual(("source", ("www/admin/**", "www/admin-feed/**")), (kind.name, kind.source))
         self.assertEqual("names", contract.kind_of("site/remote/logo.png").name)
 
     def test_a_source_kind_without_source_globs_is_refused(self) -> None:

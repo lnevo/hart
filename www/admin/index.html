@@ -1598,9 +1598,9 @@ function hartPicksSave(store, picks) {
 
 // none: nothing picked; draft: picked, not sent or changed since it was sent; sent: what is saved is what was sent
 function hartPickState(entry) {
-  if (!entry || (!entry.pick && !entry.note)) return "none";
+  if (!entry || (!entry.pick && !(entry.note || "").trim())) return "none";
   const sent = entry.sent;
-  return sent && sent.pick === (entry.pick || "") && sent.note === (entry.note || "") ? "sent" : "draft";
+  return sent && sent.pick === (entry.pick || "") && sent.note === (entry.note || "").trim() ? "sent" : "draft";
 }
 
 // Keep the entry of every decision still waiting, and a sent one that has left the list (recorded) for a few days.
@@ -1637,7 +1637,7 @@ function hartInterpretReply(status, type, text) {
 }
 
 function hartSendPick(id, entry, doFetch) {
-  return hartSendJson({ type: "answer", id, pick: entry.pick || "", note: entry.note || "" }, doFetch);
+  return hartSendJson({ type: "answer", id, pick: entry.pick || "", note: (entry.note || "").trim() }, doFetch);
 }
 
 async function hartSendJson(payload, doFetch) {
@@ -1679,7 +1679,7 @@ function hartSetPick(details, letter) {
   const id = details.dataset.id;
   const entry = picks[id] || {};
   entry.pick = letter;
-  entry.note = details.querySelector("textarea.note").value.trim();
+  entry.note = details.querySelector("textarea.note").value;
   picks[id] = entry;
   hartPicksSave(localStorage, picks);
   delete details.dataset.problem;
@@ -1703,7 +1703,7 @@ async function hartSavePick(details) {
   if (sent.ok) {
     const fresh = hartPicksLoad(localStorage);
     // why: a refresh or another edit while the request ran must not lose what was typed; the sent copy is what went out
-    fresh[id] = Object.assign(fresh[id] || entry, { sent: { pick: entry.pick || "", note: entry.note || "", at: sent.at || new Date().toISOString() } });
+    fresh[id] = Object.assign(fresh[id] || entry, { sent: { pick: entry.pick || "", note: (entry.note || "").trim(), at: sent.at || new Date().toISOString() } });
     hartPicksSave(localStorage, fresh);
     delete details.dataset.problem;
     hartShowPick(details);
@@ -1721,9 +1721,10 @@ function hartTicketsLoad(store) {
   try {
     const got = JSON.parse(store.getItem(HART_TICKETS_KEY) || "{}");
     const items = got && Array.isArray(got.items) ? got.items.filter(x => x && typeof x.id === "string" && typeof x.text === "string") : [];
-    return { draft: got && typeof got.draft === "string" ? got.draft : "", items };
+    const pending = got && got.pending && typeof got.pending.id === "string" && typeof got.pending.text === "string" ? got.pending : null;
+    return { draft: got && typeof got.draft === "string" ? got.draft : "", items, pending };
   } catch (err) {
-    return { draft: "", items: [] };
+    return { draft: "", items: [], pending: null };
   }
 }
 
@@ -1774,7 +1775,10 @@ async function hartSaveTicket() {
   const save = document.getElementById("ticket-save");
   save.disabled = true;
   out.textContent = "Sending…";
-  const id = hartTicketId(new Date());
+  // why: a send that failed may still have reached the server; the retry of the same text keeps its id, so the desk gets one ticket
+  const id = tickets.pending && tickets.pending.text === text ? tickets.pending.id : hartTicketId(new Date());
+  tickets.pending = { id, text };
+  hartTicketsSave(localStorage, tickets);
   const sent = await hartSendJson({ type: "ticket", id, text }, (url, init) => fetch(url, init));
   if (!sent.ok) {
     out.textContent = sent.msg;
@@ -1784,6 +1788,7 @@ async function hartSaveTicket() {
   const fresh = hartTicketsLoad(localStorage);
   fresh.items.push({ id, text, at: sent.at || new Date().toISOString() });
   if (fresh.draft.trim() === text) fresh.draft = "";
+  fresh.pending = null;
   hartTicketsSave(localStorage, fresh);
   out.textContent = "";
   hartPaintTickets(window.hartReceived || null);
@@ -1811,7 +1816,7 @@ document.getElementById("decisions").addEventListener("input", event => {
   if (!details || !event.target.classList.contains("note")) return;
   const picks = hartPicksLoad(localStorage);
   const entry = picks[details.dataset.id] || {};
-  entry.note = event.target.value.trim();
+  entry.note = event.target.value;
   picks[details.dataset.id] = entry;
   hartPicksSave(localStorage, picks);
   hartShowPick(details);
@@ -1827,6 +1832,7 @@ function hartPaintDecisions(got, now) {
   const typingId = typing && typing.closest("details[data-id]") ? typing.closest("details[data-id]").dataset.id : "";
   items.replaceChildren();
   window.hartReceived = got.ok && Array.isArray(got.data.tickets_received) ? new Set(got.data.tickets_received) : null;
+  window.hartRefused = got.ok && Array.isArray(got.data.answers_refused) ? new Set(got.data.answers_refused) : new Set();
   hartPaintTickets(window.hartReceived);
   if (!got.ok) {
     count.textContent = got.error;
@@ -1896,12 +1902,22 @@ function hartPaintDecisions(got, now) {
   hartPaintRecorded(items, picks, recorded);
   if (typingId) {
     const again = items.querySelector('details[data-id="' + typingId + '"] textarea.note');
-    if (again) again.focus();
+    if (again) {
+      again.focus();
+      again.setSelectionRange(again.value.length, again.value.length);
+    }
   }
 }
 
 function hartPaintRecorded(items, picks, ids) {
-  ids.forEach(id => items.append(hartEl("p", id + " · " + (picks[id].sent.pick ? "pick " + picks[id].sent.pick : "note") + " sent; no longer waiting, so the crew has recorded it.", { class: "sub" })));
+  const refused = window.hartRefused || new Set();
+  ids.forEach(id => {
+    const what = picks[id].sent.pick ? "pick " + picks[id].sent.pick : "note";
+    const text = refused.has(id)
+      ? id + " · " + what + " sent, but not applied: the decision was already recorded with an earlier pick."
+      : id + " · " + what + " sent; no longer waiting (recorded, or closed another way).";
+    items.append(hartEl("p", text, { class: "sub" }));
+  });
 }
 
 function hartPaintLetters(got) {

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import io
 import json
 import os
@@ -172,6 +173,8 @@ class Php(unittest.TestCase):
         self.assertEqual(status, 200)
         got = json.loads(raw)["lines"]
         self.assertEqual([x["seq"] for x in got], [1, 2])
+        self.assertEqual(json.loads(raw)["max_seq"], 2)
+        self.assertNotIn("user", got[0])
         # why: the reader takes the latest line per id
         self.assertEqual({x["id"]: x["pick"] for x in got}, {"D1218-aaaa": "C"})
 
@@ -266,14 +269,14 @@ class Pull(unittest.TestCase):
 
     def test_pull_records_the_latest_line_once_and_keeps_the_seq(self) -> None:
         did = self.ask()
-        with mock.patch.object(decisions, "fetch_feed", return_value=self.lines(did)) as fetch:
+        with mock.patch.object(decisions, "fetch_feed", return_value=(self.lines(did), 2)) as fetch:
             done = decisions.pull(now=self.when)
             self.assertEqual([(r["id"], r["pick"], r["note"]) for r in done], [(did, "B", "second")])
             self.assertEqual(fetch.call_args.args[0], 0)
         self.assertEqual(decisions.read_seq(), 2)
         # why: the same lines again, as a feed that ignored the cursor would send them, record nothing new
         stderr = io.StringIO()
-        with mock.patch.object(decisions, "fetch_feed", return_value=self.lines(did)), redirect_stderr(stderr):
+        with mock.patch.object(decisions, "fetch_feed", return_value=(self.lines(did), 2)), redirect_stderr(stderr):
             self.assertEqual(decisions.pull(now=self.when), [])
         self.assertEqual(len(decisions.recorded()), 1)
         self.assertEqual(len((self.dir / "answers.jsonl").read_text().splitlines()), 1)
@@ -281,7 +284,7 @@ class Pull(unittest.TestCase):
     def test_a_line_for_an_unknown_decision_is_passed_and_the_cursor_moves(self) -> None:
         stderr = io.StringIO()
         line = {"seq": 5, "id": "D1218-ffff", "pick": "A", "note": ""}
-        with mock.patch.object(decisions, "fetch_feed", return_value=[line]), redirect_stderr(stderr):
+        with mock.patch.object(decisions, "fetch_feed", return_value=([line], 5)), redirect_stderr(stderr):
             self.assertEqual(decisions.pull(now=self.when), [])
         self.assertEqual(decisions.read_seq(), 5)
         self.assertIn("skipped", stderr.getvalue())
@@ -302,7 +305,7 @@ class Pull(unittest.TestCase):
             {"seq": 2, "type": "answer", "id": did, "pick": "", "note": "think again", "user": "x", "at": "t"},
         ]
         for _ in range(2):
-            with mock.patch.object(decisions, "fetch_feed", return_value=feed):
+            with mock.patch.object(decisions, "fetch_feed", return_value=(feed, 2)):
                 self.assertEqual(decisions.pull(now=self.when), [])
         self.assertEqual(decisions.ticket_ids(self.when), ["T1218-0a1b2c"])
         self.assertEqual(len(decisions.read_jsonl(self.dir / "comments.jsonl")), 1)
@@ -313,9 +316,31 @@ class Pull(unittest.TestCase):
         self.assertIn("think again", lines)
         # why: a pick sent after the comment closes the decision and keeps the note
         later = [{"seq": 3, "type": "answer", "id": did, "pick": "B", "note": "final", "user": "x", "at": "t"}]
-        with mock.patch.object(decisions, "fetch_feed", return_value=later):
+        with mock.patch.object(decisions, "fetch_feed", return_value=(later, 3)):
             [rec] = decisions.pull(now=self.when)
         self.assertEqual((rec["pick"], rec["note"]), ("B", "final"))
+
+    def test_http_errors_cursor_reset_and_refused_edits(self) -> None:
+        stderr = io.StringIO()
+        with mock.patch("urllib.request.urlopen", side_effect=http.client.IncompleteRead(b"")), redirect_stderr(stderr):
+            decisions.pull_quietly()
+        self.assertEqual(len(stderr.getvalue().strip().splitlines()), 1)
+        decisions.write_seq(40)
+        with mock.patch.object(decisions, "fetch_feed", return_value=([], 0)):
+            with self.assertRaises(decisions.DecisionError):
+                decisions.pull(now=self.when)
+        self.assertEqual(decisions.read_seq(), 0)
+        did = self.ask()
+        first = [{"seq": 1, "type": "answer", "id": did, "pick": "A", "note": "", "user": "x", "at": "t"}]
+        edit = [{"seq": 2, "type": "answer", "id": did, "pick": "B", "note": "", "user": "x", "at": "t"}]
+        with mock.patch.object(decisions, "fetch_feed", return_value=(first, 1)):
+            decisions.pull(now=self.when)
+        with mock.patch.object(decisions, "fetch_feed", return_value=(edit, 2)), redirect_stderr(stderr):
+            self.assertEqual(decisions.pull(now=self.when), [])
+        self.assertEqual(decisions.refused_ids(self.when), [did])
+        self.assertEqual([r["pick"] for r in decisions.recorded()], ["A"])
+        short = "\n".join(decisions.orient_lines(now=self.when, short=True))
+        self.assertNotIn("east", short)
 
     def test_the_request_is_signed_and_the_secret_file_must_be_private(self) -> None:
         seen: list[str] = []
@@ -413,7 +438,9 @@ console.log(JSON.stringify({
   text: hartPickText("D1", note), tickets: t, broken: hartTicketsLoad(store),
   id: /^T\\d{4}-[0-9a-f]{6}$/.test(hartTicketId(new Date())),
   received: hartTicketText(hartTicketState({ id: "a" }, new Set(["a"]))), waiting: hartTicketText(hartTicketState({ id: "a" }, null)),
-  x: 1
+  x: 1,
+  spaceState: hartPickState({ pick: "A", note: "east ", sent: { pick: "A", note: "east", at: "2026-12-18T11:00:00Z" } }),
+  pending: hartTicketsLoad({ getItem: () => JSON.stringify({ draft: "d", items: [], pending: { id: "T1218-0a1b2c", text: "d" } }) }).pending
 }));
 """
         )
@@ -422,8 +449,10 @@ console.log(JSON.stringify({
         self.assertIn("note only", got["text"])
         self.assertEqual(got["tickets"]["draft"], "d")
         self.assertEqual([i["id"] for i in got["tickets"]["items"]], ["T1218-0a1b2c"])
-        self.assertEqual(got["broken"], {"draft": "", "items": []})
+        self.assertEqual(got["broken"], {"draft": "", "items": [], "pending": None})
         self.assertTrue(got["id"])
+        self.assertEqual(got["spaceState"], "sent")
+        self.assertEqual(got["pending"], {"id": "T1218-0a1b2c", "text": "d"})
         self.assertEqual(got["received"], "Received by the desk")
         self.assertEqual(got["waiting"], "Sent, waiting for the desk")
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import hmac
+import http.client
 import importlib.util
 import json
 import os
@@ -440,7 +441,7 @@ def write_seq(seq: int) -> None:
     tmp.replace(path)
 
 
-def fetch_feed(since: int, secret: str, now: float | None = None) -> list[dict[str, Any]]:
+def fetch_feed(since: int, secret: str, now: float | None = None) -> tuple[list[dict[str, Any]], int]:
     url = os.environ.get("HART_DECISIONS_FEED_URL") or FEED_URL
     t = int(now if now is not None else time.time())
     query = urllib.parse.urlencode({"since": since, "t": t, "sig": feed_signature(secret, since, t)})
@@ -449,13 +450,16 @@ def fetch_feed(since: int, secret: str, now: float | None = None) -> list[dict[s
             body = json.loads(resp.read(1_000_000))
     except urllib.error.HTTPError as err:
         raise DecisionError(f"the feed answered {err.code}") from err
-    except (OSError, ValueError) as err:
+    except (OSError, ValueError, http.client.HTTPException) as err:
         # why: the message never carries the URL query, which holds the signature
         raise DecisionError(f"the feed was not read ({type(err).__name__})") from err
     lines = body.get("lines") if isinstance(body, dict) else None
     if not isinstance(lines, list):
         raise DecisionError("the feed reply has no lines")
-    return [ln for ln in lines if isinstance(ln, dict) and isinstance(ln.get("seq"), int)]
+    top = body.get("max_seq")
+    return [ln for ln in lines if isinstance(ln, dict) and isinstance(ln.get("seq"), int)], top if isinstance(
+        top, int
+    ) else 0
 
 
 def side_file(name: str) -> Path:
@@ -523,6 +527,13 @@ def ticket_ids(now: datetime | None = None) -> list[str]:
     ]
 
 
+def refused_ids(now: datetime | None = None) -> list[str]:
+    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
+    return [
+        str(r["id"]) for r in read_jsonl(side_file("refused.jsonl")) if str(r.get("at", "")) >= since and r.get("id")
+    ]
+
+
 def ticket_lines(now: datetime | None = None) -> list[str]:
     when = now or events.now()
     since = (when - timedelta(days=ANSWER_DAYS)).isoformat()
@@ -532,6 +543,13 @@ def ticket_lines(now: datetime | None = None) -> list[str]:
     out = [f"Owner tickets for the front desk, last {ANSWER_DAYS} days ({len(found)}):"]
     out += [f"  {t.get('id')} {str(t.get('sent') or t.get('at'))[:16]}: {t.get('text')}" for t in found]
     return out
+
+
+def comment_ids(now: datetime | None = None) -> list[str]:
+    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
+    return [
+        str(c["id"]) for c in read_jsonl(side_file("comments.jsonl")) if str(c.get("at", "")) >= since and c.get("id")
+    ]
 
 
 def comment_lines(now: datetime | None = None) -> list[str]:
@@ -551,7 +569,12 @@ def pull(*, now: datetime | None = None, folder: Path | None = None, path: Path 
     # why: the latest feed line per id wins, as an edit on the GM page is a later line
     since = read_seq()
     when = now or events.now()
-    lines = sorted((ln for ln in fetch_feed(since, read_secret()) if ln["seq"] > since), key=lambda ln: ln["seq"])
+    fetched, top = fetch_feed(since, read_secret())
+    if top < since:
+        # why: the server's file was emptied or recreated, so its seq restarted; start over, since recorded lines are skipped
+        write_seq(0)
+        raise DecisionError(f"the feed's last seq {top} is below the cursor {since}; cursor reset to 0")
+    lines = sorted((ln for ln in fetched if ln["seq"] > since), key=lambda ln: ln["seq"])
     latest = {(ln.get("type") == "ticket", str(ln.get("id"))): ln for ln in lines}
     done: list[Answer] = []
     for ln in lines:
@@ -569,6 +592,10 @@ def pull(*, now: datetime | None = None, folder: Path | None = None, path: Path 
             except DecisionError as err:
                 # why: an id answered already or gone is not retried; the line is passed and the cursor moves on
                 print(f"decisions pull: seq {ln['seq']} skipped: {err}", file=sys.stderr)
+                if ln.get("type") != "ticket" and str(ln.get("pick") or "").strip():
+                    # why: the page tells the owner a pick that came too late was not applied
+                    append_once(side_file("refused.jsonl"), {"id": ln.get("id"), "at": when.isoformat(), "seq": ln["seq"]},
+                                lambda old: old.get("seq") == ln["seq"])  # fmt: skip
         write_seq(ln["seq"])
     return done
 
@@ -667,6 +694,12 @@ def orient_lines(
     n = len(recorded(path, when - timedelta(days=ANSWER_DAYS)))
     tail = [f"Owner answers: {n} in {ANSWER_DAYS} days; make answer lists them"] if short and n else []
     owner = ticket_lines(when) + comment_lines(when)
+    if short and owner:
+        # why: the full text goes to the desk's long orient; every short one repeating it would re-read it all session
+        owner = [
+            f"Owner tickets and comments: {len(ticket_ids(when))} ticket(s), {len(comment_ids(when))} comment(s) "
+            f"in {ANSWER_DAYS} days; make orient lists them"
+        ]
     return (
         question_lines(recent_questions(when), ORIENT_HEAD)
         + owner
