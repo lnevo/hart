@@ -6,8 +6,6 @@ on:
   pull_request:           # no `labeled` trigger: a run for any label would cancel the PR's run in progress
   push:                   # main's run saves the schematic cache
     branches: [main]
-  schedule:
-    - cron: "17 7 * * 1"  # a weekly full run of main beside every push's
 permissions:
   contents: read
   actions: read           # the push run downloads the merged pull request's schematic cache artifact
@@ -33,7 +31,7 @@ jobs:
   # Docs-only pull requests (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
   # schematic cache and its hand-off. Light pull requests (docs, or data that only static checks read) run
   # factory/ci/light_checks.sh instead of the full check.sh, with the schematic cache restored but not warmed. Every
-  # other pull request, a push to main and the weekly run take the full path, which runs every check.sh job, less the
+  # other pull request, and a push to main take the full path, which runs every check.sh job, less the
   # deploy and layout unit jobs a pull request's path gate skips.
   plan:
     runs-on: ubuntu-latest

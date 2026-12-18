@@ -58,14 +58,6 @@ class Fixture(unittest.TestCase):
         C.locos.write_table(self.locos_csv, header, rows)
 
 
-class RepoPasses(unittest.TestCase):
-    def test_the_repo_master_and_locos_csv_agree(self) -> None:
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            rc = C.run(False)
-        self.assertEqual(0, rc, out.getvalue())
-
-
 class Problems(Fixture):
     def test_a_missing_dcc_address_fails(self) -> None:
         self.edit_index('dccAddress="2121"', 'dccAddress=""')

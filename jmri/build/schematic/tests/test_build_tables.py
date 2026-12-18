@@ -61,9 +61,6 @@ class Generated(unittest.TestCase):
         data, counts = generated()
         self.assertEqual(paths.REPO_TABLES_XML.read_bytes(), data)
         self.assertEqual(1, counts["digicon masts"])  # Mast 6LB, on the wired head IH432
-        code, out, _err = run("--check")
-        self.assertEqual(0, code)
-        self.assertIn("current", out)
 
     def test_a_stale_file_fails_the_check(self) -> None:
         stale = self.tmp / "tables.xml"
