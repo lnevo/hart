@@ -410,6 +410,10 @@ class SshReuseTest(DeployHarness):
         tool.write_text(FAKE_RSYNC.replace("@TMP@", str(self.tmp)).replace("@RSYNC@", rsync), encoding="utf-8")
         tool.chmod(0o755)
         (self.tmp / "pi_ok").touch()
+        # why: ship_pi.sh quits JMRI on the Pi before the apply; no Pi here, so the quit is a stand-in that succeeds
+        quit_stub = self.tmp / "quit.sh"
+        quit_stub.write_text("exit 0\n", encoding="utf-8")
+        self.env["HART_AUTOPULL_QUIT"] = str(quit_stub)
 
     def control_paths(self) -> set[str]:
         return {a.split("=", 1)[1] for c in self.calls() for a in c.split() if a.startswith("ControlPath=")}

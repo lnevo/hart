@@ -639,9 +639,10 @@ label = "ship_pi.sh"
 kind = "generator"
 status = "live"
 path = "tools/hosts/deploy/ship_pi.sh"
-desc = "Deploy step 4: rsyncs the staged Pi package to the Pi's drop folder and runs apply_hart_package_local.sh there, then starts PanelPro again if it was quit for the deploy."
+desc = "Deploy step 4: rsyncs the staged Pi package to the Pi's drop folder and quits JMRI on the Pi, checks and pulls the Pi's files once, runs apply_hart_package_local.sh there, then starts PanelPro again if it was quit for the deploy."
 links = [
   { to = "tools/hosts/pi/apply_hart_package_local.sh", label = "runs on the Pi" },
+  { to = "tools/hosts/pi_quit_panelpro.sh", label = "quits JMRI right before the apply" },
   { to = "host:pi", label = "rsync to the drop folder" },
 ]
 

@@ -135,12 +135,18 @@ class DeploySendsTheHelperTest(unittest.TestCase):
 
 
 class ScriptsAgreeTest(unittest.TestCase):
-    def test_deploy_quits_panelpro_only_to_pull(self) -> None:
-        """The one quit is the gate's pull (autopull_pi_changes, in autopull.sh since 2026-11-26, which common.sh
-        sources; with the --for-deploy marker that pi_restart_if_due reads); no step quits it to ship."""
+    def test_deploy_quits_jmri_to_pull_and_right_before_the_apply(self) -> None:
+        # why: two quits with the --for-deploy marker: the gate's pull (autopull.sh) and ship_pi.sh's, once, after the rsync
         quit_call = 'pi_quit_panelpro.sh}" --for-deploy'
         for path in [HOSTS / "sync_hart_package.sh", *sorted((HOSTS / "deploy").glob("*.sh"))]:
             src = path.read_text(encoding="utf-8")
+            if path.name == "ship_pi.sh":
+                self.assertEqual(1, src.count(quit_call))
+                late = src.index('"$ROOT/tools/hosts/operating.sh" guard')
+                self.assertLess(src.index('push_rsync "$STAGE"'), src.index(quit_call))
+                self.assertLess(src.index(quit_call), late)
+                self.assertLess(late, src.index("bash ${PI_DROP}/cats/scripts/pi/apply_hart_package_local.sh"))
+                continue
             if path.name != "autopull.sh":
                 self.assertNotIn(quit_call, src, path.name)
                 self.assertNotIn('bash "$ROOT/tools/hosts/pi_quit_panelpro.sh"', src, path.name)
