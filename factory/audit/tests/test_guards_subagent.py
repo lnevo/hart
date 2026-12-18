@@ -14,13 +14,26 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 
-from guards_case import ROOT, load, run  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
 
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
+GUARD = load(SUBAGENT_GUARD, "hart_subagent_guard_inproc")
+
+
+def problem(command: str) -> str:
+    # why: the in-process verdict sees the PATH and CLAUDE_PROJECT_DIR that run() gives a started hook
+    with mock_env(CLAUDE_PROJECT_DIR=str(ROOT), PATH=GIT_ONLY_PATH):
+        return GUARD.problem(command, str(ROOT))
+
+
+def start(command: str) -> int:
+    return run(SUBAGENT_GUARD, command, str(ROOT)).returncode
 
 
 class SubagentGuard(unittest.TestCase):
     def test_make_ready_is_the_one_way_to_ship(self) -> None:
+        self.assertEqual(start("make ready TITLE='fix: x' BODY_FILE=/tmp/b.md"), 0)
+        self.assertEqual(start("git commit -m x"), 2)
         for command in (
             'make ready FILES="a.py b.md" MSG="fix(x): git commit wording"',
             "make ready FILES=a.py MSG=m TITLE=t BODY_FILE=/tmp/body.md",
@@ -36,7 +49,7 @@ class SubagentGuard(unittest.TestCase):
             "cd /tmp/wt && make ready TITLE=t BODY_FILE=/tmp/b.md >> /tmp/r.log",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
         for command in (
             "git commit -m x",
             "git add a.py",
@@ -67,9 +80,11 @@ class SubagentGuard(unittest.TestCase):
             "./tools/hosts/sync_hart_package.sh --pi --win",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
 
     def test_make_sync_main_passes_in_its_own_forms_only(self) -> None:
+        self.assertEqual(start("make sync-main"), 0)
+        self.assertEqual(start("git merge origin/main"), 2)
         for command in (
             "make sync-main",
             "make sync-main CONTINUE=1",
@@ -81,7 +96,7 @@ class SubagentGuard(unittest.TestCase):
             "make sync-main && make ready FILES=a.py MSG=m",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
         for command in (
             "git merge origin/main",
             "git merge --continue",
@@ -101,26 +116,30 @@ class SubagentGuard(unittest.TestCase):
             "make sync-main; git push origin HEAD",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
 
     def test_a_worktree_from_before_the_factory_move_runs_the_same_forms_from_tools_agent(self) -> None:
         # why: W5 moved ready.py, bgjob.py and sync_main.py to factory/agent; an older worktree runs them from tools/
+        self.assertEqual(start("python3 tools/agent/sync_main.py --continue"), 0)
+        self.assertEqual(start("python3 tools/agent/ready.py --force"), 2)
         for command in (
             "python3 tools/agent/ready.py --files a.py --msg m",
             "python3 tools/agent/bgjob.py start ready --title t",
             "python3 tools/agent/sync_main.py --continue",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
         for command in (
             "python3 tools/agent/ready.py --force",
             "python3 tools/agent/bgjob.py start deploy",
             "python3 tools/agent/sync_main.py -X theirs",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
 
     def test_make_ready_values_that_make_would_expand_are_blocked(self) -> None:
+        self.assertEqual(start("make ready FILES=x MSG='fix: costs $5' BRANCH=agent/claude/topic"), 0)
+        self.assertEqual(start("make ready FILES=x TITLE='${HOME}'"), 2)
         for command in (
             "make ready FILES=x MSG='$(shell git push --force origin HEAD:main)'",
             'make ready FILES=x MSG="$(shell ssh pi true)"',
@@ -128,16 +147,18 @@ class SubagentGuard(unittest.TestCase):
             'make ready FILES=x MSG="a" BODY="`id`"',
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
         for command in (
             "make ready FILES=x MSG='fix: costs $5' BRANCH=agent/claude/topic",
             "make ready TITLE='fix: `make land` waits' BODY_FILE=/tmp/b.md",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
 
     def test_review_fixes_on_an_open_pr_go_through_make_ready_only(self) -> None:
         # the new description and a commit message of more than one line go in files; ready.py runs gh pr edit
+        self.assertEqual(start("make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REPLACE_BODY=1"), 0)
+        self.assertEqual(start("gh pr edit 7 --title x"), 2)
         for command in (
             "make ready FILES=a.py MSG_FILE=/tmp/msg.md BODY_FILE=/tmp/body.md",
             "make ready FILES=a.py MSG=m BODY_FILE=/tmp/body.md REMOTE=1",
@@ -146,7 +167,7 @@ class SubagentGuard(unittest.TestCase):
             "python3 factory/agent/ready.py --files a.py --msg m --remote --replace-body",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
         for command in (
             "gh pr edit 7 --body-file /tmp/body.md",
             "gh pr edit --body x",
@@ -157,19 +178,21 @@ class SubagentGuard(unittest.TestCase):
             "python3 factory/agent/ready.py --msg-file m.md --gh-args edit",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
 
     def test_heredoc_code_fed_to_an_interpreter_is_read(self) -> None:
+        self.assertEqual(start("python3 - <<'EOF'\nprint(open('a.txt').read())\nEOF"), 0)
+        self.assertEqual(start("python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push'])\nEOF"), 2)
         for command in (
             "python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push'])\nEOF",
             "python3 <<EOF\nimport os\nos.system('./www/scripts/deploy_hartrailroad.sh')\nEOF",
             "node <<'JS'\nrequire('child_process').exec('ssh fakepi.test reboot')\nJS",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
         for command in ("python3 - <<'EOF'\nprint(open('a.txt').read())\nEOF",):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
 
     def test_the_makefile_does_not_expand_ready_values(self) -> None:
         out = subprocess.run(
@@ -187,24 +210,30 @@ class SubagentGuard(unittest.TestCase):
         self.assertEqual(run(SUBAGENT_GUARD, "make check", str(ROOT)).returncode, 0)
 
     def test_make_land_is_blocked(self) -> None:  # it merges a PR
+        self.assertEqual(start("make land PR=12"), 2)
         for command in ("make land PR=12", "make land PR=12 SQUASH=1", "make -s land PR=12"):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
-        self.assertEqual(run(SUBAGENT_GUARD, "grep -n land Makefile", str(ROOT)).returncode, 0)
+                self.assertNotEqual(problem(command), "")
+        self.assertEqual(problem("grep -n land Makefile"), "")
+        self.assertEqual(start("grep -n land Makefile"), 0)
 
     def test_removing_a_named_worktree_is_the_main_sessions(self) -> None:
+        self.assertEqual(start("make housekeeping"), 0)
+        self.assertEqual(start("make wt-rm WT=x"), 2)
         for command in (
             "make wt-rm WT=x",
             "make wt-rm WT=x FORCE_LOCK=1",
             "python3 factory/agent/worktrees.py remove x",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
         for command in ("make housekeeping", "python3 factory/agent/worktrees.py sweep --dry-run", "make wt TOPIC=x"):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
 
     def test_land_py_run_directly_is_blocked(self) -> None:  # make land's script, called without make
+        self.assertEqual(start("grep -n merge factory/agent/land.py"), 0)
+        self.assertEqual(start("python3 factory/agent/land.py 12"), 2)
         for command in (
             "python3 factory/agent/land.py 12",
             "factory/agent/land.py 12",
@@ -215,7 +244,7 @@ class SubagentGuard(unittest.TestCase):
             "cd factory/agent && python3 land.py 12",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
         for command in (
             "grep -n merge factory/agent/land.py",
             "python3 -m unittest factory/audit/tests/test_land.py",
@@ -227,7 +256,7 @@ class SubagentGuard(unittest.TestCase):
             "python3 factory/audit/check_x.py factory/agent/land.py",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
 
     def test_triage_is_allowed(self) -> None:  # a lane verifies its own findings; triage.py caps capacity and budget
         for command in (
@@ -239,11 +268,15 @@ class SubagentGuard(unittest.TestCase):
             "grep -n triage Makefile",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
         for command in ("make land PR=12", "make triage PR=12 && make land PR=12"):
-            self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2, command)
+            self.assertNotEqual(problem(command), "", command)
+        self.assertEqual(start("make -s triage PR=12"), 0)
+        self.assertEqual(start("make triage PR=12 && make land PR=12"), 2)
 
     def test_reading_git_that_writes_or_runs_is_blocked(self) -> None:
+        self.assertEqual(start("git log --oneline -5"), 0)
+        self.assertEqual(start("git show --output /tmp/x HEAD"), 2)
         for command in (
             "git show --output=/tmp/x HEAD:README.md",
             "git show --output /tmp/x HEAD",
@@ -261,7 +294,7 @@ class SubagentGuard(unittest.TestCase):
             "ssh -o BatchMode=yes pi git show --output /tmp/x HEAD",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
         for command in (
             "git show HEAD:README.md",
             "git grep -n foo",
@@ -274,9 +307,11 @@ class SubagentGuard(unittest.TestCase):
             "grep -n -- --output tools/x.py",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
 
     def test_pulls_from_the_pi_are_blocked(self) -> None:
+        self.assertEqual(start("grep -n roster-pull Makefile"), 0)
+        self.assertEqual(start("make ops-pull"), 2)
         for command in (
             "make ops-pull",
             "make roster-pull",
@@ -286,12 +321,13 @@ class SubagentGuard(unittest.TestCase):
             "timeout 60 ops/hart-ops/bin/pull_roster.sh",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
         for command in ("grep -n roster-pull Makefile", "sed -n 1,20p ops/hart-ops/bin/pull_roster.sh"):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 0)
+                self.assertEqual(problem(command), "")
 
     def test_ssh_that_only_reads_is_allowed(self) -> None:
+        self.assertEqual(start("timeout 10 ssh pi uptime"), 0)
         for command in (
             "ssh pi tail -n 50 ~/JMRI_UserFiles/messages.log",
             "ssh -p 2222 user@example.invalid cat C:/x/deploy_stamp.txt",
@@ -323,10 +359,12 @@ class SubagentGuard(unittest.TestCase):
             "ssh pi journalctl -u mosquitto -n 50",
         ):
             with self.subTest(command=command):
-                done = run(SUBAGENT_GUARD, command, str(ROOT))
-                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(problem(command), "")
 
     def test_ssh_that_writes_or_opens_a_shell_is_blocked(self) -> None:
+        self.assertEqual(start("ssh pi rm -f /tmp/x"), 2)
+        # why: the quoted remote command must still reach the guard through the real hook entry point
+        self.assertEqual(start("ssh pi 'cat a > /tmp/jmri_cmd.py'"), 2)
         for command in (
             "ssh pi",
             "ssh pi rm -f /tmp/x",
@@ -425,7 +463,7 @@ class SubagentGuard(unittest.TestCase):
             'ssh pi "head x >/dev/null_evil"',
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
 
     def test_an_expansion_blocks_only_where_it_decides_what_runs(self) -> None:
         guard = load(SUBAGENT_GUARD, "hart_subagent_guard_expansions")
@@ -522,16 +560,17 @@ class SubagentGuard(unittest.TestCase):
                 self.assertTrue(guard.problem(command).startswith("[make-ready-options]"))
 
     def test_ansi_c_quoting_with_an_escape_is_blocked(self) -> None:
+        self.assertEqual(start("git $'log' -1"), 0)
+        self.assertEqual(start("git $'push'"), 2)  # why: decoded, then checked
         for command in ("git $'\\x70ush' origin HEAD", "git $'\\160ush'", "$'\\x67it' push", "python3 $'\\x2e'"):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
         for command in ("git $'log' -1", "echo $'a\\tb'", "grep $'\\t' f"):
             with self.subTest(command=command):
-                done = run(SUBAGENT_GUARD, command, str(ROOT))
-                self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(run(SUBAGENT_GUARD, "git $'push'", str(ROOT)).returncode, 2)  # decoded, then checked
+                self.assertEqual(problem(command), "")
 
     def test_quoted_dollars_and_unguarded_commands_stay_allowed(self) -> None:
+        self.assertEqual(start("echo $HOME"), 0)
         for command in (
             "git log --grep='$F'",
             "grep -n '$HOME' x",
@@ -547,10 +586,11 @@ class SubagentGuard(unittest.TestCase):
             "sed -n '1,$p' f",
         ):
             with self.subTest(command=command):
-                done = run(SUBAGENT_GUARD, command, str(ROOT))
-                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(problem(command), "")
 
     def test_git_config_that_runs_a_program_is_blocked(self) -> None:
+        self.assertEqual(start("git -c user.name=x log"), 0)
+        self.assertEqual(start("git -c core.fsmonitor=x status"), 2)
         for command in (
             "git -c core.fsmonitor=x status",
             "git -c core.pager=less log",
@@ -594,7 +634,7 @@ class SubagentGuard(unittest.TestCase):
             "export PATH=./bin; python3 factory/agent/ready.py --help",
         ):
             with self.subTest(command=command):
-                self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)
+                self.assertNotEqual(problem(command), "")
         for command in (
             "git -c user.name=x log",
             "git -c color.ui=never log --oneline",
@@ -613,5 +653,4 @@ class SubagentGuard(unittest.TestCase):
             "git diff --name-only origin/main",
         ):
             with self.subTest(command=command):
-                done = run(SUBAGENT_GUARD, command, str(ROOT))
-                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(problem(command), "")
