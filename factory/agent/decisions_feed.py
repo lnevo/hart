@@ -126,7 +126,11 @@ def record_comment(ln: dict[str, Any], now: datetime, folder: Path | None) -> bo
 
 
 def pull(
-    *, now: datetime | None = None, folder: Path | None = None, path: Path | None = None, tickets: list[str] | None = None
+    *,
+    now: datetime | None = None,
+    folder: Path | None = None,
+    path: Path | None = None,
+    tickets: list[str] | None = None,
 ) -> list[Answer]:
     # why: the latest feed line per id wins, as an edit on the GM page is a later line; tickets, if given, gets the id of each new ticket
     since = read_seq()
