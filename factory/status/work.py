@@ -141,7 +141,7 @@ def hook_blocks(path: Path = HOOK_BLOCKS, since: datetime | None = None) -> list
 
 
 def samples_span(p: Project, now: datetime) -> list[int]:
-    """[from, to] in epoch milliseconds: the project's first event to its end (now while it runs); [] with no events."""
+    # why: [from, to] in epoch ms, the first event to the end (now while it runs); [] with no events
     if not p.timeline:
         return []
     z = now.timestamp() if p.status == "running" else ms(p.ended or p.timeline[-1]["at"])
@@ -160,7 +160,7 @@ def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) ->
 
 
 def spanned(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[dict[str, Any]]:
-    """The samples inside at least one project's span, once each."""
+    # why: the samples inside at least one project's span, each once
     times = [round(ms(s["at"]) * 1000) for s in samples]
     return [s for s, t in zip(samples, times, strict=True) if any(a <= t <= z for a, z in spans)]
 
