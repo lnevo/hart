@@ -9,10 +9,10 @@ for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job s
 
 1. The PR is open, its base is main, its head has a full SHA, no commit is on another open PR (pr_mix.py); main is not red (G0c)
    unless the PR fixes forward, one per red run (land_main_red.py); a RISKY path with no Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
-2. Main's strict setting is read (a WARNING when off, ADR-042). It waits its turn (land_queue.py). A draft is marked
+2. Main's strict setting is read (a WARNING when on, ADR-042). It waits its turn (land_queue.py). A draft is marked
    ready. factory/ci/guards.sh runs on the head merged with origin/main (land_conflict.py; a failed guard STOPs), then
    `gh pr merge N --auto --merge --match-head-commit <head>` arms it (`--squash` if asked; never --admin). Friction events: events.py.
-3. The job polls, a line every HEARTBEAT seconds. A PR behind main gets `gh pr update-branch N`. `check` ending in
+3. The job polls, a line every HEARTBEAT seconds. A PR GitHub reports BEHIND (only while strict is on) gets `gh pr update-branch N`. `check` ending in
    STOPPING, a conflict, a closed PR or auto-merge off on two reads stops it with exit 1 (auto-merge off first).
    READ_FAILS failed gh calls in a row or STALL s with no change stop it with exit 5, auto-merge left as is. A PR clean
    with `check` passed for STUCK_GRACE seconds is merged directly, MERGE_TRIES times at most.
@@ -411,11 +411,11 @@ class Lander(Waits):
             strict = json.loads(self.gh(call)).get("strict")
         except (LandError, ValueError, AttributeError) as e:
             strict = f"unreadable ({e})"
-        if strict is not True:
+        if strict is True:
             self.say(
-                f"WARNING: main's required_status_checks.strict is {strict}: GitHub does not require branches to "
-                "be up to date, so R52 is not enforced (ADR-042). Turn it on: gh api -X PATCH "
-                f"repos/{self.slug}/branches/main/protection/required_status_checks -F strict=true"
+                "WARNING: main's required_status_checks.strict is True: GitHub makes every PR catch up to main "
+                "before it merges, which R52 no longer asks for (ADR-042, 2026-12-18). Turn it off: gh api -X PATCH "
+                f"repos/{self.slug}/branches/main/protection/required_status_checks -F strict=false"
             )
 
     def join(self, number: int) -> None:

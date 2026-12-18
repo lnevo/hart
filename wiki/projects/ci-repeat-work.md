@@ -53,7 +53,7 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 - E uses the same-file rule: make ready merges origin/main only when main changed a file the branch also changes (`merge-base..origin/main` and `merge-base..HEAD` share a path); otherwise it prints "main moved, no shared file, no merge". Keep catch_up_own_branch, the conflict stop, make sync-main and all of make land. Fix merging.md's contradictions (the land queue, and when main is merged) in the same PR.
 - The golden compare runs against the branch's own merge base.
 - D keeps all three guard runs (land's 23 s on the merged tree stopped 3 bad landings in 261). It drops only the report-cards gate from make ready, and only after lane CI. Time one log for mypy, habits, py-sizes or ruff running twice before touching them.
-- R52's land-time `update-branch` (36% of CI runs) stays. It goes to the 12-24 review with B; for that, record the main-red count for 11-27 to 12-05, when strict was off.
+- R52 dropped the up-to-date rule on 2026-12-18 (strict off, option B); the land-time `update-branch` (36% of CI runs) no longer fires. The code in `land_wait.py` stays until the 12-24 review.
 - Order: ready.py track, one at a time because they share files: A, G2, G1, E, D, G3. Side track in parallel: PM then SW, plus DS, SR and CI.
 
 ## Measured detail (reports of 2026-12-14)
