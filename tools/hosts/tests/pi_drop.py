@@ -183,6 +183,7 @@ def applied(
     processes: Sequence[str] = (),
     env: Mapping[str, str] | None = None,
     omit: Collection[str] = (),
+    mtime: int | None = None,
 ) -> Iterator[PiHost]:
     """Run the apply step on a drop holding REQUIRED and `package` (paths inside the package). `installed` is what
     the Pi holds before, by path under its home; `profile`, when given, is its JMRI profile.xml. `processes`: the command
@@ -200,6 +201,10 @@ def applied(
             user_files = home / "JMRI_UserFiles"
             _write(drop, {**{k: v for k, v in REQUIRED.items() if k not in omit}, **package})
             _write(home, dict(installed or {}))
+            if mtime is not None:
+                for base, names in ((drop, package), (home, installed or {})):
+                    for rel in names:
+                        os.utime(base / rel, (mtime, mtime))
             if profile is not None:
                 _write(home, {str(PROFILE): profile})
             bin_dir.mkdir()

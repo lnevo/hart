@@ -485,6 +485,24 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assertIn(f"into {old}/jmri/layouts/hart/operations", done.stderr)
         self.assert_nothing_shipped(done)
 
+    def test_a_reused_worktree_with_uncommitted_files_is_named(self) -> None:
+        self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
+        repo = throwaway_repo(self.tmp / "repo")
+        old = self.tmp / "wt" / "ops-pull-20261120-101010"
+        add_worktree(repo, old, "agent/claude/ops-pull-20261120-101010")
+        (old / "Operations.xml").write_text("an earlier pull", encoding="utf-8")
+        self.env["HART_AUTOPULL_WT_REPO"] = str(repo)
+        (self.tmp / "fail_ops").touch()
+        self.unpulled("ops")
+        done = self.deploy("--pi")
+        self.assertIn("STOP: the pull failed.", done.stderr)
+        self.assertIn(f"The reused worktree {old.resolve()} holds uncommitted files", done.stderr)
+        self.assertIn("commit or remove it, then run the deploy again", done.stderr)
+        self.assert_nothing_shipped(done)
+        self.assertIn(
+            f"reuses {old.resolve()}, which still holds an earlier auto-pull that is not committed", done.stderr
+        )
+
     def test_a_reused_worktree_without_the_moved_ops_pull_says_so(self) -> None:
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
         del self.env["HART_AUTOPULL_OPS"]

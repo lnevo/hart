@@ -520,6 +520,15 @@ class Pull(Temp):
         )
         self.assertFalse((self.uf / ".roster_deployed.sha256").exists(), "the pull marked the Pi")
 
+    def test_an_uncommitted_master_edit_is_not_overwritten_or_deleted(self) -> None:
+        entry = sorted((self.uf / "roster").glob("*.xml"))[0]
+        entry.write_text(entry.read_text().replace("</locomotive-config>", "<!-- Pi --></locomotive-config>"))
+        (self.repo / "jmri/layouts/hart/roster/roster/2235.xml").write_text("an edit made here, not committed")
+        done = self.pull()
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("uncommitted changes", done.stderr)
+        self.assertEqual(self.before, self.master_files(), "the pull changed the master")
+
     def test_a_pi_without_a_roster_pulls_nothing(self) -> None:
         (self.uf / "roster.xml").unlink()
         done = self.pull()

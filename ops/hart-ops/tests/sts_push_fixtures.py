@@ -308,7 +308,7 @@ class PushCase(unittest.TestCase):
     def plan(self):
         return sts_push.stack_plan(self.masters, self.fake.helpers, lambda: None)
 
-    def apply(self, answers=None, interactive=True, operating=lambda: None):
+    def apply(self, answers=None, interactive=True, operating=lambda: None, backup_age=lambda: 1.0):
         out = io.StringIO()
         replies = iter(answers) if answers is not None else None
         code = sts_push.apply(
@@ -318,6 +318,7 @@ class PushCase(unittest.TestCase):
             console=sts_push.Console(
                 confirm=(lambda _p: True) if replies is None else (lambda _p: next(replies)),
                 interactive=interactive,
+                backup_age=backup_age,
                 out=out,
             ),
         )

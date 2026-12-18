@@ -271,8 +271,13 @@ pi_restart_if_due() {
   case "$due" in
     yes)
       echo "Starting PanelPro on the Pi again (it was quit for this deploy)..."
-      bash "$ROOT/tools/hosts/pi_start_panelpro.sh" \
-        || echo "PanelPro did not start on the Pi; run tools/hosts/pi_start_panelpro.sh" >&2 ;;
+      local rc=0
+      bash "$ROOT/tools/hosts/pi_start_panelpro.sh" || rc=$?
+      if [[ "$rc" -eq 3 && -e "${HART_OPERATING_FLAG:-$HOME/.hart_operating}" ]]; then
+        echo "PanelPro left stopped: the operating flag is set; run pi_start_panelpro.sh when clear" >&2
+      elif [[ "$rc" -ne 0 ]]; then
+        echo "PanelPro did not start on the Pi; run tools/hosts/pi_start_panelpro.sh" >&2
+      fi ;;
     running) echo "Note: JMRI was running on the Pi during the deploy; restart it to load the new files." >&2 ;;
     stale) echo "The PanelPro quit-for-deploy marker on the Pi was over 2 h old; leaving PanelPro closed." ;;
     no) ;;

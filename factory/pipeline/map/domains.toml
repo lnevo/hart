@@ -244,6 +244,7 @@ publishes = [
     "jmri/layouts/hart/data/sts_jmri_ops_settings.json",
     "tools/hartlib/src/hartlib/control",
     "tools/hosts/live_paths.txt",
+    "tools/hosts/sts_dump_ok.sh",  # sts_push.py (ops) checks a dump through it
     "tools/hosts/deploy/common.sh",
     "tools/hosts/deploy/ci_pass.py",
     "tools/hosts/deploy/ci_wait.py",  # the site deploy's wait (D1214-1fbf) and its test
