@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import events
+import gh_gate
 import github_prs
 import work_model
 from work_model import DAYS, PROJECTS, REF, Run
@@ -41,7 +42,7 @@ def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
     return out
 
 
-def portal_prs(run: Run = subprocess.run, now: datetime | None = None) -> list[dict[str, Any]] | None:
+def portal_prs(run: Run = gh_gate.run, now: datetime | None = None) -> list[dict[str, Any]] | None:
     # why: Open PRs and PRs updated in the last DAYS, newest first; None when gh fails (the page then says GitHub was not read).
     return github_prs.read(run, now or events.now(), DAYS, str(work_model.REPO))
 
@@ -57,7 +58,7 @@ def local(ts: str | None) -> str:
 NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
 
 
-def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str, Any] | None:
+def main_ci(run: Run = gh_gate.run, now: datetime | None = None) -> dict[str, Any] | None:
     # why: Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer.
     try:
         out = run(
@@ -141,7 +142,7 @@ def main_ci(run: Run = subprocess.run, now: datetime | None = None) -> dict[str,
 NIGHTLY_LIMIT = 40
 
 
-def nightly_ci(run: Run = subprocess.run) -> dict[str, Any] | None:
+def nightly_ci(run: Run = gh_gate.run) -> dict[str, Any] | None:
     try:
         out = run(
             [
