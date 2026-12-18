@@ -45,7 +45,16 @@ def main(argv: list[str]) -> int:
         iterm2.run_until_complete(run, retry=False)
         print(json.dumps(result))
         return 0
-    except (ImportError, LookupError, OSError, AttributeError, RuntimeError, TypeError, IndexError, ValueError) as err:  # why: no style data
+    except (
+        ImportError,
+        LookupError,
+        OSError,
+        AttributeError,
+        RuntimeError,
+        TypeError,
+        IndexError,
+        ValueError,
+    ) as err:  # why: no style data
         print(f"{type(err).__name__}: {err}", file=sys.stderr)
         return 1
 
