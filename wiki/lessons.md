@@ -32,6 +32,6 @@ How it works:
 - 2026-12-14, process (#2589): when gh fails, make ready goes on but prints no note, because pr_view returns None for both a gh failure and no PR; for the 12-24 review.
 - 2026-12-14, process: two workers' PRs merged with titles that were not titles: #2588 the freeze reason, #2589 the brief's first line with a scratchpad path. make ready takes TITLE from MSG's first line when TITLE is not given. Retitled by hand.
 - 2026-12-14, ci-repeat-work PM (#2611): a worker stopped its own make ready with `kill 7966 11062`, PIDs taken from `pgrep -f "make ready ONEOFF"`, which matches any session's run; it never checked their parent or folder. Every make ready log from 11:18 to 12:50 ended normally, so no other run was found broken, but that was luck. A worker stops only the jobs it started, by its own task id or the tool's own cancel, never a PID taken from ps or pgrep.
-- 2026-12-18, Superintendent: controls and tests were built for conditions that never happen (a per-photo backup test, an exemption row, a guard against a deliberate removal). Backups are dated tars, made once and never touched; put controls where the real harm is.
+- 2026-12-18, Superintendent: controls and tests were built for conditions that never happen (a per-photo backup test, an exemption row, a guard against a deliberate removal). Roster photos come from git (jmri/resources/roster), so any deployed photo can be restored from history; a per-deploy copy added nothing. Put controls where the real harm is.
 
 ## Reviews
