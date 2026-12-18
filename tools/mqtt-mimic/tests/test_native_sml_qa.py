@@ -57,7 +57,7 @@ class NativeSmlQaTest(unittest.TestCase):
     def setUp(self) -> None:
         from unittest import mock
 
-        patch = mock.patch.object(self.qa.socket, "getaddrinfo", fake_dns(self.qa.mqtt_broker(), ("10.0.0.150",)))
+        patch = mock.patch.object(self.qa.socket, "getaddrinfo", fake_dns(self.qa.mqtt_broker(), ("layout-alias.invalid",)))
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -251,7 +251,7 @@ class NativeSmlQaTest(unittest.TestCase):
         import io
         from unittest import mock
 
-        for broker in ("10.0.0.150", self.qa.mqtt_broker().upper()):
+        for broker in ("layout-alias.invalid", self.qa.mqtt_broker().upper()):
             err = io.StringIO()
             with (
                 mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
