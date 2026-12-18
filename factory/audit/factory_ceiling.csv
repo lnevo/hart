@@ -86,3 +86,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-15,agent/claude/bulletin-board,38,"D1215-e842: the SessionStart hook prints the desk bulletins first, with a size cap and silent failure; nothing to cut instead"
 2026-12-15,agent/claude/api-privacy-guard-223225,135,"owner-approved guard keeping agents out of the private folders: a shared helper for both guards; nothing existing does this"
 2026-12-17,agent/claude/landing-data,395,"the Headquarters pages need local backup ages, rule coverage, flag and model pools in one file the minute build writes; nothing existing reads them, and the reading was kept to what the pages show"
+2026-12-18,agent/claude/api-step11-hq-spend-002213,95,"Headquarters shows spend per department and model from the ledger"
