@@ -113,7 +113,11 @@ class CheckTest(Fixture):
         self.store()
         (self.uf / "operations/.deployed.sha256").unlink()
         (self.uf / "cats/deploy_stamp.txt").unlink()
-        self.assertEqual([], self.check())
+        self.assertEqual(["ops"], self.check(), "Operations files with no stamp are not known to be saved")
+        self.assertEqual([], self.check("none", f"ops:{self.ops_sha()}"), "unless they equal what the deploy ships")
+        for name in FILES:
+            (self.uf / "operations" / name).unlink()
+        self.assertEqual([], self.check(), "no Operations files, nothing to keep")
 
     def test_a_pull_newer_than_the_deploy_counts(self) -> None:
         self.store()
@@ -133,9 +137,9 @@ class CheckTest(Fixture):
 
 
 class PullOpsMarkTest(Fixture):
-    """ops/hart-ops/bin/pull_ops.sh --no-mark copies the files and leaves the Pi unmarked; without it the Pi is marked."""
+    """ops/hart-ops/bin/pull_ops.sh --no-mark copies the files and leaves the Pi unmarked, with or without the flag."""
 
-    def run_pull(self, *flags: str) -> list[str]:
+    def run_pull(self, *flags: str, owner_edit: bool = False) -> list[str]:
         tree = self.tmp / "tree"
         for rel in ("ops/hart-ops/bin/pull_ops.sh", "tools/env/load_env.sh", "tools/env/defaults.env"):
             dest = tree / rel
@@ -143,6 +147,8 @@ class PullOpsMarkTest(Fixture):
             shutil.copy(ROOT / rel, dest)
         dest = tree / "jmri/layouts/hart/operations"
         dest.mkdir(parents=True)
+        if owner_edit:
+            (dest / "OperationsCarRoster.xml").write_text("an uncommitted edit")
         subprocess.run(["git", "init", "-q", str(tree)], check=True)
         bin_dir = self.tmp / "pbin"
         bin_dir.mkdir()
@@ -164,6 +170,11 @@ class PullOpsMarkTest(Fixture):
         done = subprocess.run(
             ["bash", str(tree / "ops/hart-ops/bin/pull_ops.sh"), *flags], env=env, capture_output=True, text=True
         )
+        if owner_edit:
+            self.assertEqual(1, done.returncode, done.stderr)
+            self.assertIn("uncommitted changes", done.stderr)
+            self.assertEqual("an uncommitted edit", (dest / "OperationsCarRoster.xml").read_text())
+            return []
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertTrue((dest / "OperationsCarRoster.xml").exists())
         return log.read_text().splitlines()
@@ -171,8 +182,11 @@ class PullOpsMarkTest(Fixture):
     def test_no_mark_leaves_the_pi_unmarked(self) -> None:
         self.assertFalse(any(".deployed.sha256" in c for c in self.run_pull("--no-mark")))
 
-    def test_the_manual_pull_still_marks(self) -> None:
-        self.assertTrue(any(".deployed.sha256" in c for c in self.run_pull()))
+    def test_the_manual_pull_leaves_the_pi_unmarked_too(self) -> None:
+        self.assertFalse(any(".deployed.sha256" in c for c in self.run_pull()))
+
+    def test_the_pull_stops_before_overwriting_an_uncommitted_edit(self) -> None:
+        self.run_pull(owner_edit=True)
 
 
 class DeployStopsTest(Fixture):

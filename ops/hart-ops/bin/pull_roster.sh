@@ -71,6 +71,14 @@ if [[ "$TARGET" != "$ROOT" ]]; then
   ROSTER_MASTER="$TARGET/jmri/layouts/hart/roster"
 fi
 
+# Edits not yet committed in the master or locos.csv would be overwritten or deleted: stop before the first write.
+dirty="$(git -C "$TARGET" status --porcelain -- jmri/layouts/hart/roster ops/hart-ops/data/locos.csv 2>/dev/null || true)"
+if [[ -n "$dirty" ]]; then
+  echo "STOP: $TARGET has uncommitted changes the pull would overwrite or delete; commit or discard them, then run it again; nothing pulled." >&2
+  echo "$dirty" >&2
+  exit 1
+fi
+
 # The master becomes the copy: the files it names, and no entry file the Pi's roster.xml no longer names.
 names="$(roster_files "$tmp")"
 mkdir -p "$ROSTER_MASTER/roster"

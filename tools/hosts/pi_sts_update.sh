@@ -16,6 +16,22 @@ case "$MODE" in
   *) echo "usage: $0 [--status]" >&2; exit 2 ;;
 esac
 
+# An update rebuilds the live containers: it waits while someone holds the layout (R74) and needs a finished
+# database dump from the last day (make sts-pull) (R1).
+if [[ "$MODE" == update ]]; then
+  "$(dirname "$0")/operating.sh" guard "updating the live STS on the Pi" || exit $?
+  MAIN="$(dirname "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)")"
+  DUMPS="${STS_PI_COPY:-$MAIN/external/sts-docker-data/pi}/db"
+  fresh=""
+  while IFS= read -r dump; do
+    if bash "$(dirname "$0")/sts_dump_ok.sh" "$dump"; then fresh="$dump"; break; fi
+  done < <(find "$DUMPS" -maxdepth 1 -type f -name 'sts_db3_*.sql.gz' -mtime -1 2>/dev/null)
+  if [[ -z "$fresh" ]]; then
+    echo "STOP: no finished database dump newer than a day in $DUMPS; run make sts-pull first." >&2
+    exit 1
+  fi
+fi
+
 # shellcheck disable=SC2087  # expand MODE locally on purpose
 ssh "$HOST" bash -s <<EOF
 set -euo pipefail

@@ -26,6 +26,34 @@ class PiTablesTest(unittest.TestCase):
         self.assertIn('mv -f "$HART/tables.xml" "$UF/tables.xml"', source)
         self.assertNotIn('cp -f "$HART/tables.xml"', source)
 
+    def test_the_tables_it_replaces_are_kept_on_the_pi(self) -> None:
+        package = {"tables.xml": "<new/>\n", "cats/deploy_stamp.txt": "x\n"}
+        with applied(package, installed={"JMRI_UserFiles/tables.xml": "<a store the owner saved/>\n"}) as pi:
+            self.assertEqual(pi.code, 0, pi.out)
+            self.assertEqual("<new/>\n", (pi.user_files / "tables.xml").read_text(encoding="utf-8"))
+            [kept] = (pi.user_files / "backups/tables").glob("pre_deploy_*.xml")
+            self.assertEqual("<a store the owner saved/>\n", kept.read_text(encoding="utf-8"))
+
+    def test_a_roster_photo_it_replaces_is_kept_even_when_size_and_time_match(self) -> None:
+        package = {"cats/resources/roster/a.jpg": "NEW1", "cats/resources/roster/b.jpg": "same"}
+        installed = {"JMRI_UserFiles/resources/roster/a.jpg": "OLD1", "JMRI_UserFiles/resources/roster/b.jpg": "same"}
+        with applied(package, installed=installed, mtime=1_700_000_000) as pi:
+            self.assertEqual(pi.code, 0, pi.out)
+            photos = pi.user_files / "resources/roster"
+            self.assertEqual("NEW1", (photos / "a.jpg").read_text(encoding="utf-8"))
+            [kept] = (pi.user_files / "backups/roster_photos").rglob("a.jpg")
+            self.assertEqual("OLD1", kept.read_text(encoding="utf-8"))
+            self.assertEqual([], list((pi.user_files / "backups/roster_photos").rglob("b.jpg")))
+
+    def test_windows_keeps_a_roster_photo_it_replaces_before_the_copy(self) -> None:
+        source = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
+        photos = source[source.index("$rosterSrc = ") :]
+        keep = photos.index("Copy-Item $target $photoBackup")
+        self.assertIn("backups\\roster_photos\\pre_deploy_", photos)
+        self.assertIn("Get-FileHash $target", photos[:keep])
+        self.assertLess(keep, photos.index("Copy-Item $p.FullName $dest -Force"))
+        self.assertNotIn("Copy-Item (Join-Path $rosterSrc '*.jpg')", source)
+
     def test_hosts_have_no_hart_folder(self) -> None:
         for folder in (SCRIPT.parent, WIN_SRC):
             for path in folder.iterdir():

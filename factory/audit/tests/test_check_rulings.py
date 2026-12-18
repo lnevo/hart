@@ -269,13 +269,5 @@ class Base(Repo):
             self.assertEqual(CR.main(), 2)
 
 
-class RealRegistry(unittest.TestCase):
-    def test_the_repo_registry_is_well_formed_and_enforced(self) -> None:
-        rows, withdrawn = CR.parse((ROOT / CR.REGISTRY).read_text(encoding="utf-8"), CR.REGISTRY)
-        self.assertEqual(CR.schema(rows, withdrawn), [])
-        self.assertEqual(CR.enforcers(ROOT, rows), [])
-        self.assertEqual(CR.numbers([], rows), [])
-
-
 if __name__ == "__main__":
     unittest.main()

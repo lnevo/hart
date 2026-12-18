@@ -16,6 +16,9 @@ source "$(cd "$HOSTS/../env" && pwd)/load_env.sh"  # hosts: environment, hart.en
 PI_HOST="$HART_PI_SSH"
 PROFILE="$HART_PI_PROFILE"
 
+# Starting PanelPro runs its startup scripts and can publish: it waits while someone holds the layout (R74).
+"$HOSTS/operating.sh" guard "starting PanelPro on the Pi" || exit $?
+
 read -r -d '' REMOTE <<'REMOTE' || true
 set -euo pipefail
 profile="$1"

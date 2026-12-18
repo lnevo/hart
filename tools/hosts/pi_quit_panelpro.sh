@@ -128,6 +128,9 @@ if (( PRINT )); then
   exit 0
 fi
 
+# Quitting PanelPro shuts its signal masts down and can publish: it waits while someone holds the layout (R74).
+"$HOSTS/operating.sh" guard "quitting PanelPro on the Pi" || exit $?
+
 read -r -d '' REMOTE <<'REMOTE' || true
 set -euo pipefail
 profile="$1"; wait_s="$2"; jython_b64="$3"; for_deploy="$4"

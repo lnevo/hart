@@ -9,7 +9,8 @@ from typing import Any
 
 import hartlib.root
 
-hartlib.root.use("www/scripts")
+hartlib.root.use("www/scripts", "factory/pipeline")
+import manifest
 import repo_guide_page as rg
 
 EXPLAINED = "counts explain:"  # why: the note prefix the golden check counts and lists
@@ -134,9 +135,15 @@ class Counts:
 
 
 class Explain:
-    # why: what snapshot_outputs.compare takes as renames: the PR's moves (golden_renames.Renames), then its counts
-    def __init__(self, renames: Any, counts: Counts) -> None:
-        self.renames, self.counts = renames, counts
+    # why: what snapshot_outputs.compare takes as renames: the PR's moves (golden_renames.Renames), then its counts;
+    # why: changed is the PR's diff (git diff --name-only --no-renames), which a source kind's globs are matched against
+    def __init__(self, renames: Any, counts: Counts, changed: Iterable[str] = ()) -> None:
+        self.renames, self.counts, self.changed = renames, counts, tuple(changed)
+
+    def sourced(self, globs: Iterable[str]) -> str:
+        # why: the first file of the diff a glob matches, named in the note; "" when none does
+        regexes = [manifest.glob_regex(g) for g in globs]
+        return next((p for p in self.changed if any(r.fullmatch(p) for r in regexes)), "")
 
     def __bool__(self) -> bool:
         return bool(self.renames or self.counts)
