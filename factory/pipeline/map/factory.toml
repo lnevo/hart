@@ -1508,7 +1508,15 @@ label = "worktree_remove.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/worktree_remove.py"
-desc = "make wt-rm WT=<path or folder under .claude/worktrees>: removes one named worktree through the sweep's remove_one (lock lifted and put back on a refusal, progress files kept, remove_worktree forcing a submodule's refusal only when submodule_risk finds no changes, stash or commit held by no remote branch of its clone and no branch, remote branch or tag of the main checkout's copy, then after_removal prunes and deletes the branch). Refuses the main checkout, a path git does not list, the worktree holding the current folder, changes (make ready's pr-body*.md aside), gitignored files removal would delete (worktree_git.ignored_why), a stopped rebase or merge, a detached commit on no remote, a process in it, and a lock that still binds (lock_held) unless --force-lock. The branch goes with -D only when its commit is on a remote branch, else -d. Prints one line; exit 1 when kept. The subagent guard blocks it."
+desc = "make wt-rm WT=<path or folder under .claude/worktrees>: removes one named worktree through the sweep's remove_one (lock lifted and put back on a refusal, progress files kept, remove_worktree forcing a submodule's refusal only when submodule_risk finds no changes, stash or commit held by no remote branch of its clone and no branch, remote branch or tag of the main checkout's copy, then after_removal prunes and deletes the branch). Refuses the main checkout, a path git does not list, the worktree holding the current folder, changes (make ready's pr-body*.md aside), gitignored files removal would delete (worktree_git.ignored_why), a stopped rebase or merge, a process in it, and a lock that still binds (lock_held) unless --force-lock. Commits on no remote branch and not on origin/main are first pinned at refs/rescue/<branch> (<folder name> when detached; -<stamp> added when taken) by worktree_rescue_head.py, and the removal is refused when the ref cannot be written; the line prints the ref. The branch goes with -D only when its commit is on a remote branch, else -d. Prints one line; exit 1 when kept. The subagent guard blocks it."
+
+[[node]]
+id = "factory/agent/worktree_rescue_head.py"
+label = "worktree_rescue_head.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/worktree_rescue_head.py"
+desc = "make wt-rm's head pin: needed() is true when no remote branch and not origin/main holds the worktree's head; save_head() writes refs/rescue/<branch> (<folder name> when detached) with update-ref and an empty old value, tries <name>-<stamp> when the ref is taken by another commit, and returns the failure when neither can be written, so worktree_remove.py keeps the worktree."
 
 [[node]]
 id = "factory/agent/worktree_mirrors.py"

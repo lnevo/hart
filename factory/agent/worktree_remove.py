@@ -6,6 +6,7 @@ import os
 import sys
 from types import ModuleType
 
+import worktree_rescue_head
 import worktree_rules
 from worktree_busy import Busy
 from worktree_git import branch_head, ignored_why
@@ -50,10 +51,6 @@ def refusal(wt: ModuleType, tree, main: str, force_lock: bool, busy: Busy) -> st
         return "it has uncommitted or untracked changes"
     if why := ignored_why(tree.path):
         return why
-    if not tree.branch:
-        branch = wt.default_branch(main)
-        if not wt.pushed(tree, main, f"origin/{branch}" if branch else None):
-            return "detached, with a commit on no remote branch: removing it would lose that commit"
     return busy.why(tree.path)
 
 
@@ -71,10 +68,17 @@ def remove_named(
     why = refusal(wt, tree, main, force_lock, busy)
     if why:
         return False, f"kept {tree.path}: {why}"
+    saved = None
+    if worktree_rescue_head.needed(
+        wt, tree, main
+    ):  # why: commits no remote holds are pinned before anything is removed
+        saved, why = worktree_rescue_head.save_head(tree, main)
+        if saved is None:
+            return False, f"kept {tree.path}: commits on no remote branch, and writing their rescue ref failed: {why}"
     tree.note = worktree_rules.Note(worktree_rules.NO_PR)  # why: branch_delete_flag then gives -D only once pushed
     why, notes = wt.remove_one(tree, main, busy, Clock())
     if why:
-        return False, f"kept {tree.path}: {why}"
+        return False, f"kept {tree.path}: {why}" + (f"; its commits are pinned at {saved}" if saved else "")
     if not tree.branch:
         gone = f"detached {tree.head[:8]}, no branch"
     elif branch_head(tree.branch, main) is None:
@@ -82,7 +86,10 @@ def remove_named(
     else:
         gone = f"branch {tree.branch} kept: it has commits on no remote branch and not on the main checkout's branch"
     notes = [n for n in notes if not n.startswith("branch delete failed")]  # why: the kept-branch words say it
-    return True, f"removed {tree.path}; {gone}" + "".join(f"; {n}" for n in notes)
+    pinned = (
+        f"; its unpushed commits are also pinned at {saved} (git branch <name> {saved} restores them)" if saved else ""
+    )
+    return True, f"removed {tree.path}; {gone}{pinned}" + "".join(f"; {n}" for n in notes)
 
 
 def cli(wt: ModuleType, target: str, force_lock: bool) -> int:
