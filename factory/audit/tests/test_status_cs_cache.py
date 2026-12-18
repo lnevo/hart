@@ -29,6 +29,14 @@ class CsLightCacheTest(unittest.TestCase):
         self.assertLess(sent[0].index("-lt 600 ]; then exit 0"), sent[0].index("jmri_cmd.py.tmp"))
         self.assertEqual(layout.MAX_AGE, 1200)
 
+    def test_a_ping_that_got_no_answer_falls_back_to_the_cache_while_it_is_fresh(self):
+        out = "bridge=active\nbroker=active\nlistening=1\nnow=5700\ncache=up 4800\nping=busy\n"
+        self.assertEqual(layout.parse(out, "tok")["cs"], "on")
+        self.assertEqual(layout.parse(out.replace("4800", "3000"), "tok")["cs"], "unknown")
+
+    def test_only_up_or_down_is_cached(self):
+        self.assertIn('case "$2" in up|down)', layout.REMOTE)
+
     def test_a_stale_or_missing_cached_answer_is_unknown(self):
         out = "bridge=active\nbroker=active\nlistening=1\nnow=%s\ncache=%s\n"
         self.assertEqual(layout.parse(out % (9000, "up 4000"), "tok")["cs"], "unknown")

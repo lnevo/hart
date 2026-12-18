@@ -88,7 +88,7 @@ PY
 mv /tmp/jmri_cmd.py.tmp /tmp/jmri_cmd.py
 for i in $(seq 1 20); do
   if grep -q "__TOKEN__" /tmp/jmri_cmd.out 2>/dev/null; then
-    line="$(grep "__TOKEN__" /tmp/jmri_cmd.out)"; set -- $line; echo "$2 $(date +%s)" > __CACHE__
+    line="$(grep "__TOKEN__" /tmp/jmri_cmd.out)"; set -- $line; case "$2" in up|down) echo "$2 $(date +%s)" > __CACHE__;; esac
     echo "ping=$line"; exit 0
   fi
   sleep 0.5
@@ -113,7 +113,7 @@ def parse(out: str, token: str) -> dict[str, str]:
     cs = "unknown"
     if len(words) >= 2 and words[0] == token:
         cs = {"up": "on", "down": "off"}.get(words[1], "unknown")
-    elif "ping" not in kv:
+    else:  # no answer to this build's ping (none sent, busy, timeout): the cache still counts while it is fresh
         cs = cached_cs(kv.get("cache", ""), kv.get("now", ""))
     return {"bridge": bridge, "mqtt": mqtt, "cs": cs}
 
