@@ -96,9 +96,9 @@ header>div:last-child .cap{color:var(--rust)}
 .desk .tray{background:linear-gradient(125deg,var(--hq-153f39),var(--hq-092824));color:var(--hq-fff7db);border:6px solid var(--hq-603b23);outline:1px solid var(--hq-cea460);outline-offset:-9px;--brand:var(--hq-ffe5a5);--mute:var(--hq-d6e3d6);--line:var(--hq-588079);--rust:var(--hq-ffcd79);--cell:var(--hq-ffffff09);--wash:var(--hq-28504b);--sheet:var(--hq-17352e);padding:18px}
 .tray details{padding:.55em .7em}.tray button{font-size:.82rem}
 .tray button[aria-pressed=true]{background:var(--hq-edcb81);color:var(--hq-192f2b)}
-.tray .ticket-row{display:flex;align-items:flex-end;gap:.5em}.tray .ticket-row textarea#ticket-text{flex:1 1 auto;min-width:0;width:auto;margin-right:0}.tray .ticket-row button{flex:none;margin:.35em 0}
+.tray .ticket-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.5em}.tray .ticket-row input#ticket-text{flex:1 1 0;min-width:0;width:auto;margin:.35em 0}.tray .ticket-row button{flex:none;margin:.35em 0}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
-.tray textarea.note,.tray textarea#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
+.tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
 .running .row{padding-block:13px}.running .late{color:var(--rust)}
 .desk .grade .row{padding:.34rem 0}
 .grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;max-width:54px;flex:none;overflow:hidden;text-align:center;line-height:1.9;font-family:Georgia}
@@ -685,7 +685,7 @@ const $=id=>document.getElementById(id);
 <p>…</p>
 </div>
 <div id="ticket-box" class="sub"><h3>Send a ticket</h3>
-<div class="ticket-row"><textarea id="ticket-text" maxlength="1000" rows="2" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text"></textarea>
+<div class="ticket-row"><input type="text" id="ticket-text" maxlength="1000" autocomplete="off" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text">
 <button type="button" id="ticket-save">Send</button></div><output id="ticket-out"></output>
 <div id="ticket-list"></div></div>
 </section>

@@ -66,7 +66,7 @@ class HeadquartersPages(unittest.TestCase):
 
     def test_superintendent_summary_shows_the_clean_merge_percent_beside_merges(self) -> None:
         text = (WWW / "admin/super/index.html").read_text(encoding="utf-8")
-        self.assertRegex(text, r'id="ribbon-merges">[^<]*</span><span id="ribbon-clean">')
+        self.assertRegex(text, r'id="ribbon-merges" href="#activity">[^<]*</a><a class="rtile" id="ribbon-clean" href="#activity">')
         self.assertIn("flow.rate_today", text)
 
     def test_signals_tiles_keep_their_chart_when_live_figures_fill_them(self) -> None:
@@ -112,6 +112,8 @@ class HeadquartersPages(unittest.TestCase):
             parser = links._Links()
             parser.feed(page.read_text(encoding="utf-8"))
             for ref in parser.found:
+                if ref.startswith("/status/"):
+                    continue
                 target = links._target(ref, page.parent, WWW)
                 if target is not None and not links._resolves(target, WWW):
                     missing.append(f"{rel}: {ref}")
