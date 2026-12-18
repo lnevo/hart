@@ -179,6 +179,16 @@ class Php(unittest.TestCase):
         # why: the reader takes the latest line per id
         self.assertEqual({x["id"]: x["pick"] for x in got}, {"D1218-aaaa": "C"})
 
+    def test_the_feed_keeps_the_user_on_a_ticket_only(self) -> None:
+        self.post({"id": "D1218-aaaa", "pick": "A"})
+        self.post({"type": "ticket", "id": "T1218-0a1b2c", "text": "one"})
+        self.post({"type": "ticket", "id": "T1218-0a1b2d", "text": "two"})
+        got = json.loads(self.feed("0")[1])["lines"]
+        self.assertEqual([x["id"] for x in got], ["D1218-aaaa", "T1218-0a1b2c", "T1218-0a1b2d"])
+        self.assertNotIn("user", got[0])
+        self.assertIn("owner", got[1]["user"])
+        self.assertIn("owner", got[2]["user"])
+
     def test_a_note_alone_is_a_comment_and_a_ticket_is_its_own_line(self) -> None:
         status, body = self.post({"id": "D1218-aaaa", "note": "think about X " * 80})
         self.assertEqual((status, body["pick"]), (200, ""))
@@ -284,6 +294,21 @@ class Pull(unittest.TestCase):
             self.assertEqual(decisions_feed.pull(now=self.when), [])
         self.assertEqual(len(decisions.recorded()), 1)
         self.assertEqual(len((self.dir / "answers.jsonl").read_text().splitlines()), 1)
+
+    def test_the_cron_logs_each_new_ticket_and_the_user_is_kept(self) -> None:
+        feed = [
+            {"seq": 1, "type": "ticket", "id": "T1218-0a1b2c", "text": "one", "user": "owner <o@x>", "at": "t"},
+            {"seq": 2, "type": "ticket", "id": "T1218-0a1b2d", "text": "two", "user": "owner <o@x>", "at": "t"},
+        ]
+        stderr = io.StringIO()
+        with mock.patch.object(decisions_feed, "fetch_feed", return_value=(feed, 2)), redirect_stderr(stderr):
+            decisions_feed.pull_quietly()
+        self.assertIn("recorded ticket T1218-0a1b2c, T1218-0a1b2d", stderr.getvalue())
+        self.assertEqual([t["user"] for t in decisions.read_jsonl(self.dir / "tickets.jsonl")], ["owner <o@x>"] * 2)
+        stderr = io.StringIO()
+        with mock.patch.object(decisions_feed, "fetch_feed", return_value=(feed, 2)), redirect_stderr(stderr):
+            decisions_feed.pull_quietly()
+        self.assertEqual(stderr.getvalue(), "")
 
     def test_a_line_for_an_unknown_decision_is_passed_and_the_cursor_moves(self) -> None:
         stderr = io.StringIO()
@@ -498,6 +523,7 @@ console.log(JSON.stringify({
     def test_page_keeps_the_confirmation_and_drops_the_draft_banner(self) -> None:
         html = (WWW / "admin/index.html").read_text()
         self.assertIn("to the crew? It is recorded and acted on.", html)
+        self.assertIn("sent; recorded (no longer waiting).", html)
         self.assertNotIn("Nothing sent", html)
         self.assertNotIn("Draft only", html)
         self.assertTrue(re.search(r"hartPicksPrune\(before, waitingIds, now\)", html))
