@@ -40,8 +40,8 @@ class Local(unittest.TestCase):
 
     def test_only_sections_with_rows_are_printed(self) -> None:
         text = "\n".join(C.local(C.parse(LOG, SINCE), 5))
-        self.assertIn("## Waits (nothing runs)", text)
-        self.assertNotIn("## Unit modules", text)
+        self.assertLess(text.index("## wait"), text.index("## check"))
+        self.assertNotIn("## unit", text)
 
 
 class Ci(unittest.TestCase):

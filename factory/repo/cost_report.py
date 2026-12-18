@@ -20,15 +20,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.core import paths  # noqa: E402
 
-SECTIONS = (
-    ("wait", "Waits (nothing runs)"),
-    ("ready", "make ready phases"),
-    ("check", "check.sh jobs and guards"),
-    ("panels", "make panels steps"),
-    ("unit", "Unit modules"),
-    ("docs", "Docs-only checks"),
-)
-
 
 class Row(NamedTuple):
     at: float
@@ -72,17 +63,13 @@ def ranked(rows: list[Row], runner: str, top: int) -> list[str]:
 
 def local(rows: list[Row], top: int) -> list[str]:
     out = []
-    for runner, title in SECTIONS:
-        lines = ranked(rows, runner, top)
-        if lines:
-            out += [
-                f"## {title}",
-                "",
-                "| step | runs | median s | p90 s | total min |",
-                "|---|---|---|---|---|",
-                *lines,
-                "",
-            ]
+    # why: waits first (nothing runs while they last), then the runners by their total seconds
+    spent: dict[str, float] = defaultdict(float)
+    for r in rows:
+        spent[r.runner] += r.seconds
+    for runner in sorted(spent, key=lambda name: (name != "wait", -spent[name])):
+        out += [f"## {runner} ({spent[runner] / 60:.0f} min)", "", "| step | runs | median s | p90 s | total min |"]
+        out += ["|---|---|---|---|---|", *ranked(rows, runner, top), ""]
     return out
 
 
