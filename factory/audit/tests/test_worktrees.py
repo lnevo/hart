@@ -612,7 +612,7 @@ class New(Repo):
         self.assertEqual(sh("git", "branch", "--show-current", cwd=str(path)), "agent/claude/probe")
         self.assertIn("warning: ext/sub is not checked out (fatal:", err)
         self.assertEqual(sh("git", "status", "--porcelain", cwd=str(path)), "")
-        self.assertIsNone(WT.submodule_risk(str(path)))
+        self.assertIsNone(WT.submodule_risk(str(path), self.main))
 
 
 class MainCheckoutRules(Repo):
