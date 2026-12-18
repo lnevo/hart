@@ -485,3 +485,39 @@ class Styled(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ItermCells(unittest.TestCase):
+    # why: iTerm2's LineContents raises IndexError in string_at and gives None in style_at past the written cells;
+    # the reader used to die there, so clear-session always fell back to the plain text and refused a dim suggestion
+    class Line:
+        def __init__(self, text: str, faint_from: int) -> None:
+            self.text, self.faint_from = text, faint_from
+
+        def string_at(self, x: int) -> str:
+            if x >= len(self.text):
+                raise IndexError(x)
+            return self.text[x]
+
+        def style_at(self, x: int) -> Any:
+            if x >= len(self.text):
+                return None
+            return mock.Mock(faint=x >= self.faint_from)
+
+    def test_cells_past_the_written_text_are_blank(self) -> None:
+        spec = importlib.util.spec_from_file_location(
+            "iterm_cells", Path(clear_session.__file__).with_name("iterm_cells.py")
+        )
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        got = mod.cells(self.Line("❯ ask me", 2), 12)
+        self.assertEqual(len(got), 12)
+        self.assertEqual(got[0], ["❯", False])
+        self.assertEqual(got[2], ["a", True])
+        self.assertEqual(got[10], [" ", False])
+        self.assertTrue(
+            clear_session.input_empty(
+                clear_session.blank_faint(got) and "────\n" + clear_session.blank_faint(got) + "\n────\n", hint=False
+            )
+        )
