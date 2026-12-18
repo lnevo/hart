@@ -636,7 +636,7 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 </script>
 <main>
 <div class=switch role="navigation" aria-label="Office reports"><a href="#projects">Projects</a><a href="#cards">Report cards</a><a href="#news">News</a><a href="#activity">Activity</a><a href="#prs">Pull requests</a><a href="#sessions">Sessions</a><a href="#lanes">Lanes</a><a href="#hostload">Host load</a><a href="#deploys">Deploys</a><a href="#breaks">Process breaks</a><a href="#events">Events</a></div>
-<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><span id="ribbon-merges">…</span><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a></div>
+<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><span id="ribbon-merges">…</span><span id="ribbon-clean">…</span><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a></div>
 <section class="box "><h2>Active projects</h2><div class="scroll">
 <table><thead>
 <tr><th>Project</th><th>Status</th><th>Lanes</th><th>Lead context</th><th>Next / end</th></tr></thead><tbody id="active-body">
@@ -1217,6 +1217,7 @@ function hartPaintSuperWork(got, summary, now) {
     hartSet("ribbon-main", got.error);
     hartSet("ribbon-active", got.error);
     hartSet("ribbon-merges", got.error);
+    hartSet("ribbon-clean", got.error);
     hartSet("ribbon-lanes", got.error);
     hartSet("ribbon-handoff", got.error);
     hartSet("ribbon-prs", got.error);
@@ -1233,6 +1234,9 @@ function hartPaintSuperWork(got, summary, now) {
   else hartSet("ribbon-main", hartMainText(work.main, "ribbon"));
   const merges = hartNum(work, "merged_today");
   hartSet("ribbon-merges", merges == null ? "Missing merged_today" : hartNword(merges, "merge today", "merges today"));
+  // Clean merges: the status page's own figure (merge_flow.py rate_today; a merge is clean when no collision, repeat, main or tooling break carries its number).
+  const flow = work.friction && typeof work.friction === "object" ? work.friction : null;
+  hartSet("ribbon-clean", !flow || !("rate_today" in flow) ? "Missing rate_today" : typeof flow.rate_today === "number" ? flow.rate_today + "% clean" : "No merges yet");
   if (work.github === false) hartSet("ribbon-prs", "Could not read open PRs");
   else if (!Array.isArray(work.open_prs)) hartSet("ribbon-prs", "Missing open_prs");
   else hartSet("ribbon-prs", hartNword(work.open_prs.length, "open PR", "open PRs"));
@@ -1608,6 +1612,24 @@ function hqFill(key, prefix, title, nodes) {
   while (h.nextSibling) h.parentNode.removeChild(h.nextSibling);
   nodes.forEach(n => { if (n) h.parentNode.append(n); });
 }
+// The sample's Lanes by project draws a bar per lane on a 12-hour scale with the dashed line at now; the live table keeps that bar column.
+function hqLaneBar(l, now) {
+  const W = 12 * 3600e3, x0 = now - W / 2;
+  const t = v => (typeof v === "string" ? Date.parse(v) : NaN);
+  const a = t(l.started) || t(l.planned_start) || now;
+  const eta = t(l.eta_at);
+  const b = l.status === "merged" ? (t(l.updated) || a) : eta >= now ? eta : now;
+  const pc = v => Math.min(100, Math.max(0, (v - x0) / W * 100));
+  const left = Math.min(pc(Math.min(a, b)), 98.5);
+  const width = Math.max(pc(Math.max(a, b)) - left, 1.5);
+  const attrs = { style: "left:" + left + "%;width:" + width + "%" + (l.blocker ? ";background:var(--rust)" : "") };
+  return hqH("div", { class: "trackway", title: hqLaneWords(l) }, hqH("i", attrs));
+}
+function hqLaneScale(now) {
+  const W = 12 * 3600e3, x0 = now - W / 2, spans = [];
+  for (let k = 0; k < 7; k++) spans.push(hqH("span", null, String(new Date(x0 + k * 2 * 3600e3).getHours()).padStart(2, "0")));
+  return hqH("div", { class: "scale" }, ...spans);
+}
 function hqLaneWords(l) {
   const note = l && typeof l.text === "string" ? l.text : "";
   const what = l && typeof l.what === "string" ? l.what : "";
@@ -1736,13 +1758,14 @@ function hqPaintOffice(work, news) {
     laneRows.push([
       p.title || p.id || HQ_NR,
       (l.id || HQ_NR) + (words ? " · " + words : ""),
+      hqLaneBar(l, now),
       hqCap(l.status),
       (l.prs || []).length ? (l.prs || []).map(n => "#" + n).join(" ") : "—",
       l.blocker || l.waits || "—",
       l.eta || "—"
     ]);
   }));
-  hqFill("lanes", "Sample · Lanes", "Lanes by project", [hqH("p", null, "Running projects."), hqTable(["Project", "Lane", "State", "PR", "Waits on", "ETA / end"], laneRows)]);
+  hqFill("lanes", "Sample · Lanes", "Lanes by project", [hqH("p", null, "Running projects · start to ETA or merge · dashed line is now · amber indicates a block."), hqTable(["Project", "Lane", hqLaneScale(now), "State", "PR", "Waits on", "ETA / end"], laneRows)]);
   hqFill("events", "Sample · Events", "Events", [hqTable(["Time ET", "Source", "Event"], hqEventRows(events, now, 60, false, byId))]);
   const med = v => typeof v === "number" ? v + " min" : HQ_NR;
   const rate = v => typeof v === "number" ? v + "%" : "no merges";
