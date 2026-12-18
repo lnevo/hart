@@ -5,12 +5,17 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -45,6 +50,8 @@ ASK_HEAD = (
     'make answer ID=<id> PICK=<letter> [NOTE="the owner\'s words"]. This list shows once in this session.'
 )
 ORIENT_HEAD = "Owner questions waiting ({n}; the session the owner talks to asks them, make answer records the pick):"
+FEED_URL = "https://www.hartrailroad.com/admin-feed/decisions.php"
+FEED_TIMEOUT_S = 8
 NameCheck = Callable[[str], bool]
 
 
@@ -386,6 +393,96 @@ def answer(
     return record
 
 
+def feed_secret_file() -> Path:
+    return Path(os.environ.get("HART_DECISIONS_FEED_SECRET_FILE") or Path.home() / ".config" / "hart" / "decisions-feed.secret")
+
+
+def feed_seq_file() -> Path:
+    return Path(os.environ.get("HART_DECISIONS_FEED_SEQ_FILE") or Path.home() / ".cache" / "hart" / "decisions-feed.seq")
+
+
+def feed_signature(secret: str, since: int, t: int) -> str:
+    # why: the same text www/admin-feed/decisions.php signs: the word, the cursor and the time as sent
+    return hmac.new(secret.encode(), f"feed\n{since}\n{t}".encode(), hashlib.sha256).hexdigest()
+
+
+def read_secret() -> str:
+    path = feed_secret_file()
+    try:
+        mode = path.stat().st_mode
+        if mode & 0o077:
+            raise DecisionError(f"{path.name} must be mode 600")
+        secret = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        raise DecisionError(f"no feed secret file {path.name}") from None
+    if not secret:
+        raise DecisionError(f"{path.name} is empty")
+    return secret
+
+
+def read_seq() -> int:
+    try:
+        return max(0, int(feed_seq_file().read_text(encoding="utf-8").strip()))
+    except (OSError, ValueError):
+        return 0
+
+
+def write_seq(seq: int) -> None:
+    path = feed_seq_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".new")
+    tmp.write_text(f"{seq}\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def fetch_feed(since: int, secret: str, now: float | None = None) -> list[dict[str, Any]]:
+    url = os.environ.get("HART_DECISIONS_FEED_URL") or FEED_URL
+    t = int(now if now is not None else time.time())
+    query = urllib.parse.urlencode({"since": since, "t": t, "sig": feed_signature(secret, since, t)})
+    try:
+        with urllib.request.urlopen(f"{url}?{query}", timeout=FEED_TIMEOUT_S) as resp:  # noqa: S310  # nosec B310
+            body = json.loads(resp.read(1_000_000))
+    except urllib.error.HTTPError as err:
+        raise DecisionError(f"the feed answered {err.code}") from None
+    except (OSError, ValueError) as err:
+        # why: the message never carries the URL query, which holds the signature
+        raise DecisionError(f"the feed was not read ({type(err).__name__})") from None
+    lines = body.get("lines") if isinstance(body, dict) else None
+    if not isinstance(lines, list):
+        raise DecisionError("the feed reply has no lines")
+    return [ln for ln in lines if isinstance(ln, dict) and isinstance(ln.get("seq"), int)]
+
+
+def pull(*, now: datetime | None = None, folder: Path | None = None, path: Path | None = None) -> list[Answer]:
+    """Record the GM page answers the feed holds past the last seq, as make answer does; the latest line per id wins."""
+    since = read_seq()
+    lines = sorted((ln for ln in fetch_feed(since, read_secret()) if ln["seq"] > since), key=lambda ln: ln["seq"])
+    latest = {str(ln.get("id")): ln for ln in lines}
+    done: list[Answer] = []
+    for ln in lines:
+        if latest.get(str(ln.get("id"))) is ln:
+            try:
+                done.append(
+                    answer(Pick(str(ln.get("id") or ""), str(ln.get("pick") or ""), str(ln.get("note") or "")),
+                           folder=folder, path=path, now=now)
+                )  # fmt: skip
+            except DecisionError as err:
+                # why: an id answered already or gone is not retried; the line is passed and the cursor moves on
+                print(f"decisions pull: seq {ln['seq']} skipped: {err}", file=sys.stderr)
+        write_seq(ln["seq"])
+    return done
+
+
+def pull_quietly() -> None:
+    """For the portal cron: one log line on any failure, never an exception."""
+    try:
+        done = pull()
+        if done:
+            print(f"decisions pull: recorded {', '.join(r['id'] for r in done)}", file=sys.stderr)
+    except (DecisionError, OSError, ValueError) as err:
+        print(f"decisions pull: {err}", file=sys.stderr)
+
+
 def as_answer(rec: dict[str, Any]) -> Answer:
     def text(key: str) -> str:
         return str(rec.get(key) or "")
@@ -536,6 +633,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--pick", default="")
     r.add_argument("--note", default="", help="the owner's own words, if any; kept in the local file only")
     r.add_argument("--block", default="", help="the pasted answer block, instead of --id and --pick")
+    sub.add_parser("pull", help="fetch the GM page answers from the signed feed and record each, as answer does")
     sub.add_parser("waiting", help="turn the pages' waiting items into asks, then list the decisions with no answer")
     sub.add_parser("answers", help="list the answers of the last days, as orient --short does")
     args = ap.parse_args(argv)
@@ -559,6 +657,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Recorded in {answers_file()}:")
             print(block(rec["id"], rec["project"], rec["lane"], rec["pick"], rec["option"]))
             print(tell_line(rec))
+        elif args.cmd == "pull":
+            done = pull()
+            print("\n".join(block(r["id"], r["project"], r["lane"], r["pick"], r["option"]) for r in done) or "nothing new")
         elif args.cmd == "waiting":
             when = events.now()
             sync_pages(now=when)

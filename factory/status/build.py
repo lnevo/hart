@@ -315,6 +315,8 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.from_checkout or args.this_code):
         github_verdict()
         fetch_if_due()
+        # why: record the GM page's answers before the build, so the list it publishes already drops them; never fails the run
+        decisions.pull_quietly()
         code = main_code()
         if code and code.resolve() != Path(__file__).resolve():
             env = {**os.environ, "HART_REPO": str(REPO), FETCHED_ENV: "1"}
