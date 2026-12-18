@@ -28,7 +28,7 @@ The org chart is at `/admin/orgchart.html`; the landing links its sections. Depa
 3. Readers for the figures that can be built from local files, each with tests.
 4. Land, then deploy. The deploy needs the owner's go.
 
-## Queue (owner, 2026-12-16)
+## Queue (2026-12-16)
 
 One batch with the calendar. Nothing else about the look changes.
 

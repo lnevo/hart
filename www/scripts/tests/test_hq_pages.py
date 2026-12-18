@@ -26,7 +26,6 @@ PAGES = {
     "admin/ops/index.html": "/admin/ops/",
     "admin/orgchart.html": "/admin/orgchart.html",
 }
-SERVER_PATHS = ("https://www.hartrailroad.com/sessions/admin/", "/oauth2/sign_out")  # served by the login proxy, not the site tree
 ANCHORS = {
     "admin/index.html": ("decisions", "locos", "pools"),
     "admin/super/index.html": ("projects", "cards", "sessions", "lanes", "prs", "deploys", "news"),
