@@ -25,6 +25,8 @@ import ux_measure  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 WWW = "www/"
+# why: www/admin/ holds the noindex, login-only Headquarters dashboard, not public reading pages (hart-93 ruling)
+EXEMPT = "www/admin/"
 PAGE = re.compile(r"\.html?$")
 ASSET = re.compile(r"\.(css|js)$")
 # why: the same words and file pattern as www/scripts/ux_probe.js images(); a missing alt is axe's image-alt
@@ -300,7 +302,7 @@ def check(
         return lambda f: show(commit, f) or disk(f)
 
     www = [p for p in changed if p.startswith(WWW)]
-    pages = {p for p in www if PAGE.search(p)}
+    pages = {p for p in www if PAGE.search(p) and not p.startswith(EXEMPT)}
     assets = {p for p in www if ASSET.search(p)}
     notes = []
     if assets:

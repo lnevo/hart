@@ -97,6 +97,22 @@ class Faults(unittest.TestCase):
 class Ratchet(unittest.TestCase):
     PAGE = "www/crew/index.html"
 
+    def test_an_admin_dashboard_page_is_exempt_and_others_are_not(self) -> None:
+        h2s = "".join(f"<h2>S{i}</h2>" for i in range(5))
+        bad = GOOD.replace(f"<p>{PROSE}</p>", h2s + f"<p>{PROSE}</p>").replace("<h1>Crew</h1>", "<h1>A</h1><h1>B</h1>")
+        for page, exempt in (
+            ("www/admin/x.html", True),
+            ("www/library/x.html", False),
+            ("www/remote/admin/x.html", False),
+        ):
+            failures, _ = run({page: bad, "www/maps/index.html": MAPS}, {}, [page])
+            if exempt:
+                self.assertEqual([], failures, page)
+            else:
+                text = " ".join(failures)
+                for fault in ("5 h2s and no jump list", "0 characters of prose before the first h2", "2 h1 without JS"):
+                    self.assertIn(fault, text, page)
+
     def test_a_changed_page_that_gets_worse_fails(self) -> None:
         worse = GOOD.replace('alt="The CK1 crew at the cab"', 'alt="image"')
         failures, _ = run(

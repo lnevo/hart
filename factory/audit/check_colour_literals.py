@@ -21,7 +21,8 @@ SCAN_GLOBS = (
     "jmri/build/anyrail/levels_page.py",
     "factory/repo/*pipeline_map*",
 )
-EXCLUDED = ("www/scripts/share_card_recipes/", "www/scripts/tests/", "www/google542f49f1175c633f.html")
+# why: www/admin/ is the noindex, login-only Headquarters dashboard with its own inline palette (hart-93 ruling); www/remote/admin/ stays in scope
+EXCLUDED = ("www/scripts/share_card_recipes/", "www/scripts/tests/", "www/google542f49f1175c633f.html", "www/admin/")
 MARKER = "colour-ok"
 HINT = "use a token from www/css/ops.css (e.g. var(--status-danger)); a fixed lamp colour gets `colour-ok` on its line"
 
