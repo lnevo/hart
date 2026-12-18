@@ -297,9 +297,7 @@ def read_flow(now: datetime) -> Flow | None:
     if local_merged is None:
         merged, runs, ok = merge_flow.github(gh_gate.run, now.date(), DAYS)
     else:
-        merged, runs, ok = merge_flow.github_with(
-            gh_gate.run, (now.date(), DAYS), local_merged, merge_flow.CACHE, None
-        )
+        merged, runs, ok = merge_flow.github_with(gh_gate.run, (now.date(), DAYS), local_merged, merge_flow.CACHE, None)
     if not ok and not merged:
         return None
     since = now - timedelta(days=DAYS)

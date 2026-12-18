@@ -100,7 +100,12 @@ class Batch(unittest.TestCase):
     def test_memo_runs_once_per_sha(self) -> None:
         r = self.reader()
         calls: list[int] = []
-        self.assertEqual([r.memo("k", lambda: calls.append(1) or 7) for _ in range(2)], [7, 7])
+
+        def once() -> int:
+            calls.append(1)
+            return 7
+
+        self.assertEqual([r.memo("k", once) for _ in range(2)], [7, 7])
         self.assertEqual(calls, [1])
 
 

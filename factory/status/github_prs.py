@@ -150,9 +150,8 @@ def refreshed_open(
     open_now.update({n: p for n, p in found.items() if p.get("state") == "OPEN"})
     stale = [n for n, p in open_now.items() if n not in found and checks_running(p)]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for n, pr in zip(stale, pool.map(lambda n: view(run, n, cwd), stale), strict=True):
-            if pr is not None:
-                open_now[n] = pr
+        views = zip(stale, pool.map(lambda n: view(run, n, cwd), stale), strict=True)
+        open_now.update({n: pr for n, pr in views if pr is not None})
     return [p for p in open_now.values() if p.get("state") == "OPEN"]
 
 
@@ -165,10 +164,11 @@ def read(run: Run, now: datetime, days: int, cwd: str, path: Path = CACHE) -> li
         start = max(since, datetime.fromisoformat(str(cache["at"])) - OVERLAP) if warm else since
     except (KeyError, TypeError, ValueError):
         warm, start = False, since
-    # why: a cache with the open PRs, read in full less than FULL_OPEN_EVERY ago, is kept up to date by the search and
-    # by a re-read of the open PRs whose checks are still running, not by listing every open PR each minute
+    # why: cached open PRs (read in full under FULL_OPEN_EVERY ago) are moved on by the search and by a re-read of those whose checks run
     cached_open = open_from_cache(cache, now) if warm else None
-    open_prs = cached_open if cached_open is not None else gh_list(run, ["--state", "open", "--limit", str(SEARCH_CAP)], cwd)
+    open_prs = (
+        cached_open if cached_open is not None else gh_list(run, ["--state", "open", "--limit", str(SEARCH_CAP)], cwd)
+    )
     if open_prs is None:
         return None
     by_number = {int(p["number"]): p for p in cache["prs"] if isinstance(p, dict)} if warm else {}

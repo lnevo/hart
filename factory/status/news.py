@@ -138,7 +138,7 @@ def gh(args: list[str]) -> str:
 
 def fetch(now: datetime, run: Run = gh, after: datetime | None = None) -> dict[str, Any]:
     # why: `after` reads only what GitHub changed since then (its `since=` parameter), not the whole window
-    since = ((after or now - timedelta(days=TAG_DAYS))).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    since = (after or now - timedelta(days=TAG_DAYS)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     query = f"since={since}&per_page=100"
     bodies = records(run(["api", "--paginate", f"repos/{REPO_SLUG}/issues?state=all&{query}", "--jq", JQ]))
     comments = records(run(["api", "--paginate", f"repos/{REPO_SLUG}/issues/comments?{query}", "--jq", JQ]))

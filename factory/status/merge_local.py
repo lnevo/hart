@@ -82,7 +82,9 @@ def remote_moved(repo: str | Path, ref_name: str = "main", run: Callable[..., An
 
 def adopt(local: list[dict[str, Any]], prs: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     # why: a merge commit's message can be edited at merge time; the PR's own title and merge time win when GitHub was read
-    known = {int(p["number"]): p for p in prs or [] if p.get("state") == "MERGED" and p.get("title") and p.get("mergedAt")}
+    known = {
+        int(p["number"]): p for p in prs or [] if p.get("state") == "MERGED" and p.get("title") and p.get("mergedAt")
+    }
     return [
         {**m, "title": known[m["number"]]["title"], "mergedAt": known[m["number"]]["mergedAt"]}
         if m["number"] in known
