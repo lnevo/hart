@@ -1,15 +1,5 @@
 #!/usr/bin/env hart-python
-"""cost_report.py
-
-Where the time goes, from the logs that exist: the local step-timings log (every check.sh job, make panels step, make
-ready phase, unit module and, since this report, each wait: the heavy slot, the load wait, a land's queue and its CI
-wait) and, with --ci N, the job times of GitHub's last N passed check runs (queue wait and run time per job).
-
-    python3 factory/repo/cost_report.py [--days 7] [--top 15] [--ci 0] [--log FILE]      (make cost)
-
-Each section ranks by total seconds (runs times the sum of its rows), then shows runs, median and p90. A wait is time
-spent doing nothing: a PR's wall time is its ready phases, its waits and its CI run, so read the waits first.
-"""
+"""make cost: the step-timings log and GitHub job times, ranked (wiki/projects/repo-trim.md)."""
 
 from __future__ import annotations
 
@@ -145,7 +135,11 @@ def ci(count: int, ask: Callable[[list[str]], object] = gh_json) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="where the time goes")
+    ap = argparse.ArgumentParser(
+        description="Where the time goes: each section is ranked by total seconds, with runs, median and p90. A wait is "
+        "time spent doing nothing (the heavy slot, the load wait, a land's queue and CI wait): read the waits first. "
+        "--ci N adds the job time and start delay of GitHub's last N passed check runs."
+    )
     ap.add_argument("--days", type=float, default=7)
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--ci", type=int, default=0, help="also read this many passed check runs from GitHub")
