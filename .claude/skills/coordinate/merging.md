@@ -58,4 +58,4 @@ The owner's decisions on the gates (docs-only and light PRs, when the full remot
 
 ## What a PR ships
 
-In the same message, name what the PR ships: its paths in `tools/hosts/live_paths.txt` (layout hosts) and under `www/` (website). Layout-host deploys stay with the owner, who plans them with the lead. A website deploy takes the deploy lock, so one runs at a time: a held lock stops `make deploy-site` and names the holder (`HART_DEPLOY_WAIT=<seconds>` waits first). A lane session does not deploy.
+In the same message, name what the PR ships: its paths in `tools/hosts/live_paths.txt` (layout hosts) and under `www/` (website). Layout-host deploys run as needed through the deploy skill (R78). A website deploy takes the deploy lock, so one runs at a time: a held lock stops `make deploy-site` and names the holder (`HART_DEPLOY_WAIT=<seconds>` waits first). A lane session does not deploy.
