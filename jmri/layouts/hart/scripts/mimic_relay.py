@@ -16,6 +16,13 @@
 #   track/sensor/<digits>   ACTIVE | INACTIVE
 #   track/turnout/<digits>  CLOSED | THROWN
 # Anything else, track/cmd/... included, is dropped. This never moves a motor.
+# track/sensor/1567 is dropped too: it is the LCOS link lamp itself, and the check below reads it.
+#
+# Fake feedback is only for a layout that is off (R74 point 5). A request is published only when
+# the LCOS link lamp (sensor M2S1567) reads exactly INACTIVE and track power does not read ON;
+# anything else (ACTIVE, UNKNOWN, INCONSISTENT, no sensor, an error) refuses, and the request is
+# answered "nak <sequence> <reason>" and publishes nothing. Who may drive the page is checked on
+# the Mac (the Yardmaster guard): the Pi cannot read the flag.
 # Runs from the Pi Start Up. Python 2 (Jython) and 3 compatible; no print_function.
 
 import re
@@ -26,6 +33,8 @@ from java.beans import PropertyChangeListener
 MEMORY = "IMHART_MIMIC"
 MAX_LINES = 500
 _LINE = re.compile(r"^track/(sensor|turnout)/([0-9]{1,6}) ([A-Z]+)$")
+LINK_SENSOR = "M2S1567"  # the LCOS link lamp: ACTIVE = the layout nodes are up
+LINK_TOPIC_ADDR = "1567"  # its topic track/sensor/1567: never published from here
 _ALLOWED = {
     "sensor": ("ACTIVE", "INACTIVE"),
     "turnout": ("CLOSED", "THROWN"),
@@ -61,6 +70,9 @@ def parse_request(value):
         if m is None or m.group(3) not in _ALLOWED[m.group(1)]:
             rejected += 1
             continue
+        if m.group(1) == "sensor" and int(m.group(2)) == int(LINK_TOPIC_ADDR):
+            rejected += 1
+            continue
         good.append(("track/%s/%s" % (m.group(1), m.group(2)), str(m.group(3))))
     rejected += max(0, len(body) - MAX_LINES)
     return good, rejected
@@ -83,6 +95,26 @@ def _publish(adapter, topic, payload):
     adapter.publish(topic, payload, True)
 
 
+class Refused(Exception):
+    """A request the layout state does not allow; the message is the reason."""
+
+
+def refusal():
+    """Why fake feedback must not be published now, or "" when the layout is off."""
+    try:
+        sensor = sensors.getSensor(LINK_SENSOR)  # noqa: F821 - JMRI Jython global
+        if sensor is None:
+            return "the LCOS link sensor %s is missing" % LINK_SENSOR
+        if sensor.getKnownState() != jmri.Sensor.INACTIVE:
+            return "the LCOS link is not down (%s is not INACTIVE): the layout is on or its state is unknown" % LINK_SENSOR
+        power = jmri.InstanceManager.getNullableDefault(jmri.PowerManager)
+        if power is not None and power.getPower() == jmri.PowerManager.ON:
+            return "track power is on"
+    except Exception as exc:
+        return "the layout state cannot be read (%s)" % (exc,)
+    return ""
+
+
 def handle(value, adapter=None):
     """Publish one request. Returns the number of messages sent."""
     good, rejected = parse_request(value)
@@ -90,6 +122,10 @@ def handle(value, adapter=None):
         print("mimic_relay: dropped %d line(s) that are not LCOS feedback" % rejected)
     if not good:
         return 0
+    why = refusal()
+    if why:
+        print("mimic_relay: refused, nothing published: %s" % why)
+        raise Refused(why)
     adapter = adapter or _mqtt_adapter()
     if adapter is None:
         print("mimic_relay: no MQTT connection, nothing published")
@@ -110,12 +146,17 @@ class _Listener(PropertyChangeListener):
     def propertyChange(self, event):
         if event.getPropertyName() != "value" or not is_request(event.getNewValue()):
             return
+        reply = "ack "
+        why = ""
         try:
             handle(event.getNewValue())
+        except Refused as exc:
+            reply = "nak "
+            why = " " + str(exc).replace("\n", " ")
         except Exception as exc:
             print("mimic_relay: request failed: %s" % (exc,))
         try:
-            event.getSource().setValue("ack " + _lines(event.getNewValue())[0])
+            event.getSource().setValue(reply + _lines(event.getNewValue())[0] + (why if reply == "nak " else ""))
         except Exception as exc:
             print("mimic_relay: ack failed: %s" % (exc,))
 
