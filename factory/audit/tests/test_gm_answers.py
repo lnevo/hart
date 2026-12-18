@@ -31,6 +31,7 @@ hartlib.root.use("factory/agent")
 hartlib.root.use("factory/status")
 hartlib.root.use("factory/repo")
 import decisions  # noqa: E402
+import decisions_feed  # noqa: E402
 
 WWW = ROOT / "www"
 SECRET = "ab" * 32
@@ -44,7 +45,7 @@ def sign(since: str, t: int, secret: str = SECRET) -> str:
 
 class Signature(unittest.TestCase):
     def test_python_signs_the_text_the_feed_checks(self) -> None:
-        self.assertEqual(decisions.feed_signature(SECRET, 7, 1_800_000_000), sign("7", 1_800_000_000))
+        self.assertEqual(decisions_feed.feed_signature(SECRET, 7, 1_800_000_000), sign("7", 1_800_000_000))
 
     def test_php_checks_the_same_text_and_window(self) -> None:
         lib = (WWW / "admin/api/decisions_lib.php").read_text()
@@ -269,34 +270,37 @@ class Pull(unittest.TestCase):
 
     def test_pull_records_the_latest_line_once_and_keeps_the_seq(self) -> None:
         did = self.ask()
-        with mock.patch.object(decisions, "fetch_feed", return_value=(self.lines(did), 2)) as fetch:
-            done = decisions.pull(now=self.when)
+        with mock.patch.object(decisions_feed, "fetch_feed", return_value=(self.lines(did), 2)) as fetch:
+            done = decisions_feed.pull(now=self.when)
             self.assertEqual([(r["id"], r["pick"], r["note"]) for r in done], [(did, "B", "second")])
             self.assertEqual(fetch.call_args.args[0], 0)
-        self.assertEqual(decisions.read_seq(), 2)
+        self.assertEqual(decisions_feed.read_seq(), 2)
         # why: the same lines again, as a feed that ignored the cursor would send them, record nothing new
         stderr = io.StringIO()
-        with mock.patch.object(decisions, "fetch_feed", return_value=(self.lines(did), 2)), redirect_stderr(stderr):
-            self.assertEqual(decisions.pull(now=self.when), [])
+        with (
+            mock.patch.object(decisions_feed, "fetch_feed", return_value=(self.lines(did), 2)),
+            redirect_stderr(stderr),
+        ):
+            self.assertEqual(decisions_feed.pull(now=self.when), [])
         self.assertEqual(len(decisions.recorded()), 1)
         self.assertEqual(len((self.dir / "answers.jsonl").read_text().splitlines()), 1)
 
     def test_a_line_for_an_unknown_decision_is_passed_and_the_cursor_moves(self) -> None:
         stderr = io.StringIO()
         line = {"seq": 5, "id": "D1218-ffff", "pick": "A", "note": ""}
-        with mock.patch.object(decisions, "fetch_feed", return_value=([line], 5)), redirect_stderr(stderr):
-            self.assertEqual(decisions.pull(now=self.when), [])
-        self.assertEqual(decisions.read_seq(), 5)
+        with mock.patch.object(decisions_feed, "fetch_feed", return_value=([line], 5)), redirect_stderr(stderr):
+            self.assertEqual(decisions_feed.pull(now=self.when), [])
+        self.assertEqual(decisions_feed.read_seq(), 5)
         self.assertIn("skipped", stderr.getvalue())
 
     def test_a_failure_is_one_line_without_the_secret_and_breaks_nothing(self) -> None:
         stderr = io.StringIO()
         with mock.patch("urllib.request.urlopen", side_effect=OSError("boom")), redirect_stderr(stderr):
-            decisions.pull_quietly()
+            decisions_feed.pull_quietly()
         out = stderr.getvalue()
         self.assertEqual(len(out.strip().splitlines()), 1)
         self.assertNotIn(SECRET, out)
-        self.assertEqual(decisions.read_seq(), 0)
+        self.assertEqual(decisions_feed.read_seq(), 0)
 
     def test_pull_routes_tickets_and_comments_and_is_idempotent(self) -> None:
         did = self.ask()
@@ -305,8 +309,8 @@ class Pull(unittest.TestCase):
             {"seq": 2, "type": "answer", "id": did, "pick": "", "note": "think again", "user": "x", "at": "t"},
         ]
         for _ in range(2):
-            with mock.patch.object(decisions, "fetch_feed", return_value=(feed, 2)):
-                self.assertEqual(decisions.pull(now=self.when), [])
+            with mock.patch.object(decisions_feed, "fetch_feed", return_value=(feed, 2)):
+                self.assertEqual(decisions_feed.pull(now=self.when), [])
         self.assertEqual(decisions.ticket_ids(self.when), ["T1218-0a1b2c"])
         self.assertEqual(len(decisions.read_jsonl(self.dir / "comments.jsonl")), 1)
         self.assertEqual(decisions.recorded(), [])
@@ -316,27 +320,27 @@ class Pull(unittest.TestCase):
         self.assertIn("think again", lines)
         # why: a pick sent after the comment closes the decision and keeps the note
         later = [{"seq": 3, "type": "answer", "id": did, "pick": "B", "note": "final", "user": "x", "at": "t"}]
-        with mock.patch.object(decisions, "fetch_feed", return_value=(later, 3)):
-            [rec] = decisions.pull(now=self.when)
+        with mock.patch.object(decisions_feed, "fetch_feed", return_value=(later, 3)):
+            [rec] = decisions_feed.pull(now=self.when)
         self.assertEqual((rec["pick"], rec["note"]), ("B", "final"))
 
     def test_http_errors_cursor_reset_and_refused_edits(self) -> None:
         stderr = io.StringIO()
         with mock.patch("urllib.request.urlopen", side_effect=http.client.IncompleteRead(b"")), redirect_stderr(stderr):
-            decisions.pull_quietly()
+            decisions_feed.pull_quietly()
         self.assertEqual(len(stderr.getvalue().strip().splitlines()), 1)
-        decisions.write_seq(40)
-        with mock.patch.object(decisions, "fetch_feed", return_value=([], 0)):
+        decisions_feed.write_seq(40)
+        with mock.patch.object(decisions_feed, "fetch_feed", return_value=([], 0)):
             with self.assertRaises(decisions.DecisionError):
-                decisions.pull(now=self.when)
-        self.assertEqual(decisions.read_seq(), 0)
+                decisions_feed.pull(now=self.when)
+        self.assertEqual(decisions_feed.read_seq(), 0)
         did = self.ask()
         first = [{"seq": 1, "type": "answer", "id": did, "pick": "A", "note": "", "user": "x", "at": "t"}]
         edit = [{"seq": 2, "type": "answer", "id": did, "pick": "B", "note": "", "user": "x", "at": "t"}]
-        with mock.patch.object(decisions, "fetch_feed", return_value=(first, 1)):
-            decisions.pull(now=self.when)
-        with mock.patch.object(decisions, "fetch_feed", return_value=(edit, 2)), redirect_stderr(stderr):
-            self.assertEqual(decisions.pull(now=self.when), [])
+        with mock.patch.object(decisions_feed, "fetch_feed", return_value=(first, 1)):
+            decisions_feed.pull(now=self.when)
+        with mock.patch.object(decisions_feed, "fetch_feed", return_value=(edit, 2)), redirect_stderr(stderr):
+            self.assertEqual(decisions_feed.pull(now=self.when), [])
         self.assertEqual(decisions.refused_ids(self.when), [did])
         self.assertEqual([r["pick"] for r in decisions.recorded()], ["A"])
         short = "\n".join(decisions.orient_lines(now=self.when, short=True))
@@ -360,16 +364,16 @@ class Pull(unittest.TestCase):
             return Reply()
 
         with mock.patch("urllib.request.urlopen", opener):
-            decisions.fetch_feed(3, SECRET, now=1_800_000_000)
+            decisions_feed.fetch_feed(3, SECRET, now=1_800_000_000)
         self.assertRegex(
             seen[0], r"^https://www\.hartrailroad\.com/admin-feed/decisions\.php\?since=3&t=1800000000&sig="
         )
         self.assertIn(sign("3", 1_800_000_000), seen[0])
         self.secret.chmod(0o644)
         with self.assertRaises(decisions.DecisionError):
-            decisions.read_secret()
+            decisions_feed.read_secret()
         self.secret.chmod(0o600)
-        self.assertEqual(decisions.read_secret(), SECRET)
+        self.assertEqual(decisions_feed.read_secret(), SECRET)
 
 
 @unittest.skipUnless(shutil.which("node"), "needs node")

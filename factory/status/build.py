@@ -45,6 +45,7 @@ CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 hartlib.root.use("factory/agent", "factory/status", root=CODE)
 import decisions
+import decisions_feed
 import gh_gate
 import git_cmd
 import headquarters
@@ -320,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         github_verdict()
         fetch_if_due()
         # why: record the GM page's answers before the build, so the list it publishes already drops them; never fails the run
-        decisions.pull_quietly()
+        decisions_feed.pull_quietly()
         code = main_code()
         if code and code.resolve() != Path(__file__).resolve():
             env = {**os.environ, "HART_REPO": str(REPO), FETCHED_ENV: "1"}
