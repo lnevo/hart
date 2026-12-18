@@ -142,7 +142,8 @@ class GateHarness(DeployHarness):
         log = self.tmp / "autopull.log"
         t = self.tmp
         (d / "quit.sh").write_text(
-            f'echo "quit $*" >>"{log}"\n[[ ! -f "{t}/fail_quit" ]] || exit 4\n', encoding="utf-8"
+            f'echo "quit $*" >>"{log}"\n[[ ! -f "{t}/fail_quit" ]] || {{ code="$(cat "{t}/fail_quit")"; exit "${{code:-4}}"; }}\n',
+            encoding="utf-8",
         )
         (d / "tables.sh").write_text(
             f'echo "tables" >>"{log}"\n[[ ! -f "{t}/fail_tables" ]] || {{ echo "ssh dropped" >&2; exit 1; }}\n'

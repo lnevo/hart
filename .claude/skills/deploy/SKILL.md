@@ -19,7 +19,7 @@ Windows is kept matching the Pi, so both get every layout deploy (`make deploy-l
 
 Before you run it:
 
-- Quit PanelPro on the Pi with `tools/hosts/pi_quit_panelpro.sh --for-deploy`; the deploy starts it again, also if it fails. `HART_PI_RESTART=0` skips the restart.
+- The Pi deploy quits JMRI on the Pi itself right before the apply (`tools/hosts/pi_quit_panelpro.sh --for-deploy`), then checks and pulls the Pi's files once; it starts PanelPro again, also if it fails. `HART_PI_RESTART=0` skips the restart.
 - Do not stop or restart the LCOS bridge (the `lcos-bridge` service on the Pi), and do not publish `track/cmd` from a deploy.
 - `--dry-run` shows what would be sent (it still connects). `--stage-only DIR` builds the packages into `DIR/pi` and `DIR/win` and stops, with no ssh: use it to look at a package.
 
@@ -43,7 +43,7 @@ After it runs: `make deploy-status HOSTS="--pi --win"` (or `tools/hosts/deploy_s
 
 ### Rollback (older commit)
 
-`make redeploy COMMIT=<sha> HOSTS="--pi --win"`, with PanelPro on the Pi quit first. What it refuses, its Store and Operations checks, finding the commit and going forward again: [`rollback.md`](rollback.md). Set `HART_DISCARD_PI_CHANGES=1` on a redeploy only with the owner's yes, after `make ops-pull` (`rollback.md`).
+`make redeploy COMMIT=<sha> HOSTS="--pi --win"`, the deploy quits JMRI on the Pi first. What it refuses, its Store and Operations checks, finding the commit and going forward again: [`rollback.md`](rollback.md). Set `HART_DISCARD_PI_CHANGES=1` on a redeploy only with the owner's yes, after `make ops-pull` (`rollback.md`).
 
 ## Website
 
