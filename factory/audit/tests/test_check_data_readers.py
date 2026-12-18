@@ -202,6 +202,11 @@ class Problems(unittest.TestCase):
         self.assertEqual(set(CDR.ALLOWED["jmri/build/schematic/build_main_route.py"]), {"main.json", "staging.json"})
 
 
+class Repo(unittest.TestCase):
+    def test_the_repo_passes(self):
+        self.assertEqual(CDR.problems(), [])
+
+
 class TheJobAlsoRunsDevicesOnePathOnTests(unittest.TestCase):
     def run_main(self, one_path: list[str]) -> tuple[int, str]:
         out = io.StringIO()

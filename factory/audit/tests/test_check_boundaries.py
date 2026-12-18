@@ -301,5 +301,13 @@ class StartingList(unittest.TestCase):
         self.assertEqual(CB.write_list([row], kept).splitlines()[1], "a/x.py,b/data.csv,path,kept")
 
 
+class Checkout(unittest.TestCase):
+    def test_the_checkout_passes_against_its_starting_list(self) -> None:
+        listed = CB.read_list((ROOT / CB.BASELINE).read_text(encoding="utf-8"))
+        bad, count, _ = CB.run(listed, None)
+        self.assertEqual(bad, [], "\n".join(bad))
+        self.assertEqual(count, len(listed))
+
+
 if __name__ == "__main__":
     unittest.main()
