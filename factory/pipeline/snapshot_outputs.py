@@ -92,7 +92,9 @@ class Kind:
     name: str
     paths: tuple[str, ...] = ()
     module: str = ""  # why: structure: the module whose main([old, new]) exits 0 when the structure is the same
-    source: tuple[str, ...] = ()  # why: source: globs of the files it is built from; it may differ only when the diff has one
+    source: tuple[
+        str, ...
+    ] = ()  # why: source: globs of the files it is built from; it may differ only when the diff has one
 
 
 @dataclass(frozen=True)
@@ -687,17 +689,10 @@ def compare(
     sa, da = load_side(a)
     sb, db = load_side(b)
     moved = renames.pairs(sa.files, sb.files) if renames else {}
-    lines = []
-    for how, gone in (
-        ("removed", sa.files.keys() - sb.files.keys() - moved.keys()),
-        ("added", sb.files.keys() - sa.files.keys() - set(moved.values())),
-    ):
-        for p in sorted(gone):
-            if why := _sourced(contract.kind_of(p), renames):
-                if notes is not None:
-                    notes.append(f"{why} {how} {p} (source)")
-            else:
-                lines.append(f"{how} {p}")
+    lines = _only_on_one_side("removed", sa.files.keys() - sb.files.keys() - moved.keys(), contract, renames, notes)
+    lines += _only_on_one_side(
+        "added", sb.files.keys() - sa.files.keys() - set(moved.values()), contract, renames, notes
+    )
     for p in sorted(sa.files.keys() & sb.files.keys() | moved.keys()):
         q = moved.get(p, p)
         kind = contract.kind_of(q)
@@ -724,9 +719,22 @@ def compare(
     return lines
 
 
+def _only_on_one_side(
+    how: str, paths: Iterable[str], contract: Contract, renames: Any, notes: list[str] | None
+) -> list[str]:
+    lines = []
+    for p in sorted(paths):
+        if why := _sourced(contract.kind_of(p), renames):
+            if notes is not None:
+                notes.append(f"{why} {how} {p} (source)")
+        else:
+            lines.append(f"{how} {p}")
+    return lines
+
+
 def _sourced(kind: Kind, renames: Any) -> str:
     # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs;
-    # a compare without the diff (the CLI, a bare Renames) keeps it byte for byte
+    # why: a compare without the diff (the CLI, a bare Renames) keeps it byte for byte
     sourced = getattr(renames, "sourced", None)
     hit = sourced(kind.source) if kind.name == "source" and sourced is not None else ""
     return f"the PR changes {hit}:" if hit else ""

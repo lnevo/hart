@@ -178,7 +178,10 @@ class KindsTest(unittest.TestCase):
         self.contract = S.Contract(kinds=(S.Kind("source", ("site/admin/**",), source=("www/admin/**",)),))
         lines, _ = self.compare({"site/admin/a.html": b"1"}, {"site/admin/a.html": b"2"})
         self.assertEqual(["changed site/admin/a.html (source)"], lines)
-        with mock.patch.object(S, "default_contract", return_value=self.contract), redirect_stdout(io.StringIO()) as out:
+        with (
+            mock.patch.object(S, "default_contract", return_value=self.contract),
+            redirect_stdout(io.StringIO()) as out,
+        ):
             self.assertEqual(1, S.main(["compare", str(self.a), str(self.b)]))
         self.assertIn("changed site/admin/a.html (source)", out.getvalue())
 

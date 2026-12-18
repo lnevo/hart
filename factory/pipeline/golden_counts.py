@@ -136,7 +136,7 @@ class Counts:
 
 class Explain:
     # why: what snapshot_outputs.compare takes as renames: the PR's moves (golden_renames.Renames), then its counts;
-    # changed is the PR's diff (git diff --name-only --no-renames), which a source kind's globs are matched against
+    # why: changed is the PR's diff (git diff --name-only --no-renames), which a source kind's globs are matched against
     def __init__(self, renames: Any, counts: Counts, changed: Iterable[str] = ()) -> None:
         self.renames, self.counts, self.changed = renames, counts, tuple(changed)
 
