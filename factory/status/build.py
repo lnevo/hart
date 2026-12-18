@@ -8,6 +8,7 @@
   OUT/data/shelf.json                    factory/status/shelf.json
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
   OUT/data/history.json                  factory/status/history.py: the earlier claude.ai wave dashboards, from their saved copies
+  OUT/data/headquarters.json             factory/status/headquarters.py: local backup ages, rule coverage, flag and pool stamp
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
 origin/main is fetched at most every FETCH_EVERY; a failed fetch builds from the last one.
@@ -46,6 +47,7 @@ REPO = Path(os.environ.get("HART_REPO") or CODE)
 hartlib.root.use("factory/agent", "factory/status", root=CODE)
 import decisions
 import git_cmd
+import headquarters
 import history
 import news
 import report_cards_cadence
@@ -151,7 +153,26 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     warnings += summary_json(data, scores)
     warnings += shelf_json(data, from_checkout)
     warnings += news_json(data, from_checkout)
+    warnings += headquarters_json(data, from_checkout)
     warnings += network_and_layout(data, built, netdata or NETDATA)
+    return warnings
+
+
+def headquarters_json(data: Path, from_checkout: bool) -> list[str]:
+    ref = "HEAD" if from_checkout else REF
+
+    @functools.cache
+    def paths() -> set[str]:
+        return set(git("ls-tree", "-r", "-t", "-z", "--name-only", ref).split("\0"))
+
+    def exists(path: str) -> bool:
+        return (REPO / path).exists() if from_checkout else path in paths()
+
+    report, warnings = headquarters.build(work.events.now(), ref, git, lambda p: read(p, from_checkout), exists)
+    try:
+        write(data / "headquarters.json", report)
+    except OSError:
+        warnings.append("headquarters.json not written")
     return warnings
 
 
