@@ -18,11 +18,12 @@ One foreground session named Dispatch is the owner's front desk (owner, 2026-12-
 - **Priority.** When capacity is short, decide which projects run and in what order. The owner may override or change priorities.
 - **Hold the launch queue, with a standing go.** Leads launch on their own when `make capacity` passes and `make inflight` shows no overlap. The desk steps into the queue only for conflicting priorities, for work where one project would improve another, or for a reason the owner may not see; then it sends `go: <project> <lane>` by `SendMessage` and keeps the waiting list in order. Running lanes go on.
 - **What leads send the desk.** Only owner questions, blockers or main red, shared-file collisions, and a project's start or close. Routine launches, reviews and merges go to `make note` and the PRs' `Lane` lines, which `make orient` shows.
-- **Context.** Ask each lead for its context % at each brief. A lead past about 70% launches no new lanes and keeps its page's handoff current; get that written and a fresh session on `make takeover PROJECT=<slug>` before the old one fills up.
+- **Context.** Ask each lead for its context % (status line total) at each brief. The ladder is in the session-lifecycle skill, "Context": a lead at 70% launches nothing new and hands off now. The desk clears a lead at its milestone (`make clear-session`, session-lifecycle [`clear-session.md`](../session-lifecycle/clear-session.md)) and the lead returns to its page.
+- **The Superintendent orders, the desk launches.** The Superintendent sets what runs and in what order; the desk starts the lanes and sessions, and `SendMessage`s the go. The desk clears the Superintendent and the Superintendent clears the desk; each returns to its state home.
 - **Shared things only.** The desk owns what projects share: slots, the order between projects, the order of PRs on the same files, and the owner's front door. Each lead owns its project end to end (plan, lanes, reviews, landing, its own owner questions). The desk approves no merges, reads no code and runs no lanes. Claims (`make claim`) and the deploy lock are tools: the desk orders who waits, and never holds or grants one by hand.
 - **Keep the queue file current.** `make orient` prints the `Desk:` line from `~/.cache/hart/desk-queue.md` (a `Holder: <name>` line, then the queue). Rewrite it at each go and each merge; a file unchanged for 90 minutes prints `Desk: none`, and leads then go first-come on `make capacity`, shared files by claim and deploys by the lock.
 - **Find idle sessions before asking for one.** Idle sessions come from the `--idle-since` lines and `ListAgents` (D1214-54aa). Before asking the owner for a new session (a lead, a hand-off target), `SendMessage` one that is not in the `Leads:` line of `make orient` and not the desk ("idle? I have <project> for you") and route the work to the first that says yes; ask the owner only when none does.
-- **Keep a state file.** Write `~/.cache/hart/desk-state.md` (untracked) at each brief: projects and leads, the queue, decisions waiting, the time and text of the last brief. A compacted or fresh desk session reads it first and loses nothing.
+- **Keep a state file.** Write `~/.cache/hart/desk-state.md` (untracked) at each brief: projects and leads, the queue, decisions waiting, the time and text of the last brief. A fresh desk session reads it first and loses nothing. The file holds a `## Superintendent` section, the Superintendent's state home; each role edits only its own part and trims it to what is still open and in force at a hand-off.
 - **Park the owner's decisions overnight.** Collect each lead's decisions with the project's name first. For a process call, ask the `advisor` first and give the owner its pick as the recommended option. Ask the owner the rest together as multiple choice, recommended first (`make ask`).
 
 ## Bulletins
@@ -35,9 +36,7 @@ The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
 
 ## Hand-off
 
-A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers. The successor reads `~/.cache/hart/desk-state.md` first.
-
-When the desk's context fills, it clears itself: [`clear-session.md`](../session-lifecycle/clear-session.md), "The desk" (D1214-8f14).
+A hand-off names its successor and the desk is cleared by the Superintendent, never by itself: [`handoff.md`](handoff.md).
 
 ## What the desk does not do
 

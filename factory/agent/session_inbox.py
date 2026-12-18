@@ -12,7 +12,7 @@ from pathlib import Path
 import session_registry
 
 POLL = 15.0  # why: a stat of one file every 15 s costs nothing and wakes the session within a quarter minute
-KEY = re.compile(r"\A[A-Za-z0-9_-]{1,64}\Z")
+NON_KEY = re.compile(r"[^a-z0-9]+")
 AGAIN = "Handle it, then start `make inbox-wait ROLE={key}` again as a background shell."
 
 
@@ -20,10 +20,13 @@ def inbox_dir(base: Path | None = None) -> Path:
     return (base or Path(os.environ.get("HART_CACHE") or Path.home() / ".cache" / "hart")) / "inbox"
 
 
+def slug(name: str) -> str:
+    # why: the one place a session or role name becomes an inbox file name; never raises, so an odd name cannot stop a run
+    return NON_KEY.sub("-", str(name).lower()).strip("-")[:64].strip("-") or "unnamed"
+
+
 def check_key(key: str) -> str:
-    if not KEY.match(key):
-        raise ValueError(f"inbox name {key!r} is not letters, digits, - or _")
-    return key
+    return slug(key)
 
 
 def append(key: str, line: str, base: Path | None = None) -> None:
@@ -97,13 +100,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="wait for session-watch alerts in a role's inbox (make inbox-wait)")
     ap.add_argument("--role", required=True, help="desk, superintendent, or a session name such as hart-5e")
     args = ap.parse_args(argv)
-    try:
-        got = wait(args.role)
-    except ValueError as err:
-        print(f"inbox-wait: {err}", file=sys.stderr)
-        return 2
+    got = wait(args.role)
     print("\n".join(got))
-    print(AGAIN.format(key=args.role))
+    print(AGAIN.format(key=slug(args.role)))
     return 0
 
 

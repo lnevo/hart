@@ -71,6 +71,37 @@ class Sessions(Fixture):
         (s,) = self.sessions()
         self.assertEqual((s.name, s.role, s.pct, s.key), ("hart-3e", "desk", 55, "desk"))
 
+    def test_four_roles_map_from_todays_names(self) -> None:
+        write(
+            self.base / "desk-state.md", "# Desk state. Holder: Dispatcher (hart-3e, Sonnet). Superintendent: hart-93."
+        )
+        for name, role, key in (
+            ("Superintendent", "superintendent", "superintendent"),
+            ("Dispatcher", "desk", "desk"),
+            ("HQ lead", "lead", "hq-lead"),
+            ("Landing lead", "lead", "landing-lead"),
+            ("hart-93", "superintendent", "superintendent"),
+            ("lees-mac-mini-4", "other", "lees-mac-mini-4"),
+        ):
+            with self.subTest(name=name):
+                self.statusline(SID, 55)
+                self.register(SID, name)
+                (s,) = self.sessions()
+                self.assertEqual((s.role, s.key), (role, key))
+
+    def test_holder_named_without_hart_id(self) -> None:
+        write(self.base / "desk-state.md", "# Desk state. Holder: Front Desk (Sonnet, 22:47). Superintendent: Boss.")
+        self.assertEqual(sw.desk_holders(self.base), {"front-desk": "desk", "boss": "superintendent"})
+
+    def test_session_named_hq_lead_at_55_delivers(self) -> None:
+        self.statusline(SID, 55)
+        self.register(SID, "HQ lead")
+        c = self.ctx()
+        log = sw.deliver(sw.context_checks(c), c, False)
+        self.assertTrue(log)
+        self.assertTrue(inbox.unread("hq-lead", self.base))
+        self.assertTrue(inbox.unread("desk", self.base))
+
     def test_lead_role_from_project_page(self) -> None:
         self.statusline(SID, 10)
         self.register(SID, "hart-5e")
@@ -311,9 +342,13 @@ class Inbox(Fixture):
         self.assertTrue(inbox.waiting("desk", self.base))
         self.assertFalse(inbox.waiting("desk", self.base, alive=lambda p: False))
 
-    def test_bad_key_is_refused(self) -> None:
-        with self.assertRaises(ValueError):
-            inbox.append("../x", "no", self.base)
+    def test_odd_names_become_safe_keys_and_never_raise(self) -> None:
+        self.assertEqual(inbox.slug("HQ lead"), "hq-lead")
+        self.assertEqual(inbox.slug("../x"), "x")
+        self.assertEqual(inbox.slug("***"), "unnamed")
+        inbox.append("HQ lead", "yes", self.base)
+        self.assertEqual(inbox.unread("hq-lead", self.base), ["yes"])
+        self.assertEqual(inbox.waiter_path("HQ lead", self.base).name, "hq-lead.waiting")
 
 
 if __name__ == "__main__":

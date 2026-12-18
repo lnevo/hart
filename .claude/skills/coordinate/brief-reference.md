@@ -119,3 +119,7 @@ Report: PR number, full head SHA, remote log path, files changed, checks and whe
 ## In flight
 
 The `lane` workflow adds the brief's "In flight" line itself. The edit guard warns once per file an agent edits there.
+
+## Outside crew
+
+Outside crew (Grok, Codex, Neon) run one-shot jobs from a job folder: `brief.txt` in, then the result and `run.log`. The launching lead checks the result. Crew never read hand-offs and never touch `~/hart`, git, hosts or MQTT. Every brief keeps the first-line fence. Every brief also carries the sender's context percent.
