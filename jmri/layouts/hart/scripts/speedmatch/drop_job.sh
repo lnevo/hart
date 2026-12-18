@@ -65,7 +65,7 @@ if [[ -n "$OPERATING" && -x "$OPERATING" ]]; then
     trap 'rc=$?; if (( rc != 0 )); then "$OPERATING" off --by speedmatch >/dev/null && echo "operating flag cleared: the job did not start" >&2; fi' EXIT
   fi
 else
-  echo "drop_job.sh: tools/hosts/operating.sh not found; the operating flag is NOT set" >&2
+  echo "drop_job.sh: tools/hosts/operating.sh not found; no job is sent without the operating flag" >&2; exit 1
 fi
 ssh_pi 'rm -f /tmp/jmri_cmd.out'
 # copy to a temp name, then rename, so the watcher never runs a half-copied file

@@ -17,6 +17,7 @@ from hartlib.control import sml_qa  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 SCRIPT = ROOT / "tools/mqtt-mimic/qa/run_native_sml_qa.py"
+RUN = ["--run", "--broker", "qa-broker.invalid"]
 TABLES = paths.TABLES_XML
 
 
@@ -196,6 +197,62 @@ class NativeSmlQaTest(unittest.TestCase):
         self.assertEqual(run.failures, ["[FAIL] t2: Mast A = 'Stop' (expected nonstop)"])
         self.assertEqual(len(run.notes), 2)
 
+    def test_no_arguments_lists_and_publishes_nothing(self) -> None:
+        import io
+        from unittest import mock
+
+        out = io.StringIO()
+        with (
+            mock.patch.object(self.qa, "pub", side_effect=AssertionError("published")),
+            mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
+            mock.patch("sys.stdout", out),
+        ):
+            self.assertEqual(self.qa.main([]), 0)
+        self.assertIn("touched ", out.getvalue())
+
+    def test_a_run_needs_a_broker_that_is_not_the_layout_broker(self) -> None:
+        import io
+        from unittest import mock
+
+        for argv, said in (
+            (["--run"], "needs --broker"),
+            (["--run", "--broker", self.qa.mqtt_broker()], "is the layout broker"),
+        ):
+            err = io.StringIO()
+            with (
+                mock.patch.object(self.qa, "pub", side_effect=AssertionError("published")),
+                mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
+                mock.patch("sys.stderr", err),
+            ):
+                self.assertEqual(self.qa.main(argv), 2)
+            self.assertIn(said, err.getvalue())
+
+    def test_the_restore_clears_a_topic_that_had_no_retained_value(self) -> None:
+        import io
+        from unittest import mock
+
+        import tempfile
+        from pathlib import Path
+
+        published: list[tuple[str, str | None]] = []
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        drives = {"switch:35": sml_qa.Drive("switch:35", "Switch 35", "turnout", "108", None)}
+        with (
+            mock.patch.object(self.qa, "OUT", Path(tmp.name)),
+            mock.patch.object(self.qa, "client", lambda name: f"/bin/{name}"),
+            mock.patch.object(self.qa, "load_mast_heads", dict),
+            mock.patch.object(self.qa, "load_steps", lambda: ((), drives)),
+            mock.patch.object(self.qa, "capture_baseline", return_value={}),
+            mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))),
+            mock.patch.object(self.qa, "jmri_snapshot", dict),
+            mock.patch.object(self.qa, "mqtt_heads", dict),
+            mock.patch.object(self.qa, "SETTLE", 0),
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            self.qa.main(RUN)
+        self.assertEqual(published, [("track/turnout/108", None)])
+
     def test_missing_client_is_a_qa_error(self) -> None:
         from unittest import mock
 
@@ -214,7 +271,7 @@ class NativeSmlQaTest(unittest.TestCase):
             mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
             mock.patch("sys.stderr", err),
         ):
-            self.assertEqual(self.qa.main([]), 2)
+            self.assertEqual(self.qa.main(RUN), 2)
         self.assertEqual(err.getvalue(), "run_native_sml_qa: tables.xml head masts x\n")
 
     def test_an_http_error_falls_back_to_the_heads(self) -> None:
@@ -335,7 +392,7 @@ class SubscribeExitTest(unittest.TestCase):
             mock.patch("sys.stdout", io.StringIO()),
             mock.patch("sys.stderr", err),
         ):
-            self.assertEqual(self.qa.main([]), 2)
+            self.assertEqual(self.qa.main(RUN), 2)
         self.assertRegex(
             err.getvalue(),
             r"^run_native_sml_qa: baseline not captured, nothing driven: mosquitto_sub "
@@ -350,14 +407,14 @@ class SubscribeExitTest(unittest.TestCase):
         self.fake("mosquitto_sub", 14, "Error: Connection refused")
         published: list[tuple[str, str]] = []
         with (
-            mock.patch.object(self.qa, "capture_baseline", return_value={"a/b": "ACTIVE"}),
+            mock.patch.object(self.qa, "capture_baseline", return_value={"track/sensor/1207": "ACTIVE"}),
             mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))),
             mock.patch.object(self.qa, "jmri_snapshot", dict),
             mock.patch("sys.stdout", io.StringIO()),
             mock.patch("sys.stderr", io.StringIO()) as err,
         ):
-            self.assertEqual(self.qa.main([]), 2)
-        self.assertEqual(published[-1], ("a/b", "ACTIVE"))
+            self.assertEqual(self.qa.main(RUN), 2)
+        self.assertIn(("track/sensor/1207", "ACTIVE"), published)
         self.assertIn("exited 14: Error: Connection refused", err.getvalue())
         notes = (self.bin / "out/native_sml_qa_notes.md").read_text()
         self.assertRegex(notes, r"## stopped\nA read failed, so the run stopped here: mosquitto_sub .* exited 14")

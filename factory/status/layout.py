@@ -6,11 +6,11 @@
   lcos    Bridge HBLOOP   the panel's LCOS lamp sensor, read from JMRI's JSON server: ACTIVE = the LCOS link is up
   cs      the CS-105      answers an LCC Verify Node ID, sent by jmri/layouts/hart/scripts/cs105_ping.py inside JMRI
 
-Each value is "on", "off" or "unknown". Read-only throughout: no MQTT message is sent and nothing on the Pi changes.
-Bridge, MQTT and CS come from one ssh call per build (HART_PI_SSH from tools/env/load_env.sh, BatchMode): systemctl
-and ss read locally on the Pi, and the ping goes through JMRI's command channel (/tmp/jmri_cmd.py, the one
-ops/hart-ops/bin/cs105.sh uses), skipped when another command is waiting there. Its answer carries a token, so another
-command's result is never taken for it. LCOS comes from JMRI's JSON server, found in the panel lamp list
+Each value is "on", "off" or "unknown". The CS light is the last ping's cached answer in /tmp/hart_cs_status on the Pi (unknown after 20 minutes);
+a build pings only when that answer is older than 10 minutes. Bridge, MQTT and CS come from one ssh call per build (HART_PI_SSH from
+tools/env/load_env.sh, BatchMode): systemctl and ss read locally on the Pi, and a ping goes through JMRI's command
+channel (/tmp/jmri_cmd.py, the one ops/hart-ops/bin/cs105.sh uses), skipped when another command is waiting there. Its
+answer carries a token, so another command's result is never taken for it. LCOS comes from JMRI's JSON server, found in the panel lamp list
 (hartlib.layout.hand_lists.read_panel_lamps) by user name, at the Pi's address from the network data.
 """
 
@@ -67,10 +67,19 @@ def lamps(host: str | None, names: dict[str, str], fetch: Fetch = fetch_json) ->
     return out
 
 
+CACHE = "/tmp/hart_cs_status"
+MAX_AGE = 1200
+PING_AFTER = 600
+
 REMOTE = r"""
 echo "bridge=$(systemctl is-active lcos-bridge 2>/dev/null)"
 echo "broker=$(systemctl is-active mosquitto 2>/dev/null)"
 echo "listening=$(ss -Hltn '( sport = :1883 )' 2>/dev/null | grep -c .)"
+echo "now=$(date +%s)"
+cache="$(cat __CACHE__ 2>/dev/null)"
+echo "cache=$cache"
+set -- $cache
+if [ -n "$2" ] && [ "$2" -ge 0 ] 2>/dev/null && [ $(( $(date +%s) - $2 )) -ge 0 ] && [ $(( $(date +%s) - $2 )) -lt __PING_AFTER__ ]; then exit 0; fi
 if [ ! -f /tmp/jmri_watcher.ready ]; then echo "ping=nowatcher"; exit 0; fi
 if [ -e /tmp/jmri_cmd.py ]; then echo "ping=busy"; exit 0; fi
 cat > /tmp/jmri_cmd.py.tmp <<'PY'
@@ -78,7 +87,10 @@ __SCRIPT__
 PY
 mv /tmp/jmri_cmd.py.tmp /tmp/jmri_cmd.py
 for i in $(seq 1 20); do
-  if grep -q "__TOKEN__" /tmp/jmri_cmd.out 2>/dev/null; then echo "ping=$(grep "__TOKEN__" /tmp/jmri_cmd.out)"; exit 0; fi
+  if grep -q "__TOKEN__" /tmp/jmri_cmd.out 2>/dev/null; then
+    line="$(grep "__TOKEN__" /tmp/jmri_cmd.out)"; set -- $line; echo "$2 $(date +%s)" > __CACHE__
+    echo "ping=$line"; exit 0
+  fi
   sleep 0.5
 done
 echo "ping=timeout"
@@ -101,11 +113,20 @@ def parse(out: str, token: str) -> dict[str, str]:
     cs = "unknown"
     if len(words) >= 2 and words[0] == token:
         cs = {"up": "on", "down": "off"}.get(words[1], "unknown")
+    elif "ping" not in kv:
+        cs = cached_cs(kv.get("cache", ""), kv.get("now", ""))
     return {"bridge": bridge, "mqtt": mqtt, "cs": cs}
 
 
+def cached_cs(cache: str, now: str) -> str:
+    words = cache.split()
+    if len(words) != 2 or not words[1].isdigit() or not now.isdigit() or not 0 <= int(now) - int(words[1]) <= MAX_AGE:
+        return "unknown"
+    return {"up": "on", "down": "off"}.get(words[0], "unknown")
+
+
 def pi_checks(run: Callable[..., Any] = subprocess.run, token: str | None = None) -> dict[str, str]:
-    """One ssh call: the bridge, the broker, and the CS-105 ping. All unknown when ssh fails."""
+    """One ssh call: the bridge, the broker and the CS-105 light. All unknown when ssh fails."""
     unknown = {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"}
     token = token or f"hartstatus{int(time.time())}{os.getpid()}"
     try:
@@ -119,9 +140,14 @@ def pi_checks(run: Callable[..., Any] = subprocess.run, token: str | None = None
         if not target:
             return unknown
         script = PING.read_text(encoding="utf-8").replace("__TOKEN__", token)
+        remote = (
+            REMOTE.replace("__SCRIPT__", script)
+            .replace("__TOKEN__", token)
+            .replace("__PING_AFTER__", str(PING_AFTER))
+        )
         done = run(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "LogLevel=ERROR", target, "bash -s"],
-            input=REMOTE.replace("__SCRIPT__", script).replace("__TOKEN__", token),
+            input=remote.replace("__CACHE__", CACHE),
             capture_output=True,
             text=True,
             timeout=30,

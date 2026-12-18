@@ -4,8 +4,8 @@
 Covers the masts in LIVE_MASTS. Writes native_sml_qa_notes.md and the baseline here (gitignored run output).
 Never publishes track/cmd/*. Captures retained baseline and restores it.
 
-    python3 tools/mqtt-mimic/qa/run_native_sml_qa.py           run the steps (the broker and JMRI JSON)
-    python3 tools/mqtt-mimic/qa/run_native_sml_qa.py --list    print the steps and their messages; publish nothing
+    python3 tools/mqtt-mimic/qa/run_native_sml_qa.py                          print the steps and their messages; publish nothing
+    python3 tools/mqtt-mimic/qa/run_native_sml_qa.py --run --broker HOST      run the steps on the isolated broker HOST
 
 The steps are jmri/layouts/hart/data/native_sml_qa.csv, read through hartlib.control.sml_qa: each names the staging devices
 it drives by device ID, and their LCOS MQTT addresses and feedback sensors come from the device master.
@@ -100,9 +100,10 @@ STOPLIKE = {"Stop", "Unlit", "Dark", "Held", None, ""}
 Write = tuple[str, str]  # (topic, payload) of one retained message
 
 
-def pub(topic: str, payload: str) -> None:
+def pub(topic: str, payload: str | None) -> None:
+    body = ["-n"] if payload is None else ["-m", payload]
     subprocess.check_call(
-        [client("mosquitto_pub"), "-h", HOST, "-r", "-t", topic, "-m", payload],
+        [client("mosquitto_pub"), "-h", HOST, "-r", "-t", topic, *body],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -354,17 +355,33 @@ def step_list(steps: Sequence[sml_qa.Step], drives: Mapping[str, sml_qa.Drive]) 
     return lines
 
 
+def use_test_broker(broker: str | None) -> str | None:
+    # why: a run writes retained feedback, so only an isolated test broker takes it; returns the refusal, else None
+    global HOST
+    if not broker:
+        return "--run needs --broker HOST, an isolated test broker"
+    if broker == mqtt_broker():
+        return f"{broker} is the layout broker; use an isolated test broker"
+    HOST = broker
+    return None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument(
         "--list",
         action="store_true",
-        help="print the steps and the retained messages each writes; nothing is published or read",
+        help="print the steps and the retained messages each writes; nothing is published or read (the default)",
     )
+    ap.add_argument("--run", action="store_true", help="run the steps; needs --broker")
+    ap.add_argument("--broker", help="the isolated test broker a run publishes to (never the layout broker)")
     args = ap.parse_args(argv)
+    if args.run and (refused := use_test_broker(args.broker)):
+        print(f"run_native_sml_qa: {refused}", file=sys.stderr)
+        return 2
     try:
         steps, drives = load_steps()
-        if args.list:
+        if not args.run:
             print("\n".join(step_list(steps, drives)))
             return 0
         for name in ("mosquitto_pub", "mosquitto_sub"):
@@ -388,8 +405,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_scenario(run, steps, drives)
         finally:
             print("restoring retained baseline…")
-            for topic, payload in baseline.items():
-                pub(topic, payload)
+            for topic in touched_topics(drives):
+                pub(topic, baseline.get(topic))
             time.sleep(SETTLE)
             observe(run, "qa99_restored", "Retained baseline restored.")
     except SubscribeError as err:  # the baseline was published back before this
