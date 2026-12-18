@@ -1,5 +1,3 @@
-"""pull_ops.sh copies the six Operations files as one set: a failed download leaves the checkout as it was."""
-
 from __future__ import annotations
 
 import os
@@ -41,7 +39,11 @@ class PullOpsTest(unittest.TestCase):
         self.dest.mkdir(parents=True)
         for name in FILES:
             (self.dest / name).write_text(f"repo {name}")
-        for args in (("init", "-q"), ("add", "-A"), ("-c", "user.name=t", "-c", "user.email=t@x", "commit", "-qm", "x")):
+        for args in (
+            ("init", "-q"),
+            ("add", "-A"),
+            ("-c", "user.name=t", "-c", "user.email=t@x", "commit", "-qm", "x"),
+        ):
             subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
@@ -62,7 +64,11 @@ class PullOpsTest(unittest.TestCase):
     def pull(self) -> subprocess.CompletedProcess[str]:
         env = {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}"}
         return subprocess.run(
-            ["bash", str(self.repo / "ops/hart-ops/bin/pull_ops.sh")], env=env, capture_output=True, text=True, timeout=60
+            ["bash", str(self.repo / "ops/hart-ops/bin/pull_ops.sh")],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
 
     def held(self) -> dict[str, str]:
