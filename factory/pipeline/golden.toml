@@ -72,8 +72,8 @@ paths = ["external/crew-call"]
 # (through portal_head.py, say) fails.
 [[kind]]
 name = "source"
-paths = ["site/admin/**"]
-source = ["www/admin/**"]
+paths = ["site/admin/**", "site/admin-feed/**"]
+source = ["www/admin/**", "www/admin-feed/**"]
 
 # names: photos and other pass-through files, by name and count only (D1213-3c44).
 [[kind]]

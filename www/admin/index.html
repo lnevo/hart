@@ -97,6 +97,7 @@ header>div:last-child .cap{color:var(--rust)}
 .tray details{padding:.55em .7em}.tray button{font-size:.82rem}
 .tray button[aria-pressed=true]{background:var(--hq-edcb81);color:var(--hq-192f2b)}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
+.tray textarea.note,.tray textarea#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
 .running .row{padding-block:13px}.running .late{color:var(--rust)}
 .desk .grade .row{padding:.34rem 0}
 .grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;max-width:54px;flex:none;overflow:hidden;text-align:center;line-height:1.9;font-family:Georgia}
@@ -678,6 +679,10 @@ const $=id=>document.getElementById(id);
 <div id="decision-items">
 <p>…</p>
 </div>
+<div id="ticket-box" class="sub"><h3>Send a ticket</h3>
+<textarea id="ticket-text" maxlength="1000" rows="2" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text"></textarea>
+<button type="button" id="ticket-save">Save</button> <output id="ticket-out"></output>
+<div id="ticket-list"></div></div>
 </section>
 <section class="box running"><div class=cap id="lane-total">Superintendent · …</div><h2><a href="/admin/super/#projects">Running today</a></h2>
 <div id="running-rows">
@@ -1332,8 +1337,6 @@ const $=id=>document.getElementById(id);
 <section class=box><div class=cap id="pools">Comptroller</div><h2><a href="/admin/orgchart.html#finance">Spend &amp; pools</a></h2><div class=row><span id="pl-claude-l">Claude · weekly pool</span><b id="pl-claude">not recorded</b></div><div class=meter><i id="pl-claude-m" style="width:0"></i></div><div class=row><span id="pl-grok-l">Grok · Jan 15</span><b id="pl-grok">not recorded</b></div><div class=meter><i id="pl-grok-m" style="width:0"></i></div><div class=row><span id="pl-codex-l">Codex · Dec 22</span><b id="pl-codex">not recorded</b></div><div class=meter><i id="pl-codex-m" style="width:0"></i></div><div class=row><span id="pl-api-l">API spend</span><b id="pl-api">not recorded</b></div></section><section class=box><div class=cap>Trainmaster</div><h2><a href="/admin/ops/#remote">Ready to run?</a></h2><div class=row><span>Next session</span><b>Seed · Dec 19</b></div><div class=row><span>Crew replies</span><b>Seed · 4 of 6</b></div><div class=row><span>Operating flag</span><b id="tm-flag">not recorded</b></div><div class=row><span>Unsaved on Pi</span><b>not recorded</b></div></section><section class=box><div class=cap>Dispatcher</div><h2><a href="/admin/signals/#alerts">Backup ages</a></h2><div class=row><span>Pi tables, last changed Store</span><b id="ba-pi">not recorded</b></div><div class=row><span>Roster</span><b id="ba-roster">not recorded</b></div><div class=row><span>Operations</span><b id="ba-ops">not recorded</b></div><div class=row><span>STS</span><b><a id="ba-sts" href="/admin/signals/#alerts">not recorded</a></b></div></section></div></details><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M4 40V14Q30 -5 56 14V40ZM12 40V18Q30 4 48 18V40M16 48L26 27H34L44 48M23 34H37M13 44H47M19 39H41M12 22H48M30 11V22"/></svg><span>Roundhouse<small>Mechanical · Signals · Rules & operating practices</small></span></summary><div class="grid pair"><section class=box><div class=cap id="locos">Mechanical</div><h2><a href="/admin/orgchart.html#me">Locomotive health</a></h2><div class=row><span>Speed matched</span><b>not recorded</b></div><div class=row><span>Not matched</span><b>not recorded</b></div><div class=row><span>Latest run</span><b>not recorded</b></div></section><section class=box><div class=cap><a href="/admin/signals/">Signals &amp; communications</a></div><h2><a href="/admin/signals/">Network &amp; access</a></h2><a class=row href="/admin/signals/">Signals · Network <span>→</span></a><a class=row href="https://auth.hartrailroad.com/">Pocket ID <span>↗</span></a><p class=cap><a href="/admin/rules/#enforcement">Rules examiner</a></p><a href="/admin/rules/">Browse the rule book →</a><div><small id="idx-rules">Rules without an enforcer · not recorded</small><a href="/admin/rules/#enforcement">Check enforcement coverage →</a></div></section>
 <section class=box><div class=cap><a href="/admin/eng/#builds">Engineering</a></div><h2><a href="/admin/eng/#builds">Build times</a></h2><small>Wall clock · typical</small><div class=row><span>Make ready</span><b id="wall-ready">3.2 min</b></div><div class=row><span>Golden gate</span><b id="wall-golden">14.9 min</b></div><div class=row><span>PR checks</span><b id="wall-ci">4.7 min</b></div><p class=sub>Golden adds time only when it builds. CPU time: not recorded.</p><a href="/admin/eng/#builds">Open stringline →</a></section><section class=box><div class=cap>Department notes</div><p><a href="/admin/orgchart.html#dr">Drafting</a> and <a href="/admin/orgchart.html#pr">Public Relations</a> reviews go to the signature tray. Traffic reports through <a href="/admin/super/#card-data">Data</a>, and Corporate History through <a href="/admin/super/#card-ux">Website UX</a>.</p><small><a href="/admin/orgchart.html#so">Secretary’s office · Headquarters &amp; grades</a></small></section></div></details></div>
 <script>
-
-document.querySelectorAll('.tray button').forEach(b=>b.onclick=()=>{let p=b.parentNode;p.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));p.querySelector('output').textContent='Draft only · '+p.querySelector('summary').lastChild.textContent+' '+b.textContent+'. Nothing sent.'})</script><script>
 /* hart-wire */
 /* hart-wire: live figures. Text from JSON is assigned with textContent. */
 const HART_HIDE = 3 * 3600 * 1000;
@@ -1574,48 +1577,295 @@ function hartSet(id, text) {
   return node;
 }
 
+/* gm-answers: a pick is kept per decision id in localStorage, sent to /admin/api/decisions.php and
+   recorded by the portal cron's pull; the list repaints on every refresh and re-applies what is kept here */
+const HART_PICKS_KEY = "hart-gm-picks";
+const HART_RECORDED_DAYS = 3;
+const HART_LETTERS = "ABCDEF";
+
+function hartPicksLoad(store) {
+  try {
+    const got = JSON.parse(store.getItem(HART_PICKS_KEY) || "{}");
+    return got && typeof got === "object" && !Array.isArray(got) ? got : {};
+  } catch (err) {
+    return {};
+  }
+}
+
+function hartPicksSave(store, picks) {
+  try { store.setItem(HART_PICKS_KEY, JSON.stringify(picks)); } catch (err) { /* private mode: the pick lasts until the next repaint only */ }
+}
+
+// none: nothing picked; draft: picked, not sent or changed since it was sent; sent: what is saved is what was sent
+function hartPickState(entry) {
+  if (!entry || (!entry.pick && !(entry.note || "").trim())) return "none";
+  const sent = entry.sent;
+  return sent && sent.pick === (entry.pick || "") && sent.note === (entry.note || "").trim() ? "sent" : "draft";
+}
+
+// Keep the entry of every decision still waiting, and a sent one that has left the list (recorded) for a few days.
+function hartPicksPrune(picks, waitingIds, now) {
+  const kept = {};
+  Object.keys(picks).forEach(id => {
+    const entry = picks[id];
+    if (!entry || typeof entry !== "object") return;
+    if (waitingIds.has(id)) kept[id] = entry;
+    else if (entry.sent && entry.sent.at && now - Date.parse(entry.sent.at) < HART_RECORDED_DAYS * 864e5) kept[id] = entry;
+  });
+  return kept;
+}
+
+function hartPickText(id, entry) {
+  const state = hartPickState(entry);
+  const letter = entry && entry.pick;
+  if (state === "none") return "No pick yet.";
+  const what = letter ? "pick " + letter : "note only (the decision stays open)";
+  if (state === "sent") return "Sent: " + what + ". The crew records it at the next portal run; you can change it until then.";
+  const earlier = entry.sent ? " Sent earlier: " + (entry.sent.pick || "note only") + "; save to change it." : "";
+  return "Draft: " + what + ", not sent." + earlier;
+}
+
+// The reply of the answers endpoint. A 401, a redirect to the sign-in page, or anything that is not its JSON means signed out.
+function hartInterpretReply(status, type, text) {
+  if (status === 401 || type === "opaqueredirect") return { ok: false, signin: true, msg: "Not sent: sign in again, then save." };
+  let body = null;
+  try { body = JSON.parse(text); } catch (err) { body = null; }
+  if (!body || typeof body !== "object") return { ok: false, signin: true, msg: "Not sent: sign in again, then save." };
+  if (status === 200 && body.ok === true) return { ok: true, at: typeof body.at === "string" ? body.at : "" };
+  if (status === 404) return { ok: false, signin: false, msg: "Not sent: that decision is no longer waiting; it may be recorded already." };
+  return { ok: false, signin: false, msg: "Not sent: " + (typeof body.error === "string" ? body.error : "the server refused it") + "." };
+}
+
+function hartSendPick(id, entry, doFetch) {
+  return hartSendJson({ type: "answer", id, pick: entry.pick || "", note: (entry.note || "").trim() }, doFetch);
+}
+
+async function hartSendJson(payload, doFetch) {
+  let response;
+  try {
+    response = await doFetch("/admin/api/decisions.php", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "manual",
+      headers: { "Content-Type": "application/json", "X-Requested-With": "hart" },
+      body: JSON.stringify(payload)
+    });
+  } catch (err) {
+    return { ok: false, signin: false, msg: "Not sent: no connection." };
+  }
+  let text = "";
+  try { text = await response.text(); } catch (err) { text = ""; }
+  return hartInterpretReply(response.status, response.type, text);
+}
+
+function hartShowPick(details) {
+  const id = details.dataset.id;
+  const entry = hartPicksLoad(localStorage)[id];
+  const state = hartPickState(entry);
+  details.querySelectorAll("button[data-letter]").forEach(button =>
+    button.setAttribute("aria-pressed", entry && button.dataset.letter === entry.pick ? "true" : "false"));
+  const save = details.querySelector("button.save");
+  save.disabled = state !== "draft";
+  save.textContent = state === "sent" ? "Sent" : entry && entry.sent ? "Save change" : "Save";
+  const note = details.querySelector("textarea.note");
+  if (note && document.activeElement !== note && note.value !== ((entry && entry.note) || "")) note.value = (entry && entry.note) || "";
+  const out = details.querySelector("output");
+  if (!details.dataset.problem) out.textContent = hartPickText(id, entry);
+}
+
+function hartSetPick(details, letter) {
+  const picks = hartPicksLoad(localStorage);
+  const id = details.dataset.id;
+  const entry = picks[id] || {};
+  entry.pick = letter;
+  entry.note = details.querySelector("textarea.note").value;
+  picks[id] = entry;
+  hartPicksSave(localStorage, picks);
+  delete details.dataset.problem;
+  hartShowPick(details);
+}
+
+async function hartSavePick(details) {
+  const id = details.dataset.id;
+  const picks = hartPicksLoad(localStorage);
+  const entry = picks[id];
+  if (hartPickState(entry) !== "draft") return;
+  const question = entry.pick
+    ? "Send pick " + entry.pick + " for " + id + " to the crew? It is recorded and acted on."
+    : "Send your note for " + id + " to the crew? The decision stays open.";
+  if (!window.confirm(question)) return;
+  const out = details.querySelector("output");
+  const save = details.querySelector("button.save");
+  save.disabled = true;
+  out.textContent = "Sending…";
+  const sent = await hartSendPick(id, entry, (url, init) => fetch(url, init));
+  if (sent.ok) {
+    const fresh = hartPicksLoad(localStorage);
+    // why: a refresh or another edit while the request ran must not lose what was typed; the sent copy is what went out
+    fresh[id] = Object.assign(fresh[id] || entry, { sent: { pick: entry.pick || "", note: (entry.note || "").trim(), at: sent.at || new Date().toISOString() } });
+    hartPicksSave(localStorage, fresh);
+    delete details.dataset.problem;
+    hartShowPick(details);
+    return;
+  }
+  details.dataset.problem = "1";
+  out.textContent = sent.msg;
+  save.disabled = false;
+}
+
+/* tickets: a free message to the crew, kept in localStorage until the portal build lists it as received by the desk */
+const HART_TICKETS_KEY = "hart-gm-tickets";
+
+function hartTicketsLoad(store) {
+  try {
+    const got = JSON.parse(store.getItem(HART_TICKETS_KEY) || "{}");
+    const items = got && Array.isArray(got.items) ? got.items.filter(x => x && typeof x.id === "string" && typeof x.text === "string") : [];
+    const pending = got && got.pending && typeof got.pending.id === "string" && typeof got.pending.text === "string" ? got.pending : null;
+    return { draft: got && typeof got.draft === "string" ? got.draft : "", items, pending };
+  } catch (err) {
+    return { draft: "", items: [], pending: null };
+  }
+}
+
+function hartTicketsSave(store, tickets) {
+  try { store.setItem(HART_TICKETS_KEY, JSON.stringify(tickets)); } catch (err) { /* private mode */ }
+}
+
+function hartTicketId(now) {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const hex = Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(16).padStart(2, "0")).join("");
+  return "T" + month + day + "-" + hex;
+}
+
+function hartTicketState(item, received) {
+  return received && received.has(item.id) ? "received" : "sent";
+}
+
+function hartTicketText(state) {
+  return state === "received" ? "Received by the desk" : "Sent, waiting for the desk";
+}
+
+// received is a Set of ticket ids the portal lists as received, or null when the portal data is missing
+function hartPaintTickets(received) {
+  const box = document.getElementById("ticket-box");
+  if (!box) return;
+  const tickets = hartTicketsLoad(localStorage);
+  const now = Date.now();
+  const kept = tickets.items.filter(item => now - Date.parse(item.at) < HART_RECORDED_DAYS * 864e5);
+  if (kept.length !== tickets.items.length) { tickets.items = kept; hartTicketsSave(localStorage, tickets); }
+  const area = document.getElementById("ticket-text");
+  if (document.activeElement !== area) area.value = tickets.draft;
+  document.getElementById("ticket-save").disabled = !tickets.draft.trim();
+  const list = document.getElementById("ticket-list");
+  list.replaceChildren();
+  tickets.items.slice().reverse().forEach(item => {
+    const state = hartTicketState(item, received);
+    list.append(hartEl("p", item.id + " · " + hartTicketText(state) + " · " + item.text, { class: "sub", "data-state": state }));
+  });
+}
+
+async function hartSaveTicket() {
+  const tickets = hartTicketsLoad(localStorage);
+  const text = tickets.draft.trim();
+  if (!text) return;
+  if (!window.confirm("Send this ticket to the crew? It is recorded and read by the front desk.")) return;
+  const out = document.getElementById("ticket-out");
+  const save = document.getElementById("ticket-save");
+  save.disabled = true;
+  out.textContent = "Sending…";
+  // why: a send that failed may still have reached the server; the retry of the same text keeps its id, so the desk gets one ticket
+  const id = tickets.pending && tickets.pending.text === text ? tickets.pending.id : hartTicketId(new Date());
+  tickets.pending = { id, text };
+  hartTicketsSave(localStorage, tickets);
+  const sent = await hartSendJson({ type: "ticket", id, text }, (url, init) => fetch(url, init));
+  if (!sent.ok) {
+    out.textContent = sent.msg;
+    save.disabled = false;
+    return;
+  }
+  const fresh = hartTicketsLoad(localStorage);
+  fresh.items.push({ id, text, at: sent.at || new Date().toISOString() });
+  if (fresh.draft.trim() === text) fresh.draft = "";
+  fresh.pending = null;
+  hartTicketsSave(localStorage, fresh);
+  out.textContent = "";
+  hartPaintTickets(window.hartReceived || null);
+}
+
+document.getElementById("ticket-save").addEventListener("click", hartSaveTicket);
+document.getElementById("ticket-text").addEventListener("input", event => {
+  const tickets = hartTicketsLoad(localStorage);
+  tickets.draft = event.target.value;
+  hartTicketsSave(localStorage, tickets);
+  document.getElementById("ticket-save").disabled = !tickets.draft.trim();
+});
+
 document.getElementById("decisions").addEventListener("click", event => {
   const button = event.target.closest("button");
-  if (!button || !button.parentNode || !button.parentNode.querySelector("summary")) return;
-  const box = button.parentNode;
-  box.querySelectorAll("button").forEach(item => item.setAttribute("aria-pressed", item === button ? "true" : "false"));
-  const out = box.querySelector("output");
-  const summary = box.querySelector("summary");
-  const question = summary && summary.lastChild ? summary.lastChild.textContent : "";
-  if (out) out.textContent = "Draft only · " + question.trim() + " " + button.textContent + ". Nothing sent.";
+  const details = button && button.closest("details[data-id]");
+  if (!details) return;
+  if (button.dataset.letter) hartSetPick(details, button.dataset.letter);
+  else if (button.classList.contains("save")) hartSavePick(details);
+});
+
+document.getElementById("decisions").addEventListener("input", event => {
+  const details = event.target.closest("details[data-id]");
+  if (details && event.target.id === "ticket-text") return;
+  if (!details || !event.target.classList.contains("note")) return;
+  const picks = hartPicksLoad(localStorage);
+  const entry = picks[details.dataset.id] || {};
+  entry.note = event.target.value;
+  picks[details.dataset.id] = entry;
+  hartPicksSave(localStorage, picks);
+  hartShowPick(details);
 });
 
 function hartPaintDecisions(got, now) {
   const count = document.getElementById("decision-count");
   const age = document.getElementById("decision-age");
   const items = document.getElementById("decision-items");
+  // why: the list is rebuilt on every refresh; the open items and the kept picks come back after it
+  const opened = new Set(Array.from(items.querySelectorAll("details[open][data-id]"), node => node.dataset.id));
+  const typing = document.activeElement && items.contains(document.activeElement) ? document.activeElement : null;
+  const typingId = typing && typing.closest("details[data-id]") ? typing.closest("details[data-id]").dataset.id : "";
   items.replaceChildren();
+  window.hartReceived = got.ok && Array.isArray(got.data.tickets_received) ? new Set(got.data.tickets_received) : null;
+  window.hartRefused = got.ok && Array.isArray(got.data.answers_refused) ? new Set(got.data.answers_refused) : new Set();
+  hartPaintTickets(window.hartReceived);
   if (!got.ok) {
     count.textContent = got.error;
-    age.textContent = got.error + " · Draft replies only";
+    age.textContent = got.error;
     items.append(hartEl("p", got.error));
     return;
   }
   const list = got.data.decisions;
   if (!Array.isArray(list)) {
     count.textContent = "Missing decisions";
-    age.textContent = "Missing decisions · Draft replies only";
+    age.textContent = "Missing decisions";
     items.append(hartEl("p", "Missing decisions"));
     return;
   }
   count.textContent = hartNword(list.length, "decision waiting", "decisions waiting");
+  const waitingIds = new Set(list.map(item => item && typeof item.id === "string" ? item.id : "").filter(Boolean));
+  const before = hartPicksLoad(localStorage);
+  const picks = hartPicksPrune(before, waitingIds, now);
+  if (Object.keys(picks).length !== Object.keys(before).length) hartPicksSave(localStorage, picks);
+  const recorded = Object.keys(picks).filter(id => !waitingIds.has(id)).sort();
   if (!list.length) {
-    age.textContent = "Draft replies only";
+    age.textContent = "Nothing waiting";
     items.append(hartEmpty());
+    hartPaintRecorded(items, picks, recorded);
     return;
   }
   const stamped = list.map(item => ({ item, t: item && typeof item.at === "string" ? Date.parse(item.at) : NaN }));
   const known = stamped.filter(row => !Number.isNaN(row.t));
-  if (known.length !== stamped.length) age.textContent = "Missing at · Draft replies only";
+  if (known.length !== stamped.length) age.textContent = "Missing at";
   else {
     const oldest = known.reduce((a, b) => a.t < b.t ? a : b);
     const label = hartAges(oldest.item.at, now);
-    age.textContent = "Oldest · " + (label ? label.long : "Missing at") + " · Draft replies only";
+    age.textContent = "Oldest · " + (label ? label.long : "Missing at");
   }
   stamped.sort((a, b) => {
     if (Number.isNaN(a.t) && Number.isNaN(b.t)) return 0;
@@ -1625,7 +1875,8 @@ function hartPaintDecisions(got, now) {
   }).forEach((row, index) => {
     const item = row.item || {};
     const details = document.createElement("details");
-    if (index === 0) details.open = true;
+    if (typeof item.id === "string") details.dataset.id = item.id;
+    details.open = opened.size ? opened.has(item.id) : index === 0;
     const summary = document.createElement("summary");
     const when = hartAges(item.at, now);
     summary.append(hartEl("small", when ? when.short : "Missing at"), document.createTextNode(hartField(item, "text")));
@@ -1636,11 +1887,36 @@ function hartPaintDecisions(got, now) {
     details.append(summary, sub);
     const options = item && Array.isArray(item.options) ? item.options : null;
     if (!options) details.append(hartEl("p", "Missing options"));
-    else options.forEach(option => {
-      details.append(hartEl("button", String(option), { type: "button" }), document.createTextNode(" "));
+    else options.forEach((option, i) => {
+      details.append(hartEl("button", HART_LETTERS[i] + ". " + String(option), { type: "button", "data-letter": HART_LETTERS[i] }), document.createTextNode(" "));
     });
+    if (options && details.dataset.id) {
+      const note = hartEl("textarea", null, { class: "note", maxlength: "1000", rows: "2", placeholder: "Add a note", "aria-label": "Note for " + details.dataset.id });
+      note.value = (picks[details.dataset.id] && picks[details.dataset.id].note) || "";
+      details.append(document.createElement("br"), note, document.createTextNode(" "), hartEl("button", "Save", { type: "button", class: "save" }));
+    }
     details.append(document.createElement("output"));
     items.append(details);
+    if (options && details.dataset.id) hartShowPick(details);
+  });
+  hartPaintRecorded(items, picks, recorded);
+  if (typingId) {
+    const again = items.querySelector('details[data-id="' + typingId + '"] textarea.note');
+    if (again) {
+      again.focus();
+      again.setSelectionRange(again.value.length, again.value.length);
+    }
+  }
+}
+
+function hartPaintRecorded(items, picks, ids) {
+  const refused = window.hartRefused || new Set();
+  ids.forEach(id => {
+    const what = picks[id].sent.pick ? "pick " + picks[id].sent.pick : "note";
+    const text = refused.has(id)
+      ? id + " · " + what + " sent, but not applied: the decision was already recorded with an earlier pick."
+      : id + " · " + what + " sent; no longer waiting (recorded, or closed another way).";
+    items.append(hartEl("p", text, { class: "sub" }));
   });
 }
 
