@@ -4,6 +4,7 @@ Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENT
 
 - A change to a script of about 500 lines or more adds a test for what it changed; a feature adds tests for what it depends on.
 - In a subagent, edit files with the Edit or Write tool, not a `python3 -` or `-c` script; the subagent guard refuses one. Git in a worktree: [`wiki/AGENTS_GIT.md`](../wiki/AGENTS_GIT.md), "Claude subagents".
+- A scheduled or repeated job records how long each of its steps took in the step-timings log (`factory/pipeline/step_timings.sh` or `factory/agent/run_progress.py`); a new job ships with it and goes in `factory/ci/job_timings.toml`, whose unprofiled list only shrinks (R75).
 - Heavy checks run off dev with `make remote`; test folders with `make test TESTS="<folder or file>"`.
 - CPython tools import `hartlib`; Jython scripts inside JMRI never do. The repo is not installed: find the root with `hartlib.root.REPO_ROOT` and other folders with `hartlib.root.use("factory/audit")`, never `Path(__file__).parents[N]` or `sys.path.insert`.
 - `check_habits.py` ratchets comments; `# why:` marks one that gives a reason the code cannot show.

@@ -1,0 +1,77 @@
+# R75: every scheduled or repeated job records how long each of its steps took in the step-timings log that make cost
+# reads (factory/pipeline/step_timings.sh for shell, factory/agent/run_progress.py for Python).
+# factory/ci/job_timings.py (check:job-timings) reads this file. A job is a name, the script that runs it and when it
+# runs. A job counts as timed when a code line of its script calls a step_timings_ function or uses run_progress
+# (run_progress.<name>); a comment that names either does not count.
+# unprofiled lists the jobs that record no step timings yet. The list only shrinks: the check fails on a name the
+# base commit's list does not hold, and on a name whose job now records timings (take it off).
+# API worker jobs run outside this repo and are not listed here.
+
+unprofiled = [
+  "backup-launchagents",
+  "crew-call-backup",
+  "deploy-layout",
+  "deploy-site",
+  "housekeeping",
+  "session-watch",
+]
+
+[[job]]
+name = "check"
+script = "factory/check.sh"
+when = "make check, make ready, CI"
+
+[[job]]
+name = "guards"
+script = "factory/ci/guards.sh"
+when = "check.sh's guards job, CI"
+
+[[job]]
+name = "docs-checks"
+script = "factory/ci/docs_checks.sh"
+when = "check.sh's docs job, CI"
+
+[[job]]
+name = "panels"
+script = "jmri/build/schematic/build_panels.sh"
+when = "make panels, make ready"
+
+[[job]]
+name = "ready"
+script = "factory/agent/ready.py"
+when = "make ready"
+
+[[job]]
+name = "land"
+script = "factory/agent/land.py"
+when = "make land, make land-wait"
+
+[[job]]
+name = "housekeeping"
+script = "factory/agent/housekeeping.py"
+when = "launchd, hourly; make housekeeping"
+
+[[job]]
+name = "session-watch"
+script = "factory/agent/session_watch.py"
+when = "launchd, every few minutes; make session-watch"
+
+[[job]]
+name = "deploy-layout"
+script = "tools/hosts/sync_hart_package.sh"
+when = "make deploy-layout, after a merge"
+
+[[job]]
+name = "deploy-site"
+script = "www/scripts/deploy_hartrailroad.sh"
+when = "make deploy-site, the portal cron"
+
+[[job]]
+name = "backup-launchagents"
+script = "tools/hosts/backup_launchagents.sh"
+when = "launchd backup"
+
+[[job]]
+name = "crew-call-backup"
+script = "tools/hosts/web/crew_call_backup.sh"
+when = "the web server's cron"
