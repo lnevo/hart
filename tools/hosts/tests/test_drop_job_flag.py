@@ -1,5 +1,4 @@
-# why: drop_job.sh and the operating flag: a lost claim is refused without touching the other holder's flag, and once the
-# job file may have been renamed on the Pi the flag stays whatever the connection does.
+# why: a lost flag claim is refused and a lost answer at the rename keeps the flag (drop_job.sh)
 from __future__ import annotations
 
 import os

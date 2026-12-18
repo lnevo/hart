@@ -108,7 +108,6 @@ tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/data/schematic,pat
 tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/data/schematic/discovered_sml.stamp,path,
 tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/output,path,
 tools/hosts/tests/test_panelpro_wrappers.py,jmri/layouts/hart/scripts,path,
-tools/hosts/tests/test_pi_ssh_scripts.py,jmri/layouts/hart/scripts/speedmatch/drop_job.sh,path,
 tools/hosts/tests/test_win_run.py,factory/audit,path,
 tools/hosts/tests/test_win_run.py,factory/audit/check_ruff.py,path,
 tools/mqtt-mimic/qa/run_native_sml_qa.py,jmri/build/schematic/check_wiring_crosswalk.py,import,
