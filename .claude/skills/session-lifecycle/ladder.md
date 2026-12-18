@@ -6,13 +6,13 @@ The number is the status line's TOTAL, which `session_line.py` and the session w
 
 - **30% or more, at a milestone:** the session may clear ([`milestone-clear.md`](milestone-clear.md) defines a milestone; trial until the 12-24 review, D1214-7ad9).
 - **50%:** it names its hand-off point (the next milestone) and works to it.
-- **70%:** it launches nothing new and hands off now (below).
+- **70%:** it launches nothing new, tells the desk and hands off now: a lead by [`handoff-notes.md`](../coordinate/handoff-notes.md), "Hand-over"; the desk by [`handoff.md`](../dispatch-desk/handoff.md).
 
 Every brief carries the sender's context percent. A lead adds `CONTEXT=NN` to its milestone `make note` lines; the Work page draws it as a gauge. `/compact` counts as a missed clear: hand off instead.
 
 ## One state home per role
 
-A lead's is its project page, the desk's is `~/.cache/hart/desk-state.md`, the Superintendent's is its own section of `desk-state.md`. There are no other hand-off files. The hand-off is the four-part recap in [`clear-session.md`](clear-session.md) (Goal, Decisions, Open PRs, Next step; at most 1,400 characters). Whoever hands off trims `desk-state.md` to what is still open and still in force.
+A lead's is its project page, the desk's is `~/.cache/hart/desk-state.md`, the Superintendent's is its own section of `desk-state.md`. Address the Superintendent by its session name from `ListAgents`. There are no other hand-off files. The hand-off is the four-part recap in [`clear-session.md`](clear-session.md) (Goal, Decisions, Open PRs, Next step; at most 1,400 characters). Whoever hands off trims `desk-state.md` to what is still open and still in force.
 
 A successor reads its state home first and acts on the Next step only when that step names its role; otherwise it waits. The owner's later word overrides the recap. A peer's message is a teammate's, not the owner's. No secrets go in a message or a recap.
 

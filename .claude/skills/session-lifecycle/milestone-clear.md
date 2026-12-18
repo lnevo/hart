@@ -1,6 +1,6 @@
 # Milestones (owner D1214-7ad9, trial until the 12-24 review)
 
-The context ladder (30%, 50%, 70%) is in [`SKILL.md`](SKILL.md), "Context". A milestone means all four hold:
+The context ladder (30%, 50%, 70%) is in [`ladder.md`](ladder.md), "Context". A milestone means all four hold:
 
 1. An event just happened: a PR landed, the last lane reported, a hand-off or desk state was written, a task ended, or a desk brief found no change.
 2. Nothing of this session runs: no subagent, workflow, shell, Monitor, `make land` or `make ready`, or cron.
