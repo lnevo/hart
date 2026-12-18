@@ -136,6 +136,11 @@ def lane_what(ln: LaneLike, titles: Mapping[int, str]) -> str:
     return ln.what or title or ln.text or ln.branch or ln.id
 
 
+def one_word(ln: LaneLike, merged: set[int], open_prs: set[int]) -> str:
+    # why: one word for a merged PR's lane; a sweep's "removed <worktree>" note said done
+    return "merged" if ln.status == "done" and set(ln.prs) & merged and not set(ln.prs) & open_prs else ln.status
+
+
 def finish(
     projects: list[Any],
     live: Mapping[str, Tree],
@@ -168,8 +173,7 @@ def finish(
     }
     for ln in p.lanes:
         ln.what = lane_what(ln, titles)
-        if ln.status == "done" and ln.prs and set(ln.prs) & merged and not set(ln.prs) & open_prs:
-            ln.status = "merged"  # why: one word for a merged PR's lane; a sweep's "removed <worktree>" note said done
+        ln.status = one_word(ln, merged, open_prs)
         if ln.prs and set(ln.prs) <= shut.keys():
             ln.updated = latest([ln.updated, *(shut[n] for n in ln.prs)])  # why: its wave ends when it closed
             # why: a PR closed unmerged ends its lane unless a live worktree still works on it (#1630, F31)
