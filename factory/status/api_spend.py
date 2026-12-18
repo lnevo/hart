@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -30,7 +31,7 @@ def model_of(folder: Path) -> str:
     for raw in head.splitlines():
         try:
             event = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         name = event.get("model") if isinstance(event, dict) else None
         if isinstance(name, str) and name:
@@ -61,7 +62,8 @@ def summarize(path: Path, jobs: Path, opened: datetime, local: datetime) -> dict
         total += cost
         dept = DEPARTMENTS.get(parts[1], "unknown")
         by_dept[dept] = by_dept.get(dept, 0.0) + cost
-        model = model_of(jobs / parts[0])
+        # why: the id names a folder; one with a slash or a dot-dot would read outside the jobs folder
+        model = model_of(jobs / parts[0]) if re.fullmatch(r"[\w.-]+", parts[0]) and ".." not in parts[0] else "unknown"
         by_model[model] = by_model.get(model, 0.0) + cost
     rows = [{"name": n, "spent": round(by_dept.get(n, 0.0), 2), "budget": b} for n, b in BUDGETS.items()]
     if by_dept.get("unknown"):

@@ -34,6 +34,21 @@ class ApiSpendLists(unittest.TestCase):
         with patch.dict(os.environ, {"HART_API_JOBS_DIR": str(root)}):
             return headquarters.api_spend(ledger, NOW)
 
+    def test_an_id_that_climbs_out_of_the_folder_and_a_nested_log_are_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = root / "outside"
+            outside.mkdir()
+            (outside / "log.jsonl").write_text('{"model":"claude-opus-5"}\n')
+            jobs = root / "jobs"
+            jobs.mkdir()
+            job(jobs, "20261217-110000-deep", "[" * 60000 + "\n")
+            got = self.run_it(
+                jobs,
+                "20261217-120000/../../outside\tadvisor\tok\t1.0\t1\t1\n20261217-110000-deep\tadvisor\tok\t2.0\t1\t1\n",
+            )
+        self.assertEqual(got["by_model"], [{"name": "unknown", "spent": 3.0}])
+
     def test_departments_models_and_total(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
