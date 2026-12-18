@@ -1283,7 +1283,57 @@ function hartNum1(n) {
   return String(r);
 }
 
-function hartFillStat(anchor, name, n, unit, sub) {
+// The tile keeps its chart: the sample drawing is cleared and redrawn from the feed (lines from hourly, bars from usage); with no series the chart area stays empty.
+function hartSpark(svg, series) {
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  svg.removeAttribute("viewBox");
+  if (!series || !series.length) return;
+  const n = series.length;
+  svg.setAttribute("viewBox", "0 0 " + n + " 100");
+  svg.setAttribute("preserveAspectRatio", "none");
+  if (Array.isArray(series[0])) {
+    const peak = Math.max.apply(null, series.map(r => r[0] + r[1])) || 1;
+    series.forEach((r, i) => {
+      const hd = 95 * r[0] / peak, hu = 95 * r[1] / peak;
+      [[100 - hd - hu, hu, "0.45"], [100 - hd, hd, "1"]].forEach(([y, h, o]) => {
+        const bar = hartNs("rect");
+        bar.setAttribute("x", String(i));
+        bar.setAttribute("width", "0.78");
+        bar.setAttribute("y", String(y));
+        bar.setAttribute("height", String(h));
+        bar.setAttribute("fill", "currentColor");
+        bar.setAttribute("opacity", o);
+        svg.append(bar);
+      });
+    });
+    return;
+  }
+  const peak = Math.max.apply(null, series) || 1;
+  const points = series.map((v, i) => i + "," + (95 - v * 86 / peak)).join(" ");
+  const area = hartNs("polygon");
+  area.setAttribute("points", "0,100 " + points + " " + (n - 1) + ",100");
+  area.setAttribute("fill", "currentColor");
+  area.setAttribute("opacity", ".12");
+  const line = hartNs("polyline");
+  line.setAttribute("points", points);
+  line.setAttribute("fill", "none");
+  line.setAttribute("stroke", "currentColor");
+  line.setAttribute("stroke-width", "1.7");
+  line.setAttribute("vector-effect", "non-scaling-stroke");
+  svg.append(area, line);
+}
+
+function hartLastHours(net, key) {
+  const rows = Array.isArray(net.data.hourly) ? net.data.hourly : [];
+  return rows.map(r => (r && typeof r[key] === "number" && Number.isFinite(r[key]) ? r[key] : null)).filter(v => v !== null).slice(-24);
+}
+
+function hartLastUsage(net) {
+  const rows = Array.isArray(net.data.usage) ? net.data.usage : [];
+  return rows.filter(r => r && typeof r.down === "number" && typeof r.up === "number").slice(-24).map(r => [r.down, r.up]);
+}
+
+function hartFillStat(anchor, name, n, unit, sub, series) {
   if (!anchor || n == null) return;
   const small = anchor.querySelector("small");
   const strong = anchor.querySelector("strong");
@@ -1292,7 +1342,7 @@ function hartFillStat(anchor, name, n, unit, sub) {
   small.textContent = name;
   strong.replaceChildren(document.createTextNode(n + " "), hartEl("span", unit));
   const svg = anchor.querySelector("svg");
-  if (svg) svg.remove();
+  if (svg) hartSpark(svg, series);
   note.textContent = sub;
 }
 
@@ -1319,14 +1369,14 @@ function hartPaintNetFigures(net) {
   const wan = now.wan_ok === true ? "WAN up" : now.wan_ok === false ? "WAN down" : "";
   const loss = typeof now.inet_loss === "number" ? hartNum1(now.inet_loss) + "% loss" : "";
   const inet = [wan, loss].filter(Boolean).join(" · ");
-  if (hartNum1(now.inet_ms) && inet) hartFillStat(stats[0], "Internet", hartNum1(now.inet_ms), "ms", mark(inet));
+  if (hartNum1(now.inet_ms) && inet) hartFillStat(stats[0], "Internet", hartNum1(now.inet_ms), "ms", mark(inet), hartLastHours(net, "inet"));
   else if (hartWasLive(stats[0])) hartFillStat(stats[0], "Internet", "Missing", "", "");
   const link = typeof now.orbi_wan_link === "string" ? now.orbi_wan_link : "";
   const linkOk = link && link.length < 24 && !/\d{1,3}(\.\d{1,3}){3}/.test(link);
-  if (hartNum1(now.orbi_ms)) hartFillStat(stats[1], "Orbi router", hartNum1(now.orbi_ms), "ms", mark(linkOk ? link : ""));
+  if (hartNum1(now.orbi_ms)) hartFillStat(stats[1], "Orbi router", hartNum1(now.orbi_ms), "ms", mark(linkOk ? link : ""), hartLastHours(net, "orbi"));
   else if (hartWasLive(stats[1])) hartFillStat(stats[1], "Orbi router", "Missing", "", "");
   if (typeof now.today_down_mb === "number" && typeof now.today_up_mb === "number") {
-    hartFillStat(stats[2], "Usage today", (now.today_down_mb / 1024).toFixed(2), "GB ↓", mark((now.today_up_mb / 1024).toFixed(2) + " GB ↑"));
+    hartFillStat(stats[2], "Usage today", (now.today_down_mb / 1024).toFixed(2), "GB ↓", mark((now.today_up_mb / 1024).toFixed(2) + " GB ↑"), hartLastUsage(net));
   } else if (hartWasLive(stats[2])) hartFillStat(stats[2], "Usage today", "Missing", "", "");
   let worst = null;
   if (Array.isArray(net.data.hourly)) {
@@ -1338,7 +1388,7 @@ function hartPaintNetFigures(net) {
     });
   }
   const piSub = worst != null ? "24h worst · " + hartNum1(worst) + "% loss" : (typeof now.pi_loss === "number" ? hartNum1(now.pi_loss) + "% loss" : "");
-  if (hartNum1(now.pi_ms) && piSub) hartFillStat(stats[3], "Train Pi", hartNum1(now.pi_ms), "ms", mark(piSub));
+  if (hartNum1(now.pi_ms) && piSub) hartFillStat(stats[3], "Train Pi", hartNum1(now.pi_ms), "ms", mark(piSub), hartLastHours(net, "pi"));
   else if (hartWasLive(stats[3])) hartFillStat(stats[3], "Train Pi", "Missing", "", "");
 }
 
