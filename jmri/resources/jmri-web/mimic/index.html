@@ -27,7 +27,6 @@
     let pingTimer = 0;
     let seq = Date.now();
     let relayReady = false;
-    let relayRefusal = "";  // why the relay last refused, "" when it did not
     let relayTimer = 0;
 
     function status(ok, text) {
@@ -38,7 +37,7 @@
     function showStatus() {
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       status(relayReady, relayReady
-        ? `JMRI ${location.host}${relayRefusal ? ` · refused: ${relayRefusal}` : ""}`
+        ? `JMRI ${location.host}`
         : `JMRI ${location.host} · mimic relay not running (clicks do nothing)`);
     }
 
@@ -98,11 +97,8 @@
       }
       if (msg.type === "memory" && d.name === MEMORY) {
         // Only the relay writes "ack <n>"; the memory merely existing proves nothing.
-        // A "nak <n> <reason>" is also the relay: it heard the request and refused it (the layout is on).
-        const answer = String(d.value || "");
-        if (answer.startsWith("ack ") || answer.startsWith("nak ")) {
+        if (String(d.value || "").startsWith("ack ")) {
           relayReady = true;
-          relayRefusal = answer.startsWith("nak ") ? answer.replace(/^nak \d+ ?/, "") : "";
           showStatus();
         }
         return false;

@@ -754,11 +754,6 @@ class Deploy(unittest.TestCase):
 
     # Source text on purpose: staging and the Pi install run only in a deploy, so what they build and ship is
     # visible only in the scripts.
-    def test_the_page_counts_a_relay_refusal_as_the_relay_running(self):
-        page = (ROOT / "jmri/resources/jmri-web/mimic/index.html").read_text(encoding="utf-8")
-        self.assertIn('answer.startsWith("nak ")', page)
-        self.assertIn("refused: ${relayRefusal}", page)
-
     def test_stage_builds_layout_and_carries_relay(self):
         self.assertIn('build_mimic_web.py" --out "$stage/cats/resources/jmri-web/mimic"', self.sync)
         self.assertIn("jmri/layouts/hart/scripts/mimic_relay.py", self.sync)

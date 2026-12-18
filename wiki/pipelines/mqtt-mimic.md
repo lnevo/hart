@@ -53,9 +53,9 @@ Run this by hand after a bridge or firmware change.
 
 The memory `IMHART_MIMIC` ("Mimic relay") is stored in `jmri/layouts/hart/output/tables.xml` (since 2026-11-12), so it loads with the tables. `jmri/layouts/hart/scripts/mimic_relay.py` creates it at Start Up only if it is missing, and logs when it does. After a PanelPro Store on the Pi, the next `make tables-pull` diff may show it holding a short "ack <n>" value. That is expected and fine to commit.
 
-### Retained fakes after a Pi page session (cleared by hand)
+### Who uses the Pi page, and retained fakes after a session
 
-The Pi page publishes retained `track/sensor/<n>` and `track/turnout/<n>` for a session's clicks, and nothing clears them (owner pick Q3, 2026-12-18: no auto-clear). Before the holder releases the Yardmaster flag, and only while the layout is not operating, the holder clears each topic it clicked with an empty retained message to the broker (`HART_MQTT_BROKER`) on that same `track/sensor/<n>` or `track/turnout/<n>` topic. Never a command topic, and never `track/sensor/1567`, the real link lamp. The owner, or the agent holder with the owner's word that the layout is off, runs it; an idle agent does not. The Mac mimic clears its own topics when it releases.
+Only the holder of the operating flag (R74) uses the Pi mimic page; with no holder, or someone else holding it, it is not used (owner, 2026-12-18: the flag is the one check). The page's clicks are retained and nothing clears them (no auto-clear): before releasing the flag, the holder clears each `track/sensor/<n>` or `track/turnout/<n>` topic it clicked with an empty retained message, and never a command topic.
 
 ### Broker cleanup
 

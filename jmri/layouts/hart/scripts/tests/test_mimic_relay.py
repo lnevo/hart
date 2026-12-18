@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from jmri_fake import FakeSensor, Layout, Sensor, load_script, running
+from jmri_fake import Layout, load_script, running
 
 import sys
 
@@ -20,7 +20,6 @@ SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/mimic_relay.py"
 class MimicRelay(unittest.TestCase):
     def setUp(self):
         self.layout = Layout()
-        self.layout.sensors.add(FakeSensor("M2S1567", Sensor.INACTIVE))
         self.env = load_script(SCRIPT, self.layout)
         self.memory = self.layout.memories.getMemory("IMHART_MIMIC")
         self.sent = self.layout.adapter.published
@@ -141,34 +140,6 @@ class MimicRelay(unittest.TestCase):
         with running(layout):
             layout.memories.getMemory("IMHART_MIMIC").setValue("1\ntrack/sensor/405 ACTIVE")
         self.assertEqual(layout.adapter.published, [])
-
-    def link(self, state):
-        self.layout.sensors.getSensor("M2S1567").setKnownState(state)
-
-    def test_a_layout_that_is_on_is_refused_with_a_nak_and_nothing_is_published(self):
-        for state in (Sensor.ACTIVE, Sensor.UNKNOWN, Sensor.INCONSISTENT):
-            self.link(state)
-            self.request(60, "track/turnout/408 THROWN")
-            self.assertEqual(self.sent, [])
-            self.assertTrue(self.memory.getValue().startswith("nak 60 "), self.memory.getValue())
-
-    def test_a_missing_link_sensor_is_refused(self):
-        layout = Layout()
-        load_script(SCRIPT, layout)
-        memory = layout.memories.getMemory("IMHART_MIMIC")
-        with running(layout):
-            memory.setValue("61\ntrack/turnout/408 THROWN")
-        self.assertEqual(layout.adapter.published, [])
-        self.assertTrue(memory.getValue().startswith("nak 61 "))
-
-    def test_the_link_lamp_topic_is_never_published(self):
-        self.request(64, "track/sensor/1567 INACTIVE", "track/sensor/01567 INACTIVE", "track/sensor/9 ACTIVE")
-        self.assertEqual(self.sent, [("track/sensor/9", "ACTIVE", True)])
-
-    def test_a_ping_is_acked_even_when_the_layout_is_on(self):
-        self.link(Sensor.ACTIVE)
-        self.request(65, "ping")
-        self.assertEqual(self.memory.getValue(), "ack 65")
 
 
 if __name__ == "__main__":

@@ -16,7 +16,6 @@
 #   track/sensor/<digits>   ACTIVE | INACTIVE
 #   track/turnout/<digits>  CLOSED | THROWN
 # Anything else, track/cmd/... included, is dropped. This never moves a motor.
-# why: R74 point 5, fake feedback only while the layout is off; a refusal is answered nak; track/sensor/1567 is that lamp, never published
 # Runs from the Pi Start Up. Python 2 (Jython) and 3 compatible; no print_function.
 
 import re
@@ -27,8 +26,6 @@ from java.beans import PropertyChangeListener
 MEMORY = "IMHART_MIMIC"
 MAX_LINES = 500
 _LINE = re.compile(r"^track/(sensor|turnout)/([0-9]{1,6}) ([A-Z]+)$")
-LINK_SENSOR = "M2S1567"
-LINK_TOPIC_ADDR = "1567"
 _ALLOWED = {
     "sensor": ("ACTIVE", "INACTIVE"),
     "turnout": ("CLOSED", "THROWN"),
@@ -64,9 +61,6 @@ def parse_request(value):
         if m is None or m.group(3) not in _ALLOWED[m.group(1)]:
             rejected += 1
             continue
-        if m.group(1) == "sensor" and int(m.group(2)) == int(LINK_TOPIC_ADDR):
-            rejected += 1
-            continue
         good.append(("track/%s/%s" % (m.group(1), m.group(2)), str(m.group(3))))
     rejected += max(0, len(body) - MAX_LINES)
     return good, rejected
@@ -89,22 +83,6 @@ def _publish(adapter, topic, payload):
     adapter.publish(topic, payload, True)
 
 
-class Refused(Exception):
-    pass
-
-
-def refusal():
-    try:
-        sensor = sensors.getSensor(LINK_SENSOR)  # noqa: F821 - JMRI Jython global
-        if sensor is None:
-            return "the LCOS link sensor %s is missing" % LINK_SENSOR
-        if sensor.getKnownState() != jmri.Sensor.INACTIVE:
-            return "the LCOS link is not down (%s is not INACTIVE): the layout is on or its state is unknown" % LINK_SENSOR
-        return ""
-    except Exception as exc:
-        return "the layout state cannot be read (%s)" % (exc,)
-
-
 def handle(value, adapter=None):
     """Publish one request. Returns the number of messages sent."""
     good, rejected = parse_request(value)
@@ -112,10 +90,6 @@ def handle(value, adapter=None):
         print("mimic_relay: dropped %d line(s) that are not LCOS feedback" % rejected)
     if not good:
         return 0
-    why = refusal()
-    if why:
-        print("mimic_relay: refused, nothing published: %s" % why)
-        raise Refused(why)
     adapter = adapter or _mqtt_adapter()
     if adapter is None:
         print("mimic_relay: no MQTT connection, nothing published")
@@ -136,17 +110,12 @@ class _Listener(PropertyChangeListener):
     def propertyChange(self, event):
         if event.getPropertyName() != "value" or not is_request(event.getNewValue()):
             return
-        reply = "ack "
-        why = ""
         try:
             handle(event.getNewValue())
-        except Refused as exc:
-            reply = "nak "
-            why = " " + str(exc).replace("\n", " ")
         except Exception as exc:
             print("mimic_relay: request failed: %s" % (exc,))
         try:
-            event.getSource().setValue(reply + _lines(event.getNewValue())[0] + (why if reply == "nak " else ""))
+            event.getSource().setValue("ack " + _lines(event.getNewValue())[0])
         except Exception as exc:
             print("mimic_relay: ack failed: %s" % (exc,))
 
