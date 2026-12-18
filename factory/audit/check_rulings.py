@@ -288,7 +288,8 @@ def numbers(before: list[dict], rows: list[dict]) -> list[str]:
 
 
 def provenance(before: tuple[list[dict], list[dict]], rows: list[dict]) -> list[str]:
-    known = {r.get("id") for r in before[0]} | {w.get("id") for w in before[1]}
+    # why: a row brought back from [[withdrawn]] is recorded again, so R76 and R77 apply to it as to a new row
+    known = {r.get("id") for r in before[0]}
     out = []
     for row in rows:
         rid = row.get("id", "?")

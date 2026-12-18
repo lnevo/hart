@@ -19,8 +19,8 @@ from ratchet_base import BaseError, resolve, texts
 
 ROOT = hartlib.root.REPO_ROOT
 JOBS = "factory/ci/job_timings.toml"
-# why: step_timings.sh is the shell writer of the log, run_progress.py the Python one; a script naming either is timed
-TIMED = re.compile(r"\bstep_timings\b|\brun_progress\b")
+# why: a code line calling step_timings.sh's functions or run_progress (the log's two writers) times a job; a comment does not
+TIMED = re.compile(r"^(?!\s*#).*?(?:\bstep_timings_\w+|\brun_progress\.\w)", re.M)
 
 
 class JobsError(Exception):

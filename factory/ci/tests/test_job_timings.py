@@ -16,8 +16,8 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci")
 import job_timings as JT
 
-TIMED_SH = "source factory/pipeline/step_timings.sh\n"
-TIMED_PY = "import run_progress\n"
+TIMED_SH = 'source factory/pipeline/step_timings.sh\nstep_timings_open "$ROOT" check\n'
+TIMED_PY = "import run_progress\nwith run_progress.timed('wait', 'x'):\n    pass\n"
 PLAIN = "echo hi\n"
 
 
@@ -80,6 +80,12 @@ class Baseline(Repo):
         self.assertEqual(self.problems(), ["c: records step timings now; take it off unprofiled"])
         self.write(JT.JOBS, jobs_file([], ("a", "a.sh"), ("b", "b.py"), ("c", "c.sh")))
         self.assertEqual(self.problems(), [])
+
+    def test_a_writer_named_only_in_a_comment_or_import_is_untimed(self) -> None:
+        for text in ("# TODO: use run_progress.timed here\n", "  # step_timings_open later\n", "import run_progress\n"):
+            with self.subTest(text=text):
+                self.write("c.sh", text)
+                self.assertEqual(self.problems(), [])
 
     def test_a_job_that_loses_its_timings_fails(self) -> None:
         self.write("a.sh", PLAIN)

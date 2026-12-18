@@ -186,11 +186,12 @@ class Provenance(Repo):
         self.write(CR.REGISTRY, bare(row(text="A reworded rule."), "reviewed", "accepted"))
         self.assertEqual(self.problems(), [])
 
-    def test_a_withdrawn_id_brought_back_is_not_new(self) -> None:
+    def test_a_withdrawn_id_brought_back_needs_both(self) -> None:
         gone = (
             '\n[[withdrawn]]\nid = "R2"\ndate = "2026-12-01"\nwithdrawn = "2026-12-04"\ntext = "A rule."\nwhy = "w"\n'
         )
-        self.assertEqual(CR.provenance(CR.parse(row() + gone, "x"), [{"id": "R2"}]), [])
+        found = CR.provenance(CR.parse(row() + gone, "x"), [{"id": "R2"}])
+        self.assertEqual(sorted(found), sorted(f"R2: a new row needs {k} ({v})" for k, v in CR.PROVENANCE.items()))
 
     def test_an_empty_or_non_text_field_fails(self) -> None:
         for value in ('""', '"  "', "3", "[]"):

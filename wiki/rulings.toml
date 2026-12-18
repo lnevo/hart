@@ -948,7 +948,7 @@ enforcer = [
   "test:factory/ci/tests/test_job_timings.py::Baseline::test_the_unprofiled_list_may_not_grow",
 ]
 motive = "owner"
-gap = "the check reads the jobs listed in factory/ci/job_timings.toml; a job left off that list, and the API worker jobs, which run outside this repo, are not seen. A script counts as timed when it names step_timings.sh or run_progress, not when every step is timed"
+gap = "the check reads the jobs listed in factory/ci/job_timings.toml; a job left off that list, and the API worker jobs, which run outside this repo, are not seen. A script counts as timed when a code line calls a step_timings_ function or uses run_progress, not when every step is timed"
 reviewed = "Fable (advisor), rulings review 2026-12-18 (jobs/rulings-review-1218/FABLE.md)"
 accepted = "owner decisions 13:41, 2026-12-18: R75 as in the second pass (jobs/rulings-review-1218/FABLE.md)"
 
