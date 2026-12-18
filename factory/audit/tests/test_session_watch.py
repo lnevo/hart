@@ -272,14 +272,14 @@ class Delivery(Fixture):
         with (
             mock.patch.object(clear_session, "tty_of", return_value="/dev/ttys001"),
             mock.patch.object(clear_session, "iterm", side_effect=fake_iterm),
-            mock.patch.object(clear_session, "input_empty", return_value=True),
+            mock.patch.object(clear_session, "screen_input_empty", return_value=True),
         ):
             write(inbox.waiter_path("desk", self.base), str(PID))
             sw.deliver([sw.Alert("a", "desk", "x")], c, True, w)
             self.assertEqual(calls, [])
             inbox.waiter_path("desk", self.base).unlink()
             log = sw.deliver([sw.Alert("b", "desk", "y")], c, True, w)
-        self.assertEqual(calls, ["read", "type"])
+        self.assertEqual(calls, ["type"])
         self.assertEqual(len(log), 1)
 
     def test_type_fallback_respects_nonempty_input(self) -> None:
