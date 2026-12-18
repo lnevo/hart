@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -198,6 +199,63 @@ class RemoveNamed(unittest.TestCase):
         self.assertTrue(self.branch())
         locked = [t for t in WT.worktrees(self.main) if t.path == self.wt]
         self.assertEqual(locked[0].lock_reason, reason)  # why: a refusal puts the lock back as it was
+
+    def main_copy_only(self, main_copy: bool = True) -> str:
+        sub = self.add_submodule()
+        for ref in sh("git", "for-each-ref", "--format=%(refname)", "refs/remotes/", cwd=sub).split():
+            sh("git", "update-ref", "-d", ref, cwd=sub)
+        if main_copy:
+            sh("git", "clone", "-q", self.base + "/subsrc", self.main + "/ext/sub", cwd=self.base)
+        self.push_branch()
+        return sub
+
+    def test_a_submodule_commit_held_only_by_the_main_checkouts_copy_is_removed(self) -> None:
+        sub = self.main_copy_only()
+        self.assertNotEqual(sh("git", "rev-list", "-n1", "HEAD", "--not", "--remotes", cwd=sub), "")
+        removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+        self.assertFalse(os.path.exists(self.wt))
+
+    def test_a_new_submodule_commit_or_branch_beyond_the_main_copy_is_kept(self) -> None:
+        sub = self.main_copy_only()
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "local only", cwd=sub)
+        sh("git", *IDENT, "commit", "-q", "-am", "bump", cwd=self.wt)
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertIn("submodule ext/sub has commits on no remote branch, here or in the main checkout's copy", line)
+        sh("git", "checkout", "-q", "-b", "side", cwd=sub)
+        sh("git", "checkout", "-q", "HEAD~1", cwd=sub)  # why: HEAD back on the main copy's commit; branch side ahead
+        sh("git", *IDENT, "commit", "-q", "-am", "unbump", cwd=self.wt)
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertFalse(removed, "a local branch of the clone ahead of every ref keeps the worktree")
+        self.assertTrue(os.path.isdir(sub))
+
+    def test_a_missing_empty_or_broken_main_copy_keeps_the_worktree(self) -> None:
+        sub = self.main_copy_only(main_copy=False)
+        os.makedirs(self.main + "/ext/sub")  # why: an empty folder must not answer for the superproject
+        for state in ("empty", "broken", "missing"):
+            removed, line = self.remove("x")
+            self.assertFalse(removed, state)
+            self.assertIn("in the main checkout's copy", line)
+            if state == "empty":
+                Path(self.main, "ext/sub/.git").write_text("gitdir: /nonexistent\n")
+            elif state == "broken":
+                shutil.rmtree(self.main + "/ext/sub")
+        self.assertTrue(os.path.isdir(sub))
+
+    def test_a_commit_the_main_copy_holds_only_as_a_dangling_object_is_kept(self) -> None:
+        sub = self.main_copy_only()
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "local only", cwd=sub)
+        sh("git", *IDENT, "commit", "-q", "-am", "bump", cwd=self.wt)
+        self.push_branch()
+        sh("git", "fetch", "-q", sub, "HEAD", cwd=self.main + "/ext/sub")  # why: object and FETCH_HEAD only
+        head = sh("git", "rev-parse", "HEAD", cwd=sub)
+        self.assertEqual(sh("git", "cat-file", "-t", head, cwd=self.main + "/ext/sub"), "commit")
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertIn("submodule ext/sub has commits on no remote branch", line)
 
     def test_a_clean_worktree_with_a_submodule_is_removed_and_its_pushed_branch_deleted(self) -> None:
         self.add_submodule()

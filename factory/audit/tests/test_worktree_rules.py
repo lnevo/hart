@@ -240,7 +240,7 @@ class NoPr(Trees):
         self.sweep(dry_run=True, report=report)
         return {e["path"]: e for e in report}
 
-    def test_an_empty_worktree_over_an_hour_old_goes_with_its_submodule_and_branch(self) -> None:
+    def merged_with_submodule(self) -> str:
         src = self.base + "/subsrc"
         sh("git", "init", "-q", "-b", "main", src, cwd=self.base)
         sh(
@@ -261,6 +261,10 @@ class NoPr(Trees):
         path = self.tree("hk-merged-note", "agent/claude/hk-merged-note", idle_hours=1.5)
         sh("git", "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init", cwd=path)
         self.age(path, 1.5)
+        return path
+
+    def test_an_empty_worktree_over_an_hour_old_goes_with_its_submodule_and_branch(self) -> None:
+        path = self.merged_with_submodule()
         lines = self.sweep()
         self.assertIn(
             f"removed {path} (agent/claude/hk-merged-note, no PR, nothing beyond origin/main, untouched 1 hour(s))",
@@ -268,6 +272,18 @@ class NoPr(Trees):
         )
         self.assertFalse(os.path.isdir(path))
         self.assertIsNone(WT.branch_head("agent/claude/hk-merged-note", self.main))
+
+    def test_a_submodule_commit_only_the_main_checkouts_copy_holds_does_not_keep_the_worktree(self) -> None:
+        path = self.merged_with_submodule()
+        sub = path + "/ext/sub"
+        for ref in sh("git", "for-each-ref", "--format=%(refname)", "refs/remotes/", cwd=sub).split():
+            sh("git", "update-ref", "-d", ref, cwd=sub)  # why: as a clone whose refs came from the main copy
+        lines = self.sweep()
+        self.assertIn(
+            f"removed {path} (agent/claude/hk-merged-note, no PR, nothing beyond origin/main, untouched 1 hour(s))",
+            lines,
+        )
+        self.assertFalse(os.path.isdir(path))
 
     def test_a_no_pr_branch_is_forced_only_when_its_commit_is_on_a_remote_branch(self) -> None:
         tree = WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note(RULES.NO_PR))
