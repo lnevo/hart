@@ -46,6 +46,7 @@ reusable_ops_pull_worktree() {
 AUTOPULL_KEPT_FILE=""   # that temp file while the Store pull runs
 AUTOPULL_TARGET=""   # the checkout the Operations and roster pulls write into, once autopull_target chose it
 AUTOPULL_TOPIC=""    # the new worktree's topic, when autopull_target made one
+AUTOPULL_DIRTY_WT="" # the reused worktree that held uncommitted files, for the final STOP text
 
 # autopull_target WHAT: sets AUTOPULL_TARGET (this checkout, a reused ops-pull-* worktree, or a new one), once per
 # run. Returns 1, with the reason added to autopull_pi_changes' failed, when the worktree cannot be made.
@@ -65,6 +66,7 @@ autopull_target() {
   if [[ -n "$existing" && -d "$existing" ]]; then
     AUTOPULL_TARGET="$existing"   # an earlier auto-pull not merged yet
     if [[ -n "$(git -C "$existing" status --porcelain 2>/dev/null)" ]]; then
+      AUTOPULL_DIRTY_WT="$existing"
       echo "NOTE: the $what pull reuses $existing, which still holds an earlier auto-pull that is not committed; the pull stops there on those changes. Commit and merge it, or remove that worktree, then deploy." >&2
     fi
     return 0
@@ -169,6 +171,9 @@ autopull_pi_changes() {
     fi
   fi
   if [[ -n "$failed" ]]; then
+    if [[ -n "$AUTOPULL_DIRTY_WT" ]]; then
+      failed+=$'\n'"The reused worktree $AUTOPULL_DIRTY_WT holds uncommitted files from an earlier auto-pull, which stops the pull: commit or remove it, then run the deploy again."$'\n'
+    fi
     pi_stop "${kept}STOP: the pull failed. ${failed}Nothing was shipped. HART_DISCARD_PI_CHANGES=1 replaces the Pi's files anyway."
   fi
   pi_stop "${kept}STOP: the Pi's changes are saved, not shipped. HART_DISCARD_PI_CHANGES=1 replaces them anyway."
