@@ -132,7 +132,7 @@ class Land(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
-        env = mock.patch.dict(os.environ, {"HART_CI_REPO": land_case.SLUG})
+        env = mock.patch.dict(os.environ, {"HART_CI_REPO": land_case.SLUG, "HART_STEP_TIMINGS_LOG": ""})
         env.start()
         self.addCleanup(env.stop)
         late_note(self.folder)

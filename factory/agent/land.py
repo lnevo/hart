@@ -57,6 +57,7 @@ import land_queue  # noqa: E402
 import land_resync  # noqa: E402
 import pr_mix  # noqa: E402
 import pr_watch  # noqa: E402
+import run_progress  # noqa: E402
 from land_wait import (  # noqa: E402,F401
     CHECK,
     GH_NETWORK_ERROR,
@@ -452,7 +453,9 @@ class Lander(Waits):
             self.check_main(number, pr)
             pr = self.resynced_pr(number, pr)
             self.check_strict()
-            if self.wait_turn(number):  # why: main and the PR moved while it waited
+            with run_progress.timed("wait", "land-queue"):
+                moved = self.wait_turn(number)
+            if moved:  # why: main and the PR moved while it waited
                 pr = self.open_pr(number, resync=False)
                 self.check_reviewed(number, pr)
                 self.check_main(number, pr)
@@ -463,7 +466,8 @@ class Lander(Waits):
                 self.check_reviewed(number, pr := self.open_pr(number))  # why: a push may land at `gh pr ready`
             self.check_merged(number, pr)
             self.arm(number, str(pr["headRefOid"]))
-            self.merged_sha = self.wait_merged(number, str(pr["headRefOid"]))
+            with run_progress.timed("wait", "land-ci"):
+                self.merged_sha = self.wait_merged(number, str(pr["headRefOid"]))
         except AlreadyMerged as e:
             self.merged_sha = str(e)
         except LandError as e:
