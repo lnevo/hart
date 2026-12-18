@@ -68,6 +68,17 @@ class ProjectSamplesTest(unittest.TestCase):
             work.project_samples(p, samples, now), [s for s in samples if at("12:00") <= s["at"] <= at("13:00")]
         )
 
+    def test_spanned_matches_the_scan_it_replaced_for_unordered_samples_and_overlapping_spans(self):
+        samples = [{"at": at(f"{(i * 7) % 24:02d}:{(i * 13) % 60:02d}"), "kind": "sample"} for i in range(200)]
+        spans = [
+            [round(datetime.fromisoformat(at(a)).timestamp() * 1000) for a in pair]
+            for pair in (("03:00", "09:30"), ("08:00", "12:00"), ("20:15", "20:15"))
+        ]
+        times = [round(work.ms(s["at"]) * 1000) for s in samples]
+        scan = [s for s, t in zip(samples, times, strict=True) if any(a <= t <= z for a, z in spans)]
+        self.assertEqual(work.spanned(samples, spans), scan)
+        self.assertEqual(work.spanned(samples, []), [])
+
 
 if __name__ == "__main__":
     unittest.main()

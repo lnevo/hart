@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tarfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -163,11 +164,14 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
         with steps.step("fetch"):
             fetch_if_due()
     out.mkdir(parents=True, exist_ok=True)
-    with steps.step("pages"):
-        pages(out, from_checkout)
     data = out / "data"
     data.mkdir(exist_ok=True)
     built = work.events.now().isoformat(timespec="seconds")
+    # why: the Pi reads are waits; they run beside the rest of the build and are joined at the end
+    pool = ThreadPoolExecutor(max_workers=1)
+    layout_job = pool.submit(timed_layout, steps, data, built, netdata or NETDATA)
+    with steps.step("pages"):
+        pages(out, from_checkout)
     with steps.step("work"):
         work.main([str(data / "work.json")] + ([] if sample else ["--no-sample"]))
     if sample:  # why: only cron's minute build samples; a scratch or preview build raises no owner notice
@@ -184,8 +188,9 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
         warnings += news_json(data, from_checkout)
     with steps.step("headquarters"):
         warnings += headquarters_json(data, from_checkout)
-    with steps.step("layout"):
-        warnings += network_and_layout(data, built, netdata or NETDATA)
+    with steps.step("layout.wait"):
+        warnings += layout_job.result()
+    pool.shutdown()
     steps.total()
     return warnings
 
@@ -257,6 +262,11 @@ def news_json(data: Path, from_checkout: bool) -> list[str]:
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
         return [*warnings, f"news.json not built: {e}"]
     return warnings
+
+
+def timed_layout(steps: step_timer.Steps, data: Path, built: str, src: Path) -> list[str]:
+    with steps.step("host.pi"):
+        return network_and_layout(data, built, src)
 
 
 def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
