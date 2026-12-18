@@ -4,7 +4,8 @@
 #
 # Usage: ship_pi.sh [--dry-run] STAGED_PI_DIR     (the pi/ folder stage.sh built)
 #   --dry-run  rsync -n --stats only: no drop folder, no apply
-# PanelPro quit for this deploy (pi_quit_panelpro.sh --for-deploy) comes back also when this step fails.
+# Right before the apply JMRI on the Pi is quit (pi_quit_panelpro.sh --for-deploy) and the Pi's files are checked and
+# pulled once, so no late save is replaced (R1); PanelPro quit for this deploy comes back also when this step fails.
 # Run alone it repeats the gate's host checks (the Pi answers over ssh, nothing unpulled on it); the entry point
 # exports HART_GATED=1 once gate.sh has passed in the same run, and they are not asked twice.
 set -euo pipefail
@@ -63,8 +64,14 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
 fi
 push_rsync "$STAGE" "${PI_HOST}:${PI_DROP}/"
 if [[ "$DRY_RUN" -eq 0 ]]; then
-  # The gate ran before the rsync: a Store or an Operations save made since then would be replaced, so ask again
-  # right before the apply (R1). A stop removes the drop (on_exit).
+  # The gate ran before the rsync: a Store or an Operations save made since then would be replaced (R1). So JMRI on
+  # the Pi is quit first (PanelPro, or DecoderPro on the profile: nothing can be saved after it), then the Pi's files
+  # are asked about once and pulled if they changed, then the apply. A stop removes the drop (on_exit); PanelPro
+  # quit for this deploy comes back.
+  if [[ "${HART_DISCARD_PI_CHANGES:-0}" != "1" ]]; then   # why: a discard replaces what the Pi holds, so nothing is pulled
+    bash "${HART_AUTOPULL_QUIT:-$ROOT/tools/hosts/pi_quit_panelpro.sh}" --for-deploy \
+      || pi_stop "STOP: could not quit JMRI on the Pi (tools/hosts/pi_quit_panelpro.sh --for-deploy), so nothing was applied."
+  fi
   check_pi_unpulled
   # The owner may have taken the layout during the transfer: PanelPro's restart is refused then, so apply nothing.
   "$ROOT/tools/hosts/operating.sh" guard "applying the package on the Pi" || exit $?
