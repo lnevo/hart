@@ -70,6 +70,13 @@ class HeadquartersPages(unittest.TestCase):
         self.assertNotIn("svg.remove()", body, "a live fill must redraw the tile's chart, not delete it")
         self.assertIn("hartSpark(svg, series)", body)
 
+    def test_superintendent_lanes_keep_their_bars_when_the_live_table_replaces_the_sample(self) -> None:
+        text = (WWW / "admin/super/index.html").read_text(encoding="utf-8")
+        call = text[text.index('hqFill("lanes"') :].split("\n", 1)[0]
+        self.assertIn("hqLaneScale(now)", call, "the live table keeps the time scale column")
+        self.assertIn("hqLaneBar(l, now)", text, "each live lane row gets a bar")
+        self.assertIn('class: "trackway"', text)
+
     def test_live_figures_still_fetch_status_data(self) -> None:
         for rel in PAGES:
             if rel == "admin/eng/index.html":
