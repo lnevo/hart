@@ -105,7 +105,7 @@ STALE = "/tmp/jmri_cmd.stale"
 
 
 def _discard_stale():
-    # A command dropped while JMRI was down would run at this start with nobody watching: keep it aside, unrun.
+    # why: a command dropped while JMRI was down would run at this start with nobody watching
     if not os.path.exists(CMD):
         return
     if os.path.exists(STALE):

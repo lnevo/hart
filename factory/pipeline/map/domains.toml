@@ -106,6 +106,7 @@ publishes = [
     "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",  # why: the deploy tests run it against stub ssh (test_drop_job_flag)
     "jmri/layouts/hart/scripts/hide_cats_desk_windows.py",  # why: common.sh's Jython list; stage.sh copies it
     "jmri/layouts/hart/scripts/mimic_relay.py",  # why: a row of jython_scripts.txt; stage.sh copies it
+    "jmri/layouts/hart/scripts/jmri_cmd_watcher.py",  # why: the one reader of the command drop; test_jmri_cmd_writers.py names it
     "jmri/layouts/hart/scripts/sts_car_sync.py",  # why: a row of jython_scripts.txt; stage.sh copies it
     "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py",  # why: stage.sh runs it and copies it
     "jmri/resources/jmri-web",  # why: stage.sh copies the folder whole (rsync) as the JMRI web override
@@ -300,6 +301,7 @@ publishes = [
     "factory/agent/ux_rubric_5.toml",
     "factory/agent/holds.py",  # the site deploy and its test take the deploy lock (ML-L2)
     "factory/data/entities.csv",  # hartlib.hand_tables (Core) reads the CSV masters it names
+    "factory/status/layout.py",  # why: the status build writes a command to the watcher drop; test_jmri_cmd_writers.py names it
 ]
 # Factory's checks and tests read freely; its acting tools (factory/agent, factory/repo, factory/pipeline, hooks, ...) do not.
 free_reads = [
