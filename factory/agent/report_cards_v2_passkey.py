@@ -14,7 +14,7 @@ from pathlib import Path
 
 SITE = "https://www.hartrailroad.com"
 AUTH = "https://auth.hartrailroad.com"
-GUARDED = ("/status/", "/remote/admin/", "/sessions/admin/")
+GUARDED = ("/status/", "/admin/vpn/", "/sessions/admin/")
 TIMEOUT = 15
 
 # why: a Fetch returns (status, Location header, body) and raises OSError when there is no answer, so tests fake it
