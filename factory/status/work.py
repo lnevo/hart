@@ -140,16 +140,29 @@ def hook_blocks(path: Path = HOOK_BLOCKS, since: datetime | None = None) -> list
 # ---- the whole file ----
 
 
-def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
-    """The samples from the project's first event to its end (now while it runs), thinned to SAMPLES_SHOWN."""
+def samples_span(p: Project, now: datetime) -> list[int]:
+    # why: [from, to] in epoch ms, the first event to the end (now while it runs); [] with no events
     if not p.timeline:
         return []
-    a = ms(p.timeline[0]["at"])
-    z = now.timestamp() if p.status == "running" or not p.timeline else ms(p.ended or p.timeline[-1]["at"])
-    inside = [s for s in samples if a <= ms(s["at"]) <= z]
+    z = now.timestamp() if p.status == "running" else ms(p.ended or p.timeline[-1]["at"])
+    return [round(ms(p.timeline[0]["at"]) * 1000), round(z * 1000)]
+
+
+def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    """The samples inside the project's span, thinned to SAMPLES_SHOWN; work/projects.js spanSamples repeats this rule."""
+    span = samples_span(p, now)
+    if not span:
+        return []
+    inside = [s for s in samples if span[0] <= round(ms(s["at"]) * 1000) <= span[1]]
     step = -(-len(inside) // SAMPLES_SHOWN) or 1
     # why: Windows is sampled about every fifth minute, so even thinning drops most of its points; they are all kept
     return [s for i, s in enumerate(inside) if i % step == 0 or "win_load1" in s]
+
+
+def spanned(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[dict[str, Any]]:
+    # why: the samples inside at least one project's span, each once
+    times = [round(ms(s["at"]) * 1000) for s in samples]
+    return [s for s, t in zip(samples, times, strict=True) if any(a <= t <= z for a, z in spans)]
 
 
 @dataclass(frozen=True)
@@ -217,7 +230,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     unowned.label_proposed(projects, proposed.by_pr(topics))
     waves.split_dependabot(projects, prs, now, Project, Lane)
     for p in projects:
-        p.samples = project_samples(p, samples, now)
+        p.samples_span = samples_span(p, now)
     owned = {n for p in projects for ln in p.lanes for n in ln.prs}
     today = now.date().isoformat()
     flow = None
@@ -253,6 +266,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
             for h in ("pi", "win", "website")
         },
         "samples": [e for e in samples if ms(e["at"]) >= sample_from],
+        # why: main() moves this out to data/samples.json, so the projects' spans share one copy of the samples
+        "project_samples": spanned(samples, [p.samples_span for p in projects if p.samples_span]),
         "blocks": logs.blocks,
         "main": logs.main,
         "lands_stopped": lands_stopped(evs, prs),
@@ -318,10 +333,12 @@ def main(argv: list[str] | None = None) -> int:
         ran = evs if since <= trial_from else list(events.read(trial_from, kinds=("ready",)))
         data["ctx_trial"]["process"] = ctx_trial.process_rows(ran, session_line.events_log(), now.date())
     with steps.step("work.write"):
-        tmp = args.out + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-        os.replace(tmp, args.out)
+        shared = {"schema": 1, "built": data["built"], "shown": SAMPLES_SHOWN, "samples": data.pop("project_samples")}
+        for path, doc in ((str(Path(args.out).with_name("samples.json")), shared), (args.out, data)):
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+            os.replace(tmp, path)
     return 0
 
 

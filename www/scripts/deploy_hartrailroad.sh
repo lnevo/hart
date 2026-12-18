@@ -9,9 +9,13 @@
 # (make orient shows them; --status prints them). It stops before the build when main's push run of check.yml for
 # HEAD ended red, and waits for a run still going when the changes need it (tools/hosts/deploy/ci_wait.py --site).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
-# --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies only status/; cron runs it every
-# minute, under its own lock (a run still going skips the minute). It copies nothing unless status/ asks for a login, nothing when the built files are unchanged since the last upload (D1215-b904),
+# --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies only its data,
+# status/data/*.json, never the pages; cron runs it every minute, under its own lock (a run still going skips the minute).
+# It copies nothing unless status/ asks for a login, nothing when the built data is unchanged since the last upload (D1215-b904),
 # and the site deploy never deletes status/.
+# Only top-level *.json files in data/ go up; any other file there needs the script changed.
+# --portal-pages copies only the pages (the build without data/) to status/ and leaves status/data/ alone. Run it by hand
+# after factory/status/site changed on origin/main, never from cron. It takes the portal lock and checks the login first.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel)"
@@ -41,15 +45,17 @@ MANIFEST="$(cd "$COMMON/.." && pwd)/.deploy-manifest.json"
 FORCE=""
 ALLOW_BEHIND=""
 PORTAL=""
+PAGES=""
 for arg in "$@"; do
   case "$arg" in
     --force) FORCE="--allow-drop" ;;
     --allow-behind) ALLOW_BEHIND=1 ;;
     --portal) PORTAL=1 ;;
+    --portal-pages) PORTAL=1; PAGES=1 ;;
     --status)
       if [[ -f "$MANIFEST" ]]; then cat "$MANIFEST"; else echo "No deploy record at $MANIFEST"; fi
       exit 0 ;;
-    *) echo "usage: $0 [--force] [--allow-behind] [--status] [--portal]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--force] [--allow-behind] [--status] [--portal | --portal-pages]" >&2; exit 2 ;;
   esac
 done
 
@@ -77,6 +83,7 @@ take_lock() {
 if ! take_lock; then
   holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
   if [[ -z "$holder" ]] || kill -0 "$holder" 2>/dev/null; then
+    [[ -z "$PAGES" ]] || { echo "portal-pages: a portal run is going; nothing was copied, run it again in a minute" >&2; exit 1; }
     [[ -z "$PORTAL" ]] || { echo "portal: the last portal run is still going; skipped this minute" >&2; exit 0; }
     echo "Refusing to deploy: another site deploy is running (PID ${holder:-?}, $(cat "$LOCK/where" 2>/dev/null || echo '?'))." >&2
     exit 1
@@ -111,7 +118,9 @@ trap cleanup EXIT
 if [[ -n "$PORTAL" ]]; then
   # The v2 report cards' daily run (wiki/projects/kpi-v2.md, Strategy step 6), in the background: once a day it
   # measures and scores, and the portal shows the result beside the recorded scores.
-  if [[ -f "$REPO/factory/agent/report_cards_v2.py" ]]; then
+  if [[ -n "$PAGES" ]]; then
+    :  # why: the cron's side jobs (the daily run, the desk snapshot) are not started by a hand-run page copy
+  elif [[ -f "$REPO/factory/agent/report_cards_v2.py" ]]; then
     mkdir -p "$HOME/.cache/hart/report-cards"
     nohup python3 "$REPO/factory/agent/report_cards_v2.py" daily >>"$HOME/.cache/hart/report-cards/daily.log" 2>&1 </dev/null &
   else
@@ -119,7 +128,7 @@ if [[ -n "$PORTAL" ]]; then
     echo "warning: no $REPO/factory/agent/report_cards_v2.py; the report cards' daily run did not start" >&2
   fi
   # why: the dispatch desk's optional snapshot (D1215-10cf) runs detached, so it never slows or fails this run; the helper exits quietly when the private tick.sh is absent
-  [[ ! -f "$ROOT/scripts/desk_tick.sh" ]] || nohup /bin/bash "$ROOT/scripts/desk_tick.sh" >/dev/null 2>&1 </dev/null &
+  [[ -n "$PAGES" || ! -f "$ROOT/scripts/desk_tick.sh" ]] || nohup /bin/bash "$ROOT/scripts/desk_tick.sh" >/dev/null 2>&1 </dev/null &
   step_done start
   WORK="$(mktemp -d)"
   python3 "$REPO/factory/status/build.py" "$WORK/status"
@@ -151,11 +160,20 @@ if [[ -n "$PORTAL" ]]; then
     echo "$1"
     if [[ "$1" == *.json ]]; then LC_ALL=C sed -E 's/"built": ?"[^"]*"/"built":""/g' "$1" | shasum; else shasum <"$1"; fi
   }
-  now="$(cd "$WORK/status" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
-  step_done hash
-  if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" ]]; then
-    echo "portal: unchanged since the last upload, no upload"
-    exit 0
+  # why: the cron sends data/*.json and, when the pages changed, the pages too, so the data and the pages that read it
+  # never come from two builds; the pages have their own hash, kept apart from the data's
+  now=""
+  pages_now=""
+  pages_last="$cache/portal-pages-upload.sha256"
+  if [[ -z "$PAGES" ]]; then
+    [[ -d "$WORK/status/data" ]] || { echo "portal: not uploading, the build made no data/ folder" >&2; exit 1; }
+    now="$(cd "$WORK/status/data" && find . -maxdepth 1 -type f -name '*.json' | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
+    pages_now="$(cd "$WORK/status" && find . -path ./data -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do hash_one "$f"; done | shasum | cut -d' ' -f1)"
+    step_done hash
+    if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" && -n "$pages_now" && -f "$pages_last" && "$(cat "$pages_last")" == "$pages_now" ]]; then
+      echo "portal: unchanged since the last upload, no upload"
+      exit 0
+    fi
   fi
   # why: the host key is checked against a file the owner makes (the server's line from ~/.ssh/known_hosts), so ssh
   # never adds a key on its own (the "Permanently added" warning) and a changed key stops the copy
@@ -164,7 +182,20 @@ if [[ -n "$PORTAL" ]]; then
     echo "portal: not uploading, $known is missing or empty; the owner must create it with the deploy server's host key line" >&2
     exit 1
   fi
-  "$RSYNC" -az --delete -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
+  if [[ -n "$PAGES" ]]; then
+    # why: the pages and the cron's data stay apart: nothing under data/ is sent, and --delete never reaches it
+    "$RSYNC" -az --delete --exclude='/data/' --filter='P /data/' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
+    step_done upload_pages
+    exit 0
+  fi
+  if [[ -n "$pages_now" ]] && ! { [[ -f "$pages_last" ]] && [[ "$(cat "$pages_last")" == "$pages_now" ]]; }; then
+    # why: pages first, so a page that reads a new data field is live before the data that has it
+    "$RSYNC" -az --delete --exclude='/data/' --filter='P /data/' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/" "${DEST}status/"
+    step_done upload_pages
+    mkdir -p "$cache" && echo "$pages_now" >"$pages_last.new" && mv "$pages_last.new" "$pages_last"
+  fi
+  # why: the include list sends data/*.json only; the excluded rest of status/data/ on the server is not deleted
+  "$RSYNC" -az --delete --include='*.json' --exclude='*' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/data/" "${DEST}status/data/"
   step_done upload
   mkdir -p "$cache" && echo "$now" >"$last.new" && mv "$last.new" "$last"
   exit 0

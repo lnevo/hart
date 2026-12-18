@@ -12,7 +12,7 @@
 /* One project: an executive summary on top (owner, 2026-12-05): the wiki page's Goal line and the project in one
    status line. The wave-dashboard detail (owner, 2026-11-27: tiles, timeline, two charts and the updates feed, the lanes
    table) stays open under a plain Details heading, never folded (owner, 2026-12-05). Between them the Open now panel
-   lists each open lane and what it waits on (factory/status/lane_waits.py). ?id=<project> reads data/work.json;
+   lists each open lane and what it waits on (factory/status/lane_waits.py). ?id=<project> reads data/work.json and data/samples.json;
    ?id=<id>&h=1 reads data/history.json, the earlier claude.ai dashboards rebuilt from their saved data. */
 .row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;align-items:stretch}
 .row3>.panel{display:flex;flex-direction:column;min-height:300px}
@@ -140,6 +140,8 @@ Portal.every(async()=>{
   const D=await Portal.data(HIST?'history':'work');
   const p=D.projects.find(x=>x.id===ID);
   if(!p) throw new Error(`no project "${ID}" in data/${HIST?'history':'work'}.json`);
+  // why: a project of the earlier dashboards carries its own samples; the others take theirs from data/samples.json
+  if(!p.samples){const SM=await Portal.data('samples'); p.samples=Work.spanSamples(SM.samples,SM.shown,p.samples_span)}
   header(p,D);
   Portal.sections([{id:'about',render:x=>about(x,D)},{id:'open',render:x=>openNow(x,D)},{id:'now',render:tiles},{id:'chronology',render:x=>chronologyBlock($('#chron'),x,ms(D.built||x.ended||x.started))},
     {id:'load',render:x=>charts(x,D)},{id:'updates',render:feed},{id:'lanes',render:x=>{$('#lanenote').textContent=`${x.lanes.length} lanes`;$('#lanetable').innerHTML=lanesTable(x)||'<p class="note">No lanes logged.</p>'}}],p,null);

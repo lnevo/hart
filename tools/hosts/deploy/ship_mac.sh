@@ -132,14 +132,9 @@ install_resources_local() {
     [[ -d "$src" ]] || return 0
     local dest="$1/resources/roster"
     mkdir -p "$dest"
-    # A photo that differs is kept in backups/roster_photos first; a failed copy is named, not hidden.
-    local f kept="$1/backups/roster_photos/pre_deploy_$(date +%Y%m%d_%H%M%S)"
+    local f
     for f in "$src/"*.jpg; do
       [[ -f "$f" ]] || continue
-      if [[ -f "$dest/${f##*/}" ]] && ! cmp -s "$f" "$dest/${f##*/}"; then
-        mkdir -p "$kept"
-        cp -p "$dest/${f##*/}" "$kept/" || { echo "STOP: could not keep $dest/${f##*/}; photos not replaced." >&2; exit 1; }
-      fi
       cp -f "$f" "$dest/" || echo "WARN: could not copy ${f##*/} to $dest" >&2
     done
     echo "roster photos -> $dest"
