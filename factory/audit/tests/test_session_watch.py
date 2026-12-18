@@ -72,7 +72,9 @@ class Sessions(Fixture):
         self.assertEqual((s.name, s.role, s.pct, s.key), ("hart-3e", "desk", 55, "desk"))
 
     def test_four_roles_map_from_todays_names(self) -> None:
-        write(self.base / "desk-state.md", "# Desk state. Holder: Dispatcher (hart-3e, Sonnet). Superintendent: hart-93.")
+        write(
+            self.base / "desk-state.md", "# Desk state. Holder: Dispatcher (hart-3e, Sonnet). Superintendent: hart-93."
+        )
         for name, role, key in (
             ("Superintendent", "superintendent", "superintendent"),
             ("Dispatcher", "desk", "desk"),
