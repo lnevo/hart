@@ -69,6 +69,8 @@ class EveryGateStopsBeforeAnythingShips(GateHarness):
     """A failed gate leaves the hosts, the Mac and the scratch folder as they were: no ssh beyond the read-only
     checks, no rsync, scp or tar, no Mac install."""
 
+    small = True  # why: the one copy of each gate's stop; the small tree builds no package
+
     def stops(self, marker: str, text: str, *flags: str) -> None:
         (self.tmp / marker).touch()
         done = self.deploy(*(flags or ("--pi", "--win")))
@@ -93,6 +95,21 @@ class EveryGateStopsBeforeAnythingShips(GateHarness):
     def test_a_missing_live_path_stops_before_any_ssh(self) -> None:
         self.stops("fail_live_paths", "stand-in: live path gone")
         self.assertEqual([], self.calls())
+
+    def test_a_redeploy_skips_the_regeneration_but_checks_digicon(self) -> None:
+        # why: a redeploy would redraw with another plugin than the commit's; Digicon is still checked
+        (self.tmp / "tables_stale").touch()
+        self.env["HART_REDEPLOY_FROM"] = "0" * 40
+        self.hosts_ok()
+        done = self.deploy("--pi", "--win")
+        self.assertIn("Redeploy of an older commit: not regenerating tables.xml", done.stdout)
+        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
+        self.assertFalse((self.tmp / "tables_check.log").exists(), "the regeneration ran on a redeploy")
+        self.assertIn("Deploy → Pi", done.stdout)
+        (self.tmp / "digicon_enabled").touch()
+        done = self.deploy("--pi", "--win")
+        self.assertEqual(1, done.returncode, done.stderr[-2000:])
+        self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
 
     def test_the_gates_also_stop_a_single_host_and_the_mac_only_run(self) -> None:
         for flags in (("--pi",), ("--win",), ()):
@@ -132,6 +149,8 @@ class G4TrustsCiPass(GateHarness):
     """G4 (build_tables.py --check) is skipped only when ci_pass.py says CI's full check.sh pass covers the commit
     shipped, and only for a real deploy to a host; G4b and G5 run either way, and the gate says which way G4 went.
     ci_pass.py's own decision is tested in test_ci_pass.py; here the python3 stand-in answers for it."""
+
+    small = True
 
     def test_a_ci_pass_skips_the_regeneration_and_g5_still_runs(self) -> None:
         for marker in ("ci_pass_skip", "tables_stale", "digicon_enabled"):
@@ -175,11 +194,13 @@ class OnlyMergedCommitsShip(GateHarness):
     """G0b (check_on_main, common.sh): a real deploy to a host ships a commit on origin/main, as a rollback does.
     HART_MAIN_REF names an origin/main HEAD is not on: HEAD's tree with no parent, so no clone depth is needed."""
 
+    small = True
+
     def setUp(self) -> None:
         super().setUp()
         env = dict(git_env(), GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
         self.off_main = subprocess.run(
-            ["git", "-C", str(ROOT), "commit-tree", "HEAD^{tree}", "-m", "a main HEAD is not on"],
+            ["git", "-C", str(self.tree), "commit-tree", "HEAD^{tree}", "-m", "a main HEAD is not on"],
             env=env,
             capture_output=True,
             text=True,
@@ -216,7 +237,7 @@ class OnlyMergedCommitsShip(GateHarness):
         origin/main is a commit on top of HEAD, made with fixed dates so every run makes the same object."""
         env = dict(git_env(), GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
         newer = subprocess.run(
-            ["git", "-C", str(ROOT), "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "newer main"],
+            ["git", "-C", str(self.tree), "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "newer main"],
             env=env,
             capture_output=True,
             text=True,
@@ -246,8 +267,8 @@ class OnlyMergedCommitsShip(GateHarness):
                 folder.mkdir(parents=True)
                 (folder / "tables.xml").write_text("<x/>\n", encoding="utf-8")
                 done = subprocess.run(
-                    ["bash", str(ROOT / "tools/hosts/deploy" / script), str(folder)],
-                    cwd=ROOT,
+                    ["bash", str(self.tree / "tools/hosts/deploy" / script), str(folder)],
+                    cwd=self.tree,
                     env=self.env,
                     capture_output=True,
                     text=True,
@@ -261,6 +282,8 @@ class OnlyMergedCommitsShip(GateHarness):
 class PiChangedSinceLastDeploy(GateHarness):
     """The Pi's Operations Pro files or tables.xml changed since the last deploy or pull: stop before anything
     is sent, and name the way out. HART_NO_AUTOPULL=1 here: the plain stop (the gate's own pull is below)."""
+
+    small = True
 
     def setUp(self) -> None:
         super().setUp()
@@ -289,6 +312,7 @@ class PiChangedSinceLastDeploy(GateHarness):
         done = self.deploy("--pi", "--win")
         self.assertIn("make ops-pull", done.stderr)
         self.assertIn("make tables-pull-pi", done.stderr)
+        self.assertEqual([], self.autopull_log(), "HART_NO_AUTOPULL=1 still pulled")
         self.assert_nothing_shipped(done)
 
     def test_the_stop_starts_panelpro_again_when_it_was_quit_for_the_deploy(self) -> None:
@@ -309,9 +333,11 @@ class PiChangedSinceLastDeploy(GateHarness):
     def test_discarding_goes_on_to_ship_to_both(self) -> None:
         self.unpulled("ops", "tables")
         self.hosts_ok()
+        self.env["HART_NO_AUTOPULL"] = "0"  # why: the gate's own pull is switched on, and a discard must not use it
         self.env["HART_DISCARD_PI_CHANGES"] = "1"
         done = self.deploy("--pi", "--win")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertEqual([], self.autopull_log(), "a discard pulled")
         self.assertFalse(any("bash -s --" in c for c in self.calls()), self.calls())
         self.assertIn("Pi deploy done.", done.stdout)
         self.assertIn("Windows deploy done.", done.stdout)
@@ -327,6 +353,8 @@ class PiChangedSinceLastDeploy(GateHarness):
 class PiChangesAreSavedByTheGate(GateHarness):
     """T9a: a changed Pi Store or Operations session is pulled by the gate (the same scripts a person runs), and the
     deploy still stops with nothing shipped."""
+
+    small = True  # why: the plain stop and the discard are in PiChangedSinceLastDeploy
 
     def test_the_gate_reads_the_marker_file_not_the_text(self) -> None:
         self.unpulled("tables")
@@ -369,9 +397,9 @@ class PiChangesAreSavedByTheGate(GateHarness):
     def test_operations_are_pulled_into_this_checkout_from_a_worktree(self) -> None:
         self.unpulled("ops")
         done = self.deploy("--pi")
-        self.assertEqual(["quit --for-deploy", f"ops in {ROOT} --no-mark"], self.autopull_log())
+        self.assertEqual(["quit --for-deploy", f"ops in {self.tree} --no-mark"], self.autopull_log())
         self.assertIn(
-            f"brought the Pi's Operations session into {ROOT}/jmri/layouts/hart/operations; "
+            f"brought the Pi's Operations session into {self.tree}/jmri/layouts/hart/operations; "
             "review, commit and merge it, then deploy",
             done.stderr,
         )
@@ -391,27 +419,10 @@ class PiChangesAreSavedByTheGate(GateHarness):
     def test_both_are_saved_and_both_named(self) -> None:
         self.unpulled("ops", "tables")
         done = self.deploy("--pi", "--win")
-        self.assertEqual(["tables", "quit --for-deploy", f"ops in {ROOT} --no-mark"], self.autopull_log())
+        self.assertEqual(["tables", "quit --for-deploy", f"ops in {self.tree} --no-mark"], self.autopull_log())
         self.assertIn("kept the Pi's Store as", done.stderr)
         self.assertIn("brought the Pi's Operations session into", done.stderr)
         self.assert_nothing_shipped(done)
-
-    def test_no_autopull_is_the_plain_stop(self) -> None:
-        self.env["HART_NO_AUTOPULL"] = "1"
-        self.unpulled("ops", "tables")
-        done = self.deploy("--pi")
-        self.assertEqual([], self.autopull_log())
-        self.assertIn("make ops-pull", done.stderr)
-        self.assertIn("make tables-pull-pi", done.stderr)
-        self.assert_nothing_shipped(done)
-
-    def test_discarding_pulls_nothing(self) -> None:
-        self.unpulled("ops", "tables")
-        self.hosts_ok()
-        self.env["HART_DISCARD_PI_CHANGES"] = "1"
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertEqual([], self.autopull_log())
 
     def test_a_failed_store_pull_says_nothing_was_kept(self) -> None:
         (self.tmp / "fail_tables").touch()

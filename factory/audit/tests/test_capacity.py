@@ -75,7 +75,9 @@ class Counting(unittest.TestCase):
 class HeavyLocks(unittest.TestCase):
     def setUp(self) -> None:
         self.dir = Path(tempfile.mkdtemp())
-        self.env = mock.patch.dict(os.environ, {"HART_HEAVY_DIR": str(self.dir), "HART_HEAVY_SLOTS": "1"})
+        self.env = mock.patch.dict(
+            os.environ, {"HART_HEAVY_DIR": str(self.dir), "HART_HEAVY_SLOTS": "1", "HART_STEP_TIMINGS_LOG": ""}
+        )
         self.env.start()
         self.addCleanup(self.env.stop)
 

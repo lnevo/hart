@@ -255,6 +255,12 @@ class StageOnly(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.tmp = Path(tempfile.mkdtemp())
         cls.env = stage_env(cls.tmp)
+        # why: the python3 calls are logged, then handed to the shared stub, so test_one_build_for_both_hosts counts them
+        stub = cls.tmp / "bin/python3-stub"
+        (cls.tmp / "bin/python3").rename(stub)
+        tool = cls.tmp / "bin/python3"
+        tool.write_text(f'#!/bin/bash\necho "$*" >>"{cls.tmp}/python.log"\nexec "{stub}" "$@"\n', encoding="utf-8")
+        tool.chmod(0o755)
         cls.out = cls.tmp / "stage"
         cls.done = run(WRAPPER, cls.out, cls.env)
 
@@ -415,26 +421,32 @@ class StageOnly(unittest.TestCase):
             self.assertTrue((pkg / "jmri/layouts/hart/scripts/hide_cats_desk_windows.py").is_file(), host)
 
     def test_apply_scripts_are_in_the_package(self) -> None:
-        """Where the ship steps call them from: test_deploy_gates.WhatShipsWhere."""
+        """Where the ship steps call them from: test_deploy_gates_ship.LiveCheckoutRuns."""
         self.assertTrue((self.out / "pi/cats/scripts/pi/apply_hart_package_local.sh").is_file())
         self.assertTrue((self.out / "win/cats/scripts/windows/apply_hart_package_local.ps1").is_file())
 
-    def test_wrapper_and_script_stage_the_same_package(self) -> None:
-        out = self.tmp / "direct"
-        done = run(SYNC, out, self.env, "--pi")
-        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
-        self.assertFalse((out / "win").exists(), "--pi stages the Pi package only")
-        self.assertEqual(tree(out / "pi"), tree(self.out / "pi"))
-        cmp = filecmp.dircmp(out / "pi", self.out / "pi")
+    def test_the_wrapper_hands_over_to_the_script(self) -> None:
+        # why: the wrapper is one exec line, so a refusal through it is the script's own, and no second staging is needed
+        # why: if the wrapper dropped "$@" this would become a Mac install; the isolated env keeps it out of the real HOME
+        done = subprocess.run(
+            ["bash", str(WRAPPER), "--stage-only"], cwd=ROOT, capture_output=True, text=True, env=self.env
+        )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("--stage-only needs a folder", done.stderr)
+        self.assertIn("tools/hosts/sync_hart_package.sh", WRAPPER.read_text(encoding="utf-8"))
 
-        def differing(d: filecmp.dircmp, prefix: str = "") -> list[str]:
-            found = [prefix + n for n in d.diff_files]
-            for name, sub in d.subdirs.items():
-                found += differing(sub, f"{prefix}{name}/")
-            return found
-
-        # Only the stamp may differ (its date is taken per run).
-        self.assertLessEqual(set(differing(cmp)), {"cats/deploy_stamp.txt"})
+    def test_one_build_for_both_hosts(self) -> None:
+        calls = (self.tmp / "python.log").read_text(encoding="utf-8").splitlines()
+        self.assertIn("build_tables.py --check", (self.tmp / "tables_check.log").read_text(encoding="utf-8"))
+        self.assertEqual(1, sum("build_mimic_web.py" in c for c in calls), calls)
+        self.assertEqual(1, sum("publish_live.py --build-page" in c for c in calls), calls)
+        panels = live_panels()
+        rewrites = [c for c in calls if "rewrite_button_icon_paths.py" in c]
+        self.assertEqual(2 * len(panels), len(rewrites), calls)
+        for p in panels:
+            self.assertEqual(2, sum(f"/cats/panels/{p} " in c for c in rewrites), (p, rewrites))
+        for host in ("pi", "win"):
+            self.assertEqual(read_stamp(self.out / host / "cats/deploy_stamp.txt")["target"], host)
 
     def test_pi_and_windows_differ_only_in_panels_and_stamp(self) -> None:
         """What makes building the package once safe: the host's user files reach only the panels."""
@@ -445,40 +457,6 @@ class StageOnly(unittest.TestCase):
         self.assertTrue(panels)
         self.assertLessEqual(set(differ), {"cats/deploy_stamp.txt"} | panels)
         self.assertIn("cats/deploy_stamp.txt", differ)
-
-
-class StagedOnce(unittest.TestCase):
-    """--pi --win builds the shared package once (one mimic page build), then finishes each host."""
-
-    def test_one_build_for_both_hosts(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp_name:
-            tmp = Path(tmp_name)
-            env = stage_env(tmp)
-            # Log every python3 call, then hand it to the shared stub (python_stub), which stands in for the deploy's
-            # build_tables.py --check. That check regenerates the whole panel: on a CI runner whose schematic cache is
-            # cold (a branch that bumps the plugin) it ran past 600 s (2026-11-21, #876, #889, #898). It is
-            # test_deploy_gates' and check.sh's job; this test counts the builds of the package.
-            python_stub(tmp)
-            stub = tmp / "bin/python3-stub"
-            (tmp / "bin/python3").rename(stub)
-            tool = tmp / "bin/python3"
-            tool.write_text(f'#!/bin/bash\necho "$*" >>"{tmp}/python.log"\nexec "{stub}" "$@"\n', encoding="utf-8")
-            tool.chmod(0o755)
-            done = run(SYNC, tmp / "stage", env, "--pi", "--win")
-            self.assertEqual(done.returncode, 0, done.stderr[-2000:])
-            calls = (tmp / "python.log").read_text(encoding="utf-8").splitlines()
-            # the tables check went to the stub, not a real whole-panel solve
-            self.assertIn("build_tables.py --check", (tmp / "tables_check.log").read_text(encoding="utf-8"))
-            self.assertEqual(1, sum("build_mimic_web.py" in c for c in calls), calls)
-            self.assertEqual(1, sum("publish_live.py --build-page" in c for c in calls), calls)
-            # the panels are rewritten per host, each panel once per host
-            panels = live_panels()
-            rewrites = [c for c in calls if "rewrite_button_icon_paths.py" in c]
-            self.assertEqual(2 * len(panels), len(rewrites), calls)
-            for p in panels:
-                self.assertEqual(2, sum(f"/cats/panels/{p} " in c for c in rewrites), (p, rewrites))
-            for host in ("pi", "win"):
-                self.assertEqual(read_stamp(tmp / "stage" / host / "cats/deploy_stamp.txt")["target"], host)
 
 
 def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
@@ -497,6 +475,47 @@ def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
     return repo, env
 
 
+class SharedClone:
+    # why: one clone of HEAD, staged once, serves the stamp, litter, bad-row and Mac-step cases; a case that edits it restores it
+
+    MARKER = "stamp-test-untracked.txt"
+    PLANTED = (
+        "jmri/resources/jmri-web/.DS_Store",
+        "jmri/resources/jmri-web/servlet/.DS_Store",
+        "tools/hosts/pi/.DS_Store",
+        "tools/hosts/windows/._apply_hart_package_local.ps1",
+    )
+    made: ClassVar[tuple[Path, Path, dict[str, str], list[str], Path, subprocess.CompletedProcess[str]] | None] = None
+
+    @classmethod
+    def get(cls) -> tuple[Path, Path, dict[str, str], list[str], Path, subprocess.CompletedProcess[str]]:
+        if cls.made is None:
+            tmp = Path(tempfile.mkdtemp())
+            atexit.register(shutil.rmtree, tmp, True)
+            repo, env = private_clone(tmp)
+            (repo / cls.MARKER).write_text("untracked\n", encoding="utf-8")
+            for rel in cls.PLANTED:
+                assert (repo / rel).parent.is_dir(), rel  # a folder the stage copies
+                (repo / rel).write_bytes(b"\0")
+            changes = git("status", "--porcelain", repo=repo).splitlines()
+            out = tmp / "stage"
+            done = run(repo / "tools/hosts/sync_hart_package.sh", out, env, cwd=repo)
+            if done.returncode != 0:
+                raise RuntimeError("staging from the clone failed:\n" + done.stderr[-2000:])
+            cls.made = (tmp, repo, env, changes, out, done)
+        tmp, repo, env, changes, out, done = cls.made
+        return tmp, repo, dict(env), changes, out, done
+
+    @staticmethod
+    def edited(case: unittest.TestCase, path: Path, text: str | None) -> None:
+        original = path.read_bytes()
+        case.addCleanup(path.write_bytes, original)
+        if text is None:
+            path.unlink()
+        else:
+            path.write_text(text, encoding="utf-8")
+
+
 class JythonListTheStageCannotShip(unittest.TestCase):
     """A jython_scripts.txt row the package would lack (here a script the stage does not copy) stops the stage,
     naming the row, before any host changes: the Pi apply step would stop on it."""
@@ -504,64 +523,65 @@ class JythonListTheStageCannotShip(unittest.TestCase):
     ROW = "startup jmri/layouts/hart/scripts/not_in_the_package.py"
 
     def test_the_stage_stops_naming_the_row(self) -> None:
-        with tempfile.TemporaryDirectory() as name:
-            tmp = Path(name)
-            repo, env = private_clone(tmp)
-            listing = repo / "tools/hosts/pi/jython_scripts.txt"
-            listing.write_text(listing.read_text(encoding="utf-8") + self.ROW + "\n", encoding="utf-8")
-            done = run(repo / "tools/hosts/sync_hart_package.sh", tmp / "stage", env, cwd=repo)
-            self.assertNotEqual(done.returncode, 0, done.stdout[-2000:])
-            self.assertIn("stage: the package lacks jython that tools/hosts/pi/jython_scripts.txt lists", done.stderr)
-            self.assertIn(self.ROW, done.stderr)
-            self.assertNotIn("DONE (stage only)", done.stdout)
-            self.assertFalse((tmp / "network.log").exists())
+        tmp, repo, env, _, _, _ = SharedClone.get()
+        listing = repo / "tools/hosts/pi/jython_scripts.txt"
+        SharedClone.edited(self, listing, listing.read_text(encoding="utf-8") + self.ROW + "\n")
+        done = run(repo / "tools/hosts/sync_hart_package.sh", tmp / "bad-row", env, cwd=repo)
+        self.assertNotEqual(done.returncode, 0, done.stdout[-2000:])
+        self.assertIn("stage: the package lacks jython that tools/hosts/pi/jython_scripts.txt lists", done.stderr)
+        self.assertIn(self.ROW, done.stderr)
+        self.assertNotIn("DONE (stage only)", done.stdout)
+        self.assertFalse((tmp / "network.log").exists())
 
 
 class MacStepStopsOnAMissingScript(unittest.TestCase):
     """The Mac step stops, naming the script, when a listed jython file is not in the repo, before this Mac
     changes (HOME and JMRI_HOME point into the test's folder)."""
 
+    def mac_step(self, env: dict[str, str], repo: Path, tmp: Path) -> subprocess.CompletedProcess[str]:
+        home = tempfile.mkdtemp(dir=tmp)
+        env.update(HOME=home, JMRI_HOME=f"{home}-jmri", HART_EVENTS_DIR="off")
+        return subprocess.run(
+            ["bash", str(repo / "tools/hosts/deploy/ship_mac.sh")],
+            cwd=repo,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+
     def test_names_the_script_and_installs_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as name:
-            tmp = Path(name)
-            repo, env = private_clone(tmp)
-            gone = next(r.path for r in jython_rows() if r.role == "sibling")
-            (repo / gone).unlink()
-            env.update(HOME=str(tmp / "home"), JMRI_HOME=str(tmp / "jmri"), HART_EVENTS_DIR="off")
-            done = subprocess.run(
-                ["bash", str(repo / "tools/hosts/deploy/ship_mac.sh")],
-                cwd=repo,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=300,
-                check=False,
-            )
-            self.assertEqual(done.returncode, 1, done.stdout[-2000:] + done.stderr[-2000:])
-            self.assertIn(f"names jython the repo lacks: {gone}", done.stderr)
-            self.assertFalse((tmp / "home/JMRI_UserFiles").exists(), "the Mac install began")
-            self.assertFalse((tmp / "jmri").exists())
+        tmp, repo, env, _, _, _ = SharedClone.get()
+        gone = next(r.path for r in jython_rows() if r.role == "sibling")
+        SharedClone.edited(self, repo / gone, None)
+        done = self.mac_step(env, repo, tmp)
+        self.assertEqual(done.returncode, 1, done.stdout[-2000:] + done.stderr[-2000:])
+        self.assertIn(f"names jython the repo lacks: {gone}", done.stderr)
+        self.assertFalse((Path(env["HOME"]) / "JMRI_UserFiles").exists(), "the Mac install began")
+        self.assertFalse(Path(env["JMRI_HOME"]).exists())
+
+    def test_the_mac_install_stamps_the_mac_and_leaves_parked_folders_out(self) -> None:
+        tmp, repo, env, _, _, _ = SharedClone.get()
+        done = self.mac_step(env, repo, tmp)
+        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+        home = Path(env["HOME"]) / "JMRI_UserFiles"
+        self.assertIn("target=mac", (home / "cats/deploy_stamp.txt").read_text(encoding="utf-8"))
+        self.assertFalse((home / "dispatcher").exists())
+        self.assertFalse((home / "ctc").exists())
 
 
 class StampNamesWhatWasShipped(unittest.TestCase):
-    """The stamp, staged from a private clone of HEAD: other checks write into the live tree while this runs, so
+    """The stamp, staged from the shared clone of HEAD: other checks write into the live tree while this runs, so
     its dirty flag is read from a tree nothing else touches. The checkout's own tools/hosts is copied in, so
     uncommitted edits to the deploy scripts are what runs, and one untracked file makes the clone dirty on purpose,
     so the dirty stamp and its warning are always exercised."""
 
-    MARKER = "stamp-test-untracked.txt"
+    MARKER = SharedClone.MARKER
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.tmp = Path(tempfile.mkdtemp())
-        cls.addClassCleanup(shutil.rmtree, cls.tmp, ignore_errors=True)
-        cls.repo, env = private_clone(cls.tmp)
-        (cls.repo / cls.MARKER).write_text("untracked\n", encoding="utf-8")
-        cls.changes = git("status", "--porcelain", repo=cls.repo).splitlines()
-        cls.out = cls.tmp / "stage"
-        cls.done = run(cls.repo / "tools/hosts/sync_hart_package.sh", cls.out, env, cwd=cls.repo)
-        if cls.done.returncode != 0:
-            raise RuntimeError("staging from the clone failed:\n" + cls.done.stderr[-2000:])
+        _, cls.repo, _, cls.changes, cls.out, cls.done = SharedClone.get()
 
     def cgit(self, *args: str) -> str:
         return git(*args, repo=self.repo)
@@ -588,32 +608,14 @@ class StampNamesWhatWasShipped(unittest.TestCase):
 
 
 class FinderLitterStaysOut(unittest.TestCase):
-    """A gitignored .DS_Store or ._ file in a staged folder must not reach the package.
-
-    The litter is planted in a private clone the stage runs from (private_clone), never in the live checkout, where
-    a killed run would leave it and other runs staging at the same time would copy it.
-    """
-
-    PLANTED = (
-        "jmri/resources/jmri-web/.DS_Store",
-        "jmri/resources/jmri-web/servlet/.DS_Store",
-        "tools/hosts/pi/.DS_Store",
-        "tools/hosts/windows/._apply_hart_package_local.ps1",
-    )
+    """A gitignored .DS_Store or ._ file in a staged folder must not reach the package."""
 
     def test_package_has_no_finder_files(self) -> None:
-        with tempfile.TemporaryDirectory() as name:
-            tmp = Path(name)
-            repo, env = private_clone(tmp)
-            for rel in self.PLANTED:
-                self.assertTrue((repo / rel).parent.is_dir(), rel)  # a folder the stage copies
-                (repo / rel).write_bytes(b"\0")
-            out = tmp / "stage"
-            done = run(repo / "tools/hosts/sync_hart_package.sh", out, env, cwd=repo)
-            self.assertEqual(done.returncode, 0, done.stderr[-2000:])
-            self.assertTrue((out / "pi").is_dir() and (out / "win").is_dir(), tree(out)[:20])
-            litter = [p for p in tree(out) if Path(p).name == ".DS_Store" or Path(p).name.startswith("._")]
-            self.assertEqual(litter, [])
+        _, _, _, _, out, done = SharedClone.get()
+        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+        self.assertTrue((out / "pi").is_dir() and (out / "win").is_dir(), tree(out)[:20])
+        litter = [p for p in tree(out) if Path(p).name == ".DS_Store" or Path(p).name.startswith("._")]
+        self.assertEqual(litter, [])
 
 
 class StageRsyncsSkipLitter(unittest.TestCase):
@@ -668,7 +670,7 @@ class StageOnlyRefusals(unittest.TestCase):
 
     def test_the_windows_apply_installs_into_the_user_files_it_is_given(self) -> None:
         """PowerShell does not run on the Mac or in CI, so this reads the Windows apply step's source; the ship steps
-        passing the configured folders is tested in test_deploy_gates.WhatShipsWhere."""
+        passing the configured folders is tested in test_deploy_gates_ship.LiveCheckoutRuns."""
         win = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
         self.assertIn("[string]$UserFiles = ''", win)
         # Only the default when the deploy passes nothing; every install path uses $UserFiles.

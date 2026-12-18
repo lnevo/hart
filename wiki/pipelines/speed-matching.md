@@ -18,6 +18,6 @@ Measured DecoderPro speed profiles, written into each matched loco's roster entr
 
 ## Run
 
-`speedmatch.py` makes the job, `drop_job.sh` puts it on the Pi and `jmri_cmd_watcher.py` runs it in JMRI. This is the one place an agent may command the layout (R2), and only with the operating flag clear. Procedure, ledger and limits: [`RUNBOOK.md`](../../docs/jmri/speedmatching/RUNBOOK.md); project notes: [`archive/history/wiki/projects/speedmatching.md`](../../archive/history/wiki/projects/speedmatching.md). Load **Matching**, then **Measuring** (reverse order errors).
+`speedmatch.py` makes the job, `drop_job.sh` puts it on the Pi and `jmri_cmd_watcher.py` runs it in JMRI. This is the one place an agent may command the layout, as the speedmatch Yardmaster: `drop_job.sh` sets the operating flag first and refuses while another holder has it (R74). Procedure, ledger and limits: [`RUNBOOK.md`](../../docs/jmri/speedmatching/RUNBOOK.md); project notes: [`archive/history/wiki/projects/speedmatching.md`](../../archive/history/wiki/projects/speedmatching.md). Load **Matching**, then **Measuring** (reverse order errors).
 
 Do not run the stock STRR geometry against HART without changing sensors, piece count, radius, and scale.

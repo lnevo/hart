@@ -9,7 +9,8 @@ import statistics
 import sys
 import time
 import unittest
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -72,6 +73,20 @@ def record(runner: str, step: str, seconds: float, result: str, log: Path | None
             out.write(f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t\t{Path.cwd().name}\n")
     except OSError:
         return
+
+
+@contextmanager
+def timed(runner: str, step: str, log: Path | None = None) -> Iterator[None]:
+    # why: a wait or phase that costs minutes gets its own row (runner wait or land) beside the steps, so make cost can rank it
+    began = time.monotonic()
+    result = "ok"
+    try:
+        yield
+    except BaseException:
+        result = "failed"
+        raise
+    finally:
+        record(runner, step, time.monotonic() - began, result, log)
 
 
 def left_text(seconds: float) -> str:
