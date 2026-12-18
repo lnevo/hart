@@ -242,7 +242,8 @@ exit 1
         (self.repo / "factory/status/build.py").write_text(
             "import pathlib, sys, time\nout = pathlib.Path(sys.argv[1]); (out / 'data').mkdir(parents=True)\n"
             "(out / 'index.html').write_text('x')\n"
-            f"p = pathlib.Path({str(self.tmp / 'payload')!r})\n"
+            "(out / 'data' / 'samples.json').write_text('{\"samples\": []}')\n"
+            f"p =pathlib.Path({str(self.tmp / 'payload')!r})\n"
             "body = p.read_text() if p.exists() else 'one'\n"
             '(out / \'data\' / \'work.json\').write_text(\'{"built": "%s", "v": "%s"}\' % (time.time_ns(), body))\n'
         )
@@ -268,12 +269,100 @@ exit 1
         curl, line = self.network()
         self.assertIn("https://www.hartrailroad.com/status/", curl)
         self.assertTrue(
-            line.startswith("rsync -az --delete ") and line.endswith("/status/ nowhere.invalid:/nowhere/status/"), line
+            line.startswith("rsync -az --delete ")
+            and line.endswith("/status/data/ nowhere.invalid:/nowhere/status/data/"),
+            line,
         )
         self.assertFalse((self.tmp / "built").exists())  # the site build never ran
         self.assertFalse(self.lock.exists())
         # why: this stand-in repo has no report_cards_v2.py, so the daily run's skip is a line in the cron log
         self.assertIn("the report cards' daily run did not start", done.stderr)
+
+    def local_rsync(self) -> None:
+        # why: the real rsync runs with the ssh option dropped and the server mapped to self.tmp/server
+        stub = self.bin / "rsync"
+        stub.write_text(
+            "#!/bin/bash\nargs=()\nwhile [[ $# -gt 0 ]]; do\n"
+            '  if [[ "$1" == -e ]]; then shift 2; continue; fi\n'
+            f'  args+=("${{1/nowhere.invalid:\\/nowhere\\//{self.tmp}/server/}}"); shift\n'
+            f'done\nexec "{shutil.which("rsync")}" "${{args[@]}}"\n'
+        )
+        stub.chmod(0o755)
+
+    def server_files(self) -> set[str]:
+        root = self.tmp / "server"
+        return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
+
+    def seed_server(self) -> None:
+        names = ("status/index.html", "status/old.html", "status/data/work.json", "status/data/gone.json")
+        for name in (*names, "status/data/keep.txt"):
+            f = self.tmp / "server" / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("old")
+
+    def test_portal_cron_sends_only_the_data_json_files(self):
+        self.portal_stubs()
+        self.local_rsync()
+        self.seed_server()
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        # why: work.json is replaced, gone.json (a .json the build no longer makes) is deleted, pages and other files stay
+        self.assertEqual(
+            self.server_files(),
+            {
+                "status/index.html",
+                "status/old.html",
+                "status/data/work.json",
+                "status/data/samples.json",
+                "status/data/keep.txt",
+            },
+        )
+        self.assertEqual((self.tmp / "server/status/index.html").read_text(), "old")  # why: the page is not sent
+        self.assertIn('"v": "one"', (self.tmp / "server/status/data/work.json").read_text())
+        self.assertIn("portal: step upload ", done.stdout)
+        self.assertIn("portal: total ", done.stdout)
+
+    def test_portal_pages_sends_the_pages_and_leaves_data_alone(self):
+        self.portal_stubs()
+        self.local_rsync()
+        self.seed_server()
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        done = self.deploy("--portal-pages")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        # why: old.html is deleted, index.html replaced, everything under data/ untouched
+        self.assertEqual(
+            self.server_files(),
+            {"status/index.html", "status/data/work.json", "status/data/gone.json", "status/data/keep.txt"},
+        )
+        self.assertEqual((self.tmp / "server/status/index.html").read_text(), "x")
+        self.assertEqual((self.tmp / "server/status/data/work.json").read_text(), "old")
+        self.assertFalse((self.cache / "portal-upload.sha256").exists())
+        self.assertIn("portal: step upload_pages ", done.stdout)
+
+    def test_portal_pages_checks_the_login_and_the_host_key_before_any_upload(self):
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        self.portal_stubs(status="200")
+        self.assertEqual(self.deploy("--portal-pages").returncode, 1)
+        self.assertEqual(self.rsyncs(), [])
+        shutil.rmtree(self.repo / "factory/status")
+        (self.cache / "deploy_known_hosts").unlink()
+        self.portal_stubs(known=False)
+        self.assertEqual(self.deploy("--portal-pages").returncode, 1)
+        self.assertEqual(self.rsyncs(), [])
+
+    def test_portal_pages_command_line_keeps_data_out(self):
+        self.portal_stubs()
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        self.assertEqual(self.deploy("--portal-pages").returncode, 0)
+        (line,) = self.rsyncs()
+        self.assertIn("--exclude=/data/", line)
+        self.assertIn("--filter=P /data/", line)
+        self.assertTrue(line.endswith("/status/ nowhere.invalid:/nowhere/status/"), line)
 
     def test_portal_skips_quietly_while_the_last_portal_run_goes_on(self):
         self.portal_stubs()
@@ -486,10 +575,6 @@ exit 1
         self.assertIn("site wait: not waiting for main's push run: none of the 1 path(s)", done.stderr)
         self.assertIn(f"is in_progress ({URL}); not waiting for it, {NOT_BLOCKING}", done.stdout)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def portal_run(self):
         os.environ["HART_RSYNC"] = str(self.bin / "rsync")
         self.addCleanup(os.environ.pop, "HART_RSYNC", None)
@@ -503,7 +588,9 @@ if __name__ == "__main__":
         done = self.portal_run()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(len(self.rsyncs()), 1)
-        self.assertEqual(len((self.cache / "portal-upload.sha256").read_text().strip()), 64)
+        self.assertEqual(
+            len((self.cache / "portal-upload.sha256").read_text().strip()), 40
+        )  # why: shasum, a SHA-1 hex digest
         (self.tmp / "payload").write_text("two")
         before = (self.cache / "portal-upload.sha256").read_text()
         self.assertEqual(self.portal_run().returncode, 0)
@@ -555,3 +642,7 @@ if __name__ == "__main__":
         self.assertIn(f"UserKnownHostsFile={self.cache}/deploy_known_hosts", line)
         for loose in ("LogLevel", "/dev/null", "accept-new", "StrictHostKeyChecking=no"):
             self.assertNotIn(loose, line)
+
+
+if __name__ == "__main__":
+    unittest.main()

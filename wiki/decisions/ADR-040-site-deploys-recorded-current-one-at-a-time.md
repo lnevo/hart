@@ -65,3 +65,4 @@ Wave dashboards, the report-card master page and the network pages were claude.a
 - The coordinator's dashboard work is naming lanes in branches and the odd `make note`; no steward, ledger or version pins.
 - When the Mac is asleep the portal goes stale and says so.
 - `dash_rows.py`, the dashboard steward and the claude.ai master-page refresh are removed once `/status/work/` is live.
+- Portal cron = data only, pages with deploys (2026-12-18): the minute run copies `status/data/*.json` and nothing else; the pages from `factory/status/site/` go up only with `deploy_hartrailroad.sh --portal-pages`, run by hand after they change on `origin/main`. The host-load samples have their own `data/samples.json`, written once; a project page picks its span from it. The site deploy still never deletes `status/`.
