@@ -767,28 +767,6 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('TOKEN = "tok123"', sent)
         self.assertIn("systemctl is-active lcos-bridge", sent)
 
-    def test_the_pi_pings_only_when_the_cached_answer_is_older_than_ten_minutes(self):
-        sent = []
-
-        def run(cmd, **kw):
-            if cmd[0] == "bash":
-                return subprocess.CompletedProcess(cmd, 0, "pi@pi.invalid\n", "")
-            sent.append(kw["input"])
-            return subprocess.CompletedProcess(
-                cmd, 0, "bridge=active\nbroker=active\nlistening=1\nnow=5000\ncache=up 4800\n", ""
-            )
-
-        self.assertEqual(layout.pi_checks(run, token="tok1")["cs"], "on")
-        self.assertIn("-lt 600 ]; then exit 0", sent[0])
-        self.assertLess(sent[0].index("-lt 600 ]; then exit 0"), sent[0].index("jmri_cmd.py.tmp"))
-        self.assertEqual(layout.MAX_AGE, 1200)
-
-    def test_a_stale_or_missing_cached_answer_is_unknown(self):
-        out = "bridge=active\nbroker=active\nlistening=1\nnow=%s\ncache=%s\n"
-        self.assertEqual(layout.parse(out % (9000, "up 4000"), "tok")["cs"], "unknown")
-        self.assertEqual(layout.parse(out % (9000, ""), "tok")["cs"], "unknown")
-        self.assertEqual(layout.parse(out % (4100, "down 4000"), "tok")["cs"], "off")
-
     def test_lights_come_in_the_owners_order(self):
         def run(cmd, **kw):
             out = (

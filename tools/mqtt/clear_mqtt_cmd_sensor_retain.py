@@ -11,10 +11,7 @@
 Does not touch track/sensor/{addr}, track/turnout/{addr}, or packed
 track/signalhead/<digits> status/set retain.
 
-    python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py            # list the junk, clear nothing
-    python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py --clear    # publish the empty retained payloads
-
-Without --clear it only reads the broker and exits 1 when junk is there.
+    python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py [--clear]   # without --clear: list the junk, exit 1 if any
 
 Broker: HART_MQTT_BROKER (hartlib.control.hosts), default the Pi. Exits 1 when junk is left after the clear, or when
 mosquitto_sub or mosquitto_pub cannot be started or fails (the broker cannot be reached), naming the topic.

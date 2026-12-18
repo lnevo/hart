@@ -141,9 +141,7 @@ def pi_checks(run: Callable[..., Any] = subprocess.run, token: str | None = None
             return unknown
         script = PING.read_text(encoding="utf-8").replace("__TOKEN__", token)
         remote = (
-            REMOTE.replace("__SCRIPT__", script)
-            .replace("__TOKEN__", token)
-            .replace("__PING_AFTER__", str(PING_AFTER))
+            REMOTE.replace("__SCRIPT__", script).replace("__TOKEN__", token).replace("__PING_AFTER__", str(PING_AFTER))
         )
         done = run(
             ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "LogLevel=ERROR", target, "bash -s"],
