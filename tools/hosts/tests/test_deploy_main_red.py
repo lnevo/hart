@@ -1,7 +1,7 @@
 """G0c of the deploy gate (tools/hosts/deploy/gate.sh, ci_pass.py --main-red): a deploy or dry run to a host stops
 before any ssh when main's push run of check.yml for the commit finished red; every other case does not block.
 
-The harness is test_deploy_gates.GateHarness: sync_hart_package.sh runs on this checkout with ssh, scp, rsync to a host
+The harness is test_deploy_gates.GateHarness: sync_hart_package.sh runs in the small tree (small_tree.py) with ssh, scp, rsync to a host
 and tar as recorders, and gh is a stand-in, so nothing reaches a host or GitHub and nothing publishes MQTT. The
 ci_pass.py decision itself is tested in test_ci_pass_main_red.py.
 """
@@ -9,6 +9,7 @@ ci_pass.py decision itself is tested in test_ci_pass_main_red.py.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -24,11 +25,12 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests", "tools/hosts/deploy")
     from ci_pass import NOT_BLOCKING
     from test_deploy_gates import GateHarness
-    from test_deploy_preflight import ROOT
 
 
 class OffHostRunsDoNotAskForG4(GateHarness):
     """G4's CI pass (ci_pass.py --commit) is asked only on a real deploy to a host; the python3 stand-in logs it."""
+
+    small = True
 
     def test_dry_staging_and_mac_only_runs_do_not_ask_ci(self) -> None:
         """None of them asks for G4's CI pass. A dry run to a host asks only G0c's one question (is main red)."""
@@ -55,12 +57,14 @@ class MainRedStopsTheDeploy(GateHarness):
     that answers the runs list from runs.json and fails every other call, so G4 still runs (its CI pass is
     unreadable); a stale tables.xml (tables_stale) marks a run that got past G0c to G4."""
 
+    small = True  # why: one run per exit path; the verdict wording of each ending is in test_ci_pass_main_red.py
+
     URL = "https://github.com/lnevo/hart/actions/runs/999"
 
     def setUp(self) -> None:
         super().setUp()
         self.sha = subprocess.run(
-            ["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+            ["git", "-C", str(self.tree), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()
         gh = self.tmp / "bin/gh"
         gh.write_text(
@@ -178,9 +182,11 @@ exit 4
         (self.tmp / "tables_stale").touch()
         (self.tmp / "runs.json").write_text(json.dumps({"total_count": 0, "workflow_runs": []}), encoding="utf-8")
         done = self.deploy("--pi")
-        self.assertIn(
-            f"main red check: no push run of check.yml on main for {self.sha[:12]} after 0 s; {NOT_BLOCKING}",
+        # why: the wait is the real clock, so a loaded machine reports 1 s, not 0 s
+        self.assertRegex(
             done.stdout,
+            re.escape(f"main red check: no push run of check.yml on main for {self.sha[:12]} after ")
+            + rf"\d+ s; {re.escape(NOT_BLOCKING)}",
         )
         self.assertIn("ran G4: ", done.stdout)
 
@@ -190,42 +196,9 @@ exit 4
             with self.subTest(status=status, flags=flags):
                 self.main_run(status=status, conclusion=None)
                 done = self.deploy(*flags)
-                self.assertIn(f"is {status} ({self.URL}); not waiting for it, {NOT_BLOCKING}", done.stdout)
                 self.assertIn("ran G4: ", done.stdout)
                 self.assertIn("STOP: tables.xml is not what", done.stderr)
                 self.assertNotIn("main is red", done.stderr)
-
-    def test_every_other_case_runs_g4_as_before(self) -> None:
-        """No run yet and a gh error do not block; the line says which."""
-        (self.tmp / "tables_stale").touch()
-        cases = {
-            "no run yet": (
-                {"total_count": 0, "workflow_runs": []},
-                f"main red check: no push run of check.yml on main for {self.sha[:12]} after 0 s; {NOT_BLOCKING}",
-            ),
-            "another ending": (
-                None,
-                f"ended startup_failure ({self.URL}), not failure, cancelled, timed_out; {NOT_BLOCKING}",
-            ),
-            "gh fails": (
-                "",
-                "main red check: could not ask GitHub (gh api -X failed (exit 4): stand-in: no GitHub in "
-                f"the tests); {NOT_BLOCKING}",
-            ),
-        }
-        for name, (reply, text) in cases.items():
-            with self.subTest(case=name):
-                (self.tmp / "runs.json").unlink(missing_ok=True)
-                if reply is None:
-                    self.main_run(conclusion="startup_failure")
-                elif reply:
-                    (self.tmp / "runs.json").write_text(json.dumps(reply), encoding="utf-8")
-                done = self.deploy("--pi", "--win")
-                self.assertIn(text, done.stdout)
-                self.assertIn("ran G4: ", done.stdout)
-                self.assertIn("STOP: tables.xml is not what", done.stderr)
-                self.assertNotIn("main is red", done.stderr)
-                self.assertNotIn("Traceback", done.stdout + done.stderr)
 
     def crash_check(self, rc: int, stdout: str = "") -> None:
         """ci_pass.py --main-red dies before it can print its line (an import error): it prints `stdout`, a

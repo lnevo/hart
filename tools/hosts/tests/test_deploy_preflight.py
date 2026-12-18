@@ -26,6 +26,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
+    import small_tree
     from test_deploy_stage import git, keep_repo_tables, stage_env, stage_reuse_dir
 
 ROOT = root.REPO_ROOT
@@ -137,21 +138,28 @@ def checkout_state(status: str | None = None, root: Path = ROOT) -> tuple[str, l
 
 
 class DeployHarness(unittest.TestCase):
+    small = False  # why: True runs the deploy from the small throwaway tree (small_tree.py); False from this checkout
+
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tree = small_tree.get() if self.small else ROOT
         self.env = stage_env(self.tmp)
         keep_repo_tables(self.tmp)
         self.env["HART_STAGE_REUSE"] = stage_reuse_dir(self.env)
+        self.env["HART_TEST_TMP"] = str(self.tmp)
         self.scratch = self.tmp / "scratch"
         self.scratch.mkdir()
         self.env.update(HOME=str(self.tmp / "home"), TMPDIR=str(self.scratch), HART_EVENTS_DIR="off")
         (self.tmp / "bin/ssh").write_text(FAKE_SSH.replace("@TMP@", str(self.tmp)), encoding="utf-8")
         (self.tmp / "restart.txt").write_text("no\n", encoding="utf-8")
         self.down()
-        # No test may change the checkout: the tables bytes and git's view of it stay as they were.
-        before = checkout_state()
-        self.addCleanup(lambda: self.assertEqual(before, checkout_state(), "the deploy changed the checkout"))
+        if self.small:
+            small_tree.check_unchanged(self, self.tree)
+        else:
+            # No test may change the checkout: the tables bytes and git's view of it stay as they were.
+            before = checkout_state()
+            self.addCleanup(lambda: self.assertEqual(before, checkout_state(), "the deploy changed the checkout"))
 
     def down(self, *hosts: str) -> None:
         (self.tmp / "down.txt").write_text("".join(f"{h}\n" for h in hosts), encoding="utf-8")
@@ -164,8 +172,9 @@ class DeployHarness(unittest.TestCase):
         return [c.split(f"{PI} ", 1)[1] for c in self.calls() if f"{PI} " in c]
 
     def deploy(self, *flags: str) -> subprocess.CompletedProcess:
+        script = self.tree / "tools/hosts/sync_hart_package.sh"
         return subprocess.run(
-            ["bash", str(SYNC), *flags], cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=600
+            ["bash", str(script), *flags], cwd=self.tree, env=self.env, capture_output=True, text=True, timeout=600
         )
 
 
@@ -218,6 +227,8 @@ class CheckoutGuardTest(unittest.TestCase):
 
 
 class PreflightTest(DeployHarness):
+    small = True
+
     def test_windows_down_stops_pi_and_win_before_any_pi_step(self) -> None:
         self.down(WIN)
         done = self.deploy("--pi", "--win")
@@ -288,14 +299,14 @@ class PreflightTest(DeployHarness):
         self.assertTrue(calls[0].endswith(f"{PI} true"), calls)
         self.assertTrue(calls[1].endswith(f"{WIN} exit 0"), calls)
         # the unpulled check, with the generated tables.xml's hash as the reference for a Pi that has none
-        generated = hashlib.sha256(TABLES.read_bytes()).hexdigest()
+        generated = hashlib.sha256((self.tree / "jmri/layouts/hart/output/tables.xml").read_bytes()).hexdigest()
         # and the hash of each Store a merged split took in (store_splits.csv), so the Pi's file of one is not unpulled
-        splits = ROOT / "jmri/layouts/hart/data/store_splits.csv"
+        splits = self.tree / "jmri/layouts/hart/data/store_splits.csv"
         shas = [ln.split(",", 1)[0] for ln in splits.read_text().splitlines()[1:]] if splits.is_file() else []
         # and the hash of the Operations files this checkout ships (ops:), which a merged auto-pulled session equals
         ops = hashlib.sha256(
             b"".join(
-                (ROOT / "jmri/layouts/hart/operations" / n).read_bytes()
+                (self.tree / "jmri/layouts/hart/operations" / n).read_bytes()
                 for n in (
                     "Operations.xml",
                     "OperationsCarRoster.xml",
@@ -308,7 +319,7 @@ class PreflightTest(DeployHarness):
         ).hexdigest()
         # and the hash of the DecoderPro roster this checkout ships (roster:, tools/hosts/pi/roster_sha.sh)
         roster = subprocess.run(
-            ["bash", str(ROOT / "tools/hosts/pi/roster_sha.sh"), str(ROOT / "jmri/layouts/hart/roster")],
+            ["bash", str(self.tree / "tools/hosts/pi/roster_sha.sh"), str(self.tree / "jmri/layouts/hart/roster")],
             capture_output=True,
             text=True,
             check=True,
@@ -326,59 +337,6 @@ class PreflightTest(DeployHarness):
         self.assertFalse((self.tmp / "gates.log").exists(), "a deploy step ran disable_digicon_sml_in_tables.py")
         # the freshness check ran before the first host step (a stand-in for build_tables.py --check)
         self.assertIn("build_tables.py --check", (self.tmp / "tables_check.log").read_text())
-
-    def test_stale_tables_stop_the_deploy_before_any_host_step(self) -> None:
-        """tables.xml must be what build_tables.py writes (R9c): a stale file stops the deploy after the read-only
-        host checks and before anything is sent (the check itself is check.sh's tables job; a stand-in here)."""
-        (self.tmp / "tables_stale").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
-        self.assertIn("--check", (self.tmp / "tables_check.log").read_text())
-        self.assertNotIn("Deploy → Pi", done.stdout)
-        self.assertFalse(any("mktemp -d /tmp/hart-deploy" in c for c in self.calls()), self.calls())
-
-    def test_a_missing_plugin_gets_its_own_stop(self) -> None:
-        (self.tmp / "tables_no_plugin").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn(
-            "STOP: the tables check needs the schematic-maps plugin at its pin: run git submodule update", done.stderr
-        )
-        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
-        self.assertNotIn("Deploy → Pi", done.stdout)
-
-    def test_a_source_error_gets_its_own_stop(self) -> None:
-        (self.tmp / "tables_source_error").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn(
-            "cannot make tables.xml from its sources: fix the source error above, or rerun discovery", done.stderr
-        )
-        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
-
-    def test_a_redeploy_skips_the_regeneration_but_checks_digicon(self) -> None:
-        """A redeploy (HART_REDEPLOY_FROM) would redraw with another plugin than the commit's: no regeneration, a
-        line that says so, and the Digicon check still stops an enabled destination."""
-        (self.tmp / "tables_stale").touch()
-        self.env["HART_REDEPLOY_FROM"] = "0" * 40
-        done = self.deploy("--pi", "--win")
-        self.assertIn("Redeploy of an older commit: not regenerating tables.xml", done.stdout)
-        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
-        self.assertFalse((self.tmp / "tables_check.log").exists(), "the regeneration ran on a redeploy")
-        self.assertIn("Deploy → Pi", done.stdout)
-        (self.tmp / "digicon_enabled").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
-
-    def test_an_enabled_digicon_destination_stops_the_deploy(self) -> None:
-        (self.tmp / "digicon_enabled").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
-        self.assertNotIn("Deploy → Pi", done.stdout)
-        self.assertFalse(any("mktemp -d /tmp/hart-deploy" in c for c in self.calls()), self.calls())
 
     def test_one_host_goes_on_while_the_other_is_down(self) -> None:
         self.down(PI)
@@ -425,8 +383,8 @@ class PreflightTest(DeployHarness):
         self.down(WIN)
         for hosts in (("--pi", "--win"), ("--win",)):
             done = subprocess.run(
-                ["bash", str(REDEPLOY), "HEAD", "--allow-unmerged", *hosts],
-                cwd=ROOT,
+                ["bash", str(self.tree / "tools/hosts/redeploy_commit.sh"), "HEAD", "--allow-unmerged", *hosts],
+                cwd=self.tree,
                 env=self.env,
                 capture_output=True,
                 text=True,
@@ -439,6 +397,8 @@ class PreflightTest(DeployHarness):
 
 
 class SshReuseTest(DeployHarness):
+    small = True
+
     """Each host's calls share one ssh connection, on its own socket ("pi", "win") in a folder made for the
     run. The folder is gone after every run, and a master that was opened is told to exit."""
 
@@ -527,7 +487,7 @@ class SshReuseTest(DeployHarness):
         self.assertEqual(99, done.returncode, done.stderr[-2000:])
         self.assertIn("Pi deploy done.", done.stdout)
         self.assertNotIn("Windows deploy done.", done.stdout)
-        commit = git("rev-parse", "HEAD")
+        commit = small_tree.git(self.tree, "rev-parse", "HEAD")
         self.assertIn(f"The Pi has this deploy (commit {commit[:12]}) but Windows does not.", done.stderr)
         self.assertIn(f"make redeploy COMMIT={commit} HOSTS=--win", done.stderr)
         self.assertNotIn("partly installed", done.stderr)

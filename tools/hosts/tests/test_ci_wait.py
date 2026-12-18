@@ -140,6 +140,13 @@ class PiWaitTest(WaitCase):
                 self.assertIn("not blocking", out.getvalue())
 
 
+class EnvSecondsTest(unittest.TestCase):
+    def test_a_set_value_is_scaled_and_a_bad_or_negative_one_gives_the_default(self) -> None:
+        for given, want in (("2", 120.0), ("0", 0.0), ("-1", 9.0), ("x", 9.0), ("", 9.0)):
+            with self.subTest(given=given), unittest.mock.patch.dict("os.environ", {"HART_X_TEST": given}):
+                self.assertEqual(want, ci_wait.env_seconds("HART_X_TEST", 9.0, 60))
+
+
 class SiteCliTest(GhRepoCase):
     def test_the_cli_without_a_need_asks_once_and_does_not_wait_for_a_pending_run(self) -> None:
         self.gh.runs = {"total_count": 1, "workflow_runs": [self.gh.run(**PENDING)]}
