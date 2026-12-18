@@ -406,6 +406,13 @@ class RunGhTest(unittest.TestCase):
             ci_pass.run_gh(["api", "repos/x"], 5)
         self.assertIsInstance(cm.exception.__cause__, FileNotFoundError)
 
+    def test_a_working_gh_returns_its_output(self) -> None:
+        gh = self.bin / "gh"
+        gh.write_text("#!/bin/sh\necho '{\"ok\": true}'\n", encoding="utf-8")
+        gh.chmod(0o755)
+        os.environ["PATH"] = f"{self.bin}{os.pathsep}{self.path}"
+        self.assertEqual('{"ok": true}\n', ci_pass.run_gh(["api", "repos/x"], 5))
+
     def test_a_failing_gh_names_its_last_error_line(self) -> None:
         gh = self.bin / "gh"
         gh.write_text('#!/bin/sh\necho "noise" >&2\necho "HTTP 404: Not Found" >&2\nexit 1\n', encoding="utf-8")
