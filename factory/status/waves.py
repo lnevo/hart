@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable, Iterable, Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import close_rules
@@ -50,7 +50,9 @@ def wave_id(kind: str, w: Wave) -> str:
 def lane_span(ln: Any, now: datetime) -> tuple[datetime, datetime | None]:
     start = unowned.when(ln.started) or unowned.when(ln.updated) or now
     if ln.status in OPEN:
-        return start, None
+        last = max(start, unowned.when(ln.updated) or start)
+        # why: an open lane untouched for STALE_DAYS no longer holds its wave open; the wave ends at its last sign of life
+        return (start, last) if now - last > timedelta(days=unowned.STALE_DAYS) else (start, None)
     return start, max(start, unowned.when(ln.updated) or start)
 
 

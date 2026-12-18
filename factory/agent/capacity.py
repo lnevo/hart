@@ -55,6 +55,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import claude_busy  # noqa: E402
+import run_progress  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -383,7 +384,10 @@ def run_heavy(
 ) -> int:
     max_wait = env_int("HART_HEAVY_MAX_LOAD_WAIT", 600)
     waited = 0
+    queued = time.monotonic()
     with heavy_slot(heavy_dir(), env_int("HART_HEAVY_SLOTS", 1), say, sleep) as lock:
+        run_progress.record("wait", "heavy-slot", time.monotonic() - queued, "ok")
+        began = time.monotonic()
         while True:
             current = snap()
             if current.headroom >= current.heavy_weight or waited >= max_wait:
@@ -394,6 +398,7 @@ def run_heavy(
                 say(f"capacity: waiting for load headroom ({current.describe()})")
             sleep(POLL)
             waited += int(POLL)
+        run_progress.record("wait", "heavy-load", time.monotonic() - began, "ok")
         return subprocess.run(cmd, pass_fds=(lock.fileno(),)).returncode
 
 

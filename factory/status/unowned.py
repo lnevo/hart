@@ -19,6 +19,7 @@ GOAL = (
 # why: the sweep's rule (factory/agent/worktrees.py): only agent/* is agent work; harness worktrees add their own two
 AGENT_BRANCHES = ("agent/", "worktree-agent-", "worktree-wf_")
 OPEN = ("queued", "running", "remote", "review", "ci", "blocked")
+STALE_DAYS = 2  # why: an open lane with no sign of life for this long no longer keeps its wave open (waves.lane_span)
 Run = Callable[..., Any]
 
 
@@ -27,6 +28,7 @@ class Tree:
     folder: str
     branch: str
     started: str = ""  # why: when the folder was made; a harness worktree logs no make wt event
+    active: str = ""  # why: the newest commit time on its branch; a worktree still being committed to is alive
 
 
 class LaneLike(Protocol):
@@ -72,7 +74,17 @@ def born(path: str) -> str:
     return datetime.fromtimestamp(at).astimezone().isoformat(timespec="seconds")
 
 
-def parse_trees(porcelain: str, stamp: Callable[[str], str] = lambda _path: "") -> list[Tree]:
+def newest_commit(path: str, run: Run = subprocess.run) -> str:
+    try:
+        out = run(["git", "-C", path, "log", "-1", "--format=%cI"], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.strip()
+
+
+def parse_trees(
+    porcelain: str, stamp: Callable[[str], str] = lambda _path: "", active: Callable[[str], str] = lambda _path: ""
+) -> list[Tree]:
     out = []
     for block in porcelain.strip().split("\n\n")[1:]:  # why: the first entry is the main checkout
         fields = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
@@ -81,7 +93,7 @@ def parse_trees(porcelain: str, stamp: Callable[[str], str] = lambda _path: "") 
         branch = fields.get("branch", "").removeprefix("refs/heads/")
         if branch:  # why: a detached worktree names no branch to match a PR or event against
             path = fields.get("worktree", "").rstrip("/")
-            out.append(Tree(os.path.basename(path), branch, stamp(path)))
+            out.append(Tree(os.path.basename(path), branch, stamp(path), active(path)))
     return out
 
 
@@ -96,7 +108,7 @@ def live_trees(repo: Path, run: Run = subprocess.run) -> list[Tree] | None:
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    return parse_trees(out, born)
+    return parse_trees(out, born, newest_commit)
 
 
 def named_places(evs: Iterable[Mapping[str, Any]]) -> set[str]:
@@ -133,6 +145,21 @@ def claim(
 def lane_what(ln: LaneLike, titles: Mapping[int, str]) -> str:
     title = next((titles[n] for n in reversed(ln.prs) if titles.get(n)), "")
     return ln.what or title or ln.text or ln.branch or ln.id
+
+
+def one_word(ln: LaneLike, merged: set[int], open_prs: set[int], alive: Mapping[str, str] | None = None) -> str:
+    # why: one word for a merged PR's lane; a sweep's "removed <worktree>" note said done; a live worktree still works
+    done = (
+        ln.status == "done" and set(ln.prs) & merged and not set(ln.prs) & open_prs and ln.branch not in (alive or {})
+    )
+    return "merged" if done else ln.status
+
+
+def open_updated(prs: Iterable[Mapping[str, Any]]) -> dict[int, str]:
+    # why: an open PR is alive while GitHub shows activity on it (waves.lane_span)
+    return {
+        int(pr["number"]): str(pr.get("updatedAt") or "") for pr in prs if "number" in pr and pr.get("state") == "OPEN"
+    }
 
 
 def finish(
@@ -173,6 +200,21 @@ def finish(
         elif ln.status == "queued" and not ln.prs and not ln.branch and ln.eta_cleared:
             # why: a note-only lane whose ETA was cleared has nothing left to carry it (U-growth, #2009)
             ln.status = "done"
+
+
+def life(projects: Iterable[Any], prs: Iterable[Mapping[str, Any]], trees: Iterable[Tree]) -> None:
+    # why: F31: a lane with recent commits on its worktree branch or an open PR updated on GitHub is not stale
+    p = next((x for x in projects if x.id == ID), None)
+    if p is None:
+        return
+    prs = list(prs)
+    alive = {t.branch: t.active for t in trees}  # why: every worktree with a branch, named by an event or not
+    seen = open_updated(prs)
+    merged = {int(pr["number"]) for pr in prs if "number" in pr and pr.get("state") == "MERGED"}
+    open_prs = set(seen)
+    for ln in p.lanes:
+        ln.status = one_word(ln, merged, open_prs, alive)
+        ln.updated = latest([ln.updated, alive.get(ln.branch, ""), *(seen[n] for n in ln.prs if n in seen)])
 
 
 def local_day(ts: str, now: datetime) -> date | None:

@@ -26,7 +26,8 @@ MERGE = "d" * 40
 MAIN = "c" * 40
 SLUG = "owner/repo"
 MERGED_NOW = {"state": "MERGED", "mergeCommit": {"oid": MERGE}}
-ENV = mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG})
+# why: HART_STEP_TIMINGS_LOG empty = no log; the land timings of a test are not the real ones
+ENV = mock.patch.dict(os.environ, {"HART_CI_REPO": SLUG, "HART_STEP_TIMINGS_LOG": ""})
 
 
 def setUpModule() -> None:
