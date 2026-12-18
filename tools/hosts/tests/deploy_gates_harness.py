@@ -107,10 +107,17 @@ class GateHarness(DeployHarness):
         (bins / "rsync").write_text(
             FAKE_RSYNC.replace("@TMP@", str(self.tmp)).replace("@RSYNC@", rsync), encoding="utf-8"
         )
+        # why: each host-bound call notes whether the Mac install had already run, so a test can order them
+        note = f'[ -e "{self.tmp}/home/JMRI_UserFiles/cats/deploy_stamp.txt" ] && m=after || m=before; echo "mac-$m $*" >>"{self.tmp}/order.log"\n'
+        rsync_stub = (bins / "rsync").read_text(encoding="utf-8")
+        head, _, rest = rsync_stub.partition("\n")
+        (bins / "rsync").write_text(f"{head}\n{note}{rest}", encoding="utf-8")
         (bins / "tar").write_text(
             f'#!/bin/bash\necho "tar $*" >>"{self.tmp}/ship.log"\nexec "{tar}" "$@"\n', encoding="utf-8"
         )
-        (bins / "scp").write_text(f'#!/bin/sh\necho "scp $*" >>"{self.tmp}/network.log"\nexit 0\n', encoding="utf-8")
+        (bins / "scp").write_text(
+            f'#!/bin/sh\n{note}echo "scp $*" >>"{self.tmp}/network.log"\nexit 0\n', encoding="utf-8"
+        )
         # the unpulled check prints what unpulled.txt holds (ops, tables)
         ssh = (bins / "ssh").read_text(encoding="utf-8")
         old = """"bash -s -- '"*) cat >/dev/null; exit 0 ;;"""
@@ -193,6 +200,12 @@ class GateHarness(DeployHarness):
             if c.startswith(("rsync ", "scp ")) or (c.startswith("ssh ") and not is_read_only(c))
         ]
         return sent + self.ship_log()
+
+    def host_calls_after_mac(self) -> list[str]:
+        """One word per rsync or scp that sends files to a host (not rsync -n): whether the Mac install had run."""
+        log = self.tmp / "order.log"
+        lines = log.read_text().splitlines() if log.exists() else []
+        return [line.split(" ", 1)[0] for line in lines if "example.invalid" in line and " -n " not in f" {line} "]
 
     def mac_installed(self) -> bool:
         return (self.tmp / "home/JMRI_UserFiles/cats/deploy_stamp.txt").exists()
