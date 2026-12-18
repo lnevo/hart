@@ -1,15 +1,20 @@
-"""drop_job.sh and the operating flag: a lost claim is refused without touching the other holder's flag, and once the
-job file may have been renamed on the Pi the flag stays whatever the connection does."""
-
+# why: drop_job.sh and the operating flag: a lost claim is refused without touching the other holder's flag, and once the
+# job file may have been renamed on the Pi the flag stays whatever the connection does.
 from __future__ import annotations
 
 import os
 import subprocess
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib import root  # noqa: E402
+
+ROOT = root.REPO_ROOT
 DROP = ROOT / "jmri/layouts/hart/scripts/speedmatch/drop_job.sh"
 OPERATING = ROOT / "tools/hosts/operating.sh"
 SSH = """#!/bin/bash
