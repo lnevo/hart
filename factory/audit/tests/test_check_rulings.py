@@ -29,8 +29,18 @@ text = "{text}"
 scope = "session"
 enforcer = [{enforcer}]
 motive = "owner"
+reviewed = "a model that did not draft it"
+accepted = "decision record D1"
 {extra}
 """
+PROVENANCE_LINES = ('reviewed = "a model that did not draft it"\n', 'accepted = "decision record D1"\n')
+
+
+def bare(text: str, *keys: str) -> str:
+    for line in PROVENANCE_LINES:
+        if line.split(" ", 1)[0] in keys:
+            text = text.replace(line, "")
+    return text
 
 
 DOMAINS = """no_domain = ["archive/**"]
@@ -142,6 +152,10 @@ class History(Repo):
         self.write(CR.REGISTRY, row() + row("R2", "At most 3 things.", '"test:tests/test_demo.py::test_one"'))
         self.assertEqual(self.problems(), [])
 
+    def test_a_cited_ruling_id_is_not_a_number(self) -> None:
+        self.write(CR.REGISTRY, row() + row("R2", "Except as R1 says.", '"judgment"', 'why = "w"'))
+        self.assertEqual(self.problems(), [])
+
     def test_an_unchanged_row_with_a_number_is_not_failed_again(self) -> None:
         self.assertEqual(
             CR.numbers(
@@ -150,6 +164,41 @@ class History(Repo):
             ),
             [],
         )
+
+
+class Provenance(Repo):
+    def test_a_new_row_without_reviewed_or_accepted_fails(self) -> None:
+        for keys in (("reviewed",), ("accepted",), ("reviewed", "accepted")):
+            with self.subTest(keys=keys):
+                self.write(CR.REGISTRY, row() + bare(row("R2"), *keys))
+                found = self.problems()
+                self.assertEqual(sorted(found), sorted(f"R2: a new row needs {k} ({CR.PROVENANCE[k]})" for k in keys))
+
+    def test_a_new_row_with_both_passes(self) -> None:
+        self.write(CR.REGISTRY, row() + row("R2"))
+        self.assertEqual(self.problems(), [])
+
+    def test_a_row_already_at_the_base_needs_neither(self) -> None:
+        self.write(CR.REGISTRY, bare(row(), "reviewed", "accepted"))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "old row")
+        self.base = git(self.root, "rev-parse", "HEAD")
+        self.write(CR.REGISTRY, bare(row(text="A reworded rule."), "reviewed", "accepted"))
+        self.assertEqual(self.problems(), [])
+
+    def test_a_withdrawn_id_brought_back_needs_both(self) -> None:
+        gone = (
+            '\n[[withdrawn]]\nid = "R2"\ndate = "2026-12-01"\nwithdrawn = "2026-12-04"\ntext = "A rule."\nwhy = "w"\n'
+        )
+        found = CR.provenance(CR.parse(row() + gone, "x"), [{"id": "R2"}])
+        self.assertEqual(sorted(found), sorted(f"R2: a new row needs {k} ({v})" for k, v in CR.PROVENANCE.items()))
+
+    def test_an_empty_or_non_text_field_fails(self) -> None:
+        for value in ('""', '"  "', "3", "[]"):
+            with self.subTest(value=value):
+                self.write(CR.REGISTRY, row() + bare(row("R2"), "reviewed") + f"reviewed = {value}\n")
+                found = self.problems()
+                self.assertTrue(any(p.startswith("R2: reviewed is text") for p in found), found)
 
 
 class OwnerMarks(Repo):

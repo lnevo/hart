@@ -8,7 +8,8 @@
 # "hook:<file>:<rule>", "check:<checks.toml step>", "test:<path>::<class or test>[::<test>]", "tool:<path>", or
 # "judgment" with `why`), motive (a PR, an incident or "owner"), and optionally adr, gap, superseded_by,
 # state = "dormant" (an enforcer stops the act, or the carried_by files that name the id carry it; make rules
-# prints only active rows) and carried_by.
+# prints only active rows) and carried_by. A row added from R75 on also carries reviewed (the model that reviewed it
+# and did not draft it, R76) and accepted (the owner's decision record, R77); the rows before them need neither.
 # A row leaves only by moving to [[withdrawn]] with the date; a row whose text holds a number needs a check or test.
 
 [[ruling]]
@@ -30,7 +31,7 @@ gap = "the gate cannot tell who set the discard variable"
 id = "R74"
 date = "2026-12-15"
 kind = "safety"
-text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder acts on the layout computers or commands the layout, and only through JMRI; only the owner sets any holder or clears an owner holder, typing the command with `!` in the session; an agent clears only its own agent task, and a speedmatch holder is cleared by the owner or by drop_job.sh when its job does not start. Tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything."
+text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder commands the layout, and only through JMRI; only that holder acts on the layout computers, except that with no holder set agents act on the Pi and Windows only through the defined host scripts (deploy, STS update, PanelPro start and stop, ops-pull and the like, the ones the skills list), never ad-hoc shell; only the owner sets any holder or clears an owner holder, typing the command with `!` in the session; an agent clears only its own agent task, and a speedmatch holder is cleared by the owner or by drop_job.sh when its job does not start. Tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything."
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
@@ -50,9 +51,12 @@ enforcer = [
   "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_roster_sync_apply_is_refused_while_operating_but_the_plan_runs",
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_only_an_agent_holder_with_the_layout_off_publishes",
   "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_a_test_run_with_any_holder_reaches_only_the_fake_broker",
+  "test:tools/hosts/tests/test_deploy_gates_ship.py::OperatingFlagRefusal::test_deploys_are_open_when_the_flag_is_clear",
 ]
 motive = "owner, D1215-2925"
-gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI. The guards read command text: an agent cannot run the flag's owner commands as typed, wrapped or copied, but a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The holder session is the first session with that task's worktree as its cwd after the flag was set (main_guard records its session id); the owner sets the flag before the agent acts. The flag is a file an agent could write; the password grant closes this later (D1215-334d). The Pi's jmri_cmd_watcher.py checks no flag: it runs a command typed by hand over ssh while the layout is idle, a gap kept on purpose"
+gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI. The guards read command text: an agent cannot run the flag's owner commands as typed, wrapped or copied, but a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The holder session is the first session with that task's worktree as its cwd after the flag was set (main_guard records its session id); the owner sets the flag before the agent acts. The flag is a file an agent could write; the password grant closes this later (D1215-334d). The Pi's jmri_cmd_watcher.py checks no flag: it runs a command typed by hand over ssh while the layout is idle, a gap kept on purpose. With no holder set the guards stop no host action, so keeping an idle layout to the defined host scripts and off ad-hoc shell is a judgment"
+reviewed = "PENDING-CREW-REVIEW"
+accepted = "owner decisions 15:17, 2026-12-18"
 
 [[ruling]]
 id = "R4"
@@ -238,11 +242,13 @@ motive = "owner"
 id = "R21"
 date = "2026-11-21"
 kind = "owner"
-text = "Agents carry out reviewed plans without asking. Questions go to the advisor (Fable) first; a confident answer is acted on and listed for the owner's review; an unsure one goes to the owner with context, a pick and a confidence. New looks, live writes, deletions and safety always go to the owner."
+text = "Agents carry out reviewed plans without asking. Questions go to the advisor first; a confident answer is acted on and listed for the owner's review; an unsure one goes to the owner with context, a pick and a confidence. New looks, live writes, deletions and safety always go to the owner, except Pi and Windows deploys by the defined process (R78)."
 scope = "all"
 enforcer = ["judgment"]
 why = "what counts as new is a judgment"
 motive = "owner"
+reviewed = "Fable (advisor), rulings review 2026-12-18, second pass 13:35 (jobs/rulings-review-1218/FABLE.md)"
+accepted = "owner decisions 13:41, 2026-12-18: R21 gets the R78 exception and names the advisor without Fable (jobs/rulings-review-1218/FABLE.md)"
 
 [[ruling]]
 id = "R22"
@@ -932,6 +938,67 @@ scope = "session"
 enforcer = ["judgment"]
 why = "the portal builders read data files, but nothing stops an agent hand-writing a field (owner, memory derived-status-values)"
 motive = "owner"
+
+[[ruling]]
+id = "R75"
+date = "2026-12-18"
+kind = "owner"
+text = "Every scheduled or repeated job (cron and launchd jobs, make ready, make land, deploys, API worker jobs) records how long each of its steps took in the step-timings log that `make cost` reads; a new job ships with it, and the jobs without it are listed and the list only shrinks."
+scope = "session"
+enforcer = [
+  "check:job-timings",
+  "test:factory/ci/tests/test_job_timings.py::Baseline::test_a_new_job_without_timings_fails",
+  "test:factory/ci/tests/test_job_timings.py::Baseline::test_the_unprofiled_list_may_not_grow",
+]
+motive = "owner"
+gap = "the check reads the jobs listed in factory/ci/job_timings.toml; a job left off that list, and the API worker jobs, which run outside this repo, are not seen. A script counts as timed when a code line calls a step_timings_ function or uses run_progress, not when every step is timed"
+reviewed = "Fable (advisor), rulings review 2026-12-18 (jobs/rulings-review-1218/FABLE.md)"
+accepted = "owner decisions 13:41, 2026-12-18: R75 as in the second pass (jobs/rulings-review-1218/FABLE.md)"
+
+[[ruling]]
+id = "R76"
+date = "2026-12-18"
+kind = "owner"
+text = "Before a rule is recorded, a frontier-level model that did not draft it reviews it for duplication, conflict with an existing rule, missed intent and clarity."
+scope = ["wiki/rulings.toml"]
+enforcer = [
+  "check:rulings",
+  "test:factory/audit/tests/test_check_rulings.py::Provenance::test_a_new_row_without_reviewed_or_accepted_fails",
+]
+motive = "owner"
+gap = "the check sees only that a new row names its reviewer in `reviewed`; it cannot tell the reviewer's model or that it did not draft the rule"
+reviewed = "Fable (advisor), rulings review 2026-12-18, second pass 13:35 (jobs/rulings-review-1218/FABLE.md)"
+accepted = "owner decisions 13:41, 2026-12-18: R76 as in the second pass (jobs/rulings-review-1218/FABLE.md)"
+
+[[ruling]]
+id = "R77"
+date = "2026-12-18"
+kind = "owner"
+text = "A rule (a row here or a recorded ruling) is recorded only once the owner accepts it; the role the org chart assigns (today the Superintendent) collects proposals from any role and presents them to the owner with the review. The owner's own standing word in chat is proposal and acceptance at once, and a safety rule is retired only by the owner directly."
+scope = ["wiki/rulings.toml"]
+enforcer = [
+  "check:rulings",
+  "test:factory/audit/tests/test_check_rulings.py::Provenance::test_a_new_row_without_reviewed_or_accepted_fails",
+]
+motive = "owner"
+gap = "the check sees only that a new row names a decision record in `accepted`; it cannot tell that the owner made it, and it does not see a withdrawal of a safety row"
+reviewed = "Fable (advisor), rulings review 2026-12-18, second pass 13:35 (jobs/rulings-review-1218/FABLE.md)"
+accepted = "owner decisions 13:41, 2026-12-18: R77 as in the second pass, the Superintendent read as the role the org chart assigns (jobs/rulings-review-1218/FABLE.md)"
+
+[[ruling]]
+id = "R78"
+date = "2026-12-18"
+kind = "owner"
+text = "Pi and Windows deploys run as needed through the defined deploy process, with no owner go per deploy; the operating flag is the owner's stop. The owner is asked only where that process itself stops for the owner, or for anything outside it."
+scope = ["tools/hosts/**"]
+enforcer = [
+  "tool:tools/hosts/operating.sh",
+  "test:tools/hosts/tests/test_deploy_gates_ship.py::OperatingFlagRefusal",
+]
+motive = "owner"
+gap = "the deploy refuses while the operating flag is set; whether a step lies outside the defined process is a judgment"
+reviewed = "Fable (advisor), rulings review 2026-12-18, second pass 13:35 (jobs/rulings-review-1218/FABLE.md)"
+accepted = "owner decisions 13:41, 2026-12-18: R78 as in the second pass (jobs/rulings-review-1218/FABLE.md)"
 
 [[withdrawn]]
 id = "R2"
