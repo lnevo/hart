@@ -157,6 +157,15 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         # the hosts are still asked first: both no-ops and the Pi's unpulled check ran before the Mac gate
         self.assertTrue(any(" bash -s -- '" in c for c in self.calls()), self.calls())
 
+    def test_an_overridden_mac_store_is_kept_before_it_is_replaced(self) -> None:
+        uf = self.mac_store()
+        self.env["HART_OVERWRITE_PROFILE_TABLES"] = "1"
+        done = self.deploy()
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertNotIn("a Store the owner saved", (uf / "tables.xml").read_text(encoding="utf-8"))
+        [kept] = (uf / "backups/tables").glob("pre_deploy_*.xml")
+        self.assertEqual("<!-- a Store the owner saved -->\n", kept.read_text(encoding="utf-8"))
+
     def test_the_mac_store_gate_stops_a_mac_only_run_too(self) -> None:
         self.mac_store()
         done = self.deploy()
@@ -252,12 +261,25 @@ class StepsRunAlone(GateHarness):
         self.assertIn("STOP: cannot reach the Pi", done.stderr)
         self.assertEqual([], [c for c in self.calls() if c.startswith("rsync ")])
 
-    def test_ship_pi_after_the_gate_does_not_ask_again(self) -> None:
+    def test_ship_pi_after_the_gate_asks_again_only_right_before_the_apply(self) -> None:
+        self.hosts_ok()
+        done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
+        self.assertEqual(0, done.returncode, done.stderr[-1500:])
+        calls = self.calls()
+        asks = [i for i, c in enumerate(calls) if " bash -s -- '" in c]
+        self.assertEqual(1, len(asks), calls)
+        self.assertFalse(any(c.endswith(f"{PI} true") for c in calls), calls)
+        self.assertLess(next(i for i, c in enumerate(calls) if c.startswith("rsync ")), asks[0])
+        self.assertLess(asks[0], next(i for i, c in enumerate(calls) if "apply_hart_package_local.sh" in c))
+
+    def test_ship_pi_stops_before_the_apply_when_the_pi_changed_after_the_gate(self) -> None:
         self.hosts_ok()
         self.unpulled("ops")
         done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
-        self.assertEqual(0, done.returncode, done.stderr[-1500:])
-        self.assertFalse(any(c.endswith(f"{PI} true") or " bash -s -- '" in c for c in self.calls()), self.calls())
+        self.assertEqual(1, done.returncode, done.stderr[-1500:])
+        self.assertIn("brought the Pi's Operations session into", done.stderr)
+        self.assertEqual([], [c for c in self.calls() if "apply_hart_package_local.sh" in c], self.calls())
+        self.assertTrue(any("rm -rf '/tmp/hart-deploy" in c for c in self.calls()), "the unapplied drop was left")
 
     def test_ship_win_alone_repeats_the_ssh_and_package_checks(self) -> None:
         self.hosts_ok()

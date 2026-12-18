@@ -37,11 +37,24 @@ if [[ "$GUARD" == "--guard" && -f "$STAMP" && "$have" != "$(cat "$STAMP")" \
   echo "STOP: $DEST changed since the last deploy. Run make ops-pull to bring the changes into the repo." >&2
   exit 1
 fi
+for f in "${FILES[@]}"; do
+  [[ -f "$SRC/$f" ]] || { echo "STOP: the package lacks $SRC/$f; no Operations file was changed." >&2; exit 1; }
+done
 backup="$DEST/backups/pre_deploy_$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$backup"
+# All six destinations are saved before the first write; a file the destination lacks is noted so a restore removes it.
 for f in "${FILES[@]}"; do
-  [[ -f "$DEST/$f" ]] && cp -f "$DEST/$f" "$backup/"
-  cp -f "$SRC/$f" "$DEST/$f"
+  if [[ -f "$DEST/$f" ]]; then cp -f "$DEST/$f" "$backup/"; else : >"$backup/$f.absent"; fi
+done
+restore() {
+  local g
+  for g in "${FILES[@]}"; do
+    if [[ -f "$backup/$g.absent" ]]; then rm -f "$DEST/$g"; else cp -f "$backup/$g" "$DEST/$g" || echo "WARN: could not restore $g from $backup" >&2; fi
+  done
+  echo "STOP: copying the Operations files failed; the previous set is restored from $backup." >&2
+}
+for f in "${FILES[@]}"; do
+  cp -f "$SRC/$f" "$DEST/$f" || { restore; exit 1; }
 done
 echo "$want" >"$STAMP"
 echo "Operations files -> $DEST (backup $backup)"

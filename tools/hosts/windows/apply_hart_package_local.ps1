@@ -50,6 +50,12 @@ if (Test-Path $src) {
   foreach ($d in ($dests | Select-Object -Unique)) {
     $dir = Split-Path $d -Parent
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    if (Test-Path $d) {
+      # The file it replaces is kept first (R1).
+      $tablesBackup = Join-Path $dir 'backups\tables'
+      New-Item -ItemType Directory -Force -Path $tablesBackup | Out-Null
+      Copy-Item $d (Join-Path $tablesBackup ('pre_deploy_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.xml')) -Force
+    }
     Copy-Item $src $d -Force
     Write-Host ("tables.xml -> {0}" -f $d)
   }

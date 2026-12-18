@@ -1,6 +1,8 @@
 import io
 import os
 import sys
+import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -232,6 +234,32 @@ class TheApply(PushCase):
             code, out = self.apply(answers=[True, True])
             self.assertEqual(code, 0, out)
         self.assertEqual(self.fake.writes, [("PATCH", "/jobs/D749", {"description": "new"})])
+
+    def test_live_needs_a_database_dump_newer_than_a_day(self):
+        self.fake.stack = "live"
+        self.fake.url = "http://RPi-JMRI.local:8980/sts/api/v1"
+        self.write_masters(self.fake, lambda l, s, st, j: j[0].update(description="new"))
+        with unittest.mock.patch.dict(os.environ, {"STS_EXPECT_STACK": "live"}):
+            for age in (None, 30.0):
+                code, out = self.apply(answers=[True, True], backup_age=lambda age=age: age)
+                self.assertEqual((code, self.fake.writes), (1, []), out)
+                self.assertIn("make sts-pull", out)
+            code, out = self.apply(answers=[True, True], backup_age=lambda: 2.0)
+            self.assertEqual(code, 0, out)
+
+    def test_the_newest_dump_age_is_read_from_the_pi_copy_folder(self):
+        with tempfile.TemporaryDirectory() as name:
+            dumps = Path(name) / "db"
+            dumps.mkdir()
+            with unittest.mock.patch.dict(os.environ, {"STS_PI_COPY": name}):
+                self.assertIsNone(sts_push.newest_dump_age())
+                old, new = dumps / "sts_db3_1.sql.gz", dumps / "sts_db3_2.sql.gz"
+                old.write_bytes(b"x")
+                new.write_bytes(b"x")
+                os.utime(old, (time.time() - 90000, time.time() - 90000))
+                self.assertLess(sts_push.newest_dump_age(), 0.1)
+                new.unlink()
+                self.assertGreater(sts_push.newest_dump_age(), 24)
 
     def test_a_stack_other_than_the_expected_one_is_refused(self):
         self.fake.stack = "uat"

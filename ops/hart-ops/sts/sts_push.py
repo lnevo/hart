@@ -52,6 +52,7 @@ import contextlib
 import os
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -60,6 +61,7 @@ from typing import Any
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.core.paths import main_checkout  # noqa: E402
 from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/sts")
@@ -171,11 +173,21 @@ def ask(prompt: str) -> bool:
     return answer.strip().lower() in ("y", "yes")
 
 
+BACKUP_MAX_AGE_HOURS = 24
+
+
+def newest_dump_age() -> float | None:
+    folder = Path(os.environ.get("STS_PI_COPY") or main_checkout() / "external/sts-docker-data/pi") / "db"
+    stamps = [p.stat().st_mtime for p in folder.glob("sts_db3_*.sql.gz")]
+    return (time.time() - max(stamps)) / 3600 if stamps else None
+
+
 @dataclass(frozen=True)
 class Console:
     confirm: Callable[[str], bool] = ask
     interactive: bool | None = None
     out: Any = sys.stdout
+    backup_age: Callable[[], float | None] = newest_dump_age
 
 
 def check_target(api: Any, interactive: bool, operating: Callable[[], str | None]) -> str:
@@ -371,6 +383,13 @@ def apply(
     todo = plan.sendable()
     if not todo:
         return 0 if not plan.changes else 1
+    age = console.backup_age() if stack == "live" else 0.0
+    if age is None or age > BACKUP_MAX_AGE_HOURS:
+        print(
+            f"stopped: no Pi database dump newer than {BACKUP_MAX_AGE_HOURS} h (run make sts-pull); nothing sent",
+            file=out,
+        )
+        return 1
     if stack == "live" and not console.confirm(
         "Live STS: a Pi backup was taken before this push (sts-live skill)? [y/N] "
     ):

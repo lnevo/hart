@@ -7,7 +7,8 @@
 # rollbacks too); a later make tables-pull-pi writes .tables_deployed.sha256. The newer of the two counts.
 # With no tables reference at all, GENERATED_SHA (the generated tables.xml's hash, which the deploy and the pulls
 # pass) is the reference: a file that differs from it counts as changed (ADR-029: it may hold an owner's Store).
-# Without GENERATED_SHA, no reference counts as nothing changed (and so for the Operations files always).
+# Without GENERATED_SHA, no tables reference counts as nothing changed. Operations files with no .deployed.sha256
+# count as changed unless they equal the ops:SHA set.
 # SPLIT_SHA...: the Stores already split into the sources being deployed (store_splits.csv, R9d); a tables.xml with
 # one of those hashes counts as taken, so the deploy replaces it with the generated file that now holds its edits.
 # ops:SHA (also among them): the hash of the Operations files the deploy would ship; a Pi session equal to it is taken.
@@ -30,11 +31,20 @@ FILES=(Operations.xml OperationsCarRoster.xml OperationsEngineRoster.xml
 sha() { { command -v sha256sum >/dev/null && sha256sum || shasum -a 256; } | cut -d' ' -f1; }
 
 # The same hash install_ops_files.sh and pull_ops.sh write.
+have="$(for f in "${FILES[@]}"; do cat "$ops/$f" 2>/dev/null || true; done | sha)"
 if [[ -f "$ops/.deployed.sha256" ]]; then
-  have="$(for f in "${FILES[@]}"; do cat "$ops/$f" 2>/dev/null || true; done | sha)"
   # ops:<sha> among the arguments is the hash of the Operations files the deploy would ship: a Pi session equal to
   # them is held by the repo (an auto-pulled one, once merged), so it is not changed
   [[ "$have" == "$(cat "$ops/.deployed.sha256")" || "$splits" == *" ops:$have "* ]] || echo ops
+else
+  # No stamp: existing Operations files are unreferenced and the install would overwrite them, so they count
+  # unless they equal the set the deploy ships.
+  for f in "${FILES[@]}"; do
+    if [[ -e "$ops/$f" ]]; then
+      [[ "$splits" == *" ops:$have "* ]] || echo ops
+      break
+    fi
+  done
 fi
 stamp="$uf/cats/deploy_stamp.txt" pulled="$uf/.tables_deployed.sha256" want=""
 if [[ -f "$pulled" && ( ! -f "$stamp" || "$pulled" -nt "$stamp" ) ]]; then
