@@ -1,4 +1,4 @@
-"""make wt-rm: one named worktree removed by the sweep's own path (wiki/AGENTS_GIT.md rule 4: unpushed commits get a refs/rescue/ ref first)."""
+"""make wt-rm: one named worktree removed by the sweep's own path (wiki/AGENTS_GIT.md)."""
 
 from __future__ import annotations
 

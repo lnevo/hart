@@ -98,3 +98,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-18,agent/claude/api-session-watch-names-095345,12,"The slug function and the name-to-role mapping the session watch needs for the names sessions have today; nothing to cut instead"
 2026-12-18,agent/claude/api-clear-style-104522,92,"clear_session tells a dim prompt suggestion from typed text by iTerm2 per-cell style (iterm_cells.py, screen_input_empty); AppleScript gives plain text only; nothing to cut instead"
 2026-12-18,agent/claude/wt-rm-submodule-risk,17,"submodule_risk checks each submodule tip against the main checkout's copy (held_elsewhere) so merged worktrees stop being kept; worktrees.py kept at its line count"
+2026-12-18,agent/claude/wt-rm-rescue-ref,60,"wt-rm pins commits no remote holds at refs/rescue/<branch> before removing a worktree and refuses when the ref cannot be written (worktree_rescue_head.py); worktrees.py kept at its line count; nothing to cut instead"
