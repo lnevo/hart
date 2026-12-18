@@ -93,13 +93,6 @@ class Refused(Exception):
     pass
 
 
-def power_refusal():
-    power = jmri.InstanceManager.getNullableDefault(jmri.PowerManager)
-    if power is not None and power.getPower() == jmri.PowerManager.ON:
-        return "track power is on"
-    return ""
-
-
 def refusal():
     try:
         sensor = sensors.getSensor(LINK_SENSOR)  # noqa: F821 - JMRI Jython global
@@ -107,7 +100,7 @@ def refusal():
             return "the LCOS link sensor %s is missing" % LINK_SENSOR
         if sensor.getKnownState() != jmri.Sensor.INACTIVE:
             return "the LCOS link is not down (%s is not INACTIVE): the layout is on or its state is unknown" % LINK_SENSOR
-        return power_refusal()
+        return ""
     except Exception as exc:
         return "the layout state cannot be read (%s)" % (exc,)
 

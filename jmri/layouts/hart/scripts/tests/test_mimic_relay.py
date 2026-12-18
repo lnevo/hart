@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from jmri_fake import FakeSensor, Layout, PowerManager, Sensor, load_script, running
+from jmri_fake import FakeSensor, Layout, Sensor, load_script, running
 
 import sys
 
@@ -160,16 +160,6 @@ class MimicRelay(unittest.TestCase):
             memory.setValue("61\ntrack/turnout/408 THROWN")
         self.assertEqual(layout.adapter.published, [])
         self.assertTrue(memory.getValue().startswith("nak 61 "))
-
-    def test_track_power_on_is_refused_but_unknown_is_not(self):
-        self.layout.power.setPower(PowerManager.ON)
-        self.request(62, "track/turnout/408 THROWN")
-        self.assertEqual(self.sent, [])
-        self.assertTrue(self.memory.getValue().startswith("nak 62 "))
-        self.layout.power.setPower(PowerManager.UNKNOWN)
-        self.request(63, "track/turnout/408 THROWN")
-        self.assertEqual(len(self.sent), 1)
-        self.assertEqual(self.memory.getValue(), "ack 63")
 
     def test_the_link_lamp_topic_is_never_published(self):
         self.request(64, "track/sensor/1567 INACTIVE", "track/sensor/01567 INACTIVE", "track/sensor/9 ACTIVE")
