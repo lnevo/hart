@@ -127,6 +127,7 @@ def shot(url: str, size: tuple[int, int] = (W, H), scale: int = 2, flags: tuple[
         [
             _chrome(),
             "--headless=new",
+            "--use-mock-keychain",
             "--disable-gpu",
             "--hide-scrollbars",
             "--allow-file-access-from-files",
