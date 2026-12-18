@@ -10,6 +10,18 @@ from pathlib import Path
 SUBMODULE_TIMEOUT = 90
 
 
+# why: .gitmodules keeps ssh URLs and an agent shell fails host key verification; https works as for origin
+
+
+def https_rewrite(environ) -> dict:
+    n = int(environ.get("GIT_CONFIG_COUNT") or 0)
+    return {
+        "GIT_CONFIG_COUNT": str(n + 1),
+        f"GIT_CONFIG_KEY_{n}": "url.https://github.com/.insteadOf",
+        f"GIT_CONFIG_VALUE_{n}": "git@github.com:",
+    }
+
+
 def init_submodule(path: Path, rel: str, main: Path | None = None) -> str:
     """Check out the submodule at rel in the worktree at path; return why it failed, or "" when it worked.
 
@@ -17,7 +29,12 @@ def init_submodule(path: Path, rel: str, main: Path | None = None) -> str:
     in and drops the link (what git clone --dissociate does), so only missing commits come over the network and
     the worktree does not depend on the main checkout afterwards. Git never prompts: no terminal, ssh in batch mode.
     """
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"}
+    env = {
+        **os.environ,
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_SSH_COMMAND": "ssh -o BatchMode=yes",
+        **https_rewrite(os.environ),
+    }
     cmd = ["git", "-C", str(path), "submodule", "update", "--init", "-q"]
     if main is not None and (main / rel / ".git").exists():
         cmd += ["--reference", str(main / rel)]
