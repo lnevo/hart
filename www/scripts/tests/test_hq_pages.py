@@ -87,6 +87,13 @@ class HeadquartersPages(unittest.TestCase):
         self.assertIn("https://www.hartrailroad.com/sessions/admin/", ops)
         self.assertIn('id="remote"', ops)
 
+    def test_superintendent_lanes_keep_their_bars_when_the_live_table_replaces_the_sample(self) -> None:
+        text = (WWW / "admin/super/index.html").read_text(encoding="utf-8")
+        call = text[text.index('hqFill("lanes"') :].split("\n", 1)[0]
+        self.assertIn("hqLaneScale(now)", call, "the live table keeps the time scale column")
+        self.assertIn("hqLaneBar(l, now)", text, "each live lane row gets a bar")
+        self.assertIn('class: "trackway"', text)
+
     def test_anchors_the_addresses_name(self) -> None:
         for rel, ids in ANCHORS.items():
             found = _ids((WWW / rel).read_text(encoding="utf-8"))
