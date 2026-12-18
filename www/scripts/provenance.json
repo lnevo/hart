@@ -93,6 +93,14 @@
     "helix/": {"class": "hobby"},
     "layout/": {"class": "hobby"},
     "roster/": {"class": "hobby"},
-    "tools/": {"class": "hobby"}
+    "tools/": {"class": "hobby"},
+
+    "admin/index.html": {"class": "hobby", "note": "Headquarters office for the model railroad. Sample figures on the page are marked."},
+    "admin/super/index.html": {"class": "hobby", "note": "Superintendent's office for the model railroad: projects, report cards, deploys and sessions."},
+    "admin/eng/index.html": {"class": "hobby", "note": "Engineering build times for the model railroad's checks."},
+    "admin/ops/index.html": {"class": "hobby", "note": "Transportation office for the model railroad: crew call and VPN invites. Sample figures on the page are marked."},
+    "admin/signals/index.html": {"class": "hobby", "note": "Signals and network office for the model railroad."},
+    "admin/rules/index.html": {"class": "hobby", "note": "Rule book for running the model railroad, including which rules have an enforcer."},
+    "admin/orgchart.html": {"class": "hobby", "note": "Organization chart of the model railroad's offices."}
   }
 }
