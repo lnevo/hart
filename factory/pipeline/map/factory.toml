@@ -1707,6 +1707,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/ready_failures.py"
+label = "ready_failures.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/ready_failures.py"
+desc = "make ready's failure record and start refusals. A failed run's event names every failed check, the failing make static job, the first line of a start refusal, the run's seconds and the copy of its log kept beside the log (the next run overwrites the log itself; the last five copies stay). The scope (ONEOFF), body and repeat-red gate refusals of the start show in one message."
+links = [
+  { to = "factory/agent/ready.py", label = "imported by" },
+]
+
+[[node]]
 id = "factory/agent/ready_overlap.py"
 label = "ready_overlap.py"
 kind = "generator"

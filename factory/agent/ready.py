@@ -47,6 +47,8 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
+from typing import Any
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -85,6 +87,7 @@ from ready_text import (  # noqa: E402,F401
     without_trailers,
 )
 from quiet_log import Tee, log_path  # noqa: E402
+from ready_failures import Refusals, Run, collect, keep_log, log_run  # noqa: E402
 import run_progress  # noqa: E402
 from ready_lane import Scope, project_lane_line, scope_gate, unowned_note  # noqa: E402
 from ready_text import with_lane_line  # noqa: E402
@@ -599,6 +602,26 @@ def check_scope(repo: Path, tools: Tools, req: Request, branch: str, attribution
     return req if body == req.body else replace(req, body=body)
 
 
+def start_refusals(
+    repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution
+) -> tuple[Request, str]:
+    # why: lane ready-failures; the scope (ONEOFF), the body and the repeat-red gate's pending run all show in one refusal
+    held: dict[str, Any] = {"req": req, "first": ""}
+
+    def scope() -> None:
+        held["req"] = check_scope(repo, tools, req, branch, attribution)
+
+    def body() -> None:
+        held["first"] = check_text_first(repo, tools, branch, PrText(held["req"], "", attribution, private_name_check(repo)))
+
+    try:
+        collect([scope, body])
+    except Refusals as exc:
+        pending = load("ready_repeat.py").pending(repo, open_pr_of(repo, tools, branch)) if tools.repeat_red else ""
+        raise Refusals([*exc.parts, pending] if pending else exc.parts) from exc
+    return held["req"], held["first"]
+
+
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools = tools or Tools()
     branch = start_branch(repo, tools, req)
@@ -609,8 +632,8 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
         raise ReadyError("MSG or TITLE holds the private name")
     attribution = read_attribution(repo)
     tools.note(attribution.source)
-    req = check_scope(repo, tools, req, branch, attribution)
-    with body_env(check_text_first(repo, tools, branch, PrText(req, "", attribution, name_check))):
+    req, first = start_refusals(repo, tools, req, branch, attribution)
+    with body_env(first):
         tools.progress("commit")
         touched, trim, habits = commit_and_check(repo, tools, req, branch, attribution)
     tools.progress("push")
@@ -708,7 +731,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
     if Path.cwd().resolve() != hartlib.root.REPO_ROOT.resolve():
         steps.log = lambda *_: None  # why: a test's temporary repo; its seconds would skew the real ETAs
     steps.step("start")
-    code, error = 1, ""
+    code, error, began = 1, "", time.monotonic()
     try:
         shipped = ship_run(args, tee, steps)
         code = 0  # why: the run passed once ready() returns; a failure writing the report below is not a failed run
@@ -719,7 +742,9 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         print(f"make ready: {exc}\n{where}", file=sys.stderr)
         return 1
     finally:  # why: a crash too; a run's event is how the context trial counts make ready runs
-        log_run(Path.cwd(), code, steps.stopped or (steps.current[0] if steps.current else ""), error)
+        kept = keep_log(tee.path, time.strftime("%Y%m%d-%H%M%S")) if code else None
+        run = Run(round(time.monotonic() - began), kept)
+        log_run(Path.cwd(), code, steps.stopped or (steps.current[0] if steps.current else ""), error, run)
     steps.finish(True)
     tee.say(
         f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
@@ -730,26 +755,6 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
     tee.say(f"remote log {shipped.log if shipped.log else '(none: no make remote run)'}")
     tee.say(where)
     return 0
-
-
-FAILED_CHECK = re.compile(r"\A(.{1,80}?) failed \(-?\d+\)")
-
-
-def log_run(repo: Path, code: int, step: str, error: str) -> None:
-    # why: a record, never a reason for make ready to fail
-    check = m.group(1) if (m := FAILED_CHECK.match(error)) else ""
-    text = "make ready passed" if code == 0 else f"make ready failed at {step or 'start'}"
-    text += f": {check}" if check else ""
-    try:
-        import events
-
-        found = subprocess.run(
-            ["git", "branch", "--show-current"], cwd=repo, capture_output=True, text=True, timeout=10
-        )  # fmt: skip
-        fields = {} if code == 0 else {"step": step, "check": check}
-        events.append("ready", text, branch=found.stdout.strip(), exit=code, **fields)
-    except (ImportError, OSError, ValueError, subprocess.SubprocessError) as exc:
-        print(f"make ready: run not logged in the event log: {exc}", file=sys.stderr)
 
 
 def ship_run(args: argparse.Namespace, tee: Tee, steps: run_progress.Steps) -> Shipped:
