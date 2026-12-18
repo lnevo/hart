@@ -467,8 +467,8 @@ class SshReuseTest(DeployHarness):
         self.assertIn("Pi deploy done.", done.stdout)
         pi = [c for c in self.calls() if PI in c]
         win = [c for c in self.calls() if WIN in c]
-        # the no-op, the unpulled check, the drop folder, the rsync, the apply and the restart check
-        self.assertEqual(6, len(pi), pi)
+        # no-op, unpulled check, drop folder, rsync, unpulled check again, apply, restart check
+        self.assertEqual(7, len(pi), pi)
         # the no-op, the gate's probe and the drop folder (which the stand-in fails)
         self.assertEqual(3, len(win), win)
         sockets = self.sockets()

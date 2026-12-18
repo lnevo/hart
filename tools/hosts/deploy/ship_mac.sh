@@ -64,6 +64,13 @@ install_tables_local() {
   [[ -n "$TABLES" ]] || return 0
   local dest="${HOME}/JMRI_UserFiles/tables.xml" stamp="${HOME}/JMRI_UserFiles/.tables_deployed.sha256"
   mkdir -p "${HOME}/JMRI_UserFiles"
+  # A tables.xml that differs is kept, and the copy checked, before it is replaced (R1).
+  if [[ -f "$dest" ]] && ! cmp -s "$TABLES" "$dest"; then
+    local kept="${HOME}/JMRI_UserFiles/backups/tables/pre_deploy_$(date +%Y%m%d_%H%M%S).xml"
+    mkdir -p "$(dirname "$kept")"
+    { cp -p "$dest" "$kept" && cmp -s "$dest" "$kept"; } \
+      || { echo "STOP: could not keep $dest in $kept; tables.xml not replaced." >&2; exit 1; }
+  fi
   cp -f "$TABLES" "$dest"
   shasum -a 256 "$dest" | cut -d' ' -f1 >"$stamp"
   echo "tables.xml -> $dest"
@@ -125,7 +132,16 @@ install_resources_local() {
     [[ -d "$src" ]] || return 0
     local dest="$1/resources/roster"
     mkdir -p "$dest"
-    cp -f "$src/"*.jpg "$dest/" 2>/dev/null || true
+    # A photo that differs is kept in backups/roster_photos first; a failed copy is named, not hidden.
+    local f kept="$1/backups/roster_photos/pre_deploy_$(date +%Y%m%d_%H%M%S)"
+    for f in "$src/"*.jpg; do
+      [[ -f "$f" ]] || continue
+      if [[ -f "$dest/${f##*/}" ]] && ! cmp -s "$f" "$dest/${f##*/}"; then
+        mkdir -p "$kept"
+        cp -p "$dest/${f##*/}" "$kept/" || { echo "STOP: could not keep $dest/${f##*/}; photos not replaced." >&2; exit 1; }
+      fi
+      cp -f "$f" "$dest/" || echo "WARN: could not copy ${f##*/} to $dest" >&2
+    done
     echo "roster photos -> $dest"
   }
   mkdir -p "${HOME}/JMRI_UserFiles"

@@ -71,7 +71,11 @@ fanout() {
 }
 
 if [[ -f "$HART/tables.xml" ]]; then
-  # JMRI_UserFiles holds the only copy.
+  # JMRI_UserFiles holds the only copy: the file it replaces is kept first (R1).
+  if [[ -f "$UF/tables.xml" ]]; then
+    mkdir -p "$UF/backups/tables"
+    cp -p "$UF/tables.xml" "$UF/backups/tables/pre_deploy_$(date +%Y%m%d_%H%M%S).xml"
+  fi
   mv -f "$HART/tables.xml" "$UF/tables.xml"
   # The deploy stamp now names these tables; an older pull stamp no longer counts (unpulled_changes.sh).
   rm -f "$UF/.tables_deployed.sha256"
@@ -94,7 +98,10 @@ if [[ -d "$HART/cats/resources/icons/USS/sensor" ]]; then
 fi
 
 if [[ -d "$HART/cats/resources/roster" ]]; then
-  fanout "$HART/cats/resources/roster" "resources/roster"
+  # By content, not size and mtime; a photo it replaces is kept in backups/roster_photos (R1).
+  mkdir -p "$UF/resources/roster"
+  rsync -a --checksum --backup --backup-dir="$UF/backups/roster_photos/pre_deploy_$(date +%Y%m%d_%H%M%S)" \
+    "$HART/cats/resources/roster/" "$UF/resources/roster/"
   echo "Pi roster photos updated"
 fi
 

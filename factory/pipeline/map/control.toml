@@ -175,6 +175,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/hosts/sts_dump_ok.sh"
+label = "sts_dump_ok.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/sts_dump_ok.sh"
+desc = "Exit 0 when a file is a finished STS database dump: a regular file, a whole gzip stream and the dump-completed trailer; the Pi pull, pi_sts_update.sh and sts_push.py use it."
+links = [
+  { to = "tools/hosts/pi_sts_pull_backups.sh", label = "used by" },
+]
+
+[[node]]
 id = "tools/hosts/backup_launchagents.sh"
 label = "backup_launchagents.sh (make data-backups)"
 kind = "generator"

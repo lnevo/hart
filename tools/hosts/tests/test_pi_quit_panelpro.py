@@ -250,6 +250,23 @@ class PiQuitSeesTheProfile(unittest.TestCase):
         self.assertIn("Cannot tell whether PanelPro runs on the Pi", done.stderr)
 
 
+class PiLifecycleWaitsForTheYardmaster(unittest.TestCase):
+    def run_with_flag(self, script: str) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+        with tempfile.TemporaryDirectory() as name:
+            pi = PiHostRun(Path(name), [])
+            (pi.home / ".hart_operating").write_text("by=owner\ntask=\nsince=now\nlayout_off=no\nreason=x\n")
+            done = pi.run(script)
+            return done, pi.started()
+
+    def test_start_and_quit_are_refused_while_the_flag_is_set(self) -> None:
+        for script in ("pi_start_panelpro.sh", "pi_quit_panelpro.sh"):
+            with self.subTest(script=script):
+                done, started = self.run_with_flag(script)
+                self.assertEqual(3, done.returncode, done.stderr)
+                self.assertIn("REFUSED: the operating flag is set", done.stderr)
+                self.assertEqual([], started)
+
+
 class PiQuitRefusesUnknownArguments(unittest.TestCase):
     """Any argument but --for-deploy or --print stops the script before ssh, naming the argument (exit 64)."""
 
