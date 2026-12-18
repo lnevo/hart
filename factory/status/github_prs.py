@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -103,6 +104,58 @@ def save_cache(path: Path, data: dict[str, Any]) -> None:
         print(f"work: PR cache not written: {e}", file=sys.stderr)
 
 
+FULL_OPEN_EVERY = timedelta(minutes=30)  # why: a PR deleted or moved changes no search result; a full list drops it
+VIEW_FIELDS = FIELDS
+
+
+def open_from_cache(cache: dict[str, Any], now: datetime) -> list[dict[str, Any]] | None:
+    try:
+        full = datetime.fromisoformat(str(cache["open_at"]))
+        if not isinstance(cache["open"], list) or not timedelta(0) <= now - full < FULL_OPEN_EVERY:
+            return None
+        return [p for p in cache["open"] if isinstance(p, dict)]
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def checks_running(pr: dict[str, Any]) -> bool:
+    # why: no check yet, or one not finished; GitHub may not change updatedAt when a check finishes
+    rollup = pr.get("statusCheckRollup") or []
+    return not rollup or any(c.get("status") not in (None, "COMPLETED") or c.get("state") == "PENDING" for c in rollup)
+
+
+def view(run: Run, number: int, cwd: str) -> dict[str, Any] | None:
+    try:
+        done = run(
+            ["gh", "pr", "view", str(number), "--repo", REPO_SLUG, "--json", VIEW_FIELDS],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+            cwd=cwd,
+        )
+        pr = json.loads(done.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        print(f"work: gh pr view {number} failed: {e}", file=sys.stderr)
+        return None
+    return pr if isinstance(pr, dict) else None
+
+
+def refreshed_open(
+    run: Run, cwd: str, cached_open: list[dict[str, Any]], found: dict[int, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    # why: an open PR the search returned is current; one whose checks are running is read again, side by side
+    numbers = [int(p["number"]) for p in cached_open]
+    open_now = {n: found.get(n, p) for n, p in zip(numbers, cached_open, strict=True)}
+    open_now.update({n: p for n, p in found.items() if p.get("state") == "OPEN"})
+    stale = [n for n, p in open_now.items() if n not in found and checks_running(p)]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for n, pr in zip(stale, pool.map(lambda n: view(run, n, cwd), stale), strict=True):
+            if pr is not None:
+                open_now[n] = pr
+    return [p for p in open_now.values() if p.get("state") == "OPEN"]
+
+
 def read(run: Run, now: datetime, days: int, cwd: str, path: Path = CACHE) -> list[dict[str, Any]] | None:
     since = datetime.combine((now.astimezone(UTC) - timedelta(days=days)).date(), datetime.min.time())
     since = since.replace(tzinfo=UTC)
@@ -112,7 +165,10 @@ def read(run: Run, now: datetime, days: int, cwd: str, path: Path = CACHE) -> li
         start = max(since, datetime.fromisoformat(str(cache["at"])) - OVERLAP) if warm else since
     except (KeyError, TypeError, ValueError):
         warm, start = False, since
-    open_prs = gh_list(run, ["--state", "open", "--limit", str(SEARCH_CAP)], cwd)
+    # why: a cache with the open PRs, read in full less than FULL_OPEN_EVERY ago, is kept up to date by the search and
+    # by a re-read of the open PRs whose checks are still running, not by listing every open PR each minute
+    cached_open = open_from_cache(cache, now) if warm else None
+    open_prs = cached_open if cached_open is not None else gh_list(run, ["--state", "open", "--limit", str(SEARCH_CAP)], cwd)
     if open_prs is None:
         return None
     by_number = {int(p["number"]): p for p in cache["prs"] if isinstance(p, dict)} if warm else {}
@@ -123,13 +179,19 @@ def read(run: Run, now: datetime, days: int, cwd: str, path: Path = CACHE) -> li
         if len(found) >= SEARCH_CAP:
             print(f"work: gh search {term!r} hit {SEARCH_CAP} results; older PRs in it are not read", file=sys.stderr)
         by_number.update({int(p["number"]): p for p in found})
+    if cached_open is not None:
+        open_prs = refreshed_open(run, cwd, cached_open, by_number)
     # why: an open PR missing from the open list closed; its new state comes from the search or the next run
     by_number = {n: p for n, p in by_number.items() if p.get("state") != "OPEN"}
     by_number.update({int(p["number"]): p for p in open_prs})
     cut = stamp(since)
     kept = [p for p in by_number.values() if p.get("state") == "OPEN" or str(p.get("updatedAt") or "") >= cut]
     done = [p for p in kept if p.get("state") != "OPEN"]
-    save_cache(path, {"since": cut, "at": now.isoformat(timespec="seconds"), "prs": done})
+    full_at = str(cache.get("open_at")) if cached_open is not None else now.isoformat(timespec="seconds")
+    save_cache(
+        path,
+        {"since": cut, "at": now.isoformat(timespec="seconds"), "prs": done, "open": open_prs, "open_at": full_at},
+    )
     return sorted(kept, key=lambda p: int(p["number"]), reverse=True)
 
 

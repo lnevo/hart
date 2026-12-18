@@ -29,6 +29,8 @@ TAG_CHARS = 200
 TAG_DAYS = 7
 TAG_LIMIT = 20
 FETCH_EVERY = 10 * 60
+FULL_EVERY = timedelta(hours=6)
+OVERLAP = timedelta(minutes=10)  # why: GitHub's index can trail a comment by some minutes
 REPO_SLUG = "lnevo/hart"
 TAG_CACHE = Path.home() / ".cache" / "hart" / "status" / "news-tags.json"
 JQ = ".[] | {body, html_url, created_at, user: .user.login, pr: (.pull_request != null)}"
@@ -134,8 +136,9 @@ def gh(args: list[str]) -> str:
     return gh_gate.run(["gh", *args], capture_output=True, text=True, check=True, timeout=90).stdout
 
 
-def fetch(now: datetime, run: Run = gh) -> dict[str, Any]:
-    since = (now - timedelta(days=TAG_DAYS)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+def fetch(now: datetime, run: Run = gh, after: datetime | None = None) -> dict[str, Any]:
+    # why: `after` reads only what GitHub changed since then (its `since=` parameter), not the whole window
+    since = ((after or now - timedelta(days=TAG_DAYS))).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     query = f"since={since}&per_page=100"
     bodies = records(run(["api", "--paginate", f"repos/{REPO_SLUG}/issues?state=all&{query}", "--jq", JQ]))
     comments = records(run(["api", "--paginate", f"repos/{REPO_SLUG}/issues/comments?{query}", "--jq", JQ]))
@@ -152,6 +155,21 @@ def load(cache: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def merged_tags(old: dict[str, Any], new: dict[str, Any], now: datetime) -> dict[str, Any]:
+    cut = now - timedelta(days=TAG_DAYS)
+    seen, lines = set(), []
+    for t in [*new["lines"], *old.get("lines", [])]:
+        key = (t.get("url"), t.get("text"), t.get("at"), t.get("kind"))
+        at = when(str(t.get("at") or ""))
+        if key not in seen and at is not None and at >= cut:
+            seen.add(key)
+            lines.append(t)
+    opened = sorted(
+        {s for s in [*new["opened"], *old.get("opened", [])] if (w := when(str(s))) is not None and w >= cut}
+    )
+    return {"fetched": new["fetched"], "lines": lines, "opened": opened}
+
+
 def fetch_tags(
     now: datetime, cache: Path = TAG_CACHE, run: Run = gh, every: int = FETCH_EVERY
 ) -> tuple[dict[str, Any], list[str]]:
@@ -159,8 +177,14 @@ def fetch_tags(
     last = when(str(old.get("fetched") or ""))
     if last is not None and (now - last).total_seconds() < every:
         return old, []
+    full = when(str(old.get("full") or ""))
+    # why: a tag line edited out of a comment stays in the kept lines until the next full read
+    inc = last is not None and full is not None and now - full < FULL_EVERY
     try:
-        new = fetch(now, run)
+        new = fetch(now, run, (last - OVERLAP) if inc and last else None)
+        if inc:
+            new = merged_tags(old, new, now)
+        new["full"] = str(old["full"]) if inc else now.isoformat(timespec="seconds")
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
         kept = old.get("fetched") or "none"
         return old, [f"news tagged lines not fetched, kept the copy from {kept}: {str(e)[:200]}"]
