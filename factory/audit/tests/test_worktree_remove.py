@@ -201,8 +201,6 @@ class RemoveNamed(unittest.TestCase):
         self.assertEqual(locked[0].lock_reason, reason)  # why: a refusal puts the lock back as it was
 
     def main_copy_only(self, main_copy: bool = True) -> str:
-        """A submodule whose clone lost its remote refs (as a clone copied from the main checkout's copy does);
-        with main_copy, the main checkout's copy at ext/sub holds the pinned commit on its branch main."""
         sub = self.add_submodule()
         for ref in sh("git", "for-each-ref", "--format=%(refname)", "refs/remotes/", cwd=sub).split():
             sh("git", "update-ref", "-d", ref, cwd=sub)

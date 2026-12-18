@@ -241,7 +241,6 @@ class NoPr(Trees):
         return {e["path"]: e for e in report}
 
     def merged_with_submodule(self) -> str:
-        """A worktree an hour and a half idle on origin/main with ext/sub checked out from the main checkout's copy."""
         src = self.base + "/subsrc"
         sh("git", "init", "-q", "-b", "main", src, cwd=self.base)
         sh(
