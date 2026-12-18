@@ -44,12 +44,8 @@ RULES = {
         "The edit names no file path, so the guard cannot tell whether it is in the main checkout or vendor source.",
         "retry the edit with its file path; report it to the main session if the tool sent none",
     ),
-    "private-folder": Rule(
-        private_paths.RULES["private-folder"].why,
-        private_paths.RULES["private-folder"].instead,
-    ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
-}
+} | private_paths.RULES
 GUARD = Guard("edit_guard", RULES)
 
 
