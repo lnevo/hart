@@ -187,7 +187,9 @@ class Rescue(Merged):
 
     def test_a_refused_removal_is_not_saved_again_while_its_changes_stay_the_same(self) -> None:
         self.leave_changes()
-        with mock.patch.object(WT, "submodule_risk", return_value="a submodule holds an unpushed commit"):
+        with mock.patch.object(
+            WT, "submodule_risk", autospec=True, return_value="a submodule holds an unpushed commit"
+        ):
             first, _ = self.sweep(timedelta(days=2))
             second, report = self.sweep(timedelta(days=2))
         self.assertTrue(os.path.isdir(self.wt))
@@ -201,7 +203,9 @@ class Rescue(Merged):
         old = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
         for touched in (Path(self.wt, "newer.txt"), Path(self.wt)):
             os.utime(touched, (old, old))
-        with mock.patch.object(WT, "submodule_risk", return_value="a submodule holds an unpushed commit"):
+        with mock.patch.object(
+            WT, "submodule_risk", autospec=True, return_value="a submodule holds an unpushed commit"
+        ):
             third, _ = self.sweep(timedelta(days=2))
         self.assertIn("refs/rescue/hk-x-", third[0], "a new change is saved again, under a stamped ref")
         self.assertEqual(len(self.rescue_ref().splitlines()), 2)

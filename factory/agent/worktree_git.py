@@ -212,7 +212,22 @@ def ignored_why(path: str) -> str | None:
     return f"it has gitignored files that removal would delete: {', '.join(found[:5])}{more}"
 
 
-def submodule_risk(path: str) -> str | None:
+def held_elsewhere(tip: str, sub: str, main_sub: str) -> bool:
+    # why: a worktree's clone gets its remote refs from the main copy, so they can miss a commit the main copy holds
+    if not git("rev-list", "-n1", tip, "--not", "--remotes", cwd=sub):
+        return True
+    try:  # why: a missing main copy or a git failure in it keeps the worktree under the "no remote branch" reason
+        # why: an empty folder there would answer for the superproject's repository
+        if os.path.realpath(git("rev-parse", "--show-toplevel", cwd=main_sub)) != os.path.realpath(main_sub):
+            return False
+        if not git_ok("cat-file", "-e", f"{tip}^{{commit}}", cwd=main_sub):
+            return False
+        return not git("rev-list", "-n1", tip, "--not", "--branches", "--remotes", "--tags", cwd=main_sub)
+    except GitCommandError:
+        return False
+
+
+def submodule_risk(path: str, main: str) -> str | None:
     # why: a forced remove deletes each submodule's git dir (.git/worktrees/<wt>/modules/), branches and stash too
     listed = git_run("submodule", "foreach", "--quiet", "--recursive", 'echo "$displaypath"', cwd=path)
     if listed.returncode != 0:
@@ -225,8 +240,10 @@ def submodule_risk(path: str) -> str | None:
             # why: submodule.<name>.ignore can hide these changes from the parent's status
             if git("--no-optional-locks", "status", "--porcelain", cwd=sub):
                 return f"changes in submodule {rel}"
-            if git("rev-list", "-n1", "HEAD", "--branches", "--not", "--remotes", cwd=sub):
-                return f"submodule {rel} has commits on no remote branch"
+            heads = git("for-each-ref", "--format=%(objectname)", "refs/heads/", cwd=sub).split()
+            tips = dict.fromkeys([git("rev-parse", "HEAD", cwd=sub), *heads])
+            if not all(held_elsewhere(tip, sub, os.path.join(main, rel)) for tip in tips):
+                return f"submodule {rel} has commits on no remote branch, here or in the main checkout's copy"
         except GitCommandError as err:
             return f"submodule {rel} is not a readable checkout: {err}"
         if git_ok("rev-parse", "-q", "--verify", "refs/stash", cwd=sub):

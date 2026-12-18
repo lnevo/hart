@@ -20,7 +20,7 @@ cannot be fetched is reported and the worktree is still made.
 descendant of it (so nothing local is lost), or an ancestor of it whose later commits are all on the default branch
 already (extras_on_base), the merge (or that later commit) is at least GRACE old, and it has no changes (a day after a
 merge, worktree_rules.rescue saves them first). Its branch goes with it. git refuses a worktree with a submodule out;
-the sweep then forces it only when no submodule holds work that exists nowhere else (see submodule_risk). One with
+the sweep forces it only when no submodule holds work its remotes and the main copy lack (submodule_risk). One with
 work after the merge, and the ones holding a --keep directory (the caller's) are kept. A detached worktree, or one
 with no merged PR of its own, goes once its commit (or its changes: worktree_git.absorbed) is on the default branch
 or a remote branch, it is clean, nothing is stopped in it, its branch has no open PR and it sat untouched for
@@ -666,7 +666,7 @@ def remove_saved(path: str, main: str, saved: worktree_rules.Rescue) -> str | No
         return f"its changes could not be read again: {err}"
     if not same:
         return "changes appeared since they were saved"
-    if why := submodule_risk(path):
+    if why := submodule_risk(path, main):
         return f"not removed ({why})"
     forced = git_run("worktree", "remove", "--force", path, cwd=main)
     return None if forced.returncode == 0 else f"forced remove failed: {forced.stderr.strip()}"
@@ -688,7 +688,7 @@ def remove_worktree(path: str, main: str) -> str | None:
         return f"git worktree remove refused: {refusal}"
     if is_dirty(path):
         return "git worktree remove refused: changes appeared since the plan"
-    why = submodule_risk(path)
+    why = submodule_risk(path, main)
     if why:
         return f"git worktree remove refused ({why})"
     forced = git_run("worktree", "remove", "--force", path, cwd=main)
