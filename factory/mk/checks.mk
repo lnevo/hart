@@ -31,6 +31,9 @@ remote:  ## Run a command on the Windows box's WSL (this commit; one origin lack
 timings:  ## Summarize the local step-timings log (make panels, check.sh) into docs/pipeline-map/timings.json
 	$(PY) factory/pipeline/timings.py summarize
 
+cost:  ## Where the time goes: the step-timings log ranked by total seconds (waits, ready phases, check jobs, unit modules); CI=<n> adds GitHub's job times of the last n passed check runs, DAYS=<n> the window (default 7)
+	$(PY) factory/repo/cost_report.py --days $(or $(DAYS),7) --ci $(or $(CI),0)
+
 .PHONY: snapshot
 snapshot:  ## Rebuild every generated output of a commit in a temporary clone and keep it in a folder (panels, publications, site data and factory/pipeline/golden.toml's builds: the full site, wiring deck, LCOS plan, card template): make snapshot DIR=<empty folder> [REV=<commit>] [PACKAGE=1]; make snapshot A=<folder> B=<folder> compares two snapshots instead (exit 0 only when every file, step and deletion matches, each file by its kind in factory/pipeline/golden.toml: bytes, photos by name, Office files by zip contents, the LE panel by structure) (PACKAGE=1 adds the stage-only host packages; nothing is sent); holds a heavy slot, about 4 minutes; the before-and-after proof of ADR-044's moves
 	@if test -n $(call sh_arg,A) -o -n $(call sh_arg,B); then \
