@@ -16,10 +16,13 @@ Usage: python3 factory/status/work.py OUT.json [--no-sample]
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -71,12 +74,12 @@ from work_github import (
     read_pages as read_pages,
     wiki_pages,
 )
-from work_projects import (
+from work_projects import (  # noqa: F401  # why: the old names other modules and tests import
     ProjectBuilder as ProjectBuilder,
     _LANES as _LANES,
     apply_lane_note as apply_lane_note,
     apply_lane_prs as apply_lane_prs,
-    eta_time as eta_at,  # noqa: F401  # why: the old names other modules and tests import
+    eta_time as eta_at,
     lane_branches as lane_branches,
     lane_in as lane_in,
     lane_of as pr_lane,
@@ -84,9 +87,9 @@ from work_projects import (
     ms,
     old_head as old_head,
     pid_status_from_events as pid_status_from_events,
-    portal_lane_event as apply_lane_event,  # noqa: F401
+    portal_lane_event as apply_lane_event,
     wiki_status as wiki_status,
-    work_state_module as lanes_module,  # noqa: F401
+    work_state_module as lanes_module,
 )
 
 SCHEMA = 1
@@ -148,21 +151,31 @@ def samples_span(p: Project, now: datetime) -> list[int]:
     return [round(ms(p.timeline[0]["at"]) * 1000), round(z * 1000)]
 
 
+def inside_spans(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[int]:
+    # why: indexes in list order of the samples inside at least one [from, to] span (epoch ms)
+    times = [round(ms(s["at"]) * 1000) for s in samples]
+    order = sorted(range(len(times)), key=lambda i: times[i])
+    ordered = [times[i] for i in order]
+    hit: set[int] = set()
+    for a, z in spans:
+        hit.update(order[bisect.bisect_left(ordered, a) : bisect.bisect_right(ordered, z)])
+    return sorted(hit)
+
+
 def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
     """The samples inside the project's span, thinned to SAMPLES_SHOWN; work/projects.js spanSamples repeats this rule."""
     span = samples_span(p, now)
     if not span:
         return []
-    inside = [s for s in samples if span[0] <= round(ms(s["at"]) * 1000) <= span[1]]
+    inside = [samples[i] for i in inside_spans(samples, [span])]
     step = -(-len(inside) // SAMPLES_SHOWN) or 1
     # why: Windows is sampled about every fifth minute, so even thinning drops most of its points; they are all kept
     return [s for i, s in enumerate(inside) if i % step == 0 or "win_load1" in s]
 
 
 def spanned(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[dict[str, Any]]:
-    # why: the samples inside at least one project's span, each once
-    times = [round(ms(s["at"]) * 1000) for s in samples]
-    return [s for s, t in zip(samples, times, strict=True) if any(a <= t <= z for a, z in spans)]
+    # why: the samples inside at least one project's span, each once; sorted times and bisect, not samples x spans
+    return [samples[i] for i in inside_spans(samples, spans)]
 
 
 @dataclass(frozen=True)
@@ -298,29 +311,42 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
     args = ap.parse_args(argv)
     now = events.now()
-    if not args.no_sample:
-        try:
-            events.append("sample", **work_load.sample(REPO))
-        except OSError as e:
-            print(f"work: sample not written: {e}", file=sys.stderr)
     since = (now - timedelta(days=DAYS)).date()
     steps = step_timer.Steps("status build")  # why: the cron log shows where each minute's run spends its time
-    with steps.step("work.events"):
-        evs, pages = list(events.read(since)), wiki_pages()
-        archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
-        ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
-        asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
-        coordinators = list(events.read(date.min, kinds=("coordinator",)))  # why: a takeover holds at any age
-    with steps.step("work.prs"):
-        prs = pull_requests()
+
+    def read_logs() -> tuple[Any, ...]:
+        # why: the sample is logged first so this build's own sample is in the events it reads
+        if not args.no_sample:
+            try:
+                with steps.step("host.windows+mac"):
+                    events.append("sample", **work_load.sample(REPO))
+            except OSError as e:
+                print(f"work: sample not written: {e}", file=sys.stderr)
+        with steps.step("work.events"):
+            evs, pages = list(events.read(since)), wiki_pages()
+            archived = wiki_pages(
+                folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages)
+            )
+            ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
+            asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
+            coordinators = list(events.read(date.min, kinds=("coordinator",)))  # why: a takeover holds at any age
+        return evs, pages, archived, asked, coordinators
+
+    def timed(name: str, fn: Callable[[], Any]) -> Any:
+        with steps.step(name):
+            return fn()
+
+    # why: the GitHub reads and the Windows sample are waits, not work; they run side by side (2026-12-18)
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        f_logs = pool.submit(read_logs)
+        f_prs = pool.submit(timed, "host.github.prs", pull_requests)
+        f_ci = pool.submit(timed, "host.github.main_ci", lambda: main_ci(now=now))
+        f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
+        f_trees = pool.submit(timed, "work.trees", lambda: unowned.live_trees(REPO))
+        evs, pages, archived, asked, coordinators = f_logs.result()
+        prs, main, flow, trees = f_prs.result(), f_ci.result(), f_flow.result(), f_trees.result()
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
-    with steps.step("work.main_ci"):
-        main = main_ci(now=now)
-    with steps.step("work.merge_flow"):
-        flow = read_flow(now)
-    with steps.step("work.trees"):
-        trees = unowned.live_trees(REPO)
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main, archived,
         asked=asked, coordinators=coordinators, flow=flow, trees=trees,
