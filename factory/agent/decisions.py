@@ -394,11 +394,15 @@ def answer(
 
 
 def feed_secret_file() -> Path:
-    return Path(os.environ.get("HART_DECISIONS_FEED_SECRET_FILE") or Path.home() / ".config" / "hart" / "decisions-feed.secret")
+    return Path(
+        os.environ.get("HART_DECISIONS_FEED_SECRET_FILE") or Path.home() / ".config" / "hart" / "decisions-feed.secret"
+    )
 
 
 def feed_seq_file() -> Path:
-    return Path(os.environ.get("HART_DECISIONS_FEED_SEQ_FILE") or Path.home() / ".cache" / "hart" / "decisions-feed.seq")
+    return Path(
+        os.environ.get("HART_DECISIONS_FEED_SEQ_FILE") or Path.home() / ".cache" / "hart" / "decisions-feed.seq"
+    )
 
 
 def feed_signature(secret: str, since: int, t: int) -> str:
@@ -443,10 +447,10 @@ def fetch_feed(since: int, secret: str, now: float | None = None) -> list[dict[s
         with urllib.request.urlopen(f"{url}?{query}", timeout=FEED_TIMEOUT_S) as resp:  # noqa: S310  # nosec B310
             body = json.loads(resp.read(1_000_000))
     except urllib.error.HTTPError as err:
-        raise DecisionError(f"the feed answered {err.code}") from None
+        raise DecisionError(f"the feed answered {err.code}") from err
     except (OSError, ValueError) as err:
         # why: the message never carries the URL query, which holds the signature
-        raise DecisionError(f"the feed was not read ({type(err).__name__})") from None
+        raise DecisionError(f"the feed was not read ({type(err).__name__})") from err
     lines = body.get("lines") if isinstance(body, dict) else None
     if not isinstance(lines, list):
         raise DecisionError("the feed reply has no lines")
@@ -454,7 +458,7 @@ def fetch_feed(since: int, secret: str, now: float | None = None) -> list[dict[s
 
 
 def pull(*, now: datetime | None = None, folder: Path | None = None, path: Path | None = None) -> list[Answer]:
-    """Record the GM page answers the feed holds past the last seq, as make answer does; the latest line per id wins."""
+    # why: the latest feed line per id wins, as an edit on the GM page is a later line
     since = read_seq()
     lines = sorted((ln for ln in fetch_feed(since, read_secret()) if ln["seq"] > since), key=lambda ln: ln["seq"])
     latest = {str(ln.get("id")): ln for ln in lines}
@@ -474,7 +478,7 @@ def pull(*, now: datetime | None = None, folder: Path | None = None, path: Path 
 
 
 def pull_quietly() -> None:
-    """For the portal cron: one log line on any failure, never an exception."""
+    # why: the portal cron calls this; a failure is one log line and never stops the build
     try:
         done = pull()
         if done:
@@ -659,7 +663,10 @@ def main(argv: list[str] | None = None) -> int:
             print(tell_line(rec))
         elif args.cmd == "pull":
             done = pull()
-            print("\n".join(block(r["id"], r["project"], r["lane"], r["pick"], r["option"]) for r in done) or "nothing new")
+            print(
+                "\n".join(block(r["id"], r["project"], r["lane"], r["pick"], r["option"]) for r in done)
+                or "nothing new"
+            )
         elif args.cmd == "waiting":
             when = events.now()
             sync_pages(now=when)

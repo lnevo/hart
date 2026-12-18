@@ -1,5 +1,3 @@
-"""GM page live answers (www/admin/api/decisions.php, www/admin-feed/decisions.php, decisions.pull, the #decisions picks)."""
-
 from __future__ import annotations
 
 import hashlib
@@ -74,6 +72,7 @@ def php_server(site: Path, port: int) -> list[str] | None:
 class Php(unittest.TestCase):
     proc: subprocess.Popen[bytes]
     tmp: Path
+    private: Path
     base: str
 
     @classmethod
@@ -279,7 +278,7 @@ class Pull(unittest.TestCase):
         seen: list[str] = []
 
         class Reply:
-            def __enter__(self) -> "Reply":
+            def __enter__(self) -> Reply:
                 return self
 
             def __exit__(self, *a: object) -> None:
