@@ -1,0 +1,299 @@
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import stat
+import subprocess
+import tomllib
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import model_pools
+
+BACKUPS = {
+    "roster": "jmri/layouts/hart/roster",
+    "operations": "jmri/layouts/hart/operations",
+    "sts": "ops/hart-ops/data/sts_snapshot/meta.json",
+}
+RULINGS = "wiki/rulings.toml"
+CHECKS = "factory/pipeline/checks.toml"
+STORE = re.compile(r"pi-\d{8}-\d{6}\.xml")
+
+
+def age(epoch: float, now: datetime) -> dict[str, Any] | None:
+    if epoch > now.timestamp():
+        return None
+    return {
+        "saved_at": datetime.fromtimestamp(epoch, UTC).isoformat(timespec="seconds"),
+        "age_seconds": int(now.timestamp() - epoch),
+    }
+
+
+def pi_tables(folder: Path, now: datetime) -> dict[str, Any] | None:
+    times = []
+    for path in folder.glob("pi-*.xml"):
+        if not STORE.fullmatch(path.name) or path.is_symlink():
+            continue
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(info.st_mode) and info.st_size and path.with_suffix(".xml.base").is_file():
+            times.append(info.st_mtime)
+    return age(max(times), now) if times else None
+
+
+def operating_flag(path: Path) -> str | None:
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return "clear"
+    except OSError:
+        return None
+    return "set"
+
+
+def _text(read: Callable[[str], str], path: str) -> str | None:
+    try:
+        return read(path)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+# why: same selector rules as factory/audit/check_rulings.py enforcer_problem, read at the selected ref
+def has_enforcer(
+    enforcer: str, checks: dict[str, list[str]], exists: Callable[[str], bool], read: Callable[[str], str]
+) -> bool:
+    if enforcer == "judgment":
+        return True
+    kind, _, target = enforcer.partition(":")
+    if kind == "check":
+        command = checks.get(target) or []
+        return bool(command) and all(exists(arg) for arg in command if "/" in arg and arg.endswith((".py", ".sh")))
+    if kind == "tool":
+        return bool(target) and exists(target)
+    if kind == "hook":
+        path, _, rule = target.partition(":")
+        text = _text(read, path) if rule and exists(path) else None
+        named = re.compile(rf"^(?:def\s+)?{re.escape(rule)}\s*[=(]", re.M)
+        return text is not None and (f'"{rule}"' in text or f"'{rule}'" in text or bool(named.search(text)))
+    if kind == "test":
+        path, *names = target.split("::")
+        text = _text(read, path) if names and exists(path) else None
+        return text is not None and all(re.search(rf"^\s*(?:class|def)\s+{re.escape(n)}\b", text, re.M) for n in names)
+    return False
+
+
+def rules(rulings: str, manifest: str, exists: Callable[[str], bool], read: Callable[[str], str]) -> dict[str, Any]:
+    checks = {step["name"]: step["cmd"] for step in tomllib.loads(manifest)["step"]}
+    rows = tomllib.loads(rulings)["ruling"]
+    missing = [
+        row["id"]
+        for row in rows
+        if not row.get("enforcer") or not all(has_enforcer(e.strip(), checks, exists, read) for e in row["enforcer"])
+    ]
+    return {"count": len(missing), "ids": missing}
+
+
+NY = ZoneInfo("America/New_York")
+API_CAP = 200
+CURSOR_FRESH = timedelta(hours=48)
+
+
+def as_ny(now: datetime) -> datetime:
+    return now.astimezone(NY) if now.tzinfo else now.replace(tzinfo=NY)
+
+
+# why: Thursday 19:00 ET is the grant already open; before that hour the previous Thursday still holds
+def week_open(now: datetime) -> datetime:
+    local = as_ny(now)
+    days = (local.weekday() - 3) % 7
+    opened = local.replace(hour=19, minute=0, second=0, microsecond=0) - timedelta(days=days)
+    if opened > local:
+        opened -= timedelta(days=7)
+    return opened
+
+
+def _percent(value: object) -> int | float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+        return None
+    return value
+
+
+# why: a missing or stale included-percent file is not recorded, so the page does not keep an old snapshot
+def cursor_pool(path: Path, now: datetime) -> dict[str, Any] | None:
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        checked = datetime.fromisoformat(str(saved["checked_at"]).replace("Z", "+00:00"))
+        day = datetime.fromisoformat(str(saved["resets_on"]))
+        percent = _percent(saved["used_percent"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    local = as_ny(now)
+    reset = day.astimezone(NY) if day.tzinfo else day.replace(tzinfo=NY)
+    checked_ny = checked.astimezone(NY) if checked.tzinfo else None
+    if (
+        percent is None
+        or checked_ny is None
+        or checked_ny > local
+        or local - checked_ny > CURSOR_FRESH
+        or reset <= local
+    ):
+        return None
+    return {"used_percentage": percent, "resets_at": int(reset.timestamp())}
+
+
+def _limits(path: Path) -> dict[str, Any] | None:
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as handle:
+            if size > 524288:  # why: only the tail is read, so a long session file cannot stall the minute build
+                handle.seek(size - 524288)
+                handle.readline()
+            text = handle.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+    found = None
+    for line in text.splitlines():
+        if '"rate_limits"' not in line:
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        stack: list[Any] = [obj]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, dict):
+                limits = item.get("rate_limits")
+                if isinstance(limits, dict):
+                    found = limits
+                stack.extend(item.values())
+            elif isinstance(item, list):
+                stack.extend(item)
+    return found
+
+
+def _newest_sessions(folder: Path) -> list[Path]:
+    found: list[tuple[float, Path]] = []
+    try:
+        paths = folder.rglob("*.jsonl")
+    except OSError:
+        return []
+    for path in paths:
+        try:
+            found.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    found.sort(reverse=True)
+    return [path for _, path in found[:5]]
+
+
+# why: Plus weekly percent from the newest session reading; a passed reset is not recorded
+def codex_pool(folder: Path, now: datetime) -> dict[str, Any] | None:
+    if not folder.is_dir():
+        return None
+    for path in _newest_sessions(folder):
+        limits = _limits(path)
+        if not limits:
+            continue
+        weekly = limits.get("secondary")
+        if not isinstance(weekly, dict):
+            return None
+        percent = _percent(weekly.get("used_percent"))
+        reset = weekly.get("resets_at")
+        if percent is None or type(reset) is not int or reset <= now.timestamp():
+            return None
+        return {"used_percentage": percent, "resets_at": reset}
+    return None
+
+
+# why: a missing ledger is not recorded; a present one sums cost since Thursday 19:00 ET against the locked cap
+def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    opened = week_open(now)
+    local = as_ny(now)
+    spent = 0.0
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()[1:]
+    except OSError:
+        return None
+    for line in lines:
+        parts = line.split("\t")
+        if len(parts) < 4:
+            continue
+        try:
+            when = datetime.strptime(parts[0][:15], "%Y%m%d-%H%M%S").replace(tzinfo=NY)
+            cost = float(parts[3])
+        except ValueError:
+            continue
+        if not math.isfinite(cost) or cost < 0:
+            continue
+        if opened <= when <= local:
+            spent += cost
+    reset = opened + timedelta(days=7)
+    return {"spent": round(spent, 2), "cap": API_CAP, "resets_at": int(reset.timestamp())}
+
+
+def build(
+    now: datetime,
+    ref: str,
+    git: Callable[..., str],
+    read: Callable[[str], str],
+    exists: Callable[[str], bool],
+) -> tuple[dict[str, Any], list[str]]:
+    backups: dict[str, Any] = dict.fromkeys((*BACKUPS, "pi_tables"))
+    pools: dict[str, Any] = {
+        "claude": None,
+        "grok": cursor_pool(
+            Path(
+                os.environ.get("HART_CURSOR_USAGE")
+                or Path.home() / "Documents/Railroad org/jobs/cursor-usage/usage.json"
+            ),
+            now,
+        ),
+        "codex": codex_pool(Path(os.environ.get("HART_CODEX_DIR") or Path.home() / ".codex/sessions"), now),
+    }
+    data: dict[str, Any] = {
+        "built": now.isoformat(timespec="seconds"),
+        "backup_ages": backups,
+        "operating_flag": operating_flag(
+            Path(os.environ.get("HART_OPERATING_FLAG") or Path.home() / ".hart_operating")
+        ),
+        "model_pools": pools,
+        "api_spend": api_spend(
+            Path(os.environ.get("HART_API_LEDGER") or Path.home() / ".cache/hart/api-jobs/ledger.tsv"), now
+        ),
+        "rules_without_enforcer": None,
+    }
+    warnings = []
+    for name, path in BACKUPS.items():
+        if not exists(path):  # why: a deleted backup would otherwise show its deleting commit as the save time
+            continue
+        try:
+            timestamp = git("log", "-1", "--format=%ct", ref, "--", path).strip()
+            backups[name] = age(int(timestamp), now) if timestamp else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            warnings.append(f"headquarters.json: {name} backup history unavailable")
+    try:
+        pulled = os.environ.get("HART_PULLED_DIR")
+        if not pulled:
+            common = git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+            pulled = str(Path(common).parent / "media" / "pulled-stores")
+        backups["pi_tables"] = pi_tables(Path(pulled), now)
+    except (OSError, subprocess.SubprocessError):
+        warnings.append("headquarters.json: Pi tables backup age unavailable")
+    try:
+        data["rules_without_enforcer"] = rules(read(RULINGS), read(CHECKS), exists, read)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        warnings.append("headquarters.json: rule coverage unavailable")
+    weekly = model_pools.read(model_pools.stamp_path(), now)
+    if weekly:
+        pools["claude"] = weekly._asdict()
+    return data, warnings
