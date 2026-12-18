@@ -46,8 +46,6 @@ Then answer in one line: "Ready to clear: nothing running, handed off to hart-xx
 
 The owner may clear a confirmed idle session from another tab with a recap: [`clear-session.md`](clear-session.md) (proof of concept).
 
-## Context
+## Context, state homes and clearing
 
-On "how is your context": when the session has run several hours or many long jobs, say so and offer a hand-off (above) before the next big step, rather than starting it.
-
-Every role clears at a milestone once context is at least 30%: [`milestone-clear.md`](milestone-clear.md) (D1214-7ad9, trial). A lead tells Dispatch when its context passes about 70%. From then it launches no new lanes and keeps its project page's handoff current, so a fresh session can run `make takeover`. Asked its context, a lead answers with the percentage. A lead adds `CONTEXT=NN` (its own estimate, 0-100) to its milestone `make note` lines; the Work page draws it as a gauge beside the project. Dispatch itself is a foreground session and hands off the same way; its launch queue goes in its message to the next Dispatch.
+The ladder (30%, 50%, 70% of the status line total), one state home per role, one hand-off at a time, clear-and-return for every role and what /instructor checks: [`ladder.md`](ladder.md).
