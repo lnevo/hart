@@ -48,15 +48,25 @@ class ProjectSamplesTest(unittest.TestCase):
             timeline=[{"at": at("12:00"), "kind": "note"}],
             ended=at("13:00"),
         )
-        q = work.Project("q", "Q", "done", "wiki/projects/q.md", timeline=[{"at": at("12:30"), "kind": "note"}], ended=at("14:00"))
+        q = work.Project(
+            "q", "Q", "done", "wiki/projects/q.md", timeline=[{"at": at("12:30"), "kind": "note"}], ended=at("14:00")
+        )
         now = datetime(2026, 11, 30, 15, 0, tzinfo=TZ)
         span_p, span_q = work.samples_span(p, now), work.samples_span(q, now)
-        self.assertEqual(span_p, [int(datetime.fromisoformat(at("12:00")).timestamp() * 1000), int(datetime.fromisoformat(at("13:00")).timestamp() * 1000)])
+        self.assertEqual(
+            span_p,
+            [
+                int(datetime.fromisoformat(at("12:00")).timestamp() * 1000),
+                int(datetime.fromisoformat(at("13:00")).timestamp() * 1000),
+            ],
+        )
         self.assertEqual(work.samples_span(work.Project("e", "E", "done", "x"), now), [])
         samples = [{"at": at(f"{h:02d}:00"), "kind": "sample"} for h in range(10, 16)]
         got = work.spanned(samples, [span_p, span_q])
         self.assertEqual([s["at"] for s in got], [at(f"{h}:00") for h in (12, 13, 14)])
-        self.assertEqual(work.project_samples(p, samples, now), [s for s in samples if at("12:00") <= s["at"] <= at("13:00")])
+        self.assertEqual(
+            work.project_samples(p, samples, now), [s for s in samples if at("12:00") <= s["at"] <= at("13:00")]
+        )
 
 
 if __name__ == "__main__":
