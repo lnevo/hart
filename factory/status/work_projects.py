@@ -144,6 +144,32 @@ class ProjectBuilder:
         self.projects: dict[str, Project] = {}
         self.logged: dict[tuple[str, str], str] = {}
         self.event_prs: dict[tuple[str, str], set[int]] = {}  # why: as work_state.lane_states; ln.prs fills later
+        self._named: dict[int, tuple[str, str] | None] = {}
+        self._index: tuple[dict[tuple[str, str], set[int]], dict[int, set[int]]] | None = None
+
+    def named(self, pr: dict[str, Any]) -> tuple[str, str] | None:
+        # why: lane_of reads the PR body with regexes; gh_own asked it again for every PR on every lane note
+        if id(pr) not in self._named:
+            self._named[id(pr)] = lane_of(pr)
+        return self._named[id(pr)]
+
+    def near(self, key: tuple[str, str], numbers: set[int]) -> list[dict[str, Any]]:
+        # why: only the PRs gh_own can keep (its lane by name or branch, or a logged number), in self.prs order
+        if self._index is None:
+            by_lane: dict[tuple[str, str], set[int]] = {}
+            by_number: dict[int, set[int]] = {}
+            for i, pr in enumerate(self.prs):
+                by_number.setdefault(pr["number"], set()).add(i)
+                named = self.named(pr) if pr.get("state") in ("OPEN", "MERGED") else None
+                for k in (named, self.branch_lane.get(str(pr.get("headRefName") or ""))):
+                    if k is not None:
+                        by_lane.setdefault((k[0], k[1].casefold()), set()).add(i)
+            self._index = by_lane, by_number
+        by_lane, by_number = self._index
+        hits = set(by_lane.get((key[0], key[1].casefold()), ()))
+        for n in numbers:
+            hits |= by_number.get(n, set())
+        return [self.prs[i] for i in sorted(hits)]
 
     def project(self, pid: str) -> Project:
         if pid not in self.projects:
@@ -220,7 +246,9 @@ class ProjectBuilder:
         logged = self.event_prs.setdefault((p.id, ln.id), set())
         logged.update([ev["pr"]] if isinstance(ev.get("pr"), int) else [])
         if ev["kind"] == "note":
-            apply_lane_note(ln, ev, lane_truth.gh_own(self.prs, own, self.branch_lane, logged, lane_of))
+            apply_lane_note(
+                ln, ev, lane_truth.gh_own(self.near(own, logged), own, self.branch_lane, logged, self.named)
+            )
         if ev["kind"] == "merge" and not ev.get("lane_open"):  # why: as work_state.lane_states; land.py's merge ends it
             ln.status, ln.blocker = "merged", ""
 
