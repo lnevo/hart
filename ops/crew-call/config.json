@@ -2,7 +2,7 @@
   "name": "Neville Island operating sessions",
   "timezone": "America/New_York",
   "default_group": "Public",
-  "remote_admin_url": "/remote/admin/",
+  "remote_admin_url": "/admin/vpn/",
   "jobs": [
     {
       "id": "dispatcher",

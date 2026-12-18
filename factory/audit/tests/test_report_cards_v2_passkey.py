@@ -63,7 +63,7 @@ class HttpChecks(unittest.TestCase):
         self.assertEqual(run_checks(good)[0], {"passkey_checks_failed": 0})
 
     def test_a_guarded_page_that_answers_200_fails_check_one_and_is_named(self) -> None:
-        got, err = run_checks(with_answer("/remote/admin/", (200, "", "<html>")))
+        got, err = run_checks(with_answer("/admin/vpn/", (200, "", "<html>")))
         self.assertEqual(got, {"passkey_checks_failed": 1})
         self.assertIn("guarded_pages_hand_over", err)
 

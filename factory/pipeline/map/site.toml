@@ -1265,7 +1265,7 @@ label = "remote invite page"
 kind = "output"
 status = "live"
 path = "www/remote/index.html"
-desc = "The page an invited dispatcher opens: makes the WireGuard key in the browser, sends only the public half, then shows the QR code, the .conf and the dispatcher instructions filled with the agent's answer (guest.js; admin page in www/remote/admin/)."
+desc = "The page an invited dispatcher opens: makes the WireGuard key in the browser, sends only the public half, then shows the QR code, the .conf and the dispatcher instructions filled with the agent's answer (guest.js; admin page in www/admin/vpn/)."
 
 [[node]]
 id = "www/remote/jobs.json"

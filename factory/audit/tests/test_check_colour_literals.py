@@ -25,7 +25,7 @@ class Scope(unittest.TestCase):
         self.assertTrue(CCL.in_scope("www/admin/index.html"))
         self.assertTrue(CCL.in_scope("www/admin/admin-shell.css"))
         self.assertTrue(CCL.in_scope("www/library/x.html"))
-        self.assertTrue(CCL.in_scope("www/remote/admin/index.html"))
+        self.assertTrue(CCL.in_scope("www/admin/vpn/index.html"))
         html = "<style>p { color: #abc; }</style>"
         self.assertEqual(1, CCL.count_text("www/library/x.html", html))
 
