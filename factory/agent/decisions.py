@@ -27,6 +27,7 @@ MAX_OPTION = 160
 LOOKBACK_DAYS = 30
 ANSWER_DAYS = 3
 ID = re.compile(r"D\d{4}-[0-9a-f]{4}")
+TICKET_ID = re.compile(r"T\d{4}-[0-9a-f]{6}")
 # why: private IPv4 ranges (RFC 1918, link-local, carrier-grade NAT); R26 keeps LAN addresses out of public text
 LAN_ADDRESS = re.compile(
     r"(?<![\d.])(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}"
@@ -386,6 +387,84 @@ def answer(
     return record
 
 
+def side_file(name: str) -> Path:
+    # why: tickets and comments sit beside the answers file, outside git, as the answers do
+    return answers_file().parent / name
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    try:
+        with path.open(encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict):
+                    out.append(rec)
+    except OSError:
+        return []
+    return out
+
+
+def append_once(path: Path, rec: dict[str, Any], same: Callable[[dict[str, Any]], bool]) -> bool:
+    if any(same(old) for old in read_jsonl(path)):
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    try:
+        os.write(fd, (json.dumps(rec, ensure_ascii=False) + "\n").encode())
+    finally:
+        os.close(fd)
+    return True
+
+
+def ticket_ids(now: datetime | None = None) -> list[str]:
+    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
+    return [
+        str(t["id"]) for t in read_jsonl(side_file("tickets.jsonl")) if str(t.get("at", "")) >= since and t.get("id")
+    ]
+
+
+def refused_ids(now: datetime | None = None) -> list[str]:
+    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
+    return [
+        str(r["id"]) for r in read_jsonl(side_file("refused.jsonl")) if str(r.get("at", "")) >= since and r.get("id")
+    ]
+
+
+def ticket_lines(now: datetime | None = None) -> list[str]:
+    when = now or events.now()
+    since = (when - timedelta(days=ANSWER_DAYS)).isoformat()
+    found = [t for t in read_jsonl(side_file("tickets.jsonl")) if str(t.get("at", "")) >= since]
+    if not found:
+        return []
+    out = [f"Owner tickets for the front desk, last {ANSWER_DAYS} days ({len(found)}):"]
+    out += [f"  {t.get('id')} {str(t.get('sent') or t.get('at'))[:16]}: {t.get('text')}" for t in found]
+    return out
+
+
+def comment_ids(now: datetime | None = None) -> list[str]:
+    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
+    return [
+        str(c["id"]) for c in read_jsonl(side_file("comments.jsonl")) if str(c.get("at", "")) >= since and c.get("id")
+    ]
+
+
+def comment_lines(now: datetime | None = None) -> list[str]:
+    when = now or events.now()
+    since = (when - timedelta(days=ANSWER_DAYS)).isoformat()
+    found = [c for c in read_jsonl(side_file("comments.jsonl")) if str(c.get("at", "")) >= since]
+    if not found:
+        return []
+    out = [f"Owner comments on open decisions, last {ANSWER_DAYS} days ({len(found)}; the decision stays open):"]
+    out += [
+        f"  {c.get('id')} {c.get('project', '')} {c.get('lane', '')}".rstrip() + f": {c.get('note')}" for c in found
+    ]
+    return out
+
+
 def as_answer(rec: dict[str, Any]) -> Answer:
     def text(key: str) -> str:
         return str(rec.get(key) or "")
@@ -469,7 +548,18 @@ def orient_lines(
     when = now or events.now()
     n = len(recorded(path, when - timedelta(days=ANSWER_DAYS)))
     tail = [f"Owner answers: {n} in {ANSWER_DAYS} days; make answer lists them"] if short and n else []
-    return question_lines(recent_questions(when), ORIENT_HEAD) + (tail if short else answer_lines(path, when, branch))
+    owner = ticket_lines(when) + comment_lines(when)
+    if short and owner:
+        # why: the full text goes to the desk's long orient; every short one repeating it would re-read it all session
+        owner = [
+            f"Owner tickets and comments: {len(ticket_ids(when))} ticket(s), {len(comment_ids(when))} comment(s) "
+            f"in {ANSWER_DAYS} days; make orient lists them"
+        ]
+    return (
+        question_lines(recent_questions(when), ORIENT_HEAD)
+        + owner
+        + (tail if short else answer_lines(path, when, branch))
+    )
 
 
 def shown_file(session: str) -> Path:
@@ -536,6 +626,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--pick", default="")
     r.add_argument("--note", default="", help="the owner's own words, if any; kept in the local file only")
     r.add_argument("--block", default="", help="the pasted answer block, instead of --id and --pick")
+    sub.add_parser("pull", help="fetch the GM page answers from the signed feed and record each, as answer does")
     sub.add_parser("waiting", help="turn the pages' waiting items into asks, then list the decisions with no answer")
     sub.add_parser("answers", help="list the answers of the last days, as orient --short does")
     args = ap.parse_args(argv)
@@ -559,6 +650,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Recorded in {answers_file()}:")
             print(block(rec["id"], rec["project"], rec["lane"], rec["pick"], rec["option"]))
             print(tell_line(rec))
+        elif args.cmd == "pull":
+            import decisions_feed  # why: the feed module imports this one, so it loads here, when the command runs
+
+            done = decisions_feed.pull()
+            print(
+                "\n".join(block(r["id"], r["project"], r["lane"], r["pick"], r["option"]) for r in done)
+                or "nothing new"
+            )
         elif args.cmd == "waiting":
             when = events.now()
             sync_pages(now=when)
