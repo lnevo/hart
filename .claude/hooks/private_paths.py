@@ -69,7 +69,7 @@ def classify(token: str, cwd: str = "") -> str | None:
         return None
     if ".secrets" in names or ".ssh" in names or _secret_name(names[-1], "/" in token):
         return SECRET
-    found = None
+    found: str | None = None
     for i, part in enumerate(parts):
         # why: macOS's own /private/var and /private/tmp sit at the top of the disk
         if part != "private" or (i == 1 and parts[0] == ""):
@@ -83,10 +83,11 @@ def classify(token: str, cwd: str = "") -> str | None:
 
 def _grep_paths(args: list[str]) -> list[str]:
     # why: the search pattern of grep or rg names no file, so a search for the word passes
-    kept, given, skip = [], False, ""
+    kept: list[str] = []
+    given, skip = False, ""
     for i, word in enumerate(args):
         if skip:
-            kept += [] if skip == "pattern" else [word]
+            kept += [word] if skip == "value" else []
             skip = ""
         elif word == "--":
             return kept + args[i + 1 + (not given) :]
