@@ -40,13 +40,14 @@ from work_model import DAYS as DAYS, PROJECTS as PROJECTS, REF as REF, Lane as L
 import ctx_trial
 import decisions
 import events
+import gh_gate
 import github_prs
 import lane_waits
 import merge_flow
 import proposed
 import session_line
 import sessions
-import subprocess
+import step_timer
 import summary
 import unowned
 import waves
@@ -262,7 +263,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
 
 
 def read_flow(now: datetime) -> Flow | None:
-    merged, runs, ok = merge_flow.github(subprocess.run, now.date(), DAYS)
+    merged, runs, ok = merge_flow.github(gh_gate.run, now.date(), DAYS)
     if not ok and not merged:
         return None
     since = now - timedelta(days=DAYS)
@@ -288,27 +289,39 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as e:
             print(f"work: sample not written: {e}", file=sys.stderr)
     since = (now - timedelta(days=DAYS)).date()
-    evs, pages = list(events.read(since)), wiki_pages()
-    archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
-    ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
-    asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
-    prs = pull_requests()
-    pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
+    steps = step_timer.Steps("status build")  # why: the cron log shows where each minute's run spends its time
+    with steps.step("work.events"):
+        evs, pages = list(events.read(since)), wiki_pages()
+        archived = wiki_pages(folder=ARCHIVED, only={str(e["project"]) for e in evs if e.get("project")} - set(pages))
+        ask_since = (now - timedelta(days=decisions.LOOKBACK_DAYS)).date()
+        asked = [e for e in events.read(ask_since) if e["kind"] in ("ask", "answer")]
+        coordinators = list(events.read(date.min, kinds=("coordinator",)))  # why: a takeover holds at any age
+    with steps.step("work.prs"):
+        prs = pull_requests()
+    with steps.step("work.pr_pages"):
+        pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
+    with steps.step("work.main_ci"):
+        main = main_ci(now=now)
+    with steps.step("work.merge_flow"):
+        flow = read_flow(now)
+    with steps.step("work.trees"):
+        trees = unowned.live_trees(REPO)
     logs = Logs(
-        evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main_ci(now=now), archived,
-        asked=asked,
-        coordinators=list(events.read(date.min, kinds=("coordinator",))),  # why: a takeover holds at any age
-        flow=read_flow(now), trees=unowned.live_trees(REPO),
+        evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main, archived,
+        asked=asked, coordinators=coordinators, flow=flow, trees=trees,
     )  # fmt: skip
-    data = build(logs, now)
-    data["ctx_trial"] = ctx_trial.block(now, sample=not args.no_sample)
-    trial_from = date.fromisoformat(ctx_trial.BASELINE_FROM)
-    ran = evs if since <= trial_from else list(events.read(trial_from, kinds=("ready",)))
-    data["ctx_trial"]["process"] = ctx_trial.process_rows(ran, session_line.events_log(), now.date())
-    tmp = args.out + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, args.out)
+    with steps.step("work.build"):
+        data = build(logs, now)
+    with steps.step("work.ctx_trial"):
+        data["ctx_trial"] = ctx_trial.block(now, sample=not args.no_sample)
+        trial_from = date.fromisoformat(ctx_trial.BASELINE_FROM)
+        ran = evs if since <= trial_from else list(events.read(trial_from, kinds=("ready",)))
+        data["ctx_trial"]["process"] = ctx_trial.process_rows(ran, session_line.events_log(), now.date())
+    with steps.step("work.write"):
+        tmp = args.out + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, args.out)
     return 0
 
 

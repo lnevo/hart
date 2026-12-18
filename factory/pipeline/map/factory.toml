@@ -2410,6 +2410,28 @@ links = [
 ]
 
 [[node]]
+id = "factory/status/gh_gate.py"
+label = "status gh_gate.py"
+kind = "generator"
+status = "live"
+path = "factory/status/gh_gate.py"
+desc = "One GitHub verdict per status portal build: build.py opens a TCP connection to api.github.com:443 once (3 s timeout), and a gh call that fails to connect (error connecting, i/o timeout, a gh timeout) marks GitHub down too; every later gh call in that process then fails at once with GitHubDown (a SubprocessError), so an outage costs seconds, not ten gh timeouts past the cron's next minute. Other commands pass straight through to subprocess.run."
+links = [
+  { to = "factory/status/work.py", label = "gh calls" },
+]
+
+[[node]]
+id = "factory/status/step_timer.py"
+label = "status step_timer.py"
+kind = "generator"
+status = "live"
+path = "factory/status/step_timer.py"
+desc = "Per-step timing for the every-minute portal cron: build.py and work.py write one 'status build: step <name> <s>s' line per step and a total line to stderr, which cron appends to ~/.cache/hart/status-cron.log next to deploy_hartrailroad.sh --portal's own 'portal: step' lines."
+links = [
+  { to = "factory/status/build.py", label = "step lines" },
+]
+
+[[node]]
 id = "factory/status/merge_flow.py"
 label = "status merge_flow.py"
 kind = "generator"
