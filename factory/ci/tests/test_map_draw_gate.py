@@ -50,11 +50,12 @@ class GateTest(unittest.TestCase):
             "factory/repo/pipeline_map_layout.js",
             "factory/repo/pipeline_map_page.html",
             "factory/repo/pipeline_map_folds.csv",
-            "factory/repo/agent_docs_map.py",
             "factory/audit/tests/pipeline_map_fixtures.py",
             "factory/audit/tests/test_pipeline_map_draw.py",
             "factory/ci/map_draw_gate.py",
+            "factory/ci/map_draw_code.csv",
             "www/scripts/prepare_site.py",
+            "www/scripts/portal_common.py",
         ):
             with self.subTest(path=path):
                 run, why = decide({}, ["README.md", path])
@@ -71,11 +72,16 @@ class GateTest(unittest.TestCase):
         inlined = [p.relative_to(ROOT).as_posix() for p in (*bpm.SCRIPTS, bpm.TEMPLATE)]
         self.assertEqual(GATE.hits(inlined), inlined)
 
-    def test_a_run_that_is_not_a_pull_request_runs_them(self) -> None:
-        for event in ("push", "schedule", "workflow_dispatch", ""):
+    def test_a_scheduled_or_dispatched_run_runs_them(self) -> None:
+        for event in ("schedule", "workflow_dispatch", ""):
             with self.subTest(event=event):
                 run, _ = decide({"CI": "true", "GITHUB_EVENT_NAME": event}, ["wiki/home.md"])
                 self.assertTrue(run)
+
+    def test_a_push_uses_the_path_rule(self) -> None:
+        env = {"CI": "true", "GITHUB_EVENT_NAME": "push"}
+        self.assertFalse(decide(env, ["wiki/home.md"])[0])
+        self.assertTrue(decide(env, ["factory/repo/pipeline_map_layout.js"])[0])
 
     def test_a_run_that_asks_for_something_runs_them(self) -> None:
         for env in ({"FULL": "1"}, {"MAP_DRAW": "1"}, {"CHECK_ONLY": "x"}, {"CHECK_ONLY": "0"}):
@@ -90,14 +96,20 @@ class GateTest(unittest.TestCase):
                 run, _ = decide(env, ["tools/hosts/x.sh"])
                 self.assertFalse(run)
 
-    def test_the_graph_data_and_the_declared_reads_run_them(self) -> None:
+    def test_the_wide_rows_no_longer_run_them(self) -> None:
         for path in (
             "factory/pipeline/map/core.toml",
-            "factory/pipeline/map/presets.toml",
             "factory/pipeline/map_imports.py",
+            "factory/pipeline/map_imports_drawn.csv",
+            "factory/pipeline/checks.toml",
             "factory/pipeline/domains.py",
+            "factory/repo/agent_docs_map.py",
+            "factory/audit/check_agent_docs.py",
+            "factory/ci/unit_extra.csv",
             ".gitmodules",
             "wiki/home.md",
+            "wiki/rulings.toml",
+            "wiki/decisions/README.md",
             "docs/INDEX.md",
             "docs/pipeline-map/timings.json",
             "ops/hart-ops/AGENTS.md",
@@ -106,33 +118,12 @@ class GateTest(unittest.TestCase):
             ".claude/agents/tool-fixer.md",
             "www/scripts/build_x.py",
             "www/scripts/timeline.py",
-            "factory/pipeline/checks.toml",
-            "factory/pipeline/map_imports_drawn.csv",
-            "factory/pipeline/map_stale_baseline.csv",
-            "factory/audit/check_agent_docs.py",
+            "www/scripts/tests/test_site_views.py",
             "AGENTS.md",
             "jmri/AGENTS.md",
-            "jmri/build/schematic/AGENTS.md",
             ".claude/commands/done.md",
             ".cursor/hooks.json",
             "tools/hartlib/src/hartlib/root.py",
-        ):
-            with self.subTest(path=path):
-                self.assertTrue(decide({}, [path])[0], path)
-
-    def test_a_declared_read_the_drawing_tests_never_open_skips(self) -> None:
-        # why: a trace of the drawing tests opened none of these (D1214-5829); the graph job still declares them
-        for path in (
-            "wiki/rulings.toml",
-            "wiki/lessons.md",
-            "wiki/assets/uss_ctc_preview.png",
-            "www/scripts/tests/test_site_views.py",
-            "www/scripts/tests/helper.py",
-            "www/scripts/tests/map_view_test.js",
-            "www/scripts/archive_catalogue.csv",
-            "docs/pipeline-map/checks-and-remote.md",
-            "ops/hart-ops/card_pipeline/assets/Logo.png",
-            ".claude/skills/coordinate/merging.md",
         ):
             with self.subTest(path=path):
                 self.assertFalse(decide({}, [path])[0], path)
