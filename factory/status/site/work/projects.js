@@ -255,6 +255,12 @@ function loadRows(samples){
     macRaw:s.mac_cpus?{load:s.mac_load1,cpus:s.mac_cpus}:null,winRaw:s.win_cpus?{load:s.win_load1,cpus:s.win_cpus}:null,
     sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, as the Claude now tile reads them; a missing field is no point
 }
+/** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown` (work.py project_samples does the same). */
+function spanSamples(all,shown,span){
+  if(!span||!span.length) return [];
+  const inside=all.filter(s=>{const t=Portal.ms(s.at);return t>=span[0]-1&&t<=span[1]+1}), step=Math.ceil(inside.length/shown)||1;
+  return inside.filter((s,i)=>i%step===0||'win_load1' in s);
+}
 function loadTip(S,r){
   const t=Portal.ms(r.t), near=k=>{let b=null,d=6*60e3;S.forEach(x=>{const e=Math.abs(Portal.ms(x.t)-t);if(x[k]!=null&&e<=d){d=e;b=x}});return b};
   const v=(k,n,c)=>{const x=near(k),raw=x&&x[k+'Raw'];
@@ -277,5 +283,5 @@ function ctxRows(T,today){
   const b=m(sum); b.tokensM=sum.tokens/1e6/n; b.compactions=sum.compactions/n; b.cold=sum.cold/n;
   return {rows,base:b,days:n};
 }
-window.Work={ctxRows,listed,LOAD_TOP,loadRows,loadTip,flow,flowTiles,CLEAN_SERIES,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={ctxRows,listed,LOAD_TOP,loadRows,spanSamples,loadTip,flow,flowTiles,CLEAN_SERIES,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
