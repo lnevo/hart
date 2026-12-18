@@ -160,6 +160,40 @@ class UnownedWaves(unittest.TestCase):
         assert fresh is not None
         self.assertEqual(fresh["day"], "2026-12-11", "a blank start opens the wave now")
 
+    def test_an_open_lane_older_than_the_stale_days_no_longer_holds_its_wave_open(self) -> None:
+        old = unowned.Tree("agent-old", "worktree-agent-old", at(8, "15:00"))
+        data = built([], [pr(1, at(11, "08:00"), at(11, "09:00"))], trees=[old])
+        one, two = waves(data)
+        self.assertEqual((one["status"], lanes(one)), ("done", [("U-agent-old", "running")]))
+        self.assertTrue(same_time(one["ended"], at(8, "15:00")))
+        self.assertEqual((two["status"], lanes(two)), ("done", [("U-1", "merged")]))
+        self.assertIsNone(running(data))
+        edge = unowned.Tree("agent-edge", "worktree-agent-edge", at(9, "15:00"))
+        self.assertIsNotNone(running(built([], [], trees=[edge])), "exactly STALE_DAYS old still counts")
+
+    def test_a_live_worktree_or_open_pr_with_recent_activity_keeps_the_wave_open(self) -> None:
+        busy = unowned.Tree("agent-busy", "worktree-agent-busy", at(8, "15:00"), at(11, "08:00"))
+        self.assertIsNotNone(running(built([], [], trees=[busy])), "recent commits keep a worktree alive")
+        quiet = pr(4, at(8, "08:00"), updatedAt=at(11, "07:00"))
+        self.assertIsNotNone(running(built([], [quiet])), "an open PR updated on GitHub is alive")
+        idle = pr(5, at(8, "08:00"), updatedAt=at(8, "09:00"))
+        self.assertIsNone(running(built([], [idle])), "no sign of life for STALE_DAYS goes stale")
+
+    def test_a_merged_lane_with_a_live_worktree_is_not_relabelled(self) -> None:
+        done = {"at": at(11, "09:30"), "kind": "lane", "project": unowned.ID, "lane": "U-1", "status": "done",
+                "branch": "agent/claude/b1", "text": "x"}  # fmt: skip
+        tree = unowned.Tree("b1", "agent/claude/b1", at(11, "07:50"), at(11, "09:40"))
+        (w,) = waves(built([done], [pr(1, at(11, "08:00"), at(11, "09:00"))], trees=[tree]))
+        self.assertEqual(lanes(w), [("U-1", "done")])
+
+    def test_a_done_lane_whose_pr_merged_reads_merged(self) -> None:
+        done = {"at": at(11, "09:30"), "kind": "lane", "project": unowned.ID, "lane": "U-1", "status": "done",
+                "branch": "agent/claude/b1", "text": "removed b1"}  # fmt: skip
+        (w,) = waves(built([done], [pr(1, at(11, "08:00"), at(11, "09:00"))]))
+        self.assertEqual(lanes(w), [("U-1", "merged")])
+        (w,) = waves(built([done], [pr(1, at(11, "08:00"), at(11, "09:00"), state="CLOSED")]))
+        self.assertEqual(lanes(w), [("U-1", "done")], "closed unmerged stays done")
+
     def test_a_body_edited_to_a_page_lane_leaves_unowned(self) -> None:
         pages = {"p": "# P\n\nStatus: active\n"}
         body = "Lane B1 of wiki/projects/p.md\n\nx"

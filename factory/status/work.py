@@ -113,6 +113,7 @@ def build_projects(
         builder.add_event(ev)
     projects = builder.finish(builder.add_prs(), now or events.now())
     unowned.finish(projects, live, prs, Project, Lane)
+    unowned.life(projects, prs, trees or ())
     waves.split_unowned(projects, now or events.now())
     return projects
 
