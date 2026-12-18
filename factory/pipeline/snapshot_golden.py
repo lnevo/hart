@@ -281,7 +281,7 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
         *(step_lines("base", a) if how_a != "reused" else []),
         *(step_lines("head", b) if how_b != "reused" else []),
     ]
-    lines = so.compare(a, b, notes, contract, gc.Explain(moves, found))
+    lines = so.compare(a, b, notes, contract, gc.Explain(moves, found, changed))
     if moves:
         notes.append(moves.summary(notes))
     if any(n.startswith(gc.EXPLAINED) for n in notes):

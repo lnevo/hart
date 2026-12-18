@@ -67,6 +67,14 @@ paths = ["media", "ops/car-cards", "ops/hart-ops/card_pipeline/assets/Poker Size
 paths = ["external/crew-call"]
 
 # How each kind of file is compared; the first kind whose glob matches a path wins, else byte for byte.
+# source: the admin pages, byte for byte unless the PR's diff touches any file under www/admin/; then every admin page
+# may differ, be added or be removed, whatever else the PR changes. A PR with no www/admin/ file that alters them
+# (through portal_head.py, say) fails.
+[[kind]]
+name = "source"
+paths = ["site/admin/**"]
+source = ["www/admin/**"]
+
 # names: photos and other pass-through files, by name and count only (D1213-3c44).
 [[kind]]
 name = "names"
