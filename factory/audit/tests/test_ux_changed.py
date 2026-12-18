@@ -97,7 +97,12 @@ class Faults(unittest.TestCase):
 class Ratchet(unittest.TestCase):
     PAGE = "www/crew/index.html"
 
-    def test_an_admin_dashboard_page_is_exempt_and_others_are_not(self) -> None:
+    def test_a_changed_admin_asset_does_not_list_pages(self) -> None:
+        page = GOOD.replace("<head>", '<head><link rel="stylesheet" href="../admin/a.css">')
+        head = {self.PAGE: page, "www/maps/index.html": MAPS, "www/admin/a.css": "h1{}"}
+        self.assertEqual(([], []), run(head, head, ["www/admin/a.css"]))
+
+    def test_the_ratchet_measures_public_pages_and_not_the_private_admin_site(self) -> None:
         h2s = "".join(f"<h2>S{i}</h2>" for i in range(5))
         bad = GOOD.replace(f"<p>{PROSE}</p>", h2s + f"<p>{PROSE}</p>").replace("<h1>Crew</h1>", "<h1>A</h1><h1>B</h1>")
         for page, exempt in (

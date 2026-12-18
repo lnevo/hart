@@ -11,9 +11,13 @@ from typing import Any
 def cells(line: Any, width: int) -> list[list[Any]]:
     out: list[list[Any]] = []
     for x in range(width):
-        got = line.string_at(x)
-        ch = got[0] if isinstance(got, tuple) else got
-        out.append([ch or " ", bool(line.style_at(x).faint)])
+        # why: past the written cells string_at raises IndexError and style_at gives None; both mean a blank cell
+        try:
+            got = line.string_at(x)
+        except IndexError:
+            got = ""
+        style = line.style_at(x)
+        out.append([got or " ", bool(style is not None and style.faint)])
     return out
 
 

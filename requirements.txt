@@ -10,6 +10,11 @@ python-pptx==1.0.2
 # Panel rendering, website images and station maps
 Pillow==13.0.0
 
+# iTerm2 Python API: factory/agent/iterm_cells.py reads text style for make clear-session
+iterm2==2.33
+protobuf==7.37.0
+websockets==17.4
+
 # MQTT train simulator (tools/mqtt-mimic)
 paho-mqtt==2.2.0
 

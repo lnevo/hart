@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import decisions
+import gh_gate
 
 LESSON = re.compile(r"^- (\d{4}-\d{2}-\d{2}), ([^:]+): (.+)$")
 _SESSION = r"\bsessions?\b"
@@ -130,7 +131,7 @@ def tag_lines(rec: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def gh(args: list[str]) -> str:
-    return subprocess.run(["gh", *args], capture_output=True, text=True, check=True, timeout=90).stdout
+    return gh_gate.run(["gh", *args], capture_output=True, text=True, check=True, timeout=90).stdout
 
 
 def fetch(now: datetime, run: Run = gh) -> dict[str, Any]:
