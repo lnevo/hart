@@ -92,6 +92,7 @@ class Kind:
     name: str
     paths: tuple[str, ...] = ()
     module: str = ""  # why: structure: the module whose main([old, new]) exits 0 when the structure is the same
+    source: tuple[str, ...] = ()  # why: source: globs of the files it is built from; it may differ only when the diff has one
 
 
 @dataclass(frozen=True)
@@ -148,7 +149,10 @@ def read_contract(path: Path) -> Contract:
         module = k.get("module", "")
         if k["name"] == "structure" and not (isinstance(module, str) and module):
             raise SnapshotError(f"{where}: a structure kind names its module")
-        kinds.append(Kind(k["name"], _strings(k, "paths", where), module))
+        source = _strings(k, "source", where)
+        if k["name"] == "source" and not source:
+            raise SnapshotError(f"{where}: a source kind names its source globs")
+        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source))
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
     table = data.get("inputs", {})
@@ -666,6 +670,7 @@ COMPARATORS: dict[str, Comparator] = {
     "names": by_names,
     "zip": by_zip,
     "structure": by_structure,
+    "source": by_bytes,  # why: compare() lets it differ only when the PR's diff touches its source
 }
 
 
@@ -682,13 +687,24 @@ def compare(
     sa, da = load_side(a)
     sb, db = load_side(b)
     moved = renames.pairs(sa.files, sb.files) if renames else {}
-    lines = [f"removed {p}" for p in sorted(sa.files.keys() - sb.files.keys() - moved.keys())]
-    lines += [f"added {p}" for p in sorted(sb.files.keys() - sa.files.keys() - set(moved.values()))]
+    lines = []
+    for how, gone in (
+        ("removed", sa.files.keys() - sb.files.keys() - moved.keys()),
+        ("added", sb.files.keys() - sa.files.keys() - set(moved.values())),
+    ):
+        for p in sorted(gone):
+            if why := _sourced(contract.kind_of(p), renames):
+                if notes is not None:
+                    notes.append(f"{why} {how} {p} (source)")
+            else:
+                lines.append(f"{how} {p}")
     for p in sorted(sa.files.keys() & sb.files.keys() | moved.keys()):
         q = moved.get(p, p)
         kind = contract.kind_of(q)
         pair = Pair(q, sa, sb, da, db, p)
         same, note = COMPARATORS[kind.name](pair, kind)
+        if not same and (why := _sourced(kind, renames)):
+            same, note = True, why  # why: not behind `if renames`: an admin-only PR has no moves or counts
         if renames:
             same, note = renames.recheck(pair, kind.name, same, note)
         if same and note and notes is not None:
@@ -706,6 +722,14 @@ def compare(
     lines += [f"deleted only in A {p}" for p in sorted(set(sa.deleted) - set(sb.deleted))]
     lines += [f"deleted only in B {p}" for p in sorted(set(sb.deleted) - set(sa.deleted))]
     return lines
+
+
+def _sourced(kind: Kind, renames: Any) -> str:
+    # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs;
+    # a compare without the diff (the CLI, a bare Renames) keeps it byte for byte
+    sourced = getattr(renames, "sourced", None)
+    hit = sourced(kind.source) if kind.name == "source" and sourced is not None else ""
+    return f"the PR changes {hit}:" if hit else ""
 
 
 def _outcome(o: tuple[str, int | None] | None) -> str:

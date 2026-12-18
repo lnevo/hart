@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -21,6 +23,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/agent", "factory/audit/tests")
 import snapshot_outputs as S  # noqa: E402
 import snapshot_golden as G  # noqa: E402
+import golden_counts as GC  # noqa: E402
 import ready_tools  # noqa: E402
 from ready_case import R, ReadyCase  # noqa: E402
 
@@ -129,6 +132,67 @@ class KindsTest(unittest.TestCase):
         self.assertEqual("zip", contract.kind_of("outputs/docs/wiring/Wiring_Schematic.pptx").name)
         self.assertEqual("bytes", contract.kind_of("site/index.html").name)
         self.assertIn("site", [s.name for s in contract.steps])
+
+    def source(self, a: dict[str, bytes], b: dict[str, bytes], changed: tuple[str, ...]) -> tuple[list[str], list[str]]:
+        # why: the source kind as golden.toml has it; changed is the PR's diff, passed as snapshot_golden.golden does
+        self.contract = S.Contract(kinds=(S.Kind("source", ("site/admin/**",), source=("www/admin/**",)),))
+        for side in (self.a, self.b):
+            shutil.rmtree(side, ignore_errors=True)
+            side.mkdir()
+        write(self.a, a)
+        write(self.b, b)
+        notes: list[str] = []
+        return S.compare(self.a, self.b, notes, self.contract, GC.Explain(None, GC.Counts(()), changed)), notes
+
+    def test_source_lets_an_admin_only_pr_add_or_modify_admin_pages(self) -> None:
+        old = {"site/admin/index.html": b"old", "site/admin/gone.html": b"x"}
+        new = {"site/admin/index.html": b"new", "site/admin/jobs/new.html": b"y"}
+        lines, notes = self.source(old, new, ("www/admin/index.html", "www/admin/jobs/new.html"))
+        self.assertEqual([], lines)
+        self.assertIn("the PR changes www/admin/index.html: site/admin/index.html (source)", notes)
+        self.assertIn("the PR changes www/admin/index.html: added site/admin/jobs/new.html (source)", notes)
+
+    def test_source_does_not_cover_a_public_page(self) -> None:
+        lines, _ = self.source({"site/index.html": b"a"}, {"site/index.html": b"b"}, ("www/index.html",))
+        self.assertEqual(["changed site/index.html (bytes)"], lines)
+
+    def test_source_with_admin_and_public_changes_fails_on_the_public_page(self) -> None:
+        old = {"site/admin/a.html": b"1", "site/index.html": b"1"}
+        new = {"site/admin/a.html": b"2", "site/index.html": b"2"}
+        lines, _ = self.source(old, new, ("www/admin/a.html", "www/index.html"))
+        self.assertEqual(["changed site/index.html (bytes)"], lines)
+
+    def test_source_fails_an_admin_change_from_a_file_outside_www_admin(self) -> None:
+        old, new = {"site/admin/a.html": b"<head>1"}, {"site/admin/a.html": b"<head>2"}
+        lines, _ = self.source(old, new, ("www/scripts/portal_head.py",))
+        self.assertEqual(["changed site/admin/a.html (source)"], lines)
+        lines, _ = self.source({}, {"site/admin/b.html": b"x"}, ("www/scripts/portal_head.py",))
+        self.assertEqual(["added site/admin/b.html"], lines)
+
+    def test_source_leaves_site_remote_admin_as_bytes(self) -> None:
+        old, new = {"site/remote/admin/a.html": b"1"}, {"site/remote/admin/a.html": b"2"}
+        lines, _ = self.source(old, new, ("www/admin/a.html",))
+        self.assertEqual(["changed site/remote/admin/a.html (bytes)"], lines)
+
+    def test_source_without_diff_data_compares_bytes(self) -> None:
+        self.contract = S.Contract(kinds=(S.Kind("source", ("site/admin/**",), source=("www/admin/**",)),))
+        lines, _ = self.compare({"site/admin/a.html": b"1"}, {"site/admin/a.html": b"2"})
+        self.assertEqual(["changed site/admin/a.html (source)"], lines)
+        with mock.patch.object(S, "default_contract", return_value=self.contract), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(1, S.main(["compare", str(self.a), str(self.b)]))
+        self.assertIn("changed site/admin/a.html (source)", out.getvalue())
+
+    def test_the_hart_contract_has_the_admin_source_kind_before_names(self) -> None:
+        contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        kind = contract.kind_of("site/admin/logo.png")
+        self.assertEqual(("source", ("www/admin/**",)), (kind.name, kind.source))
+        self.assertEqual("names", contract.kind_of("site/remote/admin/logo.png").name)
+
+    def test_a_source_kind_without_source_globs_is_refused(self) -> None:
+        bad = self.tmp / "golden.toml"
+        bad.write_text('[[kind]]\nname = "source"\npaths = ["site/admin/**"]\n', encoding="utf-8")
+        with self.assertRaisesRegex(S.SnapshotError, "a source kind names its source globs"):
+            S.read_contract(bad)
 
     def test_an_unknown_kind_is_refused(self) -> None:
         bad = self.tmp / "golden.toml"
