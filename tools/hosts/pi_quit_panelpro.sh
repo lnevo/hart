@@ -168,7 +168,7 @@ for _ in $(seq 1 "$wait_s"); do
   jmri_profile_running "$profile" || state=$?
   if [[ "$state" -eq 1 ]]; then status=0; break; fi    # 2 (ps failed) is no proof it quit: wait on
 done
-# Never leave an unread quit behind: the next PanelPro start would run it.
+# Never leave an unread quit behind: the watcher would set it aside at the next start, and until then it blocks the next wrapper.
 if [[ -e "$CMD" ]]; then rm -f "$CMD"; echo "removed the unread $CMD" >&2; fi
 cat "$LOG" 2>/dev/null || true
 case "$status" in

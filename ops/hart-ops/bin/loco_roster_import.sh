@@ -26,6 +26,8 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+# why: --apply creates roster entries in the live JMRI, so it waits while someone holds the layout (R74); the plan only reads
+[[ "$APPLY" != True ]] || "$ROOT/tools/hosts/operating.sh" guard "creating roster entries in the Pi's JMRI" || exit $?
 [[ -f "$LIST" ]] || { echo "no $LIST: run cars.py locos publish first" >&2; exit 1; }
 
 ssh_pi() { ssh "${SSH_OPTS[@]}" "$PI_HOST" "$@"; }

@@ -14,9 +14,10 @@
 #                                                     a consist takes one attach per side
 #   cs105.sh consist detach LEAD FOLLOW               drop the listener on both nodes, then query both
 #
-# consist sends LCC Train Control messages (jmri/layouts/hart/scripts/cs105_consist.py), so it is refused while
-# the operating flag is set (tools/hosts/operating.sh), with no override. reboot is refused too; --force reboots a
-# hung CS-105 during a session (owner, 2026-11-25). A train node is six hex bytes,
+# consist attach and detach send LCC Train Control messages (jmri/layouts/hart/scripts/cs105_consist.py), and
+# roster-sync --apply writes trains to the CS-105, so they are refused while the operating flag is set
+# (tools/hosts/operating.sh), with no override. consist query and the roster-sync plan only read and run during a
+# session. reboot is refused too; --force reboots a hung CS-105 during a session (owner, 2026-11-25). A train node is six hex bytes,
 # 06.01.00.00.C8.49 for long address 2121. CS105_TIMEOUT sets the wait in seconds.
 set -euo pipefail
 
@@ -28,7 +29,7 @@ CONSIST_LOG="/tmp/cs105_consist.$(date +%Y%m%d%H%M%S).$$.log"   # one per run: a
 DROP=""   # the script with its settings, built on the Mac
 trap '[[ -z "$DROP" ]] || rm -f "$DROP"' EXIT
 
-usage() { sed -n '2,19p' "$0"; }
+usage() { sed -n '2,20p' "$0"; }
 die() { echo "cs105.sh: $*" >&2; exit 2; }
 ssh_pi() { ssh "${SSH_OPTS[@]}" "$PI_HOST" "$@"; }
 
@@ -84,6 +85,7 @@ cmd_roster_sync() {
     esac
     shift
   done
+  [[ $apply != True ]] || refuse_while_operating "roster-sync --apply"
   [[ -f "$script" ]] || { echo "missing $script: git submodule update --init external/jmri-cs105-roster-sync" >&2; exit 1; }
   DROP="$(mktemp)"
   {
@@ -133,7 +135,7 @@ cmd_consist() {
     *) die "consist takes query, attach or detach, not '$action'" ;;
   esac
   for n in "${nodes[@]}"; do node_ok "$n" || die "train node '$n' is not six hex bytes (06.01.00.00.C8.49)"; done
-  refuse_while_operating consist
+  [[ "$action" == query ]] || refuse_while_operating consist
 
   DROP="$(mktemp)"
   {
