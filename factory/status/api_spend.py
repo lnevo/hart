@@ -1,23 +1,21 @@
 from __future__ import annotations
 
+import csv
 import json
 import math
 from datetime import datetime
 from pathlib import Path
 
-DEPARTMENTS = {
-    "advisor": "Reviews",
-    "site-builder": "Pages and HQ",
-    "docs-keeper": "Pages and HQ",
-    "tool-fixer": "Engineering",
-    "process-engineer": "Engineering",
-    "schematic-builder": "Engineering",
-    "general-purpose": "Engineering",
-    "finding-verifier": "Reviews",
-    "voice-reviewer": "Reviews",
-    "repo-auditor": "Reviews",
-}
-BUDGETS = {"Engineering": 90, "Safety and Training": 40, "Reviews": 40, "Pages and HQ": 20, "Reserve": 10}
+HERE = Path(__file__).resolve().parent
+
+
+def _table(name: str) -> list[dict[str, str]]:
+    with (HERE / name).open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+DEPARTMENTS = {r["agent"]: r["department"] for r in _table("api_departments.csv")}
+BUDGETS = {r["department"]: int(r["budget"]) for r in _table("api_budgets.csv")}
 MODELS = ("sonnet", "opus", "fable")
 SCAN_BYTES = 64 * 1024
 
