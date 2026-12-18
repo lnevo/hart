@@ -11,7 +11,7 @@
 Does not touch track/sensor/{addr}, track/turnout/{addr}, or packed
 track/signalhead/<digits> status/set retain.
 
-    python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py
+    python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py [--clear]   # without --clear: list the junk, exit 1 if any
 
 Broker: HART_MQTT_BROKER (hartlib.control.hosts), default the Pi. Exits 1 when junk is left after the clear, or when
 mosquitto_sub or mosquitto_pub cannot be started or fails (the broker cannot be reached), naming the topic.
@@ -19,6 +19,7 @@ mosquitto_sub or mosquitto_pub cannot be started or fails (the broker cannot be 
 
 from __future__ import annotations
 
+import argparse
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -93,13 +94,19 @@ def _junk_topics(kind: Junk) -> list[str]:
     return [t for t, p in _sub(kind.subscription) if kind.is_junk(t, p)]
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="List, or with --clear remove, junk retained MQTT topics.")
+    parser.add_argument("--clear", action="store_true", help="publish empty retained payloads over the junk topics")
+    args = parser.parse_args(argv)
     cleared: list[str] = []
     try:
         for kind in JUNK:
             for t in _junk_topics(kind):
-                _clear(t)
-                cleared.append(t)
+                if args.clear:
+                    _clear(t)
+                    cleared.append(t)
+                else:
+                    print(f"junk: {t}")
         left = {kind.name: len(_junk_topics(kind)) for kind in JUNK}
     except mosquitto_cli.MosquittoError as exc:
         print(f"cleared={len(cleared)} then stopped: {exc} host={MQTT_HOST}", file=sys.stderr)

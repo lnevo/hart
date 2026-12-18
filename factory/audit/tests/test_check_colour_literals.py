@@ -19,6 +19,16 @@ hartlib.root.use("factory/audit")
 import check_colour_literals as CCL  # noqa: E402
 
 
+class Scope(unittest.TestCase):
+    def test_only_www_admin_is_exempt(self) -> None:
+        self.assertFalse(CCL.in_scope("www/admin/index.html"))
+        self.assertFalse(CCL.in_scope("www/admin/css/hq.css"))
+        self.assertTrue(CCL.in_scope("www/library/x.html"))
+        self.assertTrue(CCL.in_scope("www/remote/admin/index.html"))
+        html = "<style>p { color: #abc; }</style>"
+        self.assertEqual(1, CCL.count_text("www/library/x.html", html))
+
+
 class Counting(unittest.TestCase):
     def test_css_values_count(self) -> None:
         self.assertEqual(

@@ -17,6 +17,7 @@ from hartlib.control import sml_qa  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 SCRIPT = ROOT / "tools/mqtt-mimic/qa/run_native_sml_qa.py"
+RUN = ["--run", "--broker", "qa-broker.invalid"]
 TABLES = paths.TABLES_XML
 
 
@@ -37,8 +38,30 @@ def table_masts() -> dict[str, tuple[str, ...]]:
     return masts
 
 
+LIVE_IP = "192.0.2.1"
+
+
+def fake_dns(live: str, aliases: tuple[str, ...] = ()):
+    # why: the layout broker and its aliases share one address, every other name has its own
+
+    def getaddrinfo(host, *_a, **_k):
+        ip = LIVE_IP if host == live or host in aliases else "192.0.2." + str(2 + sum(map(ord, host)) % 200)
+        return [(2, 1, 6, "", (ip, 0))]
+
+    return getaddrinfo
+
+
 class NativeSmlQaTest(unittest.TestCase):
     qa: ClassVar[ModuleType]
+
+    def setUp(self) -> None:
+        from unittest import mock
+
+        patch = mock.patch.object(
+            self.qa.socket, "getaddrinfo", fake_dns(self.qa.mqtt_broker(), ("layout-alias.invalid",))
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -196,6 +219,114 @@ class NativeSmlQaTest(unittest.TestCase):
         self.assertEqual(run.failures, ["[FAIL] t2: Mast A = 'Stop' (expected nonstop)"])
         self.assertEqual(len(run.notes), 2)
 
+    def test_no_arguments_lists_and_publishes_nothing(self) -> None:
+        import io
+        from unittest import mock
+
+        out = io.StringIO()
+        with (
+            mock.patch.object(self.qa, "pub", side_effect=AssertionError("published")),
+            mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
+            mock.patch("sys.stdout", out),
+        ):
+            self.assertEqual(self.qa.main([]), 0)
+        self.assertIn("touched ", out.getvalue())
+
+    def test_a_run_needs_a_broker_that_is_not_the_layout_broker(self) -> None:
+        import io
+        from unittest import mock
+
+        for argv, said in (
+            (["--run"], "needs --broker"),
+            (["--run", "--broker", self.qa.mqtt_broker()], "is the layout broker"),
+        ):
+            err = io.StringIO()
+            with (
+                mock.patch.object(self.qa, "pub", side_effect=AssertionError("published")),
+                mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
+                mock.patch("sys.stderr", err),
+            ):
+                self.assertEqual(self.qa.main(argv), 2)
+            self.assertIn(said, err.getvalue())
+
+    def test_an_alias_of_the_layout_broker_is_refused_before_anything_runs(self) -> None:
+        import io
+        from unittest import mock
+
+        for broker in ("layout-alias.invalid", self.qa.mqtt_broker().upper()):
+            err = io.StringIO()
+            with (
+                mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
+                mock.patch("sys.stderr", err),
+            ):
+                self.assertEqual(self.qa.main(["--run", "--broker", broker]), 2)
+            self.assertIn("is the layout broker", err.getvalue())
+
+    def test_a_broker_that_does_not_resolve_is_refused(self) -> None:
+        import io
+        from unittest import mock
+
+        err = io.StringIO()
+        with (
+            mock.patch.object(self.qa.socket, "getaddrinfo", side_effect=OSError("no such host")),
+            mock.patch("sys.stderr", err),
+        ):
+            self.assertEqual(self.qa.main(RUN), 2)
+        self.assertIn("cannot tell whether", err.getvalue())
+
+    def test_one_failed_restore_does_not_stop_the_others(self) -> None:
+        import subprocess
+        from unittest import mock
+
+        tried = []
+
+        def pub(topic, payload):
+            tried.append(topic)
+            if topic == "a":
+                raise subprocess.CalledProcessError(1, "pub")
+
+        run = self.qa.Run()
+        with (
+            mock.patch.object(self.qa, "pub", pub),
+            mock.patch("sys.stderr", mock.MagicMock()),
+        ):
+            self.qa.restore_baseline(run, ["a", "b"], {})
+        self.assertEqual(tried, ["a", "b"])
+        self.assertTrue(any("restore failed" in n for n in run.notes))
+
+    def test_the_baseline_reads_retained_messages_only(self) -> None:
+        from unittest import mock
+
+        with mock.patch.object(self.qa, "subscribe", return_value="t/1 ON\n") as sub:
+            self.assertEqual(self.qa.capture_baseline(["t/1"]), {"t/1": "ON"})
+        self.assertIn("-R", sub.call_args.args)
+
+    def test_the_restore_clears_a_topic_that_had_no_retained_value(self) -> None:
+        import io
+        from unittest import mock
+
+        import tempfile
+        from pathlib import Path
+
+        published: list[tuple[str, str | None]] = []
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        drives = {"switch:35": sml_qa.Drive("switch:35", "Switch 35", "turnout", "108", None)}
+        with (
+            mock.patch.object(self.qa, "OUT", Path(tmp.name)),
+            mock.patch.object(self.qa, "client", lambda name: f"/bin/{name}"),
+            mock.patch.object(self.qa, "load_mast_heads", dict),
+            mock.patch.object(self.qa, "load_steps", lambda: ((), drives)),
+            mock.patch.object(self.qa, "capture_baseline", return_value={}),
+            mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))),
+            mock.patch.object(self.qa, "jmri_snapshot", dict),
+            mock.patch.object(self.qa, "mqtt_heads", dict),
+            mock.patch.object(self.qa, "SETTLE", 0),
+            mock.patch("sys.stdout", io.StringIO()),
+        ):
+            self.qa.main(RUN)
+        self.assertEqual(published, [("track/turnout/108", None)])
+
     def test_missing_client_is_a_qa_error(self) -> None:
         from unittest import mock
 
@@ -214,7 +345,7 @@ class NativeSmlQaTest(unittest.TestCase):
             mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
             mock.patch("sys.stderr", err),
         ):
-            self.assertEqual(self.qa.main([]), 2)
+            self.assertEqual(self.qa.main(RUN), 2)
         self.assertEqual(err.getvalue(), "run_native_sml_qa: tables.xml head masts x\n")
 
     def test_an_http_error_falls_back_to_the_heads(self) -> None:
@@ -236,6 +367,7 @@ class NativeSmlQaTest(unittest.TestCase):
 
         err = io.StringIO()
         with (
+            mock.patch.object(self.qa, "JMRI_JSON", ["http://test.invalid/json"]),
             mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=urllib.error.URLError("refused")),
             mock.patch.object(self.qa, "mqtt_heads", dict),
             mock.patch("sys.stderr", err),
@@ -244,6 +376,18 @@ class NativeSmlQaTest(unittest.TestCase):
         self.assertIn("refused", err.getvalue())
         self.assertIn("no JMRI JSON", err.getvalue())
         self.assertEqual(set(snap), set(self.qa.MAST_HEADS))
+
+    def test_without_jmri_json_no_server_is_asked(self) -> None:
+        import io
+        from unittest import mock
+
+        with (
+            mock.patch.object(self.qa, "JMRI_JSON", []),
+            mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=AssertionError("asked")),
+            mock.patch.object(self.qa, "mqtt_heads", dict),
+            mock.patch("sys.stderr", io.StringIO()),
+        ):
+            self.assertEqual(set(self.qa.jmri_snapshot()), set(self.qa.MAST_HEADS))
 
     def test_output_stays_beside_the_script(self) -> None:
         self.assertEqual(self.qa.OUT, SCRIPT.parent)
@@ -278,6 +422,9 @@ class SubscribeExitTest(unittest.TestCase):
         import tempfile
         from unittest import mock
 
+        dns = mock.patch.object(self.qa.socket, "getaddrinfo", fake_dns(self.qa.mqtt_broker()))
+        dns.start()
+        self.addCleanup(dns.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.bin = Path(tmp.name)
@@ -335,7 +482,7 @@ class SubscribeExitTest(unittest.TestCase):
             mock.patch("sys.stdout", io.StringIO()),
             mock.patch("sys.stderr", err),
         ):
-            self.assertEqual(self.qa.main([]), 2)
+            self.assertEqual(self.qa.main(RUN), 2)
         self.assertRegex(
             err.getvalue(),
             r"^run_native_sml_qa: baseline not captured, nothing driven: mosquitto_sub "
@@ -350,14 +497,14 @@ class SubscribeExitTest(unittest.TestCase):
         self.fake("mosquitto_sub", 14, "Error: Connection refused")
         published: list[tuple[str, str]] = []
         with (
-            mock.patch.object(self.qa, "capture_baseline", return_value={"a/b": "ACTIVE"}),
+            mock.patch.object(self.qa, "capture_baseline", return_value={"track/sensor/1207": "ACTIVE"}),
             mock.patch.object(self.qa, "pub", lambda t, p: published.append((t, p))),
             mock.patch.object(self.qa, "jmri_snapshot", dict),
             mock.patch("sys.stdout", io.StringIO()),
             mock.patch("sys.stderr", io.StringIO()) as err,
         ):
-            self.assertEqual(self.qa.main([]), 2)
-        self.assertEqual(published[-1], ("a/b", "ACTIVE"))
+            self.assertEqual(self.qa.main(RUN), 2)
+        self.assertIn(("track/sensor/1207", "ACTIVE"), published)
         self.assertIn("exited 14: Error: Connection refused", err.getvalue())
         notes = (self.bin / "out/native_sml_qa_notes.md").read_text()
         self.assertRegex(notes, r"## stopped\nA read failed, so the run stopped here: mosquitto_sub .* exited 14")
