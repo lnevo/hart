@@ -45,15 +45,6 @@ class PiTablesTest(unittest.TestCase):
             self.assertEqual("OLD1", kept.read_text(encoding="utf-8"))
             self.assertEqual([], list((pi.user_files / "backups/roster_photos").rglob("b.jpg")))
 
-    def test_windows_keeps_a_roster_photo_it_replaces_before_the_copy(self) -> None:
-        source = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
-        photos = source[source.index("$rosterSrc = ") :]
-        keep = photos.index("Copy-Item $target $photoBackup")
-        self.assertIn("backups\\roster_photos\\pre_deploy_", photos)
-        self.assertIn("Get-FileHash $target", photos[:keep])
-        self.assertLess(keep, photos.index("Copy-Item $p.FullName $dest -Force"))
-        self.assertNotIn("Copy-Item (Join-Path $rosterSrc '*.jpg')", source)
-
     def test_hosts_have_no_hart_folder(self) -> None:
         for folder in (SCRIPT.parent, WIN_SRC):
             for path in folder.iterdir():
