@@ -136,9 +136,7 @@ class DeploySendsTheHelperTest(unittest.TestCase):
 
 class ScriptsAgreeTest(unittest.TestCase):
     def test_deploy_quits_jmri_to_pull_and_right_before_the_apply(self) -> None:
-        """Two quits, both with the --for-deploy marker that pi_restart_if_due reads: the gate's pull
-        (autopull_pi_changes, in autopull.sh, which common.sh sources) and ship_pi.sh's, once, after the rsync and
-        before the late unpulled check and the apply (the owner's 2026-12-18 ruling: quit, pull once, then apply)."""
+        # why: two quits with the --for-deploy marker: the gate's pull (autopull.sh) and ship_pi.sh's, once, after the rsync
         quit_call = 'pi_quit_panelpro.sh}" --for-deploy'
         for path in [HOSTS / "sync_hart_package.sh", *sorted((HOSTS / "deploy").glob("*.sh"))]:
             src = path.read_text(encoding="utf-8")
