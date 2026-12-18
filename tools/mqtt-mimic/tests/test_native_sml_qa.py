@@ -38,8 +38,28 @@ def table_masts() -> dict[str, tuple[str, ...]]:
     return masts
 
 
+LIVE_IP = "192.0.2.1"
+
+
+def fake_dns(live: str, aliases: tuple[str, ...] = ()):
+    """getaddrinfo for tests: the layout broker and its aliases share one address, every other name has its own."""
+
+    def getaddrinfo(host, *_a, **_k):
+        ip = LIVE_IP if host == live or host in aliases else "192.0.2." + str(2 + sum(map(ord, host)) % 200)
+        return [(2, 1, 6, "", (ip, 0))]
+
+    return getaddrinfo
+
+
 class NativeSmlQaTest(unittest.TestCase):
     qa: ClassVar[ModuleType]
+
+    def setUp(self) -> None:
+        from unittest import mock
+
+        patch = mock.patch.object(self.qa.socket, "getaddrinfo", fake_dns(self.qa.mqtt_broker(), ("10.0.0.150",)))
+        patch.start()
+        self.addCleanup(patch.stop)
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -227,6 +247,38 @@ class NativeSmlQaTest(unittest.TestCase):
                 self.assertEqual(self.qa.main(argv), 2)
             self.assertIn(said, err.getvalue())
 
+    def test_an_alias_of_the_layout_broker_is_refused_before_anything_runs(self) -> None:
+        import io
+        from unittest import mock
+
+        for broker in ("10.0.0.150", self.qa.mqtt_broker().upper()):
+            err = io.StringIO()
+            with (
+                mock.patch.object(self.qa, "capture_baseline", side_effect=AssertionError("ran")),
+                mock.patch("sys.stderr", err),
+            ):
+                self.assertEqual(self.qa.main(["--run", "--broker", broker]), 2)
+            self.assertIn("is the layout broker", err.getvalue())
+
+    def test_a_broker_that_does_not_resolve_is_refused(self) -> None:
+        import io
+        from unittest import mock
+
+        err = io.StringIO()
+        with (
+            mock.patch.object(self.qa.socket, "getaddrinfo", side_effect=OSError("no such host")),
+            mock.patch("sys.stderr", err),
+        ):
+            self.assertEqual(self.qa.main(RUN), 2)
+        self.assertIn("cannot tell whether", err.getvalue())
+
+    def test_the_baseline_reads_retained_messages_only(self) -> None:
+        from unittest import mock
+
+        with mock.patch.object(self.qa, "subscribe", return_value="t/1 ON\n") as sub:
+            self.assertEqual(self.qa.capture_baseline(["t/1"]), {"t/1": "ON"})
+        self.assertIn("-R", sub.call_args.args)
+
     def test_the_restore_clears_a_topic_that_had_no_retained_value(self) -> None:
         import io
         from unittest import mock
@@ -293,6 +345,7 @@ class NativeSmlQaTest(unittest.TestCase):
 
         err = io.StringIO()
         with (
+            mock.patch.object(self.qa, "JMRI_JSON", ["http://test.invalid/json"]),
             mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=urllib.error.URLError("refused")),
             mock.patch.object(self.qa, "mqtt_heads", dict),
             mock.patch("sys.stderr", err),
@@ -301,6 +354,18 @@ class NativeSmlQaTest(unittest.TestCase):
         self.assertIn("refused", err.getvalue())
         self.assertIn("no JMRI JSON", err.getvalue())
         self.assertEqual(set(snap), set(self.qa.MAST_HEADS))
+
+    def test_without_jmri_json_no_server_is_asked(self) -> None:
+        import io
+        from unittest import mock
+
+        with (
+            mock.patch.object(self.qa, "JMRI_JSON", []),
+            mock.patch.object(self.qa.urllib.request, "urlopen", side_effect=AssertionError("asked")),
+            mock.patch.object(self.qa, "mqtt_heads", dict),
+            mock.patch("sys.stderr", io.StringIO()),
+        ):
+            self.assertEqual(set(self.qa.jmri_snapshot()), set(self.qa.MAST_HEADS))
 
     def test_output_stays_beside_the_script(self) -> None:
         self.assertEqual(self.qa.OUT, SCRIPT.parent)
@@ -335,6 +400,9 @@ class SubscribeExitTest(unittest.TestCase):
         import tempfile
         from unittest import mock
 
+        dns = mock.patch.object(self.qa.socket, "getaddrinfo", fake_dns(self.qa.mqtt_broker()))
+        dns.start()
+        self.addCleanup(dns.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.bin = Path(tmp.name)

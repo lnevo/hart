@@ -5,7 +5,7 @@
 
 JMRI sends a sensor state it set itself to _discard/cmd/sensor/<addr> (option 11.3,
 docs/ctc/MQTT_SENSOR_STATUS_ONLY.md), and stock JMRI always retains it. Run this while testing
-CATS, PanelPro or the mimic to see which action writes them; clear them with `make mqtt-clean`.
+CATS, PanelPro or the mimic to see which action writes them; `make mqtt-clean` lists them, ARGS="--clear" clears.
 
 Each line says whether the message was already stored on the broker when the watch started
 ("stored") or was written while watching ("NEW"). Under MQTT 3.1.1 the broker sets the retain
