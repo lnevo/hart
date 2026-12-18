@@ -175,6 +175,27 @@ class Php(unittest.TestCase):
         # why: the reader takes the latest line per id
         self.assertEqual({x["id"]: x["pick"] for x in got}, {"D1218-aaaa": "C"})
 
+    def test_a_note_alone_is_a_comment_and_a_ticket_is_its_own_line(self) -> None:
+        status, body = self.post({"id": "D1218-aaaa", "note": "think about X " * 80})
+        self.assertEqual((status, body["pick"]), (200, ""))
+        self.assertEqual(len(self.lines()[0]["note"]), 1000)
+        self.assertEqual(self.post({"id": "D1218-aaaa"})[0], 400)
+        self.assertEqual(self.post({"id": "D1218-aaaa", "pick": "Z", "note": "n"})[0], 400)
+        status, body = self.post({"type": "ticket", "id": "T1218-0a1b2c", "text": "Please look at the east yard"})
+        self.assertEqual((status, body["ok"]), (200, True))
+        self.assertEqual(self.lines()[-1]["type"], "ticket")
+        self.assertEqual(self.post({"type": "ticket", "id": "T1218-0a1b2c", "text": " "})[0], 400)
+        self.assertEqual(self.post({"type": "ticket", "id": "D1218-aaaa", "text": "x"})[0], 400)
+        self.assertEqual(self.post({"type": "other", "id": "D1218-aaaa", "pick": "A"})[0], 400)
+        self.assertEqual(
+            self.post({"type": "ticket", "id": "T1218-0a1b2c", "text": "x"}, X_Requested_With=None)[0], 403
+        )
+        self.assertEqual(
+            self.post({"type": "ticket", "id": "T1218-0a1b2c", "text": "x"}, X_Admin_Groups="guests")[0], 403
+        )
+        # why: a body over 16k is refused
+        self.assertEqual(self.post({"type": "ticket", "id": "T1218-0a1b2c", "text": "x" * 17000})[0], 400)
+
     def test_refusals(self) -> None:
         ok = {"id": "D1218-aaaa", "pick": "A"}
         self.assertEqual(self.post(ok, X_Requested_With=None)[0], 403)
@@ -274,6 +295,28 @@ class Pull(unittest.TestCase):
         self.assertNotIn(SECRET, out)
         self.assertEqual(decisions.read_seq(), 0)
 
+    def test_pull_routes_tickets_and_comments_and_is_idempotent(self) -> None:
+        did = self.ask()
+        feed = [
+            {"seq": 1, "type": "ticket", "id": "T1218-0a1b2c", "text": "East yard?", "user": "x", "at": "t"},
+            {"seq": 2, "type": "answer", "id": did, "pick": "", "note": "think again", "user": "x", "at": "t"},
+        ]
+        for _ in range(2):
+            with mock.patch.object(decisions, "fetch_feed", return_value=feed):
+                self.assertEqual(decisions.pull(now=self.when), [])
+        self.assertEqual(decisions.ticket_ids(self.when), ["T1218-0a1b2c"])
+        self.assertEqual(len(decisions.read_jsonl(self.dir / "comments.jsonl")), 1)
+        self.assertEqual(decisions.recorded(), [])
+        lines = "\n".join(decisions.orient_lines(now=self.when))
+        self.assertIn("T1218-0a1b2c", lines)
+        self.assertIn("East yard?", lines)
+        self.assertIn("think again", lines)
+        # why: a pick sent after the comment closes the decision and keeps the note
+        later = [{"seq": 3, "type": "answer", "id": did, "pick": "B", "note": "final", "user": "x", "at": "t"}]
+        with mock.patch.object(decisions, "fetch_feed", return_value=later):
+            [rec] = decisions.pull(now=self.when)
+        self.assertEqual((rec["pick"], rec["note"]), ("B", "final"))
+
     def test_the_request_is_signed_and_the_secret_file_must_be_private(self) -> None:
         seen: list[str] = []
 
@@ -311,7 +354,9 @@ class PageStore(unittest.TestCase):
         html = (WWW / "admin/index.html").read_text()
         a = html.index("const HART_PICKS_KEY")
         b = html.index("function hartShowPick")
-        return html[a:b]
+        c = html.index("const HART_TICKETS_KEY")
+        d = html.index("async function hartSaveTicket")
+        return html[a:b] + html[c:d]
 
     def run_js(self, driver: str) -> object:
         out = subprocess.run(
@@ -354,6 +399,34 @@ console.log(JSON.stringify({
         self.assertEqual(got["none"], "none")
         self.assertIn("Sent earlier: A", got["text"])
 
+    def test_note_only_and_tickets(self) -> None:
+        got = self.run_js(
+            """
+const store = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } };
+const note = { pick: "", note: "think" };
+const sentNote = { pick: "", note: "think", sent: { pick: "", note: "think", at: "2026-12-18T11:00:00Z" } };
+hartTicketsSave(store, { draft: "d", items: [{ id: "T1218-0a1b2c", text: "hi", at: "2026-12-18T11:00:00Z" }, { bad: 1 }] });
+const t = hartTicketsLoad(store);
+store.d[HART_TICKETS_KEY] = "nope";
+console.log(JSON.stringify({
+  noteState: hartPickState(note), sentState: hartPickState(sentNote), none: hartPickState({ pick: "", note: "" }),
+  text: hartPickText("D1", note), tickets: t, broken: hartTicketsLoad(store),
+  id: /^T\\d{4}-[0-9a-f]{6}$/.test(hartTicketId(new Date())),
+  received: hartTicketText(hartTicketState({ id: "a" }, new Set(["a"]))), waiting: hartTicketText(hartTicketState({ id: "a" }, null)),
+  x: 1
+}));
+"""
+        )
+        assert isinstance(got, dict)
+        self.assertEqual((got["noteState"], got["sentState"], got["none"]), ("draft", "sent", "none"))
+        self.assertIn("note only", got["text"])
+        self.assertEqual(got["tickets"]["draft"], "d")
+        self.assertEqual([i["id"] for i in got["tickets"]["items"]], ["T1218-0a1b2c"])
+        self.assertEqual(got["broken"], {"draft": "", "items": []})
+        self.assertTrue(got["id"])
+        self.assertEqual(got["received"], "Received by the desk")
+        self.assertEqual(got["waiting"], "Sent, waiting for the desk")
+
     def test_replies_and_the_request(self) -> None:
         got = self.run_js(
             """
@@ -380,7 +453,7 @@ console.log(JSON.stringify({
         self.assertEqual(got["ok"], {"ok": True, "at": "2026-12-18T12:00:00Z"})
         req = got["request"]
         self.assertEqual((req["url"], req["method"], req["redirect"]), ("/admin/api/decisions.php", "POST", "manual"))
-        self.assertEqual(json.loads(req["body"]), {"id": "D1-a", "pick": "B", "note": "why"})
+        self.assertEqual(json.loads(req["body"]), {"type": "answer", "id": "D1-a", "pick": "B", "note": "why"})
         self.assertEqual(req["headers"]["X-Requested-With"], "hart")
         for key in ("r401", "html", "redirect"):
             self.assertTrue(got[key]["signin"], key)

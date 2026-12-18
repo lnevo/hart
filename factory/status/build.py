@@ -226,7 +226,8 @@ def summary_json(data: Path, scores: Any) -> list[str]:
         work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
         write(
             data / "summary.json",
-            summary.build(work_data, scores, work.events.now(), report_cards_cadence.current_daily(DAILY, repo=REPO)),
+            summary.build(work_data, scores, work.events.now(), report_cards_cadence.current_daily(DAILY, repo=REPO))
+            | {"tickets_received": decisions.ticket_ids(work.events.now())},
         )
     except (OSError, ValueError, KeyError) as e:
         return [f"summary.json not built: {e}"]
