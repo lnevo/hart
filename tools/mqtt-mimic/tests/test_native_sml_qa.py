@@ -57,7 +57,9 @@ class NativeSmlQaTest(unittest.TestCase):
     def setUp(self) -> None:
         from unittest import mock
 
-        patch = mock.patch.object(self.qa.socket, "getaddrinfo", fake_dns(self.qa.mqtt_broker(), ("layout-alias.invalid",)))
+        patch = mock.patch.object(
+            self.qa.socket, "getaddrinfo", fake_dns(self.qa.mqtt_broker(), ("layout-alias.invalid",))
+        )
         patch.start()
         self.addCleanup(patch.stop)
 
