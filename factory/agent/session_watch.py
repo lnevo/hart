@@ -323,7 +323,7 @@ def type_line(key: str, ctx: Ctx, w: clear_session.World) -> str:
         return "no live session"
     try:
         tty = clear_session.tty_of(pid, w)
-        if not clear_session.input_empty(clear_session.iterm(tty, "read", w)):
+        if not clear_session.screen_input_empty(tty, w):
             return "input line not empty"
         clear_session.iterm(tty, "type", w, f"Session watch: unread alerts, run make inbox-wait ROLE={key}")
     except clear_session.Refused as err:

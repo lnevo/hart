@@ -54,6 +54,7 @@ class Fake:
         self.on_type: Any = None
         self.on_any_type: Any = None
         self.osascript_code = 0
+        self.cells: Any = None  # why: None means the style reader fails, as without iTerm2's Python API
 
     def __call__(self, args: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
         if args[:2] == ["ps", "-A"]:
@@ -73,6 +74,10 @@ class Fake:
                     self.on_any_type()
                 return done("typed\n")
             return done(self.screen)
+        if args[1].endswith("iterm_cells.py"):
+            if self.cells is None:
+                return subprocess.CompletedProcess(args, 1, stdout="", stderr="no iterm2 module")
+            return done(json.dumps(self.cells))
         raise AssertionError(f"unexpected command {args}")
 
 
@@ -430,6 +435,52 @@ class Screen(unittest.TestCase):
         # why: a hint cut off by the screen edge or wrapped is not the whole hint: refuse
         self.assertFalse(clear_session.input_empty('────\n❯ Try "write a test for\n────\n'))
         self.assertFalse(clear_session.input_empty('────\n❯ Try "write a test for\n<filepath>"\n────\n'))
+
+
+def cells(*runs: tuple[str, bool]) -> list[list[list[object]]]:
+    # why: a screen as iterm_cells.py prints it: a border, the prompt line, a border; runs are (text, faint)
+    prompt = [["❯", False], [" ", False], *([ch, faint] for text, faint in runs for ch in text)]
+    return [[[c, True] for c in "────"], prompt, [[c, True] for c in "────"]]
+
+
+class Styled(Base):
+    def empty(self, *runs: tuple[str, bool], plain: str = "") -> bool:
+        self.fake.screen = plain
+        self.fake.cells = cells(*runs)
+        return clear_session.screen_input_empty(TTY, self.world)
+
+    def test_faint_suggestion_is_empty(self) -> None:
+        plain = "────\n❯ close #2715 once #2728 lands\n────\n"
+        self.assertTrue(self.empty(("close #2715 once #2728 lands", True), plain=plain))
+
+    def test_normal_text_is_typed(self) -> None:
+        self.assertFalse(self.empty(("close #2715", False), plain="────\n❯ close #2715\n────\n"))
+
+    def test_normal_try_text_is_typed_when_style_is_known(self) -> None:
+        plain = '────\n❯ Try "fix lint errors"\n────\n'
+        self.assertFalse(self.empty(('Try "fix lint errors"', False), plain=plain))
+
+    def test_normal_and_faint_mixed_is_typed(self) -> None:
+        plain = "────\n❯ /clear and more\n────\n"
+        self.assertFalse(self.empty(("/clear", False), (" and more", True), plain=plain))
+        self.assertFalse(self.empty(("hint ", True), ("x", False), plain=plain))
+
+    def test_faint_hint_with_pipe_is_empty(self) -> None:
+        self.assertTrue(self.empty(("grep foo | wc -l > x", True)))
+
+    def test_no_style_data_accepts_the_try_hint(self) -> None:
+        self.fake.screen = '────\n❯ Try "fix lint errors"\n────\n'
+        self.assertIsNone(clear_session.styled_screen(TTY, self.world))
+        self.assertTrue(clear_session.screen_input_empty(TTY, self.world))
+
+    def test_no_style_data_refuses_other_text(self) -> None:
+        self.fake.screen = "────\n❯ close #2715 once #2728 lands\n────\n"
+        self.assertFalse(clear_session.screen_input_empty(TTY, self.world))
+
+    def test_unreadable_style_data_falls_back(self) -> None:
+        self.fake.cells = "not cells"
+        self.fake.screen = "────\n❯ typed\n────\n"
+        self.assertFalse(clear_session.screen_input_empty(TTY, self.world))
 
 
 if __name__ == "__main__":

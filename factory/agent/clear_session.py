@@ -28,6 +28,7 @@ RECAP_WAIT = 5.0  # why: the hook logs the cleared line, then gives the recap in
 POLL = 0.25
 CONTINUE = "Continue from your recap before /clear."  # why: /clear alone leaves the session idle until a prompt comes
 PS_TIMEOUT = 5
+STYLE_TIMEOUT = 5  # why: a blocked Python API prompt must not stall the recap wait
 LOCK_EMPTY = 2.0  # why: a run killed between creating the lock and writing its pid leaves it empty
 SECTIONS = ("Goal", "Decisions", "Open PRs", "Next step")
 MAX_HANDOVER = 1400  # why: the session-start output is saved to a file past its limit; only ~2 KB show inline
@@ -43,6 +44,8 @@ GIT_WATCHER = ('"$@" & watcher=$!', "/git ")  # why: Claude Code's own git reade
 PROMPT = ("❯", ">")
 BOX = "│┃|"
 BORDER = ("╰", "─", "━", "└")
+CELLS = Path(__file__).with_name("iterm_cells.py")
+KEEP = set(PROMPT) | set(BOX) | set(BORDER)  # why: the prompt mark and box lines stay even when drawn dim
 PLACEHOLDER = re.compile(r'Try "[^"\n]*"')
 FIND_SESSION = """on run argv
   set target to item 1 of argv
@@ -301,14 +304,40 @@ def iterm(tty: str, action: str, w: World, words: str = "") -> str:
     return out.stdout
 
 
-def input_empty(screen: str) -> bool:
+def blank_faint(row: list[list[Any]]) -> str:
+    # why: a dim hint may hold > or |; only the first cell and a line of pure borders keep dim marks
+    text = "".join(ch for ch, _ in row).strip()
+    border = bool(text) and all(c in KEEP - set(PROMPT) for c in text)
+    first = next((i for i, (ch, _) in enumerate(row) if ch.strip()), -1)
+    return "".join(" " if faint and not (border or i == first) else ch for i, (ch, faint) in enumerate(row)).rstrip()
+
+
+def styled_screen(tty: str, w: World) -> str | None:
+    # why: faint (dim) text is blanked; None means no style data is available
+    try:
+        out = w.run([sys.executable, str(CELLS), tty], capture_output=True, text=True, timeout=STYLE_TIMEOUT)
+        if out.returncode != 0:
+            return None
+        rows = json.loads(out.stdout)
+        return "\n".join(blank_faint(row) for row in rows)
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):
+        return None
+
+
+def screen_input_empty(tty: str, w: World) -> bool:
+    # why: a dim prompt suggestion is not typing, normal-weight text is; told apart by style when iTerm2 gives it
+    styled = styled_screen(tty, w)
+    return input_empty(iterm(tty, "read", w)) if styled is None else input_empty(styled, hint=False)
+
+
+def input_empty(screen: str, hint: bool = True) -> bool:
     lines = screen.splitlines()
     for i in range(len(lines) - 1, -1, -1):
         bare = lines[i].strip().strip(BOX).strip()
         if bare[:1] not in PROMPT:
             continue
         # why: Claude Code shows a dim hint (Try "...") on an empty prompt; the screen text cannot tell it from typing
-        if PLACEHOLDER.fullmatch(bare[1:].strip()):
+        if hint and PLACEHOLDER.fullmatch(bare[1:].strip()):
             bare = bare[:1]
         if bare[1:].replace(" ", " ").strip():
             return False
@@ -332,7 +361,7 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
     if tasks := open_tasks(rec.pid, session, w):
         raise Refused("still open: " + "; ".join(tasks))
     tty = tty_of(rec.pid, w)
-    if not input_empty(iterm(tty, "read", w)):
+    if not screen_input_empty(tty, w):
         raise Refused(
             f"the input line of {(rec.title or rec.name)!r} is not empty, or its prompt was not found on screen"
         )
@@ -428,7 +457,7 @@ def resume(tty: str, w: World, title: str = "") -> bool:
     # why: the recap is only context; the cleared session waits for a prompt, so one line sets it going
     lines = [f"/rename {' '.join(title.split())}"] if title.strip() else []
     for line in [*lines, CONTINUE]:  # why: /clear leaves the topic name on the phone; /rename gives it the tab title
-        if not wait_for(lambda: input_empty(iterm(tty, "read", w)), w, RECAP_WAIT):
+        if not wait_for(lambda: screen_input_empty(tty, w), w, RECAP_WAIT):
             return False
         iterm(tty, "type", w, line)
     return True
