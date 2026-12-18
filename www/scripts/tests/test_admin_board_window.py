@@ -1,5 +1,3 @@
-"""The GM page duty board's age window options: runs admin_board_window_test.js with node; skipped when node is missing."""
-
 import shutil
 import subprocess
 import unittest
