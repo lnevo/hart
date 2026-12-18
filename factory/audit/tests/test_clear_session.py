@@ -488,8 +488,7 @@ if __name__ == "__main__":
 
 
 class ItermCells(unittest.TestCase):
-    # why: iTerm2's LineContents raises IndexError in string_at and gives None in style_at past the written cells;
-    # the reader used to die there, so clear-session always fell back to the plain text and refused a dim suggestion
+    # why: iTerm2 raises IndexError in string_at and gives None in style_at past the written cells; the reader died there
     class Line:
         def __init__(self, text: str, faint_from: int) -> None:
             self.text, self.faint_from = text, faint_from
