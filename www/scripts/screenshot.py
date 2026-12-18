@@ -92,6 +92,7 @@ def main() -> int:
                 [
                     chrome,
                     "--headless=new",
+                    "--use-mock-keychain",
                     "--disable-gpu",
                     "--hide-scrollbars",
                     f"--user-data-dir={profile}",
