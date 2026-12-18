@@ -1,7 +1,6 @@
 # Rules trim (2026-12-15)
 
-Status: active (owner's review answered 2026-12-15 17:59; budget is what is left of the owner's $25 review cap, about $19, on the API)
-Lead: rules-trim lead, since 2026-12-15 18:05
+Status: done (2026-12-15, last PR landed: L5 and the hand-off, #2704 and #2711)
 Goal: Apply the owner's answers from the rules review: one home for each rule an agent follows, no duplicate or out-of-date rulings, decision records, pages or tools, and parked kept apart from pending. Agents today read the same rule in up to five places, and some of those copies disagree.
 
 ## Done when
