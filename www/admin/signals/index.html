@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="night" data-theme="dark"><meta charset="utf-8">
+<html lang="en" class="night" data-theme="dark" data-theme-default="dark"><meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="/admin/admin-tokens.css">
@@ -625,12 +625,55 @@ html.night #latency .chart svg{background:var(--hq-0b141c)}
 #latency .axes svg{grid-column:2;grid-row:1;width:100%;height:148px;margin:0}
 html.night #latency .axes .y-axis,html.night #latency .axes .x-axis{color:var(--hq-e7dcc8)}
 html.night body{background:linear-gradient(var(--hq-rgba-18-22-28-p80),var(--hq-rgba-18-22-28-p90)),url("/status/shared/schematic-bg.jpg") center top/cover fixed,var(--hq-12161c)}
+/* Mesh tab: the status page's mesh drawing (/status/shared/mesh.js), coloured through this page's tokens, light and dark. */
+#meshnet{--fg:var(--hq-eef1ed);--mute:var(--dim);--panel:var(--hq-16232e);--panel2:var(--hq-1c2730);--line:var(--hq-4a5f6e);--good:var(--green);--warn:var(--gold);--bad:var(--red);--accent:var(--gold);--bg:var(--hq-0e161e);--f-head:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--f-mono:var(--mono)}
+html:not(.night) #meshnet{--fg:var(--hq-211b15);--panel:var(--hq-faf7f0);--panel2:var(--hq-ebdfca);--line:var(--hq-827460);--bg:var(--hq-ede7db)}
+#meshnet .head{align-items:baseline}
+#meshnet .note{font-size:.84em;color:var(--mute);margin:0}
+#meshnet figure{margin:0;padding:0 1em 1em}
+.meshwrap{overflow-x:auto}
+.meshwrap svg{display:block;width:100%;min-width:760px;height:auto}
+.mesh .box{fill:var(--panel2);stroke:var(--line);stroke-width:1.5}
+.mesh .nm{fill:var(--fg);font-family:var(--f-head);font-size:17px;font-weight:600}
+.mesh .big{fill:var(--fg);font-family:var(--f-head);font-size:26px;font-weight:700}
+.mesh .sm{fill:var(--mute);font-family:var(--f-mono);font-size:11px}
+.mesh .el{font-family:var(--f-mono);font-size:11.5px;paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.mesh .flow{stroke-dasharray:6 10;animation:meshflow 1.6s linear infinite}
+.mesh .chipbg{fill:var(--panel);stroke-width:1.2}
+.mesh .chipt{fill:var(--fg);font-family:var(--f-mono);font-size:11px}
+@keyframes meshflow{to{stroke-dashoffset:-32}}
+@media (prefers-reduced-motion:reduce){.mesh .flow{animation:none}}
+.mesh [data-pop]{cursor:pointer}.mesh [data-pop]:hover .box,.mesh [data-pop]:focus-visible .box{stroke:var(--accent)}.mesh [data-pop]:focus{outline:none}
+#meshnet .tree{display:none;gap:8px}
+/* the page's own .node is a map marker; the phone list reuses the word, so it starts from nothing */
+#meshnet .tree .node{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline;background:var(--panel2);border-radius:4px;padding:8px 12px;border-left:4px solid var(--line);color:var(--fg);font:15px/1.45 system-ui,sans-serif;text-align:left;cursor:pointer}
+#meshnet .tree .node::before{content:none}
+#meshnet .tree .node.good{border-left-color:var(--good)}#meshnet .tree .node.warn{border-left-color:var(--warn)}#meshnet .tree .node.bad{border-left-color:var(--bad)}
+#meshnet .tree .node:focus-visible{outline:2px solid var(--accent)}
+#meshnet .tree .node .n{font-weight:600;margin:0}
+#meshnet .tree .node .m{font:.8rem var(--f-mono);color:var(--mute);grid-column:1/-1;margin:0;text-align:left}
+#meshnet .tree .node .r{font:.85rem var(--f-mono);color:var(--fg);text-align:right;margin:0}
+#meshnet .tree .hop1{margin-left:14px}#meshnet .tree .hop2{margin-left:28px}
+#meshnet .chankey{display:flex;gap:16px;flex-wrap:wrap;font-size:.85em;color:var(--mute);margin:8px 0 2px}
+@media (max-width:620px){#meshnet .meshwrap{display:none}#meshnet .tree{display:grid}}
+dialog.clients{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:0;width:min(560px,94vw);max-height:80vh}
+dialog.clients::backdrop{background:var(--hq-rgba-0-0-0-p42)}
+dialog.clients .dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+dialog.clients .dh h3{margin:0}
+dialog.clients .dh button{background:none;border:1px solid var(--line);color:var(--fg);border-radius:4px;padding:3px 10px;cursor:pointer;font:inherit}
+dialog.clients .db{padding:6px 18px 16px;overflow-y:auto}
+dialog.clients table{width:100%;white-space:normal}
+dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align:left}
 </style>
 <main id="network">
 <div id="status" hidden></div>
 <div class="stats" id="stats"></div>
 <div id="lamps"><span id="jmri-line">…</span> <span id="lamp-mqtt">● MQTT</span><span id="lamp-bridge">● Bridge</span><span id="lamp-lcos">● LCOS</span><span id="lamp-cs">● CS</span><a href="https://auth.hartrailroad.com/">Pocket ID ↗</a></div><nav id="nav"></nav>
-<div class="console"><div class="layout" id="mesh">
+<div class="console"><section class="panel" id="meshnet" hidden>
+<div class="head"><h2>Mesh</h2><span class="note" id="meshwhen">…</span></div>
+<figure><div class="meshwrap" id="meshsvg"></div><div class="tree" id="meshlist"></div><figcaption class="chankey" id="meshcap"></figcaption></figure>
+<dialog class="clients" id="clientpop" aria-labelledby="poptitle"><div class="dh"><div><h3 id="poptitle"></h3><span class="note" id="popsub"></span></div><button type="button" id="popclose">Close</button></div><div class="db" id="popbody"></div></dialog>
+</section><div class="layout" id="mesh">
 <div class="panel">
 <div class="head"><h2>Mesh</h2><div class="key push"><span><i></i>Healthy</span><span><i class="stop"></i>Fault</span></div><button class="red" onclick="selectNode(13,true)">Sample · 1 fault · Backups ↗</button></div>
 <div class="map" id="map"></div>
@@ -652,6 +695,8 @@ html.night body{background:linear-gradient(var(--hq-rgba-18-22-28-p80),var(--hq-
 <section class="panel pad" id="tools"><h2>Tools and monitors</h2><div id="monitors" class="scroll"></div></section>
 </div></main>
 <footer>HART Railroad · <span class="push">Sample · 3,912 checks since Dec 3 at 00:05 ET · Built Dec 16 at 14:01 ET</span><a href="#status">JMRI status</a><a href="#status">Back to top ↑</a></footer>
+<script src="/status/shared/portal.js"></script>
+<script src="/status/shared/mesh.js"></script>
 <script>
 const el=id=>document.getElementById(id)
 const table=(heads,rows)=>'<table><thead><tr>'+heads.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
@@ -665,14 +710,14 @@ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash
 
 const board=['network','status','mesh','alerts'].includes(id)
 document.querySelector('.console').hidden=!board
-el('mesh').hidden=id==='alerts'
+el('mesh').hidden=id==='alerts'||id==='mesh'
+el('meshnet').hidden=id!=='mesh'
 document.querySelector('.console>.pair').hidden=id==='mesh'
 document.querySelector('.reports').hidden=board
 for(const section of document.querySelectorAll('.reports>*')){
  section.hidden=section.classList.contains('pair')?!['open','tests'].includes(id):section.id!==id
 }
 if(id==='alerts'&&el('unread'))el('unread').hidden=true
-if(id==='mesh')selectNode(1)
 if(id==='status')selectNode(6)
 }
 addEventListener('hashchange',activate)
@@ -747,7 +792,7 @@ el('detail').scrollTop=0;el('detail').innerHTML='<div class="head"><small>Sample
 
 }
 selectNode(13);activate()
-el('nav').addEventListener('click',e=>{if(e.target.hash==='#mesh')selectNode(1)})
+el('nav').addEventListener('click',e=>{if(e.target.hash==='#mesh')hartPaintMeshNet()})
 const radio=[
 ['Orbi','Clients',2.4,1,20,2402,2422,11,'Reported'],
 ['MT3000','Train',2.4,11,20,2452,2472,3,'Reported'],
@@ -1802,8 +1847,34 @@ function selectNode(i, jump) {
   box.scrollTop = 0;
 }
 
+// The Mesh tab: the status page's own drawing, from the same netdata.json
+function hartPaintMeshNet() {
+  const net = hartLive.net;
+  const svg = document.getElementById("meshsvg");
+  if (!svg) return;
+  const D = net && net.ok && net.data ? net.data : null;
+  if (!D || !D.mesh || !Array.isArray(D.mesh.nodes) || !D.now || !window.HARTMesh) {
+    svg.textContent = hartNetErr(net || { ok: false }) || "The mesh is not recorded.";
+    document.getElementById("meshlist").replaceChildren();
+    return;
+  }
+  const pop = { dlg: document.getElementById("clientpop"), title: document.getElementById("poptitle"), sub: document.getElementById("popsub"), body: document.getElementById("popbody") };
+  window.HARTMesh.draw(D, {
+    svg,
+    list: document.getElementById("meshlist"),
+    when: document.getElementById("meshwhen"),
+    cap: document.getElementById("meshcap"),
+    ST: k => window.Portal.live(D.now.status[k], D.now.ts),
+    WAN: (D.labels || {}).wan || "Internet",
+    pop: key => window.HARTMesh.pop(D, key, pop)
+  });
+}
+document.getElementById("popclose").onclick = () => document.getElementById("clientpop").close();
+document.getElementById("clientpop").onclick = e => { if (e.target === e.currentTarget) document.getElementById("clientpop").close(); };
+
 function hartPaintMap(net, layout) {
   hartLive.net = net;
+  hartPaintMeshNet();
   hartLive.layout = layout;
   const err = hartNetErr(net);
   const btn = document.querySelector("#mesh .head button");
