@@ -32,8 +32,8 @@ waybills:  ## Waybills to print for the session: open STS car orders (Pi) less t
 speedmatch:  ## Speed-matching tools in one command: make speedmatch ARGS="pom proposal.json" (ARGS="--help" lists them)
 	$(PY) jmri/layouts/hart/scripts/speedmatch/speedmatch.py $(call sh_args,ARGS)
 
-mqtt-clean:  ## Clear the retained MQTT junk topics clear_mqtt_cmd_sensor_retain.py lists (_discard included) on the layout broker
-	$(PY) tools/mqtt/clear_mqtt_cmd_sensor_retain.py
+mqtt-clean:  ## List the retained MQTT junk topics clear_mqtt_cmd_sensor_retain.py finds on the layout broker; ARGS="--clear" removes them
+	$(PY) tools/mqtt/clear_mqtt_cmd_sensor_retain.py $(call sh_args,ARGS)
 
 mqtt-watch:  ## Watch _discard writes on the layout broker with timestamps, read-only (Ctrl-C stops): run it while testing
 	$(PY) tools/mqtt/watch_discard.py

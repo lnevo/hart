@@ -55,14 +55,25 @@ class FakeBroker:
 
 
 class ClearRetain(unittest.TestCase):
-    def _run(self, broker: FakeBroker, err: io.StringIO | None = None) -> tuple[int, str]:
+    def _run(
+        self, broker: FakeBroker, err: io.StringIO | None = None, args: list[str] | None = None
+    ) -> tuple[int, str]:
+        args = ["--clear"] if args is None else args
         mod = _load()
         setattr(mod, "_sub", broker.sub)  # the broker calls, replaced by the fake
         setattr(mod, "_clear", broker.clear)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err or io.StringIO()):
-            code = mod.main()
+            code = mod.main(args)
         return code, out.getvalue()
+
+    def test_without_clear_the_junk_is_listed_and_nothing_is_written(self) -> None:
+        broker = FakeBroker({"track/cmd/sensor/100": "ACTIVE", "track/sensor/100": "ACTIVE"})
+        code, out = self._run(broker, args=[])
+        self.assertEqual(code, 1)
+        self.assertEqual(broker.cleared, [])
+        self.assertIn("junk: track/cmd/sensor/100", out)
+        self.assertIn("cleared=0 remaining_cmd=1 ", out)
 
     def test_a_failed_clear_stops_the_run_and_exits_1(self) -> None:
         import mosquitto_cli

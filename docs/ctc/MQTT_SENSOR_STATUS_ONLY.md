@@ -25,10 +25,10 @@ Turnouts still use `track/cmd/turnout/{0}` and `track/turnout/{0}`.
 Do **not** put cleanup on `launch_cats.sh`. Launch must not publish, clear, or probe MQTT.
 
 ```bash
-make mqtt-clean    # python3 tools/mqtt/clear_mqtt_cmd_sensor_retain.py
+make mqtt-clean    # lists the junk; make mqtt-clean ARGS="--clear" clears it (tools/mqtt/clear_mqtt_cmd_sensor_retain.py)
 make mqtt-watch    # python3 tools/mqtt/watch_discard.py: read-only, Ctrl-C stops
 ```
 
-`mqtt-clean` clears `track/cmd/sensor/#`, bare numeric ACTIVE/INACTIVE roots, leftover `_discard/cmd/sensor/#`, legacy `track/signalhead/IH*` leaves and `track/sensor/<non-digit>` topics. It leaves numeric `track/sensor/{addr}` and `track/turnout/{addr}` status retain alone. The hooks block it for subagents and while the Yardmaster flag is set.
+`mqtt-clean ARGS="--clear"` clears (without ARGS it only lists) `track/cmd/sensor/#`, bare numeric ACTIVE/INACTIVE roots, leftover `_discard/cmd/sensor/#`, legacy `track/signalhead/IH*` leaves and `track/sensor/<non-digit>` topics. It leaves numeric `track/sensor/{addr}` and `track/turnout/{addr}` status retain alone. The hooks block it for subagents and while the Yardmaster flag is set.
 
 `mqtt-watch` prints each `_discard` message with its time, marked `stored` (already on the broker when the watch started) or `NEW` (written while watching). Run it while testing CATS, PanelPro or the mimic to see which action writes them (owner, 2026-11-21). No startup or deploy wrote any on 2026-11-21; the writer is still unknown. Since 2026-11-24 nothing should write new `_discard` topics; a new one means a profile still has the old 11.3 value.
