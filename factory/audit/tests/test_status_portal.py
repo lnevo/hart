@@ -464,6 +464,7 @@ class WorkTest(unittest.TestCase):
             tempfile.TemporaryDirectory() as d,
             unittest.mock.patch.object(build, "CODE_CACHE", Path(d)),
             unittest.mock.patch.object(build, "fetch_if_due"),
+            unittest.mock.patch.object(build, "github_verdict"),
             unittest.mock.patch.object(build, "git", side_effect=fake_git),
             unittest.mock.patch.object(
                 build.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)

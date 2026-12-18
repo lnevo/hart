@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import date, datetime, timedelta, timezone, UTC
 from pathlib import Path
@@ -335,15 +336,42 @@ class GitHubCache(unittest.TestCase):
             self.assertTrue(ok)
             self.assertEqual((len(calls), len(merged), len(runs)), (8, 4, 4))
             calls.clear()
-            merged, runs, ok = merge_flow.github(self.fake(calls), DAY, 3, path)
+            merged, runs, ok = merge_flow.github(self.fake(calls), DAY, 3, path, now=time.time() + merge_flow.TTL)
             self.assertEqual((len(calls), len(merged)), (4, 4))
+
+    def test_within_the_ttl_the_cache_answers_without_gh(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "c.json"
+            first = merge_flow.github(self.fake([]), DAY, 3, path, now=1000.0)
+            calls: list[list[str]] = []
+            again = merge_flow.github(self.fake(calls), DAY, 3, path, now=1000.0 + merge_flow.TTL - 1)
+            self.assertEqual((calls, again), ([], first))
+            merge_flow.github(self.fake(calls), DAY, 3, path, now=1000.0 + merge_flow.TTL)
+            self.assertEqual(len(calls), 4)
+
+    def test_a_new_day_reads_github_even_within_the_ttl(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "c.json"
+            merge_flow.github(self.fake([]), DAY, 3, path, now=1000.0)
+            calls: list[list[str]] = []
+            merge_flow.github(self.fake(calls), DAY + timedelta(days=1), 3, path, now=1001.0)
+            self.assertEqual(len(calls), 4)
+
+    def test_a_failed_read_is_not_cached_as_fresh(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "c.json"
+            merge_flow.github(self.fake([]), DAY, 3, path, now=1000.0)
+            merge_flow.github(self.fake([], fail=True), DAY, 3, path, now=1000.0 + merge_flow.TTL)
+            calls: list[list[str]] = []
+            merge_flow.github(self.fake(calls), DAY, 3, path, now=1000.0 + merge_flow.TTL + 1)
+            self.assertEqual(len(calls), 4)
 
     def test_a_failed_read_keeps_the_cache(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "c.json"
             merge_flow.github(self.fake([]), DAY, 3, path)
             before = path.read_text()
-            _m, _r, ok = merge_flow.github(self.fake([], fail=True), DAY, 3, path)
+            _m, _r, ok = merge_flow.github(self.fake([], fail=True), DAY, 3, path, now=time.time() + merge_flow.TTL)
             self.assertFalse(ok)
             self.assertEqual(path.read_text(), before)
 
