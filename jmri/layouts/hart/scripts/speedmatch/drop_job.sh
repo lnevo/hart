@@ -60,7 +60,13 @@ if [[ -n "$OPERATING" && -x "$OPERATING" ]]; then
     echo "the layout has another Yardmaster ($state): no speed-matching job until it is released" >&2; exit 1
   fi
   if [[ "$state" != operating:* ]]; then
-    "$OPERATING" on --by speedmatch "speed matching job $(basename "$JOB")"
+    # why: another Yardmaster can take the flag between status and on; "already set" is then not our claim, so the
+    # job is refused and the cleanup trap (which would clear their flag) is never armed
+    claim="$("$OPERATING" on --by speedmatch "speed matching job $(basename "$JOB")")"
+    echo "$claim"
+    if [[ "$claim" != "operating flag set:"* ]]; then
+      echo "the layout has another Yardmaster (the flag was taken first: $claim): no speed-matching job" >&2; exit 1
+    fi
     trap 'rc=$?; if (( rc != 0 )); then "$OPERATING" off --by speedmatch >/dev/null && echo "operating flag cleared: the job did not start" >&2; fi' EXIT
   fi
 else
@@ -71,8 +77,10 @@ if grep -q speedrun.active "$JOB" && [[ "$FORCE" == "--force" ]]; then ssh_pi 'r
 ssh_pi 'rm -f /tmp/jmri_cmd.out'
 # copy to a temp name, then rename, so the watcher never runs a half-copied file
 scp -q "${SSH_OPTS[@]}" "$JOB" "$PI_HOST:/tmp/jmri_cmd.py.tmp"
+# the rename may complete on the Pi while ssh drops before it answers, and the job may then start: from here the flag
+# stays, whatever happens (a failed copy above still clears it)
+trap - EXIT
 ssh_pi 'mv /tmp/jmri_cmd.py.tmp /tmp/jmri_cmd.py'
-trap - EXIT     # handed over: the job may start even if the watcher's answer is late, so the flag stays
 for ((i = 0; i < 60; i++)); do
   if ssh_pi 'test -f /tmp/jmri_cmd.out'; then ssh_pi 'cat /tmp/jmri_cmd.out'; exit 0; fi
   sleep 1
