@@ -121,14 +121,14 @@ def kept(
 
 
 def github(
-    run: Run, today: date, days: int, path: Path = CACHE, ttl: float = TTL, now: float | None = None
+    run: Run, today: date, days: int, path: Path = CACHE, now: float | None = None
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
     since = today - timedelta(days=days)
     cache = load_cache(path)
     warm = cache.get("since") and cache["since"] <= since.isoformat()
     stamp = time.time() if now is None else now
     read_at = cache.get("read_at")
-    fresh = isinstance(read_at, (int, float)) and 0 <= stamp - read_at < ttl and cache.get("today") == today.isoformat()
+    fresh = isinstance(read_at, (int, float)) and 0 <= stamp - read_at < TTL and cache.get("today") == today.isoformat()
     if warm and fresh:
         return kept(cache.get("merged", []), cache.get("runs", []), since)
     window = today - timedelta(days=REFRESH_DAYS) if warm else since

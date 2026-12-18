@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import date, datetime, timedelta, timezone, UTC
 from pathlib import Path
@@ -335,7 +336,7 @@ class GitHubCache(unittest.TestCase):
             self.assertTrue(ok)
             self.assertEqual((len(calls), len(merged), len(runs)), (8, 4, 4))
             calls.clear()
-            merged, runs, ok = merge_flow.github(self.fake(calls), DAY, 3, path, ttl=0)
+            merged, runs, ok = merge_flow.github(self.fake(calls), DAY, 3, path, now=time.time() + merge_flow.TTL)
             self.assertEqual((len(calls), len(merged)), (4, 4))
 
     def test_within_the_ttl_the_cache_answers_without_gh(self) -> None:
@@ -370,7 +371,7 @@ class GitHubCache(unittest.TestCase):
             path = Path(d) / "c.json"
             merge_flow.github(self.fake([]), DAY, 3, path)
             before = path.read_text()
-            _m, _r, ok = merge_flow.github(self.fake([], fail=True), DAY, 3, path, ttl=0)
+            _m, _r, ok = merge_flow.github(self.fake([], fail=True), DAY, 3, path, now=time.time() + merge_flow.TTL)
             self.assertFalse(ok)
             self.assertEqual(path.read_text(), before)
 

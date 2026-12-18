@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import socket
 import subprocess
 from typing import Any
@@ -8,15 +9,10 @@ from typing import Any
 PROBE = ("api.github.com", 443)
 PROBE_TIMEOUT = 3.0
 # why: the texts gh prints when it never reached GitHub; a 4xx/5xx answer or a bad query is not an outage
-OFFLINE = (
-    "error connecting to",
-    "i/o timeout",
-    "dial tcp",
-    "no such host",
-    "connection refused",
-    "network is unreachable",
-    "tls handshake timeout",
-    "connection reset",
+OFFLINE = re.compile(
+    r"error connecting to|i/o timeout|dial tcp|no such host|connection (?:refused|reset)|network is unreachable"
+    r"|tls handshake timeout",
+    re.I,
 )
 
 # why: one verdict per process; each gh call otherwise waits out its own timeout (up to 90 s) and the build makes ~10
@@ -42,8 +38,7 @@ def reset() -> None:
 def offline_text(text: str | bytes | None) -> bool:
     if isinstance(text, bytes):
         text = text.decode("utf-8", "replace")
-    low = (text or "").lower()
-    return any(s in low for s in OFFLINE)
+    return bool(OFFLINE.search(text or ""))
 
 
 def probe(
