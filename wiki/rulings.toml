@@ -31,7 +31,7 @@ gap = "the gate cannot tell who set the discard variable"
 id = "R74"
 date = "2026-12-15"
 kind = "safety"
-text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder commands the layout, and only through JMRI; only that holder acts on the layout computers, except that with no holder set agents act on the Pi and Windows only through the defined host scripts (deploy, STS update, PanelPro start and stop, ops-pull and the like, the ones the skills list), never ad-hoc shell; only the owner sets any holder or clears an owner holder, typing the command with `!` in the session; an agent clears only its own agent task, and a speedmatch holder is cleared by the owner or by drop_job.sh when its job does not start. Tests, CI, checks, builds and deploy scripts never publish to the layout broker or command anything."
+text = "One Yardmaster holds the layout at a time (owner, speedmatch, or one agent for one named task, set and cleared as .claude/skills/operating-flag/SKILL.md lists in its six points): only that holder commands the layout, and only through JMRI; only that holder acts on the layout computers, subject to the deploy stop of R78, except that with no holder set agents act on the Pi and Windows only through the defined host scripts (deploy, STS update, PanelPro start and stop, and ops-pull only, as the skills define them) using their documented operations, never ad-hoc shell, directly or through a script; only the owner sets any holder or clears an owner holder, typing the command with `!` in the session; an agent clears only its own agent task, and a speedmatch holder is cleared by the owner or by drop_job.sh when its job does not start. Tests, CI, checks, builds, deploy scripts and all no-holder host operations never publish to the layout broker or command the layout, directly or indirectly."
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:operating-flag",
@@ -55,7 +55,7 @@ enforcer = [
 ]
 motive = "owner, D1215-2925"
 gap = "no script sees an occupied block or keeps the log of each layout command (point 4): the Yardmaster does both in JMRI. The guards read command text: an agent cannot run the flag's owner commands as typed, wrapped or copied, but a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The holder session is the first session with that task's worktree as its cwd after the flag was set (main_guard records its session id); the owner sets the flag before the agent acts. The flag is a file an agent could write; the password grant closes this later (D1215-334d). The Pi's jmri_cmd_watcher.py checks no flag: it runs a command typed by hand over ssh while the layout is idle, a gap kept on purpose. With no holder set the guards stop no host action, so keeping an idle layout to the defined host scripts and off ad-hoc shell is a judgment"
-reviewed = "PENDING-CREW-REVIEW"
+reviewed = "Astra (gpt-6.3-astra via Codex), 2026-12-18"
 accepted = "owner decisions 15:17, 2026-12-18"
 
 [[ruling]]

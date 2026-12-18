@@ -289,17 +289,24 @@ def numbers(before: list[dict], rows: list[dict]) -> list[str]:
 
 def provenance(before: tuple[list[dict], list[dict]], rows: list[dict]) -> list[str]:
     # why: a row brought back from [[withdrawn]] is recorded again, so R76 and R77 apply to it as to a new row
-    known = {r.get("id") for r in before[0]}
+    # why: a row whose text or enforcer changed from the base is a new wording, so it needs the review too
+    old = {r.get("id"): r for r in before[0]}
     out = []
     for row in rows:
         rid = row.get("id", "?")
+        was = old.get(rid)
+        changed = was is not None and (was.get("text") != row.get("text") or was.get("enforcer") != row.get("enforcer"))
         for key, what in PROVENANCE.items():
             value = row.get(key)
             if value is None:
-                if rid not in known:
+                if was is None:
                     out.append(f"{rid}: a new row needs {key} ({what})")
+                elif changed:
+                    out.append(f"{rid}: a reworded row needs {key} ({what})")
             elif not (isinstance(value, str) and value.strip()):
                 out.append(f"{rid}: {key} is text ({what})")
+            elif value.strip().upper().startswith("PENDING"):
+                out.append(f"{rid}: {key} is a placeholder, not a record ({what})")
     return out
 
 

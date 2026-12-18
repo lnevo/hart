@@ -183,8 +183,18 @@ class Provenance(Repo):
         git(self.root, "add", ".")
         git(self.root, "commit", "-q", "-m", "old row")
         self.base = git(self.root, "rev-parse", "HEAD")
-        self.write(CR.REGISTRY, bare(row(text="A reworded rule."), "reviewed", "accepted"))
+        self.write(CR.REGISTRY, bare(row(), "reviewed", "accepted") + "\n")
         self.assertEqual(self.problems(), [])
+
+    def test_a_reworded_row_without_the_fields_fails(self) -> None:
+        self.write(CR.REGISTRY, bare(row(text="A reworded rule."), "reviewed", "accepted"))
+        found = self.problems()
+        self.assertEqual(sorted(found), sorted(f"R1: a reworded row needs {k} ({v})" for k, v in CR.PROVENANCE.items()))
+
+    def test_a_pending_placeholder_fails(self) -> None:
+        self.write(CR.REGISTRY, row() + bare(row("R2"), "reviewed") + 'reviewed = "PENDING-CREW-REVIEW"\n')
+        found = self.problems()
+        self.assertTrue(any(p.startswith("R2: reviewed is a placeholder") for p in found), found)
 
     def test_a_withdrawn_id_brought_back_needs_both(self) -> None:
         gone = (
