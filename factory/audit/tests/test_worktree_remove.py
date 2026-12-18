@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,7 @@ hartlib.root.use("factory/audit/tests", "factory/agent")
 from worktrees_case import WT, sh  # noqa: E402
 import worktree_remove  # noqa: E402
 import worktree_git  # noqa: E402
+import worktree_rescue_head  # noqa: E402
 
 IDENT = ("-c", "user.email=t@example.invalid", "-c", "user.name=t")
 BRANCH = "agent/claude/x"
@@ -274,12 +276,73 @@ class RemoveNamed(unittest.TestCase):
         self.assertIn(f"branch {BRANCH} kept", line)
         self.assertTrue(self.branch())
 
-    def test_a_detached_commit_on_no_remote_is_refused(self) -> None:
+    def rescue_refs(self) -> list[str]:
+        return sh(
+            "git", "for-each-ref", "--format=%(refname) %(objectname)", "refs/rescue/", cwd=self.main
+        ).splitlines()
+
+    def test_unpushed_commits_get_a_rescue_ref_at_the_old_head_before_removal(self) -> None:
+        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertEqual(self.rescue_refs(), [f"refs/rescue/{BRANCH} {head}"])
+        self.assertIn(f"refs/rescue/{BRANCH}", line)
+
+    def test_a_pushed_branch_gets_no_rescue_ref(self) -> None:
+        self.push_branch()
+        removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+        self.assertEqual(self.rescue_refs(), [])
+        self.assertNotIn("rescue", line)
+
+    def test_a_branch_merged_into_origin_main_gets_no_rescue_ref(self) -> None:
+        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        sh("git", "update-ref", "refs/remotes/origin/main", head, cwd=self.main)
+        sh("git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main", cwd=self.main)
+        removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+        self.assertEqual(self.rescue_refs(), [])
+
+    def test_a_dirty_tree_is_refused_and_writes_no_rescue_ref(self) -> None:
+        Path(self.wt, "notes.md").write_text("work\n")
+        removed, _ = self.remove("x")
+        self.assertFalse(removed)
+        self.assertEqual(self.rescue_refs(), [])
+
+    def test_a_rescue_ref_that_cannot_be_written_keeps_the_worktree(self) -> None:
+        real = worktree_rescue_head.git_run
+
+        def refuse(*args: str, cwd: str):
+            if "update-ref" in args:
+                return subprocess.CompletedProcess(args, 128, "", "cannot lock ref")
+            return real(*args, cwd=cwd)
+
+        with mock.patch.object(worktree_rescue_head, "git_run", refuse):
+            removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertIn("rescue ref failed", line)
+        self.assertIn("cannot lock ref", line)
+        self.assertTrue(os.path.isdir(self.wt))
+        self.assertTrue(self.branch())
+
+    def test_a_taken_rescue_ref_is_not_overwritten(self) -> None:
+        other = sh("git", "rev-parse", "main", cwd=self.main)
+        sh("git", "update-ref", f"refs/rescue/{BRANCH}", other, cwd=self.main)
+        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        removed, line = self.remove("x")
+        self.assertTrue(removed, line)
+        refs = dict(r.split() for r in self.rescue_refs())
+        self.assertEqual(refs[f"refs/rescue/{BRANCH}"], other)
+        self.assertIn(head, refs.values())
+
+    def test_a_detached_commit_on_no_remote_gets_a_rescue_ref_named_from_the_folder(self) -> None:
+        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
         sh("git", "checkout", "-q", "--detach", cwd=self.wt)
         removed, line = self.remove("x")
-        self.assertFalse(removed)
-        self.assertIn("detached", line)
-        self.assertTrue(os.path.isdir(self.wt))
+        self.assertTrue(removed, line)
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertEqual(self.rescue_refs(), [f"refs/rescue/x {head}"])
 
     def test_a_process_in_the_worktree_keeps_it(self) -> None:
         held = WT.Busy([(1, self.wt)], me=os.getpid())

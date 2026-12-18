@@ -43,7 +43,7 @@ wt-sweep:  ## Remove agent worktrees whose PR is merged
 wt-submodules:  ## Check out the submodules the checks need (external/model-railroad-skills) in the current worktree, borrowing objects from the main checkout, and link the mirrors; for a worktree the Agent tool made, which starts with them empty
 	@$(PY) factory/agent/worktrees.py submodules
 
-wt-rm:  ## Remove one worktree as the sweep would: make wt-rm WT=<path or folder under .claude/worktrees> [FORCE_LOCK=1]; refuses the main checkout, the current one, changes, a stopped rebase, a process in it, a live session's lock (FORCE_LOCK=1 lifts it) and a submodule with changes, a stash or a commit neither its remotes nor the main checkout's copy hold; deletes the branch only when nothing is lost
+wt-rm:  ## Remove one worktree as the sweep would: make wt-rm WT=<path or folder under .claude/worktrees> [FORCE_LOCK=1]; refuses the main checkout, the current one, changes, a stopped rebase, a process in it, a live session's lock (FORCE_LOCK=1 lifts it) and a submodule with changes, a stash or a commit neither its remotes nor the main checkout's copy hold; first writes refs/rescue/<branch> (<folder> when detached) for commits no remote holds and refuses if it cannot; deletes the branch only when nothing is lost
 	@$(PY) factory/agent/worktrees.py remove "$$WT" $(if $(filter 1 yes true,$(value FORCE_LOCK)),--force-lock)
 
 .PHONY: dependabot-batch
