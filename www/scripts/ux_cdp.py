@@ -153,6 +153,7 @@ def chrome_args(chrome: str, profile: str, platform: str, wsl: bool = False) -> 
     argv = [
         chrome,
         "--headless=new",
+        "--use-mock-keychain",
         "--remote-debugging-port=0",
         f"--user-data-dir={profile}",
         "--no-first-run",
