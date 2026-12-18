@@ -21,13 +21,8 @@ SCAN_GLOBS = (
     "jmri/build/anyrail/levels_page.py",
     "factory/repo/*pipeline_map*",
 )
-# why: www/admin/admin-tokens.css is the one file that holds the Headquarters pages' colour values (named tokens, light and dark); the pages and the rest of www/admin/ are scanned
-EXCLUDED = (
-    "www/scripts/share_card_recipes/",
-    "www/scripts/tests/",
-    "www/google542f49f1175c633f.html",
-    "www/admin/admin-tokens.css",
-)
+# why: www/admin/admin-tokens.css is the one file holding the Headquarters pages' colour values (named tokens, light and dark); the pages are scanned
+EXCLUDED = ("www/scripts/share_card_recipes/", "www/scripts/tests/", "www/google542f49f1175c633f.html", "www/admin/admin-tokens.css")
 MARKER = "colour-ok"
 HINT = "use a token from www/css/ops.css (e.g. var(--status-danger)); a fixed lamp colour gets `colour-ok` on its line"
 
