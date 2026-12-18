@@ -1,5 +1,3 @@
-"""The CS-105 light on the status portal: read from the Pi's cached ping, pinged only when it is stale."""
-
 import subprocess
 import sys
 import unittest
