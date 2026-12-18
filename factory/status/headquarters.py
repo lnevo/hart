@@ -73,7 +73,7 @@ def has_enforcer(
         return True
     kind, _, target = enforcer.partition(":")
     if kind == "check":
-        command = checks.get(target)
+        command = checks.get(target) or []
         return bool(command) and all(exists(arg) for arg in command if "/" in arg and arg.endswith((".py", ".sh")))
     if kind == "tool":
         return bool(target) and exists(target)
@@ -249,23 +249,24 @@ def build(
     exists: Callable[[str], bool],
 ) -> tuple[dict[str, Any], list[str]]:
     backups: dict[str, Any] = dict.fromkeys((*BACKUPS, "pi_tables"))
-    data = {
+    pools: dict[str, Any] = {
+        "claude": None,
+        "grok": cursor_pool(
+            Path(
+                os.environ.get("HART_CURSOR_USAGE")
+                or Path.home() / "Documents/Railroad org/jobs/cursor-usage/usage.json"
+            ),
+            now,
+        ),
+        "codex": codex_pool(Path(os.environ.get("HART_CODEX_DIR") or Path.home() / ".codex/sessions"), now),
+    }
+    data: dict[str, Any] = {
         "built": now.isoformat(timespec="seconds"),
         "backup_ages": backups,
         "operating_flag": operating_flag(
             Path(os.environ.get("HART_OPERATING_FLAG") or Path.home() / ".hart_operating")
         ),
-        "model_pools": {
-            "claude": None,
-            "grok": cursor_pool(
-                Path(
-                    os.environ.get("HART_CURSOR_USAGE")
-                    or Path.home() / "Documents/Railroad org/jobs/cursor-usage/usage.json"
-                ),
-                now,
-            ),
-            "codex": codex_pool(Path(os.environ.get("HART_CODEX_DIR") or Path.home() / ".codex/sessions"), now),
-        },
+        "model_pools": pools,
         "api_spend": api_spend(
             Path(os.environ.get("HART_API_LEDGER") or Path.home() / ".cache/hart/api-jobs/ledger.tsv"), now
         ),
@@ -294,5 +295,5 @@ def build(
         warnings.append("headquarters.json: rule coverage unavailable")
     weekly = model_pools.read(model_pools.stamp_path(), now)
     if weekly:
-        data["model_pools"]["claude"] = weekly._asdict()
+        pools["claude"] = weekly._asdict()
     return data, warnings

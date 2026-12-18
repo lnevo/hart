@@ -1,4 +1,4 @@
-"""The Claude weekly allowance stamp from Claude Code's existing statusline."""
+# why: the Claude weekly allowance stamp from Claude Code's existing statusline
 
 from __future__ import annotations
 

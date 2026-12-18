@@ -8,7 +8,6 @@
   OUT/data/shelf.json                    factory/status/shelf.json
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
   OUT/data/history.json                  factory/status/history.py: the earlier claude.ai wave dashboards, from their saved copies
-  OUT/data/headquarters.json             factory/status/headquarters.py: local backup ages, rule coverage, flag and pool stamp
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
 origin/main is fetched at most every FETCH_EVERY; a failed fetch builds from the last one.

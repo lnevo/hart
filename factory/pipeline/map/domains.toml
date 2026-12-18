@@ -188,6 +188,7 @@ publishes = [
     "ops/hart-ops/data/industries.csv",
     "ops/hart-ops/data/industry_history.csv",
     "ops/hart-ops/data/locos.csv",
+    "ops/hart-ops/data/sts_snapshot/meta.json",  # the Headquarters backup age reads its commit time
     "ops/hart-ops/data/roads.csv",
     "ops/hart-ops/data/spot_assignments.csv",
     "ops/hart-ops/data/spot_usages.csv",
