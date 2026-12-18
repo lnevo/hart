@@ -1,7 +1,7 @@
 # LCOS standard as code
 
 Status: paused (2026-12-05, by the owner; picked back up when the owner is ready)
-Goal: Builds the LCOS signal standard as code, so the website's mast sheets come from the same code that sets up the nodes. The rulings and overflow checks are done; next are the detector and mast-move change, then a layout deploy on the owner's go.
+Goal: Builds the LCOS signal standard as code, so the website's mast sheets come from the same code that sets up the nodes. The rulings and overflow checks are done; next are the detector and mast-move change, then a layout deploy.
 
 Builds the LCOS standard (ruling 15) and the per-node remote slots (ruling 16) as code, so the mast sheets on the website library page come from the code, not from a plan kept by hand. Opened 2026-12-03 when [LCOS mast sheets](../../archive/history/wiki/projects/lcos-mast-sheets.md) closed; the rulings below are the spec.
 
@@ -99,7 +99,7 @@ Carried over from LCOS mast sheets:
 - **Switch 1, 33, 227 and 229 swap (owner, 2026-12-03: yes, if the twin bears it out).** Making the main leg Normal on Switches 1 and 33 changes only 2L and 34L in JMRI. One branch: the LCOS command and feedback, the drawing legs in the schematic data, `make panels`, a new discovery and twin run, the switch facts and CATS labels. The owner changes the field wiring only after the twin run matches what the sheets expect. Switches 17 and 29 do not swap: they are the top of a yard ladder, though their signalled routes run Reverse. Switches 227 and 229 swap as a pair (the advisor's proposal, the owner's working guess; confirmed from the 226RA and 226RB sheets after the twin run): the peninsula loop is the counted upper main (`schematic/main_lines.csv`), its Reverse legs carry high Masts 228RB and 230LB toward B92 and B93, its Normal legs dwarf Masts 228RA and 230LA into the yard, whose ladder starts at Switch 231. After the swap, 226RA and 226RB show green on the top head toward B92 or B93, yellow into the yard.
 - **Pins: optimize in a later pin pass (owner, 2026-12-03).** 2L T's green on C4-OU2-7 and the other plan pins are placeholders.
 - **No-route heads on main and upper** are pinned red under ruling 12 when their control points are wired (108LB T, 110L T, 112L T, 118L T, 124LB T, 202R T, 204RB T, 220R T, 228RB T, 230LB T); the advisor proposes lighting them by the picking switch (above).
-- **Layout deploy (Pi and Windows), on the owner's go only:** ships 2R, 6R, the new device addresses in `tables.xml` and both CATS desks. Before it, `make ops-pull` and `tables-pull`; after it, the owner sets 6LB's LCOS setup in the field from its sheet (its next signal becomes 2R).
+- **Layout deploy (Pi and Windows), by the deploy scripts with no Yardmaster holder set (R74):** ships 2R, 6R, the new device addresses in `tables.xml` and both CATS desks. Before it, `make ops-pull` and `tables-pull`; after it, the owner sets 6LB's LCOS setup in the field from its sheet (its next signal becomes 2R).
 - **Three PLAUSIBLE findings from #1583's review,** none reachable on today's data: a mast with no control point under the relaxed zone invariant, span mode over 3 or more boards, and the device map's and the sheets' digicon sets drifting apart.
 - **At this project's close:** the rulings move to `docs/wiring/README.md`, and the `signals` skill (`.claude/skills/signals/`) moves its LCOS links with them.
 - **Field wiring:** the v86 workbook and node pages are a plan; nothing in the field changed.
