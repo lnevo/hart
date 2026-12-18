@@ -375,6 +375,19 @@ def use_test_broker(broker: str | None) -> str | None:
     return None
 
 
+def restore_baseline(run: Run, topics: Iterable[str], baseline: Mapping[str, str]) -> None:
+    """Publish every topic's baseline back; one that fails is noted and the rest are still tried."""
+    failed = []
+    for topic in topics:
+        try:
+            pub(topic, baseline.get(topic))
+        except (subprocess.CalledProcessError, OSError):
+            failed.append(topic)
+    if failed:
+        run.notes.append("## restore failed\n" + "\n".join(f"  {t}" for t in failed) + "\n")
+        print(f"run_native_sml_qa: could not restore {len(failed)} topic(s): {', '.join(failed)}", file=sys.stderr)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument(
@@ -418,17 +431,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_scenario(run, steps, drives)
         finally:
             print("restoring retained baseline…")
-            failed = []
-            for topic in touched_topics(drives):
-                try:
-                    pub(topic, baseline.get(topic))
-                except (subprocess.CalledProcessError, OSError):
-                    failed.append(topic)
-            if failed:
-                run.notes.append("## restore failed\n" + "\n".join(f"  {t}" for t in failed) + "\n")
-                print(
-                    f"run_native_sml_qa: could not restore {len(failed)} topic(s): {', '.join(failed)}", file=sys.stderr
-                )
+            restore_baseline(run, touched_topics(drives), baseline)
             time.sleep(SETTLE)
             observe(run, "qa99_restored", "Retained baseline restored.")
     except SubscribeError as err:  # the baseline was published back before this

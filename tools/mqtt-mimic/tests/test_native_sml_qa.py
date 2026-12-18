@@ -42,7 +42,7 @@ LIVE_IP = "192.0.2.1"
 
 
 def fake_dns(live: str, aliases: tuple[str, ...] = ()):
-    """getaddrinfo for tests: the layout broker and its aliases share one address, every other name has its own."""
+    # why: the layout broker and its aliases share one address, every other name has its own
 
     def getaddrinfo(host, *_a, **_k):
         ip = LIVE_IP if host == live or host in aliases else "192.0.2." + str(2 + sum(map(ord, host)) % 200)
@@ -271,6 +271,26 @@ class NativeSmlQaTest(unittest.TestCase):
         ):
             self.assertEqual(self.qa.main(RUN), 2)
         self.assertIn("cannot tell whether", err.getvalue())
+
+    def test_one_failed_restore_does_not_stop_the_others(self) -> None:
+        import subprocess
+        from unittest import mock
+
+        tried = []
+
+        def pub(topic, payload):
+            tried.append(topic)
+            if topic == "a":
+                raise subprocess.CalledProcessError(1, "pub")
+
+        run = self.qa.Run()
+        with (
+            mock.patch.object(self.qa, "pub", pub),
+            mock.patch("sys.stderr", mock.MagicMock()),
+        ):
+            self.qa.restore_baseline(run, ["a", "b"], {})
+        self.assertEqual(tried, ["a", "b"])
+        self.assertTrue(any("restore failed" in n for n in run.notes))
 
     def test_the_baseline_reads_retained_messages_only(self) -> None:
         from unittest import mock
