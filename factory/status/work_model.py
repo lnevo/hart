@@ -56,5 +56,5 @@ class Project:
     timeline: list[dict[str, Any]] = field(default_factory=list)
     day: str = ""  # why: a wave's local date (waves.py); "" for every other project
     wave: str = ""  # why: unowned or dependabot for a wave (waves.py); the Projects list and Gantt skip a closed one
-    # host load over the project's span, at most SAMPLES_SHOWN
-    samples: list[dict[str, Any]] = field(default_factory=list)
+    # why: [from, to] in epoch ms; the project page takes its host-load samples from data/samples.json inside it
+    samples_span: list[int] = field(default_factory=list)
