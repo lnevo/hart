@@ -18,8 +18,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", root=hartlib.root.find_root(__file__))
+hartlib.root.use("factory/agent", "factory/status", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
+import model_pools  # noqa: E402
 import session_registry  # noqa: E402
 
 UNREADABLE = "statusline: no data"
@@ -75,7 +76,7 @@ def status_line(data: dict[str, Any]) -> str:
 
 
 def state_dir() -> Path:
-    return Path(os.environ.get("HART_STATUSLINE_DIR") or Path.home() / ".cache" / "hart" / "statusline")
+    return model_pools.stamp_path().parent
 
 
 def coordinator_events(folder: Path) -> list[dict[str, Any]]:
@@ -183,8 +184,20 @@ def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
         stdout.flush()
     except (OSError, ValueError, TypeError):
         return 0
+    now = datetime.now().astimezone().replace(microsecond=0)
+    if os.environ.get("HART_EVENTS_DIR") != "off":
+        try:
+            weekly = ("rate_limits", "seven_day")
+            model_pools.capture(
+                model_pools.stamp_path(),
+                field(data, *weekly, "used_percentage"),
+                field(data, *weekly, "resets_at"),
+                now,
+            )
+        except OSError:
+            pass
     try:
-        record(data, datetime.now().astimezone().replace(microsecond=0))
+        record(data, now)
     except Exception:  # noqa: BLE001  # why: the portal reading is a side effect; the statusline never fails on it
         return 0
     return 0

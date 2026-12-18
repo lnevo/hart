@@ -1366,6 +1366,7 @@ path = "factory/agent/statusline_context.py"
 desc = "Lane F32 of process-followups. Claude Code's statusline command once the owner wires it in ~/.claude/settings.json: reads the statusline JSON on stdin and prints model, folder, ctx, 5h, 7d and spend %, the line the owner's jq statusline printed. When the session id is the one the latest make takeover of a project logged, it appends the note event make note CONTEXT= writes, for that project, at most once per 5-point change or 10 minutes and at once after a takeover; the last reading per session is in ~/.cache/hart/statusline. No git, no network; errors leave the line printed and exit 0."
 links = [
   { to = "factory/agent/events.py", label = "coordinator events in, context notes out" },
+  { to = "factory/status/model_pools.py", label = "weekly allowance and reset from statusline input" },
 ]
 
 [[node]]
@@ -2373,6 +2374,28 @@ path = "factory/status/merge_flow.py"
 desc = "Clean merges for the status portal (dashboard skill's portal.md, Clean merges): merged PRs and check.yml runs from gh, one day per call through ~/.cache/hart/status/github-cache.json; process breaks (main broken, collision, repeated check, tooling, stuck on guard) from land and remote events, CI runs and the hook block log; per day merges, clean merges and breaks by kind."
 links = [
   { to = "factory/status/work.py", label = "merged, friction" },
+]
+
+[[node]]
+id = "factory/status/headquarters.py"
+label = "status headquarters.py"
+kind = "generator"
+status = "live"
+path = "factory/status/headquarters.py"
+desc = "Aggregates local backup ages from git and kept Pi Stores, rule coverage from the ruling and check manifests, the operating flag, the Claude weekly allowance, the Grok included percent, the Codex weekly percent and this week's API spend against the locked cap. Only timestamps, ages, rule IDs, flag state and allowance figures go to the portal."
+links = [
+  { to = "factory/status/build.py", label = "data/headquarters.json" },
+]
+
+[[node]]
+id = "factory/status/model_pools.py"
+label = "status model_pools.py"
+kind = "generator"
+status = "live"
+path = "factory/status/model_pools.py"
+desc = "Stamps Claude Code's weekly allowance reading from the existing statusline about hourly while active or on a new reset window. The portal reads the stamp and drops it when the saved reset passes."
+links = [
+  { to = "factory/status/headquarters.py", label = "Claude weekly allowance stamp" },
 ]
 
 [[node]]
