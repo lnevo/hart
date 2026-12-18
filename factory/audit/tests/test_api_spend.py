@@ -9,9 +9,14 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "status"))
-import api_spend
-import headquarters
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/status", "factory/agent")
+import api_spend  # noqa: E402
+import headquarters  # noqa: E402
 
 NOW = datetime(2026, 12, 17, 12, 0, tzinfo=headquarters.NY)
 
