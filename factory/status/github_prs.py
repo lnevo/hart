@@ -13,6 +13,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import gh_gate
+
 Run = Callable[..., Any]
 CACHE = Path.home() / ".cache" / "hart" / "status" / "prs-cache.json"
 REPO_SLUG = "lnevo/hart"
@@ -39,7 +41,7 @@ def pr_list(
 ) -> list[Any]:
     # why: the factory's one reader of gh pr list; PrListError says why GitHub gave no list
     try:
-        done = (run or subprocess.run)(
+        done = (run or gh_gate.run)(
             ["gh", "pr", "list", *args, "--json", fields],
             capture_output=True,
             text=True,
@@ -131,7 +133,7 @@ def read(run: Run, now: datetime, days: int, cwd: str, path: Path = CACHE) -> li
     return sorted(kept, key=lambda p: int(p["number"]), reverse=True)
 
 
-def page_reader(cwd: str, run: Run = subprocess.run) -> Callable[[str, str], str]:
+def page_reader(cwd: str, run: Run = gh_gate.run) -> Callable[[str, str], str]:
     # why: lane F13: a project page that exists only in an open PR, read at the PR's head; "" when gh cannot answer
     def page_at(path: str, oid: str) -> str:
         if not OID.fullmatch(oid) or not PAGE_PATH.fullmatch(path):
