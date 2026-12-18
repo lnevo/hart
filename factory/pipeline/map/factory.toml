@@ -1370,6 +1370,32 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/session_watch.py"
+label = "session_watch.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/session_watch.py"
+desc = "Session watch (owner request 12-18), one pass from launchd every few minutes (make session-watch; the plist is printed by session_watch.py plist and is not installed by a target). Reads each live session's context % from ~/.cache/hart/statusline, maps id to name and role (session registry, session-events.log, desk-state.md holders, project Lead lines) and appends an alert to ~/.cache/hart/inbox/<role or session> at 50% and 60% (one per 10-point band) with a note to whoever covers the role. Housekeeping checks, a list of small functions: an open PR that went red, merged or has no live owner, an API job in the ledger that finished or hit its cap, this budget week's spend (Thursday 19:00 America/New_York, $200) at 50, 75 and 90%, desk-state.md unchanged for 60 min while leads are live. Each pass appends one JSON line to ~/.cache/hart/session-watch/usage.jsonl; session_watch.py usage [--since DATE] prints peak context and hand-offs per role and API spend by day. --type-into-tabs (off by default) types a pointer into the tab of a role with no inbox-wait, through clear_session's iTerm2 code. Reads local cache files and runs gh read-only; no MQTT, no hosts."
+links = [
+  { to = "factory/agent/session_inbox.py", label = "alerts out" },
+  { to = "factory/agent/session_registry.py", label = "imports (alive)" },
+  { to = "factory/agent/session_line.py", label = "imports (lead_of)" },
+  { to = "factory/agent/pr_unlanded.py", label = "imports (unlanded PRs)" },
+  { to = "factory/agent/clear_session.py", label = "imports (tab typing)" },
+]
+
+[[node]]
+id = "factory/agent/session_inbox.py"
+label = "session_inbox.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/session_inbox.py"
+desc = "Inbox files in ~/.cache/hart/inbox: session_watch.py appends a line; make inbox-wait ROLE=<desk|superintendent|session name> sleeps (15 s stat poll, a pid file marks the waiter) until the inbox holds unread lines, prints them, marks them read and exits, so a background shell wakes the session with no tokens spent while waiting."
+links = [
+  { to = "factory/agent/session_registry.py", label = "imports (alive)" },
+]
+
+[[node]]
 id = ".claude/hooks/eta_nudge.py"
 label = "eta_nudge.py"
 kind = "generator"
