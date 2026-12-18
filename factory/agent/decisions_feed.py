@@ -1,5 +1,4 @@
 #!/usr/bin/env hart-python
-"""The Mac's pickup of GM page answers, comments and tickets from the signed feed (www/admin-feed/decisions.php)."""
 
 from __future__ import annotations
 
