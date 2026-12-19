@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import importlib.util
 import io
 import json
@@ -281,6 +282,22 @@ class IgnoredBoxTest(unittest.TestCase):
 
 
 class BuildCheckTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        # why: regenerating the real map takes about 8 s; the same input (the --check run and the direct call on the
+        # stale graph) is derived once per class, and each caller gets its own copy
+        real, seen = MAP.regenerate, {}
+
+        def once(data):
+            key = MAP.graph_text(data)
+            if key not in seen:
+                seen[key] = real(data)
+            return copy.deepcopy(seen[key])
+
+        patch = mock.patch.object(MAP, "regenerate", once)
+        patch.start()
+        cls.addClassCleanup(patch.stop)
+
     def test_a_json_graph_gets_its_lane_in_memory_and_is_never_written(self) -> None:
         data = MAP.graph()
         stale = dict(
