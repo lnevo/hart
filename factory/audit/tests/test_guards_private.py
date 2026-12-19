@@ -80,6 +80,12 @@ class SecretFiles(unittest.TestCase):
             "f=private/web-server/a; cat $f",
             f"cat {m}/.claude/worktrees/t/private/web-server/a",
             "cat private/api-jobs/.env",
+            "ln -s ../web-server private/api-jobs/w",
+            "cat private/api-jobs/w/config.php",
+            "cat private/api-jobs/web-server/a",
+            'cat "private/api-jobs/a b/../../web-server/a"',
+            'cat "private/a b/../web-server/a"',
+            "cat --file=.env",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
@@ -155,6 +161,11 @@ class SecretFiles(unittest.TestCase):
             "grep -rnf pats.txt docs",
             "grep -rne private docs",
             "python3 -c 'print(d.key)'",
+            'make ready TITLE="Open private pages to agents" BODY_FILE=x',
+            "git log --grep=private",
+            "python3 tools/x.py --scope private",
+            'echo "the .env file"',
+            'python3 -c "x = 1; print(\'.env and private\')"',
         ):
             with self.subTest(command=command):
                 done = self.shell(command)

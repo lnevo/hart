@@ -57,13 +57,15 @@ def _in_private(rest: list[str]) -> str | None:
     # why: a variable, brace list or substitution may stand for web-server, so it is not trusted
     if any(c in rest[0] for c in "${`"):
         return SECRET
-    if rest[0].lower() == OPEN:
-        return None
     # why: a glob such as private/*/x or private/** may reach private/web-server/
     # why: the Mac disk ignores case, so Web-Server and CONFIG.PHP are the same files
-    if fnmatchcase("web-server", rest[0].lower()) or fnmatchcase("config.php", rest[-1].lower()) or "**" in rest:
+    # why: tested before OPEN: a link inside api-jobs/ may point at web-server/, so api-jobs/w/config.php is secret too
+    lows = [r.lower() for r in rest]
+    # why: inside api-jobs/ a glob is open, but a literal web-server or config.php there is not
+    same: Callable[[str, str], bool] = (lambda n, r: n == r) if lows[0] == OPEN else fnmatchcase
+    if any(same("web-server", r) for r in lows) or same("config.php", lows[-1]) or ("**" in rest and lows[0] != OPEN):
         return SECRET
-    return UNDER
+    return None if lows[0] == OPEN else UNDER
 
 
 def _parts(token: str, cwd: str) -> list[str]:
@@ -164,8 +166,10 @@ def _inside_private(token: str, cwd: str) -> bool:
     return any(p.lower() == "private" and not (i == 1 and parts[0] == "") for i, p in enumerate(parts))
 
 
-def _word_problem(program: str, bulk: bool, token: str, cwd: str) -> str | None:
+def _word_problem(program: str, bulk: bool, token: str, cwd: str, mention: bool = False) -> str | None:
     kind = classify(token, cwd)
+    if kind == ROOT and mention:
+        kind = None  # why: a bare word such as --scope private in free text is a mention, not the folder
     if kind == SECRET:
         return f"{token!r} is a secret file or folder"
     if kind == ROOT and (bulk or program not in ROOT_OK):
@@ -179,9 +183,21 @@ def _word_problem(program: str, bulk: bool, token: str, cwd: str) -> str | None:
 def command_problem(words: Sequence[str], assigned: Iterable[str], cwd: str = "") -> str | None:
     program = os.path.basename(words[0]) if words else ""
     bulk = program in BULK
+    if program == "ln" and any(_inside_private(w, cwd) for w in words[1:] if not w.startswith("-")):
+        return "ln in private/ may link to private/web-server/, and later paths through the link are not checked"
     for word in _arguments(words):
+        spaced = bool(re.search(r"\s", word))
+        # why: a name with a space breaks ".." handling when split, so the whole word is judged too
+        if spaced and "/" in word:
+            what = _word_problem(program, bulk, word, cwd)
+            if what:
+                return what
+        code = "chdir" in word or (not spaced and "(" in word)
         for token in _TOKEN.findall(word):
-            what = _word_problem(program, bulk, token, cwd)
+            if "/" not in token and spaced and not code:
+                continue  # why: free text such as "the .env file" names no path
+            whole = token == word and (bulk or program in ("cd", "pushd"))
+            what = _word_problem(program, bulk, token, cwd, "/" not in token and not whole and not code)
             if what:
                 return what
     for value in assigned:
