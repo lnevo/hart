@@ -742,17 +742,15 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(layout.lamps("pi.invalid", names, down), {"lcos": "unknown", "power": "unknown"})
         self.assertEqual(layout.lamps(None, names, fetch), {"lcos": "unknown"})
 
-    def test_one_ssh_call_reads_bridge_broker_and_the_cs_ping(self):
-        out = "bridge=active\nbroker=active\nlistening=2\nping=tok up 02.01.57.00.00.01 3\n"
-        self.assertEqual(layout.parse(out, "tok"), {"bridge": "on", "mqtt": "on", "cs": "on"})
-        out = "bridge=failed\nbroker=active\nlistening=0\nping=tok down 1\n"
-        self.assertEqual(layout.parse(out, "tok"), {"bridge": "off", "mqtt": "off", "cs": "off"})
-        out = "bridge=active\nbroker=inactive\nlistening=0\nping=busy\n"
-        self.assertEqual(layout.parse(out, "tok"), {"bridge": "on", "mqtt": "off", "cs": "unknown"})
-        # another command's answer in the shared channel is never taken for the ping
-        self.assertEqual(layout.parse("ping=other up 02.01.57.00.00.01 3\n", "tok")["cs"], "unknown")
+    def test_one_ssh_call_reads_bridge_broker_and_the_cs_cache(self):
+        out = "bridge=active\nbroker=active\nlistening=2\nnow=5000\ncache=up 4900\n"
+        self.assertEqual(layout.parse(out), {"bridge": "on", "mqtt": "on", "cs": "on"})
+        out = "bridge=failed\nbroker=active\nlistening=0\nnow=5000\ncache=down 4900\n"
+        self.assertEqual(layout.parse(out), {"bridge": "off", "mqtt": "off", "cs": "off"})
+        out = "bridge=active\nbroker=inactive\nlistening=0\nnow=5000\ncache=no-lcc 4900\n"
+        self.assertEqual(layout.parse(out), {"bridge": "on", "mqtt": "off", "cs": "unknown"})
 
-    def test_ssh_failure_is_unknown_and_the_script_carries_the_token(self):
+    def test_ssh_failure_is_unknown_and_the_script_only_reads(self):
         calls = []
 
         def run(cmd, **kw):
@@ -761,21 +759,16 @@ class LayoutTest(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 0, "pi@pi.invalid\n", "")
             return subprocess.CompletedProcess(cmd, 255, "", "no route")
 
-        self.assertEqual(
-            layout.pi_checks(run, token="tok123"), {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"}
-        )
+        self.assertEqual(layout.pi_checks(run), {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"})
         sent = calls[1][1]
-        self.assertIn('TOKEN = "tok123"', sent)
         self.assertIn("systemctl is-active lcos-bridge", sent)
+        self.assertIn("cat /tmp/hart_cs_status", sent)
+        for word in ("jmri_cmd", ">", "mv ", "rm ", "mosquitto_pub"):
+            self.assertNotIn(word, sent.replace("2>/dev/null", ""))
 
     def test_lights_come_in_the_owners_order(self):
         def run(cmd, **kw):
-            out = (
-                "pi@x\n"
-                if cmd[0] == "bash"
-                else "bridge=active\nbroker=active\nlistening=1\nping=%s down 1\n"
-                % kw["input"].split('TOKEN = "')[1].split('"')[0]
-            )
+            out = "pi@x\n" if cmd[0] == "bash" else "bridge=active\nbroker=active\nlistening=1\nnow=10\ncache=down 9\n"
             return subprocess.CompletedProcess(cmd, 0, out, "")
 
         got = layout.build({"hosts": {"pi": "pi.invalid"}}, "t", fetch=lambda u: {"data": {"state": 4}}, run=run)

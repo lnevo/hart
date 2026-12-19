@@ -77,6 +77,7 @@ HART_JYTHON_SCRIPTS=(
   jmri/layouts/hart/scripts/jmri_cmd_watcher.py
   jmri/layouts/hart/scripts/sts_car_sync.py
   jmri/layouts/hart/scripts/mimic_relay.py
+  jmri/layouts/hart/scripts/cs105_status.py
 )
 
 # ---- the stamp: what is being shipped, recorded in cats/deploy_stamp.txt on every host a run installs ----

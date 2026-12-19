@@ -60,8 +60,11 @@ class OneList(unittest.TestCase):
     def test_every_listed_script_is_in_the_repo(self) -> None:
         self.assertEqual([r.path for r in JYTHON if not (ROOT / r.path).is_file()], [])
 
-    def test_the_pi_only_row_is_a_start_up_script_the_package_carries(self) -> None:
-        self.assertEqual([r.path for r in JYTHON if r.role == "pi"], ["jmri/layouts/hart/scripts/mimic_relay.py"])
+    def test_the_pi_only_rows_are_start_up_scripts_the_package_carries(self) -> None:
+        self.assertEqual(
+            [r.path for r in JYTHON if r.role == "pi"],
+            ["jmri/layouts/hart/scripts/mimic_relay.py", "jmri/layouts/hart/scripts/cs105_status.py"],
+        )
 
 
 class HostSets(unittest.TestCase):
@@ -75,7 +78,7 @@ class HostSets(unittest.TestCase):
             self.assertEqual(pi.code, 0, pi.out)
             pi_set = set(files_under(pi.user_files / "jython"))
         win = {Path(p).name for p in windows_jython()}
-        self.assertEqual(pi_set - mac, {"mimic_relay.py"})
+        self.assertEqual(pi_set - mac, {"mimic_relay.py", "cs105_status.py"})
         self.assertEqual(mac - win, {"sts_car_sync.py"})
         self.assertEqual(win - mac, set())
         self.assertEqual([r.path for r in JYTHON if r.role == "macpi"], ["jmri/layouts/hart/scripts/sts_car_sync.py"])

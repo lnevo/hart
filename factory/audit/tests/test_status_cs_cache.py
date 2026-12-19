@@ -1,4 +1,3 @@
-import hashlib
 import subprocess
 import sys
 import unittest
@@ -14,7 +13,7 @@ import layout  # noqa: E402
 
 
 class CsLightCacheTest(unittest.TestCase):
-    def test_the_pi_pings_only_when_the_cached_answer_is_older_than_ten_minutes(self):
+    def test_the_build_reads_the_pi_timers_cache_and_sends_nothing_to_jmri(self):
         sent = []
 
         def run(cmd, **kw):
@@ -25,39 +24,27 @@ class CsLightCacheTest(unittest.TestCase):
                 cmd, 0, "bridge=active\nbroker=active\nlistening=1\nnow=5000\ncache=up 4800\n", ""
             )
 
-        self.assertEqual(layout.pi_checks(run, token="tok1")["cs"], "on")
-        self.assertIn("-lt 600 ]; then exit 0", sent[0])
-        self.assertLess(sent[0].index("-lt 600 ]; then exit 0"), sent[0].index("jmri_cmd.py.tmp"))
+        self.assertEqual(layout.pi_checks(run)["cs"], "on")
+        self.assertNotIn("jmri_cmd", sent[0])
+        self.assertNotIn("ping", sent[0])
         self.assertEqual(layout.MAX_AGE, 1200)
 
-    def test_a_ping_that_got_no_answer_falls_back_to_the_cache_while_it_is_fresh(self):
-        out = "bridge=active\nbroker=active\nlistening=1\nnow=5700\ncache=up 4800\nping=busy\n"
-        self.assertEqual(layout.parse(out, "tok")["cs"], "on")
-        self.assertEqual(layout.parse(out.replace("4800", "3000"), "tok")["cs"], "unknown")
+    def test_the_cache_is_fresh_for_twenty_minutes(self):
+        out = "bridge=active\nbroker=active\nlistening=1\nnow=%s\ncache=up 4000\n"
+        self.assertEqual(layout.parse(out % 5200)["cs"], "on")
+        self.assertEqual(layout.parse(out % 5201)["cs"], "unknown")
 
-    def test_the_ping_goes_out_stamped_by_the_status_writer(self):
-        sent = []
+    def test_only_up_or_down_light_the_cs(self):
+        out = "now=4100\ncache=%s 4000\n"
+        self.assertEqual(layout.parse(out % "no-lcc")["cs"], "unknown")
+        self.assertEqual(layout.parse(out % "maybe")["cs"], "unknown")
 
-        def run(cmd, **kw):
-            if cmd[0] == "bash":
-                return subprocess.CompletedProcess(cmd, 0, "pi@pi.invalid\n", "")
-            sent.append(kw["input"])
-            return subprocess.CompletedProcess(cmd, 255, "", "")
-
-        layout.pi_checks(run, token="tok9")
-        job = sent[0].split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
-        first, body = job.split("\n", 1)
-        self.assertEqual(first, f"# hart-job writer=status sha256={hashlib.sha256(body.encode()).hexdigest()}")
-        self.assertIn('TOKEN = "tok9"', body)
-
-    def test_only_up_or_down_is_cached(self):
-        self.assertIn('case "$2" in up|down)', layout.REMOTE)
-
-    def test_a_stale_or_missing_cached_answer_is_unknown(self):
+    def test_a_stale_missing_or_future_cached_answer_is_unknown(self):
         out = "bridge=active\nbroker=active\nlistening=1\nnow=%s\ncache=%s\n"
-        self.assertEqual(layout.parse(out % (9000, "up 4000"), "tok")["cs"], "unknown")
-        self.assertEqual(layout.parse(out % (9000, ""), "tok")["cs"], "unknown")
-        self.assertEqual(layout.parse(out % (4100, "down 4000"), "tok")["cs"], "off")
+        self.assertEqual(layout.parse(out % (9000, "up 4000"))["cs"], "unknown")
+        self.assertEqual(layout.parse(out % (9000, ""))["cs"], "unknown")
+        self.assertEqual(layout.parse(out % (3000, "up 4000"))["cs"], "unknown")
+        self.assertEqual(layout.parse(out % (4100, "down 4000"))["cs"], "off")
 
 
 if __name__ == "__main__":
