@@ -1162,6 +1162,18 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/edit_fastcheck.py"
+label = "edit_fastcheck.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/edit_fastcheck.py"
+desc = "PostToolUse hook after Edit, Write and MultiEdit; warns and never blocks, exits 0 with nothing on stderr, adds nothing to CI. After a .py file or factory_ceiling.csv it runs check_factory_ceiling.py (about 1 s): a Factory file that grew with no row fails ready the same way. After a .md file or a skills or agents file it runs check_agent_docs.py (about 1.5 s). check_boundaries.py is not covered (about 11 s, reads every tracked file). A failing check is a warning in Claude's context; a check that cannot run is skipped. Each run is a line (time, check, status, seconds, file) in .claude/logs/edit_fastcheck.log; --report prints the checks and their time per save."
+links = [
+  { to = "factory/audit/check_factory_ceiling.py", label = "runs after a .py edit" },
+  { to = "factory/audit/check_agent_docs.py", label = "runs after a .md edit" },
+]
+
+[[node]]
 id = ".claude/hooks/worktree_sweep.py"
 label = "worktree_sweep.py"
 kind = "generator"
