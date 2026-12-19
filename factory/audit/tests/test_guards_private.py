@@ -165,7 +165,7 @@ class SecretFiles(unittest.TestCase):
             "git log --grep=private",
             "python3 tools/x.py --scope private",
             'echo "the .env file"',
-            'python3 -c "x = 1; print(\'.env and private\')"',
+            "python3 -c \"x = 1; print('.env and private')\"",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)

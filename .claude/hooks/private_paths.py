@@ -179,6 +179,24 @@ def _word_problem(program: str, bulk: bool, token: str, cwd: str, mention: bool 
     return None
 
 
+def _argument_problem(program: str, bulk: bool, word: str, cwd: str) -> str | None:
+    spaced = bool(re.search(r"\s", word))
+    # why: a name with a space breaks ".." handling when split, so the whole word is judged too
+    if spaced and "/" in word:
+        what = _word_problem(program, bulk, word, cwd)
+        if what:
+            return what
+    code = "chdir" in word or (not spaced and "(" in word)
+    for token in _TOKEN.findall(word):
+        if "/" not in token and spaced and not code:
+            continue  # why: free text such as "the .env file" names no path
+        whole = token == word and (bulk or program in ("cd", "pushd"))
+        what = _word_problem(program, bulk, token, cwd, "/" not in token and not whole and not code)
+        if what:
+            return what
+    return None
+
+
 # why: the program word may sit in private/; running it is allowed
 def command_problem(words: Sequence[str], assigned: Iterable[str], cwd: str = "") -> str | None:
     program = os.path.basename(words[0]) if words else ""
@@ -186,20 +204,9 @@ def command_problem(words: Sequence[str], assigned: Iterable[str], cwd: str = ""
     if program == "ln" and any(_inside_private(w, cwd) for w in words[1:] if not w.startswith("-")):
         return "ln in private/ may link to private/web-server/, and later paths through the link are not checked"
     for word in _arguments(words):
-        spaced = bool(re.search(r"\s", word))
-        # why: a name with a space breaks ".." handling when split, so the whole word is judged too
-        if spaced and "/" in word:
-            what = _word_problem(program, bulk, word, cwd)
-            if what:
-                return what
-        code = "chdir" in word or (not spaced and "(" in word)
-        for token in _TOKEN.findall(word):
-            if "/" not in token and spaced and not code:
-                continue  # why: free text such as "the .env file" names no path
-            whole = token == word and (bulk or program in ("cd", "pushd"))
-            what = _word_problem(program, bulk, token, cwd, "/" not in token and not whole and not code)
-            if what:
-                return what
+        what = _argument_problem(program, bulk, word, cwd)
+        if what:
+            return what
     for value in assigned:
         for token in _TOKEN.findall(value):
             if classify(token, cwd):
