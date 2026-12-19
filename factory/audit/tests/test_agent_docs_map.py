@@ -284,8 +284,7 @@ class IgnoredBoxTest(unittest.TestCase):
 class BuildCheckTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        # why: regenerating the real map takes about 8 s; the same input (the --check run and the direct call on the
-        # stale graph) is derived once per class, and each caller gets its own copy
+        # why: regenerating the real map takes 8 s; the same input is derived once per class and each caller gets a copy
         real, seen = MAP.regenerate, {}
 
         def once(data):

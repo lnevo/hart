@@ -5,6 +5,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -48,6 +49,10 @@ class Failures(unittest.TestCase):
 @unittest.skipUnless(chrome_found(), "no Chrome")
 class Rendered(unittest.TestCase):
     # why: one site server and one Chrome serve both tests; starting each takes seconds and neither test changes them
+    site: Any
+    port: int
+    browser: Any
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.site, cls.port = sweep.serve(sweep.WWW)
