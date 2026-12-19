@@ -59,6 +59,7 @@ import json
 import sys
 import tempfile
 import zipfile
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -176,6 +177,15 @@ class DataScrub(unittest.TestCase):
             build._strip_local_only_pages(root)
             self.assertIn("JMRI web server", (root / "admin/signals/index.html").read_text())
             self.assertNotIn("JMRI web server", (root / "tools/index.html").read_text())
+
+    def test_signals_quick_links_are_the_seven_kept_rows_in_order(self):
+        page = Path(__file__).resolve().parents[2] / "admin/signals/index.html"
+        block = page.read_text().split('id="quicklinks"')[1].split("</table>")[0]
+        names = re.findall(r'<a class="gold" href="[^"]+">([^<]+)</a>', block)
+        self.assertEqual(names, ["JMRI web server (home)", "LCOS Mimic", "Speed-match live", "STS",
+                                 "Orbi admin", "MT3000 admin", "Pocket ID admin"])
+        for gone in ("webThrottle", "JSON Console", "Simple Console", "Panels", "Operations"):
+            self.assertNotIn(gone, block)
 
 
 class LeakCheck(unittest.TestCase):
