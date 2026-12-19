@@ -1969,6 +1969,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/land_stuck.py"
+label = "land_stuck.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/land_stuck.py"
+desc = "make land-stuck: lists the running land jobs (live PID in ~/.cache/hart/land/N.pid) with the phase read from the last phase line of N.log (queued, guards, armed, wait-check, update-branch, conflict, merged), the minutes in it (first HH:MM stamp of the trailing same-phase lines, else the log's last write), the PR's state from gh and the log path. A PR over 15 minutes in one phase is flagged STUCK and the exit is 1. --watch (WATCH=1) prints one line per newly stuck PR every 60 s, for the Monitor tool. It changes nothing."
+links = [
+  { to = "factory/agent/land.py", label = "reads its log" },
+]
+
+[[node]]
 id = "factory/agent/land_wait.py"
 label = "land_wait.py"
 kind = "generator"

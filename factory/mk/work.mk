@@ -61,6 +61,10 @@ triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDIN
 	@test -n $(call sh_arg,PR) -a -n $(call sh_arg,FINDINGS) || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
 	@$(PY) factory/agent/triage.py $(call sh_arg,PR) --findings $(call sh_arg,FINDINGS) $(if $(value OUT),--out $(call sh_arg,OUT))
 
+.PHONY: land-stuck
+land-stuck:  ## The running land jobs with phase, minutes in it and log path; exit 1 when one is stuck over 15 minutes (WATCH=1: one line per newly stuck PR every 60 s, for the Monitor tool)
+	@$(PY) factory/agent/land_stuck.py $(if $(filter 1 yes true,$(value WATCH)),--watch)
+
 .PHONY: land-wait
 land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code). The sweep's waiting and kept lines of other worktrees go to ~/.cache/hart/logs/landed-sweep-N.log; VERBOSE=1 prints them
 	@test -n $(call sh_arg,PR) || { echo 'make land-wait: set PR=N' >&2; exit 2; }
