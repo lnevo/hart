@@ -47,6 +47,19 @@ One batch with the calendar. Nothing else about the look changes.
 
 `/status/data/` stays where it is. `netdata.json` is not copied into a page.
 
+## Decisions page (2026-12-19)
+
+Done. The owner looked signed in at `/admin/decisions/` after site deploy 11 (18:33): "Decisions is fine".
+
+- T1 #2820, T2 #2823, T3 #2825, T4 #2824, T5 #2826, T6 #2835: the first six lanes.
+- T7 summary #2829, T8 #2830, T10 #2831.
+- T11a data and make targets #2833; T11b page and tray link #2844.
+- T13 #2849: tray picks only. `make answer` no longer posts chat picks; the history is tray picks, a 3-day window, no backfill.
+
+Open:
+- T12: expand popups and the Gantt heading link. Needs the owner's look on the real page, after H3.
+- H3: the build-times card top row. The owner approves the look before it lands.
+
 ## Hand-off (2026-12-18 02:45, HQ lead)
 
 Landed: the seven pages (#2725, golden skipped by owner decision 02:14); the `www/admin/` exemption from `check_colour_literals` and the ux-6 page rules (#2721, Superintendent's ruling, the owner can reverse it). `/remote/admin/` stays where it is: moving it changes login rules on the web server, so it goes to the owner as a host change. The site deploy waits for the owner's go; never run `deploy_hartrailroad.sh` unasked.
