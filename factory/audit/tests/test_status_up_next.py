@@ -1,7 +1,10 @@
 # why: the GM page's Up next order (factory/status/up_next.py) and the Sessions rows' no-reading case (lane L12 of gm-pages)
+import os
 import sys
+import tempfile
 import unittest
-from datetime import datetime, UTC
+import unittest.mock
+from datetime import date, datetime, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -10,14 +13,26 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
+import events  # noqa: E402
+import lanes  # noqa: E402
 import sessions  # noqa: E402
 import up_next  # noqa: E402
 
 NOW = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
 
 
-def lane(lid: str, eta_at: str = "", prio: int | None = None, status: str = "running", prs: list[int] | None = None) -> dict:
-    return {"id": lid, "status": status, "eta": eta_at[11:], "eta_at": eta_at, "prio": prio, "prs": prs or [], "what": lid}
+def lane(
+    lid: str, eta_at: str = "", prio: int | None = None, status: str = "running", prs: list[int] | None = None
+) -> dict:
+    return {
+        "id": lid,
+        "status": status,
+        "eta": eta_at[11:],
+        "eta_at": eta_at,
+        "prio": prio,
+        "prs": prs or [],
+        "what": lid,
+    }
 
 
 def ids(projects: list[dict], prs: list[dict] | None = None) -> list[str]:
@@ -48,6 +63,18 @@ class UpNext(unittest.TestCase):
         projects = [{"id": "a", "status": "running", "lanes": [lane("w", prs=[7], status="review"), lane("v")]}]
         rows = {r["lane"]: r["url"] for r in up_next.build(projects, [{"number": 7, "url": "https://example/pr/7"}])}
         self.assertEqual(rows, {"w": "https://example/pr/7", "v": up_next.PAGE})
+
+
+class PrioNote(unittest.TestCase):
+    def test_prio_is_logged_as_a_number_for_one_lane(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": tmp}):
+            got = lanes.post_note(lanes.Note("", "process-reset", "P-L1", prio="2"))
+            self.assertEqual(got, ["noted process-reset P-L1: PRIO 2"])
+            self.assertEqual(
+                [(e["lane"], e["prio"]) for e in events.read(date(2000, 1, 1), Path(tmp), ("note",))], [("P-L1", 2)]
+            )
+            for note in (lanes.Note("", "process-reset", "P-L1", prio="first"), lanes.Note("", "", "", prio="1")):
+                self.assertRaises(lanes.LaneError, lanes.post_note, note)
 
 
 class NoReading(unittest.TestCase):

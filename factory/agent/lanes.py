@@ -375,7 +375,9 @@ def main(argv: list[str] | None = None) -> int:
             lines = takeover(Takeover(slug, name, session=session_of(name), title=title))
             lines += retitle(title)
         elif args.cmd == "note":
-            lines = post_note(Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what, args.context, args.prio))
+            lines = post_note(
+                Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what, args.context, args.prio)
+            )
         else:
             lines = report(args.short)
     except LaneError as err:

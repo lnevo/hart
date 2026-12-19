@@ -786,13 +786,6 @@ class Etas(Repo):
             self.assertRaises(lanes.LaneError, lanes.post_note, lanes.Note(*note))
         self.assertEqual(len(self.logged()), 2)
 
-    def test_prio_is_logged_as_a_number_for_one_lane(self) -> None:
-        got = lanes.post_note(lanes.Note("", "process-reset", "P-L1", "", "", "", "", "2"))
-        self.assertEqual(got, ["noted process-reset P-L1: PRIO 2"])
-        self.assertEqual([(e["lane"], e["prio"]) for e in self.logged()], [("P-L1", 2)])
-        for note in (("", "process-reset", "P-L1", "", "", "", "", "first"), ("", "process-reset", "", "", "", "", "", "1")):
-            self.assertRaises(lanes.LaneError, lanes.post_note, lanes.Note(*note))
-
     def test_a_bad_eta_or_lane_writes_nothing(self) -> None:
         bad = ("soon", "25:99", "2360", "Foo 14:00", "2026-02-30 08:00", "2026-12-06 24:00")
         for lanes_given, eta in [([], "23:30"), (["P L1;x"], "23:30"), *((["P-L1"], b) for b in bad)]:

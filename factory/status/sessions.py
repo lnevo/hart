@@ -69,7 +69,14 @@ def build(
         projects = [p for p in ev.get("projects") or () if isinstance(p, str) and p]
         model = ev.get("model") if isinstance(ev.get("model"), str) else ""
         rows.append(
-            {"session": sid, "name": name, "model": model, "projects": projects, "context": ev["context"], "at": ev["at"]}
+            {
+                "session": sid,
+                "name": name,
+                "model": model,
+                "projects": projects,
+                "context": ev["context"],
+                "at": ev["at"],
+            }
         )
         seen.update(ids)
     for sid, name in known.items():  # why: a running session with no fresh reading is listed, with context null
