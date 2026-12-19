@@ -3,9 +3,11 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from typing import Any
 from contextlib import redirect_stdout
@@ -112,8 +114,42 @@ class Recap(Fixture):
 
     def test_an_untouched_draft_is_refreshed(self) -> None:
         path = cm.write_draft(self.base, SID, self.base, prs="#1 a")
+        self.age(path, 700)
         cm.write_draft(self.base, SID, self.base, prs="#2 b")
         self.assertIn("#2 b", path.read_text(encoding="utf-8"))
+
+    def age(self, path: Path, seconds: int) -> None:
+        stamp = time.time() - seconds
+        os.utime(path, (stamp, stamp))
+
+    def test_a_fresh_untouched_draft_calls_neither_git_nor_gh(self) -> None:
+        path = cm.write_draft(self.base, SID, self.base, prs="#1 a")
+        with mock.patch.object(subprocess, "run", side_effect=AssertionError("ran a command")) as run:
+            again = cm.write_draft(self.base, SID, self.base)
+        self.assertEqual(again, path)
+        run.assert_not_called()
+        self.assertIn("#1 a", path.read_text(encoding="utf-8"))
+
+    def test_a_stale_draft_is_rebuilt(self) -> None:
+        path = cm.write_draft(self.base, SID, self.base, prs="#1 a")
+        self.age(path, 700)
+        cm.write_draft(self.base, SID, self.base, prs="#2 b")
+        self.assertIn("#2 b", path.read_text(encoding="utf-8"))
+
+    def test_a_missing_draft_is_built(self) -> None:
+        self.assertTrue(cm.write_draft(self.base, SID, self.base, prs="#3 c").exists())
+
+    def test_rebuild_ignores_the_fresh_window(self) -> None:
+        path = cm.write_draft(self.base, SID, self.base, prs="#1 a")
+        cm.write_draft(self.base, SID, self.base, prs="#2 b", rebuild=True)
+        self.assertIn("#2 b", path.read_text(encoding="utf-8"))
+
+    def test_no_branch_does_not_call_gh(self) -> None:
+        with (
+            mock.patch.object(cm, "branch", return_value=""),
+            mock.patch.object(subprocess, "run", side_effect=AssertionError("ran gh")),
+        ):
+            self.assertIn("no branch", cm.open_prs(self.base))
 
     def test_the_push_line_names_an_existing_draft(self) -> None:
         self.statusline(62)
@@ -164,6 +200,19 @@ class Hook(Fixture):
             self.statusline(52)
             hook.respond({"hook_event_name": "PreCompact", "session_id": SID, "cwd": str(self.base)}, NOW, cm)
         self.assertTrue((self.base / "recap-drafts" / f"{SID}.md").exists())
+
+    def test_stop_keeps_a_fresh_draft_but_pre_compact_rebuilds_it(self) -> None:
+        hook = self.load()
+        self.statusline(55)
+        path = cm.write_draft(self.base, SID, self.base, prs="#1 a")
+        with (
+            mock.patch.dict("os.environ", {"HART_CACHE": str(self.base)}),
+            mock.patch.object(cm, "open_prs", return_value="#2 b"),
+        ):
+            hook.respond({"hook_event_name": "Stop", "session_id": SID, "cwd": str(self.base)}, NOW, cm)
+            self.assertIn("#1 a", path.read_text(encoding="utf-8"))
+            hook.respond({"hook_event_name": "PreCompact", "session_id": SID, "cwd": str(self.base)}, NOW, cm)
+        self.assertIn("#2 b", path.read_text(encoding="utf-8"))
 
     def test_post_tool_use_without_reading_prints_nothing(self) -> None:
         done = self.run_hook({"hook_event_name": "PostToolUse", "session_id": SID}, {})

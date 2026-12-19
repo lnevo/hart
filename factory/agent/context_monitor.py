@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ FRESH = timedelta(minutes=30)
 KEEP = 12
 SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
 MAX_RECAP = 1400  # why: clear_session.MAX_HANDOVER; the recap shows inline at session start
+DRAFT_FRESH_SECONDS = 600  # why: a Stop within 10 minutes of an untouched draft skips the git and gh rebuild
 
 
 def base_dir() -> Path:
@@ -141,9 +143,12 @@ def newest_note(cwd: Path) -> Path | None:
 
 
 def open_prs(cwd: Path) -> str:
+    head = branch(cwd)
+    if not head:
+        return "none known (no branch)"  # why: gh treats an empty --head as no filter and lists every open PR
     try:
         done = subprocess.run(
-            ["gh", "pr", "list", "--head", branch(cwd), "--state", "open", "--json", "number,title"],
+            ["gh", "pr", "list", "--head", head, "--state", "open", "--json", "number,title"],
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -177,7 +182,13 @@ def draft_recap(cwd: Path, session: str, prs: str | None = None) -> str:
     return body[:MAX_RECAP]
 
 
-def write_draft(cwd: Path, session: str, base: Path | None = None, prs: str | None = None) -> Path | None:
+def write_draft(
+    cwd: Path,
+    session: str,
+    base: Path | None = None,
+    prs: str | None = None,
+    rebuild: bool = False,
+) -> Path | None:
     # why: the session edits the draft; a later Stop must not wipe it, so a changed file is left alone
     if not SESSION.match(session):
         return None
@@ -187,6 +198,9 @@ def write_draft(cwd: Path, session: str, base: Path | None = None, prs: str | No
         try:
             current = hashlib.sha256(path.read_bytes()).hexdigest()
             if not mark.exists() or mark.read_text(encoding="utf-8").strip() != current:
+                return path
+            # why: Stop fires often; git and gh cost seconds, so an untouched fresh draft is kept
+            if not rebuild and time.time() - path.stat().st_mtime < DRAFT_FRESH_SECONDS:
                 return path
         except OSError:
             return path

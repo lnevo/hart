@@ -32,7 +32,7 @@ def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | N
     if event in ("PreCompact", "Stop"):
         pct = mod.reading(session, now)
         if pct is not None and pct >= mod.NAME_HANDOFF:
-            mod.write_draft(Path(str(data.get("cwd") or ".")), session)
+            mod.write_draft(Path(str(data.get("cwd") or ".")), session, rebuild=event == "PreCompact")
     return None
 
 
