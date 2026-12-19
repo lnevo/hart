@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -40,7 +41,9 @@ class JobQueueTest(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         self.queue = tmp / "q.toml"
         self.log = tmp / "q.log"
-        self.queue.write_text(QUEUE)
+        for name in ("first", "second", "third"):
+            (tmp / f"{name}.txt").write_text("brief")
+        self.queue.write_text(QUEUE.replace("/tmp/", f"{tmp}/"))
         self.started: list[list[str]] = []
 
     def run_tick(self, go: bool, merged: set[int], launch: bool) -> tuple[int, str]:
@@ -101,6 +104,50 @@ class JobQueueTest(unittest.TestCase):
         self.queue.write_text("[[job]\n")
         self.assertEqual(self.run_tick(True, set(), True)[0], 2)
         self.assertEqual(self.started, [])
+
+    def test_bad_after_and_cap_fail_closed(self) -> None:
+        for bad in ('after = "12"', "after = [true]", "cap = nan", "cap = inf", "cap = -50", "cap = 0"):
+            self.queue.write_text(f'[[job]]\nname = "x"\nagent = "a"\nbrief = "b"\n{bad}\n')
+            rc, _ = self.run_tick(True, set(), True)
+            self.assertEqual(rc, 2, bad)
+        self.assertEqual(self.started, [])
+
+    def test_missing_brief_is_not_started_or_logged(self) -> None:
+        self.queue.write_text('[[job]]\nname = "x"\nagent = "a"\nbrief = "/nonexistent/b.txt"\n')
+        rc, out = self.run_tick(True, set(), True)
+        self.assertEqual(rc, 2)
+        self.assertIn("not a file", out)
+        self.assertEqual(self.started, [])
+        self.assertFalse(self.log.exists())
+
+    def test_failed_start_is_not_logged(self) -> None:
+        def boom(cmd: list[str]) -> None:
+            raise job_queue.QueueError("exited with status 2")
+
+        deps = job_queue.Deps(gate=lambda: (True, ""), merged=lambda n: True, start=boom)
+        rc, lines = job_queue.tick(self.queue, self.log, True, deps)
+        self.assertEqual(rc, 1)
+        self.assertIn("not logged", "\n".join(lines))
+        self.assertFalse(self.log.exists())
+
+    def test_start_detached_reports_early_exit_and_closes_output(self) -> None:
+        with self.assertRaises(job_queue.QueueError):
+            job_queue.start_detached([sys.executable, "-c", "import sys; sys.exit(2)"])
+        child = "import time; print('x'); time.sleep(30)"
+        parent = (
+            "import job_queue; job_queue.STARTUP_WAIT = 0.3\n"
+            f"p = job_queue.start_detached([{sys.executable!r}, '-c', {child!r}])\n"
+            "p.kill()\n"
+        )
+        r = subprocess.run(
+            [sys.executable, "-c", parent],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            cwd=str(Path(job_queue.__file__).parent),
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout + r.stderr, "")
 
     def test_missing_queue_is_empty(self) -> None:
         self.queue.unlink()

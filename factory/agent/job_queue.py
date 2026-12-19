@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shlex
 import subprocess
@@ -27,6 +28,8 @@ JOB = ROOT / "tools/api-jobs/claude-api-job"
 CAPACITY = ROOT / "factory/agent/capacity.py"
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
 DEFAULT_CAP = 2.5
+# why: seconds a started job must stay alive before it counts as launched; claude-api-job refuses or fails fast
+STARTUP_WAIT = 3.0
 
 Gate = Callable[[], tuple[bool, str]]
 MergedCheck = Callable[[int], bool]
@@ -67,12 +70,18 @@ def load(path: Path) -> list[Item]:
     items: list[Item] = []
     for row in data.get("job", []):
         try:
+            after = row.get("after", [])
+            if not isinstance(after, list) or not all(type(n) is int for n in after):
+                raise ValueError("after must be a list of PR numbers")
+            cap = float(row.get("cap", DEFAULT_CAP))
+            if not math.isfinite(cap) or cap <= 0:
+                raise ValueError("cap must be a positive number")
             item = Item(
                 name=row["name"],
                 agent=row["agent"],
                 brief=Path(row["brief"]).expanduser(),
-                cap=float(row.get("cap", DEFAULT_CAP)),
-                after=tuple(int(n) for n in row.get("after", [])),
+                cap=cap,
+                after=tuple(after),
                 hold=bool(row.get("hold", False)),
             )
         except (KeyError, TypeError, ValueError) as exc:
@@ -169,14 +178,34 @@ def tick(queue: Path, log: Path, launch: bool, deps: Deps = Deps()) -> tuple[int
     if not launch:
         out.append(f"job_queue: would launch {item.name} (dry run; --launch starts it):\n  {cmd}")
         return 0, out
-    (deps.start or start_detached)(item.command())
+    if not item.brief.is_file():
+        return 2, out + [f"job_queue: {item.name}: brief {item.brief} is not a file"]
+    try:
+        (deps.start or start_detached)(item.command())
+    except (OSError, QueueError) as exc:
+        return 1, out + [f"job_queue: {item.name} did not start, not logged: {exc}"]
     record(log, item, "launch")
     out.append(f"job_queue: launched {item.name}: {cmd}")
     return 0, out
 
 
+# why: output goes nowhere so a caller that captures it gets EOF now; the job keeps its own log under ~/.cache/hart/api-jobs
 def start_detached(cmd: list[str]) -> subprocess.Popen[bytes]:
-    return subprocess.Popen(cmd, cwd=ROOT, start_new_session=True, stdin=subprocess.DEVNULL)
+    proc = subprocess.Popen(
+        cmd,
+        cwd=ROOT,
+        start_new_session=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        rc = proc.wait(timeout=STARTUP_WAIT)
+    except subprocess.TimeoutExpired:
+        return proc
+    if rc != 0:
+        raise QueueError(f"exited with status {rc} within {STARTUP_WAIT:g}s")
+    return proc
 
 
 def main(argv: list[str] | None = None) -> int:
