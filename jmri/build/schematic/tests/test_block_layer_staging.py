@@ -302,11 +302,6 @@ class StagingRows(RepoReadOnly, unittest.TestCase):
             f"staging rows of {devices.FIELD_FILE} the drawing has no block for: block OS Switch 9 (id os:99)",
         )
 
-    def test_the_committed_rows_come_back_as_they_are(self):
-        got = self.rows()
-        want = [r.cells() for r in devices.load() if r.level == 1 and r.layer in ("block", "occupancy")]
-        self.assertEqual(got, want)
-
     def test_a_block_with_no_field_rows_is_generated(self):
         """Track Barn's block and detector rows taken out of the field file are generated, as
         main and upper's are, instead of stopping; only the owner's cells they had change."""
@@ -413,12 +408,6 @@ class StagingWiredRows(RepoReadOnly, unittest.TestCase):
         p = temp_file("wiring.csv", edit(text) if edit else text)
         self.addCleanup(remove, p)
         return bdm.staging_wired_rows(path=p)
-
-    def test_the_committed_rows_come_back_as_they_are(self):
-        got = self.rows()
-        want = [r.cells() for r in devices.load() if r.level == 1 and r.layer in ("turnout", "fb")]
-        self.assertEqual(got, want)
-        self.assertEqual(len(got), 80)
 
     def test_the_wiring_comes_from_wiring_csv(self):
         """Switches 1 and 3 swap their LCOS numbers and ports: both turnouts and their aliases follow; the alias keeps

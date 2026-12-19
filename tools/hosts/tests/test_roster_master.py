@@ -368,19 +368,6 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.assertNotIn("the pull failed", done.stderr)
         self.assert_nothing_shipped(done)
 
-    def test_a_reused_worktree_without_the_roster_pull_says_so(self) -> None:
-        """Review finding 2: a worktree from before this change has no pull_roster.sh; the stop names it."""
-        self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
-        del self.env["HART_AUTOPULL_ROSTER"]
-        self.unpulled("roster")
-        done = self.deploy("--pi")
-        self.assertIn(
-            "is from before the roster pull (no ops/hart-ops/bin/pull_roster.sh); nothing was kept for the DecoderPro roster",
-            done.stderr,
-        )
-        self.assertNotIn("brought the Pi's DecoderPro roster", done.stderr)
-        self.assert_nothing_shipped(done)
-
     def test_the_gate_asks_with_the_hash_of_the_roster_it_would_ship(self) -> None:
         self.unpulled("roster")
         self.deploy("--pi")

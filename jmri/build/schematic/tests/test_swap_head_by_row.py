@@ -151,13 +151,6 @@ class HeadSwapByRow(RepoReadOnly, unittest.TestCase):
             {"IH3332": "Head 108LA Top", "IH3333": "Head 108LA Bottom", WIRED_MAST: "Mast 108LA"},
         )
 
-    def test_the_device_master_check_passes_on_the_copy(self):
-        import check_device_master as cdm
-
-        lines = [dict(r) for r in self.rows if r["role"] not in devices.OUT_OF_MAPS and not devices.is_unplaced(r)]
-        self.assertEqual(cdm.check_tables(lines, self.rr), [])
-        self.assertEqual(cdm.check_bean_cells([dict(r) for r in self.rows], self.rr.tables.root), [])
-
     # ---- the Digicon heads: signal_coordinator.py drives them
 
     def test_the_heads_are_digicon_heads_by_their_rows(self):

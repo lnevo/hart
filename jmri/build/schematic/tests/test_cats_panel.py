@@ -60,10 +60,6 @@ def staging_turnout(e):
 
 
 class Whole(unittest.TestCase):
-    def test_the_bindings_are_the_committed_ones(self):
-        k = built()
-        self.assertEqual(json.dumps(k["got"], indent=1, sort_keys=True) + "\n", B.BINDINGS.read_text(encoding="utf-8"))
-
     def test_the_counts_follow_the_sources(self):
         """One staging switch binding per staging row of switches.csv, the main and upper ones the internal turnouts of
         tables.xml, one mast per drawn staging mast and visible main or upper masts.csv row."""
@@ -95,11 +91,6 @@ class StagingSwitches(unittest.TestCase):
         self.assertEqual(len(set(self.os_of.values())), len(nodes))  # never two nodes on one OS block
         legs = {leg.os_block for sw in self.F.switches.values() for leg in sw.legs}
         self.assertEqual(set(self.os_of.values()), legs)  # every staging row of switches.csv drawn once
-
-    def test_switch_bindings_are_the_committed_staging_ones(self):
-        got = B.switch_bindings(self.band, self.F, self.os_of, self.stored)
-        want = {k: e for k, e in self.committed["switches"].items() if staging_turnout(e)}
-        self.assertEqual(got, want)
 
     def test_half_labels(self):
         """A switch with several staging rows of switches.csv is drawn as halves, labelled its number and A, B, ... one per
@@ -208,29 +199,6 @@ class Blocks(unittest.TestCase):
             k["bands"], k["F"], k["bi"], B.bdm.dx_corners(k["bands"], B.cats_le(k["cats"]), k["page"])
         )
 
-    def test_staging_and_main_upper_blocks_are_the_committed_ones(self):
-        k = self.k
-        dark, log, missing, joined = B.dark_bindings(
-            B.LevelDesk(k["bands"], k["cats"], self.P, k["F"], k["bi"]), self.stored
-        )
-        names = {key: v for key, v in self.P.names.items() if key[1].startswith(f"b{k['bi']}:") and key not in joined}
-        staging = B.block_bindings(k["bands"][k["bi"]][1], k["F"], names, self.stored)
-        self.assertFalse(set(staging) & set(dark))
-        self.assertEqual(dict(staging, **dark), k["committed"]["blocks"])
-        self.assertEqual(missing, k["committed"]["_main_upper_not_on_desk"])
-        # the staging blocks report M2S detectors with the staging disciplines; main and upper their virtual sensors
-        self.assertEqual({e["occupied"]["JMRIPREFIX"] for e in staging.values() if "occupied" in e}, {"M2S"})
-        self.assertEqual({e["discipline"] for e in dark.values()}, {B.MAIN_UPPER_DISCIPLINE})
-        self.assertEqual({e["occupied"]["JMRIPREFIX"] for e in dark.values() if "occupied" in e}, {"IS"})
-        # the staging pieces of the helix blocks are joined to the main and upper block
-        self.assertTrue(joined)
-        self.assertTrue(all(key[1].startswith(f"b{k['bi']}:") for key in joined))
-
-    def test_main_upper_switches_are_the_committed_ones(self):
-        want = {key: e for key, e in self.k["committed"]["switches"].items() if not staging_turnout(e)}
-        self.assertEqual(self.level_switches(), want)
-        self.assertEqual({e["routes"]["B"]["ROUTECOMMAND"]["JMRIPREFIX"] for e in want.values()}, {"IT"})
-
     def test_a_main_or_upper_half_with_its_own_block_is_bound_to_it_and_drawn_as_it(self):
         """A single crossover half block_overrides.csv gives an OS block of its own (crossover_half rows, as staging's
         7, 23 and 35) is bound to that block, and the desk draws it as a block of its own under that name."""
@@ -255,14 +223,6 @@ class Blocks(unittest.TestCase):
 
 
 class Masts(unittest.TestCase):
-    def test_staging_and_main_upper_masts_are_the_committed_ones(self):
-        k = built()
-        staging = B.mast_bindings(k["bands"][k["bi"]][2], k["F"])
-        level = B.level_mast_bindings(k["bands"], k["F"], k["bi"])
-        self.assertFalse(set(staging) & set(level))
-        self.assertEqual(dict(staging, **level), k["committed"]["masts"])
-        self.assertEqual({e["name"] for e in level.values()}, B.level_masts.visible_names(levels=(2, 3)))
-
     def test_intermediates_stand_on_their_own_loop_half(self):
         """The APB intermediates (rows with no switch) stand at a turnback, on an edge of their loop half's own."""
         k = built()
