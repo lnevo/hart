@@ -69,7 +69,7 @@ header .scene{display:block;grid-column:1/-1;grid-row:3;max-height:75px}
 .wire>*{font:600 .72rem/1.5 ui-monospace,Menlo,monospace;text-transform:uppercase;color:var(--mute)}
 .wire b{display:block;font:700 1.25rem/1.4 system-ui;color:var(--ok);text-transform:none}
 .desk .box:nth-child(even){border-top-color:var(--hq-146377)}
-.desk .row{padding:.55em 0}.grade .row b{font-size:1.07rem}
+.desk .row{padding:.55em 0}.grade .row b{font-size:.95rem}
 .strip{border-top:1px solid var(--line);border-left:4px solid var(--gold);margin-top:var(--gap)}
 main>section.strip{margin-top:0;margin-bottom:var(--gap)}
 
@@ -107,7 +107,11 @@ header>div:last-child .cap{color:var(--rust)}
 .tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
 .running .row{padding-block:13px}.running .late{color:var(--rust)}
 .desk .grade .row{padding:.34rem 0}
-.grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;max-width:54px;flex:none;overflow:hidden;text-align:center;line-height:1.9;font-family:Georgia}
+.grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;min-width:54px;max-width:54px;aspect-ratio:1;box-sizing:border-box;display:grid;place-items:center;flex:none;overflow:hidden;text-align:center;line-height:1;font-family:Georgia}
+/* a fallback message in the badge is small text, so the oval keeps its shape */
+.grade .row b.miss{font-size:.45rem;line-height:1.1;padding:2px;overflow-wrap:anywhere}
+/* the report cards frame keeps its own height beside the taller signature tray */
+.desk .grade{align-self:start}
 .strip{background:var(--hq-192d30);color:var(--hq-efc376);border:0;border-block:2px solid var(--hq-bd934e);padding:12px 18px;font-size:.92rem}
 .strip a{color:var(--hq-fff3d7)}.strip a:first-of-type{color:var(--hq-ffbe94)}
 .tools{margin:18px 0 10px}
@@ -2100,11 +2104,13 @@ function hartPaintRecorded(items, picks, ids) {
 function hartPaintLetters(got) {
   document.querySelectorAll("[data-card]").forEach(node => {
     const id = node.getAttribute("data-card");
-    if (!got.ok) { node.textContent = got.error; return; }
-    if (!Array.isArray(got.data.cards)) { node.textContent = "Missing cards"; return; }
+    const put = (text, miss) => { node.textContent = text; node.classList.toggle("miss", miss); };
+    if (!got.ok) { put(got.error, true); return; }
+    if (!Array.isArray(got.data.cards)) { put("Missing cards", true); return; }
     const card = hartCard(got.data.cards, id);
-    if (!card) { node.textContent = "Missing card " + id; return; }
-    node.textContent = hartLetter(card) || "Missing letter";
+    if (!card) { put("Missing card " + id, true); return; }
+    const letter = hartLetter(card);
+    put(letter || "Missing letter", !letter);
   });
 }
 
