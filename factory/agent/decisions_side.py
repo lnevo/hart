@@ -70,7 +70,7 @@ def open_tickets(now: datetime | None = None) -> list[dict[str, Any]]:
 
 
 def close_ticket(tid: str, note: str = "", now: datetime | None = None) -> bool:
-    """Record a ticket as closed; False if it was already closed. An id not in tickets.jsonl is an error."""
+    # why: an id not in tickets.jsonl is an error; False means it was already closed
     tid = tid.strip()
     if not any(str(t.get("id")) == tid for t in read_jsonl(side_file("tickets.jsonl"))):
         raise ValueError(f"no owner ticket {tid!r} in {side_file('tickets.jsonl')}")
