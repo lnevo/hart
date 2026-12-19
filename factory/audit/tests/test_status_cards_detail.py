@@ -17,7 +17,12 @@ import cards_detail  # noqa: E402
 REPO = hartlib.root.REPO_ROOT
 RUBRIC = '[code."Size"]\nfiles = [[0, 10], [10, 0]]\n[code."Habits"]\nswallowed = [[0, 10], [4, 6]]\n'
 MEASURES = {"commit": "abc", "measures": {"tree": {"files": 5, "swallowed": 2}}}
-POINT = {"date": "2026-12-01", "value": 7.5, "label": "x", "provenance": {"commit": "abc", "rubric": "r", "measures": "m"}}
+POINT = {
+    "date": "2026-12-01",
+    "value": 7.5,
+    "label": "x",
+    "provenance": {"commit": "abc", "rubric": "r", "measures": "m"},
+}
 
 
 def read(path: str) -> str:

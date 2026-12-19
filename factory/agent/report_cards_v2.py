@@ -112,7 +112,15 @@ def breakdown(card: str, got: Mapping[str, Any], rubric: Mapping[str, Any]) -> d
                 }
             )
         letter = None if a["score"] is None else report_cards_page.letter(a["score"], 10)
-        areas.append({"area": a["area"], "weight": weight.get(a["area"], 1.0), "score": a["score"], "grade": letter, "measures": rows})
+        areas.append(
+            {
+                "area": a["area"],
+                "weight": weight.get(a["area"], 1.0),
+                "score": a["score"],
+                "grade": letter,
+                "measures": rows,
+            }
+        )
     keys = ("value", "raw", "letter", "incomplete")
     return {**{k: done[k] for k in keys}, "lift": lift(rubric, card), "areas": areas}
 
@@ -673,7 +681,8 @@ def main(argv: list[str] | None = None) -> int:
     plain = {
         "handcheck": handcheck,
         "breakdown": lambda: print(json.dumps(breakdown_kept(json.loads(sys.stdin.read())))),
-        "kept": lambda: print(json.dumps(score_kept(json.loads(sys.stdin.read()))))}
+        "kept": lambda: print(json.dumps(score_kept(json.loads(sys.stdin.read())))),
+    }
     if args.command in plain:
         plain[args.command]()
         return 0

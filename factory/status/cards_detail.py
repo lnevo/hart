@@ -69,7 +69,11 @@ def build(
         latest = points[-1] if points else {}
         job, why = inputs(cat["id"], latest, read) if latest else (None, "no score yet")
         cards[cat["id"]] = {
-            "latest": {**{k: latest.get(k) for k in ("date", "value", "label", "provenance")}, "wiki": cat.get("wiki"), "link": cat.get("link")},
+            "latest": {
+                **{k: latest.get(k) for k in ("date", "value", "label", "provenance")},
+                "wiki": cat.get("wiki"),
+                "link": cat.get("link"),
+            },
             "breakdown": None,
             "why": why,
             "history": history(points),
