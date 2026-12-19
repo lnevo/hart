@@ -109,6 +109,21 @@ class SecretFiles(unittest.TestCase):
             "chmod -R 000 private/",
             "find private -type f | xargs cat",
             "cat $(find private -type f)",
+            "grep --color foo private/web-server/x",
+            "grep -T foo private/web-server/x",
+            "grep -rn --color foo private",
+            "grep --color=auto foo private/web-server/x",
+            "grep -rnf private/web-server/x pat",
+            "grep -rnfprivate/web-server/x pat",
+            "grep -rne foo private",
+            "grep -- foo private/web-server/x",
+            "rg -T py foo private/web-server/x",
+            "cat private/Web-Server/login.txt",
+            "cat Private/web-server/login.txt",
+            "cat private/foo/CONFIG.PHP",
+            "make -C private run",
+            "env -C private cat web-server/x",
+            "python3 -c \"import os;os.chdir('private');print(open('web-server/x').read())\"",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
@@ -133,6 +148,12 @@ class SecretFiles(unittest.TestCase):
             "ls /private/tmp /private/var/folders",
             'git commit -m "guards: keep agents out of private/ and .secrets"',
             "grep -r privately docs/",
+            "grep --color foo docs",
+            "grep -T foo docs",
+            "grep --color=auto -rn private docs",
+            "rg -T py foo docs",
+            "grep -rnf pats.txt docs",
+            "grep -rne private docs",
             "python3 -c 'print(d.key)'",
         ):
             with self.subTest(command=command):
