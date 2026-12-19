@@ -287,8 +287,8 @@ def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
             and cols[5] in ("hit", "built")
         ):
             # why: the golden build's own seconds from the detail; the gate row's seconds time the remote run
-            secs = detail(cols).get("secs", "")
-            found["ready-golden-build"].append([cols[0], int(secs) if secs.isdigit() else None, cols[5]])
+            took = detail(cols).get("secs", "")
+            found["ready-golden-build"].append([cols[0], int(took) if took.isdigit() else None, cols[5]])
     return found
 
 
