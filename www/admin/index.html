@@ -98,6 +98,8 @@ header>div:last-child .cap{color:var(--rust)}
 .tray details{padding:.55em .7em}.tray button{font-size:.82rem}
 .tray button[aria-pressed=true]{background:var(--hq-edcb81);color:var(--hq-192f2b)}
 .tray .ticket-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.5em}.tray .ticket-row input#ticket-text{flex:1 1 0;min-width:0;width:auto;margin:.35em 0}.tray .ticket-row button{flex:none;margin:.35em 0}
+/* the send box sits at the bottom of the tray, under the ticket list, like a chat box */
+#decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
 .tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
 .running .row{padding-block:13px}.running .late{color:var(--rust)}
@@ -720,9 +722,9 @@ const $=id=>document.getElementById(id);
 <p>…</p>
 </div>
 <div id="ticket-box" class="sub"><h3>Send a ticket</h3>
+<div id="ticket-list"></div>
 <div class="ticket-row"><input type="text" id="ticket-text" maxlength="1000" autocomplete="off" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text">
-<button type="button" id="ticket-save">Send</button></div><output id="ticket-out"></output>
-<div id="ticket-list"></div></div>
+<button type="button" id="ticket-save">Send</button></div><output id="ticket-out"></output></div>
 </section>
 <section class="box running"><div class=cap id="lane-total">Superintendent · …</div><h2><a href="/admin/super/#projects">Running today</a></h2>
 <div id="running-rows">

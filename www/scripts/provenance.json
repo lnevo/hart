@@ -89,6 +89,8 @@
     "ai/": {"class": "hobby"},
     "ap/": {"class": "hobby"},
     "behind/": {"class": "hobby"},
+    "agents/": {"class": "hobby"},
+    "option/": {"class": "hobby"},
     "build/": {"class": "hobby"},
     "helix/": {"class": "hobby"},
     "layout/": {"class": "hobby"},
