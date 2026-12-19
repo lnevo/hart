@@ -111,7 +111,7 @@ def make(pool: str, cap: str | None, brief: str | None, name: str | None, now: d
 
 
 def line(launch: Launch) -> str:
-    cap = NONE if launch.cap is None else f"{launch.cap:g}"
+    cap = NONE if launch.cap is None else f"{launch.cap:.12g}"
     return "\t".join((launch.at.isoformat(timespec="seconds"), launch.pool, cap, launch.brief, launch.name)) + "\n"
 
 
@@ -188,7 +188,7 @@ def end_from_result(result_file: Path, tags: JobTags, now: datetime) -> End:
 
 def end_line(end: End) -> str:
     def show(value: float | int | None) -> str:
-        return NONE if value is None else f"{value:g}" if isinstance(value, float) else str(value)
+        return NONE if value is None else f"{value:.12g}" if isinstance(value, float) else str(value)
 
     fields = (
         end.at.isoformat(timespec="seconds"),
@@ -296,7 +296,7 @@ def summary(path: Path, now: datetime, days: int = 7) -> Totals | None:
 def _pool_json(pool: str, t: PoolTotal, overruns: list[End]) -> dict[str, object]:
     entry: dict[str, object] = {"launches": t.launches, "cap": round(t.cap, 2)}
     if t.ended:
-        # why: counts only; job names and brief ids stay out of the public portal (headquarters.launch_pools)
+        # why: counts, cap sums and spent dollars only; job names and brief ids stay out of the public portal (headquarters.launch_pools)
         entry |= {
             "ended": t.ended,
             "spent": round(t.spent, 2),
@@ -336,6 +336,9 @@ def render(result: Totals, days: int) -> str:
 def _record_end(path: Path, args: argparse.Namespace, now: datetime) -> int:
     try:
         end = end_from_result(args.result, JobTags(args.pool, args.cap, args.brief, args.name), now)
+        if any(isinstance(e, End) and (e.pool, e.name) == (end.pool, end.name) for e in read(path)[0]):
+            print(f"launch-log: {end.pool} {end.name} already ended; not recorded twice", file=sys.stderr)
+            return 0
         append(path, end)
     except (LaunchError, OSError) as exc:
         print(f"launch-log: {exc}", file=sys.stderr)

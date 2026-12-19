@@ -186,6 +186,25 @@ class Spend(unittest.TestCase):
         self.assertNotIn("20261219-080000-spend", json.dumps(data))
         self.assertNotIn("L2", json.dumps(data))
 
+    def test_ending_the_same_job_twice_records_it_once(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_LAUNCH_LOG": f"{tmp}/l.tsv"}):
+            result = result_json(Path(tmp), 2.0)
+            self.assertEqual(run("end", "--result", str(result))[0], 0)
+            code, _out, err = run("end", "--result", str(result))
+            launches, _unreadable = launch_log.read(Path(f"{tmp}/l.tsv"))
+            totals_out = run("totals")[1]
+        self.assertEqual(code, 0)
+        self.assertIn("already ended", err)
+        self.assertEqual(len(launches), 1)
+        self.assertIn("$2.00 spent in 1 ended", totals_out)
+
+    def test_a_cost_just_over_the_line_keeps_its_digits_so_totals_agree(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_LAUNCH_LOG": f"{tmp}/l.tsv"}):
+            result = result_json(Path(tmp), 5.000004, budget=4.0)
+            run("end", "--result", str(result))
+            totals_out = run("totals")[1]
+        self.assertIn("OVERRUN", totals_out)
+
     def test_a_missing_result_file_records_an_end_with_no_spend_and_exits_1(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_LAUNCH_LOG": f"{tmp}/l.tsv"}):
             missing = Path(tmp) / "20261219-090000-gone" / "result.json"

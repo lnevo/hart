@@ -1419,7 +1419,7 @@ label = "launch_log.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/launch_log.py"
-desc = "Lane L1 of wiki/projects/budget-controls.md. The launch log: an append-only, tab-separated file, ~/.cache/hart/launch-log.tsv (HART_CACHE moves the folder, HART_LAUNCH_LOG names the file). make launch-log POOL= NAME= [CAP=] [BRIEF=] appends one line per launch: time (ISO, local with offset), pool (plan, api, cloud, codex or grok), cap (dollars, required for api), brief id, name; a value not given is written as -. make launch-log with no POOL, and make orient, print launches and cap sums by pool for the last 7 days; headquarters.py publishes only those counts and sums. Local file only; no network."
+desc = "Lane L1 of wiki/projects/budget-controls.md. The launch log: an append-only, tab-separated file, ~/.cache/hart/launch-log.tsv (HART_CACHE moves the folder, HART_LAUNCH_LOG names the file). make launch-log POOL= NAME= [CAP=] [BRIEF=] appends one line per launch: time (ISO, local with offset), pool (plan, api, cloud, codex or grok), cap (dollars, required for api), brief id, name; a value not given is written as -. make launch-log with no POOL, and make orient, print launches and cap sums by pool for the last 7 days; headquarters.py publishes only counts, cap sums and spent dollars by pool; names and brief ids stay in the log. Local file only; no network."
 links = [
   { to = "factory/status/headquarters.py", label = "launches and caps by pool" },
   { to = "factory/repo/orient.py", label = "make orient line" },
