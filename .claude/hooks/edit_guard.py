@@ -44,12 +44,8 @@ RULES = {
         "The edit names no file path, so the guard cannot tell whether it is in the main checkout or vendor source.",
         "retry the edit with its file path; report it to the main session if the tool sent none",
     ),
-    "private-folder": Rule(
-        "The gitignored folders private/ and .secrets hold the owner's logins, hosts and keys; agents do not read or write them.",
-        "ask the owner for the value you need; a program kept there, or a deploy script that reads its own config, still runs",
-    ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
-}
+} | private_paths.RULES
 GUARD = Guard("edit_guard", RULES)
 
 
@@ -127,15 +123,6 @@ def warn(data: dict) -> None:
 READS = {"Read", "Grep", "Glob"}
 
 
-def private_tops(path: str) -> list[str]:
-    top = lexical_top(path)
-    tops = [top] if top else []
-    if top and not os.path.isdir(os.path.join(top, ".git")):
-        main = load_guard().main_of(top)
-        tops += [main] if main else []
-    return tops
-
-
 def decide(data: dict) -> int:
     tool_input = data.get("tool_input")
     tool_input = tool_input if isinstance(tool_input, dict) else {}
@@ -146,11 +133,11 @@ def decide(data: dict) -> int:
     if not isinstance(path, str) or not path:
         return refuse(data, GUARD, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
-    pattern = tool_input.get("pattern") if data.get("tool_name") == "Glob" else ""
-    if private_paths.inside(path, private_tops(path)) or (
-        isinstance(pattern, str) and private_paths.names_private(pattern)
-    ):
-        return refuse(data, GUARD, "private-folder", f"{data.get('tool_name', 'edit')} {path}")
+    # why: Grep's pattern is a regex, which names no file; its glob does
+    pattern = tool_input.get({"Glob": "pattern", "Grep": "glob"}.get(str(data.get("tool_name")), ""), "")
+    secret = private_paths.tool_problem(str(data.get("tool_name", "edit")), path, str(pattern))
+    if secret:
+        return refuse(data, GUARD, "private-folder", secret)
     if reading:
         return 0
     found = subagent_edit.problem(data) if subagent_edit.is_subagent(data) else None

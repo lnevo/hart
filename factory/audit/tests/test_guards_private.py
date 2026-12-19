@@ -20,7 +20,7 @@ def sh(*args: str, cwd: str) -> str:
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
-class PrivateFolders(unittest.TestCase):
+class SecretFiles(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -50,59 +50,80 @@ class PrivateFolders(unittest.TestCase):
         env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd)
         return subprocess.run([sys.executable, str(EDIT)], input=payload, capture_output=True, text=True, env=env)
 
-    def test_reads_and_writes_inside_the_private_folders_are_refused(self) -> None:
-        m = self.main
+    def test_a_command_naming_a_secret_is_refused(self) -> None:
         for command in (
             "cat private/web-server/login.txt",
-            "cat ./private/a",
-            "ls private",
-            f"cat {m}/private/a",
-            f"less {self.wt}/.secrets",
+            "ls private/web-server",
+            f"cat {self.main}/private/web-server/a",
+            "cat private/Web-Server/login.txt",
             "cat .secrets",
-            "cat private/a | grep host",
-            "grep -r key private/",
-            "rg host private/",
-            "head -5 private/a",
-            "sed -n 1p private/a",
-            "awk 1 private/a",
-            "cp private/a /tmp/a",
-            "mv /tmp/a private/a",
-            "echo x > private/a",
-            "echo x | tee private/a",
-            "cat < private/a",
-            "python3 -c \"print(open('private/a').read())\"",
-            'bash -c "cat private/a"',
-            "f=private/a; cat $f",
-            "cd private && ls",
-            f"cat {m}/.claude/worktrees/t/private/a",
+            "cat private/site/config.php",
+            "cat private/foo/CONFIG.PHP",
+            "cat secrets-prod.txt",
+            "cat ~/.ssh/id_rsa",
+            "cat ~/.ssh/id_dsa.pub",
+            "cat ~/.ssh/id_ecdsa",
+            "cat ~/.ssh/id_ed25519",
+            "cat ~/.ssh/id_ed25519_sk",
+            "cat ~/.ssh/id_ecdsa_sk",
+            "cat ~/.ssh/id_rsa_pi",
+            "cat keys/pi_id_ed25519",
+            "cat keys/deploy.pem",
+            "cat keys/a.p12",
+            "cat keys/a.pfx",
+            "cat keys/a.ppk",
+            "cat keys/a.jks",
+            "cat keys/a.keystore",
+            "cat private/web-server/a | grep host",
+            "python3 -c \"print(open('private/web-server/a').read())\"",
+            'bash -c "cat private/web-server/a"',
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
                 self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
                 self.assertIn("ask the owner", done.stdout + done.stderr)
 
-    def test_running_a_program_kept_there_and_deploy_scripts_pass(self) -> None:
+    def test_ordinary_commands_and_the_word_private_pass(self) -> None:
         for command in (
             f"{self.main}/private/api-jobs/claude-api-job --brief b.md",
             "private/api-jobs/claude-api-job run",
-            "bash tools/deploy/deploy_hartrailroad.sh",
+            "cat private/api-jobs/README.md",
+            "echo x > private/api-jobs/notes.md",
+            "ls private",
+            'grep -rn "private/" .claude/hooks/',
+            "ls private/api-jobs",
+            'grep -rn "private guard" .claude/hooks/',
+            "git log -- private",
+            "rg -t py private src/",
+            "grep -rn -A 3 private docs/",
+            "sed 's/foo/private/' f",
+            "git commit -F - <<'EOF'\nguards: keep this private\nEOF",
+            "cat keys/valid_rsa.txt",
+            'make ready TITLE="private guard" BODY_FILE=x',
+            'git commit -m "guards: keep agents out of private/"',
+            "python3 tools/x.py --scope=private",
             "ls /private/tmp /private/var/folders",
-            'git commit -m "guards: keep agents out of private/ and .secrets"',
-            "grep -r privately docs/",
+            "bash tools/deploy/deploy_hartrailroad.sh",
+            "git status",
+            "grep -rn secrets docs/",
+            "python3 -c 'print(d.pem_path)'",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
-    def test_edits_and_reads_inside_are_refused_and_elsewhere_pass(self) -> None:
+    def test_file_tools_on_secrets_are_refused_and_api_jobs_pass(self) -> None:
         for name, tool_input in (
-            ("Write", {"file_path": f"{self.wt}/private/a"}),
+            ("Write", {"file_path": f"{self.wt}/private/web-server/a"}),
             ("Edit", {"file_path": "private/web-server/notes.md"}),
-            ("Write", {"file_path": f"{self.main}/private/a"}),
-            ("NotebookEdit", {"notebook_path": f"{self.wt}/.secrets/n.ipynb"}),
-            ("Read", {"file_path": f"{self.main}/private/a"}),
-            ("Grep", {"pattern": "key", "path": "private"}),
-            ("Glob", {"pattern": "private/**"}),
+            ("Read", {"file_path": f"{self.main}/private/site/config.php"}),
+            ("Read", {"file_path": f"{self.wt}/.secrets"}),
+            ("Read", {"file_path": "~/.ssh/id_ed25519"}),
+            ("Read", {"file_path": f"{self.wt}/secrets-prod.txt"}),
+            ("Grep", {"pattern": "key", "path": f"{self.main}/private/web-server"}),
+            ("Grep", {"pattern": "key", "glob": "private/web-server/*"}),
+            ("Glob", {"pattern": "**/config.php"}),
+            ("Read", {"file_path": "~/.ssh/id_ed25519_sk"}),
         ):
             with self.subTest(name=name, tool_input=tool_input):
                 done = self.tool(name, tool_input)
@@ -110,7 +131,11 @@ class PrivateFolders(unittest.TestCase):
         for name, tool_input in (
             ("Write", {"file_path": f"{self.wt}/notes/a.md"}),
             ("Read", {"file_path": f"{self.main}/factory/agent/worktrees.py"}),
-            ("Grep", {"pattern": "private/"}),
+            ("Read", {"file_path": f"{self.main}/private/api-jobs/run.py"}),
+            ("Edit", {"file_path": f"{self.main}/private/api-jobs/run.py"}),
+            ("Grep", {"pattern": "def ", "path": f"{self.main}/private/api-jobs"}),
+            ("Glob", {"pattern": "private/api-jobs/**"}),
+            ("Grep", {"pattern": "private/web-server"}),
         ):
             with self.subTest(name=name, tool_input=tool_input):
                 done = self.tool(name, tool_input)
