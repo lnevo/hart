@@ -54,7 +54,7 @@ def load_graph(root: Path = ROOT) -> dict:
     return graph
 
 
-WORKERS = 2  # the most test files at once, whatever the slots (pool_size)
+WORKERS = 2  # why: the most test files at once, whatever the slots (pool_size)
 TIMEOUT = 600  # seconds one test file may run
 TAIL = 30  # output lines shown under a FAILED line
 LEFT_OUT = ("archive/", "external/", "reference/")
@@ -134,13 +134,11 @@ def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT, main: Path |
 
 
 def pool_size(slots: int | None = None, cores: int | None = None) -> int:
-    """min(default, slots given, WORKERS): default is cores less two (at least 1); no slot count given means the default."""
     default = max(1, (cores if cores is not None else os.cpu_count() or 2) - 2)
     return max(1, min(default, slots if slots else default, WORKERS))
 
 
 def env_slots(env: dict[str, str] | os._Environ[str] = os.environ) -> int | None:
-    """check.sh's slot count (CHECK_MAX_JOBS); None when unset or not a number."""
     value = env.get("CHECK_MAX_JOBS", "")
     return int(value) if value.isdigit() else None
 
