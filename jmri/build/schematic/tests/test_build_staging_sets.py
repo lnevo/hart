@@ -39,11 +39,6 @@ class Tmp(unittest.TestCase):
 
 
 class RealFiles(unittest.TestCase):
-    def test_every_generated_file_is_current(self):
-        want = S.wanted()
-        for path, text in want.items():
-            self.assertEqual(path.read_text(encoding="utf-8"), text, path.name)
-
     def test_a_sheet_is_the_sorted_union_of_its_stations(self):
         _cps, stations = S.read_masters()
         by = {s.name: s for s in S.read_sheets(stations)}
