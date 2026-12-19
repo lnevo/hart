@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import shared_stage
 from deploy_gates_harness import (
     HOOK,
     OPERATING,
@@ -131,11 +132,15 @@ class LiveCheckoutRuns(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_pi_and_win_ship_both_pi_first_after_the_mac(self) -> None:
-        self.env.pop("HART_STAGE_REUSE")
+        # why: the package is the shared build's (shared_stage.py); this run copies it, so its own log holds no build
+        shared = shared_stage.get()
         done = self.deploy("--pi", "--win")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        builds = (self.tmp / "builds.log").read_text().splitlines()
-        self.assertEqual(1, len(builds), "the package was built more than once")
+        self.assertFalse((self.tmp / "builds.log").exists(), "the package was built again, not reused")
+        calls = (shared.tmp / "python.log").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            1, sum("build_mimic_web.py" in c for c in calls), "the shared package was built more than once"
+        )
         self.assertEqual(1, len(self.pi_pushes()), self.calls())
         self.assertEqual(1, len(self.pi_applies()), self.calls())
         self.assertEqual(1, len(self.scps()), self.calls())

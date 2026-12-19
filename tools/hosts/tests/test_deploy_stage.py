@@ -7,7 +7,6 @@ cats/scripts/pi and cats/scripts/windows inside it.
 
 from __future__ import annotations
 
-import atexit
 import filecmp
 import hashlib
 import os
@@ -29,6 +28,7 @@ from hartlib import root  # noqa: E402
 ROOT = root.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
+    import shared_stage
     from pi_drop import LOGGER, applied, jython_rows
     from win_jython import windows_jython
 
@@ -185,17 +185,9 @@ def stage_env(tmp: Path) -> dict[str, str]:
     return env
 
 
-_REUSE_ROOT: Path | None = None
-
-
 def stage_reuse_dir(env: dict[str, str]) -> str:
-    # why: one folder per process and per copied-in settings; tests whose build must run drop HART_STAGE_REUSE
-    global _REUSE_ROOT
-    if _REUSE_ROOT is None:
-        _REUSE_ROOT = Path(tempfile.mkdtemp(prefix="hart-stage-reuse-"))
-        atexit.register(shutil.rmtree, _REUSE_ROOT, True)
-    key = "\0".join(env.get(n, "") for n in ("HART_MQTT_BROKER", "HART_PI_USERFILES", "HART_WIN_USERFILES"))
-    return str(_REUSE_ROOT / hashlib.sha256(key.encode()).hexdigest()[:16])
+    # why: the folder sits in the shared build (shared_stage.py): one per suite run and per copied-in settings
+    return shared_stage.reuse_dir(env)
 
 
 def run(script: Path, out: Path, env: dict[str, str], *flags: str, cwd: Path = ROOT) -> subprocess.CompletedProcess:
@@ -250,23 +242,12 @@ class StageOnly(unittest.TestCase):
     env: ClassVar[dict[str, str]]
     out: ClassVar[Path]
     done: ClassVar[subprocess.CompletedProcess[str]]
+    repo: ClassVar[Path]
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.tmp = Path(tempfile.mkdtemp())
-        cls.env = stage_env(cls.tmp)
-        # why: the python3 calls are logged, then handed to the shared stub, so test_one_build_for_both_hosts counts them
-        stub = cls.tmp / "bin/python3-stub"
-        (cls.tmp / "bin/python3").rename(stub)
-        tool = cls.tmp / "bin/python3"
-        tool.write_text(f'#!/bin/bash\necho "$*" >>"{cls.tmp}/python.log"\nexec "{stub}" "$@"\n', encoding="utf-8")
-        tool.chmod(0o755)
-        cls.out = cls.tmp / "stage"
-        cls.done = run(WRAPPER, cls.out, cls.env)
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+        built = shared_stage.get()
+        cls.tmp, cls.env, cls.out, cls.done, cls.repo = built.tmp, built.env, built.out, built.done, built.repo
 
     def test_runs_without_the_network(self) -> None:
         self.assertEqual(self.done.returncode, 0, self.done.stderr[-2000:])
@@ -283,7 +264,7 @@ class StageOnly(unittest.TestCase):
         for row in rows:
             staged = self.out / "pi" / row.path
             self.assertTrue(staged.is_file(), f"pi package lacks {row.path}")
-            self.assertTrue(filecmp.cmp(ROOT / row.path, staged, shallow=False), row.path)
+            self.assertTrue(filecmp.cmp(self.repo / row.path, staged, shallow=False), row.path)
 
     def test_the_windows_package_holds_its_jython_list_and_reader(self) -> None:
         """The Windows apply step reads the same cats/scripts/pi/jython_scripts.txt with jython_list.ps1 and stops on
@@ -313,7 +294,7 @@ class StageOnly(unittest.TestCase):
             for rel in ("resources/misc/hart_panel_bg_plain.jpg", "resources/icons/USS/sensor/yellow-on.gif"):
                 staged = self.out / host / "cats" / rel
                 self.assertTrue(staged.is_file(), f"{host}: {rel}")
-                self.assertTrue(filecmp.cmp(ROOT / "jmri" / rel, staged, shallow=False), f"{host}: {rel}")
+                self.assertTrue(filecmp.cmp(self.repo / "jmri" / rel, staged, shallow=False), f"{host}: {rel}")
 
     def test_signal_coordinator_ships_with_its_modules(self) -> None:
         """The script and every sibling module it loads (hartlib.layout.coordinator) land, unchanged, in both packages."""
@@ -325,7 +306,9 @@ class StageOnly(unittest.TestCase):
             for path in files:
                 staged = self.out / host / path.relative_to(ROOT)
                 self.assertTrue(staged.is_file(), f"{host}: {staged.name}")
-                self.assertTrue(filecmp.cmp(path, staged, shallow=False), f"{host}: {staged.name}")
+                self.assertTrue(
+                    filecmp.cmp(self.repo / path.relative_to(ROOT), staged, shallow=False), f"{host}: {staged.name}"
+                )
 
     def test_panel_status_ships_with_its_parts(self) -> None:
         """panel_status.py and every part it runs (its PARTS, hartlib.layout.coordinator) land, unchanged, in both
@@ -338,7 +321,9 @@ class StageOnly(unittest.TestCase):
             for path in files:
                 staged = self.out / host / path.relative_to(ROOT)
                 self.assertTrue(staged.is_file(), f"{host}: {staged.name}")
-                self.assertTrue(filecmp.cmp(path, staged, shallow=False), f"{host}: {staged.name}")
+                self.assertTrue(
+                    filecmp.cmp(self.repo / path.relative_to(ROOT), staged, shallow=False), f"{host}: {staged.name}"
+                )
 
     def test_host_scripts_keep_their_package_paths(self) -> None:
         """tools/hosts/pi and tools/hosts/windows land at cats/scripts/pi and cats/scripts/windows."""
@@ -371,6 +356,9 @@ class StageOnly(unittest.TestCase):
         holds only the modules they import, unchanged."""
         from pi_drop import HARTLIB_HOST_MODULES
 
+        scratch = Path(tempfile.mkdtemp())  # why: the shared build's folder is read-only for the tests
+        self.addCleanup(shutil.rmtree, scratch, True)
+
         for host in ("pi", "win"):
             pkg = self.out / host
             staged = pkg / "tools/hartlib/src/hartlib"
@@ -378,10 +366,10 @@ class StageOnly(unittest.TestCase):
             self.assertEqual(tree(staged), sorted({*HARTLIB_HOST_MODULES, *folders}), host)
             for name in HARTLIB_HOST_MODULES:
                 self.assertTrue(
-                    filecmp.cmp(ROOT / "tools/hartlib/src/hartlib" / name, staged / name, shallow=False),
+                    filecmp.cmp(self.repo / "tools/hartlib/src/hartlib" / name, staged / name, shallow=False),
                     f"{host}: {name}",
                 )
-            profile = self.tmp / f"{host}-profile.xml"
+            profile = scratch / f"{host}-profile.xml"
             profile.write_text(
                 '<startup><perform class="jmri.util.startup.configurexml.PerformFileModelXml" '
                 'name="preference:tables.xml"/></startup>',
@@ -402,7 +390,7 @@ class StageOnly(unittest.TestCase):
                     # -B: no __pycache__ left in the package the other tests read
                     done = subprocess.run(
                         [sys.executable, "-I", "-B", str(pkg / "cats/scripts" / argv[0]), *argv[1:]],
-                        cwd=self.tmp,
+                        cwd=scratch,
                         capture_output=True,
                         text=True,
                         timeout=60,
@@ -475,45 +463,13 @@ def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
     return repo, env
 
 
-class SharedClone:
-    # why: one clone of HEAD, staged once, serves the stamp, litter, bad-row and Mac-step cases; a case that edits it restores it
-
-    MARKER = "stamp-test-untracked.txt"
-    PLANTED = (
-        "jmri/resources/jmri-web/.DS_Store",
-        "jmri/resources/jmri-web/servlet/.DS_Store",
-        "tools/hosts/pi/.DS_Store",
-        "tools/hosts/windows/._apply_hart_package_local.ps1",
-    )
-    made: ClassVar[tuple[Path, Path, dict[str, str], list[str], Path, subprocess.CompletedProcess[str]] | None] = None
-
-    @classmethod
-    def get(cls) -> tuple[Path, Path, dict[str, str], list[str], Path, subprocess.CompletedProcess[str]]:
-        if cls.made is None:
-            tmp = Path(tempfile.mkdtemp())
-            atexit.register(shutil.rmtree, tmp, True)
-            repo, env = private_clone(tmp)
-            (repo / cls.MARKER).write_text("untracked\n", encoding="utf-8")
-            for rel in cls.PLANTED:
-                assert (repo / rel).parent.is_dir(), rel  # a folder the stage copies
-                (repo / rel).write_bytes(b"\0")
-            changes = git("status", "--porcelain", repo=repo).splitlines()
-            out = tmp / "stage"
-            done = run(repo / "tools/hosts/sync_hart_package.sh", out, env, cwd=repo)
-            if done.returncode != 0:
-                raise RuntimeError("staging from the clone failed:\n" + done.stderr[-2000:])
-            cls.made = (tmp, repo, env, changes, out, done)
-        tmp, repo, env, changes, out, done = cls.made
-        return tmp, repo, dict(env), changes, out, done
-
-    @staticmethod
-    def edited(case: unittest.TestCase, path: Path, text: str | None) -> None:
-        original = path.read_bytes()
-        case.addCleanup(path.write_bytes, original)
-        if text is None:
-            path.unlink()
-        else:
-            path.write_text(text, encoding="utf-8")
+def edited(case: unittest.TestCase, path: Path, text: str | None) -> None:
+    original = path.read_bytes()
+    case.addCleanup(path.write_bytes, original)
+    if text is None:
+        path.unlink()
+    else:
+        path.write_text(text, encoding="utf-8")
 
 
 class JythonListTheStageCannotShip(unittest.TestCase):
@@ -523,9 +479,20 @@ class JythonListTheStageCannotShip(unittest.TestCase):
     ROW = "startup jmri/layouts/hart/scripts/not_in_the_package.py"
 
     def test_the_stage_stops_naming_the_row(self) -> None:
-        tmp, repo, env, _, _, _ = SharedClone.get()
+        tmp, repo, env = shared_stage.local_clone()
         listing = repo / "tools/hosts/pi/jython_scripts.txt"
-        SharedClone.edited(self, listing, listing.read_text(encoding="utf-8") + self.ROW + "\n")
+        edited(self, listing, listing.read_text(encoding="utf-8") + self.ROW + "\n")
+        # why: the stage stops at the jython check, after the two slow page builds; stubbing them keeps this case from
+        # being a second full stage
+        skip = tmp / "bin-skip"
+        skip.mkdir()
+        (skip / "python3").write_text(
+            '#!/bin/bash\nfor a in "$@"; do case "$a" in */build_mimic_web.py|*/publish_live.py) exit 0 ;; esac; done\n'
+            'exec "$(PATH="${PATH#*:}" command -v python3)" "$@"\n',
+            encoding="utf-8",
+        )
+        (skip / "python3").chmod(0o755)
+        env["PATH"] = f"{skip}{os.pathsep}{env['PATH']}"
         done = run(repo / "tools/hosts/sync_hart_package.sh", tmp / "bad-row", env, cwd=repo)
         self.assertNotEqual(done.returncode, 0, done.stdout[-2000:])
         self.assertIn("stage: the package lacks jython that tools/hosts/pi/jython_scripts.txt lists", done.stderr)
@@ -552,9 +519,9 @@ class MacStepStopsOnAMissingScript(unittest.TestCase):
         )
 
     def test_names_the_script_and_installs_nothing(self) -> None:
-        tmp, repo, env, _, _, _ = SharedClone.get()
+        tmp, repo, env = shared_stage.local_clone()
         gone = next(r.path for r in jython_rows() if r.role == "sibling")
-        SharedClone.edited(self, repo / gone, None)
+        edited(self, repo / gone, None)
         done = self.mac_step(env, repo, tmp)
         self.assertEqual(done.returncode, 1, done.stdout[-2000:] + done.stderr[-2000:])
         self.assertIn(f"names jython the repo lacks: {gone}", done.stderr)
@@ -562,7 +529,7 @@ class MacStepStopsOnAMissingScript(unittest.TestCase):
         self.assertFalse(Path(env["JMRI_HOME"]).exists())
 
     def test_the_mac_install_stamps_the_mac_and_leaves_parked_folders_out(self) -> None:
-        tmp, repo, env, _, _, _ = SharedClone.get()
+        tmp, repo, env = shared_stage.local_clone()
         done = self.mac_step(env, repo, tmp)
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         home = Path(env["HOME"]) / "JMRI_UserFiles"
@@ -577,17 +544,16 @@ class StampNamesWhatWasShipped(unittest.TestCase):
     uncommitted edits to the deploy scripts are what runs, and one untracked file makes the clone dirty on purpose,
     so the dirty stamp and its warning are always exercised."""
 
-    MARKER = SharedClone.MARKER
-
     @classmethod
     def setUpClass(cls) -> None:
-        _, cls.repo, _, cls.changes, cls.out, cls.done = SharedClone.get()
+        built = shared_stage.get()
+        cls.repo, cls.changes, cls.out, cls.done = built.repo, built.changes, built.out, built.done
 
     def cgit(self, *args: str) -> str:
         return git(*args, repo=self.repo)
 
     def test_stamp_names_what_was_shipped(self) -> None:
-        self.assertIn(f"?? {self.MARKER}", self.changes)
+        self.assertIn(f"?? {shared_stage.MARKER}", self.changes)
         for host in ("pi", "win"):
             stamp = read_stamp(self.out / host / "cats/deploy_stamp.txt")
             self.assertEqual(tuple(stamp), STAMP_KEYS)
@@ -611,7 +577,8 @@ class FinderLitterStaysOut(unittest.TestCase):
     """A gitignored .DS_Store or ._ file in a staged folder must not reach the package."""
 
     def test_package_has_no_finder_files(self) -> None:
-        _, _, _, _, out, done = SharedClone.get()
+        built = shared_stage.get()
+        out, done = built.out, built.done
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         self.assertTrue((out / "pi").is_dir() and (out / "win").is_dir(), tree(out)[:20])
         litter = [p for p in tree(out) if Path(p).name == ".DS_Store" or Path(p).name.startswith("._")]

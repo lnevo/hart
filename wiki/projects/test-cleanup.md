@@ -31,6 +31,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 | D | More JOB 8 fixes, on the owner's pick ([detail](#d)) | plan | | Queued |
 | E | CI jobs that do no work | plan | | Queued |
 | F | The cloud Engineer's Linux timings and coverage for #2813 and #2814, from JOB 9; due on #2780 about 12:55 | plan | | Queued, waits for JOB 9 |
+| G | The deploy tests build the package once per run: one shared stage (`tools/hosts/tests/shared_stage.py`) serves StageOnly, the stamp and litter cases and the gate tests; the test-only reuse cache in `stage.sh` holds the host-independent package | plan | | In review |
 
 ## D
 

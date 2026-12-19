@@ -26,6 +26,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
+    import shared_stage
     import small_tree
     from test_deploy_stage import git, keep_repo_tables, stage_env, stage_reuse_dir
 
@@ -146,6 +147,8 @@ class DeployHarness(unittest.TestCase):
         self.tree = small_tree.get() if self.small else ROOT
         self.env = stage_env(self.tmp)
         keep_repo_tables(self.tmp)
+        if not self.small:
+            shared_stage.get()  # why: the real stage the reuse folder serves is built first, once per suite run
         self.env["HART_STAGE_REUSE"] = stage_reuse_dir(self.env)
         self.env["HART_TEST_TMP"] = str(self.tmp)
         self.scratch = self.tmp / "scratch"

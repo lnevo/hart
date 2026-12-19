@@ -216,7 +216,11 @@ stage_host_finish() {
 stage_hosts() {
   local dir="$1" first=pi
   [[ "$DO_PI" -eq 1 ]] || first=win
-  stage_package "$dir/$first"
+  if [[ -n "${HART_STAGE_REUSE:-}" ]]; then
+    stage_package_reused "$dir/$first"
+  else
+    stage_package "$dir/$first"
+  fi
   if [[ "$DO_PI" -eq 1 && "$DO_WIN" -eq 1 ]]; then
     rsync -a "${LITTER_EXCLUDES[@]}" "$dir/pi/" "$dir/win/"
   fi
@@ -224,41 +228,27 @@ stage_hosts() {
   [[ "$DO_WIN" -eq 0 ]] || stage_host_finish "$dir/win" "$WIN_USERFILES" win
 }
 
-# stage_reuse DIR: the tests' shortcut, off unless HART_STAGE_REUSE names a folder (a real deploy never sets it). The
-# caller keys the folder on everything the build reads, so a folder that holds a finished build for the hosts named is
-# the build: it is copied in and only the stamps are written again (they carry the date and the redeploy facts).
-# Otherwise the build runs and is kept there for the next run with the same key.
-stage_reuse() {
-  local dir="$1" hosts="" cache host
-  [[ "$DO_PI" -eq 0 ]] || hosts="pi"
-  [[ "$DO_WIN" -eq 0 ]] || hosts="${hosts:+$hosts+}win"
-  cache="$HART_STAGE_REUSE/$hosts"
-  if [[ -f "$cache/.complete" ]]; then
-    for host in pi win; do
-      [[ ! -d "$cache/$host" ]] || rsync -a "${LITTER_EXCLUDES[@]}" "$cache/$host/" "$dir/$host/"
-    done
-    [[ "$DO_PI" -eq 0 ]] || write_deploy_stamp "$dir/pi/cats/deploy_stamp.txt" pi
-    [[ "$DO_WIN" -eq 0 ]] || write_deploy_stamp "$dir/win/cats/deploy_stamp.txt" win
-    return 0
+# stage_package_reused STAGE: the tests' shortcut for stage_package, used only when HART_STAGE_REUSE names a folder
+# (a real deploy never sets it). The caller keys the folder on everything the build reads. The package that does not
+# depend on the host is built once into HART_STAGE_REUSE/package and copied in after that, whichever hosts are asked
+# for; stage_hosts still writes each host's panels and stamp (they carry the user files, the date and the redeploy
+# facts).
+stage_package_reused() {
+  local stage="$1" cache="$HART_STAGE_REUSE/package" part
+  mkdir -p "$HART_STAGE_REUSE"
+  if [[ ! -f "$cache/.complete" ]]; then
+    # Built beside the folder and renamed in, so a run that reads it never sees half a build; a second run that
+    # built the same one at the same time keeps the first.
+    part="$cache.part.$$"
+    stage_package "$part"
+    : >"$part/.complete"
+    mv "$part" "$cache" 2>/dev/null || rm -rf "$part"
+    # why: when the other run's folder is already there, mv moves this one inside it instead of failing
+    rm -rf "${cache:?}/${part##*/}"
   fi
-  stage_hosts "$dir"
-  # Built beside the folder and renamed in, so a run that reads it never sees half a build; a second run that
-  # built the same one at the same time keeps the first.
-  local part="$cache.part.$$"
-  mkdir -p "$part"
-  for host in pi win; do
-    [[ ! -d "$dir/$host" ]] || rsync -a "${LITTER_EXCLUDES[@]}" "$dir/$host/" "$part/$host/"
-  done
-  : >"$part/.complete"
-  mv "$part" "$cache" 2>/dev/null || rm -rf "$part"
-  # why: when the other run's folder is already there, mv moves this one inside it instead of failing
-  rm -rf "${cache:?}/${part##*/}"
+  mkdir -p "$stage"
+  rsync -a "${LITTER_EXCLUDES[@]}" --exclude '/.complete' "$cache/" "$stage/"
 }
 
 mkdir -p "$STAGE_DIR"
-if [[ -n "${HART_STAGE_REUSE:-}" ]]; then
-  mkdir -p "$HART_STAGE_REUSE"
-  stage_reuse "$STAGE_DIR"
-else
-  stage_hosts "$STAGE_DIR"
-fi
+stage_hosts "$STAGE_DIR"
