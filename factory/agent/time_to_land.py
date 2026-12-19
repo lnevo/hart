@@ -16,7 +16,7 @@ import run_progress
 DETAIL_COL = 10
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 CONFLICT = re.compile(r"conflict", re.I)
-CI_RED = re.compile(r"`[^`]+` on [0-9a-f]{7,40} ended|check.*(failed|red)|main (is )?red|ci red", re.I)
+CI_RED = re.compile(r"`[^`]+` on [0-9a-f]{7,40} ended|main (is )?red|ci red", re.I)
 
 
 def detail_of(cols: list[str]) -> dict[str, str]:

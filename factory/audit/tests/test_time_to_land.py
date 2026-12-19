@@ -81,6 +81,11 @@ class Recorders(unittest.TestCase):
         self.assertEqual(T.cause_of("STOP: `check` on abcdef1 ended failure: not merged"), "ci-red")
         self.assertEqual(T.cause_of("merged abc, main red"), "ci-red")
         self.assertEqual(T.cause_of("STOP: stopped by signal SIGINT"), "other")
+        armed = "STOP: gh failed 20 times in a row. Auto-merge may be armed: check PR #3 on GitHub."
+        self.assertEqual(T.cause_of(armed), "other")
+        self.assertEqual(T.cause_of(f"{armed} {armed}"), "other")
+        real = "STOP: `check` on abcdef1 ended failure: not merged. Nothing was merged."
+        self.assertEqual(T.cause_of(f"{real} {real}"), "ci-red")
 
     def test_a_log_that_cannot_be_written_fails_nothing_and_says_one_line(self) -> None:
         bad = Path(self.log.parent, "a-file")
@@ -95,11 +100,12 @@ class Recorders(unittest.TestCase):
     def test_the_golden_gate_writes_hit_or_built_in_the_gate_row(self) -> None:
         ready_tools.note_golden("base abc123: reused\nhead def456: reused")
         P.record("ready", "gate", 5, "ok", self.log)
-        ready_tools.note_golden("base abc123: reused\nhead def456: built in 40 s", 41.2)
+        ready_tools.note_golden("base abc123: reused\nhead def456: built in 40 s\nbase abc123: built in 2 s")
         P.record("ready", "gate", 5, "ok", self.log)
         P.record("ready", "gate", 5, "ok", self.log)
         self.assertEqual([c[5] for c in cols(self.log)], ["hit", "built", ""])
-        self.assertEqual(T.detail_of(cols(self.log)[1]), {"secs": "41"})
+        self.assertEqual(T.detail_of(cols(self.log)[0]), {})
+        self.assertEqual(T.detail_of(cols(self.log)[1]), {"secs": "42"})
         with mock.patch.object(P, "PENDING", {}):
             self.assertEqual(P.marks("ready", "gate", "ok"), ("", ""))
 
