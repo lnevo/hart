@@ -1381,7 +1381,7 @@ label = "statusline_context.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/statusline_context.py"
-desc = "Lane F32 of process-followups. Claude Code's statusline command once the owner wires it in ~/.claude/settings.json: reads the statusline JSON on stdin and prints model, folder, ctx, 5h, 7d and spend %, the line the owner's jq statusline printed. When the session id is the one the latest make takeover of a project logged, it appends the note event make note CONTEXT= writes, for that project, at most once per 5-point change or 10 minutes and at once after a takeover; the last reading per session is in ~/.cache/hart/statusline. No git, no network; errors leave the line printed and exit 0."
+desc = "Lane F32 of process-followups. Claude Code's statusline command once the owner wires it in ~/.claude/settings.json: reads the statusline JSON on stdin and prints model, folder, ctx, 5h, 7d and spend %, the line the owner's jq statusline printed. When the session id is the one the latest make takeover of a project logged, it appends the note event make note CONTEXT= writes, for that project, at most once per 5-point change or 10 minutes and at once after a takeover; the last reading per session is in ~/.cache/hart/statusline; it also saves the 5h and weekly plan readings through plan_usage.py. No git, no network; errors leave the line printed and exit 0."
 links = [
   { to = "factory/agent/events.py", label = "coordinator events in, context notes out" },
   { to = "factory/status/model_pools.py", label = "weekly allowance and reset from statusline input" },
@@ -1414,14 +1414,14 @@ links = [
 ]
 
 [[node]]
-id = "factory/agent/plan_pct.py"
-label = "plan_pct.py"
+id = "factory/agent/plan_usage.py"
+label = "plan_usage.py"
 kind = "generator"
 status = "live"
-path = "factory/agent/plan_pct.py"
-desc = "Lane L3 of wiki/projects/budget-controls.md. The plan % check-in: an append-only tab-separated file, ~/.cache/hart/plan-pct.tsv (HART_CACHE moves the folder, HART_PLAN_PCT names the file; private, never published): time (ISO with offset), percent (week, all models, from the owner's /usage), note. make plan-pct PCT=<n> [NOTE=] [AT=] appends a reading and says over or under the pace line, 12% a day from the Thursday 19:00 reset, capped at 80% so 20% is kept; make plan-pct with no PCT checks the last reading (exit 1 when over). desk_state.py puts an 'Ask the owner' line, with no figure, in the desk's Open list while no reading is newer than the last 06:00 or 18:00. Local file only; no network."
+path = "factory/agent/plan_usage.py"
+desc = "Lane L3 of wiki/projects/budget-controls.md. statusline_context.py calls save() on every statusline refresh: the five_hour and seven_day rate_limits of the statusline JSON (percent, resets_at, observed_at) and the session id go to ~/.cache/hart/statusline/plan-usage.json (HART_STATUSLINE_DIR moves the folder; private, never published; written atomically; an error never fails the statusline; nothing is written when HART_EVENTS_DIR is off). make usage prints them: 5h and week percent with their resets, how long ago they were seen, the pace line (12% a day from the week start, which is the weekly reset minus 7 days, capped at 80% so 20% is kept) and 'STALE' when the reading is older than 30 minutes or no session has reported. Reads no screen, calls no API; plan pool only."
 links = [
-  { to = "factory/agent/desk_state.py", label = "ask line in the Open list" },
+  { to = "factory/agent/statusline_context.py", label = "written from the statusline input" },
 ]
 
 [[node]]
