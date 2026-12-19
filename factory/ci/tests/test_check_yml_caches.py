@@ -1,5 +1,4 @@
-"""check.yml's caches: pip installs and the report cards' per-file cache, lane CI of wiki/projects/ci-repeat-work.md;
-the schematic cache's key and warm step in check.yml and nightly.yml, lane E of wiki/projects/test-cleanup.md."""
+"""check.yml's caches: pip installs and the report cards' per-file cache, lane CI of wiki/projects/ci-repeat-work.md."""
 
 from __future__ import annotations
 
@@ -113,8 +112,7 @@ class SchematicCacheKeys(unittest.TestCase):
         self.assertEqual(5, seen)
 
 
-# why: a job that runs the suites on a restored schematic cache warms it when the exact key missed, else
-# test_panel_steps solved the sheet cold (171 s against 1.7 s warm, lane I of wiki/projects/test-cleanup.md)
+# why: a missed exact key left test_panel_steps solving cold, 171 s against 1.7 s (wiki/projects/test-cleanup.md lane E)
 WARM_NAME = "- name: Warm the schematic cache when its exact key missed"
 WARM_RUN = "bash jmri/build/schematic/build_panels.sh --check > /tmp/warm.log 2>&1"
 
@@ -138,7 +136,6 @@ class SchematicCacheWarm(unittest.TestCase):
                 self.assertTrue(ids, step)
                 for step_id in ids:
                     self.assertRegex(text, rf"id: {re.escape(step_id)}\n\s+uses: actions/cache(/restore)?@")
-                # the warm step comes after the restore and before the suites
                 self.assertLess(text.index("key: schematic-"), text.index(WARM_NAME))
 
     def test_trim_measure_installs_the_packages_before_the_warm_step(self) -> None:
