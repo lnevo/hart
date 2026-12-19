@@ -27,6 +27,10 @@ ALLOWED: dict[str, tuple[str, frozenset[str] | None]] = {
         "made-up addresses for the home page's link rewrite",
         frozenset({"10.1.2.3", "10.1.2.5", "10.1.2.8"}),
     ),
+    "www/scripts/tests/admin_timetable_layout_test.js": (
+        "a made-up address the timetable label check must hide",
+        frozenset({"10.0.0.5"}),
+    ),
     "factory/audit/tests/test_decisions.py": (
         "made-up addresses the decision text check must refuse",
         frozenset({"192.168.77.20", "10.9.8.5", "10.77.0.9", "172.20.3.4"}),
