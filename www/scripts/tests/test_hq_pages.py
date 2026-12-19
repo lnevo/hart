@@ -45,7 +45,7 @@ def _ids(text: str) -> set[str]:
 
 class HeadquartersPages(unittest.TestCase):
     def test_decisions_page_reads_the_feed_and_the_answers_with_the_headers_the_api_wants(self) -> None:
-        # Lane T11b: the page is signed-in only, noindex, and shares no colour literals with the tokens file
+        # why: lane T11b: the page is noindex and takes every colour from the tokens file
         page = (WWW / "admin/decisions/index.html").read_text(encoding="utf-8")
         script = (WWW / "admin/decisions.js").read_text(encoding="utf-8")
         self.assertIn('name="robots" content="noindex, nofollow"', page)
