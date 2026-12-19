@@ -37,7 +37,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
-      cards: ${{ steps.cards.outputs.run }}
       shards: ${{ steps.labels.outputs.shards }}
       gate_skip: ${{ steps.gate.outputs.skip }}
       gate_keep: ${{ steps.gate.outputs.keep }}
@@ -58,33 +57,6 @@ jobs:
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
-      # The report cards gate has nothing to judge on a docs-only pull request (prose outside the card sources) or a
-      # Dependabot bump (nobody can raise a card there): `run=false` skips the report-cards job, which `check` then
-      # accepts as skipped. Docs that touch the cards (docs/report-cards/, wiki/report-cards.md) still run it. Any other
-      # answer, or a failed step, leaves `run` empty, and the job runs as before.
-      - name: Report cards needed
-        id: cards
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          KIND: ${{ steps.kind.outputs.kind }}
-          BOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
-        run: |
-          set -euo pipefail
-          run=true
-          if [ "$BOT" = true ]; then
-            run=false
-            echo "report cards skipped: a Dependabot pull request"
-          elif [ "$KIND" = docs ]; then
-            changed="$(git diff -z --no-renames --name-only HEAD^1 HEAD | tr '\0' '\n')"
-            if grep -qE '^(docs/report-cards/|wiki/report-cards\.md)' <<<"$changed"; then
-              echo "report cards run: a docs change touches the cards"
-            else
-              run=false
-              echo "report cards skipped: a docs-only pull request that leaves the cards alone"
-            fi
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
       # The path gate (factory/ci/path_gate.py, D1214-12a6, ADR-037 amendment of 2026-12-15): on a full-path pull
       # request, the deploy and layout unit job kinds none of whose declared inputs changed, and the ruling-enforcer
       # test files among them, which run anyway. Its verdict per kind goes to the log and the job summary. The outputs
@@ -170,8 +142,7 @@ jobs:
   # commit) are measured on their tree measures with one clock; window, machine, UX and drift measures come on both sides from the last kept measures file, so nothing UX runs here.
   # The whole history: stale_project_pages reads each project page's last commit. Pull requests only.
   report-cards:
-    needs: plan
-    if: github.event_name == 'pull_request' && needs.plan.outputs.cards != 'false'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15     # a cold run took 98 s
     steps:
@@ -674,7 +645,7 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           SHARDS: ${{ needs.shard.result }}
           GUARDS: ${{ needs.guards.result }}
-          CARDS: ${{ needs.report-cards.result }}:${{ needs.plan.outputs.cards }}
+          CARDS: ${{ needs.report-cards.result }}
           TRIM: ${{ needs.guards.outputs.fell }}:${{ needs.habits.result }}
           MEASURE: ${{ needs.trim-measure.result }}
         run: |
@@ -700,8 +671,8 @@ jobs:
           esac
           # a pull request needs the report cards gate's pass; a push or scheduled run skips that job
           case "${{ github.event_name }}:$CARDS" in
-            pull_request:success:*|pull_request:skipped:false|push:skipped:*|schedule:skipped:*) ;;
-            *) echo "::error::the report-cards job: $CARDS (result:the plan's verdict; its log names the card, the measures that fell and how to proceed)"; exit 1 ;;
+            pull_request:success|push:skipped|schedule:skipped) ;;
+            *) echo "::error::the report-cards job: $CARDS (its log names the card, the measures that fell and how to proceed)"; exit 1 ;;
           esac
           case "$KIND:$PLAN:$SHARDS" in
             full:success:success) echo "the full path: all three shards passed" ;;
