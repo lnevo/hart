@@ -125,8 +125,7 @@ Flow = tuple[list[dict[str, Any]], list[dict[str, Any]], bool]
 
 
 def runs_from(cache: dict[str, Any]) -> str:
-    # why: GitHub keeps createdAt when a run is re-run, so a finished run is read again for REFRESH_DAYS; the start is
-    # midnight UTC of that day, or the oldest cached run still running, whichever is earlier
+    # why: GitHub keeps createdAt when a run is re-run, so a finished run is read again for REFRESH_DAYS; the start is midnight UTC of that day, or the oldest cached run still running, whichever is earlier
     last = datetime.fromtimestamp(float(cache["read_at"]), UTC)
     midnight = (last - timedelta(days=REFRESH_DAYS)).replace(hour=0, minute=0, second=0, microsecond=0)
     start = min(last - timedelta(hours=1), midnight)
