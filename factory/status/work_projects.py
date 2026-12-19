@@ -97,6 +97,8 @@ def apply_lane_note(ln: Lane, ev: dict[str, Any], own: list[lane_truth.Pr] | Non
         ln.eta, ln.eta_at = ev.get("eta", ""), eta_time(ev["eta"], ev["at"]) if ev.get("eta") else ""
         ln.eta_cleared = lane_truth.clears_eta(ev)
     ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
+    if type(ev.get("prio")) is int:
+        ln.prio = ev["prio"]
     if ev.get("blocker"):
         ln.status = "blocked"
     elif ln.status == "queued" and events.note_starts_lane(ev):

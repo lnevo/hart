@@ -55,6 +55,7 @@ import sessions
 import step_timer
 import summary
 import unowned
+import up_next
 import waves
 import work_load
 from lane_table import (
@@ -267,12 +268,14 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
     merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
+    projects_json = lane_waits.annotate([asdict(p) for p in projects], prs, starts, now)
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
-        "projects": lane_waits.annotate([asdict(p) for p in projects], prs, starts, now),
+        "projects": projects_json,
         "sessions": sessions.build(logs.evs, now),
+        "up_next": up_next.build(projects_json, open_pr_rows(prs)),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
         "proposed": [{**asdict(t), "state": t.state} for t in topics],
