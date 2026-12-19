@@ -1,12 +1,12 @@
 #!/usr/bin/env hart-python
 """Run a command and add its row to the local step-timings log (make static): wiki/projects/test-cleanup.md, lane G."""
 
-
 from __future__ import annotations
 
 import os
 import subprocess
 import sys
+import time
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -37,17 +37,31 @@ def schematic_mode(env: Mapping[str, str] | None = None) -> str:
         return "cold"
 
 
+def add_row(runner: str, step: str, seconds: float, result: str, mode: str) -> None:
+    # why: the line run_progress.record writes, with the mode column filled; a log that is off or unwritable is left alone
+    log = run_progress.store()
+    if log is None:
+        return
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as out:
+            out.write(
+                f"{stamp}\t{runner}\t{run_progress.slug(step)}\t{seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}\n"
+            )
+    except OSError:
+        return
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 4 or argv[2] != "--":
         print(USAGE, file=sys.stderr)
         return 2
     runner, step, command = argv[0], argv[1], argv[3:]
-    mode = schematic_mode()
-    with run_progress.timed(runner, step, mode=mode):
-        code = subprocess.run(command, check=False).returncode
-        if code:
-            raise SystemExit(code)
-    return 0
+    mode, began = schematic_mode(), time.monotonic()
+    code = subprocess.run(command, check=False).returncode
+    add_row(runner, step, time.monotonic() - began, "failed" if code else "ok", mode)
+    return code
 
 
 if __name__ == "__main__":

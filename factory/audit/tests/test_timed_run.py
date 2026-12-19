@@ -47,10 +47,13 @@ class TimedRun(unittest.TestCase):
         self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache=str(full)).returncode, 0)
         self.assertEqual(self.run_script(sys.executable, "-c", "raise SystemExit(3)", cache="").returncode, 3)
         rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
-        self.assertEqual([(r[1], r[2], r[4], r[5], len(r)) for r in rows], [
-            ("static", "run", "ok", "warm", 7),
-            ("static", "run", "failed", "cold", 7),
-        ])
+        self.assertEqual(
+            [(r[1], r[2], r[4], r[5], len(r)) for r in rows],
+            [
+                ("static", "run", "ok", "warm", 7),
+                ("static", "run", "failed", "cold", 7),
+            ],
+        )
 
     def test_a_missing_command_or_bad_usage_is_a_clear_exit(self) -> None:
         self.assertEqual(self.run_script("no-such-command-here").returncode, 127)

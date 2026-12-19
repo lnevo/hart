@@ -311,7 +311,9 @@ class MainCheckout:
     def blocker(self) -> str:
         if self.branch != BASE:
             return f"on {self.branch or 'a detached HEAD'}, not {BASE}"
-        if any(line.split()[-1] != FEED for line in self.git("status", "--porcelain", "--untracked-files=no").splitlines()):
+        if any(
+            line.split()[-1] != FEED for line in self.git("status", "--porcelain", "--untracked-files=no").splitlines()
+        ):
             return "has changes to tracked files"
         for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
             if (self.path / self.git("rev-parse", "--git-path", name)).exists():
@@ -363,7 +365,7 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
         if done.returncode:
             return [f"build-times feed: not refreshed (exit {done.returncode}: {(done.stderr or '').strip()[-120:]})"]
         return ["build-times feed: refreshed in the main checkout"]
-    except Exception as err:  # the flow it rides on must not fail for a feed
+    except GIT_FAILED as err:  # the flow it rides on must not fail for a feed
         return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
 
