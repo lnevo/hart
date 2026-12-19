@@ -80,7 +80,7 @@ function recent_answers(array $lines, int $now): array
     $latest = [];
     foreach ($lines as $r) {
         $at = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
-        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || isset($latest[$r['id']])) {
+        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || array_key_exists($r['id'], $latest)) {
             continue;
         }
         if ($now - $at > HISTORY_S) {

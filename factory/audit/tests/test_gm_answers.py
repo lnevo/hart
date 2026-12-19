@@ -259,6 +259,17 @@ class Php(unittest.TestCase):
         self.post({"id": "D1218-aaaa", "pick": "B", "note": "tray after"})
         self.assertEqual([a for a in self.history()[1]["answers"] if a["id"] == "D1218-aaaa"], [])
 
+    def test_a_tray_pick_stays_when_a_legacy_chat_line_for_the_id_comes_later(self) -> None:
+        self.post({"id": "D1218-aaaa", "pick": "A", "note": "tray first"})
+        self.chat_line({"id": "D1218-aaaa", "pick": "B", "note": "chat after"})
+        got = [(a["pick"], a["note"]) for a in self.history()[1]["answers"] if a["id"] == "D1218-aaaa"]
+        self.assertEqual(got, [("A", "tray first")])
+
+    def test_a_legacy_chat_line_for_another_id_does_not_hide_a_tray_pick(self) -> None:
+        self.chat_line({"id": "D1218-cccc", "pick": "A", "note": "chat"})
+        self.post({"id": "D1218-aaaa", "pick": "B", "note": "tray"})
+        self.assertEqual([a["id"] for a in self.history()[1]["answers"]], ["D1218-aaaa"])
+
     def test_a_signed_post_to_the_feed_is_refused(self) -> None:
         t = int(time.time())
         raw = json.dumps({"id": "D1218-cccc", "pick": "B"}).encode()
