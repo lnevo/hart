@@ -30,7 +30,8 @@ class Refused(RuntimeError):
     pass
 
 
-def spent(ledger: Path = LEDGER) -> float:
+def spent() -> float:
+    ledger = LEDGER
     if not ledger.exists():
         return 0.0
     total = 0.0

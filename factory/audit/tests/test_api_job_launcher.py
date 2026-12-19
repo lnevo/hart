@@ -125,6 +125,7 @@ class WholeJob(Base):
         self.enterContext(mock.patch.object(job, "ROOT", self.jobs))
         self.enterContext(mock.patch.object(job, "LEDGER", self.jobs / "ledger.tsv"))
         self.enterContext(mock.patch.object(job, "read_key", return_value=FAKE_KEY))
+        self.enterContext(mock.patch.object(job, "make_worktree", side_effect=AssertionError("no worktree in a test")))
 
     def test_a_job_scrubs_the_key_and_lands_its_spend_in_the_launch_log(self) -> None:
         out = io.StringIO()
