@@ -126,10 +126,12 @@ def instructions(root: Path) -> dict[str, float]:
     }
 
 
-def code(root: Path, commit: str) -> dict[str, float]:
+def code(root: Path, commit: str, ruff_root: Path | None = None) -> dict[str, float]:
     import report_cards_code as cc
 
-    card = cc.code_card(cc.commit_files(root, commit, cc.ruff_binary(root)), cc.load_rubric())
+    # why: the PR gate measures several commits with the one ruff CI installed, the pin of the checkout it runs in;
+    # why: reading each side's own pin made any PR that bumps ruff fail, the older side pinning a ruff nobody installed
+    card = cc.code_card(cc.commit_files(root, commit, cc.ruff_binary(ruff_root or root)), cc.load_rubric())
     meas = card["measurements"]
     graded = max(meas["files_graded"], 1)
     lines = max(meas["lines_graded"], 1)
