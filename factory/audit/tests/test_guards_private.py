@@ -86,6 +86,14 @@ class SecretFiles(unittest.TestCase):
             'cat "private/api-jobs/a b/../../web-server/a"',
             'cat "private/a b/../web-server/a"',
             "cat --file=.env",
+            "cat .env*",
+            "head -n3 .env*",
+            "cat .ENV",
+            "cat id_*",
+            "cat private/api-jobs/{..,x}/web-server/a",
+            "X=../web-server/a; cat private/api-jobs/$X",
+            "cat private/api-jobs/$(echo ../web-server)/a",
+            "cat private/api-jobs/*/a",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
@@ -111,6 +119,10 @@ class SecretFiles(unittest.TestCase):
             "cat private/web-{server,x}/a",
             "cat private/web-$(echo server)/a",
             "rm -rf private",
+            "diff -r private /tmp/x",
+            "gzip -r private",
+            "php -S localhost:8000 -t private",
+            "python3 tools/x.py --scope private",
             "find private -delete",
             "chmod -R 000 private/",
             "find private -type f | xargs cat",
@@ -163,7 +175,7 @@ class SecretFiles(unittest.TestCase):
             "python3 -c 'print(d.key)'",
             'make ready TITLE="Open private pages to agents" BODY_FILE=x',
             "git log --grep=private",
-            "python3 tools/x.py --scope private",
+            "python3 tools/x.py --scope=private",
             'echo "the .env file"',
             "python3 -c \"x = 1; print('.env and private')\"",
         ):

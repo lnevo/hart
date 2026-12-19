@@ -43,19 +43,24 @@ MESSAGE_FLAGS = ("-m", "--message", "--title", "-t", "--body", "-b", "--subject"
 
 def _secret_name(name: str, slashed: bool) -> bool:
     low = name.lower()
-    if name == ".env" or name.startswith(".env.") or name.startswith("secrets-"):
+    if low == ".env" or low.startswith((".env.", "secrets-")):
+        return True
+    # why: a glob such as .env* or id_* may reach these files
+    if any(c in low for c in "*?[") and low.startswith((".env", "secrets-", "credentials", "id_")):
         return True
     # why: a bare x.key is often code (d.key); a key file is named with its folder
-    if name in KEY_NAMES or low.endswith(KEY_SUFFIXES) or (slashed and low.endswith(".key")):
+    if low in KEY_NAMES or low.endswith(KEY_SUFFIXES) or (slashed and low.endswith(".key")):
         return True
     return (low.startswith("credentials") and low.endswith(".json")) or ("google" in low and "credentials" in low)
 
 
-def _in_private(rest: list[str]) -> str | None:
+def _in_private(rest: list[str], globs: bool = True) -> str | None:
     if not rest:
         return ROOT
     # why: a variable, brace list or substitution may stand for web-server, so it is not trusted
-    if any(c in rest[0] for c in "${`"):
+    if rest[0].lower() == OPEN and (".." in rest or (globs and any(c in r for r in rest for c in "*?["))):
+        return SECRET  # why: api-jobs/ is open only for plain names; a glob or .. may leave it
+    if any(c in r for r in (rest if rest[0].lower() == OPEN else rest[:1]) for c in "${`"):
         return SECRET
     # why: a glob such as private/*/x or private/** may reach private/web-server/
     # why: the Mac disk ignores case, so Web-Server and CONFIG.PHP are the same files
@@ -76,7 +81,7 @@ def _parts(token: str, cwd: str) -> list[str]:
 
 
 # why: ROOT is the private folder itself, UNDER a path inside it that is neither api-jobs nor secret
-def classify(token: str, cwd: str = "") -> str | None:
+def classify(token: str, cwd: str = "", globs: bool = True) -> str | None:
     parts = _parts(token, cwd)
     names = [p for p in parts if p not in ("", ".")]
     if not names:
@@ -89,7 +94,7 @@ def classify(token: str, cwd: str = "") -> str | None:
         # why: macOS's own /private/var and /private/tmp sit at the top of the disk
         if part.lower() != "private" or (i == 1 and parts[0] == ""):
             continue
-        kind = _in_private([p for p in parts[i + 1 :] if p])
+        kind = _in_private([p for p in parts[i + 1 :] if p], globs)
         if kind == SECRET:
             return SECRET
         found = kind or found
@@ -169,7 +174,7 @@ def _inside_private(token: str, cwd: str) -> bool:
 def _word_problem(program: str, bulk: bool, token: str, cwd: str, mention: bool = False) -> str | None:
     kind = classify(token, cwd)
     if kind == ROOT and mention:
-        kind = None  # why: a bare word such as --scope private in free text is a mention, not the folder
+        kind = None  # why: private inside a longer word (--scope=private, free text) is a mention, not the folder
     if kind == SECRET:
         return f"{token!r} is a secret file or folder"
     if kind == ROOT and (bulk or program not in ROOT_OK):
@@ -190,8 +195,8 @@ def _argument_problem(program: str, bulk: bool, word: str, cwd: str) -> str | No
     for token in _TOKEN.findall(word):
         if "/" not in token and spaced and not code:
             continue  # why: free text such as "the .env file" names no path
-        whole = token == word and (bulk or program in ("cd", "pushd"))
-        what = _word_problem(program, bulk, token, cwd, "/" not in token and not whole and not code)
+        # why: a standalone word private is the folder; only a part of a longer word is a mention
+        what = _word_problem(program, bulk, token, cwd, "/" not in token and token != word and not code)
         if what:
             return what
     return None
@@ -221,7 +226,7 @@ def tool_problem(tool: str, path: str, pattern: str = "") -> str | None:
         return f"{tool} {path}"
     if tool in ("Grep", "Glob") and kind == ROOT:
         return f"{tool} on the whole of {path} reads private/web-server/ too"
-    if pattern and classify(os.path.join(path, pattern)) == SECRET:
+    if pattern and classify(os.path.join(path, pattern), globs=False) == SECRET:
         return f"{tool} {pattern} under {path}"
     return None
 
