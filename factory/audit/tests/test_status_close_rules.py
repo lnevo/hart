@@ -49,7 +49,9 @@ def lane_ev(hhmm: str, lane: str, status: str, **more: Any) -> dict[str, Any]:
     return {"at": at(hhmm), "kind": "lane", "project": "p", "lane": lane, "status": status, "what": "x"} | more
 
 
-def pr(number: int, branch: str, state: str = "OPEN", body: str = "", checks: str = "SUCCESS", title: str = "") -> dict[str, Any]:
+def pr(
+    number: int, branch: str, state: str = "OPEN", body: str = "", checks: str = "SUCCESS", title: str = ""
+) -> dict[str, Any]:
     return {
         "number": number,
         "title": title or f"PR {number}",
@@ -429,7 +431,10 @@ class UnownedProject(unittest.TestCase):
 
     def test_with_no_open_unowned_work_no_wave_runs(self) -> None:
         evs = [{"at": at("08:00"), "kind": "worktree", "branch": "agent/claude/gone", "topic": "gone", "text": "w"}]
-        prs = [pr(5, "agent/claude/old", "MERGED", title="shared"), pr(8, "agent/claude/gone", "MERGED", title="shared")]
+        prs = [
+            pr(5, "agent/claude/old", "MERGED", title="shared"),
+            pr(8, "agent/claude/gone", "MERGED", title="shared"),
+        ]
         data = self.built(work.Logs(evs, prs, {}, [], trees=[]))
         self.assertEqual([p["status"] for p in waves(data)], ["done"], "F31: the closed wave keeps both merges")
 

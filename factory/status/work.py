@@ -117,7 +117,9 @@ def build_projects(
     builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
     live = unowned.claim(builder.branch_lane, prs, evs, trees, pr_lane)
     resolver = owners.Resolver({**(archived or {}), **pages}, pr_lane, files)
-    topics = owners.assign(builder.branch_lane, prs, unowned.ID, resolver)  # why: unowned lanes get a project or a topic
+    topics = owners.assign(
+        builder.branch_lane, prs, unowned.ID, resolver
+    )  # why: unowned lanes get a project or a topic
     for ev in evs:
         builder.add_event(ev)
     projects = builder.finish(builder.add_prs(), now or events.now())

@@ -253,7 +253,6 @@ def pr_pages(
 def moved(
     ev: Mapping[str, Any],
     by_branch: tuple[str, str] | None,
-    pages: Mapping[str, str],
     pr_branch: Mapping[int, str],
     branch_lane: Mapping[str, tuple[str, str]],
     homes: Mapping[str, tuple[str, str]] | None = None,

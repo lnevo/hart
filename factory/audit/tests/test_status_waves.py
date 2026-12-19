@@ -94,9 +94,7 @@ class UnownedWaves(unittest.TestCase):
     def test_a_second_topic_is_a_second_one_off(self) -> None:
         data = built([], [pr(1, at(11, "08:00"), at(11, "09:00")), pr(2, at(11, "10:00"))])
         one, two = waves(data)
-        self.assertEqual(
-            (one["title"], one["status"], lanes(one)), ("one-off: PR 1", "done", [("U-1", "merged")])
-        )
+        self.assertEqual((one["title"], one["status"], lanes(one)), ("one-off: PR 1", "done", [("U-1", "merged")]))
         self.assertEqual((two["title"], two["status"], lanes(two)), ("one-off: PR 2", "running", [("U-2", "review")]))  # fmt: skip
         self.assertEqual(two["id"], "one-off-pr-2")
         self.assertFalse(any(work_check.gaps(data).values()), work_check.gaps(data))
@@ -124,7 +122,10 @@ class UnownedWaves(unittest.TestCase):
         self.assertEqual(waves(data), [])
 
     def test_a_wave_across_midnight_keeps_the_day_it_opened(self) -> None:
-        prs = [pr(5, at(10, "23:50"), at(11, "00:10"), title="same"), pr(6, at(11, "00:05"), at(11, "00:30"), title="same")]
+        prs = [
+            pr(5, at(10, "23:50"), at(11, "00:10"), title="same"),
+            pr(6, at(11, "00:05"), at(11, "00:30"), title="same"),
+        ]
         (w,) = waves(built([], prs))
         self.assertEqual((w["title"], w["day"], w["status"]), ("one-off: same", "2026-12-10", "done"))
         self.assertEqual({ln["id"]: ln["carried"] for ln in w["lanes"]}, {"U-5": False, "U-6": True}, "U-6 on the 11th")
