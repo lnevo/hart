@@ -17,13 +17,15 @@
 #   operating.sh guard WHAT    for a layout deploy: exit 0 when clear, else say so and exit 3;
 #                              HART_DEPLOY_WHILE_OPERATING=1 is the owner's override; an agent holder's task
 #                              passes from its worktree once FLAG.session is recorded. An unreadable flag is set.
+#   operating.sh holder WHAT   for a layout command (cs105.sh consist, reboot): exit 0 only for the agent holder's
+#                              task, from its worktree, as guard checks it; else say why and exit 3, idle included.
 #
 # The owner sets and clears owner and hands agent to one named task; the agent clears it when done;
 # speed matching sets and clears its own. A flag left set stays set. An owner `on` takes over a
 # speedmatch or agent flag; any other second `on` keeps the first.
 set -euo pipefail
 FLAG="${HART_OPERATING_FLAG:-$HOME/.hart_operating}"
-usage() { sed -n '2,23p' "$0"; }
+usage() { sed -n '2,25p' "$0"; }
 
 field() { sed -n "s/^$1=//p" "$FLAG" 2>/dev/null | head -1; }
 valid_task() { [[ "$1" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*$ ]]; }  # why: a task never starts with -, so a flag is not read as one
@@ -135,6 +137,23 @@ case "${1:-}" in
       echo "REFUSED: the operating flag file $FLAG cannot be read; it counts as set, so $what waits." >&2
     fi
     echo "  Its holder clears it when done (tools/hosts/operating.sh off ...), or the owner overrides with HART_DEPLOY_WHILE_OPERATING=1." >&2
+    exit 3
+    ;;
+  holder)
+    # why: only the Yardmaster commands the layout (R74); with no holder an agent has no layout command at all
+    what="${2:-a layout command}"
+    if [[ -f "$FLAG" && -r "$FLAG" && "$(field by)" == agent && -n "$(field task)" ]] && holder_here "$(field task)"; then
+      echo "operating flag held by agent task $(field task): going ahead with $what for it" >&2
+      exit 0
+    fi
+    if [[ ! -e "$FLAG" && ! -L "$FLAG" ]]; then
+      echo "REFUSED: no Yardmaster holds the layout, so $what is not sent." >&2
+    elif [[ -f "$FLAG" && -r "$FLAG" ]]; then
+      echo "REFUSED: $what is only for the agent task that holds the layout, from its worktree; the flag says $(shown)." >&2
+    else
+      echo "REFUSED: the operating flag file $FLAG cannot be read, so $what is not sent." >&2
+    fi
+    echo "  The owner hands the layout to one task: ! tools/hosts/operating.sh on --by agent <worktree folder> (R74)." >&2
     exit 3
     ;;
   ""|-h|--help) usage ;;

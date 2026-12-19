@@ -44,6 +44,7 @@ trap 'rm -f "$DROP"' EXIT
   printf 'LOCO_IMPORT_JSON=%s\n' "$(python3 -c 'import json,sys; print(repr(json.dumps(json.load(open(sys.argv[1])))))' "$LIST")"
   cat "$SCRIPT"
 } > "$DROP"
+python3 "$ROOT/tools/hosts/jmri_cmd_stamp.py" loco_roster_import "$DROP" "$DROP"  # why: the watcher runs only a stamped job
 
 ssh_pi 'rm -f /tmp/jmri_cmd.out'
 scp -q "${SSH_OPTS[@]}" "$DROP" "$PI_HOST:/tmp/jmri_cmd.py.tmp"
