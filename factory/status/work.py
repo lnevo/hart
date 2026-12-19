@@ -42,6 +42,7 @@ ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
 from work_model import DAYS as DAYS, PROJECTS as PROJECTS, REF as REF, Lane as Lane, Project as Project, Run as Run
 import ctx_trial
 import decisions
+import eta_grace
 import events
 import gh_gate
 import github_prs
@@ -294,6 +295,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "main": logs.main,
         "lands_stopped": lands_stopped(evs, prs),
         "decisions": waiting,
+        # why: the alert bell counts a lane overdue only past this many minutes (eta_grace.py)
+        "eta_grace": eta_grace.build(evs, eta_at),
         # why: make ready logs every run (the context trial counts them); dozens a day would push the rest out
         "events": [e for e in evs if e["kind"] not in ("sample", "ready")][-EVENTS_SHOWN:][::-1],
     }
