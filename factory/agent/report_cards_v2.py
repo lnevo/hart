@@ -85,11 +85,8 @@ def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str,
 
 
 def breakdown(card: str, got: Mapping[str, Any], rubric: Mapping[str, Any]) -> dict[str, Any]:
-    """One card's score laid out for the status portal: each area (weight, score, grade) and its measures.
-
-    Built from score(), so the portal shows the numbers the card was scored with and keeps no second formula.
-    A measure holds its value, the target (the first value its table scores 10), its table and its points.
-    """
+    # why: the status portal shows score()'s own numbers, so it keeps no second formula; a measure's target is the
+    # why: first value its table scores 10 (cards-detail.json)
     measures = flat(got)
     done = score(measures, rubric)[card]
     weight = weights(rubric, card)

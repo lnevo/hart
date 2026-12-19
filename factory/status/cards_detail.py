@@ -1,18 +1,12 @@
 #!/usr/bin/env hart-python
-"""Each report card's latest area breakdown and score history: data/cards-detail.json (status portal).
+# why: each report card's latest area breakdown and score history for the status portal (data/cards-detail.json)
 
-  {"format": 1, "ref": <origin/main sha>, "cards": {<id>: {
-      "latest":    {date, value, label, provenance, wiki, link},
-      "breakdown": {value, raw, lift, letter, incomplete, areas: [{area, weight, score, grade, measures: [
-                       {key, name, value, shown, target, table, points}]}]} | null,
-      "why":       what is missing when breakdown is null,
-      "history":   [{date, value, label}]}}}
-
-The breakdown is report_cards_v2.py's own score(), run on the point's kept inputs (docs/report-cards/rubrics/<rubric>.toml and
-measures/<commit>-<measures>.json, from provenance); this module holds no formula. Room for later detail: a card or a
-measure may gain keys, and `format` changes only when a key is renamed or removed. The inputs are committed files, so the
-result depends on the origin/main sha alone: the build keeps it under that sha (see `cached`).
-"""
+# why: shape: {"format": 1, "ref": <origin/main sha>, "cards": {<id>: {"latest": {date, value, label, provenance, wiki,
+# why: link}, "breakdown": {value, raw, lift, letter, incomplete, areas: [{area, weight, score, grade, measures: [{key,
+# why: name, value, shown, target, table, points}]}]} or null, "why": what is missing, "history": [{date, value, label}]}}}
+# why: the breakdown is report_cards_v2.py's own score() on the latest point's kept rubric and measures files (named by
+# why: its provenance); this module holds no formula. A card or measure may gain keys; `format` changes when one goes.
+# why: the inputs are committed files, so the result depends on the origin/main sha alone and is kept under it (cached)
 
 from __future__ import annotations
 
@@ -23,9 +17,11 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+import hartlib.root
+
 FORMAT = 1
 KEPT = "docs/report-cards"
-V2 = Path(__file__).resolve().parents[1] / "agent" / "report_cards_v2.py"
+V2 = hartlib.root.find_root(__file__) / "factory/agent/report_cards_v2.py"
 Reader = Callable[[str], str]
 
 
@@ -34,7 +30,7 @@ def history(scores: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 
 def inputs(card: str, point: Mapping[str, Any], read: Reader) -> tuple[dict[str, Any] | None, str | None]:
-    """The v2 job for one point, or why there is none."""
+    # why: the v2 job for one point, or why there is none
     prov = point.get("provenance")
     if not prov:
         return None, "scored by hand, with no kept measures"
@@ -80,13 +76,13 @@ def build(
         }
         if job:
             jobs.append(job)
-    for job, got in zip(jobs, run(jobs) if jobs else []):
+    for job, got in zip(jobs, run(jobs) if jobs else [], strict=True):
         cards[job["card"]]["breakdown"] = got
     return {"format": FORMAT, "ref": ref, "cards": cards}
 
 
 def cached(dest: Path, ref: str) -> dict[str, Any] | None:
-    """The last build's file when it is for this origin/main sha."""
+    # why: the last build's file when it is for this origin/main sha
     try:
         got = json.loads(dest.read_text(encoding="utf-8"))
     except (OSError, ValueError):
