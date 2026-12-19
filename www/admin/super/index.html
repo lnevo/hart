@@ -286,6 +286,9 @@ figure svg:is(:hover,:focus){background-image:linear-gradient(90deg,transparent 
 .scale output{color:var(--brand);font-weight:bold}
 figure .scale{gap:6px;flex-wrap:wrap}
 .ribbon :focus-visible{outline-color:var(--hq-ffda89)}
+/* The merges and clean % figures are whole tiles that open the Activity tab; a link tile underlines on hover like the others */
+.ribbon a.rtile{display:inline-block;padding:.3em .8em;border:1px solid var(--hq-rgba-255-255-255-p32);border-radius:3px;color:inherit;font-weight:inherit}
+.ribbon a.rtile:hover,.ribbon a.rtile:focus-visible{background:var(--hq-rgba-255-255-255-p16);text-decoration:underline}
 @media(max-width:540px){figure .scale{font-size:.72rem}.scale output{order:3;width:100%;text-align:center}}
 
 html.night main a,html.night footer a{color:var(--link)}
@@ -636,7 +639,7 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 </script>
 <main>
 <div class=switch role="navigation" aria-label="Office reports"><a href="#projects">Projects</a><a href="#cards">Report cards</a><a href="#news">News</a><a href="#activity">Activity</a><a href="#prs">Pull requests</a><a href="#sessions">Sessions</a><a href="#lanes">Lanes</a><a href="#hostload">Host load</a><a href="#deploys">Deploys</a><a href="#breaks">Process breaks</a><a href="#events">Events</a></div>
-<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><span id="ribbon-merges">…</span><span id="ribbon-clean">…</span><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a></div>
+<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><a class="rtile" id="ribbon-merges" href="#activity">…</a><a class="rtile" id="ribbon-clean" href="#activity">…</a><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a></div>
 <section class="box "><h2>Active projects</h2><div class="scroll">
 <table><thead>
 <tr><th>Project</th><th>Status</th><th>Lanes</th><th>Lead context</th><th>Next / end</th></tr></thead><tbody id="active-body">
