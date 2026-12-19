@@ -8,7 +8,7 @@ from typing import Any
 PR = 2780  # why: the Engineer's only state home; its body has a "## Engineer state" section
 NAME = "Engineer"
 STALE = timedelta(hours=2)  # why: same age as sessions.STALE; an older reading is a dead or idle session
-EASTERN = ZoneInfo("America/New_York")
+NEW_YORK = ZoneInfo("America/New_York")
 # why: the line is "Context: 52% at 2026-12-19 12:40 EST", then optionally ", model opus 4.7"
 LINE = re.compile(
     r"^\s*(?:[-*]\s*)?Context:\s*(\d{1,3})%\s+at\s+(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)\s*([A-Za-z]{1,3}|[+-]\d\d:?\d\d)"
@@ -18,12 +18,12 @@ LINE = re.compile(
 
 
 def zone(text: str, local: datetime) -> tzinfo | None:
-    # why: only UTC, Eastern (EST or EDT, which must match the date) and a numeric offset are read; other names are refused
+    # why: only UTC, New York time (EST or EDT, which must match the date) and a numeric offset are read; other names are refused
     if text.upper() in ("UTC", "Z"):
         return UTC
     if text.upper() in ("EST", "EDT"):
-        east = local.replace(tzinfo=EASTERN)
-        return EASTERN if east.tzname() == text.upper() else None
+        east = local.replace(tzinfo=NEW_YORK)
+        return NEW_YORK if east.tzname() == text.upper() else None
     m = re.fullmatch(r"([+-])(\d\d):?(\d\d)", text)
     if not m:
         return None
