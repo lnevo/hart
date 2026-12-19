@@ -276,6 +276,7 @@ paths = [
     "docs/pipeline-map/**",
     "external/README.md",
     "external/model-railroad-skills",
+    "tools/api-jobs/**",  # why: the api-jobs launcher runs agent jobs, as factory/agent does
     ".git-blame-ignore-revs",
     ".gitattributes",
     ".gitignore",

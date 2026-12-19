@@ -1414,6 +1414,18 @@ links = [
 ]
 
 [[node]]
+id = "tools/api-jobs/claude_api_job.py"
+label = "claude-api-job"
+kind = "generator"
+status = "live"
+path = "tools/api-jobs/claude_api_job.py"
+desc = "The api-jobs launcher (was private/api-jobs/claude-api-job; tools/api-jobs/claude-api-job runs it with the same options). Runs one headless claude -p job billed to the Anthropic API key: refuses when the ledger total plus --budget passes --total-cap, makes a worktree (make wt) unless --cwd or --no-worktree, writes ~/.cache/hart/api-jobs/<id>/log.jsonl (scrubbed of the key) and result.json, appends ledger.tsv, then runs launch_log.py end so the real spend lands in the launch log. The key comes from ~/.config/hart/anthropic-api-key (yours, mode 600, else refused) or the macOS Keychain, into the child's environment only. Usage: tools/api-jobs/README.md. Calls the Anthropic API through claude; no MQTT, no hosts."
+links = [
+  { to = "factory/agent/launch_log.py", label = "launch_log.py end: real spend" },
+  { to = "factory/agent/session_watch.py", label = "ledger.tsv" },
+]
+
+[[node]]
 id = "factory/agent/plan_usage.py"
 label = "plan_usage.py"
 kind = "generator"

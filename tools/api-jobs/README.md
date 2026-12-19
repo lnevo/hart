@@ -1,0 +1,30 @@
+# api-jobs launcher
+
+`claude-api-job` runs one headless `claude -p` job billed to the Anthropic API key, with a budget, a worktree, a log and a result file.
+
+```sh
+tools/api-jobs/claude-api-job --name audit1 --agent repo-auditor --prompt "Audit ..." --budget 5
+tools/api-jobs/claude-api-job --name voice --prompt-file brief.md --max-turns 60 --budget 8
+```
+
+Options: `--model M`, `--max-turns N` (default 80), `--budget USD` (default 5), `--total-cap USD` (default 200, or `$API_JOBS_TOTAL_CAP`), `--permission-mode` (default auto), `--no-worktree` (run in the main checkout, read-only jobs only), `--cwd DIR` (an existing worktree), `--dry-run` (print the plan; no key read, no spend), `--project SLUG --lane ID [--what "one line"]` (tie the worktree and PR to a project lane), `--brief ID` (the launch log's brief id; default: the lane).
+
+`--total-cap` is compared with the sum of every job in the ledger since it began.
+
+## Moved from private/
+
+This launcher was `private/api-jobs/claude-api-job` (gitignored). It now lives here with the same name and options: change `$H/private/api-jobs/claude-api-job` to `$H/tools/api-jobs/claude-api-job` in any script that calls it. Nothing in this folder holds a key.
+
+## The key
+
+The launcher reads the key from `~/.config/hart/anthropic-api-key` when that file exists. The file must be a plain file owned by you with mode 600; any other mode is refused. With no such file it reads the macOS Keychain (generic password, service `anthropic-api-key`, account `$USER`). The key goes into the child's environment and nowhere else: not a file, not argv, and the log lines are scrubbed of it.
+
+## Files
+
+| File | What |
+|------|------|
+| `~/.cache/hart/api-jobs/<id>/log.jsonl` | the stream-json events |
+| `~/.cache/hart/api-jobs/<id>/result.json` | status, cost, turns, final text |
+| `~/.cache/hart/api-jobs/ledger.tsv` | one line per job, for the total cap |
+
+When a job ends the launcher runs `factory/agent/launch_log.py end --result <id>/result.json --pool api --cap <budget> [--brief <id>]`, so the real spend lands in the launch log. A failure there is printed and does not change the job's exit status.

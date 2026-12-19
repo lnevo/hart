@@ -1,0 +1,3 @@
+#!/bin/sh
+# Same command name and options as the old private/api-jobs/claude-api-job; tools/api-jobs/README.md.
+exec python3 "$(dirname "$0")/claude_api_job.py" "$@"
