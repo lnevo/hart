@@ -148,7 +148,7 @@ def pull(
     latest = {line_key(ln): ln for ln in lines}
     done: list[Answer] = []
     for ln in lines:
-        # why: a chat line is this Mac's own make answer, posted for the GM page's history; it is recorded already
+        # why: the filter skips chat lines an older build left on the site: they are this Mac's own make answer, recorded already
         if latest.get(line_key(ln)) is ln and ln.get("where") != "chat":
             try:
                 if ln.get("type") == "info":
@@ -187,11 +187,3 @@ def pull_quietly() -> None:
             print(f"decisions pull: recorded ticket {', '.join(tickets)}", file=sys.stderr)
     except (DecisionError, OSError, ValueError) as err:
         print(f"decisions pull: {err}", file=sys.stderr)
-    try:
-        import decisions_post  # why: it imports this module
-
-        posted = decisions_post.post_pending()
-        if posted:
-            print(f"decisions post: chat answer {', '.join(posted)} posted", file=sys.stderr)
-    except (DecisionError, OSError, ValueError) as err:
-        print(f"decisions post: {err}", file=sys.stderr)

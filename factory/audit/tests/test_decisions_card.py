@@ -1,4 +1,4 @@
-"""Decision cards (lane T11a of wiki/projects/headquarters.md): card fields, ask-context, info, chat posts."""
+"""Decision cards (lane T11a of wiki/projects/headquarters.md): card fields, ask-context, info."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ hartlib.root.use("factory/agent")
 import decisions  # noqa: E402
 import decisions_ask  # noqa: E402
 import decisions_feed  # noqa: E402
-import decisions_post  # noqa: E402
 import decisions_side  # noqa: E402
 import events  # noqa: E402
 import session_inbox  # noqa: E402
@@ -250,59 +249,33 @@ class SideFiles(Folders):
             decisions_side.close_ticket("T1219-ffffff", "", AT)
 
 
-class ChatPost(Folders):
-    def answered(self) -> decisions.Answer:
+class ChatPick(Folders):
+    def test_make_answer_records_locally_and_makes_no_network_call(self) -> None:
         did = self.ask()
-        return decisions.answer(decisions.Pick(did, "A", "go"), now=AT)
-
-    def test_a_scratch_answers_file_never_posts(self) -> None:
-        rec = self.answered()
-        with mock.patch.object(decisions_post, "send") as send:
-            self.assertIn("scratch answers file", decisions_post.post_chat(rec))
-            self.assertEqual(decisions_post.post_pending(), [])
-        send.assert_not_called()
-
-    def test_a_failed_post_is_queued_and_sent_once_later(self) -> None:
-        rec = self.answered()
-        with mock.patch.dict(os.environ, {"HART_DECISIONS_POST_URL": "https://site.example/feed"}):
-            with mock.patch.object(decisions_post, "send", side_effect=decisions.DecisionError("down")):
-                self.assertIn("tries again", decisions_post.post_chat(rec))
-            with mock.patch.object(decisions_post, "send") as send:
-                self.assertEqual(decisions_post.post_pending(), [rec["id"]])
-                self.assertEqual(decisions_post.post_pending(), [])
-            self.assertEqual(send.call_count, 1)
-            self.assertEqual(send.call_args.args[0]["note"], "go")
-
-    def test_send_signs_the_body_it_sends(self) -> None:
-        rec = self.answered()
-        seen = {}
-
-        class Reply:
-            def __enter__(self) -> Reply:
-                return self
-
-            def __exit__(self, *a: object) -> None:
-                return None
-
-            def read(self, _n: int) -> bytes:
-                return b'{"ok": true}'
-
-        def opener(req: object, timeout: int) -> Reply:
-            seen["req"] = req
-            return Reply()
-
+        out = io.StringIO()
         with (
-            mock.patch.object(decisions_feed, "read_secret", return_value="ab" * 32),
-            mock.patch("urllib.request.urlopen", opener),
+            mock.patch("urllib.request.urlopen") as urlopen,
+            contextlib.redirect_stdout(out),
         ):
-            decisions_post.send(rec, "https://site.example/feed", now=1_800_000_000)
-        req = seen["req"]
-        body = req.data  # type: ignore[attr-defined]
-        self.assertEqual(json.loads(body)["pick"], "A")
-        self.assertEqual(
-            req.get_header("X-hart-sig"),  # type: ignore[attr-defined]
-            decisions_post.post_signature("ab" * 32, 1_800_000_000, body),
-        )
+            self.assertEqual(decisions.main(["answer", "--id", did, "--pick", "A", "--note", "go"]), 0)
+        urlopen.assert_not_called()
+        self.assertNotIn("Posted", out.getvalue())
+        lines = [json.loads(x) for x in decisions.answers_file().read_text().splitlines()]
+        self.assertEqual([(r["id"], r["pick"], r["note"]) for r in lines], [(did, "A", "go")])
+
+    def test_make_answer_prints_the_recorded_block_and_the_tell_line(self) -> None:
+        did = self.ask()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            decisions.main(["answer", "--id", did, "--pick", "B"])
+        self.assertIn("Recorded in", out.getvalue())
+        self.assertIn(did, out.getvalue())
+
+    def test_a_second_pick_on_an_answered_decision_is_refused_locally(self) -> None:
+        did = self.ask()
+        decisions.answer(decisions.Pick(did, "A", ""), now=AT)
+        with self.assertRaises(decisions.DecisionError):
+            decisions.answer(decisions.Pick(did, "B", ""), now=AT)
 
 
 if __name__ == "__main__":

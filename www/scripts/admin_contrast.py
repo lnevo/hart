@@ -79,7 +79,7 @@ PAINT_LAMPS = {
 PAINT_SAMPLES = {
     "/admin/decisions/": (
         f"HARTDecisions.paintWaiting({SAMPLE_CARDS}, Date.now()); HARTDecisions.paintHistory({{ok: true, body: {{answers: "
-        '[{id: "D1", pick: "A", option: "First", question: "Sample?", note: "Sample note", where: "chat", at: new Date().toISOString()}]}})'
+        '[{id: "D1", pick: "A", option: "First", question: "Sample?", note: "Sample note", at: new Date().toISOString()}]}})'
     ),
 }
 

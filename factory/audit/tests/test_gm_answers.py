@@ -231,44 +231,52 @@ class Php(unittest.TestCase):
         status, raw = self.call("GET", "/admin/api/decisions.php", None, headers)
         return status, json.loads(raw or b"{}")
 
-    def chat(self, body: dict, t: int | None = None, secret: str = SECRET) -> int:
-        raw = json.dumps(body).encode()
-        t = int(time.time()) if t is None else t
-        sig = hmac.new(secret.encode(), b"post\n" + str(t).encode() + b"\n" + raw, hashlib.sha256).hexdigest()
-        headers = {"X-Hart-Time": str(t), "X-Hart-Sig": sig, "Content-Type": "application/json"}
-        return self.call("POST", "/admin-feed/decisions.php", raw, headers)[0]
+    def chat_line(self, body: dict) -> None:
+        # why: an older build wrote chat lines to the site; they stay in answers.jsonl
+        line = {
+            "seq": 99,
+            "type": "answer",
+            "where": "chat",
+            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            **body,
+        }
+        with (self.private / "answers.jsonl").open("a") as f:
+            f.write(json.dumps(line) + "\n")
 
-    def test_get_lists_the_recent_answers_from_the_tray_and_chat(self) -> None:
+    def test_get_lists_the_recent_tray_answers_only(self) -> None:
         self.post({"id": "D1218-aaaa", "pick": "c", "note": "after the holiday"})
         self.post({"id": "D1218-bbbb", "note": "a comment only"})
-        chat = {"id": "D1218-cccc", "pick": "A", "option": "Land it", "question": "Land #1?", "note": "go"}
-        self.assertEqual(self.chat(chat), 200)
+        self.chat_line({"id": "D1218-cccc", "pick": "A", "option": "Land it", "question": "Land #1?", "note": "go"})
         status, body = self.history()
         self.assertEqual(status, 200)
-        got = {a["id"]: (a["pick"], a["option"], a["question"], a["note"], a["where"]) for a in body["answers"]}
-        self.assertEqual(
-            got,
-            {
-                "D1218-aaaa": ("C", "Later", "", "after the holiday", "tray"),
-                "D1218-cccc": ("A", "Land it", "Land #1?", "go", "chat"),
-            },
-        )
+        got = {a["id"]: (a["pick"], a["option"], a["question"], a["note"]) for a in body["answers"]}
+        self.assertEqual(got, {"D1218-aaaa": ("C", "Later", "", "after the holiday")})
+        self.assertTrue(all("where" not in a for a in body["answers"]))
         self.assertEqual(self.history(**{"X-Admin-Groups": "guests"})[0], 403)
 
-    def test_a_refused_later_pick_does_not_replace_the_recorded_answer(self) -> None:
-        self.assertEqual(self.chat({"id": "D1218-aaaa", "pick": "A", "note": "chat first"}), 200)
+    def test_a_legacy_chat_line_claims_its_id_so_a_later_tray_pick_stays_hidden(self) -> None:
+        self.chat_line({"id": "D1218-aaaa", "pick": "A", "note": "chat first"})
         self.post({"id": "D1218-aaaa", "pick": "B", "note": "tray after"})
-        got = [(a["pick"], a["where"]) for a in self.history()[1]["answers"] if a["id"] == "D1218-aaaa"]
-        self.assertEqual(got, [("A", "chat")])
+        self.assertEqual([a for a in self.history()[1]["answers"] if a["id"] == "D1218-aaaa"], [])
 
-    def test_chat_posts_need_the_signature_and_reach_the_feed_marked_chat(self) -> None:
-        ok = {"id": "D1218-cccc", "pick": "B", "note": "n"}
-        self.assertEqual(self.chat(ok, secret="cd" * 32), 404)
-        self.assertEqual(self.chat(ok, t=int(time.time()) - 400), 404)
-        self.assertEqual(self.chat({"id": "nope", "pick": "B"}), 400)
-        self.assertEqual(self.chat(ok), 200)
-        [line] = json.loads(self.feed("0")[1])["lines"]
-        self.assertEqual((line["id"], line["pick"], line["where"]), ("D1218-cccc", "B", "chat"))
+    def test_a_tray_pick_stays_when_a_legacy_chat_line_for_the_id_comes_later(self) -> None:
+        self.post({"id": "D1218-aaaa", "pick": "A", "note": "tray first"})
+        self.chat_line({"id": "D1218-aaaa", "pick": "B", "note": "chat after"})
+        got = [(a["pick"], a["note"]) for a in self.history()[1]["answers"] if a["id"] == "D1218-aaaa"]
+        self.assertEqual(got, [("A", "tray first")])
+
+    def test_a_legacy_chat_line_for_another_id_does_not_hide_a_tray_pick(self) -> None:
+        self.chat_line({"id": "D1218-cccc", "pick": "A", "note": "chat"})
+        self.post({"id": "D1218-aaaa", "pick": "B", "note": "tray"})
+        self.assertEqual([a["id"] for a in self.history()[1]["answers"]], ["D1218-aaaa"])
+
+    def test_a_signed_post_to_the_feed_is_refused(self) -> None:
+        t = int(time.time())
+        raw = json.dumps({"id": "D1218-cccc", "pick": "B"}).encode()
+        sig = hmac.new(SECRET.encode(), b"post\n" + str(t).encode() + b"\n" + raw, hashlib.sha256).hexdigest()
+        headers = {"X-Hart-Time": str(t), "X-Hart-Sig": sig, "Content-Type": "application/json"}
+        self.assertEqual(self.call("POST", "/admin-feed/decisions.php", raw, headers)[0], 405)
+        self.assertEqual((self.private / "answers.jsonl").read_text().count("chat"), 0)
 
     def test_an_info_request_is_a_line_for_a_waiting_decision(self) -> None:
         status, body = self.post({"type": "info", "id": "D1218-aaaa", "text": "Which yard?"})
@@ -293,8 +301,8 @@ class Php(unittest.TestCase):
         self.assertEqual(self.feed("0", sig=sign("0", now, "cd" * 32))[0], 404)
         self.assertEqual(self.call("GET", "/admin-feed/decisions.php")[0], 404)
         self.assertEqual(self.feed("0", method="HEAD")[0], 200)
-        # why: a POST is a chat answer; with no signature it is not there
-        self.assertEqual(self.feed("0", method="POST")[0], 404)
+        # why: the feed is read-only; a POST is refused
+        self.assertEqual(self.feed("0", method="POST")[0], 405)
         self.assertEqual(self.feed("0", method="PUT")[0], 405)
         # why: a signature for another cursor does not carry over
         t = int(time.time())

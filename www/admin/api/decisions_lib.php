@@ -74,31 +74,21 @@ function waiting_options(): array
     return array_map(fn($item) => count($item['options']), waiting_items());
 }
 
-// A chat answer posted by the Mac: the HMAC covers the word "post", the time as sent and the body as sent.
-function post_signature(string $secret, string $t, string $body): string
-{
-    return hash_hmac('sha256', "post\n$t\n$body", $secret);
-}
-
-function post_signature_ok(string $secret, string $t, string $body, string $sig, int $now): bool
-{
-    if ($secret === '' || $sig === '' || !ctype_digit($t) || strlen($t) > 12 || abs($now - (int) $t) > FEED_WINDOW_S) {
-        return false;
-    }
-    return hash_equals(post_signature($secret, $t, $body), strtolower($sig));
-}
-
-// The answers of the last HISTORY_S seconds, newest first: the first line with a pick per id, GM tray or chat (the Mac refuses a later pick on an answered decision).
+// The answers of the last HISTORY_S seconds, newest first: the first line with a pick per id, shown only if it is a tray line (a chat line left by an older build claims its id and is dropped; the Mac refuses a later pick on an answered decision).
 function recent_answers(array $lines, int $now): array
 {
     $latest = [];
     foreach ($lines as $r) {
         $at = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
-        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || isset($latest[$r['id']])) {
+        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || array_key_exists($r['id'], $latest)) {
             continue;
         }
         if ($now - $at > HISTORY_S) {
             $latest[$r['id']] = null;
+            continue;
+        }
+        if (($r['where'] ?? '') === 'chat') {
+            $latest[$r['id']] = null; // a legacy chat line claims its id, so a later refused tray pick stays hidden
             continue;
         }
         $latest[$r['id']] = [
@@ -107,7 +97,6 @@ function recent_answers(array $lines, int $now): array
             'option' => (string) ($r['option'] ?? ''),
             'question' => (string) ($r['question'] ?? ''),
             'note' => (string) ($r['note'] ?? ''),
-            'where' => ($r['where'] ?? '') === 'chat' ? 'chat' : 'tray',
             'at' => $r['at'],
         ];
     }
