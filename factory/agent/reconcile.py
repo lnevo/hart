@@ -271,6 +271,9 @@ def close_row(out: Plan, row: lane_truth.Row, v: lane_truth.Verdict, now: dateti
 def add_one_off(out: Plan, d: Draft, prs: list[lane_truth.Pr], trees: list[lane_truth.Tree], now: datetime) -> None:
     # why: a /lane review logs notes with no worktree, so the row never opened; work.py shows it queued (U-1993)
     n = d.pr_named()
+    if n is None and d.eta and not d.ended and (found := misfiled_merge(d.row(), prs)) is not None:
+        close_row(out, d.row(), found, now)
+        return
     if n is None or d.ended or not any(pr.number == n and pr.state in ("MERGED", "CLOSED") for pr in prs):
         return
     row = d.row()
@@ -279,10 +282,27 @@ def add_one_off(out: Plan, d: Draft, prs: list[lane_truth.Pr], trees: list[lane_
         close_row(out, row, v, now)
 
 
+def misfiled_merge(row: lane_truth.Row, prs: list[lane_truth.Pr]) -> lane_truth.Verdict | None:
+    # why: an ETA noted under the wrong project (often unowned) never matches its PR's Lane line; a note-only row
+    # (no worktree, no branch) whose lane id names a merged PR of another project ends with that PR
+    if row.worktree or row.branches:
+        return None
+    same = [pr for pr in prs if pr.lane is not None and pr.lane[1].casefold() == row.lane.casefold()]
+    if any(pr.state == "OPEN" for pr in same):
+        return None
+    merged = [pr for pr in same if pr.state == "MERGED" and pr.lane is not None and pr.lane[0] != row.project]
+    if not merged or merged[-1].lane is None:
+        return None
+    last = merged[-1]
+    return lane_truth.Verdict(lane_truth.MERGED, f"PR #{last.number} merged under {last.lane[0]}", pr=last.number)
+
+
 def add_row(
     out: Plan, row: lane_truth.Row, prs: list[lane_truth.Pr], trees: list[lane_truth.Tree], now: datetime
 ) -> None:
     v = verdict(row, prs, trees, now)
+    if not v.closes and (found := misfiled_merge(row, prs)) is not None:
+        v = found
     if v.closes:
         close_row(out, row, v, now)
         return

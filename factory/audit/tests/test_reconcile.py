@@ -126,6 +126,19 @@ def as_events(p: reconcile.Plan) -> list[dict[str, Any]]:
     return [{"at": at(1), "kind": w.kind, "text": w.text, **dict(w.fields)} for w in p.writes]
 
 
+class MisfiledNoteTest(unittest.TestCase):
+    def test_a_plain_id_eta_under_unowned_ends_with_the_merged_pr_of_its_project(self) -> None:
+        evs = [{"at": at(60), "kind": "note", "text": "ETA", "project": "unowned", "lane": "T4", "eta": eta(30)}]
+        merged = Pr(9, "MERGED", "agent/claude/t4", ("demo", "T4"))
+        [end] = writes(reconcile.plan(evs, [merged], [], NOW), "lane")
+        self.assertEqual((end["project"], end["lane"], end["status"], end["pr"]), ("unowned", "T4", "merged", 9))
+
+    def test_the_same_note_stays_while_that_pr_is_open_or_missing(self) -> None:
+        evs = [{"at": at(60), "kind": "note", "text": "ETA", "project": "unowned", "lane": "T4", "eta": eta(30)}]
+        for prs in ([], [Pr(9, "OPEN", "b", ("demo", "T4"))]):
+            self.assertEqual(writes(reconcile.plan(evs, prs, [], NOW), "lane"), [])
+
+
 class OneOffLaneTest(unittest.TestCase):
     def test_a_note_only_lane_whose_pr_merged_gets_one_merged_event(self) -> None:
         evs, prs = review_notes("U-1993"), [Pr(1993, "MERGED", "agent/claude/x")]

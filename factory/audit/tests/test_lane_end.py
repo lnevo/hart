@@ -94,6 +94,12 @@ class LaneEndTest(unittest.TestCase):
         self.assertIn("ended unowned U-agent-abc", self.end("unowned", "U-agent-abc"))
         self.assertNotIn("unowned", lanes.open_etas(self.logged(), events.now()))
 
+    def test_unowned_plain_id_as_orient_prints_it(self) -> None:
+        self.note_eta("unowned", "T4")
+        self.assertIn("t4", lanes.open_etas(self.logged(), events.now())["unowned"].lanes)
+        self.assertIn("ended unowned T4", self.end("unowned", "t4"))
+        self.assertNotIn("unowned", lanes.open_etas(self.logged(), events.now()))
+
     def test_unowned_unknown_folder_refused(self) -> None:
         with self.assertRaises(lane_end.LaneEndError) as err:
             self.end("unowned", "U-gone")
