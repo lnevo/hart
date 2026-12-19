@@ -55,7 +55,7 @@ def _text(label: str, value: str | None, required: bool) -> str:
         if required:
             raise LaunchError(f"{label} is required")
         return NONE
-    if len(value) > MAX_FIELD or any(ord(c) < 32 or ord(c) == 127 for c in value):
+    if len(value) > MAX_FIELD or any(ord(c) < 32 or 127 <= ord(c) < 160 or c in "\u2028\u2029" for c in value):
         raise LaunchError(f"{label} must be one line of at most {MAX_FIELD} characters with no tabs")
     return value
 
@@ -120,7 +120,7 @@ def read(path: Path) -> tuple[list[Launch], int]:
     except FileNotFoundError:
         return [], 0
     launches, unreadable = [], 0
-    for raw in text.splitlines():
+    for raw in text.split("\n"):
         if not raw.strip():
             continue
         launch = parse(raw)

@@ -49,10 +49,19 @@ class Record(unittest.TestCase):
             ("plan", "", "", " "),
             ("plan", "", "a\tb", "x"),
             ("plan", "", "", "two\nlines"),
+            ("api", "4", "L2\u2028x", "job"),
+            ("api", "4", "L2\u2029x", "job"),
+            ("api", "4", "L2\x85x", "job"),
             ("plan", "", "", "x" * 121),
         ):
             with self.subTest(args=args), self.assertRaises(launch_log.LaunchError):
                 launch_log.make(*args, NOW)
+
+    def test_read_splits_only_on_newline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "launch-log.tsv"
+            path.write_text("2026-12-19T08:00:00-05:00\tapi\t4\tL2\u2028x\tjob\n", encoding="utf-8")
+            self.assertEqual(launch_log.read(path), ([launch_log.parse("2026-12-19T08:00:00-05:00\tapi\t4\tL2\u2028x\tjob")], 0))
 
     def test_appends_keep_earlier_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
