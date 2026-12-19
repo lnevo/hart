@@ -108,8 +108,8 @@ class CheckShTables(unittest.TestCase):
         (another pin, or changed builders or data) solves the sheet once (build_panels.sh --check) before check.sh's
         parallel jobs start: since ADR-037 stage 6 every panels step is one of them."""
         text = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
-        self.assertIn("key: schematic-${{ steps.pin.outputs.pin }}-", text)
-        self.assertIn("            schematic-${{ steps.pin.outputs.pin }}-\n            schematic-\n", text)
+        self.assertIn("key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-", text)
+        self.assertIn("            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-\n            schematic-py${{ steps.python.outputs.python-version }}-\n", text)
         warm = text.index("name: Warm the schematic cache when its exact key missed")
         self.assertIn("bash jmri/build/schematic/build_panels.sh --check", text[warm:])
         # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
