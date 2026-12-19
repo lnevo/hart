@@ -166,6 +166,11 @@ if [[ -f "$PATCH" ]]; then
     --profile "$HOME/.jmri/TCS_MQTT.jmri/profile/profile.xml" \
     --script preference:jython/mimic_relay.py \
     --after sts_car_sync.py
+  # The status portal's CS light: an LCC status read of the CS-105 every 5 minutes into /tmp/hart_cs_status.
+  python3 "$PATCH" insert \
+    --profile "$HOME/.jmri/TCS_MQTT.jmri/profile/profile.xml" \
+    --script preference:jython/cs105_status.py \
+    --after mimic_relay.py
   # A Start Up entry for a retired script stays in an old profile.xml until it is stripped.
   python3 "$PATCH" remove \
     --profile "$HOME/.jmri/TCS_MQTT.jmri/profile/profile.xml" \

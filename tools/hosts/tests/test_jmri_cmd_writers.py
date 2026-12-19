@@ -14,9 +14,8 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
-# why: layout.py only reads (one bus message); the others act and refuse while the flag is held, each by its own test
+# why: each acts and refuses while the flag is held, by its own test
 WRITERS = (
-    "factory/status/layout.py",
     "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",
     "ops/hart-ops/bin/cs105.sh",
     "ops/hart-ops/bin/loco_roster_import.sh",

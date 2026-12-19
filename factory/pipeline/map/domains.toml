@@ -106,6 +106,7 @@ publishes = [
     "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",  # why: the deploy tests run it against stub ssh (test_drop_job_flag)
     "jmri/layouts/hart/scripts/hide_cats_desk_windows.py",  # why: common.sh's Jython list; stage.sh copies it
     "jmri/layouts/hart/scripts/mimic_relay.py",  # why: a row of jython_scripts.txt; stage.sh copies it
+    "jmri/layouts/hart/scripts/cs105_status.py",  # why: a row of jython_scripts.txt; stage.sh copies it
     "jmri/layouts/hart/scripts/jmri_cmd_watcher.py",  # why: the one reader of the command drop; test_jmri_cmd_writers.py names it
     "jmri/layouts/hart/scripts/sts_car_sync.py",  # why: a row of jython_scripts.txt; stage.sh copies it
     "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py",  # why: stage.sh runs it and copies it
