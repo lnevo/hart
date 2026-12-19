@@ -1,0 +1,333 @@
+#!/usr/bin/env hart-python
+"""The measured build-times feed for the admin pages: wiki/projects/gm-pages.md, lane L5."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import statistics
+import subprocess
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+from hartlib.core import paths  # noqa: E402
+
+REPO = "lnevo/hart"
+OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
+CACHE = Path.home() / ".cache" / "hart" / "build-times"
+MAX_RUN_PAGES = 12  # why: 100 runs a page; a month of successful runs is about this many
+JOB_CAP = 120  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
+JOB_DAYS = 14
+EVENT_PRS = (2773, 2782)  # why: the CI changes the owner asked to see on the timeline (check-pool, CI cache fix)
+JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
+READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+LOCAL_STEPS = (
+    ("ready-tests", "Unit suite (make ready, tests step)", "tests"),
+    ("ready-checks", "Local checks (make ready, checks step)", "checks"),
+    ("ready-golden", "Golden gate (make ready, gate step)", "gate"),
+)
+PANELS_FIRST = "hands"
+PANELS_MIN_STEPS = 15
+
+
+def iso(dt: datetime) -> str:
+    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse(text: str) -> datetime:
+    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+
+
+def gh(args: list[str]) -> Any:
+    done = subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=False, timeout=60)
+    if done.returncode:
+        raise RuntimeError(done.stderr.strip() or "gh api failed")
+    return json.loads(done.stdout)
+
+
+def seconds_between(start: str | None, end: str | None) -> int | None:
+    if not start or not end:
+        return None
+    try:
+        gap = (parse(end) - parse(start)).total_seconds()
+    except ValueError:
+        return None
+    return int(gap) if gap > 0 else None
+
+
+def run_points(runs: list[dict]) -> dict[str, list[list]]:
+    found: dict[str, list[list]] = {"ci-pr": [], "ci-main": []}
+    for run in runs:
+        secs = seconds_between(run.get("run_started_at"), run.get("updated_at"))
+        if secs is None:
+            continue
+        if run.get("event") == "pull_request":
+            key = "ci-pr"
+        elif run.get("event") == "push" and run.get("head_branch") == "main":
+            key = "ci-main"
+        else:
+            continue
+        found[key].append([run["updated_at"], secs])
+    return found
+
+
+def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
+    found: dict[str, list[list]] = {}
+    for name, started, completed, conclusion in jobs:
+        if conclusion != "success":
+            continue
+        secs = seconds_between(started, completed)
+        if secs is None:
+            continue
+        match = JOB_NAME.match(name)
+        if match:
+            sid = f"ci-shard-{match.group(1)}" if match.group(1) else "ci-guards"
+            found.setdefault(sid, []).append([completed or ended, secs])
+    return found
+
+
+def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
+    runs: list[dict] = []
+    for page in range(1, pages + 1):
+        got = gh([f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=success"])
+        batch = got.get("workflow_runs", []) if isinstance(got, dict) else []
+        runs += batch
+        if len(batch) < 100 or parse(batch[-1]["created_at"]) < since:
+            break
+    return [r for r in runs if parse(r["created_at"]) >= since]
+
+
+def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
+    path = CACHE / f"jobs-{run_id}-{attempt}.json"
+    if path.is_file():
+        return json.loads(path.read_text(encoding="utf-8"))
+    if not fetch:
+        return None
+    got = gh([f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"])
+    jobs = [[j["name"], j.get("started_at"), j.get("completed_at"), j.get("conclusion")] for j in got.get("jobs", [])]
+    CACHE.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(jobs), encoding="utf-8")
+    return jobs
+
+
+def ci_series(days: int, github: bool) -> dict[str, list[list]]:
+    if not github:
+        return {}
+    now = datetime.now(UTC)
+    runs = fetch_runs(now - timedelta(days=days))
+    series = run_points(runs)
+    budget = JOB_CAP
+    for run in runs:
+        if parse(run["created_at"]) < now - timedelta(days=JOB_DAYS):
+            break
+        attempt = run.get("run_attempt") or 1
+        known = (CACHE / f"jobs-{run['id']}-{attempt}.json").is_file()
+        if not known and budget <= 0:
+            continue
+        budget -= 0 if known else 1
+        jobs = cached_jobs(run["id"], attempt, True)
+        for sid, pts in job_points(jobs or [], run["updated_at"]).items():
+            series.setdefault(sid, []).extend(pts)
+    return series
+
+
+def safe_ci_series(days: int, github: bool) -> dict[str, list[list]]:
+    try:
+        return ci_series(days, github)
+    except (RuntimeError, subprocess.TimeoutExpired) as err:
+        print(f"warning: GitHub not read, no CI points this build: {err}", file=sys.stderr)
+        return {}
+
+
+def merged_events() -> list[dict]:
+    found = []
+    for number in EVENT_PRS:
+        path = CACHE / f"pr-{number}.json"
+        if path.is_file():
+            info = json.loads(path.read_text(encoding="utf-8"))
+        else:
+            try:
+                info = gh([f"repos/{REPO}/pulls/{number}"])
+            except RuntimeError:
+                continue
+            info = {"merged_at": info.get("merged_at"), "title": info.get("title")}
+            if info["merged_at"]:
+                CACHE.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(info), encoding="utf-8")
+        if info.get("merged_at"):
+            found.append({"ts": info["merged_at"], "pr": number, "label": f"#{number} {info.get('title', '')}".strip()})
+    return sorted(found, key=lambda e: e["ts"])
+
+
+def log_rows(path: Path | None) -> list[list[str]]:
+    if path is None or not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        cols = line.split("\t")
+        if len(cols) >= 5 and re.match(r"\d{4}-\d\d-\d\dT", cols[0]):
+            rows.append(cols)
+    return rows
+
+
+def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    found: dict[str, list[list]] = {sid: [] for sid, _l, _s in LOCAL_STEPS}
+    found["ready-total"] = []
+    groups: dict[str, list[list[str]]] = {}
+    for cols in rows:
+        if cols[1] == "ready" and len(cols) >= 7 and cols[6].startswith("wf_"):
+            groups.setdefault(cols[6], []).append(cols)
+    for group in groups.values():
+        steps = {c[2]: c for c in group if c[4] == "ok"}
+        if "pr" not in steps or "tests" not in steps:
+            continue  # why: a run that stopped early is not a make ready time
+        found["ready-total"].append([group[-1][0], sum(int(float(c[3])) for c in group if c[2] in READY_TOTAL_STEPS)])
+        for sid, _label, step in LOCAL_STEPS:
+            if step in steps:
+                found[sid].append([steps[step][0], int(float(steps[step][3]))])
+    return found
+
+
+def panels_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    found: dict[str, list[list]] = {"panels-warm": [], "panels-cold": []}
+    run: list[list[str]] = []
+    stream: list[list[str] | None] = [c for c in rows if c[1] == "panels"]
+    stream.append(None)
+    for cols in stream:
+        if run and (cols is None or cols[2] == PANELS_FIRST):
+            if len(run) >= PANELS_MIN_STEPS and all(c[4] == "ok" for c in run):
+                mode = run[0][5] if len(run[0]) > 5 and run[0][5] in ("warm", "cold") else "warm"
+                found["panels-" + mode].append([run[-1][0], sum(int(float(c[3])) for c in run)])
+            run = []
+        if cols is not None:
+            run.append(cols)
+    return found
+
+
+def local_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    return {**ready_series(rows), **panels_series(rows)}
+
+
+def panel_steps(rows: list[list[str]]) -> dict:
+    warm: dict[str, list[float]] = {}
+    last = ""
+    order: list[str] = []
+    for cols in rows:
+        if cols[1] != "panels" or cols[4] != "ok":
+            continue
+        if cols[2] not in order:
+            order.append(cols[2])
+        if len(cols) > 5 and cols[5] == "warm":
+            warm.setdefault(cols[2], []).append(float(cols[3]))
+            last = max(last, cols[0])
+    steps = []
+    for step in order:
+        vals = warm.get(step)
+        stat = (
+            {"median": statistics.median(vals), "low": min(vals), "high": max(vals), "n": len(vals)} if vals else None
+        )
+        steps.append({"id": step, "warm": stat})
+    return {"source": "local log", "measured": last or None, "steps": steps}
+
+
+def merge(old: list[list], new: list[list], keep_old: bool) -> list[list]:
+    seen = {tuple(p[:2]) for p in new}
+    out = [list(p) for p in new]
+    if keep_old:
+        out += [p for p in old if tuple(p[:2]) not in seen]
+    return sorted(out)
+
+
+def describe(sid: str) -> tuple[str, str]:
+    steps = {sid_: label for sid_, label, _step in LOCAL_STEPS}
+    if sid in steps:
+        return steps[sid], "local log"
+    if sid.startswith("ci-shard-"):
+        return f"CI shard {sid[-1]}/3", "CI"
+    if sid == "ci-guards":
+        return "CI guards job", "CI"
+    if sid.startswith("ci-"):
+        return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
+    if sid == "ready-total":
+        return "Make ready (whole run)", "local log"
+    return "Make panels, " + sid.split("-")[1], "local log"
+
+
+SERIES_IDS = (
+    "ci-pr",
+    "ci-main",
+    "ci-shard-1",
+    "ci-shard-2",
+    "ci-shard-3",
+    "ci-guards",
+    "ready-total",
+    "ready-tests",
+    "ready-checks",
+    "ready-golden",
+    "panels-warm",
+    "panels-cold",
+)
+
+
+def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
+    previous = {}
+    if out.is_file():
+        try:
+            previous = {s["id"]: s["points"] for s in json.loads(out.read_text(encoding="utf-8")).get("series", [])}
+        except (ValueError, KeyError):
+            previous = {}
+    rows = log_rows(log)
+    ci = safe_ci_series(days, github)
+    fresh = {**ci, **local_series(rows)}
+    series = []
+    for sid in SERIES_IDS:
+        label, source = describe(sid)
+        # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
+        points = merge(previous.get(sid, []), fresh.get(sid, []), keep_old=True)
+        if points:
+            series.append({"id": sid, "label": label, "source": source, "points": points})
+    steps = panel_steps(rows) if rows else None
+    if steps is None:
+        try:
+            steps = json.loads(out.read_text(encoding="utf-8")).get("panel_steps")
+        except (OSError, ValueError):
+            steps = None
+    events = merged_events() if github else []
+    if not events and out.is_file():
+        try:
+            events = json.loads(out.read_text(encoding="utf-8")).get("events", [])
+        except (OSError, ValueError):
+            events = []
+    return {
+        "version": 1,
+        "built": iso(datetime.now(UTC)),
+        "series": series,
+        "panel_steps": steps,
+        "events": events,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--days", type=int, default=30)
+    parser.add_argument("--no-github", action="store_true")
+    args = parser.parse_args()
+    log = paths.cache_dir("step-timings.tsv")
+    feed = build(args.out, args.days, not args.no_github, log)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(feed, separators=(",", ":")) + "\n", encoding="utf-8")
+    for s in feed["series"]:
+        print(f"{s['id']}: {len(s['points'])} points, {s['points'][0][0]} to {s['points'][-1][0]} ({s['source']})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
 <script src="/admin/admin-theme.js"></script>
+<script src="/admin/build-times.js"></script>
 
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2162,12 +2163,6 @@ setInterval(hartRefresh, 60000);
   let ackMap = {};
   let isStale = false;
 
-  const HART_BUILD_ROWS = [
-  ["build-ready", "MAKE READY", 189],
-  ["build-golden", "GOLDEN GATE", 893],
-  ["build-ci", "PR CHECKS", 280]
-];
-
   function hartFail(file) {
   return "Could not read " + file;
 }
@@ -2329,14 +2324,14 @@ function hartBoardRows(work, summary, now) {
       href: "#decisions"
     });
   });
-  HART_BUILD_ROWS.forEach(row => {
+  HartBuildTimes.rows(["build-ready", "build-golden", "build-ci"], "24h").forEach(row => {
     rows.push({
-      id: row[0],
+      id: row.id,
       priority: 4,
       severity: "info",
-      item: row[1],
+      item: row.seconds == null ? row.label : row.label + " · " + row.source + " " + row.date,
       dept: "ENGINEERING",
-      value: hartWall(row[2]).replace(/ min$/, " MIN"),
+      value: row.seconds == null ? "NOT RECORDED" : hartWall(row.seconds).replace(/ min$/, " MIN"),
       href: "/admin/eng/#builds"
     });
   });
@@ -2653,6 +2648,7 @@ function renderBell() {
     rows: []
   });
   hartRefreshBell();
+  HartBuildTimes.onLoad(hartRefreshBell);
   setInterval(hartRefreshBell, 60000);
   setInterval(() => {
     if (!currentFeed) return;
