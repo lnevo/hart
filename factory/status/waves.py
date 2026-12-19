@@ -76,9 +76,15 @@ def timelines(
     out: list[list[dict[str, Any]]] = [[] for _ in waves]
     for ev in evs:
         named = {str(ev.get("lane", "")).casefold(), str(ev.get("branch", "")), f"#{ev.get('pr', '')}"} & every
-        for i, w in enumerate(waves):
-            if (keys[i] & named) if named else inside(ev, w, now):
-                out[i].append(ev)
+        if named:
+            for i in range(len(waves)):
+                if keys[i] & named:
+                    out[i].append(ev)
+            continue
+        # why: open groups overlap in time; a note naming no lane goes to the latest-started group holding it
+        hits = [i for i, w in enumerate(waves) if inside(ev, w, now)]
+        if hits:
+            out[max(hits, key=lambda i: waves[i].start)].append(ev)
     return out
 
 
@@ -96,12 +102,17 @@ def place(projects: list[Any], kind: str, made: list[Any]) -> None:
 
 def topic_groups(lanes: list[Any], topics: Mapping[str, str], now: datetime) -> list[Wave]:
     # why: one-off lanes group by topic, not by time; each group is one Wave whose n is its position
+    # why: topics that slug the same share one id, so they share one group
     by: dict[str, list[Any]] = {}
+    shown: dict[str, str] = {}
     for ln in lanes:
         topic = topics.get(ln.id) or ln.what or ln.branch or ln.id
-        by.setdefault(topic, []).append(ln)
+        slug = owners.topic_slug(topic)
+        by.setdefault(slug, []).append(ln)
+        shown[slug] = min(shown.get(slug, topic), topic)
     out = []
-    for i, (topic, items) in enumerate(sorted(by.items()), 1):
+    for i, (slug, items) in enumerate(sorted(by.items()), 1):
+        topic = shown[slug]
         spans = [lane_span(ln, now) for ln in items]
         start = min(s for s, _ in spans)
         end = None if any(e is None for _, e in spans) else max(e for _, e in spans if e is not None)

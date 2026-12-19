@@ -139,6 +139,20 @@ class UnownedWaves(unittest.TestCase):
         self.assertEqual([e["text"] for e in one["timeline"]], ["08:30", "08:45"])
         self.assertEqual([e["text"] for e in two["timeline"]], ["10:30", "10:40"], "09:45 fell between waves")
 
+    def test_topics_that_slug_the_same_make_one_group(self) -> None:
+        prs = [
+            pr(1, at(11, "08:00"), at(11, "09:00"), title="Fix cars-table"),
+            pr(2, at(11, "09:30"), at(11, "10:00"), title="fix Cars Table!"),
+        ]
+        (w,) = waves(built([], prs))
+        self.assertEqual((w["id"], lanes(w)), ("one-off-fix-cars-table", [("U-1", "merged"), ("U-2", "merged")]))
+
+    def test_a_note_naming_no_lane_goes_to_one_overlapping_group(self) -> None:
+        prs = [pr(1, at(11, "08:00"), title="alpha"), pr(2, at(11, "09:00"), title="beta")]
+        evs = [{"at": at(11, "10:00"), "kind": "note", "project": unowned.ID, "text": "n"}]
+        got = {w["title"]: [e["text"] for e in w["timeline"]] for w in waves(built(evs, prs))}
+        self.assertEqual(got, {"one-off: alpha": [], "one-off: beta": ["n"]})
+
     def test_a_live_worktree_with_no_pr_keeps_the_wave_open(self) -> None:
         tree = unowned.Tree("agent-a1", "worktree-agent-a1", at(10, "15:00"))
         (w,) = waves(built([], [], trees=[tree]))
