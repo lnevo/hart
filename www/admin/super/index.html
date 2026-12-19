@@ -1664,13 +1664,13 @@ function hqCardTableNode(c) {
 }
 function hqCardUnscored(C) {
   const un = (C.unscored || []).filter(u => u && u.title);
-  if (!un.length) return null;
+  if (!un.length) return [];
   const box = hqH("section", { class: "box" }, hqH("h2", null, "Scorecards without a score"));
   un.forEach(u => {
     const day = hqDay(u.date + "T12:00:00-05:00");
     box.append(hqH("p", null, day + " · " + u.title + (u.text ? ". " + u.text : "")));
   });
-  return box;
+  return [box];
 }
 function hqPaintCards(got) {
   const wait = document.getElementById("cards-wait");
@@ -1690,7 +1690,7 @@ function hqPaintCards(got) {
     const dir = !prev ? "" : now.value > prev.value ? " ↑" : now.value < prev.value ? " ↓" : " →";
     return hqH("section", { class: "box" }, hqH("h2", null, c.title + " · " + (hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)) + dir),
       hqH("p", { class: "sub" }, hqCardNum(c, now.value) + " · " + (now.measured ? "measured " : "scored ") + hqDay(now.date + "T12:00:00-05:00") + " · ", hqH("a", { href: "#card-" + HQ_CARD_VIEW[c.id].slice(5) }, "Read the card")));
-  }), hqCardUnscored(C), record());
+  }), ...hqCardUnscored(C), record());
   cats.forEach(c => {
     const view = document.getElementById(HQ_CARD_VIEW[c.id]);
     if (!view) return;
@@ -1704,7 +1704,7 @@ function hqPaintCards(got) {
         hqH("p", { class: "sub" }, c.what || ""), hqCardHistory(G, c), hist,
         hqH("p", { class: "sub" }, hqCardNum(c, now.value) + " · " + (now.measured ? "measured " : "scored ") + hqDay(now.date + "T12:00:00-05:00"))),
       hqH("section", { class: "box" }, hqH("h2", null, "Area scores"), hqCardTableNode(c), ...notes),
-      hqCardUnscored(C), hqH("section", { class: "box" }, links));
+      ...hqCardUnscored(C), hqH("section", { class: "box" }, links));
   });
 }
 function hqPaintOffice(work, news) {
