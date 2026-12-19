@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import posixpath
 import re
+import shlex
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -12,15 +14,29 @@ KEY_SUFFIXES = ("pem", "p12", "pfx", "ppk", "jks", "keystore")
 # why: the Mac disk ignores case, so Web-Server and CONFIG.PHP are the same files
 SECRET = re.compile(
     r"private/web-server|\.secrets|config\.php|secrets-\S"
-    r"|(?<![\w-])(?:" + "|".join(KEY_NAMES) + r")(?![\w-])"
+    r"|(?<![^\W_])(?:" + "|".join(KEY_NAMES) + r")"
     r"|\.(?:" + "|".join(KEY_SUFFIXES) + r")(?![\w-])",
     re.IGNORECASE,
 )
 
 
+def bare_private(token: str) -> bool:
+    # why: the folder private/ holds web-server/, so naming the folder alone reads it; /private is the macOS root
+    path = token.strip("\"'").rstrip("/")
+    while posixpath.basename(path) in ("*", "**"):
+        path = posixpath.dirname(path).rstrip("/")
+    return posixpath.basename(path).lower() == "private" and posixpath.dirname(path) != "/"
+
+
 def secret_in(text: str) -> str | None:
     found = SECRET.search(text)
-    return found.group(0) if found else None
+    if found:
+        return found.group(0)
+    try:
+        tokens = shlex.split(text)
+    except ValueError:
+        tokens = text.split()
+    return next((t for t in tokens if bare_private(t)), None)
 
 
 def tool_problem(tool: str, path: str, pattern: str = "") -> str | None:
