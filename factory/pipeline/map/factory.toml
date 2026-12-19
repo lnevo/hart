@@ -2828,6 +2828,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/status/engineer.py"
+label = "engineer.py"
+kind = "generator"
+status = "live"
+path = "factory/status/engineer.py"
+desc = "The cloud Engineer's row for Running today (headquarters lane T3): reads the line 'Context: 52% at 2026-12-19 12:40 EST' (optional ', model <name>'; zones UTC, EST, EDT (checked against the date) or +HH:MM) from the '## Engineer state' section of PR #2780's body, in the PR list work.py already holds, so there is no extra gh call. Gives one session row shaped like sessions.build; a reading older than 2 h keeps the row with context null. A missing PR, section or line gives no row."
+links = [
+  { to = "factory/status/work.py", label = "imports" },
+]
+
+[[node]]
 id = "factory/status/owners.py"
 label = "owners.py"
 kind = "generator"
