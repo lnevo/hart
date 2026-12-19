@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -46,11 +47,20 @@ class Record(unittest.TestCase):
             handoff.send("b", "c", "two", self.base)
         self.assertIn("one", handoff.take("b", self.base))
 
+    def test_expired_unread_can_be_replaced_and_is_not_taken(self) -> None:
+        old = time.time() - handoff.MAX_AGE - 10
+        handoff.send("b", "a", "old", self.base, now=old)
+        self.assertEqual(handoff.take("b", self.base), "")
+        self.assertIn("expired", handoff.status("b", self.base))
+        handoff.send("b", "c", "new", self.base)
+        self.assertIn("new", handoff.take("b", self.base))
+
     def test_stale_mark_does_not_read_a_new_record(self) -> None:
-        handoff.send("b", "a", "one", self.base, now=1.0)
+        t = time.time()
+        handoff.send("b", "a", "one", self.base, now=t - 2)
         handoff.take("b", self.base)
-        handoff.send("b", "a", "two", self.base, now=2.0)
-        handoff.paths("b", self.base)[1].write_text("1.0", encoding="utf-8")
+        handoff.send("b", "a", "two", self.base, now=t - 1)
+        handoff.paths("b", self.base)[1].write_text(str(t - 2), encoding="utf-8")
         self.assertFalse(handoff.is_read("b", self.base))
         self.assertIn("two", handoff.take("b", self.base))
 

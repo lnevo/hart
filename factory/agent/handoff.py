@@ -14,6 +14,7 @@ import session_inbox
 import session_registry
 
 MAX_CHARS = 6000  # why: the text reaches the successor as start-up context, whose preview is a few KB
+MAX_AGE = 24 * 3600  # why: an unread hand-off older than this is dropped, so a stale one neither blocks a send nor starts a later session
 HOW = (
     "Hand-off: run ListAgents, ask the idle sessions, pick the first that says yes, run `make handoff-send TO=<name> "
     "FROM=<you> FILE=<text>`, then SendMessage to it with notify_when_idle. Stand down after `make handoff-status` says read."
@@ -43,8 +44,8 @@ def send(to: str, sender: str, text: str, base: Path | None = None, now: float |
     if len(text) > MAX_CHARS:
         raise HandoffError(f"the hand-off text is {len(text)} characters; at most {MAX_CHARS}")
     record, mark = paths(to, base)
-    if load(to, base) is not None and not is_read(to, base):
-        raise HandoffError(f"a hand-off for {to} is waiting unread; wait for `make handoff-status TO={to}` to say read")
+    if load(to, base) is not None and not is_read(to, base) and not is_stale(to, base, now):
+        raise HandoffError(f"a hand-off for {to} is waiting unread; wait for `make handoff-status TO={to}` to say read, or for it to expire after {MAX_AGE // 3600} hours")
     record.parent.mkdir(parents=True, exist_ok=True)
     mark.unlink(missing_ok=True)
     body = json.dumps({"from": sender, "to": to, "sent": now or time.time(), "text": text})
@@ -71,10 +72,16 @@ def is_read(to: str, base: Path | None = None) -> bool:
         return False
 
 
+def is_stale(to: str, base: Path | None = None, now: float | None = None) -> bool:
+    data = load(to, base)
+    sent = data.get("sent") if data else None
+    return not isinstance(sent, (int, float)) or (now or time.time()) - sent > MAX_AGE
+
+
 def take(to: str, base: Path | None = None, now: float | None = None) -> str:
     # why: an empty string means nothing waits, so the hook prints nothing
     data = load(to, base)
-    if data is None or is_read(to, base):
+    if data is None or is_read(to, base) or is_stale(to, base, now):
         return ""
     paths(to, base)[1].write_text(str(data.get("sent")), encoding="utf-8")
     return f"HAND-OFF from {data.get('from', '?')}: read it, then reply to {data.get('from', 'the sender')} that you have it.\n{data['text']}"
@@ -84,7 +91,7 @@ def status(to: str, base: Path | None = None, live: dict[str, int] | None = None
     data = load(to, base)
     if data is None:
         return f"{to}: no hand-off"
-    state = "read" if is_read(to, base) else "waiting"
+    state = "read" if is_read(to, base) else "expired unread" if is_stale(to, base) else "waiting"
     where = "" if live is None else (", session live" if to in live else ", session not live")
     return f"{to}: from {data.get('from')}, {state}{where}"
 
