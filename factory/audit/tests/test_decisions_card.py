@@ -239,7 +239,9 @@ class SideFiles(Folders):
     def test_closed_ticket_is_skipped_and_unknown_id_refused(self) -> None:
         path = decisions_side.side_file("tickets.jsonl")
         for n in (1, 2):
-            decisions_side.append_once(path, {"id": f"T1219-00000{n}", "at": AT.isoformat(), "text": "t"}, lambda o: False)
+            decisions_side.append_once(
+                path, {"id": f"T1219-00000{n}", "at": AT.isoformat(), "text": "t"}, lambda o: False
+            )
         self.assertTrue(decisions_side.close_ticket("T1219-000001", "done", AT))
         self.assertFalse(decisions_side.close_ticket("T1219-000001", "again", AT))
         self.assertEqual(decisions_side.ticket_ids(AT), ["T1219-000002"])
