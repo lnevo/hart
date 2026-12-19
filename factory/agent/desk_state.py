@@ -27,14 +27,16 @@ GH_TIMEOUT = 30
 
 def open_prs() -> list[str]:
     try:
-        out = subprocess.run(
+        res = subprocess.run(
             ["gh", "pr", "list", "--state", "open", "--limit", "60", "--json", "number,title,isDraft"],
             capture_output=True,
             text=True,
             timeout=GH_TIMEOUT,
             check=False,
-        ).stdout
-        prs = json.loads(out or "[]")
+        )
+        if res.returncode != 0:
+            return ["PRs: gh pr list failed; run it by hand"]
+        prs = json.loads(res.stdout or "[]")
     except (OSError, subprocess.SubprocessError, ValueError):
         return ["PRs: gh pr list failed; run it by hand"]
     return [f"PR #{p['number']}{' (draft)' if p.get('isDraft') else ''}: {p['title']}" for p in prs]
@@ -87,7 +89,7 @@ def open_section(items: list[str], limit: int = clear_session.MAX_HANDOVER) -> s
 def rebuild(text: str, items: Callable[[list[tuple[str, str]]], list[str]]) -> tuple[str, str]:
     head, parts = sections(text)
     keep = [b for n, b in parts if n[3:].strip().lower().startswith(HUMAN)]
-    gone = [b for n, b in parts if b not in keep and n != OPEN and not n.startswith(OPEN + " ")]
+    gone = [b for n, b in parts if b not in keep and n != OPEN and not n.startswith(OPEN + " (rebuilt by")]
     new = head.rstrip("\n") + "\n\n" + "".join(b.rstrip("\n") + "\n\n" for b in keep) + open_section(items(parts))
     return new, "".join(gone)
 

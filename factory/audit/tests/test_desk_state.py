@@ -79,6 +79,18 @@ class DeskStateTest(unittest.TestCase):
             self.assertIn("PR #7: y", path.read_text(encoding="utf-8"))
             self.assertEqual(len(list((base / "desk-archive").glob("desk-state-*.md"))), 1)
 
+    def test_gh_failure_is_flagged_not_empty(self) -> None:
+        failed = mock.Mock(returncode=1, stdout="")
+        with mock.patch.object(desk_state.subprocess, "run", return_value=failed):
+            self.assertEqual(desk_state.open_prs(), ["PRs: gh pr list failed; run it by hand"])
+
+    def test_other_open_heading_is_archived(self) -> None:
+        text = "# D\n\n## Open decisions\n- X\n\n## Open (rebuilt by factory/agent/desk_state.py; edit)\n- old\n"
+        new, gone = desk_state.rebuild(text, lambda parts: [])
+        self.assertIn("- X", gone)
+        self.assertNotIn("- old", gone)
+        self.assertNotIn("Open decisions", new)
+
     def test_dry_run_writes_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
