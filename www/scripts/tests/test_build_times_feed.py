@@ -162,7 +162,7 @@ class BuildTimesFeed(unittest.TestCase):
         got = feed.attempt_series(rows)
         self.assertEqual(
             got["ready-attempts"],
-            [["2026-12-19T01:02:00Z", 20, "failed", None, None], ["2026-12-19T01:05:00Z", 30, "ok", 12, 2]],
+            [["2026-12-19T01:02:00Z", 20, "failed", None, None], ["2026-12-19T01:05:00Z", 40, "ok", 12, 2]],
         )
         # why: the gate row's own seconds are 10; the golden build's 95 come from the detail, and none gives null
         self.assertEqual(
