@@ -18,6 +18,17 @@ from typing import Any, NamedTuple, TypedDict
 
 import events
 import git_cmd
+from decisions_side import (
+    answers_file,
+    comment_ids,
+    comment_lines,
+    ticket_ids,
+    ticket_lines,
+)
+from decisions_side import append_once as append_once  # why: the callers of decisions.<name> keep working
+from decisions_side import read_jsonl as read_jsonl
+from decisions_side import refused_ids as refused_ids
+from decisions_side import side_file as side_file
 
 NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
 PROJECT_FOLDERS = ("wiki/projects", "archive/history/wiki/projects")
@@ -38,13 +49,15 @@ BLOCK_LINE = re.compile(r"make answer ID=(D\d{4}-[0-9a-f]{4}) PICK=([A-Fa-f])\b"
 # why: a page bullet may end "Options: recommended | other"; without that the owner answers in words (NOTE)
 PAGE_OPTIONS = re.compile(r"\s*\bOptions?:\s*(?P<options>[^|]+(?:\|[^|]+)+)$", re.I)
 PAGE_DEFAULT = ["Answer it now (the owner's words go in NOTE)", "Not now: leave it on the page"]
+CARD_URL = "https://www.hartrailroad.com/admin/decisions/#{id}"
 HELD_BACK = "A question held back from the public page ({flag}); the session the owner talks to asks it."
 ASK_HEAD = (
     "Owner questions waiting ({n}; decision 4 of wiki/projects/housekeeping-rest.md). Ask each now with "
     "AskUserQuestion: multiple choice, the options in this order, the first marked recommended (AskUserQuestion takes "
     "4 options; with more, ask that one in chat). Then record each reply: "
     'make answer ID=<id> PICK=<letter> [NOTE="the owner\'s words"]. This list shows once in this session. '
-    "Before asking one again, or acting on a reply, once a few minutes have passed: make answer-status ID=<id>."
+    "Before asking one again, or acting on a reply, once a few minutes have passed: make answer-status ID=<id>. "
+    "Each one's card, with its context: " + CARD_URL.format(id="<id>")
 )
 ORIENT_HEAD = (
     "Owner questions waiting ({n}; the session the owner talks to asks them, make answer records the pick; "
@@ -86,6 +99,7 @@ class Waiting(TypedDict):
     text: str
     options: list[str]
     flag: str  # why: the public-text problem, if any; the portal then shows HELD_BACK, the session the real text
+    card: dict[str, Any]  # why: decisions_ask.card: why, context, links, mockup, info request, for /admin/decisions/
 
 
 class Answer(TypedDict):
@@ -99,12 +113,6 @@ class Answer(TypedDict):
     pick: str
     option: str
     note: str
-
-
-def answers_file() -> Path:
-    return Path(
-        os.environ.get("HART_DECISIONS_FILE") or Path.home() / ".cache" / "hart" / "decisions" / "answers.jsonl"
-    )
 
 
 def repo_root(main: bool = False) -> Path | None:
@@ -179,6 +187,7 @@ class Question(NamedTuple):
     lane: str = ""
     session: str = ""
     branch: str = ""
+    card: dict[str, Any] | None = None  # why: decisions_ask's checked fields (why, context, links, mockup ...)
 
 
 def ask(
@@ -220,7 +229,7 @@ def ask(
     did = decision_id(when.isoformat(), project, question)
     return events.append(
         "ask", question, at=when, folder=folder, id=did, project=project, lane=lane, session=session, branch=branch,
-        options=options, key=key,
+        options=options, key=key, **(asked.card or {}),
     )  # fmt: skip
 
 
@@ -309,9 +318,12 @@ def asks(evs: Iterable[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], set[
 
 def questions(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> list[Waiting]:
     # why: the real text, for the session the owner talks to only; the portal reads waiting()
+    import decisions_ask  # why: it imports this module, so it loads when the list is built
+
     evs = list(evs)
     found, answered = asks(evs)
     check = check or name_check()
+    cards = decisions_ask.Cards.load()
     # why: two sessions can turn the same page item into an ask at once; an answer closes the asks of its key before it
     # why: a re-ask made days later is a new question
     when = answered_at(evs)
@@ -334,6 +346,7 @@ def questions(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> 
                 text=str(ev.get("text", "")),
                 options=[str(o) for o in ev["options"]],
                 flag=ask_problem(ev, check),
+                card=cards.card(ev),
             )
         )
     return out
@@ -477,84 +490,6 @@ def answer(
     return record
 
 
-def side_file(name: str) -> Path:
-    # why: tickets and comments sit beside the answers file, outside git, as the answers do
-    return answers_file().parent / name
-
-
-def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    try:
-        with path.open(encoding="utf-8") as fh:
-            for line in fh:
-                try:
-                    rec = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(rec, dict):
-                    out.append(rec)
-    except OSError:
-        return []
-    return out
-
-
-def append_once(path: Path, rec: dict[str, Any], same: Callable[[dict[str, Any]], bool]) -> bool:
-    if any(same(old) for old in read_jsonl(path)):
-        return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-    try:
-        os.write(fd, (json.dumps(rec, ensure_ascii=False) + "\n").encode())
-    finally:
-        os.close(fd)
-    return True
-
-
-def ticket_ids(now: datetime | None = None) -> list[str]:
-    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
-    return [
-        str(t["id"]) for t in read_jsonl(side_file("tickets.jsonl")) if str(t.get("at", "")) >= since and t.get("id")
-    ]
-
-
-def refused_ids(now: datetime | None = None) -> list[str]:
-    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
-    return [
-        str(r["id"]) for r in read_jsonl(side_file("refused.jsonl")) if str(r.get("at", "")) >= since and r.get("id")
-    ]
-
-
-def ticket_lines(now: datetime | None = None) -> list[str]:
-    when = now or events.now()
-    since = (when - timedelta(days=ANSWER_DAYS)).isoformat()
-    found = [t for t in read_jsonl(side_file("tickets.jsonl")) if str(t.get("at", "")) >= since]
-    if not found:
-        return []
-    out = [f"Owner tickets for the front desk, last {ANSWER_DAYS} days ({len(found)}):"]
-    out += [f"  {t.get('id')} {str(t.get('sent') or t.get('at'))[:16]}: {t.get('text')}" for t in found]
-    return out
-
-
-def comment_ids(now: datetime | None = None) -> list[str]:
-    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
-    return [
-        str(c["id"]) for c in read_jsonl(side_file("comments.jsonl")) if str(c.get("at", "")) >= since and c.get("id")
-    ]
-
-
-def comment_lines(now: datetime | None = None) -> list[str]:
-    when = now or events.now()
-    since = (when - timedelta(days=ANSWER_DAYS)).isoformat()
-    found = [c for c in read_jsonl(side_file("comments.jsonl")) if str(c.get("at", "")) >= since]
-    if not found:
-        return []
-    out = [f"Owner comments on open decisions, last {ANSWER_DAYS} days ({len(found)}; the decision stays open):"]
-    out += [
-        f"  {c.get('id')} {c.get('project', '')} {c.get('lane', '')}".rstrip() + f": {c.get('note')}" for c in found
-    ]
-    return out
-
-
 def as_answer(rec: dict[str, Any]) -> Answer:
     def text(key: str) -> str:
         return str(rec.get(key) or "")
@@ -645,8 +580,12 @@ def orient_lines(
             f"Owner tickets and comments: {len(ticket_ids(when))} ticket(s), {len(comment_ids(when))} comment(s) "
             f"in {ANSWER_DAYS} days; make orient lists them"
         ]
+    import decisions_ask  # why: it imports this module, so it loads when the lines are built
+
+    items = recent_questions(when)
     return (
-        question_lines(recent_questions(when), ORIENT_HEAD)
+        question_lines(items, ORIENT_HEAD)
+        + decisions_ask.info_lines(items)
         + owner
         + (tail if short else answer_lines(path, when, branch))
     )
@@ -709,20 +648,6 @@ def current_branch() -> str:
         return ""
 
 
-def run_ask(args: argparse.Namespace) -> None:
-    asked = Question(
-        args.project, args.question, split_options(args.options), args.lane, args.session, current_branch()
-    )
-    try:
-        ev = ask(asked)
-    except AlreadyAsked as err:
-        print(err)  # why: the existing id is the result; the caller uses it as it would a new one
-        return
-    print(f"Asked {ev['id']}; the status portal lists it at its next build. Answer blocks:")
-    for i, option in enumerate(ev["options"]):
-        print("\n" + block(ev["id"], ev["project"], ev.get("lane", ""), LETTERS[i], option))
-
-
 def run_status(args: argparse.Namespace) -> None:
     did = args.id.strip()
     if not ID.fullmatch(did):
@@ -732,18 +657,13 @@ def run_status(args: argparse.Namespace) -> None:
     print(" ".join(x for x in (st.state, st.pick) if x))
 
 
-RUNNERS: dict[str, Callable[[argparse.Namespace], None]] = {"ask": run_ask, "status": run_status}
+RUNNERS: dict[str, Callable[[argparse.Namespace], None]] = {"status": run_status}
 
 
 def main(argv: list[str] | None = None) -> int:
+    # why: make ask runs decisions_ask.py, which holds the card fields (WHY, CONTEXT, LINKS, MOCKUP ...)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    a = sub.add_parser("ask", help="log a decision waiting on the owner (shown on the status portal)")
-    a.add_argument("--project", default="", help=f"the wiki/projects page slug, or {events.UNOWNED} for one-off work")
-    a.add_argument("--question", default="")
-    a.add_argument("--options", default="", help='"A|B|C", recommended first')
-    a.add_argument("--lane", default="")
-    a.add_argument("--session", default="", help="this session's name (ListAgents prints it), so the answer reaches it")
     r = sub.add_parser("answer", help="record the owner's pick from an answer block; no ID or block: list the answers")
     r.add_argument("--id", default="")
     r.add_argument("--pick", default="")
@@ -769,6 +689,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Recorded in {answers_file()}:")
             print(block(rec["id"], rec["project"], rec["lane"], rec["pick"], rec["option"]))
             print(tell_line(rec))
+            import decisions_post  # why: it imports this module, so it loads when the command runs
+
+            print(decisions_post.post_chat(rec))
         elif args.cmd == "pull":
             import decisions_feed  # why: the feed module imports this one, so it loads here, when the command runs
 
