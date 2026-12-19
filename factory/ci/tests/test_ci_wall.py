@@ -33,6 +33,11 @@ class CiWall(unittest.TestCase):
         self.assertEqual(got, {"wall": 600, "queue": 20, "slowest": 360})
         self.assertEqual(ci_wall.measures("2026-12-19T01:00:00Z", "2026-12-19T01:01:00Z", []), {"wall": 60})
 
+    def test_a_re_run_starts_at_run_started_at(self) -> None:
+        info = {"created_at": "2026-12-19T01:00:00Z", "run_started_at": "2026-12-19T01:05:00Z"}
+        self.assertEqual(ci_wall.started(info), "2026-12-19T01:05:00Z")
+        self.assertEqual(ci_wall.started({"created_at": "2026-12-19T01:00:00Z"}), "2026-12-19T01:00:00Z")
+
     def test_the_line_names_each_measure(self) -> None:
         self.assertEqual(
             ci_wall.line({"wall": 600, "queue": 20, "slowest": 360}),

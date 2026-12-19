@@ -134,6 +134,18 @@ class BuildTimesFeed(unittest.TestCase):
         self.assertEqual(got["ci-pr-queue-wait"], [["2026-12-19T01:10:00Z", 30]])
         self.assertEqual(feed.pr_measures({**run, "event": "push"}, jobs), {})
 
+    def test_a_re_run_is_measured_from_its_own_start(self) -> None:
+        run = {
+            "event": "pull_request",
+            "created_at": "2026-12-19T01:00:00Z",
+            "run_started_at": "2026-12-19T01:06:00Z",
+            "updated_at": "2026-12-19T01:08:00Z",
+        }
+        jobs = [["plan", "2026-12-19T01:06:10Z", "2026-12-19T01:06:20Z", "success"]]
+        got = feed.pr_measures(run, jobs)
+        self.assertEqual(got["ci-pr-wall"], [["2026-12-19T01:08:00Z", 120]])
+        self.assertEqual(got["ci-pr-queue-wait"], [["2026-12-19T01:08:00Z", 10]])
+
     def test_attempts_leave_out_refused_starts_and_keep_failed_runs(self) -> None:
         def r(stamp: str, step: str, result: str = "ok", mode: str = "", detail: str = "") -> list[str]:
             return [stamp, "ready", step, "10", result, mode, "wt", "", "", "", detail][: 11 if detail else 7]

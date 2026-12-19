@@ -63,6 +63,7 @@ def ranked(rows: list[Row], runner: str, top: int) -> list[str]:
 
 def local(rows: list[Row], top: int) -> list[str]:
     out = []
+    rows = [r for r in rows if r.runner != "land"]  # why: the landed row spans time the ready and wait rows already count
     # why: waits first (nothing runs while they last), then the runners by their total seconds
     spent: dict[str, float] = defaultdict(float)
     for r in rows:

@@ -38,6 +38,11 @@ def measures(created: str, ended: str, jobs: list[list]) -> dict[str, int]:
     return found
 
 
+def started(info: dict) -> str:
+    # why: created_at does not reset on a re-run; run_started_at does
+    return info.get("run_started_at") or info["created_at"]
+
+
 def line(found: dict[str, int]) -> str:
     names = (("wall", "CI wall from run created"), ("slowest", "slowest shard"), ("queue", "queue wait"))
     return "build-times: " + "; ".join(f"{label} {found[key]} s" for key, label in names if key in found)
@@ -56,7 +61,7 @@ def main() -> int:
             [j["name"], j.get("started_at"), j.get("completed_at"), j.get("conclusion")]
             for j in gh(f"repos/{repo}/actions/runs/{run}/jobs?per_page=100").get("jobs", [])
         ]
-        text = line(measures(info["created_at"], datetime.now(UTC).strftime(STAMP), jobs))
+        text = line(measures(started(info), datetime.now(UTC).strftime(STAMP), jobs))
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
             out.write(text + "\n")
     except (KeyError, ValueError, OSError, subprocess.SubprocessError) as err:

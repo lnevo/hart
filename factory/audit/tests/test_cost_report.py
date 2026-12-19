@@ -38,6 +38,10 @@ class Local(unittest.TestCase):
         self.assertEqual("| heavy-slot | 2 | 310 | 600 | 10 |", first)
         self.assertIn("| habits |", C.ranked(rows, "check", 5)[0])
 
+    def test_the_land_row_is_not_summed_into_a_section(self) -> None:
+        rows = [*C.parse(LOG, SINCE), C.Row(SINCE + 1, "land", "landed", 9999.0, "ok")]
+        self.assertNotIn("## land", "\n".join(C.local(rows, 5)))
+
     def test_only_sections_with_rows_are_printed(self) -> None:
         text = "\n".join(C.local(C.parse(LOG, SINCE), 5))
         self.assertLess(text.index("## wait"), text.index("## check"))

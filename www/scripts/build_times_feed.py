@@ -138,9 +138,10 @@ def pr_measures(run: dict, jobs: list[list]) -> dict[str, list[list]]:
     if run.get("event") != "pull_request" or not run.get("created_at"):
         return {}
     end = run["updated_at"]
-    found = {"ci-pr-wall": seconds_between(run["created_at"], end)}
+    begin = run.get("run_started_at") or run["created_at"]  # why: created_at does not reset on a re-run
+    found = {"ci-pr-wall": seconds_between(begin, end)}
     starts = [j[1] for j in jobs if j[1]]
-    found["ci-pr-queue-wait"] = max(0, seconds_between(run["created_at"], min(starts)) or 0) if starts else None
+    found["ci-pr-queue-wait"] = max(0, seconds_between(begin, min(starts)) or 0) if starts else None
     shards = [seconds_between(j[1], j[2]) for j in jobs if re.match(r"check shard \d/3", j[0]) and j[3] == "success"]
     found["ci-pr-slowest-shard"] = max((x for x in shards if x), default=None)
     return {sid: [[end, secs]] for sid, secs in found.items() if secs is not None}
