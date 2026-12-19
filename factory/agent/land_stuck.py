@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import subprocess
@@ -10,21 +11,19 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
 import land  # noqa: E402
 from land_job import job_pid  # noqa: E402
 
 STUCK_SECONDS = 15 * 60
-# why: (pattern, phase), first match wins; the log has no phase field, so the phase is read from its wording
-PHASES = [
-    (r"in line behind", "queued"),
-    (r"Merged #|ended with exit 0", "merged"),
-    (r"conflicts with main", "conflict"),
-    (r"behind main|update-branch|head moved", "update-branch"),
-    (r"not registered|waiting for GitHub|waiting for the merge", "wait-check"),
-    (r"auto-merge armed", "armed"),
-    (r"guards passed|marked ready", "guards"),
-]
+# why: the land log has no phase field, so the phase is read from its wording; first matching row wins
+with Path(__file__).with_name("land_phases.csv").open(encoding="utf-8", newline="") as f:
+    PHASES = [(row["pattern"], row["phase"]) for row in csv.DictReader(f)]
 NOISE = re.compile(
     r"^(housekeeping|kept |waiting /|worktree sweep|main checkout|stale claims|no stale|progress prune|ships:|overlap|action:)"
 )
