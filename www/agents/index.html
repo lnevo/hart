@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How agents work on HART</title>
+<link rel="canonical" href="https://www.hartrailroad.com/agents/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HART Railroad">
+<meta property="og:title" content="How agents work on HART">
+<meta property="og:description" content="AI agents help build the software, control panels and website for a basement HO scale model railroad.">
+<meta property="og:url" content="https://www.hartrailroad.com/agents/">
+<meta property="og:image" content="https://www.hartrailroad.com/assets/share/behind-agents.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="How agents work on HART: lanes of work run from orient through worktree, build, ready, review and land to deploy.">
+<meta name="twitter:card" content="summary_large_image">
+
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f6f1e6;--ink:#102e36;--soft:#405960;--accent:#096b6a;--sun:#ffc458;--far:#bed1c5;--mid:#7da9a3;--hill:#397778;--pine:#164954;--near:#092833;--sky:#ffe5ad;--gold:#ffc450}
+:root.dark{color-scheme:dark;--paper:#0e1418;--ink:#e3eaef;--soft:#b4c7cf;--accent:#9fd3e0;--sun:#fff0c3;--far:#455f72;--mid:#314d63;--hill:#21394e;--pine:#122736;--near:#06111b;--sky:#284b60}
+body,h1,h2,p{margin:0}
+body{background:var(--paper);color:var(--ink);font:500 clamp(18px,1.55vw,32px)/1.45 system-ui,sans-serif}
+header{position:absolute;top:0;width:100%;display:flex;align-items:center;padding:clamp(16px,3vh,42px) 5%;z-index:3}
+header b{font:900 clamp(23px,2vw,42px) Arial;letter-spacing:-.04em}
+header span{font-size:.72em;margin-left:1em;border-left:1px solid;padding-left:1em;color:var(--soft)}
+button{margin-left:auto;border:1px solid color-mix(in srgb,currentColor 32%,transparent);background:none;color:inherit;border-radius:50%;width:max(44px,3vw);aspect-ratio:1;display:grid;place-items:center;cursor:pointer}
+button:hover{background:var(--far)}
+.dark #moon,html:not(.dark) #day{display:none}
+.hero{height:100vh;height:100svh;min-height:660px;position:relative;overflow:hidden;text-align:center;background:linear-gradient(var(--paper) 48%,var(--sky) 78%)}
+.intro{position:absolute;top:13%;width:100%;z-index:1}
+h1,h2{font-family:"Helvetica Neue",Arial,sans-serif;letter-spacing:-.066em;line-height:.96;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(60px,min(8vw,12svh),220px)}
+em{font-style:normal;color:var(--accent)}
+p{color:var(--soft);max-width:36ch;margin:1.1em auto 0;text-wrap:pretty}
+.intro p{max-width:45ch;width:90%;font-size:clamp(17px,min(1.6vw,2.5svh),36px);text-wrap:balance}
+.land{position:absolute;width:max(100%,145svh);height:51%;bottom:0;left:50%;transform:translateX(-50%)}
+.dark #crossing{--near:#7394a4;--hill:#456578;--pine:#587b8d}
+small,.scroll{font:700 clamp(12px,.94vw,20px)/1.5 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.scroll{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);text-decoration:none;color:white;white-space:nowrap;padding:10px}
+.scroll span{color:var(--gold);font-size:1.5em;vertical-align:middle}
+section{min-height:100vh;min-height:100svh;display:grid;place-items:center;text-align:center;padding:10vh 6vw}
+h2{font-size:clamp(46px,6.6vw,172px);margin-top:.28em}
+.crew{width:min(88vw,1100px,85vh);display:block;margin:5vh auto 0}
+.journey{background:#101e29;color:#edf5f7;--soft:#bbced7;--accent:var(--gold);display:grid;grid-template-columns:54% 46%;position:relative}
+.diagram{height:100svh;position:sticky;top:0;display:grid;place-items:center;padding-left:5vw}
+.diagram svg{width:100%;max-height:82vh}
+.steps section{text-align:left;justify-items:start;padding-left:5vw}
+.steps h2{font-size:clamp(44px,5vw,135px)}
+.steps p{margin-left:0;max-width:29ch}
+#label{transform:translateY(calc(-50px * var(--lift,0)))}
+#trace{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--progress,0))}
+#stamp{opacity:var(--done,0)}
+.stop{background:#09151e;color:#fff7e8;--soft:#c0ced4;--accent:#ff9487}
+.stop svg{height:30vh;display:block;margin:0 auto 4vh}
+#railroad{background:color-mix(in srgb,var(--paper) 86%,var(--mid))}
+#railroad section{padding:24px 4vw}
+#railroad h2{font-size:clamp(36px,5vw,8svh);margin:0 0 .65em}
+.chart{width:min(92vw,36em);font-size:clamp(15px,2.2svh,24px);font-weight:700;line-height:1.3}
+.tier{display:flex;justify-content:center;position:relative}
+.tier span{background:var(--paper);border:2px solid var(--accent);border-radius:.5em;padding:.48em .7em}
+.tier:first-child span{background:var(--accent);color:var(--paper)}
+.tier+.tier{padding-top:1.1em}
+.tier+.tier:before{content:"";position:absolute;top:0;height:1.1em;border-left:2px solid var(--accent)}
+.fork,.team{display:grid;grid-template-columns:1fr 1fr;gap:.6em}
+.team{grid-template-columns:repeat(3,1fr)}
+.chart .fork,.chart .team{padding-top:1.6em}
+.fork:after,.team:after{content:"";position:absolute;inset:.75em calc(25% - .15em) auto;height:.85em;border:2px solid var(--accent);border-bottom:0}
+.team:after{left:calc(16.667% - .2em);right:calc(16.667% - .2em)}
+.chart .fork:before{height:.75em}
+.chart .team:before{height:.75em}
+.chart .fork:before,.chart .team:before{left:calc(50% - 1px)}
+.chart .offices{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--accent);border-radius:.5em;background:var(--paper);padding:.55em 0;row-gap:.28em;font-weight:500}
+.offices small{grid-column:1/-1}
+.chart .offices{margin-top:1.6em}
+.chart .offices:before{top:calc(-.85em - 2px);left:50%;height:.85em}
+.offices:after{content:"";position:absolute;inset:calc(-1.6em - 2px) calc(25% - .15em) auto;height:.75em;border:2px solid var(--accent);border-top:0}
+@media(prefers-reduced-motion:no-preference) and (min-height:650px) and (min-width:360px){
+ #railroad{height:220svh}
+ #railroad section{position:sticky;top:0}
+ .tier{opacity:var(--show,1);transform:translateY(calc(12px * (1 - var(--show,1))))}
+}
+@media(max-width:760px){
+h1{font-size:min(12.6vw,9svh)}
+.intro{top:17%}
+.intro p{max-width:32ch}
+.land{width:232%;height:min(51%,95vw);left:37%}
+.hero{background:linear-gradient(var(--paper) 48%,var(--sky) 85%)}
+.journey{display:block}
+.diagram{height:44svh;padding:0 4%;background:#101e29;z-index:1}
+.diagram svg{max-height:42svh}
+.steps section{min-height:95svh;align-items:start;padding:5vh 8vw}
+.steps section:last-child{min-height:56svh}
+.crew{width:100%}
+}
+@media(prefers-reduced-motion:no-preference){
+html{scroll-behavior:smooth}
+.rise{transition:opacity .75s,transform .8s}
+.waiting{opacity:0;transform:translateY(32px)}
+}
+@media(prefers-reduced-motion:reduce){
+.diagram{position:relative;height:auto;padding:5vw}
+.steps section{min-height:0;padding:7vh 6vw}
+#label{transform:translateY(-50px)}
+#trace{stroke-dashoffset:0}
+#stamp{opacity:1}
+}
+details{margin:3em auto 0;max-width:38em;font-size:.86em}
+summary{cursor:pointer;color:var(--accent);padding:.65em}
+details p{text-align:left;max-width:unset}
+</style>
+<script>document.documentElement.classList.toggle('dark',matchMedia('(prefers-color-scheme:dark)').matches)</script>
+</head>
+<body>
+<header>
+<svg width="44" height="32" viewBox="0 0 44 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><path d="M15 2 4 30M25 2l11 28M10 7h20M7 13h26M5 20h30M1 28h38"/></svg>
+<b>HART</b><span>Behind the layout</span>
+<button aria-label="Dark mode" id="theme"><svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round"><path id="moon" d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/><g id="day"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
+</header>
+<main>
+<div class="hero">
+<div class="intro">
+<h1>How agents<br>work on <em>HART</em></h1>
+<p>AI agents help build the software, control panels and website for a basement HO scale model railroad.</p>
+</div>
+<svg class="land" viewBox="0 0 1600 520" preserveAspectRatio="none" role="img" aria-label="A gold and teal HART freight train crosses the PC&amp;Y bridge at Neville Island. A Pennsylvania-Petit camelback and a Double Warren truss on stone piers lead to the island girders.">
+<defs>
+<path id="fir" d="M0 0 -10 28 -5 26 -16 48 -9 45 -22 70 -12 67 -27 93 -3 88 -3 100 3 100 3 88 27 93 12 67 22 70 9 45 16 48 5 26 10 28Z"/>
+<g id="truck" fill="#081b26"><circle cx="0" cy="0" r="10"/><circle cx="38" r="10"/><rect x="-9" y="-12" width="56" height="14" rx="5"/><path stroke="#536168" stroke-width="6" stroke-linecap="round" d="M0 0h1m36 0h1M9-6h20"/></g>
+<g id="box">
+<path fill="currentColor" d="M217-87l20 4v62h-20Z"/>
+<path fill="#061c29" opacity=".55" d="M217-87l20 4v62h-20Z"/>
+<path stroke="#102937" stroke-width="2" d="M218-76l18 4m-18 9 18 4m-18 9 18 4m-18 9 18 4"/>
+<use href="#truck" x="24" y="-10"/><use href="#truck" x="155" y="-10"/>
+<path fill="currentColor" d="M0-83h217v61H0z"/>
+<path stroke="#0a2331" opacity=".32" stroke-width="52" stroke-dasharray="4 10" d="M8-55H211"/>
+<path fill="currentColor" stroke="#102937" stroke-width="3" d="M83-78h51v55H83z"/>
+<path stroke="#102937" stroke-width="6" d="M0-84h217M-8-21h233"/>
+<path stroke="#fff5d5" stroke-width="3" d="M12-68h26m-26 6h19m148 27h23"/>
+</g>
+<pattern id="ashlar" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="#645249"/><path d="M0 0H20M0 5H20M5 0V5M15 5V10" stroke="#b79a74" stroke-width=".8"/></pattern>
+<g id="pier"><path d="M-28 0H28L31 32H-31Z" fill="url(#ashlar)"/><path d="M-28 0H-11L-12 32H-31Z" fill="#172f36" opacity=".6"/><path d="M-30 1H30" stroke="#27373a" stroke-width="5"/></g>
+<g id="steel" fill="none" stroke-linejoin="round">
+<!-- Pennsylvania-Petit, subdivided panels -->
+<path stroke-width="4" d="M92 142L119 96 167 75 213 69 260 69 310 78 350 144Z"/>
+<path stroke-width="2" d="M119 96V142L167 75V143L213 69V143M260 69V143L213 69M310 78V144L260 69"/>
+<path stroke-width="1.25" d="M143 86V143M190 72V143M236 69V143M285 74V143M119 96L143 110 167 143 190 106 213 143 236 106 260 143 285 111 310 144M119 119L143 110 167 109 190 106H236L260 107 285 111 310 111"/>
+<!-- Double Warren -->
+<path stroke-width="5" d="M350 144L398 64 736 32 824 149Z"/>
+<path stroke-width="3.5" d="M398 64L456 145 516 53 580 146 650 40 722 148 767 73M398 144L456 59 516 146 580 47 650 147 736 32M736 32L782 149"/>
+<path stroke-width="2" d="M398 64V144M456 59V145M516 53V146M580 47V146M650 40V147M736 32L722 148M398 69L736 37"/>
+</g>
+</defs>
+<circle cx="1165" cy="145" r="106" fill="var(--sun)"/>
+<g fill="var(--paper)" opacity=".78"><path d="M850 122h337l-120-6-34-10-43 4-33-12-54 17zM167 84h432l-164-9-47-16-42 7-31-4-54 15zM1220 77h245l-83-8-34-10-56 12z"/></g>
+<g id="mountains">
+<path fill="var(--far)" d="M-50 87 75 39 242 139 365 86 470 159 594 111 728 183 859 123 918 149 1032 86 1156 170 1294 101 1400 131 1515 44 1650 93V520H-50Z"/>
+<path fill="var(--mid)" d="M0 86 147 149 218 120 420 222 500 189 675 250 897 170 978 205 1090 148 1187 199 1390 85 1600 151V520H0Z"/>
+<path fill="var(--hill)" d="M0 113Q240 153 460 277L690 316Q902 254 1078 260L1400 146 1600 106V520H0Z"/>
+<g id="woods" fill="var(--hill)"/>
+</g>
+<path fill="var(--pine)" d="M0 232 800 464 1600 199V520H0Z"/>
+<g fill="var(--near)">
+<path d="M0 302Q300 367 610 435Q932 488 1600 283V520H0Z"/>
+<g id="front"/>
+<path d="M1313 366V132h8v234zM1280 142h75v6h-75zm0 20h75v6h-75z"/>
+<path d="M1286 145q178 74 330-29M1347 145q150 53 270-42M1286 165q178 74 330-29" stroke="var(--near)" stroke-width="2" fill="none"/>
+</g>
+<g id="crossing" transform="translate(0 345) scale(1.6)">
+<!-- Level the entire crossing, including the train on the sloping rail. -->
+<g transform="matrix(1 -0.00831354 0 1 0 -132)">
+<use href="#pier" transform="translate(95 146) scale(.71 .62)"/><use href="#pier" transform="translate(350 149) scale(1 .83)"/><use href="#pier" transform="translate(824 154) scale(1.22 1.05)"/>
+<use href="#steel" transform="translate(35 12) scale(1 .90)" stroke="var(--hill)"/>
+<g fill="none" stroke="var(--pine)" stroke-width="2"><path d="M119 96L154 98 167 75 202 80 213 69 248 74 260 69 295 74 310 78 345 82 385 144M398 64L433 70 456 59 491 65 516 53 551 60 580 47 615 54 650 40 685 48 736 32 771 41 824 149M736 32L803 84 758 61 786 62 771 41M310 78L361 105 327 106 345 82"/></g>
+<g id="train">
+<use href="#box" color="#ba503c"/>
+<use href="#box" color="#31616a"/>
+<use href="#box" color="#e8a437"/>
+<use href="#box" color="#b94c3a"/>
+<g>
+<path fill="#092e39" d="M-56-102l22 5 10 10v25l-22-3v-24Z"/>
+<path fill="#bc7525" d="M-18-65l20 4v35l-20-1Z"/>
+<path fill="#fff1c0" d="M-18-49l20 3v4l-20-3Z"/>
+<use href="#truck" x="-260" y="-10"/><use href="#truck" x="-91" y="-10"/>
+<path fill="#091f2b" d="M-302-26h300v10h-12l10 14h-17l-10-14h-93v12h-91v-12h-87zM-212-85v-10h24v10"/>
+<path fill="#104553" d="M-283-27v-56h178v-16h49l10 10v24h28v38Z"/>
+<path fill="#ffbd40" d="M-283-48h162l33-24v-24h31l11 9v22h28v38h-265z"/>
+<path fill="#112938" d="M-110-102h54l13 9h-67zM-99-88h20v17h-20zM-74-88h17l5 4v13h-22z"/>
+<path stroke="#fff1c0" stroke-width="4" fill="none" d="M-283-43h167l33-22M-300-27v-27h16m266 0h12v26M-300-26H-3"/>
+<path stroke="#081f29" stroke-width="23" stroke-dasharray="3 4" d="M-275-66h51m80 0h24"/>
+<text x="-216" y="-56" fill="#fff3cf" font-size="22" font-family="Arial" font-weight="900" letter-spacing="3">HART</text>
+<circle cx="-45" cy="-78" r="5" fill="#fffacf"/>
+</g>
+</g>
+<use href="#steel" stroke="var(--near)"/>
+<path d="M0 142L842 149" stroke="var(--near)" stroke-width="7"/>
+<path d="M0 137L842 144M0 132L842 139" stroke="var(--near)" stroke-width="1.5"/>
+<path d="M0 137L842 144" stroke="var(--near)" stroke-dasharray="1 10" stroke-width="10"/>
+<path fill="var(--near)" d="M813 152V128L1000 130V156Z"/><path stroke="var(--hill)" stroke-dasharray="2 21" stroke-width="20" d="M818 141L1000 143"/>
+<path stroke="var(--hill)" opacity=".7" stroke-width="2" d="M38 169H142M298 179H390M309 184H362M756 189H896M795 194H884M135 192H251"/>
+</g>
+</g>
+</svg>
+<a class="scroll" href="#railroad">Follow one job <span>↓</span></a>
+</div>
+<div id="railroad">
+<section aria-labelledby="org-title"><div>
+<h2 id="org-title">Meet the railroad crew.</h2>
+<div class="chart">
+<div class="tier"><span>General Manager · Owner</span></div>
+<div class="tier"><span>Superintendent</span></div>
+<div class="tier fork"><span>Trainmaster</span><span>Dispatcher</span></div>
+<div class="tier offices">
+<small>Departments</small>
+<div>Drafting</div><div>Signal &amp; Comms</div>
+<div>Mechanical</div><div>Traffic</div>
+<div>Engineering</div><div>Corporate History</div>
+<div>Secretary’s Office</div><div>Public Relations</div>
+</div>
+<div class="tier"><span>One conductor per project</span></div>
+<div class="tier team"><span>Claude</span><span>Grok</span><span>Codex</span></div>
+</div>
+</div></section>
+</div>
+<section id="ask">
+<div class="rise">
+<small>Example request</small>
+<h2>“Can you move<br>that label?”</h2>
+<p>The General Manager asks the Superintendent to move “WEST” off the track line.</p>
+<svg class="crew" viewBox="0 0 600 125" aria-hidden="true">
+<path d="M0 71H600M370 71l60-50h170" stroke="var(--accent)" fill="none" stroke-width="6"/>
+<path d="M255 46h90" stroke="var(--ink)" stroke-width="4"/>
+<rect x="228" y="34" width="65" height="24" rx="12" fill="var(--ink)"/>
+<circle cx="244" cy="46" r="7" fill="#fa6955"/><circle cx="264" cy="46" r="7" fill="var(--soft)"/>
+<text x="300" y="82" fill="var(--ink)" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="30">WEST</text>
+<ellipse cx="300" cy="65" rx="105" ry="55" transform="rotate(-6 300 65)" stroke="#df6143" fill="none" stroke-width="4"/>
+</svg>
+</div>
+</section>
+<section><div class="rise">
+<small>Who takes it?</small>
+<h2>Over to Drafting.</h2>
+<p>The Dispatcher sends the request to the panel project’s conductor.</p>
+</div></section>
+<div class="journey">
+<div class="diagram">
+<svg viewBox="0 0 640 450" role="img" aria-label="Example panel. The WEST label moves above the track as the job progresses from copy to review to landed.">
+<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="#476271"/></pattern></defs>
+<rect x="3" y="3" width="634" height="320" rx="14" fill="#152935" stroke="#48616e" stroke-width="2"/>
+<rect x="6" y="6" width="628" height="314" fill="url(#grid)"/>
+<g fill="#a8c1ce"><circle cx="25" cy="25" r="4"/><circle cx="615" cy="25" r="4"/><circle cx="25" cy="300" r="4"/><circle cx="615" cy="300" r="4"/></g>
+<path d="M25 185H615M365 185l78-78h172M130 185l72 72h330" fill="none" stroke="#a1c5cf" stroke-width="9"/>
+<path d="M86 149h79v25m-12 0h24" fill="none" stroke="white" stroke-width="4"/>
+<rect x="65" y="132" width="78" height="34" rx="17" fill="#071117"/>
+<circle cx="84" cy="149" r="10" fill="#ff6a5b"/><circle cx="108" cy="149" r="10" fill="#324654"/>
+<g font-family="monospace" font-size="24" font-weight="bold" text-anchor="middle" fill="#f6f3dc">
+<text id="label" x="242" y="196" font-size="40" fill="#ffca64">WEST</text>
+<text x="548" y="84">EAST</text>
+<g id="stamp" fill="#78e5bb"><path d="M42 270l10 10 23-28" stroke="#78e5bb" fill="none" stroke-width="6"/><text x="134" y="281">SAVED</text></g>
+<path d="M80 380H560" stroke="#46606b" stroke-width="5"/>
+<path id="trace" d="M80 380H560" pathLength="1" stroke="#ffc450" stroke-width="6"/>
+<g fill="#101e29" stroke="#ffc450" stroke-width="4"><circle cx="80" cy="380" r="11"/><circle cx="320" cy="380" r="11"/><circle cx="560" cy="380" r="11"/></g>
+<circle id="marker" cx="80" cy="380" r="11" fill="#ffc450"/>
+<text x="80" y="430">COPY</text><text x="320" y="430">REVIEW</text><text x="560" y="430">DONE</text>
+</g></svg>
+</div>
+<div class="steps">
+<section><div><small>Build</small><h2>Give the track<br>some room.</h2><p>Claude moves “WEST” above the line on a copy of the panel.</p></div></section>
+<section><div><small>Review</small><h2>Did anything<br>else move?</h2><p>A second Claude agent reviews the fix, and Codex verifies each finding.</p></div></section>
+<section><div><small>Done</small><h2>One clear label.</h2><p>The conductor adds the approved fix to the shared files.</p></div></section>
+</div>
+</div>
+<section class="stop"><div class="rise">
+<svg viewBox="0 0 240 340" aria-hidden="true">
+<defs><radialGradient id="red"><stop stop-color="#ffddd0"/><stop offset=".55" stop-color="#ff5146"/><stop offset="1" stop-color="#ed231c"/></radialGradient><radialGradient id="glow"><stop stop-color="#ff392c" stop-opacity=".6"/><stop offset="1" stop-color="#ff392c" stop-opacity="0"/></radialGradient></defs>
+<path d="M120 200v140" stroke="#65808e" stroke-width="18"/>
+<rect x="62" y="41" width="116" height="257" rx="58" stroke="#55717e" stroke-width="4" fill="#030911"/>
+<circle cx="120" cy="99" r="99" fill="url(#glow)"/>
+<g stroke="#30444e" stroke-width="4" fill="#12212c"><circle cx="120" cy="99" r="32" fill="url(#red)"/><circle cx="120" cy="170" r="32"/><circle cx="120" cy="241" r="32"/></g>
+</svg>
+<small>Safety First</small><h2>Red means stop.<br>For agents too.</h2>
+<p>When people are running trains, agents keep their hands off the layout.</p>
+<details><summary>Go deeper into today’s safeguards</summary>
+<p><b>Rules</b> record decisions the owner wants to keep. A hook can stop an action before it breaks a rule.</p>
+<p><b>Checks</b> test proposed changes. For example, a website check builds a temporary copy and looks for missing pages and images.</p>
+<p><b>Skills</b> are short guides that agents load when a particular job calls for them.</p>
+<p><a href="https://www.hartrailroad.com/behind/rulebook.html" style="color:var(--accent)">Read the rule book</a></p>
+</details>
+
+</div></section>
+<section><div class="rise">
+<h2>One place to ask.</h2>
+<p>Tell the Superintendent. The Dispatcher routes it. The Chief Engineer looks after the agents’ tools.</p>
+<svg class="crew" viewBox="0 0 620 180" role="img" aria-label="A request goes to the Superintendent, then the Dispatcher, then out to the Chief Engineer, Drafting or Signals." style="height:auto">
+<path d="M70 100H590M330 100l50-60h210M330 100l50 60h210" fill="none" stroke="var(--accent)" stroke-width="4"/>
+<g fill="var(--paper)" stroke="var(--ink)" stroke-width="4"><circle cx="70" cy="100" r="12"/><circle cx="260" cy="100" r="12"/><circle cx="590" cy="40" r="12"/><circle cx="590" cy="100" r="12"/><circle cx="590" cy="160" r="12"/></g>
+<g fill="var(--ink)" font-size="17" font-weight="600" font-family="inherit"><text x="70" y="72" text-anchor="middle">Superintendent</text><text x="260" y="72" text-anchor="middle">Dispatcher</text><text x="602" y="12" text-anchor="end">Chief Engineer</text><text x="602" y="72" text-anchor="end">Drafting</text><text x="602" y="132" text-anchor="end">Signals</text></g>
+</svg>
+<p style="margin-top:2em;color:var(--accent);font-weight:600">You ask. They build. They check each other’s work.</p>
+<p><a href="https://www.hartrailroad.com/behind/agents.html" style="color:var(--accent);font-weight:600">Learn more about how it works →</a></p>
+</div></section>
+</main>
+<script>
+const el=id=>document.getElementById(id), root=document.documentElement
+function syncTheme(){el('theme').setAttribute('aria-pressed',root.classList.contains('dark'))}
+syncTheme()
+el('theme').onclick=()=>{root.classList.toggle('dark');syncTheme()}
+let seed=42
+function random(){seed=seed*16807%2147483647;return seed/2147483647}
+function tree(group,x,y,h){
+ const node=document.createElementNS('http://www.w3.org/2000/svg','use')
+ node.setAttribute('href','#fir')
+ node.setAttribute('transform','translate('+x+' '+(y-h)+') scale('+h/100+')')
+ el(group).append(node)
+}
+for(let x=0;x<1610;x+=6){
+ const edge=Math.abs(x-800)/800
+ tree('woods',x,328-188*edge,12+random()*53)
+ tree('front',x,493-150*edge,12+random()*42+Math.pow(edge,6)*random()*240)
+}
+const motion=matchMedia('(prefers-reduced-motion: reduce)')
+const steps=document.querySelectorAll('.steps section')
+const clamp=x=>Math.min(1,Math.max(0,x))
+// Rail (0,132)–(842,139) and Warren top chord (398,64)–(736,32).
+const grade=7/842
+const convergence=grade+32/338
+const vanishingX=398-(132+grade*398-64)/convergence
+const cars=Array.from(el('train').children)
+function positionTrain(scroll){
+ const head=625+294*scroll
+ const distance=head-vanishingX
+ // Project shared coupler positions so adjacent cars stay coupled at every depth.
+ const depthUnit=(625-vanishingX)/.55
+ const project=offset=>vanishingX+distance*Math.exp(-offset/depthUnit)
+ let front=head
+ let offset=0
+ for(let i=cars.length-1;i>=0;i--){
+  const engine=i===cars.length-1
+  const length=engine?307:226
+  offset+=length
+  const rear=project(offset)
+  const x=engine?front:rear
+  const scale=(front-rear)/length
+  cars[i].setAttribute('transform',`matrix(${scale} ${grade*scale} 0 ${scale} ${x} ${132+grade*x})`)
+  front=rear
+ }
+}
+const tiers=document.querySelectorAll('.tier')
+function paint(){
+ const chart=el('railroad').getBoundingClientRect()
+ const build=motion.matches?1:clamp(-chart.top/chart.height*2.3)
+ tiers.forEach((tier,i)=>tier.style.setProperty('--show',clamp(build*5-i+1)))
+ const scroll=motion.matches?0:clamp(scrollY/document.querySelector('.hero').offsetHeight)
+ const scene=document.querySelector('.land').getBoundingClientRect()
+ const width=document.documentElement.clientWidth
+ const sx=1600/scene.width
+ const sy=520/scene.height
+ el('crossing').setAttribute('transform',`translate(${-scene.left*sx} 345) scale(${width*sx/1000} ${Math.min(2,width*sy/850)})`)
+ positionTrain(scroll)
+ el('mountains').setAttribute('transform','translate(0 '+scroll*50+')')
+ const first=steps[0].getBoundingClientRect()
+ const start=innerHeight*(matchMedia('(max-width:760px)').matches ? .49 : .18)
+ const stage=(start-first.top)/first.height
+ const progress=motion.matches?1:(clamp(stage/.96)+clamp((stage-1.06)/.88))/2
+ root.style.setProperty('--progress',progress)
+ root.style.setProperty('--lift',clamp(progress*5))
+ root.style.setProperty('--done',clamp((progress-.81)*9))
+ el('marker').setAttribute('cx',80+480*progress)
+}
+let pending=false
+function update(){
+ if(!pending) requestAnimationFrame(()=>{paint();pending=false})
+ pending=true
+}
+addEventListener('scroll',update,{passive:true})
+addEventListener('resize',update)
+motion.addEventListener('change',update)
+paint()
+if('IntersectionObserver' in window && !motion.matches){
+ const observer=new IntersectionObserver(entries=>{
+ for(const entry of entries)if(entry.isIntersecting){
+ entry.target.classList.remove('waiting')
+ observer.unobserve(entry.target)
+ }
+ },{rootMargin:'0px 0px -8%'})
+ document.querySelectorAll('.rise').forEach(node=>{node.classList.add('waiting');observer.observe(node)})
+}
+</script>
+</body>
+</html>

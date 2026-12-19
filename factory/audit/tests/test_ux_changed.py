@@ -107,6 +107,8 @@ class Ratchet(unittest.TestCase):
         bad = GOOD.replace(f"<p>{PROSE}</p>", h2s + f"<p>{PROSE}</p>").replace("<h1>Crew</h1>", "<h1>A</h1><h1>B</h1>")
         for page, exempt in (
             ("www/admin/x.html", True),
+            ("www/agents/index.html", True),
+            ("www/option/index.html", True),
             ("www/library/x.html", False),
             ("www/remote/x.html", False),
         ):
