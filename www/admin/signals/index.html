@@ -226,7 +226,17 @@ html:not(.night) .chart svg{background-color:var(--hq-34241a)}
 #bands,.reports .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
 #lamps{display:flex;flex-wrap:wrap;align-items:center;gap:.5em 1.2em;margin:1em 0;color:var(--green);font-weight:600}
 #lamps a{margin-left:auto;color:var(--brand);text-decoration:underline}
-@media(max-width:850px){#bands,.reports .pair{grid-template-columns:1fr}}
+@media(max-width:850px){.reports .pair{grid-template-columns:1fr}}
+/* Wi-Fi channels: one long row (2.4 GHz, low 5, high 5); a narrow screen scrolls it sideways, never wraps */
+#bands.charts{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:1.2em}
+#bands.charts>div{flex:1 0 15rem;min-width:15rem}
+#channels{margin-top:1.25em}
+.subh{font:700 1em var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 .5em}
+#tickets .pair>div{min-width:0;break-inside:avoid;margin:0 0 1.2em;width:100%}
+#tools .frame{border:1px solid var(--line);border-radius:6px;padding:1em;margin-top:1em;min-width:0}
+#tools .frame .subh{margin-bottom:.4em}
+#quicklinks table{white-space:normal;overflow-wrap:anywhere;font-family:inherit}
+#quicklinks td:first-child{font-weight:650}
 @media(max-width:1150px){#detail{height:21rem;overflow:auto}}
 
 html{scrollbar-gutter:stable}
@@ -673,7 +683,8 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 <div class="head"><h2>Mesh</h2><span class="note" id="meshwhen">…</span></div>
 <figure><div class="meshwrap" id="meshsvg"></div><div class="tree" id="meshlist"></div><figcaption class="chankey" id="meshcap"></figcaption></figure>
 <dialog class="clients" id="clientpop" aria-labelledby="poptitle"><div class="dh"><div><h3 id="poptitle"></h3><span class="note" id="popsub"></span></div><button type="button" id="popclose">Close</button></div><div class="db" id="popbody"></div></dialog>
-</section><div class="layout" id="mesh">
+</section>
+<section class="panel pad" id="channels"><h2>Wi-Fi channels</h2><p>Blue · Orbi &nbsp; <span class="gold">Gold · MT3000</span> &nbsp; Dashed · inferred backhaul &nbsp; Shaded · radar check (DFS)</p><div id="bands" class="charts"></div><details><summary>Radio table</summary><div class="scroll" id="radios"></div></details></section><div class="layout" id="mesh">
 <div class="panel">
 <div class="head"><h2>Mesh</h2><div class="key push"><span><i></i>Healthy</span><span><i class="stop"></i>Fault</span></div><button class="red" onclick="selectNode(13,true)">Sample · 1 fault · Backups ↗</button></div>
 <div class="map" id="map"></div>
@@ -684,15 +695,28 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 <div class="pair">
 <section class="panel" id="alerts"><div class="head"><h2>Recent alerts</h2><small class="push" id="alerts-week">…</small></div><div class="pad" id="alert-rows" style="padding-top:0"><p>…</p></div></section>
 </div>
-</div><div class="reports"><section class="panel pad" id="channels"><h2>Wi-Fi channels</h2><p>Blue · Orbi &nbsp; <span class="gold">Gold · MT3000</span> &nbsp; Dashed · inferred backhaul &nbsp; Shaded · radar check (DFS)</p><div id="bands" class="charts"></div><details><summary>Radio table</summary><div class="scroll" id="radios"></div></details></section>
-<section class="panel pad" id="latency"><h2>Latency and usage</h2><p>Hourly medians of five-ping checks. Red ticks mark an hour with packet loss. Select an hour for readings.</p><div class="charts" id="charts"></div><p id="month"></p></section>
+</div><div class="reports"><section class="panel pad" id="latency"><h2>Latency and usage</h2><p>Hourly medians of five-ping checks. Red ticks mark an hour with packet loss. Select an hour for readings.</p><div class="charts" id="charts"></div><p id="month"></p></section>
 <section class="panel pad" id="days"><h2>Day by day</h2><p>Median and p95 in milliseconds. Loss counts five-minute checks with dropped packets. Down counts complete losses.</p><div id="daily" class="scroll"></div>
 <p>Sample · Amber / red thresholds in ms · Internet 25 / 60 (p95 35 / 100) · Router 15 / 40 · Pi 35 / 80 (p95 100 / 200)</p></section>
-<div class="pair">
-<section class="panel pad" id="tests"><h2>Tests</h2><p>MT3000 · Train Wi-Fi on channel 11</p><div class="track"><i style="width:43%"></i><b style="left:29%"></b></div><p>Sample · Dec 10 · Day 6 of 14 · Review Dec 24</p>Sample · 6 days without a disconnect. Previous best 4 days (gold mark).<p>Sample · Checked Dec 16 at 14:00 ET</p><details><summary>Rollback</summary>Restore the previous 2.4 GHz channel setting (automatic).</details></section>
-<section class="panel pad" id="open"><h2>Open decisions</h2><p>Sample · Keep channel 11 for the layout?</p>Sample · 4 of 4 train clients connected. The observation period ends Dec 24.<div class="track"><i style="width:100%"></i></div><p>No pending configuration changes applied.</p></section>
-</div>
-<section class="panel pad" id="tools"><h2>Tools and monitors</h2><div id="monitors" class="scroll"></div></section>
+<section class="panel pad" id="tickets"><h2>Open Tickets</h2><div class="pair">
+<div id="tests"><h3 class="subh">Tests</h3><p>MT3000 · Train Wi-Fi on channel 11</p><div class="track"><i style="width:43%"></i><b style="left:29%"></b></div><p>Sample · Dec 10 · Day 6 of 14 · Review Dec 24</p>Sample · 6 days without a disconnect. Previous best 4 days (gold mark).<p>Sample · Checked Dec 16 at 14:00 ET</p><details><summary>Rollback</summary>Restore the previous 2.4 GHz channel setting (automatic).</details></div>
+<div id="open"><h3 class="subh">Open decisions</h3><p>Sample · Keep channel 11 for the layout?</p>Sample · 4 of 4 train clients connected. The observation period ends Dec 24.<div class="track"><i style="width:100%"></i></div><p>No pending configuration changes applied.</p></div>
+</div></section>
+<section class="panel pad" id="tools"><h2>Tools and monitors</h2>
+<div class="frame" id="quicklinks"><h3 class="subh">Quick links</h3><div class="scroll"><table><thead><tr><th>Link</th><th>Opens</th><th>From</th></tr></thead><tbody>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/">JMRI web server</a></td><td>JMRI home page on the Pi</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/panel/">Panels</a></td><td>JMRI panels in the browser</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/operations/">Operations</a></td><td>Operations Pro: trains, cars, locations</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/webThrottle.html">webThrottle</a></td><td>Throttle in the browser</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/mimic/">LCOS Mimic</a></td><td>Fake LCOS feedback with live signal heads</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/speedmatch/">Speed-match live</a></td><td>The speed-matching run as it happens</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:8980/sts/">STS</a></td><td>Shipper-driven Traffic Simulator</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/json">JSON Console</a></td><td>WebSocket console for JSON commands</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://orbilogin.com/">Orbi admin</a></td><td>Orbi router login page</td><td>House network</td></tr>
+<tr data-local-only><td><a class="gold" href="http://console.gl-inet.com/">MT3000 admin</a></td><td>GL.iNet MT3000 login page</td><td>Train Wi-Fi</td></tr>
+<tr><td><a class="gold" href="https://auth.hartrailroad.com/">Pocket ID admin</a></td><td>Sign-in and accounts</td><td>Anywhere</td></tr>
+</tbody></table></div></div>
+<div class="frame"><h3 class="subh">Scripts and monitors</h3><div id="monitors" class="scroll"></div></div></section>
 </div></main>
 <footer>HART Railroad · <span class="push">Sample · 3,912 checks since Dec 3 at 00:05 ET · Built Dec 16 at 14:01 ET</span><a href="#status">JMRI status</a><a href="#status">Back to top ↑</a></footer>
 <script src="/status/shared/portal.js"></script>
@@ -700,23 +724,28 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 <script>
 const el=id=>document.getElementById(id)
 const table=(heads,rows)=>'<table><thead><tr>'+heads.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
-const links={status:'Status now',mesh:'Mesh',channels:'Wi-Fi channels',latency:'Latency & usage',days:'Day by day',alerts:'Alerts',tests:'Tests',open:'Open decisions',tools:'Tools'}
+const links={status:'Status now',mesh:'Mesh',latency:'Latency & usage',days:'Day by day',alerts:'Alerts',tickets:'Open Tickets',tools:'Tools'}
 el('nav').innerHTML=Object.entries(links).map(([id,t])=>'<a href="#'+id+'">'+t+'</a>').join('')
 function activate(){
 let id=location.hash.slice(1)||'status'
 if(id==='milestones')id='alerts'
 if(id==='network')id='status'
+const jump=id
+if(id==='channels')id='mesh'
+if(id==='tests'||id==='open')id='tickets'
 document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+id))
 
 const board=['network','status','mesh','alerts'].includes(id)
 document.querySelector('.console').hidden=!board
 el('mesh').hidden=id==='alerts'||id==='mesh'
 el('meshnet').hidden=id!=='mesh'
+el('channels').hidden=id!=='mesh'
 document.querySelector('.console>.pair').hidden=id==='mesh'
 document.querySelector('.reports').hidden=board
 for(const section of document.querySelectorAll('.reports>*')){
- section.hidden=section.classList.contains('pair')?!['open','tests'].includes(id):section.id!==id
+ section.hidden=section.id!==id
 }
+if(jump==='channels')el('channels').scrollIntoView()
 if(id==='alerts'&&el('unread'))el('unread').hidden=true
 if(id==='status')selectNode(6)
 }
@@ -1934,20 +1963,24 @@ function hartPaintRadios(net) {
   }
   const legend = document.querySelector("#channels > p");
   if (legend) legend.textContent = "Blue · Orbi \u00a0 Gold · other devices \u00a0 Dashed · assumed \u00a0 Shaded · radar check (DFS)";
-  [["2.4", 2400, 2484], ["5", 5150, 5850]].forEach(([band, lo, hi]) => {
+  // One row, three columns: 2.4 GHz, low 5 GHz (channels 36 to 64), high 5 GHz (channel 100 and up).
+  const low5 = r => typeof r.low === "number" ? r.low < 5400 : Number(r.channel) < 100;
+  [["2.4", "2.4 GHz", 2400, 2484, r => String(r.band) === "2.4"],
+   ["5", "5 GHz low", 5150, 5400, r => String(r.band) === "5" && low5(r)],
+   ["5", "5 GHz high", 5450, 5850, r => String(r.band) === "5" && !low5(r)]].forEach(([band, title, lo, hi, pick]) => {
     const col = hartEl("div", null);
-    col.append(hartEl("h3", band + " GHz"));
+    col.append(hartEl("h3", title));
     const pos = (a, b) => {
       const l = Math.max(0, Math.min(100, 100 * (a - lo) / (hi - lo)));
       const r = Math.max(l, Math.min(100, 100 * (b - lo) / (hi - lo)));
       return [l, r - l];
     };
-    const mine = radios.filter(r => String(r.band) === band);
+    const mine = radios.filter(pick);
     if (!mine.length) col.append(hartEl("p", "No radio on this band"));
     mine.forEach(r => {
       col.append(hartEl("p", hartNetText(r.owner) + " · " + hartNetText(r.role) + " · Ch " + hartNetText(r.channel)));
       const track = hartEl("div", null, { class: "track" });
-      if (band === "5") [[5250, 5350], [5470, 5730]].forEach(([a, b]) => {
+      if (band === "5") [[5250, 5350], [5470, 5730]].filter(([a, b]) => a >= lo && b <= hi).forEach(([a, b]) => {
         const [l, w] = pos(a, b);
         const dfs = hartEl("i", null);
         dfs.style.cssText = "background:#bea080;left:" + l + "%;width:" + w + "%";
@@ -2010,7 +2043,7 @@ function hartPaintDays(net) {
 function hartPaintTests(net) {
   const sec = document.getElementById("tests");
   if (!sec) return;
-  const h2 = sec.querySelector("h2");
+  const h2 = sec.querySelector(".subh");
   while (h2 && h2.nextSibling) sec.removeChild(h2.nextSibling);
   if (h2) h2.textContent = "Tests";
   const err = hartNetErr(net);
@@ -2038,7 +2071,7 @@ function hartPaintTests(net) {
 function hartPaintOpen(net) {
   const sec = document.getElementById("open");
   if (!sec) return;
-  const h2 = sec.querySelector("h2");
+  const h2 = sec.querySelector(".subh");
   while (h2 && h2.nextSibling) sec.removeChild(h2.nextSibling);
   if (h2) h2.textContent = "Open decisions";
   const err = hartNetErr(net);
