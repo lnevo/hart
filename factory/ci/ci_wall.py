@@ -2,7 +2,7 @@
 """A check run's wall time, slowest shard and queue wait for the step summary: wiki/projects/test-cleanup.md, lane H2."""
 
 # why: the `check` job waits on every shard, so it runs this last; it needs GH_TOKEN, GITHUB_REPOSITORY and GITHUB_RUN_ID
-# why: and exits 0 whatever happens (a recorder never fails the job); build_times_feed.py calls measures() on API data
+# why: and exits 0 whatever happens (a recorder never fails the job); build_times_feed.py works out the same numbers from the Actions API
 
 from __future__ import annotations
 

@@ -19,8 +19,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
-hartlib.root.use("www/scripts", "factory/ci")
-import ci_wall  # noqa: E402
 
 REPO = "lnevo/hart"
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
@@ -136,15 +134,16 @@ def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
 
 
 def pr_measures(run: dict, jobs: list[list]) -> dict[str, list[list]]:
-    # why: lane H2; PR checks from run created: the wall, the slowest shard and the queue wait (factory/ci/ci_wall.py)
+    # why: lane H2; PR checks from run created: the wall, the slowest shard and the queue wait (the same numbers factory/ci/ci_wall.py writes to the step summary)
     if run.get("event") != "pull_request" or not run.get("created_at"):
         return {}
-    try:
-        got = ci_wall.measures(run["created_at"], run["updated_at"], jobs)
-    except (ValueError, KeyError):
-        return {}
-    names = {"wall": "ci-pr-wall", "slowest": "ci-pr-slowest-shard", "queue": "ci-pr-queue-wait"}
-    return {names[k]: [[run["updated_at"], v]] for k, v in got.items()}
+    end = run["updated_at"]
+    found = {"ci-pr-wall": seconds_between(run["created_at"], end)}
+    starts = [j[1] for j in jobs if j[1]]
+    found["ci-pr-queue-wait"] = max(0, seconds_between(run["created_at"], min(starts)) or 0) if starts else None
+    shards = [seconds_between(j[1], j[2]) for j in jobs if re.match(r"check shard \d/3", j[0]) and j[3] == "success"]
+    found["ci-pr-slowest-shard"] = max((x for x in shards if x), default=None)
+    return {sid: [[end, secs]] for sid, secs in found.items() if secs is not None}
 
 
 def ci_series(days: int, github: bool) -> dict[str, list[list]]:
@@ -376,19 +375,22 @@ def with_affects(events: list[dict]) -> list[dict]:
     return [{**e, "affects": EVENT_PRS.get(int(e.get("pr") or 0), e.get("affects", ""))} for e in events]
 
 
-LABELS = {
-    "ci-pr-runs": ("PR check runs, passed and failed", "CI"),
-    "ci-pr-wall": ("PR checks (wall from run created)", "CI"),
-    "ci-pr-slowest-shard": ("PR checks, slowest shard", "CI"),
-    "ci-pr-queue-wait": ("PR checks, queue wait", "CI"),
-    "ready-attempts": ("Make ready attempts (refused starts left out)", "local log"),
-    "ready-golden-build": ("Golden gate, hit or built", "local log"),
-    "land-time": ("Time to land (first make ready to main green)", "local log"),
-}
+# why: lane H2; series the build-times page reads by id; their labels are the id in words
+ATTEMPT_SERIES = (
+    "ci-pr-runs",
+    "ci-pr-wall",
+    "ci-pr-slowest-shard",
+    "ci-pr-queue-wait",
+    "ready-attempts",
+    "ready-golden-build",
+    "land-time",
+)
 
 
 def describe(sid: str) -> tuple[str, str]:
     steps = {sid_: label for sid_, label, _step in LOCAL_STEPS}
+    if sid in ATTEMPT_SERIES:
+        return sid.replace("-", " ").capitalize(), "CI" if sid.startswith("ci-") else "local log"
     if sid in steps:
         return steps[sid], "local log"
     if sid.startswith("ci-shard-"):
@@ -397,8 +399,6 @@ def describe(sid: str) -> tuple[str, str]:
         return "CI guards job", "CI"
     if sid.startswith("ci-"):
         return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
-    if sid in LABELS:
-        return LABELS[sid]
     if sid == "ready-total":
         return "Make ready (whole run)", "local log"
     return f"Make {sid.split('-')[0]}, " + sid.split("-")[1], "local log"
@@ -419,7 +419,7 @@ SERIES_IDS = (
     "panels-cold",
     "static-warm",
     "static-cold",
-    *LABELS,
+    *ATTEMPT_SERIES,
 )
 
 

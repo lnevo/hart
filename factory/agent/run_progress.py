@@ -63,20 +63,20 @@ def past(runner: str, log: Path | None = None) -> dict[str, float]:
     return {step: statistics.median(secs) for step, secs in found.items()}
 
 
-PENDING: dict[str, tuple[str, str]] = {}  # why: step slug to the (mode, detail) its next row carries; note() sets it
+PENDING: dict[
+    str, tuple[str, str]
+] = {}  # why: "runner:step" to the (mode, detail) its next row carries; note() sets it
 
 
-def note(step: str, mode: str = "", detail: str = "") -> None:
+def note(step: str, mode: str = "", detail: str = "", runner: str = "ready") -> None:
     # why: a step's row is written when the next step begins; the golden gate's hit or built and the pr row's PR wait here
-    PENDING[slug(step)] = (mode, detail)
+    PENDING[f"{runner}:{slug(step)}"] = (mode, detail)
 
 
 def marks(runner: str, step: str, result: str) -> tuple[str, str]:
     # why: a make ready start row's mode is ran or refused (a failed start is a refusal, not an attempt)
-    if runner != "ready":
-        return "", ""
-    mode, detail = PENDING.pop(slug(step), ("", ""))
-    if slug(step) == "start":
+    mode, detail = PENDING.pop(f"{runner}:{slug(step)}", ("", ""))
+    if runner == "ready" and slug(step) == "start":
         mode = "ran" if result == "ok" else "refused"
     return mode, detail
 
@@ -100,16 +100,13 @@ def extras(runner: str, step: str, detail: str = "") -> str:
     return f"\t\t{ran}\t{load}" + (f"\t{detail}" if detail else "")
 
 
-def record(
-    runner: str, step: str, seconds: float, result: str, log: Path | None = None, mode: str = "", detail: str = ""
-) -> None:
+def record(runner: str, step: str, seconds: float, result: str, log: Path | None = None) -> None:
     # why: a record, never a reason a run fails: a log that is off or cannot be written is left alone
     path = log if log is not None else store()
     if path is None:
         return
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    held_mode, held_detail = marks(runner, step, result)
-    mode, detail = mode or held_mode, detail or held_detail
+    mode, detail = marks(runner, step, result)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as out:

@@ -50,7 +50,7 @@ class Recorders(unittest.TestCase):
         self.assertEqual(T.detail_of(cols(self.log)[-1]).get("attempt"), "1")
         self.assertIn("first", T.detail_of(cols(self.log)[-1]))
         T.note_pr(7, log=self.log)
-        self.assertIn("attempt=2", P.PENDING["pr"][1])
+        self.assertIn("attempt=2", P.PENDING["ready:pr"][1])
         runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
         self.assertEqual((bad, len(runs)), (0, 3))
 
@@ -66,7 +66,8 @@ class Recorders(unittest.TestCase):
 
     def test_a_landed_row_runs_from_the_first_start_and_names_the_cause_of_a_stop(self) -> None:
         start = datetime.now(UTC).strftime(T.STAMP)
-        P.record("ready", "pr", 1, "ok", self.log, detail=f"pr=9 attempt=1 first={start}")
+        P.note("pr", detail=f"pr=9 attempt=1 first={start}")
+        P.record("ready", "pr", 1, "ok", self.log)
         T.landed(9, True, "", self.log)
         T.landed(9, False, "conflict", self.log)
         ok, stopped = [c for c in cols(self.log) if c[1] == "land"]

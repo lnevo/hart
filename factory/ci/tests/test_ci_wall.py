@@ -45,7 +45,11 @@ class CiWall(unittest.TestCase):
             env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_REPOSITORY", "GITHUB_RUN_ID")}
             env["GITHUB_STEP_SUMMARY"] = str(summary)
             done = subprocess.run(
-                [sys.executable, str(ROOT / "factory/ci/ci_wall.py")], env=env, capture_output=True, text=True, check=False
+                [sys.executable, str(ROOT / "factory/ci/ci_wall.py")],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
             )
             self.assertEqual(done.returncode, 0)
             self.assertFalse(summary.exists())

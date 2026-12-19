@@ -2995,7 +2995,7 @@ label = "ci_wall.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/ci_wall.py"
-desc = "In GitHub Actions: the check job's last step writes the run's wall time from its creation, the slowest shard and the queue wait to its step summary; build_times_feed.py uses the same measures() on the Actions API's runs and jobs. Exits 0 whatever happens."
+desc = "In GitHub Actions: the check job's last step writes the run's wall time from its creation, the slowest shard and the queue wait to its step summary. Exits 0 whatever happens."
 links = [
   { to = "factory/ci/job_summary.py", label = "the check job's summary lines" },
 ]

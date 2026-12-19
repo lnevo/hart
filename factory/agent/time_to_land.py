@@ -90,6 +90,7 @@ def landed(pr: int, ok: bool, cause: str, log: Path | None = None) -> None:
         began = stamp(start)
         secs = max(0.0, time.time() - began.timestamp()) if began else 0.0
         detail = f"pr={pr}" + (f" start={start}" if start else "") + (f" cause={cause}" if cause and not ok else "")
-        run_progress.record("land", "landed", secs, "ok" if ok else "failed", path, detail=detail)
+        run_progress.note("landed", detail=detail, runner="land")
+        run_progress.record("land", "landed", secs, "ok" if ok else "failed", path)
     except (OSError, ValueError, IndexError) as err:
         print(f"time_to_land: landed row not written: {err}", file=sys.stderr)
