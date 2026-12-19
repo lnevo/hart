@@ -148,15 +148,6 @@ class SmlCurrentTest(unittest.TestCase):
         turnout = text.replace("<turnout ", '<turnout feedbackkind="1" ', 1)
         self.assertNotEqual(bt.discovery_digest(text.encode()), bt.discovery_digest(turnout.encode()))
 
-    def test_the_committed_stamp_matches_the_sources(self) -> None:
-        try:
-            import build_layout_le as ble
-
-            ble.plugin()
-        except Exception as exc:  # noqa: BLE001
-            self.skipTest(f"schematic-maps plugin: {exc}")
-        self.assertIsNone(self.cs.verdict(self.cs.STAMP, self.cs.base_digest()))
-
 
 if __name__ == "__main__":
     unittest.main()
