@@ -116,7 +116,7 @@ def build_projects(
     # why: Every project with an event, plus every page whose Status is active; an archived page is done.
     builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
     live = unowned.claim(builder.branch_lane, prs, evs, trees, pr_lane)
-    resolver = owners.Resolver({**(archived or {}), **pages}, pr_lane, files)
+    resolver = owners.Resolver(pages, pr_lane, files, archived)
     topics = owners.assign(
         builder.branch_lane, prs, unowned.ID, resolver
     )  # why: unowned lanes get a project or a topic

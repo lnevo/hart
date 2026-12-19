@@ -93,7 +93,8 @@ def portal_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
         ln.blocker = ""  # why: a lane that moves on is no longer waiting
     if ev["kind"] == "lane" or not ln.text:  # why: a worktree event's text is only a fallback
         ln.text = ev.get("text", ln.text)
-    ln.branch = ev.get("branch", ln.branch)
+    if ev.get("branch") not in TRUNK:  # why: a reconcile event names trunk; it is no lane's branch
+        ln.branch = ev.get("branch", ln.branch)
 
 
 def apply_lane_note(ln: Lane, ev: dict[str, Any], own: list[lane_truth.Pr] | None = None) -> None:

@@ -68,7 +68,10 @@ def by_title(title: str, slugs: list[str]) -> str:
 
 def page_paths(pages: Mapping[str, str]) -> dict[str, list[str]]:
     # why: the files and folders a project page names in backticks are the paths it works on
-    return {slug: sorted(set(PATH_TOKEN.findall(text))) for slug, text in pages.items()}
+    # why: a bare top-level folder (`factory/`) is shared by many projects; it names no one project's work
+    return {
+        slug: sorted(t for t in set(PATH_TOKEN.findall(text)) if t.strip("/").count("/") > 0) for slug, text in pages.items()
+    }
 
 
 def by_files(files: list[str], paths: Mapping[str, list[str]]) -> str:
@@ -102,15 +105,18 @@ class Resolver:
         pages: Mapping[str, str],
         lane_of: Callable[[dict[str, Any]], tuple[str, str] | None],
         files: Callable[[int], list[str]] | None = None,
+        archived: Mapping[str, str] | None = None,
     ) -> None:
+        # why: only active pages match by branch, files and title; a Lane line may name an archived page
         self.pages, self.lane_of, self.files = pages, lane_of, files
+        self.known = set(pages) | set(archived or {})
         self.slugs = sorted(pages)
         self.paths = page_paths(pages)
 
     def pr(self, pr: Mapping[str, Any]) -> Owner:
         title = str(pr.get("title", ""))
         named = self.lane_of(dict(pr))
-        if named and named[0] in self.pages:
+        if named and named[0] in self.known:
             return Owner(named[0], "", "lane")
         if slug := by_branch(str(pr.get("headRefName", "")), self.slugs):
             return Owner(slug, "", "branch")

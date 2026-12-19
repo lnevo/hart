@@ -80,6 +80,27 @@ class Rules(unittest.TestCase):
         both = pr("fix: lcos standard build", "agent/claude/site-index-x")
         self.assertEqual({resolver().pr(both).project for _ in range(3)}, {"site-index"}, "branch before title")
 
+    def test_a_bare_top_level_folder_on_a_page_is_no_project_path(self) -> None:
+        pages = {"alpha": "`factory/` and `factory/status/x.py`\n", "beta": "`factory/`\n"}
+        got = owners.Resolver(pages, lambda _p: None, lambda n: ["factory/ci/a.yml", "factory/ci/b.yml"])
+        self.assertEqual(got.pr(pr("zzz")).project, "")
+        self.assertEqual(owners.page_paths(pages), {"alpha": ["factory/status/x.py"], "beta": []})
+
+    def test_an_archived_page_owns_no_branch_but_a_lane_line_may_name_it(self) -> None:
+        old = {"status-portal": "# Old\n\nStatus: done\n"}
+        r = owners.Resolver(PAGES, lambda _p: None, None, old)
+        self.assertEqual(r.branch("agent/claude/status-portal-fix").project, "")
+        self.assertEqual(r.pr(pr("zzz", "agent/claude/status-portal-fix")).project, "")
+        named = owners.Resolver(PAGES, lambda _p: ("status-portal", "A1"), None, old)
+        self.assertEqual(named.pr(pr("zzz")).project, "status-portal")
+
+    def test_a_tree_on_an_archived_slug_branch_stays_a_one_off(self) -> None:
+        old = {"status-portal": "# Old\n\nStatus: done\n"}
+        tree = unowned.Tree(folder="/w/status-portal-x", branch="agent/claude/status-portal-x", started="2026-12-11T08:00:00-05:00")
+        projects = work.build_projects([], [], PAGES, old, now=NOW, trees=[tree])
+        self.assertNotIn("status-portal", [p.id for p in projects if p.lanes])
+        self.assertTrue(all(p.status == "running" for p in projects if p.lanes), [(p.id, p.status) for p in projects])
+
 
 class Build(unittest.TestCase):
     def built(self, prs: list[dict[str, Any]], files: dict[int, list[str]] | None = None) -> list[Any]:
@@ -123,6 +144,26 @@ class Build(unittest.TestCase):
         self.assertEqual(len({lid for _, lid in seen}), len(seen), "a lane id repeats across projects")
         self.assertIn(("site-index", "U-2751"), seen)
         self.assertEqual([pid for pid, lid in seen if lid == "U-2759"], ["one-off-b"])
+
+    def test_one_off_lanes_with_reconcile_events_on_main_keep_their_own_timelines(self) -> None:
+        prs = [
+            {"state": "OPEN", "createdAt": "2026-12-11T08:00:00-05:00", "mergedAt": None, "closedAt": None, "url": "u",
+             "isDraft": False, "statusCheckRollup": [], **pr(t, f"agent/claude/{t}", number=n)}
+            for t, n in (("alpha", 2759), ("beta", 2760))
+        ]  # fmt: skip
+        evs = [
+            {"kind": "lane", "project": unowned.ID, "lane": f"U-{n}", "branch": "main", "at": "2026-12-11T09:00:00-05:00",
+             "text": f"PR #{n} merged"}
+            for n in (2759, 2760)
+        ]  # fmt: skip
+        projects = work.build_projects(evs, prs, PAGES, now=NOW, files=lambda n: [])
+        groups = [p for p in projects if p.wave == unowned.ID]
+        self.assertEqual(len(groups), 2)
+        for p in groups:
+            (ln,) = p.lanes
+            self.assertNotEqual(ln.branch, "main")
+            texts = [e.get("text") for e in p.timeline] if hasattr(p, "timeline") else []
+            self.assertEqual(texts, [f"PR #{ln.id[2:]} merged"])
 
 
 if __name__ == "__main__":
