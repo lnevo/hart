@@ -112,7 +112,7 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument(
         "--total-cap",
         type=float,
-        default=float(os.environ.get("API_JOBS_TOTAL_CAP", 200)),
+        default=api_pace.default_total_cap(),
         help="today's API spend (launch log, local day) plus --budget may not pass this",
     )
     ap.add_argument("--permission-mode", default="auto")

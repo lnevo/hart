@@ -7,7 +7,6 @@ import json
 import math
 import os
 import re
-import subprocess
 import sys
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -20,6 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import budget_forecast  # noqa: E402
+import job_queue  # noqa: E402
 import launch_log  # noqa: E402
 
 from budget_forecast import Reading  # noqa: E402
@@ -84,6 +84,11 @@ def unusable(now: datetime, reading: Reading | str, launches: Rows) -> str | Non
     return None
 
 
+def default_total_cap() -> float:
+    # why: the launcher's --total-cap default; a queued job runs with it, so decide() and admit() test the same cap
+    return float(os.environ.get("API_JOBS_TOTAL_CAP", 200))
+
+
 def over_cap(now: datetime, reading: Reading, launches: Rows, cap: float, total_cap: float) -> str | None:
     # why: like with like: today's real spend plus this job's cap against today's budget, the --total-cap and the reserve floor
     d = budget_forecast.daily(launches, now, reading)
@@ -115,7 +120,7 @@ def decide(
         return Decision(IDLE, balance, line, "-", "over the target line; nothing queued")
     if isinstance(head, str):
         return Decision(HOLD, balance, line, "-", f"queue head unreadable: {head}")
-    if why := over_cap(now, reading, launches, head.budget, math.inf):
+    if why := over_cap(now, reading, launches, head.budget, default_total_cap()):
         return Decision(HOLD, balance, line, head.name, why)
     return Decision(LAUNCH, balance, line, head.name, f"over the target line by ${balance - line:.2f}")
 
@@ -254,15 +259,9 @@ def start(job: Job, base: Path, launcher: list[str]) -> Path:
     job.source.replace(moved)
     moved.touch()
     try:
-        with (done / f"{job.source.stem}.out").open("w", encoding="utf-8") as out:
-            subprocess.Popen(
-                [*launcher, *job.args],
-                stdin=subprocess.DEVNULL,
-                stdout=out,
-                stderr=subprocess.STDOUT,
-                start_new_session=True,
-            )
-    except OSError:
+        # why: job_queue's start waits STARTUP_WAIT seconds; a launcher that exits non-zero by then (no key, make wt, its own refusal) is a failed start
+        job_queue.start_detached([*launcher, *job.args])
+    except (OSError, job_queue.QueueError):
         # why: a failed start puts the item back, so it is tried again and not lost
         moved.replace(job.source)
         raise
@@ -277,7 +276,7 @@ def tick(now: datetime, log: Path, base: Path, reading: Reading | str, launcher:
     if d.action == LAUNCH and isinstance(head, Job):
         try:
             start(head, base, launcher)
-        except OSError as exc:
+        except (OSError, job_queue.QueueError) as exc:
             failed = Decision(HOLD, d.balance, d.line, head.name, f"launch failed: {exc}")
             launch_log.append_text(log, pace_line(now, failed))
             return failed

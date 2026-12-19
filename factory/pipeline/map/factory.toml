@@ -1471,6 +1471,7 @@ desc = "Lane L4 of wiki/projects/budget-controls.md. make api-pace: the API bala
 links = [
   { to = "factory/agent/launch_log.py", label = "reads spend, writes pace and launch lines" },
   { to = "factory/agent/budget_forecast.py", label = "spend and target constants" },
+  { to = "factory/agent/job_queue.py", label = "start_detached: waits for the launcher before a launch counts" },
   { to = "tools/api-jobs/claude_api_job.py", label = "starts the queue head" },
 ]
 

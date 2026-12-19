@@ -19,6 +19,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 import api_pace  # noqa: E402
 import budget_forecast  # noqa: E402
+import job_queue  # noqa: E402
 import launch_log  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
@@ -209,6 +210,18 @@ class DailyBudget(unittest.TestCase):
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("today's", d.reason)
 
+    def test_the_desk_tick_and_the_launcher_test_the_same_total_cap(self):
+        # why: a queued job runs with the launcher's default --total-cap; a LAUNCH from decide() must not be refused by admit()
+        rows = [end(datetime(2026, 12, 20, 7, 0, tzinfo=TZ), 1.0)]
+        morning = datetime(2026, 12, 20, 8, 0, tzinfo=TZ)
+        for cap_env, budget in (("200", 2.5), ("3", 2.5), ("3", 1.5)):
+            with self.subTest(cap=cap_env, budget=budget), patch.dict(os.environ, {"API_JOBS_TOTAL_CAP": cap_env}):
+                tick = api_pace.decide(morning, OWNER, rows, job(budget), [])
+                hand = api_pace.admit(morning, OWNER, rows, budget, api_pace.default_total_cap())
+                self.assertEqual(tick.action == api_pace.LAUNCH, hand.action == api_pace.LAUNCH)
+        with patch.dict(os.environ, {"API_JOBS_TOTAL_CAP": "3"}):
+            self.assertIn("$3.00 total cap", api_pace.decide(morning, OWNER, rows, job(2.5), []).reason)
+
     def test_usage_line_shows_today_budget_and_left(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 2.0)]
         self.assertEqual(api_pace.usage_line(EVENING, OWNER, rows), "API: $2.00 today of $8.03 · $59.48 left")
@@ -304,6 +317,31 @@ class Queue(unittest.TestCase):
         self.assertTrue((self.base / "queue" / "01-a.json").exists())
         self.assertFalse((self.base / "queue" / "launched" / "01-a.json").exists())
         self.assertEqual(api_pace.running_jobs(self.base, DAY1), [])
+
+    def tick_with(self, code: str) -> tuple[api_pace.Decision, list[str]]:
+        self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt)})
+        log = self.base / "log.tsv"
+        with patch.object(job_queue, "STARTUP_WAIT", 0.5):
+            d = api_pace.tick(DAY1, log, self.base, READING, [sys.executable, "-c", code])
+        return d, log.read_text().splitlines()
+
+    def test_a_launcher_that_exits_non_zero_at_once_puts_the_job_back_and_logs_no_launch(self):
+        d, lines = self.tick_with("raise SystemExit(2)")
+        self.assertEqual(d.action, api_pace.HOLD)
+        self.assertIn("exited with status 2", d.reason)
+        self.assertTrue((self.base / "queue" / "01-a.json").exists())
+        self.assertEqual([ln.split("\t")[1:3] for ln in lines], [["pace", "launch"], ["pace", "hold"]])
+
+    def test_a_launcher_still_running_after_the_wait_is_logged_as_launched(self):
+        d, lines = self.tick_with("import time; time.sleep(3)")
+        self.assertEqual(d.action, api_pace.LAUNCH)
+        self.assertTrue((self.base / "queue" / "launched" / "01-a.json").exists())
+        self.assertEqual(launch_log.parse(lines[-1]).name, "a")
+
+    def test_a_launcher_that_exits_0_within_the_wait_is_logged_as_launched(self):
+        d, lines = self.tick_with("pass")
+        self.assertEqual(d.action, api_pace.LAUNCH)
+        self.assertEqual(launch_log.parse(lines[-1]).pool, "api")
 
     def test_a_hand_launch_is_refused_while_another_job_runs_but_not_for_its_own_queue_file(self):
         now = datetime.now().astimezone()
