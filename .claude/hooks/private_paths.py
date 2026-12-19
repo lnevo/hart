@@ -48,7 +48,8 @@ def tool_problem(tool: str, path: str, pattern: str = "") -> str | None:
 RULES = {
     "private-folder": Rule(
         "Secret files (private/web-server/, .secrets, config.php, secrets-*, key files) hold the owner's logins, "
-        "hosts and keys; agents do not read or write them. private/api-jobs/ and the rest of private/ are open.",
+        "hosts and keys; agents do not read or write them. The rest of private/ is open, and the api-jobs launcher "
+        "is tools/api-jobs/.",
         "ask the owner for the value you need; a program kept there, or a deploy script that reads its own config, "
         "still runs",
     )

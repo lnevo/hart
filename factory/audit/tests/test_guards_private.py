@@ -85,6 +85,10 @@ class SecretFiles(unittest.TestCase):
 
     def test_ordinary_commands_and_the_word_private_pass(self) -> None:
         for command in (
+            f"{self.main}/tools/api-jobs/claude-api-job --name x --prompt-file b.md",
+            "tools/api-jobs/claude-api-job --name x --dry-run --prompt p",
+            "python3 tools/api-jobs/claude_api_job.py --name x --dry-run --prompt p",
+            "cat tools/api-jobs/README.md",
             f"{self.main}/private/api-jobs/claude-api-job --brief b.md",
             "private/api-jobs/claude-api-job run",
             "cat private/api-jobs/README.md",
@@ -199,6 +203,8 @@ class SecretFiles(unittest.TestCase):
         for name, tool_input in (
             ("Write", {"file_path": f"{self.wt}/notes/a.md"}),
             ("Read", {"file_path": f"{self.main}/factory/agent/worktrees.py"}),
+            ("Read", {"file_path": f"{self.wt}/tools/api-jobs/claude_api_job.py"}),
+            ("Edit", {"file_path": f"{self.wt}/tools/api-jobs/claude_api_job.py"}),
             ("Read", {"file_path": f"{self.main}/private/api-jobs/run.py"}),
             ("Edit", {"file_path": f"{self.main}/private/api-jobs/run.py"}),
             ("Grep", {"pattern": "def ", "path": f"{self.main}/private/api-jobs"}),
