@@ -178,6 +178,9 @@ def check_launch(cap: float, total_cap: float, name: str, now: datetime, record:
     # why: called by tools/api-jobs/claude_api_job.py before any job folder; a refusal is a pace line in the launch log
     log = launch_log.log_path()
     d = replace(admit(now, reading_now(now), launch_log.read(log)[0], cap, total_cap), job=name)
+    # why: d.spent counts ended jobs only, so a job still running would let two hand launches pass the budget together
+    if d.action == LAUNCH and (running := running_jobs(jobs_dir(), now, name)):
+        d = replace(d, action=REFUSE, reason=f"one job at a time; running: {', '.join(running)}")
     if record and d.action != LAUNCH:
         launch_log.append_text(log, pace_line(now, d))
     return d
@@ -216,7 +219,8 @@ def queue_head(base: Path) -> Job | str | None:
         return str(exc)
 
 
-def running_jobs(base: Path, now: datetime) -> list[str]:
+def running_jobs(base: Path, now: datetime, skip: str | None = None) -> list[str]:
+    # why: skip is the job asking, so a queued job the tick just moved to launched/ does not refuse itself
     names = []
     for result in sorted(base.glob("*/result.json")):
         try:
@@ -228,8 +232,18 @@ def running_jobs(base: Path, now: datetime) -> list[str]:
             names.append(str(data.get("name") or result.parent.name))
     for item in sorted((base / "queue" / "launched").glob("*.json")):
         if now.timestamp() - item.stat().st_mtime < STARTING.total_seconds():
+            if skip is not None and skip in (item.stem, _queued_name(item)):
+                continue
             names.append(item.stem)
     return names
+
+
+def _queued_name(item: Path) -> str | None:
+    try:
+        name = json.loads(item.read_text(encoding="utf-8")).get("name")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return name if isinstance(name, str) else None
 
 
 def start(job: Job, base: Path, launcher: list[str]) -> Path:
@@ -239,14 +253,19 @@ def start(job: Job, base: Path, launcher: list[str]) -> Path:
     moved = done / job.source.name
     job.source.replace(moved)
     moved.touch()
-    with (done / f"{job.source.stem}.out").open("w", encoding="utf-8") as out:
-        subprocess.Popen(
-            [*launcher, *job.args],
-            stdin=subprocess.DEVNULL,
-            stdout=out,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
+    try:
+        with (done / f"{job.source.stem}.out").open("w", encoding="utf-8") as out:
+            subprocess.Popen(
+                [*launcher, *job.args],
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+    except OSError:
+        # why: a failed start puts the item back, so it is tried again and not lost
+        moved.replace(job.source)
+        raise
     return moved
 
 

@@ -301,6 +301,30 @@ class Queue(unittest.TestCase):
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("launch failed", d.reason)
         self.assertEqual([ln.split("\t")[2] for ln in log.read_text().splitlines()], ["launch", "hold"])
+        self.assertTrue((self.base / "queue" / "01-a.json").exists())
+        self.assertFalse((self.base / "queue" / "launched" / "01-a.json").exists())
+        self.assertEqual(api_pace.running_jobs(self.base, DAY1), [])
+
+    def test_a_hand_launch_is_refused_while_another_job_runs_but_not_for_its_own_queue_file(self):
+        now = datetime.now().astimezone()
+        (self.base / "j1").mkdir()
+        (self.base / "j1" / "result.json").write_text(
+            json.dumps({"name": "j1", "status": "running", "started": now.isoformat()})
+        )
+        launched = self.base / "queue" / "launched"
+        launched.mkdir(parents=True)
+        (launched / "01-x.json").write_text(json.dumps({"name": "mine"}))
+        env = {"HART_API_BALANCE": str(self.base / "bal.toml"), "HART_LAUNCH_LOG": str(self.base / "log.tsv"),
+               "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
+        with patch.dict(os.environ, env):
+            budget_forecast.save_balance(budget_forecast.balance_path(), api_pace.Reading(61.91, now))
+            refused = api_pace.check_launch(1.0, 8.0, "hand", now, False)
+            self.assertEqual(refused.action, api_pace.REFUSE)
+            self.assertIn("one job at a time; running: j1, 01-x", refused.reason)
+            (self.base / "j1" / "result.json").write_text(
+                json.dumps({"name": "j1", "status": "success", "started": now.isoformat()})
+            )
+            self.assertEqual(api_pace.check_launch(1.0, 8.0, "mine", now, False).action, api_pace.LAUNCH)
 
 
 class Cli(unittest.TestCase):
