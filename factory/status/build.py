@@ -10,7 +10,7 @@
   OUT/data/history.json                  factory/status/history.py: the earlier claude.ai wave dashboards, from their saved copies
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
-origin/main is fetched at most every FETCH_EVERY; a failed fetch builds from the last one.
+origin/main is fetched when `git ls-remote` shows a commit this checkout lacks; a failed fetch builds from the last one.
 The data code runs from origin/main too, like the pages: CODE_PATHS at origin/main's commit are extracted to
 CODE_CACHE/<sha> (again when one is missing there) and this script runs again from there (HART_REPO names this
 checkout for git), so the pages and the data are never from two commits; cron's main checkout is not pulled (2026-12-02).
@@ -29,7 +29,6 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import time
 from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable
 from datetime import datetime
@@ -48,9 +47,11 @@ hartlib.root.use("factory/agent", "factory/status", root=CODE)
 import decisions
 import decisions_feed
 import gh_gate
+import git_batch
 import git_cmd
 import headquarters
 import history
+import merge_local
 import news
 import report_cards_cadence
 import report_cards_page
@@ -59,7 +60,6 @@ import summary
 import work
 
 NETDATA = Path(os.environ.get("HART_NETDATA") or Path.home() / "dev" / "net" / "out" / "netdata.json")
-FETCH_EVERY = 10 * 60
 FETCH_TIMEOUT = 20  # why: a fetch that hangs must not take the cron's whole minute
 FETCHED_ENV = "HART_STATUS_FETCHED"  # why: set for the re-run from origin/main's code, which then does not fetch again
 GH_DOWN_ENV = "HART_STATUS_GH_DOWN"  # why: the outer run's GitHub verdict, so the re-run does not probe again
@@ -81,13 +81,12 @@ git = functools.partial(git_cmd.git, cwd=REPO, say=git_cmd.raised, strip=False, 
 
 
 def fetch_if_due() -> None:
-    """Fetch origin/main when the last fetch is older than FETCH_EVERY; a failure keeps the last one."""
+    # why: `git ls-remote` is one short call; the fetch runs only when origin/main has a commit this checkout lacks
     # why: the outer run already fetched (or failed to) this minute; with GitHub down a second try only adds its timeout
     if os.environ.get(FETCHED_ENV) or gh_gate.down():
         return
     try:
-        head = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "FETCH_HEAD"
-        if head.exists() and time.time() - head.stat().st_mtime < FETCH_EVERY:
+        if not merge_local.remote_moved(REPO):
             return
         git("fetch", "--quiet", "origin", "main", timeout=FETCH_TIMEOUT)
     except subprocess.SubprocessError as e:
@@ -112,7 +111,7 @@ def pages(out: Path, from_checkout: bool) -> None:
 
 
 def read(path: str, from_checkout: bool) -> str:
-    return (REPO / path).read_text(encoding="utf-8") if from_checkout else git("show", f"{REF}:{path}")
+    return (REPO / path).read_text(encoding="utf-8") if from_checkout else git_batch.shared(REPO, REF).read(path)
 
 
 def cards(
@@ -191,6 +190,7 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     with steps.step("layout.wait"):
         warnings += layout_job.result()
     pool.shutdown()
+    git_batch.close_all()
     steps.total()
     return warnings
 
@@ -198,16 +198,21 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
 def headquarters_json(data: Path, from_checkout: bool) -> list[str]:
     ref = "HEAD" if from_checkout else REF
 
-    @functools.cache
-    def paths() -> set[str]:
-        return set(git("ls-tree", "-r", "-t", "-z", "--name-only", ref).split("\0"))
+    reader = None if from_checkout else git_batch.shared(REPO, REF)
 
     def exists(path: str) -> bool:
-        return (REPO / path).exists() if from_checkout else path in paths()
+        return (REPO / path).exists() if reader is None else reader.exists(path)
 
     # why: the rules' enforcer checks read the same few files again and again (~110 git show calls for ~60 files)
     text = functools.cache(lambda p: read(p, from_checkout))
-    report, warnings = headquarters.build(work.events.now(), ref, git, text, exists)
+
+    def run_git(*args: str, **kw: Any) -> str:
+        # why: `log -1 -- <path>` at one sha never changes; the reader keeps it by sha for the next run
+        if reader is not None and args[:2] == ("log", "-1"):
+            return str(reader.memo("git:" + "\0".join(args), lambda: git(*args, **kw)))
+        return str(git(*args, **kw))
+
+    report, warnings = headquarters.build(work.events.now(), ref, run_git, text, exists)
     try:
         write(data / "headquarters.json", report)
     except OSError:
