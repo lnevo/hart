@@ -22,6 +22,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 import land_case  # noqa: E402
+from repo_template import RepoTemplate  # noqa: E402
 from land_case import HEAD, LAND, NEW_HEAD, FakeGitHub  # noqa: E402
 
 hartlib.root.use("factory/agent")
@@ -43,30 +44,42 @@ def sh(*args: str, cwd: Path) -> str:
 
 
 class Repo(unittest.TestCase):
+    template: RepoTemplate
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.template = RepoTemplate(cls.build)
+        cls.addClassCleanup(cls.template.close)
+
+    @classmethod
+    def build(cls, tmp: Path) -> None:
+        origin, main = tmp / "origin.git", tmp / "main"
+        sh("git", "init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp)
+        sh("git", "clone", "-q", str(origin), str(main), cwd=tmp)
+        sh("git", "config", "user.email", "t@example.invalid", cwd=main)
+        sh("git", "config", "user.name", "t", cwd=main)
+        sh("git", "checkout", "-q", "-b", "main", cwd=main)
+        cls.commit(main, "a.txt", "one\n")
+        cls.commit(main, "b.txt", "two\n")
+        sh("git", "push", "-q", "-u", "origin", "main", cwd=main)
+        wt = main / ".claude/worktrees/topic"
+        sh("git", "worktree", "add", "-q", "-b", BRANCH, str(wt), "main", cwd=main)
+        cls.head = cls.commit(wt, "a.txt", "one, the PR's edit\n")
+        sh("git", "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt)
+        cls.commit(main, "b.txt", "two, main's edit\n")
+        sh("git", "push", "-q", "origin", "main", cwd=main)
+
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp()).resolve()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tmp = self.template.fresh()
         env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"})
         env.start()
         self.addCleanup(env.stop)
         self.origin, self.main = self.tmp / "origin.git", self.tmp / "main"
-        sh("git", "init", "-q", "--bare", "-b", "main", str(self.origin), cwd=self.tmp)
-        sh("git", "clone", "-q", str(self.origin), str(self.main), cwd=self.tmp)
-        sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
-        sh("git", "config", "user.name", "t", cwd=self.main)
-        sh("git", "checkout", "-q", "-b", "main", cwd=self.main)
-        self.commit(self.main, "a.txt", "one\n")
-        self.commit(self.main, "b.txt", "two\n")
-        sh("git", "push", "-q", "-u", "origin", "main", cwd=self.main)
         self.wt = self.main / ".claude/worktrees/topic"
-        sh("git", "worktree", "add", "-q", "-b", BRANCH, str(self.wt), "main", cwd=self.main)
-        self.head = self.commit(self.wt, "a.txt", "one, the PR's edit\n")
-        sh("git", "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=self.wt)
-        self.commit(self.main, "b.txt", "two, main's edit\n")
-        sh("git", "push", "-q", "origin", "main", cwd=self.main)
         self.git = land_conflict.git_in(self.main)
 
-    def commit(self, repo: Path, rel: str, text: str) -> str:
+    @staticmethod
+    def commit(repo: Path, rel: str, text: str) -> str:
         (repo / rel).write_text(text, encoding="utf-8")
         sh("git", "add", rel, cwd=repo)
         sh("git", "commit", "-q", "-m", rel, cwd=repo)

@@ -10,10 +10,8 @@ import contextlib
 import importlib.util
 import io
 import json
-import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -23,6 +21,9 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/audit/tests")
+from repo_template import RepoTemplate  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -44,22 +45,33 @@ def sh(*args: str, cwd: Path) -> str:
 
 
 class SyncCase(unittest.TestCase):
+    template: RepoTemplate
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.template = RepoTemplate(cls.build)
+        cls.addClassCleanup(cls.template.close)
+
+    @classmethod
+    def build(cls, tmp: Path) -> None:
+        origin, main = tmp / "origin.git", tmp / "main"
+        sh("git", "init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp)
+        sh("git", "clone", "-q", str(origin), str(main), cwd=tmp)
+        cls.configure(main)
+        sh("git", "checkout", "-q", "-b", "main", cwd=main)
+        (main / "a.txt").write_text("one\ntwo\nthree\n")
+        (main / "b.txt").write_text("bee\n")
+        sh("git", "add", "a.txt", "b.txt", cwd=main)
+        sh("git", "commit", "-q", "-m", "init", cwd=main)
+        sh("git", "push", "-q", "-u", "origin", "main", cwd=main)
+        wt = main / ".claude/worktrees/topic"
+        sh("git", "worktree", "add", "-q", "-b", "worktree-agent-abc", str(wt), "origin/main", cwd=main)
+        cls.configure(wt)
+
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp)
-        origin, self.main = self.tmp / "origin.git", self.tmp / "main"
-        sh("git", "init", "-q", "--bare", "-b", "main", str(origin), cwd=self.tmp)
-        sh("git", "clone", "-q", str(origin), str(self.main), cwd=self.tmp)
-        self.configure(self.main)
-        sh("git", "checkout", "-q", "-b", "main", cwd=self.main)
-        (self.main / "a.txt").write_text("one\ntwo\nthree\n")
-        (self.main / "b.txt").write_text("bee\n")
-        sh("git", "add", "a.txt", "b.txt", cwd=self.main)
-        sh("git", "commit", "-q", "-m", "init", cwd=self.main)
-        sh("git", "push", "-q", "-u", "origin", "main", cwd=self.main)
+        self.tmp = self.template.fresh()
+        self.main = self.tmp / "main"
         self.wt = self.main / ".claude/worktrees/topic"
-        sh("git", "worktree", "add", "-q", "-b", "worktree-agent-abc", str(self.wt), "origin/main", cwd=self.main)
-        self.configure(self.wt)
         self.out: list[str] = []
         env = unittest.mock.patch.dict("os.environ", {"HART_EVENTS_DIR": str(self.tmp / "events")})
         env.start()
@@ -74,7 +86,8 @@ class SyncCase(unittest.TestCase):
         sh("git", "config", "user.email", "t@example.invalid", cwd=repo)
         sh("git", "config", "user.name", "t", cwd=repo)
 
-    def commit(self, repo: Path, name: str, text: str) -> None:
+    @staticmethod
+    def commit(repo: Path, name: str, text: str) -> None:
         (repo / name).write_text(text)
         sh("git", "commit", "-q", "-am", f"{repo.name}: {name}", cwd=repo)
 
@@ -338,12 +351,17 @@ class SyncMain(SyncCase):
 class SyncPr(SyncCase):
     HEAD = "agent/claude/lane"
 
+    @classmethod
+    def build(cls, tmp: Path) -> None:
+        super().build(tmp)
+        main = tmp / "main"
+        sh("git", "checkout", "-q", "-b", cls.HEAD, "origin/main", cwd=main)
+        cls.commit(main, "b.txt", "bee lane\n")
+        sh("git", "push", "-q", "origin", cls.HEAD, cwd=main)
+        sh("git", "checkout", "-q", "main", cwd=main)
+
     def setUp(self) -> None:
         super().setUp()
-        sh("git", "checkout", "-q", "-b", self.HEAD, "origin/main", cwd=self.main)
-        self.commit(self.main, "b.txt", "bee lane\n")
-        sh("git", "push", "-q", "origin", self.HEAD, cwd=self.main)
-        sh("git", "checkout", "-q", "main", cwd=self.main)
         self.view = {"state": "OPEN", "headRefName": self.HEAD, "isCrossRepository": False}
         patcher = unittest.mock.patch.object(S, "gh_run", self.fake_view)
         patcher.start()

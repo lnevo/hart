@@ -43,6 +43,7 @@ WT = _load("hart_worktrees_extras_test", ROOT / "factory/agent/worktrees.py")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 hartlib.root.use("factory/audit/tests")
 from host_case import hermetic  # noqa: E402
+from repo_template import RepoTemplate, forget_cached_git  # noqa: E402
 
 MERGED_AT = "2026-01-01T12:00:00Z"
 
@@ -67,22 +68,32 @@ def commit_file(cwd: str, name: str) -> str:
 class Extras(unittest.TestCase):
     """main has a worktree on agent/claude/x whose PR (one commit) was merged into main with a merge commit."""
 
+    template: RepoTemplate
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.template = RepoTemplate(cls.build)
+        cls.addClassCleanup(cls.template.close)
+
+    @staticmethod
+    def build(base: Path) -> None:
+        main, wt = f"{base}/repo", f"{base}/wt"
+        os.makedirs(main)
+        git("init", "-q", "-b", "main", cwd=main)
+        git("config", "user.email", "t@example.invalid", cwd=main)
+        git("config", "user.name", "t", cwd=main)
+        git("commit", "-q", "--allow-empty", "-m", "init", cwd=main)
+        git("worktree", "add", "-q", "-b", "agent/claude/x", wt, cwd=main)
+        commit_file(wt, "a.txt")
+        git("merge", "-q", "--no-ff", "agent/claude/x", "-m", "merge PR", cwd=main)
+        git("update-ref", "refs/remotes/origin/main", "main", cwd=main)
+
     def setUp(self) -> None:
         hermetic(self)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = os.path.realpath(tmp.name)
+        base = str(self.template.fresh())
+        forget_cached_git(WT.worktree_git)
         self.main, self.wt = f"{base}/repo", f"{base}/wt"
-        os.makedirs(self.main)
-        git("init", "-q", "-b", "main", cwd=self.main)
-        git("config", "user.email", "t@example.invalid", cwd=self.main)
-        git("config", "user.name", "t", cwd=self.main)
-        git("commit", "-q", "--allow-empty", "-m", "init", cwd=self.main)
-        git("worktree", "add", "-q", "-b", "agent/claude/x", self.wt, cwd=self.main)
-        self.commit(self.wt, "a.txt")
-        self.pr_head = git("rev-parse", "HEAD", cwd=self.wt)
-        git("merge", "-q", "--no-ff", "agent/claude/x", "-m", "merge PR", cwd=self.main)
-        self.sync()
+        self.pr_head = git("rev-parse", "agent/claude/x", cwd=self.main)
         self.events = Path(base, "events")
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.events)}))
 
