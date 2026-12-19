@@ -69,6 +69,17 @@ class BuildTimesFeed(unittest.TestCase):
         self.assertEqual(feed.panels_series(rows)["panels-warm"], [["2026-12-19T01:00:16Z", 34]])
         self.assertEqual(feed.panels_series(rows[:5])["panels-warm"], [])
 
+    def test_a_github_failure_leaves_the_ci_series_empty(self) -> None:
+        def broken(args: list[str]) -> object:
+            raise RuntimeError("no network")
+
+        real = feed.gh
+        feed.gh = broken  # type: ignore[assignment]
+        try:
+            self.assertEqual(feed.safe_ci_series(30, True), {})
+        finally:
+            feed.gh = real
+
 
 if __name__ == "__main__":
     unittest.main()

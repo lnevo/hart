@@ -24,6 +24,9 @@ class AdminTimings(unittest.TestCase):
         self.assertTrue(guard.problems("x.html", "<b>make ready takes 3.2 min</b>"))
         self.assertTrue(guard.problems("x.html", 'sub: "Unit suite 1167 s"'))
 
+    def test_a_label_and_figure_on_two_lines_are_caught(self) -> None:
+        self.assertTrue(guard.problems("x.html", "<dt>Make ready</dt>\n<dd>3.2 min</dd>"))
+
     def test_other_numbers_pass(self) -> None:
         self.assertEqual(guard.problems("x.html", "const DEFAULT_STALE_MS = 15 * 60 * 1000;"), [])
         self.assertEqual(guard.problems("x.html", "Wall clock · median"), [])

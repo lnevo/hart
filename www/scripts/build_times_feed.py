@@ -104,8 +104,8 @@ def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
     return [r for r in runs if parse(r["created_at"]) >= since]
 
 
-def cached_jobs(run_id: int, fetch: bool) -> list[list] | None:
-    path = CACHE / f"jobs-{run_id}.json"
+def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
+    path = CACHE / f"jobs-{run_id}-{attempt}.json"
     if path.is_file():
         return json.loads(path.read_text(encoding="utf-8"))
     if not fetch:
@@ -127,14 +127,23 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
     for run in runs:
         if parse(run["created_at"]) < now - timedelta(days=JOB_DAYS):
             break
-        known = (CACHE / f"jobs-{run['id']}.json").is_file()
+        attempt = run.get("run_attempt") or 1
+        known = (CACHE / f"jobs-{run['id']}-{attempt}.json").is_file()
         if not known and budget <= 0:
             continue
         budget -= 0 if known else 1
-        jobs = cached_jobs(run["id"], True)
+        jobs = cached_jobs(run["id"], attempt, True)
         for sid, pts in job_points(jobs or [], run["updated_at"]).items():
             series.setdefault(sid, []).extend(pts)
     return series
+
+
+def safe_ci_series(days: int, github: bool) -> dict[str, list[list]]:
+    try:
+        return ci_series(days, github)
+    except (RuntimeError, subprocess.TimeoutExpired) as err:
+        print(f"warning: GitHub not read, no CI points this build: {err}", file=sys.stderr)
+        return {}
 
 
 def merged_events() -> list[dict]:
@@ -275,7 +284,8 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
         except (ValueError, KeyError):
             previous = {}
     rows = log_rows(log)
-    fresh = {**ci_series(days, github), **local_series(rows)}
+    ci = safe_ci_series(days, github)
+    fresh = {**ci, **local_series(rows)}
     series = []
     for sid in SERIES_IDS:
         label, source = describe(sid)

@@ -1998,7 +1998,9 @@ function renderInspector() {
     subEl.textContent = "make panels · warm step medians (local log" + (feedSteps && feedSteps.measured ? ", latest " + BT.dateLabel(feedSteps.measured) : "") + ") · cold not recorded";
     badgeEl.innerHTML = tag("m");
     const PSTEPS = psteps();
-    const sumW = PSTEPS.reduce((a, s) => a + (s[3][0] || 0), 0);
+    const haveW = PSTEPS.some(s => s[3][0] != null);
+    const sumW = haveW ? PSTEPS.reduce((a, s) => a + (s[3][0] || 0), 0) : null;
+    const sumText = haveW ? fmt(sumW) : "not recorded";
     const sumC = null;
     const maxVal = Math.max(1, ...PSTEPS.map(s => s[3][2] || 0)) * 1.1;
 
@@ -2033,12 +2035,12 @@ function renderInspector() {
         <td class="num">${idx}</td>
         <td><span class="step-title">${esc(s[0])}</span> ${s[2] === "guard" ? '<span class="tag d">guard</span>' : ""}<span class="step-desc">${esc(s[1])}</span></td>
         <td class="num"><strong>${w[0] == null ? "not recorded" : fmt(w[0])}</strong></td>
-        <td>${w[0] == null ? "–" : fmt(w[1]) + " – " + fmt(w[2]) + " · n=" + w[3]}</td>
+        <td>${w[0] == null ? "–" : fmt(w[1]) + " – " + fmt(w[2]) + " · n=" + esc(w[3])}</td>
         <td class="num"><strong>${c[0] == null ? "not recorded" : fmt(c[0])}</strong></td>
-        <td>${c[0] == null ? "–" : fmt(c[1]) + " – " + fmt(c[2]) + " · n=" + c[3]}</td>
+        <td>${c[0] == null ? "–" : fmt(c[1]) + " – " + fmt(c[2]) + " · n=" + esc(c[3])}</td>
       </tr>`;
     });
-    tbl += `<tr class="sum-row"><td></td><td>Sum of the warm step medians</td><td class="num">${fmt(sumW)}</td><td></td><td class="num">not recorded</td><td>${tag("d")}</td></tr></tbody></table></div>`;
+    tbl += `<tr class="sum-row"><td></td><td>Sum of the warm step medians</td><td class="num">${sumText}</td><td></td><td class="num">not recorded</td><td>${tag("d")}</td></tr></tbody></table></div>`;
 
     const top = PSTEPS.filter(s => s[3][0] != null).sort((a, b) => b[3][0] - a[3][0]).slice(0, 3);
     const slowest = top.length ? "The slowest warm steps are " + top.map(s => `<code>${esc(s[0])}</code> (${fmt(s[3][0])})`).join(", ") + "." : "No warm step runs are recorded.";
@@ -2048,7 +2050,7 @@ function renderInspector() {
         <div class="seg" role="group" aria-label="Panel cache mode">
           <button type="button" data-pm="both" aria-pressed="${state.panelMode === "both"}">Cold vs Warm</button>
           <button type="button" data-pm="cold" aria-pressed="${state.panelMode === "cold"}">Cold (not recorded)</button>
-          <button type="button" data-pm="warm" aria-pressed="${state.panelMode === "warm"}">Warm (${fmt(sumW)})</button>
+          <button type="button" data-pm="warm" aria-pressed="${state.panelMode === "warm"}">Warm (${sumText})</button>
         </div>
         <button type="button" class="sort-btn" id="panelSortBtn" aria-pressed="${state.panelSortCold}">
           ${state.panelSortCold ? "Sorted: Longest cold first" : "Sort: Longest cold first"}
@@ -2163,10 +2165,11 @@ function renderTimeline() {
   const W = Math.max(640, Math.round(svg.parentElement.clientWidth - 36)), H = 326;
   const L = 64, R = W - 20, T = 24, B = 262;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const now = Date.now(), t0 = rangeStart(now);
+  const built = BT.feed() ? Date.parse(BT.feed().built) : NaN;
+  const now = Math.max(Date.now(), Number.isNaN(built) ? 0 : built), t0 = rangeStart(now);
   const pts = TIMELINE_SERIES.map(([id, name, col]) => {
     const s = BT.series(id);
-    return { name, col, rows: s ? s.points.filter(p => Date.parse(p[0]) >= t0) : [] };
+    return { name, col, rows: s ? s.points.filter(p => Date.parse(p[0]) >= t0 && Date.parse(p[0]) <= now) : [] };
   });
   const all = pts.flatMap(p => p.rows);
   if (!all.length) {
@@ -2227,7 +2230,7 @@ function renderCompare() {
 function renderRange() {
   const feed = BT.feed();
   document.getElementById("range-select").value = state.range;
-  document.getElementById("feed-built").textContent = feed ? feed.built.replace("T", " ").replace("Z", " UTC") : "not read";
+  document.getElementById("feed-built").textContent = feed && typeof feed.built === "string" ? feed.built.replace("T", " ").replace("Z", " UTC") : "not recorded";
   document.getElementById("range-note").textContent = feed ? "Medians over the runs in the range." : "The build-times feed could not be read.";
   renderTimeline();
   renderCompare();

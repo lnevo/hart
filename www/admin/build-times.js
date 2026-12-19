@@ -32,15 +32,18 @@
   /* A range is "24h", "7d", "30d", "all", "before:<PR>" or "after:<PR>" (the time that PR merged). */
   function bounds(range, now) {
     const [kind, pr] = String(range).split(":");
+    const built = state.feed ? Date.parse(state.feed.built) : NaN;
+    const cap = Math.max(now, Number.isNaN(built) ? 0 : built);
     if (kind === "before" || kind === "after") {
       const e = event(pr);
       if (!e) return null;
       const t = Date.parse(e.ts);
-      return kind === "before" ? [-Infinity, t] : [t, Infinity];
+      /* A point at the merge time belongs to "after" only. */
+      return kind === "before" ? [-Infinity, t - 1] : [t, cap];
     }
     const found = RANGES.find(r => r[0] === kind);
     if (!found) return null;
-    return found[2] == null ? [-Infinity, Infinity] : [now - found[2] * 1000, Infinity];
+    return found[2] == null ? [-Infinity, cap] : [now - found[2] * 1000, cap];
   }
 
   function series(id) {
