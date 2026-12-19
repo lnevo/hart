@@ -43,12 +43,17 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     return title, status, (c.group(1).strip() if c else "")
 
 
+TRUNK = ("main", "master")
+
+
 def lane_branches(
     evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: dict[str, str]
 ) -> dict[str, tuple[str, str]]:
     branch_lane: dict[str, tuple[str, str]] = {}
     project_work: dict[str, tuple[str, str]] = {}  # why: make wt PROJECT= with no LANE= is project work, no lane row
     for ev in evs:
+        if ev.get("branch") in TRUNK:  # why: trunk is shared by many lanes (a reconcile event names it); a lane id finds its own branch
+            continue
         if ev["kind"] in ("worktree", "lane") and ev.get("project") and ev.get("branch"):
             # why: an old "S1b 2" or "CQ-L1a cq-l1a" (a shell word-split) is project work, as in owner()
             if events.plain_lane(ev.get("lane")) and not close_rules.event_lane(ev["lane"]):

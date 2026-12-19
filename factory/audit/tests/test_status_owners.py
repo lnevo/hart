@@ -103,6 +103,27 @@ class Build(unittest.TestCase):
         (one,) = [p for p in projects if p.id == "one-off-b"]
         self.assertEqual((one.title, one.wave), ("one-off: b", unowned.ID))
 
+    def test_a_reconcile_event_naming_main_opens_no_second_lane(self) -> None:
+        prs = [
+            pr("a", "agent/claude/site-index-x", number=2751),
+            pr("b", "agent/claude/zzz", number=2759),
+        ]
+        full = [
+            {"state": "OPEN", "createdAt": "2026-12-11T08:00:00-05:00", "mergedAt": None, "closedAt": None,
+             "url": "u", "isDraft": False, "statusCheckRollup": [], **p}
+            for p in prs
+        ]  # fmt: skip
+        evs = [
+            {"kind": "lane", "project": unowned.ID, "lane": f"U-{n}", "branch": "main", "at": "2026-12-11T09:00:00-05:00",
+             "text": f"PR #{n} merged"}
+            for n in (2751, 2759)
+        ]  # fmt: skip
+        projects = work.build_projects(evs, full, PAGES, now=NOW, files=lambda n: [])
+        seen = [(p.id, ln.id) for p in projects for ln in p.lanes]
+        self.assertEqual(len({lid for _, lid in seen}), len(seen), "a lane id repeats across projects")
+        self.assertIn(("site-index", "U-2751"), seen)
+        self.assertEqual([pid for pid, lid in seen if lid == "U-2759"], ["one-off-b"])
+
 
 if __name__ == "__main__":
     unittest.main()
