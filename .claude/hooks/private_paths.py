@@ -107,7 +107,7 @@ def problem(
     # why: each parsed command is matched too, so a secret beside a message (`cat x; git commit -m x`) is found
     del cwd, main_of, git  # why: the rule reads the command's text only
     # why: the message's own place in the line is unknown, so strip it from the first and from the last match;
-    # a short message cannot then cut a secret that stands before it (a leading redirection) in both readings
+    # why: a short message cannot then cut a secret that stands before it (a leading redirection) in both readings
     first = last = command
     messages: list[str] = []
     for cmd in commands:
