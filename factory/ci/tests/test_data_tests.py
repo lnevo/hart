@@ -204,5 +204,20 @@ class OpsVenv(unittest.TestCase):
         self.assertEqual(seen, [("ops/hart-ops/tests/test_cars.py", Path("/main"))])
 
 
+class PoolSizeTest(unittest.TestCase):
+    def test_least_of_default_slots_and_two(self) -> None:
+        self.assertEqual(DT.pool_size(8, 12), 2)
+        self.assertEqual(DT.pool_size(1, 12), 1)
+        self.assertEqual(DT.pool_size(None, 12), 2)
+        self.assertEqual(DT.pool_size(None, 3), 1)  # cores less two
+        self.assertEqual(DT.pool_size(4, 4), 2)
+        self.assertEqual(DT.pool_size(4, 2), 1)  # never below one
+
+    def test_slots_from_check_sh_env(self) -> None:
+        self.assertEqual(DT.env_slots({"CHECK_MAX_JOBS": "6"}), 6)
+        self.assertIsNone(DT.env_slots({}))
+        self.assertIsNone(DT.env_slots({"CHECK_MAX_JOBS": "x"}))
+
+
 if __name__ == "__main__":
     unittest.main()
