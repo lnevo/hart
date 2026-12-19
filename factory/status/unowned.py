@@ -145,8 +145,7 @@ def claim(
 def split_moved(
     live: Mapping[str, Tree], branch_lane: Mapping[str, tuple[str, str]]
 ) -> tuple[dict[str, Tree], dict[tuple[str, str], Tree]]:
-    # why: owners.assign moves a worktree's branch to a project after claim(); split live into the still-unowned
-    # lanes and the moved ones, keyed by (project, lane)
+    # why: owners.assign moves a branch to a project after claim(); split live into unowned and moved lanes
     stay: dict[str, Tree] = {}
     moved: dict[tuple[str, str], Tree] = {}
     for lid, t in live.items():
