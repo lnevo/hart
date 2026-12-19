@@ -170,12 +170,18 @@ class WholeJob(Base):
     def test_no_key_is_found_before_the_worktree_is_made(self) -> None:
         # why: make wt takes about 3 s; the queue's startup wait must see a no-key exit
         order: list[str] = []
-        made = mock.Mock(side_effect=lambda *x: order.append("wt") or self.tmp)
-        with mock.patch.object(job, "read_key", side_effect=job.Refused("no key")) as key:
-            key.side_effect = lambda *x: order.append("key") or (_ for _ in ()).throw(job.Refused("no key"))
-            with mock.patch.object(job, "make_worktree", made):
-                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                    code = job.main(["--name", "x", "--prompt", "p"])
+
+        def no_key() -> str:
+            order.append("key")
+            raise job.Refused("no key")
+
+        def worktree(*_args: object) -> Path:
+            order.append("wt")
+            return self.tmp
+
+        with mock.patch.object(job, "read_key", no_key), mock.patch.object(job, "make_worktree", worktree):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = job.main(["--name", "x", "--prompt", "p"])
         self.assertEqual(code, 2)
         self.assertEqual(order, ["key"])
 
