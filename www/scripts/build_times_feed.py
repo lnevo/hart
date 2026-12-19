@@ -249,8 +249,18 @@ def panels_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
+def static_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    # why: make static writes one "static run" row per run (factory/agent/timed_run.py); a failed run is not a time
+    found: dict[str, list[list]] = {"static-warm": [], "static-cold": []}
+    for cols in rows:
+        if len(cols) > 5 and cols[1] == "static" and cols[2] == "run" and cols[4] == "ok":
+            mode = cols[5] if cols[5] in ("warm", "cold") else "warm"
+            found["static-" + mode].append([cols[0], int(float(cols[3]))])
+    return found
+
+
 def local_series(rows: list[list[str]]) -> dict[str, list[list]]:
-    return {**ready_series(rows), **panels_series(rows)}
+    return {**ready_series(rows), **panels_series(rows), **static_series(rows)}
 
 
 def panel_steps(rows: list[list[str]]) -> dict:
@@ -303,7 +313,7 @@ def describe(sid: str) -> tuple[str, str]:
         return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
     if sid == "ready-total":
         return "Make ready (whole run)", "local log"
-    return "Make panels, " + sid.split("-")[1], "local log"
+    return f"Make {sid.split('-')[0]}, " + sid.split("-")[1], "local log"
 
 
 SERIES_IDS = (
@@ -319,6 +329,8 @@ SERIES_IDS = (
     "ready-golden",
     "panels-warm",
     "panels-cold",
+    "static-warm",
+    "static-cold",
 )
 
 
