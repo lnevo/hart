@@ -24,6 +24,7 @@ hartlib.root.use("factory/agent")
 hartlib.root.use("factory/status")
 hartlib.root.use("factory/repo")
 import decisions  # noqa: E402
+import decisions_ask  # noqa: E402
 import events  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
@@ -478,7 +479,7 @@ class Funnel(Pages):
         argv = ["ask", "--project", "process-reset", "--question", "Keep one answers file?", "--options", "Yes|No"]
         with mock.patch.object(decisions, "name_check", return_value=never_private):
             with contextlib.redirect_stdout(io.StringIO()) as out:
-                self.assertEqual(decisions.main(argv), 0)
+                self.assertEqual(decisions_ask.main(argv), 0)
         self.assertEqual(out.getvalue().strip(), f"already asked: {did} waiting (make answer-status ID={did})")
 
     def test_answer_status_prints_waiting_answered_or_none(self) -> None:

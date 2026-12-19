@@ -1,7 +1,8 @@
 <?php
 // GM page answers (wiki/projects: the unowned one-off gm-live-answers). Behind the oauth2 sign-in: signed out, nginx
-// answers a plain 401 before this runs. POST {id, pick?, note?} (a note alone is a comment) or {type: "ticket", id, text};
-// one JSON line is appended to the private answers file.
+// answers a plain 401 before this runs. POST {id, pick?, note?} (a note alone is a comment), {type: "ticket", id, text}
+// or {type: "info", id, text} (the owner asks the asking session for more context); one JSON line is appended to the
+// private answers file. GET: the answers of the last 3 days, GM tray and chat (D1219-e550 A).
 declare(strict_types=1);
 
 require __DIR__ . '/decisions_lib.php';
@@ -31,17 +32,13 @@ function same_origin(): bool
     return $theirs === strtolower($host);
 }
 
-function clean(string $text, int $max): string
-{
-    $text = trim((string) preg_replace('/[\x00-\x1f\x7f]+/u', ' ', $text));
-    return mb_substr($text, 0, $max);
+$method = $_SERVER['REQUEST_METHOD'] ?? '';
+if ($method !== 'POST' && $method !== 'GET') {
+    header('Allow: GET, POST');
+    fail(405, 'GET or POST only');
 }
-
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    header('Allow: POST');
-    fail(405, 'POST only');
-}
-if (header_value('HTTP_X_REQUESTED_WITH') !== 'hart' || !same_origin()) {
+// a browser sends Origin on a same-origin POST, not on a GET; the custom header alone stops a cross-site read
+if (header_value('HTTP_X_REQUESTED_WITH') !== 'hart' || ($method === 'POST' && !same_origin())) {
     fail(403, 'not from the GM page');
 }
 // nginx sets these from the sign-in; a browser header of the same name never reaches here
@@ -55,6 +52,11 @@ if (!in_array('admins', $groups, true)) {
     fail(403, 'admins only');
 }
 
+$file = data_dir(__DIR__, 3) . '/answers.jsonl';
+if ($method === 'GET') {
+    reply(200, ['ok' => true, 'answers' => recent_answers(read_lines($file), time())]);
+}
+
 $read = file_get_contents('php://input', false, null, 0, MAX_BODY + 1);
 $data = $read === false || strlen($read) > MAX_BODY ? null : json_decode($read, true);
 if (!is_array($data)) {
@@ -63,8 +65,23 @@ if (!is_array($data)) {
 $type = $data['type'] ?? 'answer';
 $id = $data['id'] ?? null;
 $by = $email !== '' ? "$user <$email>" : $user;
-$file = data_dir(__DIR__, 3) . '/answers.jsonl';
 $at = gmdate('Y-m-d\TH:i:s\Z');
+
+if ($type === 'info') {
+    // the owner asks for more context on a waiting decision; the Mac hands it to the asking session as a ticket
+    $text = $data['text'] ?? null;
+    if (!is_string($id) || !preg_match(DECISION_ID, $id)) {
+        fail(400, 'id is not a decision id');
+    }
+    if (!is_string($text) || clean($text, MAX_TEXT) === '') {
+        fail(400, 'an info request needs text');
+    }
+    if (!isset(waiting_items()[$id])) {
+        fail(404, 'that decision is not waiting any more');
+    }
+    $rec = append_line($file, ['type' => 'info', 'id' => $id, 'text' => clean($text, MAX_TEXT), 'user' => $by, 'at' => $at]);
+    reply(200, ['ok' => true, 'id' => $id, 'seq' => $rec['seq'], 'at' => $at]);
+}
 
 if ($type === 'ticket') {
     // a free message to the crew, not tied to a decision; the id comes from the page, so a retry is the same ticket
@@ -93,13 +110,17 @@ $note = clean($note, MAX_TEXT);
 if ($pick === '' && $note === '') {
     fail(400, 'send a pick, a note or both');
 }
-$waiting = waiting_options();
-if (!isset($waiting[$id])) {
+$item = waiting_items()[$id] ?? null;
+if ($item === null) {
     fail(404, 'that decision is not waiting any more');
 }
+$options = array_values($item['options']);
 // a note with no pick is a comment: the decision stays open
-if ($pick !== '' && (strlen($pick) !== 1 || stripos(substr(LETTERS, 0, $waiting[$id]), $pick) === false)) {
+$index = $pick === '' ? false : stripos(substr(LETTERS, 0, count($options)), $pick);
+if ($pick !== '' && (strlen($pick) !== 1 || $index === false)) {
     fail(400, 'pick is not one of the options');
 }
-$rec = append_line($file, ['type' => 'answer', 'id' => $id, 'pick' => strtoupper($pick), 'note' => $note, 'user' => $by, 'at' => $at]);
+// the question and option text go with a pick, so the answer history can show them once the decision has left summary.json
+$shown = $index === false ? [] : ['question' => clean((string) ($item['text'] ?? ''), MAX_TEXT), 'option' => clean((string) $options[$index], MAX_TEXT)];
+$rec = append_line($file, ['type' => 'answer', 'id' => $id, 'pick' => strtoupper($pick), 'note' => $note] + $shown + ['user' => $by, 'at' => $at]);
 reply(200, ['ok' => true, 'id' => $rec['id'], 'pick' => $rec['pick'], 'seq' => $rec['seq'], 'at' => $at]);
