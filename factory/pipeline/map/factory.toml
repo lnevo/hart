@@ -1414,6 +1414,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/plan_pct.py"
+label = "plan_pct.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/plan_pct.py"
+desc = "Lane L3 of wiki/projects/budget-controls.md. The plan % check-in: an append-only tab-separated file, ~/.cache/hart/plan-pct.tsv (HART_CACHE moves the folder, HART_PLAN_PCT names the file; private, never published): time (ISO with offset), percent (week, all models, from the owner's /usage), note. make plan-pct PCT=<n> [NOTE=] [AT=] appends a reading and says over or under the pace line, 12% a day from the Thursday 19:00 reset, capped at 80% so 20% is kept; make plan-pct with no PCT checks the last reading (exit 1 when over). desk_state.py puts an 'Ask the owner' line, with no figure, in the desk's Open list while no reading is newer than the last 06:00 or 18:00. Local file only; no network."
+links = [
+  { to = "factory/agent/desk_state.py", label = "ask line in the Open list" },
+]
+
+[[node]]
 id = "factory/agent/launch_log.py"
 label = "launch_log.py"
 kind = "generator"

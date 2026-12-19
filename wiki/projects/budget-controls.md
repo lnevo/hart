@@ -22,7 +22,7 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 |---|---|---|---|---|---|
 | L1 | Pool tag at launch ([detail](#l1)) | process-engineer | | | Queued |
 | L2 | Real API spend ([detail](#l2)) | process-engineer | L1 | | Queued |
-| L3 | Plan % check-in ([detail](#l3)) | process-engineer | L2 | | Queued |
+| L3 | Plan % check-in ([detail](#l3)) | process-engineer | L2 | PR pending | Built, awaiting review |
 | L4 | Pace guard ([detail](#l4)) | process-engineer | L1, L2 | | Queued |
 | L5 | Forecast ([detail](#l5)) | process-engineer | L1 | | Queued |
 
@@ -40,6 +40,7 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 
 - Each morning and evening the desk asks the owner for the plan % in one line.
 - The answer is recorded against the 12%-a-day line.
+- `make plan-pct PCT=<n>` records it in `~/.cache/hart/plan-pct.tsv` (private, not published) and says over or under the line: 12% a day from the Thursday 19:00 reset, capped at 80%. `make plan-pct` alone checks the last reading. `desk_state.py` adds an "Ask the owner" line to the desk's Open list while no reading is newer than 06:00 or 18:00. No inbox alert or push yet; session_watch is left alone.
 
 ## L4
 

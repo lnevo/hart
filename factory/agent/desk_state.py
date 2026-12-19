@@ -17,6 +17,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import clear_session  # noqa: E402
+import plan_pct  # noqa: E402
 import session_watch  # noqa: E402
 
 OPEN = "## Open"
@@ -48,6 +49,11 @@ def running_jobs(base: Path) -> list[str]:
         for r in session_watch.ledger_rows(base)
         if r.get("status", "") not in session_watch.DONE
     ]
+
+
+def plan_ask() -> list[str]:
+    ask = plan_pct.ask_line(plan_pct.log_path(), datetime.now().astimezone())
+    return [ask] if ask else []
 
 
 def sections(text: str) -> tuple[str, list[tuple[str, str]]]:
@@ -99,7 +105,7 @@ def run(path: Path, base: Path, dry: bool) -> str:
         text = path.read_text(encoding="utf-8")
     except OSError:
         text = "# Desk state\n"
-    new, gone = rebuild(text, lambda parts: [*open_prs(), *running_jobs(base), *queue_lines(parts)])
+    new, gone = rebuild(text, lambda parts: [*plan_ask(), *open_prs(), *running_jobs(base), *queue_lines(parts)])
     if dry:
         return new
     if gone.strip():

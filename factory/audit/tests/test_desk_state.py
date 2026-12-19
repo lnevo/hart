@@ -91,6 +91,12 @@ class DeskStateTest(unittest.TestCase):
         self.assertNotIn("- old", gone)
         self.assertNotIn("Open decisions", new)
 
+    def test_open_list_asks_for_plan_pct_when_due(self) -> None:
+        with mock.patch.object(desk_state.plan_pct, "ask_line", return_value="Ask the owner: plan %"):
+            self.assertEqual(desk_state.plan_ask(), ["Ask the owner: plan %"])
+        with mock.patch.object(desk_state.plan_pct, "ask_line", return_value=None):
+            self.assertEqual(desk_state.plan_ask(), [])
+
     def test_dry_run_writes_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
