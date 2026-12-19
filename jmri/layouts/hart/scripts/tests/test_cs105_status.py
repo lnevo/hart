@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import ast
+import contextlib
+import importlib.util
+import io
 import re
 import tempfile
 import types
@@ -108,8 +111,8 @@ class ConnMemo:
 
 
 class FakeThread:
-    started = []
-    names = []
+    started: list[FakeThread] = []
+    names: list[str] = []
 
     def __init__(self, target=None, name=None):
         self.target, self.name = target, name
@@ -150,9 +153,13 @@ def modules(memos):
 def load(iface, folder):
     FakeThread.started = []
     conns = [ConnMemo(iface)] if iface is not None else []
-    env = {"__name__": "cs105_status_under_test", "print": lambda *args: None}
-    with fake_modules(modules(conns)), no_network():
-        exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), env)  # noqa: S102  # why: loads the Jython script under test
+    spec = importlib.util.spec_from_file_location("cs105_status_under_test", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    with fake_modules(modules(conns)), no_network(), contextlib.redirect_stdout(io.StringIO()):
+        spec.loader.exec_module(module)
+    env = vars(module)
+    env["print"] = lambda *args: None
     env["CACHE"] = str(Path(folder) / "hart_cs_status")
     return env
 
