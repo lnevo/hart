@@ -151,19 +151,24 @@ def inbox_lines(items: list[dict[str, Any]], tickets: list[dict[str, Any]], now:
     return out
 
 
-def fresh_tickets(tickets: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+def fresh_tickets(
+    tickets: list[dict[str, Any]], now: datetime, closed: set[str] | frozenset[str] = frozenset()
+) -> list[dict[str, Any]]:
     since = (now - timedelta(days=TICKET_DAYS)).isoformat()
-    return [t for t in tickets if str(t.get("at") or t.get("sent") or "") >= since]
+    return [t for t in tickets if str(t.get("at") or t.get("sent") or "") >= since and str(t.get("id")) not in closed]
 
 
 def owner_items(now: datetime) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     try:
         hartlib.root.use("factory/agent")
         import decisions  # noqa: PLC0415
+        import decisions_side  # noqa: PLC0415
 
         return (
             [dict(q) for q in decisions.recent_questions(now)],
-            fresh_tickets(decisions.read_jsonl(decisions.side_file("tickets.jsonl")), now),
+            fresh_tickets(
+                decisions.read_jsonl(decisions.side_file("tickets.jsonl")), now, decisions_side.closed_ticket_ids()
+            ),
         )
     except (
         ImportError,

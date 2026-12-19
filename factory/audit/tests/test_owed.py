@@ -99,6 +99,10 @@ class Inbox(unittest.TestCase):
         new = {"id": "T2", "at": (NOW - timedelta(hours=1)).isoformat(), "text": "new"}
         self.assertEqual(owed.fresh_tickets([old, new], NOW), [new])
 
+    def test_closed_tickets_dropped(self):
+        new = {"id": "T2", "at": (NOW - timedelta(hours=1)).isoformat(), "text": "new"}
+        self.assertEqual(owed.fresh_tickets([new], NOW, {"T2"}), [])
+
 
 class NegativeSteps(unittest.TestCase):
     def test_none_is_not_a_step(self):

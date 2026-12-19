@@ -43,6 +43,9 @@ answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<
 answer-status:  ## One line for an owner decision before re-asking it or acting on a reply: make answer-status ID=<id> prints waiting, answered <pick> or none
 	@$(PY) factory/agent/decisions.py status --id "$$ID"
 
+ticket-done:  ## Close an owner ticket once handled, so orient, the session-start bulletin and the status page stop listing it: make ticket-done ID=<T-id> [NOTE="..."]; an unknown id is an error
+	@$(PY) factory/agent/decisions_side.py --id "$$ID" --note "$$NOTE"
+
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	$(PY) factory/agent/worktrees.py sweep
 
