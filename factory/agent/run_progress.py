@@ -63,10 +63,28 @@ def past(runner: str, log: Path | None = None) -> dict[str, float]:
     return {step: statistics.median(secs) for step, secs in found.items()}
 
 
-def extras(runner: str, step: str) -> str:
-    # why: columns 8 to 10 of a make ready row: via (empty), tests run (tests step only), 1-minute load; timings.parse_line drops them
+PENDING: dict[
+    str, tuple[str, str]
+] = {}  # why: "runner:step" to the (mode, detail) its next row carries; note() sets it
+
+
+def note(step: str, mode: str = "", detail: str = "", runner: str = "ready") -> None:
+    # why: a step's row is written when the next step begins; the golden gate's hit or built and the pr row's PR wait here
+    PENDING[f"{runner}:{slug(step)}"] = (mode, detail)
+
+
+def marks(runner: str, step: str, result: str) -> tuple[str, str]:
+    # why: a make ready start row's mode is ran or refused (a failed start is a refusal, not an attempt)
+    mode, detail = PENDING.pop(f"{runner}:{slug(step)}", ("", ""))
+    if runner == "ready" and slug(step) == "start":
+        mode = "ran" if result == "ok" else "refused"
+    return mode, detail
+
+
+def extras(runner: str, step: str, detail: str = "") -> str:
+    # why: columns 8 to 11 of a make ready row: via (empty), tests run (tests step only), 1-minute load, detail (k=v words); timings.parse_line drops them
     if runner != "ready":
-        return ""
+        return f"\t\t\t\t{detail}" if detail else ""
     ran, file = "", os.environ.pop(TESTS_ENV, "")
     if file and slug(step) == "tests":
         try:
@@ -79,7 +97,7 @@ def extras(runner: str, step: str) -> str:
         load = f"{os.getloadavg()[0]:.2f}"
     except OSError:
         load = ""
-    return f"\t\t{ran}\t{load}"
+    return f"\t\t{ran}\t{load}" + (f"\t{detail}" if detail else "")
 
 
 def record(runner: str, step: str, seconds: float, result: str, log: Path | None = None) -> None:
@@ -88,11 +106,12 @@ def record(runner: str, step: str, seconds: float, result: str, log: Path | None
     if path is None:
         return
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    mode, detail = marks(runner, step, result)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as out:
             out.write(
-                f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t\t{Path.cwd().name}{extras(runner, step)}\n"
+                f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}{extras(runner, step, detail)}\n"
             )
     except OSError:
         return

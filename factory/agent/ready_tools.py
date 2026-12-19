@@ -149,6 +149,20 @@ def golden_skip(gold: ModuleType, repo: Path, base: str) -> str:
     return "" if build else str(gold.SKIPPED)
 
 
+def note_golden(out: str) -> None:
+    # why: lane H2; the gate step's row says whether a golden snapshot was built or came whole from the cache, and
+    # why: for a build the seconds snapshot_golden printed (their sum, without any heavy-slot wait); none for a hit
+    try:
+        import run_progress
+
+        built = re.findall(r"^(?:base|head) \w+: built in (\d+) s", out, re.M)
+        run_progress.note(
+            "gate", mode="built" if built else "hit", detail=f"secs={sum(map(int, built))}" if built else ""
+        )
+    except ImportError:
+        return
+
+
 def default_golden(repo: Path, base: str, say: Callable[[str], None]) -> None:
     if not (repo / GOLDEN_SCRIPT).is_file():
         say(f"golden contract: skipped, {GOLDEN_SCRIPT} is missing here")
@@ -159,6 +173,7 @@ def default_golden(repo: Path, base: str, say: Callable[[str], None]) -> None:
         return
     done = subprocess.run([*GOLDEN_GATE, base], cwd=repo, capture_output=True, text=True)
     out = (done.stdout + done.stderr).strip()
+    note_golden(out)
     if done.returncode != 0:
         raise ReadyError(f"golden contract: the outputs differ from the merge base {base[:12]}'s (file, kind):\n{out}")
     say(out if "golden contract: " in out else f"golden contract: {out}")  # why: main prints its notes before the line

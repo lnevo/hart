@@ -33,3 +33,9 @@ remote = true
 check = "report_cards_gate.py"
 why = "the report cards gate (R59) runs in CI's report-cards job on every pull request"
 remote = false
+
+# Lane H2 of wiki/projects/test-cleanup.md: ci_wall.py reads the GitHub run's own times, so it has no local run.
+[[skip]]
+check = "ci_wall.py"
+why = "writes the run's wall, slowest shard and queue wait to the step summary from GitHub's API; nothing to check before the push"
+remote = false

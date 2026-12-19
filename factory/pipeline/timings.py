@@ -17,7 +17,7 @@ tab-separated:
 runner is panels, check or docs; step is the panels.toml step name (runner panels), check.sh's job name (runner check:
 a checks.toml step's name, panels-<step> for the jobs the panels step expands into) or a docs_only step's name (runner
 docs: factory/ci/docs_checks.sh, the docs-only path, kept apart from check.sh's runs of it); result ok, failed or skipped
-(it printed SKIPPED; before D1215-70c3 also a held stamp); mode cold (the schematic cache off or empty), warm or empty; worktree, the checkout's folder name, is absent before 2026-12-11.
+(it printed SKIPPED; before D1215-70c3 also a held stamp); mode cold (the schematic cache off or empty), warm or empty (make ready rows: ran or refused on start, hit or built on gate; a pr or land row adds a k=v detail column, lane H2); worktree, the checkout's folder name, is absent before 2026-12-11.
 A line that does not read so is left out and counted.
 
 The summary holds step names, counts, seconds and dates only, so it is safe to publish:
@@ -54,13 +54,13 @@ sys.path[:0] = [
 from hartlib.core import paths
 from hartlib.core import files
 
-Runner = Literal["panels", "check", "docs", "ready", "unit", "static"]
+Runner = Literal["panels", "check", "docs", "ready", "unit", "static", "land"]
 Result = Literal["ok", "failed", "skipped"]
-Mode = Literal["warm", "cold", ""]
+Mode = Literal["warm", "cold", "ran", "refused", "hit", "built", ""]
 RUNNERS: tuple[str, ...] = get_args(Runner)
 # why: repo-trim lane P1; make ready's steps and the unit runs (factory/agent/run_progress.py) feed their own ETAs,
 # why: and make static (factory/agent/timed_run.py) logs its run; no manifest names them, so the summary leaves them out without a line
-PROGRESS_ONLY = ("ready", "unit", "static")
+PROGRESS_ONLY = ("ready", "unit", "static", "land")
 RESULTS: tuple[str, ...] = get_args(Result)
 MODES: tuple[str, ...] = get_args(Mode)
 
@@ -115,10 +115,9 @@ def parse_line(line: str) -> Run | None:
     cols = line.rstrip("\r\n").split("\t")
     if len(cols) == 5:
         cols.append("")  # an empty mode at the end of a line some editor trimmed
-    if len(cols) == 10:
-        del cols[
-            8:
-        ]  # why: make ready's tests run and load columns (2026-12-19), read by www/scripts/build_times_feed.py
+    if len(cols) >= 10:
+        # why: make ready's tests run and load columns, then a detail of k=v words (lane H2); build_times_feed.py reads them
+        del cols[8:]
     if len(cols) == 8:
         cols.pop()  # why: the via column (2026-12-14), read by trim_catches.py
     if len(cols) == 7:

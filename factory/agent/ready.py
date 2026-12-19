@@ -89,6 +89,7 @@ from ready_text import (  # noqa: E402,F401
 from quiet_log import Tee, log_path  # noqa: E402
 from ready_failures import Refusals, Run, collect, keep_log, log_run  # noqa: E402
 import run_progress  # noqa: E402
+import time_to_land  # noqa: E402
 from ready_lane import Scope, project_lane_line, scope_gate, unowned_note  # noqa: E402
 from ready_text import with_lane_line  # noqa: E402
 from ready_overlap import body_section, overlap_lines  # noqa: E402
@@ -747,6 +748,9 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         kept = keep_log(tee.path, time.strftime("%Y%m%d-%H%M%S")) if code else None
         run = Run(round(time.monotonic() - began), kept)
         log_run(Path.cwd(), code, steps.stopped or (steps.current[0] if steps.current else ""), error, run)
+    time_to_land.note_pr(
+        shipped.pr
+    )  # why: lane H2; the pr row (written by finish) names the PR, attempt and first start
     steps.finish(True)
     tee.say(
         f"PR #{shipped.pr} {shipped.url}{' (draft)' if shipped.draft else ''}"
