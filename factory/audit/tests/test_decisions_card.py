@@ -23,6 +23,7 @@ import decisions  # noqa: E402
 import decisions_ask  # noqa: E402
 import decisions_feed  # noqa: E402
 import decisions_post  # noqa: E402
+import decisions_side  # noqa: E402
 import events  # noqa: E402
 import session_inbox  # noqa: E402
 
@@ -221,6 +222,19 @@ class FeedLines(Folders):
         self.assertEqual(decisions.recorded(), [])
         self.assertEqual(decisions.refused_ids(AT), [])
         self.assertEqual(self.card(did)["info"]["text"], "More please")
+
+
+class SideFiles(Folders):
+    def test_side_files_keep_the_last_three_days_and_append_once(self) -> None:
+        path = decisions_side.side_file("tickets.jsonl")
+        old = {"id": "T1215-000001", "at": (AT - timedelta(days=4)).isoformat(), "text": "old"}
+        new = {"id": "T1219-000002", "at": AT.isoformat(), "text": "new"}
+        for rec in (old, new, new):
+            decisions_side.append_once(path, rec, lambda o, r=rec: o == r)
+        self.assertEqual(len(decisions_side.read_jsonl(path)), 2)
+        self.assertEqual(decisions_side.ticket_ids(AT), ["T1219-000002"])
+        self.assertEqual(decisions_side.ticket_lines(AT)[1], "  T1219-000002 2026-12-19T13:30: new")
+        self.assertIs(decisions.side_file, decisions_side.side_file)  # why: callers of decisions.<name> keep working
 
 
 class ChatPost(Folders):
