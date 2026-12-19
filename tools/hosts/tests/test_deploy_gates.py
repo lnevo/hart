@@ -523,6 +523,17 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assertNotIn("brought the Pi's Operations session", done.stderr)
         self.assert_nothing_shipped(done)
 
+    def test_a_reused_worktree_without_the_roster_pull_says_so(self) -> None:
+        self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
+        self.unpulled("roster")
+        done = self.deploy("--pi")
+        self.assertIn(
+            "is from before the roster pull (no ops/hart-ops/bin/pull_roster.sh); nothing was kept for the DecoderPro roster",
+            done.stderr,
+        )
+        self.assertNotIn("brought the Pi's DecoderPro roster", done.stderr)
+        self.assert_nothing_shipped(done)
+
     def test_a_plain_folder_named_like_one_is_not_reused(self) -> None:
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
         self.env["HART_AUTOPULL_WT_REPO"] = str(throwaway_repo(self.tmp / "repo"))
