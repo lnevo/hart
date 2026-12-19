@@ -112,6 +112,91 @@ class SecretFiles(unittest.TestCase):
                 done = self.shell(command)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
+    def test_git_and_gh_message_text_naming_a_secret_passes(self) -> None:
+        for command in (
+            'git commit -m "guards: config.php and .secrets stay out"',
+            "git commit -m'private/web-server is refused'",
+            'git commit --message="keys like id_rsa and a.pem"',
+            "git commit -F - <<'EOF'\nprivate_paths: config.php names in commit text\nEOF",
+            'git tag -a v1 -m "secrets-prod"',
+            'gh pr create --title "config.php rule" --body "Brief: private/web-server and .secrets"',
+            "gh pr create -t x -b 'secrets-x'",
+            "gh pr create --title t --body-file - <<'EOF'\nBrief: config.php in a body\nEOF",
+            'gh pr comment 5 --body="mentions .secrets"',
+            'git add a.py && git commit -m "config.php" && git push',
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_secret_beside_a_message_or_outside_git_is_still_refused(self) -> None:
+        for command in (
+            "cat private/site/config.php",
+            'cat config.php; git commit -m "config.php"',
+            'git commit -m "config.php" && cat config.php',
+            "git commit -F private/web-server/msg",
+            "git diff --no-index -b /dev/null private/web-server/a",
+            "git diff --no-index -m /dev/null private/web-server/a",
+            'echo "config.php"',
+            "cat <<'EOF'\nconfig.php\nEOF",
+            "git add -f --pathspec-from-file=- <<'EOF'\nprivate/web-server/a\nEOF",
+            'gh api -F "body=@private/web-server/a" repos/o/r/issues',
+            "gh pr create --title t --body-file private/web-server/a",
+            'git commit -m "$(cat private/web-server/a)"',
+            "for f in private/web-server/*; do echo $f; done",
+            "< private/web-server/f cat; git commit -m e",
+            "< .secrets cat; git commit -m s",
+            'git commit -m "$(<private/web-server/x)"',
+            'git commit -m "$(< private/web-server/x)"',
+            'gh pr create --title t --body "$(<private/web-server/x)"',
+            'gh pr create --title t --body "$(< private/web-server/x)"',
+            'gh issue comment 5 --body "$(<private/web-server/x)"',
+            'gh issue comment 5 --body "$(< .secrets)"',
+            'git commit -m "`cat private/web-server/x`"',
+            'git commit -m "`<private/web-server/x`"',
+            'git commit -m "x $(cat config.php)"',
+            'git commit -m "$(cat <(cat .secrets))"',
+            "git commit -F - <<EOF\n$(<private/web-server/x)\nEOF",
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("[private-folder]", done.stdout + done.stderr)
+
+    def test_worktree_folders_and_agent_branches_named_like_a_secret_pass(self) -> None:
+        for command in (
+            "make wt TOPIC=secrets-audit",
+            f"cd {self.main}/.claude/worktrees/secrets-audit && git status",
+            f"ls {self.main}/.claude/worktrees/secrets-audit/factory",
+            f"python3 {self.main}/.claude/worktrees/id_rsa-audit/factory/x.py",
+            "git push -u origin agent/claude/secrets-audit",
+            "git log origin/agent/claude/secrets-audit",
+            "gh pr create --head agent/claude/secrets-audit --title t --body b",
+            "git diff main...refs/heads/agent/claude/secrets-audit",
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        for command in (
+            f"cat {self.main}/.claude/worktrees/secrets-audit/private/web-server/a",
+            f"cat {self.main}/.claude/worktrees/secrets-audit/config.php",
+            f"cat {self.main}/.claude/worktrees/config.php",
+            f"cat {self.main}/.claude/worktrees/x/secrets-prod.txt",
+            "cat private/agent/claude/secrets-x",
+            "git show agent/claude/x:secrets-prod.txt",
+            "make wt TOPIC=secrets-a.pem",
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("[private-folder]", done.stdout + done.stderr)
+        self.assertEqual(
+            self.tool("Read", {"file_path": f"{self.main}/.claude/worktrees/secrets-audit/a.py"}).returncode, 0
+        )
+        self.assertEqual(
+            self.tool("Read", {"file_path": f"{self.main}/.claude/worktrees/secrets-a/.secrets"}).returncode, 2
+        )
+
     def test_file_tools_on_secrets_are_refused_and_api_jobs_pass(self) -> None:
         for name, tool_input in (
             ("Write", {"file_path": f"{self.wt}/private/web-server/a"}),

@@ -410,7 +410,8 @@ class Lander(Waits):
         try:
             strict = json.loads(self.gh(call)).get("strict")
         except (LandError, ValueError, AttributeError) as e:
-            strict = f"unreadable ({e})"
+            self.say(f"WARNING: could not read main's strict setting ({e})")
+            return
         if strict is True:
             self.say(
                 "WARNING: main's required_status_checks.strict is True: GitHub makes every PR catch up to main "
