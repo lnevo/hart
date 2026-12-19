@@ -1,12 +1,14 @@
-# jmri_cmd_watcher.py - automation channel for agent-driven JMRI work.
+# jmri_cmd_watcher.py - automation channel for agent-driven JMRI work, a standing part of the Pi Start Up.
 #
-# Polls /tmp/jmri_cmd.py; when it appears, executes it inside this JMRI
-# session (Jython), renames it to /tmp/jmri_cmd.last and writes status +
-# any RESULT variable to /tmp/jmri_cmd.out. It is a standing part of the Pi
-# Start Up. Whatever is dropped there runs with JMRI's full access, so the
-# AGENTS.md rules on field turnouts and track/cmd apply to it.
+# Polls /tmp/jmri_cmd.py; runs it in this JMRI session (Jython) only when its first line is the stamp of
+# tools/hosts/jmri_cmd_stamp.py (sha256 of the rest), which the dropping scripts add after their flag check
+# (R74); anything else goes to /tmp/jmri_cmd.refused unrun. The digest is no secret: a forged stamp runs.
+# A run job moves to /tmp/jmri_cmd.last; status + any RESULT go to /tmp/jmri_cmd.out. A job runs with
+# JMRI's full access, so the AGENTS.md rules on field turnouts and track/cmd apply to it.
 
+import hashlib
 import os
+import re
 import time
 import traceback
 import threading
@@ -18,6 +20,8 @@ CMD = "/tmp/jmri_cmd.py"
 OUT = "/tmp/jmri_cmd.out"
 LAST = "/tmp/jmri_cmd.last"
 READY = "/tmp/jmri_watcher.ready"
+REFUSED = "/tmp/jmri_cmd.refused"
+_STAMP = re.compile(b"^# hart-job writer=([a-z0-9][a-z0-9_.-]*) sha256=([0-9a-f]{64})$")
 
 
 def _write_out(text):
@@ -43,12 +47,34 @@ def _describe(e):
             return "a failure whose message could not be printed"
 
 
+def _stamp_problem(src):
+    head, newline, body = src.partition(b"\n")
+    found = _STAMP.match(head)
+    if not newline or found is None:
+        return "its first line is no hart-job stamp (tools/hosts/jmri_cmd_stamp.py)"
+    if hashlib.sha256(body).hexdigest() != found.group(2).decode("ascii"):
+        return "its hart-job stamp does not match its text"
+    return None
+
+
+def _refuse(why):
+    if os.path.exists(REFUSED):
+        os.remove(REFUSED)
+    os.rename(CMD, REFUSED)
+    print("jmri_cmd_watcher: refused a command, not run: %s" % why)
+    _write_out("error\njmri_cmd_watcher: refused, not run: %s; it is kept in %s\n" % (why, REFUSED))
+
+
 def _run_one():
-    f = open(CMD)
+    f = open(CMD, "rb")
     try:
         src = f.read()
     finally:
         f.close()
+    why = _stamp_problem(src)
+    if why is not None:
+        _refuse(why)
+        return
     if os.path.exists(LAST):
         os.remove(LAST)
     os.rename(CMD, LAST)

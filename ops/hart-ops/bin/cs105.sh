@@ -14,10 +14,12 @@
 #                                                     a consist takes one attach per side
 #   cs105.sh consist detach LEAD FOLLOW               drop the listener on both nodes, then query both
 #
-# consist attach and detach send LCC Train Control messages (jmri/layouts/hart/scripts/cs105_consist.py), and
-# roster-sync --apply writes trains to the CS-105, so they are refused while the operating flag is set
-# (tools/hosts/operating.sh), with no override. consist query and the roster-sync plan only read and run during a
-# session. reboot is refused too; --force reboots a hung CS-105 during a session (owner, 2026-11-25). A train node is six hex bytes,
+# consist attach and detach send LCC Train Control messages (jmri/layouts/hart/scripts/cs105_consist.py) and reboot
+# drops track power, so they run only for the agent task that holds the layout, from its worktree (R74,
+# tools/hosts/operating.sh holder); idle, the owner's session or speed matching refuses them. reboot --force restarts a
+# hung CS-105 under any flag or none (owner, 2026-11-25 and 2026-12-19). roster-sync --apply writes trains to the CS-105, so it
+# is refused while the operating flag is set, with no override. consist query and the roster-sync plan only read and run
+# during a session. Every job goes out stamped (tools/hosts/jmri_cmd_stamp.py). A train node is six hex bytes,
 # 06.01.00.00.C8.49 for long address 2121. CS105_TIMEOUT sets the wait in seconds.
 set -euo pipefail
 
@@ -27,9 +29,10 @@ PI_HOST="$HART_PI_SSH"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=15)
 CONSIST_LOG="/tmp/cs105_consist.$(date +%Y%m%d%H%M%S).$$.log"   # one per run: an earlier run's thread cannot end this one
 DROP=""   # the script with its settings, built on the Mac
-trap '[[ -z "$DROP" ]] || rm -f "$DROP"' EXIT
+STAMPED=""   # the job as sent: the watcher runs only a stamped job (tools/hosts/jmri_cmd_stamp.py)
+trap 'rm -f ${DROP:+"$DROP"} ${STAMPED:+"$STAMPED"}' EXIT
 
-usage() { sed -n '2,20p' "$0"; }
+usage() { sed -n '2,22p' "$0"; }
 die() { echo "cs105.sh: $*" >&2; exit 2; }
 ssh_pi() { ssh "${SSH_OPTS[@]}" "$PI_HOST" "$@"; }
 
@@ -40,9 +43,11 @@ drop_and_wait() {
   if ssh_pi 'test -f /tmp/jmri_cmd.py'; then
     echo "another command is already waiting in /tmp/jmri_cmd.py on $PI_HOST" >&2; exit 1
   fi
+  STAMPED="$(mktemp)"
+  python3 "$ROOT/tools/hosts/jmri_cmd_stamp.py" cs105 "$file" "$STAMPED"
   ssh_pi 'rm -f /tmp/jmri_cmd.out'
   # copy to a temp name, then rename, so the watcher never runs a half-copied file
-  scp -q "${SSH_OPTS[@]}" "$file" "$PI_HOST:/tmp/jmri_cmd.py.tmp"
+  scp -q "${SSH_OPTS[@]}" "$STAMPED" "$PI_HOST:/tmp/jmri_cmd.py.tmp"
   ssh_pi 'mv /tmp/jmri_cmd.py.tmp /tmp/jmri_cmd.py'
   echo "$banner (up to ${timeout}s)..."
   for ((i = 0; i < timeout; i++)); do
@@ -63,7 +68,8 @@ cmd_reboot() {
   [[ "${1:-}" != -h && "${1:-}" != --help ]] || { usage; exit 0; }
   [[ "${1:-}" != --force ]] || { force=1; shift; }
   [[ $# -eq 0 ]] || die "reboot takes no argument but --force"
-  [[ $force -eq 1 ]] || refuse_while_operating reboot "To restart a hung CS-105 now, track power drops: cs105.sh reboot --force"
+  # why: --force is the owner's one-step override for a hung CS-105, under any flag or none (owner, 16:17 2026-12-19)
+  [[ $force -eq 1 ]] || require_holder reboot "To restart a hung CS-105 now, track power drops: cs105.sh reboot --force"
   drop_and_wait "$ROOT/jmri/layouts/hart/scripts/cs105_reboot.py" "${CS105_TIMEOUT:-180}" "restarting the CS-105"
 }
 
@@ -108,6 +114,14 @@ refuse_while_operating() {   # $1: the subcommand, $2: how to override it, if it
   exit 3
 }
 
+# why: a layout command (LCC Train Control, a CS-105 restart) is the Yardmaster's alone (R74), so it needs the agent
+# holder's task even while the layout is idle
+require_holder() {   # $1: the subcommand, $2: how to override it, if it can be
+  "$ROOT/tools/hosts/operating.sh" holder "cs105.sh $1" && return 0
+  [[ -z "${2:-}" ]] || echo "  $2" >&2
+  exit 3
+}
+
 cmd_consist() {
   local action="${1:-}" lead="" follow="" flags=6 nodes=() n timeout i log
   [[ -n "$action" ]] || die "consist needs query, attach or detach"
@@ -135,7 +149,7 @@ cmd_consist() {
     *) die "consist takes query, attach or detach, not '$action'" ;;
   esac
   for n in "${nodes[@]}"; do node_ok "$n" || die "train node '$n' is not six hex bytes (06.01.00.00.C8.49)"; done
-  [[ "$action" == query ]] || refuse_while_operating consist
+  [[ "$action" == query ]] || require_holder "consist $action"
 
   DROP="$(mktemp)"
   {

@@ -130,6 +130,8 @@ fi
 
 # Quitting PanelPro shuts its signal masts down and can publish: it waits while someone holds the layout (R74).
 "$HOSTS/operating.sh" guard "quitting PanelPro on the Pi" || exit $?
+# why: the watcher runs only a stamped job; an assignment, so a failed stamp stops the script here
+JOB_B64="$(printf '%s\n' "$JYTHON" | python3 "$HOSTS/jmri_cmd_stamp.py" pi_quit_panelpro | base64 | tr -d '\n')"
 
 read -r -d '' REMOTE <<'REMOTE' || true
 set -euo pipefail
@@ -187,4 +189,4 @@ REMOTE
 
 { cat "$HOSTS/pi/jmri_profile_match.sh"; printf '%s\n' "$REMOTE"; } \
   | ssh -o BatchMode=yes -o ConnectTimeout=10 "$PI_HOST" bash -s -- \
-      "$PROFILE" "$WAIT_S" "$(printf '%s\n' "$JYTHON" | base64 | tr -d '\n')" "$FOR_DEPLOY"
+      "$PROFILE" "$WAIT_S" "$JOB_B64" "$FOR_DEPLOY"

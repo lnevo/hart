@@ -1,6 +1,7 @@
 # why: every script that drops a command at /tmp/jmri_cmd.py is listed, so a new one fails until its flag check is decided (R74)
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -90,6 +91,41 @@ class ImportApplyWaitsForTheFlag(unittest.TestCase):
         done = self.run_import("by=owner\nsince=now\nreason=session\n")
         self.assertNotEqual(3, done.returncode, done.stderr)
         self.assertNotEqual("", done.ssh_calls)  # type: ignore[attr-defined]
+
+
+class ImportDropIsStamped(unittest.TestCase):
+    def test_the_plan_job_goes_out_stamped_for_the_watcher(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmpdir = Path(tmp)
+            (tmpdir / "bin").mkdir()
+            stubs = {
+                "ssh": '#!/bin/bash\ncase "${@: -1}" in\n  "test -f /tmp/jmri_cmd.py") exit 1 ;;\n'
+                '  "cat /tmp/jmri_cmd.out") echo ok ;;\nesac\nexit 0\n',
+                "scp": f'#!/bin/bash\ncp "${{@: -2:1}}" "{tmpdir}/dropped.py"\n',
+            }
+            for name, text in stubs.items():
+                (tmpdir / "bin" / name).write_text(text, encoding="utf-8")
+                (tmpdir / "bin" / name).chmod(0o755)
+            env = {
+                **{k: v for k, v in os.environ.items() if not k.startswith(("HART_", "_hart"))},
+                "PATH": f"{tmpdir / 'bin'}:{os.environ['PATH']}",
+                "HART_OPERATING_FLAG": str(tmpdir / "operating"),
+                "HART_ENV_FILE": str(tmpdir / "no-hart.env"),
+                "HART_PI_SSH": "fakepi.invalid",
+            }
+            done = subprocess.run(
+                ["bash", str(ROOT / "ops/hart-ops/bin/loco_roster_import.sh")],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=60,
+            )
+            self.assertEqual(0, done.returncode, done.stderr)
+            stamp, body = (tmpdir / "dropped.py").read_bytes().split(b"\n", 1)
+        self.assertEqual(
+            stamp.decode(), f"# hart-job writer=loco_roster_import sha256={hashlib.sha256(body).hexdigest()}"
+        )
+        self.assertTrue(body.startswith(b"LOCO_IMPORT_APPLY=False\n"))
 
 
 if __name__ == "__main__":

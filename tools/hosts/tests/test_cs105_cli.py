@@ -1,10 +1,11 @@
-"""ops/hart-ops/bin/cs105.sh sends each subcommand to its drop, and consist is refused while the operating flag is set.
+"""ops/hart-ops/bin/cs105.sh sends each subcommand to its drop, stamped; consist attach, detach and reboot need the agent holder.
 
 Stub `ssh` and `scp` on PATH stand in for the Pi: ssh answers the watcher's files from a scratch folder and scp keeps
 the dropped script there, so nothing here touches the network or the CS-105."""
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -23,6 +24,19 @@ CONSIST = ROOT / "jmri/layouts/hart/scripts/cs105_consist.py"
 REBOOT = ROOT / "jmri/layouts/hart/scripts/cs105_reboot.py"
 ROSTER = ROOT / "external/jmri-cs105-roster-sync/cs105_roster_sync.py"
 CLEAR = ("HART_PI_SSH", "PI_HOST", "HART_ENV_FILE", "HART_REPO_ROOT", "_hart_env_loaded", "CS105_TIMEOUT")
+# why: the holder check reads the main checkout from git and the cwd, so a holder run uses a scratch checkout of links
+HOLDER_TREE = (
+    "ops/hart-ops/bin/cs105.sh",
+    "tools/env/load_env.sh",
+    "tools/env/defaults.env",
+    "tools/hosts/operating.sh",
+    "tools/hosts/jmri_cmd_stamp.py",
+    "jmri/layouts/hart/scripts/cs105_consist.py",
+    "jmri/layouts/hart/scripts/cs105_reboot.py",
+)
+OWNER = "by=owner\nsince=now\nreason=session\n"
+ATTACH = ("consist", "attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2")
+DETACH = ("consist", "detach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2")
 
 SSH = """#!/bin/sh
 echo "$*" >> "$FAKE_PI/ssh.log"
@@ -66,17 +80,32 @@ class Cs105Cli(unittest.TestCase):
             HART_OPERATING_FLAG=str(self.flag),
             CS105_TIMEOUT="3",
         )
+        self.cli, self.cwd = CLI, self.pi
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
+    def hold(self) -> None:
+        main = self.pi / "main"
+        for rel in HOLDER_TREE:
+            (main / rel).parent.mkdir(parents=True, exist_ok=True)
+            (main / rel).symlink_to(ROOT / rel)
+        subprocess.run(["git", "init", "-q", str(main)], check=True)
+        self.cwd = main / ".claude/worktrees/fix-cs"
+        self.cwd.mkdir(parents=True)
+        self.cli = main / "ops/hart-ops/bin/cs105.sh"
+        self.flag.write_text("by=agent\ntask=fix-cs\nsince=t1\nlayout_off=no\nreason=consist\n", encoding="utf-8")
+        Path(f"{self.flag}.session").write_text("since=t1\nsession=s1\n", encoding="utf-8")
+
     def run_cli(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["bash", str(CLI), *args], env=self.env, capture_output=True, text=True, cwd=self.pi, timeout=60
+            ["bash", str(self.cli), *args], env=self.env, capture_output=True, text=True, cwd=self.cwd, timeout=60
         )
 
     def dropped(self) -> str:
-        return (self.pi / "dropped.py").read_text(encoding="utf-8")
+        stamp, body = (self.pi / "dropped.py").read_bytes().split(b"\n", 1)
+        self.assertEqual(stamp.decode(), f"# hart-job writer=cs105 sha256={hashlib.sha256(body).hexdigest()}")
+        return body.decode("utf-8")
 
     def ssh_calls(self) -> str:
         log = self.pi / "ssh.log"
@@ -91,23 +120,34 @@ class Cs105Cli(unittest.TestCase):
             self.assertEqual(done.returncode, 2, (args, done.stderr))
         self.assertEqual(self.ssh_calls(), "")
 
-    def test_reboot_drops_the_reboot_script(self) -> None:
+    def test_reboot_drops_the_reboot_script_for_the_agent_holder(self) -> None:
+        self.hold()
         done = self.run_cli("reboot")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.dropped(), REBOOT.read_text(encoding="utf-8"))
         self.assertIn("restarting the CS-105 (up to 3s)", done.stdout)
         self.assertIn("fakepi.invalid mv /tmp/jmri_cmd.py.tmp /tmp/jmri_cmd.py", self.ssh_calls())
 
-    def test_reboot_is_refused_while_operating_unless_forced(self) -> None:
-        self.flag.write_text("by=owner\nsince=now\nreason=session\n", encoding="utf-8")
-        done = self.run_cli("reboot")
-        self.assertEqual(done.returncode, 3, done.stderr)
-        self.assertIn("REFUSED: the operating flag is set, so cs105.sh reboot", done.stderr)
-        self.assertIn("cs105.sh reboot --force", done.stderr)
+    def test_reboot_needs_the_agent_holder_and_force_passes_under_any_flag_or_none(self) -> None:
+        flags = (None, OWNER, "by=speedmatch\nsince=now\nreason=job\n")
+        for flag in flags:
+            with self.subTest(flag=flag):
+                if flag is not None:
+                    self.flag.write_text(flag, encoding="utf-8")
+                done = self.run_cli("reboot")
+                self.assertEqual(done.returncode, 3, done.stderr)
+                self.assertIn("REFUSED", done.stderr)
+                self.assertIn("cs105.sh reboot --force", done.stderr)
         self.assertEqual(self.ssh_calls(), "")
-        done = self.run_cli("reboot", "--force")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.dropped(), REBOOT.read_text(encoding="utf-8"))
+        for flag in flags:
+            with self.subTest(force=flag):
+                self.flag.unlink(missing_ok=True)
+                if flag is not None:
+                    self.flag.write_text(flag, encoding="utf-8")
+                (self.pi / "dropped.py").unlink(missing_ok=True)
+                done = self.run_cli("reboot", "--force")
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(self.dropped(), REBOOT.read_text(encoding="utf-8"))
 
     def test_roster_sync_prepends_its_settings(self) -> None:
         if not ROSTER.is_file():
@@ -141,6 +181,7 @@ class Cs105Cli(unittest.TestCase):
         self.assertIn("06.01.00.00.C8.49 listeners: 1\nEND", done.stdout)
 
     def test_consist_attach_and_detach_set_lead_follow_and_flags(self) -> None:
+        self.hold()
         done = self.run_cli("consist", "attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn(
@@ -184,17 +225,32 @@ class Cs105Cli(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn('ACTION = "query"', self.dropped())
 
-    def test_consist_is_refused_while_operating(self) -> None:
-        self.flag.write_text("by=owner\nsince=now\nreason=session\n", encoding="utf-8")
-        for args in (
-            ("attach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2"),
-            ("detach", "06.01.00.00.C8.49", "06.01.00.00.CA.B2"),
+    def test_consist_attach_and_detach_are_refused_unless_the_agent_holder_runs_them(self) -> None:
+        agent = "by=agent\ntask=fix-cs\nsince=t1\nlayout_off=no\nreason=consist\n"
+        for flag, says in (
+            (None, "no Yardmaster holds the layout"),
+            (OWNER, "only for the agent task that holds the layout"),
+            ("by=speedmatch\nsince=now\nreason=job\n", "only for the agent task that holds the layout"),
+            (agent, "only for the agent task that holds the layout"),
         ):
-            done = self.run_cli("consist", *args)
-            self.assertEqual(done.returncode, 3, done.stderr)
-            self.assertIn("REFUSED: the operating flag is set", done.stderr)
+            with self.subTest(flag=flag):
+                self.flag.unlink(missing_ok=True)
+                if flag is not None:
+                    self.flag.write_text(flag, encoding="utf-8")
+                    Path(f"{self.flag}.session").write_text("since=t1\nsession=s1\n", encoding="utf-8")
+                for args in (ATTACH, DETACH):
+                    done = self.run_cli(*args)
+                    self.assertEqual(done.returncode, 3, done.stderr)
+                    self.assertIn(says, done.stderr)
         self.assertEqual(self.ssh_calls(), "")
         self.assertFalse((self.pi / "dropped.py").exists())
+
+    def test_the_holder_tasks_flag_from_an_older_grant_refuses(self) -> None:
+        self.hold()
+        Path(f"{self.flag}.session").write_text("since=older\nsession=s1\n", encoding="utf-8")
+        done = self.run_cli(*ATTACH)
+        self.assertEqual(done.returncode, 3, done.stderr)
+        self.assertEqual(self.ssh_calls(), "")
 
     def test_an_unreadable_flag_still_refuses(self) -> None:
         self.flag.mkdir()  # exists, but is no readable flag file

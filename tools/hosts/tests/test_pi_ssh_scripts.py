@@ -26,14 +26,15 @@ SCRIPTS = {
     "loco_roster_import": ROOT / "ops/hart-ops/bin/loco_roster_import.sh",
 }
 # arguments after the script: drop_job.sh takes the job file; cs105.sh takes its subcommand
-ARGS = {"cs105_reboot": ["reboot"], "cs105_roster_sync": ["roster-sync"]}
+# why: a plain reboot needs the agent holder (R74); --force is the owner's override and needs no flag
+ARGS = {"cs105_reboot": ["reboot", "--force"], "cs105_roster_sync": ["roster-sync"]}
 CLEAR = ("HART_PI_SSH", "PI_HOST", "HART_ENV_FILE", "HART_REPO_ROOT", "_hart_env_loaded")
 
 
 def run(name: str, env: dict[str, str], file_text: str | None):
     """Run the script with a failing ssh stub; return its stderr."""
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
+    with tempfile.TemporaryDirectory() as name_:
+        tmp = Path(name_)
         stub = tmp / "bin"
         stub.mkdir()
         (stub / "ssh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")

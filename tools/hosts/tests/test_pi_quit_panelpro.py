@@ -3,6 +3,8 @@ find a JMRI app on the profile through pi/jmri_profile_match.sh."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import os
 import re
 import subprocess
@@ -315,6 +317,16 @@ class PiQuitRefusesUnknownArguments(unittest.TestCase):
         self.assertEqual(1, done.returncode, done.stderr)  # the stub ssh's exit
         self.assertEqual(1, len(calls), calls)
         self.assertTrue(calls[0].endswith(" 1"), calls[0])  # the remote part's for_deploy argument
+
+    def test_the_quit_job_goes_out_stamped_for_the_watcher(self) -> None:
+        done, calls = self.run_it()
+        job = base64.b64decode(calls[0].split()[-2])
+        stamp, body = job.split(b"\n", 1)
+        self.assertEqual(
+            stamp.decode(), f"# hart-job writer=pi_quit_panelpro sha256={hashlib.sha256(body).hexdigest()}"
+        )
+        printed = self.run_it("--print")[0].stdout.encode()
+        self.assertEqual(body, printed)
 
 
 if __name__ == "__main__":

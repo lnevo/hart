@@ -51,6 +51,9 @@ if grep -q speedrun.active "$JOB"; then
     echo "a runner is still active on $PI_HOST ($(ssh_pi 'cat /tmp/speedrun.active')). Wait for END in its log, or --force after it shows END." >&2; exit 1
   fi
 fi
+# the job as sent: the watcher runs only a stamped job (tools/hosts/jmri_cmd_stamp.py); removed on every exit
+STAMPED="$(mktemp)"
+trap 'rm -f "$STAMPED"' EXIT
 # the layout is in use from here: no host deploy or Pi PanelPro quit until the run is over. Not during
 # the owner's session; and a flag set here is cleared again if the job is never handed over.
 OPERATING="${ROOT:+$ROOT/tools/hosts/operating.sh}"
@@ -67,19 +70,20 @@ if [[ -n "$OPERATING" && -x "$OPERATING" ]]; then
     if [[ "$claim" != "operating flag set:"* ]]; then
       echo "the layout has another Yardmaster (the flag was taken first: $claim): no speed-matching job" >&2; exit 1
     fi
-    trap 'rc=$?; if (( rc != 0 )); then "$OPERATING" off --by speedmatch >/dev/null && echo "operating flag cleared: the job did not start" >&2; fi' EXIT
+    trap 'rc=$?; rm -f "$STAMPED"; if (( rc != 0 )); then "$OPERATING" off --by speedmatch >/dev/null && echo "operating flag cleared: the job did not start" >&2; fi' EXIT
   fi
 else
   echo "drop_job.sh: tools/hosts/operating.sh not found; no job is sent without the operating flag" >&2; exit 1
 fi
 # a forced drop clears the old runner's marker only now: every refusal above leaves it in place
 if grep -q speedrun.active "$JOB" && [[ "$FORCE" == "--force" ]]; then ssh_pi 'rm -f /tmp/speedrun.active'; fi
+python3 "$ROOT/tools/hosts/jmri_cmd_stamp.py" drop_job "$JOB" "$STAMPED"
 ssh_pi 'rm -f /tmp/jmri_cmd.out'
 # copy to a temp name, then rename, so the watcher never runs a half-copied file
-scp -q "${SSH_OPTS[@]}" "$JOB" "$PI_HOST:/tmp/jmri_cmd.py.tmp"
+scp -q "${SSH_OPTS[@]}" "$STAMPED" "$PI_HOST:/tmp/jmri_cmd.py.tmp"
 # the rename may complete on the Pi while ssh drops before it answers, and the job may then start: from here the flag
 # stays, whatever happens (a failed copy above still clears it)
-trap - EXIT
+trap 'rm -f "$STAMPED"' EXIT
 ssh_pi 'mv /tmp/jmri_cmd.py.tmp /tmp/jmri_cmd.py'
 for ((i = 0; i < 60; i++)); do
   if ssh_pi 'test -f /tmp/jmri_cmd.out'; then ssh_pi 'cat /tmp/jmri_cmd.out'; exit 0; fi
