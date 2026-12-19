@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -20,7 +21,7 @@ def eta_time(eta: str, given: str) -> str:
     return given[:11] + eta + ":00"
 
 
-def lane(i: int, eta: str, ended: str) -> list[dict[str, object]]:
+def lane(i: int, eta: str, ended: str) -> list[dict[str, Any]]:
     base = {"project": "p", "lane": f"L{i}"}
     return [
         {**base, "kind": "note", "eta": eta, "at": "2026-12-10T08:00:00"},

@@ -1,4 +1,4 @@
-"""The alert bell's overdue grace: the 75th percentile of how late finished lanes ran past their ETA, 10 to 60 minutes (www/admin/alert-bell.js)."""
+# why: the alert bell's overdue grace (www/admin/alert-bell.js); the pipeline map entry for this file says how it is worked out
 
 from __future__ import annotations
 
