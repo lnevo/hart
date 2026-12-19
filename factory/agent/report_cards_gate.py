@@ -127,7 +127,8 @@ def checkout(root: Path, commit: str) -> Iterator[Path]:
 
 def measure_side(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
     with checkout(root, commit) as tree:
-        return v2.tree_measures(tree, commit, rubric, clock=clock, live=False)
+        # why: every side is measured with the ruff this checkout pins and CI installed, not the side's own pin
+        return v2.tree_measures(tree, commit, rubric, v2.TreeOptions(clock=clock, live=False, ruff_root=root))
 
 
 def kept_fill(scores: Mapping[str, Any], read: Callable[[str], str]) -> dict[str, float]:
