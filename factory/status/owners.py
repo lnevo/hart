@@ -145,7 +145,7 @@ def apply(
     resolver: Resolver,
     now: datetime,
 ) -> dict[str, str]:
-    # why: moves each Unowned lane that has a PR to its project or to a one-off project; returns {lane id: owner id}
+    # why: moves each Unowned lane with a PR to its built project, else a one-off (a paused or done owner builds none); returns {lane id: owner id}
     p = next((x for x in projects if x.id == unowned.ID), None)
     if p is None:
         return {}
@@ -165,10 +165,8 @@ def apply(
             home.lanes.append(ln)
             placed[ln.id] = home.id
         else:
-            # why: an owner page that is paused or done has no built project; its lane becomes a named one-off
             topic = who.topic or topic_of(str(pr.get("title", ""))) or topic_of(tail(str(pr.get("headRefName", ""))))
-            slug = topic_slug(topic)
-            one_offs.setdefault(slug, (topic, []))[1].append(ln)
+            one_offs.setdefault(slug := topic_slug(topic), (topic, []))[1].append(ln)
             placed[ln.id] = f"one-off-{slug}"
     if not placed:
         return {}
