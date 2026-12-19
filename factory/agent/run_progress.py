@@ -82,14 +82,7 @@ def extras(runner: str, step: str) -> str:
     return f"\t\t{ran}\t{load}"
 
 
-def record(
-    runner: str,
-    step: str,
-    seconds: float,
-    result: str,
-    log: Path | None = None,
-    mode: str = "",
-) -> None:
+def record(runner: str, step: str, seconds: float, result: str, log: Path | None = None) -> None:
     # why: a record, never a reason a run fails: a log that is off or cannot be written is left alone
     path = log if log is not None else store()
     if path is None:
@@ -99,14 +92,14 @@ def record(
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as out:
             out.write(
-                f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}{extras(runner, step)}\n"
+                f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t\t{Path.cwd().name}{extras(runner, step)}\n"
             )
     except OSError:
         return
 
 
 @contextmanager
-def timed(runner: str, step: str, log: Path | None = None, mode: str = "") -> Iterator[None]:
+def timed(runner: str, step: str, log: Path | None = None) -> Iterator[None]:
     # why: a wait or phase that costs minutes gets its own row (runner wait or land) beside the steps, so make cost can rank it
     began = time.monotonic()
     result = "ok"
@@ -116,7 +109,7 @@ def timed(runner: str, step: str, log: Path | None = None, mode: str = "") -> It
         result = "failed"
         raise
     finally:
-        record(runner, step, time.monotonic() - began, result, log, mode)
+        record(runner, step, time.monotonic() - began, result, log)
 
 
 def left_text(seconds: float) -> str:

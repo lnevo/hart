@@ -351,9 +351,8 @@ def _fast_forward_main(main: MainCheckout, dry_run: bool) -> str:
 
 
 def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
-    """Rebuild the build-times feed (www/scripts/build_times_feed.py) in the main checkout after a fast-forward, so the
-    next site deploy carries new CI and make ready points with no job of its own. One line; never raises, never changes
-    an exit code. Left alone when the main checkout is not a clean main."""
+    # why: rebuilds the build-times feed in the main checkout after a fast-forward so the next deploy carries new points
+    # why: with no job of its own; one line, never raises, left alone unless the main checkout is a clean main
     try:
         main = MainCheckout.of(root, run)
         if why := main.blocker():
@@ -365,7 +364,7 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
         if done.returncode:
             return [f"build-times feed: not refreshed (exit {done.returncode}: {(done.stderr or '').strip()[-120:]})"]
         return ["build-times feed: refreshed in the main checkout"]
-    except GIT_FAILED as err:  # the flow it rides on must not fail for a feed
+    except GIT_FAILED as err:  # why: the flow it rides on must not fail for a feed
         return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
 
