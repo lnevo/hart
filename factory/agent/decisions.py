@@ -312,8 +312,8 @@ def questions(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> 
     evs = list(evs)
     found, answered = asks(evs)
     check = check or name_check()
-    # why: two sessions can turn the same page item into an ask at once; an answer closes every ask of its key
-    # logged before it, not a re-ask made days later
+    # why: two sessions can turn the same page item into an ask at once; an answer closes the asks of its key before it
+    # why: a re-ask made days later is a new question
     when = answered_at(evs)
     closed = [(str(found[d].get("key")), when[d]) for d in answered if d in found and found[d].get("key")]
     keys: set[str] = set()
