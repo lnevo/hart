@@ -48,6 +48,11 @@ def day(iso: str) -> str:
     return f"{d.day} {d.strftime('%b')}"
 
 
+def plain_name(key: str) -> str:
+    # why: a measure's key in words for the portal: "tested_share" is "Tested share"
+    return key.replace("_", " ").capitalize()
+
+
 def figure(key: str, x: float) -> str:
     if key.endswith("_share"):
         return f"{x * 100:.1f}%"
