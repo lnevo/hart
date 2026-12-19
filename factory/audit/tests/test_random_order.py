@@ -236,7 +236,8 @@ class MapDrawGate(unittest.TestCase):
             root = Path(tmp)
             folder = scratch_suite(root)
             both = random_order.run_suite(str(folder), 1, None, root)
-            left = random_order.run_suite(str(folder), 1, None, root, skip=("test_plain0",))
+            with mock.patch.dict("os.environ", {random_order.SKIP_ENV: "test_plain0"}):
+                left = random_order.run_suite(str(folder), 1, None, root)
             self.assertIn(": 14 tests,", both.output)
             self.assertIn(": 10 tests,", left.output)
 

@@ -91,8 +91,7 @@ def shuffled(suite: unittest.TestSuite, seed: int) -> unittest.TestSuite:
 def skipped_modules(
     env: Mapping[str, str], gate: Callable[[Mapping[str, str]], tuple[bool, str]] = map_draw_gate.decide
 ) -> dict[str, str]:
-    """Test modules a local run leaves out, with the reason. CI runs every module, as the nightly job always has;
-    check.sh's own gate decides for the pull request there."""
+    # why: CI runs every module, as the nightly job always has; check.sh's own gate decides for a pull request there
     if env.get("CI"):
         return {}
     run, why = gate(env)
@@ -149,20 +148,13 @@ def command(suite: str, seed: int, py: str, rc: Path | None) -> list[str]:
     return [*head, "--seed", str(seed), "--one", suite]
 
 
-def run_suite(
-    suite: str,
-    seed: int,
-    rc: Path | None,
-    root: Path = ROOT,
-    timeout: float = SUITE_TIMEOUT,
-    skip: Sequence[str] = (),
-) -> Outcome:
+def run_suite(suite: str, seed: int, rc: Path | None, root: Path = ROOT, timeout: float = SUITE_TIMEOUT) -> Outcome:
     py = interpreter(suite, root)
     if py is None:
         return Outcome(suite, None, 0.0, f"skipped: no Python here has {HART_OPS_IMPORTS[7:]} (ops/hart-ops/.venv)\n")
     env = unit_env(os.environ)
     env["JMRI_LAYOUT"] = "hart"
-    env[SKIP_ENV] = ",".join(skip)
+    env[SKIP_ENV] = os.environ.get(SKIP_ENV, "")
     start = time.monotonic()
     try:
         done = subprocess.run(
@@ -253,11 +245,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.coverage.mkdir(parents=True, exist_ok=True)
         rc = coverage_rc(args.coverage.resolve(), contexts=args.contexts, branch=args.branch)
     skip = skipped_modules(os.environ)
+    os.environ[SKIP_ENV] = ",".join(skip)
     for module, why in skip.items():
         print(f"random order: {module} left out: {why} (MAP_DRAW=1 runs it)", flush=True)
     tally = Tally(suites, max(1, args.jobs), "-coverage" if rc else "")
     with ThreadPoolExecutor(max_workers=tally.jobs) as pool:
-        futures = {pool.submit(run_suite, s, seed, rc, timeout=args.timeout, skip=tuple(skip)): s for s in suites}
+        futures = {pool.submit(run_suite, s, seed, rc, timeout=args.timeout): s for s in suites}
         for future in as_completed(futures):
             tally.done(future.result())
     tally.record()

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+from typing import Any
 from pathlib import Path
 
 sys.path[:0] = [
@@ -273,6 +274,8 @@ class YardmasterModule(unittest.TestCase):
 
 
 class SubagentGuard(unittest.TestCase):
+    guard: Any
+
     @classmethod
     def setUpClass(cls) -> None:
         # why: the combinations call main() in this process; a hook start per combination took about 15 s
@@ -288,7 +291,7 @@ class SubagentGuard(unittest.TestCase):
             unittest.mock.patch.object(sys, "stdin", io.StringIO(payload)),
             contextlib.redirect_stderr(io.StringIO()),
         ):
-            return self.guard.main()
+            return int(self.guard.main())
 
     def test_host_actions_and_layout_commands_are_blocked_under_every_holder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
