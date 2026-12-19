@@ -76,6 +76,16 @@ class CardsStep(unittest.TestCase):
         self.assertNotIn("pull_request:skipped:*", text)
         self.assertIn("needs.plan.outputs.cards != 'false'", text)
 
+    def test_bot_keys_on_the_pr_author_not_the_branch_name(self) -> None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("github.event.pull_request.user.login == 'dependabot[bot]'", text)
+        self.assertNotIn("startsWith(github.head_ref, 'dependabot/')", text)
+
+    def test_nightly_weights_job_survives_a_failed_log_fetch(self) -> None:
+        text = (ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")
+        self.assertIn('--log > "$RUNNER_TEMP/logs/$id.log" || {', text)
+        self.assertIn("no main run logs available", text)
+
 
 if __name__ == "__main__":
     unittest.main()

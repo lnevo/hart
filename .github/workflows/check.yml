@@ -68,7 +68,7 @@ jobs:
         continue-on-error: true
         env:
           KIND: ${{ steps.kind.outputs.kind }}
-          BOT: ${{ startsWith(github.head_ref, 'dependabot/') }}
+          BOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
         run: |
           set -euo pipefail
           run=true

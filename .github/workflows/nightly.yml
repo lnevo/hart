@@ -175,8 +175,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/logs"
           for id in $(gh run list --workflow check.yml --branch main --event push --status success -L 5 --json databaseId --jq '.[].databaseId'); do
-            gh run view "$id" --log > "$RUNNER_TEMP/logs/$id.log"
+            gh run view "$id" --log > "$RUNNER_TEMP/logs/$id.log" || { echo "::warning::log $id unavailable"; rm -f "$RUNNER_TEMP/logs/$id.log"; }
           done
+          if ! ls "$RUNNER_TEMP"/logs/*.log > /dev/null 2>&1; then
+            echo "::warning::no main run logs available; shard weights not checked"
+            exit 0
+          fi
           if ! python3 factory/ci/shards.py stale "$RUNNER_TEMP"/logs/*.log | tee "$RUNNER_TEMP/stale.txt"; then
             while IFS= read -r line; do echo "::warning title=shard weights stale::$line"; done < "$RUNNER_TEMP/stale.txt"
             echo "regenerate: gh run view <id> --log > <id>.log for five passed main runs, then python3 factory/ci/shards.py weights <logs> > factory/ci/shard_weights.tsv" >> "$GITHUB_STEP_SUMMARY"
