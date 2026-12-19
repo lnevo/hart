@@ -294,20 +294,20 @@ html.night .hart-site .nav-panel,html[data-theme=dark] .hart-site .nav-panel{bac
 html.night .hart-site .nav-panel a:hover,html[data-theme=dark] .hart-site .nav-panel a:hover,html.night .hart-site .nav-panel a:focus-visible,html[data-theme=dark] .hart-site .nav-panel a:focus-visible{background:var(--hq-rgba-99-182-202-p14)}
 .hart-site .nav-rule{margin:.3rem .4rem;border:0;border-top:1px solid currentColor;opacity:.4}.hart-site .nav-panel a[aria-current]{color:inherit;border-left-color:var(--hq-c99212)}.hart-site .nav-panel a[aria-current=page]{background:var(--hq-rgba-20-99-119-p08)}html.night .hart-site .nav-panel a[aria-current=page],html[data-theme=dark] .hart-site .nav-panel a[aria-current=page]{background:var(--hq-rgba-99-182-202-p12)}.hart-site .theme-choice{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:.35rem .15rem .15rem;padding:.6rem .45rem .35rem;border-top:1px solid currentColor}.hart-site .theme-choice-label{flex:1 0 100%;font:700 .8rem/1.2 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--hq-544a3d)}html.night .hart-site .theme-choice-label,html[data-theme=dark] .hart-site .theme-choice-label{color:var(--hq-d5dee6)}body .mast .hart-site .theme-choice button{flex:1;min-height:2.5rem;margin:0;padding:.3rem .4rem;font:600 .9rem/1.2 system-ui,sans-serif;color:var(--hq-1c1610);background:transparent;border:1px solid var(--hq-5c5346);border-radius:0;cursor:pointer}html.night body .mast .hart-site .theme-choice button,html[data-theme=dark] body .mast .hart-site .theme-choice button{color:var(--hq-f4f8fb);border-color:var(--hq-8ea0ae)}body .mast .hart-site .theme-choice button:hover{background:var(--hq-rgba-20-99-119-p1);color:var(--hq-1c1610);border-color:var(--hq-5c5346)}html.night body .mast .hart-site .theme-choice button:hover,html[data-theme=dark] body .mast .hart-site .theme-choice button:hover{background:var(--hq-rgba-99-182-202-p14);color:var(--hq-f4f8fb);border-color:var(--hq-8ea0ae)}body .mast .hart-site .theme-choice button[aria-pressed=true]{background:var(--hq-0a3d4a);border-color:var(--hq-0a3d4a);color:var(--hq-ffffff)}html.night body .mast .hart-site .theme-choice button[aria-pressed=true],html[data-theme=dark] body .mast .hart-site .theme-choice button[aria-pressed=true]{background:var(--hq-0f4a5a);border-color:var(--hq-0f4a5a);color:var(--hq-ffffff)}
 @media(max-width:780px){.hart-site .nav-panel{max-height:60vh}}
-.cal{--cal-line:var(--hq-5c5346);--cal-cell:var(--hq-ffffff);--cal-ink:var(--hq-1c1610);--cal-out:var(--hq-d9d0c0);--cal-out-ink:var(--hq-2a241c);--cal-today:var(--hq-f4dfaa);--cal-event:var(--hq-d5e8ee);--cal-event-ink:var(--hq-06262e);--cal-head:var(--hq-0a3d4a);--cal-head-ink:var(--hq-f7f4ee);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;width:100%;border:1px solid var(--cal-line);background:var(--cal-line);text-align:left;font-variant-numeric:tabular-nums;overflow:hidden}
+.cal{--cal-line:var(--pal-cal-line,var(--hq-5c5346));--cal-cell:var(--pal-cal-cell,var(--hq-ffffff));--cal-ink:var(--pal-cal-ink,var(--hq-1c1610));--cal-out:var(--pal-cal-out,var(--hq-d9d0c0));--cal-out-ink:var(--pal-cal-out-ink,var(--hq-2a241c));--cal-today:var(--pal-cal-today,var(--hq-f4dfaa));--cal-event:var(--pal-cal-event,var(--hq-d5e8ee));--cal-event-ink:var(--pal-cal-event-ink,var(--hq-06262e));--cal-head:var(--pal-cal-head,var(--hq-0a3d4a));--cal-head-ink:var(--pal-cal-head-ink,var(--hq-f7f4ee));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;width:100%;border:1px solid var(--cal-line);background:var(--cal-line);text-align:left;font-variant-numeric:tabular-nums;overflow:hidden}
 .cal-dow,.cal-day{min-width:0;background:var(--cal-cell);color:var(--cal-ink)}
 .cal-dow{background:var(--cal-head);color:var(--cal-head-ink);text-align:center;font:600 .68rem/1.2 ui-monospace,Menlo,monospace;letter-spacing:.04em;text-transform:uppercase;padding:.45rem .1rem}
 .cal-day{min-height:2.85rem;padding:.28rem .32rem .38rem;display:flex;flex-direction:column;align-items:flex-start;gap:.1rem}
 .cal-day b{font:700 .95rem/1.1 Georgia,serif;color:inherit}
 .cal-day.is-out{background:var(--cal-out);color:var(--cal-out-ink)}
-.cal-day.is-today{background:var(--cal-today);box-shadow:inset 0 0 0 2px var(--hq-5c3d08)}
+.cal-day.is-today{background:var(--cal-today);box-shadow:inset 0 0 0 2px var(--pal-cal-edge,var(--hq-5c3d08))}
 .cal-day.is-event{background:var(--cal-event);color:var(--cal-event-ink)}
 .cal-day.is-today.is-event{background:var(--cal-today);color:var(--cal-ink)}
-.cal-day.is-today.is-event .cal-ev{color:var(--hq-08303a)}
+.cal-day.is-today.is-event .cal-ev{color:var(--pal-cal-ink,var(--hq-08303a))}
 .cal-ev{font:600 .78rem/1.15 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em;font-style:normal;color:inherit;overflow-wrap:normal;word-break:normal}
-html.night .cal,html[data-theme=dark] .cal{--cal-line:var(--hq-8ea0ae);--cal-cell:var(--hq-314654);--cal-ink:var(--hq-f4f8fb);--cal-out:var(--hq-1a242c);--cal-out-ink:var(--hq-dbe4ec);--cal-today:var(--hq-5a4a22);--cal-event:var(--hq-145868);--cal-event-ink:var(--hq-f3fcfe);--cal-head:var(--hq-07141c);--cal-head-ink:var(--hq-f7f4ee)}
-html.night .cal-day.is-today,html[data-theme=dark] .cal-day.is-today{box-shadow:inset 0 0 0 2px var(--hq-f0c055)}
-html.night .cal-day.is-today.is-event .cal-ev,html[data-theme=dark] .cal-day.is-today.is-event .cal-ev{color:var(--hq-fff8e8)}
+html.night .cal,html[data-theme=dark] .cal{--cal-line:var(--pal-cal-line,var(--hq-8ea0ae));--cal-cell:var(--pal-cal-cell,var(--hq-314654));--cal-ink:var(--pal-cal-ink,var(--hq-f4f8fb));--cal-out:var(--pal-cal-out,var(--hq-1a242c));--cal-out-ink:var(--pal-cal-out-ink,var(--hq-dbe4ec));--cal-today:var(--pal-cal-today,var(--hq-5a4a22));--cal-event:var(--pal-cal-event,var(--hq-145868));--cal-event-ink:var(--pal-cal-event-ink,var(--hq-f3fcfe));--cal-head:var(--pal-cal-head,var(--hq-07141c));--cal-head-ink:var(--pal-cal-head-ink,var(--hq-f7f4ee))}
+html.night .cal-day.is-today,html[data-theme=dark] .cal-day.is-today{box-shadow:inset 0 0 0 2px var(--pal-cal-edge,var(--hq-f0c055))}
+html.night .cal-day.is-today.is-event .cal-ev,html[data-theme=dark] .cal-day.is-today.is-event .cal-ev{color:var(--pal-cal-ink,var(--hq-fff8e8))}
 @media(max-width:420px){.cal-day{min-height:2.55rem;padding:.22rem .16rem .28rem}.cal-day b{font-size:.82rem}.cal-ev{font-size:.72rem;letter-spacing:0}.cal-dow{font-size:.6rem;letter-spacing:0;padding:.35rem 0}}
 /* Masthead alert bell & popover */
 .alert-bell-wrap{position:relative;flex:none}
@@ -380,15 +380,39 @@ function shade(hex,amt){
   const ch=shift=>Math.max(0,Math.min(255,((n>>shift)&255)+amt));
   return "#"+[16,8,0].map(shift=>ch(shift).toString(16).padStart(2,"0")).join("");
 }
+/* Calendar colours from a palette, for light and dark: heads and lines from the palette, cells pale in light and deep in dark. */
+const CAL_KEYS=["line","cell","ink","out","out-ink","today","event","event-ink","head","head-ink","edge"];
+function mix(a,b,t){
+  const n=h=>parseInt(h.slice(1),16);
+  const c=s=>Math.round(((n(a)>>s)&255)*(1-t)+((n(b)>>s)&255)*t);
+  return "#"+[16,8,0].map(s=>c(s).toString(16).padStart(2,"0")).join("");
+}
+function calPalette(p,dark){
+  const pale=(parseInt(p.box.slice(1,3),16)*299+parseInt(p.box.slice(3,5),16)*587+parseInt(p.box.slice(5,7),16)*114)/1000>150;
+  let c;
+  if(dark){
+    const cell=shade(p.box,-14);
+    c={line:p.line,cell,ink:p.ink,out:shade(p.box,-34),"out-ink":mix(p.ink,p.box,.35),today:mix(p.edge,cell,.55),event:mix(p.cap,cell,.72),"event-ink":p.ink,head:shade(p.box,-30),"head-ink":p.ink,edge:p.cap};
+  }else if(pale){
+    c={line:p.line,cell:p.card,ink:p.ink,out:mix(p.box,p.line,.5),"out-ink":mix(p.ink,p.box,.3),today:mix(p.edge,p.card,.7),event:mix(p.cap,p.card,.85),"event-ink":p.ink,head:p.cap,"head-ink":p.card,edge:p.cap};
+  }else{
+    const ink=mix(p.box,"#000000",.45);
+    c={line:mix(p.box,"#ffffff",.45),cell:mix(p.box,"#ffffff",.95),ink,out:mix(p.box,"#ffffff",.8),"out-ink":mix(p.box,"#ffffff",.15),today:mix(p.edge,"#ffffff",.6),event:mix(p.box,"#ffffff",.84),"event-ink":ink,head:p.box,"head-ink":p.ink,edge:p.box};
+  }
+  return c;
+}
 function paint(id){
   const row=PALETTES.find(p=>p[0]===id);
   let p=row&&row[2];
   const root=document.documentElement;
+  CAL_KEYS.forEach(k=>root.style.removeProperty("--pal-cal-"+k));
   ["--brand","--link","--brand-2","--btn-bg","--btn-bg-hover","--thead-bg","--info","--info-text","--info-bg","--accent","--on-brand","--ok","--ok-text","--ok-bg","--green","--brass-text","--bg-page","--bg-page-deep","--bg-grid","--bg-glow-1","--bg-glow-2","--surface","--surface-card","--surface-2","--surface-hover","--border","--border-strong","--chrome-bg","--chrome-bg-2"].forEach(k=>root.style.removeProperty(k));
   if(!p){live.textContent="";return}
   const dark=root.classList.contains("night")||root.dataset.theme==="dark";
   // a palette with a night variant uses its base in light and the variant in night; a pale base paints accents in cap
   if(p&&p.night&&dark)p=p.night;
+  const cal=calPalette(p,dark);
+  CAL_KEYS.forEach(k=>root.style.setProperty("--pal-cal-"+k,cal[k]));
   const lb=!dark&&!!p&&((parseInt(p.box.slice(1,3),16)*299+parseInt(p.box.slice(3,5),16)*587+parseInt(p.box.slice(5,7),16)*114)/1000>150);
   const accent=dark||lb?p.cap:p.box;
   root.style.setProperty("--brand",accent);
@@ -428,10 +452,12 @@ function paint(id){
   live.textContent="header:not(.mast)>div:first-child,.desk .tray,.strip,.wing>summary,.ribbon,.tree .chief,.primary,button[aria-pressed=true],thead,th{background:"+p.box+" !important;color:"+p.ink+" !important;border-color:"+p.line+" !important}header:not(.mast)>div:first-child{border-left:4px solid "+p.edge+" !important}header:not(.mast)>div:first-child .cap{color:"+p.cap+" !important}header:not(.mast) h1{color:"+p.ink+" !important}.desk .box,.box,.pair .box{border-top:4px solid "+p.box+" !important}.desk .box:nth-child(even){border-top-color:"+p.card+" !important}.desk .tray,.strip,.wing>summary,.ribbon{border-top-color:"+p.edge+" !important}main :is(a,.row b,h2,h3,summary,button){color:"+accent+" !important}.desk .tray :is(a,h2,h3,button,summary,b,p,small),.strip :is(a,b),.wing>summary,.wing>summary span,.ribbon,.ribbon a,.tree .chief,thead,th,button[aria-pressed=true],.primary{color:"+p.ink+" !important}.meter i,.track i{background:"+p.edge+" !important}.desk .tray{--sheet:"+p.card+";--wash:"+p.box+";--line:"+p.line+"}.desk .tray button{background:"+p.card+" !important;color:"+p.ink+" !important;border-color:"+p.line+" !important}.desk .tray button[aria-pressed=true]{background:"+p.edge+" !important;color:#1a1406 !important}.ok,.wire b,.grade b,.grade .row b,#lamps{color:"+tone+" !important;border-color:"+tone+" !important}body{--green:"+tone+" !important;--ok:"+tone+" !important;--ok-text:"+tone+" !important;--ok-bg:"+(dark?shade(p.box,-22):shade(p.box,148))+" !important}.node:not(.bad) i,html.night .node:not(.bad) i{background:radial-gradient(circle at 38% 30%,#fff7ea,"+p.cap+" 70%) !important;box-shadow:0 0 0 .35em #1b1511,0 0 0 .45em "+p.edge+",0 0 1.2em "+p.cap+" !important}.map svg path[stroke='#85cec6']{stroke:"+p.cap+" !important}.chart svg[style*='80dbb1']{color:"+p.cap+" !important}html:not(.night) .metric svg[style*='80dbb1']{color:"+tone+" !important}html.night .metric svg[style*='80dbb1'],[data-theme=dark] .metric svg[style*='80dbb1']{color:"+p.cap+" !important}.map .node.bad,.map .node.bad span{color:var(--red) !important}"+(dark?".night body,[data-theme=dark] body{--paper:"+shade(p.box,-42)+" !important;--sheet:"+p.box+" !important;--cell:"+shade(p.box,-14)+" !important;--line:"+p.line+" !important}.night header:not(.mast),[data-theme=dark] header:not(.mast),.night body>.mast,[data-theme=dark] body>.mast{background:"+shade(p.box,-42)+" !important}.night .box,[data-theme=dark] .box{background:"+p.box+" !important}.night .wire>*,[data-theme=dark] .wire>*{background:"+shade(p.box,-14)+" !important;color:"+p.ink+" !important}":"html:not(.night) body{--rust:"+tone+" !important;--brand:"+tone+" !important;--ok:"+tone+" !important;--link:"+tone+" !important}html:not(.night) :is(.cap,h2,h3,a,.row b,.ok,.wire b,.grade b,.grade .row b,summary){color:"+tone+" !important}html:not(.night) .desk .tray :is(.cap,h2,h3,a,b,button,summary,p,small),.strip :is(a,b),.wing>summary,.wing>summary span,.ribbon,.ribbon a,.ribbon b{color:"+p.ink+" !important}html:not(.night) .map :is(.node,.maplabel){color:#fff5e6 !important}html:not(.night) .map .node span{color:#dfc9af !important}html:not(.night) .map .node.bad,html:not(.night) .map .node.bad span{color:#ffa698 !important}html:not(.night) header:not(.mast)>div:first-child .cap{color:"+p.cap+" !important}html:not(.night) :is(.tb-kicker,.dir-kicker){color:"+tone+" !important}html:not(.night) main .box.strip :is(a,b,span){color:"+p.ink+" !important}");
 }
 PALETTES.forEach(([id,name])=>{const o=document.createElement("option");o.value=id;o.textContent=name;select.appendChild(o)});
-let saved="pine";
-try{saved=localStorage.getItem("hart-hq-r2-palette-ops")||"pine"}catch{}
+/* This page opens on its department palette (dispatch); the dropdown pick is kept per page. */
+const DEFAULT_PALETTE="dispatch";
+let saved=DEFAULT_PALETTE;
+try{saved=localStorage.getItem("hart-hq-r2-palette-ops")||DEFAULT_PALETTE}catch{}
 const q=new URLSearchParams(location.search).get("palette");if(q)saved=q;
-if(!PALETTES.some(p=>p[0]===saved))saved="pine";
+if(!PALETTES.some(p=>p[0]===saved))saved=DEFAULT_PALETTE;
 select.value=saved;
 paint(saved);
 setTimeout(()=>paint(select.value),0);
