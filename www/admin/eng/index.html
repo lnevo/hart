@@ -1297,7 +1297,7 @@ function paint(id){
   const accent=dark||lb?p.cap:p.box;
   root.style.setProperty("--brand",accent);
   root.style.setProperty("--link",accent);
-  root.style.setProperty("--brand-2",p.card);
+  root.style.setProperty("--brand-2",dark?p.edge:p.card); // why: on night the card colour is the chart surface, so a train drawn in it vanishes
   root.style.setProperty("--btn-bg",p.box);
   root.style.setProperty("--btn-bg-hover",p.card);
   root.style.setProperty("--thead-bg",p.box);
@@ -1524,7 +1524,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   <section class="title-block">
     <div>
       <p class="tb-kicker">Engineering &amp; Backshop · Wall-Clock Telemetry</p>
-            <p class="tb-lede">Measured wall-clock times for <code>make panels</code>, <code>make static</code>, the unit suite and the local checks. Select any station to inspect its runs. Panels opens the 17-step chart.</p>
+            <p class="tb-lede">Measured wall-clock times for <code>make panels</code>, <code>make static</code>, the affected-tests step and the local checks. Select any station to inspect its runs. Panels opens the 17-step chart.</p>
     </div>
     <div class="legend-strip" aria-label="Basis legend">
       <span class="tag m">measured</span>
@@ -1569,7 +1569,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
       </div>
 
       <div class="string-wrap" id="string-wrap">
-        <svg class="string-svg" id="string-svg" viewBox="0 0 980 410" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Stringline diagram of two trains, warm and cold, each the measured runs placed end to end across Static, Panels, Local checks and the Unit suite, on a scale that fits the longest train"></svg>
+        <svg class="string-svg" id="string-svg" viewBox="0 0 980 410" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Stringline diagram of two trains, warm and cold, each the measured runs placed end to end across Static, Panels, Local checks and the affected tests, on a scale that fits the longest train"></svg>
         <div class="svg-tooltip" id="svg-tip" aria-hidden="true"></div>
       </div>
 
@@ -1661,7 +1661,7 @@ const RUN_DEFS = [
   { id: "panels-warm", station: "panels", cache: "warm",   label: "Panels, warm", series: "panels-warm" },
   { id: "static-warm", station: "static", cache: "warm",   label: "Static, warm", series: "static-warm" },
   { id: "static-cold", station: "static", cache: "cold",   label: "Static, cold", series: "static-cold" },
-  { id: "unit",        station: "unit",   cache: "single", label: "Unit suite",   series: "ready-tests" },
+  { id: "unit",        station: "unit",   cache: "single", label: "Affected tests",   series: "ready-tests" },
   { id: "checks",      station: "checks", cache: "single", label: "Local checks", series: "ready-checks" }
 ];
 const RUN_COLOR = { warm: "var(--brand-2)", cold: "var(--danger)", single: "var(--brand)" };
@@ -1717,7 +1717,7 @@ function gaps() {
   RUN_DEFS.forEach(d => { if (!BT.series(d.series)) out.push(`${d.label} is not recorded: no log or CI job times it.`); });
   const feed = BT.feed();
   const steps = feed && feed.panel_steps && feed.panel_steps.measured;
-  out.push("Unit suite and local checks are the tests and checks steps of make ready, read from the local log on the owner's Mac; CI times the same tests as three shards.");
+  out.push("Affected tests and local checks are the tests and checks steps of make ready, read from the local log on the owner's Mac. The tests step runs only the tests a change touches, so its time follows the change and the Mac's load; CI times the whole suite as three shards.");
   if (steps) out.push(`The panel step chart reads the local log: warm runs only, latest ${BT.dateLabel(steps)}.`);
   out.push("Local log series hold only the runs made on that Mac. The feed adds to them on each build and never fills a past run in.");
   out.push("CI series are the successful check runs and jobs; failed and cancelled runs are left out.");
@@ -1781,7 +1781,7 @@ function stations() {
     { id: "static", mp: "MP 0", name: "Static",       sub: warmCold("static-warm", "static-cold"), y: 74,  stage: "static" },
     { id: "panels", mp: "MP 1", name: "Panels",       sub: warmCold("panels-warm", "panels-cold"), y: 166, stage: "panels", heavy: true },
     { id: "checks", mp: "MP 2", name: "Local checks", sub: secs(r("checks").secs),                 y: 258, stage: "checks" },
-    { id: "unit",   mp: "MP 3", name: "Unit suite",   sub: secs(r("unit").secs),                   y: 350, stage: "unit" }
+    { id: "unit",   mp: "MP 3", name: "Affected tests",   sub: secs(r("unit").secs),                   y: 350, stage: "unit" }
   ];
 }
 function trainOf(segs) {
@@ -1835,7 +1835,7 @@ function renderStringline() {
 
   STATIONS.forEach(st => {
     const isAct = activeStage === st.stage;
-    out += `<line x1="${L}" y1="${st.y}" x2="${R}" y2="${st.y}" stroke="${st.heavy ? "var(--danger)" : "var(--border)"}" stroke-width="${st.heavy ? 1.5 : 1}" ${st.heavy ? 'stroke-dasharray="6 4"' : ""}/>`;
+    out += `<line x1="${L}" y1="${st.y}" x2="${R}" y2="${st.y}" stroke="${st.heavy ? "var(--danger)" : "var(--chart-line)"}" stroke-width="${st.heavy ? 1.5 : 1}" ${st.heavy ? 'stroke-dasharray="6 4"' : ""}/>`;
     out += `<g class="st-band" data-stage="${st.stage}" style="cursor:pointer">
       <text x="16" y="${st.y - 4}" fill="${isAct ? "var(--brand)" : "var(--text)"}" font-family="var(--font-display)" font-weight="700" font-size="16" letter-spacing="0.04em">${st.mp} · ${esc(st.name).toUpperCase()}</text>
       <text x="16" y="${st.y + 14}" fill="${st.heavy ? "var(--danger-text)" : "var(--text-muted)"}" font-family="var(--font-body)" font-size="12">${esc(st.sub)}</text>
@@ -1868,9 +1868,9 @@ function renderStringline() {
     const b = P[P.length - 1], a = P[P.length - 2];
     if (b.id === "unit" && a && a.id === "unit") {
       const midX = (a.x + b.x) / 2;
-      out += `<g class="st-node" data-stage="unit" data-tip="Unit suite · ${secs(b.sec - a.sec)}|Median of the runs in this range. Time at the unit suite station.">
+      out += `<g class="st-node" data-stage="unit" data-tip="Affected tests · ${secs(b.sec - a.sec)}|Median of the runs in this range. Time at the affected tests station (only the tests a change touches).">
       <rect x="${(midX - 78).toFixed(1)}" y="${a.y - 12}" width="156" height="24" rx="2" fill="var(--brand)"/>
-      <text x="${midX.toFixed(1)}" y="${a.y + 4}" text-anchor="middle" fill="#ffffff" font-family="var(--font-mono)" font-weight="700" font-size="10.5">UNIT SUITE · ${secs(b.sec - a.sec).toUpperCase()}</text>
+      <text x="${midX.toFixed(1)}" y="${a.y + 4}" text-anchor="middle" fill="var(--chart-label-ink)" font-family="var(--font-mono)" font-weight="700" font-size="10.5">AFFECTED TESTS · ${secs(b.sec - a.sec).toUpperCase()}</text>
     </g>`;
     }
     nodes(P, "var(--brand-2)", "Warm train");
@@ -1977,8 +1977,8 @@ function renderInspector() {
     static: ["MP 0 · Static", "make static", [
       runRow("make static, warm", "Median of the runs in this range.", "static-warm"),
       runRow("make static, cold", "Median of the runs in this range.", "static-cold")]],
-    unit: ["MP 3 · Unit suite", "The make ready tests step", [
-      runRow("unit suite", "Median of the make ready tests steps in this range, from the local log.", "unit")]],
+    unit: ["MP 3 · Affected tests", "The make ready tests step (affected tests only, Mac)", [
+      runRow("affected tests", "Median of the make ready tests steps in this range, from the local log.", "unit")]],
     checks: ["MP 2 · Local checks", "The make ready checks step", [
       runRow("local checks", "Median of the make ready checks steps in this range, from the local log.", "checks")]]
   };
@@ -2193,7 +2193,7 @@ function renderTimeline() {
     const t = Date.parse(e.ts);
     if (t < t0 || t > now) return;
     out += `<line x1="${xOf(t).toFixed(1)}" y1="${T}" x2="${xOf(t).toFixed(1)}" y2="${B}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/>
-      <text x="${(xOf(t) + 5).toFixed(1)}" y="${T + 10}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)}</title>#${esc(e.pr)}</text>`;
+      <text x="${(xOf(t) + 5).toFixed(1)}" y="${T + 10}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)} · affects ${esc(e.affects || "all")} series only</title>#${esc(e.pr)}</text>`;
   });
   pts.forEach((p, i) => {
     p.rows.forEach(r => {
@@ -2217,14 +2217,18 @@ function renderCompare() {
   a.innerHTML = opts; b.innerHTML = opts;
   if (!rangeOptions().some(o => o[0] === state.cmpA)) { state.cmpA = "7d"; state.cmpB = "24h"; }
   a.value = state.cmpA; b.value = state.cmpB;
-  const cell = x => x ? `<strong>${fmt(x.median)}</strong> <span class="cmp-n">n=${x.n} · ${BT.dateLabel(x.last)}</span>` : "not recorded";
+  const cell = (x, per) => x ? `<strong>${per ? (x.perTest == null ? "no test counts" : fmt(x.perTest) + " per test") : fmt(x.median)}</strong> <span class="cmp-n">n=${per ? x.nPerTest + " of " + x.n : x.n} · ${BT.dateLabel(x.last)}${x.load == null ? "" : " · load " + x.load.toFixed(1)}</span>` : "not recorded";
   const rows = BT.compare(COMPARE_IDS, state.cmpA, state.cmpB).map(r => {
     const label = EXTRA_LABEL[r.id] || r.label;
-    const delta = r.delta == null ? "–" : (r.delta > 0 ? "+" : "") + (Math.round(r.delta * 10) / 10) + " s";
+    const unit = r.perTest ? " s per test" : " s";
+    const delta = r.delta == null ? "–" : (r.delta > 0 ? "+" : "") + (Math.round(r.delta * 100) / 100) + unit;
     const pct = r.pct == null ? "–" : (r.pct > 0 ? "+" : "") + (Math.round(r.pct * 10) / 10) + "%";
-    return `<tr><td><span class="step-title">${esc(label)}</span><span class="step-desc">${esc(r.source || "no source")}</span></td><td>${cell(r.a)}</td><td>${cell(r.b)}</td><td class="num"><strong>${delta}</strong></td><td class="num">${pct}</td></tr>`;
+    const change = r.reason
+      ? `<td class="num" colspan="2" style="white-space:normal;text-align:left"><strong>not comparable</strong> <span class="cmp-n" style="display:block;white-space:normal;max-width:30ch;margin-left:auto;font-family:var(--font-body)">${esc(r.reason)}</span></td>`
+      : `<td class="num"><strong>${delta}</strong></td><td class="num">${pct}</td>`;
+    return `<tr><td><span class="step-title">${esc(label)}</span><span class="step-desc">${esc(r.source || "no source")}</span></td><td>${cell(r.a, r.perTest)}</td><td>${cell(r.b, r.perTest)}</td>${change}</tr>`;
   }).join("");
-  document.getElementById("compare-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Series</th><th>Median, first range</th><th>Median, second range</th><th class="num">Change, s</th><th class="num">Change, %</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  document.getElementById("compare-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Series</th><th>Median, first range</th><th>Median, second range</th><th class="num">Change</th><th class="num">Change, %</th></tr></thead><tbody>${rows}</tbody></table></div><p class="range-note">Tests that run only the affected tests are compared per test, and only with ${BT.MIN_N} or more samples with test counts. A change to one source does not count for the series of another.</p>`;
 }
 
 function renderRange() {
@@ -2305,6 +2309,9 @@ table.ledger :is(th,td){padding:15px 19px}
 .slot-rail{gap:5px}
 .slot-rail button{padding:13px 16px}
 html:root[data-theme=dark]{--border:var(--hq-3a4a56);--border-strong:var(--hq-4f6270);--chrome-border:var(--hq-3a4a56)}
+/* Stringline and timeline lines on the night card (--surface-card) at 3:1 or more, labels at 4.5:1 or more (WCAG AA 1.4.3, 1.4.11). */
+html:root{--chart-line:var(--border-strong);--chart-label-ink:var(--hq-ffffff)}
+html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(--hq-6d8294);--chart-grid:var(--hq-6d8294);--chart-grid-major:var(--hq-98a8b5)}
 .range-bar{display:flex;flex-wrap:wrap;align-items:center;gap:11px;font-size:14px;font-weight:700;color:var(--text-soft)}
 .range-bar select,.controls-row select{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
 .range-note,.cmp-n{font-weight:400;color:var(--text-muted);font-size:13px}

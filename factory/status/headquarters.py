@@ -229,7 +229,7 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
     return {**summary, "cap": API_CAP, "resets_at": int(reset.timestamp())}
 
 
-# why: the portal is public, so only counts and cap sums by pool go out; names and brief ids stay in the log
+# why: the portal is public, so only counts, cap sums and spent dollars by pool go out; names and brief ids stay in the log
 def launch_pools(path: Path, now: datetime) -> dict[str, Any] | None:
     result = launch_log.summary(path, now)
     return launch_log.as_json(result) if result else None

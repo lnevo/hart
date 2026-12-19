@@ -7,6 +7,7 @@ import os
 import re
 import statistics
 import sys
+import tempfile
 import time
 import unittest
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -25,6 +26,7 @@ NO_HISTORY = "ETA unknown (no past runs)"
 LOG_ENV = "HART_STEP_TIMINGS_LOG"  # why: step_timings.sh's switch; set and empty writes and reads nothing
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test", re.M)
 RAN = re.compile(r"^Ran (\d+) tests?", re.M)
+TESTS_ENV = "HART_TESTS_RAN_FILE"  # why: changed_tests.py writes how many tests it ran here; record() reads it into the tests row
 USAGE = "usage: run_progress.py unit FOLDER PATTERN [PAST_SECONDS]"
 # why: -c keeps the working folder first on sys.path, where a script run would put factory/agent
 UNIT_CODE = f"import runpy; runpy.run_path({str(Path(__file__).resolve())!r}, run_name='__main__')"
@@ -61,6 +63,25 @@ def past(runner: str, log: Path | None = None) -> dict[str, float]:
     return {step: statistics.median(secs) for step, secs in found.items()}
 
 
+def extras(runner: str, step: str) -> str:
+    # why: columns 8 to 10 of a make ready row: via (empty), tests run (tests step only), 1-minute load; timings.parse_line drops them
+    if runner != "ready":
+        return ""
+    ran, file = "", os.environ.pop(TESTS_ENV, "")
+    if file and slug(step) == "tests":
+        try:
+            ran = Path(file).read_text(encoding="utf-8").strip()
+        except OSError:
+            ran = ""
+    if file:
+        Path(file).unlink(missing_ok=True)
+    try:
+        load = f"{os.getloadavg()[0]:.2f}"
+    except OSError:
+        load = ""
+    return f"\t\t{ran}\t{load}"
+
+
 def record(runner: str, step: str, seconds: float, result: str, log: Path | None = None) -> None:
     # why: a record, never a reason a run fails: a log that is off or cannot be written is left alone
     path = log if log is not None else store()
@@ -70,7 +91,9 @@ def record(runner: str, step: str, seconds: float, result: str, log: Path | None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as out:
-            out.write(f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t\t{Path.cwd().name}\n")
+            out.write(
+                f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t\t{Path.cwd().name}{extras(runner, step)}\n"
+            )
     except OSError:
         return
 
@@ -135,6 +158,9 @@ class Steps:
     def step(self, name: str) -> None:
         # why: ends the step before (recorded ok) and prints the new one's line; an unlisted name counts as the last
         self._close("ok")
+        if name == "tests" and self.log is record:
+            handle, os.environ[TESTS_ENV] = tempfile.mkstemp(prefix="hart-tests-ran-")
+            os.close(handle)
         keys = [slug(n) for n in self.names]
         index = list(self.names).index(name) if name in self.names else len(keys) - 1
         known = all(k in self.history for k in keys)

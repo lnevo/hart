@@ -127,6 +127,18 @@ class Run(unittest.TestCase):
         self.assertEqual((code, sorted(ran)), (0, ["t/tests/test_a.py", "t/tests/test_b.py"]))
         self.assertIn("changed tests: 2 passed", out)
 
+    def test_the_count_of_tests_run_goes_to_the_file_make_ready_names(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "ran"
+            with (
+                mock.patch.dict(os.environ, {"HART_TESTS_RAN_FILE": str(file)}),
+                mock.patch.object(CT, "select", return_value=(["t/tests/test_a.py", "t/tests/test_b.py"], ["a.py"])),
+            ):
+                run = lambda rel, root, main=None: (True, "..\nRan 7 tests in 0.1s\n\nOK")  # noqa: E731
+                with redirect_stdout(io.StringIO()):
+                    CT.main(["a.py"], run=run)
+            self.assertEqual(file.read_text(encoding="utf-8"), "14")
+
     def test_a_failure_names_the_file_and_exits_one(self) -> None:
         code, out, _ = self.main(["t/tests/test_a.py"], ok=False)
         self.assertEqual(code, 1)

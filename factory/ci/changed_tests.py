@@ -31,6 +31,18 @@ REMOTE = 'make remote CMD="./factory/check.sh"'
 GENERIC = frozenset({"__init__", "main", "util", "utils", "common", "helpers"})
 
 
+RAN = re.compile(r"^Ran (\d+) tests?", re.M)
+
+
+def note_tests_ran(count: int) -> None:
+    # why: make ready's tests row says how many tests ran; run_progress.extras reads this file
+    if file := os.environ.get("HART_TESTS_RAN_FILE"):
+        try:
+            Path(file).write_text(str(count), encoding="utf-8")
+        except OSError:
+            return
+
+
 def workers() -> int:
     return max(1, min(4, (os.cpu_count() or 2) // 2))
 
@@ -138,6 +150,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
             print(f"{'ok' if ok else 'FAILED'} {rel}")
         if not ok:
             print("\n".join(f"    {line}" for line in output.strip().splitlines()[-data_tests.TAIL :]))
+    note_tests_ran(sum(int(n) for _, out in results for n in RAN.findall(out)))
     failed = [t for t, (ok, _) in zip(tests, results, strict=True) if not ok]
     if failed:
         print(f"changed tests: {len(failed)} of {len(tests)} failed: {' '.join(failed)}")
