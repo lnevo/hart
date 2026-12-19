@@ -103,6 +103,10 @@ header>div:last-child .cap{color:var(--rust)}
 .tray .note-row{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:.5em}.tray .note-row textarea.note{flex:1 1 0;min-width:0;width:auto;margin:.35em 0;min-height:0}.tray .note-row button{flex:none;margin:.35em 0}
 .tray .ticket-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.5em}.tray .ticket-row input#ticket-text{flex:1 1 0;min-width:0;width:auto;margin:.35em 0}.tray .ticket-row button{flex:none;margin:.35em 0}
 /* the send box sits at the bottom of the tray, under the ticket list, like a chat box */
+/* the decision frame scrolls on its own at a fixed height; cards start folded; the X hides a card on this browser only */
+#decision-items{max-height:26rem;margin-bottom:.6em;overflow-y:auto;padding-right:.3em;overscroll-behavior:contain}@media(max-width:650px){#decision-items{max-height:60vh}}
+.tray details[data-id]{position:relative}.tray details[data-id]>summary{padding-right:2em}.tray .dx{position:absolute;top:.3em;right:.3em;margin:0;padding:0 .4em;line-height:1.3;font-size:1rem}
+.tray .dwhen{display:block;text-align:right;font-size:.78rem;opacity:.85;margin-top:.3em}.tray .dshow{margin:.5em 0 0;font-size:.78rem}
 #decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}#ticket-out{min-height:0}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
 .tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
@@ -2002,6 +2006,20 @@ document.getElementById("ticket-text").addEventListener("input", event => {
 
 document.getElementById("decisions").addEventListener("click", event => {
   const button = event.target.closest("button");
+  if (button && button.classList.contains("dshow")) {
+    try { localStorage.removeItem(HART_HIDDEN_KEY); } catch (e) {}
+    if (typeof window.hartRepaintDecisions === "function") window.hartRepaintDecisions();
+    return;
+  }
+  if (button && button.classList.contains("dx")) {
+    event.preventDefault(); // the X sits in the summary; it must not fold or open the card
+    const card = button.closest("details[data-id]");
+    const all = hartHiddenLoad();
+    all[card.dataset.id] = Date.now();
+    try { localStorage.setItem(HART_HIDDEN_KEY, JSON.stringify(all)); } catch (e) {}
+    if (typeof window.hartRepaintDecisions === "function") window.hartRepaintDecisions();
+    return;
+  }
   const details = button && button.closest("details[data-id]");
   if (!details) return;
   if (button.dataset.letter) hartSetPick(details, button.dataset.letter);
@@ -2020,7 +2038,21 @@ document.getElementById("decisions").addEventListener("input", event => {
   hartShowPick(details);
 });
 
+// why: the X hides a card on this browser only (localStorage); nothing is sent and the decision stays open
+const HART_HIDDEN_KEY = "hart.decisions.hidden";
+function hartHiddenLoad() {
+  try { const got = JSON.parse(localStorage.getItem(HART_HIDDEN_KEY) || "{}"); return got && typeof got === "object" && !Array.isArray(got) ? got : {}; } catch (e) { return {}; }
+}
+function hartHiddenPrune(waitingIds) {
+  const all = hartHiddenLoad();
+  const kept = {};
+  Object.keys(all).forEach(id => { if (waitingIds.has(id)) kept[id] = all[id]; });
+  if (Object.keys(kept).length !== Object.keys(all).length) try { localStorage.setItem(HART_HIDDEN_KEY, JSON.stringify(kept)); } catch (e) {}
+  return kept;
+}
+
 function hartPaintDecisions(got, now) {
+  window.hartRepaintDecisions = () => hartPaintDecisions(got, now);
   const count = document.getElementById("decision-count");
   const age = document.getElementById("decision-age");
   const items = document.getElementById("decision-items");
@@ -2065,19 +2097,22 @@ function hartPaintDecisions(got, now) {
     const label = hartAges(oldest.item.at, now);
     age.textContent = "Oldest · " + (label ? label.long : "Missing at");
   }
+  const hidden = hartHiddenPrune(waitingIds);
+  let hiddenCount = 0;
   stamped.sort((a, b) => {
     if (Number.isNaN(a.t) && Number.isNaN(b.t)) return 0;
     if (Number.isNaN(a.t)) return 1;
     if (Number.isNaN(b.t)) return -1;
     return a.t - b.t;
-  }).forEach((row, index) => {
+  }).forEach(row => {
     const item = row.item || {};
     const details = document.createElement("details");
     if (typeof item.id === "string") details.dataset.id = item.id;
-    details.open = opened.size ? opened.has(item.id) : index === 0;
+    details.open = opened.has(item.id);
     const summary = document.createElement("summary");
     const when = hartAges(item.at, now);
-    summary.append(hartEl("small", when ? when.short : "Missing at"), document.createTextNode(hartField(item, "text")));
+    summary.append(document.createTextNode(hartField(item, "text")));
+    if (details.dataset.id) summary.append(hartEl("button", "×", { type: "button", class: "dx", title: "Hide this card here. The decision stays open.", "aria-label": "Hide " + details.dataset.id + " on this browser; the decision stays open" }));
     const meta = ["id", "project", "title", "lane"].map(key => hartField(item, key));
     if (!item || typeof item !== "object" || !("flag" in item)) meta.push("Missing flag");
     else if (item.flag) meta.push(String(item.flag));
@@ -2095,9 +2130,12 @@ function hartPaintDecisions(got, now) {
       details.lastChild.append(note, hartEl("button", "Save", { type: "button", class: "save" }));
     }
     details.append(document.createElement("output"));
+    details.append(hartEl("small", when ? when.short : "Missing at", { class: "dwhen" }));
+    if (details.dataset.id && hidden[details.dataset.id]) { hiddenCount += 1; return; }
     items.append(details);
     if (options && details.dataset.id) hartShowPick(details);
   });
+  if (hiddenCount) items.append(hartEl("button", hiddenCount + " hidden here · show", { type: "button", class: "dshow" }));
   hartPaintRecorded(items, picks, recorded);
   if (typingId) {
     const again = items.querySelector('details[data-id="' + typingId + '"] textarea.note');
