@@ -565,20 +565,23 @@ adr = "ADR-033"
 id = "R52"
 date = "2026-11-25"
 kind = "owner"
-text = "A PR merges into main only when its branch is up to date with main and its check passed on that head, enforced by the strict setting on main's branch protection (re-confirmed 2026-12-05). make land may bring a PR up to date itself: when the merge with main is clean, it runs make sync-main and pushes in the PR's own worktree, never on the main checkout and never with a forced push; a real conflict stops it (ADR-042, amended 2026-12-11)."
-scope = ["factory/agent/**"]
+text = "A PR merges into main when its own check has passed; it does not have to be up to date with main. While main's check is red, only the fix lands and nothing deploys."
+scope = ["factory/agent/**", "tools/hosts/deploy/**"]
 state = "dormant"
 enforcer = [
-  "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_behind_is_updated_and_merged_only_once_up_to_date_and_passed",
   "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_a_failing_conclusion_stops",
-  "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_strict_off_is_a_warning_and_the_land_goes_on",
-  "test:factory/audit/tests/test_land_resync.py::LandResync::test_behind_main_resyncs_and_arms_the_new_head",
-  "test:factory/audit/tests/test_land_resync.py::Resync::test_a_real_conflict_stops_and_changes_nothing",
-  "test:factory/audit/tests/test_land_resync.py::Resync::test_never_in_the_main_checkout",
+  "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_the_direct_merge_uses_the_head_the_check_passed_on",
+  "test:factory/audit/tests/test_land_up_to_date.py::UpToDate::test_strict_on_is_a_warning_and_the_land_goes_on",
+  "test:factory/audit/tests/test_land.py::Refusals::test_main_red_is_refused_before_arming",
+  "test:factory/audit/tests/test_land_main_red.py::RedMain::test_the_red_run_by_id_lands_and_is_used_up",
+  "test:factory/audit/tests/test_land_main_red.py::RedMain::test_an_unrelated_pr_cannot_land_using_the_red_run_id",
+  "test:tools/hosts/tests/test_deploy_main_red.py::MainRedStopsTheDeploy::test_a_red_run_stops_a_deploy_before_any_ssh",
 ]
-motive = "owner"
+motive = "owner, 2026-12-18: controls only where real harm is"
 adr = "ADR-042"
-gap = "GitHub's strict setting holds every merge but lives outside the repo; make land reads it and prints a WARNING when it is off"
+gap = "GitHub's branch protection holds the first sentence (check required, strict off, admins included); no test reads the live setting, and make land only warns when it differs. A run in progress or a gh error does not block a deploy (today's ADR-042 behaviour). No test covers main going from red to pending to green; ADR-042 says red lasts until main's check passes again."
+reviewed = "Astra (gpt-6.3-astra via Codex), 2026-12-18"
+accepted = "owner, 2026-12-18 18:40, Superintendent session (option B chosen 18:32)"
 
 [[withdrawn]]
 id = "R44"
