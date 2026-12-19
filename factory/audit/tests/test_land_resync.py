@@ -45,6 +45,7 @@ def sh(*args: str, cwd: Path) -> str:
 
 class Repo(unittest.TestCase):
     template: RepoTemplate
+    head: str
 
     @classmethod
     def setUpClass(cls) -> None:
