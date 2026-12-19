@@ -1,5 +1,3 @@
-"""The lane workflow's review-round limit (lane L8 of wiki/projects/factory-features.md)."""
-
 from __future__ import annotations
 
 import json
