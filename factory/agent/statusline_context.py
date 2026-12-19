@@ -164,7 +164,17 @@ def record(data: dict[str, Any], now: datetime) -> list[str]:
     if due(
         state.get(ANY), pct, now, datetime.min.replace(tzinfo=now.tzinfo)
     ):  # why: every session, lead or not; the desk and one-offs post nothing else
-        events.append("context", "", at=now, session=session, lineage=ids[1:], projects=sorted(led), context=pct)
+        model = field(data, "model", "display_name")
+        events.append(
+            "context",
+            "",
+            at=now,
+            session=session,
+            lineage=ids[1:],
+            projects=sorted(led),
+            context=pct,
+            model=model if isinstance(model, str) else None,
+        )
         state[ANY] = Reading(pct, now)
     if wrote or state.get(ANY) == Reading(pct, now):
         save_state(path, {p: r for p, r in state.items() if p in led or p == ANY})

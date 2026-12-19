@@ -219,6 +219,11 @@ class ClearedEtaNoGap(unittest.TestCase):
         self.assertFalse(ln.eta_cleared)
         self.assertTrue(ln.eta_at)
 
+    def test_a_rank_only_note_leaves_a_blocked_lane_blocked(self) -> None:
+        ln = work.Lane("P-L1", status="blocked", blocker="waits on P-L0", what="x")
+        work.apply_lane_note(ln, {"at": at("12:00"), "kind": "note", "prio": 1})
+        self.assertEqual((ln.status, ln.blocker, ln.prio), ("blocked", "waits on P-L0", 1))
+
 
 class Known(unittest.TestCase):
     def test_make_wt_still_refuses_a_project_with_no_page(self) -> None:
