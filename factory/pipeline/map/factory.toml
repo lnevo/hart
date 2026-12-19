@@ -2789,7 +2789,7 @@ label = "status layout.py"
 kind = "generator"
 status = "live"
 path = "factory/status/layout.py"
-desc = "Status portal layout lights (Bridge, MQTT, LCOS, CS): one read-only ssh call to the Pi (systemctl, ss, the CS-105 ping through JMRI's command channel) and the LCOS lamp sensor from JMRI's JSON server; writes data/layout.json."
+desc = "Status portal layout lights (Bridge, MQTT, LCOS, CS): one read-only ssh call to the Pi (systemctl, ss, the CS-105 answer cached in /tmp/hart_cs_status by cs105_status.py) and the LCOS lamp sensor from JMRI's JSON server; writes data/layout.json."
 links = [
   { to = "factory/status/build.py", label = "data/layout.json" },
 ]

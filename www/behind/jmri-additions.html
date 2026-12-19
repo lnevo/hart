@@ -31,7 +31,7 @@
   <main>
     <div class="page-head">
       <h1>What we added to JMRI</h1>
-      <p class="section-note">JMRI (Java Model Railroad Interface) is the program that runs the layout. CATS (Crandic Automated Traffic System) runs on top of it as the dispatcher's desk. JMRI and CATS are stock installs. This page covers what we added: <!--ja:script-count-->seven<!--/ja--> scripts, the files we copy into the JMRI profile, the signal hand-over and the four status lamps. Entry/Exit, the Dispatcher System and the USS CTC (Centralized Traffic Control) machine have been off the active panel since the helix-join release (November 2026). Their data is kept in <code>jmri/layouts/hart/parked/</code>. Signal masts, Signal Mast Logic and the CATS desks are still in use.</p>
+      <p class="section-note">JMRI (Java Model Railroad Interface) is the program that runs the layout. CATS (Crandic Automated Traffic System) runs on top of it as the dispatcher's desk. JMRI and CATS are stock installs. This page covers what we added: <!--ja:script-count-->eight<!--/ja--> scripts, the files we copy into the JMRI profile, the signal hand-over and the four status lamps. Entry/Exit, the Dispatcher System and the USS CTC (Centralized Traffic Control) machine have been off the active panel since the helix-join release (November 2026). Their data is kept in <code>jmri/layouts/hart/parked/</code>. Signal masts, Signal Mast Logic and the CATS desks are still in use.</p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
@@ -60,7 +60,7 @@
 
       <h2 id="scripts">The scripts</h2>
       <p>
-        <!--ja:script-count-cap-->Seven<!--/ja--> scripts run inside JMRI. They are written in Jython, a form of Python that JMRI runs.
+        <!--ja:script-count-cap-->Eight<!--/ja--> scripts run inside JMRI. They are written in Jython, a form of Python that JMRI runs.
       </p>
       <div class="table-wrap" role="region" aria-label="The scripts" tabindex="0">
         <table class="roster jm-lamps">
@@ -73,6 +73,7 @@
             <tr><td><code>jmri_cmd_watcher.py</code></td><td>Start Up on the Pi; copied to <!--ja:hosts-jmri-cmd-watcher-->every host (the Pi, Windows and the Mac)<!--/ja--></td><td>The remote-run hook, described under this table.</td></tr>
             <tr><td><code>sts_car_sync.py</code></td><td>Start Up; copied to <!--ja:hosts-sts-car-sync-->the Pi and the Mac<!--/ja--></td><td>Copies car positions, loads and final destinations from the traffic simulator (STS) into Operations Pro. JMRI's stock JSON server can move a car but cannot set its load or destination. So STS writes a batch into a Memory (a named value in JMRI) and this script applies it. It never touches turnouts (track switches), signals or MQTT.</td></tr>
             <tr><td><code>mimic_relay.py</code></td><td>Start Up; copied to <!--ja:hosts-mimic-relay-->the Pi only<!--/ja--></td><td>Publishes fake LCOS feedback for the mimic page, a test page served by JMRI's web server. The page writes a request into the Memory <code>IMHART_MIMIC</code>. The script publishes it, retained, through JMRI's own MQTT connection. It sends occupancy and switch position reports and no switch commands, so it cannot move a motor.</td></tr>
+            <tr><td><code>cs105_status.py</code></td><td>Start Up; copied to <!--ja:hosts-cs105-status-->the Pi only<!--/ja--></td><td>Checks every five minutes that the command station (a TCS CS-105) is on the LCC bus. It sends one LCC message that asks the command station for its node ID, and nothing else. The answer goes into a small file that the status page reads for its command station light. It sends no commands, so it changes nothing on the layout.</td></tr>
           </tbody>
         </table>
       </div>

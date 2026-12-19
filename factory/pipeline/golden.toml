@@ -81,12 +81,26 @@ name = "source"
 paths = ["site/agents/**", "site/option/**"]
 source = ["www/agents/**", "www/option/**"]
 
-# source: the agents page lists the rulings, so it and the search index may differ only when the PR's diff touches the
-# page or wiki/rulings.toml (R52 reword, 2026-12-18).
+# source: the agents page lists the rulings, so it may differ only when the PR's diff touches the page or
+# wiki/rulings.toml (R52 reword, 2026-12-18).
 [[kind]]
 name = "source"
-paths = ["site/behind/agents.html", "site/search-index.json"]
+paths = ["site/behind/agents.html"]
 source = ["www/behind/agents.html", "wiki/rulings.toml"]
+
+# source: the JMRI additions page lists the Jython scripts each host installs; it may differ only when the PR's diff
+# touches the page (www/scripts/jmri_additions_page.py rewrites it from tools/hosts/pi/jython_scripts.txt).
+[[kind]]
+name = "source"
+paths = ["site/behind/jmri-additions.html"]
+source = ["www/behind/jmri-additions.html"]
+
+# source: the search index holds the text of both pages above, so it may differ when the diff touches either one.
+# One kind, since the first kind whose glob matches a path wins.
+[[kind]]
+name = "source"
+paths = ["site/search-index.json"]
+source = ["www/behind/agents.html", "wiki/rulings.toml", "www/behind/jmri-additions.html"]
 
 # names: photos and other pass-through files, by name and count only (D1213-3c44).
 [[kind]]
