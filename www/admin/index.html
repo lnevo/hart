@@ -98,6 +98,8 @@ header>div:last-child .cap{color:var(--rust)}
 .desk .tray{background:linear-gradient(125deg,var(--hq-153f39),var(--hq-092824));color:var(--hq-fff7db);border:6px solid var(--hq-603b23);outline:1px solid var(--hq-cea460);outline-offset:-9px;--brand:var(--hq-ffe5a5);--mute:var(--hq-d6e3d6);--line:var(--hq-588079);--rust:var(--hq-ffcd79);--cell:var(--hq-ffffff09);--wash:var(--hq-28504b);--sheet:var(--hq-17352e);padding:18px}
 .tray details{padding:.55em .7em}.tray button{font-size:.82rem}
 .tray button[aria-pressed=true]{background:var(--hq-edcb81);color:var(--hq-192f2b)}
+/* the note box and its Save sit on one line, Save beside the box */
+.tray .note-row{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:.5em}.tray .note-row textarea.note{flex:1 1 0;min-width:0;width:auto;margin:.35em 0;min-height:0}.tray .note-row button{flex:none;margin:.35em 0}
 .tray .ticket-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.5em}.tray .ticket-row input#ticket-text{flex:1 1 0;min-width:0;width:auto;margin:.35em 0}.tray .ticket-row button{flex:none;margin:.35em 0}
 /* the send box sits at the bottom of the tray, under the ticket list, like a chat box */
 #decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}
@@ -2065,9 +2067,10 @@ function hartPaintDecisions(got, now) {
       details.append(hartEl("button", HART_LETTERS[i] + ". " + String(option), { type: "button", "data-letter": HART_LETTERS[i] }), document.createTextNode(" "));
     });
     if (options && details.dataset.id) {
-      const note = hartEl("textarea", null, { class: "note", maxlength: "1000", rows: "2", placeholder: "Add a note", "aria-label": "Note for " + details.dataset.id });
+      const note = hartEl("textarea", null, { class: "note", maxlength: "1000", rows: "1", placeholder: "Add a note", "aria-label": "Note for " + details.dataset.id });
       note.value = (picks[details.dataset.id] && picks[details.dataset.id].note) || "";
-      details.append(document.createElement("br"), note, document.createTextNode(" "), hartEl("button", "Save", { type: "button", class: "save" }));
+      details.append(hartEl("div", null, { class: "note-row" }));
+      details.lastChild.append(note, hartEl("button", "Save", { type: "button", class: "save" }));
     }
     details.append(document.createElement("output"));
     items.append(details);
