@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 import unittest
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import NamedTuple
@@ -23,6 +23,7 @@ import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci", "factory/agent")
+import map_draw_gate
 import run_progress
 import unit_decls
 from git_cmd import _text as text
@@ -35,6 +36,10 @@ NOT_RUN = {
 # why: check.sh runs this suite on ops/hart-ops/.venv's Python, which has numpy, scipy and docx
 HART_OPS = "ops/hart-ops/tests"
 HART_OPS_IMPORTS = "import numpy, scipy, docx, pytesseract"
+# why: the module's name here is the one a suite folder's loader gives (top_level_dir is the folder)
+MAP_DRAW_MODULE = "test_pipeline_map_draw"
+# why: the parent names the test modules a run leaves out; each suite process reads it
+SKIP_ENV = "HART_RANDOM_ORDER_SKIP"
 # why: a hung suite fails with its replay line instead of holding the runner
 SUITE_TIMEOUT = 1200.0
 
@@ -83,9 +88,21 @@ def shuffled(suite: unittest.TestSuite, seed: int) -> unittest.TestSuite:
     return unittest.TestSuite(order)
 
 
+def skipped_modules(
+    env: Mapping[str, str], gate: Callable[[Mapping[str, str]], tuple[bool, str]] = map_draw_gate.decide
+) -> dict[str, str]:
+    """Test modules a local run leaves out, with the reason. CI runs every module, as the nightly job always has;
+    check.sh's own gate decides for the pull request there."""
+    if env.get("CI"):
+        return {}
+    run, why = gate(env)
+    return {} if run else {MAP_DRAW_MODULE: why}
+
+
 def run_one(folder: str, seed: int) -> int:
     loaded = unittest.defaultTestLoader.discover(folder, pattern="test*.py", top_level_dir=folder)
-    tests = shuffled(loaded, seed)
+    skip = set(filter(None, os.environ.get(SKIP_ENV, "").split(",")))
+    tests = shuffled(unittest.TestSuite(t for t in _tests(loaded) if type(t).__module__ not in skip), seed)
     print(f"{folder}: {tests.countTestCases()} tests, seed {seed}", flush=True)
     result = unittest.TextTestRunner(stream=sys.stdout, buffer=True, verbosity=1).run(tests)
     return 0 if result.wasSuccessful() else 1
@@ -132,12 +149,20 @@ def command(suite: str, seed: int, py: str, rc: Path | None) -> list[str]:
     return [*head, "--seed", str(seed), "--one", suite]
 
 
-def run_suite(suite: str, seed: int, rc: Path | None, root: Path = ROOT, timeout: float = SUITE_TIMEOUT) -> Outcome:
+def run_suite(
+    suite: str,
+    seed: int,
+    rc: Path | None,
+    root: Path = ROOT,
+    timeout: float = SUITE_TIMEOUT,
+    skip: Sequence[str] = (),
+) -> Outcome:
     py = interpreter(suite, root)
     if py is None:
         return Outcome(suite, None, 0.0, f"skipped: no Python here has {HART_OPS_IMPORTS[7:]} (ops/hart-ops/.venv)\n")
     env = unit_env(os.environ)
     env["JMRI_LAYOUT"] = "hart"
+    env[SKIP_ENV] = ",".join(skip)
     start = time.monotonic()
     try:
         done = subprocess.run(
@@ -227,9 +252,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.coverage:
         args.coverage.mkdir(parents=True, exist_ok=True)
         rc = coverage_rc(args.coverage.resolve(), contexts=args.contexts, branch=args.branch)
+    skip = skipped_modules(os.environ)
+    for module, why in skip.items():
+        print(f"random order: {module} left out: {why} (MAP_DRAW=1 runs it)", flush=True)
     tally = Tally(suites, max(1, args.jobs), "-coverage" if rc else "")
     with ThreadPoolExecutor(max_workers=tally.jobs) as pool:
-        futures = {pool.submit(run_suite, s, seed, rc, timeout=args.timeout): s for s in suites}
+        futures = {pool.submit(run_suite, s, seed, rc, timeout=args.timeout, skip=tuple(skip)): s for s in suites}
         for future in as_completed(futures):
             tally.done(future.result())
     tally.record()

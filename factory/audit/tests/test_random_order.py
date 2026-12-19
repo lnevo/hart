@@ -204,6 +204,43 @@ class Progress(unittest.TestCase):
         self.assertIn("(~10m left, from past runs)", said[0])
 
 
+class MapDrawGate(unittest.TestCase):
+    NO_MAP_CODE = (False, "3 changed paths, none the map page's code")
+
+    def test_a_local_run_leaves_the_drawing_tests_out_when_the_gate_says_no_map_code_changed(self) -> None:
+        left = random_order.skipped_modules({}, lambda env: self.NO_MAP_CODE)
+        self.assertEqual(left, {"test_pipeline_map_draw": self.NO_MAP_CODE[1]})
+
+    def test_a_local_run_keeps_them_when_the_gate_says_run(self) -> None:
+        self.assertEqual(random_order.skipped_modules({}, lambda env: (True, "x changed")), {})
+
+    def test_the_real_gate_runs_them_on_a_map_code_change_and_on_map_draw_1(self) -> None:
+        paths = ["factory/repo/pipeline_map_layout.js"]
+        self.assertTrue(random_order.map_draw_gate.decide({}, ROOT, local=lambda r: paths)[0])
+        self.assertEqual(random_order.skipped_modules({"MAP_DRAW": "1"}), {})
+
+    def test_ci_never_leaves_a_module_out(self) -> None:
+        # why: the nightly and every pull request job keep running the drawing tests; the gate is a local saving only
+        called: list[object] = []
+
+        def gate(env):
+            called.append(env)
+            return self.NO_MAP_CODE
+
+        for env in ({"CI": "true"}, {"CI": "true", "GITHUB_EVENT_NAME": "schedule"}):
+            self.assertEqual(random_order.skipped_modules(env, gate), {})
+        self.assertEqual(called, [])
+
+    def test_a_suite_run_with_a_module_named_leaves_its_tests_out_and_runs_the_rest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = scratch_suite(root)
+            both = random_order.run_suite(str(folder), 1, None, root)
+            left = random_order.run_suite(str(folder), 1, None, root, skip=("test_plain0",))
+            self.assertIn(": 14 tests,", both.output)
+            self.assertIn(": 10 tests,", left.output)
+
+
 class Suites(unittest.TestCase):
     def test_every_tracked_test_folder_runs_or_says_why_not(self) -> None:
         listed = subprocess.run(

@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import unittest
 import unittest.mock
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from pipeline_map_fixtures import DOMAINS, MAP, NODE, ROOT, LayoutCase, js_layout, node, run_main
@@ -29,11 +30,13 @@ class RepoPagesTest(unittest.TestCase):
 class LayoutTest(LayoutCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.page = MAP.render(json.loads(MAP.graph_text(MAP.graph())))
+        # why: the real map is read and laid out once; the layout takes about 6 s under node
+        cls.real = json.loads(MAP.graph_text(MAP.graph()))
+        cls.page = MAP.render(cls.real)
+        cls.real_layout = js_layout(cls.real) if NODE else {}
 
     def test_nodes_stay_in_their_lane_without_overlap(self) -> None:
-        for graph in (self.graph(), json.loads(MAP.graph_text(MAP.graph()))):
-            lay = js_layout(graph)
+        for lay in (js_layout(self.graph()), self.real_layout):
             bands = {b["id"]: b for b in lay["bands"]}
             by_col: dict[float, list[dict]] = {}
             for n in lay["nodes"]:
@@ -51,7 +54,7 @@ class LayoutTest(LayoutCase):
         script = r"""
 const m = require(process.argv[1]); const g = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
 const out = {};
-for (const geo of ['NARROW', 'WIDE']) {
+for (const geo of [process.argv[3]]) {
   const nodes = g.nodes.filter(n => !n.status || n.status === 'live').map(n => geo === 'NARROW' ? { ...n, desc: '', path: '' } : n);
   const ids = new Set(nodes.map(n => n.id));
   const lay = m.layout(nodes, g.edges.filter(e => ids.has(e.from) && ids.has(e.to)), g.domains, 0, m[geo]);
@@ -72,14 +75,19 @@ for (const geo of ['NARROW', 'WIDE']) {
   out[geo] = [...bad].slice(0, 5);
 }
 process.stdout.write(JSON.stringify(out));"""
-        out = json.loads(
-            subprocess.run(
-                [NODE, "-e", script, str(MAP.LAYOUT_JS), str(MAP.graph_file())],
+
+        def one(geo: str) -> dict:
+            done = subprocess.run(
+                [NODE, "-e", script, str(MAP.LAYOUT_JS), str(MAP.graph_file()), geo],
                 capture_output=True,
                 text=True,
                 check=True,
-            ).stdout
-        )
+            )
+            return json.loads(done.stdout)
+
+        # why: the two layouts are independent; side by side they take one layout's time
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            out = {k: v for part in pool.map(one, ("NARROW", "WIDE")) for k, v in part.items()}
         self.assertEqual(out, {"NARROW": [], "WIDE": []})
 
     def test_cache_stops_a_chain(self) -> None:
