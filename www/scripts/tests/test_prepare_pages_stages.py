@@ -182,8 +182,18 @@ class DataScrub(unittest.TestCase):
         page = Path(__file__).resolve().parents[2] / "admin/signals/index.html"
         block = page.read_text().split('id="quicklinks"')[1].split("</table>")[0]
         names = re.findall(r'<a class="gold" href="[^"]+">([^<]+)</a>', block)
-        self.assertEqual(names, ["JMRI web server (home)", "LCOS Mimic", "Speed-match live", "STS",
-                                 "Orbi admin", "MT3000 admin", "Pocket ID admin"])
+        self.assertEqual(
+            names,
+            [
+                "JMRI web server (home)",
+                "LCOS Mimic",
+                "Speed-match live",
+                "STS",
+                "Orbi admin",
+                "MT3000 admin",
+                "Pocket ID admin",
+            ],
+        )
         for gone in ("webThrottle", "JSON Console", "Simple Console", "Panels", "Operations"):
             self.assertNotIn(gone, block)
 
