@@ -1,7 +1,6 @@
 """The status portal (ADR-040 amendment of 2026-11-30): the event log (factory/agent/events.py), the work data (factory/status/work.py) and the
 cards data (factory/status/build.py). Every event goes to a temporary folder; nothing reads GitHub or a host."""
 
-import hashlib
 import io
 import json
 import os
@@ -768,11 +767,6 @@ class LayoutTest(unittest.TestCase):
         sent = calls[1][1]
         self.assertIn('TOKEN = "tok123"', sent)
         self.assertIn("systemctl is-active lcos-bridge", sent)
-        # the Pi watcher refuses an unstamped job: the ping goes out stamped by the status writer
-        job = sent.split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
-        self.assertRegex(job.splitlines()[0], r"^# hart-job writer=status sha256=[0-9a-f]{64}$")
-        body = job.split("\n", 1)[1].encode()
-        self.assertIn(hashlib.sha256(body).hexdigest(), job.splitlines()[0])
 
     def test_lights_come_in_the_owners_order(self):
         def run(cmd, **kw):

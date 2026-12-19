@@ -16,6 +16,7 @@ answer carries a token, so another command's result is never taken for it. LCOS 
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 import os
 import subprocess
@@ -35,7 +36,7 @@ from hartlib.layout import hand_lists  # why: the panel lamp list is read throug
 
 LAMPS = {"lcos": "Bridge HBLOOP"}
 PING = REPO / "jmri/layouts/hart/scripts/cs105_ping.py"
-STAMP = REPO / "tools/hosts"
+STAMP = REPO / "tools/hosts/jmri_cmd_stamp.py"
 ORDER = ("mqtt", "bridge", "lcos", "cs")
 PORT = 12080
 TIMEOUT = 4
@@ -127,13 +128,11 @@ def cached_cs(cache: str, now: str) -> str:
 
 
 def stamp_job(script: str, writer: str) -> str:
-    """The job with the stamp line the Pi watcher requires (tools/hosts/jmri_cmd_stamp.py)."""
-    sys.path.insert(0, str(STAMP))
-    try:
-        from jmri_cmd_stamp import stamp
-    finally:
-        sys.path.remove(str(STAMP))
-    return stamp(script.encode("utf-8"), writer).decode("utf-8")
+    # why: the Pi watcher refuses a job without the stamp line that jmri_cmd_stamp.py writes
+    spec = importlib.util.spec_from_file_location("jmri_cmd_stamp", STAMP)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.stamp(script.encode("utf-8"), writer).decode("utf-8")
 
 
 def pi_checks(run: Callable[..., Any] = subprocess.run, token: str | None = None) -> dict[str, str]:
