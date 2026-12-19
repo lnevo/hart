@@ -53,6 +53,10 @@ Run this by hand after a bridge or firmware change.
 
 The memory `IMHART_MIMIC` ("Mimic relay") is stored in `jmri/layouts/hart/output/tables.xml` (since 2026-11-12), so it loads with the tables. `jmri/layouts/hart/scripts/mimic_relay.py` creates it at Start Up only if it is missing, and logs when it does. After a PanelPro Store on the Pi, the next `make tables-pull` diff may show it holding a short "ack <n>" value. That is expected and fine to commit.
 
+### Who uses the Pi page, and retained fakes after a session
+
+Only the holder of the operating flag (R74) uses the Pi mimic page; with no holder, or someone else holding it, it is not used (owner, 2026-12-18: the flag is the one check). The page's clicks are retained and nothing clears them (no auto-clear): before releasing the flag, the holder clears each `track/sensor/<n>` or `track/turnout/<n>` topic it clicked with an empty retained message, and never a command topic.
+
 ### Broker cleanup
 
 The one-shot retain clear for stale `track/signalhead/*` and `track/signalmast/*` (keeping 432 and 433) has been done by hand. Do not encode it in a permanent script.
