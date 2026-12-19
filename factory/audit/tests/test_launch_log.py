@@ -125,5 +125,88 @@ class Totals(unittest.TestCase):
             self.assertEqual(launch_log.log_path(), Path("/y/log.tsv"))
 
 
+def result_json(folder: Path, cost: float, budget: float = 4.0) -> Path:
+    path = folder / "20261219-080000-spend" / "result.json"
+    path.parent.mkdir(parents=True)
+    usage = {
+        "claude-sonnet-5-5": {
+            "inputTokens": 10,
+            "cacheReadInputTokens": 900,
+            "cacheCreationInputTokens": 90,
+            "outputTokens": 250,
+            "costUSD": cost,
+        }
+    }
+    body = {"id": path.parent.name, "status": "success", "budget": budget, "cost_usd": cost, "model_usage": usage}
+    path.write_text(json.dumps(body), encoding="utf-8")
+    return path
+
+
+class Spend(unittest.TestCase):
+    def test_end_writes_real_dollars_and_tokens_from_the_result_file_and_reads_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            end = launch_log.end_from_result(result_json(Path(tmp), 3.1), launch_log.JobTags("api", brief="L2"), NOW)
+            log = Path(tmp) / "l.tsv"
+            launch_log.append(log, end)
+            text = log.read_text(encoding="utf-8")
+            launches, unreadable = launch_log.read(log)
+        self.assertEqual(
+            text, "2026-12-19T08:00:00-05:00\tend\tapi\t4\tL2\t20261219-080000-spend\t3.1\t1000\t250\tsuccess\n"
+        )
+        self.assertEqual((launches, unreadable), ([end], 0))
+        self.assertFalse(end.overrun)
+
+    def test_usage_is_the_fallback_when_the_result_has_no_model_usage(self):
+        result = {"usage": {"input_tokens": 1, "cache_read_input_tokens": 2, "output_tokens": 3}}
+        self.assertEqual(launch_log._tokens(result), (3, 3))
+        self.assertEqual(launch_log._tokens({"usage": {"input_tokens": "x"}}), (None, None))
+
+    def test_overrun_is_flagged_only_above_25_percent_over_the_cap(self):
+        cases = {4.0: False, 5.0: False, 5.01: True, 9.0: True}
+        for cost, flagged in cases.items():
+            with self.subTest(cost=cost), tempfile.TemporaryDirectory() as tmp:
+                end = launch_log.end_from_result(result_json(Path(tmp), cost), launch_log.JobTags("api"), NOW)
+                self.assertEqual(end.overrun, flagged)
+        at_25 = launch_log.End(NOW, "api", 0.8, "-", "j", 1.0, None, None, "success")
+        self.assertFalse(at_25.overrun)
+
+    def test_totals_add_spend_and_name_the_overrun_but_json_carries_counts_only(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_LAUNCH_LOG": f"{tmp}/l.tsv"}):
+            self.assertEqual(run("add", "--pool", "api", "--cap", "4", "--brief", "L2", "--name", "spend")[0], 0)
+            code, _, err = run("end", "--result", str(result_json(Path(tmp), 6.0)), "--brief", "L2")
+            self.assertEqual(code, 0)
+            self.assertIn("OVERRUN", err)
+            out = run("totals")[1]
+            data = json.loads(run("totals", "--json")[1])
+        self.assertIn("api 1, $4.00 cap, $6.00 spent in 1 ended", out)
+        self.assertIn("OVERRUN, more than 25% over the cap: 20261219-080000-spend $6.00 of $4.00", out)
+        self.assertEqual(
+            data["pools"]["api"], {"launches": 1, "cap": 4.0, "ended": 1, "spent": 6.0, "unknown": 0, "overruns": 1}
+        )
+        self.assertNotIn("20261219-080000-spend", json.dumps(data))
+        self.assertNotIn("L2", json.dumps(data))
+
+    def test_a_missing_result_file_records_an_end_with_no_spend_and_exits_1(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_LAUNCH_LOG": f"{tmp}/l.tsv"}):
+            missing = Path(tmp) / "20261219-090000-gone" / "result.json"
+            code, out, err = run("end", "--result", str(missing), "--cap", "2")
+            self.assertEqual((code, out), (1, ""))
+            self.assertIn("20261219-090000-gone: no result file, no spend figure", err)
+            launches, unreadable = launch_log.read(Path(f"{tmp}/l.tsv"))
+            totals_out = run("totals")[1]
+        self.assertEqual(unreadable, 0)
+        self.assertEqual((launches[0].cost, launches[0].cap, launches[0].status), (None, 2.0, "no result file"))
+        self.assertFalse(launches[0].overrun)
+        self.assertIn("api 0, $0.00 spent in 1 ended (1 with no spend figure)", totals_out)
+        self.assertNotIn("OVERRUN", totals_out)
+
+    def test_an_unreadable_result_file_is_named_as_such(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "result.json"
+            bad.write_text("{not json", encoding="utf-8")
+            end = launch_log.end_from_result(bad, launch_log.JobTags("api", name="bad"), NOW)
+        self.assertEqual((end.cost, end.status), (None, "unreadable result file"))
+
+
 if __name__ == "__main__":
     unittest.main()
