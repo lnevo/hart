@@ -42,7 +42,7 @@ class EngineerRow(unittest.TestCase):
 
     def test_no_row_for_bad_input(self):
         for text in (None, "", "no section", body("Next step: y. Context about 52%."), body("Context: 152% at 2026-12-19 12:40 EST"),
-                     body("Context: 5% at 2026-12-19 12:40 XYZ"), body("Context: 5% at 2026-13-45 12:40 EST")):
+                     body("Context: 5% at 2026-12-19 12:40 PST"), body("Context: 5% at 2026-13-45 12:40 EST")):
             self.assertEqual(engineer.rows(text, NOW), [], text)
 
     def test_line_outside_the_section_is_ignored(self):

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
+from zoneinfo import ZoneInfo
 from typing import Any
 
 PR = 2780  # why: the Engineer's only state home; its body has a "## Engineer state" section
 NAME = "Engineer"
 STALE = timedelta(hours=2)  # why: same age as sessions.STALE; an older reading is a dead or idle session
-ZONES = {"UTC": 0, "Z": 0, "EST": -5, "EDT": -4, "CST": -6, "CDT": -5, "MST": -7, "MDT": -6, "PST": -8, "PDT": -7}
+EASTERN = ZoneInfo("America/New_York")
 # Format: "Context: 52% at 2026-12-19 12:40 EST" and, optionally, " model opus 4.7" after it
 LINE = re.compile(
     r"^\s*(?:[-*]\s*)?Context:\s*(\d{1,3})%\s+at\s+(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)\s*([A-Za-z]{1,3}|[+-]\d\d:?\d\d)"
@@ -18,9 +19,13 @@ LINE = re.compile(
 )
 
 
-def zone(text: str) -> timezone | None:
-    if text.upper() in ZONES:
-        return timezone(timedelta(hours=ZONES[text.upper()]))
+def zone(text: str, local: datetime) -> tzinfo | None:
+    # why: only UTC, Eastern (EST or EDT, which must match the date) and a numeric offset are read; other names are refused
+    if text.upper() in ("UTC", "Z"):
+        return timezone.utc
+    if text.upper() in ("EST", "EDT"):
+        east = local.replace(tzinfo=EASTERN)
+        return EASTERN if east.tzname() == text.upper() else None
     m = re.fullmatch(r"([+-])(\d\d):?(\d\d)", text)
     if not m:
         return None
@@ -39,14 +44,15 @@ def rows(body: str | None, now: datetime) -> list[dict[str, Any]]:
     if not found:
         return []
     m = found[-1]
-    tz = zone(m[4])
     pct = int(m[1])
-    if tz is None or pct > 100:
-        return []
     try:
-        when = datetime.fromisoformat(f"{m[2]}T{m[3]}").replace(tzinfo=tz)
+        local = datetime.fromisoformat(f"{m[2]}T{m[3]}")
     except ValueError:
         return []
+    tz = zone(m[4], local)
+    if tz is None or pct > 100:
+        return []
+    when = local.replace(tzinfo=tz)
     fresh = now - when <= STALE
     return [
         {
