@@ -1393,7 +1393,7 @@ label = "session_watch.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/session_watch.py"
-desc = "Session watch (owner request 12-18), one pass from launchd every few minutes (make session-watch; the plist is printed by session_watch.py plist and is not installed by a target). Reads each live session's context % from ~/.cache/hart/statusline, maps id to name and role (session registry, session-events.log, desk-state.md holders, project Lead lines) and appends an alert to ~/.cache/hart/inbox/<role or session> at 50% and 60% (one per 10-point band) with a note to whoever covers the role. Housekeeping checks, a list of small functions: an open PR that went red, merged or has no live owner, an API job in the ledger that finished or hit its cap, this budget week's spend (Thursday 19:00 America/New_York, $200) at 50, 75 and 90%, desk-state.md unchanged for 60 min while leads are live. Each pass appends one JSON line to ~/.cache/hart/session-watch/usage.jsonl; session_watch.py usage [--since DATE] prints peak context and hand-offs per role and API spend by day. --type-into-tabs (off by default) types a pointer into the tab of a role with no inbox-wait, through clear_session's iTerm2 code. Reads local cache files and runs gh read-only; no MQTT, no hosts."
+desc = "Session watch (owner request 12-18), one pass from launchd every few minutes (make session-watch; the plist is printed by session_watch.py plist and is not installed by a target). Reads each live session's context % from ~/.cache/hart/statusline, maps id to name and role (session registry, session-events.log, desk-state.md holders, project Lead lines) and appends an alert to ~/.cache/hart/inbox/<role or session> at 50% (name the hand-off point) and 70% (hand off now), the session-lifecycle ladder numbers from context_monitor.py (one per 10-point band) with a note to whoever covers the role. Housekeeping checks, a list of small functions: an open PR that went red, merged or has no live owner, an API job in the ledger that finished or hit its cap, this budget week's spend (Thursday 19:00 America/New_York, $200) at 50, 75 and 90%, desk-state.md unchanged for 60 min while leads are live. Each pass appends one JSON line to ~/.cache/hart/session-watch/usage.jsonl; session_watch.py usage [--since DATE] prints peak context and hand-offs per role and API spend by day. --type-into-tabs (off by default) types a pointer into the tab of a role with no inbox-wait, through clear_session's iTerm2 code. Reads local cache files and runs gh read-only; no MQTT, no hosts."
 links = [
   { to = "factory/agent/session_inbox.py", label = "alerts out" },
   { to = "factory/agent/session_registry.py", label = "imports (alive)" },
@@ -1435,6 +1435,28 @@ desc = "Lane L1 of wiki/projects/budget-controls.md. The launch log: an append-o
 links = [
   { to = "factory/status/headquarters.py", label = "launches and caps by pool" },
   { to = "factory/repo/orient.py", label = "make orient line" },
+]
+
+[[node]]
+id = ".claude/hooks/context_gauge.py"
+label = "context_gauge.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/context_gauge.py"
+desc = "Hook, lane L1 of factory-features: SessionStart adds the context gauge line; PostToolUse adds a line telling the session to call PushNotification once when the context or its 30-minute forecast reaches 60%; PreCompact and Stop write a four-section recap draft to ~/.cache/hart/recap-drafts when the context is 50% or more. Errors print to stderr and let the call through."
+links = [
+  { to = "factory/agent/context_monitor.py", label = "imports" },
+]
+
+[[node]]
+id = "factory/agent/context_monitor.py"
+label = "context_monitor.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/context_monitor.py"
+desc = "The ladder numbers of the session-lifecycle skill (30, 50, 70), the gauge text, the forecast (a rate over the last hour of readings, 30 minutes ahead; trend file in ~/.cache/hart/context-monitor) and the recap draft (newest progress note, git branch, gh open PRs). Reads the status line's per-session reading in ~/.cache/hart/statusline."
+links = [
+  { to = "factory/agent/statusline_context.py", label = "reads its per-session reading" },
 ]
 
 [[node]]
