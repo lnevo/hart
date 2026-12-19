@@ -58,9 +58,9 @@ def page_lanes(text: str) -> set[str]:
 
 
 def known_lanes(slug: str, evs: list[dict[str, Any]], root: Path) -> dict[str, str]:
-    # why: casefolded id to the spelling shown; a page's Lanes table, or unowned's worktree folders, plus logged lanes
+    # why: casefolded id to the spelling shown; a page's Lanes table, or unowned's worktree folders, plus logged lanes as orient prints them (T1)
     if slug == events.UNOWNED:
-        found = worktree_lanes(root) | {ln for ln in event_lanes(slug, evs) if ln.startswith(UNOWNED_PREFIX)}
+        found = worktree_lanes(root) | event_lanes(slug, evs)
     else:
         found = page_lanes(lanes.page_text(slug, root)) | event_lanes(slug, evs)
     return {ln.casefold(): ln for ln in sorted(found)}
@@ -128,7 +128,7 @@ def end_lane(project: str, lane: str, note: str = "", src: Sources = Sources()) 
     evs = list(events.read(date.today() - LOOKBACK, folder))
     known = known_lanes(slug, evs, root)
     if lane.casefold() not in known:
-        where = "its worktrees and logged U- lanes" if slug == events.UNOWNED else f"wiki/projects/{slug}.md"
+        where = "its worktrees and logged lanes" if slug == events.UNOWNED else f"wiki/projects/{slug}.md"
         names = ", ".join(sorted(known.values(), key=str.casefold)) or "none"
         raise LaneEndError(f"{slug} has no lane {lane}; the lanes it knows ({where}): {names}")
     lane = known[lane.casefold()]
@@ -143,7 +143,7 @@ def end_lane(project: str, lane: str, note: str = "", src: Sources = Sources()) 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("project", help="the wiki/projects page, no .md, or unowned")
-    ap.add_argument("lane", help="the lane id, as in F4; for unowned, U-<worktree folder>")
+    ap.add_argument("lane", help="the lane id, as in F4; for unowned, U-<worktree folder> or a logged lane id")
     ap.add_argument("--note", default="", help="why the lane ended (shown with the event)")
     args = ap.parse_args(argv)
     try:
