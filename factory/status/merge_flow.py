@@ -10,7 +10,7 @@ import sys
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 from typing import Any, Literal, TypedDict
@@ -88,11 +88,12 @@ def fetch_merged(run: Run, day: date) -> list[dict[str, Any]] | None:
     )
 
 
-def fetch_runs(run: Run, day: date) -> list[dict[str, Any]] | None:
+def fetch_runs(run: Run, day: date | str) -> list[dict[str, Any]] | None:
+    # why: a day, or a `>=` stamp for the runs created since the last read
     return _gh(
         run,
         [
-            *("run", "list", "--repo", REPO_SLUG, "--workflow", "check.yml", "--created", day.isoformat()),
+            *("run", "list", "--repo", REPO_SLUG, "--workflow", "check.yml", "--created", str(day)),
             *(
                 "--limit",
                 "1000",
@@ -120,9 +121,27 @@ def kept(
     return m, r, True
 
 
-def github(
-    run: Run, today: date, days: int, path: Path = CACHE, now: float | None = None
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
+Flow = tuple[list[dict[str, Any]], list[dict[str, Any]], bool]
+
+
+def runs_from(cache: dict[str, Any]) -> str:
+    # why: the last read less an hour for GitHub's lag, or the oldest cached run still running, whichever is earlier
+    start = datetime.fromtimestamp(float(cache["read_at"]), UTC) - timedelta(hours=1)
+    for r in cache.get("runs", []):
+        if r.get("status") != "completed" and r.get("createdAt"):
+            start = min(start, datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00")))
+    return start.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def github(run: Run, today: date, days: int, path: Path = CACHE, now: float | None = None) -> Flow:
+    return github_with(run, (today, days), None, path, now)
+
+
+def github_with(
+    run: Run, window_days: tuple[date, int], local: list[dict[str, Any]] | None, path: Path, now: float | None
+) -> Flow:
+    # why: `local` is the merged PRs read from git; given, no merged-PR search is made and the cache keeps none
+    today, days = window_days
     since = today - timedelta(days=days)
     cache = load_cache(path)
     warm = cache.get("since") and cache["since"] <= since.isoformat()
@@ -130,21 +149,24 @@ def github(
     read_at = cache.get("read_at")
     fresh = isinstance(read_at, (int, float)) and 0 <= stamp - read_at < TTL and cache.get("today") == today.isoformat()
     if warm and fresh:
-        return kept(cache.get("merged", []), cache.get("runs", []), since)
+        return kept(local if local is not None else cache.get("merged", []), cache.get("runs", []), since)
     window = today - timedelta(days=REFRESH_DAYS) if warm else since
     merged: list[dict[str, Any]] = []
     runs: list[dict[str, Any]] = []
     ok = True
-    # why: GitHub's search answers at most 1000 results, so each day is its own call
-    for i in range((today - window).days + 1):
-        day = window + timedelta(days=i)
-        m, r = fetch_merged(run, day), fetch_runs(run, day)
+    # why: GitHub's search answers at most 1000 results, so each day is its own call; the merges come from git when given
+    days_read: list[Any] = [window + timedelta(days=i) for i in range((today - window).days + 1)]
+    if warm and local is not None and isinstance(read_at, (int, float)):
+        days_read = [f">={runs_from(cache)}"]  # why: one call for the runs created since the last read
+    for day in days_read:
+        m = fetch_merged(run, day) if isinstance(day, date) and local is None else []
+        r = fetch_runs(run, day)
         ok = ok and m is not None and r is not None
         merged += m or []
         runs += r or []
-    by_pr = {str(p["number"]): p for p in cache.get("merged", [])} if warm else {}
+    by_pr = {str(p["number"]): p for p in cache.get("merged", [])} if warm and local is None else {}
     by_run = {str(r["databaseId"]): r for r in cache.get("runs", [])} if warm else {}
-    by_pr.update({str(p["number"]): p for p in merged})
+    by_pr.update({str(p["number"]): p for p in (local if local is not None else merged)})
     by_run.update({str(r["databaseId"]): r for r in runs})
     m, r, _ok = kept(list(by_pr.values()), list(by_run.values()), since)
     if ok:

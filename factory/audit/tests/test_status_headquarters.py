@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 from datetime import datetime, timedelta, UTC
@@ -175,10 +176,10 @@ class LocalData(unittest.TestCase):
     def test_portal_uses_the_selected_ref_and_publishes_the_weekly_stamp(self):
         ref = "refs/test/portal"
 
+        held = {*SOURCES, *headquarters.BACKUPS.values()}
+        reader = types.SimpleNamespace(exists=lambda path: path in held, memo=lambda _key, fn: fn())
+
         def git(*args):
-            if args[0] == "ls-tree":
-                self.assertEqual(args[-1], ref)
-                return "\0".join([*SOURCES, *headquarters.BACKUPS.values()]) + "\0"
             self.assertEqual(args[:5], ("log", "-1", "--format=%ct", ref, "--"))
             return ""
 
@@ -196,6 +197,7 @@ class LocalData(unittest.TestCase):
             with (
                 patch.dict(os.environ, env),
                 patch.object(build, "git", git),
+                patch.object(build.git_batch, "shared", side_effect=lambda _repo, got: reader if got == ref else None),
                 patch.object(build, "read", side_effect=lambda path, _: contents[path]),
                 patch.object(build, "REF", ref),
                 patch.object(build.work.events, "now", return_value=NOW),

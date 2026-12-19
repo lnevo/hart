@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -8,6 +10,7 @@ from typing import Any
 
 import events
 import gh_gate
+import git_batch
 import github_prs
 import work_model
 from work_model import DAYS, PROJECTS, REF, Run
@@ -16,9 +19,20 @@ from work_model import DAYS, PROJECTS, REF, Run
 def wiki_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
     # why: {slug: page text} for <folder>*.md on origin/main (the `only` slugs if given); {} when git cannot answer.
     try:
+        # why: the real git goes through one batch reader at one sha, cached by it; a fake `run` keeps the old calls
+        if run is subprocess.run:
+            return batch_pages(git_batch.shared(work_model.REPO, REF), folder, only)
         return read_pages(run, folder, only)
     except (OSError, subprocess.SubprocessError):
         return {}
+
+
+def batch_pages(reader: git_batch.Reader, folder: str, only: set[str] | None) -> dict[str, str]:
+    return {
+        Path(name).stem: reader.read(name)
+        for name in reader.names(folder)
+        if name.endswith(".md") and (only is None or Path(name).stem in only)
+    }
 
 
 def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str] | None = None) -> dict[str, str]:
@@ -60,6 +74,12 @@ NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
 
 def main_ci(run: Run = gh_gate.run, now: datetime | None = None) -> dict[str, Any] | None:
     # why: Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        nightly = pool.submit(nightly_ci, run)  # why: a second wait of its own, read beside the first
+        return main_ci_with(run, now, nightly.result)
+
+
+def main_ci_with(run: Run, now: datetime | None, nightly: Callable[[], dict[str, Any] | None]) -> dict[str, Any] | None:
     try:
         out = run(
             [
@@ -134,7 +154,7 @@ def main_ci(run: Run = gh_gate.run, now: datetime | None = None) -> dict[str, An
         "done_url": last_done.get("url", ""),
         "median_min": round(mins[len(mins) // 2], 1) if mins else None,
         "commits_today": today,
-        "nightly": nightly_ci(run),
+        "nightly": nightly(),
     }
 
 

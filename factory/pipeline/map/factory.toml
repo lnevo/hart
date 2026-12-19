@@ -2412,7 +2412,7 @@ label = "status github_prs.py"
 kind = "generator"
 status = "live"
 path = "factory/status/github_prs.py"
-desc = "The status portal's PRs, read by date, not by count: every open PR (read fresh each run, since a finished check does not change updatedAt) and every PR updated in the page's DAYS window. A cold run searches the window one UTC day per gh call (GitHub's search answers at most 1000 results); later runs keep closed and merged PRs in ~/.cache/hart/status/prs-cache.json and search only from the last run less an hour. Any failed gh call returns None with the reason on stderr and leaves the cache as it was."
+desc = "The status portal's PRs, read by date, not by count: every open PR (listed in full when the cache is missing or 30 minutes old; between, kept from the cache, moved on by the search, and re-read one by one while its checks run, since a finished check may not change updatedAt) and every PR updated in the page's DAYS window. A cold run searches the window one UTC day per gh call (GitHub's search answers at most 1000 results); later runs keep closed and merged PRs in ~/.cache/hart/status/prs-cache.json and search only from the last run less an hour. Any failed gh call returns None with the reason on stderr and leaves the cache as it was."
 links = [
   { to = "factory/status/work.py", label = "PRs" },
 ]
@@ -2440,12 +2440,36 @@ links = [
 ]
 
 [[node]]
+id = "factory/status/git_batch.py"
+label = "status git_batch.py"
+kind = "generator"
+status = "live"
+path = "factory/status/git_batch.py"
+desc = "One git cat-file --batch reader per portal run, pinned at origin/main's sha: the project pages, the rules and their enforcer files, folder listings and sha-only git log answers come from it, and are kept in ~/.cache/hart/status/sha-cache/<sha>.json (the last 6 shas), so the next run at the same sha makes no git call for them."
+links = [
+  { to = "factory/status/work.py", label = "project pages" },
+  { to = "factory/status/build.py", label = "headquarters reads" },
+]
+
+[[node]]
+id = "factory/status/merge_local.py"
+label = "status merge_local.py"
+kind = "generator"
+status = "live"
+path = "factory/status/merge_local.py"
+desc = "Merged PRs for the portal from origin/main's first-parent merge commits (number, branch and title from the message, merge time from the commit), with the PR's own title and time taken when the PR read has it; and the check build.py uses to fetch only when git ls-remote shows a commit origin/main here lacks."
+links = [
+  { to = "factory/status/merge_flow.py", label = "merged PRs" },
+  { to = "factory/status/build.py", label = "fetch check" },
+]
+
+[[node]]
 id = "factory/status/merge_flow.py"
 label = "status merge_flow.py"
 kind = "generator"
 status = "live"
 path = "factory/status/merge_flow.py"
-desc = "Clean merges for the status portal (dashboard skill's portal.md, Clean merges): merged PRs and check.yml runs from gh, one day per call through ~/.cache/hart/status/github-cache.json; process breaks (main broken, collision, repeated check, tooling, stuck on guard) from land and remote events, CI runs and the hook block log; per day merges, clean merges and breaks by kind."
+desc = "Clean merges for the status portal (dashboard skill's portal.md, Clean merges): merged PRs from origin/main's first-parent merge commits (merge_local.py, no gh call) and check.yml runs from gh through ~/.cache/hart/status/github-cache.json (a cold read one day per call, later reads one call for the runs created since the last read); process breaks (main broken, collision, repeated check, tooling, stuck on guard) from land and remote events, CI runs and the hook block log; per day merges, clean merges and breaks by kind."
 links = [
   { to = "factory/status/work.py", label = "merged, friction" },
 ]
@@ -2603,7 +2627,7 @@ label = "status news.py"
 kind = "generator"
 status = "live"
 path = "factory/status/news.py"
-desc = "The portal news feed (owner D1214-6f9f, D1214-1e1e). Tagged: the 'Brief:' and 'Decision:' lines of the last 7 days in PR and issue bodies and comments on lnevo/hart (gh api), marked agent-written, each with its link, author and time; fetched at most every 10 minutes into ~/.cache/hart/status/news-tags.json, and a failed gh call keeps the last copy and warns. Facts: counts over 24 hours and 7 days of PRs merged (work.json), PRs opened (the same fetch), owner decisions asked (the event log) and answered (the decisions record), lanes started and blocked (work.json). Items: the owner's recorded decisions (~/.cache/hart/decisions/answers.jsonl) and the dated lines under Log in wiki/lessons.md, newest first, 40 at most. Every text holding a private name, LAN address, email, path, host or a session's date or time (either word order) is left out. Writes data/news.json, with its build time, in the portal build."
+desc = "The portal news feed (owner D1214-6f9f, D1214-1e1e). Tagged: the 'Brief:' and 'Decision:' lines of the last 7 days in PR and issue bodies and comments on lnevo/hart (gh api), marked agent-written, each with its link, author and time; fetched at most every 10 minutes, reading only what changed since the last fetch (a full read every 6 hours), into ~/.cache/hart/status/news-tags.json, and a failed gh call keeps the last copy and warns. Facts: counts over 24 hours and 7 days of PRs merged (work.json), PRs opened (the same fetch), owner decisions asked (the event log) and answered (the decisions record), lanes started and blocked (work.json). Items: the owner's recorded decisions (~/.cache/hart/decisions/answers.jsonl) and the dated lines under Log in wiki/lessons.md, newest first, 40 at most. Every text holding a private name, LAN address, email, path, host or a session's date or time (either word order) is left out. Writes data/news.json, with its build time, in the portal build."
 links = [
   { to = "factory/status/build.py", label = "data/news.json" },
 ]
