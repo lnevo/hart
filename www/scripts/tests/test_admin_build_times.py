@@ -4,12 +4,17 @@ import unittest
 from pathlib import Path
 
 JS = Path(__file__).with_name("admin_build_times_test.js")
+MEASURES_JS = Path(__file__).with_name("admin_build_times_measures_test.js")
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class BuildTimesCompare(unittest.TestCase):
     def test_compare_view(self):
         r = subprocess.run(["node", str(JS)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_top_row_measures(self):
+        r = subprocess.run(["node", str(MEASURES_JS)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
