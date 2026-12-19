@@ -1,13 +1,5 @@
 #!/usr/bin/env hart-python
-"""Owed after-merge steps and the owner decisions inbox, for the SessionStart bulletin (factory-features L10, L3).
-
-After-merge list: one JSON line per step in ~/.cache/hart/after-merge.jsonl ($HART_AFTER_MERGE overrides):
-  {"id": "<pr>-<n>", "at": ISO time, "pr": N, "text": "..."}   a step owed
-  {"done": "<id>", "at": ISO time}                              the step was done
-`scan` reads merged PR bodies for an "After merge:" line (or a list under it) and adds each step once.
-Nothing here changes how make land works; it only reads what land merged.
-
-Shell:  owed.py add PR TEXT | done ID | list | scan [--limit N]   (list also prints the owner inbox)"""
+"""Owed after-merge steps and the owner inbox for the SessionStart bulletin (wiki/projects/factory-features.md, L10, L3)."""
 
 from __future__ import annotations
 
@@ -20,6 +12,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 
 HEAD = "Owed after merge (owed.py done ID when finished):"
 INBOX_HEAD = "Waiting on the owner ({n}; recommended option first):"
@@ -56,7 +53,6 @@ def append(rec: dict[str, Any], path: Path | None = None) -> None:
 
 
 def steps_from_body(body: str) -> list[str]:
-    """The steps a PR body lists after 'After merge:' (same line, or the bullets under it)."""
     found: list[str] = []
     lines = body.splitlines()
     for i, line in enumerate(lines):
@@ -75,7 +71,6 @@ def steps_from_body(body: str) -> list[str]:
 
 
 def add(pr: int, text: str, now: datetime, path: Path | None = None) -> str | None:
-    """Record one owed step; None when the same step of that PR is already recorded."""
     recs = read(path)
     mine = [r for r in recs if r.get("pr") == pr and "text" in r]
     if any(r["text"] == text for r in mine):
@@ -120,21 +115,27 @@ def owed_lines(now: datetime, path: Path | None = None) -> list[str]:
     if not steps:
         return []
     out = [HEAD]
-    out += [f"  {s['id']} (PR #{s.get('pr')}, {age(str(s.get('at')), now)}): {clip(str(s['text']))}" for s in steps[:CAP]]
+    out += [
+        f"  {s['id']} (PR #{s.get('pr')}, {age(str(s.get('at')), now)}): {clip(str(s['text']))}" for s in steps[:CAP]
+    ]
     if len(steps) > CAP:
         out.append(f"  ... {len(steps) - CAP} more; owed.py list")
     return out
 
 
 def inbox_lines(items: list[dict[str, Any]], tickets: list[dict[str, Any]], now: datetime) -> list[str]:
-    """Owner-only items: open questions (options[0] is the recommended one) and owner tickets, oldest first."""
     rows: list[tuple[str, str]] = []
     for q in items:
         opts = q.get("options") or []
         rec = f" -> recommend: {clip(str(opts[0]))}" if opts else ""
         where = " ".join(x for x in (q.get("project"), q.get("lane")) if x)
-        rows.append((str(q.get("at", "")), f"{q.get('id')} ({age(str(q.get('at')), now)}, {where or 'no project'}): "
-                                          f"{clip(str(q.get('text', '')))}{rec}"))
+        rows.append(
+            (
+                str(q.get("at", "")),
+                f"{q.get('id')} ({age(str(q.get('at')), now)}, {where or 'no project'}): "
+                f"{clip(str(q.get('text', '')))}{rec}",
+            )
+        )
     for t in tickets:
         at = str(t.get("sent") or t.get("at") or "")
         rows.append((at, f"ticket {t.get('id')} ({age(at, now)}): {clip(str(t.get('text', '')))}"))
@@ -145,16 +146,22 @@ def inbox_lines(items: list[dict[str, Any]], tickets: list[dict[str, Any]], now:
 
 
 def owner_items(now: datetime) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Open questions and tickets from the decisions module; ([], []) when it cannot be read."""
     try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        hartlib.root.use("factory/agent")
         import decisions  # noqa: PLC0415
 
         return (
             [dict(q) for q in decisions.recent_questions(now)],
             [t for t in decisions.read_jsonl(decisions.side_file("tickets.jsonl"))],
         )
-    except Exception:  # why: the bulletin must never break start-up
+    except (
+        ImportError,
+        OSError,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+    ):  # why: the bulletin must never break start-up
         return [], []
 
 
@@ -163,15 +170,18 @@ def bulletin_lines(now: datetime | None = None) -> list[str]:
     try:
         questions, tickets = owner_items(when)
         return owed_lines(when) + inbox_lines(questions, tickets, when)
-    except Exception:  # why: same
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):  # why: same
         return []
 
 
 def scan(limit: int, now: datetime) -> list[str]:
-    # TODO(L10): gh event listen / Monitor on the land logs would add steps at merge time instead of on scan
+    # why: TODO L10 gh event listen or Monitor on the land logs would add steps at merge time instead of on scan
     proc = subprocess.run(
         ["gh", "pr", "list", "--state", "merged", "--limit", str(limit), "--json", "number,body"],
-        capture_output=True, text=True, timeout=60, check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
     )
     added = []
     for pr in json.loads(proc.stdout):

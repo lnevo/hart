@@ -1,4 +1,4 @@
-"""factory/agent/owed.py: the after-merge list and the owner inbox lines (factory-features L10, L3)."""
+# why: factory-features L10 and L3, owed.py
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import importlib.util
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -20,7 +20,7 @@ assert spec and spec.loader
 owed = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(owed)
 
-NOW = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
 
 
 class AfterMerge(unittest.TestCase):
@@ -67,8 +67,14 @@ class AfterMerge(unittest.TestCase):
 
 class Inbox(unittest.TestCase):
     def test_recommended_first_age_and_oldest_first(self):
-        q = {"id": "D1", "at": (NOW - timedelta(days=2)).isoformat(), "project": "p", "lane": "L1",
-             "text": "Allow strict=false?", "options": ["Yes", "No"]}
+        q = {
+            "id": "D1",
+            "at": (NOW - timedelta(days=2)).isoformat(),
+            "project": "p",
+            "lane": "L1",
+            "text": "Allow strict=false?",
+            "options": ["Yes", "No"],
+        }
         t = {"id": "T9", "sent": (NOW - timedelta(minutes=5)).isoformat(), "text": "Check the page"}
         lines = owed.inbox_lines([q], [t], NOW)
         self.assertEqual(lines[0], "Waiting on the owner (2; recommended option first):")
