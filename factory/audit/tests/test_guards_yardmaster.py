@@ -7,6 +7,8 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
+from typing import Any
 from pathlib import Path
 
 sys.path[:0] = [
@@ -16,7 +18,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests", ".claude/hooks")
 
-from guards_case import ROOT, load, mock_env, run  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
@@ -272,6 +274,25 @@ class YardmasterModule(unittest.TestCase):
 
 
 class SubagentGuard(unittest.TestCase):
+    guard: Any
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        # why: the combinations call main() in this process; a hook start per combination took about 15 s
+        cls.guard = load(SUBAGENT_GUARD, "hart_subagent_guard_yardmaster")
+
+    def exit_code(self, cmd: str, own: Path, flag: Path) -> int:
+        payload = json.dumps(
+            {"tool_input": {"command": cmd}, "cwd": str(own), "agent_type": "process-engineer", "agent_id": "a1"}
+        )
+        env = {"HART_OPERATING_FLAG": str(flag), "CLAUDE_PROJECT_DIR": str(own), "PATH": GIT_ONLY_PATH, **HOSTS}
+        with (
+            mock_env(**env),
+            unittest.mock.patch.object(sys, "stdin", io.StringIO(payload)),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            return int(self.guard.main())
+
     def test_host_actions_and_layout_commands_are_blocked_under_every_holder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             own = Path(os.path.realpath(tmp)) / ".claude/worktrees/fix-l5"
@@ -282,9 +303,26 @@ class SubagentGuard(unittest.TestCase):
                 if text is not None:
                     flag.write_text(text, encoding="utf-8")
                 for cmd in (*HOST_ACTIONS, FIELD_PUBLISH, *JMRI_WRITES, *GRANTS, *MIMIC_STARTS):
-                    with self.subTest(holder=name, cmd=cmd), mock_env(HART_OPERATING_FLAG=str(flag), **HOSTS):
-                        done = run(SUBAGENT_GUARD, cmd, str(own), agent="process-engineer", agent_id="a1")
-                        self.assertEqual(done.returncode, 2)
+                    with self.subTest(holder=name, cmd=cmd):
+                        self.assertEqual(self.exit_code(cmd, own, flag), 2)
+
+    def test_the_started_hook_blocks_a_host_action_with_the_flag_set(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            own = Path(os.path.realpath(tmp)) / ".claude/worktrees/fix-l5"
+            own.mkdir(parents=True)
+            flag = Path(tmp) / "operating"
+            flag.write_text(HOLDERS["agent"], encoding="utf-8")
+            with mock_env(HART_OPERATING_FLAG=str(flag), **HOSTS):
+                done = run(SUBAGENT_GUARD, HOST_ACTIONS[0], str(own), agent="process-engineer", agent_id="a1")
+            self.assertEqual(done.returncode, 2)
+            self.assertIn("BLOCKED", done.stderr)
+
+    def test_an_unreadable_payload_blocks_in_process_too(self) -> None:
+        with (
+            unittest.mock.patch.object(sys, "stdin", io.StringIO("not json")),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(self.guard.main(), 2)
 
 
 if __name__ == "__main__":
