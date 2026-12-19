@@ -83,6 +83,42 @@ class SecretFiles(unittest.TestCase):
                 self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
                 self.assertIn("ask the owner", done.stdout + done.stderr)
 
+    def test_bulk_readers_on_the_whole_folder_are_refused(self) -> None:
+        for command, cwd in (
+            ("grep -rn password private/", ""),
+            ("grep -rn password private", ""),
+            ("rg host ./private", ""),
+            (f"grep -r host {self.main}/private/", ""),
+            ("grep -rn -e host private", ""),
+            ("cp -r private /tmp/x", ""),
+            ("tar czf /tmp/p.tgz private", ""),
+            ("rsync -a private/ /tmp/x/", ""),
+            ("cat private/*", ""),
+            ("cd private && cat web-server/hosts.env", ""),
+            ("ls x; cd private/ ; ls", ""),
+            ("grep -rn host .", "private"),
+            ("grep -rn host", "private"),
+        ):
+            with self.subTest(command=command, cwd=cwd):
+                done = self.shell(command, self.main + "/private" if cwd else "")
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("ask the owner", done.stdout + done.stderr)
+
+    def test_bulk_readers_with_private_as_a_pattern_or_a_subfolder_pass(self) -> None:
+        for command in (
+            'grep -rn "private/" .claude/hooks/',
+            "grep -rn private .claude/hooks/",
+            "grep -rn private/ .claude/hooks/",
+            "rg private factory/",
+            "grep -rn host private/api-jobs",
+            "cp -r private/api-jobs /tmp/x",
+            "cd private/api-jobs && ls",
+            "ls private",
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
     def test_ordinary_commands_and_the_word_private_pass(self) -> None:
         for command in (
             f"{self.main}/private/api-jobs/claude-api-job --brief b.md",
@@ -121,6 +157,9 @@ class SecretFiles(unittest.TestCase):
             ("Grep", {"pattern": "key", "glob": "private/web-server/*"}),
             ("Glob", {"pattern": "**/config.php"}),
             ("Read", {"file_path": "~/.ssh/id_ed25519_sk"}),
+            ("Grep", {"pattern": "key", "path": f"{self.main}/private"}),
+            ("Grep", {"pattern": "key", "path": "private/"}),
+            ("Grep", {"pattern": "key", "glob": "private/*"}),
         ):
             with self.subTest(name=name, tool_input=tool_input):
                 done = self.tool(name, tool_input)
