@@ -16,10 +16,27 @@ SECRET = re.compile(
     r"|\.(?:" + "|".join(KEY_SUFFIXES) + r")(?![\w-])",
     re.IGNORECASE,
 )
+# why: a make wt topic (worktrees.TOPIC: no dot, so no file suffix) names a folder or a branch, not a secret file
+TOPIC = r"[a-z0-9]+(?:[-_][a-z0-9]+)*(?![\w.-])"
+WORK_NAMES = re.compile(
+    rf"(\.claude/worktrees/|(?:^|(?<=[\s'\"=:])|(?<=\.\.))(?:refs/(?:heads|remotes)/)?(?:origin/)?agent/[a-z0-9_-]+/"
+    rf"|(?:^|(?<=\s))TOPIC=){TOPIC}"
+)
+
+
+def unnamed(text: str) -> str:
+    # why: a topic followed by a slash can join the next text into a secret (a topic named private, then web-server);
+    # why: such a topic stays in the match
+    def swap(found: re.Match[str]) -> str:
+        end = found.end()
+        crossing = any(s.start() < end < s.end() for s in SECRET.finditer(found.string))
+        return found.group(0) if crossing else found.group(1) + "_"
+
+    return WORK_NAMES.sub(swap, text)
 
 
 def secret_in(text: str) -> str | None:
-    found = SECRET.search(text)
+    found = SECRET.search(unnamed(text))
     return found.group(0) if found else None
 
 

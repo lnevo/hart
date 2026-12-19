@@ -112,6 +112,74 @@ class SecretFiles(unittest.TestCase):
                 done = self.shell(command)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
+    def test_commit_and_pr_text_naming_a_secret_is_refused_and_empty_text_does_not_raise(self) -> None:
+        for command in (
+            'git commit -m "guards: config.php stays out"',
+            "git commit -m'x .secrets'",
+            'gh pr create --title t --body "Brief: x.pem"',
+            "git commit -F - <<'EOF'\nconfig.php\nEOF",
+            'git commit -m "$(cat private/web-server/a)"',
+            '< .secrets cat; git commit -m i"v"',
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("[private-folder]", done.stdout + done.stderr)
+        for command in ('git commit -m ""', 'gh pr create --title t --body ""', 'git commit -m "" -m x'):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_topic_cannot_swallow_a_path_or_protected_name(self) -> None:
+        for command in (
+            "cat agent/claude/private/web-server/a",
+            "git show origin/agent/claude/private/web-server/a",
+            f"cat {self.main}/.claude/worktrees/private/web-server/a",
+            "git push origin agent/claude/secrets-audit; cat agent/claude/private/web-server/a",
+            "git push origin agent/claude/config.php",
+            "git push origin agent/claude/key.pem",
+            "git checkout -b agent/claude/id_rsa.pem",
+            "make wt TOPIC=private/web-server/a",
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("[private-folder]", done.stdout + done.stderr)
+
+    def test_worktree_folders_and_agent_branches_named_like_a_secret_pass(self) -> None:
+        for command in (
+            "make wt TOPIC=secrets-audit",
+            f"cd {self.main}/.claude/worktrees/secrets-audit && git status",
+            f"ls {self.main}/.claude/worktrees/secrets-audit/factory",
+            f"python3 {self.main}/.claude/worktrees/id_rsa-audit/factory/x.py",
+            "git push -u origin agent/claude/secrets-audit",
+            "git log origin/agent/claude/secrets-audit",
+            "gh pr create --head agent/claude/secrets-audit --title t --body b",
+            "git diff main...refs/heads/agent/claude/secrets-audit",
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        for command in (
+            f"cat {self.main}/.claude/worktrees/secrets-audit/private/web-server/a",
+            f"cat {self.main}/.claude/worktrees/secrets-audit/config.php",
+            f"cat {self.main}/.claude/worktrees/config.php",
+            f"cat {self.main}/.claude/worktrees/x/secrets-prod.txt",
+            "cat private/agent/claude/secrets-x",
+            "git show agent/claude/x:secrets-prod.txt",
+            "make wt TOPIC=secrets-a.pem",
+        ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("[private-folder]", done.stdout + done.stderr)
+        self.assertEqual(
+            self.tool("Read", {"file_path": f"{self.main}/.claude/worktrees/secrets-audit/a.py"}).returncode, 0
+        )
+        self.assertEqual(
+            self.tool("Read", {"file_path": f"{self.main}/.claude/worktrees/secrets-a/.secrets"}).returncode, 2
+        )
+
     def test_file_tools_on_secrets_are_refused_and_api_jobs_pass(self) -> None:
         for name, tool_input in (
             ("Write", {"file_path": f"{self.wt}/private/web-server/a"}),
