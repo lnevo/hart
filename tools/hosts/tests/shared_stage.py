@@ -26,12 +26,7 @@ ROOT = root.REPO_ROOT
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     import test_deploy_stage as stage
-
-# why: staging both hosts takes about 100 s. StageOnly reads this build, the gate tests copy its host-independent part
-# (HART_STAGE_REUSE), and the stamp and litter cases read the same tree. It is built from a private clone of HEAD
-# (tools/hosts and the roster master copied in) with one untracked marker and four planted litter files, so the stamp
-# is dirty on purpose and the live tree is never written. A lock file makes the first process build and the rest wait.
-# Readers never write into it; a case that edits a tree uses local_clone().
+# why: one real stage per suite run: private clone of HEAD, marker and litter planted, built under a lock file; readers never write into it
 MARKER = "stamp-test-untracked.txt"
 PLANTED = (
     "jmri/resources/jmri-web/.DS_Store",
@@ -110,7 +105,7 @@ def build(base: Path) -> Shared:
         (repo / rel).write_bytes(b"\0")
     changes = stage.git("status", "--porcelain", repo=repo).splitlines()
     out = tmp / "stage"
-    done = stage.run(repo / "cats/scripts/sync_hart_package.sh", out, env, cwd=repo)
+    done = stage.run(repo / "tools/hosts/sync_hart_package.sh", out, env, cwd=repo)
     if done.returncode != 0:
         raise RuntimeError("staging from the clone failed:\n" + done.stderr[-6000:] + done.stdout[-1500:])
     record = {"env": env, "changes": changes, "stdout": done.stdout, "stderr": done.stderr}
