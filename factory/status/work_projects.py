@@ -43,12 +43,16 @@ def wiki_status(text: str) -> tuple[str, str, str]:
     return title, status, (c.group(1).strip() if c else "")
 
 
+TRUNK = ("main", "master")
+
+
 def lane_branches(
     evs: list[dict[str, Any]], prs: list[dict[str, Any]], pages: dict[str, str]
 ) -> dict[str, tuple[str, str]]:
     branch_lane: dict[str, tuple[str, str]] = {}
     project_work: dict[str, tuple[str, str]] = {}  # why: make wt PROJECT= with no LANE= is project work, no lane row
-    for ev in evs:
+    # why: trunk is shared by many lanes (a reconcile event names it); a lane id finds its own branch
+    for ev in (e for e in evs if e.get("branch") not in TRUNK):
         if ev["kind"] in ("worktree", "lane") and ev.get("project") and ev.get("branch"):
             # why: an old "S1b 2" or "CQ-L1a cq-l1a" (a shell word-split) is project work, as in owner()
             if events.plain_lane(ev.get("lane")) and not close_rules.event_lane(ev["lane"]):
@@ -89,7 +93,8 @@ def portal_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
         ln.blocker = ""  # why: a lane that moves on is no longer waiting
     if ev["kind"] == "lane" or not ln.text:  # why: a worktree event's text is only a fallback
         ln.text = ev.get("text", ln.text)
-    ln.branch = ev.get("branch", ln.branch)
+    if ev.get("branch") not in TRUNK:  # why: a reconcile event names trunk; it is no lane's branch
+        ln.branch = ev.get("branch", ln.branch)
 
 
 def apply_lane_note(ln: Lane, ev: dict[str, Any], own: list[lane_truth.Pr] | None = None) -> None:
@@ -145,6 +150,7 @@ class ProjectBuilder:
         self.logged: dict[tuple[str, str], str] = {}
         self.event_prs: dict[tuple[str, str], set[int]] = {}  # why: as work_state.lane_states; ln.prs fills later
         self._named: dict[int, tuple[str, str] | None] = {}
+        self.homes: dict[str, tuple[str, str]] | None = None
         self._index: tuple[dict[tuple[str, str], set[int]], dict[int, set[int]]] | None = None
 
     def named(self, pr: dict[str, Any]) -> tuple[str, str] | None:
@@ -201,7 +207,9 @@ class ProjectBuilder:
     def owner(self, ev: dict[str, Any]) -> tuple[str, str] | None:
         branch = ev.get("branch") or self.pr_branch.get(ev.get("pr", -1), "")
         by_branch = self.branch_lane.get(branch)
-        if took := unowned.moved(ev, by_branch, self.pages, self.pr_branch, self.branch_lane):
+        if self.homes is None:  # why: lane id -> its project, for a note naming a lane whose branch it does not carry
+            self.homes = {k[1]: k for k in self.branch_lane.values() if k[0] != unowned.ID}
+        if took := unowned.moved(ev, by_branch, self.pr_branch, self.branch_lane, self.homes):
             return took
         if ev.get("project"):  # why: no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""

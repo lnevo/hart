@@ -2732,6 +2732,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/status/owners.py"
+label = "owners.py"
+kind = "generator"
+status = "live"
+path = "factory/status/owners.py"
+desc = "Owners for one-off work, derived at build time: Lane line, branch, files, title, else one-off: <topic>."
+links = [
+  { to = "factory/status/work.py", label = "imports" },
+  { to = "factory/status/waves.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/cd_places.py"
 label = "cd_places.py"
 kind = "generator"

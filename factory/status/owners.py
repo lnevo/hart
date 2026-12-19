@@ -1,0 +1,188 @@
+"""Retroactive owners for one-off agent work (wiki/projects/factory-features.md), derived at build time."""
+
+from __future__ import annotations
+
+# why: rule order is Lane line, branch, files, title, else "one-off: <topic>"; the desk-state order is not in a tracked file
+
+import re
+import subprocess
+from collections import Counter
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+BRANCH_PREFIXES = ("agent/claude/", "agent/", "worktree-agent-", "worktree-wf_")
+PATH_TOKEN = re.compile(r"`([A-Za-z0-9_.][A-Za-z0-9_./-]*/[A-Za-z0-9_./-]*)`")
+CONVENTIONAL = re.compile(r"^\w+(\([^)]*\))?!?:\s*")
+TOPIC_MAX = 60
+MIN_FILES = 2  # why: one file is a coincidence; a project needs two matching files and a lead over the next
+
+
+@dataclass(frozen=True)
+class Owner:
+    project: str  # why: "" for a one-off
+    topic: str  # why: a one-off's topic; "" when a project owns it
+    rule: str  # why: lane, branch, files, title or one-off
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def has_run(haystack: list[str], needle: list[str]) -> int:
+    n = len(needle)
+    return next((i for i in range(len(haystack) - n + 1) if haystack[i : i + n] == needle), -1) if n else -1
+
+
+def tail(branch: str) -> str:
+    for p in BRANCH_PREFIXES:
+        if branch.startswith(p):
+            return branch[len(p) :]
+    return branch
+
+
+def by_branch(branch: str, slugs: list[str]) -> str:
+    # why: a project name leads the branch, or runs of two or more words appear inside it; the longest name wins
+    ws = words(tail(branch))
+    hits = []
+    for s in slugs:
+        sw = words(s)
+        at = has_run(ws, sw)
+        if at == 0 or (at > 0 and len(sw) >= 2):
+            hits.append((-len(sw), s))
+    return min(hits)[1] if hits else ""
+
+
+def by_title(title: str, slugs: list[str]) -> str:
+    ws = words(title)
+    scope = CONVENTIONAL.match(title)
+    scope_words = words(re.sub(r"^\w+\(([^)]*)\).*", r"\1", scope.group(0))) if scope and "(" in scope.group(0) else []
+    hits = []
+    for s in slugs:
+        sw = words(s)
+        if (len(sw) >= 2 and has_run(ws, sw) >= 0) or (sw and sw == scope_words):
+            hits.append((-len(sw), s))
+    return min(hits)[1] if hits else ""
+
+
+def page_paths(pages: Mapping[str, str]) -> dict[str, list[str]]:
+    # why: the files and folders a project page names in backticks are the paths it works on
+    # why: a bare top-level folder (`factory/`) is shared by many projects; it names no one project's work
+    return {
+        slug: sorted(t for t in set(PATH_TOKEN.findall(text)) if t.strip("/").count("/") > 0)
+        for slug, text in pages.items()
+    }
+
+
+def by_files(files: list[str], paths: Mapping[str, list[str]]) -> str:
+    score: Counter[str] = Counter()
+    for f in files:
+        for slug, named in paths.items():
+            if f == f"wiki/projects/{slug}.md" or any(f == p or f.startswith(p.rstrip("/") + "/") for p in named):
+                score[slug] += 1
+    ranked = score.most_common(2)
+    if not ranked or ranked[0][1] < MIN_FILES:
+        return ""
+    if len(ranked) > 1 and ranked[1][1] >= ranked[0][1]:
+        return ""
+    return ranked[0][0]
+
+
+def topic_of(title: str) -> str:
+    text = CONVENTIONAL.sub("", title.strip()).strip(" .") or title.strip()
+    if len(text) > TOPIC_MAX:
+        text = text[:TOPIC_MAX].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return text
+
+
+def topic_slug(topic: str) -> str:
+    return "-".join(words(topic))[:48] or "work"
+
+
+class Resolver:
+    def __init__(
+        self,
+        pages: Mapping[str, str],
+        lane_of: Callable[[dict[str, Any]], tuple[str, str] | None],
+        files: Callable[[int], list[str]] | None = None,
+        archived: Mapping[str, str] | None = None,
+    ) -> None:
+        # why: only active pages match by branch, files and title; a Lane line may name an archived page
+        self.pages, self.lane_of, self.files = pages, lane_of, files
+        self.known = set(pages) | set(archived or {})
+        self.slugs = sorted(pages)
+        self.paths = page_paths(pages)
+
+    def pr(self, pr: Mapping[str, Any]) -> Owner:
+        title = str(pr.get("title", ""))
+        named = self.lane_of(dict(pr))
+        if named and named[0] in self.known:
+            return Owner(named[0], "", "lane")
+        if slug := by_branch(str(pr.get("headRefName", "")), self.slugs):
+            return Owner(slug, "", "branch")
+        if self.files is not None and (slug := by_files(self.files(int(pr.get("number", 0))), self.paths)):
+            return Owner(slug, "", "files")
+        if slug := by_title(title, self.slugs):
+            return Owner(slug, "", "title")
+        return Owner("", topic_of(title) or topic_of(tail(str(pr.get("headRefName", "")))), "one-off")
+
+    def branch(self, branch: str) -> Owner:
+        if slug := by_branch(branch, self.slugs):
+            return Owner(slug, "", "branch")
+        return Owner("", " ".join(words(tail(branch))) or branch, "one-off")
+
+
+def assign(
+    branch_lane: dict[str, tuple[str, str]],
+    prs: list[Mapping[str, Any]],
+    unowned_id: str,
+    resolver: Resolver,
+) -> dict[str, str]:
+    # why: moves each unowned branch's lane to its project; returns {lane id: topic} for the ones that stay one-offs
+    by_name: dict[str, list[Mapping[str, Any]]] = {}
+    for pr in prs:
+        by_name.setdefault(str(pr.get("headRefName", "")), []).append(pr)
+    topics: dict[str, str] = {}
+    for branch, (pid, lid) in list(branch_lane.items()):
+        if pid != unowned_id:
+            continue
+        found = by_name.get(branch)
+        who = resolver.pr(max(found, key=lambda p: p.get("number", 0))) if found else resolver.branch(branch)
+        if who.project:
+            branch_lane[branch] = (who.project, lid)
+        else:
+            topics[lid] = who.topic
+    return topics
+
+
+def merged_files(repo: Path, ref: str = "origin/main") -> Callable[[int], list[str]]:
+    # why: a PR landed as a merge commit "Merge pull request #N"; its files are that commit's diff against its first parent
+    cache: dict[int, list[str]] = {}
+    loaded: list[bool] = []
+
+    def load() -> None:
+        loaded.append(True)
+        try:
+            out = subprocess.run(
+                ["git", "-C", str(repo), "log", "--first-parent", "--merges", "-m", "--name-only", "--format=@@%s", ref],
+                capture_output=True, text=True, timeout=120, check=True,
+            ).stdout  # fmt: skip
+        except (OSError, subprocess.SubprocessError):
+            return
+        n = 0
+        for line in out.splitlines():
+            if line.startswith("@@"):
+                m = re.match(r"@@Merge pull request #(\d+)", line)
+                n = int(m.group(1)) if m else 0
+                if n:
+                    cache.setdefault(n, [])
+            elif line and n:
+                cache[n].append(line)
+
+    def files(number: int) -> list[str]:
+        if not loaded:
+            load()
+        return cache.get(number, [])
+
+    return files
