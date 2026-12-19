@@ -242,7 +242,14 @@ def state_of(did: str, evs: list[dict[str, Any]], recs: list[Answer] | None = No
     when = answered_at(evs)
     key = str(ev.get("key") or "")
     # why: questions() closes every ask of a key when one is answered, so the twin's answer is this one's too
-    closer = did if did in when else next((d for d in when if key and found.get(d, {}).get("key") == key), "")
+    # why: only an answer logged at or after this ask closes it; an older answer of the key is an earlier question
+    closer = (
+        did
+        if did in when
+        else next(
+            (d for d in when if key and found.get(d, {}).get("key") == key and when[d] >= str(ev.get("at", ""))), ""
+        )
+    )
     if not closer:
         return State(did, "waiting")
     rec = next((r for r in (recorded() if recs is None else recs) if r["id"] == closer), None)
@@ -302,15 +309,19 @@ def asks(evs: Iterable[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], set[
 
 def questions(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> list[Waiting]:
     # why: the real text, for the session the owner talks to only; the portal reads waiting()
+    evs = list(evs)
     found, answered = asks(evs)
     check = check or name_check()
-    # why: two sessions can turn the same page item into an ask at once; one answer closes every ask of its key
-    done_keys = {found[d].get("key") for d in answered if d in found} - {None, ""}
+    # why: two sessions can turn the same page item into an ask at once; an answer closes every ask of its key
+    # logged before it, not a re-ask made days later
+    when = answered_at(evs)
+    closed = [(str(found[d].get("key")), when[d]) for d in answered if d in found and found[d].get("key")]
     keys: set[str] = set()
     out: list[Waiting] = []
     for did, ev in sorted(found.items(), key=lambda kv: str(kv[1]["at"])):
         key = str(ev.get("key") or "")
-        if did in answered or key in done_keys or (key and key in keys):
+        shut = key and any(k == key and t >= str(ev["at"]) for k, t in closed)
+        if did in answered or shut or (key and key in keys):
             continue
         keys.add(key)
         out.append(

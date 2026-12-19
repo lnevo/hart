@@ -456,6 +456,16 @@ class Funnel(Pages):
         again = self.ask(at=AT + timedelta(days=decisions.ANSWER_DAYS, hours=1))
         self.assertNotEqual(again["id"], did)
 
+    def test_a_re_ask_after_the_window_is_listed_and_not_closed_by_the_old_answer(self) -> None:
+        old = self.ask()["id"]
+        decisions.answer(decisions.Pick(old, "B"), now=AT + timedelta(minutes=1))
+        later = AT + timedelta(days=decisions.ANSWER_DAYS, hours=1)
+        new = self.ask(at=later)["id"]
+        evs = self.logged()
+        self.assertEqual([w.id for w in decisions.questions(evs)], [new])
+        self.assertEqual(decisions.state_of(new, evs, []).state, "waiting")
+        self.assertEqual(decisions.state_of(old, evs, []).state, "answered")
+
     def test_an_ask_logged_before_keys_still_counts_as_the_same_question(self) -> None:
         events.append("ask", "Keep one answers file?", at=AT, id="D1205-0abc", project="process-reset",
                       options=["Yes", "No"])  # fmt: skip
