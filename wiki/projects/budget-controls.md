@@ -22,7 +22,7 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 |---|---|---|---|---|---|
 | L1 | Pool tag at launch ([detail](#l1)) | process-engineer | | | Queued |
 | L2 | Real API spend ([detail](#l2)) | process-engineer | L1 | | Queued |
-| L3 | Plan % from the statusline ([detail](#l3)) | process-engineer | L2 | PR pending | Built, awaiting review |
+| L3 | Plan % from the statusline ([detail](#l3)) | process-engineer | L2 | #2808 | Merged |
 | L4 | Pace guard ([detail](#l4)) | process-engineer | L1, L2 | | Queued |
 | L5 | Forecast ([detail](#l5)) | process-engineer | L1 | | In review |
 
