@@ -26,8 +26,11 @@ if (!feed_signature_ok(feed_secret($dir), $since, $t, $sig, time())) {
     not_found();
 }
 $all = read_lines($dir . '/answers.jsonl');
-// the Mac does not need who sent a line, and the signed URL can sit in access logs: leave the user out
-$lines = array_values(array_map(fn($r) => array_diff_key($r, ['user' => 1]), array_filter($all, fn($r) => $r['seq'] > (int) $since)));
+// the Mac does not need who answered a decision: leave the user out. A ticket keeps it, as the desk reads who sent it.
+$lines = array_values(array_map(
+    fn($r) => ($r['type'] ?? '') === 'ticket' ? $r : array_diff_key($r, ['user' => 1]),
+    array_filter($all, fn($r) => $r['seq'] > (int) $since)
+));
 $top = $all ? max(array_column($all, 'seq')) : 0;
 http_response_code(200);
 header('Content-Type: application/json');

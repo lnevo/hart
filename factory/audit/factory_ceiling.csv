@@ -107,3 +107,4 @@ date,pr_or_branch,lines_added,reason
 2026-12-18,agent/claude/ux-scope-public-only,5,"Scope the UX step to the public site: PRIVATE filter in ux_changed.py replaces the EXEMPT list; nothing else cut"
 2026-12-18,agent/claude/wt-rm-rescue-ref,60,"wt-rm pins commits no remote holds at refs/rescue/<branch> before removing a worktree and refuses when the ref cannot be written (worktree_rescue_head.py); worktrees.py kept at its line count; nothing to cut instead"
 2026-12-18,agent/claude/wt-rm-submodule-risk,17,"submodule_risk checks each submodule tip against the main checkout's copy (held_elsewhere) so merged worktrees stop being kept; worktrees.py kept at its line count"
+2026-12-18,agent/claude/live-answers-followup,10,"decisions_feed pull logs each new ticket id and returns them through an optional list; nothing to cut instead"

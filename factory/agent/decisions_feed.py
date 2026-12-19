@@ -125,8 +125,14 @@ def record_comment(ln: dict[str, Any], now: datetime, folder: Path | None) -> bo
     return append_once(side_file("comments.jsonl"), rec, lambda old: old.get("id") == did and old.get("note") == note)
 
 
-def pull(*, now: datetime | None = None, folder: Path | None = None, path: Path | None = None) -> list[Answer]:
-    # why: the latest feed line per id wins, as an edit on the GM page is a later line
+def pull(
+    *,
+    now: datetime | None = None,
+    folder: Path | None = None,
+    path: Path | None = None,
+    tickets: list[str] | None = None,
+) -> list[Answer]:
+    # why: the latest feed line per id wins, as an edit on the GM page is a later line; tickets, if given, gets the id of each new ticket
     since = read_seq()
     when = now or events.now()
     fetched, top = fetch_feed(since, read_secret())
@@ -141,7 +147,8 @@ def pull(*, now: datetime | None = None, folder: Path | None = None, path: Path 
         if latest.get((ln.get("type") == "ticket", str(ln.get("id")))) is ln:
             try:
                 if ln.get("type") == "ticket":
-                    record_ticket(ln, when)
+                    if record_ticket(ln, when) and tickets is not None:
+                        tickets.append(str(ln["id"]))
                 elif not str(ln.get("pick") or "").strip():
                     record_comment(ln, when, folder)  # why: a note with no pick leaves the decision open
                 else:
@@ -163,8 +170,11 @@ def pull(*, now: datetime | None = None, folder: Path | None = None, path: Path 
 def pull_quietly() -> None:
     # why: the portal cron calls this; a failure is one log line and never stops the build
     try:
-        done = pull()
+        tickets: list[str] = []
+        done = pull(tickets=tickets)
         if done:
             print(f"decisions pull: recorded {', '.join(r['id'] for r in done)}", file=sys.stderr)
+        if tickets:
+            print(f"decisions pull: recorded ticket {', '.join(tickets)}", file=sys.stderr)
     except (DecisionError, OSError, ValueError) as err:
         print(f"decisions pull: {err}", file=sys.stderr)

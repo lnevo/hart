@@ -2040,7 +2040,7 @@ function hartPaintRecorded(items, picks, ids) {
     const what = picks[id].sent.pick ? "pick " + picks[id].sent.pick : "note";
     const text = refused.has(id)
       ? id + " · " + what + " sent, but not applied: the decision was already recorded with an earlier pick."
-      : id + " · " + what + " sent; no longer waiting (recorded, or closed another way).";
+      : id + " · " + what + " sent; recorded (no longer waiting).";
     items.append(hartEl("p", text, { class: "sub" }));
   });
 }
