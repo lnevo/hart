@@ -80,4 +80,13 @@ for (const c of Object.keys(cases)) {
 // IP addresses never reach a label.
 const masked = plan("current", d => { host(d, 2).keys[0].label = "Mac 10.0.0.5"; });
 assert.ok(names(masked).includes("Mac [hidden]"));
+// A large mesh (six satellites, two devices each) is laid out within the search budget, not by trying every order.
+const big = structuredClone(sample);
+for (let i = 4; i <= 7; i++) big.mesh.nodes.push(node(sat(i), "Orbi Router", 1, 1, 10));
+big.mesh.nodes.forEach(n => { if (n.parent) n.keys = [key("a" + n.name, "A " + n.name, "5G"), key("b" + n.name, "B " + n.name, "5G")]; });
+const t0 = Date.now();
+const bigPlan = T.layout(T.stops(big, Date.parse(big.now.ts)).tree);
+assert.ok(Date.now() - t0 < 10000, "large mesh took " + (Date.now() - t0) + " ms");
+assert.deepStrictEqual(bigPlan.crossings, []);
+assert.deepStrictEqual(names(T.layout(T.stops(big, Date.parse(big.now.ts)).tree)), names(bigPlan), "large mesh is repeatable");
 console.log("ok");

@@ -3,6 +3,8 @@
    the rows and picks a lane for each, following the seven rules in the approved design (Railroad org/jobs/hq-mesh-branch/notes.md):
    deepest path on the left rail, devices on their host's line, fewest lanes, then the smallest and most even row gaps.
    It is pure: same tree in, same rows out, whatever the input order or readings. Drawing stays in index.html.
+   The search tries at most BUDGET row orders, in a fixed order, and keeps the best; a larger mesh gets the best of those, so the
+   page never stalls. Today's mesh (four nodes) is searched in full.
    Tested by www/scripts/tests/admin_timetable_layout_test.js. */
 (function (root) {
   "use strict";
@@ -50,7 +52,8 @@
 
 // All ranking and routing state belongs to this call. Input order and readings
 // are deliberately absent from the comparison keys.
-function layout(input){
+const BUDGET=4000;
+function layout(input,budget=BUDGET){
   const names=new Intl.Collator('en',{numeric:true});
   const compare=(a,b)=>names.compare(a.name,b.name) ||
     (a.name<b.name?-1:a.name>b.name?1:0) || names.compare(a.key||'',b.key||'');
@@ -156,7 +159,10 @@ function layout(input){
     return Infinity;
   }
   let best;
+  let spent=0;
+  const exhausted=()=>spent>=budget && !!best;
   function evaluate(rows){
+    spent++;
     const count=route(rows);
     if(!Number.isFinite(count))return;
     const gaps=lines.flatMap(l=>l.gaps);
@@ -181,14 +187,14 @@ function layout(input){
   function weave(){
     let done=true;
     queues.forEach((q,i)=>{
-      if(used[i]===q.length)return;
+      if(exhausted() || used[i]===q.length)return;
       done=false;
       prefix.push(q[used[i]++]);
       weave();
       prefix.pop();
       used[i]--;
     });
-    if(done)evaluate(prefix.concat(train));
+    if(done && !exhausted())evaluate(prefix.concat(train));
   }
   function choose(i){
     if(i===choices.length){
@@ -199,7 +205,7 @@ function layout(input){
       return;
     }
     const routes=choices[i];
-    for(let j=0;j<routes.length;j++){
+    for(let j=0;j<routes.length && !exhausted();j++){
       routes.straight=j;
       choose(i+1);
     }
