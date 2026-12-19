@@ -1691,7 +1691,7 @@ function hqCardOverview(G, cats) {
 function hqNum(x) { return typeof x === "number" ? String(Math.round(x * 100) / 100) : "—"; }
 function hqCardAreas(c, d, G) {
   const b = d && d.breakdown;
-  if (!b || !Array.isArray(b.areas)) return [hqH("section", { class: "box" }, hqH("h2", null, "Area scores"),
+  if (!b || !Array.isArray(b.areas) || !b.areas.length) return [hqH("section", { class: "box" }, hqH("h2", null, "Area scores"),
     hqCardTableNode(c), d && d.why ? hqH("p", { class: "sub" }, "Measure detail: " + d.why) : null)];
   const out = [hqH("section", { class: "box" }, hqH("h2", null, "Area scores"),
     hqTable(["Area", "Weight", "Score", "Grade"], b.areas.map(a => [a.area, hqNum(a.weight), hqNum(a.score), a.grade || "—"])),
