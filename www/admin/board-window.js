@@ -70,13 +70,22 @@
     return String(name == null ? "" : name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   }
 
+  // projectSlot("headquarters") -> "0".."6": the board's stripe colour for a project, the same every time ("" for none)
+  function projectSlot(id) {
+    var s = String(id == null ? "" : id).toLowerCase();
+    if (!s) return "";
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return String(h % 7);
+  }
+
   // popoutUrl(href): the page's own address with ?board=pop, which shows only the board, every row, in large type
   function popoutUrl(href) {
     var u = String(href).split("#")[0].replace(/[?].*$/, "");
     return u + "?board=pop";
   }
 
-  var api = { windows: windows, pick: pick, visible: visible, deptKey: deptKey, popoutUrl: popoutUrl };
+  var api = { windows: windows, pick: pick, visible: visible, deptKey: deptKey, projectSlot: projectSlot, popoutUrl: popoutUrl };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HARTBoardWindow = api;
 })(this);

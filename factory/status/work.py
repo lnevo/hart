@@ -42,6 +42,7 @@ ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
 from work_model import DAYS as DAYS, PROJECTS as PROJECTS, REF as REF, Lane as Lane, Project as Project, Run as Run
 import ctx_trial
 import decisions
+import engineer
 import eta_grace
 import events
 import gh_gate
@@ -275,7 +276,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "built": now.isoformat(timespec="seconds"),
         "github": prs_ok,
         "projects": projects_json,
-        "sessions": sessions.build(logs.evs, now),
+        "sessions": sessions.build(logs.evs, now) + engineer.from_prs(prs, now),
         "up_next": up_next.build(projects_json, open_pr_rows(prs)),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],

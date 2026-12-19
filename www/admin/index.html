@@ -69,6 +69,10 @@ header .scene{display:block;grid-column:1/-1;grid-row:3;max-height:75px}
 .wire{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin:.75rem 0}
 .wire>*{font:600 .72rem/1.5 ui-monospace,Menlo,monospace;text-transform:uppercase;color:var(--mute)}
 .wire b{display:block;font:700 1.25rem/1.4 system-ui;color:var(--ok);text-transform:none}
+/* Status lamps take their colour from their state alone: the palette rules change --green, --ok and the brand colours, never these. */
+html{--lamp-ok:var(--hq-21593f);--lamp-warn:var(--hq-755000);--lamp-down:var(--hq-962923);--lamp-unknown:var(--hq-544a3d)}
+html.night,html[data-theme=dark]{--lamp-ok:var(--hq-5dbb8a);--lamp-warn:var(--hq-f0c055);--lamp-down:var(--hq-ff8278);--lamp-unknown:var(--hq-a2b6c4)}
+[data-lamp=on]{color:var(--lamp-ok)}[data-lamp=warn]{color:var(--lamp-warn)}[data-lamp=off]{color:var(--lamp-down)}[data-lamp=unknown]{color:var(--lamp-unknown)}
 .desk .box:nth-child(even){border-top-color:var(--hq-146377)}
 .desk .row{padding:.55em 0}.grade .row b{font-size:.95rem}
 .strip{border-top:1px solid var(--line);border-left:4px solid var(--gold);margin-top:var(--gap)}
@@ -103,13 +107,18 @@ header>div:last-child .cap{color:var(--rust)}
 .tray .note-row{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:.5em}.tray .note-row textarea.note{flex:1 1 0;min-width:0;width:auto;margin:.35em 0;min-height:0}.tray .note-row button{flex:none;margin:.35em 0}
 .tray .ticket-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.5em}.tray .ticket-row input#ticket-text{flex:1 1 0;min-width:0;width:auto;margin:.35em 0}.tray .ticket-row button{flex:none;margin:.35em 0}
 /* the send box sits at the bottom of the tray, under the ticket list, like a chat box */
+/* the decision frame scrolls on its own at a fixed height; cards start folded; the X hides a card on this browser only */
+#decision-items{max-height:26rem;margin-bottom:.6em;overflow-y:auto;padding-right:.3em;overscroll-behavior:contain}@media(max-width:650px){#decision-items{max-height:60vh}}
+.tray details[data-id]{position:relative}.tray details[data-id]>summary{padding-right:2em}.tray .dx{position:absolute;top:.3em;right:.3em;margin:0;padding:0 .4em;line-height:1.3;font-size:1rem}
+.tray .dwhen{display:block;text-align:right;font-size:.78rem;opacity:.85;margin-top:.3em}.tray .dshow{margin:.5em 0 0;font-size:.78rem}
 #decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}#ticket-out{min-height:0}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
-.tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
+.tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--edge);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
 .running .row{padding-block:.2em;white-space:nowrap}.running .row>.mark.late{color:var(--rust);font-weight:800}
-.running .rblk{margin-bottom:.4em}.running h3.blk{font:700 .72rem system-ui;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:.3em 0 .1em}
+/* a gap and a rule set Up next apart from Sessions */
+.running .rblk{margin-bottom:.4em}.running .rblk+.rblk{margin-top:.9em;padding-top:.5em;border-top:2px solid var(--line)}.running h3.blk{font:700 .72rem system-ui;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:.3em 0 .1em}
 .running .row>.ttl{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}.running .row>.mark{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.9em}
-.running .more{display:block;font-size:.8rem;text-align:right}.running #running-rows{height:19.5rem;overflow:hidden}
+.running .more{display:block;font-size:.8rem;text-align:right}.running #running-rows{height:21rem;overflow:hidden}
 .desk .grade .row{padding:.34rem 0}
 .grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;min-width:54px;max-width:54px;aspect-ratio:1;box-sizing:border-box;display:grid;place-items:center;flex:none;overflow:hidden;text-align:center;line-height:1;font-family:Georgia}
 /* a fallback message in the badge is small text, so the oval keeps its shape */
@@ -220,7 +229,7 @@ html:root{--gap:clamp(14px,1.25vw,26px)}
 .strip,.wing>summary,.wing:nth-child(2)>summary{background:linear-gradient(110deg,var(--hq-0a3d4a),var(--hq-0e4957))}
 .wing>summary:hover{filter:none;color:var(--hq-ffffff)}
 .wing>summary:after{background:var(--hq-edcb81)}
-.tray :focus-visible,.wing>summary:focus-visible{outline-color:var(--hq-ffda89)}
+.tray :focus-visible{outline-color:var(--hq-ffda89)}
 .pair{overflow-wrap:anywhere}
 .night .meter{background:var(--cell);outline:1px solid var(--line)}
 html.night .desk .tray details{border-left-color:var(--gold)}
@@ -329,9 +338,9 @@ html.night #duty-board,html[data-theme=dark] #duty-board{background:var(--btn-bg
 #duty-board.is-stale .led-state{border-color:var(--hq-rgba-240-168-48-p75);background:var(--hq-rgba-98-58-8-p88)!important;color:var(--hq-ffe09c)!important}
 #duty-board .led-asof{font:600 .69rem/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--on-brand,var(--hq-fff6de))!important;opacity:.86}
 #duty-board.is-stale .led-asof{color:var(--hq-ffd878)!important;opacity:1}
-#duty-board .led-page-btn{font:700 .66rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;padding:.25rem .48rem;border-radius:2px;border:1px solid var(--hq-rgba-255-255-255-p32)!important;background:var(--hq-rgba-0-0-0-p28)!important;color:var(--on-brand,var(--hq-fff6de))!important;cursor:pointer}
+#duty-board .led-page-btn{font:700 .66rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;padding:.25rem .48rem;border-radius:2px;border:1px solid var(--hq-95876d)!important;background:var(--hq-rgba-0-0-0-p28)!important;color:var(--on-brand,var(--hq-fff6de))!important;cursor:pointer}
 #duty-board .led-ctl{display:inline-flex;align-items:center;gap:.3rem;font:700 .62rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--on-brand,var(--hq-fff6de))!important}
-#duty-board .led-ctl select{font:700 .66rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;padding:.25rem .3rem;border-radius:2px;border:1px solid var(--hq-rgba-255-255-255-p32)!important;background:var(--hq-rgba-0-0-0-p28)!important;color:var(--on-brand,var(--hq-fff6de))!important;max-width:11rem}
+#duty-board .led-ctl select{font:700 .66rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;padding:.25rem .3rem;border-radius:2px;border:1px solid var(--hq-95876d)!important;background:var(--hq-rgba-0-0-0-p28)!important;color:var(--on-brand,var(--hq-fff6de))!important;max-width:11rem}
 #duty-board .led-ctl select option{color:var(--hq-211b15);background:var(--hq-faf7f0)}
 #duty-board .led-page-btn[aria-pressed="true"]{background:var(--accent,var(--gold,var(--hq-e0b15a)))!important;color:var(--hq-1a1308)!important}
 #duty-board .led-page-btn:hover,#duty-board .led-page-btn:focus-visible{background:var(--hq-rgba-255-255-255-p16)!important;color:var(--hq-ffffff)!important}
@@ -341,7 +350,7 @@ html.night #duty-board,html[data-theme=dark] #duty-board{background:var(--btn-bg
 #duty-board .led-screen{position:relative;background:var(--hq-07090b);border:1px solid var(--hq-262e35);box-shadow:inset 0 2px 12px var(--hq-rgba-0-0-0-p92),0 1px 0 var(--hq-rgba-255-255-255-p06);overflow:hidden}
 #duty-board .led-screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background-image:radial-gradient(circle,var(--hq-rgba-0-0-0-0) 40%,var(--hq-rgba-4-6-8-p5) 74%);background-size:3px 3px}
 #duty-board .led-cols{display:grid;grid-template-columns:repeat(var(--lanes,3),minmax(0,1fr));gap:1px;background:var(--hq-1f272e);border-bottom:1px solid var(--hq-232b32)}
-#duty-board .led-col-bank{display:grid;grid-template-columns:minmax(0,1fr) auto 1.4ch;gap:.55rem;align-items:center;padding:.24rem .6rem;background:var(--hq-10151a);font:700 .62rem/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.11em;text-transform:uppercase;color:var(--hq-95876d)!important}
+#duty-board .led-col-bank{display:grid;grid-template-columns:minmax(0,1fr) auto 1.4ch;gap:.55rem;align-items:center;padding:.24rem .6rem;background:var(--hq-10151a);font:700 .62rem/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.11em;text-transform:uppercase;color:var(--hq-c2b5a0)!important}
 #duty-board.has-dept .led-col-bank{grid-template-columns:minmax(0,1fr) minmax(9ch,12ch) auto 1.4ch}
 #duty-board .led-col-bank .led-col-st{text-align:right}
 #duty-board .led-col-bank .led-col-dept{display:none}
@@ -349,38 +358,40 @@ html.night #duty-board,html[data-theme=dark] #duty-board{background:var(--btn-bg
 #duty-board .led-rows{display:grid;grid-template-columns:repeat(var(--lanes,3),minmax(0,1fr));gap:1px;background:var(--hq-1a2127)}
 #duty-board a.led-row{position:relative;display:block;min-height:1.95rem;text-decoration:none!important;border-left:3px solid transparent;overflow:hidden;color:var(--hq-ffb833)!important;background:var(--hq-07090b)!important;transition:background-color .15s ease}
 #duty-board a.led-row:hover{background:var(--hq-121619)!important}
-#duty-board a.led-row:focus-visible{outline:2px solid var(--hq-ffd266)!important;outline-offset:-2px;background:var(--hq-171c20)!important}
+#duty-board :focus-visible{outline-color:var(--hq-ffd266)}#duty-board a.led-row:focus-visible{outline:2px solid var(--hq-ffd266)!important;outline-offset:-2px;background:var(--hq-171c20)!important}
 #duty-board a.led-row.is-empty{pointer-events:none;cursor:default}
 #duty-board a.led-row.sev-alert{border-left-color:var(--hq-ff453d);background:linear-gradient(90deg,var(--hq-rgba-148-18-18-p38),var(--hq-rgba-78-10-12-p16) 72%,var(--hq-07090b))!important}
 #duty-board a.led-row.sev-alert:hover{background:linear-gradient(90deg,var(--hq-rgba-170-24-24-p48),var(--hq-rgba-95-14-16-p24) 72%,var(--hq-121619))!important}
 #duty-board a.led-row.sev-alert-ack{border-left-color:var(--hq-c87e4b);background:linear-gradient(90deg,var(--hq-rgba-104-52-26-p28),var(--hq-rgba-52-26-14-p12) 72%,var(--hq-07090b))!important}
 #duty-board a.led-row.sev-alert-ack:hover{background:linear-gradient(90deg,var(--hq-rgba-124-62-32-p38),var(--hq-rgba-66-34-18-p18) 72%,var(--hq-121619))!important}
-#duty-board.is-stale a.led-row{opacity:.6}
+#duty-board.is-stale a.led-row{opacity:.72}
 #duty-board.is-stale a.led-row:hover{opacity:.86}
-#duty-board .led-layer{display:grid;grid-template-columns:minmax(0,1fr) auto 1.4ch;gap:.55rem;align-items:center;padding:.35rem .6rem .35rem calc(.6rem - 3px);font:700 .78rem/1.22 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+#duty-board .led-layer{display:grid;grid-template-columns:minmax(0,1fr) auto 1.4ch;gap:.55rem;align-items:center;padding:.35rem .6rem .35rem calc(.6rem + 4px);font:700 .78rem/1.22 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase;font-variant-numeric:tabular-nums}
 #duty-board.has-dept .led-layer{grid-template-columns:minmax(0,1fr) minmax(9ch,12ch) auto 1.4ch}
 #duty-board .led-layer.led-prev{position:absolute;inset:0;z-index:2;pointer-events:none}
 #duty-board .led-layer.led-curr{position:relative;z-index:1}
 #duty-board .led-c-item{color:var(--hq-ffc145)!important;text-shadow:0 0 7px var(--hq-rgba-255-180-45-p38);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #duty-board .led-c-dept{display:none;color:var(--hq-d8922c)!important;text-shadow:0 0 5px var(--hq-rgba-220-145-40-p25);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88em}
 #duty-board.has-dept .led-c-dept{display:block}
-/* Department lines: each department has a colour, a stripe pattern and its text name, so no row relies on hue alone.
+/* Department lines: each department has a colour and a shape beside its text name, so no row relies on hue alone.
    Colours are the Okabe-Ito set, lifted to clear 4.5:1 on the board's black screen (light and dark page alike, the screen is always dark). */
-#duty-board a.led-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;z-index:3;background:var(--dc,transparent)}
 #duty-board a.led-row[data-dept]{--dc:var(--hq-b8c0c8)}
-#duty-board a.led-row[data-dept=""]::before{display:none}
 #duty-board a.led-row[data-dept=dispatch]{--dc:var(--hq-56b4e9)}
-#duty-board a.led-row[data-dept=dispatch]::before{background:var(--dc)}
 #duty-board a.led-row[data-dept=superintend]{--dc:var(--hq-f0e442)}
-#duty-board a.led-row[data-dept=superintend]::before{background:repeating-linear-gradient(45deg,var(--dc) 0 3px,var(--hq-07090b) 3px 5px)}
 #duty-board a.led-row[data-dept=engineering]{--dc:var(--hq-3ddc97)}
-#duty-board a.led-row[data-dept=engineering]::before{background:repeating-linear-gradient(0deg,var(--dc) 0 4px,var(--hq-07090b) 4px 6px)}
 #duty-board a.led-row[data-dept=general-office]{--dc:var(--hq-e39bc4)}
-#duty-board a.led-row[data-dept=general-office]::before{background:repeating-linear-gradient(90deg,var(--dc) 0 2px,var(--hq-07090b) 2px 3px)}
 #duty-board a.led-row[data-dept=transportation]{--dc:var(--hq-ffa94d)}
-#duty-board a.led-row[data-dept=transportation]::before{background:radial-gradient(circle,var(--dc) 1.6px,var(--hq-07090b) 2px) 0 0/6px 6px}
 #duty-board a.led-row[data-dept=hq]{--dc:var(--hq-c3b1ff)}
-#duty-board a.led-row[data-dept=hq]::before{background:repeating-linear-gradient(-45deg,var(--dc) 0 3px,var(--hq-07090b) 3px 5px)}
+/* Project stripe: a solid 4px bar, 8px clear of the text. The colour follows the project (board-window.js projectSlot),
+   so one project keeps one colour. All seven clear 3:1 on both screens (black, and the brown of the light page). Rows with no project have no stripe. */
+#duty-board a.led-row::before{content:"";position:absolute;left:5px;top:.3rem;bottom:.3rem;width:4px;z-index:3;background:var(--pc,transparent)}
+#duty-board a.led-row[data-project="0"]{--pc:var(--hq-56b4e9)}
+#duty-board a.led-row[data-project="1"]{--pc:var(--hq-f0e442)}
+#duty-board a.led-row[data-project="2"]{--pc:var(--hq-3ddc97)}
+#duty-board a.led-row[data-project="3"]{--pc:var(--hq-e39bc4)}
+#duty-board a.led-row[data-project="4"]{--pc:var(--hq-ffa94d)}
+#duty-board a.led-row[data-project="5"]{--pc:var(--hq-c3b1ff)}
+#duty-board a.led-row[data-project="6"]{--pc:var(--hq-b8c0c8)}
 #duty-board a.led-row[data-dept] .led-layer:not(.t-alert):not(.t-ack) .led-c-dept{color:var(--dc)!important}
 #duty-board .led-c-dept::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.4em;background:var(--dc);vertical-align:baseline}
 #duty-board a.led-row[data-dept=dispatch] .led-c-dept::before{border-radius:50%}
@@ -431,7 +442,7 @@ html.board-pop #duty-board .led-title{font-size:1.2em}
   #duty-board .led-head{padding:.38rem .55rem;gap:.35rem .5rem}
   #duty-board .led-bezel{padding:.3rem .35rem}
   #duty-board .led-cols{display:none}
-  #duty-board .led-layer{grid-template-columns:minmax(0,1fr) auto;gap:.45rem;padding:.34rem .5rem .34rem calc(.5rem - 3px);font-size:.73rem;letter-spacing:.025em}
+  #duty-board .led-layer{grid-template-columns:minmax(0,1fr) auto;gap:.45rem;padding:.34rem .5rem .34rem calc(.5rem + 4px);font-size:.73rem;letter-spacing:.025em}
   #duty-board .led-c-go{display:none}
 }
 @media(prefers-reduced-motion:reduce){
@@ -499,7 +510,7 @@ function paint(id){
   const p=row&&row[2];
   const root=document.documentElement;
   ["--brand","--link","--brand-2","--btn-bg","--btn-bg-hover","--thead-bg","--info","--info-text","--info-bg","--accent","--on-brand","--ok","--ok-text","--ok-bg","--green","--brass-text","--bg-page","--bg-page-deep","--bg-grid","--bg-glow-1","--bg-glow-2","--surface","--surface-card","--surface-2","--surface-hover","--border","--border-strong","--chrome-bg","--chrome-bg-2"].forEach(k=>root.style.removeProperty(k));
-  if(!p){live.textContent="";return}
+  if(!p){live.textContent="";if(window.HARTHqTheme&&window.HARTHqTheme.edgeCss)live.textContent=window.HARTHqTheme.edgeCss();return}
   const dark=root.classList.contains("night")||root.dataset.theme==="dark";
   const accent=dark?p.cap:p.box;
   root.style.setProperty("--brand",accent);
@@ -536,7 +547,10 @@ function paint(id){
   }else{
     root.style.setProperty("--brass-text",p.box);
   }
-  live.textContent="header:not(.mast)>div:first-child,.desk .tray,.strip,.wing>summary,.ribbon,.tree .chief,.primary,button[aria-pressed=true],thead,th{background:"+p.box+" !important;color:"+p.ink+" !important;border-color:"+p.line+" !important}header:not(.mast)>div:first-child{border-left:4px solid "+p.edge+" !important}header:not(.mast)>div:first-child .cap{color:"+p.cap+" !important}header:not(.mast) h1{color:"+p.ink+" !important}.desk .box,.box,.pair .box{border-top:4px solid "+p.box+" !important}.desk .box:nth-child(even){border-top-color:"+p.card+" !important}.desk .tray,.strip,.wing>summary,.ribbon{border-top-color:"+p.edge+" !important}main :is(a,.row b,h2,h3,summary,button){color:"+accent+" !important}.desk .tray :is(a,h2,h3,button,summary,b,p,small),.strip :is(a,b),.wing>summary,.wing>summary span,.ribbon,.ribbon a,.tree .chief,thead,th,button[aria-pressed=true],.primary{color:"+p.ink+" !important}.meter i,.track i{background:"+p.edge+" !important}.desk .tray{--sheet:"+p.card+";--wash:"+p.box+";--line:"+p.line+"}.desk .tray button{background:"+p.card+" !important;color:"+p.ink+" !important;border-color:"+p.line+" !important}.desk .tray button[aria-pressed=true]{background:"+p.edge+" !important;color:#1a1406 !important}.ok,.wire b,.grade b,.grade .row b,#lamps{color:"+tone+" !important;border-color:"+tone+" !important}body{--green:"+tone+" !important;--ok:"+tone+" !important;--ok-text:"+tone+" !important;--ok-bg:"+(dark?shade(p.box,-22):shade(p.box,148))+" !important}.node:not(.bad) i,html.night .node:not(.bad) i{background:radial-gradient(circle at 38% 30%,#fff7ea,"+p.cap+" 70%) !important;box-shadow:0 0 0 .35em #1b1511,0 0 0 .45em "+p.edge+",0 0 1.2em "+p.cap+" !important}.map svg path[stroke='#85cec6']{stroke:"+p.cap+" !important}.chart svg[style*='80dbb1']{color:"+p.cap+" !important}html:not(.night) .metric svg[style*='80dbb1']{color:"+tone+" !important}html.night .metric svg[style*='80dbb1'],[data-theme=dark] .metric svg[style*='80dbb1']{color:"+p.cap+" !important}.map .node.bad,.map .node.bad span{color:var(--red) !important}"+(dark?".night body,[data-theme=dark] body{--paper:"+shade(p.box,-42)+" !important;--sheet:"+p.box+" !important;--cell:"+shade(p.box,-14)+" !important;--line:"+p.line+" !important}.night header:not(.mast),[data-theme=dark] header:not(.mast),.night body>.mast,[data-theme=dark] body>.mast{background:"+shade(p.box,-42)+" !important}.night .box,[data-theme=dark] .box{background:"+p.box+" !important}.night .wire>*,[data-theme=dark] .wire>*{background:"+shade(p.box,-14)+" !important;color:"+p.ink+" !important}":"html:not(.night) body{--rust:"+p.box+" !important;--brand:"+p.box+" !important;--ok:"+p.box+" !important;--link:"+p.box+" !important}html:not(.night) :is(.cap,h2,h3,a,.row b,.ok,.wire b,.grade b,.grade .row b,summary){color:"+p.box+" !important}html:not(.night) .desk .tray :is(.cap,h2,h3,a,b,button,summary,p,small),.strip :is(a,b),.wing>summary,.wing>summary span,.ribbon,.ribbon a{color:"+p.ink+" !important}html:not(.night) .map :is(.node,.maplabel){color:#fff5e6 !important}html:not(.night) .map .node span{color:#dfc9af !important}html:not(.night) .map .node.bad,html:not(.night) .map .node.bad span{color:#ffa698 !important}html:not(.night) header:not(.mast)>div:first-child .cap{color:"+p.cap+" !important}html:not(.night) :is(.tb-kicker,.dir-kicker){color:"+p.box+" !important}html:not(.night) main .box.strip :is(a,b,span){color:"+p.ink+" !important}");
+  live.textContent="header:not(.mast)>div:first-child,.desk .tray,.strip,.wing>summary,.ribbon,.tree .chief,.primary,button[aria-pressed=true],thead,th{background:"+p.box+" !important;color:"+p.ink+" !important;border-color:"+p.line+" !important}header:not(.mast)>div:first-child{border-left:4px solid "+p.edge+" !important}header:not(.mast)>div:first-child .cap{color:"+p.cap+" !important}header:not(.mast) h1{color:"+p.ink+" !important}.desk .box,.box,.pair .box{border-top:4px solid "+p.box+" !important}.desk .box:nth-child(even){border-top-color:"+p.card+" !important}.desk .tray,.strip,.wing>summary,.ribbon{border-top-color:"+p.edge+" !important}main :is(a,.row b,h2,h3,summary,button):not(:where(.primary,[aria-pressed=true],.wing>summary,.ribbon *,.strip *,.tree .chief *,.desk .tray *)){color:"+accent+" !important}.desk .tray :is(a,h2,h3,button,summary,b,p,small),.strip :is(a,b),.wing>summary,.wing>summary span,.ribbon,.ribbon a,.tree .chief,thead,th,button[aria-pressed=true],.primary{color:"+p.ink+" !important}.meter i,.track i{background:"+p.edge+" !important}.desk .tray{--sheet:"+p.card+";--wash:"+p.box+";--line:"+p.line+"}.desk .tray button{background:"+p.card+" !important;color:"+p.ink+" !important;border-color:"+p.line+" !important}.desk .tray button[aria-pressed=true]{background:"+p.edge+" !important;color:#1a1406 !important}.ok,.wire b,.grade b,.grade .row b,#lamps{color:"+tone+" !important;border-color:"+tone+" !important}body{--green:"+tone+" !important;--ok:"+tone+" !important;--ok-text:"+tone+" !important;--ok-bg:"+(dark?shade(p.box,-22):shade(p.box,148))+" !important}.node:not(.bad) i,html.night .node:not(.bad) i{background:radial-gradient(circle at 38% 30%,#fff7ea,"+p.cap+" 70%) !important;box-shadow:0 0 0 .35em #1b1511,0 0 0 .45em "+p.edge+",0 0 1.2em "+p.cap+" !important}.map svg path[stroke='#85cec6']{stroke:"+p.cap+" !important}.chart svg[style*='80dbb1']{color:"+p.cap+" !important}html:not(.night) .metric svg[style*='80dbb1']{color:"+tone+" !important}html.night .metric svg[style*='80dbb1'],[data-theme=dark] .metric svg[style*='80dbb1']{color:"+p.cap+" !important}.map .node.bad,.map .node.bad span{color:var(--red) !important}"+(dark?".night body,[data-theme=dark] body{--paper:"+shade(p.box,-42)+" !important;--sheet:"+p.box+" !important;--cell:"+shade(p.box,-14)+" !important;--line:"+p.line+" !important}.night header:not(.mast),[data-theme=dark] header:not(.mast),.night body>.mast,[data-theme=dark] body>.mast{background:"+shade(p.box,-42)+" !important}.night .box,[data-theme=dark] .box{background:"+p.box+" !important}.night .wire>*,[data-theme=dark] .wire>*{background:"+shade(p.box,-14)+" !important;color:"+p.ink+" !important}":"html:not(.night) body{--rust:"+p.box+" !important;--brand:"+p.box+" !important;--ok:"+p.box+" !important;--link:"+p.box+" !important}html:not(.night) :is(.cap,h2,h3,a,.row b,.ok,.wire b,.grade b,.grade .row b,summary):not(:where(.skip-link,.ribbon,.strip,.tree .chief,.desk .tray,.wing>summary) *):not(:where(.skip-link)){color:"+p.box+" !important}html:not(.night) .desk .tray :is(.cap,h2,h3,a,b,button,summary,p,small),html:not(.night) .strip :is(a,b),html:not(.night) .wing>summary,html:not(.night) .wing>summary span,html:not(.night) .ribbon,html:not(.night) .ribbon a{color:"+p.ink+" !important}html:not(.night) .map :is(.node,.maplabel){color:#fff5e6 !important}html:not(.night) .map .node span{color:#dfc9af !important}html:not(.night) .map .node.bad,html:not(.night) .map .node.bad span{color:#ffa698 !important}html:not(.night) header:not(.mast)>div:first-child .cap{color:"+p.cap+" !important}html:not(.night) :is(.tb-kicker,.dir-kicker){color:"+p.box+" !important}html:not(.night) main .box.strip :is(a,b,span){color:"+p.ink+" !important}");
+  // control borders reach 3:1 against the page surfaces; the palette line colour is a hairline for row rules
+  const pale=!dark&&(parseInt(p.box.slice(1,3),16)*299+parseInt(p.box.slice(3,5),16)*587+parseInt(p.box.slice(5,7),16)*114)/1000>150;
+  if(window.HARTHqTheme&&window.HARTHqTheme.edgeCss)live.textContent+=window.HARTHqTheme.edgeCss(dark||pale?p.ink:p.box,dark||pale?[p.box,p.card]:[]);
 }
 PALETTES.forEach(([id,name])=>{const o=document.createElement("option");o.value=id;o.textContent=name;select.appendChild(o)});
 let saved="seal";
@@ -742,7 +756,7 @@ const $=id=>document.getElementById(id);
 <p>…</p>
 </div>
 <p class=sub><a id="merges-today" href="/admin/super/#activity">…</a> · <a id="handoff-running" href="/admin/super/#sessions">…</a></p><a href="/admin/super/#projects">Open work ledger ↗</a></section>
-<section class=box><div class=cap>Today</div><h2><a href="/admin/signals/#status">Morning wire</a></h2><div class="wire"><a href="/admin/super/#projects">Main · CI<b id="wire-main">…</b></a><a href="/admin/signals/#latency">Internet · WAN<b id="wire-wan">…</b></a><a href="/admin/signals/#status">Plant · JMRI<b id="wire-jmri">…</b></a><a href="/admin/super/#deploys">Deploys<b id="wire-deploys">…</b></a></div><small class=ok id="wire-lamps">…</small>
+<section class=box><div class=cap>Today</div><h2><a href="/admin/signals/#status">Morning wire</a></h2><div class="wire"><a href="/admin/super/#projects">Main · CI<b id="wire-main">…</b></a><a href="/admin/signals/#latency">Internet · WAN<b id="wire-wan">…</b></a><a href="/admin/signals/#status">Plant · JMRI<b id="wire-jmri">…</b></a><a href="/admin/super/#deploys">Deploys<b id="wire-deploys">…</b></a></div><small id="wire-lamps">…</small>
 <small id="wire-ages">…</small><a class=row href="/admin/super/#sessions">Over 70% context<span id="wire-handoff">…</span></a>
 </section><section class="box grade"><div class=cap>Road foreman</div><h2><a href="/admin/super/#cards">Report cards</a></h2><a class=row href="/admin/super/#card-overall"><span>Overall</span><b data-card="project">…</b></a><a class=row href="/admin/super/#card-agent"><span>Agent experience</span><b data-card="ax">…</b></a><a class=row href="/admin/super/#card-code"><span>Code quality</span><b data-card="code">…</b></a><a class=row href="/admin/super/#card-data"><span>Data</span><b data-card="data">…</b></a><a class=row href="/admin/super/#card-ux"><span>Website UX</span><b data-card="ux">…</b></a><p class=sub>Change since last score</p><a href="/admin/super/#cards">Score history ↗</a></section>
 </div>
@@ -776,6 +790,7 @@ const $=id=>document.getElementById(id);
 </section>
 <script src="/admin/board-window.js"></script>
 <script src="/admin/alert-bell.js"></script>
+<script src="/admin/timetable-layout.js"></script>
 <script>
 (() => {
   const board = document.getElementById("duty-board");
@@ -877,7 +892,7 @@ const $=id=>document.getElementById(id);
 
   function rowSignature(row) {
     if (!row) return "EMPTY";
-    return [row.id, row.item, row.dept, row.status, row.severity, row.href, row.pinned ? 1 : 0, row.acknowledged ? 1 : 0].join("|");
+    return [row.id, row.item, row.dept, row.project, row.status, row.severity, row.href, row.pinned ? 1 : 0, row.acknowledged ? 1 : 0].join("|");
   }
 
   function buildCols(layout) {
@@ -974,12 +989,14 @@ const $=id=>document.getElementById(id);
     if (!row) {
       slot.el.classList.add("is-empty");
       slot.el.removeAttribute("data-dept");
+      slot.el.removeAttribute("data-project");
       slot.el.removeAttribute("href");
       slot.el.setAttribute("tabindex", "-1");
       slot.el.setAttribute("aria-hidden", "true");
     } else {
       slot.el.href = safeHref(row.href);
       slot.el.setAttribute("data-dept", window.HARTBoardWindow.deptKey(row.dept));
+      slot.el.setAttribute("data-project", window.HARTBoardWindow.projectSlot(row.project));
       slot.el.removeAttribute("tabindex");
       slot.el.removeAttribute("aria-hidden");
       if (row.severity === "alert") {
@@ -1222,6 +1239,7 @@ const $=id=>document.getElementById(id);
         isClearBanner: Boolean(r.isClearBanner),
         item: String(r.item || ""),
         dept: String(r.dept || ""),
+        project: String(r.project || ""),
         status,
         type: typeof r.type === "string" ? r.type : "",
         raised: typeof r.raised === "number" && Number.isFinite(r.raised) ? r.raised : null,
@@ -1348,13 +1366,25 @@ const $=id=>document.getElementById(id);
 #gm-gantt .key i.gbar.merged{background:var(--good)}#gm-gantt .key i.gbar.running{background:var(--accent)}#gm-gantt .key i.gbar.landing{background:var(--blue)}#gm-gantt .key i.gbar.waiting{background:var(--mute)}
 #gm-gantt .key i.gbar.late{background:repeating-linear-gradient(45deg,var(--mute) 0 2px,transparent 2px 4px);border:1px solid var(--bad);width:12px;height:6px}
 #gm-gantt .key .nowkey{color:var(--bad)}
-#sig-sup ol{list-style:none;margin:0;padding:0 0 0 1.1rem;border-left:3px solid var(--line)}
-#sig-sup li{position:relative;padding:.3em 0 .3em .9rem;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.2rem 1rem;align-items:baseline;border-bottom:1px dotted var(--line)}
-#sig-sup li::before{content:"";position:absolute;left:calc(-1.1rem - 8px);top:.75em;width:11px;height:11px;border-radius:50%;background:var(--ok);border:2px solid var(--sheet)}
-#sig-sup li.warn::before{background:var(--gold)}#sig-sup li.bad::before{background:var(--hq-b3261e)}#sig-sup li.idle::before{background:var(--mute)}
-#sig-sup li.sub{padding-left:2.2rem;font-size:.88em;color:var(--mute);border-bottom:0}#sig-sup li.sub::before{width:7px;height:7px;left:calc(-1.1rem - 6px);top:.9em;background:var(--mute)}
-#sig-sup b{font-weight:600}#sig-sup .t{font-variant-numeric:tabular-nums;color:var(--mute)}
+/* Network timetable: rows in an ol, rails and dots in an svg laid over them (drawn by hartPaintTimetable from www/admin/timetable-layout.js). */
+#sig-sup-body{position:relative}
+#sig-sup-body svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#sig-sup ol{list-style:none;padding:0 0 0 var(--gutter,34px);margin:0}
+#sig-sup li{display:grid;grid-template-columns:minmax(5.8rem,1fr) auto minmax(0,max-content);gap:0 6px;align-items:baseline;padding:.3em 0;border-bottom:1px dotted var(--line)}
+#sig-sup li>*{white-space:nowrap}
+#sig-sup b{font-weight:600}
+#sig-sup .t,#sig-sup .sub{color:var(--mute)}
+#sig-sup .t{font-size:.875rem;text-align:right;font-variant-numeric:tabular-nums}
+#sig-sup .sub{font-size:.88em;border:0;padding-left:1.1rem;grid-template-columns:minmax(0,1fr) auto auto}
+#sig-sup .sub .t:nth-child(2){margin-right:1em}
+#sig-sup li:not(.radio) .t:last-child{max-width:8.6em}
+#sig-sup .radio .t:last-child{grid-column:1/-1}
+/* with more than three lanes the gutter eats width: keep each name and value on one line */
+#sig-sup-body.wide li:not(.sub){grid-template-columns:minmax(max-content,1fr) auto minmax(0,max-content)}
 #sig-sup p{margin:.4em 0 0;color:var(--mute)}
+#sig-sup path{stroke:var(--line);stroke-width:3;fill:none}
+#sig-sup circle{fill:var(--ok);stroke:var(--sheet);stroke-width:2}
+#sig-sup circle.bad{fill:var(--hq-b3261e)}#sig-sup circle.warn{fill:var(--gold)}#sig-sup circle.idle{fill:var(--mute)}
 </style>
 <div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
 <section class="box" id="gm-gantt" aria-label="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
@@ -1837,6 +1867,20 @@ document.getElementById("ticket-text").addEventListener("input", event => {
 
 document.getElementById("decisions").addEventListener("click", event => {
   const button = event.target.closest("button");
+  if (button && button.classList.contains("dshow")) {
+    try { localStorage.removeItem(HART_HIDDEN_KEY); } catch (e) {}
+    if (typeof window.hartRepaintDecisions === "function") window.hartRepaintDecisions();
+    return;
+  }
+  if (button && button.classList.contains("dx")) {
+    event.preventDefault(); // the X sits in the summary; it must not fold or open the card
+    const card = button.closest("details[data-id]");
+    const all = hartHiddenLoad();
+    all[card.dataset.id] = Date.now();
+    try { localStorage.setItem(HART_HIDDEN_KEY, JSON.stringify(all)); } catch (e) {}
+    if (typeof window.hartRepaintDecisions === "function") window.hartRepaintDecisions();
+    return;
+  }
   const details = button && button.closest("details[data-id]");
   if (!details) return;
   if (button.dataset.letter) hartSetPick(details, button.dataset.letter);
@@ -1855,7 +1899,21 @@ document.getElementById("decisions").addEventListener("input", event => {
   hartShowPick(details);
 });
 
+// why: the X hides a card on this browser only (localStorage); nothing is sent and the decision stays open
+const HART_HIDDEN_KEY = "hart.decisions.hidden";
+function hartHiddenLoad() {
+  try { const got = JSON.parse(localStorage.getItem(HART_HIDDEN_KEY) || "{}"); return got && typeof got === "object" && !Array.isArray(got) ? got : {}; } catch (e) { return {}; }
+}
+function hartHiddenPrune(waitingIds) {
+  const all = hartHiddenLoad();
+  const kept = {};
+  Object.keys(all).forEach(id => { if (waitingIds.has(id)) kept[id] = all[id]; });
+  if (Object.keys(kept).length !== Object.keys(all).length) try { localStorage.setItem(HART_HIDDEN_KEY, JSON.stringify(kept)); } catch (e) {}
+  return kept;
+}
+
 function hartPaintDecisions(got, now) {
+  window.hartRepaintDecisions = () => hartPaintDecisions(got, now);
   const count = document.getElementById("decision-count");
   const age = document.getElementById("decision-age");
   const items = document.getElementById("decision-items");
@@ -1900,19 +1958,22 @@ function hartPaintDecisions(got, now) {
     const label = hartAges(oldest.item.at, now);
     age.textContent = "Oldest · " + (label ? label.long : "Missing at");
   }
+  const hidden = hartHiddenPrune(waitingIds);
+  let hiddenCount = 0;
   stamped.sort((a, b) => {
     if (Number.isNaN(a.t) && Number.isNaN(b.t)) return 0;
     if (Number.isNaN(a.t)) return 1;
     if (Number.isNaN(b.t)) return -1;
     return a.t - b.t;
-  }).forEach((row, index) => {
+  }).forEach(row => {
     const item = row.item || {};
     const details = document.createElement("details");
     if (typeof item.id === "string") details.dataset.id = item.id;
-    details.open = opened.size ? opened.has(item.id) : index === 0;
+    details.open = opened.has(item.id);
     const summary = document.createElement("summary");
     const when = hartAges(item.at, now);
-    summary.append(hartEl("small", when ? when.short : "Missing at"), document.createTextNode(hartField(item, "text")));
+    summary.append(document.createTextNode(hartField(item, "text")));
+    if (details.dataset.id) summary.append(hartEl("button", "×", { type: "button", class: "dx", title: "Hide this card here. The decision stays open.", "aria-label": "Hide " + details.dataset.id + " on this browser; the decision stays open" }));
     const meta = ["id", "project", "title", "lane"].map(key => hartField(item, key));
     if (!item || typeof item !== "object" || !("flag" in item)) meta.push("Missing flag");
     else if (item.flag) meta.push(String(item.flag));
@@ -1930,9 +1991,12 @@ function hartPaintDecisions(got, now) {
       details.lastChild.append(note, hartEl("button", "Save", { type: "button", class: "save" }));
     }
     details.append(document.createElement("output"));
+    details.append(hartEl("small", when ? when.short : "Missing at", { class: "dwhen" }));
+    if (details.dataset.id && hidden[details.dataset.id]) { hiddenCount += 1; return; }
     items.append(details);
     if (options && details.dataset.id) hartShowPick(details);
   });
+  if (hiddenCount) items.append(hartEl("button", hiddenCount + " hidden here · show", { type: "button", class: "dshow" }));
   hartPaintRecorded(items, picks, recorded);
   if (typingId) {
     const again = items.querySelector('details[data-id="' + typingId + '"] textarea.note');
@@ -2125,20 +2189,18 @@ function hartPaintNet(got) {
 
 function hartPaintLamps(got) {
   const node = document.getElementById("wire-lamps");
-  if (!got.ok) { node.textContent = got.error; node.classList.remove("ok"); return; }
+  if (!got.ok) { node.textContent = got.error; return; }
   const lamps = got.data.lamps;
-  if (!lamps || typeof lamps !== "object") { node.textContent = "Missing lamps"; node.classList.remove("ok"); return; }
+  if (!lamps || typeof lamps !== "object") { node.textContent = "Missing lamps"; return; }
   const parts = [];
-  let allOn = true;
   for (const [key, label] of HART_LAMPS) {
-    if (!(key in lamps)) { parts.push(label + " Missing"); allOn = false; continue; }
-    const state = hartLamp(lamps[key]);
-    if (!state) { parts.push(label + " Missing"); allOn = false; continue; }
-    parts.push("● " + label + " " + state);
-    if (state !== "on") allOn = false;
+    const state = key in lamps ? hartLamp(lamps[key]) : null;
+    const lamp = document.createElement("span");
+    lamp.textContent = state ? "● " + label + " " + state : label + " Missing";
+    lamp.setAttribute("data-lamp", state || "unknown");
+    parts.push(lamp);
   }
-  node.textContent = parts.join("　");
-  node.classList.toggle("ok", allOn);
+  node.replaceChildren(...parts.flatMap((p, n) => (n ? [document.createTextNode("　"), p] : [p])));
 }
 
 function hartPaintNews(got) {
@@ -2265,6 +2327,7 @@ function hartBoardRows(work, summary, net, now) {
             severity: "info",
             item: item + (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardItem(lane.id) : ""),
             dept: "SUPERINTEND",
+            project: String(project.id || ""),
             value: "STARTED " + hartClock(lane.started),
             href: "/admin/super/#projects"
           });
@@ -2281,6 +2344,7 @@ function hartBoardRows(work, summary, net, now) {
             severity: "warn",
             item: item,
             dept: "SUPERINTEND",
+            project: String(project.id || ""),
             value: hartSpanLabel("LATE", now - instant),
             href: "/admin/super/#projects"
           });
@@ -2296,6 +2360,7 @@ function hartBoardRows(work, summary, net, now) {
           severity: "active",
           item: item,
           dept: "SUPERINTEND",
+          project: String(project.id || ""),
           value: value,
           href: "/admin/super/#projects"
         });
@@ -2462,49 +2527,80 @@ function hqPaintHome(hq) {
   hqSet("idx-rules", r && typeof r.count === "number" ? "Rules without an enforcer · " + r.count : "Rules without an enforcer · " + HQ_NR);
 }
 
-// Signal supervisor timetable: the status page mesh (netdata.json mesh and train_ap) as stops down a line.
-// Wide pages only; on a narrow page the section stays hidden and nothing is drawn.
+// Signal supervisor timetable: the status page mesh (netdata.json mesh and train_ap) as a branching timetable.
+// Rows and lanes come from www/admin/timetable-layout.js; this draws them. Wide pages only; on a narrow page the section stays hidden and nothing is drawn.
 const hartWideMq = window.matchMedia("(min-width: 1331px)");
 let hartLastNet = null;
+let hartTimetableWatch = null;
 function hartPaintTimetable(got) {
   if (got) hartLastNet = got;
   const box = document.getElementById("sig-sup-body");
   if (!box || !hartLastNet || !hartWideMq.matches) return;
   const net = hartLastNet;
+  if (hartTimetableWatch) hartTimetableWatch.disconnect();
   while (box.firstChild) box.removeChild(box.firstChild);
   const d = net.ok && net.data ? net.data : null;
-  const nodes = d && d.mesh && Array.isArray(d.mesh.nodes) ? d.mesh.nodes.filter(n => n && typeof n === "object" && typeof n.name === "string") : [];
-  if (!nodes.length) { box.append(hartEl("p", "The mesh is not recorded.")); return; }
-  const now = d.now && typeof d.now === "object" ? d.now : {};
-  const ts = typeof now.ts === "string" ? Date.parse(now.ts) : NaN;
-  const old = Number.isNaN(ts) || Date.now() - ts > 15 * 60 * 1000;
-  const state = k => (old || !now.status || !now.status[k] ? "idle" : now.status[k]);
-  const link = x => (old ? "idle" : (x.loss >= 100 || (x.backhaul && x.backhaul !== "Good" && x.backhaul !== "—")) ? "bad" : x.loss > 0 ? "warn" : "good");
-  const cl = x => (typeof x.clients === "number" ? x.clients : 0);
-  const ms = v => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10) / 10 + " ms" : "");
-  const txt = v => (typeof v === "string" || typeof v === "number" ? String(v).replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, "[hidden]") : "");
+  const built = d ? HartTimetable.stops(d, Date.now()) : null;
+  if (!built) { box.append(hartEl("p", "The mesh is not recorded.")); return; }
+  const rows = HartTimetable.layout(built.tree);
+  const lanes = rows.lane;
+  box.classList.toggle("wide", lanes > 2);
   const ol = hartEl("ol", null);
-  const stop = (cls, name, mid, end, sub) => {
-    const li = hartEl("li", null, { class: ((cls === "good" || cls === "on" ? "" : cls) + (sub ? " sub" : "")).trim() });
-    li.append(hartEl(sub ? "span" : "b", name), hartEl("span", mid || "", { class: "t" }), hartEl("span", end || "", { class: "t" }));
+  rows.rows.forEach(r => {
+    const li = hartEl("li", null, { class: r.sub ? "sub" : r.radio ? "radio" : "" });
+    r.label = hartEl(r.sub ? "span" : "b", r.name);
+    li.append(r.label, hartEl("span", r.mid || "", { class: "t" }), hartEl("span", r.end || "", { class: "t" }));
     ol.append(li);
-  };
-  stop(state("inet"), "Internet", ms(now.inet_ms), now.wan_ok === false ? "down" : now.wan_ok === true ? "up" : "");
-  const root = nodes.find(x => x.parent == null) || nodes[0];
-  const order = [root].concat(nodes.filter(x => x !== root).sort((a, b) => (a.hops || 0) - (b.hops || 0)));
-  order.forEach(x => {
-    stop(x === root ? "good" : link(x), txt(x.name), cl(x) + " clients", x === root ? "router" : [txt(x.backhaul), ms(x.ms)].filter(Boolean).join(" · "));
-    (Array.isArray(x.keys) ? x.keys : []).filter(k => k && k.key !== "mt300n").forEach(k => stop("idle", txt(k.label), txt(k.how), "", true));
   });
-  const ap = d.train_ap && typeof d.train_ap === "object" ? d.train_ap : null;
-  if (ap) {
-    const tc = d.train_clients || {};
-    stop(state("mt300n"), txt(ap.ssid) || "Train network", (tc.label === "live" && Array.isArray(tc.clients) ? tc.clients.length : "?") + " clients", txt(ap.radio));
-    if (String(now.pi_ap || "").includes("RPi-JMRI")) stop(state("pi"), "Train Pi", ms(now.pi_ms), now.jmri_up === true ? "JMRI running" : now.jmri_up === false ? "JMRI down" : "");
-  }
-  box.append(ol);
+  // Lane pitch shrinks from 16 px to 11 px (a dot's width) as lanes are added; the gutter grows with them.
+  const pitch = Math.max(11, Math.min(16, 32 / Math.max(1, lanes)));
+  box.style.setProperty("--gutter", (lanes <= 2 ? Math.max(34, 21 + lanes * pitch) : 20 + lanes * pitch) + "px");
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  box.append(ol, svg);
   const un = typeof d.mesh.unplaced === "number" ? d.mesh.unplaced : 0;
-  box.append(hartEl("p", (nodes.reduce((a, x) => a + cl(x), 0) + un) + " clients on the house network" + (un > 0 ? " (" + un + " unplaced)" : "") + (old ? " · readings are stale" : "")));
+  const cl = x => (x && typeof x.clients === "number" ? x.clients : 0);
+  const all = d.mesh.nodes.filter(n => n && typeof n === "object" && typeof n.name === "string");
+  box.append(hartEl("p", (all.reduce((a, x) => a + cl(x), 0) + un) + " clients on the house network" + (un > 0 ? " (" + un + " unplaced)" : "") + (built.old ? " · readings are stale" : "")));
+  const rs = rows.rows;
+  function draw() {
+    const top = box.getBoundingClientRect().top;
+    rs.forEach(r => {
+      r.x = 6 + r.lane * pitch;
+      r.y = r.label.getBoundingClientRect().top - top + parseFloat(getComputedStyle(r.label).lineHeight) / 2;
+    });
+    let route = "";
+    rs.forEach(r => {
+      const p = r.parent;
+      if (!p) return;
+      route += "M" + p.x + " " + p.y;
+      if (r.x !== p.x) {
+        const h = Math.sign(r.y - p.y) * Math.min(Math.abs(r.y - p.y) - 4, lanes > 2 ? 24 : 24 + (r.x - p.x) * .48);
+        route += " c0 " + h * .55 + " " + (r.x - p.x) + " " + h * .45 + " " + (r.x - p.x) + " " + h;
+      }
+      route += " V" + r.y;
+    });
+    // The left rail runs on to the last row when the last stop is on a side lane.
+    if (rs[rs.length - 1].lane !== 0) {
+      const end = rs.slice().reverse().find(r => r.lane === 0);
+      route += "M" + end.x + " " + end.y + " V" + rs[rs.length - 1].y;
+    }
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", route);
+    svg.replaceChildren(path);
+    rs.forEach(r => {
+      const dot = document.createElementNS(ns, "circle");
+      dot.setAttribute("cx", r.x);
+      dot.setAttribute("cy", r.y);
+      dot.setAttribute("r", r.sub ? 2.5 : 4.5);
+      dot.setAttribute("class", r.status);
+      svg.append(dot);
+    });
+  }
+  hartTimetableWatch = new ResizeObserver(draw);
+  hartTimetableWatch.observe(ol);
+  draw();
 }
 hartWideMq.addEventListener("change", () => { hartPaintTimetable(null); hartPaintGantt(null); });
 

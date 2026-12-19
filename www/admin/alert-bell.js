@@ -79,6 +79,7 @@
           overdue: true,
           item: item + (many ? " · " + upper(lane.id) : ""),
           dept: "SUPERINTEND",
+          project: String(project.id || ""),
           value: span("LATE", now - instant),
           href: base + "/admin/super/#projects"
         });
@@ -105,6 +106,7 @@
         severity: "alert",
         item: label,
         dept: "GENERAL OFFICE",
+        project: String(d.project || ""),
         value: span("WAIT", Math.max(0, now - t)),
         href: base + "/admin/#decisions"
       });
