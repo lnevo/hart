@@ -1,15 +1,5 @@
 #!/usr/bin/env hart-python
-"""Headquarters contrast sweep: every admin page, every palette in its Theme list, light and dark, rated against WCAG AA.
-
-    python3 www/scripts/admin_contrast.py                    # all pages, all palettes, both themes
-    python3 www/scripts/admin_contrast.py --page eng --palette blueprint --theme dark -v
-    python3 www/scripts/admin_contrast.py --defaults         # each page's own palette only (the fast check)
-    python3 www/scripts/admin_contrast.py --shots DIR        # also a screenshot per page, palette and theme
-
-Text needs 4.5:1 (3:1 for large text), a control's border or fill needs 3:1 against the page, and a focus ring needs 3:1.
-The probe (admin_contrast_probe.js) reads the colours as painted, so a palette rule that picks a bad text colour shows
-here and a stylesheet token check does not. Exit 1 when any pair fails. Needs headless Chrome (ux_cdp.py finds it).
-"""
+"""Headquarters contrast sweep, every palette in light and dark: wiki/projects/headquarters.md, lane T6."""
 
 from __future__ import annotations
 
@@ -28,11 +18,19 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+hartlib.root.use("www/scripts")
 import ux_cdp  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 WWW = ROOT / "www"
+HELP = """python3 www/scripts/admin_contrast.py                    # all pages, all palettes, both themes
+    python3 www/scripts/admin_contrast.py --page eng --palette blueprint --theme dark -v
+    python3 www/scripts/admin_contrast.py --defaults         # each page's own palette only (the fast check)
+    python3 www/scripts/admin_contrast.py --shots DIR        # also a screenshot per page, palette and theme
+
+Text needs 4.5:1 (3:1 for large text), a control's border or fill needs 3:1 against the page, and a focus ring needs 3:1.
+The probe (admin_contrast_probe.js) reads the colours as painted, so a palette rule that picks a bad text colour shows
+here and a stylesheet token check does not. Exit 1 when any pair fails. Needs headless Chrome (ux_cdp.py finds it)."""
 PROBE = (WWW / "scripts" / "admin_contrast_probe.js").read_text(encoding="utf-8")
 PAGES = {
     "home": "/admin/index.html",
@@ -75,7 +73,7 @@ def rating(row: dict[str, Any]) -> bool:
 
 
 def failures(result: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
-    """The rows of one probe result that fall short, by kind, worst first, each distinct pair once."""
+    # why: one probe result keeps the rows that fall short, by kind, worst first, each distinct pair once
     out: dict[str, list[dict[str, Any]]] = {}
     for kind in KINDS:
         seen: set[tuple[str, ...]] = set()
@@ -104,8 +102,9 @@ def serve(directory: Path) -> tuple[http.server.ThreadingHTTPServer, int]:
 
 
 def sweep_page(
-    tab: ux_cdp.Tab, base: str, path: str, theme: str, only: list[str], shots: Path | None, name: str
+    tab: ux_cdp.Tab, page: tuple[str, str], theme: str, only: list[str], shot: tuple[Path, str] | None
 ) -> list[tuple[str, dict[str, Any]]]:
+    base, path = page
     tab.goto(f"{base}{path}{'&' if '?' in path else '?'}theme={theme}")
     time.sleep(0.6)
     if path in PAINT_LAMPS:
@@ -123,7 +122,8 @@ def sweep_page(
             time.sleep(SETTLE_S)
         result = tab.eval(PROBE)
         results.append((pid or default, result))
-        if shots:
+        if shot:
+            shots, name = shot
             shots.mkdir(parents=True, exist_ok=True)
             tab.eval("window.scrollTo(0, 0)")
             data = tab.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True})["data"]
@@ -136,7 +136,7 @@ def sweep_page(
 def run(
     pages: list[str], themes: list[str], palettes: list[str], shots: Path | None, site: Path = WWW
 ) -> dict[str, Any]:
-    """{page: {theme: {palette: {kind: [bad rows]}}}} for the pages named, built from the files under www/."""
+    # why: the report is {page: {theme: {palette: {kind: [bad rows]}}}}, built from the files under the site folder
     server, port = serve(site)
     base = f"http://127.0.0.1:{port}"
     report: dict[str, Any] = {}
@@ -146,7 +146,7 @@ def run(
                 tab = browser.tab(WIDTH, False)
                 try:
                     for theme in themes:
-                        rows = sweep_page(tab, base, PAGES[name], theme, palettes, shots, name)
+                        rows = sweep_page(tab, (base, PAGES[name]), theme, palettes, (shots, name) if shots else None)
                         for pid, result in rows:
                             bad = failures(result)
                             bad["measured"] = result.get("measured", 0)  # type: ignore[assignment]
@@ -182,12 +182,14 @@ def summary(report: dict[str, Any], verbose: bool) -> int:
     for (pid, theme), n in sorted(per_palette.items()):
         if n:
             print(f"  {pid or '(none)'} {theme}: {n}")
-    print(f"admin_contrast: {total} pair(s) below AA across {sum(len(p) for t in report.values() for p in t.values())} views")
+    print(
+        f"admin_contrast: {total} pair(s) below AA across {sum(len(p) for t in report.values() for p in t.values())} views"
+    )
     return 1 if total else 0
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--page", action="append", choices=sorted(PAGES), help="a page (repeatable); default all")
     ap.add_argument("--theme", action="append", choices=THEMES, help="light or dark (repeatable); default both")
     ap.add_argument("--palette", action="append", help="a palette id (repeatable); default every one in the list")
