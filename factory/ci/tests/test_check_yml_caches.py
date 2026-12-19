@@ -92,5 +92,23 @@ class Caches(unittest.TestCase):
         self.assertNotIn("report-cards-warm", needs.group(1))
 
 
+class SchematicCacheKeys(unittest.TestCase):
+    # why: entries are keyed on sys.version, so a cache key without it keeps hitting entries that all miss
+
+    def test_every_schematic_cache_key_names_the_python_version_and_its_job_sets_the_id(self) -> None:
+        seen = 0
+        for name, text in jobs().items():
+            keys = re.findall(r"key: (schematic-[^\n]+)", text)
+            for key in keys:
+                seen += 1
+                with self.subTest(job=name, key=key[:40]):
+                    self.assertIn("schematic-py${{ steps.python.outputs.python-version }}-", key)
+                    self.assertIn("      - id: python\n        uses: actions/setup-python@", text)
+            for fallback in re.findall(r"^\s+(schematic-[^\n]*-)$", text, re.M):
+                with self.subTest(job=name, restore=fallback):
+                    self.assertTrue(fallback.startswith("schematic-py${{ steps.python.outputs.python-version }}-"))
+        self.assertEqual(4, seen)
+
+
 if __name__ == "__main__":
     unittest.main()
