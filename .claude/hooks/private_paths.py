@@ -79,11 +79,17 @@ def message_parts(words: Sequence[str]) -> tuple[dict[int, str], bool]:
     return dropped, from_stdin
 
 
+# why: a substitution runs a command (`$(<file)` reads a file with no word for it), so such text stays in the match
+SUBSTITUTION = re.compile(r"\$\(|`|[<>]\(")
+
+
 def _command_secret(cmd: Any) -> tuple[str | None, list[str]]:
     dropped, from_stdin = message_parts(cmd.words)
-    texts = list(dropped.values()) + ([cmd.stdin] if from_stdin and cmd.stdin else [])
+    dropped = {n: t for n, t in dropped.items() if not SUBSTITUTION.search(t)}
+    plain_stdin = from_stdin and bool(cmd.stdin) and not SUBSTITUTION.search(cmd.stdin)
+    texts = list(dropped.values()) + ([cmd.stdin] if plain_stdin else [])
     kept = [w for n, w in enumerate(cmd.words) if n not in dropped]
-    kept += list(cmd.assigned.values()) + ([] if from_stdin else [cmd.stdin])
+    kept += list(cmd.assigned.values()) + ([] if plain_stdin else [cmd.stdin])
     return next((found for word in kept if (found := secret_in(word))), None), texts
 
 

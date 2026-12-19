@@ -146,6 +146,17 @@ class SecretFiles(unittest.TestCase):
             "for f in private/web-server/*; do echo $f; done",
             "< private/web-server/f cat; git commit -m e",
             "< .secrets cat; git commit -m s",
+            'git commit -m "$(<private/web-server/x)"',
+            'git commit -m "$(< private/web-server/x)"',
+            'gh pr create --title t --body "$(<private/web-server/x)"',
+            'gh pr create --title t --body "$(< private/web-server/x)"',
+            'gh issue comment 5 --body "$(<private/web-server/x)"',
+            'gh issue comment 5 --body "$(< .secrets)"',
+            'git commit -m "`cat private/web-server/x`"',
+            'git commit -m "`<private/web-server/x`"',
+            'git commit -m "x $(cat config.php)"',
+            'git commit -m "$(cat <(cat .secrets))"',
+            "git commit -F - <<EOF\n$(<private/web-server/x)\nEOF",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
