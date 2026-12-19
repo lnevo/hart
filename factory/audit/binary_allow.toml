@@ -90,3 +90,8 @@ why = "retired waybill documents"
 path = "archive/data/wiring/lcos/mockups/"
 max_mb = 2
 why = "retired signal manager mockups"
+
+[[allow]]
+path = "www/option/assets/docs/"
+max_mb = 7
+why = "temporary hand-made /option/ tour carries its 6.6 MB track guide PDF; owner will remove the page"
