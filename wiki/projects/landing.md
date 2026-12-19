@@ -1,7 +1,6 @@
 # Landing the unit redesign patches (2026-12-17)
 
-Status: active (owner's go 2026-12-17 23:08; queue in LANDING-PLAN.md of the Railroad org job folder)
-Lead: landing lead, since 2026-12-17 23:10
+Status: done (2026-12-19)
 Goal: Land the freeze patches in the plan's order, each as its own PR that applies to main and passes alone. Fix review findings on the PR, each through finding-verifier.
 
 ## Landed
