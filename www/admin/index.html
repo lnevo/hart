@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
 <script src="/admin/admin-theme.js"></script>
+<script>if(/[?&]board=pop\b/.test(location.search))document.documentElement.classList.add("board-pop")</script>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Headquarters · HART Railroad</title>
 <style>
 *{box-sizing:border-box}html{--paper:var(--hq-e4ebf0);--sheet:var(--hq-f9fbfc);--cell:white;--ink:var(--hq-121a22);--mute:var(--hq-4a5964);--line:var(--hq-b7c4cf);--brand:var(--hq-0a3d4a);--gold:var(--hq-c99212);--rust:var(--hq-7a5500);--wash:var(--hq-fbedc4);--ok:var(--hq-2d6a4f);--gap:14px;font:16px/1.48 "Source Sans 3","Avenir Next",system-ui,sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
@@ -350,6 +351,40 @@ html.night #duty-board,html[data-theme=dark] #duty-board{background:var(--btn-bg
 #duty-board .led-c-item{color:var(--hq-ffc145)!important;text-shadow:0 0 7px var(--hq-rgba-255-180-45-p38);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #duty-board .led-c-dept{display:none;color:var(--hq-d8922c)!important;text-shadow:0 0 5px var(--hq-rgba-220-145-40-p25);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88em}
 #duty-board.has-dept .led-c-dept{display:block}
+/* Department lines: each department has a colour, a stripe pattern and its text name, so no row relies on hue alone.
+   Colours are the Okabe-Ito set, lifted to clear 4.5:1 on the board's black screen (light and dark page alike, the screen is always dark). */
+#duty-board a.led-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;z-index:3;background:var(--dc,transparent)}
+#duty-board a.led-row[data-dept]{--dc:var(--hq-b8c0c8)}
+#duty-board a.led-row[data-dept=""]::before{display:none}
+#duty-board a.led-row[data-dept=dispatch]{--dc:var(--hq-56b4e9)}
+#duty-board a.led-row[data-dept=dispatch]::before{background:var(--dc)}
+#duty-board a.led-row[data-dept=superintend]{--dc:var(--hq-f0e442)}
+#duty-board a.led-row[data-dept=superintend]::before{background:repeating-linear-gradient(45deg,var(--dc) 0 3px,var(--hq-07090b) 3px 5px)}
+#duty-board a.led-row[data-dept=engineering]{--dc:var(--hq-3ddc97)}
+#duty-board a.led-row[data-dept=engineering]::before{background:repeating-linear-gradient(0deg,var(--dc) 0 4px,var(--hq-07090b) 4px 6px)}
+#duty-board a.led-row[data-dept=general-office]{--dc:var(--hq-e39bc4)}
+#duty-board a.led-row[data-dept=general-office]::before{background:repeating-linear-gradient(90deg,var(--dc) 0 2px,var(--hq-07090b) 2px 3px)}
+#duty-board a.led-row[data-dept=transportation]{--dc:var(--hq-ffa94d)}
+#duty-board a.led-row[data-dept=transportation]::before{background:radial-gradient(circle,var(--dc) 1.6px,var(--hq-07090b) 2px) 0 0/6px 6px}
+#duty-board a.led-row[data-dept=hq]{--dc:var(--hq-c3b1ff)}
+#duty-board a.led-row[data-dept=hq]::before{background:repeating-linear-gradient(-45deg,var(--dc) 0 3px,var(--hq-07090b) 3px 5px)}
+#duty-board a.led-row[data-dept] .led-layer:not(.t-alert):not(.t-ack) .led-c-dept{color:var(--dc)!important}
+#duty-board .led-c-dept::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.4em;background:var(--dc);vertical-align:baseline}
+#duty-board a.led-row[data-dept=dispatch] .led-c-dept::before{border-radius:50%}
+#duty-board a.led-row[data-dept=superintend] .led-c-dept::before{transform:rotate(45deg) scale(.85)}
+#duty-board a.led-row[data-dept=engineering] .led-c-dept::before{clip-path:polygon(50% 0,100% 100%,0 100%)}
+#duty-board a.led-row[data-dept=transportation] .led-c-dept::before{clip-path:polygon(0 0,100% 50%,0 100%)}
+#duty-board a.led-row[data-dept=hq] .led-c-dept::before{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+#duty-board a.led-row[data-dept=""] .led-c-dept::before{display:none}
+/* Pop-out: /admin/?board=pop shows only the board, every row at once, in large type, for a second screen */
+html.board-pop body>*:not(main):not(script):not(style),html.board-pop nav,html.board-pop footer,html.board-pop main>*:not(#duty-board),html.board-pop #led-all,html.board-pop #led-pop{display:none!important}
+html.board-pop,html.board-pop body{background:var(--hq-0a3d4a)}
+html.night.board-pop,html.night.board-pop body{background:var(--hq-1c2730)}
+html.board-pop main{padding:0}
+html.board-pop #duty-board{margin:0;min-height:100vh;border-radius:0;font-size:clamp(.9rem,1.05vw,1.5rem)}
+html.board-pop #duty-board .led-layer{font-size:1em;padding-block:.5em}
+html.board-pop #duty-board .led-col-bank{font-size:.8em}
+html.board-pop #duty-board .led-title{font-size:1.2em}
 #duty-board .led-c-status{text-align:right;white-space:nowrap;font-weight:700}
 #duty-board .led-c-go{text-align:right;color:var(--hq-8e7242)!important;transition:transform .15s ease,color .15s ease}
 #duty-board a.led-row:hover .led-c-go{color:var(--hq-ffd578)!important;transform:translateX(2px)}
@@ -711,6 +746,7 @@ const $=id=>document.getElementById(id);
       <label class="led-ctl">Type <select id="led-type" aria-label="Show one type of row"></select></label>
       <label class="led-ctl">Age <select id="led-age" aria-label="Hide past rows older than"></select></label>
       <button type="button" class="led-page-btn" id="led-all" aria-pressed="false">Show all</button>
+      <button type="button" class="led-page-btn" id="led-pop" aria-label="Open the duty board in its own window">Pop out ↗</button>
       <button type="button" class="led-page-btn" id="led-page-btn" aria-label="Show next board page">1 / 2 ▸</button>
     </div>
   </div>
@@ -795,7 +831,8 @@ const $=id=>document.getElementById(id);
   sortMode = readPref("sort", "priority") === "time" ? "time" : "priority";
   typeFilter = readPref("type", "all");
   ageFilter = readPref("age", "all");
-  showAll = readPref("all", "") === "1";
+  const popped = document.documentElement.classList.contains("board-pop");
+  showAll = popped || readPref("all", "") === "1";
 
   function readRawCookie(name) {
     const prefix = name + "=";
@@ -991,11 +1028,13 @@ const $=id=>document.getElementById(id);
     slot.el.classList.remove("is-wiping", "is-empty", "sev-alert", "sev-alert-ack", "is-pinned");
     if (!row) {
       slot.el.classList.add("is-empty");
+      slot.el.removeAttribute("data-dept");
       slot.el.removeAttribute("href");
       slot.el.setAttribute("tabindex", "-1");
       slot.el.setAttribute("aria-hidden", "true");
     } else {
       slot.el.href = safeHref(row.href);
+      slot.el.setAttribute("data-dept", window.HARTBoardWindow.deptKey(row.dept));
       slot.el.removeAttribute("tabindex");
       slot.el.removeAttribute("aria-hidden");
       if (row.severity === "alert") {
@@ -1378,6 +1417,11 @@ const $=id=>document.getElementById(id);
   sortSel.addEventListener("change", () => { sortMode = sortSel.value === "time" ? "time" : "priority"; savePref("sort", sortMode); pageIndex = 0; if (currentFeed) partitionRows(true); });
   typeSel.addEventListener("change", () => { typeFilter = typeSel.value; savePref("type", typeFilter); pageIndex = 0; if (currentFeed) partitionRows(true); });
   ageSel.addEventListener("change", () => { ageFilter = ageSel.value; savePref("age", ageFilter); pageIndex = 0; if (currentFeed) partitionRows(true); });
+  // Pop out: the same page with ?board=pop, in its own window; a button, so Enter and Space open it
+  document.getElementById("led-pop").addEventListener("click", () => {
+    const w = window.open(window.HARTBoardWindow.popoutUrl(location.href), "hart-duty-board", "popup,width=1400,height=800");
+    if (w) w.focus();
+  });
   allBtn.addEventListener("click", () => { showAll = !showAll; savePref("all", showAll ? "1" : ""); pageIndex = 0; if (currentFeed) { partitionRows(false); scheduleRotate(); } });
 
   pageBtn.addEventListener("click", () => {
@@ -1418,10 +1462,12 @@ const $=id=>document.getElementById(id);
 <style id="sig-sup-css">
 /* Signal supervisor timetable and the compressed lane Gantt: side by side, only on a wide page (min-width 1331px); JS also skips drawing below that. */
 #sig-pair{display:none}
-@media(min-width:1331px){#sig-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);margin-top:var(--gap);align-items:start}#sig-pair>.box{margin:0;min-width:0}}
+@media(min-width:1331px){#sig-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);margin-top:var(--gap);align-items:stretch}#sig-pair>.box{margin:0;min-width:0}}
 /* The Gantt is drawn by /status/work/gantt.js (compact mode); its colours come from this page's tokens. */
 #gm-gantt{--fg:var(--ink);--panel:var(--cell);--good:var(--ok);--accent:var(--gold,var(--rust));--blue:var(--link);--bad:var(--hq-b3261e);--f-mono:ui-monospace,Menlo,Consolas,monospace;--f-head:inherit}
-#gm-gantt .tl{max-height:25rem;overflow:auto}
+/* why: the taller of the two boxes sets the row height and the other stretches to match; the chart keeps its full height, with a cap so a very long list scrolls inside */
+#gm-gantt{display:flex;flex-direction:column}
+#gm-gantt .tl{flex:1 1 auto;max-height:60rem;overflow:auto}
 #gm-gantt svg{display:block;width:100%;height:auto}
 #gm-gantt .lbl{fill:var(--fg);font-family:var(--f-mono);font-size:9.5px}
 #gm-gantt .ax{fill:var(--mute);font-family:var(--f-mono);font-size:9px}

@@ -43,3 +43,13 @@ assert.strictEqual(W.pick("today", offered), "all");
 assert.strictEqual(W.pick("junk", offered), "all");
 assert.strictEqual(W.pick("2h", [{ id: "all" }]), "all");
 console.log("ok");
+
+// Department key: lower case, runs of other characters become one hyphen, none gives "".
+assert.strictEqual(W.deptKey("GENERAL OFFICE"), "general-office");
+assert.strictEqual(W.deptKey("  Superintend "), "superintend");
+assert.strictEqual(W.deptKey(""), "");
+assert.strictEqual(W.deptKey(undefined), "");
+
+// Pop-out address: same page, query and hash replaced by board=pop.
+assert.strictEqual(W.popoutUrl("https://x.test/admin/?a=1#top"), "https://x.test/admin/?board=pop");
+assert.strictEqual(W.popoutUrl("/admin/"), "/admin/?board=pop");

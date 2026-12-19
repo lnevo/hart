@@ -3,6 +3,7 @@
    than it. A row without `pastAt` (due, late, decisions, alerts, build times) is never hidden by age.
    windows(rows, now) builds the options from the rows on the board: only windows that change what is shown, each with the
    number of rows it shows, and All last. pick(saved, options) maps a remembered id to an offered one (the nearest larger).
+   deptKey and popoutUrl serve the department colours and the pop-out button.
    Tested by www/scripts/tests/admin_board_window_test.js. */
 (function (root) {
   "use strict";
@@ -64,7 +65,18 @@
     return rows.filter(function (r) { return r.pastAt == null || now - r.pastAt <= o.ms; });
   }
 
-  var api = { windows: windows, pick: pick, visible: visible };
+  // deptKey("GENERAL OFFICE") -> "general-office": the key the board's CSS colours a department by ("" for none)
+  function deptKey(name) {
+    return String(name == null ? "" : name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+
+  // popoutUrl(href): the page's own address with ?board=pop, which shows only the board, every row, in large type
+  function popoutUrl(href) {
+    var u = String(href).split("#")[0].replace(/[?].*$/, "");
+    return u + "?board=pop";
+  }
+
+  var api = { windows: windows, pick: pick, visible: visible, deptKey: deptKey, popoutUrl: popoutUrl };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HARTBoardWindow = api;
 })(this);
