@@ -221,7 +221,15 @@ def owed_lines(project: str) -> list[str]:
         owed = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(owed)
         return owed.bulletin_lines()
-    except (ImportError, OSError, SyntaxError, AttributeError, TypeError, ValueError, KeyError):  # why: a missing or bad list must never break start-up
+    except (
+        ImportError,
+        OSError,
+        SyntaxError,
+        AttributeError,
+        TypeError,
+        ValueError,
+        KeyError,
+    ):  # why: a missing or bad list must never break start-up
         return []
 
 
