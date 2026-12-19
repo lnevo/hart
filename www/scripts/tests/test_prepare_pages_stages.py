@@ -69,9 +69,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts/tests")
-from prepare_pages_support import (  # noqa: E402
+from prepare_pages_support import (  # noqa: E402,F401
     PLANTED,
-    SCRIPTS,  # noqa: F401
+    SCRIPTS,
     Image,
     _page,
     _png,
@@ -168,7 +168,7 @@ class DataScrub(unittest.TestCase):
         self.assertEqual(build._strip_local_only(text), "<p>a</p><p>b</p>")
 
     def test_admin_pages_keep_local_only_rows_and_public_pages_lose_them(self):
-        row = '<tr data-local-only><td>JMRI web server</td></tr>'
+        row = "<tr data-local-only><td>JMRI web server</td></tr>"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write(root, "admin/signals/index.html", f"<table>{row}</table>")
