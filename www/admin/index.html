@@ -1462,12 +1462,12 @@ const $=id=>document.getElementById(id);
 <style id="sig-sup-css">
 /* Signal supervisor timetable and the compressed lane Gantt: side by side, only on a wide page (min-width 1331px); JS also skips drawing below that. */
 #sig-pair{display:none}
-@media(min-width:1331px){#sig-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);margin-top:var(--gap);align-items:stretch;grid-template-rows:minmax(22rem,auto)}#sig-pair>.box{margin:0;min-width:0}}
+@media(min-width:1331px){#sig-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);margin-top:var(--gap);align-items:stretch}#sig-pair>.box{margin:0;min-width:0}}
 /* The Gantt is drawn by /status/work/gantt.js (compact mode); its colours come from this page's tokens. */
 #gm-gantt{--fg:var(--ink);--panel:var(--cell);--good:var(--ok);--accent:var(--gold,var(--rust));--blue:var(--link);--bad:var(--hq-b3261e);--f-mono:ui-monospace,Menlo,Consolas,monospace;--f-head:inherit}
-/* why: contain:size gives the box no height of its own, so the timetable sets the row height and the chart scrolls inside it */
-#gm-gantt{display:flex;flex-direction:column;contain:size}
-#gm-gantt .tl{flex:1 1 0;min-height:0;overflow:auto}
+/* why: the taller of the two boxes sets the row height and the other stretches to match; the chart keeps its full height, with a cap so a very long list scrolls inside */
+#gm-gantt{display:flex;flex-direction:column}
+#gm-gantt .tl{flex:1 1 auto;max-height:60rem;overflow:auto}
 #gm-gantt svg{display:block;width:100%;height:auto}
 #gm-gantt .lbl{fill:var(--fg);font-family:var(--f-mono);font-size:9.5px}
 #gm-gantt .ax{fill:var(--mute);font-family:var(--f-mono);font-size:9px}
