@@ -996,16 +996,16 @@ accepted = "owner decisions 13:41, 2026-12-18: R77 as in the second pass, the Su
 id = "R78"
 date = "2026-12-18"
 kind = "owner"
-text = "Pi, Windows and website deploys run as needed through the defined deploy process, with no owner go per deploy; the operating flag is the owner's stop. The owner is asked only where that process itself stops for the owner, or for anything outside it."
+text = "Pi and Windows deploys need no owner go per deploy, and the operating flag stops them; the website deploy likewise needs no owner go, and while the owner has the flag set agents hold it back. The owner is asked only where the defined deploy process itself stops for the owner, or for anything outside it."
 scope = ["tools/hosts/**"]
 enforcer = [
   "tool:tools/hosts/operating.sh",
   "test:tools/hosts/tests/test_deploy_gates_ship.py::OperatingFlagRefusal",
 ]
 motive = "owner"
-gap = "the Pi and Windows deploys refuse while the operating flag is set; the website deploy (www/scripts/deploy_hartrailroad.sh, make deploy-site) reads no flag, so holding it back while the owner has deploys stopped is a judgment; whether a step lies outside the defined process is also a judgment"
-reviewed = "code-review high of the lessons-1219 PR, recorded in its Reviewed: line"
-accepted = "owner 17:00, 2026-12-19, via the Superintendent: the operating flag is the go for deploys, the website deploy included (jobs/lessons-1219/brief.md)"
+gap = "the flag stops the Pi and Windows deploys by hook and script; the website deploy script (make deploy-site) reads no flag, so holding it back while the flag is set is a judgment; whether a step lies outside the defined process is also a judgment"
+reviewed = "Fable (advisor), rulings review 2026-12-18, second pass 13:35 (jobs/rulings-review-1218/FABLE.md); reworded 2026-12-19: to be recorded in the Reviewed: line of PR 2847"
+accepted = "owner decisions 13:41, 2026-12-18: R78 as in the second pass (jobs/rulings-review-1218/FABLE.md); owner 17:00, 2026-12-19, via the Superintendent: the operating flag is the go for deploys, the website deploy included (jobs/lessons-1219/brief.md)"
 
 [[ruling]]
 id = "R79"
@@ -1014,9 +1014,10 @@ kind = "owner"
 text = "An API or outside-crew job expected to cost more than two dollars is asked about through the desk before it launches."
 scope = ["tools/api-jobs/**"]
 enforcer = ["judgment"]
-why = "the L4 pace guard (factory/agent/api_pace.py) refuses by the daily and total caps and by one job at a time; it does not hold a single job over two dollars for an owner pick, so the desk asks"
+why = "what a job is expected to cost is a judgment"
 motive = "owner"
-reviewed = "code-review high of the lessons-1219 PR, recorded in its Reviewed: line"
+gap = "the L4 pace guard (factory/agent/api_pace.py) refuses by the daily and total caps and by one job at a time; it does not hold a single job over two dollars for an owner pick, so the desk asks"
+reviewed = "to be recorded in the Reviewed: line of PR 2847"
 accepted = "owner 16:30, 2026-12-19, via the Superintendent: bulletin 7's two-dollar rule becomes standing (jobs/lessons-1219/brief.md)"
 
 [[withdrawn]]
