@@ -40,6 +40,20 @@ class Record(unittest.TestCase):
         handoff.send("b", "a", "two", self.base)
         self.assertIn("two", handoff.take("b", self.base))
 
+    def test_unread_blocks_a_second_send(self) -> None:
+        handoff.send("b", "a", "one", self.base)
+        with self.assertRaises(handoff.HandoffError):
+            handoff.send("b", "c", "two", self.base)
+        self.assertIn("one", handoff.take("b", self.base))
+
+    def test_stale_mark_does_not_read_a_new_record(self) -> None:
+        handoff.send("b", "a", "one", self.base, now=1.0)
+        handoff.take("b", self.base)
+        handoff.send("b", "a", "two", self.base, now=2.0)
+        handoff.paths("b", self.base)[1].write_text("1.0", encoding="utf-8")
+        self.assertFalse(handoff.is_read("b", self.base))
+        self.assertIn("two", handoff.take("b", self.base))
+
     def test_refuses_self_empty_and_long(self) -> None:
         for to, text in (("desk", "x"), ("b", "  "), ("b", "x" * (handoff.MAX_CHARS + 1))):
             with self.assertRaises(handoff.HandoffError):
@@ -78,6 +92,13 @@ class Hook(unittest.TestCase):
         self.assertIn("Next step: land #5", json.loads(first.stdout)["hookSpecificOutput"]["additionalContext"])
         self.assertTrue(handoff.is_read("hart-b", self.base / "cache"))
         self.assertEqual(self.run_hook().stdout, "")
+
+    def test_failing_child_is_silent(self) -> None:
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.base / "nowhere")}
+        out = subprocess.run(
+            [sys.executable, str(HOOK)], input="{}", capture_output=True, text=True, env=env, check=False
+        )
+        self.assertEqual((out.returncode, out.stdout, out.stderr), (0, "", ""))
 
     def test_hook_is_silent_without_name_or_handoff(self) -> None:
         for pid in ("4242", "999"):

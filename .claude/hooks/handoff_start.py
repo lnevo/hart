@@ -9,25 +9,29 @@ from pathlib import Path
 TIMEOUT = 10
 
 
-def main() -> int:
+def run() -> int:
     sys.stdin.read()
     tool = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()) / "factory/agent/handoff.py"
     try:
         done = subprocess.run(
             [sys.executable, str(tool), "take"], capture_output=True, text=True, timeout=TIMEOUT, check=False
         )
-    except (OSError, subprocess.SubprocessError) as err:
-        print(f"handoff_start: {err}", file=sys.stderr)
+    except (OSError, subprocess.SubprocessError):
         return 0
-    if done.returncode != 0:
-        print(f"handoff_start: {done.stderr.strip()[-200:]}", file=sys.stderr)
-    elif done.stdout.strip():
+    if done.returncode == 0 and done.stdout.strip():
         print(
             json.dumps(
                 {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": done.stdout.strip()}}
             )
         )
     return 0
+
+
+def main() -> int:
+    try:
+        return run()
+    except Exception:  # noqa: BLE001  # why: a start-up hook never stops a session and prints nothing on failure
+        return 0
 
 
 if __name__ == "__main__":

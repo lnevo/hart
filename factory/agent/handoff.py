@@ -34,6 +34,7 @@ def paths(to: str, base: Path | None = None) -> tuple[Path, Path]:
 
 
 def send(to: str, sender: str, text: str, base: Path | None = None, now: float | None = None) -> Path:
+    # why: a check for honest agents; names are caller-supplied, so a false FROM passes (accepted known gap)
     if session_inbox.slug(to) == session_inbox.slug(sender):
         raise HandoffError("a session does not hand off to itself; name the successor")
     text = text.strip()
@@ -42,11 +43,14 @@ def send(to: str, sender: str, text: str, base: Path | None = None, now: float |
     if len(text) > MAX_CHARS:
         raise HandoffError(f"the hand-off text is {len(text)} characters; at most {MAX_CHARS}")
     record, mark = paths(to, base)
+    if load(to, base) is not None and not is_read(to, base):
+        raise HandoffError(f"a hand-off for {to} is waiting unread; wait for `make handoff-status TO={to}` to say read")
     record.parent.mkdir(parents=True, exist_ok=True)
     mark.unlink(missing_ok=True)
-    record.write_text(
-        json.dumps({"from": sender, "to": to, "sent": now or time.time(), "text": text}), encoding="utf-8"
-    )
+    body = json.dumps({"from": sender, "to": to, "sent": now or time.time(), "text": text})
+    temp = record.with_suffix(f".tmp{os.getpid()}")
+    temp.write_text(body, encoding="utf-8")
+    os.replace(temp, record)
     return record
 
 
@@ -59,7 +63,12 @@ def load(to: str, base: Path | None = None) -> dict[str, object] | None:
 
 
 def is_read(to: str, base: Path | None = None) -> bool:
-    return paths(to, base)[1].exists()
+    # why: the mark holds the record's "sent" value, so a mark left by an older hand-off does not count
+    data = load(to, base)
+    try:
+        return data is not None and paths(to, base)[1].read_text(encoding="utf-8").strip() == str(data.get("sent"))
+    except OSError:
+        return False
 
 
 def take(to: str, base: Path | None = None, now: float | None = None) -> str:
@@ -67,7 +76,7 @@ def take(to: str, base: Path | None = None, now: float | None = None) -> str:
     data = load(to, base)
     if data is None or is_read(to, base):
         return ""
-    paths(to, base)[1].write_text(str(now or time.time()), encoding="utf-8")
+    paths(to, base)[1].write_text(str(data.get("sent")), encoding="utf-8")
     return f"HAND-OFF from {data.get('from', '?')}: read it, then reply to {data.get('from', 'the sender')} that you have it.\n{data['text']}"
 
 
