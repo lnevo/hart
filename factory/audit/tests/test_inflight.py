@@ -224,6 +224,7 @@ class MakeTargets(unittest.TestCase):
                 "factory/repo/orient.py",
                 "factory/agent/inflight.py refresh --quiet",
                 "factory/agent/launch_log.py totals --quiet",
+                "factory/agent/budget_forecast.py --quiet",
             ],
             calls,
         )
