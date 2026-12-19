@@ -265,10 +265,11 @@ class UpToDate(unittest.TestCase):
         self.assertEqual(len(self.arms(gh)), LAND.READ_FAILS)
         self.assertIn("auto-merge is left as it is (not armed)", out)
 
-    def test_strict_off_is_a_warning_and_the_land_goes_on(self) -> None:
-        code, out = land(FakeGitHub(strict=False), watch_main=False)
+    def test_strict_on_is_a_warning_and_the_land_goes_on(self) -> None:
+        code, out = land(FakeGitHub(strict=True), watch_main=False)
         self.assertEqual(code, 0, out)
-        self.assertIn("WARNING: main's required_status_checks.strict is False", out)
+        self.assertIn("WARNING: main's required_status_checks.strict is True", out)
+        self.assertIn("-F strict=false", out)
         self.assertNotIn("WARNING", land(FakeGitHub(), watch_main=False)[1])
 
     def test_clean_while_check_runs_is_left_alone(self) -> None:

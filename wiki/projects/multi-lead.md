@@ -7,7 +7,7 @@ Goal: Several projects run at once, each led by its own session. No session hold
 ## Why
 
 - Today one session, the coordinator, both leads its own project and gates everyone: the `ready #N` / `go #N` handshake, the plan check before any lane starts, the shared-file owner, every deploy. Its `Coordinator:` line sits on one project's page, so the other projects' leads all have to go through it.
-- GitHub already puts merges in order (main must be up to date and `check` must pass, R52), and `make land` already refuses while main is red. The handshake adds a wait and does no checking of its own.
+- A PR merges once its own `check` passed (R52, strict off since 2026-12-18), and `make land` already refuses while main is red. The handshake adds a wait and does no checking of its own.
 - The owner is starting several projects at once (2026-12-11). Interim rules went to every session the same day: each lead lands its own PRs, overlaps are settled through `make orient` and `make inflight`, shared files and website deploys are announced, and layout deploys go through the owner.
 
 ## Lanes

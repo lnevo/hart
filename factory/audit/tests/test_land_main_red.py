@@ -100,6 +100,11 @@ class RedMain(LogFolder):
         land_main_red.record(1, 11, self.uses)
         self.assert_refused(red("Fixes main red: 1"), "run 1 was already used by #11; wait for main's next push run")
 
+    def test_an_unrelated_pr_cannot_land_using_the_red_run_id(self) -> None:
+        land_main_red.record(1, 11, self.uses)  # why: the fix (#11) already used run 1
+        self.assert_refused(red("Unrelated work\nFixes main red: 1"), "run 1 was already used by #11")
+        self.assert_refused(red("Unrelated work"), "has no 'Fixes main red:' line")
+
     def test_the_same_pr_may_try_its_run_again(self) -> None:
         land_main_red.record(1, 12, self.uses)
         code, out = land(red("Fixes main red: 1"), watch_main=False)

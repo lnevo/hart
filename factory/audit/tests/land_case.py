@@ -83,7 +83,7 @@ class FakeGitHub:
     arm_errors: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     disable_error: str = ""
     direct_error: str = ""
-    strict: bool = True
+    strict: bool = False
     push_runs: list[list[dict[str, object]]] = field(default_factory=lambda: [[push_run("completed", "success")]])
     calls: list[list[str]] = field(default_factory=list)
     main_conclusion: str = "success"

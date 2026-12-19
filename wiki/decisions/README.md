@@ -43,7 +43,7 @@
 | [039](ADR-039-data-masters-in-git.md) | One master per kind of record, kept in git | Accepted |
 | [040](ADR-040-site-deploys-recorded-current-one-at-a-time.md) | Website deploys are recorded, current and one at a time | Accepted, amended 2026-11-30 (the status portal) |
 | [041](ADR-041-baselines-lowered-at-wave-end.md) | Baselines are lowered at the end of each wave | Accepted |
-| [042](ADR-042-strict-off-main-push-run-watched.md) | Main requires up-to-date branches (strict on, R52; it was off from 2026-11-27 to 2026-12-05); main's push run is watched | Accepted, amended 2026-12-05 (`make land` updates behind PRs and warns when strict is off) |
+| [042](ADR-042-strict-off-main-push-run-watched.md) | Main does not require up-to-date branches (strict off, R52; on 2026-12-05 to 2026-12-18); main's push run is watched | Accepted, amended 2026-12-18 (strict off; `make land` warns when it is on) |
 | [043](ADR-043-cursor-mirror.md) | Cursor's files are generated from the Claude Code files | Accepted |
 | [044](ADR-044-platform-domains.md) | The platform is seven domains, each with its own home | Accepted, amends 007 and 021, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no; four subpackages) |
 | [045](ADR-045-passkey-login.md) | The site's admin pages use a self-hosted passkey login (Pocket ID, oauth2-proxy) | Accepted |
