@@ -34,7 +34,7 @@ The plan lists one line per roster entry: CREATE (the CS-105 has no train for th
 ops/hart-ops/bin/cs105.sh reboot
 ```
 
-Sends the CS-105 the OpenLCB Reset/Reboot datagram through the Pi's JMRI, waits for it to come back and lists every node on the bus, naming the ones that disappeared. Use it after deleting trains from the CS-105 roster (`Train.Delete From Roster?`), because deleted trains stay on the bus as live nodes until the command station restarts. Track power drops for a few seconds, so run it only when nothing is moving. It runs only for the agent task that holds the layout, from that task's worktree (R74, `tools/hosts/operating.sh holder`); with no holder, or another holder, it is refused. `cs105.sh reboot --force` restarts a hung CS-105 while the owner holds the layout (owner, 2026-11-25).
+Sends the CS-105 the OpenLCB Reset/Reboot datagram through the Pi's JMRI, waits for it to come back and lists every node on the bus, naming the ones that disappeared. Use it after deleting trains from the CS-105 roster (`Train.Delete From Roster?`), because deleted trains stay on the bus as live nodes until the command station restarts. Track power drops for a few seconds, so run it only when nothing is moving. It runs only for the agent task that holds the layout, from that task's worktree (R74, `tools/hosts/operating.sh holder`); with no holder, or another holder, it is refused. `cs105.sh reboot --force` restarts a hung CS-105 under any flag or none, in one step (owner, 2026-11-25 and 2026-12-19).
 
 ## Consists
 

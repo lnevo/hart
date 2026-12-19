@@ -17,7 +17,7 @@
 # consist attach and detach send LCC Train Control messages (jmri/layouts/hart/scripts/cs105_consist.py) and reboot
 # drops track power, so they run only for the agent task that holds the layout, from its worktree (R74,
 # tools/hosts/operating.sh holder); idle, the owner's session or speed matching refuses them. reboot --force restarts a
-# hung CS-105 while the owner holds the layout (owner, 2026-11-25). roster-sync --apply writes trains to the CS-105, so it
+# hung CS-105 under any flag or none (owner, 2026-11-25 and 2026-12-19). roster-sync --apply writes trains to the CS-105, so it
 # is refused while the operating flag is set, with no override. consist query and the roster-sync plan only read and run
 # during a session. Every job goes out stamped (tools/hosts/jmri_cmd_stamp.py). A train node is six hex bytes,
 # 06.01.00.00.C8.49 for long address 2121. CS105_TIMEOUT sets the wait in seconds.
@@ -68,11 +68,8 @@ cmd_reboot() {
   [[ "${1:-}" != -h && "${1:-}" != --help ]] || { usage; exit 0; }
   [[ "${1:-}" != --force ]] || { force=1; shift; }
   [[ $# -eq 0 ]] || die "reboot takes no argument but --force"
-  if [[ $force -eq 1 ]]; then
-    owner_holds || { echo "REFUSED: reboot --force is for a hung CS-105 during the owner's session, and the owner does not hold the layout; plain reboot needs the agent holder's task." >&2; exit 3; }
-  else
-    require_holder reboot "To restart a hung CS-105 during the owner's session, track power drops: cs105.sh reboot --force"
-  fi
+  # why: --force is the owner's one-step override for a hung CS-105, under any flag or none (owner, 16:17 2026-12-19)
+  [[ $force -eq 1 ]] || require_holder reboot "To restart a hung CS-105 now, track power drops: cs105.sh reboot --force"
   drop_and_wait "$ROOT/jmri/layouts/hart/scripts/cs105_reboot.py" "${CS105_TIMEOUT:-180}" "restarting the CS-105"
 }
 
@@ -123,11 +120,6 @@ require_holder() {   # $1: the subcommand, $2: how to override it, if it can be
   "$ROOT/tools/hosts/operating.sh" holder "cs105.sh $1" && return 0
   [[ -z "${2:-}" ]] || echo "  $2" >&2
   exit 3
-}
-
-owner_holds() {
-  local flag="${HART_OPERATING_FLAG:-$HOME/.hart_operating}"
-  [[ -f "$flag" && -r "$flag" && "$(sed -n 's/^by=//p' "$flag" | head -1)" == owner ]]
 }
 
 cmd_consist() {

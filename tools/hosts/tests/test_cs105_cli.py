@@ -128,8 +128,9 @@ class Cs105Cli(unittest.TestCase):
         self.assertIn("restarting the CS-105 (up to 3s)", done.stdout)
         self.assertIn("fakepi.invalid mv /tmp/jmri_cmd.py.tmp /tmp/jmri_cmd.py", self.ssh_calls())
 
-    def test_reboot_needs_the_agent_holder_and_force_only_the_owners_session(self) -> None:
-        for flag in (None, OWNER, "by=speedmatch\nsince=now\nreason=job\n"):
+    def test_reboot_needs_the_agent_holder_and_force_passes_under_any_flag_or_none(self) -> None:
+        flags = (None, OWNER, "by=speedmatch\nsince=now\nreason=job\n")
+        for flag in flags:
             with self.subTest(flag=flag):
                 if flag is not None:
                     self.flag.write_text(flag, encoding="utf-8")
@@ -137,19 +138,16 @@ class Cs105Cli(unittest.TestCase):
                 self.assertEqual(done.returncode, 3, done.stderr)
                 self.assertIn("REFUSED", done.stderr)
                 self.assertIn("cs105.sh reboot --force", done.stderr)
-        for flag in (None, "by=speedmatch\nsince=now\nreason=job\n"):
+        self.assertEqual(self.ssh_calls(), "")
+        for flag in flags:
             with self.subTest(force=flag):
                 self.flag.unlink(missing_ok=True)
                 if flag is not None:
                     self.flag.write_text(flag, encoding="utf-8")
+                (self.pi / "dropped.py").unlink(missing_ok=True)
                 done = self.run_cli("reboot", "--force")
-                self.assertEqual(done.returncode, 3, done.stderr)
-                self.assertIn("the owner does not hold the layout", done.stderr)
-        self.assertEqual(self.ssh_calls(), "")
-        self.flag.write_text(OWNER, encoding="utf-8")
-        done = self.run_cli("reboot", "--force")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.dropped(), REBOOT.read_text(encoding="utf-8"))
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(self.dropped(), REBOOT.read_text(encoding="utf-8"))
 
     def test_roster_sync_prepends_its_settings(self) -> None:
         if not ROSTER.is_file():
