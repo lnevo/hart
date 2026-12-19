@@ -1,4 +1,4 @@
-# Owner-triggered /clear with a recap (proof of concept)
+# Owner-triggered /clear with a recap
 
 Owner D1214-a2b3: the owner clears a session; the session confirms first, idle and with every task closed.
 
