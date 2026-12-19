@@ -51,9 +51,8 @@ def lane_branches(
 ) -> dict[str, tuple[str, str]]:
     branch_lane: dict[str, tuple[str, str]] = {}
     project_work: dict[str, tuple[str, str]] = {}  # why: make wt PROJECT= with no LANE= is project work, no lane row
-    for ev in evs:
-        if ev.get("branch") in TRUNK:  # why: trunk is shared by many lanes (a reconcile event names it); a lane id finds its own branch
-            continue
+    # why: trunk is shared by many lanes (a reconcile event names it); a lane id finds its own branch
+    for ev in (e for e in evs if e.get("branch") not in TRUNK):
         if ev["kind"] in ("worktree", "lane") and ev.get("project") and ev.get("branch"):
             # why: an old "S1b 2" or "CQ-L1a cq-l1a" (a shell word-split) is project work, as in owner()
             if events.plain_lane(ev.get("lane")) and not close_rules.event_lane(ev["lane"]):

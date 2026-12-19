@@ -292,7 +292,9 @@ def moved(
     number = lane[2:] if lane.upper().startswith("U-") else ""
     if by_branch is None and number.isdigit():  # why: a review note names its lane U-<pr>, and no branch
         by_branch = branch_lane.get(pr_branch.get(int(number), ""))
-    if (by_branch is None or by_branch[0] == ID) and homes:  # why: a one-off given an owner at build time (owners.py) keeps its notes
+    if (
+        by_branch is None or by_branch[0] == ID
+    ) and homes:  # why: a one-off given an owner at build time (owners.py) keeps its notes
         by_branch = homes.get(lane, by_branch)
     return by_branch if by_branch is not None and by_branch[0] != ID else None
 
