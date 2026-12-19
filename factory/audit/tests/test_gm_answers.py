@@ -222,8 +222,60 @@ class Php(unittest.TestCase):
         self.assertEqual(self.post({"id": "D1218-bbbb", "pick": "C"})[0], 400)
         self.assertEqual(self.post({"id": "D1218-bbbb", "pick": "AB"})[0], 400)
         self.assertEqual(self.post(b"not json")[0], 400)
-        self.assertEqual(self.call("GET", "/admin/api/decisions.php")[0], 405)
+        self.assertEqual(self.call("GET", "/admin/api/decisions.php")[0], 403)
+        self.assertEqual(self.call("PUT", "/admin/api/decisions.php")[0], 405)
         self.assertEqual((self.private / "answers.jsonl").read_text(), "")
+
+    def history(self, **over: str) -> tuple[int, dict]:
+        headers = {"X-Requested-With": "hart", "X-Admin-User": "owner", "X-Admin-Groups": "admins"} | over
+        status, raw = self.call("GET", "/admin/api/decisions.php", None, headers)
+        return status, json.loads(raw or b"{}")
+
+    def chat(self, body: dict, t: int | None = None, secret: str = SECRET) -> int:
+        raw = json.dumps(body).encode()
+        t = int(time.time()) if t is None else t
+        sig = hmac.new(secret.encode(), b"post\n" + str(t).encode() + b"\n" + raw, hashlib.sha256).hexdigest()
+        headers = {"X-Hart-Time": str(t), "X-Hart-Sig": sig, "Content-Type": "application/json"}
+        return self.call("POST", "/admin-feed/decisions.php", raw, headers)[0]
+
+    def test_get_lists_the_recent_answers_from_the_tray_and_chat(self) -> None:
+        self.post({"id": "D1218-aaaa", "pick": "c", "note": "after the holiday"})
+        self.post({"id": "D1218-bbbb", "note": "a comment only"})
+        chat = {"id": "D1218-cccc", "pick": "A", "option": "Land it", "question": "Land #1?", "note": "go"}
+        self.assertEqual(self.chat(chat), 200)
+        status, body = self.history()
+        self.assertEqual(status, 200)
+        got = {a["id"]: (a["pick"], a["option"], a["question"], a["note"], a["where"]) for a in body["answers"]}
+        self.assertEqual(
+            got,
+            {
+                "D1218-aaaa": ("C", "Later", "", "after the holiday", "tray"),
+                "D1218-cccc": ("A", "Land it", "Land #1?", "go", "chat"),
+            },
+        )
+        self.assertEqual(self.history(**{"X-Admin-Groups": "guests"})[0], 403)
+
+    def test_a_refused_later_pick_does_not_replace_the_recorded_answer(self) -> None:
+        self.assertEqual(self.chat({"id": "D1218-aaaa", "pick": "A", "note": "chat first"}), 200)
+        self.post({"id": "D1218-aaaa", "pick": "B", "note": "tray after"})
+        got = [(a["pick"], a["where"]) for a in self.history()[1]["answers"] if a["id"] == "D1218-aaaa"]
+        self.assertEqual(got, [("A", "chat")])
+
+    def test_chat_posts_need_the_signature_and_reach_the_feed_marked_chat(self) -> None:
+        ok = {"id": "D1218-cccc", "pick": "B", "note": "n"}
+        self.assertEqual(self.chat(ok, secret="cd" * 32), 404)
+        self.assertEqual(self.chat(ok, t=int(time.time()) - 400), 404)
+        self.assertEqual(self.chat({"id": "nope", "pick": "B"}), 400)
+        self.assertEqual(self.chat(ok), 200)
+        [line] = json.loads(self.feed("0")[1])["lines"]
+        self.assertEqual((line["id"], line["pick"], line["where"]), ("D1218-cccc", "B", "chat"))
+
+    def test_an_info_request_is_a_line_for_a_waiting_decision(self) -> None:
+        status, body = self.post({"type": "info", "id": "D1218-aaaa", "text": "Which yard?"})
+        self.assertEqual((status, body["ok"]), (200, True))
+        self.assertEqual((self.lines()[-1]["type"], self.lines()[-1]["text"]), ("info", "Which yard?"))
+        self.assertEqual(self.post({"type": "info", "id": "D1218-cccc", "text": "x"})[0], 404)
+        self.assertEqual(self.post({"type": "info", "id": "D1218-aaaa", "text": " "})[0], 400)
 
     def test_feed_signature_window_and_methods(self) -> None:
         self.post({"id": "D1218-aaaa", "pick": "A"})
@@ -241,7 +293,9 @@ class Php(unittest.TestCase):
         self.assertEqual(self.feed("0", sig=sign("0", now, "cd" * 32))[0], 404)
         self.assertEqual(self.call("GET", "/admin-feed/decisions.php")[0], 404)
         self.assertEqual(self.feed("0", method="HEAD")[0], 200)
-        self.assertEqual(self.feed("0", method="POST")[0], 405)
+        # why: a POST is a chat answer; with no signature it is not there
+        self.assertEqual(self.feed("0", method="POST")[0], 404)
+        self.assertEqual(self.feed("0", method="PUT")[0], 405)
         # why: a signature for another cursor does not carry over
         t = int(time.time())
         self.assertEqual(self.call("GET", f"/admin-feed/decisions.php?since=0&t={t}&sig={sign('1', t)}")[0], 404)

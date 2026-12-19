@@ -1,6 +1,6 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects ask answer answer-status wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
@@ -31,10 +31,13 @@ clear-ready:  ## Proof of concept (D1214-a2b3): the session to be cleared confir
 clear-session:  ## Proof of concept (D1214-a2b3), run by the owner from another tab: make clear-session NAME=<tab title> [DRY=1] types /clear and Return into that idle, ready session's iTerm2 tab and waits for its cleared line and recap, then types /rename <tab title> and a one-line continue prompt; DRY=1 runs every check and types nothing
 	@$(PY) factory/agent/clear_session.py clear --name "$$NAME" --dry="$$DRY"
 
-ask:  ## Ask the owner a decision (the session the owner talks to asks it; the portal lists it): make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=hart-xx]
-	@$(PY) factory/agent/decisions.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION"
+ask:  ## Ask the owner a decision (the session the owner talks to asks it; the portal lists it and /admin/decisions/#<id> shows its card): make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=<tab title> WHY="why A" CONTEXT="..." | CONTEXT_FILE=<file> (1500 characters) BLOCKS="what waits" LINKS="pr:N|project:slug|https://..." CONFIDENCE=high|medium|low|<percent> MOCKUP=<claude.ai artifact link>]; the card fields pass a filter for personal info, addresses, paths and keys; no context: a warning, and the owner may ask for more info
+	@$(PY) factory/agent/decisions_ask.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION" --why "$$WHY" --context "$$CONTEXT" --context-file "$$CONTEXT_FILE" --blocks "$$BLOCKS" --links "$$LINKS" --confidence "$$CONFIDENCE" --mockup "$$MOCKUP"
 
-answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; no ID: list the recent answers (PICK or NOTE without ID is refused)
+ask-context:  ## Add or replace the context of a waiting owner decision, as asked by an owner info ticket: make ask-context ID=<id> CONTEXT="..." | CONTEXT_FILE=<file> [SESSION=<tab title>]; the card then shows "Added HH:MM by <session>"
+	@$(PY) factory/agent/decisions_ask.py context --id "$$ID" --context "$$CONTEXT" --context-file "$$CONTEXT_FILE" --session "$$SESSION"
+
+answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; also posts it (signed) to the GM page's answer history, retried by the portal build if the site is not reached; no ID: list the recent answers (PICK or NOTE without ID is refused)
 	@$(PY) factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"
 
 answer-status:  ## One line for an owner decision before re-asking it or acting on a reply: make answer-status ID=<id> prints waiting, answered <pick> or none
