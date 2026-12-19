@@ -106,6 +106,77 @@ class BuildTimesFeed(unittest.TestCase):
         self.assertEqual(feed.describe("static-cold"), ("Make static, cold", "local log"))
         self.assertEqual(feed.describe("panels-warm"), ("Make panels, warm", "local log"))
 
+    def test_failed_runs_are_kept_for_attempts_and_out_of_the_medians(self) -> None:
+        def run(conclusion: str) -> dict:
+            return {
+                "event": "pull_request",
+                "head_branch": "x",
+                "conclusion": conclusion,
+                "created_at": "2026-12-19T00:59:00Z",
+                "run_started_at": "2026-12-19T01:00:00Z",
+                "updated_at": "2026-12-19T01:04:00Z",
+            }
+
+        got = feed.run_points([run("success"), run("failure"), run("cancelled")])
+        self.assertEqual(len(got["ci-pr"]), 1)
+        self.assertEqual([p[2] for p in got["ci-pr-runs"]], ["success", "failure"])
+
+    def test_pr_checks_from_run_created_with_slowest_shard_and_queue_wait(self) -> None:
+        run = {
+            "event": "pull_request",
+            "created_at": "2026-12-19T01:00:00Z",
+            "updated_at": "2026-12-19T01:10:00Z",
+        }
+        jobs = [["check shard 1/3: a", "2026-12-19T01:00:30Z", "2026-12-19T01:06:30Z", "success"]]
+        got = feed.pr_measures(run, jobs)
+        self.assertEqual(got["ci-pr-wall"], [["2026-12-19T01:10:00Z", 600]])
+        self.assertEqual(got["ci-pr-slowest-shard"], [["2026-12-19T01:10:00Z", 360]])
+        self.assertEqual(got["ci-pr-queue-wait"], [["2026-12-19T01:10:00Z", 30]])
+        self.assertEqual(feed.pr_measures({**run, "event": "push"}, jobs), {})
+
+    def test_attempts_leave_out_refused_starts_and_keep_failed_runs(self) -> None:
+        def r(stamp: str, step: str, result: str = "ok", mode: str = "", detail: str = "") -> list[str]:
+            return [stamp, "ready", step, "10", result, mode, "wt", "", "", "", detail][: 11 if detail else 7]
+
+        rows = [
+            r("2026-12-19T01:00:00Z", "start", "failed", "refused"),
+            r("2026-12-19T01:01:00Z", "start", "ok", "ran"),
+            r("2026-12-19T01:02:00Z", "commit", "failed"),
+            r("2026-12-19T01:03:00Z", "start", "ok", "ran"),
+            r("2026-12-19T01:04:00Z", "gate", "ok", "built"),
+            r("2026-12-19T01:05:00Z", "pr", "ok", "", "pr=12 attempt=2 first=2026-12-19T01:00:50Z"),
+        ]
+        got = feed.attempt_series(rows)
+        self.assertEqual(
+            got["ready-attempts"],
+            [["2026-12-19T01:02:00Z", 20, "failed", None, None], ["2026-12-19T01:05:00Z", 30, "ok", 12, 2]],
+        )
+        self.assertEqual(got["ready-golden-build"], [["2026-12-19T01:04:00Z", 10, "built"]])
+
+    def test_a_landed_row_is_a_point_with_its_pr_seconds_and_cause(self) -> None:
+        rows = [
+            [
+                "2026-12-19T02:00:00Z",
+                "land",
+                "landed",
+                "900",
+                "ok",
+                "",
+                "wt",
+                "",
+                "",
+                "",
+                "pr=12 start=2026-12-19T01:45:00Z",
+            ],
+            ["2026-12-19T03:00:00Z", "land", "landed", "0", "failed", "", "wt", "", "", "", "pr=13 cause=conflict"],
+        ]
+        self.assertEqual(
+            feed.land_series(rows)["land-time"],
+            [["2026-12-19T02:00:00Z", 900, "ok", 12, ""], ["2026-12-19T03:00:00Z", None, "failed", 13, "conflict"]],
+        )
+        self.assertTrue({"land-time", "ready-attempts", "ci-pr-wall"} <= set(feed.SERIES_IDS))
+        self.assertEqual(feed.describe("land-time")[1], "local log")
+
     def test_a_github_failure_leaves_the_ci_series_empty(self) -> None:
         def broken(args: list[str]) -> object:
             raise RuntimeError("no network")

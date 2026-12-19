@@ -32,6 +32,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 | E | CI jobs that do no work | plan | | Queued |
 | F | The cloud Engineer's Linux timings and coverage for #2813 and #2814, from JOB 9; due on #2780 about 12:55 | plan | | Queued, waits for JOB 9 |
 | H | Build-times gaps: the feed refreshes inside make land and housekeeping, make static adds static-warm and static-cold rows; PR 2 (the admin page edit) waits for the Dispatcher | plan | | PR 1 in review |
+| H2 | Build-times recorders and feed (no page edit): make ready's pr row (PR, attempt, first start) and start row (ran or refused), make land's landed row (seconds to main green, cause), the gate row's hit or built, check.yml's wall, slowest shard and queue wait; the feed keeps failed runs | plan | | PR in review |
 
 ## D
 

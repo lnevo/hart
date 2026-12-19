@@ -2977,3 +2977,25 @@ links = [
   { to = "factory/agent/capacity.py", label = "gate: --can edit" },
   { to = "tools/api-jobs/claude_api_job.py", label = "starts" },
 ]
+
+[[node]]
+id = "factory/agent/time_to_land.py"
+label = "time_to_land.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/time_to_land.py"
+desc = "Build-times recorders (test-cleanup lane H2): make ready's pr row carries the PR number, attempt number and the first real start, and make land's one `land landed` row carries the PR, seconds from that start to main green, and a cause (conflict, ci-red, other) when the land stopped. They ride existing steps, write to the step-timings log and never fail the caller."
+links = [
+  { to = "factory/agent/run_progress.py", label = "log writer" },
+]
+
+[[node]]
+id = "factory/ci/ci_wall.py"
+label = "ci_wall.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/ci_wall.py"
+desc = "In GitHub Actions: the check job's last step writes the run's wall time from its creation, the slowest shard and the queue wait to its step summary; build_times_feed.py uses the same measures() on the Actions API's runs and jobs. Exits 0 whatever happens."
+links = [
+  { to = "factory/ci/job_summary.py", label = "the check job's summary lines" },
+]

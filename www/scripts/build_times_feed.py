@@ -19,6 +19,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
+hartlib.root.use("www/scripts", "factory/ci")
+import ci_wall  # noqa: E402
+
 REPO = "lnevo/hart"
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
 CACHE = Path.home() / ".cache" / "hart" / "build-times"
@@ -41,6 +44,7 @@ TESTS_COL, LOAD_COL = (
     8,
     9,
 )  # why: make ready rows from 2026-12-19: tests run and the 1-minute load average (run_progress.extras)
+DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a land landed row (time_to_land.py)
 PANELS_FIRST = "hands"
 PANELS_MIN_STEPS = 15
 
@@ -71,10 +75,16 @@ def seconds_between(start: str | None, end: str | None) -> int | None:
 
 
 def run_points(runs: list[dict]) -> dict[str, list[list]]:
-    found: dict[str, list[list]] = {"ci-pr": [], "ci-main": []}
+    # why: lane H2; a failed or cancelled run is kept for the attempts (ci-pr-runs: time, seconds, conclusion), never in a median
+    found: dict[str, list[list]] = {"ci-pr": [], "ci-main": [], "ci-pr-runs": []}
     for run in runs:
         secs = seconds_between(run.get("run_started_at"), run.get("updated_at"))
         if secs is None:
+            continue
+        conclusion = run.get("conclusion", "success")
+        if run.get("event") == "pull_request" and conclusion in ("success", "failure"):
+            found["ci-pr-runs"].append([run["updated_at"], secs, conclusion])
+        if conclusion != "success":
             continue
         if run.get("event") == "pull_request":
             key = "ci-pr"
@@ -104,7 +114,7 @@ def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
 def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
     runs: list[dict] = []
     for page in range(1, pages + 1):
-        got = gh([f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=success"])
+        got = gh([f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=completed"])
         batch = got.get("workflow_runs", []) if isinstance(got, dict) else []
         runs += batch
         if len(batch) < 100 or parse(batch[-1]["created_at"]) < since:
@@ -125,6 +135,18 @@ def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
     return jobs
 
 
+def pr_measures(run: dict, jobs: list[list]) -> dict[str, list[list]]:
+    # why: lane H2; PR checks from run created: the wall, the slowest shard and the queue wait (factory/ci/ci_wall.py)
+    if run.get("event") != "pull_request" or not run.get("created_at"):
+        return {}
+    try:
+        got = ci_wall.measures(run["created_at"], run["updated_at"], jobs)
+    except (ValueError, KeyError):
+        return {}
+    names = {"wall": "ci-pr-wall", "slowest": "ci-pr-slowest-shard", "queue": "ci-pr-queue-wait"}
+    return {names[k]: [[run["updated_at"], v]] for k, v in got.items()}
+
+
 def ci_series(days: int, github: bool) -> dict[str, list[list]]:
     if not github:
         return {}
@@ -135,6 +157,8 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
     for run in runs:
         if parse(run["created_at"]) < now - timedelta(days=JOB_DAYS):
             break
+        if run.get("conclusion", "success") != "success":
+            continue  # why: lane H2; the feed reads failed runs for attempts only, not for job times
         attempt = run.get("run_attempt") or 1
         known = (CACHE / f"jobs-{run['id']}-{attempt}.json").is_file()
         if not known and budget <= 0:
@@ -142,6 +166,8 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
         budget -= 0 if known else 1
         jobs = cached_jobs(run["id"], attempt, True)
         for sid, pts in job_points(jobs or [], run["updated_at"]).items():
+            series.setdefault(sid, []).extend(pts)
+        for sid, pts in pr_measures(run, jobs or []).items():
             series.setdefault(sid, []).extend(pts)
     return series
 
@@ -233,6 +259,49 @@ def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
+def detail(cols: list[str]) -> dict[str, str]:
+    text = cols[DETAIL_COL] if len(cols) > DETAIL_COL else ""
+    return dict(p.split("=", 1) for p in text.split() if "=" in p)
+
+
+def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    # why: lane H2; one point per real make ready run, passed or not: [time, seconds, ok|failed, PR, attempt]
+    # why: a run whose start stopped (mode refused; before the mode column, a failed start) is not an attempt
+    found: dict[str, list[list]] = {"ready-attempts": [], "ready-golden-build": []}
+    for group in ready_runs(rows):
+        first = group[0]
+        if first[2] != "start" or first[5] == "refused" or (first[5] != "ran" and first[4] != "ok"):
+            continue
+        done = next((c for c in group if c[2] == "pr" and c[4] == "ok"), None)
+        secs = sum(int(float(c[3])) for c in group if c[2] in READY_TOTAL_STEPS and c[3])
+        info = detail(done) if done else {}
+        pr = int(info["pr"]) if info.get("pr", "").isdigit() else None
+        attempt = int(info["attempt"]) if info.get("attempt", "").isdigit() else None
+        found["ready-attempts"].append([group[-1][0], secs, "ok" if done else "failed", pr, attempt])
+    for cols in rows:
+        if (
+            len(cols) > 5
+            and cols[1] == "ready"
+            and cols[2] == "gate"
+            and cols[4] == "ok"
+            and cols[5] in ("hit", "built")
+        ):
+            found["ready-golden-build"].append([cols[0], int(float(cols[3])), cols[5]])
+    return found
+
+
+def land_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    # why: lane H2; make land's one landed row per land: [time, seconds from the first real make ready start, ok|failed, PR, cause]
+    found: list[list] = []
+    for cols in rows:
+        if len(cols) > 4 and cols[1] == "land" and cols[2] == "landed":
+            info = detail(cols)
+            pr = int(info["pr"]) if info.get("pr", "").isdigit() else None
+            secs = int(float(cols[3])) if cols[3] and info.get("start") else None
+            found.append([cols[0], secs, cols[4], pr, info.get("cause", "")])
+    return {"land-time": found}
+
+
 def panels_series(rows: list[list[str]]) -> dict[str, list[list]]:
     found: dict[str, list[list]] = {"panels-warm": [], "panels-cold": []}
     run: list[list[str]] = []
@@ -260,7 +329,13 @@ def static_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
 
 def local_series(rows: list[list[str]]) -> dict[str, list[list]]:
-    return {**ready_series(rows), **panels_series(rows), **static_series(rows)}
+    return {
+        **ready_series(rows),
+        **attempt_series(rows),
+        **land_series(rows),
+        **panels_series(rows),
+        **static_series(rows),
+    }
 
 
 def panel_steps(rows: list[list[str]]) -> dict:
@@ -290,7 +365,7 @@ def merge(old: list[list], new: list[list], keep_old: bool) -> list[list]:
     out = [list(p) for p in new]
     if keep_old:
         out += [p for p in old if tuple(p[:2]) not in seen]
-    return sorted(out)
+    return sorted(out, key=lambda p: (p[0], p[1] or 0))
 
 
 def scope_of(sid: str) -> str | None:
@@ -299,6 +374,17 @@ def scope_of(sid: str) -> str | None:
 
 def with_affects(events: list[dict]) -> list[dict]:
     return [{**e, "affects": EVENT_PRS.get(int(e.get("pr") or 0), e.get("affects", ""))} for e in events]
+
+
+LABELS = {
+    "ci-pr-runs": ("PR check runs, passed and failed", "CI"),
+    "ci-pr-wall": ("PR checks (wall from run created)", "CI"),
+    "ci-pr-slowest-shard": ("PR checks, slowest shard", "CI"),
+    "ci-pr-queue-wait": ("PR checks, queue wait", "CI"),
+    "ready-attempts": ("Make ready attempts (refused starts left out)", "local log"),
+    "ready-golden-build": ("Golden gate, hit or built", "local log"),
+    "land-time": ("Time to land (first make ready to main green)", "local log"),
+}
 
 
 def describe(sid: str) -> tuple[str, str]:
@@ -311,6 +397,8 @@ def describe(sid: str) -> tuple[str, str]:
         return "CI guards job", "CI"
     if sid.startswith("ci-"):
         return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
+    if sid in LABELS:
+        return LABELS[sid]
     if sid == "ready-total":
         return "Make ready (whole run)", "local log"
     return f"Make {sid.split('-')[0]}, " + sid.split("-")[1], "local log"
@@ -331,6 +419,7 @@ SERIES_IDS = (
     "panels-cold",
     "static-warm",
     "static-cold",
+    *LABELS,
 )
 
 

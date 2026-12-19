@@ -58,6 +58,7 @@ import land_resync  # noqa: E402
 import pr_mix  # noqa: E402
 import pr_watch  # noqa: E402
 import run_progress  # noqa: E402
+import time_to_land  # noqa: E402
 from land_wait import (  # noqa: E402,F401
     CHECK,
     GH_NETWORK_ERROR,
@@ -504,6 +505,7 @@ class Lander(Waits):
                 self.say(f"status event not written: {e}")
         if self.merged_sha and self.lane:  # why: lane agents leave project pages to the lead (P-L43)
             self.say(f"Lane {self.lane[1]} merged: update its row in wiki/projects/{self.lane[0]}.md")
+        time_to_land.landed(number, code == 0 and bool(self.merged_sha), time_to_land.cause_of(f"{stop} {reason}"))
         self.say(f"land of #{number} ended with exit {code}: {reason}")
 
     def log_merge(self, number: int, text: str) -> None:

@@ -679,3 +679,11 @@ jobs:
             docs:success:skipped|light:success:skipped) echo "the $KIND path: no shard needed" ;;
             *) echo "::error::not a pass: path '$KIND', plan $PLAN, shards $SHARDS"; exit 1 ;;
           esac
+      # Build-times recorder (lane H2 of wiki/projects/test-cleanup.md): the run's wall from its creation, the slowest
+      # shard and the queue wait, one line in this step's summary. It never fails the job.
+      - name: Build-times line
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 factory/ci/ci_wall.py
