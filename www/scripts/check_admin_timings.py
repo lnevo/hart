@@ -13,11 +13,22 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ADMIN = hartlib.root.REPO_ROOT / "www" / "admin"
-PAGES = ("index.html", "eng/index.html", "ops/index.html", "super/index.html", "rules/index.html", "signals/index.html", "orgchart.html")
+PAGES = (
+    "index.html",
+    "eng/index.html",
+    "ops/index.html",
+    "super/index.html",
+    "rules/index.html",
+    "signals/index.html",
+    "orgchart.html",
+)
 # why: a number with a time unit, or a build-row array with a bare number, on a line that talks about a build or check
 LITERAL = re.compile(r"(?<![\w.$-])\d+(?:\.\d+)?\s?(?:s|sec|min|minutes|seconds)\b(?!-)", re.I)
 BUILD_ROW = re.compile(r"\[\s*\"build-[a-z]+\"\s*,[^\]]*\d")
-TOPIC = re.compile(r"make (?:ready|panels|static)|golden|unit suite|local checks|pr checks|\bci\b|wall.?clock|build time|\bsuite\b", re.I)
+TOPIC = re.compile(
+    r"make (?:ready|panels|static)|golden|unit suite|local checks|pr checks|\bci\b|wall.?clock|build time|\bsuite\b",
+    re.I,
+)
 
 
 def problems(name: str, text: str) -> list[str]:

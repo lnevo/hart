@@ -20,22 +20,45 @@ def row(stamp: str, step: str, secs: int, result: str = "ok", runner: str = "rea
 class BuildTimesFeed(unittest.TestCase):
     def test_run_wall_time_splits_pull_requests_from_main_pushes(self) -> None:
         runs = [
-            {"event": "pull_request", "head_branch": "x", "run_started_at": "2026-12-19T01:00:00Z", "updated_at": "2026-12-19T01:04:00Z"},
-            {"event": "push", "head_branch": "main", "run_started_at": "2026-12-19T02:00:00Z", "updated_at": "2026-12-19T02:05:00Z"},
-            {"event": "push", "head_branch": "other", "run_started_at": "2026-12-19T02:00:00Z", "updated_at": "2026-12-19T02:05:00Z"},
+            {
+                "event": "pull_request",
+                "head_branch": "x",
+                "run_started_at": "2026-12-19T01:00:00Z",
+                "updated_at": "2026-12-19T01:04:00Z",
+            },
+            {
+                "event": "push",
+                "head_branch": "main",
+                "run_started_at": "2026-12-19T02:00:00Z",
+                "updated_at": "2026-12-19T02:05:00Z",
+            },
+            {
+                "event": "push",
+                "head_branch": "other",
+                "run_started_at": "2026-12-19T02:00:00Z",
+                "updated_at": "2026-12-19T02:05:00Z",
+            },
         ]
         got = feed.run_points(runs)
         self.assertEqual(got["ci-pr"], [["2026-12-19T01:04:00Z", 240]])
         self.assertEqual(got["ci-main"], [["2026-12-19T02:05:00Z", 300]])
 
     def test_job_durations_use_the_shard_name_without_its_label(self) -> None:
-        jobs = [["check shard 2/3: portal tests", "2026-12-19T01:00:00Z", "2026-12-19T01:03:00Z", "success"],
-                ["guards", "2026-12-19T01:00:00Z", "2026-12-19T01:00:30Z", "failure"]]
+        jobs = [
+            ["check shard 2/3: portal tests", "2026-12-19T01:00:00Z", "2026-12-19T01:03:00Z", "success"],
+            ["guards", "2026-12-19T01:00:00Z", "2026-12-19T01:00:30Z", "failure"],
+        ]
         self.assertEqual(feed.job_points(jobs, "2026-12-19T01:10:00Z"), {"ci-shard-2": [["2026-12-19T01:03:00Z", 180]]})
 
     def test_make_ready_is_summed_per_run_and_a_stopped_run_is_left_out(self) -> None:
-        rows = [row("2026-12-19T01:00:00Z", s, 10) for s in ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")]
-        rows += [row("2026-12-19T02:00:00Z", "start", 5, via="wf_b"), row("2026-12-19T02:00:01Z", "commit", 5, "failed", via="wf_b")]
+        rows = [
+            row("2026-12-19T01:00:00Z", s, 10)
+            for s in ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+        ]
+        rows += [
+            row("2026-12-19T02:00:00Z", "start", 5, via="wf_b"),
+            row("2026-12-19T02:00:01Z", "commit", 5, "failed", via="wf_b"),
+        ]
         got = feed.ready_series(rows)
         self.assertEqual(got["ready-total"], [["2026-12-19T01:00:00Z", 80]])
         self.assertEqual(got["ready-golden"], [["2026-12-19T01:00:00Z", 10]])

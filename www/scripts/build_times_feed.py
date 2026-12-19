@@ -1,5 +1,6 @@
 #!/usr/bin/env hart-python
 """The measured build-times feed for the admin pages: wiki/projects/gm-pages.md, lane L5."""
+
 from __future__ import annotations
 
 import argparse
@@ -23,12 +24,7 @@ MAX_RUN_PAGES = 12  # why: 100 runs a page; a month of successful runs is about 
 JOB_CAP = 120  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
 EVENT_PRS = (2773, 2782)  # why: the CI changes the owner asked to see on the timeline (check-pool, CI cache fix)
-JOB_SERIES = (
-    ("ci-shard-1", "CI shard 1/3", "check shard 1/3"),
-    ("ci-shard-2", "CI shard 2/3", "check shard 2/3"),
-    ("ci-shard-3", "CI shard 3/3", "check shard 3/3"),
-    ("ci-guards", "CI guards job", "guards"),
-)
+JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
 READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
 LOCAL_STEPS = (
     ("ready-tests", "Unit suite (make ready, tests step)", "tests"),
@@ -88,9 +84,10 @@ def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
         secs = seconds_between(started, completed)
         if secs is None:
             continue
-        for sid, _label, prefix in JOB_SERIES:
-            if name == prefix or name.startswith(prefix + ":"):
-                found.setdefault(sid, []).append([completed or ended, secs])
+        match = JOB_NAME.match(name)
+        if match:
+            sid = f"ci-shard-{match.group(1)}" if match.group(1) else "ci-guards"
+            found.setdefault(sid, []).append([completed or ended, secs])
     return found
 
 
@@ -235,17 +232,35 @@ def merge(old: list[list], new: list[list], keep_old: bool) -> list[list]:
     return sorted(out)
 
 
-LABELS = {
-    "ci-pr": ("PR checks (CI wall, pull request runs)", "CI"),
-    "ci-main": ("CI wall, main pushes", "CI"),
-    "ready-total": ("Make ready (whole run)", "local log"),
-    "panels-warm": ("Make panels, warm", "local log"),
-    "panels-cold": ("Make panels, cold", "local log"),
-}
-for _sid, _label, _prefix in JOB_SERIES:
-    LABELS[_sid] = (_label, "CI")
-for _sid, _label, _step in LOCAL_STEPS:
-    LABELS[_sid] = (_label, "local log")
+def describe(sid: str) -> tuple[str, str]:
+    steps = {sid_: label for sid_, label, _step in LOCAL_STEPS}
+    if sid in steps:
+        return steps[sid], "local log"
+    if sid.startswith("ci-shard-"):
+        return f"CI shard {sid[-1]}/3", "CI"
+    if sid == "ci-guards":
+        return "CI guards job", "CI"
+    if sid.startswith("ci-"):
+        return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
+    if sid == "ready-total":
+        return "Make ready (whole run)", "local log"
+    return "Make panels, " + sid.split("-")[1], "local log"
+
+
+SERIES_IDS = (
+    "ci-pr",
+    "ci-main",
+    "ci-shard-1",
+    "ci-shard-2",
+    "ci-shard-3",
+    "ci-guards",
+    "ready-total",
+    "ready-tests",
+    "ready-checks",
+    "ready-golden",
+    "panels-warm",
+    "panels-cold",
+)
 
 
 def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
@@ -258,7 +273,8 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
     rows = log_rows(log)
     fresh = {**ci_series(days, github), **local_series(rows)}
     series = []
-    for sid, (label, source) in LABELS.items():
+    for sid in SERIES_IDS:
+        label, source = describe(sid)
         # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
         points = merge(previous.get(sid, []), fresh.get(sid, []), keep_old=True)
         if points:
