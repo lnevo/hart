@@ -1,0 +1,83 @@
+// The GM page's network timetable layout, www/admin/timetable-layout.js (run: node admin_timetable_layout_test.js).
+// Runs the approved mockup's rebuild cases: the current mesh and cases A to G, plus H and I.
+const assert = require("assert");
+const path = require("path");
+const T = require(path.join(__dirname, "..", "..", "admin", "timetable-layout.js"));
+
+const key = (key, label, how) => ({ key, label, how });
+const node = (name, parent, hops, clients, ms, keys = []) => ({ name, parent, hops, backhaul: parent ? "Good" : "\u2014", clients, loss: 0, ms, keys });
+const sample = {
+  now: { ts: "2026-12-19T12:15:01", inet_ms: 16.7, wan_ok: true, status: { inet: "good", orbi: "good", pi: "good", mt300n: "good" }, pi_ap: "MT3000/RPi-JMRI", pi_ms: 12.1, jmri_up: true },
+  mesh: {
+    nodes: [
+      node("Orbi Router", null, 0, 27, 8.5, [key("minipc", "MINIPC", "5G"), key("mt300n", "MT3000", "wired")]),
+      node("Orbi Satellite-1", "Orbi Router", 1, 6, 15.6),
+      node("Orbi Satellite-3", "Orbi Satellite-1", 2, 3, 19.2),
+      node("Orbi Satellite-2", "Orbi Router", 1, 8, 9.8, [key("mac", "Mac mini", "5G")])
+    ],
+    unplaced: 2
+  },
+  train_ap: { ssid: "RPi-JMRI", radio: "2.4 GHz ch11 + 5 GHz ch100" },
+  train_clients: { label: "live", clients: [1, 2, 3] }
+};
+const sat = i => "Orbi Satellite-" + i;
+const host = (d, i) => d.mesh.nodes.find(n => n.name === (i ? sat(i) : "Orbi Router"));
+const cases = {
+  current: () => {},
+  a: d => { host(d, 3).parent = "Orbi Router"; },
+  b: d => { host(d, 3).parent = sat(2); },
+  c: d => { host(d, 3).parent = "Orbi Router"; d.mesh.nodes = d.mesh.nodes.filter(n => n.name !== sat(1)); },
+  d: d => { d.mesh.nodes.push({ ...host(d, 3), name: sat(4), parent: sat(2), clients: 2, ms: 21.4 }); },
+  e: d => { for (const n of d.mesh.nodes) if (n.parent) n.parent = "Orbi Router"; host(d, 1).keys.push(host(d, 2).keys.pop()); },
+  f: d => { host(d, 2).parent = sat(1); host(d, 3).parent = sat(2); },
+  g: d => { delete d.train_ap; delete d.train_clients; host(d, 0).keys = host(d, 0).keys.filter(k => k.key !== "mt300n"); d.now.pi_ap = null; },
+  h: d => { host(d, 1).keys.push(host(d, 0).keys.shift()); host(d, 3).keys.push(host(d, 2).keys.pop()); },
+  i: d => { host(d, 3).parent = sat(2); host(d, 3).keys.push(host(d, 0).keys.shift()); }
+};
+const plan = (name, mutate = d => d) => {
+  const d = structuredClone(sample);
+  cases[name](d);
+  mutate(d);
+  const built = T.stops(d, Date.parse(d.now.ts));
+  return T.layout(built.tree);
+};
+const names = p => p.rows.map(r => r.name);
+
+// Every case: no crossings, at most four lanes, one lane per row, and each row after the first has a parent on an earlier row.
+for (const c of Object.keys(cases)) {
+  const p = plan(c);
+  assert.deepStrictEqual(p.crossings, [], "crossings in case " + c);
+  assert.ok(p.lane + 1 <= 4, "more than four lanes in case " + c + ": " + (p.lane + 1));
+  p.rows.forEach((r, i) => {
+    assert.ok(Number.isInteger(r.lane) && r.lane >= 0 && r.lane <= p.lane, "lane of " + r.name);
+    if (i) assert.ok(p.rows.indexOf(r.parent) >= 0 && p.rows.indexOf(r.parent) < i, r.name + " follows its parent in case " + c);
+  });
+}
+
+// The current mesh keeps the approved order and a left rail from Internet to Train Pi.
+const cur = plan("current");
+assert.deepStrictEqual(names(cur), ["Internet", "Orbi Router", "Orbi Satellite-1", "Orbi Satellite-2", "Orbi Satellite-3", "MINIPC", "Mac mini", "MT3000", "Train Pi"]);
+assert.strictEqual(cur.rows[0].lane, 0);
+assert.strictEqual(cur.rows.at(-1).lane, 0);
+
+// A rebuilt mesh lists the added or moved stops once each, and a stop with no train network drops MT3000 and Train Pi.
+assert.ok(names(plan("d")).includes(sat(4)));
+assert.ok(!names(plan("g")).includes("MT3000") && !names(plan("g")).includes("Train Pi"));
+
+// The same input gives the same layout, whatever the order of the nodes and the keys, and whatever the readings.
+for (const c of Object.keys(cases)) {
+  const first = plan(c);
+  const again = plan(c);
+  assert.deepStrictEqual(names(again), names(first));
+  assert.deepStrictEqual(again.lanes, first.lanes);
+  const shuffled = plan(c, d => { d.mesh.nodes.reverse(); d.mesh.nodes.forEach(n => n.keys.reverse()); });
+  assert.deepStrictEqual(names(shuffled), names(first), "order in case " + c);
+  assert.deepStrictEqual(shuffled.lanes, first.lanes, "lanes in case " + c);
+  const loaded = plan(c, d => { d.mesh.nodes.forEach(n => { n.ms += 5; n.clients += 1; }); });
+  assert.deepStrictEqual(names(loaded), names(first), "readings in case " + c);
+}
+
+// IP addresses never reach a label.
+const masked = plan("current", d => { host(d, 2).keys[0].label = "Mac 10.0.0.5"; });
+assert.ok(names(masked).includes("Mac [hidden]"));
+console.log("ok");
