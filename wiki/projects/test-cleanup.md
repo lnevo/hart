@@ -31,6 +31,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 | D | More JOB 8 fixes, on the owner's pick ([detail](#d)) | plan | | Queued |
 | E | CI jobs that do no work | plan | | Queued |
 | F | The cloud Engineer's Linux timings and coverage for #2813 and #2814, from JOB 9; due on #2780 about 12:55 | plan | | Queued, waits for JOB 9 |
+| G2 | tools/hosts profile and cuts: per-test profile of tools/hosts/tests (386 s, 903 tests), then the cuts it shows | plan | | In review |
 | H | Build-times gaps: the feed refreshes inside make land and housekeeping, make static adds static-warm and static-cold rows; PR 2 (the admin page edit) waits for the Dispatcher | plan | | PR 1 in review |
 
 ## D

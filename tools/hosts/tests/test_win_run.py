@@ -638,9 +638,9 @@ class WinRunMacLock(unittest.TestCase):
                 self.assertFalse(self.slot(1).exists())
 
     def test_two_runs_hold_the_two_slots_at_once(self) -> None:
-        first = self.start(END_SLEEP="3")
+        first = self.start(END_SLEEP="2")
         time.sleep(0.5)
-        second = self.start(END_SLEEP="3")
+        second = self.start(END_SLEEP="2")
         outs = [p.communicate(timeout=20) for p in (first, second)]
         self.assertEqual([0, 0], [first.returncode, second.returncode], outs)
         taken = sorted(out.split()[1] for out, _ in outs)
@@ -652,7 +652,7 @@ class WinRunMacLock(unittest.TestCase):
         for n in (1, 2):
             self.hold(n, os.getpid(), int(time.time()) - 4000)
         proc = self.start()
-        time.sleep(2.5)
+        time.sleep(1.5)
         proc.terminate()
         out, err = proc.communicate(timeout=10)
         self.assertNotIn("TAKEN", out)
@@ -669,7 +669,7 @@ class WinRunMacLock(unittest.TestCase):
                 env={**self.env, "WIN_RUN_SLOTS": "1"},
                 capture_output=True,
                 text=True,
-                timeout=3,
+                timeout=2,
             )
         self.assertFalse(self.slot(2).exists())
 
@@ -704,7 +704,7 @@ class WinRunMacLock(unittest.TestCase):
         self.hold(1, os.getpid(), int(time.time()))
         self.slot(2).mkdir()
         with self.assertRaises(subprocess.TimeoutExpired):
-            subprocess.run(["/bin/bash", str(self.block)], env=self.env, capture_output=True, text=True, timeout=3)
+            subprocess.run(["/bin/bash", str(self.block)], env=self.env, capture_output=True, text=True, timeout=2)
         self.assertTrue(self.slot(2).is_dir())
 
     def test_a_stale_slot_another_waiter_has_just_claimed_is_left_alone(self) -> None:
@@ -726,7 +726,7 @@ class WinRunMacLock(unittest.TestCase):
                 env={**self.env, "PATH": f"{shim}:{os.environ['PATH']}"},
                 capture_output=True,
                 text=True,
-                timeout=3,
+                timeout=2,
             )
         self.assertEqual(fresh, (self.slot(2) / "owner").read_text().strip())
 

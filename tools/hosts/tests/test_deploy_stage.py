@@ -206,7 +206,7 @@ def run(script: Path, out: Path, env: dict[str, str], *flags: str, cwd: Path = R
         capture_output=True,
         text=True,
         timeout=600,
-    )  # 106 s alone, near 300 s on a loaded box
+    )  # about 10 s alone with the stage reuse (measured 2026-12-19)
 
 
 def read_stamp(path: Path) -> dict[str, str]:
