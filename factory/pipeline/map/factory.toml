@@ -1461,6 +1461,19 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/api_pace.py"
+label = "api_pace.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/api_pace.py"
+desc = "Lane L4 of wiki/projects/budget-controls.md. make api-pace: the API balance (last reading in ~/.cache/hart/api-balance.tsv, else $61.91 at 2026-12-19 00:44, minus api spend in the launch log since) against the target line (straight to the $15 reserve at Thursday 12:00, then to $0 at 19:00). Under the line, with a stale (over 24 h) reading, an ended job with no spend figure, a running job or a cap that would break the reserve: hold. Over it: launch the first ~/.cache/hart/api-jobs/queue/*.json through tools/api-jobs/claude-api-job, detached, moving it to queue/launched/. TICK=1 (the Dispatcher's 30-minute brief) writes one pace line to the launch log; BALANCE= AT= record a reading. API pool only; no MQTT, no hosts."
+links = [
+  { to = "factory/agent/launch_log.py", label = "reads spend, writes pace and launch lines" },
+  { to = "factory/agent/budget_forecast.py", label = "spend and target constants" },
+  { to = "tools/api-jobs/claude_api_job.py", label = "starts the queue head" },
+]
+
+[[node]]
 id = ".claude/hooks/context_gauge.py"
 label = "context_gauge.py"
 kind = "generator"

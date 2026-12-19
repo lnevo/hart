@@ -15,6 +15,7 @@ POOLS = ("plan", "api", "cloud", "codex", "grok")
 NONE = "-"
 MAX_FIELD = 120
 END = "end"
+PACE = "pace"  # why: api_pace.py (L4) writes one hold or launch line per desk tick; read() skips them
 OVERRUN = 0.25
 NO_RESULT = "no result file"
 
@@ -224,8 +225,12 @@ def parse_end(text: str) -> End | None:
 
 
 def append(path: Path, launch: Launch | End) -> None:
+    append_text(path, end_line(launch) if isinstance(launch, End) else line(launch))
+
+
+def append_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = (end_line(launch) if isinstance(launch, End) else line(launch)).encode("utf-8")
+    data = text.encode("utf-8")
     # why: one write on an O_APPEND descriptor keeps lines from two launchers whole
     fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
     try:
@@ -256,7 +261,7 @@ def read(path: Path) -> tuple[list[Launch | End], int]:
         return [], 0
     launches, unreadable = [], 0
     for raw in text.split("\n"):
-        if not raw.strip():
+        if not raw.strip() or raw.split("\t")[1:2] == [PACE]:
             continue
         launch = parse_end(raw) or parse(raw)
         if launch is None:
