@@ -6,6 +6,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from typing import Any, cast
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -20,8 +21,12 @@ git = T.git
 
 
 class Feed(unittest.TestCase):
-    setUp = T.FastForward.setUp
-    head = T.FastForward.head
+    base: Path
+    repo: Path
+    tree: Path
+
+    def setUp(self) -> None:
+        T.FastForward.setUp(cast(Any, self))
 
     def test_a_refreshed_feed_does_not_stop_the_fast_forward_and_is_rebuilt_after_it(self) -> None:
         other = self.base / "other"
