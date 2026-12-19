@@ -91,7 +91,9 @@ def timelines(
 
 def lane_names(lanes: Iterable[Any]) -> set[str]:
     # why: trunk is shared by many lanes; as a key it would copy its events into every group
-    return {k for ln in lanes for k in (ln.id.casefold(), ln.branch, *(f"#{n}" for n in ln.prs)) if k and k not in TRUNK}
+    return {
+        k for ln in lanes for k in (ln.id.casefold(), ln.branch, *(f"#{n}" for n in ln.prs)) if k and k not in TRUNK
+    }
 
 
 def place(projects: list[Any], kind: str, made: list[Any]) -> None:

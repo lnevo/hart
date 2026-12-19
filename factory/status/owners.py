@@ -70,7 +70,8 @@ def page_paths(pages: Mapping[str, str]) -> dict[str, list[str]]:
     # why: the files and folders a project page names in backticks are the paths it works on
     # why: a bare top-level folder (`factory/`) is shared by many projects; it names no one project's work
     return {
-        slug: sorted(t for t in set(PATH_TOKEN.findall(text)) if t.strip("/").count("/") > 0) for slug, text in pages.items()
+        slug: sorted(t for t in set(PATH_TOKEN.findall(text)) if t.strip("/").count("/") > 0)
+        for slug, text in pages.items()
     }
 
 

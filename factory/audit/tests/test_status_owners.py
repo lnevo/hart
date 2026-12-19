@@ -96,7 +96,9 @@ class Rules(unittest.TestCase):
 
     def test_a_tree_on_an_archived_slug_branch_stays_a_one_off(self) -> None:
         old = {"status-portal": "# Old\n\nStatus: done\n"}
-        tree = unowned.Tree(folder="/w/status-portal-x", branch="agent/claude/status-portal-x", started="2026-12-11T08:00:00-05:00")
+        tree = unowned.Tree(
+            folder="/w/status-portal-x", branch="agent/claude/status-portal-x", started="2026-12-11T08:00:00-05:00"
+        )
         projects = work.build_projects([], [], PAGES, old, now=NOW, trees=[tree])
         self.assertNotIn("status-portal", [p.id for p in projects if p.lanes])
         self.assertTrue(all(p.status == "running" for p in projects if p.lanes), [(p.id, p.status) for p in projects])
