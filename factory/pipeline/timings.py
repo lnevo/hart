@@ -54,13 +54,13 @@ sys.path[:0] = [
 from hartlib.core import paths
 from hartlib.core import files
 
-Runner = Literal["panels", "check", "docs", "ready", "unit"]
+Runner = Literal["panels", "check", "docs", "ready", "unit", "static"]
 Result = Literal["ok", "failed", "skipped"]
 Mode = Literal["warm", "cold", ""]
 RUNNERS: tuple[str, ...] = get_args(Runner)
 # why: repo-trim lane P1; make ready's steps and the unit runs (factory/agent/run_progress.py) feed their own ETAs,
-# why: and no manifest names them, so the summary leaves them out without a line
-PROGRESS_ONLY = ("ready", "unit")
+# why: and make static (factory/agent/timed_run.py) logs its run; no manifest names them, so the summary leaves them out without a line
+PROGRESS_ONLY = ("ready", "unit", "static")
 RESULTS: tuple[str, ...] = get_args(Result)
 MODES: tuple[str, ...] = get_args(Mode)
 
