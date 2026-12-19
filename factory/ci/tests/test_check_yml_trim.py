@@ -111,8 +111,6 @@ class TrimStep(unittest.TestCase):
 
 
 class OneGateRun(unittest.TestCase):
-    """The gate runs once, in the guards job; no separate trim job repeats it (CI waste report, item 3)."""
-
     def text(self) -> str:
         return WORKFLOW.read_text(encoding="utf-8")
 
@@ -122,13 +120,21 @@ class OneGateRun(unittest.TestCase):
         self.assertNotIn("needs.trim.", text)
         self.assertEqual(1, text.count("trim_coverage.py --fewer HEAD^1"))
         self.assertTrue(
-            any(line.startswith("      fell: ${{ steps.trim.outputs.fell }}") for line in guards_job_lines_before_steps())
+            any(
+                line.startswith("      fell: ${{ steps.trim.outputs.fell }}")
+                for line in guards_job_lines_before_steps()
+            )
         )
 
     def test_measure_and_habits_wait_for_guards_on_pull_requests_only(self) -> None:
         text = self.text()
-        self.assertIn("    needs: guards\n    if: github.event_name == 'pull_request' && needs.guards.outputs.fell == 'true'", text)
-        self.assertIn("    needs: [guards, trim-measure]\n    if: always() && github.event_name == 'pull_request'", text)
+        self.assertIn(
+            "    needs: guards\n    if: github.event_name == 'pull_request' && needs.guards.outputs.fell == 'true'",
+            text,
+        )
+        self.assertIn(
+            "    needs: [guards, trim-measure]\n    if: always() && github.event_name == 'pull_request'", text
+        )
 
 
 def guards_job_lines_before_steps() -> list[str]:

@@ -93,8 +93,7 @@ class Caches(unittest.TestCase):
 
 
 class SchematicCacheKeys(unittest.TestCase):
-    """Entries hold sys.version in their key: a cache key without the Python version keeps hitting a cache whose
-    entries all miss, and is never saved again (CI waste report, item 1)."""
+    # why: entries are keyed on sys.version, so a cache key without it keeps hitting entries that all miss
 
     def test_every_schematic_cache_key_names_the_python_version_and_its_job_sets_the_id(self) -> None:
         seen = 0

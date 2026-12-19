@@ -1,5 +1,3 @@
-"""check.yml's plan job: the report cards gate is skipped for docs-only and Dependabot pull requests."""
-
 from __future__ import annotations
 
 import os
@@ -25,7 +23,9 @@ def cards_block() -> str:
 
 
 def git(cwd: Path, *args: str) -> None:
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True
+    )
 
 
 class CardsStep(unittest.TestCase):

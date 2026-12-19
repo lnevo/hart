@@ -1,5 +1,3 @@
-"""factory/ci/shards.py stale: the weights table is checked for age and for drift from measured runs."""
-
 from __future__ import annotations
 
 import datetime

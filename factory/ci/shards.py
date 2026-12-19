@@ -5,9 +5,6 @@
                                          of the jobs shard I of N runs, one per line, in queue order
     shards.py merge-results OUT FILE...  join the shards' CHECK_RESULTS_TO files into OUT, one line per job
     shards.py weights LOG...             print shard_weights.tsv: each job's median seconds in `gh run view --log` files
-    shards.py stale [LOG...]             warn (exit 1) when shard_weights.tsv is older than MAX_AGE_DAYS, or, given the
-                                         logs of passed check runs, when a job's median seconds differ from the table's
-                                         by more than DRIFT (and DRIFT_FLOOR seconds)
 
 check.sh calls `pick` when CHECK_SHARD=I/N is set (.github/workflows/check.yml runs one shard per runner; without it
 every job runs). Every shard gets the same queue, so each computes the same split and every job is on one shard:
@@ -50,8 +47,8 @@ LOG_JOB = re.compile(r"^check shard [^\t]*\t[^\t]*\t\S+ --- (?P<name>.+) \((?P<s
 LOG_FAILED = " FAILED"
 GENERATED = re.compile(r"^# generated: (?P<day>\d{4}-\d{2}-\d{2})$", re.MULTILINE)
 MAX_AGE_DAYS = 30
-DRIFT = 0.5  # a job whose measured median is more than half off the table's
-DRIFT_FLOOR = 10.0  # seconds: a smaller difference never counts (a 2 s job at 4 s is rounding)
+DRIFT = 0.5
+DRIFT_FLOOR = 10.0  # why: a smaller difference never counts, a 2 s job at 4 s is rounding
 
 
 class ShardLabel(TypedDict):  # why: one include entry of check.yml's shard matrix
@@ -220,8 +217,7 @@ def weights_tsv(logs: dict[str, str], today: datetime.date | None = None) -> str
 
 
 def stale(logs: dict[str, str], today: datetime.date | None = None, path: Path = WEIGHTS) -> list[str]:
-    """What is wrong with the table: its age, then each job whose measured median in `logs` is off by more than
-    DRIFT of its listed seconds and by DRIFT_FLOOR seconds. Empty when it is current."""
+    # why: age, then each job whose median in `logs` is off by more than DRIFT of its listed seconds and by DRIFT_FLOOR
     text = path.read_text(encoding="utf-8")
     problems: list[str] = []
     m = GENERATED.search(text)
@@ -240,7 +236,9 @@ def stale(logs: dict[str, str], today: datetime.date | None = None, path: Path =
                 off.append((abs(secs - was), f"{name}: table {was:g} s, measured {secs:g} s"))
         problems += [line for _, line in sorted(off, reverse=True)[:DRIFT_SHOWN]]
         if off:
-            problems.append(f"{len(off)} job(s) off by more than {DRIFT:.0%}; `shards.py weights LOG...` writes a new table")
+            problems.append(
+                f"{len(off)} job(s) off by more than {DRIFT:.0%}; `shards.py weights LOG...` writes a new table"
+            )
     return problems
 
 
