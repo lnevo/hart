@@ -574,6 +574,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/hosts/jmri_cmd_stamp.py"
+label = "jmri_cmd_stamp.py"
+kind = "generator"
+status = "live"
+path = "tools/hosts/jmri_cmd_stamp.py"
+desc = "Stamps a job for jmri_cmd_watcher.py: one first line with the writer and the sha256 of the rest. The scripts that drop jobs stamp after their flag check; the watcher runs only a stamped job (R74). The digest is no secret."
+links = [
+  { to = "jmri/layouts/hart/scripts/jmri_cmd_watcher.py", label = "the stamp it checks" },
+]
+
+[[node]]
 id = "tools/hosts/deploy/common.sh"
 label = "common.sh"
 kind = "generator"

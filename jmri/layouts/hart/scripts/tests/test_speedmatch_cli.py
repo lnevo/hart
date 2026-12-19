@@ -7,6 +7,7 @@ itself runs in-process against the stand-in jmri module of pom_guard_fixture.py.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -324,7 +325,9 @@ class PomSend(Base):
     def test_a_clear_layout_gets_the_drop_and_the_flag_is_set(self):
         r = self.send()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.pi / "jmri_cmd.py").read_text(), (self.dir / "d.py").read_text())
+        stamp, body = (self.pi / "jmri_cmd.py").read_bytes().split(b"\n", 1)
+        self.assertEqual(body, (self.dir / "d.py").read_bytes())
+        self.assertEqual(stamp.decode(), f"# hart-job writer=drop_job sha256={hashlib.sha256(body).hexdigest()}")
         self.assertIn("by=speedmatch", self.flag.read_text())
         self.assertIn("started", r.stdout)
         self.assertTrue(

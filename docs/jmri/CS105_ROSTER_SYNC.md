@@ -34,7 +34,7 @@ The plan lists one line per roster entry: CREATE (the CS-105 has no train for th
 ops/hart-ops/bin/cs105.sh reboot
 ```
 
-Sends the CS-105 the OpenLCB Reset/Reboot datagram through the Pi's JMRI, waits for it to come back and lists every node on the bus, naming the ones that disappeared. Use it after deleting trains from the CS-105 roster (`Train.Delete From Roster?`), because deleted trains stay on the bus as live nodes until the command station restarts. Track power drops for a few seconds, so run it only when nothing is moving. While the operating flag is set it is refused; `cs105.sh reboot --force` restarts a hung CS-105 during a session (owner, 2026-11-25).
+Sends the CS-105 the OpenLCB Reset/Reboot datagram through the Pi's JMRI, waits for it to come back and lists every node on the bus, naming the ones that disappeared. Use it after deleting trains from the CS-105 roster (`Train.Delete From Roster?`), because deleted trains stay on the bus as live nodes until the command station restarts. Track power drops for a few seconds, so run it only when nothing is moving. It runs only for the agent task that holds the layout, from that task's worktree (R74, `tools/hosts/operating.sh holder`); with no holder, or another holder, it is refused. `cs105.sh reboot --force` restarts a hung CS-105 while the owner holds the layout (owner, 2026-11-25).
 
 ## Consists
 
@@ -45,7 +45,7 @@ ops/hart-ops/bin/cs105.sh consist attach 06.01.00.00.CA.B2 06.01.00.00.C8.49 --f
 ops/hart-ops/bin/cs105.sh consist detach 06.01.00.00.C8.49 06.01.00.00.CA.B2      # drop the listener on both, query both
 ```
 
-Drops `jmri/layouts/hart/scripts/cs105_consist.py` with its settings into the same channel and prints its log (`/tmp/cs105_consist.<time>.<pid>.log` on the Pi, one per run, ending with `END`). A consist takes one attach per side. Flags: 0x02 reverse, 0x04 link F0, 0x08 link the other functions; the default 6 runs the follower in reverse with its headlight on the lead's F0. A train node is six hex bytes: long address n is `06.01.00.00.(C0+high).low`. `attach` and `detach` send LCC Train Control messages, so they are refused while the operating flag is set (`tools/hosts/operating.sh`), with no override. `query` only lists listeners and runs during a session. `roster-sync --apply` writes trains to the CS-105 and is refused the same way; the plan, without `--apply`, runs.
+Drops `jmri/layouts/hart/scripts/cs105_consist.py` with its settings into the same channel and prints its log (`/tmp/cs105_consist.<time>.<pid>.log` on the Pi, one per run, ending with `END`). A consist takes one attach per side. Flags: 0x02 reverse, 0x04 link F0, 0x08 link the other functions; the default 6 runs the follower in reverse with its headlight on the lead's F0. A train node is six hex bytes: long address n is `06.01.00.00.(C0+high).low`. `attach` and `detach` send LCC Train Control messages, so they run only for the agent task that holds the layout, like `reboot`, with no override. `query` only lists listeners and runs during a session. `roster-sync --apply` writes trains to the CS-105 and is refused while the operating flag is set (`tools/hosts/operating.sh`); the plan, without `--apply`, runs. The watcher runs only a job stamped by `tools/hosts/jmri_cmd_stamp.py`, which `cs105.sh` adds to every job.
 
 ## Doing it by hand in JMRI
 

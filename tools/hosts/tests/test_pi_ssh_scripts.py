@@ -26,14 +26,16 @@ SCRIPTS = {
     "loco_roster_import": ROOT / "ops/hart-ops/bin/loco_roster_import.sh",
 }
 # arguments after the script: drop_job.sh takes the job file; cs105.sh takes its subcommand
-ARGS = {"cs105_reboot": ["reboot"], "cs105_roster_sync": ["roster-sync"]}
+ARGS = {"cs105_reboot": ["reboot", "--force"], "cs105_roster_sync": ["roster-sync"]}
+# why: a reboot needs a holder (R74); --force under the owner's flag is the one that needs no worktree
+FLAGS = {"cs105_reboot": "by=owner\nsince=now\nreason=session\n"}
 CLEAR = ("HART_PI_SSH", "PI_HOST", "HART_ENV_FILE", "HART_REPO_ROOT", "_hart_env_loaded")
 
 
 def run(name: str, env: dict[str, str], file_text: str | None):
     """Run the script with a failing ssh stub; return its stderr."""
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
+    with tempfile.TemporaryDirectory() as name_:
+        tmp = Path(name_)
         stub = tmp / "bin"
         stub.mkdir()
         (stub / "ssh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
@@ -45,6 +47,8 @@ def run(name: str, env: dict[str, str], file_text: str | None):
             env_file.write_text(file_text, encoding="utf-8")
         job = tmp / "job.py"
         job.write_text("pass\n", encoding="utf-8")
+        if name in FLAGS:
+            (tmp / "operating").write_text(FLAGS[name], encoding="utf-8")
         base = {k: v for k, v in os.environ.items() if k not in CLEAR}
         base.update(
             env, HART_ENV_FILE=str(env_file), PATH=f"{stub}:/usr/bin:/bin", HART_OPERATING_FLAG=str(tmp / "operating")

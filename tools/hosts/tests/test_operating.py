@@ -130,6 +130,44 @@ class OperatingFlag(unittest.TestCase):
         self.run_it("on", "ops")
         self.assertEqual(guard(own), 3)
 
+    def test_holder_passes_only_the_recorded_agent_holder_and_refuses_idle(self) -> None:
+        main = Path(self.tmp.name) / "main"
+        (main / "tools/hosts").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(main)], check=True)
+        script = main / "tools/hosts/operating.sh"
+        script.write_text(SCRIPT.read_text())
+        own = main / ".claude/worktrees/fix-l5"
+        own.mkdir(parents=True)
+
+        def holder(cwd: Path) -> subprocess.CompletedProcess:
+            env = dict(os.environ, HART_OPERATING_FLAG=str(self.flag))
+            return subprocess.run(
+                ["bash", str(script), "holder", "a test command"], cwd=cwd, env=env, capture_output=True, text=True
+            )
+
+        idle = holder(own)
+        self.assertEqual(idle.returncode, 3)
+        self.assertIn("no Yardmaster holds the layout, so a test command is not sent", idle.stderr)
+        self.run_it("on", "--by", "agent", "fix-l5")
+        self.assertEqual(holder(own).returncode, 3)
+        Path(f"{self.flag}.session").write_text(f"since={self.fields()['since']}\nsession=s1\n")
+        self.assertEqual(holder(own).returncode, 0)
+        self.assertEqual(holder(main).returncode, 3)
+        self.flag.unlink()
+        for by in (("on", "ops"), ("on", "--by", "speedmatch", "job")):
+            self.flag.unlink(missing_ok=True)
+            self.run_it(*by)
+            done = holder(own)
+            self.assertEqual(done.returncode, 3, by)
+            self.assertIn("only for the agent task that holds the layout", done.stderr)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads any file")
+    def test_holder_fails_closed_on_an_unreadable_flag(self) -> None:
+        self.flag.mkdir()
+        done = self.run_it("holder", "a test command")
+        self.assertEqual(done.returncode, 3)
+        self.assertIn("cannot be read", done.stderr)
+
     def test_a_task_name_starting_with_a_dash_is_refused(self) -> None:
         for args in (("on", "--by", "agent", "--layout-off"), ("on", "--by", "agent", "-x")):
             with self.subTest(args=args):

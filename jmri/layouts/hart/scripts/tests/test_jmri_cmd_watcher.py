@@ -21,6 +21,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("tools/hosts")
+import jmri_cmd_stamp  # noqa: E402
+
 SCRIPT = hartlib.root.REPO_ROOT / "jmri/layouts/hart/scripts/jmri_cmd_watcher.py"
 
 
@@ -65,18 +68,22 @@ class CmdWatcher(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
-        for name in ("CMD", "OUT", "LAST", "READY", "STALE"):
+        for name in ("CMD", "OUT", "LAST", "READY", "STALE", "REFUSED"):
             self.env[name] = str(self.dir / Path(self.env[name]).name)
         self.cmd, self.out = Path(self.env["CMD"]), Path(self.env["OUT"])
         # why: these tests drop a command before the loop starts; the start-up discard has tests of its own below
         self.discard_stale = self.env["_discard_stale"]
         self.env["_discard_stale"] = lambda: None
 
-    def drop(self, source):
-        """Drop a command the way the shell wrappers do."""
+    def drop(self, source, stamped=True):
+        """Drop a command the way the shell wrappers do: stamped by jmri_cmd_stamp.py, temp name, rename."""
         tmp = Path(str(self.cmd) + ".tmp")
-        tmp.write_text(source)
+        tmp.write_text(self.stamped(source) if stamped else source)
         os.rename(tmp, self.cmd)
+
+    @staticmethod
+    def stamped(source):
+        return jmri_cmd_stamp.stamp(source.encode(), "test").decode()
 
     def run_loop(self, *each_pass):
         """Run the loop; each_pass[i] is called in place of the i-th sleep, then the loop stops."""
@@ -102,15 +109,52 @@ class CmdWatcher(unittest.TestCase):
         self.assertEqual(self.out.read_text(), "ok\n42")
         self.assertEqual(Path(self.env["READY"]).read_text(), "ready")
         self.assertFalse(self.cmd.exists())
-        self.assertEqual(Path(self.env["LAST"]).read_text(), "RESULT = 6 * 7\n")
+        self.assertEqual(Path(self.env["LAST"]).read_text(), self.stamped("RESULT = 6 * 7\n"))
         self.assertEqual(printed, "")
+
+    def test_a_job_with_no_stamp_is_set_aside_not_run(self):
+        self.drop("RESULT = 'must not run'\n", stamped=False)
+        printed = self.run_loop()
+        self.assertFalse(self.cmd.exists())
+        self.assertFalse(Path(self.env["LAST"]).exists())
+        self.assertEqual(Path(self.env["REFUSED"]).read_text(), "RESULT = 'must not run'\n")
+        self.assertTrue(self.out.read_text().startswith("error\njmri_cmd_watcher: refused, not run: "))
+        self.assertIn("no hart-job stamp", self.out.read_text())
+        self.assertIn("refused a command, not run", printed)
+
+    def test_a_job_changed_after_its_stamp_is_refused(self):
+        stamped = self.stamped("RESULT = 'stamped'\n")
+        for source in (
+            stamped.replace("'stamped'", "'changed'"),
+            stamped + "RESULT = 'added'\n",
+            stamped.replace("writer=test", "writer=Test"),
+            stamped.split("\n", 1)[0],
+            "\n" + stamped,
+        ):
+            with self.subTest(source=source):
+                self.drop(source, stamped=False)
+                self.run_loop()
+                self.assertFalse(self.cmd.exists())
+                self.assertEqual(Path(self.env["REFUSED"]).read_text(), source)
+                self.assertTrue(self.out.read_text().startswith("error\njmri_cmd_watcher: refused, not run: "))
+                self.assertNotIn("ok", self.out.read_text().splitlines()[0])
+
+    def test_a_refused_job_that_cannot_be_set_aside_is_never_run(self):
+        Path(self.env["REFUSED"]).mkdir()
+        (Path(self.env["REFUSED"]) / "keep").write_text("x")
+        self.drop("RESULT = 'must not run'\n", stamped=False)
+        printed = self.run_loop(lambda: None)
+        self.assertTrue(self.cmd.exists())
+        self.assertFalse(Path(self.env["LAST"]).exists())
+        self.assertTrue(self.out.read_text().startswith("error\n"), self.out.read_text())
+        self.assertIn(FAILED, printed)
 
     def test_a_command_left_from_before_the_start_is_set_aside_not_run(self):
         self.env["_discard_stale"] = self.discard_stale
         self.drop("RESULT = 'must not run'\n")
         self.run_loop()
         self.assertFalse(self.cmd.exists())
-        self.assertEqual(Path(self.env["STALE"]).read_text(), "RESULT = 'must not run'\n")
+        self.assertEqual(Path(self.env["STALE"]).read_text(), self.stamped("RESULT = 'must not run'\n"))
         self.assertEqual(
             self.out.read_text(), "error\njmri_cmd_watcher: a command left from before this start was not run\n"
         )
@@ -121,7 +165,7 @@ class CmdWatcher(unittest.TestCase):
         Path(self.env["STALE"]).write_text("old\n")
         self.drop("new\n")
         self.run_loop()
-        self.assertEqual(Path(self.env["STALE"]).read_text(), "new\n")
+        self.assertEqual(Path(self.env["STALE"]).read_text(), self.stamped("new\n"))
 
     def test_the_ready_file_of_an_earlier_run_is_cleared_at_start(self):
         Path(self.env["READY"]).write_text("old")
