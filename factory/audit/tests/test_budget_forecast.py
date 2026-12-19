@@ -95,20 +95,33 @@ class Cli(unittest.TestCase):
             log = Path(d) / "log.tsv"
             launch_log.append(log, launch_log.make("plan", "", "L5", "process-engineer", now))
             launch_log.append(log, end(now, 3.0))
-            with patch.dict(os.environ, {"HART_LAUNCH_LOG": str(log)}):
-                code, out, _ = self.run_main("--at", (now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S"))
-        self.assertEqual(code, 0)
+            balance = Path(d) / "api-balance.toml"
+            budget_forecast.save_balance(balance, budget_forecast.Reading(61.91, now - timedelta(days=1)))
+            with patch.dict(os.environ, {"HART_LAUNCH_LOG": str(log), "HART_API_BALANCE": str(balance)}):
+                code, out, _ = self.run_main()
+                at = (now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")
+                code2, out2, _ = self.run_main("--balance", "50", "--at", at)
+        self.assertEqual((code, code2), (0, 0))
         self.assertIn("API forecast: $3.00 spent", out)
+        self.assertIn("on the $61.91 balance", out)
+        self.assertIn("on the $50.00 balance", out2)
         self.assertIn("Plan pool: 1 launches", out)
         self.assertNotIn("%  ", out)
 
-    def test_no_log_is_silent_with_quiet_and_says_so_without(self):
-        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {"HART_LAUNCH_LOG": str(Path(d) / "none.tsv")}):
-            self.assertEqual(self.run_main("--quiet"), (0, "", ""))
-            self.assertIn("no launch log yet", self.run_main()[1])
+    def test_no_log_or_no_balance_is_silent_with_quiet_and_says_so_without(self):
+        with tempfile.TemporaryDirectory() as d:
+            balance = Path(d) / "api-balance.toml"
+            env = {"HART_LAUNCH_LOG": str(Path(d) / "none.tsv"), "HART_API_BALANCE": str(balance)}
+            with patch.dict(os.environ, env):
+                self.assertEqual(self.run_main("--quiet"), (0, "", ""))
+                self.assertIn("no API balance set", self.run_main()[1])
+                budget_forecast.save_balance(balance, budget_forecast.Reading(10.0, START))
+                self.assertEqual(self.run_main("--quiet"), (0, "", ""))
+                self.assertIn("no launch log yet", self.run_main()[1])
 
     def test_bad_arguments_exit_2(self):
-        self.assertEqual(self.run_main("--at", "soon")[0], 2)
+        self.assertEqual(self.run_main("--balance", "3", "--at", "soon")[0], 2)
+        self.assertEqual(self.run_main("--at", "2026-12-19T00:44")[0], 2)
         self.assertEqual(self.run_main("--balance", "-1")[0], 2)
 
 
