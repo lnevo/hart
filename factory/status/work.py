@@ -21,7 +21,7 @@ import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -47,6 +47,7 @@ import gh_gate
 import github_prs
 import lane_waits
 import merge_flow
+import merge_local
 import proposed
 import session_line
 import sessions
@@ -291,7 +292,12 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
 
 
 def read_flow(now: datetime) -> Flow | None:
-    merged, runs, ok = merge_flow.github(gh_gate.run, now.date(), DAYS)
+    # why: the merges are in origin/main's first-parent merge commits; GitHub is asked for the check runs only
+    local_merged = merge_local.merged(work_model.REPO, REF, now.date() - timedelta(days=DAYS))
+    if local_merged is None:
+        merged, runs, ok = merge_flow.github(gh_gate.run, now.date(), DAYS)
+    else:
+        merged, runs, ok = merge_flow.github_with(gh_gate.run, (now.date(), DAYS), local_merged, merge_flow.CACHE, None)
     if not ok and not merged:
         return None
     since = now - timedelta(days=DAYS)
@@ -345,6 +351,8 @@ def main(argv: list[str] | None = None) -> int:
         f_trees = pool.submit(timed, "work.trees", lambda: unowned.live_trees(REPO))
         evs, pages, archived, asked, coordinators = f_logs.result()
         prs, main, flow, trees = f_prs.result(), f_ci.result(), f_flow.result(), f_trees.result()
+    if flow is not None:
+        flow = replace(flow, merged=merge_local.adopt(flow.merged, prs))
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
