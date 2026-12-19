@@ -8,9 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 import close_rules
-import owners
 import unowned
-from work_projects import TRUNK
 
 OPEN = unowned.OPEN
 BATCH_RUNS = ("running", "remote", "review", "ci", "blocked")  # why: the batch lane states only an event sets
@@ -24,7 +22,6 @@ class Wave:
     end: datetime | None  # why: None while any lane is open
     day: date
     n: int
-    topic: str = ""  # why: a one-off group's topic (split_unowned)
 
 
 def group(spans: Iterable[Span], now: datetime) -> list[Wave]:
@@ -77,23 +74,14 @@ def timelines(
     out: list[list[dict[str, Any]]] = [[] for _ in waves]
     for ev in evs:
         named = {str(ev.get("lane", "")).casefold(), str(ev.get("branch", "")), f"#{ev.get('pr', '')}"} & every
-        if named:
-            for i in range(len(waves)):
-                if keys[i] & named:
-                    out[i].append(ev)
-            continue
-        # why: open groups overlap in time; a note naming no lane goes to the latest-started group holding it
-        hits = [i for i, w in enumerate(waves) if inside(ev, w, now)]
-        if hits:
-            out[max(hits, key=lambda i: waves[i].start)].append(ev)
+        for i, w in enumerate(waves):
+            if (keys[i] & named) if named else inside(ev, w, now):
+                out[i].append(ev)
     return out
 
 
 def lane_names(lanes: Iterable[Any]) -> set[str]:
-    # why: trunk is shared by many lanes; as a key it would copy its events into every group
-    return {
-        k for ln in lanes for k in (ln.id.casefold(), ln.branch, *(f"#{n}" for n in ln.prs)) if k and k not in TRUNK
-    }
+    return {k for ln in lanes for k in (ln.id.casefold(), ln.branch, *(f"#{n}" for n in ln.prs)) if k}
 
 
 def place(projects: list[Any], kind: str, made: list[Any]) -> None:
@@ -104,31 +92,11 @@ def place(projects: list[Any], kind: str, made: list[Any]) -> None:
     projects.extend(sorted((p for p in made if p.status != "running"), key=lambda p: p.started, reverse=True))
 
 
-def topic_groups(lanes: list[Any], topics: Mapping[str, str], now: datetime) -> list[Wave]:
-    # why: one-off lanes group by topic, not by time; each group is one Wave whose n is its position
-    # why: topics that slug the same share one id, so they share one group
-    by: dict[str, list[Any]] = {}
-    shown: dict[str, str] = {}
-    for ln in lanes:
-        topic = topics.get(ln.id) or ln.what or ln.branch or ln.id
-        slug = owners.topic_slug(topic)
-        by.setdefault(slug, []).append(ln)
-        shown[slug] = min(shown.get(slug, topic), topic)
-    out = []
-    for i, (slug, items) in enumerate(sorted(by.items()), 1):
-        topic = shown[slug]
-        spans = [lane_span(ln, now) for ln in items]
-        start = min(s for s, _ in spans)
-        end = None if any(e is None for _, e in spans) else max(e for _, e in spans if e is not None)
-        out.append(Wave(items, start, end, start.astimezone(now.tzinfo).date(), i, topic))
-    return out
-
-
-def split_unowned(projects: list[Any], now: datetime, topics: Mapping[str, str] | None = None) -> None:
+def split_unowned(projects: list[Any], now: datetime) -> None:
     p = next((x for x in projects if x.id == unowned.ID), None)
     if p is None:
         return
-    waves = topic_groups(p.lanes, topics or {}, now)
+    waves = group(((*lane_span(ln, now), ln) for ln in p.lanes), now)
     made = []
     for w, evs in zip(waves, timelines(p.timeline, waves, lambda w: lane_names(w.items), now), strict=True):
         for ln in w.items:
@@ -136,7 +104,7 @@ def split_unowned(projects: list[Any], now: datetime, topics: Mapping[str, str] 
             ln.carried = started is not None and started != w.day  # why: projects.js names the day it started
         running = w.end is None
         made.append(dataclasses.replace(
-            p, id=f"one-off-{owners.topic_slug(w.topic)}", title=f"one-off: {w.topic}", status="running" if running else "done",
+            p, id=wave_id(unowned.ID, w), title=title(unowned.TITLE, w), status="running" if running else "done",
             page="", goal=unowned.GOAL, coordinator="", claims=[], questions=[], waits="",
             started=stamp(w.start), ended="" if running else stamp(w.end), lanes=list(w.items), timeline=evs,
             day=w.day.isoformat(), wave=unowned.ID,

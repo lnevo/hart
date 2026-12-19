@@ -74,7 +74,7 @@ class Rules(unittest.TestCase):
         self.assertEqual((got.project, got.topic, got.rule), ("", "tidy the stray header", "one-off"))
         long = resolver().pr(pr("word " * 30))
         self.assertLessEqual(len(long.topic), owners.TOPIC_MAX)
-        self.assertEqual(resolver().branch("worktree-agent-abc12").topic, "abc12")
+        self.assertEqual(resolver().pr(pr("", "worktree-agent-abc12")).topic, "abc12", "no title: the branch")
 
     def test_rules_run_in_order_and_are_repeatable(self) -> None:
         both = pr("fix: lcos standard build", "agent/claude/site-index-x")
@@ -89,83 +89,78 @@ class Rules(unittest.TestCase):
     def test_an_archived_page_owns_no_branch_but_a_lane_line_may_name_it(self) -> None:
         old = {"status-portal": "# Old\n\nStatus: done\n"}
         r = owners.Resolver(PAGES, lambda _p: None, None, old)
-        self.assertEqual(r.branch("agent/claude/status-portal-fix").project, "")
         self.assertEqual(r.pr(pr("zzz", "agent/claude/status-portal-fix")).project, "")
         named = owners.Resolver(PAGES, lambda _p: ("status-portal", "A1"), None, old)
         self.assertEqual(named.pr(pr("zzz")).project, "status-portal")
 
-    def test_a_tree_on_an_archived_slug_branch_stays_a_one_off(self) -> None:
-        old = {"status-portal": "# Old\n\nStatus: done\n"}
-        tree = unowned.Tree(
-            folder="/w/status-portal-x", branch="agent/claude/status-portal-x", started="2026-12-11T08:00:00-05:00"
-        )
-        projects = work.build_projects([], [], PAGES, old, now=NOW, trees=[tree])
-        self.assertNotIn("status-portal", [p.id for p in projects if p.lanes])
-        self.assertTrue(all(p.status == "running" for p in projects if p.lanes), [(p.id, p.status) for p in projects])
+
+def full(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {"state": "OPEN", "createdAt": "2026-12-11T08:00:00-05:00", "mergedAt": None, "closedAt": None,
+         "url": "u", "isDraft": False, "statusCheckRollup": [], **p}
+        for p in prs
+    ]  # fmt: skip
+
+
+def owner_of(projects: list[Any]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for p in projects:
+        for ln in p.lanes:
+            out.setdefault(ln.id, []).append(p.id)
+    return out
 
 
 class Build(unittest.TestCase):
-    def built(self, prs: list[dict[str, Any]], files: dict[int, list[str]] | None = None) -> list[Any]:
-        full = [
-            {"state": "OPEN", "createdAt": "2026-12-11T08:00:00-05:00", "mergedAt": None, "closedAt": None,
-             "url": "u", "isDraft": False, "statusCheckRollup": [], **p}
-            for p in prs
-        ]  # fmt: skip
+    def built(
+        self, prs: list[dict[str, Any]], files: dict[int, list[str]] | None = None, evs: list[dict[str, Any]] | None = None,
+        trees: list[unowned.Tree] | None = None,
+    ) -> list[Any]:  # fmt: skip
         fn = (lambda n: (files or {}).get(n, [])) if files is not None else None
-        return work.build_projects([], full, PAGES, now=NOW, files=fn)
+        return work.build_projects(evs or [], full(prs), PAGES, now=NOW, files=fn, trees=trees)
 
-    def test_an_unowned_pr_lands_in_its_project_and_the_rest_are_one_offs(self) -> None:
+    def test_each_rule_places_a_pr_lane_and_the_rest_are_named_one_offs(self) -> None:
         projects = self.built(
-            [pr("a", "agent/claude/site-index-x", number=1), pr("b", "agent/claude/zzz", number=2), pr("c", "agent/claude/yyy", number=3)],
+            [pr("a", "agent/claude/site-index-x", number=1), pr("b", "agent/claude/zzz", number=2),
+             pr("c", "agent/claude/yyy", number=3), pr("fix: lcos standard build", "agent/claude/q", number=4),
+             pr("e", "agent/claude/ww", "Lane B1 of report-card-ratchet", number=5)],
             {3: ["www/index/a.html", "www/index/b.html"]},
         )  # fmt: skip
-        got = {p.id: [ln.id for ln in p.lanes] for p in projects}
-        self.assertEqual(got["site-index"], ["U-1", "U-3"])
-        self.assertEqual(got["one-off-b"], ["U-2"])
-        self.assertNotIn(unowned.ID, got)
+        got = owner_of(projects)
+        self.assertEqual(got, {
+            "U-1": ["site-index"], "U-2": ["one-off-b"], "U-3": ["site-index"],
+            "U-4": ["lcos-standard-build"], "B1": ["report-card-ratchet"],
+        })  # fmt: skip
         (one,) = [p for p in projects if p.id == "one-off-b"]
         self.assertEqual((one.title, one.wave), ("one-off: b", unowned.ID))
+        self.assertNotIn(unowned.ID, [p.id for p in projects])
 
-    def test_a_reconcile_event_naming_main_opens_no_second_lane(self) -> None:
-        prs = [
-            pr("a", "agent/claude/site-index-x", number=2751),
-            pr("b", "agent/claude/zzz", number=2759),
-        ]
-        full = [
-            {"state": "OPEN", "createdAt": "2026-12-11T08:00:00-05:00", "mergedAt": None, "closedAt": None,
-             "url": "u", "isDraft": False, "statusCheckRollup": [], **p}
-            for p in prs
-        ]  # fmt: skip
+    def test_worktree_only_lanes_and_lane_less_notes_stay_unowned(self) -> None:
+        tree = unowned.Tree("site-index-x", "agent/claude/site-index-x", "2026-12-11T08:00:00-05:00")
+        note = {"kind": "note", "project": unowned.ID, "text": "n", "at": "2026-12-11T09:00:00-05:00"}
+        projects = self.built([pr("zzz", "agent/claude/zzz", number=2)], files={}, evs=[note], trees=[tree])
+        self.assertEqual(owner_of(projects)["U-2"], ["one-off-zzz"])
+        (waveless,) = [p for p in projects if p.wave == unowned.ID and p.id.startswith("unowned")]
+        self.assertEqual([ln.id for ln in waveless.lanes], ["U-site-index-x"])
+        self.assertEqual([e["text"] for e in waveless.timeline], ["n"])
+        for p in projects:
+            if p.id != waveless.id:
+                self.assertNotIn("n", [e.get("text") for e in p.timeline], "a lane-less note files under no project")
+
+    def test_reconcile_events_naming_main_make_no_second_copy_of_a_lane(self) -> None:
+        prs = [pr("a", "agent/claude/site-index-x", number=2751), pr("b", "agent/claude/zzz", number=2759)]
         evs = [
             {"kind": "lane", "project": unowned.ID, "lane": f"U-{n}", "branch": "main", "at": "2026-12-11T09:00:00-05:00",
              "text": f"PR #{n} merged"}
             for n in (2751, 2759)
         ]  # fmt: skip
-        projects = work.build_projects(evs, full, PAGES, now=NOW, files=lambda n: [])
-        seen = [(p.id, ln.id) for p in projects for ln in p.lanes]
-        self.assertEqual(len({lid for _, lid in seen}), len(seen), "a lane id repeats across projects")
-        self.assertIn(("site-index", "U-2751"), seen)
-        self.assertEqual([pid for pid, lid in seen if lid == "U-2759"], ["one-off-b"])
-
-    def test_one_off_lanes_with_reconcile_events_on_main_keep_their_own_timelines(self) -> None:
-        prs = [
-            {"state": "OPEN", "createdAt": "2026-12-11T08:00:00-05:00", "mergedAt": None, "closedAt": None, "url": "u",
-             "isDraft": False, "statusCheckRollup": [], **pr(t, f"agent/claude/{t}", number=n)}
-            for t, n in (("alpha", 2759), ("beta", 2760))
-        ]  # fmt: skip
-        evs = [
-            {"kind": "lane", "project": unowned.ID, "lane": f"U-{n}", "branch": "main", "at": "2026-12-11T09:00:00-05:00",
-             "text": f"PR #{n} merged"}
-            for n in (2759, 2760)
-        ]  # fmt: skip
-        projects = work.build_projects(evs, prs, PAGES, now=NOW, files=lambda n: [])
-        groups = [p for p in projects if p.wave == unowned.ID]
-        self.assertEqual(len(groups), 2)
-        for p in groups:
-            (ln,) = p.lanes
-            self.assertNotEqual(ln.branch, "main")
-            texts = [e.get("text") for e in p.timeline] if hasattr(p, "timeline") else []
-            self.assertEqual(texts, [f"PR #{ln.id[2:]} merged"])
+        projects = self.built(prs, files={}, evs=evs)
+        got = owner_of(projects)
+        self.assertTrue(all(len(v) == 1 for v in got.values()), got)
+        self.assertEqual(got, {"U-2751": ["site-index"], "U-2759": ["one-off-b"]})
+        (one,) = [p for p in projects if p.id == "one-off-b"]
+        self.assertEqual([e["text"] for e in one.timeline], ["PR #2759 merged"])
+        (other,) = [p for p in projects if p.id == "site-index"]
+        self.assertNotIn("PR #2759 merged", [e.get("text") for e in other.timeline])
 
 
 if __name__ == "__main__":
