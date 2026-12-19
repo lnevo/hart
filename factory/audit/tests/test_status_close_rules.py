@@ -49,10 +49,12 @@ def lane_ev(hhmm: str, lane: str, status: str, **more: Any) -> dict[str, Any]:
     return {"at": at(hhmm), "kind": "lane", "project": "p", "lane": lane, "status": status, "what": "x"} | more
 
 
-def pr(number: int, branch: str, state: str = "OPEN", body: str = "", checks: str = "SUCCESS") -> dict[str, Any]:
+def pr(
+    number: int, branch: str, state: str = "OPEN", body: str = "", checks: str = "SUCCESS", title: str = ""
+) -> dict[str, Any]:
     return {
         "number": number,
-        "title": f"PR {number}",
+        "title": title or f"PR {number}",
         "state": state,
         "headRefName": branch,
         "createdAt": "2026-12-07T15:00:00Z",
@@ -421,7 +423,7 @@ class UnownedProject(unittest.TestCase):
         prs = [pr(5, "agent/claude/audit"), pr(6, "lnevo/mine"), pr(7, "dependabot/pip/x")]
         data = self.built(work.Logs([], prs, {}, []))
         p = self.unowned(data)
-        self.assertEqual((p["title"], p["status"], p["page"]), ("Unowned · 7 Dec #1", "running", ""))
+        self.assertEqual((p["title"], p["status"], p["page"]), ("one-off: PR 5", "running", ""))
         self.assertEqual([(ln["id"], ln["status"], ln["prs"], ln["what"]) for ln in p["lanes"]],
                          [("U-5", "review", [5], "PR 5")])  # fmt: skip
         self.assertEqual(data["unowned"], [6])  # why: the owner's own branch is not agent work
@@ -429,7 +431,10 @@ class UnownedProject(unittest.TestCase):
 
     def test_with_no_open_unowned_work_no_wave_runs(self) -> None:
         evs = [{"at": at("08:00"), "kind": "worktree", "branch": "agent/claude/gone", "topic": "gone", "text": "w"}]
-        prs = [pr(5, "agent/claude/old", "MERGED"), pr(8, "agent/claude/gone", "MERGED")]
+        prs = [
+            pr(5, "agent/claude/old", "MERGED", title="shared"),
+            pr(8, "agent/claude/gone", "MERGED", title="shared"),
+        ]
         data = self.built(work.Logs(evs, prs, {}, [], trees=[]))
         self.assertEqual([p["status"] for p in waves(data)], ["done"], "F31: the closed wave keeps both merges")
 
@@ -485,8 +490,8 @@ class UnownedProject(unittest.TestCase):
     def test_a_lane_run_of_unowned_takes_its_notes_and_keeps_merged_lanes_in_history(self) -> None:
         evs = [{"at": at("08:00"), "kind": "note", "project": "unowned", "lane": "U-9", "eta": "13:00", "text": "r"}]
         prs = [
-            pr(9, "agent/claude/x", body="Lane U-9 of unowned\n\nx"),
-            pr(4, "agent/claude/y", "MERGED", "Lane U-4 of unowned"),
+            pr(9, "agent/claude/x", body="Lane U-9 of unowned\n\nx", title="shared"),
+            pr(4, "agent/claude/y", "MERGED", "Lane U-4 of unowned", title="shared"),
         ]
         p = self.unowned(self.built(work.Logs(evs, prs, {}, [])))
         got = {ln["id"]: (ln["status"], ln["eta"]) for ln in p["lanes"]}
@@ -495,7 +500,7 @@ class UnownedProject(unittest.TestCase):
     def test_a_reviewed_one_off_pr_that_merged_ends_its_lane_and_the_project(self) -> None:
         # why: review agents note from the main checkout, so no worktree ties U-<pr> to the PR's branch
         evs = [{"at": at("08:00"), "kind": "note", "project": "unowned", "lane": "U-9", "eta": "13:00", "text": "r"}]
-        prs = [pr(9, "agent/claude/x"), pr(5, "agent/claude/old", "MERGED")]
+        prs = [pr(9, "agent/claude/x", title="shared"), pr(5, "agent/claude/old", "MERGED", title="shared")]
         lanes = [
             (ln["id"], ln["status"], ln["prs"]) for ln in self.unowned(self.built(work.Logs(evs, prs, {}, [])))["lanes"]
         ]
@@ -533,7 +538,7 @@ class UnownedProject(unittest.TestCase):
         for now in (NOW, NOW + timedelta(hours=13)):
             data = work.build(work.Logs(evs, prs, {}, [], trees=[]), now, name_check=lambda _: None)
             got = [(p["title"], p["status"], [ln["id"] for ln in p["lanes"]]) for p in waves(data)]
-            self.assertEqual(got, [("Unowned · 7 Dec #1", "done", ["U-3"]), ("Unowned · 7 Dec #2", "done", ["U-9"])])
+            self.assertEqual(got, [("one-off: U-3", "done", ["U-3"]), ("one-off: PR 9", "done", ["U-9"])])
 
     def test_an_eta_the_reconciler_cleared_leaves_the_portal(self) -> None:
         evs = [
