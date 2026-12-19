@@ -1,0 +1,52 @@
+"""Hook for the context gauge, forecast push and recap draft: lane L1 of wiki/projects/factory-features.md."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+LIB = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()) / "factory/agent/context_monitor.py"
+
+
+def load() -> Any:
+    spec = importlib.util.spec_from_file_location("hart_context_monitor", LIB)
+    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    return module
+
+
+def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | None:
+    event, session = data.get("hook_event_name"), str(data.get("session_id") or "")
+    if event == "SessionStart":
+        # why: after a /clear or compact the old reading is stale; the line says so when none is fresh
+        line = mod.gauge_line(mod.reading(session, now))
+        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": line}}
+    if event == "PostToolUse":
+        text = mod.check_forecast(session, now)
+        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}} if text else None
+    if event in ("PreCompact", "Stop"):
+        pct = mod.reading(session, now)
+        if pct is not None and pct >= mod.NAME_HANDOFF:
+            mod.write_draft(Path(str(data.get("cwd") or ".")), session)
+    return None
+
+
+def main() -> int:
+    try:
+        data = json.loads(sys.stdin.read())
+        out = respond(data, datetime.now().astimezone(), load()) if isinstance(data, dict) else None
+    except Exception as err:  # noqa: BLE001  # why: advice only; the error shows in the hook log
+        print(f"context_monitor: skipped ({type(err).__name__}: {err})", file=sys.stderr)
+        return 0
+    if out:
+        print(json.dumps(out), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

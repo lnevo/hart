@@ -88,6 +88,26 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" context_gauge.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" context_gauge.py",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "SubagentStop": [
@@ -108,6 +128,11 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" pr_owner_stop.py",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" context_gauge.py",
+            "timeout": 15
           }
         ]
       }
@@ -135,6 +160,11 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" worktree_sweep.py",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" context_gauge.py",
+            "timeout": 10
           }
         ]
       }

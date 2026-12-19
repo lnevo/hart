@@ -144,18 +144,22 @@ class ContextAlerts(Fixture):
         c = self.ctx()
         first = sw.context_checks(c)
         self.assertEqual([a.to for a in first], ["hart-5e", "desk"])
-        self.assertIn("Hand off at the next quiet point: make clear-ready", first[0].text)
+        self.assertIn("Name your hand-off point", first[0].text)
         self.assertEqual(sw.context_checks(c), [])
 
-    def test_sixty_is_firmer_and_new_band_alerts_again(self) -> None:
-        self.statusline(SID, 52)
+    def test_ladder_numbers_are_the_skill_ladder(self) -> None:
+        self.assertEqual((sw.BAND_FROM, sw.FIRM_FROM), (50, 70))
+
+    def test_seventy_is_firmer_and_new_band_alerts_again(self) -> None:
+        self.statusline(SID, 62)
         self.register(SID, "hart-5e")
         c = self.ctx()
-        sw.context_checks(c)
-        self.statusline(SID, 61)
+        (a, *_) = sw.context_checks(c)
+        self.assertIn("Name your hand-off point", a.text)
+        self.statusline(SID, 71)
         c.sessions = self.sessions()
         (a, *_) = sw.context_checks(c)
-        self.assertIn("after the current step", a.text)
+        self.assertIn("Launch nothing new and hand off now", a.text)
 
     def test_drop_below_band_resets_throttle(self) -> None:
         self.statusline(SID, 52)
