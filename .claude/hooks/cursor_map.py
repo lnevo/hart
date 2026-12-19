@@ -35,6 +35,11 @@ UNMAPPED = {
     "tool; the owner's questions reach them in the Claude session (decision 4 of housekeeping-rest)",
     ("Stop", "pr_owner_stop.py"): "make ready records a PR's owner by Claude Code's session id and CLAUDE_PID; a "
     "Cursor chat has neither, so its PRs reach the session-start Unlanded PRs list instead",
+    **{
+        (event, "context_monitor.py"): "it reads the Claude Code status line's context reading and PreCompact is a "
+        "Claude Code event; a Cursor chat has no such reading"
+        for event in ("SessionStart", "PostToolUse", "PreCompact", "Stop")
+    },
     ("SessionEnd", "session_end.py"): "it logs a Claude Code session's end with its statusline context reading "
     "(D1214-8f89); a Cursor chat has neither",
 }

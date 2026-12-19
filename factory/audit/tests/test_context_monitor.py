@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
+import context_monitor as cm  # noqa: E402
+
+HOOK = hartlib.root.REPO_ROOT / ".claude/hooks/context_monitor.py"
+NOW = datetime.fromisoformat("2026-12-19T10:00:00-05:00")
+SID = "aaaa1111-bbbb-2222-cccc-333333333333"
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+
+    def statusline(self, pct: int, at: datetime = NOW, session: str = SID) -> None:
+        path = self.base / "statusline" / f"{session}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"*": {"pct": pct, "at": at.isoformat()}}), encoding="utf-8")
+
+
+class Gauge(Fixture):
+    def test_reading_fresh_stale_and_bad(self) -> None:
+        self.statusline(42)
+        self.assertEqual(cm.reading(SID, NOW, self.base), 42)
+        self.assertIsNone(cm.reading(SID, NOW + timedelta(minutes=31), self.base))
+        self.assertIsNone(cm.reading("../x", NOW, self.base))
+        self.assertIsNone(cm.reading("missing", NOW, self.base))
+
+    def test_steps_follow_the_ladder(self) -> None:
+        self.assertEqual((cm.MILESTONE, cm.NAME_HANDOFF, cm.HANDOFF), (30, 50, 70))
+        self.assertIn("clear at the next milestone", cm.gauge_line(30))
+        self.assertIn("name the hand-off point", cm.gauge_line(55))
+        self.assertIn("hand off now", cm.gauge_line(70))
+        self.assertIn("no reading", cm.gauge_line(None))
+
+
+class Forecast(Fixture):
+    def climb(self, start: int, end: int, minutes: int) -> str:
+        self.statusline(start, NOW - timedelta(minutes=minutes))
+        cm.check_forecast(SID, NOW - timedelta(minutes=minutes), self.base)
+        self.statusline(end)
+        return cm.check_forecast(SID, NOW, self.base)
+
+    def test_fast_climb_pushes_once(self) -> None:
+        text = self.climb(30, 45, 15)
+        self.assertIn("PushNotification", text)
+        self.assertIn("forecast to reach 75%", text)
+        self.assertEqual(cm.check_forecast(SID, NOW, self.base), "")
+
+    def test_slow_climb_is_quiet(self) -> None:
+        self.assertEqual(self.climb(30, 33, 30), "")
+
+    def test_already_past_sixty_pushes(self) -> None:
+        self.statusline(62)
+        self.assertIn("62%", cm.check_forecast(SID, NOW, self.base))
+
+    def test_a_clear_arms_the_push_again(self) -> None:
+        self.statusline(62)
+        cm.check_forecast(SID, NOW, self.base)
+        self.statusline(5, NOW + timedelta(minutes=5))
+        self.assertEqual(cm.check_forecast(SID, NOW + timedelta(minutes=5), self.base), "")
+        self.statusline(63, NOW + timedelta(minutes=20))
+        self.assertTrue(cm.check_forecast(SID, NOW + timedelta(minutes=20), self.base))
+
+    def test_no_reading_no_text_and_no_file(self) -> None:
+        self.assertEqual(cm.check_forecast(SID, NOW, self.base), "")
+        self.assertFalse((self.base / "context-monitor").exists())
+
+    def test_forecast_needs_a_span(self) -> None:
+        self.assertIsNone(cm.forecast([(NOW, 40), (NOW + timedelta(minutes=2), 50)], NOW + timedelta(minutes=2)))
+
+
+class Recap(Fixture):
+    def test_draft_has_the_four_sections_under_the_limit(self) -> None:
+        work = self.base / "wt"
+        (work / ".claude/progress").mkdir(parents=True)
+        (work / ".claude/progress/a.md").write_text("# Context monitor\n- built the hook\n- tests next\n")
+        path = cm.write_draft(work, SID, self.base, prs="#9 Context monitor")
+        text = path.read_text(encoding="utf-8")
+        for head in ("## Goal\nContext monitor", "## Decisions", "## Open PRs\n#9", "## Next step\ntests next"):
+            self.assertIn(head, text)
+        self.assertLessEqual(len(text), cm.MAX_RECAP)
+
+    def test_bad_session_writes_nothing(self) -> None:
+        self.assertIsNone(cm.write_draft(self.base, "../x", self.base, prs="none"))
+
+    def test_gh_failure_is_named(self) -> None:
+        with mock.patch.object(subprocess, "run", side_effect=OSError("no gh")):
+            self.assertIn("none known", cm.open_prs(self.base))
+
+
+class Hook(Fixture):
+    def run_hook(self, payload: dict, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            env={"PATH": "/usr/bin:/bin", "HART_CACHE": str(self.base), **env},
+            check=False,
+        )
+
+    def load(self):  # type: ignore[no-untyped-def]
+        spec = importlib.util.spec_from_file_location("hook_under_test", HOOK)
+        module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+        spec.loader.exec_module(module)  # type: ignore[union-attr]
+        return module
+
+    def test_session_start_shows_the_gauge(self) -> None:
+        hook = self.load()
+        self.statusline(55, datetime.now().astimezone())
+        with mock.patch.dict("os.environ", {"HART_CACHE": str(self.base)}):
+            out = hook.respond({"hook_event_name": "SessionStart", "session_id": SID}, datetime.now().astimezone(), cm)
+        self.assertIn("Context gauge: 55%", out["hookSpecificOutput"]["additionalContext"])
+
+    def test_stop_writes_a_draft_only_from_fifty(self) -> None:
+        hook = self.load()
+        with (
+            mock.patch.dict("os.environ", {"HART_CACHE": str(self.base)}),
+            mock.patch.object(cm, "open_prs", return_value="none"),
+        ):
+            self.statusline(40)
+            hook.respond({"hook_event_name": "Stop", "session_id": SID, "cwd": str(self.base)}, NOW, cm)
+            self.assertFalse((self.base / "recap-drafts").exists())
+            self.statusline(52)
+            hook.respond({"hook_event_name": "PreCompact", "session_id": SID, "cwd": str(self.base)}, NOW, cm)
+        self.assertTrue((self.base / "recap-drafts" / f"{SID}.md").exists())
+
+    def test_post_tool_use_without_reading_prints_nothing(self) -> None:
+        done = self.run_hook({"hook_event_name": "PostToolUse", "session_id": SID}, {})
+        self.assertEqual((done.returncode, done.stdout), (0, ""))
+
+    def test_unreadable_payload_lets_the_call_through_and_says_why(self) -> None:
+        done = subprocess.run([sys.executable, str(HOOK)], input="{", capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("context_monitor: skipped", done.stderr)
+
+    def test_main_prints_json(self) -> None:
+        hook = self.load()
+        self.statusline(62, datetime.now().astimezone())
+        buf = io.StringIO()
+        with (
+            mock.patch.dict("os.environ", {"HART_CACHE": str(self.base)}),
+            mock.patch.object(
+                sys, "stdin", io.StringIO(json.dumps({"hook_event_name": "PostToolUse", "session_id": SID}))
+            ),
+            redirect_stdout(buf),
+        ):
+            self.assertEqual(hook.main(), 0)
+        self.assertIn("PushNotification", json.loads(buf.getvalue())["hookSpecificOutput"]["additionalContext"])
+
+
+if __name__ == "__main__":
+    unittest.main()
