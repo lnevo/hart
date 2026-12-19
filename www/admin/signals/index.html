@@ -40,6 +40,9 @@ h3{font-size:1em}
 .stat:last-child{border:0}
 .metric{justify-content:space-between;gap:.4em;margin:.35em 0 .2em}
 .metric strong{font:500 1.86em var(--mono);letter-spacing:-.05em;white-space:nowrap}
+/* a message in the figure place (sign in, missing) is small text that wraps inside its tile */
+.metric strong.msg{font-size:1em;white-space:normal;overflow-wrap:anywhere;line-height:1.25;letter-spacing:0}
+.stats{align-items:start}
 .metric span{font-size:.55em;letter-spacing:0;color:var(--dim)}
 .metric svg{width:47%;height:2.2em;overflow:visible}
 .stat p{font:.82em var(--mono)}
@@ -1188,8 +1191,10 @@ function hartPaintNetwork(net, layout) {
     if (box && typeof box === "object" && !Array.isArray(box)) {
       const up = HART_LAMPS.filter(pair => box[pair[0]] === "on").length;
       strong.replaceChildren(document.createTextNode(up + "/4 "), hartEl("span", "up"));
+      strong.classList.remove("msg");
     } else {
       strong.replaceChildren(document.createTextNode(layout.ok ? "Missing" : (layout.error || "Missing")));
+      strong.classList.add("msg");
     }
   }
 }
@@ -1374,6 +1379,7 @@ function hartFillStat(anchor, name, n, unit, sub, series) {
   if (!small || !strong || !note) return;
   small.textContent = name;
   strong.replaceChildren(document.createTextNode(n + " "), hartEl("span", unit));
+  strong.classList.toggle("msg", !/^[\d.,-]/.test(String(n)));
   const svg = anchor.querySelector("svg");
   if (svg) hartSpark(svg, series);
   note.textContent = sub;
