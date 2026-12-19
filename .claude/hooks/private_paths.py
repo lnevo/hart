@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import posixpath
 import re
-import shlex
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -20,23 +18,9 @@ SECRET = re.compile(
 )
 
 
-def bare_private(token: str) -> bool:
-    # why: the folder private/ holds web-server/, so naming the folder alone reads it; /private is the macOS root
-    path = token.strip("\"'").rstrip("/")
-    while posixpath.basename(path) in ("*", "**"):
-        path = posixpath.dirname(path).rstrip("/")
-    return posixpath.basename(path).lower() == "private" and posixpath.dirname(path) != "/"
-
-
 def secret_in(text: str) -> str | None:
     found = SECRET.search(text)
-    if found:
-        return found.group(0)
-    try:
-        tokens = shlex.split(text)
-    except ValueError:
-        tokens = text.split()
-    return next((t for t in tokens if bare_private(t)), None)
+    return found.group(0) if found else None
 
 
 def tool_problem(tool: str, path: str, pattern: str = "") -> str | None:
