@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
 from typing import Any
 
@@ -20,7 +20,7 @@ LINE = re.compile(
 def zone(text: str, local: datetime) -> tzinfo | None:
     # why: only UTC, Eastern (EST or EDT, which must match the date) and a numeric offset are read; other names are refused
     if text.upper() in ("UTC", "Z"):
-        return timezone.utc
+        return UTC
     if text.upper() in ("EST", "EDT"):
         east = local.replace(tzinfo=EASTERN)
         return EASTERN if east.tzname() == text.upper() else None
