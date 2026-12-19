@@ -37,6 +37,29 @@ class LandStuckTest(unittest.TestCase):
         self.assertEqual(q.classify("waiting: 2nd in line behind #8\n", NOW, NOW)[0], "queued")
         self.assertEqual(q.classify("", NOW, NOW)[0], "starting")
 
+    def test_rerun_without_phase_ignores_the_previous_run(self) -> None:
+        old = "2026-12-17 22:10:00 make land PR=9\n22:13 #9 waiting for the merge: `check` not registered\n"
+        now = datetime(2026, 12, 18, 0, 30).timestamp()
+        new = "2026-12-18 00:29:00 make land PR=9\n"
+        self.assertEqual(q.classify(old + new, now, now), ("starting", 60))
+        self.assertEqual(q.classify(old + new + "00:29 PR #9 conflicts with main: x\n", now, now)[0], "conflict")
+
+    def test_watch_reports_a_repeat_stall_in_the_same_phase(self) -> None:
+        import contextlib
+        import io
+
+        def row(stuck: bool) -> dict:
+            return {"pr": 9, "phase": "wait-check", "secs": 1000, "log": "l", "stuck": stuck}
+
+        seen: set = set()
+        outs = []
+        for rs in ([row(True)], [row(True)], [row(False)], [row(True)]):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                q.watch_pass(rs, seen)
+            outs.append(buf.getvalue().count("STUCK #9"))
+        self.assertEqual(outs, [1, 0, 0, 1])
+
     def test_rows_flag_stuck_only_for_live_jobs(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)

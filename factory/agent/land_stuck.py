@@ -28,6 +28,7 @@ NOISE = re.compile(
     r"^(housekeeping|kept |waiting /|worktree sweep|main checkout|stale claims|no stale|progress prune|ships:|overlap|action:)"
 )
 STAMP = re.compile(r"^(\d\d):(\d\d) ")
+HEADER = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) make land PR=")
 
 
 def phase_of(line: str) -> str:
@@ -37,6 +38,11 @@ def phase_of(line: str) -> str:
 def classify(text: str, mtime: float, now: float) -> tuple[str, float]:
     run_start, phase = None, ""
     for line in reversed([x for x in text.splitlines() if x.strip() and not NOISE.match(x)]):
+        h = HEADER.match(line)
+        if h:  # why: the log is appended per run; the walk stops at the current run's header
+            if not phase:
+                run_start = datetime.strptime(h[1], "%Y-%m-%d %H:%M:%S").timestamp()
+            break
         p = phase_of(line)
         if not p or (phase and p != phase):
             if phase:
@@ -94,6 +100,15 @@ def show(rs: list[dict]) -> None:
         print(f"#{r['pr']:<5} {r['phase']:<14} {int(r['secs'] // 60):>3} min  {r['gh']:<20} {r['log']}{flag}")
 
 
+def watch_pass(rs: list[dict], seen: set[tuple[int, str]]) -> None:
+    # why: a pair leaves `seen` once it is no longer stuck, so a later stall in the same phase prints again
+    seen &= {(r["pr"], r["phase"]) for r in rs if r["stuck"]}
+    for r in rs:
+        if r["stuck"] and (r["pr"], r["phase"]) not in seen:
+            seen.add((r["pr"], r["phase"]))
+            print(f"STUCK #{r['pr']} in {r['phase']} for {int(r['secs'] // 60)} min: {r['log']}", flush=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="List the running land jobs by phase; flag any stuck over 15 minutes")
     ap.add_argument("--watch", action="store_true", help="print one line per newly stuck PR every 60 s, until stopped")
@@ -104,10 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         return int(any(r["stuck"] for r in rs))
     seen: set[tuple[int, str]] = set()
     while True:
-        for r in rows(land.LOG_DIR, time.time()):
-            if r["stuck"] and (r["pr"], r["phase"]) not in seen:
-                seen.add((r["pr"], r["phase"]))
-                print(f"STUCK #{r['pr']} in {r['phase']} for {int(r['secs'] // 60)} min: {r['log']}", flush=True)
+        watch_pass(rows(land.LOG_DIR, time.time()), seen)
         time.sleep(60)
 
 
