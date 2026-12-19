@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import unowned
 import waves
 
 BRANCH_PREFIXES = ("agent/claude/", "agent/", "worktree-agent-", "worktree-wf_")
@@ -141,12 +142,11 @@ def pr_of(ln: Any, by_number: Mapping[int, Mapping[str, Any]]) -> Mapping[str, A
 def apply(
     projects: list[Any],
     prs: list[Mapping[str, Any]],
-    unowned_id: str,
     resolver: Resolver,
     now: datetime,
 ) -> dict[str, str]:
     # why: moves each Unowned lane that has a PR to its project or to a one-off project; returns {lane id: owner id}
-    p = next((x for x in projects if x.id == unowned_id), None)
+    p = next((x for x in projects if x.id == unowned.ID), None)
     if p is None:
         return {}
     by_number = {int(x["number"]): x for x in prs if "number" in x}
@@ -183,16 +183,17 @@ def apply(
             known[pid].timeline = sorted([*known[pid].timeline, *evs], key=lambda x: str(x.get("at", "")))
     made = [
         one_off(
-            p, slug, topic, lanes, sorted(given.get(f"one-off-{slug}", []), key=lambda x: str(x.get("at", ""))), now
+            p, (slug, topic), lanes, sorted(given.get(f"one-off-{slug}", []), key=lambda x: str(x.get("at", ""))), now
         )
         for slug, (topic, lanes) in sorted(one_offs.items())
     ]
-    at = next(i for i, x in enumerate(projects) if x.id == unowned_id)
+    at = next(i for i, x in enumerate(projects) if x.id == unowned.ID)
     projects[at + 1 : at + 1] = made
     return placed
 
 
-def one_off(p: Any, slug: str, topic: str, lanes: list[Any], evs: list[dict[str, Any]], now: datetime) -> Any:
+def one_off(p: Any, name: tuple[str, str], lanes: list[Any], evs: list[dict[str, Any]], now: datetime) -> Any:
+    slug, topic = name
     spans = [waves.lane_span(ln, now) for ln in lanes]
     start = min(s for s, _ in spans)
     end = None if any(e is None for _, e in spans) else max(e for _, e in spans if e is not None)

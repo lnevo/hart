@@ -122,7 +122,7 @@ def build_projects(
     unowned.finish(projects, live, prs, Project, Lane)
     unowned.life(projects, prs, trees or ())
     # why: a lane with a PR gets a project or a one-off; worktree-only lanes and notes stay as they were
-    owners.apply(projects, prs, unowned.ID, owners.Resolver(pages, pr_lane, files, archived), now or events.now())
+    owners.apply(projects, prs, owners.Resolver(pages, pr_lane, files, archived), now or events.now())
     waves.split_unowned(projects, now or events.now())
     return projects
 
