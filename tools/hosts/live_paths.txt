@@ -60,6 +60,7 @@ jmri/layouts/hart/scripts/hide_band_panels.py
 jmri/layouts/hart/scripts/jmri_cmd_watcher.py
 jmri/layouts/hart/scripts/sts_car_sync.py
 jmri/layouts/hart/scripts/mimic_relay.py
+jmri/layouts/hart/scripts/cs105_status.py
 jmri/layouts/hart/scripts/speedmatch/analyze.py
 jmri/layouts/hart/scripts/speedmatch/analyze_log.py
 jmri/layouts/hart/scripts/speedmatch/analyze_records.py
