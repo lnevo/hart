@@ -431,6 +431,96 @@ class Nudge(Pages):
         self.assertEqual(sorted(p.name for p in (self.answers.parent / "shown").iterdir()), ["abc_.._x", "unknown"])
 
 
+class Funnel(Pages):
+    def status(self, did: str) -> str:
+        with mock.patch.object(decisions.events, "now", return_value=AT + timedelta(minutes=30)):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(decisions.main(["status", "--id", did]), 0)
+        return out.getvalue()
+
+    def test_an_equal_question_waiting_returns_the_existing_id_and_logs_no_second_ask(self) -> None:
+        did = self.ask("Keep one answers file?")["id"]
+        with self.assertRaises(decisions.AlreadyAsked) as err:
+            self.ask("  keep ONE answers   file ", at=AT + timedelta(minutes=5))
+        self.assertEqual((err.exception.state.id, err.exception.state.state), (did, "waiting"))
+        self.assertEqual(str(err.exception), f"already asked: {did} waiting (make answer-status ID={did})")
+        self.assertEqual(len([e for e in self.logged() if e["kind"] == "ask"]), 1)
+        self.ask("Keep two answers files?", at=AT + timedelta(minutes=6))  # why: another question still asks
+
+    def test_an_equal_question_answered_within_three_days_returns_the_pick_and_later_asks_again(self) -> None:
+        did = self.ask()["id"]
+        decisions.answer(decisions.Pick(did, "B"), now=AT + timedelta(minutes=1))
+        with self.assertRaises(decisions.AlreadyAsked) as err:
+            self.ask(at=AT + timedelta(days=2))
+        self.assertEqual(str(err.exception), f"already answered: {did} = B. One per project")
+        again = self.ask(at=AT + timedelta(days=decisions.ANSWER_DAYS, hours=1))
+        self.assertNotEqual(again["id"], did)
+
+    def test_a_re_ask_after_the_window_is_listed_and_not_closed_by_the_old_answer(self) -> None:
+        old = self.ask()["id"]
+        decisions.answer(decisions.Pick(old, "B"), now=AT + timedelta(minutes=1))
+        later = AT + timedelta(days=decisions.ANSWER_DAYS, hours=1)
+        new = self.ask(at=later)["id"]
+        evs = self.logged()
+        self.assertEqual([w["id"] for w in decisions.questions(evs)], [new])
+        self.assertEqual(decisions.state_of(new, evs, []).state, "waiting")
+        self.assertEqual(decisions.state_of(old, evs, []).state, "answered")
+
+    def test_an_ask_logged_before_keys_still_counts_as_the_same_question(self) -> None:
+        events.append("ask", "Keep one answers file?", at=AT, id="D1205-0abc", project="process-reset",
+                      options=["Yes", "No"])  # fmt: skip
+        with self.assertRaises(decisions.AlreadyAsked) as err:
+            self.ask(at=AT + timedelta(minutes=1))
+        self.assertEqual(err.exception.state.id, "D1205-0abc")
+
+    def test_the_cli_prints_the_existing_id_and_exits_zero(self) -> None:
+        did = self.ask()["id"]
+        argv = ["ask", "--project", "process-reset", "--question", "Keep one answers file?", "--options", "Yes|No"]
+        with mock.patch.object(decisions, "name_check", return_value=never_private):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(decisions.main(argv), 0)
+        self.assertEqual(out.getvalue().strip(), f"already asked: {did} waiting (make answer-status ID={did})")
+
+    def test_answer_status_prints_waiting_answered_or_none(self) -> None:
+        did = self.ask()["id"]
+        self.assertEqual(self.status(did), "waiting\n")
+        self.assertEqual(self.status("D1205-ffff"), "none\n")
+        decisions.answer(decisions.Pick(did, "A"), now=AT + timedelta(minutes=2))
+        self.assertEqual(self.status(did), "answered A. Yes, one file\n")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(decisions.main(["status", "--id", "nope"]), 2)
+
+    def test_answer_status_follows_a_twin_of_the_same_key_and_a_pick_kept_on_another_machine(self) -> None:
+        first, _ = decisions.sync_pages(repo=self.repo, now=AT)
+        [twin] = [e for e in self.logged() if e["id"] == first]
+        events.append(
+            "ask", twin["text"], at=AT, id="D1205-0bad", **{k: twin[k] for k in ("project", "options", "key")}
+        )
+        decisions.answer(decisions.Pick(first, "B"), now=AT + timedelta(minutes=1))
+        self.assertEqual(self.status("D1205-0bad"), "answered B. green\n")
+        self.answers.unlink()
+        self.assertEqual(self.status(first), "answered (the pick is not in this machine's answers file)\n")
+
+    def test_make_answer_status_passes_the_id(self) -> None:
+        recipe = (ROOT / "factory/mk/work.mk").read_text().split("\nanswer-status:", 1)[1].splitlines()[1]
+        self.assertEqual(recipe.strip(), '@$(PY) factory/agent/decisions.py status --id "$$ID"')
+
+    def test_the_hook_and_bulletin_heads_name_answer_status(self) -> None:
+        for head in (decisions.ASK_HEAD, decisions.ORIENT_HEAD):
+            with self.subTest(head=head[:20]):
+                self.assertIn("make answer-status ID=<id>", head)
+
+    def test_a_question_answered_elsewhere_is_told_once_to_each_session_that_saw_it(self) -> None:
+        did = self.ask()["id"]
+        decisions.nudge("s-1", now=AT, repo=self.repo)
+        decisions.answer(decisions.Pick(did, "A"), now=AT + timedelta(minutes=1))
+        lines = decisions.nudge("s-1", now=AT + timedelta(minutes=2), repo=self.repo)
+        self.assertEqual(lines, [decisions.CLOSED_HEAD, f"  closed elsewhere: {did} = A. Yes, one file"])
+        self.assertEqual(decisions.nudge("s-1", now=AT + timedelta(minutes=3), repo=self.repo), [])
+        fresh = decisions.nudge("s-2", now=AT + timedelta(minutes=4), repo=self.repo)
+        self.assertFalse(any("closed elsewhere" in ln or did in ln for ln in fresh), fresh)
+
+
 class RepoRoot(unittest.TestCase):
     def test_the_checkout_and_the_main_checkout_from_git_or_hart_repo(self) -> None:
         with mock.patch.dict(os.environ, {"HART_REPO": ""}):
