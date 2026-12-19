@@ -10,7 +10,7 @@ export const meta = {
   ],
 }
 
-// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, domain?, rules?, review?, risky? }] }
+// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, domain?, rules?, review?, risky?, rounds? }] }
 // A lane's review depth (lane F34): `review: 'high'` gives the high review whatever the paths; `review: 'low'` gives
 // the low review only when the PR touches no RISKY path (on a RISKY path it is high all the same). Any other value of
 // `review` is taken as high. `risky: true|false` sets the depth as before (so `risky: false` still lowers a RISKY path
@@ -33,6 +33,12 @@ export const meta = {
 // round passes MSG= and no TITLE= (make ready PR=N keeps the PR's title; TITLE= there is only the commit message).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
 // Landing stays with the lead: the subagent guard refuses make land to every subagent (rule make-target).
+// Review-round limit (lane L8 of wiki/projects/factory-features.md): a review/fix loop on one PR ran 4+ rounds, each
+// finding new issues. `rounds` on a lane is the review rounds the PR already had (the lead counts one per lane run
+// that fixed, as the lane's earlier results show). This run's review is round rounds+1 and its second review is
+// round rounds+2. A round 3 (ROUND_LIMIT) with findings to fix returns ready: false, stop 'round limit: owner
+// decides', and `ask` holds the question for the lead. A workflow script cannot ask the owner: the lead asks it with
+// make ask (the repo's owner-question path, which the session puts to the owner with AskUserQuestion), recommended first.
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
 // factory/agent/risky_paths.csv holds the same set with a reason per path (test_land_review.py checks they agree).
@@ -53,6 +59,13 @@ const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'fac
 // The guards (tools/AGENTS.md, .claude/hooks/ and factory/ci/guards.sh): a PR that touches one gets the high review,
 // whatever the lane's review or risky field says.
 const GUARDS = ['.claude/hooks/', 'factory/ci/guards.sh']
+
+const ROUND_LIMIT = 3
+const LIMIT_STOP = 'round limit: owner decides'
+const LIMIT_ASK = {
+  q: 'Review round limit reached on this PR: what now?',
+  options: 'Accept the residual findings and land|Simplify the change|Keep going with another round',
+}
 
 const PR_SCHEMA = {
   type: 'object',
@@ -359,7 +372,8 @@ const laneResult = (s) => {
   if (!s.stop && unjudged(s)) s = { ...s, stop: `review incomplete: ${unjudged(s)} finding(s) not verified`, open: s.findings }
   if (s.stop) {
     const left = [notApplied(s), (s.r && s.r.left) || ''].filter(Boolean).join(' ')
-    return { lane: s.l.id, pr: s.r && s.r.pr, ready: false, stop: s.stop, open: s.open || [], left }
+    const ask = s.stop === LIMIT_STOP ? LIMIT_ASK : undefined
+    return { lane: s.l.id, pr: s.r && s.r.pr, ready: false, stop: s.stop, open: s.open || [], left, ...(ask ? { ask } : {}) }
   }
   const unchanged = sameAsStart(s)
   const said = unchanged ? `Head ${s.r.head} is the head this run started from: nothing was pushed to PR #${s.r.pr} in this run.` : ''
@@ -409,6 +423,7 @@ const results = await pipeline(
     // An apply lane runs this round with no finding left too: the brief is the work (see the header).
     const apply = applies(s.l)
     if (s.stop || (!s.real.length && !apply)) return s
+    if (s.real.length && (s.l.rounds || 0) + 1 >= ROUND_LIMIT) return { ...s, stop: LIMIT_STOP, open: s.real }
     // The head the round starts from, so a move can be checked (lane F35); one that cannot be read stops the lane.
     if (!isSha(s.r.head)) {
       const got = await readPr(startHeadPrompt(s.l, s.r.pr), `head PR ${s.l.id}`)
@@ -436,6 +451,7 @@ const results = await pipeline(
     const none = noReview(again, r2.head)
     if (none) return { ...s2, stop: `second review: ${none}` }
     const open = again.findings.filter((f) => f.severity === 'important')
+    if (open.length && (s.l.rounds || 0) + 2 >= ROUND_LIMIT) return { ...s2, stop: LIMIT_STOP, open }
     return open.length ? { ...s2, stop: `second review: ${open.length} important findings`, open } : s2
   },
   laneResult,
