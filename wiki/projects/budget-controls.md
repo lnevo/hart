@@ -24,7 +24,7 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 | L2 | Real API spend ([detail](#l2)) | process-engineer | L1 | | Queued |
 | L3 | Plan % check-in ([detail](#l3)) | process-engineer | L2 | | Queued |
 | L4 | Pace guard ([detail](#l4)) | process-engineer | L1, L2 | | Queued |
-| L5 | Forecast ([detail](#l5)) | process-engineer | L1 | | Queued |
+| L5 | Forecast ([detail](#l5)) | process-engineer | L1 | | In review |
 
 ## L1
 
@@ -50,3 +50,4 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 
 - A budget forecast built on the launch log.
 - This is proposal 4 of the factory-features page, left out earlier and now approved.
+- `make budget-forecast` (and two lines in `make orient`) show the API spend rate against $8 a day, the projected balance at Thursday 19:00 or the day it runs out, a reserve warning, and the plan pool by launch counts and caps only. `BALANCE=` and `AT=` rebase it on a new balance reading.

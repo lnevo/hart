@@ -1426,6 +1426,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/budget_forecast.py"
+label = "budget_forecast.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/budget_forecast.py"
+desc = "Lane L5 of wiki/projects/budget-controls.md. make budget-forecast, and a line pair in make orient: the API spend since the balance reading (default $61.91 at 2026-12-19 00:44; BALANCE= and AT= rebase it), the daily rate against the $8 target, the projected balance at Thursday 2026-12-24 19:00 or the day it runs out, a RESERVE line when the balance is under $15 before Thursday 12:00, and the plan pool by launch counts and caps only. Reads launch_log; no network."
+links = [
+  { to = "factory/agent/launch_log.py", label = "reads the launch log" },
+  { to = "factory/repo/orient.py", label = "make orient line" },
+]
+
+[[node]]
 id = ".claude/hooks/eta_nudge.py"
 label = "eta_nudge.py"
 kind = "generator"
