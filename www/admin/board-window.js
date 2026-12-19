@@ -1,0 +1,70 @@
+/* Age window of the GM page's duty board (www/admin/index.html).
+   A row with `pastAt` (epoch ms) is past-dated: arrived, merged, a deploy, a started lane. The window hides the ones older
+   than it. A row without `pastAt` (due, late, decisions, alerts, build times) is never hidden by age.
+   windows(rows, now) builds the options from the rows on the board: only windows that change what is shown, each with the
+   number of rows it shows, and All last. pick(saved, options) maps a remembered id to an offered one (the nearest larger).
+   Tested by www/scripts/tests/admin_board_window_test.js. */
+(function (root) {
+  "use strict";
+  var MIN = 60000;
+  var STEPS = [
+    { id: "15m", label: "Last 15 min", ms: 15 * MIN },
+    { id: "30m", label: "Last 30 min", ms: 30 * MIN },
+    { id: "1h", label: "Last 1 h", ms: 60 * MIN },
+    { id: "2h", label: "Last 2 h", ms: 120 * MIN },
+    { id: "4h", label: "Last 4 h", ms: 240 * MIN },
+    { id: "today", label: "Today", ms: null },
+    { id: "all", label: "All", ms: Infinity }
+  ];
+
+  function shown(rows, ms, now) {
+    var n = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var at = rows[i].pastAt;
+      if (at == null || now - at <= ms) n += 1;
+    }
+    return n;
+  }
+
+  function windows(rows, now) {
+    var d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    var sinceMidnight = now - d.getTime();
+    var cands = [];
+    STEPS.forEach(function (s) {
+      var ms = s.id === "today" ? sinceMidnight : s.ms;
+      // why: a "today" shorter than the 4 h step before it would sit out of order, and 4 h already covers it
+      if (s.id === "today" && ms <= 240 * MIN) return;
+      cands.push({ id: s.id, label: s.label, ms: ms });
+    });
+    cands.forEach(function (c) { c.count = shown(rows, c.ms, now); });
+    var out = [];
+    cands.forEach(function (c, i) {
+      var next = cands[i + 1];
+      if (c.id !== "all" && next && next.count === c.count) return;
+      out.push({ id: c.id, label: c.label + " (" + c.count + ")", ms: c.ms, count: c.count });
+    });
+    return out;
+  }
+
+  function rank(id) {
+    for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) return i;
+    return STEPS.length - 1;
+  }
+
+  function pick(saved, options) {
+    var want = rank(saved);
+    for (var i = 0; i < options.length; i++) if (rank(options[i].id) >= want) return options[i].id;
+    return "all";
+  }
+
+  function visible(rows, id, options, now) {
+    var o = options.filter(function (x) { return x.id === id; })[0];
+    if (!o || o.ms === Infinity) return rows.slice();
+    return rows.filter(function (r) { return r.pastAt == null || now - r.pastAt <= o.ms; });
+  }
+
+  var api = { windows: windows, pick: pick, visible: visible };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.HARTBoardWindow = api;
+})(this);

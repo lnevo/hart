@@ -9,7 +9,10 @@
 'use strict';
 const {esc,ms}=Portal;
 const at=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-const ROW=14, HEAD=16, PAD={l:300,r:16,t:22,b:8}, COL={lane:8,state:112,eta:196}, W=1100, MIN_W=4, HATCH=14;
+const FULL={ROW:14,HEAD:16,PAD:{l:300,r:16,t:22,b:8},COL:{lane:8,state:112,eta:196},W:1100,TITLE:30,ID:14};
+// the compact chart (GM page, half width): tight rows, short text; only open lanes and today's merges (opt.compact)
+const SMALL={ROW:11,HEAD:13,PAD:{l:178,r:8,t:16,b:4},COL:{lane:4,state:74,eta:130},W:640,TITLE:24,ID:10};
+const MIN_W=4, HATCH=14;
 const MERGED=['merged','done'], OPEN=['queued','running','remote','review','ci','blocked'];
 const expanded=new Set();
 const WIN=3*3600e3, LEAD=3600e3, LEAD_SOON=1800e3, STEP=3*3600e3, DEP='dependabot';
@@ -52,18 +55,24 @@ const tip=(l,k,s,now)=>[`${l.id} · ${k}`,l.what,
   k==='merged'?`merged ${at(s.b)}`:s.late?(s.eta?'ETA passed':'no ETA'):s.noEta?'no ETA':`ETA ${at(s.b)}`].filter(Boolean).join('\n');
 
 /** The rows to draw: per running project a header, its merged summary (or its merged lanes when opened), its open lanes. */
-function rows(D,now){
-  const out=[];
+function rows(D,now,compact){
+  const out=[], day=new Date(now).toDateString();
   for(const p of D.projects){
-    const open=p.lanes.filter(l=>OPEN.includes(l.status)), merged=p.lanes.filter(l=>MERGED.includes(l.status));
+    let open=p.lanes.filter(l=>OPEN.includes(l.status)), merged=p.lanes.filter(l=>MERGED.includes(l.status));
+    if(compact){  // running, in review and waiting lanes first, then one row for the merges of today
+      open=open.filter(l=>kind(l)!=='planned');
+      merged=merged.filter(l=>l.updated&&new Date(ms(l.updated)).toDateString()===day);
+    }
     if(p.status!=='running'||(!open.length&&!merged.length)) continue;
     out.push({t:'head',p});
-    const m=p.merged_span||{n:merged.length,start:'',end:''};
+    if(compact) open.forEach(l=>out.push({t:'lane',p,l}));
+    const ends=merged.map(l=>l.updated).sort();
+    const m=compact?{n:merged.length,start:ends[0]||'',end:ends[ends.length-1]||''}:(p.merged_span||{n:merged.length,start:'',end:''});
     if(m.n){
       out.push({t:'sum',p,m,open:expanded.has(p.id)});
       if(expanded.has(p.id)) merged.forEach(l=>out.push({t:'lane',p,l}));
     }
-    open.forEach(l=>out.push({t:'lane',p,l}));
+    if(!compact) open.forEach(l=>out.push({t:'lane',p,l}));
   }
   return out;
 }
@@ -71,8 +80,8 @@ function rows(D,now){
     or 30 minutes in when lanes run past the window's end (owner, 2026-12-11). `max` is how far back the window can go
     (to the earliest bar of any project but Dependabot) and `fwd` how far forward (to the latest bar end), in whole
     steps; `off` is the window's shift back from the default, negative when moved forward. */
-function scale(D,now,off){
-  const R=rows(D,now);
+function scale(D,now,off,compact){
+  const R=rows(D,now,compact);
   R.filter(r=>r.t==='lane').forEach(r=>{r.s=span(r.l,now)});
   const own=R.filter(r=>(r.p.wave||r.p.id)!==DEP);  // why: a Dependabot wave is wave 'dependabot' (waves.py)
   const all=[...own.filter(r=>r.t==='lane').flatMap(r=>[r.s.a,r.s.b]),
@@ -87,9 +96,12 @@ const CTL='<div class="gctl"><button type="button" data-g="older" title="Move th
   '<input type="range" min="0" step="1" value="0" aria-label="Move the 3-hour window through earlier or later time">'+
   '<button type="button" data-g="newer" title="Move the window 3 hours later">later ▸</button>'+
   '<button type="button" data-g="now" title="Back to the window around now">now</button><span class="gwin"></span></div><div class="gsvg"></div>';
-function draw(el,keyEl,D){
-  const now=ms(D.built), {R,x0,x1,max,fwd,off}=scale(D,now,back); back=off; lastMax=max;
+function draw(el,keyEl,D,opt){
+  const C=!!(opt&&opt.compact), {ROW,HEAD,PAD,COL,W,TITLE,ID}=C?SMALL:FULL;
+  const now=ms(D.built), {R,x0,x1,max,fwd,off}=scale(D,now,C?0:back,C); if(!C){back=off; lastMax=max}
   if(!R.length){el.innerHTML='<p class="note">No running project has lanes.</p>';keyEl.innerHTML='';return}
+  if(C){if(!el.querySelector('.gsvg')) el.innerHTML='<div class="gsvg"></div>'}
+  else{
   if(!el.querySelector('.gsvg')) el.innerHTML=CTL;
   const rng=el.querySelector('input[type=range]');
   rng.max=(max+fwd)/STEP; rng.value=(max-off)/STEP;  // left end the earliest bar, right end the latest; default is now
@@ -98,6 +110,7 @@ function draw(el,keyEl,D){
   el.querySelector('[data-g=newer]').disabled=off<=-fwd;
   el.querySelector('[data-g=now]').disabled=!off;
   el.querySelector('.gwin').textContent=`${at(x0)} – ${hm(x1)}${off?'':' (now)'}`;
+  }
   const X=t=>PAD.l+(Math.min(Math.max(t,x0),x1)-x0)/Math.max(1,x1-x0)*(W-PAD.l-PAD.r);
   const edge=(a,b)=>b<x0?'l':a>x1?'r':'';  // a bar wholly outside the window is marked at the edge it lies beyond
   const mark=(side,y,cls)=>{const x=side==='l'?PAD.l:W-PAD.r, d=side==='l'?-1:1;
@@ -110,19 +123,19 @@ function draw(el,keyEl,D){
   g+=`<text class="ax colh" x="${COL.lane}" y="12">Lane</text><text class="ax colh" x="${COL.state}" y="12">Status</text><text class="ax colh" x="${COL.eta}" y="12">ETA</text>`;
   let y=PAD.t;
   for(const r of R){
-    if(r.t==='head'){g+=`<text class="lbl proj" x="4" y="${y+HEAD-4}">${esc(r.p.title.length>30?r.p.title.slice(0,29)+'…':r.p.title)}</text>`;y+=HEAD;continue}
+    if(r.t==='head'){g+=`<text class="lbl proj" x="4" y="${y+HEAD-4}">${esc(r.p.title.length>TITLE?r.p.title.slice(0,TITLE-1)+'…':r.p.title)}</text>`;y+=HEAD;continue}
     const cy=y+ROW/2;
     if(r.t==='sum'){
       const a=X(ms(r.m.start||D.built)), b=Math.max(X(ms(r.m.end||r.m.start||D.built)),a+MIN_W);
-      g+=`<g class="hit sum" data-p="${esc(r.p.id)}" role="button" tabindex="0" aria-expanded="${r.open}"><title>${r.m.n} merged lanes; click to ${r.open?'collapse':'show'} them</title>
-        <text class="lbl dim" x="${COL.lane}" y="${cy+3.5}">${r.open?'▾':'▸'} ${r.m.n} merged</text>
-        <text class="lbl dim" x="${COL.state}" y="${cy+3.5}">merged</text>
+      g+=`<g class="hit sum" data-p="${esc(r.p.id)}" role="button" tabindex="0" aria-expanded="${r.open}"><title>${r.m.n} merged lanes${C?' today':''}; click to ${r.open?'collapse':'show'} them</title>
+        <text class="lbl dim" x="${COL.lane}" y="${cy+3.5}">${r.open?'▾':'▸'} ${r.m.n} merged${C?' today':''}</text>
+        ${C?'':`<text class="lbl dim" x="${COL.state}" y="${cy+3.5}">merged</text>`}
         ${edge(ms(r.m.start||D.built),ms(r.m.end||r.m.start||D.built))?mark(edge(ms(r.m.start||D.built),ms(r.m.end||r.m.start||D.built)),cy,'merged'):`<rect class="gbar merged thin" x="${a}" y="${cy-1.5}" width="${b-a}" height="3" rx="1.5"/>`}<rect x="0" y="${y}" width="${W}" height="${ROW}" fill="transparent"/></g>`;
     }else{
       const k=kind(r.l), s=r.s, a=X(s.a), b=Math.max(X(s.b),a+MIN_W), hx=s.late?Math.max(a,Math.min(isNaN(s.eta)?b-HATCH:X(s.eta),b-MIN_W)):b;
       const href=laneHref(r.p,r.l), out=edge(s.a,s.b);
       g+=`${href?`<a href="${esc(href)}" target="_blank" rel="noopener">`:''}<g class="hit${href?' link':''}"><title>${esc(tip(r.l,k,s,now))}${href?'\nClick: '+((r.l.prs||[]).length?'open the PR':'open its section of the project page'):''}</title>
-        <text class="lbl${k==='merged'?' dim':''}" x="${COL.lane}" y="${cy+3.5}">${esc(r.l.id.length>14?r.l.id.slice(0,13)+'…':r.l.id)}</text>
+        <text class="lbl${k==='merged'?' dim':''}" x="${COL.lane}" y="${cy+3.5}">${esc(r.l.id.length>ID?r.l.id.slice(0,ID-1)+'…':r.l.id)}</text>
         <text class="lbl st ${k}${k==='merged'?' dim':''}" x="${COL.state}" y="${cy+3.5}">${STATE[k]}</text>
         <text class="lbl${k==='merged'?' dim':''}" x="${COL.eta}" y="${cy+3.5}">${etaCell(k,s)}</text>
         ${out?mark(out,cy,k):`<rect class="gbar ${k}" x="${a}" y="${y+2}" width="${b-a}" height="${ROW-4}" rx="2"/>`}${!out&&s.late&&b>hx?`<rect class="gbar late" x="${hx}" y="${y+2}" width="${b-hx}" height="${ROW-4}" rx="2"/>`:''}
@@ -132,8 +145,9 @@ function draw(el,keyEl,D){
   }
   if(now>=x0&&now<=x1) g+=`<line class="now" x1="${X(now)}" x2="${X(now)}" y1="${PAD.t-6}" y2="${H-PAD.b}"/><text class="nowt" x="${X(now)}" y="${H-1}" text-anchor="middle">now</text>`;
   el.querySelector('.gsvg').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Lanes by project, from start to ETA or merge">${g}</svg>`;
-  keyEl.innerHTML=[['merged','merged'],['running','running'],['landing','landing (PR in review or queue)'],['waiting','waiting (blocked or not started)'],['planned','planned']]
-    .map(([c,t])=>`<span><i class="gbar ${c}"></i>${t}</span>`).join('')+'<span><i class="gbar late"></i>ETA passed or none</span><span class="nowkey">│ now</span><span><i class="gedge"></i>outside the window</span>';
+  keyEl.innerHTML=(C?[['merged','merged today'],['running','running'],['landing','in review'],['waiting','waiting']]
+    :[['merged','merged'],['running','running'],['landing','landing (PR in review or queue)'],['waiting','waiting (blocked or not started)'],['planned','planned']])
+    .map(([c,t])=>`<span><i class="gbar ${c}"></i>${t}</span>`).join('')+'<span><i class="gbar late"></i>ETA passed or none</span><span class="nowkey">│ now</span>'+(C?'':'<span><i class="gedge"></i>outside the window</span>');
 }
 function bind(el,redraw){
   const toggle=e=>{const g=e.target.closest('[data-p]'); if(!g) return; if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ') return;

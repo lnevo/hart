@@ -113,6 +113,8 @@ def _page_refs(root: Path) -> Iterator[tuple[Path, str, Path]]:
         parser = _Links()
         parser.feed(page.read_text(encoding="utf-8", errors="replace"))
         for ref in parser.found:
+            if ref.startswith("/status/"):
+                continue  # why: the status portal is built and deployed on its own (factory/status/build.py), not in this tree
             target = _target(ref, page.parent, root)
             if target is not None:
                 yield page, ref, target

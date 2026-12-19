@@ -96,8 +96,9 @@ header>div:last-child .cap{color:var(--rust)}
 .desk .tray{background:linear-gradient(125deg,var(--hq-153f39),var(--hq-092824));color:var(--hq-fff7db);border:6px solid var(--hq-603b23);outline:1px solid var(--hq-cea460);outline-offset:-9px;--brand:var(--hq-ffe5a5);--mute:var(--hq-d6e3d6);--line:var(--hq-588079);--rust:var(--hq-ffcd79);--cell:var(--hq-ffffff09);--wash:var(--hq-28504b);--sheet:var(--hq-17352e);padding:18px}
 .tray details{padding:.55em .7em}.tray button{font-size:.82rem}
 .tray button[aria-pressed=true]{background:var(--hq-edcb81);color:var(--hq-192f2b)}
+.tray .ticket-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.5em}.tray .ticket-row input#ticket-text{flex:1 1 0;min-width:0;width:auto;margin:.35em 0}.tray .ticket-row button{flex:none;margin:.35em 0}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
-.tray textarea.note,.tray textarea#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
+.tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
 .running .row{padding-block:13px}.running .late{color:var(--rust)}
 .desk .grade .row{padding:.34rem 0}
 .grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;max-width:54px;flex:none;overflow:hidden;text-align:center;line-height:1.9;font-family:Georgia}
@@ -315,6 +316,10 @@ html.night #duty-board,html[data-theme=dark] #duty-board{background:var(--btn-bg
 #duty-board .led-asof{font:600 .69rem/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--on-brand,var(--hq-fff6de))!important;opacity:.86}
 #duty-board.is-stale .led-asof{color:var(--hq-ffd878)!important;opacity:1}
 #duty-board .led-page-btn{font:700 .66rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;padding:.25rem .48rem;border-radius:2px;border:1px solid var(--hq-rgba-255-255-255-p32)!important;background:var(--hq-rgba-0-0-0-p28)!important;color:var(--on-brand,var(--hq-fff6de))!important;cursor:pointer}
+#duty-board .led-ctl{display:inline-flex;align-items:center;gap:.3rem;font:700 .62rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--on-brand,var(--hq-fff6de))!important}
+#duty-board .led-ctl select{font:700 .66rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;padding:.25rem .3rem;border-radius:2px;border:1px solid var(--hq-rgba-255-255-255-p32)!important;background:var(--hq-rgba-0-0-0-p28)!important;color:var(--on-brand,var(--hq-fff6de))!important;max-width:11rem}
+#duty-board .led-ctl select option{color:var(--hq-211b15);background:var(--hq-faf7f0)}
+#duty-board .led-page-btn[aria-pressed="true"]{background:var(--accent,var(--gold,var(--hq-e0b15a)))!important;color:var(--hq-1a1308)!important}
 #duty-board .led-page-btn:hover,#duty-board .led-page-btn:focus-visible{background:var(--hq-rgba-255-255-255-p16)!important;color:var(--hq-ffffff)!important}
 #duty-board .led-stale-bar{display:none;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.34rem .75rem;background:repeating-linear-gradient(-45deg,var(--hq-382205),var(--hq-382205) 10px,var(--hq-2b1903) 10px,var(--hq-2b1903) 20px)!important;border-bottom:1px solid var(--hq-d48a1f);font:700 .69rem/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--hq-ffd97d)!important}
 #duty-board.is-stale .led-stale-bar{display:flex}
@@ -680,8 +685,8 @@ const $=id=>document.getElementById(id);
 <p>…</p>
 </div>
 <div id="ticket-box" class="sub"><h3>Send a ticket</h3>
-<textarea id="ticket-text" maxlength="1000" rows="2" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text"></textarea>
-<button type="button" id="ticket-save">Save</button> <output id="ticket-out"></output>
+<div class="ticket-row"><input type="text" id="ticket-text" maxlength="1000" autocomplete="off" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text">
+<button type="button" id="ticket-save">Send</button></div><output id="ticket-out"></output>
 <div id="ticket-list"></div></div>
 </section>
 <section class="box running"><div class=cap id="lane-total">Superintendent · …</div><h2><a href="/admin/super/#projects">Running today</a></h2>
@@ -702,6 +707,10 @@ const $=id=>document.getElementById(id);
       <span class="led-asof" id="led-asof">As of …</span>
     </div>
     <div class="led-head-r">
+      <label class="led-ctl">Sort <select id="led-sort" aria-label="Sort the board"><option value="priority">By priority</option><option value="time">By time</option></select></label>
+      <label class="led-ctl">Type <select id="led-type" aria-label="Show one type of row"></select></label>
+      <label class="led-ctl">Age <select id="led-age" aria-label="Hide past rows older than"></select></label>
+      <button type="button" class="led-page-btn" id="led-all" aria-pressed="false">Show all</button>
       <button type="button" class="led-page-btn" id="led-page-btn" aria-label="Show next board page">1 / 2 ▸</button>
     </div>
   </div>
@@ -716,6 +725,7 @@ const $=id=>document.getElementById(id);
     </div>
   </div>
 </section>
+<script src="/admin/board-window.js"></script>
 <script>
 (() => {
   const board = document.getElementById("duty-board");
@@ -725,6 +735,10 @@ const $=id=>document.getElementById(id);
   const stateBadge = document.getElementById("led-state");
   const asOfEl = document.getElementById("led-asof");
   const pageBtn = document.getElementById("led-page-btn");
+  const sortSel = document.getElementById("led-sort");
+  const typeSel = document.getElementById("led-type");
+  const ageSel = document.getElementById("led-age");
+  const allBtn = document.getElementById("led-all");
   const staleMsgEl = document.getElementById("led-stale-msg");
   const demoBtns = Array.from(board.querySelectorAll(".led-demo button[data-demo]"));
   const demoResetBtn = board.querySelector(".led-demo button[data-demo-action='reset-acks']");
@@ -751,6 +765,8 @@ const $=id=>document.getElementById(id);
   const ACK_COOKIE = "hart_alert_acks";
   const ACK_FALLBACK_KEY = "hart-alert-acks-fallback";
   const ACK_MAX_AGE = 60 * 60 * 24 * 30;
+  const PREF_PREFIX = "hart-gm-board-";
+  const TYPE_NAMES = { late: "Late", due: "Due", started: "Started", decision: "Decisions", merge: "Merges", deploy: "Deploys", build: "Build times" };
 
   let currentFeed = null;
   let normalizedRows = [];
@@ -765,6 +781,21 @@ const $=id=>document.getElementById(id);
   let layoutKey = "";
   let slots = [];
   let cookiesWork = null;
+  let sortMode = "priority";
+  let typeFilter = "all";
+  let ageFilter = "all";
+  let showAll = false;
+
+  function readPref(key, fallback) {
+    try { return localStorage.getItem(PREF_PREFIX + key) || fallback; } catch { return fallback; }
+  }
+  function savePref(key, value) {
+    try { localStorage.setItem(PREF_PREFIX + key, value); } catch {}
+  }
+  sortMode = readPref("sort", "priority") === "time" ? "time" : "priority";
+  typeFilter = readPref("type", "all");
+  ageFilter = readPref("age", "all");
+  showAll = readPref("all", "") === "1";
 
   function readRawCookie(name) {
     const prefix = name + "=";
@@ -999,7 +1030,17 @@ const $=id=>document.getElementById(id);
     }, delayMs);
   }
 
+  // Show all draws every row at once: as many grid rows as the board holds, no paging
+  function boardLayout() {
+    const layout = getLayout();
+    if (!showAll) return layout;
+    const total = pinnedRows.length + rotatingRows.length;
+    const rows = Math.max(layout.rows, Math.ceil(total / layout.lanes));
+    return Object.assign({}, layout, { rows, key: layout.key + "-all" + rows });
+  }
+
   function totalPages() {
+    if (showAll) return 1;
     const layout = getLayout();
     const cap = layout.lanes * layout.rows;
     const rotSlots = Math.max(1, cap - Math.min(pinnedRows.length, Math.max(0, cap - 1)));
@@ -1007,12 +1048,13 @@ const $=id=>document.getElementById(id);
   }
 
   function renderPage(animate) {
-    const layout = getLayout();
+    const layout = boardLayout();
     const cap = layout.lanes * layout.rows;
     const rebuilt = layout.key !== layoutKey || slots.length !== cap;
     if (rebuilt) buildSlots(layout);
+    board.classList.toggle("is-all", showAll);
 
-    const maxPinned = Math.max(0, cap - 1);
+    const maxPinned = showAll ? cap : Math.max(0, cap - 1);
     const shownPinned = pinnedRows.slice(0, maxPinned);
     const rotSlots = Math.max(1, cap - shownPinned.length);
     const pages = Math.max(1, Math.ceil(rotatingRows.length / rotSlots));
@@ -1031,7 +1073,7 @@ const $=id=>document.getElementById(id);
       if (changed) wave++;
     }
 
-    pageBtn.hidden = pages <= 1;
+    pageBtn.hidden = showAll || pages <= 1;
     pageBtn.textContent = (pageIndex + 1) + " / " + pages + " ▸";
   }
 
@@ -1153,6 +1195,39 @@ const $=id=>document.getElementById(id);
     }, ROTATE_MS);
   }
 
+  function typeOptions(rows) {
+    const seen = {};
+    rows.forEach(r => { if (r.type) seen[r.type] = (seen[r.type] || 0) + 1; });
+    const out = [{ id: "all", label: "All types (" + rows.length + ")" }];
+    Object.keys(TYPE_NAMES).forEach(id => { if (seen[id]) out.push({ id, label: TYPE_NAMES[id] + " (" + seen[id] + ")" }); });
+    return out;
+  }
+
+  function fillSelect(select, options, value) {
+    const sig = options.map(o => o.id + "|" + o.label).join("\n");
+    if (select.dataset.sig !== sig) {
+      select.replaceChildren();
+      options.forEach(o => { const opt = document.createElement("option"); opt.value = o.id; opt.textContent = o.label; select.append(opt); });
+      select.dataset.sig = sig;
+    }
+    select.value = value;
+  }
+
+  // By priority is the order the rows already have. By time lists what is due soonest first, then what already happened
+  // (late, waiting, arrived), newest first; rows with no time come last.
+  function sortRows(rows, mode, now) {
+    const list = rows.slice();
+    if (mode !== "time") return list.sort((a, b) => a.priority - b.priority);
+    const group = r => (r.at == null ? 2 : r.at >= now ? 0 : 1);
+    return list.sort((a, b) => {
+      const ga = group(a), gb = group(b);
+      if (ga !== gb) return ga - gb;
+      if (ga === 0) return a.at - b.at;
+      if (ga === 1) return b.at - a.at;
+      return a.priority - b.priority;
+    });
+  }
+
   function partitionRows(animate) {
     activeAlerts = [];
     const prepared = normalizedRows.map(r => {
@@ -1164,8 +1239,21 @@ const $=id=>document.getElementById(id);
       return item;
     });
 
-    pinnedRows = prepared.filter(r => r.pinned);
-    rotatingRows = prepared.filter(r => !r.pinned);
+    const now = Date.now();
+    const types = typeOptions(prepared);
+    if (!types.some(t => t.id === typeFilter)) typeFilter = "all";
+    const typed = prepared.filter(r => typeFilter === "all" || r.type === typeFilter || r.pinned);
+    const ages = window.HARTBoardWindow.windows(typed, now);
+    ageFilter = window.HARTBoardWindow.pick(ageFilter, ages);
+    fillSelect(typeSel, types.map(t => ({ id: t.id, label: t.label })), typeFilter);
+    fillSelect(ageSel, ages, ageFilter);
+    sortSel.value = sortMode;
+    allBtn.setAttribute("aria-pressed", showAll ? "true" : "false");
+    // why: an alert is never past-dated and is not typed away, so a pinned alert stays on the board whatever the filters say
+    const shown = sortRows(window.HARTBoardWindow.visible(typed, ageFilter, ages, now), sortMode, now);
+
+    pinnedRows = shown.filter(r => r.pinned);
+    rotatingRows = shown.filter(r => !r.pinned);
     if (pageIndex >= totalPages()) pageIndex = 0;
 
     refreshHeaderAndStale();
@@ -1212,6 +1300,9 @@ const $=id=>document.getElementById(id);
         item: String(r.item || ""),
         dept: String(r.dept || ""),
         status,
+        type: typeof r.type === "string" ? r.type : "",
+        at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : null,
+        pastAt: typeof r.pastAt === "number" && Number.isFinite(r.pastAt) ? r.pastAt : null,
         href: safeHref(r.href)
       };
     }).filter(r => r.isClearBanner || Boolean(r.status));
@@ -1284,6 +1375,11 @@ const $=id=>document.getElementById(id);
     demoResetBtn.addEventListener("click", () => resetAcks());
   }
 
+  sortSel.addEventListener("change", () => { sortMode = sortSel.value === "time" ? "time" : "priority"; savePref("sort", sortMode); pageIndex = 0; if (currentFeed) partitionRows(true); });
+  typeSel.addEventListener("change", () => { typeFilter = typeSel.value; savePref("type", typeFilter); pageIndex = 0; if (currentFeed) partitionRows(true); });
+  ageSel.addEventListener("change", () => { ageFilter = ageSel.value; savePref("age", ageFilter); pageIndex = 0; if (currentFeed) partitionRows(true); });
+  allBtn.addEventListener("click", () => { showAll = !showAll; savePref("all", showAll ? "1" : ""); pageIndex = 0; if (currentFeed) { partitionRows(false); scheduleRotate(); } });
+
   pageBtn.addEventListener("click", () => {
     if (totalPages() <= 1) return;
     pageIndex = (pageIndex + 1) % totalPages();
@@ -1320,9 +1416,30 @@ const $=id=>document.getElementById(id);
 })();
 </script>
 <style id="sig-sup-css">
-/* Signal supervisor timetable: shown only on a wide page (min-width 1331px); JS also skips drawing below that. */
-#sig-sup{display:none}
-@media(min-width:1331px){#sig-sup{display:block;margin-top:var(--gap)}}
+/* Signal supervisor timetable and the compressed lane Gantt: side by side, only on a wide page (min-width 1331px); JS also skips drawing below that. */
+#sig-pair{display:none}
+@media(min-width:1331px){#sig-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);margin-top:var(--gap);align-items:start}#sig-pair>.box{margin:0;min-width:0}}
+/* The Gantt is drawn by /status/work/gantt.js (compact mode); its colours come from this page's tokens. */
+#gm-gantt{--fg:var(--ink);--panel:var(--cell);--good:var(--ok);--accent:var(--gold,var(--rust));--blue:var(--link);--bad:var(--hq-b3261e);--f-mono:ui-monospace,Menlo,Consolas,monospace;--f-head:inherit}
+#gm-gantt .tl{max-height:25rem;overflow:auto}
+#gm-gantt svg{display:block;width:100%;height:auto}
+#gm-gantt .lbl{fill:var(--fg);font-family:var(--f-mono);font-size:9.5px}
+#gm-gantt .ax{fill:var(--mute);font-family:var(--f-mono);font-size:9px}
+#gm-gantt .ax.colh{font-weight:700}
+#gm-gantt .grid{stroke:var(--mute);stroke-width:1;opacity:.5}
+#gm-gantt .lbl.proj{font-family:var(--f-head);font-weight:700;font-size:10.5px}
+#gm-gantt .lbl.dim{fill:var(--mute)}
+#gm-gantt .gbar.merged{fill:var(--good)}#gm-gantt .gbar.running{fill:var(--accent)}#gm-gantt .gbar.landing{fill:var(--blue)}#gm-gantt .gbar.waiting{fill:var(--mute)}
+#gm-gantt .gbar.late{fill:url(#gh);stroke:var(--bad);stroke-width:1}
+#gm-gantt g.hit.link{cursor:pointer}#gm-gantt g.hit.link:hover .lbl{fill:var(--accent);text-decoration:underline}
+#gm-gantt .lbl.st.running{fill:var(--accent)}#gm-gantt .lbl.st.landing{fill:var(--blue)}#gm-gantt .lbl.st.waiting{fill:var(--mute)}
+#gm-gantt g.hit:hover .gbar{stroke:var(--fg);stroke-width:1}
+#gm-gantt .now{stroke:var(--bad);stroke-width:1.5}#gm-gantt .nowt{fill:var(--bad);font-family:var(--f-mono);font-size:9px}
+#gm-gantt .key{display:flex;flex-wrap:wrap;gap:.2em 1em;margin:.5em 0 0;font-size:.78em;color:var(--mute)}
+#gm-gantt .key i.gbar{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:.35em;vertical-align:baseline}
+#gm-gantt .key i.gbar.merged{background:var(--good)}#gm-gantt .key i.gbar.running{background:var(--accent)}#gm-gantt .key i.gbar.landing{background:var(--blue)}#gm-gantt .key i.gbar.waiting{background:var(--mute)}
+#gm-gantt .key i.gbar.late{background:repeating-linear-gradient(45deg,var(--mute) 0 2px,transparent 2px 4px);border:1px solid var(--bad);width:12px;height:6px}
+#gm-gantt .key .nowkey{color:var(--bad)}
 #sig-sup ol{list-style:none;margin:0;padding:0 0 0 1.1rem;border-left:3px solid var(--line)}
 #sig-sup li{position:relative;padding:.3em 0 .3em .9rem;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.2rem 1rem;align-items:baseline;border-bottom:1px dotted var(--line)}
 #sig-sup li::before{content:"";position:absolute;left:calc(-1.1rem - 8px);top:.75em;width:11px;height:11px;border-radius:50%;background:var(--ok);border:2px solid var(--sheet)}
@@ -1331,7 +1448,10 @@ const $=id=>document.getElementById(id);
 #sig-sup b{font-weight:600}#sig-sup .t{font-variant-numeric:tabular-nums;color:var(--mute)}
 #sig-sup p{margin:.4em 0 0;color:var(--mute)}
 </style>
-<section class="box" id="sig-sup" aria-label="Signal supervisor timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
+<div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
+<section class="box" id="gm-gantt" aria-label="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/">Lanes by project</a></h2><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
+<script src="/status/shared/portal.js"></script>
+<script src="/status/work/gantt.js"></script>
 <div class="flex tools"><h2>Department directory</h2></div>
 <div class="grid wings"><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M5 45V5H55V45ZM12 45V12H48V45M30 12V45M16 16H26V31H16ZM34 16H44V31H34ZM22 36H26M34 36H38M1 48H59"/></svg><span>General Office<small>Superintendent · Comptroller · Transportation</small></span></summary><div class="grid pair"><section class=box><div class=cap><a href="/admin/super/#projects">Superintendent</a></div><h2><a href="/admin/super/#projects">Work &amp; operations</a></h2><a class=row href="/admin/super/#projects">Dashboard <span>↗</span></a><a class=row href="/admin/super/#projects">Projects <span>↗</span></a><p class=cap><a href="/admin/ops/#remote">Transportation →</a></p><a class=row href="https://www.hartrailroad.com/sessions/admin/">Sessions <span>↗</span></a><a class=row href="/admin/ops/#remote">VPN invites <span>↗</span></a></section>
 <section class=box><div class=cap id="pools">Comptroller</div><h2><a href="/admin/orgchart.html#finance">Spend &amp; pools</a></h2><div class=row><span id="pl-claude-l">Claude · weekly pool</span><b id="pl-claude">not recorded</b></div><div class=meter><i id="pl-claude-m" style="width:0"></i></div><div class=row><span id="pl-grok-l">Grok · Jan 15</span><b id="pl-grok">not recorded</b></div><div class=meter><i id="pl-grok-m" style="width:0"></i></div><div class=row><span id="pl-codex-l">Codex · Dec 22</span><b id="pl-codex">not recorded</b></div><div class=meter><i id="pl-codex-m" style="width:0"></i></div><div class=row><span id="pl-api-l">API spend</span><b id="pl-api">not recorded</b></div></section><section class=box><div class=cap>Trainmaster</div><h2><a href="/admin/ops/#remote">Ready to run?</a></h2><div class=row><span>Next session</span><b>Seed · Dec 19</b></div><div class=row><span>Crew replies</span><b>Seed · 4 of 6</b></div><div class=row><span>Operating flag</span><b id="tm-flag">not recorded</b></div><div class=row><span>Unsaved on Pi</span><b>not recorded</b></div></section><section class=box><div class=cap>Dispatcher</div><h2><a href="/admin/signals/#alerts">Backup ages</a></h2><div class=row><span>Pi tables, last changed Store</span><b id="ba-pi">not recorded</b></div><div class=row><span>Roster</span><b id="ba-roster">not recorded</b></div><div class=row><span>Operations</span><b id="ba-ops">not recorded</b></div><div class=row><span>STS</span><b><a id="ba-sts" href="/admin/signals/#alerts">not recorded</a></b></div></section></div></details><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M4 40V14Q30 -5 56 14V40ZM12 40V18Q30 4 48 18V40M16 48L26 27H34L44 48M23 34H37M13 44H47M19 39H41M12 22H48M30 11V22"/></svg><span>Roundhouse<small>Mechanical · Signals · Rules & operating practices</small></span></summary><div class="grid pair"><section class=box><div class=cap id="locos">Mechanical</div><h2><a href="/admin/orgchart.html#me">Locomotive health</a></h2><div class=row><span>Speed matched</span><b>not recorded</b></div><div class=row><span>Not matched</span><b>not recorded</b></div><div class=row><span>Latest run</span><b>not recorded</b></div></section><section class=box><div class=cap><a href="/admin/signals/">Signals &amp; communications</a></div><h2><a href="/admin/signals/">Network &amp; access</a></h2><a class=row href="/admin/signals/">Signals · Network <span>→</span></a><a class=row href="https://auth.hartrailroad.com/">Pocket ID <span>↗</span></a><p class=cap><a href="/admin/rules/#enforcement">Rules examiner</a></p><a href="/admin/rules/">Browse the rule book →</a><div><small id="idx-rules">Rules without an enforcer · not recorded</small><a href="/admin/rules/#enforcement">Check enforcement coverage →</a></div></section>
@@ -1393,6 +1513,11 @@ function hartAges(at, now) {
 
 function hartLaneInstant(eta, nowMs) {
   if (typeof eta !== "string") return null;
+  // work.json writes "YYYY-MM-DD HH:MM"; a bare "HH:MM" is that time today, or the next day when it is long past
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(eta)) {
+    const full = Date.parse(eta.replace(" ", "T"));
+    return Number.isNaN(full) ? null : full;
+  }
   const m = /^(\d{1,2}):(\d{2})$/.exec(eta);
   if (!m) return null;
   const d = new Date(nowMs);
@@ -2089,11 +2214,19 @@ hartSet("wall-ready", "not recorded");
 hartSet("wall-golden", "not recorded");
 hartSet("wall-ci", "not recorded");
 
+// Measured wall-clock runs from the Engineering page (admin/eng/, "The six measured runs"): warm panels, warm static, the unit suite, the local checks.
 const HART_BUILD_ROWS = [
-  ["build-ready", "MAKE READY", 189],
-  ["build-golden", "GOLDEN GATE", 893],
-  ["build-ci", "PR CHECKS", 280]
+  ["build-panels", "MAKE PANELS · WARM", 51.5],
+  ["build-static", "MAKE STATIC · WARM", 12.9],
+  ["build-unit", "UNIT SUITE", 1167],
+  ["build-checks", "LOCAL CHECKS", 39.8]
 ];
+
+function hartBuildTime(seconds) {
+  if (seconds < 100) return Math.round(seconds) + " S";
+  const m = Math.floor(seconds / 60);
+  return m + " MIN " + String(Math.round(seconds - m * 60)).padStart(2, "0") + " S";
+}
 
 function hartStamp(iso) {
   const t = typeof iso === "string" ? Date.parse(iso) : NaN;
@@ -2144,9 +2277,8 @@ function hartSpanLabel(prefix, ms) {
 function hartDueLabel(eta, instant, now) {
   const mins = Math.round((instant - now) / 60000);
   if (mins <= 60) return "IN " + Math.max(1, mins) + " MIN";
-  const m = /^(\d{1,2}):(\d{2})$/.exec(eta);
-  if (!m) return "";
-  return "DUE " + String(+m[1]).padStart(2, "0") + ":" + m[2];
+  const when = new Date(instant);
+  return "DUE " + String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
 }
 
 function hartBoardItem(text) {
@@ -2164,13 +2296,34 @@ function hartBoardRows(work, summary, now) {
       if (!item) return;
       project.lanes.forEach((lane, index) => {
         if (!lane || lane.status === "done" || lane.status === "merged") return;
-        const instant = hartLaneInstant(lane.eta, now);
-        if (instant == null) return;
+        // the lane's own ETA instant when the data has one, else its clock time
+        const etaAt = typeof lane.eta_at === "string" ? Date.parse(lane.eta_at) : NaN;
+        const instant = Number.isNaN(etaAt) ? hartLaneInstant(lane.eta, now) : etaAt;
         const laneKey = lane.id != null && String(lane.id) !== "" ? String(lane.id) : "lane" + index;
         const key = String(project.id || item) + "-" + laneKey;
+        if (instant == null) {
+          // no ETA: a lane that is under way still shows, with the time it started
+          const began = typeof lane.started === "string" ? Date.parse(lane.started) : NaN;
+          if (Number.isNaN(began) || began > now || !["running", "remote", "review", "ci"].includes(lane.status)) return;
+          rows.push({
+            id: "started-" + key,
+            type: "started",
+            at: began,
+            pastAt: began,
+            priority: 5,
+            severity: "info",
+            item: item + (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardItem(lane.id) : ""),
+            dept: "SUPERINTEND",
+            value: "STARTED " + hartClock(lane.started),
+            href: "/admin/super/#projects"
+          });
+          return;
+        }
         if (instant < now) {
           rows.push({
             id: "late-" + key,
+            type: "late",
+            at: instant,
             priority: 1,
             severity: "alert",
             overdue: true,
@@ -2185,6 +2338,8 @@ function hartBoardRows(work, summary, now) {
         if (!value) return;
         rows.push({
           id: "lane-" + key,
+          type: "due",
+          at: instant,
           priority: 3,
           severity: "active",
           item: item,
@@ -2204,6 +2359,9 @@ function hartBoardRows(work, summary, now) {
       if (!item) return;
       rows.push({
         id: "arrive-merge-" + String(merge.number != null ? merge.number : merge.at),
+        type: "merge",
+        at: Date.parse(merge.at),
+        pastAt: Date.parse(merge.at),
         priority: 4,
         severity: "ok",
         item: item,
@@ -2222,6 +2380,9 @@ function hartBoardRows(work, summary, now) {
       if (!/^\d{2}:\d{2}$/.test(clock)) return;
       rows.push({
         id: "arrive-deploy-" + pair[0],
+        type: "deploy",
+        at: Date.parse(event.at),
+        pastAt: Date.parse(event.at),
         priority: 5,
         severity: "ok",
         item: pair[1],
@@ -2240,6 +2401,8 @@ function hartBoardRows(work, summary, now) {
     if (!label) return;
     rows.push({
       id: "decision-" + String(item.id || item.at),
+      type: "decision",
+      at: t,
       priority: 2,
       severity: "warn",
       item: label,
@@ -2251,11 +2414,12 @@ function hartBoardRows(work, summary, now) {
   HART_BUILD_ROWS.forEach(row => {
     rows.push({
       id: row[0],
-      priority: 4,
+      type: "build",
+      priority: 6,
       severity: "info",
       item: row[1],
       dept: "ENGINEERING",
-      value: "NOT RECORDED",
+      value: "TYPICAL " + hartBuildTime(row[2]),
       href: "/admin/eng/#builds"
     });
   });
@@ -2406,7 +2570,20 @@ function hartPaintTimetable(got) {
   const un = typeof d.mesh.unplaced === "number" ? d.mesh.unplaced : 0;
   box.append(hartEl("p", (nodes.reduce((a, x) => a + cl(x), 0) + un) + " clients on the house network" + (un > 0 ? " (" + un + " unplaced)" : "") + (old ? " · readings are stale" : "")));
 }
-hartWideMq.addEventListener("change", () => hartPaintTimetable(null));
+hartWideMq.addEventListener("change", () => { hartPaintTimetable(null); hartPaintGantt(null); });
+
+// Lanes by project: the status page's Gantt (/status/work/gantt.js) in its compact form, from the same work.json.
+let hartLastWork = null;
+function hartPaintGantt(got) {
+  if (got) hartLastWork = got;
+  const box = document.getElementById("gm-gantt-chart");
+  const key = document.getElementById("gm-gantt-key");
+  if (!box || !key || !hartLastWork || !hartWideMq.matches) return;
+  if (!window.Gantt || !window.Portal) { box.replaceChildren(hartEl("p", "The lane chart did not load.")); return; }
+  if (!hartLastWork.ok || !hartLastWork.data || !Array.isArray(hartLastWork.data.projects)) { box.replaceChildren(hartEl("p", "Could not read work.json")); return; }
+  window.Gantt.draw(box, key, hartLastWork.data, { compact: true });
+}
+if (window.Gantt) window.Gantt.bind(document.getElementById("gm-gantt-chart"), () => hartPaintGantt(null));
 
 function hartRefresh() {
   return Promise.all([
@@ -2424,6 +2601,7 @@ function hartRefresh() {
     hartPaintWork(work, now);
     hartPaintNet(net);
     hartPaintTimetable(net);
+    hartPaintGantt(work);
     hartPaintLamps(layout);
     hartPaintNews(news);
     hartPaintBoard(work, summary, net, layout);
