@@ -35,6 +35,7 @@ from hartlib.layout import hand_lists  # why: the panel lamp list is read throug
 
 LAMPS = {"lcos": "Bridge HBLOOP"}
 PING = REPO / "jmri/layouts/hart/scripts/cs105_ping.py"
+STAMP = REPO / "tools/hosts"
 ORDER = ("mqtt", "bridge", "lcos", "cs")
 PORT = 12080
 TIMEOUT = 4
@@ -125,6 +126,16 @@ def cached_cs(cache: str, now: str) -> str:
     return {"up": "on", "down": "off"}.get(words[0], "unknown")
 
 
+def stamp_job(script: str, writer: str) -> str:
+    """The job with the stamp line the Pi watcher requires (tools/hosts/jmri_cmd_stamp.py)."""
+    sys.path.insert(0, str(STAMP))
+    try:
+        from jmri_cmd_stamp import stamp
+    finally:
+        sys.path.remove(str(STAMP))
+    return stamp(script.encode("utf-8"), writer).decode("utf-8")
+
+
 def pi_checks(run: Callable[..., Any] = subprocess.run, token: str | None = None) -> dict[str, str]:
     """One ssh call: the bridge, the broker and the CS-105 light. All unknown when ssh fails."""
     unknown = {"bridge": "unknown", "mqtt": "unknown", "cs": "unknown"}
@@ -140,6 +151,7 @@ def pi_checks(run: Callable[..., Any] = subprocess.run, token: str | None = None
         if not target:
             return unknown
         script = PING.read_text(encoding="utf-8").replace("__TOKEN__", token)
+        script = stamp_job(script, "status")
         remote = (
             REMOTE.replace("__SCRIPT__", script).replace("__TOKEN__", token).replace("__PING_AFTER__", str(PING_AFTER))
         )
