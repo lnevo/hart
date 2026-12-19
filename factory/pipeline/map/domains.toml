@@ -228,6 +228,8 @@ publishes = [
     "www/scripts/repo_guide_page.py",  # the golden check (golden_counts.py) runs its counts and regions (G0e)
     "www/scripts/site_views.py",  # write_tracked: publish_draft.py has it write the station map pages (P-5C)
     "www/admin",  # the login-only dashboard pages: Factory's ux_changed names the folder to exempt it from the page rules
+    "www/agents",  # temporary hand-made page, owner will remove it: Factory's ux_changed names the folder to exempt it
+    "www/option",  # temporary hand-made tour, owner will remove it: same exemption
 ]
 
 [[domain]]
