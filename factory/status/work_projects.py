@@ -145,6 +145,7 @@ class ProjectBuilder:
         self.logged: dict[tuple[str, str], str] = {}
         self.event_prs: dict[tuple[str, str], set[int]] = {}  # why: as work_state.lane_states; ln.prs fills later
         self._named: dict[int, tuple[str, str] | None] = {}
+        self.homes: dict[str, tuple[str, str]] | None = None
         self._index: tuple[dict[tuple[str, str], set[int]], dict[int, set[int]]] | None = None
 
     def named(self, pr: dict[str, Any]) -> tuple[str, str] | None:
@@ -201,7 +202,9 @@ class ProjectBuilder:
     def owner(self, ev: dict[str, Any]) -> tuple[str, str] | None:
         branch = ev.get("branch") or self.pr_branch.get(ev.get("pr", -1), "")
         by_branch = self.branch_lane.get(branch)
-        if took := unowned.moved(ev, by_branch, self.pages, self.pr_branch, self.branch_lane):
+        if self.homes is None:  # why: lane id -> its project, for a note naming a lane whose branch it does not carry
+            self.homes = {k[1]: k for k in self.branch_lane.values() if k[0] != unowned.ID}
+        if took := unowned.moved(ev, by_branch, self.pr_branch, self.branch_lane, self.homes):
             return took
         if ev.get("project"):  # why: no lane named: the branch's lane (make wt PROJECT= without LANE: its topic)
             branch_lane_id = by_branch[1] if by_branch is not None and by_branch[0] == ev["project"] else ""
