@@ -2814,3 +2814,15 @@ kind = "structured"
 status = "live"
 path = "factory/data/site_sources.csv"
 desc = "The sources site_facts.csv cites: title, kind and the URL a page's Sources list links (ADR-039 master; sidecar site_sources.columns.csv)."
+
+[[node]]
+id = "factory/agent/desk_state.py"
+label = "desk_state.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/desk_state.py"
+desc = "Rebuilds the '## Open' section of ~/.cache/hart/desk-state.md from the open PRs (gh pr list), the running jobs in the api-jobs ledger (session_watch.ledger_rows) and the '## Queue' section, cut to clear_session.MAX_HANDOVER (1400) characters with a count of what did not fit. Keeps the title lines and the human sections (Standing rules, Superintendent, Notes, Queue); every other section (dated hand-over lists) is moved to ~/.cache/hart/desk-archive/desk-state-<time>.md. python3 factory/agent/desk_state.py [--file PATH] [--dry-run]. Reads gh read-only; no MQTT, no hosts."
+links = [
+  { to = "factory/agent/session_watch.py", label = "imports (ledger_rows)" },
+  { to = "factory/agent/clear_session.py", label = "imports (MAX_HANDOVER)" },
+]
