@@ -33,6 +33,16 @@ miss = [
   { prompt = "Diagnose where the device name on the CATS desk comes from.", instead = "agent:panel-tracer" },
 ]
 
+["skill:cloud-engineer"]
+pick = [
+  { prompt = "Restart the Engineer.", keys = ["restart the engineer"] },
+  { prompt = "Use the cloud-engineer skill.", keys = ["cloud-engineer skill"] },
+]
+miss = [
+  { prompt = "Hand off to hart-c.", instead = "skill:session-lifecycle" },
+  { prompt = "What is left before the hand-off?", instead = "skill:whats-left" },
+]
+
 ["skill:coordinate"]
 pick = [
   { prompt = "Go on the hand-off: three independent items, split across parallel subagents.", keys = ["hand-off", "parallel subagents"] },
