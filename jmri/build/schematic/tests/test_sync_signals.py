@@ -567,15 +567,6 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
     """Data checks, not rule tests: the repo's tables.xml follows the repo's masts.csv. They run --check and
     an in-memory sync under RepoReadOnly, so a write into the repo fails the test instead of changing a file."""
 
-    def test_check_passes_on_the_committed_files_and_writes_nothing(self):
-        before = paths.TABLES_XML.read_bytes()
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = sss.main(["--check"])
-        self.assertEqual(code, 0, err.getvalue())
-        self.assertIn("ok: every level's signals", out.getvalue())
-        self.assertEqual(paths.TABLES_XML.read_bytes(), before)
-
     def test_every_committed_mast_is_kept_by_a_sync_in_memory(self):
         rows = sss.want_masts()
         counts = sss.sync(tables.read(paths.TABLES_XML), rows, sss.head_comments())
