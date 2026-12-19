@@ -104,6 +104,25 @@ class Recap(Fixture):
     def test_bad_session_writes_nothing(self) -> None:
         self.assertIsNone(cm.write_draft(self.base, "../x", self.base, prs="none"))
 
+    def test_a_second_write_keeps_the_sessions_edits(self) -> None:
+        path = cm.write_draft(self.base, SID, self.base, prs="none")
+        path.write_text("## Decisions\nchose A\n", encoding="utf-8")
+        again = cm.write_draft(self.base, SID, self.base, prs="none")
+        self.assertEqual(again.read_text(encoding="utf-8"), "## Decisions\nchose A\n")
+
+    def test_an_untouched_draft_is_refreshed(self) -> None:
+        path = cm.write_draft(self.base, SID, self.base, prs="#1 a")
+        cm.write_draft(self.base, SID, self.base, prs="#2 b")
+        self.assertIn("#2 b", path.read_text(encoding="utf-8"))
+
+    def test_the_push_line_names_an_existing_draft(self) -> None:
+        self.statusline(62)
+        with mock.patch.object(cm, "open_prs", return_value="none"):
+            text = cm.check_forecast(SID, NOW, self.base, cwd=self.base)
+        draft = self.base / "recap-drafts" / f"{SID}.md"
+        self.assertIn(str(draft), text)
+        self.assertTrue(draft.exists())
+
     def test_gh_failure_is_named(self) -> None:
         with mock.patch.object(subprocess, "run", side_effect=OSError("no gh")):
             self.assertIn("none known", cm.open_prs(self.base))

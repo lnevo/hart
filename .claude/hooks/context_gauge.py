@@ -27,7 +27,7 @@ def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | N
         line = mod.gauge_line(mod.reading(session, now))
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": line}}
     if event == "PostToolUse":
-        text = mod.check_forecast(session, now)
+        text = mod.check_forecast(session, now, cwd=Path(str(data.get("cwd") or ".")))
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}} if text else None
     if event in ("PreCompact", "Stop"):
         pct = mod.reading(session, now)

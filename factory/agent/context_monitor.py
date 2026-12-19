@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -97,7 +98,7 @@ def save_trend(path: Path, points: list[tuple[datetime, int]], notified: bool) -
     os.replace(tmp, path)
 
 
-def check_forecast(session: str, now: datetime, base: Path | None = None) -> str:
+def check_forecast(session: str, now: datetime, base: Path | None = None, cwd: Path | None = None) -> str:
     # why: one push per climb; a clear (the reading falls under MILESTONE) arms it again
     base = base or base_dir()
     pct = reading(session, now, base)
@@ -113,10 +114,13 @@ def check_forecast(session: str, now: datetime, base: Path | None = None) -> str
     text = ""
     if not notified and (pct >= FORECAST_AT or (ahead is not None and ahead >= FORECAST_AT)):
         notified = True
+        # why: the push names a draft, so the draft exists before the line is sent
+        draft = write_draft(cwd or Path("."), session, base)
+        where = f" and the recap draft path {draft}" if draft else ""
         text = (
             f"Context is {pct}% and forecast to reach {max(pct, ahead or 0)}% within "
             f"{int(HORIZON.total_seconds() // 60)} minutes (push at {FORECAST_AT}%). "
-            f"Call PushNotification once with that line and the recap draft path; then go on. {step(pct)}."
+            f"Call PushNotification once with that line{where}; then go on. {step(pct)}."
         )
     save_trend(path, points, notified)
     return text
@@ -174,9 +178,20 @@ def draft_recap(cwd: Path, session: str, prs: str | None = None) -> str:
 
 
 def write_draft(cwd: Path, session: str, base: Path | None = None, prs: str | None = None) -> Path | None:
+    # why: the session edits the draft; a later Stop must not wipe it, so a changed file is left alone
     if not SESSION.match(session):
         return None
     path = draft_dir(base) / f"{session}.md"
+    mark = path.with_suffix(".sha")
+    if path.exists():
+        try:
+            current = hashlib.sha256(path.read_bytes()).hexdigest()
+            if not mark.exists() or mark.read_text(encoding="utf-8").strip() != current:
+                return path
+        except OSError:
+            return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(draft_recap(cwd, session, prs), encoding="utf-8")
+    text = draft_recap(cwd, session, prs)
+    path.write_text(text, encoding="utf-8")
+    mark.write_text(hashlib.sha256(text.encode("utf-8")).hexdigest(), encoding="utf-8")
     return path
