@@ -50,7 +50,7 @@ def save(path: Path, data: Any, session: Any, now: datetime) -> None:
     found = {k: w for k in WINDOWS if (w := window(data, k, now))}
     if not found:
         return
-    out = {k: v for k, v in load(path).items() if k in WINDOWS and isinstance(v, dict)}
+    out: dict[str, Any] = {k: v for k, v in load(path).items() if k in WINDOWS and isinstance(v, dict)}
     out |= found
     out["session"] = session if isinstance(session, str) and session.isascii() and len(session) <= 128 else "-"
     path.parent.mkdir(parents=True, exist_ok=True)

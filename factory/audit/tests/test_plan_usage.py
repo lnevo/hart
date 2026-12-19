@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -55,17 +56,19 @@ class PlanUsageTest(unittest.TestCase):
     def test_a_missing_window_keeps_its_old_reading(self) -> None:
         plan_usage.save(self.path, payload(), SESSION, NOW)
         later = NOW + timedelta(minutes=5)
-        plan_usage.save(self.path, {"rate_limits": {"five_hour": payload(30)["rate_limits"]["five_hour"]}}, None, later)  # type: ignore[index]
+        five = {"used_percentage": 30, "resets_at": FIVE_RESET}
+        plan_usage.save(self.path, {"rate_limits": {"five_hour": five}}, None, later)
         saved = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(saved["five_hour"]["percent"], 30)
         self.assertEqual(saved["seven_day"]["observed_at"], int(NOW.timestamp()))
         self.assertEqual(saved["session"], "-")
 
     def test_odd_input_writes_nothing(self) -> None:
-        for bad in (None, {}, {"rate_limits": []}, payload(True, "x"), payload(101, -1), payload(float("nan"), 5)):
-            if bad is not None and bad.get("rate_limits") and bad["rate_limits"] != []:  # type: ignore[union-attr]
-                bad["rate_limits"]["five_hour"]["resets_at"] = 0  # type: ignore[index]
-                bad["rate_limits"]["seven_day"]["resets_at"] = "soon"  # type: ignore[index]
+        odd: list[Any] = [None, {}, {"rate_limits": []}, payload(True, "x"), payload(101, -1), payload(float("nan"), 5)]
+        for bad in odd:
+            if isinstance(bad, dict) and bad.get("rate_limits"):
+                bad["rate_limits"]["five_hour"]["resets_at"] = 0
+                bad["rate_limits"]["seven_day"]["resets_at"] = "soon"
             plan_usage.save(self.path, bad, SESSION, NOW)
         self.assertFalse(self.path.exists())
 

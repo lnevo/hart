@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
@@ -197,10 +198,10 @@ def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
             )
         except OSError:
             pass
-        try:
+        with contextlib.suppress(
+            Exception
+        ):  # why: make usage reads this file; the statusline never fails on writing it
             plan_usage.save(plan_usage.usage_path(), data, data.get("session_id"), now)
-        except Exception:  # noqa: BLE001  # why: make usage reads this file; the statusline never fails on writing it
-            pass
     try:
         record(data, now)
     except Exception:  # noqa: BLE001  # why: the portal reading is a side effect; the statusline never fails on it
