@@ -37,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
+      cards: ${{ steps.cards.outputs.run }}
       shards: ${{ steps.labels.outputs.shards }}
       gate_skip: ${{ steps.gate.outputs.skip }}
       gate_keep: ${{ steps.gate.outputs.keep }}
@@ -57,6 +58,33 @@ jobs:
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
+      # The report cards gate has nothing to judge on a docs-only pull request (prose outside the card sources) or a
+      # Dependabot bump (nobody can raise a card there): `run=false` skips the report-cards job, which `check` then
+      # accepts as skipped. Docs that touch the cards (docs/report-cards/, wiki/report-cards.md) still run it. Any other
+      # answer, or a failed step, leaves `run` empty, and the job runs as before.
+      - name: Report cards needed
+        id: cards
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          KIND: ${{ steps.kind.outputs.kind }}
+          BOT: ${{ startsWith(github.head_ref, 'dependabot/') }}
+        run: |
+          set -euo pipefail
+          run=true
+          if [ "$BOT" = true ]; then
+            run=false
+            echo "report cards skipped: a Dependabot pull request"
+          elif [ "$KIND" = docs ]; then
+            changed="$(git diff -z --no-renames --name-only HEAD^1 HEAD | tr '\0' '\n')"
+            if grep -qE '^(docs/report-cards/|wiki/report-cards\.md)' <<<"$changed"; then
+              echo "report cards run: a docs change touches the cards"
+            else
+              run=false
+              echo "report cards skipped: a docs-only pull request that leaves the cards alone"
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       # The path gate (factory/ci/path_gate.py, D1214-12a6, ADR-037 amendment of 2026-12-15): on a full-path pull
       # request, the deploy and layout unit job kinds none of whose declared inputs changed, and the ruling-enforcer
       # test files among them, which run anyway. Its verdict per kind goes to the log and the job summary. The outputs
@@ -88,6 +116,8 @@ jobs:
   # the run goes on to the same red. All but ruff run on the runner's own Python.
   guards:
     runs-on: ubuntu-latest
+    outputs:
+      fell: ${{ steps.trim.outputs.fell }}    # the one trim gate run: trim-measure and habits read it (no second job)
     permissions:
       contents: read
       actions: write        # gh run cancel, this run only
@@ -140,7 +170,8 @@ jobs:
   # commit) are measured on their tree measures with one clock; window, machine, UX and drift measures come on both sides from the last kept measures file, so nothing UX runs here.
   # The whole history: stale_project_pages reads each project page's last commit. Pull requests only.
   report-cards:
-    if: github.event_name == 'pull_request'
+    needs: plan
+    if: github.event_name == 'pull_request' && needs.plan.outputs.cards != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15     # a cold run took 98 s
     steps:
@@ -240,28 +271,9 @@ jobs:
   # habits lets a pull request lower the test count only when coverage holds (wiki/projects/repo-trim.md, T1b, T1c).
   # The gate takes about 2 s; only a fall measures the base and the head (trim-measure, side by side), and the habits
   # job reads their records.
-  trim:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      fell: ${{ steps.fewer.outputs.fell }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: hart-python on PATH (the shebangs' Python)
-        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
-      - id: fewer
-        continue-on-error: true
-        run: python3 factory/ci/trim_coverage.py --fewer HEAD^1 >> "$GITHUB_OUTPUT"
   trim-measure:
-    needs: trim
-    if: needs.trim.outputs.fell == 'true'
+    needs: guards
+    if: github.event_name == 'pull_request' && needs.guards.outputs.fell == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -278,7 +290,8 @@ jobs:
           # why: 3, not 2: the measured base (HEAD^1) has its own parent then, as the head has; some suites read HEAD~1
           fetch-depth: 3
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
           cache: pip
@@ -293,10 +306,10 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/hart/schematic
-          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
           restore-keys: |
-            schematic-${{ steps.pin.outputs.pin }}-
-            schematic-
+            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
+            schematic-py${{ steps.python.outputs.python-version }}-
       # why: one unit run under coverage takes 12-14 min on a runner without branch data (nightly.yml); with --branch
       # coverage drops to its slower core, and on the Windows box factory/audit/tests alone ran past 20 min
       # why: a failed measure is a red job (F45); habits then names the missing record and check names this job
@@ -334,8 +347,8 @@ jobs:
           if-no-files-found: warn
   # habits when the test count fell, on trim-measure's records; a missing record keeps the plain test-count rule
   habits:
-    needs: [trim, trim-measure]
-    if: always() && needs.trim.outputs.fell == 'true'
+    needs: [guards, trim-measure]
+    if: always() && github.event_name == 'pull_request' && needs.guards.outputs.fell == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -466,24 +479,28 @@ jobs:
       # run saves a new copy (the plugin, the builders or their data changed). The key starts with the plugin pin, so
       # a run restores a cache solved with its own plugin first, and main's latest (another pin) only when none is.
       # Every shard restores it; shard 1, which runs the panels jobs, is the one that saves it (one save per key).
+      # why: the key holds the exact Python version. Each entry is keyed on sys.version too, so a runner's Python
+      # patch bump (3.15.2 to 3.15.3, the floating .python-version) made every entry of an old cache a miss while the
+      # key still hit and was never saved again: seven jobs then solved the same sheet cold at once (215-480 s each,
+      # in pairs that finish together) in every pull request run for days.
       - if: matrix.shard == 1
         id: schematic-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/hart/schematic
-          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
           restore-keys: |
-            schematic-${{ steps.pin.outputs.pin }}-
-            schematic-
+            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
+            schematic-py${{ steps.python.outputs.python-version }}-
       - if: matrix.shard != 1
         id: schematic-cache-ro
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/hart/schematic
-          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
           restore-keys: |
-            schematic-${{ steps.pin.outputs.pin }}-
-            schematic-
+            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
+            schematic-py${{ steps.python.outputs.python-version }}-
       # A push run cannot restore a pull request run's cache (GitHub keeps each cache to its own ref), so the push
       # of a merge solved again what the pull request's run had just solved (408 s, then 406 s). The pull request
       # run hands its cache folders on as artifacts (schematic-cache-<shard>, the last step), and the push run adds
@@ -577,7 +594,7 @@ jobs:
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:
-    needs: [plan, shard, guards, report-cards, trim, trim-measure, habits]
+    needs: [plan, shard, guards, report-cards, trim-measure, habits]
     if: always()
     runs-on: ubuntu-latest
     env:
@@ -591,7 +608,8 @@ jobs:
           fetch-depth: 2
       - if: env.KIND == 'docs' || env.KIND == 'light'
         run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
           cache: pip
@@ -614,10 +632,10 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/hart/schematic
-          key: schematic-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
           restore-keys: |
-            schematic-${{ steps.pin.outputs.pin }}-
-            schematic-
+            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
+            schematic-py${{ steps.python.outputs.python-version }}-
       - name: Light checks
         if: env.KIND == 'light'
         env:
@@ -656,8 +674,8 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           SHARDS: ${{ needs.shard.result }}
           GUARDS: ${{ needs.guards.result }}
-          CARDS: ${{ needs.report-cards.result }}
-          TRIM: ${{ needs.trim.result }}:${{ needs.trim.outputs.fell }}:${{ needs.habits.result }}
+          CARDS: ${{ needs.report-cards.result }}:${{ needs.plan.outputs.cards }}
+          TRIM: ${{ needs.guards.outputs.fell }}:${{ needs.habits.result }}
           MEASURE: ${{ needs.trim-measure.result }}
         run: |
           # first: a failed measure makes habits fail and cancel the run, so the guards job reads cancelled
@@ -672,18 +690,18 @@ jobs:
           # a pull request whose test count fell needs the habits job's pass; any other skips that job (a push or
           # scheduled run whose count fell left habits out of the guards job, whose result is checked above)
           case "${{ github.event_name }}:$TRIM" in
-            pull_request:success:true:success)
+            pull_request:true:success)
               [ "$MEASURE" = success ] || { echo "::error::the trim-measure job: $MEASURE (habits passed without both records)"; exit 1; } ;;
-            pull_request:success:false:skipped) ;;
+            pull_request:false:skipped) ;;
             # the gate printed nothing (it crashed): guards ran habits under the plain test-count rule
-            pull_request:success::skipped) echo "::warning::the trim gate gave no answer; habits ran in guards on the plain rule" ;;
-            push:skipped::skipped|schedule:skipped::skipped) ;;
-            *) echo "::error::the trim and habits jobs: $TRIM (trim result, the count fell, habits result)"; exit 1 ;;
+            pull_request::skipped) echo "::warning::the trim gate gave no answer; habits ran in guards on the plain rule" ;;
+            push:*:skipped|schedule:*:skipped) ;;
+            *) echo "::error::the trim gate and habits job: $TRIM (the count fell, habits result)"; exit 1 ;;
           esac
           # a pull request needs the report cards gate's pass; a push or scheduled run skips that job
           case "${{ github.event_name }}:$CARDS" in
-            pull_request:success|push:skipped|schedule:skipped) ;;
-            *) echo "::error::the report-cards job: $CARDS (its log names the card, the measures that fell and how to proceed)"; exit 1 ;;
+            pull_request:success:*|pull_request:skipped:false|push:skipped:*|schedule:skipped:*) ;;
+            *) echo "::error::the report-cards job: $CARDS (result:the plan's verdict; its log names the card, the measures that fell and how to proceed)"; exit 1 ;;
           esac
           case "$KIND:$PLAN:$SHARDS" in
             full:success:success) echo "the full path: all three shards passed" ;;

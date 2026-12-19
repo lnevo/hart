@@ -149,3 +149,35 @@ jobs:
           set -euo pipefail
           python3 factory/agent/report_cards_v2.py measure --skip-window --skip-machine | tee "$RUNNER_TEMP/cards.txt"
           { echo '### Report cards v2, tree measures'; echo '```'; cat "$RUNNER_TEMP/cards.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+  # The shard weights (factory/ci/shard_weights.tsv) balance check.yml's three shards. A table left alone for 30 days or
+  # off the last five main runs by more than half on a job (and 10 s) is a warning on this run, never a red nightly:
+  # `shards.py weights <logs>` writes the new table. A main push is always the full path, so its log lists every job.
+  weights:
+    name: shard weights current
+    needs: due
+    if: needs.due.outputs.due == 'true'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      - name: Table age and drift from the last five main runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/logs"
+          for id in $(gh run list --workflow check.yml --branch main --event push --status success -L 5 --json databaseId --jq '.[].databaseId'); do
+            gh run view "$id" --log > "$RUNNER_TEMP/logs/$id.log"
+          done
+          if ! python3 factory/ci/shards.py stale "$RUNNER_TEMP"/logs/*.log | tee "$RUNNER_TEMP/stale.txt"; then
+            while IFS= read -r line; do echo "::warning title=shard weights stale::$line"; done < "$RUNNER_TEMP/stale.txt"
+            echo "regenerate: gh run view <id> --log > <id>.log for five passed main runs, then python3 factory/ci/shards.py weights <logs> > factory/ci/shard_weights.tsv" >> "$GITHUB_STEP_SUMMARY"
+          fi

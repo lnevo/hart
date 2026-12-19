@@ -5,6 +5,9 @@
                                          of the jobs shard I of N runs, one per line, in queue order
     shards.py merge-results OUT FILE...  join the shards' CHECK_RESULTS_TO files into OUT, one line per job
     shards.py weights LOG...             print shard_weights.tsv: each job's median seconds in `gh run view --log` files
+    shards.py stale [LOG...]             warn (exit 1) when shard_weights.tsv is older than MAX_AGE_DAYS, or, given the
+                                         logs of passed check runs, when a job's median seconds differ from the table's
+                                         by more than DRIFT (and DRIFT_FLOOR seconds)
 
 check.sh calls `pick` when CHECK_SHARD=I/N is set (.github/workflows/check.yml runs one shard per runner; without it
 every job runs). Every shard gets the same queue, so each computes the same split and every job is on one shard:
@@ -21,6 +24,7 @@ a merge to keep. Exit 0 done, 2 a bad call or input, with the reason on stderr.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -44,6 +48,10 @@ GUARDS_SUITE = "guards"  # why: check.sh's unit-guards jobs run factory/audit/te
 # why: check.sh prints "--- <name> (<N>s)" as a job passes; gh's log prefixes each line with "<job>\t<step>\t<time> "
 LOG_JOB = re.compile(r"^check shard [^\t]*\t[^\t]*\t\S+ --- (?P<name>.+) \((?P<secs>[0-9]+)s\)$")
 LOG_FAILED = " FAILED"
+GENERATED = re.compile(r"^# generated: (?P<day>\d{4}-\d{2}-\d{2})$", re.MULTILINE)
+MAX_AGE_DAYS = 30
+DRIFT = 0.5  # a job whose measured median is more than half off the table's
+DRIFT_FLOOR = 10.0  # seconds: a smaller difference never counts (a 2 s job at 4 s is rounding)
 
 
 class ShardLabel(TypedDict):  # why: one include entry of check.yml's shard matrix
@@ -198,15 +206,42 @@ def measured_weights(logs: dict[str, str]) -> dict[str, float]:
     return {name: float(round(statistics.median(secs))) for name, secs in sorted(seen.items())}
 
 
-def weights_tsv(logs: dict[str, str]) -> str:
+def weights_tsv(logs: dict[str, str], today: datetime.date | None = None) -> str:
     w = measured_weights(logs)
+    day = (today or datetime.date.today()).isoformat()
     head = (
         f"# check.sh job seconds on 4-CPU GitHub runners: each job's median over {len(logs)} passed `check` runs "
         f"({', '.join(logs)}; {sum(w.values()):,.0f} s over {len(w)} jobs), written by `shards.py weights`.\n"
+        f"# generated: {day}\n"
         "# factory/ci/shards.py balances CHECK_SHARD's shards by them; a job not listed counts DEFAULT_SECONDS. "
         "Each line: <job name><TAB><seconds>.\n"
     )
     return head + "".join(f"{name}\t{secs:g}\n" for name, secs in w.items())
+
+
+def stale(logs: dict[str, str], today: datetime.date | None = None, path: Path = WEIGHTS) -> list[str]:
+    """What is wrong with the table: its age, then each job whose measured median in `logs` is off by more than
+    DRIFT of its listed seconds and by DRIFT_FLOOR seconds. Empty when it is current."""
+    text = path.read_text(encoding="utf-8")
+    problems: list[str] = []
+    m = GENERATED.search(text)
+    if not m:
+        problems.append(f"{path.name} has no '# generated: YYYY-MM-DD' line (shards.py weights writes it)")
+    else:
+        age = ((today or datetime.date.today()) - datetime.date.fromisoformat(m["day"])).days
+        if age > MAX_AGE_DAYS:
+            problems.append(f"{path.name} was generated {m['day']}, {age} days ago (limit {MAX_AGE_DAYS})")
+    if logs:
+        table = read_weights(path)
+        off = []
+        for name, secs in measured_weights(logs).items():
+            was = table.get(name, DEFAULT_SECONDS)
+            if abs(secs - was) > DRIFT_FLOOR and abs(secs - was) > DRIFT * was:
+                off.append((abs(secs - was), f"{name}: table {was:g} s, measured {secs:g} s"))
+        problems += [line for _, line in sorted(off, reverse=True)[:DRIFT_SHOWN]]
+        if off:
+            problems.append(f"{len(off)} job(s) off by more than {DRIFT:.0%}; `shards.py weights LOG...` writes a new table")
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -223,6 +258,8 @@ def main(argv: list[str] | None = None) -> int:
     lab.add_argument("n", type=int, nargs="?", default=MAX_SHARDS)
     wt = sub.add_parser("weights")
     wt.add_argument("logs", type=Path, nargs="+", help="gh run view <id> --log > <id>.log, of passed check runs")
+    st = sub.add_parser("stale")
+    st.add_argument("logs", type=Path, nargs="*", help="gh run view <id> --log files of passed check runs")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "pick":
@@ -238,6 +275,11 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "weights":
             logs = {p.stem: p.read_text(encoding="utf-8", errors="replace") for p in a.logs}
             sys.stdout.write(weights_tsv(logs))
+        elif a.cmd == "stale":
+            found = stale({p.stem: p.read_text(encoding="utf-8", errors="replace") for p in a.logs})
+            for line in found:
+                print(f"shards.py stale: {line}")
+            return 1 if found else 0
         else:
             print(f"merged {merge_results(a.out, a.files)} job results from {len(a.files)} shards into {a.out}")
     except (ShardError, OSError) as e:
