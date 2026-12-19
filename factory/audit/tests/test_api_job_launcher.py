@@ -55,7 +55,7 @@ class KeyFile(Base):
     def test_a_file_others_can_read_is_refused_without_showing_the_key(self) -> None:
         for mode in (0o644, 0o640, 0o604, 0o660):
             with self.subTest(mode=oct(mode)):
-                with self.assertRaises(job.KeyMissing) as caught:
+                with self.assertRaises(job.Refused) as caught:
                     job.key_from_file(self.key(mode))
                 self.assertIn("mode 600", str(caught.exception))
                 self.assertNotIn(FAKE_KEY, str(caught.exception))
@@ -63,9 +63,9 @@ class KeyFile(Base):
     def test_a_link_or_an_empty_file_is_refused(self) -> None:
         link = self.tmp / "link"
         link.symlink_to(self.key(0o600))
-        with self.assertRaises(job.KeyMissing):
+        with self.assertRaises(job.Refused):
             job.key_from_file(link)
-        with self.assertRaises(job.KeyMissing):
+        with self.assertRaises(job.Refused):
             job.key_from_file(self.key(0o600, "\n"))
 
     def test_the_file_wins_and_the_keychain_is_the_fallback(self) -> None:
@@ -141,6 +141,27 @@ class WholeJob(Base):
         self.assertIn("L9", fields)
         self.assertIn("1.25", fields)
         self.assertEqual(fields[1:4], ["end", "api", "3"])
+
+    def test_no_key_marks_the_job_refused_and_spends_nothing(self) -> None:
+        err = io.StringIO()
+        with mock.patch.object(job, "read_key", side_effect=job.Refused("no key file and no Keychain item")):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                code = job.main(["--name", "x", "--prompt", "p", "--cwd", str(self.tmp)])
+        self.assertEqual(code, 2)
+        self.assertIn("no Keychain item", err.getvalue())
+        (jobdir,) = [d for d in self.jobs.iterdir() if d.is_dir()]
+        self.assertEqual(json.loads((jobdir / "result.json").read_text())["status"], "refused: no key")
+        self.assertFalse(self.log.exists())
+
+    def test_the_total_cap_refuses_before_any_job_folder(self) -> None:
+        self.jobs.mkdir()
+        (self.jobs / "ledger.tsv").write_text("id\tagent\tstatus\tcost_usd\tturns\tseconds\na\t-\tsuccess\t9\t1\t1\n")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = job.main(["--name", "x", "--prompt", "p", "--budget", "2", "--total-cap", "10"])
+        self.assertEqual(code, 2)
+        self.assertIn("total cap", err.getvalue())
+        self.assertEqual([d for d in self.jobs.iterdir() if d.is_dir()], [])
 
 
 class Shim(Base):

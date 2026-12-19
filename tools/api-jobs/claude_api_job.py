@@ -25,8 +25,8 @@ LAUNCH_LOG = REPO / "factory/agent/launch_log.py"
 HELP = "Run one headless claude -p job billed to the Anthropic API key; see tools/api-jobs/README.md."
 
 
-# why: its message names where the key was looked for, never the value
-class KeyMissing(RuntimeError):
+# why: main prints the message and exits 2; a key message names where the key was looked for, never the value
+class Refused(RuntimeError):
     pass
 
 
@@ -50,12 +50,12 @@ def key_from_file(path: Path) -> str | None:
     except FileNotFoundError:
         return None
     if not stat.S_ISREG(st.st_mode):
-        raise KeyMissing(f"{path} is not a plain file")
+        raise Refused(f"{path} is not a plain file")
     if st.st_uid != os.getuid() or st.st_mode & 0o077:
-        raise KeyMissing(f"{path} must be yours with mode 600 (chmod 600 {path})")
+        raise Refused(f"{path} must be yours with mode 600 (chmod 600 {path})")
     key = path.read_text(encoding="utf-8").strip()
     if not key:
-        raise KeyMissing(f"{path} is empty")
+        raise Refused(f"{path} is empty")
     return key
 
 
@@ -67,7 +67,7 @@ def key_from_keychain() -> str:
     )
     key = r.stdout.strip()
     if r.returncode or not key:
-        raise KeyMissing(f"no {KEY_FILE} and no Keychain item (service anthropic-api-key, account $USER)")
+        raise Refused(f"no {KEY_FILE} and no Keychain item (service anthropic-api-key, account $USER)")
     return key
 
 
@@ -105,7 +105,7 @@ def make_worktree(topic: str, project: str | None, lane: str | None, what: str |
     r = subprocess.run(args, cwd=REPO, capture_output=True, text=True)
     wt = REPO / ".claude/worktrees" / topic
     if r.returncode or not wt.is_dir():
-        sys.exit(f"claude-api-job: make wt failed:\n{r.stdout}{r.stderr}")
+        raise Refused(f"make wt failed:\n{r.stdout}{r.stderr}")
     return wt
 
 
@@ -146,10 +146,7 @@ def claude_cmd(a: argparse.Namespace) -> list[str]:
 
 # why: the key lives only in the child's environment; every log line is scrubbed of it
 def run_child(cmd: list[str], cwd: Path, prompt: str, jobdir: Path, result: dict) -> dict | None:
-    try:
-        key = read_key()
-    except KeyMissing as exc:
-        sys.exit(f"claude-api-job: {exc}")
+    key = read_key()
     drop = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE")
     env = {k: v for k, v in os.environ.items() if k not in drop}
     env["ANTHROPIC_API_KEY"] = key
@@ -159,6 +156,7 @@ def run_child(cmd: list[str], cwd: Path, prompt: str, jobdir: Path, result: dict
         start_new_session=True,
     )  # fmt: skip
     del env
+    assert proc.stdin is not None and proc.stdout is not None  # why: both are PIPE above
     proc.stdin.write(prompt)
     proc.stdin.close()
     final = None
@@ -188,6 +186,14 @@ def run_child(cmd: list[str], cwd: Path, prompt: str, jobdir: Path, result: dict
 
 def main(argv: list[str] | None = None) -> int:
     a = parse(argv)
+    try:
+        return launch(a)
+    except Refused as exc:
+        print(f"claude-api-job: {exc}", file=sys.stderr)
+        return 2
+
+
+def launch(a: argparse.Namespace) -> int:
     prompt = a.prompt if a.prompt is not None else a.prompt_file.read_text()
     if a.project:
         lane = a.lane or "?"
@@ -197,9 +203,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     already = spent()
     if already + a.budget > a.total_cap:
-        sys.exit(
-            f"claude-api-job: refused: ${already:.2f} spent + ${a.budget:.2f} budget > ${a.total_cap:.2f} total cap"
-        )
+        raise Refused(f"refused: ${already:.2f} spent + ${a.budget:.2f} budget > ${a.total_cap:.2f} total cap")
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     job_id = f"{stamp}-{a.name}"
@@ -223,7 +227,12 @@ def main(argv: list[str] | None = None) -> int:
     resfile = jobdir / "result.json"
     resfile.write_text(json.dumps(result, indent=2))
     t0 = datetime.datetime.now()
-    final = run_child(cmd, cwd, prompt, jobdir, result)
+    try:
+        final = run_child(cmd, cwd, prompt, jobdir, result)
+    except Refused:
+        result["status"] = "refused: no key"
+        resfile.write_text(json.dumps(result, indent=2))
+        raise
     result["seconds"] = round((datetime.datetime.now() - t0).total_seconds())
     if final:
         result.update({
