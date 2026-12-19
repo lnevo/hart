@@ -362,30 +362,32 @@ html.night #duty-board,html[data-theme=dark] #duty-board{background:var(--btn-bg
 #duty-board a.led-row.sev-alert-ack:hover{background:linear-gradient(90deg,var(--hq-rgba-124-62-32-p38),var(--hq-rgba-66-34-18-p18) 72%,var(--hq-121619))!important}
 #duty-board.is-stale a.led-row{opacity:.6}
 #duty-board.is-stale a.led-row:hover{opacity:.86}
-#duty-board .led-layer{display:grid;grid-template-columns:minmax(0,1fr) auto 1.4ch;gap:.55rem;align-items:center;padding:.35rem .6rem .35rem calc(.6rem - 3px);font:700 .78rem/1.22 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+#duty-board .led-layer{display:grid;grid-template-columns:minmax(0,1fr) auto 1.4ch;gap:.55rem;align-items:center;padding:.35rem .6rem .35rem calc(.6rem + 4px);font:700 .78rem/1.22 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase;font-variant-numeric:tabular-nums}
 #duty-board.has-dept .led-layer{grid-template-columns:minmax(0,1fr) minmax(9ch,12ch) auto 1.4ch}
 #duty-board .led-layer.led-prev{position:absolute;inset:0;z-index:2;pointer-events:none}
 #duty-board .led-layer.led-curr{position:relative;z-index:1}
 #duty-board .led-c-item{color:var(--hq-ffc145)!important;text-shadow:0 0 7px var(--hq-rgba-255-180-45-p38);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #duty-board .led-c-dept{display:none;color:var(--hq-d8922c)!important;text-shadow:0 0 5px var(--hq-rgba-220-145-40-p25);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88em}
 #duty-board.has-dept .led-c-dept{display:block}
-/* Department lines: each department has a colour, a stripe pattern and its text name, so no row relies on hue alone.
+/* Department lines: each department has a colour and a shape beside its text name, so no row relies on hue alone.
    Colours are the Okabe-Ito set, lifted to clear 4.5:1 on the board's black screen (light and dark page alike, the screen is always dark). */
-#duty-board a.led-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;z-index:3;background:var(--dc,transparent)}
 #duty-board a.led-row[data-dept]{--dc:var(--hq-b8c0c8)}
-#duty-board a.led-row[data-dept=""]::before{display:none}
 #duty-board a.led-row[data-dept=dispatch]{--dc:var(--hq-56b4e9)}
-#duty-board a.led-row[data-dept=dispatch]::before{background:var(--dc)}
 #duty-board a.led-row[data-dept=superintend]{--dc:var(--hq-f0e442)}
-#duty-board a.led-row[data-dept=superintend]::before{background:repeating-linear-gradient(45deg,var(--dc) 0 3px,var(--hq-07090b) 3px 5px)}
 #duty-board a.led-row[data-dept=engineering]{--dc:var(--hq-3ddc97)}
-#duty-board a.led-row[data-dept=engineering]::before{background:repeating-linear-gradient(0deg,var(--dc) 0 4px,var(--hq-07090b) 4px 6px)}
 #duty-board a.led-row[data-dept=general-office]{--dc:var(--hq-e39bc4)}
-#duty-board a.led-row[data-dept=general-office]::before{background:repeating-linear-gradient(90deg,var(--dc) 0 2px,var(--hq-07090b) 2px 3px)}
 #duty-board a.led-row[data-dept=transportation]{--dc:var(--hq-ffa94d)}
-#duty-board a.led-row[data-dept=transportation]::before{background:radial-gradient(circle,var(--dc) 1.6px,var(--hq-07090b) 2px) 0 0/6px 6px}
 #duty-board a.led-row[data-dept=hq]{--dc:var(--hq-c3b1ff)}
-#duty-board a.led-row[data-dept=hq]::before{background:repeating-linear-gradient(-45deg,var(--dc) 0 3px,var(--hq-07090b) 3px 5px)}
+/* Project stripe: a solid 4px bar, 8px clear of the text. The colour follows the project (board-window.js projectSlot),
+   so one project keeps one colour. All seven clear 3:1 on both screens (black, and the brown of the light page). Rows with no project have no stripe. */
+#duty-board a.led-row::before{content:"";position:absolute;left:5px;top:.3rem;bottom:.3rem;width:4px;z-index:3;background:var(--pc,transparent)}
+#duty-board a.led-row[data-project="0"]{--pc:var(--hq-56b4e9)}
+#duty-board a.led-row[data-project="1"]{--pc:var(--hq-f0e442)}
+#duty-board a.led-row[data-project="2"]{--pc:var(--hq-3ddc97)}
+#duty-board a.led-row[data-project="3"]{--pc:var(--hq-e39bc4)}
+#duty-board a.led-row[data-project="4"]{--pc:var(--hq-ffa94d)}
+#duty-board a.led-row[data-project="5"]{--pc:var(--hq-c3b1ff)}
+#duty-board a.led-row[data-project="6"]{--pc:var(--hq-b8c0c8)}
 #duty-board a.led-row[data-dept] .led-layer:not(.t-alert):not(.t-ack) .led-c-dept{color:var(--dc)!important}
 #duty-board .led-c-dept::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.4em;background:var(--dc);vertical-align:baseline}
 #duty-board a.led-row[data-dept=dispatch] .led-c-dept::before{border-radius:50%}
@@ -436,7 +438,7 @@ html.board-pop #duty-board .led-title{font-size:1.2em}
   #duty-board .led-head{padding:.38rem .55rem;gap:.35rem .5rem}
   #duty-board .led-bezel{padding:.3rem .35rem}
   #duty-board .led-cols{display:none}
-  #duty-board .led-layer{grid-template-columns:minmax(0,1fr) auto;gap:.45rem;padding:.34rem .5rem .34rem calc(.5rem - 3px);font-size:.73rem;letter-spacing:.025em}
+  #duty-board .led-layer{grid-template-columns:minmax(0,1fr) auto;gap:.45rem;padding:.34rem .5rem .34rem calc(.5rem + 4px);font-size:.73rem;letter-spacing:.025em}
   #duty-board .led-c-go{display:none}
 }
 @media(prefers-reduced-motion:reduce){
@@ -951,7 +953,7 @@ const $=id=>document.getElementById(id);
 
   function rowSignature(row) {
     if (!row) return "EMPTY";
-    return [row.id, row.item, row.dept, row.status, row.severity, row.href, row.pinned ? 1 : 0, row.acknowledged ? 1 : 0].join("|");
+    return [row.id, row.item, row.dept, row.project, row.status, row.severity, row.href, row.pinned ? 1 : 0, row.acknowledged ? 1 : 0].join("|");
   }
 
   function buildCols(layout) {
@@ -1048,12 +1050,14 @@ const $=id=>document.getElementById(id);
     if (!row) {
       slot.el.classList.add("is-empty");
       slot.el.removeAttribute("data-dept");
+      slot.el.removeAttribute("data-project");
       slot.el.removeAttribute("href");
       slot.el.setAttribute("tabindex", "-1");
       slot.el.setAttribute("aria-hidden", "true");
     } else {
       slot.el.href = safeHref(row.href);
       slot.el.setAttribute("data-dept", window.HARTBoardWindow.deptKey(row.dept));
+      slot.el.setAttribute("data-project", window.HARTBoardWindow.projectSlot(row.project));
       slot.el.removeAttribute("tabindex");
       slot.el.removeAttribute("aria-hidden");
       if (row.severity === "alert") {
@@ -1357,6 +1361,7 @@ const $=id=>document.getElementById(id);
         isClearBanner: Boolean(r.isClearBanner),
         item: String(r.item || ""),
         dept: String(r.dept || ""),
+        project: String(r.project || ""),
         status,
         type: typeof r.type === "string" ? r.type : "",
         at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : null,
@@ -2468,6 +2473,7 @@ function hartBoardRows(work, summary, now) {
             severity: "info",
             item: item + (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardItem(lane.id) : ""),
             dept: "SUPERINTEND",
+            project: String(project.id || ""),
             value: "STARTED " + hartClock(lane.started),
             href: "/admin/super/#projects"
           });
@@ -2483,6 +2489,7 @@ function hartBoardRows(work, summary, now) {
             overdue: true,
             item: item,
             dept: "SUPERINTEND",
+            project: String(project.id || ""),
             value: hartSpanLabel("LATE", now - instant),
             href: "/admin/super/#projects"
           });
@@ -2498,6 +2505,7 @@ function hartBoardRows(work, summary, now) {
           severity: "active",
           item: item,
           dept: "SUPERINTEND",
+          project: String(project.id || ""),
           value: value,
           href: "/admin/super/#projects"
         });
@@ -2561,6 +2569,7 @@ function hartBoardRows(work, summary, now) {
       severity: "warn",
       item: label,
       dept: "GENERAL OFFICE",
+      project: String(item.project || ""),
       value: hartSpanLabel("WAIT", Math.max(0, now - t)),
       href: "#decisions"
     });

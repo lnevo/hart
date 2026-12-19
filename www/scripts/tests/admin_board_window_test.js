@@ -50,6 +50,12 @@ assert.strictEqual(W.deptKey("  Superintend "), "superintend");
 assert.strictEqual(W.deptKey(""), "");
 assert.strictEqual(W.deptKey(undefined), "");
 
+// Project slot: one of "0".."6", the same for the same id, "" for none.
+assert.strictEqual(W.projectSlot("headquarters"), W.projectSlot("Headquarters"));
+assert.ok(/^[0-6]$/.test(W.projectSlot("test-cleanup")));
+assert.strictEqual(W.projectSlot(""), "");
+assert.strictEqual(W.projectSlot(null), "");
+
 // Pop-out address: same page, query and hash replaced by board=pop.
 assert.strictEqual(W.popoutUrl("https://x.test/admin/?a=1#top"), "https://x.test/admin/?board=pop");
 assert.strictEqual(W.popoutUrl("/admin/"), "/admin/?board=pop");
