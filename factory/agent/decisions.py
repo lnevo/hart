@@ -43,14 +43,38 @@ ASK_HEAD = (
     "Owner questions waiting ({n}; decision 4 of wiki/projects/housekeeping-rest.md). Ask each now with "
     "AskUserQuestion: multiple choice, the options in this order, the first marked recommended (AskUserQuestion takes "
     "4 options; with more, ask that one in chat). Then record each reply: "
-    'make answer ID=<id> PICK=<letter> [NOTE="the owner\'s words"]. This list shows once in this session.'
+    'make answer ID=<id> PICK=<letter> [NOTE="the owner\'s words"]. This list shows once in this session. '
+    "Before asking one again, or acting on a reply, once a few minutes have passed: make answer-status ID=<id>."
 )
-ORIENT_HEAD = "Owner questions waiting ({n}; the session the owner talks to asks them, make answer records the pick):"
+ORIENT_HEAD = (
+    "Owner questions waiting ({n}; the session the owner talks to asks them, make answer records the pick; "
+    "make answer-status ID=<id> before re-asking one older than a few minutes):"
+)
+CLOSED_HEAD = "Owner questions answered elsewhere (dismiss any open prompt for them; do not ask them again):"
 NameCheck = Callable[[str], bool]
 
 
 class DecisionError(Exception):
     pass
+
+
+class State(NamedTuple):
+    id: str
+    state: str  # why: waiting, answered or none, as make answer-status prints it
+    pick: str = ""
+    at: str = ""  # why: when it was answered, from the answer event
+
+
+class AlreadyAsked(DecisionError):
+    def __init__(self, state: State) -> None:
+        super().__init__(state_line(state))
+        self.state = state
+
+
+def state_line(st: State) -> str:
+    if st.state == "answered":
+        return f"already answered: {st.id} = {st.pick}"
+    return f"already asked: {st.id} waiting (make answer-status ID={st.id})"
 
 
 class Waiting(TypedDict):
@@ -189,11 +213,64 @@ def ask(
         if problem:
             raise DecisionError(f"{what} is shown on the public status portal and {problem}; reword it")
     when = at or events.now()
+    key = ask_key(project, question)
+    earlier = twin_state(key, list(events.read((when - timedelta(days=LOOKBACK_DAYS)).date(), folder)), when)
+    if earlier is not None:
+        raise AlreadyAsked(earlier)
     did = decision_id(when.isoformat(), project, question)
     return events.append(
         "ask", question, at=when, folder=folder, id=did, project=project, lane=lane, session=session, branch=branch,
-        options=options,
+        options=options, key=key,
     )  # fmt: skip
+
+
+def ask_key(project: str, question: str) -> str:
+    # why: case, spacing and the closing mark differ between sessions that ask the same thing
+    text = " ".join(question.casefold().split()).rstrip("?.! ")
+    return f"ask:{project}:{hashlib.sha256(text.encode()).hexdigest()[:12]}"
+
+
+def answered_at(evs: Iterable[dict[str, Any]]) -> dict[str, str]:
+    return {str(ev["id"]): str(ev.get("at", "")) for ev in evs if ev.get("kind") == "answer" and ev.get("id")}
+
+
+def state_of(did: str, evs: list[dict[str, Any]], recs: list[Answer] | None = None) -> State:
+    found, _ = asks(evs)
+    ev = found.get(did)
+    if ev is None:
+        return State(did, "none")
+    when = answered_at(evs)
+    key = str(ev.get("key") or "")
+    # why: questions() closes every ask of a key when one is answered, so the twin's answer is this one's too
+    closer = did if did in when else next((d for d in when if key and found.get(d, {}).get("key") == key), "")
+    if not closer:
+        return State(did, "waiting")
+    rec = next((r for r in (recorded() if recs is None else recs) if r["id"] == closer), None)
+    pick = f"{rec['pick']}. {rec['option']}" if rec else "(the pick is not in this machine's answers file)"
+    return State(did, "answered", pick, when[closer])
+
+
+def twin_state(key: str, evs: list[dict[str, Any]], now: datetime) -> State | None:
+    found, _ = asks(evs)
+    twins = [
+        d
+        for d, ev in found.items()
+        if key in (ev.get("key"), ask_key(str(ev.get("project", "")), str(ev.get("text", ""))))
+    ]
+    recs = recorded()
+    states = [state_of(d, evs, recs) for d in twins]
+    since = now - timedelta(days=ANSWER_DAYS)
+    return next((s for s in states if s.state == "waiting"), None) or next(
+        (s for s in sorted(states, key=lambda s: s.at, reverse=True) if s.state == "answered" and after(s.at, since)),
+        None,
+    )
+
+
+def after(at: str, since: datetime) -> bool:
+    try:
+        return datetime.fromisoformat(at) >= since
+    except (ValueError, TypeError):
+        return False
 
 
 def block(did: str, project: str, lane: str, letter: str, option: str) -> str:
@@ -354,7 +431,9 @@ def answer(
     if ev is None:
         raise DecisionError(f"no decision {did} in the event log of the last {LOOKBACK_DAYS} days")
     if did in answered:
-        raise DecisionError(f"{did} is already answered; a different pick is a new decision (make ask)")
+        raise DecisionError(
+            f"{did} is already answered; a different pick is a new decision: make ask, worded as the new question"
+        )
     if len(letter) != 1 or letter not in LETTERS[: len(ev["options"])]:
         raise DecisionError(f"PICK={letter!r}: {did} has options {LETTERS[: len(ev['options'])]}")
     record = Answer(
@@ -572,16 +651,22 @@ def nudge(
 ) -> list[str]:
     when = now or events.now()
     sync_pages(repo=repo, now=when, folder=folder)
-    items = recent_questions(when, folder)
+    evs = list(events.read((when - timedelta(days=LOOKBACK_DAYS)).date(), folder))
+    items = questions(evs)
     place = shown_file(session)
     try:
         seen = set(place.read_text(encoding="utf-8").split())
     except OSError:
         seen = set()
     new = [q for q in items if q["id"] not in seen]
-    if new:
+    # why: a question this session was shown and another session or the portal answered; told once, as closed:<id>
+    recs = recorded()
+    told = [d for d in sorted(seen) if ID.fullmatch(d) and f"closed:{d}" not in seen]
+    shut = [s for s in (state_of(d, evs, recs) for d in told) if s.state == "answered"]
+    if new or shut:
         place.parent.mkdir(parents=True, exist_ok=True)
-        place.write_text("".join(f"{d}\n" for d in sorted(seen | {q["id"] for q in new})), encoding="utf-8")
+        mark = {q["id"] for q in new} | {f"closed:{s.id}" for s in shut}
+        place.write_text("".join(f"{d}\n" for d in sorted(seen | mark)), encoding="utf-8")
         cutoff = (when - timedelta(days=LOOKBACK_DAYS)).timestamp()
         for old in place.parent.iterdir():  # why: one small file per session; the ones past the answer window go
             try:
@@ -589,7 +674,8 @@ def nudge(
                     old.unlink(missing_ok=True)
             except OSError:  # why: another session's hook may remove the file first; the ids above still print
                 continue
-    return question_lines(new, ASK_HEAD)
+    closed = [CLOSED_HEAD, *(f"  closed elsewhere: {s.id} = {s.pick}" for s in shut)] if shut else []
+    return closed + question_lines(new, ASK_HEAD)
 
 
 def hook(raw: str) -> int:
@@ -612,6 +698,32 @@ def current_branch() -> str:
         return ""
 
 
+def run_ask(args: argparse.Namespace) -> None:
+    asked = Question(
+        args.project, args.question, split_options(args.options), args.lane, args.session, current_branch()
+    )
+    try:
+        ev = ask(asked)
+    except AlreadyAsked as err:
+        print(err)  # why: the existing id is the result; the caller uses it as it would a new one
+        return
+    print(f"Asked {ev['id']}; the status portal lists it at its next build. Answer blocks:")
+    for i, option in enumerate(ev["options"]):
+        print("\n" + block(ev["id"], ev["project"], ev.get("lane", ""), LETTERS[i], option))
+
+
+def run_status(args: argparse.Namespace) -> None:
+    did = args.id.strip()
+    if not ID.fullmatch(did):
+        raise DecisionError(f"ID={args.id!r} is not a decision id (D<MMDD>-<4 hex>)")
+    when = events.now()
+    st = state_of(did, list(events.read((when - timedelta(days=LOOKBACK_DAYS)).date())))
+    print(" ".join(x for x in (st.state, st.pick) if x))
+
+
+RUNNERS: dict[str, Callable[[argparse.Namespace], None]] = {"ask": run_ask, "status": run_status}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -629,16 +741,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("pull", help="fetch the GM page answers from the signed feed and record each, as answer does")
     sub.add_parser("waiting", help="turn the pages' waiting items into asks, then list the decisions with no answer")
     sub.add_parser("answers", help="list the answers of the last days, as orient --short does")
+    s = sub.add_parser("status", help="one line for a decision: waiting, answered <pick> or none")
+    s.add_argument("--id", default="")
     args = ap.parse_args(argv)
     try:
-        if args.cmd == "ask":
-            asked = Question(
-                args.project, args.question, split_options(args.options), args.lane, args.session, current_branch()
-            )
-            ev = ask(asked)
-            print(f"Asked {ev['id']}; the status portal lists it at its next build. Answer blocks:")
-            for i, option in enumerate(ev["options"]):
-                print("\n" + block(ev["id"], ev["project"], ev.get("lane", ""), LETTERS[i], option))
+        if args.cmd in RUNNERS:
+            RUNNERS[args.cmd](args)
         elif args.cmd == "answer" and not (args.block or args.id.strip()):
             # why: make answer passes ID, PICK and NOTE as given; with no ID a pick or note would otherwise be lost
             if args.pick.strip() or args.note.strip():

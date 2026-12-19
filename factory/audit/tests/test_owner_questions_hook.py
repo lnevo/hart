@@ -64,6 +64,15 @@ class Hook(unittest.TestCase):
         self.assertNotIn("D1209-aaaa", again.stdout)
         self.assertIn("D1209-aaaa", self.run_hook("s-2").stdout)
 
+    def test_an_answer_recorded_elsewhere_prints_closed_elsewhere_once(self) -> None:
+        self.ask("D1209-cccc")
+        self.assertIn("D1209-cccc", self.run_hook("s-1").stdout)
+        events.append("answer", "D1209-cccc answered", at=events.now(), folder=self.folder / "events", id="D1209-cccc")
+        told = self.run_hook("s-1")
+        self.assertEqual(told.returncode, 0, told.stderr)
+        self.assertIn("closed elsewhere: D1209-cccc = (the pick is not in this machine's answers file)", told.stdout)
+        self.assertEqual(self.run_hook("s-1").stdout, "")
+
     def test_a_missing_tool_never_blocks_the_prompt(self) -> None:
         done = self.run_hook("s-1", {**self.env, "CLAUDE_PROJECT_DIR": str(self.folder)})
         self.assertEqual((done.returncode, done.stdout), (0, ""))

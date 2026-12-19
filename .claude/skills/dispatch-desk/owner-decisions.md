@@ -10,6 +10,8 @@ The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
 - A reversal is confirmed by stating what main will look like afterwards, not a PR number.
 - An answer that seems meant for other work, or contradicts the record: ask before switching tasks.
 - A lead never sits waiting on a prompt: it files `make ask` and goes on with its unblocked lanes.
+- One funnel (owner 11:46, go 12:00): every owner question is a `make ask`, which the portal shows, and the same multiple choice is put to the owner in the owner's session through the Superintendent. An equal question waiting, or answered in the last 3 days, is not asked again: `make ask` prints `already asked: <id>` or `already answered: <id> = <pick>`.
+- Before re-asking a question older than a few minutes, or acting on a reply to it, run `make answer-status ID=<id>` (`waiting`, `answered <pick>` or `none`). When a question is answered in the portal or another session, each session that was shown it gets `closed elsewhere: <id> = <pick>` once on its next prompt: dismiss the open prompt and act on that pick.
 
 ## Session names
 
