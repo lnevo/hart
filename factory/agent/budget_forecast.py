@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import math
+import os
 import sys
+import tomllib
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import launch_log
 
-# why: the owner's targets on the project page: balance at a known time, $8 a day, a reserve until Thursday noon, empty by Thursday 19:00
-BALANCE = 61.91
-BALANCE_AT = "2026-12-19T00:44"
+# why: the owner's targets on the project page: $8 a day, a reserve until Thursday noon, empty by Thursday 19:00; the balance reading is in the owner's config file, not here
 DAILY_TARGET = 8.0
 RESERVE = 15.0
 RESERVE_UNTIL = "2026-12-24T12:00"
@@ -36,8 +37,64 @@ class Forecast:
     reserve_held: bool
 
 
+@dataclass(frozen=True)
+class Reading:
+    balance: float
+    at: datetime
+
+
+@dataclass(frozen=True)
+class Daily:
+    spent: float
+    budget: float
+    left: float
+
+
 def _at(text: str, zone: datetime) -> datetime:
     return datetime.fromisoformat(text).replace(tzinfo=zone.tzinfo)
+
+
+def balance_path() -> Path:
+    named = os.environ.get("HART_API_BALANCE")
+    return Path(named) if named else Path.home() / ".config" / "hart" / "api-balance.toml"
+
+
+def load_balance(path: Path, now: datetime) -> Reading:
+    # why: one owner-kept value, `balance = <dollars>` and `at = "<ISO local time>"`; anything else raises ValueError
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise ValueError(f"no API balance set in {path}; make api-pace BALANCE=<dollars> AT=<ISO time>") from exc
+    except tomllib.TOMLDecodeError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+    balance, at = data.get("balance"), data.get("at")
+    if isinstance(balance, bool) or not isinstance(balance, (int, float)) or not math.isfinite(balance) or balance < 0:
+        raise ValueError(f"{path}: balance must be dollars, 0 or more")
+    if not isinstance(at, str):
+        raise ValueError(f"{path}: at must be an ISO local time in quotes")
+    return Reading(float(balance), _at(at, now))
+
+
+def save_balance(path: Path, reading: Reading) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = f'balance = {reading.balance:.2f}\nat = "{reading.at.replace(tzinfo=None).isoformat(timespec="minutes")}"\n'
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
+def daily(launches: list[launch_log.Launch | launch_log.End], now: datetime, reading: Reading) -> Daily:
+    # why: today's real spend (local calendar day) against today's share of what is left, the reserve held until Thursday noon
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    api = [e for e in launches if isinstance(e, launch_log.End) and e.pool == "api" and e.cost is not None]
+    today = sum(e.cost for e in api if e.at >= day_start)
+    left = reading.balance - sum(e.cost for e in api if e.at >= reading.at)
+    # why: the reading already holds today's spend before it, so left + today is the balance at midnight
+    at_midnight = left + today
+    reserve = RESERVE if now < _at(RESERVE_UNTIL, now) else 0.0
+    days = (_at(USE_ALL_BY, now) - day_start).total_seconds() / DAY
+    budget = max(at_midnight - reserve, 0.0) / days if days > 0 else 0.0
+    return Daily(round(today, 2), round(budget, 2), round(left, 2))
 
 
 def forecast(
@@ -101,28 +158,35 @@ def run(path: Path, now: datetime, balance: float, start: datetime, days: int = 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="budget forecast per pool from the launch log")
-    ap.add_argument(
-        "--balance", type=float, default=BALANCE, help=f"API balance in dollars at --at (default {BALANCE})"
-    )
-    ap.add_argument("--at", default=BALANCE_AT, help=f"local time of the balance, ISO (default {BALANCE_AT})")
+    ap.add_argument("--balance", type=float, help=f"API balance in dollars at --at (default: {balance_path()})")
+    ap.add_argument("--at", help="local time of --balance, ISO (default now)")
     ap.add_argument("--days", type=int, default=7, help="window of the plan-pool launch count")
-    ap.add_argument("--quiet", action="store_true", help="print nothing when no launch log exists")
+    ap.add_argument("--quiet", action="store_true", help="print nothing when no launch log or no balance exists")
     args = ap.parse_args(argv)
     now = datetime.now().astimezone()
+    if args.at and args.balance is None:
+        print("budget-forecast: --at goes with --balance", file=sys.stderr)
+        return 2
     try:
-        start = _at(args.at, now)
+        start = _at(args.at, now) if args.at else now
     except ValueError:
         print(f"budget-forecast: --at must be an ISO time, not {args.at!r}", file=sys.stderr)
         return 2
-    if args.balance < 0 or args.days < 1:
+    if (args.balance is not None and args.balance < 0) or args.days < 1:
         print("budget-forecast: --balance must be 0 or more and --days 1 or more", file=sys.stderr)
         return 2
     path = launch_log.log_path()
+    try:
+        reading = Reading(args.balance, start) if args.balance is not None else load_balance(balance_path(), now)
+    except ValueError as exc:
+        if not args.quiet:
+            print(f"budget-forecast: {exc}")
+        return 0
     if not path.is_file():
         if not args.quiet:
             print(f"budget-forecast: no launch log yet at {path}")
         return 0
-    print(run(path, now, args.balance, start, args.days))
+    print(run(path, now, reading.balance, reading.at, args.days))
     return 0
 
 

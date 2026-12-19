@@ -1,6 +1,6 @@
 # Who works on what and how the repo is doing: orient, inflight, capacity, housekeeping, measures.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: status-preview capacity orient inflight whois skill-usage launch-log budget-forecast usage
+.PHONY: status-preview capacity orient inflight whois skill-usage launch-log budget-forecast usage api-pace
 
 .PHONY: housekeeping housekeeping-install session-watch inbox-wait handoff-send handoff-status
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. The launchd agent runs it hourly
@@ -38,11 +38,15 @@ orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR 
 launch-log:  ## The launch log (wiki/projects/budget-controls.md, L1; ~/.cache/hart/launch-log.tsv): make launch-log POOL=plan|api|cloud|codex|grok NAME=<agent or job> [CAP=<dollars, required for api>] [BRIEF=<brief id>] records one launch; with no POOL, launches and caps by pool for the last DAYS (7)
 	@$(PY) factory/agent/launch_log.py $(if $(value POOL),add --pool $(call sh_arg,POOL) --name $(call sh_arg,NAME) --cap $(call sh_arg,CAP) --brief $(call sh_arg,BRIEF),totals $(if $(value DAYS),--days $(call sh_arg,DAYS)))
 
-budget-forecast:  ## API spend rate against the $8 a day target, the projected end balance and the day it runs out, plan-pool launches and caps (wiki/projects/budget-controls.md, L5); reads the launch log; BALANCE=<dollars> AT=<ISO local time> rebase it on a new balance reading
+budget-forecast:  ## API spend rate against the $8 a day target, the projected end balance and the day it runs out, plan-pool launches and caps (wiki/projects/budget-controls.md, L5); reads the launch log and the balance in ~/.config/hart/api-balance.toml; BALANCE=<dollars> AT=<ISO local time> try another reading without saving it
 	@$(PY) factory/agent/budget_forecast.py $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT))
 
-usage:  ## The plan's 5-hour and weekly use as the last statusline refresh saw it, with the 12%-a-day pace line (wiki/projects/budget-controls.md, L3; ~/.cache/hart/statusline/plan-usage.json, private); says stale when older than 30 minutes or no session has reported
+api-pace:  ## API pace guard (wiki/projects/budget-controls.md, L4): the API balance against the target line (to the $15 reserve at Thu 12:00, then 0 by 19:00); under it hold, over it launch the next job in ~/.cache/hart/api-jobs/queue/; TICK=1 (the desk's 30-minute brief) logs one pace line in the launch log and acts; it also holds when today's spend plus the job's cap would pass today's budget; BALANCE=<dollars> [AT=<ISO local time>] sets the reading in ~/.config/hart/api-balance.toml; plan pool untouched
+	@$(PY) factory/agent/api_pace.py $(if $(filter 1 yes true,$(value TICK)),--tick) $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT))
+
+usage:  ## The plan's 5-hour and weekly use as the last statusline refresh saw it, with the 12%-a-day pace line (wiki/projects/budget-controls.md, L3; ~/.cache/hart/statusline/plan-usage.json, private); says stale when older than 30 minutes or no session has reported; then the API line: today's spend of today's budget and what is left (L4)
 	@$(PY) factory/agent/plan_usage.py
+	@$(PY) factory/agent/api_pace.py --usage
 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
 	@$(PY) factory/agent/inflight.py show $(if $(value OFFLINE),--offline)
