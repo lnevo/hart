@@ -5,7 +5,7 @@
      late     a running lane more than the grace past its ETA; the grace is work.json eta_grace.minutes (factory/status/eta_grace.py)
      decision a decision still waiting in summary.json
    alertRows(work, summary, net, now) gives them as board rows; order(alerts) puts unacknowledged above acknowledged,
-   newest first inside each group (raised, epoch ms). mount(opts) wires a page with no board of its own: it reads the
+   newest first inside each group (raised, epoch ms: when the fault began, not the newest sample). mount(opts) wires a page with no board of its own: it reads the
    feeds, keeps the acknowledgements and draws the bell. The home page's duty board calls alertRows and renderBell itself.
    Tested by www/scripts/tests/admin_alert_bell_test.js. */
 (function (root) {
@@ -119,6 +119,49 @@
     });
   }
 
+  // When a flag fault (internet, JMRI, a link) was first seen: the feed has no since field, so this browser keeps the
+  // first sample time per fault id while the fault stands and drops it when the fault clears.
+  var FIRST_KEY = "hart-net-first-seen";
+  var firstSeen = null;
+  function loadFirst() {
+    if (firstSeen) return firstSeen;
+    firstSeen = {};
+    try {
+      var o = JSON.parse(root.localStorage.getItem(FIRST_KEY) || "{}");
+      if (o && typeof o === "object") firstSeen = o;
+    } catch (e) { /* no storage: first seen lasts for this page load */ }
+    return firstSeen;
+  }
+  function saveFirst() {
+    try { root.localStorage.setItem(FIRST_KEY, JSON.stringify(firstSeen)); } catch (e) { /* no storage */ }
+  }
+  function applyFirstSeen(rows) {
+    var first = loadFirst();
+    var live = {};
+    rows.forEach(function (r) {
+      if (r.since) return;
+      live[r.id] = 1;
+      if (typeof first[r.id] !== "number" || first[r.id] > r.raised) first[r.id] = r.raised;
+      r.raised = first[r.id];
+    });
+    Object.keys(first).forEach(function (k) { if (!live[k]) delete first[k]; });
+    saveFirst();
+  }
+
+  // the start of a line fault: the earliest batch of the unbroken run, ending at the newest, that carries the same text
+  function lineSince(lines, text, newest) {
+    var times = [];
+    lines.forEach(function (a) { var t = Date.parse(a.t); if (times.indexOf(t) < 0) times.push(t); });
+    times.sort(function (x, y) { return y - x; });
+    var since = newest;
+    for (var i = 0; i < times.length; i++) {
+      var has = lines.some(function (a) { return Date.parse(a.t) === times[i] && String(a.text || "").trim() === text; });
+      if (!has) break;
+      since = times[i];
+    }
+    return since;
+  }
+
   function networkRows(net, now, base) {
     var rows = [];
     var data = net && net.ok ? net.data : null;
@@ -145,9 +188,11 @@
         var bad = a.level === "CRIT" || a.level === "ERROR" || (a.level === "WARN" && BAD_LINE.test(text));
         if (!bad || !text || seen[text]) return;
         seen[text] = 1;
-        fault(rows, "line-" + text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""), upper(text), "ERROR", newest, base);
+        fault(rows, "line-" + text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""), upper(text), "ERROR", lineSince(lines, text, newest), base);
+        rows[rows.length - 1].since = true;
       });
     }
+    applyFirstSeen(rows);
     return rows;
   }
 

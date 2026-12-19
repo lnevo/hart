@@ -52,6 +52,26 @@ const warn = { ok: true, data: { now: calm.data.now, alerts: [{ t: t0, level: "W
 assert.deepStrictEqual(A.networkRows(warn, now, ""), []);
 const old = { ok: true, data: { now: calm.data.now, alerts: [{ t: "2026-12-19T11:00", level: "CRIT", text: "Old" }] } };
 assert.deepStrictEqual(A.networkRows(old, now, ""), []);
+// Raised is when the fault began: a line standing over three batches takes the first of the run, a gap breaks the run,
+// and a flag fault keeps the first sample time it was seen at until it clears.
+const lt = (h, m) => iso(new Date(2026, 11, 19, h, m, 0).getTime()).slice(0, 16);
+const local = (h, m) => new Date(2026, 11, 19, h, m, 0).getTime();
+const stand = "Orbi sat3 UNREACHABLE";
+const run = { ok: true, data: { now: calm.data.now, alerts: [
+  { t: "2026-12-19T12:55", level: "WARN", text: stand }, { t: "2026-12-19T12:50", level: "WARN", text: stand },
+  { t: "2026-12-19T12:45", level: "WARN", text: stand }, { t: "2026-12-19T12:40", level: "WARN", text: "Other" },
+  { t: "2026-12-19T12:35", level: "WARN", text: stand }] } };
+assert.strictEqual(A.networkRows(run, now, "")[0].raised, Date.parse("2026-12-19T12:45"));
+const stDown = ts => ({ ok: true, data: { now: { ts: iso(ts), wan_ok: false, jmri_up: true, status: {} }, alerts: [] } });
+assert.strictEqual(A.networkRows(stDown(now - 120 * MIN), now, "")[0].raised, now - 120 * MIN);
+assert.strictEqual(A.networkRows(stDown(now), now, "")[0].raised, now - 120 * MIN);
+A.networkRows(calm, now, "");
+assert.strictEqual(A.networkRows(stDown(now), now, "")[0].raised, now);
+// A standing outage sits below a newer decision.
+const dnew = { ok: true, data: { decisions: [{ id: "d", at: iso(now - 10 * MIN), title: "Pick" }] } };
+const mix = A.order(A.alertRows(work(10, []), dnew, stDown(now - 120 * MIN), now));
+assert.deepStrictEqual(mix.map(r => r.type), ["decision", "network"]);
+
 // A feed that failed to read raises nothing; the page shows it stale.
 assert.deepStrictEqual(A.alertRows({ ok: false }, { ok: false }, { ok: false }, now), []);
 
