@@ -27,29 +27,42 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit/tests")
 from worktrees_case import ROOT, WT, sh  # noqa: E402
 from host_case import hermetic  # noqa: E402
+from repo_template import RepoTemplate, forget_cached_git  # noqa: E402
 
 
 class Repo(unittest.TestCase):
     """A repo that uses agent worktrees (it holds factory/agent/worktrees.py) plus one worktree."""
 
+    template: RepoTemplate
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.template = RepoTemplate(cls.build)
+        cls.addClassCleanup(cls.template.close)
+
+    @staticmethod
+    def build(tmp: Path) -> None:
+        main = str(tmp / "repo")
+        os.makedirs(main + "/factory/agent")
+        sh("git", "init", "-q", "-b", "main", main, cwd=str(tmp))
+        sh("git", "config", "user.email", "t@example.invalid", cwd=main)
+        sh("git", "config", "user.name", "t", cwd=main)
+        Path(main, "factory/agent/worktrees.py").write_text("# marker\n")
+        Path(main, ".gitignore").write_text("local.txt\n")
+        sh("git", "add", ".", cwd=main)
+        sh("git", "commit", "-q", "-m", "init", cwd=main)
+        wt = str(tmp / "wt")
+        sh("git", "worktree", "add", "-q", "-b", "agent/claude/x", wt, cwd=main)
+        Path(wt, "f.txt").write_text("work\n")
+        sh("git", "add", "f.txt", cwd=wt)
+        sh("git", "commit", "-q", "-m", "work", cwd=wt)
+
     def setUp(self) -> None:
         hermetic(self)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.main = os.path.realpath(tmp.name) + "/repo"
-        os.makedirs(self.main + "/factory/agent")
-        sh("git", "init", "-q", "-b", "main", self.main, cwd=tmp.name)
-        sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
-        sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, "factory/agent/worktrees.py").write_text("# marker\n")
-        Path(self.main, ".gitignore").write_text("local.txt\n")
-        sh("git", "add", ".", cwd=self.main)
-        sh("git", "commit", "-q", "-m", "init", cwd=self.main)
-        self.wt = os.path.realpath(tmp.name) + "/wt"
-        sh("git", "worktree", "add", "-q", "-b", "agent/claude/x", self.wt, cwd=self.main)
-        Path(self.wt, "f.txt").write_text("work\n")
-        sh("git", "add", "f.txt", cwd=self.wt)
-        sh("git", "commit", "-q", "-m", "work", cwd=self.wt)
+        tmp = self.template.fresh()
+        forget_cached_git(WT.worktree_git)
+        self.main = str(tmp / "repo")
+        self.wt = str(tmp / "wt")
         self.head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: never the real event log
 

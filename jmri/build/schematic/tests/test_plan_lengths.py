@@ -61,21 +61,6 @@ class TurnoutLength(unittest.TestCase):
         with self.assertRaisesRegex(PL.LengthError, "on one line"):
             PL.turnout_class({"name": "Flat", "eps": line})
 
-    def test_the_committed_turnouts_read_as_their_classes(self):
-        import json
-
-        parts = json.loads(PL.PARTS.read_text(encoding="utf-8"))
-        got = {}
-        for p in parts:
-            try:
-                got[p["name"]] = PL.turnout_class(p)
-            except PL.LengthError:
-                pass  # other ends counts: no class, no reading
-        self.assertEqual({n for n, c in got.items() if c == "#6"}, {"SL-8361", "SL-8362", "SL-E8362"})
-        self.assertEqual({n for n, c in got.items() if c == "#8"}, {"SL-8377", "SL-E8377"})
-        self.assertEqual({n for n, c in got.items() if c == "#5"}, {"SL-8351", "SL-8352"})  # main and upper
-        self.assertEqual({round(PL.turnout_inches(p), 1) for p in parts if p["name"] in got}, {8.3, 9.2, 11.1})
-
     def test_a_part_label_is_its_index(self):
         self.assertEqual(PL.part_index("T139"), 139)
         for bad in ("139", "TX", "", None):

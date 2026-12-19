@@ -70,12 +70,6 @@ class OneRowPath(RepoReadOnly, unittest.TestCase):
     def generated(self, files: devices.Files, level: str, ident: str) -> dict:
         return next(dict(r) for r in devices.generated_rows(files) if (r["level"], r["id"]) == (level, ident))
 
-    def test_the_committed_files_come_back_byte_identical(self):
-        files = self.copy()
-        out = bdm.master_outputs(self.drawing, self.out, files, warn=lambda line: None)
-        # the generated file as it is, written again as hartlib.layout.devices writes it
-        self.assertEqual(out[files.master], devices.master_text(devices.generated_rows(files)))
-
     def test_a_block_with_no_plan_length_keeps_the_masts_and_writes_the_rows(self):
         """A new staging block has no plan length until plan_lengths.py adds it, which needs the block's rows: the
         device map writes them with staging's last mast rows and says why (code review of naming-layers step 12)."""

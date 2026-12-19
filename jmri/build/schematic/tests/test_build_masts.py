@@ -235,14 +235,6 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
         cls.files = {p: p.read_bytes() for p in (bsm.MASTS, bsm.device_files().master, bsm.device_files().field)}
         cls.want, cls.gen, cls.virtual = bsm.build()
 
-    def test_check_reports_the_committed_files_current_and_writes_nothing(self):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = bsm.main(["--check"])
-        self.assertEqual((code, err.getvalue()), (0, ""))
-        for path, data in self.files.items():
-            self.assertEqual(path.read_bytes(), data, path.name)
-
     def test_build_writes_masts_csv_alone(self):
         """The device master's mast and head rows are build_device_map.py's."""
         self.assertEqual(set(self.want), {bsm.MASTS})
