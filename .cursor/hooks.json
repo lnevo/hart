@@ -32,6 +32,10 @@
       {
         "command": "python3 .claude/hooks/cursor_adapter.py worktree_sweep.py",
         "timeout": 60
+      },
+      {
+        "command": "python3 .claude/hooks/cursor_adapter.py handoff_start.py",
+        "timeout": 15
       }
     ]
   }

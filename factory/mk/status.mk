@@ -2,7 +2,7 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: status-preview capacity orient inflight whois skill-usage launch-log
 
-.PHONY: housekeeping housekeeping-install session-watch inbox-wait
+.PHONY: housekeeping housekeeping-install session-watch inbox-wait handoff-send handoff-status
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. The launchd agent runs it hourly
 	@rc=0; $(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) || rc=$$?; \
 	$(PY) factory/agent/reconcile.py $(if $(filter 1 yes true,$(value DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make housekeeping again' >&2; exit $$rc
@@ -15,6 +15,12 @@ session-watch:  ## One pass of the session watch (launchd runs it every few minu
 
 inbox-wait:  ## Block (a sleep-loop, no tokens) until the inbox of ROLE (desk, superintendent or a session name) holds unread alerts, print them and exit; run it as a background shell and start it again after handling the alert: make inbox-wait ROLE=<role>
 	@$(PY) factory/agent/session_inbox.py --role "$$ROLE"
+
+handoff-send:  ## File the hand-off text for the successor session (the SessionStart hook gives it to the session of that name and marks it read); then SendMessage to it with notify_when_idle: make handoff-send TO=<session name> FROM=<your name> FILE=<text file>
+	@$(PY) factory/agent/handoff.py send --to "$$TO" --from "$$FROM" --file "$$FILE"
+
+handoff-status:  ## Whether the hand-off for session TO is waiting or read, and whether that session is live: make handoff-status TO=<session name>
+	@$(PY) factory/agent/handoff.py status --to "$$TO"
 
 skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
 	@$(PY) factory/agent/skill_usage.py --days $${DAYS:-30}
