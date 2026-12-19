@@ -28,3 +28,7 @@ The launcher reads the key from `~/.config/hart/anthropic-api-key` when that fil
 | `~/.cache/hart/api-jobs/ledger.tsv` | one line per job, for the total cap |
 
 When a job ends the launcher runs `factory/agent/launch_log.py end --result <id>/result.json --pool api --cap <budget> [--brief <id>]`, so the real spend lands in the launch log. A failure there is printed and does not change the job's exit status.
+
+## Queue
+
+`make job-queue` (`factory/agent/job_queue.py`) reads `~/.cache/hart/job-queue.toml`: rows `[[job]]` with `name`, `agent`, `brief` (a prompt file), `cap` (default 2.5, passed as `--budget`), `after` (PR numbers that must be merged) and `hold`. It takes the first row that is not held or already in `~/.cache/hart/job-queue.log` and has every prerequisite merged. When `make capacity CAN=edit` says go it prints the command for this launcher; `LAUNCH=1` starts it detached and logs it. Nothing runs by itself: the desk tick calls `make job-queue LAUNCH=1`.

@@ -2905,3 +2905,15 @@ desc = "SessionStart hook: runs handoff.py take and gives the session the hand-o
 links = [
   { to = "factory/agent/handoff.py", label = "runs" },
 ]
+
+[[node]]
+id = "factory/agent/job_queue.py"
+label = "job_queue.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/job_queue.py"
+desc = "make job-queue (lane L6 of factory-features): reads ~/.cache/hart/job-queue.toml, rows `[[job]]` with name, agent, brief (a prompt file), cap (default 2.5, claude-api-job --budget), after (PR numbers that must be merged, checked with gh pr view) and hold. Takes the first row that is not held, not in ~/.cache/hart/job-queue.log and has every prerequisite merged; when capacity.py --can edit says go it prints the tools/api-jobs/claude-api-job command, with LAUNCH=1 starts it detached and logs it. A bad queue file exits 2 and starts nothing. Nothing runs by itself: the desk tick calls it."
+links = [
+  { to = "factory/agent/capacity.py", label = "gate: --can edit" },
+  { to = "tools/api-jobs/claude_api_job.py", label = "starts" },
+]
