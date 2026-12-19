@@ -88,13 +88,17 @@ function post_signature_ok(string $secret, string $t, string $body, string $sig,
     return hash_equals(post_signature($secret, $t, $body), strtolower($sig));
 }
 
-// The answers of the last HISTORY_S seconds, newest first: the latest line with a pick per id, GM tray or chat.
+// The answers of the last HISTORY_S seconds, newest first: the first line with a pick per id, GM tray or chat (the Mac refuses a later pick on an answered decision).
 function recent_answers(array $lines, int $now): array
 {
     $latest = [];
     foreach ($lines as $r) {
         $at = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
-        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || $now - $at > HISTORY_S) {
+        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || isset($latest[$r['id']])) {
+            continue;
+        }
+        if ($now - $at > HISTORY_S) {
+            $latest[$r['id']] = null;
             continue;
         }
         $latest[$r['id']] = [
@@ -107,7 +111,7 @@ function recent_answers(array $lines, int $now): array
             'at' => $r['at'],
         ];
     }
-    $out = array_values($latest);
+    $out = array_values(array_filter($latest));
     usort($out, fn($a, $b) => strcmp($b['at'], $a['at']));
     return $out;
 }

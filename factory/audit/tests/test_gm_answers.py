@@ -255,6 +255,12 @@ class Php(unittest.TestCase):
         )
         self.assertEqual(self.history(**{"X-Admin-Groups": "guests"})[0], 403)
 
+    def test_a_refused_later_pick_does_not_replace_the_recorded_answer(self) -> None:
+        self.assertEqual(self.chat({"id": "D1218-aaaa", "pick": "A", "note": "chat first"}), 200)
+        self.post({"id": "D1218-aaaa", "pick": "B", "note": "tray after"})
+        got = [(a["pick"], a["where"]) for a in self.history()[1]["answers"] if a["id"] == "D1218-aaaa"]
+        self.assertEqual(got, [("A", "chat")])
+
     def test_chat_posts_need_the_signature_and_reach_the_feed_marked_chat(self) -> None:
         ok = {"id": "D1218-cccc", "pick": "B", "note": "n"}
         self.assertEqual(self.chat(ok, secret="cd" * 32), 404)
