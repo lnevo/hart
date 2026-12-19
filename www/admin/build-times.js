@@ -131,7 +131,7 @@
     const land = take("land-time", p => p[2] === "ok").map(timed);
     out.push({
       id: "land", label: "Time to land", kind: "time", now: land[0], before: land[1],
-      trend: land[0] && land[1] ? trend(land[0].p90, land[1].p90, land[0].n, land[1].n) : "", watch: "p90"
+      trend: land[0] && land[1] ? trend(land[0].median, land[1].median, land[0].n, land[1].n) : "", watch: "median"
     });
 
     /* 2. First-try pass rate: of the changes that reached pr ok, the share whose first ready run did.
@@ -155,7 +155,7 @@
     const wall = part("ci-pr-wall"), shard = part("ci-pr-slowest-shard"), queue = part("ci-pr-queue-wait");
     out.push({
       id: "checks", label: "PR checks", kind: "time", now: wall[0], before: wall[1],
-      trend: wall[0] && wall[1] ? trend(wall[0].p90, wall[1].p90, wall[0].n, wall[1].n) : "", watch: "p90",
+      trend: wall[0] && wall[1] ? trend(wall[0].median, wall[1].median, wall[0].n, wall[1].n) : "", watch: "median",
       shard: shard[0], queue: queue[0]
     });
 

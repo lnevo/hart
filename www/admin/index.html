@@ -2249,7 +2249,7 @@ function hartTile(m) {
   let lines, shown, wasText = "";
   if (m.id === "first") {
     shown = pct(x.rate);
-    lines = ["attempts per change: median " + x.median + ", p90 " + x.p90, "n=" + x.n + " changes"];
+    lines = ["attempts per change: median " + x.median + ", p90 " + x.p90, "n=" + x.n + " changes", "counts only changes that reached pr ok; abandoned ones are not recorded yet"];
     if (was) wasText = pct(was.rate);
   } else if (m.id === "golden") {
     shown = pct(x.rate) + " built";
@@ -2263,7 +2263,7 @@ function hartTile(m) {
       const part = (name, st) => name + (st ? " median " + hartWall(st.median) + ", p90 " + hartWall(st.p90) : " not recorded");
       lines.push(part("slowest shard", m.shard), part("queue wait", m.queue));
     }
-    if (was) wasText = "p90 " + hartWall(was.p90);
+    if (was) wasText = "median " + hartWall(was.median);
   }
   return tile(shown, lines, arrow ? arrow + " vs 7 days before (was " + wasText + ")" : "");
 }
