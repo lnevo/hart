@@ -1662,6 +1662,48 @@ function hqCardTableNode(c) {
   if (!t || !Array.isArray(t.columns) || !Array.isArray(t.rows) || !t.rows.length) return hqNote("Area scores " + HQ_NR);
   return hqTable(t.columns, t.rows.map(r => r.map(v => String(v))));
 }
+const HQ_WIKI = "https://github.com/lnevo/hart/blob/main/";
+function hqCardDir(c, now) {
+  const prev = hqCardPrev(c, now);
+  return !prev ? "" : now.value > prev.value ? " ↑" : now.value < prev.value ? " ↓" : " →";
+}
+function hqCardLinks(c, d) {
+  const l = d && d.latest ? d.latest : {};
+  const wiki = l.wiki || c.wiki, claude = l.link || c.link;
+  const bits = [];
+  if (wiki) bits.push(hqH("a", { href: HQ_WIKI + wiki, rel: "noopener" }, "Wiki page"));
+  if (claude) bits.push(hqH("a", { href: claude, rel: "noopener" }, "Scorecard on claude.ai"));
+  bits.push(hqH("a", { href: "#cards" }, "Back to report cards"));
+  const p = hqH("p", { class: "sub" });
+  bits.forEach((b, i) => { if (i) p.append(" · "); p.append(b); });
+  return p;
+}
+function hqCardOverview(G, cats) {
+  const rows = cats.map(c => {
+    const now = hqCardNow(c), prev = hqCardPrev(c, now);
+    const link = hqH("a", { href: "#" + HQ_CARD_VIEW[c.id] }, c.title);
+    return [link, hqCardLetter(G, now.value, c.scale) || "—", hqCardNum(c, now.value), hqDay(now.date + "T12:00:00-05:00"),
+      (prev ? "was " + prev.value : "first score") + hqCardDir(c, now)];
+  });
+  const box = hqH("section", { class: "box full" }, hqH("h2", null, "Report cards"), hqTable(["Card", "Grade", "Score", "Date", "Trend"], rows));
+  return box;
+}
+function hqNum(x) { return typeof x === "number" ? String(Math.round(x * 100) / 100) : "—"; }
+function hqCardAreas(c, d, G) {
+  const b = d && d.breakdown;
+  if (!b || !Array.isArray(b.areas) || !b.areas.length) return [hqH("section", { class: "box" }, hqH("h2", null, "Area scores"),
+    hqCardTableNode(c), d && d.why ? hqH("p", { class: "sub" }, "Measure detail: " + d.why) : null)];
+  const out = [hqH("section", { class: "box" }, hqH("h2", null, "Area scores"),
+    hqTable(["Area", "Weight", "Score", "Grade"], b.areas.map(a => [a.area, hqNum(a.weight), hqNum(a.score), a.grade || "—"])),
+    b.lift ? hqH("p", { class: "sub" }, "Card lift " + hqNum(b.lift) + ": added to the weighted mean of the areas (raw " + hqNum(b.raw) + ").") : null,
+    b.incomplete && b.incomplete.length ? hqH("p", { class: "sub" }, "Not measured: " + b.incomplete.join(", ")) : null)];
+  b.areas.forEach(a => {
+    out.push(hqH("section", { class: "box" }, hqH("h2", null, a.area + " · " + (a.grade || "—")),
+      hqH("p", { class: "sub" }, "Weight " + hqNum(a.weight) + " · score " + hqNum(a.score) + " / 10"),
+      hqTable(["Measure", "Value", "Target", "Points"], a.measures.map(m => [m.name, m.shown == null ? "not measured" : m.shown, m.target == null ? "—" : m.target, hqNum(m.points)]))));
+  });
+  return out;
+}
 function hqCardUnscored(C) {
   const un = (C.unscored || []).filter(u => u && u.title);
   if (!un.length) return [];
@@ -1672,7 +1714,7 @@ function hqCardUnscored(C) {
   });
   return [box];
 }
-function hqPaintCards(got) {
+function hqPaintCards(got, detail) {
   const wait = document.getElementById("cards-wait");
   const root = document.getElementById("cards");
   if (!root) return;
@@ -1682,29 +1724,22 @@ function hqPaintCards(got) {
   if (!C.grades || !C.grades.cutoffs || !Array.isArray(C.categories)) { failed("Missing cards"); return; }
   const cats = HQ_CARD_ORDER.map(id => C.categories.find(c => c && c.id === id)).filter(c => c && Array.isArray(c.scores) && c.scores.length);
   const G = C.grades;
+  const D = (detail && detail.ok && detail.data && detail.data.cards) || {};
   const tiles = active => hqH("div", { class: "tiles full" }, ...cats.map(c => hqCardTile(G, c, active === c.id)));
-  const record = () => hqH("section", { class: "box" }, hqH("h2", null, "Scoring record"),
-    hqH("p", null, "Scores measure the work. Choose a card to read its area measurements. Letters come from the grade cutoffs on each score scale."));
-  root.replaceChildren(tiles(""), ...cats.map(c => {
-    const now = hqCardNow(c), prev = hqCardPrev(c, now);
-    const dir = !prev ? "" : now.value > prev.value ? " ↑" : now.value < prev.value ? " ↓" : " →";
-    return hqH("section", { class: "box" }, hqH("h2", null, c.title + " · " + (hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)) + dir),
-      hqH("p", { class: "sub" }, hqCardNum(c, now.value) + " · " + (now.measured ? "measured " : "scored ") + hqDay(now.date + "T12:00:00-05:00") + " · ", hqH("a", { href: "#card-" + HQ_CARD_VIEW[c.id].slice(5) }, "Read the card")));
-  }), ...hqCardUnscored(C), record());
+  root.replaceChildren(tiles(""), hqCardOverview(G, cats), ...hqCardUnscored(C));
   cats.forEach(c => {
     const view = document.getElementById(HQ_CARD_VIEW[c.id]);
     if (!view) return;
     const now = hqCardNow(c), prev = hqCardPrev(c, now);
-    const dir = !prev ? "" : now.value > prev.value ? " ↑" : now.value < prev.value ? " ↓" : " →";
+    const dir = hqCardDir(c, now);
     const hist = hqTable(["Date", "Score", "Grade", "Note"], c.scores.slice().reverse().map(q => [hqDay(q.date + "T12:00:00-05:00"), String(q.value), hqCardLetter(G, q.value, c.scale), (q.label || "") + (q.rebaseline ? " · rebaselined from " + q.rebaseline.from : "")]));
     const notes = (c.notes || []).map(n => hqH("p", { class: "sub" }, n));
-    const links = hqH("p", { class: "sub" }, hqH("a", { href: "#cards" }, "Back to report cards"));
+    const links = hqCardLinks(c, D[c.id]);
     view.replaceChildren(tiles(c.id),
       hqH("section", { class: "box" }, hqH("h2", null, c.title + " · " + (hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)) + dir),
         hqH("p", { class: "sub" }, c.what || ""), hqCardHistory(G, c), hist,
         hqH("p", { class: "sub" }, hqCardNum(c, now.value) + " · " + (now.measured ? "measured " : "scored ") + hqDay(now.date + "T12:00:00-05:00"))),
-      hqH("section", { class: "box" }, hqH("h2", null, "Area scores"), hqCardTableNode(c), ...notes),
-      ...hqCardUnscored(C), hqH("section", { class: "box" }, links));
+      ...hqCardAreas(c, D[c.id], G), hqH("section", { class: "box" }, ...notes, links));
   });
 }
 function hqPaintOffice(work, news) {
@@ -1840,15 +1875,16 @@ function hartRefresh() {
     hartLoad("summary.json"),
     hartLoad("work.json"),
     hartLoad("news.json"),
-    hartLoad("cards.json")
-  ]).then(([summary, work, news, cardsFeed]) => {
+    hartLoad("cards.json"),
+    hartLoad("cards-detail.json")
+  ]).then(([summary, work, news, cardsFeed, cardsDetail]) => {
     const now = Date.now();
     const isos = [];
     if (summary.ok && summary.data) isos.push(summary.data.built);
     if (work.ok && work.data) isos.push(work.data.built);
     if (news.ok && news.data) isos.push(news.data.built);
     // Draw once per build: a refresh whose feeds carry the same build stamps leaves the graphs and lane bars alone.
-    const stamp = [summary, work, news, cardsFeed].map(g => g.ok && g.data ? g.data.built : "x").join("|");
+    const stamp = [summary, work, news, cardsFeed, cardsDetail].map(g => g.ok && g.data ? g.data.built : "x").join("|");
     if (stamp !== hartDrawn) {
       hartDrawn = stamp;
       hartPaintSuperLetters(summary);
@@ -1857,7 +1893,7 @@ function hartRefresh() {
       hartPaintOwner(summary);
       hartPaintFeed(news);
       hqPaintOffice(work, news);
-      hqPaintCards(cardsFeed);
+      hqPaintCards(cardsFeed, cardsDetail);
     }
     hartPaintTaken(isos, !summary.ok || !work.ok || !news.ok);
   });
