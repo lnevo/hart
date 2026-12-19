@@ -74,17 +74,21 @@ function waiting_options(): array
     return array_map(fn($item) => count($item['options']), waiting_items());
 }
 
-// The answers of the last HISTORY_S seconds, newest first: the first tray line with a pick per id (a chat line left by an older build is skipped; the Mac refuses a later pick on an answered decision).
+// The answers of the last HISTORY_S seconds, newest first: the first line with a pick per id, shown only if it is a tray line (a chat line left by an older build claims its id and is dropped; the Mac refuses a later pick on an answered decision).
 function recent_answers(array $lines, int $now): array
 {
     $latest = [];
     foreach ($lines as $r) {
         $at = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
-        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || ($r['where'] ?? '') === 'chat' || isset($latest[$r['id']])) {
+        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || isset($latest[$r['id']])) {
             continue;
         }
         if ($now - $at > HISTORY_S) {
             $latest[$r['id']] = null;
+            continue;
+        }
+        if (($r['where'] ?? '') === 'chat') {
+            $latest[$r['id']] = null; // a legacy chat line claims its id, so a later refused tray pick stays hidden
             continue;
         }
         $latest[$r['id']] = [

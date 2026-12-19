@@ -148,7 +148,7 @@ def pull(
     latest = {line_key(ln): ln for ln in lines}
     done: list[Answer] = []
     for ln in lines:
-        # why: a chat line is this Mac's own make answer, posted for the GM page's history; it is recorded already
+        # why: the filter skips chat lines an older build left on the site: they are this Mac's own make answer, recorded already
         if latest.get(line_key(ln)) is ln and ln.get("where") != "chat":
             try:
                 if ln.get("type") == "info":

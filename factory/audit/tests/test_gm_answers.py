@@ -254,6 +254,11 @@ class Php(unittest.TestCase):
         self.assertTrue(all("where" not in a for a in body["answers"]))
         self.assertEqual(self.history(**{"X-Admin-Groups": "guests"})[0], 403)
 
+    def test_a_legacy_chat_line_claims_its_id_so_a_later_tray_pick_stays_hidden(self) -> None:
+        self.chat_line({"id": "D1218-aaaa", "pick": "A", "note": "chat first"})
+        self.post({"id": "D1218-aaaa", "pick": "B", "note": "tray after"})
+        self.assertEqual([a for a in self.history()[1]["answers"] if a["id"] == "D1218-aaaa"], [])
+
     def test_a_signed_post_to_the_feed_is_refused(self) -> None:
         t = int(time.time())
         raw = json.dumps({"id": "D1218-cccc", "pick": "B"}).encode()

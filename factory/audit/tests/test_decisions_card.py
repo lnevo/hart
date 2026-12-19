@@ -1,9 +1,10 @@
-"""Decision cards (lane T11a of wiki/projects/headquarters.md): card fields, ask-context, info, chat posts."""
+"""Decision cards (lane T11a of wiki/projects/headquarters.md): card fields, ask-context, info."""
 
 from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import sys
 import tempfile
@@ -249,14 +250,18 @@ class SideFiles(Folders):
 
 
 class ChatPick(Folders):
-    def test_a_chat_pick_is_recorded_locally_and_not_posted(self) -> None:
+    def test_make_answer_records_locally_and_makes_no_network_call(self) -> None:
         did = self.ask()
-        rec = decisions.answer(decisions.Pick(did, "A", "go"), now=AT)
-        self.assertEqual(rec["pick"], "A")
-        self.assertFalse(hasattr(decisions_feed, "post_pending"))
-        self.assertFalse((Path(__file__).parents[2] / "agent" / "decisions_post.py").exists())
-        self.assertNotIn("decisions_post", (Path(decisions.__file__)).read_text())
-        self.assertNotIn("decisions_post", (Path(decisions_feed.__file__)).read_text())
+        out = io.StringIO()
+        with (
+            mock.patch("urllib.request.urlopen") as urlopen,
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(decisions.main(["answer", "--id", did, "--pick", "A", "--note", "go"]), 0)
+        urlopen.assert_not_called()
+        self.assertNotIn("Posted", out.getvalue())
+        lines = [json.loads(x) for x in decisions.answers_file().read_text().splitlines()]
+        self.assertEqual([(r["id"], r["pick"], r["note"]) for r in lines], [(did, "A", "go")])
 
 
 if __name__ == "__main__":
