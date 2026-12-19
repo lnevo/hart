@@ -79,6 +79,8 @@ PRUNE_TIMEOUT = 120
 NOTIFY_TIMEOUT = 180
 BATCH_TIMEOUT = 600  # why: up to a dozen land.py starts, each reading the PR (dependabot_batch.LAND_TIMEOUT)
 GIT_TIMEOUT = 120
+FEED_TIMEOUT = 240  # why: the feed's GitHub reads are capped (build_times_feed.JOB_CAP), one run is a few calls
+FEED = "www/admin/data/build-times.json"  # why: refreshed in the main checkout after each fast-forward, never committed here
 BASE = "main"
 SWEEP_REPORT = "sweep.json"  # why: beside the log, where owner_notify.SWEEP_REPORT reads it
 
@@ -194,7 +196,7 @@ def after_land(
 ) -> list[str]:
     """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises.
     `landed` is the merged branch once main's push run is green: its worktree goes without the grace wait."""
-    ff = fast_forward_main(root, run=run)[1]
+    ff = fast_forward_main(root, run=run)[1] + refresh_feed(root, run)
     try:
         with held(lock) as got:
             if not got:
@@ -309,7 +311,9 @@ class MainCheckout:
     def blocker(self) -> str:
         if self.branch != BASE:
             return f"on {self.branch or 'a detached HEAD'}, not {BASE}"
-        if self.git("status", "--porcelain", "--untracked-files=no"):
+        if any(
+            line.split()[-1] != FEED for line in self.git("status", "--porcelain", "--untracked-files=no").splitlines()
+        ):
             return "has changes to tracked files"
         for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
             if (self.path / self.git("rev-parse", "--git-path", name)).exists():
@@ -340,8 +344,28 @@ def _fast_forward_main(main: MainCheckout, dry_run: bool) -> str:
         return f"up to date with origin/{BASE}"
     if dry_run:
         return f"would fast-forward {behind} commit(s) to origin/{BASE}"
+    if main.git("status", "--porcelain", "--untracked-files=no", "--", FEED):
+        main.git("checkout", "-q", "--", FEED)  # why: the feed is rebuilt after the merge; a changed one could block it
     main.git("merge", "-q", "--ff-only", f"origin/{BASE}")
     return f"fast-forwarded {behind} commit(s) to origin/{BASE}"
+
+
+def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
+    # why: rebuilds the build-times feed in the main checkout after a fast-forward so the next deploy carries new points
+    # why: with no job of its own; one line, never raises, left alone unless the main checkout is a clean main
+    try:
+        main = MainCheckout.of(root, run)
+        if why := main.blocker():
+            return [f"build-times feed: not refreshed: {why}"]
+        script = main.path / "www/scripts/build_times_feed.py"
+        if not script.is_file():
+            return []  # why: a checkout from before the feed (and a test repo) has nothing to refresh
+        done = run([sys.executable, str(script)], cwd=main.path, timeout=FEED_TIMEOUT)
+        if done.returncode:
+            return [f"build-times feed: not refreshed (exit {done.returncode}: {(done.stderr or '').strip()[-120:]})"]
+        return ["build-times feed: refreshed in the main checkout"]
+    except GIT_FAILED as err:  # why: the flow it rides on must not fail for a feed
+        return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
 
 def main_state(root: Path, run: Run = run_cmd) -> str:
@@ -415,6 +439,7 @@ def run_all(
         ok, lines = tidy(root, dry_run, run, entries=entries)
         lines += [] if dry_run else save_report(entries, log.with_name(SWEEP_REPORT))
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
+        ff_lines += [] if dry_run else refresh_feed(root, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
         ok_d, batch_lines = step("dependabot batch", batch_command(root, dry_run), root, BATCH_TIMEOUT, run)
         ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)

@@ -81,7 +81,12 @@ class PiKeepsRetiredNames(unittest.TestCase):
         self.assertNotIn("prepare_nx_sml_paths.py", profile)
         self.assertEqual(
             re.findall(r'name="([^"]+)"', profile),
-            [*kept, "preference:jython/sts_car_sync.py", "preference:jython/mimic_relay.py"],
+            [
+                *kept,
+                "preference:jython/sts_car_sync.py",
+                "preference:jython/mimic_relay.py",
+                "preference:jython/cs105_status.py",
+            ],
         )
 
 

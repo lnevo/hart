@@ -106,6 +106,7 @@ publishes = [
     "jmri/layouts/hart/scripts/speedmatch/drop_job.sh",  # why: the deploy tests run it against stub ssh (test_drop_job_flag)
     "jmri/layouts/hart/scripts/hide_cats_desk_windows.py",  # why: common.sh's Jython list; stage.sh copies it
     "jmri/layouts/hart/scripts/mimic_relay.py",  # why: a row of jython_scripts.txt; stage.sh copies it
+    "jmri/layouts/hart/scripts/cs105_status.py",  # why: a row of jython_scripts.txt; stage.sh copies it
     "jmri/layouts/hart/scripts/jmri_cmd_watcher.py",  # why: the one reader of the command drop; test_jmri_cmd_writers.py names it
     "jmri/layouts/hart/scripts/sts_car_sync.py",  # why: a row of jython_scripts.txt; stage.sh copies it
     "jmri/layouts/hart/scripts/speedmatch/dashboard/publish_live.py",  # why: stage.sh runs it and copies it
@@ -227,6 +228,7 @@ publishes = [
     "www/scripts/screenshot.py",  # the schematic draft (publish_draft.py) uses it
     "www/scripts/repo_guide_page.py",  # the golden check (golden_counts.py) runs its counts and regions (G0e)
     "www/scripts/site_views.py",  # write_tracked: publish_draft.py has it write the station map pages (P-5C)
+    "www/scripts/build_times_feed.py",  # housekeeping.refresh_feed runs it after the main checkout fast-forwards (lane H)
     "www/admin",  # the login-only dashboard pages: Factory's ux_changed names the folder to exempt it from the page rules
     "www/agents",  # temporary hand-made page, owner will remove it: Factory's ux_changed names the folder to exempt it
     "www/option",  # temporary hand-made tour, owner will remove it: same exemption

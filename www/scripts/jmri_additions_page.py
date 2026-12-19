@@ -70,6 +70,7 @@ SCRIPTS = (
     "jmri_cmd_watcher.py",
     "sts_car_sync.py",
     "mimic_relay.py",
+    "cs105_status.py",
 )
 
 

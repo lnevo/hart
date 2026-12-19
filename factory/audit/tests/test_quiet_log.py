@@ -105,6 +105,7 @@ class Sweep(unittest.TestCase):
             with (
                 mock.patch.object(land, "tidy", return_value=(True, SWEEP)),
                 mock.patch.object(land, "fast_forward_main", return_value=(True, [])),
+                mock.patch.object(land, "refresh_feed", return_value=[]),
             ):
                 quiet = land.after_land(Path(tmp), lock=Path(tmp) / "lock", quiet=log)
                 loud = land.after_land(Path(tmp), lock=Path(tmp) / "lock")

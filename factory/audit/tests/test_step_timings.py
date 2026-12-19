@@ -44,6 +44,11 @@ class Parse(unittest.TestCase):
             T.Run("2026-11-25", "check", "hands", None, "failed", ""),
         )
 
+    def test_a_make_static_row_reads_as_a_run_and_is_progress_only(self):
+        row = line(step="run", secs="30", mode="", runner="static") + "\t/tmp/wt"
+        self.assertEqual(T.parse_line(row), T.Run("2026-11-25", "static", "run", 30.0, "ok", ""))
+        self.assertIn("static", T.PROGRESS_ONLY)
+
     def test_a_line_with_the_worktree_column_reads_as_the_same_run(self):
         self.assertEqual(T.parse_line(line() + "\trepo-trim-f2\n"), T.parse_line(line()))
         self.assertEqual(T.parse_line(line() + "\t"), T.parse_line(line()))

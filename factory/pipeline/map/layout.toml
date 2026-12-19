@@ -2721,15 +2721,17 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/scripts/cs105_ping.py"
-label = "cs105_ping.py"
+id = "jmri/layouts/hart/scripts/cs105_status.py"
+label = "cs105_status.py"
 kind = "generator"
 status = "live"
-path = "jmri/layouts/hart/scripts/cs105_ping.py"
-desc = "Jython on the Pi: one LCC Verify Node ID, reports whether the CS-105 answered; dropped each minute by the status portal build (factory/status/layout.py). Read-only."
+path = "jmri/layouts/hart/scripts/cs105_status.py"
+desc = "Pi Start Up timer in JMRI: every 5 minutes one LCC Verify Node ID addressed to the CS-105 (found in JMRI's node store by its SNIP model; train nodes 06.01 skipped), nothing else. Writes 'up|down|no-lcc <epoch>' to /tmp/hart_cs_status, which the status portal build reads over ssh (factory/status/layout.py; unknown after 20 minutes). A failed pass writes nothing. Read-only: no MQTT, no command topic, no consist or reboot traffic (R74)."
 links = [
-  { to = "ext:cs105", label = "LCC Verify Node ID" },
-  { to = "factory/status/layout.py", label = "CS light" },
+  { to = "ext:cs105", label = "LCC Verify Node ID (addressed)" },
+  { to = "factory/status/layout.py", label = "CS light (/tmp/hart_cs_status)" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
+  { to = "tools/hosts/deploy/stage.sh", label = "jython" },
 ]
 
 [[node]]
