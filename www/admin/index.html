@@ -1979,6 +1979,16 @@ function hartPaintDecisions(got, now) {
     else if (item.flag) meta.push(String(item.flag));
     const sub = hartEl("p", meta.join(" · "), { class: "sub" });
     details.append(summary, sub);
+    if (details.dataset.id) {
+      // why: the card (/admin/decisions/) holds the context, links and the ask for more info; the tray keeps the pick buttons
+      const card = item.card && typeof item.card === "object" ? item.card : {};
+      const more = hartEl("p", null, { class: "sub" });
+      more.append(hartEl("a", "Context", { href: "/admin/decisions/#" + encodeURIComponent(details.dataset.id) }));
+      if (typeof card.mockup === "string" && /^https:\/\/claude\.ai\//.test(card.mockup)) {
+        more.append(document.createTextNode(" · "), hartEl("a", "Mockup", { href: card.mockup, target: "_blank", rel: "noopener noreferrer" }));
+      }
+      details.append(more);
+    }
     const options = item && Array.isArray(item.options) ? item.options : null;
     if (!options) details.append(hartEl("p", "Missing options"));
     else options.forEach((option, i) => {
