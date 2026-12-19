@@ -272,6 +272,19 @@ class UpToDate(unittest.TestCase):
         self.assertIn("-F strict=false", out)
         self.assertNotIn("WARNING", land(FakeGitHub(), watch_main=False)[1])
 
+    def test_unreadable_strict_is_a_warning_and_the_land_goes_on(self) -> None:
+        class NoProtection(FakeGitHub):
+            def __call__(self, args: list[str]) -> str:
+                if args and args[-1].endswith("/protection/required_status_checks"):
+                    self.calls.append(args)
+                    raise LAND.LandError("HTTP 403")
+                return super().__call__(args)
+
+        code, out = land(NoProtection(), watch_main=False)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARNING: could not read main's strict setting (HTTP 403)", out)
+        self.assertNotIn("strict is True", out)
+
     def test_clean_while_check_runs_is_left_alone(self) -> None:
         gh = FakeGitHub(polls=[{"mergeStateStatus": "CLEAN"}] * 20 + [MERGED])
         code, out = land(gh, watch_main=False)
