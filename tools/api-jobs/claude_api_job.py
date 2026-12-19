@@ -17,6 +17,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/agent")
+import api_pace  # noqa: E402
+
 REPO = hartlib.root.REPO_ROOT
 ROOT = Path.home() / ".cache/hart/api-jobs"
 LEDGER = ROOT / "ledger.tsv"
@@ -28,20 +31,6 @@ HELP = "Run one headless claude -p job billed to the Anthropic API key; see tool
 # why: main prints the message and exits 2; a key message names where the key was looked for, never the value
 class Refused(RuntimeError):
     pass
-
-
-def spent() -> float:
-    ledger = LEDGER
-    if not ledger.exists():
-        return 0.0
-    total = 0.0
-    for line in ledger.read_text().splitlines()[1:]:
-        parts = line.split("\t")
-        try:
-            total += float(parts[3])
-        except (IndexError, ValueError):
-            pass
-    return total
 
 
 # why: None when there is no file; a file that is not plain, not the user's, or readable by others is refused
@@ -120,7 +109,12 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--model")
     ap.add_argument("--max-turns", type=int, default=80)
     ap.add_argument("--budget", type=float, default=5.0)
-    ap.add_argument("--total-cap", type=float, default=float(os.environ.get("API_JOBS_TOTAL_CAP", 200)))
+    ap.add_argument(
+        "--total-cap",
+        type=float,
+        default=float(os.environ.get("API_JOBS_TOTAL_CAP", 200)),
+        help="today's API spend (launch log, local day) plus --budget may not pass this",
+    )
     ap.add_argument("--permission-mode", default="auto")
     ap.add_argument("--no-worktree", action="store_true")
     ap.add_argument("--cwd", type=Path, help="run in this existing worktree (e.g. to fix an open PR)")
@@ -202,9 +196,10 @@ def launch(a: argparse.Namespace) -> int:
             f"\n\nThis job is Lane {lane} of wiki/projects/{a.project}.md: begin any PR body with the line "
             f"'Lane {lane} of wiki/projects/{a.project}.md', then the Brief: line.\n"
         )
-    already = spent()
-    if already + a.budget > a.total_cap:
-        raise Refused(f"refused: ${already:.2f} spent + ${a.budget:.2f} budget > ${a.total_cap:.2f} total cap")
+    # why: budget-controls L4: today's spend against today's budget and --total-cap; a refusal is logged, a dry run only shows it
+    pace = api_pace.check_launch(a.budget, a.total_cap, a.name, datetime.datetime.now().astimezone(), not a.dry_run)
+    if pace.action != api_pace.LAUNCH and not a.dry_run:
+        raise Refused(f"refused: {pace.reason}")
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     job_id = f"{stamp}-{a.name}"
@@ -212,7 +207,7 @@ def launch(a: argparse.Namespace) -> int:
     cmd = claude_cmd(a)
     # why: the prompt goes on stdin, so argv stays short and holds nothing private
     plan = {"id": job_id, "cmd": cmd, "worktree": None if a.no_worktree else topic,
-            "budget": a.budget, "spent_before": round(already, 4), "total_cap": a.total_cap}  # fmt: skip
+            "budget": a.budget, "total_cap": a.total_cap, "pace": f"{pace.action}: {pace.reason}"}  # fmt: skip
     if a.dry_run:
         print(json.dumps(plan, indent=2))
         return 0

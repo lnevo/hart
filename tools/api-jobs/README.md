@@ -9,7 +9,7 @@ tools/api-jobs/claude-api-job --name voice --prompt-file brief.md --max-turns 60
 
 Options: `--model M`, `--max-turns N` (default 80), `--budget USD` (default 5), `--total-cap USD` (default 200, or `$API_JOBS_TOTAL_CAP`), `--permission-mode` (default auto), `--no-worktree` (run in the main checkout, read-only jobs only), `--cwd DIR` (an existing worktree), `--dry-run` (print the plan; no key read, no spend), `--project SLUG --lane ID [--what "one line"]` (tie the worktree and PR to a project lane), `--brief ID` (the launch log's brief id; default: the lane).
 
-`--total-cap` is compared with the sum of every job in the ledger since it began.
+Before any job folder is made, the launcher checks the cap with `factory/agent/api_pace.py`. Today's real API spend comes from the launch log's end lines for the local calendar day. A launch is refused when that spend plus `--budget` would pass `--total-cap`, or pass today's budget, or take the balance under the $15 reserve before Thursday 12:00. Today's budget is the balance left, less the reserve until Thursday 12:00, divided by the days to Thursday 2026-12-24 19:00 (budget-controls L4). It is also refused when the balance reading in `~/.config/hart/api-balance.toml` is missing or more than 24 hours old. Each refusal is one line on stderr and one `pace` line in the launch log. `--dry-run` shows the verdict in the plan and refuses nothing.
 
 ## Moved from private/
 

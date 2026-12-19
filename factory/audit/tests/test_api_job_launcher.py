@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -18,6 +19,10 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("tools/api-jobs")
 import claude_api_job as job  # noqa: E402
+
+hartlib.root.use("factory/agent")
+import budget_forecast  # noqa: E402
+import launch_log  # noqa: E402
 
 SHIM = hartlib.root.REPO_ROOT / "tools/api-jobs/claude-api-job"
 FAKE_KEY = "test-not-a-key-0123456789"
@@ -126,6 +131,14 @@ class WholeJob(Base):
         self.enterContext(mock.patch.object(job, "LEDGER", self.jobs / "ledger.tsv"))
         self.enterContext(mock.patch.object(job, "read_key", return_value=FAKE_KEY))
         self.enterContext(mock.patch.object(job, "make_worktree", side_effect=AssertionError("no worktree in a test")))
+        # why: a fresh balance reading and a deadline ten days out, so the daily check does not depend on today's date
+        now = datetime.now().astimezone()
+        balance = self.tmp / "api-balance.toml"
+        budget_forecast.save_balance(balance, budget_forecast.Reading(100.0, now - timedelta(hours=1)))
+        self.enterContext(mock.patch.dict(os.environ, {"HART_API_BALANCE": str(balance)}))
+        for name, days in (("RESERVE_UNTIL", 9), ("USE_ALL_BY", 10)):
+            later = (now + timedelta(days=days)).replace(tzinfo=None).isoformat(timespec="minutes")
+            self.enterContext(mock.patch.object(budget_forecast, name, later))
 
     def test_a_job_scrubs_the_key_and_lands_its_spend_in_the_launch_log(self) -> None:
         out = io.StringIO()
@@ -154,15 +167,38 @@ class WholeJob(Base):
         self.assertEqual(json.loads((jobdir / "result.json").read_text())["status"], "refused: no key")
         self.assertFalse(self.log.exists())
 
-    def test_the_total_cap_refuses_before_any_job_folder(self) -> None:
+    def test_a_total_cap_of_8_is_not_compared_with_the_lifetime_ledger(self) -> None:
+        # why: the 11:20 refusal: $132.10 in the ledger since it began against --total-cap 8 refused every job
         self.jobs.mkdir()
-        (self.jobs / "ledger.tsv").write_text("id\tagent\tstatus\tcost_usd\tturns\tseconds\na\t-\tsuccess\t9\t1\t1\n")
+        (self.jobs / "ledger.tsv").write_text(
+            "id\tagent\tstatus\tcost_usd\tturns\tseconds\na\t-\tsuccess\t132.10\t1\t1\n"
+        )
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = job.main(
+                ["--name", "x", "--prompt", "p", "--cwd", str(self.tmp), "--budget", "2.5", "--total-cap", "8"]
+            )
+        self.assertEqual(code, 0)
+
+    def test_todays_spend_plus_the_cap_over_the_total_cap_refuses_before_any_job_folder(self) -> None:
+        self.jobs.mkdir()
+        now = datetime.now().astimezone()
+        launch_log.append(self.log, launch_log.End(now, "api", 5.0, "-", "earlier", 6.0, 1, 1, "success"))
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            code = job.main(["--name", "x", "--prompt", "p", "--budget", "2", "--total-cap", "10"])
+            code = job.main(["--name", "x", "--prompt", "p", "--budget", "2.5", "--total-cap", "8"])
         self.assertEqual(code, 2)
-        self.assertIn("total cap", err.getvalue())
+        self.assertIn("would pass the $8.00 total cap", err.getvalue())
         self.assertEqual([d for d in self.jobs.iterdir() if d.is_dir()], [])
+        self.assertEqual(self.log.read_text().splitlines()[-1].split("\t")[1:3], ["pace", "refuse"])
+
+    def test_no_balance_reading_refuses_but_a_dry_run_only_shows_it(self) -> None:
+        with mock.patch.dict(os.environ, {"HART_API_BALANCE": str(self.tmp / "none.toml")}):
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(job.main(["--name", "x", "--prompt", "p", "--dry-run", "--no-worktree"]), 0)
+                self.assertEqual(job.main(["--name", "x", "--prompt", "p", "--no-worktree"]), 2)
+        self.assertIn("refuse: no API balance set", json.loads(out.getvalue())["pace"])
+        self.assertIn("no API balance set", err.getvalue())
 
 
 class Shim(Base):

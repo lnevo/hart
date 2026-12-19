@@ -18,6 +18,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import api_pace  # noqa: E402
+import budget_forecast  # noqa: E402
 import launch_log  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
@@ -142,15 +143,76 @@ class Records(unittest.TestCase):
         self.assertIn("launch next", text)
         self.assertIn("plan pool is not affected", text)
 
-    def test_the_newest_good_reading_wins_and_the_page_reading_is_the_default(self):
+    def test_the_balance_is_one_config_value_saved_and_read_back(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "r.tsv"
-            self.assertEqual(api_pace.latest_reading(path, DAY1), READING)
-            api_pace.record_reading(path, api_pace.Reading(50.0, DAY1))
-            api_pace.record_reading(path, api_pace.Reading(55.0, DAY1 - timedelta(hours=1)))
-            with path.open("a") as f:
-                f.write("junk\n2026-12-20T09:00\t40\n")
-            self.assertEqual(api_pace.latest_reading(path, DAY1).balance, 50.0)
+            path = Path(tmp) / "api-balance.toml"
+            with self.assertRaisesRegex(ValueError, "no API balance set"):
+                budget_forecast.load_balance(path, DAY1)
+            budget_forecast.save_balance(path, OWNER)
+            self.assertEqual(budget_forecast.load_balance(path, DAY1), OWNER)
+            for bad in ('balance = -1\nat = "2026-12-19T11:32"\n', "balance = 3\n", "balance = [\n"):
+                path.write_text(bad)
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    budget_forecast.load_balance(path, DAY1)
+
+    def test_a_missing_reading_holds_with_the_reason(self):
+        d = api_pace.decide(DAY1, "no API balance set in x", [], job(), [])
+        self.assertEqual((d.action, d.reason), (api_pace.HOLD, "no API balance set in x"))
+
+
+# why: the owner's reading at 11:32 on 2026-12-19
+OWNER = api_pace.Reading(61.48, datetime(2026, 12, 19, 11, 32, tzinfo=TZ))
+EVENING = datetime(2026, 12, 19, 20, 0, tzinfo=TZ)
+
+
+class DailyBudget(unittest.TestCase):
+    def test_todays_budget_is_the_balance_less_the_reserve_over_the_days_left(self):
+        d = budget_forecast.daily([], EVENING, OWNER)
+        days = (END_THU - EVENING.replace(hour=0, minute=0)).total_seconds() / 86400
+        self.assertAlmostEqual(d.budget, round((61.48 - 15) / days, 2))
+        self.assertTrue(7.5 < d.budget < 8.5, d.budget)
+        self.assertEqual((d.spent, d.left), (0.0, 61.48))
+
+    def test_spend_today_counts_toward_today_and_not_toward_the_budget(self):
+        rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 7.0)]
+        d = budget_forecast.daily(rows, EVENING, OWNER)
+        self.assertEqual((d.spent, d.left), (7.0, 54.48))
+        self.assertAlmostEqual(d.budget, budget_forecast.daily([], EVENING, OWNER).budget)
+
+    def test_over_todays_budget_refuses_and_a_new_day_admits(self):
+        rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 7.0)]
+        today = api_pace.admit(EVENING, OWNER, rows, 2.0, 200.0)
+        self.assertEqual(today.action, api_pace.REFUSE)
+        self.assertIn("today's $8.03 budget", today.reason)
+        morning = datetime(2026, 12, 20, 8, 0, tzinfo=TZ)
+        self.assertEqual(api_pace.admit(morning, OWNER, rows, 2.0, 200.0).action, api_pace.LAUNCH)
+
+    def test_a_total_cap_of_8_counts_todays_spend_only(self):
+        # why: the 11:20 refusal compared --total-cap 8 with the $132.10 lifetime ledger; yesterday's spend is not today's
+        rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 30.0)]
+        morning = datetime(2026, 12, 20, 8, 0, tzinfo=TZ)
+        self.assertEqual(api_pace.admit(morning, OWNER, rows, 2.5, 8.0).action, api_pace.LAUNCH)
+        rows.append(end(datetime(2026, 12, 20, 7, 0, tzinfo=TZ), 6.0))
+        late = api_pace.admit(morning, OWNER, rows, 2.5, 8.0)
+        self.assertEqual(late.action, api_pace.REFUSE)
+        self.assertIn("$8.00 total cap", late.reason)
+
+    def test_the_reserve_and_a_stale_reading_refuse_a_launch(self):
+        low = api_pace.Reading(20.0, NOON_THU - timedelta(hours=2))
+        self.assertIn("floor", api_pace.admit(NOON_THU - timedelta(hours=1), low, [], 8.0, 200.0).reason)
+        stale = api_pace.admit(OWNER.at + timedelta(hours=25), OWNER, [], 1.0, 200.0)
+        self.assertEqual((stale.action, stale.balance), (api_pace.REFUSE, None))
+
+    def test_the_desk_tick_holds_over_the_line_when_the_cap_passes_todays_budget(self):
+        rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 3.0)]
+        d = api_pace.decide(EVENING, OWNER, rows, job(6.0), [])
+        self.assertEqual(d.action, api_pace.HOLD)
+        self.assertIn("today's", d.reason)
+
+    def test_usage_line_shows_today_budget_and_left(self):
+        rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 2.0)]
+        self.assertEqual(api_pace.usage_line(EVENING, OWNER, rows), "API: $2.00 today of $8.03 · $59.48 left")
+        self.assertIn("unknown", api_pace.usage_line(EVENING, "no API balance set", rows))
 
 
 class Queue(unittest.TestCase):
@@ -242,20 +304,29 @@ class Queue(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
-    def test_balance_records_a_reading_and_prints_the_decision(self):
+    def env(self, tmp: str) -> dict[str, str]:
+        return {
+            "HART_API_BALANCE": str(Path(tmp) / "api-balance.toml"),
+            "HART_LAUNCH_LOG": str(Path(tmp) / "log.tsv"),
+            "HART_API_JOBS_DIR": str(Path(tmp) / "api-jobs"),
+        }
+
+    def test_balance_sets_the_config_value_and_prints_the_decision(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env = {"HART_CACHE": tmp, "HART_LAUNCH_LOG": str(Path(tmp) / "log.tsv")}
             out = io.StringIO()
-            with patch.dict(os.environ, env), contextlib.redirect_stdout(out):
+            with patch.dict(os.environ, self.env(tmp)), contextlib.redirect_stdout(out):
                 self.assertEqual(api_pace.main(["--balance", "30"]), 0)
+                self.assertEqual(api_pace.main(["--usage"]), 0)
             self.assertIn("API pace", out.getvalue())
-            self.assertIn("\t30.00", (Path(tmp) / "api-balance.tsv").read_text())
+            self.assertIn("API: $0.00 today", out.getvalue())
+            self.assertIn("balance = 30.00", (Path(tmp) / "api-balance.toml").read_text())
 
     def test_bad_arguments_exit_2(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_CACHE": tmp}):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, self.env(tmp)):
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(api_pace.main(["--balance", "-1"]), 2)
                 self.assertEqual(api_pace.main(["--balance", "3", "--at", "soon"]), 2)
+                self.assertEqual(api_pace.main(["--at", "2026-12-19T10:00"]), 2)
 
 
 if __name__ == "__main__":
