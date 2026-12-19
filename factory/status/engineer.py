@@ -27,6 +27,8 @@ def zone(text: str, local: datetime) -> tzinfo | None:
     m = re.fullmatch(r"([+-])(\d\d):?(\d\d)", text)
     if not m:
         return None
+    if int(m[2]) >= 24 or int(m[3]) >= 60:
+        return None  # why: timezone() raises past 24 hours; an impossible offset is refused like an unknown name
     delta = timedelta(hours=int(m[2]), minutes=int(m[3]))
     return timezone(-delta if m[1] == "-" else delta)
 

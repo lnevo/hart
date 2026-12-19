@@ -49,6 +49,9 @@ class EngineerRow(unittest.TestCase):
             body("Context: 152% at 2026-12-19 12:40 EST"),
             body("Context: 5% at 2026-12-19 12:40 PST"),
             body("Context: 5% at 2026-13-45 12:40 EST"),
+            body("Context: 5% at 2026-12-19 12:40 +25:00"),
+            body("Context: 5% at 2026-12-19 12:40 -24:00"),
+            body("Context: 5% at 2026-12-19 12:40 +0099"),
         ):
             self.assertEqual(engineer.rows(text, NOW), [], text)
 
