@@ -256,6 +256,7 @@ def moved(
     pages: Mapping[str, str],
     pr_branch: Mapping[int, str],
     branch_lane: Mapping[str, tuple[str, str]],
+    homes: Mapping[str, tuple[str, str]] | None = None,
 ) -> tuple[str, str] | None:
     # why: rule 5 of F7b: a PR body Lane line naming a known page beats a stored project=unowned event
     if ev.get("project") != ID:
@@ -264,7 +265,9 @@ def moved(
     number = lane[2:] if lane.upper().startswith("U-") else ""
     if by_branch is None and number.isdigit():  # why: a review note names its lane U-<pr>, and no branch
         by_branch = branch_lane.get(pr_branch.get(int(number), ""))
-    return by_branch if by_branch is not None and by_branch[0] in pages else None
+    if by_branch is None and homes:  # why: a one-off given an owner at build time (owners.py) keeps its notes
+        by_branch = homes.get(lane)
+    return by_branch if by_branch is not None and by_branch[0] != ID else None
 
 
 def when(ts: str) -> datetime | None:

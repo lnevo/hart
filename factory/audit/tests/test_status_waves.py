@@ -77,33 +77,29 @@ def same_time(a: str, b: str) -> bool:
 
 
 class UnownedWaves(unittest.TestCase):
-    def test_an_open_pr_opens_a_wave_named_by_day_and_number(self) -> None:
+    def test_an_open_pr_opens_a_one_off_named_by_its_title(self) -> None:
         (w,) = waves(built([], [pr(5, at(11, "08:00"))]))
-        self.assertEqual((w["id"], w["title"], w["status"]), ("unowned-2026-12-11-1", "Unowned · 11 Dec #1", "running"))
+        self.assertEqual((w["id"], w["title"], w["status"]), ("one-off-pr-5", "one-off: PR 5", "running"))
         self.assertEqual((w["day"], w["page"], lanes(w)), ("2026-12-11", "", [("U-5", "review")]))
         self.assertTrue(same_time(w["started"], at(11, "08:00")))
 
-    def test_overlapping_prs_are_one_wave_that_closes_when_the_last_one_merges(self) -> None:
-        first = pr(1, at(11, "08:00"), at(11, "10:00"))
-        (w,) = waves(built([], [first, pr(2, at(11, "09:00"))]))
+    def test_prs_with_one_topic_are_one_group_that_closes_when_the_last_one_merges(self) -> None:
+        first = pr(1, at(11, "08:00"), at(11, "10:00"), title="fix: tidy")
+        (w,) = waves(built([], [first, pr(2, at(11, "09:00"), title="tidy")]))
         self.assertEqual((w["status"], lanes(w)), ("running", [("U-1", "merged"), ("U-2", "review")]))
-        (w,) = waves(built([], [first, pr(2, at(11, "09:00"), at(11, "11:00"))]))
-        self.assertEqual((w["title"], w["status"]), ("Unowned · 11 Dec #1", "done"))
+        (w,) = waves(built([], [first, pr(2, at(11, "09:00"), at(11, "11:00"), title="tidy")]))
+        self.assertEqual((w["title"], w["status"]), ("one-off: tidy", "done"))
         self.assertTrue(same_time(w["ended"], at(11, "11:00")))
 
-    def test_the_next_pr_after_a_close_opens_a_second_wave_the_same_day(self) -> None:
+    def test_a_second_topic_is_a_second_one_off(self) -> None:
         data = built([], [pr(1, at(11, "08:00"), at(11, "09:00")), pr(2, at(11, "10:00"))])
         one, two = waves(data)
         self.assertEqual(
-            (one["title"], one["status"], lanes(one)), ("Unowned · 11 Dec #1", "done", [("U-1", "merged")])
+            (one["title"], one["status"], lanes(one)), ("one-off: PR 1", "done", [("U-1", "merged")])
         )
-        self.assertEqual((two["title"], two["status"], lanes(two)), ("Unowned · 11 Dec #2", "running", [("U-2", "review")]))  # fmt: skip
-        self.assertEqual(two["id"], "unowned-2026-12-11-2")
+        self.assertEqual((two["title"], two["status"], lanes(two)), ("one-off: PR 2", "running", [("U-2", "review")]))  # fmt: skip
+        self.assertEqual(two["id"], "one-off-pr-2")
         self.assertFalse(any(work_check.gaps(data).values()), work_check.gaps(data))
-
-    def test_a_pr_starting_the_minute_the_last_one_merged_opens_the_next_wave(self) -> None:
-        data = built([], [pr(1, at(11, "08:00"), at(11, "09:00")), pr(2, at(11, "09:00"))])
-        self.assertEqual([w["title"] for w in waves(data)], ["Unowned · 11 Dec #1", "Unowned · 11 Dec #2"])
 
     def test_a_pr_closed_unmerged_ends_its_wave_when_it_closed(self) -> None:
         (w,) = waves(built([], [pr(3, at(11, "08:00"), at(11, "09:30"), state="CLOSED")]))
@@ -128,20 +124,10 @@ class UnownedWaves(unittest.TestCase):
         self.assertEqual(waves(data), [])
 
     def test_a_wave_across_midnight_keeps_the_day_it_opened(self) -> None:
-        prs = [pr(5, at(10, "23:50"), at(11, "00:10")), pr(6, at(11, "00:05"), at(11, "00:30"))]
+        prs = [pr(5, at(10, "23:50"), at(11, "00:10"), title="same"), pr(6, at(11, "00:05"), at(11, "00:30"), title="same")]
         (w,) = waves(built([], prs))
-        self.assertEqual((w["title"], w["day"], w["status"]), ("Unowned · 10 Dec #1", "2026-12-10", "done"))
+        self.assertEqual((w["title"], w["day"], w["status"]), ("one-off: same", "2026-12-10", "done"))
         self.assertEqual({ln["id"]: ln["carried"] for ln in w["lanes"]}, {"U-5": False, "U-6": True}, "U-6 on the 11th")
-
-    def test_numbers_count_waves_per_local_day_whatever_the_offset(self) -> None:
-        now = datetime(2026, 12, 11, 12, 0, tzinfo=timezone(timedelta(hours=9)))
-        prs = [
-            pr(1, "2026-12-10T13:00:00Z", "2026-12-10T14:00:00Z"),  # why: 22:00 on 12-10 there
-            pr(2, "2026-12-10T21:00:00Z", "2026-12-10T22:30:00Z"),  # why: 06:00 on 12-11 there
-            pr(3, "2026-12-11T00:00:00Z"),  # why: 09:00 on 12-11 there
-        ]
-        titles = [w["title"] for w in waves(built([], prs, now))]
-        self.assertEqual(titles, ["Unowned · 10 Dec #1", "Unowned · 11 Dec #1", "Unowned · 11 Dec #2"])
 
     def test_events_go_to_the_wave_of_their_lane_else_the_wave_they_fall_in(self) -> None:
         def note(hhmm: str, **kw: Any) -> dict[str, Any]:
@@ -155,7 +141,7 @@ class UnownedWaves(unittest.TestCase):
     def test_a_live_worktree_with_no_pr_keeps_the_wave_open(self) -> None:
         tree = unowned.Tree("agent-a1", "worktree-agent-a1", at(10, "15:00"))
         (w,) = waves(built([], [], trees=[tree]))
-        self.assertEqual((w["title"], w["status"], lanes(w)), ("Unowned · 10 Dec #1", "running", [("U-agent-a1", "running")]))  # fmt: skip
+        self.assertEqual((w["title"], w["status"], lanes(w)), ("one-off: a1", "running", [("U-agent-a1", "running")]))  # fmt: skip
         fresh = running(built([], [], trees=[unowned.Tree("agent-a2", "worktree-agent-a2")]))
         assert fresh is not None
         self.assertEqual(fresh["day"], "2026-12-11", "a blank start opens the wave now")
@@ -225,14 +211,14 @@ class WorkPage(unittest.TestCase):
             "console.log(JSON.stringify({listed:D.projects.filter(window.Work.listed).map(p=>p.id),"
             "gantt:window.Gantt.rows(D,Date.parse(D.built)).filter(r=>r.t==='head').map(r=>r.p.id)}))"
         )
-        self.assertEqual(got, {"listed": ["unowned-2026-12-11-2", "p"], "gantt": ["unowned-2026-12-11-2"]})
+        self.assertEqual(got, {"listed": ["one-off-pr-2", "p"], "gantt": ["one-off-pr-2"]})
         html = (SITE / "index.html").read_text()
         self.assertIn("D.projects.filter(Work.listed)", html, "the Projects list reads Work.listed")
 
     def test_a_closed_wave_stays_for_the_activity_tab_and_its_own_page(self) -> None:
         evs = [{"at": at(11, "08:30"), "kind": "note", "project": unowned.ID, "lane": "U-1", "text": "reviewed"}]
         data = built(evs, [pr(1, at(11, "08:00"), at(11, "09:00")), pr(2, at(11, "10:00"))])
-        (closed,) = [p for p in data["projects"] if p["id"] == "unowned-2026-12-11-1"]
+        (closed,) = [p for p in data["projects"] if p["id"] == "one-off-pr-1"]
         self.assertEqual((closed["status"], lanes(closed)), ("done", [("U-1", "merged")]))
         self.assertEqual([e["text"] for e in closed["timeline"]], ["reviewed"], "the Activity milestones read it")
 
@@ -303,7 +289,7 @@ class Unchanged(unittest.TestCase):
         self.assertIn("PR #5", lines[0])
         w = running(built([], [opened]))
         assert w is not None
-        self.assertEqual((w["title"], lanes(w)), ("Unowned · 10 Dec #1", [("U-5", "review")]))
+        self.assertEqual((w["title"], lanes(w)), ("one-off: PR 5", [("U-5", "review")]))
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_portal_names_the_day_a_carried_lane_started(self) -> None:
