@@ -25,14 +25,22 @@ CACHE = Path.home() / ".cache" / "hart" / "build-times"
 MAX_RUN_PAGES = 12  # why: 100 runs a page; a month of successful runs is about this many
 JOB_CAP = 120  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
-EVENT_PRS = (2773, 2782)  # why: the CI changes the owner asked to see on the timeline (check-pool, CI cache fix)
+# why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named (lane L11)
+EVENT_PRS = {2773: "CI", 2782: "CI"}
 JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
 READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
 LOCAL_STEPS = (
-    ("ready-tests", "Unit suite (make ready, tests step)", "tests"),
+    ("ready-tests", "make ready tests (affected tests only, Mac)", "tests"),
     ("ready-checks", "Local checks (make ready, checks step)", "checks"),
     ("ready-golden", "Golden gate (make ready, gate step)", "gate"),
 )
+SCOPE_AFFECTED = (
+    "affected"  # why: a series whose size depends on what the change touched; compare per test, not in total
+)
+TESTS_COL, LOAD_COL = (
+    8,
+    9,
+)  # why: make ready rows from 2026-12-19: tests run and the 1-minute load average (run_progress.extras)
 PANELS_FIRST = "hands"
 PANELS_MIN_STEPS = 15
 
@@ -148,7 +156,7 @@ def safe_ci_series(days: int, github: bool) -> dict[str, list[list]]:
 
 def merged_events() -> list[dict]:
     found = []
-    for number in EVENT_PRS:
+    for number, affects in EVENT_PRS.items():
         path = CACHE / f"pr-{number}.json"
         if path.is_file():
             info = json.loads(path.read_text(encoding="utf-8"))
@@ -162,7 +170,14 @@ def merged_events() -> list[dict]:
                 CACHE.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(info), encoding="utf-8")
         if info.get("merged_at"):
-            found.append({"ts": info["merged_at"], "pr": number, "label": f"#{number} {info.get('title', '')}".strip()})
+            found.append(
+                {
+                    "ts": info["merged_at"],
+                    "pr": number,
+                    "label": f"#{number} {info.get('title', '')}".strip(),
+                    "affects": affects,
+                }
+            )
     return sorted(found, key=lambda e: e["ts"])
 
 
@@ -177,21 +192,44 @@ def log_rows(path: Path | None) -> list[list[str]]:
     return rows
 
 
+def number(cols: list[str], at: int) -> float | None:
+    try:
+        return float(cols[at]) if len(cols) > at and cols[at] != "" else None
+    except ValueError:
+        return None
+
+
+def ready_runs(rows: list[list[str]]) -> list[list[list[str]]]:
+    # why: a run is the rows from one "start" on in one worktree; every worktree counts, not only workflow ones
+    runs: list[list[list[str]]] = []
+    open_run: dict[str, list[list[str]]] = {}
+    for cols in rows:
+        if cols[1] != "ready" or len(cols) < 7:
+            continue
+        if cols[2] == "start" or cols[6] not in open_run:
+            open_run[cols[6]] = []
+            runs.append(open_run[cols[6]])
+        open_run[cols[6]].append(cols)
+    return runs
+
+
 def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
     found: dict[str, list[list]] = {sid: [] for sid, _l, _s in LOCAL_STEPS}
     found["ready-total"] = []
-    groups: dict[str, list[list[str]]] = {}
-    for cols in rows:
-        if cols[1] == "ready" and len(cols) >= 7 and cols[6].startswith("wf_"):
-            groups.setdefault(cols[6], []).append(cols)
-    for group in groups.values():
+    for group in ready_runs(rows):
         steps = {c[2]: c for c in group if c[4] == "ok"}
         if "pr" not in steps or "tests" not in steps:
             continue  # why: a run that stopped early is not a make ready time
         found["ready-total"].append([group[-1][0], sum(int(float(c[3])) for c in group if c[2] in READY_TOTAL_STEPS)])
         for sid, _label, step in LOCAL_STEPS:
-            if step in steps:
-                found[sid].append([steps[step][0], int(float(steps[step][3]))])
+            if step not in steps:
+                continue
+            point: list[Any] = [steps[step][0], int(float(steps[step][3]))]
+            if step == "tests":
+                # why: what the step ran and how busy the Mac was; rows from before the columns have neither
+                ran, load = number(steps[step], TESTS_COL), number(steps[step], LOAD_COL)
+                point += [int(ran) if ran is not None else None, load]
+            found[sid].append(point)
     return found
 
 
@@ -245,6 +283,14 @@ def merge(old: list[list], new: list[list], keep_old: bool) -> list[list]:
     return sorted(out)
 
 
+def scope_of(sid: str) -> str | None:
+    return SCOPE_AFFECTED if sid == "ready-tests" else None
+
+
+def with_affects(events: list[dict]) -> list[dict]:
+    return [{**e, "affects": EVENT_PRS.get(int(e.get("pr") or 0), e.get("affects", ""))} for e in events]
+
+
 def describe(sid: str) -> tuple[str, str]:
     steps = {sid_: label for sid_, label, _step in LOCAL_STEPS}
     if sid in steps:
@@ -292,7 +338,10 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
         # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
         points = merge(previous.get(sid, []), fresh.get(sid, []), keep_old=True)
         if points:
-            series.append({"id": sid, "label": label, "source": source, "points": points})
+            entry: dict[str, Any] = {"id": sid, "label": label, "source": source, "points": points}
+            if scope_of(sid):
+                entry["scope"] = scope_of(sid)
+            series.append(entry)
     steps = panel_steps(rows) if rows else None
     if steps is None:
         try:
@@ -310,7 +359,7 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
         "built": iso(datetime.now(UTC)),
         "series": series,
         "panel_steps": steps,
-        "events": events,
+        "events": with_affects(events),
     }
 
 

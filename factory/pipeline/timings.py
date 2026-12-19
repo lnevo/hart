@@ -115,6 +115,10 @@ def parse_line(line: str) -> Run | None:
     cols = line.rstrip("\r\n").split("\t")
     if len(cols) == 5:
         cols.append("")  # an empty mode at the end of a line some editor trimmed
+    if len(cols) == 10:
+        del cols[
+            8:
+        ]  # why: make ready's tests run and load columns (2026-12-19), read by www/scripts/build_times_feed.py
     if len(cols) == 8:
         cols.pop()  # why: the via column (2026-12-14), read by trim_catches.py
     if len(cols) == 7:

@@ -63,6 +63,28 @@ class BuildTimesFeed(unittest.TestCase):
         self.assertEqual(got["ready-total"], [["2026-12-19T01:00:00Z", 80]])
         self.assertEqual(got["ready-golden"], [["2026-12-19T01:00:00Z", 10]])
 
+    def test_the_tests_step_keeps_what_it_ran_and_the_load_and_any_worktree_counts(self) -> None:
+        old = row("2026-12-19T01:00:00Z", "tests", 70, via="topic")
+        rows = [row("2026-12-19T01:00:00Z", s, 10, via="topic") for s in ("start", "checks", "push", "gate", "pr")]
+        rows += [old[:2] + ["tests"] + old[3:]]
+        rows += [
+            row("2026-12-19T02:00:00Z", "start", 5, via="topic"),
+            row("2026-12-19T02:01:00Z", "tests", 30, via="topic") + ["", "12", "2.50"],
+            row("2026-12-19T02:02:00Z", "pr", 5, via="topic"),
+        ]
+        got = feed.ready_series(rows)["ready-tests"]
+        self.assertEqual(got, [["2026-12-19T01:00:00Z", 70, None, None], ["2026-12-19T02:01:00Z", 30, 12, 2.5]])
+
+    def test_the_tests_series_is_labelled_as_affected_tests_and_other_series_have_no_scope(self) -> None:
+        self.assertEqual(feed.describe("ready-tests")[0], "make ready tests (affected tests only, Mac)")
+        self.assertEqual(feed.scope_of("ready-tests"), "affected")
+        self.assertIsNone(feed.scope_of("ci-pr"))
+
+    def test_an_event_names_the_source_it_can_affect(self) -> None:
+        events = feed.with_affects([{"ts": "2026-12-18T12:00:00Z", "pr": 2782, "label": "#2782 x"}])
+        self.assertEqual(events[0]["affects"], "CI")
+        self.assertEqual({d for _s, d in map(feed.describe, ("ci-pr", "ci-shard-1"))}, {"CI"})
+
     def test_a_panels_run_is_the_steps_from_hands_summed(self) -> None:
         steps = ["hands"] + [f"s{i}" for i in range(16)]
         rows = [["2026-12-19T01:00:%02dZ" % i, "panels", s, "2", "ok", "warm"] for i, s in enumerate(steps)]
