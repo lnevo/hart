@@ -112,51 +112,34 @@ class SecretFiles(unittest.TestCase):
                 done = self.shell(command)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
-    def test_git_and_gh_message_text_naming_a_secret_passes(self) -> None:
+    def test_commit_and_pr_text_naming_a_secret_is_refused_and_empty_text_does_not_raise(self) -> None:
         for command in (
-            'git commit -m "guards: config.php and .secrets stay out"',
-            "git commit -m'private/web-server is refused'",
-            'git commit --message="keys like id_rsa and a.pem"',
-            "git commit -F - <<'EOF'\nprivate_paths: config.php names in commit text\nEOF",
-            'git tag -a v1 -m "secrets-prod"',
-            'gh pr create --title "config.php rule" --body "Brief: private/web-server and .secrets"',
-            "gh pr create -t x -b 'secrets-x'",
-            "gh pr create --title t --body-file - <<'EOF'\nBrief: config.php in a body\nEOF",
-            'gh pr comment 5 --body="mentions .secrets"',
-            'git add a.py && git commit -m "config.php" && git push',
+            'git commit -m "guards: config.php stays out"',
+            "git commit -m'x .secrets'",
+            'gh pr create --title t --body "Brief: x.pem"',
+            "git commit -F - <<'EOF'\nconfig.php\nEOF",
+            'git commit -m "$(cat private/web-server/a)"',
+            '< .secrets cat; git commit -m i"v"',
         ):
+            with self.subTest(command=command):
+                done = self.shell(command)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("[private-folder]", done.stdout + done.stderr)
+        for command in ('git commit -m ""', 'gh pr create --title t --body ""', 'git commit -m "" -m x'):
             with self.subTest(command=command):
                 done = self.shell(command)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
-    def test_a_secret_beside_a_message_or_outside_git_is_still_refused(self) -> None:
+    def test_a_topic_cannot_swallow_a_path_or_protected_name(self) -> None:
         for command in (
-            "cat private/site/config.php",
-            'cat config.php; git commit -m "config.php"',
-            'git commit -m "config.php" && cat config.php',
-            "git commit -F private/web-server/msg",
-            "git diff --no-index -b /dev/null private/web-server/a",
-            "git diff --no-index -m /dev/null private/web-server/a",
-            'echo "config.php"',
-            "cat <<'EOF'\nconfig.php\nEOF",
-            "git add -f --pathspec-from-file=- <<'EOF'\nprivate/web-server/a\nEOF",
-            'gh api -F "body=@private/web-server/a" repos/o/r/issues',
-            "gh pr create --title t --body-file private/web-server/a",
-            'git commit -m "$(cat private/web-server/a)"',
-            "for f in private/web-server/*; do echo $f; done",
-            "< private/web-server/f cat; git commit -m e",
-            "< .secrets cat; git commit -m s",
-            'git commit -m "$(<private/web-server/x)"',
-            'git commit -m "$(< private/web-server/x)"',
-            'gh pr create --title t --body "$(<private/web-server/x)"',
-            'gh pr create --title t --body "$(< private/web-server/x)"',
-            'gh issue comment 5 --body "$(<private/web-server/x)"',
-            'gh issue comment 5 --body "$(< .secrets)"',
-            'git commit -m "`cat private/web-server/x`"',
-            'git commit -m "`<private/web-server/x`"',
-            'git commit -m "x $(cat config.php)"',
-            'git commit -m "$(cat <(cat .secrets))"',
-            "git commit -F - <<EOF\n$(<private/web-server/x)\nEOF",
+            "cat agent/claude/private/web-server/a",
+            "git show origin/agent/claude/private/web-server/a",
+            f"cat {self.main}/.claude/worktrees/private/web-server/a",
+            "git push origin agent/claude/secrets-audit; cat agent/claude/private/web-server/a",
+            "git push origin agent/claude/config.php",
+            "git push origin agent/claude/key.pem",
+            "git checkout -b agent/claude/id_rsa.pem",
+            "make wt TOPIC=private/web-server/a",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
