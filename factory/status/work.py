@@ -120,10 +120,13 @@ def build_projects(
     topics = owners.assign(
         builder.branch_lane, prs, unowned.ID, resolver
     )  # why: unowned lanes get a project or a topic
+    # why: a worktree lane whose branch moved to a project is that project's lane, not a second one in Unowned
+    live, moved = unowned.split_moved(live, builder.branch_lane)
     for ev in evs:
         builder.add_event(ev)
     projects = builder.finish(builder.add_prs(), now or events.now())
     unowned.finish(projects, live, prs, Project, Lane)
+    unowned.fill_moved(projects, moved)
     unowned.life(projects, prs, trees or ())
     waves.split_unowned(projects, now or events.now(), topics)
     return projects

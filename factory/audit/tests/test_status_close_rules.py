@@ -556,6 +556,21 @@ class UnownedProject(unittest.TestCase):
         (p,) = self.built(work.Logs(evs, [], {"p": page("active")}, [], trees=[]))["projects"]
         self.assertEqual([(ln["id"], ln["status"], ln["eta"]) for ln in p["lanes"]], [("P-L1", "running", "")])
 
+    def test_a_worktree_lane_whose_branch_names_a_project_shows_once_in_that_project(self) -> None:
+        tree = unowned.Tree("site-index-x", "agent/claude/site-index-x")
+        pages = {"site-index": page("active")}
+        data = self.built(work.Logs([], [], pages, [], trees=[tree]))
+        self.assertEqual(waves(data), [])
+        (p,) = [p for p in data["projects"] if p["id"] == "site-index"]
+        self.assertEqual([ln["id"] for ln in p["lanes"]], ["U-site-index-x"])
+        self.assertEqual((p["lanes"][0]["status"], p["lanes"][0]["branch"]), ("running", tree.branch))
+
+    def test_an_unmatched_worktree_becomes_exactly_one_one_off(self) -> None:
+        tree = unowned.Tree("zzz-q", "agent/claude/zzz-q")
+        data = self.built(work.Logs([], [], {"site-index": page("active")}, [], trees=[tree]))
+        ids = [ln["id"] for p in data["projects"] for ln in p["lanes"]]
+        self.assertEqual(ids, ["U-zzz-q"])
+
     def test_the_next_carrier_reopens_a_closed_unowned_project_as_running(self) -> None:
         evs, prs = self.closed_episode()
         p = self.unowned(self.built(work.Logs(evs, [*prs, pr(12, "agent/claude/new")], {}, [], trees=[])))

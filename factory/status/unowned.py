@@ -142,6 +142,35 @@ def claim(
     return live
 
 
+def split_moved(
+    live: Mapping[str, Tree], branch_lane: Mapping[str, tuple[str, str]]
+) -> tuple[dict[str, Tree], dict[tuple[str, str], Tree]]:
+    # why: owners.assign moves a worktree's branch to a project after claim(); split live into the still-unowned
+    # lanes and the moved ones, keyed by (project, lane)
+    stay: dict[str, Tree] = {}
+    moved: dict[tuple[str, str], Tree] = {}
+    for lid, t in live.items():
+        key = branch_lane.get(t.branch, (ID, lid))
+        if key[0] == ID:
+            stay[lid] = t
+        else:
+            moved[key] = t
+    return stay, moved
+
+
+def fill_moved(projects: Iterable[Any], moved: Mapping[tuple[str, str], Tree]) -> None:
+    # why: a moved worktree lane keeps its branch and runs, as finish() does for an unowned one
+    for (pid, lid), tree in moved.items():
+        ln = next((x for p in projects if p.id == pid for x in p.lanes if x.id == lid), None)
+        if ln is None:
+            continue
+        if ln.status == "queued":
+            ln.status = "running"
+        ln.branch = ln.branch or tree.branch
+        ln.started = ln.started or tree.started
+        ln.text = ln.text or f"worktree {tree.folder}, no PR yet"
+
+
 def lane_what(ln: LaneLike, titles: Mapping[int, str]) -> str:
     title = next((titles[n] for n in reversed(ln.prs) if titles.get(n)), "")
     return ln.what or title or ln.text or ln.branch or ln.id
