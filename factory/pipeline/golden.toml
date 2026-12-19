@@ -75,6 +75,12 @@ name = "source"
 paths = ["site/admin/**", "site/admin-feed/**"]
 source = ["www/admin/**", "www/admin-feed/**"]
 
+# source: temporary hand-made pages, owner will remove them; they may differ when the PR's diff touches them.
+[[kind]]
+name = "source"
+paths = ["site/agents/**", "site/option/**"]
+source = ["www/agents/**", "www/option/**"]
+
 # source: the agents page lists the rulings, so it and the search index may differ only when the PR's diff touches the
 # page or wiki/rulings.toml (R52 reword, 2026-12-18).
 [[kind]]
