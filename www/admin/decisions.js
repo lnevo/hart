@@ -354,6 +354,8 @@
     paintHistory(answers);
   }
 
+  // why: the contrast sweep (www/scripts/admin_contrast.py) paints sample cards through this, as it has no feed
+  window.HARTDecisions = { paintWaiting: paintWaiting, paintHistory: paintHistory };
   refresh();
   setInterval(refresh, REFRESH_MS);
 })();
