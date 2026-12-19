@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 const DECISION_ID = '/^D\d{4}-[0-9a-f]{4}$/';
 const FEED_WINDOW_S = 300;
+const HISTORY_S = 3 * 86400;
 const LETTERS = 'ABCDEF';
 
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
@@ -47,17 +48,71 @@ function feed_secret(string $dir): string
     return is_string($secret) ? $secret : '';
 }
 
-// The decisions waiting on the owner: the status portal's summary.json, beside this site's files.
-function waiting_options(): array
+// One line of text: control characters become spaces, cut to $max characters.
+function clean(string $text, int $max): string
+{
+    $text = trim((string) preg_replace('/[\x00-\x1f\x7f]+/u', ' ', $text));
+    return mb_substr($text, 0, $max);
+}
+
+// The decisions waiting on the owner, by id: the status portal's summary.json, beside this site's files.
+function waiting_items(): array
 {
     $file = getenv('HART_DECISIONS_WAITING') ?: dirname(__DIR__, 2) . '/status/data/summary.json';
     $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
     $out = [];
     foreach (is_array($data['decisions'] ?? null) ? $data['decisions'] : [] as $item) {
         if (is_array($item) && is_string($item['id'] ?? null) && is_array($item['options'] ?? null)) {
-            $out[$item['id']] = count($item['options']);
+            $out[$item['id']] = $item;
         }
     }
+    return $out;
+}
+
+function waiting_options(): array
+{
+    return array_map(fn($item) => count($item['options']), waiting_items());
+}
+
+// A chat answer posted by the Mac: the HMAC covers the word "post", the time as sent and the body as sent.
+function post_signature(string $secret, string $t, string $body): string
+{
+    return hash_hmac('sha256', "post\n$t\n$body", $secret);
+}
+
+function post_signature_ok(string $secret, string $t, string $body, string $sig, int $now): bool
+{
+    if ($secret === '' || $sig === '' || !ctype_digit($t) || strlen($t) > 12 || abs($now - (int) $t) > FEED_WINDOW_S) {
+        return false;
+    }
+    return hash_equals(post_signature($secret, $t, $body), strtolower($sig));
+}
+
+// The answers of the last HISTORY_S seconds, newest first: the first line with a pick per id, GM tray or chat (the Mac refuses a later pick on an answered decision).
+function recent_answers(array $lines, int $now): array
+{
+    $latest = [];
+    foreach ($lines as $r) {
+        $at = is_string($r['at'] ?? null) ? strtotime($r['at']) : false;
+        if (($r['type'] ?? '') !== 'answer' || !is_string($r['id'] ?? null) || ($r['pick'] ?? '') === '' || $at === false || isset($latest[$r['id']])) {
+            continue;
+        }
+        if ($now - $at > HISTORY_S) {
+            $latest[$r['id']] = null;
+            continue;
+        }
+        $latest[$r['id']] = [
+            'id' => $r['id'],
+            'pick' => (string) $r['pick'],
+            'option' => (string) ($r['option'] ?? ''),
+            'question' => (string) ($r['question'] ?? ''),
+            'note' => (string) ($r['note'] ?? ''),
+            'where' => ($r['where'] ?? '') === 'chat' ? 'chat' : 'tray',
+            'at' => $r['at'],
+        ];
+    }
+    $out = array_values(array_filter($latest));
+    usort($out, fn($a, $b) => strcmp($b['at'], $a['at']));
     return $out;
 }
 
