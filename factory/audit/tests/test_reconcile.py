@@ -138,6 +138,11 @@ class MisfiledNoteTest(unittest.TestCase):
         for prs in ([], [Pr(9, "OPEN", "b", ("demo", "T4"))]):
             self.assertEqual(writes(reconcile.plan(evs, prs, [], NOW), "lane"), [])
 
+    def test_a_note_under_a_real_project_ignores_a_merged_pr_of_another_project_with_the_same_lane_id(self) -> None:
+        evs = [{"at": at(60), "kind": "note", "text": "ETA", "project": "alpha", "lane": "L1", "eta": eta(120)}]
+        merged = Pr(9, "MERGED", "agent/claude/l1", ("beta", "L1"))
+        self.assertEqual(writes(reconcile.plan(evs, [merged], [], NOW), "lane"), [])
+
 
 class OneOffLaneTest(unittest.TestCase):
     def test_a_note_only_lane_whose_pr_merged_gets_one_merged_event(self) -> None:

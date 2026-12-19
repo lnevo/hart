@@ -284,7 +284,7 @@ def add_one_off(out: Plan, d: Draft, prs: list[lane_truth.Pr], trees: list[lane_
 
 def misfiled_merge(row: lane_truth.Row, prs: list[lane_truth.Pr]) -> lane_truth.Verdict | None:
     # why: an ETA noted under the wrong project never matches its PR's Lane line; a note-only row ends with that PR
-    if row.worktree or row.branches:
+    if row.project != unowned.ID or row.worktree or row.branches:
         return None
     same = [pr for pr in prs if pr.lane is not None and pr.lane[1].casefold() == row.lane.casefold()]
     if any(pr.state == "OPEN" for pr in same):
