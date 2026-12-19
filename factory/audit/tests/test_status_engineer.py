@@ -12,7 +12,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/status", "factory/agent")
 import engineer  # noqa: E402
 
-NOW = datetime(2026, 12, 19, 17, 50, tzinfo=UTC)  # 12:50 EST
+NOW = datetime(2026, 12, 19, 17, 50, tzinfo=UTC)  # why: 12:50 EST
 
 
 def body(line: str) -> str:
@@ -41,8 +41,15 @@ class EngineerRow(unittest.TestCase):
         self.assertEqual(r["context"], 41)
 
     def test_no_row_for_bad_input(self):
-        for text in (None, "", "no section", body("Next step: y. Context about 52%."), body("Context: 152% at 2026-12-19 12:40 EST"),
-                     body("Context: 5% at 2026-12-19 12:40 PST"), body("Context: 5% at 2026-13-45 12:40 EST")):
+        for text in (
+            None,
+            "",
+            "no section",
+            body("Next step: y. Context about 52%."),
+            body("Context: 152% at 2026-12-19 12:40 EST"),
+            body("Context: 5% at 2026-12-19 12:40 PST"),
+            body("Context: 5% at 2026-13-45 12:40 EST"),
+        ):
             self.assertEqual(engineer.rows(text, NOW), [], text)
 
     def test_line_outside_the_section_is_ignored(self):

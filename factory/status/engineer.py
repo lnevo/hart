@@ -1,5 +1,3 @@
-"""The cloud Engineer's row for Running today: its context line in PR #2780's state section (headquarters lane T3)."""
-
 from __future__ import annotations
 
 import re
@@ -11,7 +9,7 @@ PR = 2780  # why: the Engineer's only state home; its body has a "## Engineer st
 NAME = "Engineer"
 STALE = timedelta(hours=2)  # why: same age as sessions.STALE; an older reading is a dead or idle session
 EASTERN = ZoneInfo("America/New_York")
-# Format: "Context: 52% at 2026-12-19 12:40 EST" and, optionally, " model opus 4.7" after it
+# why: the line is "Context: 52% at 2026-12-19 12:40 EST", then optionally ", model opus 4.7"
 LINE = re.compile(
     r"^\s*(?:[-*]\s*)?Context:\s*(\d{1,3})%\s+at\s+(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)\s*([A-Za-z]{1,3}|[+-]\d\d:?\d\d)"
     r"(?:\s*[,;]?\s*model\s+(.+?))?\s*$",
@@ -53,14 +51,14 @@ def rows(body: str | None, now: datetime) -> list[dict[str, Any]]:
     if tz is None or pct > 100:
         return []
     when = local.replace(tzinfo=tz)
-    fresh = now - when <= STALE
+    fresh = now - when <= STALE  # why: a stale reading keeps the row with no number, as sessions.build does
     return [
         {
             "session": "engineer",
             "name": NAME,
             "model": (m[5] or "").strip(),
             "projects": [],
-            "context": pct if fresh else None,  # why: a stale reading lists the row with no number, as sessions.build does
+            "context": pct if fresh else None,
             "at": when.isoformat(),
         }
     ]
