@@ -106,12 +106,19 @@ def problem(
 ) -> tuple[str, str] | None:
     # why: each parsed command is matched too, so a secret beside a message (`cat x; git commit -m x`) is found
     del cwd, main_of, git  # why: the rule reads the command's text only
-    text = command
+    # why: the message's own place in the line is unknown, so strip it from the first and from the last match;
+    # a short message cannot then cut a secret that stands before it (a leading redirection) in both readings
+    first = last = command
+    messages: list[str] = []
     for cmd in commands:
         found, texts = _command_secret(cmd)
         if found:
             return "private-folder", f"the command names {found!r}"
-        for message in texts:
-            text = text.replace(message, "", 1)
-    found = secret_in(text)
+        messages += texts
+    # why: longest first, so a short message cannot cut into a longer one that holds it
+    for message in sorted(messages, key=len, reverse=True):
+        first = first.replace(message, "", 1)
+        head, sep, tail = last.rpartition(message)
+        last = head + tail if sep else last
+    found = secret_in(first) or secret_in(last)
     return ("private-folder", f"the command names {found!r}") if found else None

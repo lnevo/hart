@@ -144,6 +144,8 @@ class SecretFiles(unittest.TestCase):
             "gh pr create --title t --body-file private/web-server/a",
             'git commit -m "$(cat private/web-server/a)"',
             "for f in private/web-server/*; do echo $f; done",
+            "< private/web-server/f cat; git commit -m e",
+            "< .secrets cat; git commit -m s",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
