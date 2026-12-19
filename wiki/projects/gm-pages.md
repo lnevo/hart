@@ -1,7 +1,6 @@
 # Admin pages polish
 
-Status: active (2026-12-18)
-Lead: Dispatcher desk, since 2026-12-19 08:50
+Status: done (2026-12-19)
 Goal: Polishes the admin pages under `www/admin/` after the admin pages bundle (#2763). Each owner item becomes a lane here. Lanes L1 to L7 are merged, L8 was cancelled, and L9, the GM page ticket cell, is running.
 
 Owner: the owner. There is no separate lead: the Dispatcher desk runs the lanes and the Superintendent brings the owner's items. Further owner requests about the admin pages become lanes here.
@@ -18,7 +17,8 @@ Owner: the owner. There is no separate lead: the Dispatcher desk runs the lanes 
 | L6 | Themes | claude | | #2781 | Merged |
 | L7 | Report cards on the Superintendent page | claude | | #2781, #2788 | Merged |
 | L8 | Cancelled, never launched | | | | Cancelled |
-| L9 | GM page: ticket cell on one line, send beside the input (owner ticket T1218-fa0689) | site-builder | | | Running |
+| L9 | GM page: ticket cell on one line, send beside the input (owner ticket T1218-fa0689) | site-builder | | #2798 | Merged |
+| L10 to L15 | Admin page polish: L10 #2800, L11 #2802, L12 #2804, L13 #2805, L14 #2815 (ticket box pinned to the bottom of the tray), L15 #2816 (shared lane filters, #upnext list) | site-builder | | see lane | Merged |
 
 L4, L6 and L7 also carried the send box (#2781, #2788).
 
