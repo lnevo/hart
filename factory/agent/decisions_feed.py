@@ -187,11 +187,3 @@ def pull_quietly() -> None:
             print(f"decisions pull: recorded ticket {', '.join(tickets)}", file=sys.stderr)
     except (DecisionError, OSError, ValueError) as err:
         print(f"decisions pull: {err}", file=sys.stderr)
-    try:
-        import decisions_post  # why: it imports this module
-
-        posted = decisions_post.post_pending()
-        if posted:
-            print(f"decisions post: chat answer {', '.join(posted)} posted", file=sys.stderr)
-    except (DecisionError, OSError, ValueError) as err:
-        print(f"decisions post: {err}", file=sys.stderr)

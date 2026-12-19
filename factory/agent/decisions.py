@@ -689,9 +689,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Recorded in {answers_file()}:")
             print(block(rec["id"], rec["project"], rec["lane"], rec["pick"], rec["option"]))
             print(tell_line(rec))
-            import decisions_post  # why: it imports this module, so it loads when the command runs
-
-            print(decisions_post.post_chat(rec))
         elif args.cmd == "pull":
             import decisions_feed  # why: the feed module imports this one, so it loads here, when the command runs
 

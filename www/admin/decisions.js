@@ -330,7 +330,7 @@
       var what = el("div");
       what.append(el("b", a.pick, { class: "letter" }), document.createTextNode(a.option));
       if (a.note) what.append(el("small", "\u201c" + a.note + "\u201d"));
-      row.append(what, el("time", (a.where === "chat" ? "chat" : "GM tray") + " \u00b7 " + day(a.at) + " " + clock(a.at), { datetime: a.at }));
+      row.append(what, el("time", day(a.at) + " " + clock(a.at), { datetime: a.at }));
       host.append(row);
     });
   }
