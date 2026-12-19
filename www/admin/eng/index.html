@@ -433,8 +433,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .string-svg {
   display: block;
   width: 100%;
-  height: clamp(235px, calc(100dvh - 465px), 410px);
-  max-height: 410px;
+  min-width: 640px;
+  height: auto;
 }
 .st-band { cursor: pointer; transition: fill 0.14s ease; }
 .st-band:hover { fill: var(--hover-tint); }
@@ -1098,7 +1098,6 @@ table.ledger td:first-child{min-width:11rem;max-width:18rem}
 }
 
 @media(max-width:760px){.string-wrap{padding-inline:4px}.seg,.slot-rail{flex-wrap:wrap}.slot-block{min-width:112px}}
-.string-svg{min-width:0;height:auto;max-height:min(410px,60dvh)}
 html[data-theme=dark] :is(.g-bar,.slot-block){color:var(--hq-181108)}
 html[data-theme=dark] .st-btn[aria-pressed=true]{border-color:var(--brand)}
 .g-bar[style*="--brass"]{color:var(--hq-181108)}
@@ -1332,10 +1331,12 @@ function paint(id){
   live.textContent="header:not(.mast)>div:first-child,.desk .tray,.strip,.wing>summary,.ribbon,.tree .chief,.primary,button[aria-pressed=true],thead,th{background:"+p.box+" !important;color:"+p.ink+" !important;border-color:"+p.line+" !important}header:not(.mast)>div:first-child{border-left:4px solid "+p.edge+" !important}header:not(.mast)>div:first-child .cap{color:"+p.cap+" !important}header:not(.mast) h1{color:"+p.ink+" !important}.desk .box,.box,.pair .box{border-top:4px solid "+p.box+" !important}.desk .box:nth-child(even){border-top-color:"+p.card+" !important}.desk .tray,.strip,.wing>summary,.ribbon{border-top-color:"+p.edge+" !important}main :is(a,.row b,h2,h3,summary,button){color:"+accent+" !important}.desk .tray :is(a,h2,h3,button,summary,b,p,small),.strip :is(a,b),.wing>summary,.wing>summary span,.ribbon,.ribbon a,.tree .chief,thead,th,button[aria-pressed=true],.primary{color:"+p.ink+" !important}.meter i,.track i{background:"+p.edge+" !important}.desk .tray{--sheet:"+p.card+";--wash:"+p.box+";--line:"+p.line+"}.desk .tray button{background:"+p.card+" !important;color:"+p.ink+" !important;border-color:"+p.line+" !important}.desk .tray button[aria-pressed=true]{background:"+p.edge+" !important;color:#1a1406 !important}.ok,.wire b,.grade b,.grade .row b,#lamps{color:"+tone+" !important;border-color:"+tone+" !important}body{--green:"+tone+" !important;--ok:"+tone+" !important;--ok-text:"+tone+" !important;--ok-bg:"+(dark?shade(p.box,-22):shade(p.box,148))+" !important}.node:not(.bad) i,html.night .node:not(.bad) i{background:radial-gradient(circle at 38% 30%,#fff7ea,"+p.cap+" 70%) !important;box-shadow:0 0 0 .35em #1b1511,0 0 0 .45em "+p.edge+",0 0 1.2em "+p.cap+" !important}.map svg path[stroke='#85cec6']{stroke:"+p.cap+" !important}.chart svg[style*='80dbb1']{color:"+p.cap+" !important}html:not(.night) .metric svg[style*='80dbb1']{color:"+tone+" !important}html.night .metric svg[style*='80dbb1'],[data-theme=dark] .metric svg[style*='80dbb1']{color:"+p.cap+" !important}.map .node.bad,.map .node.bad span{color:var(--red) !important}"+(dark?".night body,[data-theme=dark] body{--paper:"+shade(p.box,-42)+" !important;--sheet:"+p.box+" !important;--cell:"+shade(p.box,-14)+" !important;--line:"+p.line+" !important}.night header:not(.mast),[data-theme=dark] header:not(.mast),.night body>.mast,[data-theme=dark] body>.mast{background:"+shade(p.box,-42)+" !important}.night .box,[data-theme=dark] .box{background:"+p.box+" !important}.night .wire>*,[data-theme=dark] .wire>*{background:"+shade(p.box,-14)+" !important;color:"+p.ink+" !important}":"html:not(.night) body{--rust:"+tone+" !important;--brand:"+tone+" !important;--ok:"+tone+" !important;--link:"+tone+" !important}html:not(.night) :is(.cap,h2,h3,a,.row b,.ok,.wire b,.grade b,.grade .row b,summary){color:"+tone+" !important}html:not(.night) .desk .tray :is(.cap,h2,h3,a,b,button,summary,p,small),.strip :is(a,b),.wing>summary,.wing>summary span,.ribbon,.ribbon a,.ribbon b{color:"+p.ink+" !important}html:not(.night) .map :is(.node,.maplabel){color:#fff5e6 !important}html:not(.night) .map .node span{color:#dfc9af !important}html:not(.night) .map .node.bad,html:not(.night) .map .node.bad span{color:#ffa698 !important}html:not(.night) header:not(.mast)>div:first-child .cap{color:"+p.cap+" !important}html:not(.night) :is(.tb-kicker,.dir-kicker){color:"+tone+" !important}html:not(.night) main .box.strip :is(a,b,span){color:"+p.ink+" !important}");
 }
 PALETTES.forEach(([id,name])=>{const o=document.createElement("option");o.value=id;o.textContent=name;select.appendChild(o)});
-let saved="pine";
-try{saved=localStorage.getItem("hart-hq-r2-palette-eng")||"pine"}catch{}
+/* This page opens on its department palette (blueprint); the dropdown pick is kept per page. */
+const DEFAULT_PALETTE="blueprint";
+let saved=DEFAULT_PALETTE;
+try{saved=localStorage.getItem("hart-hq-r2-palette-eng")||DEFAULT_PALETTE}catch{}
 const q=new URLSearchParams(location.search).get("palette");if(q)saved=q;
-if(!PALETTES.some(p=>p[0]===saved))saved="pine";
+if(!PALETTES.some(p=>p[0]===saved))saved=DEFAULT_PALETTE;
 select.value=saved;
 paint(saved);
 setTimeout(()=>paint(select.value),0);
@@ -1732,7 +1733,10 @@ const COLD_TRAIN = [
 
 function renderStringline() {
   const svg = document.getElementById("string-svg");
-  const W = 980, L = 216, R = 950, T = 30, B = 388;
+  /* The plot is as wide as its pane, like Neon's original: the viewBox follows the pane width so type stays at its drawn size. */
+  const W = Math.max(640, Math.round(svg.parentElement.clientWidth - 36)), H = 410;
+  const L = W < 800 ? 190 : 216, R = W - 30, T = 30, B = 388;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const xOf = sec => L + (sec / SL_SCALE) * (R - L);
   const activeStage = state.selected;
 
@@ -2087,16 +2091,13 @@ document.querySelectorAll(".deck-tab").forEach(tab => {
 
 renderAll();
 
-// Measure the actual space above the plot, including wrapped labels and fonts.
+// Draw the plot again when its pane changes width.
+let plotW = 0;
 function fitStringline() {
-  const plot = document.getElementById("string-svg");
-  const top = plot.getBoundingClientRect().top + window.scrollY;
-  plot.style.height = Math.min(410, Math.max(innerWidth < 961 ? 150 : 100, innerHeight - top - 18)) + "px";
+  const w = document.getElementById("string-wrap").clientWidth;
+  if (w && w !== plotW) { plotW = w; renderStringline(); }
 }
-const plotObserver = new ResizeObserver(fitStringline);
-document.querySelectorAll(".mast,.title-block,.instruments,.string-pane .pane-bar,.train-controls")
-  .forEach(node => plotObserver.observe(node));
-window.addEventListener("resize", fitStringline);
+new ResizeObserver(fitStringline).observe(document.getElementById("string-wrap"));
 fitStringline();
 </script>
 

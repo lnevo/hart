@@ -84,6 +84,44 @@ def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str,
     return cards
 
 
+def breakdown(card: str, got: Mapping[str, Any], rubric: Mapping[str, Any]) -> dict[str, Any]:
+    # why: the status portal shows score()'s own numbers, so it keeps no second formula; a measure's target is the
+    # why: first value its table scores 10 (cards-detail.json)
+    measures = flat(got)
+    done = score(measures, rubric)[card]
+    weight = weights(rubric, card)
+    spec = rubric.get(card, {})
+    areas = []
+    for a in done["areas"]:
+        rows = []
+        for key, table in spec[a["area"]].items():
+            ten = next((x for x, y in table if y >= 10), None)
+            have = key in measures
+            rows.append(
+                {
+                    "key": key,
+                    "name": tables.plain_name(key),
+                    "value": measures.get(key),
+                    "shown": tables.figure(key, measures[key]) if have else None,
+                    "target": None if ten is None else tables.figure(key, ten),
+                    "table": table,
+                    "points": a["parts"].get(key),
+                }
+            )
+        letter = None if a["score"] is None else report_cards_page.letter(a["score"], 10)
+        areas.append(
+            {
+                "area": a["area"],
+                "weight": weight.get(a["area"], 1.0),
+                "score": a["score"],
+                "grade": letter,
+                "measures": rows,
+            }
+        )
+    keys = ("value", "raw", "letter", "incomplete")
+    return {**{k: done[k] for k in keys}, "lift": lift(rubric, card), "areas": areas}
+
+
 def lift(rubric: Mapping[str, Any], card: str) -> float:
     # why: R64 (owner D1214-05f7): a rubric change that measures a card under its earned floor records it at the
     # why: floor; [options.lift.<card>] is that gap, added to the card only, so each area keeps its real value
@@ -551,9 +589,11 @@ def parser() -> argparse.ArgumentParser:
             "handcheck",
             "rubric",
             "kept",
+            "breakdown",
             "adjust",
         ),  # fmt: skip
         help="kept: score the kept measures files given as JSON on stdin (report_cards_cadence.score_kept); "
+        "breakdown: each {card, measures, rubric} on stdin as its areas and measures (factory/status/cards_detail.py); "
         "rescale: after a rubric change lowers a --card, scale its earlier points so the new point is the high; "
         "adjust: a one-off point set by hand for one --card, --to or --by, with --reason (R65); no later run reads it",
     )
@@ -593,6 +633,11 @@ def score_kept(items: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
             "on_main": kept.get("on_main") is True,
         }
     return out
+
+
+def breakdown_kept(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any] | None]:
+    # why: the status portal's build (factory/status/cards_detail.py) runs this once for every card's latest point
+    return [breakdown(i["card"], i["measures"], tomllib.loads(i["rubric"])) for i in items]
 
 
 def check_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -639,7 +684,11 @@ def main(argv: list[str] | None = None) -> int:
         done = tables.refresh(SCORES, scored_for, recent_for)
         print("area tables rebuilt: " + (", ".join(done) or "none changed"))
         return 0
-    plain = {"handcheck": handcheck, "kept": lambda: print(json.dumps(score_kept(json.loads(sys.stdin.read()))))}
+    plain = {
+        "handcheck": handcheck,
+        "breakdown": lambda: print(json.dumps(breakdown_kept(json.loads(sys.stdin.read())))),
+        "kept": lambda: print(json.dumps(score_kept(json.loads(sys.stdin.read())))),
+    }
     if args.command in plain:
         plain[args.command]()
         return 0
