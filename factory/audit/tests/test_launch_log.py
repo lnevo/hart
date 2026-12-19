@@ -61,7 +61,9 @@ class Record(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "launch-log.tsv"
             path.write_text("2026-12-19T08:00:00-05:00\tapi\t4\tL2\u2028x\tjob\n", encoding="utf-8")
-            self.assertEqual(launch_log.read(path), ([launch_log.parse("2026-12-19T08:00:00-05:00\tapi\t4\tL2\u2028x\tjob")], 0))
+            self.assertEqual(
+                launch_log.read(path), ([launch_log.parse("2026-12-19T08:00:00-05:00\tapi\t4\tL2\u2028x\tjob")], 0)
+            )
 
     def test_appends_keep_earlier_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
