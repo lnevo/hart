@@ -1,0 +1,8 @@
+phase,pattern
+queued,in line behind
+merged,Merged #|ended with exit 0
+conflict,conflicts with main
+update-branch,behind main|update-branch|head moved
+wait-check,not registered|waiting for GitHub|waiting for the merge
+armed,auto-merge armed
+guards,guards passed|marked ready
