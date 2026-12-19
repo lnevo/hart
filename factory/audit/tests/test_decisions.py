@@ -462,7 +462,7 @@ class Funnel(Pages):
         later = AT + timedelta(days=decisions.ANSWER_DAYS, hours=1)
         new = self.ask(at=later)["id"]
         evs = self.logged()
-        self.assertEqual([w.id for w in decisions.questions(evs)], [new])
+        self.assertEqual([w["id"] for w in decisions.questions(evs)], [new])
         self.assertEqual(decisions.state_of(new, evs, []).state, "waiting")
         self.assertEqual(decisions.state_of(old, evs, []).state, "answered")
 
