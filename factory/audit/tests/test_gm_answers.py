@@ -233,7 +233,13 @@ class Php(unittest.TestCase):
 
     def chat_line(self, body: dict) -> None:
         # why: an older build wrote chat lines to the site; they stay in answers.jsonl
-        line = {"seq": 99, "type": "answer", "where": "chat", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **body}
+        line = {
+            "seq": 99,
+            "type": "answer",
+            "where": "chat",
+            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            **body,
+        }
         with (self.private / "answers.jsonl").open("a") as f:
             f.write(json.dumps(line) + "\n")
 
