@@ -98,7 +98,15 @@ def _option(word: str, values: frozenset[str]) -> tuple[list[str], str, bool]:
     # why: returns the words to check, what the next word is ("pattern", "value", "other" or ""), and whether a pattern is given
     if word.startswith("--"):
         name, eq, tail = word.partition("=")
-        kind = "pattern" if name in PATTERN_FLAGS else "value" if name in FILE_FLAGS else "other" if name in GREP_VALUES else ""
+        kind = (
+            "pattern"
+            if name in PATTERN_FLAGS
+            else "value"
+            if name in FILE_FLAGS
+            else "other"
+            if name in GREP_VALUES
+            else ""
+        )
         if eq:
             return ([tail] if kind == "value" else []) if kind else [word], "", kind in ("pattern", "value")
         return [], kind, kind in ("pattern", "value")
