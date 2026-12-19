@@ -1,7 +1,7 @@
 # Budget controls
 
 Status: active (2026-12-19)
-Lead: Dispatcher desk, since 2026-12-19 00:52
+Lead: budget-controls lead, since 2026-12-19 08:48
 Goal: Show which pool each job draws from and what it really spent. Keep the plan and the API balance on the owner's targets to Thursday 2026-12-24 19:00.
 
 Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is built on the plan with Agent subagents.
