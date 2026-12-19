@@ -63,10 +63,10 @@ def load_balance(path: Path, now: datetime) -> Reading:
     # why: one owner-kept value, `balance = <dollars>` and `at = "<ISO local time>"`; anything else raises ValueError
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise ValueError(f"no API balance set in {path}; make api-pace BALANCE=<dollars> AT=<ISO time>") from None
+    except FileNotFoundError as exc:
+        raise ValueError(f"no API balance set in {path}; make api-pace BALANCE=<dollars> AT=<ISO time>") from exc
     except tomllib.TOMLDecodeError as exc:
-        raise ValueError(f"{path}: {exc}") from None
+        raise ValueError(f"{path}: {exc}") from exc
     balance, at = data.get("balance"), data.get("at")
     if isinstance(balance, bool) or not isinstance(balance, (int, float)) or not math.isfinite(balance) or balance < 0:
         raise ValueError(f"{path}: balance must be dollars, 0 or more")
