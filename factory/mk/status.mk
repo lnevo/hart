@@ -59,5 +59,9 @@ status-preview:  ## The status portal as it will look once branches merge: make 
 	@$(if $(strip $(value BRANCHES)),:,echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2)
 	@$(PY) factory/status/preview.py $(call sh_args,BRANCHES) $(if $(value OUT),--out $(call sh_arg,OUT))
 
+.PHONY: job-queue
+job-queue:  ## Next queued job (~/.cache/hart/job-queue.toml): printed as a claude-api-job command when make capacity CAN=edit says go and its prerequisite PRs are merged; LAUNCH=1 starts it; held items are skipped. The desk tick calls it
+	@$(PY) factory/agent/job_queue.py $(if $(filter 1 yes true,$(value LAUNCH)),--launch)
+
 capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold; HOST=mac with CAN=heavy counts the Mac slot only; WAIT=1 [TIMEOUT=20m] checks every 30 s until go, default 30m); CAN=heavy says which host a job that may run remotely goes to: Windows when the Mac is busy and a Windows slot is free
 	@$(PY) factory/agent/capacity.py $(if $(value CAN),--can $(call sh_arg,CAN)) $(if $(filter 1 yes true,$(value WAIT)),--wait $(if $(value TIMEOUT),--timeout $(call sh_arg,TIMEOUT))) $(if $(value HOST),--host $(call sh_arg,HOST))
