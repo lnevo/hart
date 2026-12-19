@@ -28,6 +28,7 @@ class Lane:
     eta_at: str = ""  # why: the ETA as a full time: its next HH:MM after the note that gave it
     eta_cleared: bool = False  # why: reconcile.py cleared a passed ETA; work_check does not count the blank as a gap
     blocker: str = ""
+    prio: int | None = None  # why: the desk's rank from make note PRIO=; the GM page's Up next sorts by it
     started: str = ""
     updated: str = ""
     carried: bool = False  # why: an Unowned lane that started on another day than its wave (waves.split_unowned)

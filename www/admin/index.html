@@ -103,7 +103,10 @@ header>div:last-child .cap{color:var(--rust)}
 #decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
 .tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
-.running .row{padding-block:13px}.running .late{color:var(--rust)}
+.running .row{padding-block:.2em;white-space:nowrap}.running .row>.mark.late{color:var(--rust);font-weight:800}
+.running .rblk{margin-bottom:.4em}.running h3.blk{font:700 .72rem system-ui;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:.3em 0 .1em}
+.running .row>.ttl{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}.running .row>.mark{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.9em}
+.running .more{display:block;font-size:.8rem;text-align:right}.running #running-rows{height:19.5rem;overflow:hidden}
 .desk .grade .row{padding:.34rem 0}
 .grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;max-width:54px;flex:none;overflow:hidden;text-align:center;line-height:1.9;font-family:Georgia}
 .strip{background:var(--hq-192d30);color:var(--hq-efc376);border:0;border-block:2px solid var(--hq-bd934e);padding:12px 18px;font-size:.92rem}
@@ -143,7 +146,7 @@ header h1,.desk .tray{color:white}
 @media(min-width:761px){
 .desk{grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));align-items:stretch}
 .desk .box{padding:clamp(8px,1vw,16px);overflow-wrap:anywhere}
-.desk .cap{letter-spacing:.04em}.desk .row{gap:.3em}.desk .running .row{padding-block:.6em}
+.desk .cap{letter-spacing:.04em}.desk .row{gap:.3em}.desk .running .row{padding-block:.2em}
 }
 @media(min-width:761px) and (max-width:1200px){
 .desk{gap:7px;font-size:.83rem}.desk small,.desk .row,.tray button{font-size:.78rem}
@@ -166,7 +169,7 @@ html.night :is(.cap,th,.wing>summary span,.switch a){color:var(--mute)}
 html.night :is(h1,h2,h3){color:var(--ink)}
 html.night :is(.strip a,.ribbon a,.tray button,.wing>summary:hover){color:var(--brand)}
 html.night :is(.ribbon b,.switch a[aria-current],.switch a:hover){color:var(--gold)}
-html.night .running .late{color:var(--hq-ef8a8a)}
+html.night .running .row>.mark.late{color:var(--hq-ef8a8a)}
 html.night .primary,html.night main button[aria-pressed=true]{background:var(--gold);color:var(--paper);border-color:var(--gold)}
 
 /* HART masthead and page gutters */
@@ -2105,26 +2108,65 @@ function hartPaintLetters(got) {
   });
 }
 
-function hartProjectRow(project, now, built) {
-  const link = hartEl("a", null, { class: "row", href: "/admin/super/#projects" });
-  const span = document.createElement("span");
-  const title = hartField(project, "title");
-  const id = hartField(project, "id");
-  const lanes = Array.isArray(project.lanes) ? project.lanes.length : null;
-  const pct = typeof built === "string" && built ? hartShownPercent(project, built) : null;
-  const bits = [id];
-  bits.push(lanes == null ? "Missing lanes" : hartNword(lanes, "lane", "lanes"));
-  if (typeof built !== "string" || !built) bits.push("Missing built");
-  else if (pct != null) bits.push(pct + "% context");
-  span.append(document.createTextNode(title), hartEl("small", bits.join(" · ")));
-  const mark = hartEl("b");
-  const soon = hartSoonest(project, now);
-  if (soon.overdue) {
-    mark.className = "late";
-    mark.textContent = soon.eta ? soon.eta + " · Overdue" : "Overdue";
-  } else mark.textContent = soon.eta;
-  link.append(span, mark);
-  return link;
+// Running today: two blocks of fixed row counts, so the box never grows. Sessions: the readings in work.sessions; Up next: work.up_next, ordered by the build.
+const HART_SESSION_ROWS = 4, HART_NEXT_ROWS = 5, HART_WARN_PCT = 70;
+
+function hartShortModel(name) {
+  return typeof name === "string" ? name.replace(/^Claude\s+/i, "") : "";
+}
+
+function hartSessionRows(sessions, now) {
+  const rows = (Array.isArray(sessions) ? sessions : []).filter(s => s && typeof s === "object").map(s => {
+    const pct = Number.isInteger(s.context) ? s.context : null;
+    const age = pct == null ? null : hartAges(s.at, now);
+    return { name: String(s.name || "untitled"), model: hartShortModel(s.model), pct, age: age ? age.short : "", warn: pct != null && pct >= HART_WARN_PCT };
+  });
+  return rows.sort((a, b) => (b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct) || a.name.localeCompare(b.name));
+}
+
+function hartLine(parts, href, late) {
+  const row = hartEl("a", null, { class: "row", href });
+  if (href.startsWith("/")) row.setAttribute("data-local-only", "");
+  const left = hartEl("span", parts[0], { class: "ttl", title: parts[0] });
+  const right = hartEl("span", parts[1], { class: late ? "mark late" : "mark" });
+  row.append(left, right);
+  return row;
+}
+
+function hartUpNextRows(list, now) {
+  return (Array.isArray(list) ? list : []).filter(r => r && typeof r === "object").map(r => {
+    const t = hartLaneInstant(r.eta_at || r.eta, now);
+    const late = t != null && t < now;
+    const eta = r.eta ? String(r.eta) : "no ETA";
+    return {
+      title: (r.lane ? r.lane + " · " : "") + String(r.title || r.lane || ""),
+      mark: eta + " · " + String(r.state || ""),
+      late,
+      href: typeof r.url === "string" && r.url ? r.url : "/admin/super/#projects",
+    };
+  });
+}
+
+function hartPaintRunning(work, now) {
+  const rows = document.getElementById("running-rows");
+  const sess = hartSessionRows(work.sessions, now);
+  const next = hartUpNextRows(work.up_next, now);
+  const head = text => hartEl("h3", text, { class: "blk" });
+  const more = (n, href) => (n > 0 ? [hartEl("a", "+" + n + " more", { class: "more", href })] : []);
+  const sBox = hartEl("div", null, { class: "rblk" });
+  sBox.append(head("Sessions"));
+  if (!sess.length) sBox.append(hartEl("p", "no sessions", { class: "sub" }));
+  sess.slice(0, HART_SESSION_ROWS).forEach(r => {
+    const mark = r.pct == null ? "no reading" : r.pct + "% · " + r.age;
+    sBox.append(hartLine([r.name + (r.model ? " · " + r.model : ""), mark], "/admin/super/#sessions", r.warn));
+  });
+  sBox.append(...more(sess.length - HART_SESSION_ROWS, "/admin/super/#sessions"));
+  const nBox = hartEl("div", null, { class: "rblk" });
+  nBox.append(head("Up next"));
+  if (!next.length) nBox.append(hartEl("p", "nothing queued", { class: "sub" }));
+  next.slice(0, HART_NEXT_ROWS).forEach(r => nBox.append(hartLine([r.title, r.mark], r.href, r.late)));
+  nBox.append(...more(next.length - HART_NEXT_ROWS, "/admin/super/#projects"));
+  rows.replaceChildren(sBox, nBox);
 }
 
 function hartPaintWork(got, now) {
@@ -2150,12 +2192,11 @@ function hartPaintWork(got, now) {
   } else if (!running.length) {
     const total = hartLaneTotal(running);
     hartSet("lane-total", "Superintendent · " + hartNword(total, "lane", "lanes"));
-    rows.replaceChildren(hartEmpty());
+    hartPaintRunning(work, now);
   } else {
     const total = hartLaneTotal(running);
     hartSet("lane-total", total == null ? "Superintendent · Missing lanes" : "Superintendent · " + hartNword(total, "lane", "lanes"));
-    rows.replaceChildren();
-    running.forEach(project => rows.append(hartProjectRow(project, now, built)));
+    hartPaintRunning(work, now);
   }
   const merges = hartNum(work, "merged_today");
   hartSet("merges-today", merges == null ? "Missing merged_today" : hartNword(merges, "merge today", "merges today"));

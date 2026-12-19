@@ -52,6 +52,7 @@ class Note(NamedTuple):
     blocker: str = ""
     what: str = ""
     context: str = ""
+    prio: str = ""
 
 
 def parse_context(raw: str) -> int | None:
@@ -60,6 +61,15 @@ def parse_context(raw: str) -> int | None:
         return None
     if not text.isdigit() or not 0 <= int(text) <= 100:
         raise LaneError(f"CONTEXT={raw!r} is not a percent: a whole number from 0 to 100")
+    return int(text)
+
+
+def parse_prio(raw: str) -> int | None:
+    text = raw.strip()
+    if not text:
+        return None
+    if not text.isdigit() or int(text) < 1:
+        raise LaneError(f"PRIO={raw!r} is not a rank: a whole number from 1 (first)")
     return int(text)
 
 
@@ -291,10 +301,12 @@ def post_etas(slug: str, lanes: list[str], eta: str) -> list[str]:
 
 
 def post_note(note: Note) -> list[str]:
-    text, project, lane, eta, blocker, what, context_raw = note
-    context = parse_context(context_raw)
-    if context is None and not (text.strip() or eta.strip() or blocker.strip()):
-        raise LaneError('give TEXT="...", ETA=, BLOCKED= or CONTEXT=NN')
+    text, project, lane, eta, blocker, what, context_raw, prio_raw = note
+    context, prio = parse_context(context_raw), parse_prio(prio_raw)
+    if context is None and prio is None and not (text.strip() or eta.strip() or blocker.strip()):
+        raise LaneError('give TEXT="...", ETA=, BLOCKED=, CONTEXT=NN or PRIO=N')
+    if prio is not None and not (project.strip() and lane.strip() and len(lane.split()) == 1):
+        raise LaneError("PRIO needs PROJECT= and one LANE=: the desk ranks a lane")
     lane = lane.strip()
     if len(lane.split()) > 1:  # why: LANE="P-L1 P-L2" is one planning ETA for several lanes
         if not eta.strip() or text.strip() or blocker.strip() or what.strip() or context is not None:
@@ -322,11 +334,18 @@ def post_note(note: Note) -> list[str]:
             what=what.strip(),
             worktree=where,
             context=context,
+            prio=prio,
         )
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         return [f"note not written: {err}"]
     tail = ", ".join(
-        x for x in (f"ETA {when}" if when else "", f"context {context}%" if context is not None else "") if x
+        x
+        for x in (
+            f"ETA {when}" if when else "",
+            f"context {context}%" if context is not None else "",
+            f"PRIO {prio}" if prio is not None else "",
+        )
+        if x
     )
     return [f"noted{f' {slug}' if slug else ''}{f' {lane}' if lane else ''}: {tail}"] if tail else []
 
@@ -340,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--name", default="", help="the session name; must be this session's when the registry knows it")
     n = sub.add_parser("note", help="make note: an ETA (HH:MM or +Nm), a blocker or a ruling on the portal")
     n.add_argument("text", nargs="?", default="")
-    for name in ("project", "lane", "eta", "blocker", "what", "context"):
+    for name in ("project", "lane", "eta", "blocker", "what", "context", "prio"):
         n.add_argument(f"--{name}", default="")
     s = sub.add_parser("status", help="lane states and warnings")
     s.add_argument("--short", action="store_true", help="at most 10 lines (the session-start hook)")
@@ -356,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
             lines = takeover(Takeover(slug, name, session=session_of(name), title=title))
             lines += retitle(title)
         elif args.cmd == "note":
-            lines = post_note(Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what, args.context))
+            lines = post_note(Note(args.text, args.project, args.lane, args.eta, args.blocker, args.what, args.context, args.prio))
         else:
             lines = report(args.short)
     except LaneError as err:

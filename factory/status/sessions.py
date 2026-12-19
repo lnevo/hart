@@ -59,12 +59,20 @@ def build(
         for old in ev.get("lineage") or ()
         if old in latest and latest[old][0] < when
     }
-    rows = []
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for sid, (when, ev) in latest.items():
         ids = [sid, *(i for i in ev.get("lineage") or () if isinstance(i, str))]
         if sid in cleared or now - when > STALE or (live is not None and not any(i in live for i in ids)):
             continue  # why: a closed session's process is gone from the registry (desk, 14:05)
         name = next((known[i] for i in ids if i in known), UNTITLED)
         projects = [p for p in ev.get("projects") or () if isinstance(p, str) and p]
-        rows.append({"session": sid, "name": name, "projects": projects, "context": ev["context"], "at": ev["at"]})
+        model = ev.get("model") if isinstance(ev.get("model"), str) else ""
+        rows.append(
+            {"session": sid, "name": name, "model": model, "projects": projects, "context": ev["context"], "at": ev["at"]}
+        )
+        seen.update(ids)
+    for sid, name in known.items():  # why: a running session with no fresh reading is listed, with context null
+        if live is not None and live is not LIVE and sid in live and sid not in seen and name != UNTITLED:
+            rows.append({"session": sid, "name": name, "model": "", "projects": [], "context": None, "at": ""})
     return sorted(rows, key=lambda r: (r["name"].casefold(), r["session"]))

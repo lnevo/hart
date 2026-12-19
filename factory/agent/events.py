@@ -12,7 +12,7 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   land      pr, exit, text                                  a land job ended without a merge
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
   remote    branch, exit, text                              a make remote run ended; kind ready: a make ready run, + step, check
-  note      text [project, lane, eta, blocker, what]        make note: an ETA, a blocker, an owner ruling
+  note      text [project, lane, eta, blocker, what, prio]        make note: an ETA, a blocker, an owner ruling
   sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
 
 Shell: python3 factory/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)"""
