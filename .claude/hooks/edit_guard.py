@@ -135,9 +135,7 @@ def decide(data: dict) -> int:
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
     # why: Grep's pattern is a regex, which names no file; its glob does
     pattern = tool_input.get({"Glob": "pattern", "Grep": "glob"}.get(str(data.get("tool_name")), ""), "")
-    secret = private_paths.tool_problem(
-        str(data.get("tool_name", "edit")), path, pattern if isinstance(pattern, str) else "**"
-    )
+    secret = private_paths.tool_problem(str(data.get("tool_name", "edit")), path, str(pattern))
     if secret:
         return refuse(data, GUARD, "private-folder", secret)
     if reading:
