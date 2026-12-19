@@ -1,0 +1,52 @@
+# Budget controls
+
+Status: active (2026-12-19)
+Lead: the Dispatcher desk
+Goal: Show which pool each job draws from and what it really spent. Keep the plan and the API balance on the owner's targets to Thursday 2026-12-24 19:00.
+
+Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is built on the plan with Agent subagents.
+
+## Pools and targets
+
+- **Plan.** Interactive sessions and the agents they start. Pace about 12% a day at most; keep 20% or more at the end. Only the owner can read the plan %.
+- **API.** Only the api-jobs launcher, or anything else that calls the API directly. The balance was $61.91 at 00:44 on 2026-12-19. Use it all by Thursday 19:00, about $8 a day, with a $15 reserve until Thursday 12:00.
+
+## Rules for every lane
+
+- A change to a guard or the launcher gets `/code-review high`.
+- Private-guard PR2 moves the api-jobs launcher. L1 and L2 must not overlap it.
+
+## Lanes
+
+| Lane | Work | Agent | Starts after | PR | State |
+|---|---|---|---|---|---|
+| L1 | Pool tag at launch ([detail](#l1)) | process-engineer | | | Queued |
+| L2 | Real API spend ([detail](#l2)) | process-engineer | L1 | | Queued |
+| L3 | Plan % check-in ([detail](#l3)) | process-engineer | L2 | | Queued |
+| L4 | Pace guard ([detail](#l4)) | process-engineer | L1, L2 | | Queued |
+| L5 | Forecast ([detail](#l5)) | process-engineer | L1 | | Queued |
+
+## L1
+
+- Every launch writes the pool, the cap and the brief id to one launch log.
+- `make orient` and the GM page show totals by pool.
+
+## L2
+
+- The launcher writes the real tokens and dollars to the same log when a job ends.
+- It flags any overrun above 25% of the cap.
+
+## L3
+
+- Each morning and evening the desk asks the owner for the plan % in one line.
+- The answer is recorded against the 12%-a-day line.
+
+## L4
+
+- The desk tick compares the API balance with the target line.
+- Under the line it holds new api-jobs; over it, it launches the next queued one.
+
+## L5
+
+- A budget forecast built on the launch log.
+- This is proposal 4 of the factory-features page, left out earlier and now approved.
