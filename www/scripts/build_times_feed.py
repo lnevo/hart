@@ -11,14 +11,16 @@ import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 REPO = "lnevo/hart"
-OUT = Path(__file__).resolve().parents[1] / "admin" / "data" / "build-times.json"
+OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
 CACHE = Path.home() / ".cache" / "hart" / "build-times"
 MAX_RUN_PAGES = 12  # why: 100 runs a page; a month of successful runs is about this many
 JOB_CAP = 120  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
@@ -43,7 +45,7 @@ def parse(text: str) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
 
 
-def gh(args: list[str]) -> object:
+def gh(args: list[str]) -> Any:
     done = subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=False, timeout=60)
     if done.returncode:
         raise RuntimeError(done.stderr.strip() or "gh api failed")
@@ -187,7 +189,9 @@ def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
 def panels_series(rows: list[list[str]]) -> dict[str, list[list]]:
     found: dict[str, list[list]] = {"panels-warm": [], "panels-cold": []}
     run: list[list[str]] = []
-    for cols in [c for c in rows if c[1] == "panels"] + [None]:
+    stream: list[list[str] | None] = [c for c in rows if c[1] == "panels"]
+    stream.append(None)
+    for cols in stream:
         if run and (cols is None or cols[2] == PANELS_FIRST):
             if len(run) >= PANELS_MIN_STEPS and all(c[4] == "ok" for c in run):
                 mode = run[0][5] if len(run[0]) > 5 and run[0][5] in ("warm", "cold") else "warm"

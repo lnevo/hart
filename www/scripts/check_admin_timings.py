@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Fail when an admin page hard-codes a build or check time instead of reading the feed: wiki/projects/gm-pages.md, lane L5."""
+"""Admin pages read build times from the feed: wiki/projects/gm-pages.md, lane L5."""
 
 from __future__ import annotations
 
