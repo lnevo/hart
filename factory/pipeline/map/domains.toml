@@ -250,6 +250,7 @@ publishes = [
     "jmri/layouts/hart/data/sts_jmri_ops_settings.json",
     "tools/hartlib/src/hartlib/control",
     "tools/hosts/live_paths.txt",
+    "tools/hosts/jmri_cmd_stamp.py",  # the stamp jmri_cmd_watcher.py (layout) checks; its test stamps with it
     "tools/hosts/sts_dump_ok.sh",  # sts_push.py (ops) checks a dump through it
     "tools/hosts/deploy/common.sh",
     "tools/hosts/deploy/ci_pass.py",
