@@ -1912,6 +1912,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/owed.py"
+label = "owed.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/owed.py"
+desc = "The SessionStart bulletin's two lists (wiki/projects/factory-features.md, L10 and L3). After-merge steps: one JSON line per step in ~/.cache/hart/after-merge.jsonl ($HART_AFTER_MERGE), added by hand (owed.py add PR TEXT) or from merged PR bodies' 'After merge:' lines (owed.py scan, through gh), shown with age until owed.py done ID. Owner inbox: open questions from decisions.py (recommended option first, age) and owner tickets, oldest first. The session-start hook prints both; any error gives no lines. It does not change make land."
+links = [
+  { to = "factory/agent/decisions.py", label = "reads the open questions and tickets" },
+]
+
+[[node]]
 id = "factory/agent/csv_rows_merge.py"
 label = "csv_rows_merge.py"
 kind = "generator"
