@@ -158,15 +158,17 @@ def apply(
         if pr is None:
             continue
         who = resolver.pr(pr)
-        if who.project:
-            home = known.get(who.project)
-            if home is None or any(x.id == ln.id for x in home.lanes):
+        home = known.get(who.project) if who.project else None
+        if home is not None:
+            if any(x.id == ln.id for x in home.lanes):
                 continue
             home.lanes.append(ln)
             placed[ln.id] = home.id
         else:
-            slug = topic_slug(who.topic)
-            one_offs.setdefault(slug, (who.topic, []))[1].append(ln)
+            # why: an owner page that is paused or done has no built project; its lane becomes a named one-off
+            topic = who.topic or topic_of(str(pr.get("title", ""))) or topic_of(tail(str(pr.get("headRefName", ""))))
+            slug = topic_slug(topic)
+            one_offs.setdefault(slug, (topic, []))[1].append(ln)
             placed[ln.id] = f"one-off-{slug}"
     if not placed:
         return {}

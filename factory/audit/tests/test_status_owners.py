@@ -162,6 +162,15 @@ class Build(unittest.TestCase):
         (other,) = [p for p in projects if p.id == "site-index"]
         self.assertNotIn("PR #2759 merged", [e.get("text") for e in other.timeline])
 
+    def test_an_owner_page_with_no_built_project_gives_a_one_off(self) -> None:
+        # why: paused and done pages build no project; their PR lanes get a named one-off, once
+        pages = {**PAGES, "paused-page": "# P\n\nStatus: paused\n", "done-page": "# D\n\nStatus: done\n"}
+        prs = [pr("fix: paused work", "agent/claude/paused-page-x", number=7),
+               pr("fix: done work", "agent/claude/done-page-y", number=8)]  # fmt: skip
+        built = work.build_projects([], full(prs), pages, now=NOW, files=None)
+        self.assertEqual(owner_of(built), {"U-7": ["one-off-paused-work"], "U-8": ["one-off-done-work"]})
+        self.assertNotIn(unowned.ID, [p.id for p in built])
+
 
 if __name__ == "__main__":
     unittest.main()
