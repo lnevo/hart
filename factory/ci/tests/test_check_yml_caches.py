@@ -8,16 +8,17 @@ from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".github/workflows/check.yml").is_file())
 WORKFLOW = ROOT / ".github/workflows/check.yml"
+NIGHTLY = ROOT / ".github/workflows/nightly.yml"
 JOB = re.compile(r"^  ([\w-]+):\s*$")
 REQUIREMENTS = ("requirements.txt", "ops/hart-ops/requirements-test.txt")
 CARDS_KEY = "key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}"
 CARDS_RESTORE = "restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-"
 
 
-def jobs() -> dict[str, str]:
+def jobs(workflow: Path = WORKFLOW) -> dict[str, str]:
     out: dict[str, list[str]] = {}
     inside, name = False, ""
-    for line in WORKFLOW.read_text(encoding="utf-8").splitlines():
+    for line in workflow.read_text(encoding="utf-8").splitlines():
         if line.startswith("jobs:"):
             inside = True
         elif inside and (m := JOB.match(line)):
@@ -97,7 +98,8 @@ class SchematicCacheKeys(unittest.TestCase):
 
     def test_every_schematic_cache_key_names_the_python_version_and_its_job_sets_the_id(self) -> None:
         seen = 0
-        for name, text in jobs().items():
+        every = {**jobs(), **{f"nightly {k}": v for k, v in jobs(NIGHTLY).items()}}
+        for name, text in every.items():
             keys = re.findall(r"key: (schematic-[^\n]+)", text)
             for key in keys:
                 seen += 1
@@ -107,7 +109,45 @@ class SchematicCacheKeys(unittest.TestCase):
             for fallback in re.findall(r"^\s+(schematic-[^\n]*-)$", text, re.M):
                 with self.subTest(job=name, restore=fallback):
                     self.assertTrue(fallback.startswith("schematic-py${{ steps.python.outputs.python-version }}-"))
-        self.assertEqual(4, seen)
+        self.assertEqual(5, seen)
+
+
+# why: a missed exact key left test_panel_steps solving cold, 171 s against 1.7 s (wiki/projects/test-cleanup.md lane E)
+WARM_NAME = "- name: Warm the schematic cache when its exact key missed"
+WARM_RUN = "bash jmri/build/schematic/build_panels.sh --check > /tmp/warm.log 2>&1"
+
+
+def warm_step(text: str) -> str:
+    found = re.findall(r"      " + re.escape(WARM_NAME) + r"\n(?:(?!\n      - ).)*", text, re.S)
+    if len(found) != 1:
+        raise AssertionError(f"{len(found)} warm steps in the job, not one")
+    return found[0]
+
+
+class SchematicCacheWarm(unittest.TestCase):
+    def test_every_job_that_runs_suites_on_the_cache_warms_it(self) -> None:
+        for workflow, name in ((WORKFLOW, "shard"), (WORKFLOW, "trim-measure"), (NIGHTLY, "order")):
+            text = jobs(workflow)[name]
+            with self.subTest(job=name):
+                step = warm_step(text)
+                self.assertIn(WARM_RUN, step)
+                self.assertIn('SCHEMATIC_REQUIRED: "1"', step)
+                ids = re.findall(r"steps\.([\w-]+)\.outputs\.cache-hit != 'true'", step)
+                self.assertTrue(ids, step)
+                for step_id in ids:
+                    self.assertRegex(text, rf"id: {re.escape(step_id)}\n\s+uses: actions/cache(/restore)?@")
+                self.assertLess(text.index("key: schematic-"), text.index(WARM_NAME))
+
+    def test_trim_measure_installs_the_packages_before_the_warm_step(self) -> None:
+        text = jobs()["trim-measure"]
+        install = text.index("pip install -r ops/hart-ops/requirements-test.txt")
+        self.assertLess(install, text.index(WARM_NAME))
+        self.assertLess(text.index(WARM_NAME), text.index("trim_coverage.py"))
+
+    def test_nightly_installs_the_packages_before_the_warm_step(self) -> None:
+        text = jobs(NIGHTLY)["order"]
+        self.assertLess(text.index("pip install -r ops/hart-ops/requirements-test.txt"), text.index(WARM_NAME))
+        self.assertLess(text.index(WARM_NAME), text.index("random_order.py"))
 
 
 if __name__ == "__main__":
