@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
@@ -21,6 +22,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/status", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 import model_pools  # noqa: E402
+import plan_usage  # noqa: E402
 import session_registry  # noqa: E402
 
 UNREADABLE = "statusline: no data"
@@ -206,6 +208,10 @@ def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
             )
         except OSError:
             pass
+        with contextlib.suppress(
+            Exception
+        ):  # why: make usage reads this file; the statusline never fails on writing it
+            plan_usage.save(plan_usage.usage_path(), data, data.get("session_id"), now)
     try:
         record(data, now)
     except Exception:  # noqa: BLE001  # why: the portal reading is a side effect; the statusline never fails on it
