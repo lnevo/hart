@@ -23,10 +23,9 @@ from decisions import (
     DecisionError,
     Pick,
     answer,
-    append_once,
     asks,
-    side_file,
 )
+from decisions_side import append_once, side_file
 
 FEED_URL = "https://www.hartrailroad.com/admin-feed/decisions.php"
 FEED_TIMEOUT_S = 8
@@ -125,6 +124,11 @@ def record_comment(ln: dict[str, Any], now: datetime, folder: Path | None) -> bo
     return append_once(side_file("comments.jsonl"), rec, lambda old: old.get("id") == did and old.get("note") == note)
 
 
+def line_key(ln: dict[str, Any]) -> tuple[str, str]:
+    # why: the latest line per type and id wins; an info request and an answer on one decision are both kept
+    return str(ln.get("type") or "answer"), str(ln.get("id"))
+
+
 def pull(
     *,
     now: datetime | None = None,
@@ -141,12 +145,17 @@ def pull(
         write_seq(0)
         raise DecisionError(f"the feed's last seq {top} is below the cursor {since}; cursor reset to 0")
     lines = sorted((ln for ln in fetched if ln["seq"] > since), key=lambda ln: ln["seq"])
-    latest = {(ln.get("type") == "ticket", str(ln.get("id"))): ln for ln in lines}
+    latest = {line_key(ln): ln for ln in lines}
     done: list[Answer] = []
     for ln in lines:
-        if latest.get((ln.get("type") == "ticket", str(ln.get("id")))) is ln:
+        # why: a chat line is this Mac's own make answer, posted for the GM page's history; it is recorded already
+        if latest.get(line_key(ln)) is ln and ln.get("where") != "chat":
             try:
-                if ln.get("type") == "ticket":
+                if ln.get("type") == "info":
+                    import decisions_ask  # why: it imports decisions, as this module does; loaded when an info line comes
+
+                    decisions_ask.record_info(ln, when, folder)
+                elif ln.get("type") == "ticket":
                     if record_ticket(ln, when) and tickets is not None:
                         tickets.append(str(ln["id"]))
                 elif not str(ln.get("pick") or "").strip():
@@ -159,7 +168,7 @@ def pull(
             except DecisionError as err:
                 # why: an id answered already or gone is not retried; the line is passed and the cursor moves on
                 print(f"decisions pull: seq {ln['seq']} skipped: {err}", file=sys.stderr)
-                if ln.get("type") != "ticket" and str(ln.get("pick") or "").strip():
+                if ln.get("type") in (None, "answer") and str(ln.get("pick") or "").strip():
                     # why: the page tells the owner a pick that came too late was not applied
                     append_once(side_file("refused.jsonl"), {"id": ln.get("id"), "at": when.isoformat(), "seq": ln["seq"]},
                                 lambda old: old.get("seq") == ln["seq"])  # fmt: skip
@@ -178,3 +187,11 @@ def pull_quietly() -> None:
             print(f"decisions pull: recorded ticket {', '.join(tickets)}", file=sys.stderr)
     except (DecisionError, OSError, ValueError) as err:
         print(f"decisions pull: {err}", file=sys.stderr)
+    try:
+        import decisions_post  # why: it imports this module
+
+        posted = decisions_post.post_pending()
+        if posted:
+            print(f"decisions post: chat answer {', '.join(posted)} posted", file=sys.stderr)
+    except (DecisionError, OSError, ValueError) as err:
+        print(f"decisions post: {err}", file=sys.stderr)
