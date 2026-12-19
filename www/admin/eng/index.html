@@ -1617,6 +1617,16 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
     <div class="inspector-body" id="compare-body"></div>
   </section>
 
+  <section class="pane" id="outcomes-pane" aria-label="Run outcomes">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title">Run Outcomes · Last 7 Days</h2>
+        <p class="pane-sub">Moved from the headquarters Build times card: CI failures and stopped lands by cause.</p>
+      </div>
+    </div>
+    <div class="inspector-body" id="outcomes-body"></div>
+  </section>
+
   <!-- Band 3: Lower Backshop Deck -->
   <section class="deck" aria-label="Changes, CPU bay and data gaps">
     <div class="deck-tabs" role="tablist">
@@ -2233,6 +2243,17 @@ function renderCompare() {
   document.getElementById("compare-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Series</th><th>Median, first range</th><th>Median, second range</th><th class="num">Change</th><th class="num">Change, %</th></tr></thead><tbody>${rows}</tbody></table></div><p class="range-note">Tests that run only the affected tests are compared per test, and only with ${BT.MIN_N} or more samples with test counts. A change to one source does not count for the series of another.</p>`;
 }
 
+/* Pull request CI runs that failed, and lands make land stopped, over the last 7 days. */
+function renderOutcomes() {
+  const o = BT.outcomes();
+  const share = (n, of) => of ? `${n} of ${of} (${Math.round((n / of) * 100)}%)` : "not recorded";
+  const causes = Object.keys(o.causes).sort().map(c => `${esc(c)} ${o.causes[c]}`).join(", ") || "none";
+  document.getElementById("outcomes-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Measure</th><th class="num">Last 7 days</th></tr></thead><tbody>
+    <tr><td><span class="step-title">CI failure rate</span><span class="step-desc">pull request runs that ended in failure</span></td><td class="num"><strong>${share(o.ciFailed, o.ciRuns)}</strong></td></tr>
+    <tr><td><span class="step-title">Stopped lands</span><span class="step-desc">by cause</span></td><td class="num"><strong>${share(o.stopped, o.lands)}</strong> <span class="cmp-n">${causes}</span></td></tr>
+  </tbody></table></div>`;
+}
+
 function renderRange() {
   const feed = BT.feed();
   document.getElementById("range-select").value = state.range;
@@ -2240,6 +2261,7 @@ function renderRange() {
   document.getElementById("range-note").textContent = feed ? "Medians over the runs in the range." : "The build-times feed could not be read.";
   renderTimeline();
   renderCompare();
+  renderOutcomes();
 }
 
 document.getElementById("range-select").addEventListener("change", e => {

@@ -59,23 +59,133 @@
     return w.length % 2 ? w[mid] : (w[mid - 1] + w[mid]) / 2;
   }
 
-  /* {median, n, low, high, last} over the range, or null when the series has no point there.
+  /* Nearest-rank 90th percentile of a sorted list. */
+  function p90Of(sorted) {
+    return sorted[Math.max(0, Math.ceil(sorted.length * 0.9) - 1)];
+  }
+
+  /* Seconds, median and p90 of the points in a window. */
+  function summary(pts) {
+    const v = pts.map(p => p[1]).filter(x => typeof x === "number").sort((x, y) => x - y);
+    return v.length ? { n: v.length, median: median(v), p90: p90Of(v) } : null;
+  }
+
+  function inside(s, b) {
+    return s.points.filter(p => { const t = Date.parse(p[0]); return t >= b[0] && t <= b[1]; });
+  }
+
+  /* The window of equal length just before a relative range (24h, 7d, 30d); null for "all" and for event ranges. */
+  function priorBounds(range, b) {
+    const found = RANGES.find(r => r[0] === range);
+    if (!found || found[2] == null) return null;
+    return [b[0] - found[2] * 1000, b[0] - 1];
+  }
+
+  /* {median, p90, n, low, high, last, prior} over the range, or null when the series has no point there.
+     prior is {median, p90, n} over the window of equal length before a relative range, else null.
      A point may carry [time, seconds, tests run, load]: perTest is the median seconds per test and nPerTest its
      sample count, load the median 1-minute load average; points from before those were recorded add to neither. */
   function stat(id, range, now) {
     const s = series(id);
-    const b = bounds(range, now == null ? Date.now() : now);
+    const at = now == null ? Date.now() : now;
+    const b = bounds(range, at);
     if (!s || !b) return null;
-    const pts = s.points.filter(p => { const t = Date.parse(p[0]); return t >= b[0] && t <= b[1]; });
+    const pts = inside(s, b);
     if (!pts.length) return null;
     const v = pts.map(p => p[1]).sort((x, y) => x - y);
     const rates = pts.filter(p => p[2] > 0).map(p => p[1] / p[2]);
     const loads = pts.filter(p => typeof p[3] === "number").map(p => p[3]);
+    const pb = priorBounds(range, b);
     return {
-      median: median(v),
+      median: median(v), p90: p90Of(v),
       n: v.length, low: v[0], high: v[v.length - 1], last: pts[pts.length - 1][0],
       perTest: rates.length ? median(rates) : null, nPerTest: rates.length,
-      load: loads.length ? median(loads) : null
+      load: loads.length ? median(loads) : null,
+      prior: pb ? summary(inside(s, pb)) : null
+    };
+  }
+
+  /* Direction of a change from the 7 days before: "up", "down" or "same" (within 5%), "" when either window has
+     fewer than MIN_N samples. */
+  function trend(now, before, nNow, nBefore) {
+    if (nNow < MIN_N || nBefore < MIN_N || now == null || before == null) return "";
+    const base = Math.abs(before) || 1;
+    const change = (now - before) / base;
+    return Math.abs(change) < 0.05 ? "same" : change > 0 ? "up" : "down";
+  }
+
+  /* The four top-row measures, each over the last 7 days against the 7 before. A measure with fewer than MIN_N
+     samples in the last 7 days is {enough: false}. kind "time" shows seconds, kind "rate" a share of runs. */
+  function measures(now) {
+    const at = now == null ? Date.now() : now;
+    const week = 604800000;
+    const win = [[at - week, at], [at - 2 * week, at - week - 1]];
+    const take = (id, fn) => {
+      const s = series(id);
+      return win.map(b => (s ? inside(s, b) : []).filter(fn || (() => true)));
+    };
+    const timed = pts => summary(pts.filter(p => typeof p[1] === "number"));
+    const out = [];
+
+    /* 1. Time to land: first real make ready start to main green; a stopped land has no seconds. */
+    const land = take("land-time", p => p[2] === "ok").map(timed);
+    out.push({
+      id: "land", label: "Time to land", kind: "time", now: land[0], before: land[1],
+      trend: land[0] && land[1] ? trend(land[0].p90, land[1].p90, land[0].n, land[1].n) : "", watch: "p90"
+    });
+
+    /* 2. First-try pass rate: of the changes that reached pr ok, the share whose first ready run did.
+       A failed run carries no PR, so a change that never passed is not counted. attempts is per change. */
+    const firsts = take("ready-attempts", p => p[2] === "ok" && p[3] != null && typeof p[4] === "number").map(pts => {
+      const byPr = new Map();
+      pts.forEach(p => { if (!byPr.has(p[3]) || p[4] < byPr.get(p[3])) byPr.set(p[3], p[4]); });
+      const tries = Array.from(byPr.values()).sort((x, y) => x - y);
+      return tries.length ? {
+        n: tries.length, rate: tries.filter(x => x === 1).length / tries.length,
+        median: median(tries), p90: p90Of(tries)
+      } : null;
+    });
+    out.push({
+      id: "first", label: "First-try pass rate", kind: "rate", now: firsts[0], before: firsts[1],
+      trend: firsts[0] && firsts[1] ? trend(firsts[0].rate, firsts[1].rate, firsts[0].n, firsts[1].n) : "", watch: "rate"
+    });
+
+    /* 3. PR checks: CI wall from run created, with the slowest shard and the queue wait beside it. */
+    const part = id => take(id).map(timed);
+    const wall = part("ci-pr-wall"), shard = part("ci-pr-slowest-shard"), queue = part("ci-pr-queue-wait");
+    out.push({
+      id: "checks", label: "PR checks", kind: "time", now: wall[0], before: wall[1],
+      trend: wall[0] && wall[1] ? trend(wall[0].p90, wall[1].p90, wall[0].n, wall[1].n) : "", watch: "p90",
+      shard: shard[0], queue: queue[0]
+    });
+
+    /* 4. Golden build rate: the share of gates that built, and the seconds of those that did. */
+    const gates = take("ready-golden-build").map(pts => {
+      const built = pts.filter(p => p[2] === "built");
+      return pts.length ? { n: pts.length, rate: built.length / pts.length, secs: timed(built) } : null;
+    });
+    out.push({
+      id: "golden", label: "Golden build rate", kind: "rate", now: gates[0], before: gates[1],
+      trend: gates[0] && gates[1] ? trend(gates[0].rate, gates[1].rate, gates[0].n, gates[1].n) : "", watch: "rate"
+    });
+    out.forEach(m => { m.enough = !!m.now && m.now.n >= MIN_N; });
+    return out;
+  }
+
+  /* The outcomes the card no longer shows, over the last 7 days: the CI failure rate of pull request runs and
+     the stopped lands by cause. */
+  function outcomes(now) {
+    const at = now == null ? Date.now() : now;
+    const b = [at - 604800000, at];
+    const runs = series("ci-pr-runs"), lands = series("land-time");
+    const r = runs ? inside(runs, b) : [];
+    const stopped = (lands ? inside(lands, b) : []).filter(p => p[2] === "failed");
+    const causes = {};
+    stopped.forEach(p => { const c = p[4] || "other"; causes[c] = (causes[c] || 0) + 1; });
+    const all = lands ? inside(lands, b).length : 0;
+    return {
+      ciRuns: r.length, ciFailed: r.filter(p => p[2] === "failure").length,
+      lands: all, stopped: stopped.length, causes
     };
   }
 
@@ -138,7 +248,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, load, series, stat, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, load, series, stat, measures, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
