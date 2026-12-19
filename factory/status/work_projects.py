@@ -105,7 +105,8 @@ def apply_lane_note(ln: Lane, ev: dict[str, Any], own: list[lane_truth.Pr] | Non
         ln.status = "running"  # why: as work_state.lane_states; a workflow agent's worktree logs no make wt event
     if lane_truth.ends(ev, own):
         ln.status, ln.blocker = "merged", ""
-    elif "blocker" not in ev and "source" not in ev and "prio" not in ev and ln.status == "blocked":  # why: eta.py's ETA note; a rank-only note says nothing of the blocker
+    # why: eta.py's ETA note unblocks; a rank-only note says nothing of the blocker
+    elif "blocker" not in ev and "source" not in ev and "prio" not in ev and ln.status == "blocked":
         ln.status, ln.blocker = "running", ""
 
 
