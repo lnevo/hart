@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
 <script src="/admin/admin-theme.js"></script>
+<script src="/admin/build-times.js"></script>
 
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1491,7 +1492,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   <path id="clock-second" stroke="#ae3020" stroke-width="1.4" d="M0 9V-37"/>
   <circle r="2.6" fill="#cd9441" stroke="#422915"/>
 </svg>
-<div class="sample-record"><strong class=cap>Data taken</strong><small>17 Dec 2026 · 01:43 ET</small></div></header>
+<div class="sample-record"><strong class=cap>Feed built</strong><small id="feed-built">reading</small></div></header>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -1531,6 +1532,14 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
     </div>
   </section>
 
+  <div class="range-bar" role="group" aria-label="Range">
+    <label for="range-select">Range</label>
+    <select id="range-select">
+      <option value="24h">24 h</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="all">all</option>
+    </select>
+    <span class="range-note" id="range-note"></span>
+  </div>
+
   <!-- Band 1: Executive Instrument Strip -->
   <section class="instruments" id="instruments" aria-label="Headline timings"></section>
 
@@ -1545,7 +1554,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
           <h2 class="pane-title">Division Stringline · Elapsed Wall Time</h2>
           <p class="pane-sub">A train is the measured runs placed end to end. A flat run is time at that station. Not one clock.</p>
         </div>
-        <span class="tag m">0 – 22 min</span>
+        <span class="tag m" id="scale-tag">scale</span>
       </div>
 
       <div class="train-controls" role="group" aria-label="Plotted trains">
@@ -1560,7 +1569,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
       </div>
 
       <div class="string-wrap" id="string-wrap">
-        <svg class="string-svg" id="string-svg" viewBox="0 0 980 410" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Stringline diagram of two trains, warm and cold, each the measured runs placed end to end across Static, Panels, Local checks and the Unit suite, on a 22 minute scale"></svg>
+        <svg class="string-svg" id="string-svg" viewBox="0 0 980 410" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Stringline diagram of two trains, warm and cold, each the measured runs placed end to end across Static, Panels, Local checks and the Unit suite, on a scale that fits the longest train"></svg>
         <div class="svg-tooltip" id="svg-tip" aria-hidden="true"></div>
       </div>
 
@@ -1580,17 +1589,43 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
       </section>
   </section>
 
+  <!-- Band 2C: Timeline and range compare -->
+  <section class="pane" id="timeline-pane" aria-label="Timeline">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title">Timeline · CI Wall Time</h2>
+        <p class="pane-sub">Each dot is one successful check run, in seconds. Dashed lines mark merged changes to CI.</p>
+      </div>
+      <span class="tag m">CI</span>
+    </div>
+    <div class="string-wrap" id="timeline-wrap"><svg class="string-svg" id="timeline-svg" role="img" aria-label="CI wall time of each check run over the chosen range, with the merged CI changes marked"></svg></div>
+  </section>
+
+  <section class="pane" id="compare-pane" aria-label="Compare ranges">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title">Compare Two Ranges</h2>
+        <p class="pane-sub">Median per series in each range, and the change from the first to the second.</p>
+      </div>
+      <div class="controls-row">
+        <label for="cmp-a">From</label><select id="cmp-a"></select>
+        <label for="cmp-b">to</label><select id="cmp-b"></select>
+      </div>
+    </div>
+    <div class="inspector-body" id="compare-body"></div>
+  </section>
+
   <!-- Band 3: Lower Backshop Deck -->
   <section class="deck" aria-label="Changes, CPU bay and data gaps">
     <div class="deck-tabs" role="tablist">
       <button type="button" class="deck-tab" role="tab" id="tab-changes" aria-selected="true" aria-controls="panel-changes">
-        Pending Changes <span class="deck-count">2</span>
+        Pending Changes <span class="deck-count" id="count-changes"></span>
       </button>
       <button type="button" class="deck-tab" role="tab" id="tab-cpu" aria-selected="false" aria-controls="panel-cpu">
-        CPU Telemetry Bay <span class="deck-count">0 / 6</span>
+        CPU Telemetry Bay <span class="deck-count" id="count-cpu"></span>
       </button>
       <button type="button" class="deck-tab" role="tab" id="tab-gaps" aria-selected="false" aria-controls="panel-gaps">
-        Data Gaps &amp; Sources <span class="deck-count">6</span>
+        Data Gaps &amp; Sources <span class="deck-count" id="count-gaps"></span>
       </button>
     </div>
 
@@ -1616,51 +1651,79 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
 <script>
 "use strict";
 
-/* Measured figures only. No fetch; the numbers below are constants. */
+/* Every figure on this page is read from the build-times feed (admin/build-times.js); a run the feed has no point for says "not recorded". */
 const TAG_LABEL = { m: "measured", d: "derived" };
+const BT = window.HartBuildTimes;
 
-/* The six measured runs. Seconds of wall clock. */
-const SCALE_S = 1167;
-const RUNS = [
-  { id: "panels-cold", station: "panels", cache: "cold",   label: "Panels, cold", secs: 187,  sub: "One run · 17 Dec 2026, 01:43 ET · empty cache · step sum 185 s" },
-  { id: "panels-warm", station: "panels", cache: "warm",   label: "Panels, warm", secs: 51.5, sub: "Sum of the warm step medians on the 17-step chart" },
-  { id: "static-warm", station: "static", cache: "warm",   label: "Static, warm", secs: 12.9, sub: "Three runs (12.5, 12.9, 13.2) · 16 Dec · exit 0" },
-  { id: "static-cold", station: "static", cache: "cold",   label: "Static, cold", secs: 29.7, sub: "One run · 16 Dec · exit 0" },
-  { id: "unit",        station: "unit",   cache: "single", label: "Unit suite",   secs: 1167, sub: "One run · 17 Dec · 837 tests · exit 0" },
-  { id: "checks",      station: "checks", cache: "single", label: "Local checks without the git steps", secs: 39.8, sub: "One run" }
+/* The six runs: the feed series each one reads. */
+const RUN_DEFS = [
+  { id: "panels-cold", station: "panels", cache: "cold",   label: "Panels, cold", series: "panels-cold" },
+  { id: "panels-warm", station: "panels", cache: "warm",   label: "Panels, warm", series: "panels-warm" },
+  { id: "static-warm", station: "static", cache: "warm",   label: "Static, warm", series: "static-warm" },
+  { id: "static-cold", station: "static", cache: "cold",   label: "Static, cold", series: "static-cold" },
+  { id: "unit",        station: "unit",   cache: "single", label: "Unit suite",   series: "ready-tests" },
+  { id: "checks",      station: "checks", cache: "single", label: "Local checks", series: "ready-checks" }
 ];
 const RUN_COLOR = { warm: "var(--brand-2)", cold: "var(--danger)", single: "var(--brand)" };
 const RUN_INK = { warm: "var(--brand)", cold: "var(--danger-text)", single: "var(--brand)" };
-const secs = v => v + " s";
+const secs = v => v == null ? "not recorded" : (Math.round(v * 10) / 10) + " s";
 
-const PSTEPS = [
-  ["hands", "Records which way each switch points on the plan.", "step", [1, 0, 1, 46], [0, 0, 0, 1]],
-  ["staging-sets", "Lists the staging yard's control points and stations.", "step", [0, 0, 1, 47], [0, 0, 0, 1]],
-  ["main-route", "Works out the main line's route and mile order.", "step", [0.5, 0, 1, 42], [1, 1, 1, 1]],
-  ["device-map", "Names every turnout, block, sensor and signal on every level.", "step", [1, 0, 21, 40], [19, 19, 19, 1]],
-  ["plan-lengths", "Checks track lengths against the planning file.", "guard", [3, 2, 5, 43], [1, 1, 1, 1]],
-  ["masts", "Places the signal masts and their heads.", "step", [1, 0, 2, 39], [1, 1, 1, 1]],
-  ["panel-items", "Lists what goes on the control panels.", "step", [0, 0, 1, 35], [0, 0, 0, 1]],
-  ["signals", "Builds the signal list.", "step", [1, 1, 2, 38], [1, 1, 1, 1]],
-  ["head-plan", "Plans each signal head.", "step", [0, 0, 1, 35], [0, 0, 0, 1]],
-  ["schematic", "Draws the track schematic and the station pages.", "step", [35, 33, 52, 36], [14, 14, 14, 1]],
-  ["sml-current", "Checks the signal-logic file still matches the drawing. With a cold cache it solves the drawing again, which is the slow case.", "guard", [2, 1, 69, 35], [142, 142, 142, 1]],
-  ["tables", "Writes the JMRI tables file from the drawing.", "step", [2, 2, 3, 31], [1, 1, 1, 1]],
-  ["signals-sync", "Checks the signal files agree.", "guard", [0, 0, 0, 35], [1, 1, 1, 1]],
-  ["device-master", "Checks the device list matches its master.", "guard", [1, 0, 1, 35], [1, 1, 1, 1]],
-  ["cats", "Builds the CATS dispatcher panels.", "step", [4, 3, 5, 30], [3, 3, 3, 1]],
-  ["approved-desks", "Checks the approved desk drawings did not change.", "guard", [0, 0, 1, 30], [0, 0, 0, 1]],
-  ["approved-live", "Checks the live panels match the approved ones.", "guard", [0, 0, 1, 24], [0, 0, 0, 1]]
-];
+/* The measured runs for the chosen range: median seconds (null when not recorded), n, source, latest date. */
+function runs() {
+  return RUN_DEFS.map(d => {
+    const st = BT.stat(d.series, state.range);
+    const s = BT.series(d.series);
+    const sub = st
+      ? `${st.n} ${st.n === 1 ? "run" : "runs"} · ${s.source} · latest ${BT.dateLabel(st.last)} · ${secs(st.low)} to ${secs(st.high)}`
+      : "not recorded in this range";
+    return Object.assign({}, d, { secs: st ? st.median : null, st, sub, source: s ? s.source : "" });
+  });
+}
+const runById = id => runs().find(r => r.id === id);
 
-const GAPS = [
-  "Cold bars on the 17-step chart are one local make panels on 17 Dec 2026, empty cache, wall 187 s. Warm bars are the local-log medians.",
-  "Panels warm (51.5 s) is the sum of the warm step medians, not one timed build.",
-  "The 17 cold steps sum to 185 s and the whole cold build took 187 s. The other 2 s is not split by step.",
-  "Panels cold, Static cold, the unit suite and the local checks are one run each, so they have no range.",
-  "The local checks figure (39.8 s) leaves out the git steps.",
-  "CPU time is not measured for any of the six runs."
-];
+/* What each panels step does. The seconds come from the feed. */
+const STEP_INFO = {
+  "hands": ["Records which way each switch points on the plan.", "step"],
+  "staging-sets": ["Lists the staging yard's control points and stations.", "step"],
+  "main-route": ["Works out the main line's route and mile order.", "step"],
+  "device-map": ["Names every turnout, block, sensor and signal on every level.", "step"],
+  "plan-lengths": ["Checks track lengths against the planning file.", "guard"],
+  "masts": ["Places the signal masts and their heads.", "step"],
+  "panel-items": ["Lists what goes on the control panels.", "step"],
+  "signals": ["Builds the signal list.", "step"],
+  "head-plan": ["Plans each signal head.", "step"],
+  "schematic": ["Draws the track schematic and the station pages.", "step"],
+  "sml-current": ["Checks the signal-logic file still matches the drawing. With a cold cache it solves the drawing again, which is the slow case.", "guard"],
+  "tables": ["Writes the JMRI tables file from the drawing.", "step"],
+  "signals-sync": ["Checks the signal files agree.", "guard"],
+  "device-master": ["Checks the device list matches its master.", "guard"],
+  "cats": ["Builds the CATS dispatcher panels.", "step"],
+  "approved-desks": ["Checks the approved desk drawings did not change.", "guard"],
+  "approved-live": ["Checks the live panels match the approved ones.", "guard"]
+};
+/* [name, description, kind, warm [median, low, high, n], cold [median, low, high, n]]; cold is not recorded in the feed. */
+function psteps() {
+  const feed = BT.feed();
+  const list = feed && feed.panel_steps ? feed.panel_steps.steps : [];
+  return list.map(s => {
+    const info = STEP_INFO[s.id] || ["", "step"];
+    const w = s.warm ? [s.warm.median, s.warm.low, s.warm.high, s.warm.n] : [null, null, null, 0];
+    return [s.id, info[0], info[1], w, [null, null, null, 0]];
+  });
+}
+
+function gaps() {
+  const out = [];
+  RUN_DEFS.forEach(d => { if (!BT.series(d.series)) out.push(`${d.label} is not recorded: no log or CI job times it.`); });
+  const feed = BT.feed();
+  const steps = feed && feed.panel_steps && feed.panel_steps.measured;
+  out.push("Unit suite and local checks are the tests and checks steps of make ready, read from the local log on the owner's Mac; CI times the same tests as three shards.");
+  if (steps) out.push(`The panel step chart reads the local log: warm runs only, latest ${BT.dateLabel(steps)}.`);
+  out.push("Local log series hold only the runs made on that Mac. The feed adds to them on each build and never fills a past run in.");
+  out.push("CI series are the successful check runs and jobs; failed and cancelled runs are left out.");
+  out.push("CPU time is not measured for any run.");
+  return out;
+}
 
 const PENDING = JSON.parse(document.getElementById("pending-changes").textContent);
 
@@ -1669,7 +1732,10 @@ const state = {
   showWarm: true,
   showCold: true,
   panelMode: "both",
-  panelSortCold: false
+  panelSortCold: false,
+  range: "24h",
+  cmpA: "before:2782",
+  cmpB: "after:2782"
 };
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -1684,18 +1750,20 @@ function tag(k) { return `<span class="tag ${k}">${TAG_LABEL[k]}</span>`; }
    BAND 1: EXECUTIVE INSTRUMENTS
    ========================================================================== */
 function renderInstruments() {
-  const pct = v => ((v / SCALE_S) * 100).toFixed(1) + "%";
-  document.getElementById("instruments").innerHTML = RUNS.map(r => `
+  const all = runs();
+  const scale = Math.max(1, ...all.map(r => r.secs || 0));
+  const pct = v => (((v || 0) / scale) * 100).toFixed(1) + "%";
+  document.getElementById("instruments").innerHTML = all.map(r => `
     <article class="inst-card ${r.cache === "cold" ? "is-heavy" : ""}">
       <div class="inst-head">
         <span class="inst-label">${esc(r.label)}</span>
-        ${tag("m")}
+        ${r.secs == null ? "" : tag("m")}
       </div>
       <div class="inst-readout">
         <span class="inst-val">${secs(r.secs)}</span>
       </div>
       <p class="inst-sub">${esc(r.sub)}</p>
-      <div class="mini-stack" aria-hidden="true" title="${secs(r.secs)} on the ${secs(SCALE_S)} stringline scale">
+      <div class="mini-stack" aria-hidden="true" title="${secs(r.secs)} on the ${secs(scale)} scale of this range">
         <span style="width:${pct(r.secs)};background:${RUN_COLOR[r.cache]}"></span>
       </div>
     </article>
@@ -1705,31 +1773,37 @@ function renderInstruments() {
 /* ==========================================================================
    BAND 2A: VIEWPORT-FIT DIVISION STRINGLINE SVG (980 × 410)
    ========================================================================== */
-const SL_SCALE = 1320; /* 22 minutes */
-const STATIONS = [
-  { id: "static", mp: "MP 0", name: "Static",       sub: "12.9 s warm · 29.7 s cold", y: 74,  stage: "static" },
-  { id: "panels", mp: "MP 1", name: "Panels",       sub: "51.5 s warm · 187 s cold",  y: 166, stage: "panels", heavy: true },
-  { id: "checks", mp: "MP 2", name: "Local checks", sub: "39.8 s",                    y: 258, stage: "checks" },
-  { id: "unit",   mp: "MP 3", name: "Unit suite",   sub: "1167 s · 837 tests",        y: 350, stage: "unit" }
-];
-const stY = id => STATIONS.find(s => s.id === id).y;
-/* A train is the measured runs placed end to end: [seconds, station, label]. */
-const WARM_TRAIN = [
-  [0,      "static", "Start"],
-  [12.9,   "static", "Static warm done, 12.9 s, three runs"],
-  [12.9,   "panels", "Enters panels"],
-  [64.4,   "panels", "Panels warm done, 51.5 s"],
-  [64.4,   "checks", "Enters local checks"],
-  [104.2,  "checks", "Local checks done, 39.8 s, one run"],
-  [104.2,  "unit",   "Enters the unit suite"],
-  [1271.2, "unit",   "Unit suite done, 1167 s, 837 tests, one run"]
-];
-const COLD_TRAIN = [
-  [0,     "static", "Start"],
-  [29.7,  "static", "Static cold done, 29.7 s, one run"],
-  [29.7,  "panels", "Enters panels"],
-  [216.7, "panels", "Panels cold done, 187 s, one run, 17 Dec 2026 01:43 ET"]
-];
+/* The stringline stations and the two trains are built from the runs in the chosen range. A train is the measured runs placed end to end: [seconds, station, label]. */
+function stations() {
+  const r = id => runById(id);
+  const warmCold = (a, b) => `${secs(r(a).secs)} warm · ${secs(r(b).secs)} cold`;
+  return [
+    { id: "static", mp: "MP 0", name: "Static",       sub: warmCold("static-warm", "static-cold"), y: 74,  stage: "static" },
+    { id: "panels", mp: "MP 1", name: "Panels",       sub: warmCold("panels-warm", "panels-cold"), y: 166, stage: "panels", heavy: true },
+    { id: "checks", mp: "MP 2", name: "Local checks", sub: secs(r("checks").secs),                 y: 258, stage: "checks" },
+    { id: "unit",   mp: "MP 3", name: "Unit suite",   sub: secs(r("unit").secs),                   y: 350, stage: "unit" }
+  ];
+}
+function trainOf(segs) {
+  const have = segs.filter(s => s.secs != null);
+  if (!have.length) return [];
+  let t = 0;
+  const pts = [[0, have[0].station, "Start"]];
+  have.forEach((s, i) => {
+    if (i) pts.push([t, s.station, "Enters " + s.label]);
+    t += s.secs;
+    pts.push([t, s.station, `${s.label} done, ${secs(s.secs)}, ${s.st.n} ${s.st.n === 1 ? "run" : "runs"}`]);
+  });
+  return pts;
+}
+function trains() {
+  const r = id => runById(id);
+  const warm = trainOf(["static-warm", "panels-warm", "checks", "unit"].map(r));
+  const cold = trainOf(["static-cold", "panels-cold"].map(r));
+  const end = Math.max(0, ...[warm, cold].map(p => p.length ? p[p.length - 1][0] : 0));
+  const scale = Math.max(600, Math.ceil(end / 120) * 120);
+  return { warm, cold, scale, step: scale / 60 > 24 ? 4 : 2 };
+}
 
 function renderStringline() {
   const svg = document.getElementById("string-svg");
@@ -1737,6 +1811,11 @@ function renderStringline() {
   const W = Math.max(640, Math.round(svg.parentElement.clientWidth - 36)), H = 410;
   const L = W < 800 ? 190 : 216, R = W - 30, T = 30, B = 388;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const TR = trains();
+  const STATIONS = stations();
+  const stY = id => STATIONS.find(s => s.id === id).y;
+  const SL_SCALE = TR.scale;
+  document.getElementById("scale-tag").textContent = "0 – " + (SL_SCALE / 60) + " min";
   const xOf = sec => L + (sec / SL_SCALE) * (R - L);
   const activeStage = state.selected;
 
@@ -1747,9 +1826,9 @@ function renderStringline() {
     out += `<rect class="st-band ${isAct ? "active" : ""}" data-stage="${st.stage}" x="0" y="${st.y - 34}" width="${W}" height="68" fill="${isAct ? "var(--chart-active-band)" : (st.heavy ? "var(--chart-siding-bg)" : "transparent")}"/>`;
   });
 
-  for (let m = 0; m <= 22; m += 2) {
+  for (let m = 0; m <= SL_SCALE / 60; m += TR.step) {
     const x = xOf(m * 60);
-    const major = m % 4 === 0;
+    const major = m % (TR.step * 2) === 0;
     out += `<line x1="${x.toFixed(1)}" y1="${T}" x2="${x.toFixed(1)}" y2="${B}" stroke="${major ? "var(--chart-grid-major)" : "var(--chart-grid)"}" stroke-width="${major ? 1 : 0.75}"/>`;
     out += `<text x="${x.toFixed(1)}" y="19" text-anchor="middle" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${m}m</text>`;
   }
@@ -1776,22 +1855,28 @@ function renderStringline() {
     });
   };
 
-  if (state.showCold) {
-    const P = drawTrain(COLD_TRAIN, "var(--danger)");
+  if (state.showCold && TR.cold.length) {
+    const P = drawTrain(TR.cold, "var(--danger)");
     nodes(P, "var(--danger)", "Cold train");
     const e = P[P.length - 1];
-    out += `<text x="${(e.x + 12).toFixed(1)}" y="${e.y + 4}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5">Cold 216.7 s</text>`;
+    out += `<text x="${(e.x + 12).toFixed(1)}" y="${e.y + 4}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5">Cold ${secs(e.sec)}</text>`;
+  } else if (state.showCold) {
+    out += `<text x="${L + 12}" y="${stY("panels") - 14}" fill="var(--danger-text)" font-family="var(--font-mono)" font-size="11.5">Cold train: not recorded</text>`;
   }
-  if (state.showWarm) {
-    const P = drawTrain(WARM_TRAIN, "var(--brand-2)");
-    const a = P[6], b = P[7];
-    const midX = (a.x + b.x) / 2;
-    out += `<g class="st-node" data-stage="unit" data-tip="Unit suite · 1167 s|One run, 837 tests, exit 0. Time at the unit suite station.">
+  if (state.showWarm && TR.warm.length) {
+    const P = drawTrain(TR.warm, "var(--brand-2)");
+    const b = P[P.length - 1], a = P[P.length - 2];
+    if (b.id === "unit" && a && a.id === "unit") {
+      const midX = (a.x + b.x) / 2;
+      out += `<g class="st-node" data-stage="unit" data-tip="Unit suite · ${secs(b.sec - a.sec)}|Median of the runs in this range. Time at the unit suite station.">
       <rect x="${(midX - 78).toFixed(1)}" y="${a.y - 12}" width="156" height="24" rx="2" fill="var(--brand)"/>
-      <text x="${midX.toFixed(1)}" y="${a.y + 4}" text-anchor="middle" fill="#ffffff" font-family="var(--font-mono)" font-weight="700" font-size="10.5">UNIT SUITE · 1167 S</text>
+      <text x="${midX.toFixed(1)}" y="${a.y + 4}" text-anchor="middle" fill="#ffffff" font-family="var(--font-mono)" font-weight="700" font-size="10.5">UNIT SUITE · ${secs(b.sec - a.sec).toUpperCase()}</text>
     </g>`;
+    }
     nodes(P, "var(--brand-2)", "Warm train");
-    out += `<text x="${(b.x - 4).toFixed(1)}" y="${b.y - 14}" text-anchor="end" fill="var(--brand)" font-family="var(--font-mono)" font-weight="700" font-size="11.5">Warm 1271.2 s</text>`;
+    out += `<text x="${(b.x - 4).toFixed(1)}" y="${b.y - 14}" text-anchor="end" fill="var(--brand)" font-family="var(--font-mono)" font-weight="700" font-size="11.5">Warm ${secs(b.sec)}</text>`;
+  } else if (state.showWarm) {
+    out += `<text x="${L + 12}" y="${stY("static") - 14}" fill="var(--brand)" font-family="var(--font-mono)" font-size="11.5">Warm train: not recorded</text>`;
   }
 
   svg.innerHTML = out;
@@ -1823,12 +1908,7 @@ function renderStringline() {
 /* ==========================================================================
    STATION SELECTORS (Strip)
    ========================================================================== */
-const STATION_BUTTONS = [
-  { id: "static", mp: "MP 0", name: "Static",       time: "12.9 s warm / 29.7 s cold" },
-  { id: "panels", mp: "MP 1", name: "Panels",       time: "51.5 s warm / 187 s cold", heavy: true },
-  { id: "checks", mp: "MP 2", name: "Local checks", time: "39.8 s" },
-  { id: "unit",   mp: "MP 3", name: "Unit suite",   time: "1167 s · 837 tests" }
-];
+const stationButtons = () => stations().map(st => ({ id: st.id, mp: st.mp, name: st.name, time: st.sub, heavy: st.heavy }));
 
 function renderStationControls() {
   const btnHtml = b => `
@@ -1839,7 +1919,7 @@ function renderStationControls() {
     </button>
   `;
 
-  document.getElementById("station-strip").innerHTML = STATION_BUTTONS.map(btnHtml).join("");
+  document.getElementById("station-strip").innerHTML = stationButtons().map(btnHtml).join("");
 
   document.querySelectorAll(".st-btn[data-id]").forEach(btn => {
     btn.addEventListener("click", () => selectStage(btn.dataset.id));
@@ -1888,47 +1968,42 @@ function renderInspector() {
   const bodyEl = document.getElementById("insp-body");
   const id = state.selected;
 
-  if (id === "static") {
-    titleEl.textContent = "MP 0 · Static";
-    subEl.textContent = "make static · 12.9 s warm (three runs) · 29.7 s cold (one run) · 16 Dec";
-    badgeEl.innerHTML = tag("m");
+  const runRow = (title, desc, rid) => {
+    const r = runById(rid);
+    const st = r.st;
+    return [title, desc, r.secs, st && st.n > 1 ? st.low : null, st && st.n > 1 ? st.high : null, st ? st.n : null, "m", st ? "one run" : "not recorded"];
+  };
+  const stationRows = {
+    static: ["MP 0 · Static", "make static", [
+      runRow("make static, warm", "Median of the runs in this range.", "static-warm"),
+      runRow("make static, cold", "Median of the runs in this range.", "static-cold")]],
+    unit: ["MP 3 · Unit suite", "The make ready tests step", [
+      runRow("unit suite", "Median of the make ready tests steps in this range, from the local log.", "unit")]],
+    checks: ["MP 2 · Local checks", "The make ready checks step", [
+      runRow("local checks", "Median of the make ready checks steps in this range, from the local log.", "checks")]]
+  };
+  if (stationRows[id]) {
+    const [title, what, rows] = stationRows[id];
+    const have = rows.filter(r => r[2] != null);
+    titleEl.textContent = title;
+    subEl.textContent = what + " · " + (have.length ? have.map(r => secs(r[2])).join(" · ") : "not recorded");
+    badgeEl.innerHTML = have.length ? tag("m") : "";
     bodyEl.innerHTML = `
-      <p class="insp-blurb"><code>make static</code> was timed warm three times and cold once on 16 Dec. Every run exited 0.</p>
-      ${buildStepTable([
-        ["make static, warm", "Middle of three runs: 12.5 s, 12.9 s and 13.2 s. Exit 0.", 12.9, 12.5, 13.2, 3, "m", ""],
-        ["make static, cold", "One run on 16 Dec. Exit 0.", 29.7, null, null, null, "m", "one run"]
-      ])}
-    `;
-  } else if (id === "unit") {
-    titleEl.textContent = "MP 2 · Unit suite";
-    subEl.textContent = "1167 s · one run · 17 Dec · 837 tests · exit 0";
-    badgeEl.innerHTML = tag("m");
-    bodyEl.innerHTML = `
-      <p class="insp-blurb">The whole unit suite ran once on 17 Dec: 837 tests, exit 0, 1167 s of wall clock. It is the longest run on this page and sets the stringline scale.</p>
-      ${buildStepTable([
-        ["unit suite", "837 tests. Exit 0. One run on 17 Dec.", 1167, null, null, null, "m", "one run"]
-      ])}
-    `;
-  } else if (id === "checks") {
-    titleEl.textContent = "MP 3 · Local checks";
-    subEl.textContent = "39.8 s · one run · git steps left out";
-    badgeEl.innerHTML = tag("m");
-    bodyEl.innerHTML = `
-      <p class="insp-blurb">The local checks ran once without the git steps and took 39.8 s.</p>
-      ${buildStepTable([
-        ["local checks without the git steps", "One run.", 39.8, null, null, null, "m", "one run"]
-      ])}
+      <p class="insp-blurb">${have.length ? "Wall clock from the feed for the range chosen above." : "Nothing in the feed for this range."}</p>
+      ${buildStepTable(rows)}
     `;
   } else if (id === "panels") {
     titleEl.textContent = "Heavy Slot · 17-Step Panel Build";
-    subEl.textContent = "make panels · 51.5 s warm (local log) · 185 s cold step sum (187 s whole build, 17 Dec)";
+    const feedSteps = BT.feed() && BT.feed().panel_steps;
+    subEl.textContent = "make panels · warm step medians (local log" + (feedSteps && feedSteps.measured ? ", latest " + BT.dateLabel(feedSteps.measured) : "") + ") · cold not recorded";
     badgeEl.innerHTML = tag("m");
-    const sumW = PSTEPS.reduce((a, s) => a + s[3][0], 0);
-    const sumC = PSTEPS.reduce((a, s) => a + s[4][0], 0);
-    const maxVal = state.panelMode === "warm" ? 55 : 150;
+    const PSTEPS = psteps();
+    const sumW = PSTEPS.reduce((a, s) => a + (s[3][0] || 0), 0);
+    const sumC = null;
+    const maxVal = Math.max(1, ...PSTEPS.map(s => s[3][2] || 0)) * 1.1;
 
     const ordered = PSTEPS.map((s, i) => ({ s, idx: i + 1 }));
-    if (state.panelSortCold) ordered.sort((a, b) => b.s[4][0] - a.s[4][0]);
+    if (state.panelSortCold) ordered.sort((a, b) => (b.s[3][0] || 0) - (a.s[3][0] || 0));
 
     const barsHtml = ordered.map(({ s }) => {
       const w = s[3][0], c = s[4][0];
@@ -1957,27 +2032,29 @@ function renderInspector() {
       tbl += `<tr>
         <td class="num">${idx}</td>
         <td><span class="step-title">${esc(s[0])}</span> ${s[2] === "guard" ? '<span class="tag d">guard</span>' : ""}<span class="step-desc">${esc(s[1])}</span></td>
-        <td class="num"><strong>${fmt(w[0])}</strong></td>
-        <td>${fmt(w[1])} – ${fmt(w[2])} · n=${w[3]}</td>
-        <td class="num"><strong>${fmt(c[0])}</strong></td>
-        <td>${fmt(c[1])} – ${fmt(c[2])} · n=${c[3]}</td>
+        <td class="num"><strong>${w[0] == null ? "not recorded" : fmt(w[0])}</strong></td>
+        <td>${w[0] == null ? "–" : fmt(w[1]) + " – " + fmt(w[2]) + " · n=" + w[3]}</td>
+        <td class="num"><strong>${c[0] == null ? "not recorded" : fmt(c[0])}</strong></td>
+        <td>${c[0] == null ? "–" : fmt(c[1]) + " – " + fmt(c[2]) + " · n=" + c[3]}</td>
       </tr>`;
     });
-    tbl += `<tr class="sum-row"><td></td><td>Sum of the 17 cold steps (whole build 187 s, one run)</td><td class="num">${fmt(sumW)}</td><td></td><td class="num">${fmt(sumC)}</td><td>${tag("d")}</td></tr></tbody></table></div>`;
+    tbl += `<tr class="sum-row"><td></td><td>Sum of the warm step medians</td><td class="num">${fmt(sumW)}</td><td></td><td class="num">not recorded</td><td>${tag("d")}</td></tr></tbody></table></div>`;
 
+    const top = PSTEPS.filter(s => s[3][0] != null).sort((a, b) => b[3][0] - a[3][0]).slice(0, 3);
+    const slowest = top.length ? "The slowest warm steps are " + top.map(s => `<code>${esc(s[0])}</code> (${fmt(s[3][0])})`).join(", ") + "." : "No warm step runs are recorded.";
     bodyEl.innerHTML = `
-      <p class="insp-blurb">Turns plan files into everything JMRI and CATS load. Cold <code>sml-current</code> (142 s), <code>device-map</code> (19 s), and <code>schematic</code> (14 s) account for 175 s of the 185 s cold step sum. The other 14 steps total 10 s. The whole build took 187 s.</p>
+      <p class="insp-blurb">Turns plan files into everything JMRI and CATS load. ${slowest}</p>
       <div class="controls-row">
         <div class="seg" role="group" aria-label="Panel cache mode">
           <button type="button" data-pm="both" aria-pressed="${state.panelMode === "both"}">Cold vs Warm</button>
-          <button type="button" data-pm="cold" aria-pressed="${state.panelMode === "cold"}">Cold (185 s)</button>
-          <button type="button" data-pm="warm" aria-pressed="${state.panelMode === "warm"}">Warm (51.5 s)</button>
+          <button type="button" data-pm="cold" aria-pressed="${state.panelMode === "cold"}">Cold (not recorded)</button>
+          <button type="button" data-pm="warm" aria-pressed="${state.panelMode === "warm"}">Warm (${fmt(sumW)})</button>
         </div>
         <button type="button" class="sort-btn" id="panelSortBtn" aria-pressed="${state.panelSortCold}">
           ${state.panelSortCold ? "Sorted: Longest cold first" : "Sort: Longest cold first"}
         </button>
       </div>
-      <div style="font-size:13px;color:var(--text-muted)"><span style="color:var(--danger)">■</span> Cold (one run, 17 Dec, empty cache) &nbsp;&nbsp; <span style="color:var(--brand-2)">■</span> Warm (local log medians)</div>
+      <div style="font-size:13px;color:var(--text-muted)"><span style="color:var(--danger)">■</span> Cold (not recorded) &nbsp;&nbsp; <span style="color:var(--brand-2)">■</span> Warm (local log medians)</div>
       <div class="panel-bars">${barsHtml}</div>
       ${tbl}
     `;
@@ -1996,7 +2073,7 @@ function renderInspector() {
   if (id === "panels" && bodyEl && !bodyEl.querySelector(".chart-note")) {
     const note = document.createElement("p");
     note.className = "insp-note chart-note";
-    note.textContent = "Cold bars are one make panels on 17 Dec 2026 at 01:43 ET, empty cache, wall 187 s. Warm bars are the local-log medians.";
+    note.textContent = "Warm bars are the medians of the logged make panels runs. No cold make panels run is in the feed.";
     bodyEl.prepend(note);
   }
 }
@@ -2005,6 +2082,9 @@ function renderInspector() {
    BAND 3: LOWER BACKSHOP DECK
    ========================================================================== */
 function renderDeck() {
+  document.getElementById("count-changes").textContent = PENDING.length;
+  document.getElementById("count-cpu").textContent = "0 / " + RUN_DEFS.length;
+  document.getElementById("count-gaps").textContent = gaps().length;
   document.getElementById("panel-changes").innerHTML = `
     <h2 class="deck-wide-head"><span>Pending Changes</span><span class="deck-count">${PENDING.length}</span></h2>
     <p class="insp-blurb" style="margin-bottom:14px">No saving is measured for these changes yet.</p>
@@ -2021,10 +2101,10 @@ function renderDeck() {
   `;
 
   document.getElementById("panel-cpu").innerHTML = `
-    <h2 class="deck-wide-head"><span>CPU Telemetry Bay</span><span class="deck-count">0 / ${RUNS.length}</span></h2>
+    <h2 class="deck-wide-head"><span>CPU Telemetry Bay</span><span class="deck-count">0 / ${RUN_DEFS.length}</span></h2>
     <p class="insp-note" style="margin-bottom:14px"><strong>CPU time is not measured yet.</strong> Wall clock is how long you wait (the times already on this page). CPU time is user plus system seconds.</p>
     <div class="cpu-bay-grid">
-      ${RUNS.map(j => `
+      ${runs().map(j => `
         <article class="cpu-gauge-card">
           <svg width="92" height="56" viewBox="0 0 96 60" role="img" aria-label="${esc(j.label)} CPU gauge: not measured yet">
             <path d="M 10 52 A 38 38 0 0 1 86 52" fill="none" stroke="var(--border-strong)" stroke-width="6" stroke-dasharray="5 4"/>
@@ -2036,7 +2116,7 @@ function renderDeck() {
             <h3>${esc(j.label)}</h3>
             <p>${esc(j.sub)}</p>
             <div class="cpu-meta">
-              <span>Wall: <strong>${secs(j.secs)}</strong> ${tag("m")}</span>
+              <span>Wall: <strong>${secs(j.secs)}</strong> ${j.secs == null ? "" : tag("m")}</span>
               <span>CPU: <em>not measured yet</em></span>
             </div>
           </div>
@@ -2046,10 +2126,10 @@ function renderDeck() {
   `;
 
   document.getElementById("panel-gaps").innerHTML = `
-    <h2 class="deck-wide-head"><span>Data Gaps &amp; Sources</span><span class="deck-count">${GAPS.length}</span></h2>
-    <p class="insp-blurb" style="margin-bottom:12px">Every gap in the six measured runs:</p>
-    <ul class="gaps-grid">${GAPS.map(g => `<li>${esc(g)}</li>`).join("")}</ul>
-    <p class="sources-foot"><strong>Sources:</strong> the local step log for the warm panel medians, and the timed runs named on the cards above. Panels warm is a sum of medians, Static warm is the middle of three runs, and the other four cards are one run each.</p>
+    <h2 class="deck-wide-head"><span>Data Gaps &amp; Sources</span><span class="deck-count">${gaps().length}</span></h2>
+    <p class="insp-blurb" style="margin-bottom:12px">Every gap in the measured runs:</p>
+    <ul class="gaps-grid">${gaps().map(g => `<li>${esc(g)}</li>`).join("")}</ul>
+    <p class="sources-foot"><strong>Sources:</strong> CI is GitHub Actions run history; local log is step-timings.tsv on the owner's Mac. Each row names its source and the date of its latest run.</p>
   `;
 }
 
@@ -2064,7 +2144,104 @@ function selectStage(id) {
   renderInspector();
 }
 
+/* ==========================================================================
+   TIMELINE AND RANGE COMPARE
+   ========================================================================== */
+const TIMELINE_SERIES = [["ci-pr", "PR checks", "var(--brand)"], ["ci-main", "Main pushes", "var(--brand-2)"]];
+const EXTRA_LABEL = { "panels-cold": "Make panels, cold", "static-warm": "Make static, warm", "static-cold": "Make static, cold" };
+const COMPARE_IDS = ["ci-pr", "ci-main", "ci-shard-1", "ci-shard-2", "ci-shard-3", "ci-guards", "ready-total", "ready-golden", "ready-tests", "ready-checks", "panels-warm", "panels-cold", "static-warm", "static-cold"];
+
+function rangeStart(now) {
+  const found = BT.RANGES.find(r => r[0] === state.range);
+  if (found && found[2] != null) return now - found[2] * 1000;
+  const firsts = TIMELINE_SERIES.map(t => BT.series(t[0])).filter(Boolean).map(s => Date.parse(s.points[0][0]));
+  return firsts.length ? Math.min(...firsts) : now - 86400000;
+}
+
+function renderTimeline() {
+  const svg = document.getElementById("timeline-svg");
+  const W = Math.max(640, Math.round(svg.parentElement.clientWidth - 36)), H = 326;
+  const L = 64, R = W - 20, T = 24, B = 262;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const now = Date.now(), t0 = rangeStart(now);
+  const pts = TIMELINE_SERIES.map(([id, name, col]) => {
+    const s = BT.series(id);
+    return { name, col, rows: s ? s.points.filter(p => Date.parse(p[0]) >= t0) : [] };
+  });
+  const all = pts.flatMap(p => p.rows);
+  if (!all.length) {
+    svg.innerHTML = `<text x="${L}" y="${T + 30}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="13">CI wall time: not recorded in this range</text>`;
+    return;
+  }
+  const top = Math.ceil(Math.max(...all.map(p => p[1])) / 60) * 60;
+  const xOf = t => L + ((t - t0) / (now - t0)) * (R - L);
+  const yOf = v => B - (v / top) * (B - T);
+  let out = "";
+  for (let v = 0; v <= top; v += top > 600 ? 120 : 60) {
+    out += `<line x1="${L}" y1="${yOf(v)}" x2="${R}" y2="${yOf(v)}" stroke="var(--chart-grid)"/><text x="${L - 8}" y="${yOf(v) + 4}" text-anchor="end" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${v / 60} min</text>`;
+  }
+  for (let i = 0; i <= 4; i++) {
+    const t = t0 + ((now - t0) * i) / 4;
+    const d = new Date(t);
+    const label = (now - t0) <= 172800000 ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : BT.dateLabel(d.toISOString());
+    out += `<text x="${xOf(t).toFixed(1)}" y="${B + 20}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${label}</text>`;
+  }
+  ((BT.feed() && BT.feed().events) || []).forEach(e => {
+    const t = Date.parse(e.ts);
+    if (t < t0 || t > now) return;
+    out += `<line x1="${xOf(t).toFixed(1)}" y1="${T}" x2="${xOf(t).toFixed(1)}" y2="${B}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/>
+      <text x="${(xOf(t) + 5).toFixed(1)}" y="${T + 10}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)}</title>#${esc(e.pr)}</text>`;
+  });
+  pts.forEach((p, i) => {
+    p.rows.forEach(r => {
+      out += `<circle cx="${xOf(Date.parse(r[0])).toFixed(1)}" cy="${yOf(r[1]).toFixed(1)}" r="3.2" fill="${p.col}" fill-opacity="0.75"><title>${esc(p.name)} · ${fmt(r[1])} · ${esc(r[0])}</title></circle>`;
+    });
+    out += `<rect x="${L + 12 + i * 120}" y="${H - 22}" width="10" height="10" fill="${p.col}"/><text x="${L + 28 + i * 120}" y="${H - 13}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${esc(p.name)}</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+function rangeOptions() {
+  const evs = (BT.feed() && BT.feed().events) || [];
+  const base = BT.RANGES.map(r => [r[0], r[1]]);
+  evs.forEach(e => { base.push(["before:" + e.pr, "before #" + e.pr]); base.push(["after:" + e.pr, "after #" + e.pr]); });
+  return base;
+}
+
+function renderCompare() {
+  const opts = rangeOptions().map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("");
+  const a = document.getElementById("cmp-a"), b = document.getElementById("cmp-b");
+  a.innerHTML = opts; b.innerHTML = opts;
+  if (!rangeOptions().some(o => o[0] === state.cmpA)) { state.cmpA = "7d"; state.cmpB = "24h"; }
+  a.value = state.cmpA; b.value = state.cmpB;
+  const cell = x => x ? `<strong>${fmt(x.median)}</strong> <span class="cmp-n">n=${x.n} · ${BT.dateLabel(x.last)}</span>` : "not recorded";
+  const rows = BT.compare(COMPARE_IDS, state.cmpA, state.cmpB).map(r => {
+    const label = EXTRA_LABEL[r.id] || r.label;
+    const delta = r.delta == null ? "–" : (r.delta > 0 ? "+" : "") + (Math.round(r.delta * 10) / 10) + " s";
+    const pct = r.pct == null ? "–" : (r.pct > 0 ? "+" : "") + (Math.round(r.pct * 10) / 10) + "%";
+    return `<tr><td><span class="step-title">${esc(label)}</span><span class="step-desc">${esc(r.source || "no source")}</span></td><td>${cell(r.a)}</td><td>${cell(r.b)}</td><td class="num"><strong>${delta}</strong></td><td class="num">${pct}</td></tr>`;
+  }).join("");
+  document.getElementById("compare-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Series</th><th>Median, first range</th><th>Median, second range</th><th class="num">Change, s</th><th class="num">Change, %</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderRange() {
+  const feed = BT.feed();
+  document.getElementById("range-select").value = state.range;
+  document.getElementById("feed-built").textContent = feed ? feed.built.replace("T", " ").replace("Z", " UTC") : "not read";
+  document.getElementById("range-note").textContent = feed ? "Medians over the runs in the range." : "The build-times feed could not be read.";
+  renderTimeline();
+  renderCompare();
+}
+
+document.getElementById("range-select").addEventListener("change", e => {
+  state.range = e.target.value;
+  renderAll();
+});
+document.getElementById("cmp-a").addEventListener("change", e => { state.cmpA = e.target.value; renderCompare(); });
+document.getElementById("cmp-b").addEventListener("change", e => { state.cmpB = e.target.value; renderCompare(); });
+
 function renderAll() {
+  renderRange();
   renderInstruments();
   renderStringline();
   renderStationControls();
@@ -2089,7 +2266,7 @@ document.querySelectorAll(".deck-tab").forEach(tab => {
 });
 
 
-renderAll();
+BT.onLoad(renderAll);
 
 // Draw the plot again when its pane changes width.
 let plotW = 0;
@@ -2125,6 +2302,10 @@ table.ledger :is(th,td){padding:15px 19px}
 .slot-rail{gap:5px}
 .slot-rail button{padding:13px 16px}
 html:root[data-theme=dark]{--border:var(--hq-3a4a56);--border-strong:var(--hq-4f6270);--chrome-border:var(--hq-3a4a56)}
+.range-bar{display:flex;flex-wrap:wrap;align-items:center;gap:11px;font-size:14px;font-weight:700;color:var(--text-soft)}
+.range-bar select,.controls-row select{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
+.range-note,.cmp-n{font-weight:400;color:var(--text-muted);font-size:13px}
+#timeline-pane,#compare-pane{margin-top:var(--gap)}
 </style>
 <script>
 /* Same alert bell as the GM page: same feed, count, and open list. */
@@ -2149,8 +2330,6 @@ html:root[data-theme=dark]{--border:var(--hq-3a4a56);--border-strong:var(--hq-4f
   let activeAlerts = [];
   let ackMap = {};
   let isStale = false;
-
-  const HART_BUILD_ROWS = [];
 
   function hartFail(file) {
   return "Could not read " + file;
@@ -2311,17 +2490,6 @@ function hartBoardRows(work, summary, now) {
       dept: "GENERAL OFFICE",
       value: hartSpanLabel("WAIT", Math.max(0, now - t)),
       href: "#decisions"
-    });
-  });
-  HART_BUILD_ROWS.forEach(row => {
-    rows.push({
-      id: row[0],
-      priority: 4,
-      severity: "info",
-      item: row[1],
-      dept: "ENGINEERING",
-      value: hartWall(row[2]).replace(/ min$/, " MIN"),
-      href: "/admin/eng/#builds"
     });
   });
   return rows;
