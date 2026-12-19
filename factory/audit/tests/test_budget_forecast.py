@@ -50,7 +50,11 @@ class Forecast(unittest.TestCase):
         self.assertAlmostEqual(f.end_balance, 61.91)
 
     def test_only_api_ends_after_the_balance_time_count(self):
-        rows = [end(START - timedelta(hours=1), 9.0), end(START + timedelta(hours=1), 3.0, "codex"), end(START + timedelta(hours=1), 2.0)]
+        rows = [
+            end(START - timedelta(hours=1), 9.0),
+            end(START + timedelta(hours=1), 3.0, "codex"),
+            end(START + timedelta(hours=1), 2.0),
+        ]
         f = budget_forecast.forecast(rows, START + timedelta(days=1), 61.91, START)
         self.assertEqual(f.spent, 2.0)
 
@@ -60,7 +64,9 @@ class Forecast(unittest.TestCase):
         self.assertIn("1 ended jobs with no spend figure", budget_forecast.render_api(f))
 
     def test_the_rate_is_not_inflated_by_the_first_hours(self):
-        f = budget_forecast.forecast([end(START + timedelta(minutes=10), 1.0)], START + timedelta(minutes=20), 61.91, START)
+        f = budget_forecast.forecast(
+            [end(START + timedelta(minutes=10), 1.0)], START + timedelta(minutes=20), 61.91, START
+        )
         self.assertAlmostEqual(f.rate, 4.0)
 
     def test_reserve_breach_is_flagged_until_thursday_noon_only(self):

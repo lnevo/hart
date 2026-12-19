@@ -40,7 +40,9 @@ def _at(text: str, zone: datetime) -> datetime:
     return datetime.fromisoformat(text).replace(tzinfo=zone.tzinfo)
 
 
-def forecast(launches: list[launch_log.Launch | launch_log.End], now: datetime, balance: float, start: datetime) -> Forecast:
+def forecast(
+    launches: list[launch_log.Launch | launch_log.End], now: datetime, balance: float, start: datetime
+) -> Forecast:
     ended = [e for e in launches if isinstance(e, launch_log.End) and e.pool == "api" and e.at >= start]
     spent = sum(e.cost or 0.0 for e in ended)
     unknown = sum(e.cost is None for e in ended)
@@ -90,13 +92,18 @@ def render_plan(result: launch_log.Totals | None, days: int) -> str:
 
 def run(path: Path, now: datetime, balance: float, start: datetime, days: int = 7) -> str:
     launches, _ = launch_log.read(path)
-    lines = [render_api(forecast(launches, now, balance, start)), render_plan(launch_log.summary(path, now, days), days)]
+    lines = [
+        render_api(forecast(launches, now, balance, start)),
+        render_plan(launch_log.summary(path, now, days), days),
+    ]
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="budget forecast per pool from the launch log")
-    ap.add_argument("--balance", type=float, default=BALANCE, help=f"API balance in dollars at --at (default {BALANCE})")
+    ap.add_argument(
+        "--balance", type=float, default=BALANCE, help=f"API balance in dollars at --at (default {BALANCE})"
+    )
     ap.add_argument("--at", default=BALANCE_AT, help=f"local time of the balance, ISO (default {BALANCE_AT})")
     ap.add_argument("--days", type=int, default=7, help="window of the plan-pool launch count")
     ap.add_argument("--quiet", action="store_true", help="print nothing when no launch log exists")
