@@ -1,12 +1,5 @@
 #!/usr/bin/env hart-python
-"""Session hand-off record: the sender files the hand-off for its successor, the successor's SessionStart hook reads it.
-
-The live steps are Claude Code tools: ListAgents shows which sessions are live, SendMessage with notify_when_idle tells
-the chosen successor to start. This file holds the text, so it survives the successor's /clear, and the read mark that
-tells the sender the successor has it (the old session stands down only after that). The Superintendent clears the
-desk and the desk clears the Superintendent (D1214-8f14); a session never hands off to itself, so the desk cannot
-clear itself through this file.
-"""
+"""Session hand-off record: see factory/pipeline/map/factory.toml (L9 of wiki/projects/factory-features.md)."""
 
 from __future__ import annotations
 
@@ -51,7 +44,9 @@ def send(to: str, sender: str, text: str, base: Path | None = None, now: float |
     record, mark = paths(to, base)
     record.parent.mkdir(parents=True, exist_ok=True)
     mark.unlink(missing_ok=True)
-    record.write_text(json.dumps({"from": sender, "to": to, "sent": now or time.time(), "text": text}), encoding="utf-8")
+    record.write_text(
+        json.dumps({"from": sender, "to": to, "sent": now or time.time(), "text": text}), encoding="utf-8"
+    )
     return record
 
 
@@ -68,7 +63,7 @@ def is_read(to: str, base: Path | None = None) -> bool:
 
 
 def take(to: str, base: Path | None = None, now: float | None = None) -> str:
-    """The unread hand-off text for `to`, marked read; an empty string when none waits."""
+    # why: an empty string means nothing waits, so the hook prints nothing
     data = load(to, base)
     if data is None or is_read(to, base):
         return ""
@@ -120,7 +115,9 @@ def main(argv: list[str]) -> int:
     except (HandoffError, OSError) as err:
         print(f"handoff-send: {err}", file=sys.stderr)
         return 1
-    print(f"hand-off for {args.to} filed; SendMessage to it with notify_when_idle, then `make handoff-status TO={args.to}`")
+    print(
+        f"hand-off for {args.to} filed; SendMessage to it with notify_when_idle, then `make handoff-status TO={args.to}`"
+    )
     return 0
 
 

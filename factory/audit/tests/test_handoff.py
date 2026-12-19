@@ -1,5 +1,3 @@
-"""factory/agent/handoff.py and the SessionStart hook .claude/hooks/handoff_start.py (L9 of factory-features)."""
-
 from __future__ import annotations
 
 import json
@@ -62,8 +60,16 @@ class Hook(unittest.TestCase):
         (sessions / "4242.json").write_text(json.dumps({"name": "hart-b", "sessionId": "s"}), encoding="utf-8")
 
     def run_hook(self, pid: str = "4242") -> subprocess.CompletedProcess[str]:
-        env = {**os.environ, "HOME": str(self.base / "home"), "HART_CACHE": str(self.base / "cache"), "CLAUDE_PID": pid, "CLAUDE_PROJECT_DIR": str(ROOT)}
-        return subprocess.run([sys.executable, str(HOOK)], input="{}", capture_output=True, text=True, env=env, check=False)
+        env = {
+            **os.environ,
+            "HOME": str(self.base / "home"),
+            "HART_CACHE": str(self.base / "cache"),
+            "CLAUDE_PID": pid,
+            "CLAUDE_PROJECT_DIR": str(ROOT),
+        }
+        return subprocess.run(
+            [sys.executable, str(HOOK)], input="{}", capture_output=True, text=True, env=env, check=False
+        )
 
     def test_hook_injects_once_and_marks_read(self) -> None:
         handoff.send("hart-b", "hart-a", "Next step: land #5", self.base / "cache")
