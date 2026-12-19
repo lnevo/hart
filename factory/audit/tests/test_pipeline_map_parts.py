@@ -38,6 +38,15 @@ NAMES = (
 
 
 class PagePartsTest(unittest.TestCase):
+    data: dict
+    page: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        # why: the real graph is derived and the site page drawn once (about 3 s); three tests read it and change nothing
+        cls.data = MAP.load(MAP.GRAPH)
+        cls.page = MAP.build(cls.data, True, MAP.SITE_BACK)
+
     def setUp(self) -> None:
         for fn in CACHED:
             fn.cache_clear()
@@ -165,8 +174,7 @@ class PagePartsTest(unittest.TestCase):
         self.assertNotRegex(MAP.script_text(), r"(?m)^\s*//")
 
     def test_the_page_names_its_scrollers_and_summarises_itself_without_script(self) -> None:
-        data = MAP.load(MAP.GRAPH)
-        page = MAP.build(data, True, MAP.SITE_BACK)
+        data, page = self.data, self.page
         for ident in ("presets", "viewlist", "morebody"):
             with self.subTest(scroller=ident):
                 self.assertRegex(page, rf'<div id="{ident}"[^>]*role="region"[^>]*aria-label="[^"]+"[^>]*tabindex="0"')
@@ -194,8 +202,7 @@ class PagePartsTest(unittest.TestCase):
         self.assertNotIn(".cache", table)
 
     def test_the_site_page_carries_the_seven_lanes_in_its_noscript(self) -> None:
-        data = MAP.load(MAP.GRAPH)
-        page = MAP.build(data, True, MAP.SITE_BACK)
+        data, page = self.data, self.page
         noscript = re.search(r"<noscript>(.*?)</noscript>", page, re.S)
         assert noscript is not None
         rows = re.findall(r'<tr><th scope="row">', noscript.group(1))
@@ -203,8 +210,7 @@ class PagePartsTest(unittest.TestCase):
         self.assertIn("#stage{display:none}", noscript.group(1))
 
     def test_the_site_page_has_40px_targets_at_load_on_a_phone(self) -> None:
-        data = MAP.load(MAP.GRAPH)
-        page = MAP.build(data, True, MAP.SITE_BACK)
+        page = self.page
         self.assertIn(".site-header .brand{padding-block:4px;margin-block:-4px}", page)
         self.assertIn(
             ".site-header .nav-toggle,.site-header .theme-toggle,.site-header .search-toggle{width:40px;height:40px}",

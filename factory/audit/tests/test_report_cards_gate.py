@@ -21,8 +21,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/audit")
+hartlib.root.use("factory/agent", "factory/audit", "factory/audit/tests")
 
+from repo_template import RepoTemplate  # noqa: E402
 import report_cards_gate as gate  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 
@@ -61,9 +62,10 @@ def kept(merges: float) -> dict[str, Any]:
 
 
 class Repo:
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, init: bool = True) -> None:
         self.dir = folder
-        self.git("init", "-q", "-b", "main")
+        if init:
+            self.git("init", "-q", "-b", "main")
 
     def git(self, *args: str, env: Mapping[str, str] | None = None) -> str:
         return subprocess.run(
@@ -82,18 +84,28 @@ class Repo:
 
 
 class Gate(unittest.TestCase):
-    def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.repo = Repo(Path(tmp.name))
+    template: RepoTemplate
+    base: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.template = RepoTemplate(cls.build)
+        cls.addClassCleanup(cls.template.close)
+
+    @classmethod
+    def build(cls, folder: Path) -> None:
+        repo = Repo(folder)
         point = {"date": "2026-12-08", "value": 9.0, "label": "start", "method": "v2", "provenance": PROV}
         scores = {"categories": [{"id": "project", "scores": [point]}, {"id": "code", "scores": [point]}]}
-        self.repo.write(gate.RUBRIC, RUBRIC)
-        self.repo.write(gate.SCORES, json.dumps(scores))
-        self.repo.write(gate.DROPS, HEADER)
-        self.repo.write(f"{gate.MEASURES}/aaaaaaaaaaaa-bbbbbbbbbbbb.json", json.dumps(kept(40)))
-        self.base = self.repo.commit("base")
-        self.repo.git("update-ref", "refs/remotes/origin/main", self.base)
+        repo.write(gate.RUBRIC, RUBRIC)
+        repo.write(gate.SCORES, json.dumps(scores))
+        repo.write(gate.DROPS, HEADER)
+        repo.write(f"{gate.MEASURES}/aaaaaaaaaaaa-bbbbbbbbbbbb.json", json.dumps(kept(40)))
+        cls.base = repo.commit("base")
+        repo.git("update-ref", "refs/remotes/origin/main", cls.base)
+
+    def setUp(self) -> None:
+        self.repo = Repo(self.template.fresh(), init=False)
         self.measures: dict[str, dict[str, float]] = {self.base: {"broken_md_links": 2, "files_over_1000_lines": 1}}
         # why: these repos have no clean baseline tag, so the base is the floor unless a test sets FLOOR_TAG
         patch = mock.patch.object(gate, "FLOOR_TAG", None)

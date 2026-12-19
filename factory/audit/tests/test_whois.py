@@ -247,6 +247,14 @@ class Checks(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        # why: main() regenerates the real pipeline graph (about 5 s) on every call; the graph is read once per class
+        loaded = W.pipeline_query.load_graph(W.pipeline_query.BUILD.GRAPH)
+        patch = mock.patch.object(W.pipeline_query, "load_graph", return_value=loaded)
+        patch.start()
+        cls.addClassCleanup(patch.stop)
+
     def test_outside_the_repo(self) -> None:
         err = io.StringIO()
         with redirect_stderr(err):

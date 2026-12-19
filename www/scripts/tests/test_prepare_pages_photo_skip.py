@@ -41,13 +41,25 @@ def _large_photo(seed: int):
     return im.filter(ImageFilter.GaussianBlur(1.2))
 
 
+_PHOTO_PNG: dict[int, bytes] = {}
+
+
+def _write_large_photo(seed: int, path: Path) -> None:
+    # why: drawing and saving the photo takes 0.2 s and every test wrote the same bytes; it is made once per seed
+    if seed not in _PHOTO_PNG:
+        buf = io.BytesIO()
+        _large_photo(seed).save(buf, format="PNG")
+        _PHOTO_PNG[seed] = buf.getvalue()
+    path.write_bytes(_PHOTO_PNG[seed])
+
+
 @unittest.skipIf(Image is None, "Pillow is needed to build photos")
 class PhotoSkip(base.FullBuild):
     """The FullBuild fixture, plus a page showing a large photo so the late stage (card thumbs, WebP) has work."""
 
     def setUp(self):
         super().setUp()
-        _large_photo(1).save(self.repo / "media/p1.png")
+        _write_large_photo(1, self.repo / "media/p1.png")
         self.track(
             "docs/photo.html",
             base._page(
@@ -126,7 +138,7 @@ class PhotoSkip(base.FullBuild):
 
     def test_a_changed_source_photo_misses(self):
         self.build()
-        _large_photo(2).save(self.repo / "media/p1.png")
+        _write_large_photo(2, self.repo / "media/p1.png")
         self.assertIn("photo stages: full run (inputs changed)", self.build())
 
     def test_a_changed_page_misses_only_the_late_stage(self):

@@ -22,6 +22,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from repo_template import RepoTemplate, forget_cached_git  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/repo", "factory/agent")  # orient.py's halves, and git_cmd, as when it runs
 import orient_overlap as OV  # noqa: E402
@@ -58,17 +61,24 @@ class Repo(unittest.TestCase):
     a: commits x.py and map.json;  b: stages x.py, edits map.json unstaged;  c: untracked new.py, on a detached HEAD
     e: cut from origin/main with no commit, untracked new.py;  d: commits x.py, merged into main with --no-ff."""
 
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(os.path.realpath(tmp.name))
-        self.main = self.base / "main"
-        self.main.mkdir()
-        sh("git", "init", "-q", "-b", "main", cwd=self.main)
-        sh("git", "config", "user.email", "t@example.com", cwd=self.main)
-        sh("git", "config", "user.name", "t", cwd=self.main)
+    template: RepoTemplate
+    base: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.template = RepoTemplate(cls.build)
+        cls.addClassCleanup(cls.template.close)
+
+    @staticmethod
+    def build(base: Path) -> None:
+        base = Path(os.path.realpath(base))
+        main = base / "main"
+        main.mkdir()
+        sh("git", "init", "-q", "-b", "main", cwd=main)
+        sh("git", "config", "user.email", "t@example.com", cwd=main)
+        sh("git", "config", "user.name", "t", cwd=main)
         commit(
-            self.main,
+            main,
             {
                 ".gitattributes": "map.json merge=union\nplain.txt merge\n",
                 "x.py": "0\n",
@@ -78,30 +88,45 @@ class Repo(unittest.TestCase):
             },
             "init",
         )
-        self.d = self.add("d")
-        commit(self.d, {"x.py": "d\n"})
-        sh("git", "merge", "-q", "--no-ff", "-m", "merge d", "agent/d", cwd=self.main)
-        sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
-        self.a = self.add("a")
-        commit(self.a, {"x.py": "a\n", "map.json": '{"a": 1}\n', "plain.txt": "a\n"})
-        self.b = self.add("b")
-        (self.b / "x.py").write_text("b\n")
-        sh("git", "add", "x.py", cwd=self.b)
-        (self.b / "map.json").write_text('{"b": 1}\n')
-        (self.b / "plain.txt").write_text("b\n")
-        (self.b / "skip.log").write_text("ignored\n")
+        d = Repo.add_to(base, "d")
+        commit(d, {"x.py": "d\n"})
+        sh("git", "merge", "-q", "--no-ff", "-m", "merge d", "agent/d", cwd=main)
+        sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=main)
+        a = Repo.add_to(base, "a")
+        commit(a, {"x.py": "a\n", "map.json": '{"a": 1}\n', "plain.txt": "a\n"})
+        b = Repo.add_to(base, "b")
+        (b / "x.py").write_text("b\n")
+        sh("git", "add", "x.py", cwd=b)
+        (b / "map.json").write_text('{"b": 1}\n')
+        (b / "plain.txt").write_text("b\n")
+        (b / "skip.log").write_text("ignored\n")
+        c = base / "c"
+        sh("git", "worktree", "add", "-q", "--detach", str(c), "origin/main", cwd=main)
+        (c / "new.py").write_text("c\n")
+        e = Repo.add_to(base, "e")
+        (e / "new.py").write_text("e\n")
+        (e / "skip.log").write_text("ignored\n")
+
+    def setUp(self):
+        # why: the copy has the same path every time, so the cached git answers of the last test must go
+        forget_cached_git(WT.worktree_git)
+        self.base = Path(os.path.realpath(self.template.fresh()))
+        self.main = self.base / "main"
+        self.d = self.base / "d"
+        self.a = self.base / "a"
+        self.b = self.base / "b"
         self.c = self.base / "c"
-        sh("git", "worktree", "add", "-q", "--detach", str(self.c), "origin/main", cwd=self.main)
-        (self.c / "new.py").write_text("c\n")
         self.cl = f"detached {self.c}"
-        self.e = self.add("e")
-        (self.e / "new.py").write_text("e\n")
-        (self.e / "skip.log").write_text("ignored\n")
+        self.e = self.base / "e"
+
+    @staticmethod
+    def add_to(base: Path, name: str) -> Path:
+        path = base / name
+        sh("git", "worktree", "add", "-q", "-b", f"agent/{name}", str(path), "main", cwd=base / "main")
+        return path
 
     def add(self, name: str) -> Path:
-        path = self.base / name
-        sh("git", "worktree", "add", "-q", "-b", f"agent/{name}", str(path), "main", cwd=self.main)
-        return path
+        return self.add_to(self.base, name)
 
     def report(self, prs: list[dict] | None = None) -> OV.OverlapReport:
         return OV.overlap_report(self.main, WT.worktrees(self.main), OV.parse_prs(prs or []))
