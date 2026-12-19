@@ -5,6 +5,7 @@
 <script src="/js/theme.js"></script>
 <script src="/admin/admin-theme.js"></script>
 <script src="/admin/build-times.js"></script>
+<script src="/admin/filters.js"></script>
 <script>if(/[?&]board=pop\b/.test(location.search))document.documentElement.classList.add("board-pop")</script>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Headquarters · HART Railroad</title>
 <style>
@@ -1507,7 +1508,7 @@ const $=id=>document.getElementById(id);
 #sig-sup p{margin:.4em 0 0;color:var(--mute)}
 </style>
 <div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
-<section class="box" id="gm-gantt" aria-label="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/">Lanes by project</a></h2><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
+<section class="box" id="gm-gantt" aria-label="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
 <script src="/status/shared/portal.js"></script>
 <script src="/status/work/gantt.js"></script>
 <div class="flex tools"><h2>Department directory</h2></div>
@@ -2174,7 +2175,7 @@ function hartPaintRunning(work, now) {
   nBox.append(head("Up next"));
   if (!next.length) nBox.append(hartEl("p", "nothing queued", { class: "sub" }));
   next.slice(0, HART_NEXT_ROWS).forEach(r => nBox.append(hartLine([r.title, r.mark], r.href, r.late)));
-  nBox.append(...more(next.length - HART_NEXT_ROWS, "/admin/super/#projects"));
+  nBox.append(...more(next.length - HART_NEXT_ROWS, "/admin/super/#upnext"));
   rows.replaceChildren(sBox, nBox);
 }
 
@@ -2682,8 +2683,13 @@ function hartPaintGantt(got) {
   if (!box || !key || !hartLastWork || !hartWideMq.matches) return;
   if (!window.Gantt || !window.Portal) { box.replaceChildren(hartEl("p", "The lane chart did not load.")); return; }
   if (!hartLastWork.ok || !hartLastWork.data || !Array.isArray(hartLastWork.data.projects)) { box.replaceChildren(hartEl("p", "Could not read work.json")); return; }
-  window.Gantt.draw(box, key, hartLastWork.data, { compact: true });
+  hartGanttFilter.projects(hartLastWork.data.projects.filter(p => p.status === "running").map(p => ({ id: p.id, title: p.title })));
+  const keep = window.HartFilters.projects(hartLastWork.data, hartGanttFilter.choice());
+  hartGanttFilter.count(keep.length, hartLastWork.data.projects.filter(p => p.status === "running").length, "projects");
+  window.Gantt.draw(box, key, { ...hartLastWork.data, projects: keep }, { compact: true });
 }
+// The Project, State and Sort bar (admin/filters.js, shared with the Superintendent page); its choices are kept per page.
+const hartGanttFilter = window.HartFilters.mount(document.getElementById("gm-gantt-filters"), "gm", () => hartPaintGantt(null));
 if (window.Gantt) window.Gantt.bind(document.getElementById("gm-gantt-chart"), () => hartPaintGantt(null));
 
 function hartRefresh() {

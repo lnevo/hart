@@ -5,6 +5,7 @@
 <script src="/js/theme.js"></script>
 <script src="/admin/admin-theme.js"></script>
 <script src="/admin/build-times.js"></script>
+<script src="/admin/filters.js"></script>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Superintendent’s Office · HART Railroad</title>
 <style>
 *{box-sizing:border-box}html{--paper:var(--hq-e4ebf0);--sheet:var(--hq-f9fbfc);--cell:white;--ink:var(--hq-121a22);--mute:var(--hq-4a5964);--line:var(--hq-b7c4cf);--brand:var(--hq-0a3d4a);--gold:var(--hq-c99212);--rust:var(--hq-7a5500);--wash:var(--hq-fbedc4);--ok:var(--hq-2d6a4f);--gap:14px;font:16px/1.48 "Source Sans 3","Avenir Next",system-ui,sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}
@@ -646,9 +647,9 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 <tr><th>Project</th><th>Status</th><th>Lanes</th><th>Lead context</th><th>Next / end</th></tr></thead><tbody id="active-body">
 <tr><td colspan="5">…</td></tr></tbody></table></div></section>
 <section class="box "><h2 id="next-heading">Next up</h2>
-<div id="next-rows">
+<div id="next-filters"></div><div id="next-rows">
 <p>…</p>
-</div><p><a href="#lanes">View lanes by project →</a></p></section>
+</div><p><a href="#upnext">View every up-next lane →</a> · <a href="#lanes">View lanes by project →</a></p></section>
 <section class="box "><h2>Needs attention</h2><h3>Waiting on the owner</h3><div id="owner-wait"><p>…</p></div></section>
 <section class="box "><h2>Report cards</h2>
 <div class=row><span><a href="#card-overall">Overall</a></span><b>…</b></div>
@@ -656,6 +657,9 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 <div class=row><span><a href="#card-code">Code quality</a></span><b>…</b></div>
 <div class=row><span><a href="#card-data">Data</a></span><b>…</b></div>
 <div class=row><span><a href="#card-ux">Website UX</a></span><b>…</b></div></section></div>
+<div hidden data-view data-parent="projects" id="upnext" class=spread>
+<section class="box full"><h2 id="upnext-heading">Up next</h2><p>Every open lane, as the GM page's Running today box lists them: by PRIO, then the sooner ETA.</p>
+<div id="upnext-filters"></div><div id="upnext-rows"><p>…</p></div><p><a href="#projects">Back to projects →</a></p></section></div>
 <div hidden data-view data-parent="" id="cards" class=spread><p id="cards-wait">…</p></div>
 <div hidden data-view data-parent="cards" id="card-overall" class=spread></div>
 <div hidden data-view data-parent="cards" id="card-agent" class=spread></div>
@@ -1127,6 +1131,51 @@ function hartNextRow(project, now, built) {
   return row;
 }
 
+// Next up (a box of projects) and Up next (every open lane, work.up_next): one filter bar each, from /admin/filters.js, sharing the page's saved choices.
+let hartNextState = null;
+const hartNextFilter = window.HartFilters.mount(document.getElementById("next-filters"), "super", () => { hartPaintNext(); hartPaintUpNext(); });
+const hartUpFilter = window.HartFilters.mount(document.getElementById("upnext-filters"), "super", () => { hartPaintNext(); hartPaintUpNext(); });
+
+function hartPaintNext() {
+  const st = hartNextState;
+  if (!st || !st.running.length) return;
+  const next = document.getElementById("next-rows");
+  hartNextFilter.projects(st.running.map(p => ({ id: p.id, title: p.title })));
+  const keep = window.HartFilters.projects({ projects: st.running }, hartNextFilter.choice());
+  hartNextFilter.count(keep.length, st.running.length, "projects");
+  next.replaceChildren();
+  if (!keep.length) next.append(hartEl("p", "No project matches these filters."));
+  keep.forEach(project => next.append(hartNextRow(project, st.now, st.built)));
+}
+
+function hartPaintUpNext() {
+  const st = hartNextState;
+  const rows = document.getElementById("upnext-rows");
+  if (!st) return;
+  const all = Array.isArray(st.work.up_next) ? st.work.up_next.filter(r => r && typeof r === "object") : null;
+  if (!all) { rows.replaceChildren(hartEl("p", "Missing up_next")); return; }
+  hartUpFilter.projects(st.running.map(p => ({ id: p.id, title: p.title })));
+  const c = hartUpFilter.choice();
+  const keep = all.filter(r => (c.project === "all" || r.project === c.project) && (c.state === "all" || window.HartFilters.stateOf(r.state) === c.state))
+    .sort(window.HartFilters.compare(c.sort));
+  hartUpFilter.count(keep.length, all.length, "lanes");
+  rows.replaceChildren();
+  if (!keep.length) rows.append(hartEl("p", all.length ? "No lane matches these filters." : "nothing queued"));
+  keep.forEach(r => {
+    const t = hartLaneInstant(r.eta_at || r.eta, st.now);
+    const late = t != null && t < st.now;
+    const row = hartEl("div", null, { class: "row" });
+    const href = typeof r.url === "string" && r.url ? r.url : "#projects";
+    const link = hartEl("a", (r.lane ? r.lane + " · " : "") + String(r.title || r.lane || ""), { href: href.startsWith("/admin/super/#") ? href.slice(href.indexOf("#")) : href });
+    if (href.startsWith("/") && !href.startsWith("/admin/super/#")) link.setAttribute("data-local-only", "");
+    const bits = [r.project, r.prio == null ? "no PRIO" : "PRIO " + r.prio];
+    const span = document.createElement("span");
+    span.append(link, hartEl("small", bits.join(" · ")));
+    row.append(span, hartEl("b", (r.eta ? String(r.eta) : "no ETA") + " · " + String(r.state || "") + (late ? " · overdue" : "")));
+    rows.append(row);
+  });
+}
+
 function hartPaintSuperWork(got, summary, now) {
   const body = document.getElementById("active-body");
   const next = document.getElementById("next-rows");
@@ -1183,9 +1232,10 @@ function hartPaintSuperWork(got, summary, now) {
       next.replaceChildren(hartEmpty());
     } else {
       running.forEach(project => body.append(hartActiveRow(project, now, built)));
-      next.replaceChildren();
-      running.forEach(project => next.append(hartNextRow(project, now, built)));
     }
+    hartNextState = { work, running, now, built };
+    hartPaintNext();
+    hartPaintUpNext();
     const late = hartOverdueCount(running, now);
     let head = late == null ? "Missing lanes" : "Next up · " + hartNword(late, "overdue", "overdue");
     if (!summary.ok) head += " · " + summary.error;
