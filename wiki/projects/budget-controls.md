@@ -1,7 +1,7 @@
 # Budget controls
 
 Status: active (2026-12-19)
-Lead: the Dispatcher desk
+Lead: Dispatcher desk, since 2026-12-19 00:52
 Goal: Show which pool each job draws from and what it really spent. Keep the plan and the API balance on the owner's targets to Thursday 2026-12-24 19:00.
 
 Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is built on the plan with Agent subagents.
@@ -44,7 +44,7 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 ## L4
 
 - The desk tick compares the API balance with the target line.
-- Under the line it holds new api-jobs; over it, it launches the next queued one.
+- Under the line it holds new api-jobs. Over the line it launches the next queued one.
 
 ## L5
 
