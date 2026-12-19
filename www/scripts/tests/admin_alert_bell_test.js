@@ -39,13 +39,13 @@ assert.ok(dec.every(r => r.href === "/admin/#decisions" && r.severity === "alert
 // Network: internet or JMRI down, a bad link, CRIT/ERROR lines and WARN lines that say unreachable, from the newest batch only.
 const t0 = "2026-12-19T12:55";
 const bad = { ok: true, data: { now: { ts: iso(now), wan_ok: false, jmri_up: false, status: { inet: "good", pi: "bad" } }, alerts: [
-  { t: t0, level: "WARN", text: "Orbi sat3 10.0.0.32 UNREACHABLE (100% ping loss)" },
+  { t: t0, level: "WARN", text: "Orbi sat3 UNREACHABLE (100% ping loss)" },
   { t: t0, level: "WARN", text: "1 Orbi satellite backhaul(s) degraded" },
   { t: t0, level: "CRIT", text: "Router reboot" },
   { t: "2026-12-19T12:40", level: "ERROR", text: "An older batch" }] } };
 const net = A.alertRows(work(10, []), none, bad, now);
 assert.ok(net.every(r => r.type === "network" && r.severity === "alert"));
-assert.deepStrictEqual(ids(net), ["net-jmri", "net-line-orbi-sat3-10-0-0-32-unreachable-100-ping-loss", "net-line-router-reboot", "net-link-pi", "net-wan"]);
+assert.deepStrictEqual(ids(net), ["net-jmri", "net-line-orbi-sat3-unreachable-100-ping-loss", "net-line-router-reboot", "net-link-pi", "net-wan"]);
 // Healthy network and a WARN that is not a fault: nothing. A batch over 30 minutes old: nothing.
 assert.deepStrictEqual(A.alertRows(work(10, []), none, calm, now), []);
 const warn = { ok: true, data: { now: calm.data.now, alerts: [{ t: t0, level: "WARN", text: "satellite backhaul degraded" }] } };
