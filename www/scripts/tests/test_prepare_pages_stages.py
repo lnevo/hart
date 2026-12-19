@@ -24,7 +24,7 @@ STAGE MAP (functions of prepare_site.py; main() runs 1 to 14 in this order)
  6. Scrub data   _strip_external_data. Every data/*.json loses fields still
                  pointing at ../external, ../media, ../ops, ../docs. Must follow stages 4 and 5,
                  which read those paths.
- 7. Local-only   _strip_local_only_pages. Drops data-local-only elements.
+ 7. Local-only   _strip_local_only_pages. Drops data-local-only elements, except under admin/.
  7b. No-JS       portal_nojs.nojs_stage. Static header, footer and primer text for visitors without
                  JavaScript; reads data/site.json after stage 3. Tested in test_portal_nojs.py.
  8. Head tags    _add_head_tags. Icon and share tags (share_cards).
@@ -166,6 +166,16 @@ class DataScrub(unittest.TestCase):
     def test_local_only_elements_are_dropped_with_their_contents(self):
         text = '<p>a</p><div data-local-only><div>inner</div>tools</div><p>b</p><a data-local-only href="/x">go</a>'
         self.assertEqual(build._strip_local_only(text), "<p>a</p><p>b</p>")
+
+    def test_admin_pages_keep_local_only_rows_and_public_pages_lose_them(self):
+        row = '<tr data-local-only><td>JMRI web server</td></tr>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, "admin/signals/index.html", f"<table>{row}</table>")
+            _write(root, "tools/index.html", f"<table>{row}</table>")
+            build._strip_local_only_pages(root)
+            self.assertIn("JMRI web server", (root / "admin/signals/index.html").read_text())
+            self.assertNotIn("JMRI web server", (root / "tools/index.html").read_text())
 
 
 class LeakCheck(unittest.TestCase):
