@@ -44,6 +44,19 @@ def _ids(text: str) -> set[str]:
 
 
 class HeadquartersPages(unittest.TestCase):
+    def test_decisions_page_reads_the_feed_and_the_answers_with_the_headers_the_api_wants(self) -> None:
+        # why: lane T11b: the page is noindex and takes every colour from the tokens file
+        page = (WWW / "admin/decisions/index.html").read_text(encoding="utf-8")
+        script = (WWW / "admin/decisions.js").read_text(encoding="utf-8")
+        self.assertIn('name="robots" content="noindex, nofollow"', page)
+        self.assertIn('src="/admin/decisions.js"', page)
+        self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}\b", page))
+        self.assertIn("/status/data/summary.json", script)
+        self.assertIn('"X-Requested-With": "hart"', script)
+        self.assertIn('type: "info"', script)
+        self.assertIn("no-cache", script)
+        self.assertIn("/admin/decisions/#", (WWW / "admin/index.html").read_text(encoding="utf-8"))
+
     def test_leak_check_allows_only_the_r26_phrase(self) -> None:
         self.assertIsNone(LEAK_PATTERNS.search("it counts like localhost."))
         self.assertIsNotNone(LEAK_PATTERNS.search("open http://localhost:8080/"))

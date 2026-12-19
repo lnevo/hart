@@ -41,6 +41,7 @@ PAGES = {
     "signals": "/admin/signals/",
     "orgchart": "/admin/orgchart.html",
     "vpn": "/admin/vpn/",
+    "decisions": "/admin/decisions/",
 }
 THEMES = ("light", "dark")
 KINDS = ("text", "ui", "focus")
@@ -62,9 +63,24 @@ LIST_PALETTES = """(() => {
 
 # why: the lamps are painted from a feed the sweep does not have; these calls paint one lamp in each state, as the pages do
 LAMPS = '{mqtt: "on", bridge: "off", lcos: "unknown", cs: "on"}'
+SAMPLE_CARDS = (
+    '[{id: "D1219-aaaa", at: new Date(Date.now() - 8e7).toISOString(), project: "p", title: "Sample", lane: "L", session: "S", text: "Sample question?",'
+    ' options: ["First", "Second"], card: {why: "Sample why.", context: "Sample context.", blocks: "Sample blocks", links: ["pr:1", "project:x"],'
+    ' confidence: "medium", mockup: "https://claude.ai/x"}},'
+    ' {id: "D1219-bbbb", at: new Date(Date.now() - 4e7).toISOString(), project: "p", title: "Sample", lane: "L", session: "", text: "No context?",'
+    ' options: ["First", "Second"], card: {}}]'
+)
 PAINT_LAMPS = {
     "/admin/index.html": f"hartPaintLamps({{ok: true, data: {{lamps: {LAMPS}}}}})",
     "/admin/signals/": f"hartPaintNetwork({{ok: true, data: {{now: {{jmri_up: true}}}}}}, {{ok: true, data: {{lamps: {LAMPS}}}}})",
+}
+
+# why: sample cards for a page that reads a feed; apart from PAINT_LAMPS, which the lamp test sweeps across palettes
+PAINT_SAMPLES = {
+    "/admin/decisions/": (
+        f"HARTDecisions.paintWaiting({SAMPLE_CARDS}, Date.now()); HARTDecisions.paintHistory({{ok: true, body: {{answers: "
+        '[{id: "D1", pick: "A", option: "First", question: "Sample?", note: "Sample note", where: "chat", at: new Date().toISOString()}]}})'
+    ),
 }
 
 
@@ -107,8 +123,9 @@ def sweep_page(
     base, path = page
     tab.goto(f"{base}{path}{'&' if '?' in path else '?'}theme={theme}")
     time.sleep(0.6)
-    if path in PAINT_LAMPS:
-        tab.eval(f"(() => {{ try {{ {PAINT_LAMPS[path]}; }} catch (e) {{}} }})()")
+    paint = PAINT_LAMPS.get(path) or PAINT_SAMPLES.get(path)
+    if paint:
+        tab.eval(f"(() => {{ try {{ {paint}; }} catch (e) {{}} }})()")
     listed = tab.eval(LIST_PALETTES)
     default = listed["chosen"]
     if only == ["default"]:
