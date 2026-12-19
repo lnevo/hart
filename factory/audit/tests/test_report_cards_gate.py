@@ -519,8 +519,10 @@ class MeasureSide(unittest.TestCase):
             head = repo.commit("head")
             got: list[tuple[Path, Path | None]] = []
 
-            def tree_measures(tree: Path, commit: str, rubric: Mapping[str, Any], **kw: Any) -> dict[str, float]:
-                got.append((tree, kw.get("ruff_root")))
+            def tree_measures(
+                tree: Path, commit: str, rubric: Mapping[str, Any], opts: gate.v2.TreeOptions
+            ) -> dict[str, float]:
+                got.append((tree, opts.ruff_root))
                 return {}
 
             with mock.patch.object(gate.v2, "tree_measures", tree_measures):

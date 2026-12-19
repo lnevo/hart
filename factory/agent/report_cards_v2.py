@@ -90,23 +90,27 @@ def lift(rubric: Mapping[str, Any], card: str) -> float:
     return float(rubric.get("options", {}).get("lift", {}).get(card, 0.0))
 
 
+@dataclass(frozen=True)
+class TreeOptions:
+    # why: what a tree is measured under; tree_measures stays under the argument limit (check_ruff, PLR0913)
+    clock: int | None = None
+    live: bool = True
+    # why: the PR gate measures several commits with the one ruff CI installed, the pin of the checkout it runs in
+    ruff_root: Path | None = None
+
+
 def tree_measures(
-    root: Path,
-    commit: str,
-    rubric: Mapping[str, Any],
-    clock: int | None = None,
-    live: bool = True,
-    ruff_root: Path | None = None,
+    root: Path, commit: str, rubric: Mapping[str, Any], opts: TreeOptions = TreeOptions()
 ) -> dict[str, float]:
     # why: the PR gate measures base and head checkouts with live=False, so drift (which reads the hosts) never decides
     tree: dict[str, float] = {
         "broken_md_links": m2.broken_md_links(root),
-        "stale_project_pages": m2.stale_project_pages(root, clock=clock),
+        "stale_project_pages": m2.stale_project_pages(root, clock=opts.clock),
         **m2.rulings(root),
         **m2.instructions(root),
-        **m2.code(root, commit, ruff_root),
+        **m2.code(root, commit, opts.ruff_root),
         "tested_share": m2.tested_share(root),
-        **m2.data(root, live=live),
+        **m2.data(root, live=opts.live),
         **m2.security(root),
         **passkey.repo_checks(root),
     }
