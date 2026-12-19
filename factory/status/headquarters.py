@@ -13,6 +13,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import api_spend as api_spend_rows
+import launch_log
 import model_pools
 
 BACKUPS = {
@@ -228,6 +229,12 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
     return {**summary, "cap": API_CAP, "resets_at": int(reset.timestamp())}
 
 
+# why: the portal is public, so only counts and cap sums by pool go out; names and brief ids stay in the log
+def launch_pools(path: Path, now: datetime) -> dict[str, Any] | None:
+    result = launch_log.summary(path, now)
+    return launch_log.as_json(result) if result else None
+
+
 def build(
     now: datetime,
     ref: str,
@@ -257,6 +264,7 @@ def build(
         "api_spend": api_spend(
             Path(os.environ.get("HART_API_LEDGER") or Path.home() / ".cache/hart/api-jobs/ledger.tsv"), now
         ),
+        "launch_pools": launch_pools(launch_log.log_path(), now),
         "rules_without_enforcer": None,
     }
     warnings = []
