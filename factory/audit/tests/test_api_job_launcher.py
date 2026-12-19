@@ -167,6 +167,18 @@ class WholeJob(Base):
         self.assertEqual(json.loads((jobdir / "result.json").read_text())["status"], "refused: no key")
         self.assertFalse(self.log.exists())
 
+    def test_no_key_is_found_before_the_worktree_is_made(self) -> None:
+        # why: make wt takes about 3 s; the queue's startup wait must see a no-key exit
+        order: list[str] = []
+        made = mock.Mock(side_effect=lambda *x: order.append("wt") or self.tmp)
+        with mock.patch.object(job, "read_key", side_effect=job.Refused("no key")) as key:
+            key.side_effect = lambda *x: order.append("key") or (_ for _ in ()).throw(job.Refused("no key"))
+            with mock.patch.object(job, "make_worktree", made):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = job.main(["--name", "x", "--prompt", "p"])
+        self.assertEqual(code, 2)
+        self.assertEqual(order, ["key"])
+
     def test_a_total_cap_of_8_is_not_compared_with_the_lifetime_ledger(self) -> None:
         # why: the 11:20 refusal: $132.10 in the ledger since it began against --total-cap 8 refused every job
         self.jobs.mkdir()

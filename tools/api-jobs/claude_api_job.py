@@ -215,6 +215,12 @@ def launch(a: argparse.Namespace) -> int:
     jobdir = ROOT / job_id
     jobdir.mkdir(parents=True, exist_ok=True)
     (jobdir / "prompt.md").write_text(prompt)
+    # why: a missing key must fail before make wt, so the queue's short startup wait sees the exit (budget-controls L4)
+    try:
+        read_key()
+    except Refused:
+        (jobdir / "result.json").write_text(json.dumps({"id": job_id, "name": a.name, "status": "refused: no key"}, indent=2))
+        raise
     cwd = a.cwd if a.cwd else (REPO if a.no_worktree else make_worktree(topic, a.project, a.lane, a.what))
 
     result = {"id": job_id, "name": a.name, "agent": a.agent, "cwd": str(cwd), "status": "running",
