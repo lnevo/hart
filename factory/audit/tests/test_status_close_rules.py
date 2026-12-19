@@ -410,6 +410,12 @@ detached
 
 
 class UnownedProject(unittest.TestCase):
+    def setUp(self) -> None:
+        # why: these tests cover the time waves of Unowned; PR-based owners are tested in test_status_owners.py
+        patch = unittest.mock.patch.object(work.owners, "apply", return_value={})
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def built(self, logs: work.Logs) -> dict[str, Any]:
         return work.build(logs, NOW, name_check=lambda _t: None)
 

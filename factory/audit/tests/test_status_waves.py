@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,18 @@ import work_check  # noqa: E402
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 11, 15, 0, tzinfo=TZ)
 SITE = ROOT / "factory/status/site/work"
+
+
+_APPLY = unittest.mock.patch.object(work.owners, "apply", return_value={})
+
+
+def setUpModule() -> None:
+    # why: these tests cover the time waves of Unowned; PR-based owners are tested in test_status_owners.py
+    _APPLY.start()
+
+
+def tearDownModule() -> None:
+    _APPLY.stop()
 
 
 def at(day: int, hhmm: str, tz: str = "-05:00") -> str:

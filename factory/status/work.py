@@ -48,6 +48,7 @@ import github_prs
 import lane_waits
 import merge_flow
 import merge_local
+import owners
 import proposed
 import session_line
 import sessions
@@ -110,6 +111,7 @@ def build_projects(
     coordinators: list[dict[str, Any]] | None = None,
     now: datetime | None = None,
     trees: list[unowned.Tree] | None = None,
+    files: Callable[[int], list[str]] | None = None,
 ) -> list[Project]:
     # why: Every project with an event, plus every page whose Status is active; an archived page is done.
     builder = ProjectBuilder(evs, prs, pages, archived or {}, coordinators or [])
@@ -119,6 +121,8 @@ def build_projects(
     projects = builder.finish(builder.add_prs(), now or events.now())
     unowned.finish(projects, live, prs, Project, Lane)
     unowned.life(projects, prs, trees or ())
+    # why: a lane with a PR gets a project or a one-off; worktree-only lanes and notes stay as they were
+    owners.apply(projects, prs, owners.Resolver(pages, pr_lane, files, archived), now or events.now())
     waves.split_unowned(projects, now or events.now())
     return projects
 
@@ -200,6 +204,7 @@ class Logs:
     coordinators: list[dict[str, Any]] | None = None
     flow: Flow | None = None
     trees: list[unowned.Tree] | None = None  # why: live worktrees, for the Unowned project's worktree-only lanes
+    files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
 
 
 def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -240,7 +245,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
     topics = proposed.topics(prs, logs.pages, now)  # why: D1214-d939: on the bodies as GitHub holds them
     prs = proposed.adopt(prs, logs.pages, pr_lane)
-    projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees)
+    projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees, logs.files)
     unowned.label_proposed(projects, proposed.by_pr(topics))
     waves.split_dependabot(projects, prs, now, Project, Lane)
     for p in projects:
@@ -358,6 +363,7 @@ def main(argv: list[str] | None = None) -> int:
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main, archived,
         asked=asked, coordinators=coordinators, flow=flow, trees=trees,
+        files=owners.merged_files(REPO),
     )  # fmt: skip
     with steps.step("work.build"):
         data = build(logs, now)
