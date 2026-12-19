@@ -1,6 +1,6 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects ask answer wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects ask answer answer-status wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
@@ -36,6 +36,9 @@ ask:  ## Ask the owner a decision (the session the owner talks to asks it; the p
 
 answer:  ## Record the owner's pick from a pasted answer block: make answer ID=<id> PICK=<letter> [NOTE="..."]; no ID: list the recent answers (PICK or NOTE without ID is refused)
 	@$(PY) factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"
+
+answer-status:  ## One line for an owner decision before re-asking it or acting on a reply: make answer-status ID=<id> prints waiting, answered <pick> or none
+	@$(PY) factory/agent/decisions.py status --id "$$ID"
 
 wt-sweep:  ## Remove agent worktrees whose PR is merged
 	$(PY) factory/agent/worktrees.py sweep
