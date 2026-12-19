@@ -107,9 +107,10 @@ header>div:last-child .cap{color:var(--rust)}
 .tray .rec p{margin-bottom:2px}.tray output:not(:empty){margin-top:6px}
 .tray textarea.note,.tray input#ticket-text{display:block;margin:.35em .35em .35em 0;max-width:100%;width:28em;font:inherit;border:1px solid var(--line);background:var(--cell);color:inherit;padding:.25em .4em}.tray button:disabled{opacity:.6}
 .running .row{padding-block:.2em;white-space:nowrap}.running .row>.mark.late{color:var(--rust);font-weight:800}
-.running .rblk{margin-bottom:.4em}.running h3.blk{font:700 .72rem system-ui;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:.3em 0 .1em}
+/* a gap and a rule set Up next apart from Sessions */
+.running .rblk{margin-bottom:.4em}.running .rblk+.rblk{margin-top:.9em;padding-top:.5em;border-top:2px solid var(--line)}.running h3.blk{font:700 .72rem system-ui;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:.3em 0 .1em}
 .running .row>.ttl{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}.running .row>.mark{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.9em}
-.running .more{display:block;font-size:.8rem;text-align:right}.running #running-rows{height:19.5rem;overflow:hidden}
+.running .more{display:block;font-size:.8rem;text-align:right}.running #running-rows{height:21rem;overflow:hidden}
 .desk .grade .row{padding:.34rem 0}
 .grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;min-width:54px;max-width:54px;aspect-ratio:1;box-sizing:border-box;display:grid;place-items:center;flex:none;overflow:hidden;text-align:center;line-height:1;font-family:Georgia}
 /* a fallback message in the badge is small text, so the oval keeps its shape */
