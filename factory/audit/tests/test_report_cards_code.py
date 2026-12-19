@@ -404,6 +404,27 @@ class V2Measures(unittest.TestCase):
         })  # fmt: skip
         self.assertEqual(share, 0.5)
 
+    def test_the_code_measure_takes_ruff_from_the_ruff_root_not_the_side_measured(self) -> None:
+        # why: a PR that bumps ruff has an older side pinning a ruff CI never installed; every side uses one binary
+        asked: list[str] = []
+
+        def find(pin: str, _places: list[Path]) -> Path:
+            asked.append(pin)
+            return Path("/bin/ruff")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "old").mkdir()
+            (Path(tmp) / "new").mkdir()
+            old = commit_repo(Path(tmp) / "old", {"requirements.txt": "ruff==0.17.6\n", "tools/a/lib.py": "x = 1\n"})
+            new = commit_repo(Path(tmp) / "new", {"requirements.txt": "ruff==0.17.7\n"})
+            with (
+                mock.patch.object(cc.check_ruff, "find_ruff", find),
+                mock.patch.object(cc, "commit_files", lambda *_: {}),
+            ):
+                m2.code(old, "HEAD")
+                m2.code(old, "HEAD", ruff_root=new)
+        self.assertEqual(asked, ["0.17.6", "0.17.7"])
+
 
 if __name__ == "__main__":
     unittest.main()

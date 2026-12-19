@@ -91,7 +91,12 @@ def lift(rubric: Mapping[str, Any], card: str) -> float:
 
 
 def tree_measures(
-    root: Path, commit: str, rubric: Mapping[str, Any], clock: int | None = None, live: bool = True
+    root: Path,
+    commit: str,
+    rubric: Mapping[str, Any],
+    clock: int | None = None,
+    live: bool = True,
+    ruff_root: Path | None = None,
 ) -> dict[str, float]:
     # why: the PR gate measures base and head checkouts with live=False, so drift (which reads the hosts) never decides
     tree: dict[str, float] = {
@@ -99,7 +104,7 @@ def tree_measures(
         "stale_project_pages": m2.stale_project_pages(root, clock=clock),
         **m2.rulings(root),
         **m2.instructions(root),
-        **m2.code(root, commit),
+        **m2.code(root, commit, ruff_root),
         "tested_share": m2.tested_share(root),
         **m2.data(root, live=live),
         **m2.security(root),
