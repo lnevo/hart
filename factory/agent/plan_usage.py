@@ -78,20 +78,24 @@ def ago(seconds: float) -> str:
 def usage_line(saved: dict[str, Any], now: datetime) -> str:
     five, week = (w if isinstance(w := saved.get(k), dict) else None for k in WINDOWS)
     try:
-        seen = max(w["observed_at"] for w in (five, week) if w)
+        now_ts = now.timestamp()
+        shown = [w for w in (five, week) if w]
+        seen = min(w["observed_at"] for w in shown)
+        # why: a kept window can be days old; each is stale on its own age or a passed reset
+        old = {id(w) for w in shown if now_ts - w["observed_at"] > STALE.total_seconds() or w["resets_at"] <= now_ts}
         parts = []
         for label, w, fmt in (("5h", five, "%H:%M"), ("week", week, "%a %H:%M")):
             if w:
                 reset = datetime.fromtimestamp(w["resets_at"], now.tzinfo).strftime(fmt)
-                parts.append(f"{label} {w['percent']:g}% (resets {reset})")
-        age = now.timestamp() - seen
+                parts.append(f"{label} {w['percent']:g}% (resets {reset}){' STALE' if id(w) in old else ''}")
+        age = now_ts - seen
         parts.append(f"seen {ago(age)} ago")
-        if week and week["resets_at"] > now.timestamp():
+        if week and week["resets_at"] > now_ts:
             line, used = pace(week["resets_at"], now), week["percent"]
             over = f"OVER the line by {used - line:.1f} points" if used > line else f"under by {line - used:.1f} points"
             parts.append(f"pace: 12%/day line = {line:.1f}% by now, week {over}")
-        if age > STALE.total_seconds():
-            parts.append("STALE (older than 30 min; the next session refresh updates it)")
+        if old:
+            parts.append("STALE (a window older than 30 min; the next session refresh updates it)")
     except (KeyError, TypeError, ValueError, OverflowError, OSError):
         return "plan: stale, the usage file is unreadable; it is rewritten at the next statusline refresh"
     return "plan: " + " · ".join(parts)

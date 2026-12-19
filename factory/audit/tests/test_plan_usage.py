@@ -97,6 +97,17 @@ class PlanUsageTest(unittest.TestCase):
         self.assertIn("STALE", plan_usage.usage_line(saved, NOW + timedelta(minutes=31)))
         self.assertIn("seen 3 h ago", plan_usage.usage_line(saved, NOW + timedelta(hours=3)))
 
+    def test_a_kept_window_is_stale_on_its_own(self) -> None:
+        plan_usage.save(self.path, payload(), SESSION, NOW)
+        later = NOW + timedelta(days=1)
+        week = {"used_percentage": 20, "resets_at": WEEK_RESET}
+        plan_usage.save(self.path, {"rate_limits": {"seven_day": week}}, None, later)
+        line = plan_usage.usage_line(plan_usage.load(self.path), later + timedelta(minutes=1))
+        self.assertIn("5h 23% (resets 12:40) STALE", line)
+        self.assertNotIn("week 20% (resets Thu 19:00) STALE", line)
+        self.assertIn("seen 24 h ago", line)
+        self.assertIn("STALE (a window older", line)
+
     def test_no_file_or_unreadable_file_says_stale(self) -> None:
         with mock.patch.object(plan_usage, "usage_path", return_value=self.path), mock.patch("builtins.print") as out:
             self.assertEqual(plan_usage.main(), 0)
