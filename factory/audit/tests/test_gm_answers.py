@@ -233,8 +233,12 @@ class Php(unittest.TestCase):
         self.assertEqual(json.loads(self.feed("1")[1])["lines"], [])
         self.assertEqual(self.feed("0", sig="0" * 64)[0], 404)
         self.assertEqual(self.feed("0", sig="")[0], 404)
-        self.assertEqual(self.feed("0", t=now - 301)[0], 404)
-        self.assertEqual(self.feed("0", t=now + 301)[0], 404)
+        # why: the server reads its own clock after `now`; margins of 60 s on each
+        # side of the 300 s window keep the result the same under load
+        self.assertEqual(self.feed("0", t=now - 240)[0], 200)
+        self.assertEqual(self.feed("0", t=now + 240)[0], 200)
+        self.assertEqual(self.feed("0", t=now - 360)[0], 404)
+        self.assertEqual(self.feed("0", t=now + 360)[0], 404)
         self.assertEqual(self.feed("0", sig=sign("0", now, "cd" * 32))[0], 404)
         self.assertEqual(self.call("GET", "/admin-feed/decisions.php")[0], 404)
         self.assertEqual(self.feed("0", method="HEAD")[0], 200)
