@@ -1,6 +1,7 @@
 # Admin pages polish
 
 Status: active (2026-12-18)
+Lead: gm-pages lead, since 2026-12-18 23:00
 Goal: Polishes the admin pages under `www/admin/` after the admin pages bundle (#2763). Each owner item becomes a lane here, and lane L1, the Gantt and duty board follow-up, is running.
 
 Owner: the owner. There is no separate lead: the Dispatcher desk runs the lanes and the Superintendent brings the owner's items. Further owner requests about the admin pages become lanes here.
