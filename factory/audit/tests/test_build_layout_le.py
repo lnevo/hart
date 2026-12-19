@@ -108,24 +108,35 @@ def no_tables_file():  # why: tables.xml is an output (ADR-029); a build that op
         yield
 
 
+def plugin_cache():
+    return importlib.import_module("le_common").plugin_module("cache")
+
+
 @functools.cache
 def built():
-    """(tables bytes, Panel, names, bands) of the three-level build (as build_tables.py builds it; the
-    approval fingerprint is its own test, test_le_cutover.py): built once for every test module that needs it."""
+    """(tables bytes, Panel, names, bands) of the three-level build (as build_tables.py builds it; the approval
+    fingerprint is its own test, test_le_cutover.py), once per process, with the plugin's cache on (KeyedPanels)."""
+    cache = plugin_cache()
     with (
         no_tables_file(),
+        B.pd.cache_on(),
         mock.patch.object(B.sdm, "load", wraps=B.sdm.load) as load,
         mock.patch.object(B.plugin()[1], "panel", wraps=B.plugin()[1].panel) as panel,
+        mock.patch.object(cache, "memo", wraps=cache.memo) as memo,
         contextlib.redirect_stdout(io.StringIO()),
     ):
+        CACHE_FOLDERS.append(cache.folder())
         out = B.build(as_live=True, base_data=_stripped_bytes())
     STAGING_MAP_LOADS.append(load.call_count)
     PANEL_DRAWS.append([dict(c.kwargs.get("band_bottoms") or {}) for c in panel.call_args_list])
+    PANEL_KEYS.extend(c.args for c in memo.call_args_list if c.args[0] == "le-panel")
     return out
 
 
 STAGING_MAP_LOADS: list = []  # sdm.load calls in the one cached build above
 PANEL_DRAWS: list = []
+CACHE_FOLDERS: list = []
+PANEL_KEYS: list = []
 
 
 @functools.cache
@@ -546,26 +557,60 @@ class BaseNames(unittest.TestCase):
     """The build binds staging's turnouts, blocks and masts to the base's beans and adds none: one the base lacks
     stops the build, naming it (the bean count is test_the_build_adds_no_bean)."""
 
-    def build_without(self, section: str, name: str):
-        doc = tables.loads(B.base_tables())
-        sec = next(
-            s
-            for s in doc.root.findall(section)
-            if any(name in (tables.system_name(e), tables.user_name(e)) for e in tables.elements(s))
-        )
-        sec.remove(next(e for e in tables.elements(sec) if name in (tables.system_name(e), tables.user_name(e))))
-        with contextlib.redirect_stdout(io.StringIO()), B.pd.cache_on():
-            return B.build(as_live=True, base_data=doc.tobytes())
-
-    def test_a_staging_turnout_block_or_mast_the_base_lacks_stops(self) -> None:
+    def test_one_build_without_a_staging_turnout_block_and_mast_names_each(self) -> None:
         _data, _P, all_names, bands = built()
         names = all_names[staging_key(bands)]
-        turnout = sorted(names["turnouts"].values())[0]
-        block = sorted(names["os"].values())[0]
-        mast = sorted(m["mast"] for m in names["masts"])[0]
-        for section, name in (("turnouts", turnout), ("layoutblocks", block), ("signalmasts", mast)):
-            with self.subTest(name=name), self.assertRaisesRegex(B.BuildError, re.escape(repr(name))):
-                self.build_without(section, name)
+        lacking = {
+            "turnouts": ("turnouts", sorted(names["turnouts"].values())[0]),
+            "blocks": ("layoutblocks", sorted(names["os"].values())[0]),
+            "masts": ("signalmasts", sorted(m["mast"] for m in names["masts"])[0]),
+        }
+        doc = tables.loads(B.base_tables())
+        for section, name in lacking.values():
+            sec = next(
+                s
+                for s in doc.root.findall(section)
+                if any(name in (tables.system_name(e), tables.user_name(e)) for e in tables.elements(s))
+            )
+            sec.remove(next(e for e in tables.elements(sec) if name in (tables.system_name(e), tables.user_name(e))))
+        with contextlib.redirect_stdout(io.StringIO()), B.pd.cache_on(), self.assertRaises(B.BuildError) as stop:
+            B.build(as_live=True, base_data=doc.tobytes())
+        for kind, (_section, name) in lacking.items():
+            with self.subTest(name=name):
+                self.assertRegex(str(stop.exception), rf"{kind} \[{re.escape(repr(name))}\]")
+
+
+class KeyedPanels(unittest.TestCase):
+    def test_the_build_runs_with_the_cache_on(self) -> None:
+        built()
+        want = B.pd.cache_env()["SCHEMATIC_CACHE"].strip()
+        self.assertEqual(CACHE_FOLDERS, [Path(want).expanduser() if want else None])
+
+    def test_every_panel_is_keyed_on_the_plugin_code_and_each_argument(self) -> None:
+        cache = plugin_cache()
+        built()
+        self.assertEqual(len(PANEL_KEYS), 2)
+        self.assertIn(Path(B.plugin()[1].__file__).resolve(), cache.modules("le"))
+        for _name, roots, args, _compute in PANEL_KEYS:
+            self.assertEqual(roots, ("le",))
+            key = cache.digest(args)
+            for arg in args:
+                with self.subTest(arg=arg):
+                    self.assertNotEqual(cache.digest(dict(args, **{arg: ["changed", args[arg]]})), key)
+
+    def test_a_changed_input_graph_is_a_new_sheet_key(self) -> None:
+        cache = plugin_cache()
+        data = str(B.pd.layer_files.view(B.pd.DATA))
+        with tempfile.TemporaryDirectory() as tmp:
+            inputs = []
+            for graph, layer in B.pd.INPUTS:
+                (Path(tmp) / graph).write_bytes((B.pd.GRAPHS / graph).read_bytes())
+                inputs.append((str(Path(tmp) / graph), layer))
+            key = cache.key(inputs, data, True, False)
+            self.assertEqual(cache.key(inputs, data, True, False), key)
+            graph = Path(inputs[-1][0])
+            graph.write_bytes(graph.read_bytes() + b"\n")
+            self.assertNotEqual(cache.key(inputs, data, True, False), key)
 
 
 class SecondReview(unittest.TestCase):
