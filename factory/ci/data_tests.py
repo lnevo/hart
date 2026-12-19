@@ -7,7 +7,7 @@ The changed paths are this checkout's against its merge base with --base, plus u
 (portal_inputs.changed_files, as changed_kind.py --git reads them). A data file is a changed path whose box in
 the pipeline map (derived at run time, load_graph) is `structured`. Its tests are the tracked tests/test_*.py files that name the
 file (its file name in their text) and the test_<name>.py files of the scripts the map says read it. Each test file
-runs as `python3 -m unittest discover -b -q -s <its folder> -p <its name>`, up to WORKERS at once, for up to
+runs as `python3 -m unittest discover -b -q -s <its folder> -p <its name>`, up to pool_size at once (the lesser of cores less two, the slots given and WORKERS), for up to
 TIMEOUT seconds (a timeout fails). A test under ops/hart-ops/ runs with ops/hart-ops/.venv's Python instead (it has
 numpy, python-docx and the other packages those tests import): this checkout's venv, else the main checkout's (an
 isolation worktree has none of its own), else python3, and a failure then says no venv was found.
@@ -54,7 +54,7 @@ def load_graph(root: Path = ROOT) -> dict:
     return graph
 
 
-WORKERS = 8
+WORKERS = 2  # why: the most test files at once, whatever the slots (pool_size)
 TIMEOUT = 600  # seconds one test file may run
 TAIL = 30  # output lines shown under a FAILED line
 LEFT_OUT = ("archive/", "external/", "reference/")
@@ -133,11 +133,22 @@ def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT, main: Path |
     return done.returncode == 0, output
 
 
+def pool_size(slots: int | None = None, cores: int | None = None) -> int:
+    default = max(1, (cores if cores is not None else os.cpu_count() or 2) - 2)
+    return max(1, min(default, slots if slots else default, WORKERS))
+
+
+def env_slots(env: dict[str, str] | os._Environ[str] = os.environ) -> int | None:
+    value = env.get("CHECK_MAX_JOBS", "")
+    return int(value) if value.isdigit() else None
+
+
 def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--git", action="store_true", required=True, help="read this checkout's changes from git")
     parser.add_argument("--base", default="origin/main", help="the branch to diff against")
     parser.add_argument("--list", action="store_true", help="print the test files, run none")
+    parser.add_argument("--slots", type=int, default=None, help="check slots to share (default: CHECK_MAX_JOBS)")
     args = parser.parse_args(argv)
     try:
         paths = changed_files(root, args.base)
@@ -159,7 +170,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=run_test) -> int:
         print("\n".join(tests))
         return 0
     main_root = main_checkout(root) if any(t.startswith(OPS) for t in tests) else None
-    with ThreadPoolExecutor(WORKERS) as pool:
+    with ThreadPoolExecutor(pool_size(args.slots or env_slots())) as pool:
         passed = list(pool.map(lambda t: run(t, root, main=main_root), tests))
     for rel, (ok, output) in zip(tests, passed, strict=True):
         print(f"{'ok' if ok else 'FAILED'} {rel}")
