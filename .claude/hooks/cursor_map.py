@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import shlex
@@ -38,6 +39,15 @@ UNMAPPED = {
     ("SessionEnd", "session_end.py"): "it logs a Claude Code session's end with its statusline context reading "
     "(D1214-8f89); a Cursor chat has neither",
 }
+
+
+def csv_unmapped(path: str = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cursor_unmapped.csv")) -> dict:
+    # why: a table in code may not grow (check_hand_tables); later entries are rows of this file
+    with open(path, encoding="utf-8", newline="") as handle:
+        return {(row["event"], row["script"]): row["reason"] for row in csv.DictReader(handle)}
+
+
+UNMAPPED.update(csv_unmapped())
 
 
 class MappingError(Exception):

@@ -24,6 +24,7 @@ from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import clear_session  # noqa: E402
+import context_monitor  # noqa: E402
 import pr_owner  # noqa: E402
 import pr_unlanded  # noqa: E402
 import session_inbox  # noqa: E402
@@ -32,8 +33,8 @@ import session_registry  # noqa: E402
 
 LABEL = "com.hartrailroad.sessionwatch"
 INTERVAL = 180
-BAND_FROM = 50
-FIRM_FROM = 60
+BAND_FROM = context_monitor.NAME_HANDOFF
+FIRM_FROM = context_monitor.HANDOFF
 FRESH = timedelta(minutes=30)  # why: a statusline file nobody rewrote this long belongs to a session that is gone
 DESK_STALE = timedelta(minutes=60)
 BUDGET = 200.0
@@ -186,9 +187,9 @@ def context_checks(ctx: Ctx) -> list[Alert]:
         bands[s.sid] = band
         cover = COVERS.get(s.role, DESK)
         if s.pct >= FIRM_FROM:
-            text = f"Context {s.pct}%. Hand off after the current step: make clear-ready, then tell whoever covers your role."
+            text = f"Context {s.pct}%. Launch nothing new and hand off now: make clear-ready, then tell whoever covers your role."
         else:
-            text = f"Context {s.pct}%. Hand off at the next quiet point: make clear-ready, then tell whoever covers your role."
+            text = f"Context {s.pct}%. Name your hand-off point (the next milestone) and work to it; then make clear-ready."
         out.append(Alert(f"ctx:{s.sid}:{band}", s.key, text))
         if s.key != cover:
             out.append(
