@@ -99,6 +99,16 @@ class SecretFiles(unittest.TestCase):
             "git add -f private",
             "p=private; cat $p/web-server/a",
             "cd private && cat web-server/a",
+            "cd private/api-jobs && cat ../web-server/a",
+            "cd private/api-jobs && grep -r key ..",
+            "x=web-server; cat private/$x/a",
+            "cat private/web-{server,x}/a",
+            "cat private/web-$(echo server)/a",
+            "rm -rf private",
+            "find private -delete",
+            "chmod -R 000 private/",
+            "find private -type f | xargs cat",
+            "cat $(find private -type f)",
         ):
             with self.subTest(command=command):
                 done = self.shell(command)
@@ -110,7 +120,6 @@ class SecretFiles(unittest.TestCase):
             "private/api-jobs/claude-api-job run",
             "cat private/api-jobs/README.md",
             "sed -n 1p private/api-jobs/job.py",
-            "cd private/api-jobs && ls",
             "echo x > private/api-jobs/notes.md",
             "cat private/notes/plan.md",
             "ls private",

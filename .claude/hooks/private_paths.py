@@ -19,7 +19,9 @@ KEYWORDS: tuple[str, ...] = ("private", ".secrets", ".ssh", ".env", "credentials
 KEYWORDS += ("config.php", "web-server", *KEY_SUFFIXES)
 
 # why: handed the whole private/ folder, these read, copy or pack private/web-server/ with it
-BULK = frozenset("grep egrep fgrep rg ag ack cp mv rsync scp sftp tar zip 7z rclone ditto cpio git".split())
+# why: rm, chmod and the like would wreck the gitignored logins and keys, which no repo copy holds; find may feed a reader
+BULK = frozenset("grep egrep fgrep rg ag ack cp mv rsync scp sftp tar zip 7z rclone ditto cpio git find".split())
+BULK |= frozenset("rm rmdir unlink shred truncate chmod chown chgrp ln".split())
 GREPS = frozenset("grep egrep fgrep rg ag ack".split())
 # why: options whose value is the next word; an unknown option counts as a flag, so its value is checked as a path
 GREP_VALUES = frozenset(
@@ -29,7 +31,6 @@ GREP_VALUES = frozenset(
 )
 PATTERN_FLAGS = frozenset(("-e", "--regexp"))
 FILE_FLAGS = frozenset(("-f", "--file"))
-FIND_RUNS = frozenset(("-exec", "-execdir", "-ok", "-okdir"))
 MESSAGE_FLAGS = ("-m", "--message", "--title", "-t", "--body", "-b", "--subject")
 
 
@@ -46,6 +47,9 @@ def _secret_name(name: str, slashed: bool) -> bool:
 def _in_private(rest: list[str]) -> str | None:
     if not rest:
         return ROOT
+    # why: a variable, brace list or substitution may stand for web-server, so it is not trusted
+    if any(c in rest[0] for c in "${`"):
+        return SECRET
     if rest[0] == OPEN:
         return None
     # why: a glob such as private/*/x or private/** may reach private/web-server/
@@ -122,13 +126,18 @@ def _arguments(words: Sequence[str]) -> list[str]:
     return kept
 
 
+def _inside_private(token: str, cwd: str) -> bool:
+    parts = _parts(token, cwd)
+    return any(p == "private" and not (i == 1 and parts[0] == "") for i, p in enumerate(parts))
+
+
 def _word_problem(program: str, bulk: bool, token: str, cwd: str) -> str | None:
     kind = classify(token, cwd)
     if kind == SECRET:
         return f"{token!r} is a secret file or folder"
     if kind == ROOT and bulk:
         return f"{program} on {token!r} reads private/web-server/ too"
-    if kind and program in ("cd", "pushd"):
+    if program in ("cd", "pushd") and (kind or _inside_private(token, cwd)):
         return f"{program} {token!r}: paths from there are not checked; use the full path"
     return None
 
@@ -136,7 +145,7 @@ def _word_problem(program: str, bulk: bool, token: str, cwd: str) -> str | None:
 # why: the program word may sit in private/; running it is allowed
 def command_problem(words: Sequence[str], assigned: Iterable[str], cwd: str = "") -> str | None:
     program = os.path.basename(words[0]) if words else ""
-    bulk = program in BULK or (program == "find" and any(w in FIND_RUNS for w in words))
+    bulk = program in BULK
     for word in _arguments(words):
         for token in _TOKEN.findall(word):
             what = _word_problem(program, bulk, token, cwd)
