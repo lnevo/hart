@@ -118,11 +118,15 @@ exit 4
 
     def test_a_red_run_stops_a_deploy_before_any_ssh(self) -> None:
         self.hosts_ok()
-        for conclusion in ("failure", "cancelled", "timed_out"):
-            for flags in (("--pi", "--win"), ("--pi",), ("--win",)):
-                with self.subTest(conclusion=conclusion, flags=flags):
-                    self.main_run(conclusion=conclusion)
-                    self.assert_red_stop(self.deploy(*flags), conclusion)
+        # why: the gate stops on ci_pass.py's exit 4 whatever the conclusion, and
+        # why: test_ci_pass_main_red.test_a_red_run_stops_and_names_it checks exit 4 for each of the three; so the host
+        # why: sets run with "failure" and the other two run once on both hosts
+        runs = [("failure", flags) for flags in (("--pi", "--win"), ("--pi",), ("--win",))]
+        runs += [("cancelled", ("--pi", "--win")), ("timed_out", ("--pi", "--win"))]
+        for conclusion, flags in runs:
+            with self.subTest(conclusion=conclusion, flags=flags):
+                self.main_run(conclusion=conclusion)
+                self.assert_red_stop(self.deploy(*flags), conclusion)
 
     def test_the_dry_run_refuses_a_red_main_and_passes_a_green_one(self) -> None:
         """The coordinator's proof: sync_hart_package.sh --pi --win --dry-run, with nothing sent anywhere."""
@@ -222,7 +226,9 @@ exec "{self.tmp / "bin2/python3"}" "$@"
         to G4, and the gate prints the not-blocking line the script could not."""
         (self.tmp / "tables_stale").touch()
         self.main_run(conclusion="failure")
-        cases = [(rc, out, flags) for rc, out in ((1, ""), (0, ""), (1, "half a line")) for flags in ("--pi", "--win")]
+        # why: gate.sh reads the exit and the line in one place for both checks (ci_wait.py with --pi, ci_pass.py
+        # why: --main-red otherwise), so each crash shape runs once and each check runs at least once
+        cases = [(1, "", "--pi"), (1, "", "--win"), (0, "", "--pi"), (1, "half a line", "--win")]
         for rc, stdout, flags in cases:
             with self.subTest(rc=rc, stdout=stdout, flags=flags):
                 self.crash_check(rc, stdout)
