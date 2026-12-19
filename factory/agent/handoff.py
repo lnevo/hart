@@ -14,7 +14,9 @@ import session_inbox
 import session_registry
 
 MAX_CHARS = 6000  # why: the text reaches the successor as start-up context, whose preview is a few KB
-MAX_AGE = 24 * 3600  # why: an unread hand-off older than this is dropped, so a stale one neither blocks a send nor starts a later session
+MAX_AGE = (
+    24 * 3600
+)  # why: an unread hand-off older than this is dropped, so a stale one neither blocks a send nor starts a later session
 HOW = (
     "Hand-off: run ListAgents, ask the idle sessions, pick the first that says yes, run `make handoff-send TO=<name> "
     "FROM=<you> FILE=<text>`, then SendMessage to it with notify_when_idle. Stand down after `make handoff-status` says read."
@@ -45,7 +47,9 @@ def send(to: str, sender: str, text: str, base: Path | None = None, now: float |
         raise HandoffError(f"the hand-off text is {len(text)} characters; at most {MAX_CHARS}")
     record, mark = paths(to, base)
     if load(to, base) is not None and not is_read(to, base) and not is_stale(to, base, now):
-        raise HandoffError(f"a hand-off for {to} is waiting unread; wait for `make handoff-status TO={to}` to say read, or for it to expire after {MAX_AGE // 3600} hours")
+        raise HandoffError(
+            f"a hand-off for {to} is waiting unread; wait for `make handoff-status TO={to}` to say read, or for it to expire after {MAX_AGE // 3600} hours"
+        )
     record.parent.mkdir(parents=True, exist_ok=True)
     mark.unlink(missing_ok=True)
     body = json.dumps({"from": sender, "to": to, "sent": now or time.time(), "text": text})
