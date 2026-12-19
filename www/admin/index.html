@@ -775,6 +775,7 @@ const $=id=>document.getElementById(id);
   </div>
 </section>
 <script src="/admin/board-window.js"></script>
+<script src="/admin/alert-bell.js"></script>
 <script>
 (() => {
   const board = document.getElementById("duty-board");
@@ -792,14 +793,7 @@ const $=id=>document.getElementById(id);
   const demoBtns = Array.from(board.querySelectorAll(".led-demo button[data-demo]"));
   const demoResetBtn = board.querySelector(".led-demo button[data-demo-action='reset-acks']");
 
-  const bellBtn = document.getElementById("alert-bell-btn");
-  const bellWrap = bellBtn ? bellBtn.closest(".alert-bell-wrap") : null;
-  const bellCount = document.getElementById("alert-bell-count");
-  const bellPanel = document.getElementById("alert-bell-panel");
-  const bellMeta = document.getElementById("alert-panel-meta");
-  const bellList = document.getElementById("alert-panel-list");
-  const bellFoot = document.getElementById("alert-panel-foot");
-  const bellResetBtn = document.getElementById("alert-panel-reset");
+  const bellEls = window.HARTAlerts.bellEls();
 
   const mqPhone = window.matchMedia("(max-width: 640px)");
   const mqMid = window.matchMedia("(max-width: 1199px)");
@@ -811,11 +805,8 @@ const $=id=>document.getElementById(id);
 
   const ROTATE_MS = 5800;
   const DEFAULT_STALE_MS = 15 * 60 * 1000;
-  const ACK_COOKIE = "hart_alert_acks";
-  const ACK_FALLBACK_KEY = "hart-alert-acks-fallback";
-  const ACK_MAX_AGE = 60 * 60 * 24 * 30;
   const PREF_PREFIX = "hart-gm-board-";
-  const TYPE_NAMES = { late: "Late", due: "Due", started: "Started", decision: "Decisions", merge: "Merges", deploy: "Deploys", build: "Build times" };
+  const TYPE_NAMES = { late: "Late", due: "Due", started: "Started", decision: "Decisions", network: "Network", merge: "Merges", deploy: "Deploys", build: "Build times" };
 
   let currentFeed = null;
   let normalizedRows = [];
@@ -829,7 +820,6 @@ const $=id=>document.getElementById(id);
   let rotateTimer = null;
   let layoutKey = "";
   let slots = [];
-  let cookiesWork = null;
   let sortMode = "priority";
   let typeFilter = "all";
   let ageFilter = "all";
@@ -847,67 +837,9 @@ const $=id=>document.getElementById(id);
   const popped = document.documentElement.classList.contains("board-pop");
   showAll = popped || readPref("all", "") === "1";
 
-  function readRawCookie(name) {
-    const prefix = name + "=";
-    const parts = document.cookie ? document.cookie.split(";") : [];
-    for (let i = 0; i < parts.length; i++) {
-      const c = parts[i].trim();
-      if (c.indexOf(prefix) === 0) return c.slice(prefix.length);
-    }
-    return null;
-  }
-
-  function writeRawCookie(name, value, maxAge) {
-    document.cookie = name + "=" + value + "; path=/; max-age=" + maxAge + "; SameSite=Lax";
-  }
-
-  function checkCookiesWork() {
-    if (cookiesWork !== null) return cookiesWork;
-    try {
-      const probe = "hart_ack_probe";
-      writeRawCookie(probe, "1", 60);
-      cookiesWork = readRawCookie(probe) === "1";
-      writeRawCookie(probe, "", 0);
-    } catch {
-      cookiesWork = false;
-    }
-    return cookiesWork;
-  }
-
-  function loadAckMap() {
-    let raw = readRawCookie(ACK_COOKIE);
-    if (raw === null && !checkCookiesWork()) {
-      try { raw = localStorage.getItem(ACK_FALLBACK_KEY); } catch {}
-    }
-    if (!raw) return {};
-    try {
-      const parsed = JSON.parse(decodeURIComponent(raw));
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        const clean = {};
-        Object.keys(parsed).forEach(k => { if (parsed[k]) clean[String(k)] = 1; });
-        return clean;
-      }
-    } catch {}
-    return {};
-  }
-
-  function saveAckMap(map) {
-    const keys = Object.keys(map).filter(k => map[k]);
-    if (!keys.length) {
-      writeRawCookie(ACK_COOKIE, "", 0);
-      try { localStorage.removeItem(ACK_FALLBACK_KEY); } catch {}
-      return;
-    }
-    const clean = {};
-    keys.forEach(k => { clean[k] = 1; });
-    const encoded = encodeURIComponent(JSON.stringify(clean));
-    writeRawCookie(ACK_COOKIE, encoded, ACK_MAX_AGE);
-    if (!checkCookiesWork()) {
-      try { localStorage.setItem(ACK_FALLBACK_KEY, encoded); } catch {}
-    } else {
-      try { localStorage.removeItem(ACK_FALLBACK_KEY); } catch {}
-    }
-  }
+  // acknowledgements are kept by the shared bell (alert-bell.js), the same on every page
+  const loadAckMap = window.HARTAlerts.loadAcks;
+  const saveAckMap = window.HARTAlerts.saveAcks;
 
   function getLayout() {
     if (mqPhone.matches) return { key: "phone", lanes: 1, rows: 3, dept: false };
@@ -1130,69 +1062,8 @@ const $=id=>document.getElementById(id);
   }
 
   function renderBell() {
-    if (!bellBtn || !bellCount || !bellList || !bellMeta || !bellFoot) return;
-    const unackCount = activeAlerts.filter(a => !a.acknowledged).length;
-    const ackCount = activeAlerts.filter(a => a.acknowledged).length;
-
-    bellCount.textContent = String(unackCount);
-    bellBtn.classList.toggle("has-unack", unackCount > 0);
-    bellBtn.setAttribute(
-      "aria-label",
-      "Alerts, " + unackCount + " unacknowledged" + (ackCount ? (", " + ackCount + " acknowledged") : "")
-    );
-
-    if (activeAlerts.length === 0) {
-      bellMeta.textContent = isStale ? "Feed stale" : "No active alerts";
-    } else if (unackCount > 0) {
-      bellMeta.textContent = unackCount + " unacknowledged";
-    } else {
-      bellMeta.textContent = "All acknowledged";
-    }
-
-    bellList.replaceChildren();
-    if (!activeAlerts.length) {
-      const p = document.createElement("p");
-      p.className = "alert-empty";
-      p.textContent = isStale ? "Feed is stale — no active alerts in last update." : "No active alerts.";
-      bellList.append(p);
-    } else {
-      activeAlerts.forEach(alert => {
-        const row = document.createElement("div");
-        row.className = "alert-item" + (alert.acknowledged ? " is-acked" : "");
-
-        const body = document.createElement("div");
-        body.className = "alert-item-body";
-        const link = document.createElement("a");
-        link.className = "alert-item-link";
-        link.href = safeHref(alert.href);
-        link.textContent = alert.item;
-        const sub = document.createElement("span");
-        sub.className = "alert-item-sub";
-        sub.textContent = [alert.dept, alert.status, alert.acknowledged ? "Acknowledged" : "Pinned on board"].filter(Boolean).join(" · ");
-        body.append(link, sub);
-
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "alert-ack-btn" + (alert.acknowledged ? " is-acked" : "");
-        if (alert.acknowledged) {
-          btn.textContent = "Acknowledged";
-          btn.disabled = true;
-          btn.setAttribute("aria-disabled", "true");
-        } else {
-          btn.textContent = "Acknowledge";
-          btn.dataset.ackId = alert.id;
-          btn.addEventListener("click", e => {
-            e.stopPropagation();
-            ackAlert(alert.id);
-          });
-        }
-
-        row.append(body, btn);
-        bellList.append(row);
-      });
-    }
-
-    bellFoot.hidden = ackCount === 0;
+    const list = activeAlerts.map(a => Object.assign({}, a, { status: a.status || a.value }));
+    window.HARTAlerts.renderBell(bellEls, list, { stale: isStale, grace: currentFeed && currentFeed.grace ? currentFeed.grace : 10 }, ackAlert);
   }
 
   function refreshHeaderAndStale() {
@@ -1353,6 +1224,7 @@ const $=id=>document.getElementById(id);
         dept: String(r.dept || ""),
         status,
         type: typeof r.type === "string" ? r.type : "",
+        raised: typeof r.raised === "number" && Number.isFinite(r.raised) ? r.raised : null,
         at: typeof r.at === "number" && Number.isFinite(r.at) ? r.at : null,
         pastAt: typeof r.pastAt === "number" && Number.isFinite(r.pastAt) ? r.pastAt : null,
         href: safeHref(r.href)
@@ -1399,30 +1271,7 @@ const $=id=>document.getElementById(id);
   };
 
 
-  function setBellOpen(open) {
-    if (!bellPanel || !bellBtn) return;
-    bellPanel.hidden = !open;
-    bellBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  }
-
-  if (bellBtn && bellPanel && bellWrap) {
-    bellBtn.addEventListener("click", () => setBellOpen(bellPanel.hidden));
-    bellPanel.addEventListener("click", e => {
-      if (e.target.closest && e.target.closest("a")) setBellOpen(false);
-    });
-    document.addEventListener("click", e => {
-      if (!bellPanel.hidden && !bellWrap.contains(e.target)) setBellOpen(false);
-    });
-    document.addEventListener("keydown", e => {
-      if (e.key === "Escape" && !bellPanel.hidden) { setBellOpen(false); bellBtn.focus(); }
-    });
-  }
-  if (bellResetBtn) {
-    bellResetBtn.addEventListener("click", e => {
-      e.stopPropagation();
-      resetAcks();
-    });
-  }
+  window.HARTAlerts.wire(bellEls, () => resetAcks());
   if (demoResetBtn) {
     demoResetBtn.addEventListener("click", () => resetAcks());
   }
@@ -2387,7 +2236,7 @@ function hartBoardItem(text) {
   return String(text || "").replace(/\s+/g, " ").trim().toUpperCase();
 }
 
-function hartBoardRows(work, summary, now) {
+function hartBoardRows(work, summary, net, now) {
   const rows = [];
   const data = work && work.ok ? work.data : null;
   const built = data && typeof data.built === "string" ? data.built : "";
@@ -2422,13 +2271,14 @@ function hartBoardRows(work, summary, now) {
           return;
         }
         if (instant < now) {
+          // why: past the grace it is an alert, and alert-bell.js adds that row; inside the grace it is a plain late row
+          if (now - instant > window.HARTAlerts.graceMinutes(work) * 60000) return;
           rows.push({
             id: "late-" + key,
             type: "late",
             at: instant,
-            priority: 1,
-            severity: "alert",
-            overdue: true,
+            priority: 2,
+            severity: "warn",
             item: item,
             dept: "SUPERINTEND",
             value: hartSpanLabel("LATE", now - instant),
@@ -2494,25 +2344,8 @@ function hartBoardRows(work, summary, now) {
       });
     });
   }
-  const decisions = summary && summary.ok && Array.isArray(summary.data.decisions) ? summary.data.decisions : [];
-  decisions.forEach(item => {
-    if (!item || typeof item.at !== "string") return;
-    const t = Date.parse(item.at);
-    if (Number.isNaN(t)) return;
-    const label = hartBoardItem(item.title || item.project || "Decision");
-    if (!label) return;
-    rows.push({
-      id: "decision-" + String(item.id || item.at),
-      type: "decision",
-      at: t,
-      priority: 2,
-      severity: "warn",
-      item: label,
-      dept: "GENERAL OFFICE",
-      value: hartSpanLabel("WAIT", Math.max(0, now - t)),
-      href: "#decisions"
-    });
-  });
+  // the three alert kinds (network errors, overdue past the grace, open decisions) come from the shared bell code
+  window.HARTAlerts.alertRows(work, summary, net, now, "").forEach(row => rows.push(row));
   HartBuildTimes.rows(["build-panels", "build-static", "build-unit", "build-checks"], "24h").forEach(row => {
     rows.push({
       id: row.id,
@@ -2543,7 +2376,8 @@ function hartPaintBoard(work, summary, net, layout) {
   const asOf = hartBoardAsOf(work, summary, net, layout);
   const feed = {
     sample: false,
-    rows: hartBoardRows(work, summary, Date.now())
+    grace: window.HARTAlerts.graceMinutes(work),
+    rows: hartBoardRows(work, summary, net, Date.now())
   };
   if (!asOf) {
     feed.stale = true;

@@ -2666,6 +2666,17 @@ path = "factory/status/lane_waits.py"
 desc = "What each open lane waits on, for the project page's Open now panel, so the page says on landing what is running and what each lane waits for, and the lanes' order, applied by work.py to the projects in work.json. An open lane is one of unowned.OPEN; its waits text comes only from data work.json already holds: blocked gives the blocker; running 'agent working' with the lane's latest note; queued 'not started'; remote 'remote run'; ci 'CI check'; review by its open PRs' required check (summary.checks_state): pending 'CI check', failed 'CI check failed', all passed 'landing / merge queue', no open PR 'review'. Each project's lanes are ordered open first, then the rest with the most recently updated first, the order the page's Lanes table shows."
 
 [[node]]
+id = "factory/status/eta_grace.py"
+label = "eta_grace.py"
+kind = "generator"
+status = "live"
+path = "factory/status/eta_grace.py"
+desc = "Lane T5 of wiki/projects/headquarters.md: how many minutes past its ETA a lane may run before the alert bell calls it overdue, applied by work.py as work.json eta_grace. For each lane event that ended a lane (merged or done) in the events window, the lateness is the end minus the lane's last ETA note (read as the next such time after the note); early counts 0, over a day is dropped. The grace is the 75th percentile, whole minutes, no less than 10 and no more than 60; under 5 finished lanes it is the floor. The block also carries p75 (raw), lanes, late (lanes over 0), floor and ceil. www/admin/alert-bell.js reads it. Pure: no file or command."
+links = [
+  { to = "factory/status/work.py", label = "writes work.json eta_grace" },
+]
+
+[[node]]
 id = "factory/status/unowned.py"
 label = "unowned.py"
 kind = "generator"
