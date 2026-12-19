@@ -149,12 +149,14 @@ def golden_skip(gold: ModuleType, repo: Path, base: str) -> str:
     return "" if build else str(gold.SKIPPED)
 
 
-def note_golden(out: str) -> None:
-    # why: lane H2; the gate step's row says whether a golden snapshot was built or came whole from the cache
+def note_golden(out: str, seconds: float = 0.0) -> None:
+    # why: lane H2; the gate step's row says whether a golden snapshot was built or came whole from the cache, and
+    # why: the golden gate's own seconds (it runs in the tests step; the gate row times the remote run)
     try:
         import run_progress
 
-        run_progress.note("gate", mode="built" if re.search(r"^(base|head) \w+: built in", out, re.M) else "hit")
+        built = re.search(r"^(base|head) \w+: built in", out, re.M)
+        run_progress.note("gate", mode="built" if built else "hit", detail=f"secs={seconds:.0f}")
     except ImportError:
         return
 
@@ -167,9 +169,10 @@ def default_golden(repo: Path, base: str, say: Callable[[str], None]) -> None:
     if skipped := golden_skip(gold, repo, base):
         say(skipped)
         return
+    began = time.monotonic()
     done = subprocess.run([*GOLDEN_GATE, base], cwd=repo, capture_output=True, text=True)
     out = (done.stdout + done.stderr).strip()
-    note_golden(out)
+    note_golden(out, time.monotonic() - began)
     if done.returncode != 0:
         raise ReadyError(f"golden contract: the outputs differ from the merge base {base[:12]}'s (file, kind):\n{out}")
     say(out if "golden contract: " in out else f"golden contract: {out}")  # why: main prints its notes before the line

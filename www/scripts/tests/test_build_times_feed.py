@@ -155,7 +155,8 @@ class BuildTimesFeed(unittest.TestCase):
             r("2026-12-19T01:01:00Z", "start", "ok", "ran"),
             r("2026-12-19T01:02:00Z", "commit", "failed"),
             r("2026-12-19T01:03:00Z", "start", "ok", "ran"),
-            r("2026-12-19T01:04:00Z", "gate", "ok", "built"),
+            r("2026-12-19T01:04:00Z", "gate", "ok", "built", "secs=95"),
+            r("2026-12-19T01:04:30Z", "gate", "ok", "hit"),
             r("2026-12-19T01:05:00Z", "pr", "ok", "", "pr=12 attempt=2 first=2026-12-19T01:00:50Z"),
         ]
         got = feed.attempt_series(rows)
@@ -163,7 +164,11 @@ class BuildTimesFeed(unittest.TestCase):
             got["ready-attempts"],
             [["2026-12-19T01:02:00Z", 20, "failed", None, None], ["2026-12-19T01:05:00Z", 30, "ok", 12, 2]],
         )
-        self.assertEqual(got["ready-golden-build"], [["2026-12-19T01:04:00Z", 10, "built"]])
+        # why: the gate row's own seconds are 10; the golden build's 95 come from the detail, and none gives null
+        self.assertEqual(
+            got["ready-golden-build"],
+            [["2026-12-19T01:04:00Z", 95, "built"], ["2026-12-19T01:04:30Z", None, "hit"]],
+        )
 
     def test_a_landed_row_is_a_point_with_its_pr_seconds_and_cause(self) -> None:
         rows = [

@@ -95,10 +95,11 @@ class Recorders(unittest.TestCase):
     def test_the_golden_gate_writes_hit_or_built_in_the_gate_row(self) -> None:
         ready_tools.note_golden("base abc123: reused\nhead def456: reused")
         P.record("ready", "gate", 5, "ok", self.log)
-        ready_tools.note_golden("base abc123: reused\nhead def456: built in 40 s")
+        ready_tools.note_golden("base abc123: reused\nhead def456: built in 40 s", 41.2)
         P.record("ready", "gate", 5, "ok", self.log)
         P.record("ready", "gate", 5, "ok", self.log)
         self.assertEqual([c[5] for c in cols(self.log)], ["hit", "built", ""])
+        self.assertEqual(T.detail_of(cols(self.log)[1]), {"secs": "41"})
         with mock.patch.object(P, "PENDING", {}):
             self.assertEqual(P.marks("ready", "gate", "ok"), ("", ""))
 
