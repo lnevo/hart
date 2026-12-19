@@ -190,11 +190,18 @@ class Runs(unittest.TestCase):
             self.assertTrue(ok)
             self.assertEqual(merged, local)
             self.assertEqual(len(calls), 1)
-            self.assertEqual(calls[0][calls[0].index("--created") + 1], ">=1970-01-02T02:46:40Z")
+            self.assertEqual(calls[0][calls[0].index("--created") + 1], ">=1970-01-01T00:00:00Z")
 
     def test_a_cached_run_still_running_pulls_the_start_back(self) -> None:
-        cache = {"read_at": 100000.0, "runs": [{"status": "in_progress", "createdAt": "1970-01-01T00:10:00Z"}]}
-        self.assertEqual(merge_flow.runs_from(cache), "1970-01-01T00:10:00Z")
+        cache = {"read_at": 1000000.0, "runs": [{"status": "in_progress", "createdAt": "1970-01-05T00:10:00Z"}]}
+        self.assertEqual(merge_flow.runs_from(cache), "1970-01-05T00:10:00Z")
+        cache["runs"] = []
+        self.assertEqual(merge_flow.runs_from(cache), "1970-01-11T00:00:00Z")
+
+    def test_the_start_is_midnight_of_the_previous_day(self) -> None:
+        # why: a finished run that is re-run keeps its createdAt, so it must stay inside the window
+        cache = {"read_at": 86400.0 * 10 + 3600.0, "runs": []}
+        self.assertEqual(merge_flow.runs_from(cache), "1970-01-10T00:00:00Z")
 
 
 def pr_row(number: int, updated: str, state: str = "OPEN", checks: str = "COMPLETED") -> dict[str, Any]:
