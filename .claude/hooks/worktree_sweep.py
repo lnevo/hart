@@ -53,6 +53,7 @@ UNLANDED_GH_TIMEOUT = 8
 MIRROR_SCRIPT = "factory/agent/worktree_mirrors.py"
 WORKTREES_SCRIPT = "factory/agent/worktrees.py"
 SESSION_SCRIPT = "factory/agent/session_line.py"
+OWED_SCRIPT = "factory/agent/owed.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
 # the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
 OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
@@ -159,7 +160,7 @@ def main() -> int:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
     if event == "SessionStart":
-        context = bulletin_lines() + named + clock_line() + main_checkout_line(cwd) + context
+        context = bulletin_lines() + owed_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
         context += memory_line(memory_folder(project))
     if context and event in ("PostToolUse", "SessionStart"):
         print(
@@ -207,6 +208,20 @@ def bulletin_lines(now: datetime | None = None) -> list[str]:
         TypeError,
         AttributeError,
     ):  # why: a missing or bad board must never break start-up
+        return []
+
+
+def owed_lines(project: str) -> list[str]:
+    # why: factory-features L10 and L3: steps owed after a merge, and what waits on the owner
+    script = agent_script(project, OWED_SCRIPT)
+    try:
+        spec = importlib.util.spec_from_file_location("hart_owed", script)
+        if spec is None or spec.loader is None or not script.is_file():
+            return []
+        owed = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(owed)
+        return owed.bulletin_lines()
+    except Exception:  # why: a missing or bad list must never break start-up
         return []
 
 
