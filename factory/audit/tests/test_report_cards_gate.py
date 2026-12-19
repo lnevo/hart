@@ -508,6 +508,32 @@ class OneClock(unittest.TestCase):
         self.assertNotIn("drift_clean_share", got)
 
 
+class MeasureSide(unittest.TestCase):
+    def test_every_side_is_measured_with_the_ruff_root_checkout(self) -> None:
+        # why: #2767 bumped ruff: the base side pinned 0.17.6, CI installed 0.17.7, and the gate refused to run
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            repo.write("requirements.txt", "ruff==0.17.6\n")
+            base = repo.commit("base")
+            repo.write("requirements.txt", "ruff==0.17.7\n")
+            head = repo.commit("head")
+            got: list[tuple[Path, Path | None]] = []
+
+            def tree_measures(
+                tree: Path, commit: str, rubric: Mapping[str, Any], opts: gate.v2.TreeOptions
+            ) -> dict[str, float]:
+                got.append((tree, opts.ruff_root))
+                return {}
+
+            with mock.patch.object(gate.v2, "tree_measures", tree_measures):
+                for commit in (base, head):
+                    gate.measure_side(repo.dir, commit, {}, 0)
+        self.assertEqual(2, len(got))
+        for tree, ruff_root in got:
+            self.assertEqual(repo.dir, ruff_root)
+            self.assertNotEqual(tree, ruff_root)
+
+
 class Checkout(unittest.TestCase):
     def test_the_temporary_worktree_is_removed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
