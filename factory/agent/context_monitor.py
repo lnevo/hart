@@ -1,0 +1,197 @@
+"""Context gauge, forecast and recap draft: lane L1 of wiki/projects/factory-features.md."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+MILESTONE = 30  # why: ladder.md: at a milestone the session may clear
+NAME_HANDOFF = 50  # why: ladder.md: the session names its hand-off point
+HANDOFF = 70  # why: ladder.md: launch nothing new, hand off now
+FORECAST_AT = 60  # why: factory-features L1: push when the forecast crosses this
+HORIZON = timedelta(minutes=30)
+WINDOW = timedelta(minutes=60)
+MIN_SPAN = timedelta(minutes=10)  # why: a rate over less than this is noise
+FRESH = timedelta(minutes=30)
+KEEP = 12
+SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
+MAX_RECAP = 1400  # why: clear_session.MAX_HANDOVER; the recap shows inline at session start
+
+
+def base_dir() -> Path:
+    return Path(os.environ.get("HART_CACHE") or Path.home() / ".cache" / "hart")
+
+
+def read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def reading(session: str, now: datetime, base: Path | None = None) -> int | None:
+    # why: a reading nobody rewrote for FRESH belongs to a session that stopped, so no gauge
+    if not SESSION.match(session):
+        return None
+    data = read_json((base or base_dir()) / "statusline" / f"{session}.json")
+    entry = data.get("*") if isinstance(data, dict) else None
+    if not isinstance(entry, dict) or not isinstance(entry.get("pct"), int):
+        return None
+    try:
+        at = datetime.fromisoformat(str(entry.get("at")))
+    except ValueError:
+        return None
+    return entry["pct"] if at.tzinfo and now - at <= FRESH else None
+
+
+def step(pct: int) -> str:
+    if pct >= HANDOFF:
+        return f"{HANDOFF}% or more: launch nothing new, hand off now"
+    if pct >= NAME_HANDOFF:
+        return f"{NAME_HANDOFF}% or more: name the hand-off point and work to it"
+    if pct >= MILESTONE:
+        return f"{MILESTONE}% or more: clear at the next milestone"
+    return "below the first step"
+
+
+def gauge_line(pct: int | None) -> str:
+    if pct is None:
+        return "Context gauge: no reading yet (the status line writes one after the first reply)."
+    return f"Context gauge: {pct}% of the window ({step(pct)}; ladder in .claude/skills/session-lifecycle/ladder.md)."
+
+
+def forecast(points: list[tuple[datetime, int]], now: datetime) -> int | None:
+    recent = [(at, p) for at, p in points if now - at <= WINDOW]
+    if len(recent) < 2 or recent[-1][0] - recent[0][0] < MIN_SPAN:
+        return None
+    minutes = (recent[-1][0] - recent[0][0]).total_seconds() / 60
+    rate = max(0.0, (recent[-1][1] - recent[0][1]) / minutes)
+    return round(recent[-1][1] + rate * HORIZON.total_seconds() / 60)
+
+
+def trend_path(session: str, base: Path) -> Path:
+    return base / "context-monitor" / f"{session}.json"
+
+
+def load_trend(path: Path) -> tuple[list[tuple[datetime, int]], bool]:
+    data = read_json(path)
+    points: list[tuple[datetime, int]] = []
+    for row in data.get("points", []) if isinstance(data, dict) else []:
+        try:
+            points.append((datetime.fromisoformat(row[0]), int(row[1])))
+        except (TypeError, IndexError, ValueError):
+            continue
+    return points, bool(data.get("notified")) if isinstance(data, dict) else False
+
+
+def save_trend(path: Path, points: list[tuple[datetime, int]], notified: bool) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    rows = [[at.isoformat(), p] for at, p in points[-KEEP:]]
+    tmp.write_text(json.dumps({"points": rows, "notified": notified}), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def check_forecast(session: str, now: datetime, base: Path | None = None, cwd: Path | None = None) -> str:
+    # why: one push per climb; a clear (the reading falls under MILESTONE) arms it again
+    base = base or base_dir()
+    pct = reading(session, now, base)
+    if pct is None:
+        return ""
+    path = trend_path(session, base)
+    points, notified = load_trend(path)
+    if points and pct < points[-1][1] - MILESTONE:
+        points, notified = [], False
+    if not points or points[-1][1] != pct:
+        points.append((now, pct))
+    ahead = forecast(points, now)
+    text = ""
+    if not notified and (pct >= FORECAST_AT or (ahead is not None and ahead >= FORECAST_AT)):
+        notified = True
+        # why: the push names a draft, so the draft exists before the line is sent
+        draft = write_draft(cwd or Path("."), session, base)
+        where = f" and the recap draft path {draft}" if draft else ""
+        text = (
+            f"Context is {pct}% and forecast to reach {max(pct, ahead or 0)}% within "
+            f"{int(HORIZON.total_seconds() // 60)} minutes (push at {FORECAST_AT}%). "
+            f"Call PushNotification once with that line{where}; then go on. {step(pct)}."
+        )
+    save_trend(path, points, notified)
+    return text
+
+
+def draft_dir(base: Path | None = None) -> Path:
+    return (base or base_dir()) / "recap-drafts"
+
+
+def tail_line(text: str) -> str:
+    lines = [ln.strip("-* ").strip() for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
+    return lines[-1] if lines else "none"
+
+
+def newest_note(cwd: Path) -> Path | None:
+    notes = sorted((cwd / ".claude" / "progress").glob("*.md"), key=lambda p: p.stat().st_mtime)
+    return notes[-1] if notes else None
+
+
+def open_prs(cwd: Path) -> str:
+    try:
+        done = subprocess.run(
+            ["gh", "pr", "list", "--head", branch(cwd), "--state", "open", "--json", "number,title"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+        rows = json.loads(done.stdout or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "none known (gh did not answer)"
+    return "; ".join(f"#{r['number']} {r['title']}" for r in rows if isinstance(r, dict)) or "none"
+
+
+def branch(cwd: Path) -> str:
+    try:
+        done = subprocess.run(
+            ["git", "branch", "--show-current"], cwd=cwd, capture_output=True, text=True, timeout=5, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip()
+
+
+def draft_recap(cwd: Path, session: str, prs: str | None = None) -> str:
+    note = newest_note(cwd)
+    text = note.read_text(encoding="utf-8", errors="replace") if note else ""
+    goal = next((ln.lstrip("# ").strip() for ln in text.splitlines() if ln.strip()), "none")
+    body = (
+        f"## Goal\n{goal}\n\n## Decisions\nnone (edit before use)\n\n"
+        f"## Open PRs\n{open_prs(cwd) if prs is None else prs}\n\n## Next step\n{tail_line(text)}\n"
+    )
+    return body[:MAX_RECAP]
+
+
+def write_draft(cwd: Path, session: str, base: Path | None = None, prs: str | None = None) -> Path | None:
+    # why: the session edits the draft; a later Stop must not wipe it, so a changed file is left alone
+    if not SESSION.match(session):
+        return None
+    path = draft_dir(base) / f"{session}.md"
+    mark = path.with_suffix(".sha")
+    if path.exists():
+        try:
+            current = hashlib.sha256(path.read_bytes()).hexdigest()
+            if not mark.exists() or mark.read_text(encoding="utf-8").strip() != current:
+                return path
+        except OSError:
+            return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = draft_recap(cwd, session, prs)
+    path.write_text(text, encoding="utf-8")
+    mark.write_text(hashlib.sha256(text.encode("utf-8")).hexdigest(), encoding="utf-8")
+    return path
