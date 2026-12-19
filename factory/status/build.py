@@ -3,7 +3,7 @@
 
   OUT/index.html, work/, net/, shared/   the pages, from origin/main's factory/status/site/ (--from-checkout: this checkout)
   OUT/data/work.json                     factory/status/work.py: projects, lanes, PRs, deploys, host load
-  OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs
+  OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs; cards-detail.json: cards_detail.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
   OUT/data/shelf.json                    factory/status/shelf.json
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
@@ -44,6 +44,7 @@ import hartlib.root
 CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is HART_REPO's checkout there
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 hartlib.root.use("factory/agent", "factory/status", root=CODE)
+import cards_detail
 import decisions
 import decisions_feed
 import gh_gate
@@ -72,6 +73,7 @@ DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "har
 CODE_PATHS = ("factory/status", "factory/agent", "factory/repo", "tools/hartlib/src")
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
+DETAIL_KEPT = Path.home() / ".cache" / "hart" / "cards-detail"
 # why: make status-preview builds from main with branches merged
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"
 
@@ -220,6 +222,20 @@ def headquarters_json(data: Path, from_checkout: bool) -> list[str]:
     return warnings
 
 
+def detail(scores: Any, from_checkout: bool) -> dict[str, Any]:
+    # why: the inputs are committed files, so one origin/main sha gives one answer; a rebuild at the same sha reuses it
+    ref = "checkout" if from_checkout else git("rev-parse", REF).strip()
+    kept = None if from_checkout else cards_detail.cached(DETAIL_KEPT / f"{ref}.json", ref)
+    if kept is None:
+        kept = cards_detail.build(scores, ref, lambda p: read(p, from_checkout))
+        if not from_checkout:
+            DETAIL_KEPT.mkdir(parents=True, exist_ok=True)
+            write(DETAIL_KEPT / f"{ref}.json", kept)
+            for old in sorted(DETAIL_KEPT.glob("*.json"), key=lambda f: f.stat().st_mtime)[:-CODE_KEPT]:
+                old.unlink(missing_ok=True)
+    return kept
+
+
 def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any, list[str]]:
     scores = None
     try:
@@ -229,6 +245,10 @@ def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any,
         write(data / "history.json", history.build(scores))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
         return scores, [f"cards.json or history.json not built: {e}"]
+    try:
+        write(data / "cards-detail.json", detail(scores, from_checkout))
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
+        return scores, [f"cards-detail.json not built: {e}"]
     return scores, []
 
 
