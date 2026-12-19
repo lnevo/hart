@@ -54,8 +54,6 @@ const old = { ok: true, data: { now: calm.data.now, alerts: [{ t: "2026-12-19T11
 assert.deepStrictEqual(A.networkRows(old, now, ""), []);
 // Raised is when the fault began: a line standing over three batches takes the first of the run, a gap breaks the run,
 // and a flag fault keeps the first sample time it was seen at until it clears.
-const lt = (h, m) => iso(new Date(2026, 11, 19, h, m, 0).getTime()).slice(0, 16);
-const local = (h, m) => new Date(2026, 11, 19, h, m, 0).getTime();
 const stand = "Orbi sat3 UNREACHABLE";
 const run = { ok: true, data: { now: calm.data.now, alerts: [
   { t: "2026-12-19T12:55", level: "WARN", text: stand }, { t: "2026-12-19T12:50", level: "WARN", text: stand },
