@@ -14,6 +14,7 @@ Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home
   - `check_after_edit.py` (PostToolUse Edit|Write|MultiEdit) on `postToolUse Write`
   - `worktree_sweep.py` (PostToolUse Bash) on `postToolUse Shell`
   - `worktree_sweep.py` (SessionStart) on `sessionStart`
+  - `handoff_start.py` (SessionStart) on `sessionStart`
 - **Not run under Cursor:**
   - `brief_check.py` (PreToolUse): it reads a launch's `subagent_type` against the named agents of `.claude/agents/`; Cursor's subagents are not those agents.
   - `subagent_guard.py` (SubagentStop): it asks a named agent of `.claude/agents/` for its progress file, by Claude Code's `agent_type` and transcript; Cursor's subagents are not those agents.

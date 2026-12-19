@@ -2802,3 +2802,26 @@ kind = "structured"
 status = "live"
 path = "factory/data/site_sources.csv"
 desc = "The sources site_facts.csv cites: title, kind and the URL a page's Sources list links (ADR-039 master; sidecar site_sources.columns.csv)."
+
+[[node]]
+id = "factory/agent/handoff.py"
+label = "handoff.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/handoff.py"
+desc = "Session hand-off record in ~/.cache/hart/handoff (L9 of factory-features): make handoff-send TO= FROM= FILE= files the text for the successor (refuses a hand-off to oneself, empty or over 6000 characters); take prints the unread text for the session's registry name and writes the read mark; make handoff-status shows waiting or read and whether the session is live. The live steps stay Claude Code tools: ListAgents, then SendMessage with notify_when_idle. The Superintendent clears the desk (D1214-8f14)."
+links = [
+  { to = "factory/agent/session_registry.py", label = "imports (own_name, running_sessions)" },
+  { to = "factory/agent/session_inbox.py", label = "imports (slug)" },
+]
+
+[[node]]
+id = ".claude/hooks/handoff_start.py"
+label = "handoff_start.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/handoff_start.py"
+desc = "SessionStart hook: runs handoff.py take and gives the session the hand-off filed for its name as start-up context, marking it read. Never blocks a start."
+links = [
+  { to = "factory/agent/handoff.py", label = "runs" },
+]
