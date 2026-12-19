@@ -143,10 +143,15 @@ def _tokens(result: dict[str, object]) -> tuple[int | None, int | None]:
         return None, None
     if not all(isinstance(r, dict) for r in rows):
         return None, None
-    counts = [[_number(r.get(k, 0)) for k in (*ins, out)] for r in rows]
-    if any(n is None for row in counts for n in row):
-        return None, None
-    return sum(int(sum(row[:-1])) for row in counts), sum(int(row[-1]) for row in counts)
+    total_in = total_out = 0
+    for r in rows:
+        ins_n = [_number(r.get(k, 0)) for k in ins]
+        out_n = _number(r.get(out, 0))
+        if out_n is None or any(n is None for n in ins_n):
+            return None, None
+        total_in += int(sum(n for n in ins_n if n is not None))
+        total_out += int(out_n)
+    return total_in, total_out
 
 
 @dataclass(frozen=True)
