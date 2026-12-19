@@ -27,6 +27,9 @@ EXCLUDED = (
     "www/scripts/tests/",
     "www/google542f49f1175c633f.html",
     "www/admin/admin-tokens.css",
+    # why: temporary hand-made pages, owner will remove them
+    "www/agents/",
+    "www/option/",
 )
 MARKER = "colour-ok"
 HINT = "use a token from www/css/ops.css (e.g. var(--status-danger)); a fixed lamp colour gets `colour-ok` on its line"

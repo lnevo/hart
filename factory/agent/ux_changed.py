@@ -27,6 +27,8 @@ ROOT = hartlib.root.REPO_ROOT
 WWW = "www/"
 # why: the UX rubric covers the public site; www/admin/ is private, behind sign-in, and out of scope
 PRIVATE = "www/admin/"
+# why: temporary hand-made pages, owner will remove them
+HAND_MADE = ("www/agents/", "www/option/")
 PAGE = re.compile(r"\.html?$")
 ASSET = re.compile(r"\.(css|js)$")
 # why: the same words and file pattern as www/scripts/ux_probe.js images(); a missing alt is axe's image-alt
@@ -301,7 +303,7 @@ def check(
     def target_of(commit: str) -> Callable[[str], str | None]:
         return lambda f: show(commit, f) or disk(f)
 
-    www = [p for p in changed if p.startswith(WWW) and not p.startswith(PRIVATE)]
+    www = [p for p in changed if p.startswith(WWW) and not p.startswith((PRIVATE, *HAND_MADE))]
     pages = {p for p in www if PAGE.search(p)}
     assets = {p for p in www if ASSET.search(p)}
     notes = []
@@ -351,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         base = a.base or git_lines("merge-base", "HEAD", "origin/main")[0]
         diff = ("diff", "--name-status", "-M", base, "HEAD")
         changed, renamed = (a.paths, {}) if a.paths else name_status(git_lines(*diff))
-        public = [p for p in changed if p.startswith(WWW) and not p.startswith(PRIVATE)]
+        public = [p for p in changed if p.startswith(WWW) and not p.startswith((PRIVATE, *HAND_MADE))]
         if not any(PAGE.search(p) or ASSET.search(p) for p in public):
             print("ux-changed: no public www/ page, CSS or JS changed; skipped")
             return 0
