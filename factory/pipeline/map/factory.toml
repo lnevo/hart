@@ -1414,11 +1414,11 @@ links = [
 ]
 
 [[node]]
-id = ".claude/hooks/context_monitor.py"
-label = "context_monitor.py"
+id = ".claude/hooks/context_gauge.py"
+label = "context_gauge.py"
 kind = "generator"
 status = "live"
-path = ".claude/hooks/context_monitor.py"
+path = ".claude/hooks/context_gauge.py"
 desc = "Hook, lane L1 of factory-features: SessionStart adds the context gauge line; PostToolUse adds a line telling the session to call PushNotification once when the context or its 30-minute forecast reaches 60%; PreCompact and Stop write a four-section recap draft to ~/.cache/hart/recap-drafts when the context is 50% or more. Errors print to stderr and let the call through."
 links = [
   { to = "factory/agent/context_monitor.py", label = "imports" },

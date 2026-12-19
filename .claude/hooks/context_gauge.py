@@ -4,21 +4,23 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
-LIB = Path(__file__).resolve().parents[2] / "factory/agent/context_monitor.py"
+LIB = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()) / "factory/agent/context_monitor.py"
 
 
-def load():  # type: ignore[no-untyped-def]
+def load() -> Any:
     spec = importlib.util.spec_from_file_location("hart_context_monitor", LIB)
     module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
     spec.loader.exec_module(module)  # type: ignore[union-attr]
     return module
 
 
-def respond(data: dict, now: datetime, mod) -> dict | None:  # type: ignore[no-untyped-def]
+def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | None:
     event, session = data.get("hook_event_name"), str(data.get("session_id") or "")
     if event == "SessionStart":
         # why: after a /clear or compact the old reading is stale; the line says so when none is fresh

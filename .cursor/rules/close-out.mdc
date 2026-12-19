@@ -16,14 +16,14 @@ Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home
   - `worktree_sweep.py` (SessionStart) on `sessionStart`
 - **Not run under Cursor:**
   - `brief_check.py` (PreToolUse): it reads a launch's `subagent_type` against the named agents of `.claude/agents/`; Cursor's subagents are not those agents.
-  - `context_monitor.py` (PostToolUse): it reads the Claude Code status line's context reading; a Cursor chat has none.
-  - `context_monitor.py` (PreCompact): PreCompact is a Claude Code event and the hook reads the status line's context reading.
+  - `context_gauge.py` (PostToolUse): it reads the Claude Code status line's context reading; a Cursor chat has none.
+  - `context_gauge.py` (PreCompact): PreCompact is a Claude Code event and the hook reads the status line's context reading.
   - `subagent_guard.py` (SubagentStop): it asks a named agent of `.claude/agents/` for its progress file, by Claude Code's `agent_type` and transcript; Cursor's subagents are not those agents.
   - `pr_owner_stop.py` (Stop): make ready records a PR's owner by Claude Code's session id and CLAUDE_PID; a Cursor chat has neither, so its PRs reach the session-start Unlanded PRs list instead.
-  - `context_monitor.py` (Stop): it reads the Claude Code status line's context reading; a Cursor chat has none.
+  - `context_gauge.py` (Stop): it reads the Claude Code status line's context reading; a Cursor chat has none.
   - `eta_nudge.py` (UserPromptSubmit): it finds the session's name through Claude Code's CLAUDE_PID and ~/.claude/sessions, and a Lead line names a Claude Code session; a Cursor chat has neither.
   - `owner_questions.py` (UserPromptSubmit): it tells the session to ask with AskUserQuestion, a Claude Code tool; the owner's questions reach them in the Claude session (decision 4 of housekeeping-rest).
-  - `context_monitor.py` (SessionStart): it reads the Claude Code status line's context reading; a Cursor chat has none.
+  - `context_gauge.py` (SessionStart): it reads the Claude Code status line's context reading; a Cursor chat has none.
   - `session_end.py` (SessionEnd): it logs a Claude Code session's end with its statusline context reading (D1214-8f89); a Cursor chat has neither.
   - `advisor`, `archive-researcher`, `data-lane`, `docs-keeper`, `finding-verifier`, `panel-tracer`, `process-engineer`, `repo-auditor`, `schematic-builder`, `site-builder`, `site-reviewer`, `tool-fixer`, `voice-reviewer` frontmatter hooks: Cursor runs no hooks per subagent.
 - **MQTT:** never publish to MQTT from a script launch or a test, even as sample text piped to a tool. Field turnouts and signals are commanded only by the Yardmaster, through JMRI (R74 in wiki/rulings.toml, the `operating-flag` skill).

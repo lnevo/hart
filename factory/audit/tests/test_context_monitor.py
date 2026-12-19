@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import Any
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -20,7 +21,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 import context_monitor as cm  # noqa: E402
 
-HOOK = hartlib.root.REPO_ROOT / ".claude/hooks/context_monitor.py"
+HOOK = hartlib.root.REPO_ROOT / ".claude/hooks/context_gauge.py"
 NOW = datetime.fromisoformat("2026-12-19T10:00:00-05:00")
 SID = "aaaa1111-bbbb-2222-cccc-333333333333"
 
@@ -109,7 +110,7 @@ class Recap(Fixture):
 
 
 class Hook(Fixture):
-    def run_hook(self, payload: dict, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    def run_hook(self, payload: dict[str, object], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(HOOK)],
             input=json.dumps(payload),
@@ -119,7 +120,7 @@ class Hook(Fixture):
             check=False,
         )
 
-    def load(self):  # type: ignore[no-untyped-def]
+    def load(self) -> Any:
         spec = importlib.util.spec_from_file_location("hook_under_test", HOOK)
         module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
         spec.loader.exec_module(module)  # type: ignore[union-attr]
