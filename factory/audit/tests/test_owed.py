@@ -88,6 +88,26 @@ class Inbox(unittest.TestCase):
         q = {"id": "D2", "at": NOW.isoformat(), "text": "x" * 300, "options": []}
         self.assertLessEqual(len(owed.inbox_lines([q], [], NOW)[1]), 160)
 
+    def test_overflow_line(self):
+        qs = [{"id": f"D{n}", "at": NOW.isoformat(), "text": "q"} for n in range(owed.CAP + 2)]
+        lines = owed.inbox_lines(qs, [], NOW)
+        self.assertEqual(len(lines), owed.CAP + 2)
+        self.assertEqual(lines[-1], "  ... 2 more")
+
+    def test_stale_tickets_dropped(self):
+        old = {"id": "T1", "at": (NOW - timedelta(days=9)).isoformat(), "text": "old"}
+        new = {"id": "T2", "at": (NOW - timedelta(hours=1)).isoformat(), "text": "new"}
+        self.assertEqual(owed.fresh_tickets([old, new], NOW), [new])
+
+
+class NegativeSteps(unittest.TestCase):
+    def test_none_is_not_a_step(self):
+        for word in ("none.", "None", "n/a", "N/A.", "nothing", "-"):
+            self.assertEqual(owed.steps_from_body(f"After merge: {word}"), [], word)
+
+    def test_real_step_kept(self):
+        self.assertEqual(owed.steps_from_body("After merge: run deploy"), ["run deploy"])
+
 
 if __name__ == "__main__":
     unittest.main()

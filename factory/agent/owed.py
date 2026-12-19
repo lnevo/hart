@@ -22,6 +22,8 @@ HEAD = "Owed after merge (owed.py done ID when finished):"
 INBOX_HEAD = "Waiting on the owner ({n}; recommended option first):"
 CAP = 12  # why: the start-up text is read in a ~2 KB preview
 TEXT_MAX = 110
+NO_STEP = re.compile(r"^(?:none|n/?a|nothing|no|-+)[.!]?$", re.IGNORECASE)
+TICKET_DAYS = 3  # why: the same window decisions.py keeps for tickets (ANSWER_DAYS)
 AFTER_MERGE = re.compile(r"^\s*(?:[-*]\s*)?\**after[- ]merge\**\s*:\s*(.*)$", re.IGNORECASE)
 ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)\s+(.+)$")
 
@@ -60,7 +62,8 @@ def steps_from_body(body: str) -> list[str]:
         if not m:
             continue
         if m.group(1).strip():
-            found.append(m.group(1).strip())
+            if not NO_STEP.match(m.group(1).strip()):
+                found.append(m.group(1).strip())
             continue
         for nxt in lines[i + 1 :]:
             item = ITEM.match(nxt)
@@ -142,7 +145,15 @@ def inbox_lines(items: list[dict[str, Any]], tickets: list[dict[str, Any]], now:
     rows.sort(key=lambda r: r[0])
     if not rows:
         return []
-    return [INBOX_HEAD.format(n=len(rows)), *[f"  {text}" for _, text in rows[:CAP]]]
+    out = [INBOX_HEAD.format(n=len(rows)), *[f"  {text}" for _, text in rows[:CAP]]]
+    if len(rows) > CAP:
+        out.append(f"  ... {len(rows) - CAP} more")
+    return out
+
+
+def fresh_tickets(tickets: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    since = (now - timedelta(days=TICKET_DAYS)).isoformat()
+    return [t for t in tickets if str(t.get("at") or t.get("sent") or "") >= since]
 
 
 def owner_items(now: datetime) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -152,7 +163,7 @@ def owner_items(now: datetime) -> tuple[list[dict[str, Any]], list[dict[str, Any
 
         return (
             [dict(q) for q in decisions.recent_questions(now)],
-            [t for t in decisions.read_jsonl(decisions.side_file("tickets.jsonl"))],
+            fresh_tickets(decisions.read_jsonl(decisions.side_file("tickets.jsonl")), now),
         )
     except (
         ImportError,
