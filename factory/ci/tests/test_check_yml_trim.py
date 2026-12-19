@@ -110,5 +110,37 @@ class TrimStep(unittest.TestCase):
         self.assertIn("          SKIP_HABITS: ${{ steps.trim.outputs.fell }}", step("guards"))
 
 
+class OneGateRun(unittest.TestCase):
+    def text(self) -> str:
+        return WORKFLOW.read_text(encoding="utf-8")
+
+    def test_there_is_no_trim_job_and_guards_publishes_the_answer(self) -> None:
+        text = self.text()
+        self.assertNotIn("\n  trim:\n", text)
+        self.assertNotIn("needs.trim.", text)
+        self.assertEqual(1, text.count("trim_coverage.py --fewer HEAD^1"))
+        self.assertTrue(
+            any(
+                line.startswith("      fell: ${{ steps.trim.outputs.fell }}")
+                for line in guards_job_lines_before_steps()
+            )
+        )
+
+    def test_measure_and_habits_wait_for_guards_on_pull_requests_only(self) -> None:
+        text = self.text()
+        self.assertIn(
+            "    needs: guards\n    if: github.event_name == 'pull_request' && needs.guards.outputs.fell == 'true'",
+            text,
+        )
+        self.assertIn(
+            "    needs: [guards, trim-measure]\n    if: always() && github.event_name == 'pull_request'", text
+        )
+
+
+def guards_job_lines_before_steps() -> list[str]:
+    lines = guards_job()
+    return lines[: lines.index("    steps:")]
+
+
 if __name__ == "__main__":
     unittest.main()
