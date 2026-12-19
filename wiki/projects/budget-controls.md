@@ -1,7 +1,6 @@
 # Budget controls
 
-Status: active (2026-12-19)
-Lead: budget-controls lead, since 2026-12-19 08:48
+Status: done (2026-12-19)
 Goal: Show which pool each job draws from and what it really spent. Keep the plan and the API balance on the owner's targets to Thursday 2026-12-24 19:00.
 
 Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is built on the plan with Agent subagents.
@@ -20,11 +19,11 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| L1 | Pool tag at launch ([detail](#l1)) | process-engineer | | | Queued |
-| L2 | Real API spend ([detail](#l2)) | process-engineer | L1 | | Queued |
+| L1 | Pool tag at launch ([detail](#l1)) | process-engineer |  | #2794 | Merged |
+| L2 | Real API spend ([detail](#l2)) | process-engineer | L1 | #2803 | Merged |
 | L3 | Plan % from the statusline ([detail](#l3)) | process-engineer | L2 | #2808 | Merged |
-| L4 | Pace guard ([detail](#l4)) | process-engineer | L1, L2 | | Queued |
-| L5 | Forecast ([detail](#l5)) | process-engineer | L1 | | In review |
+| L4 | Pace guard ([detail](#l4)) | process-engineer | L1, L2 | #2811 | Merged |
+| L5 | Forecast ([detail](#l5)) | process-engineer | L1 | #2806 | Merged |
 
 ## L1
 
