@@ -39,6 +39,11 @@ class Parsing(unittest.TestCase):
         windows = "the checks on Windows failed (exit 1); failed: unit-a, unit-b; log: x"
         self.assertEqual(RF.failed_checks(windows), ["unit-a", "unit-b"])
 
+    def test_a_keep_going_windows_failure_names_its_check(self) -> None:
+        error = "2 fast check(s) failed (unit-a); nothing slow ran:\n\nunit-a failed on Windows (exit 1); log: x\nunit-b failed on Windows (exit -2); log: y"
+        self.assertEqual(RF.failed_checks(error), ["unit-a", "unit-b"])
+        self.assertEqual(RF.refusal_text(error), "")
+
     def test_the_failing_static_job_is_named(self) -> None:
         self.assertEqual(RF.static_jobs(ERROR), ["panels-golden"])
         self.assertEqual(RF.static_jobs("ruff failed (1):\nE501"), [])

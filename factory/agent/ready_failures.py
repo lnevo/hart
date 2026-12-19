@@ -19,7 +19,9 @@ hartlib.root.use("factory/agent", "factory/pipeline")
 from ready_text import ReadyError  # noqa: E402
 
 # why: Failures' parts and ready.run_steps' errors begin "<name> failed (<code>):"; run_every adds "<name> did not start:"
-FAILED_PART = re.compile(r"^(?P<name>[^\n:()]{1,80}?) (?:failed \(-?\d+\)|did not start):", re.M)
+FAILED_PART = re.compile(
+    r"^(?P<name>[^\n:()]{1,80}?) (?:failed \(-?\d+\):|failed on Windows \(exit -?\d+\);|did not start:)", re.M
+)
 WINDOWS_FAILED = re.compile(r"the checks on Windows failed \(exit -?\d+\); failed: (?P<names>[^;\n]+)")
 STATIC_JOB = re.compile(r"^--- (?P<name>.+?) FAILED\b", re.M)
 KEPT = 5  # why: failed logs kept per run name; older ones go, so the log folder does not fill
