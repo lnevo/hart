@@ -106,6 +106,11 @@ class Store(unittest.TestCase):
         self.assertEqual((bad, {r.key for r in runs}), (0, {"ready:open-pr", "unit:factory-audit-tests"}))
         self.assertEqual(P.past("ready", self.log), {"open-pr": 20.0})
 
+    def test_a_row_with_a_mode_has_it_in_the_sixth_column_and_still_parses(self) -> None:
+        P.record("ready", "tests", 30, "ok", self.log, mode="cold")
+        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
+        self.assertEqual((bad, [(r.key, r.mode) for r in runs]), (0, [("ready:tests", "cold")]))
+
     def test_a_ready_tests_row_carries_the_tests_run_and_the_load_and_still_parses(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ran = Path(tmp) / "ran"

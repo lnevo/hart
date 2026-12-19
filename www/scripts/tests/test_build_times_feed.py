@@ -91,6 +91,21 @@ class BuildTimesFeed(unittest.TestCase):
         self.assertEqual(feed.panels_series(rows)["panels-warm"], [["2026-12-19T01:00:16Z", 34]])
         self.assertEqual(feed.panels_series(rows[:5])["panels-warm"], [])
 
+    def test_a_static_run_row_is_a_point_of_its_mode_and_a_failed_run_is_none(self) -> None:
+        rows = [
+            ["2026-12-19T01:00:00Z", "static", "run", "21", "ok", "warm", "wt"],
+            ["2026-12-19T02:00:00Z", "static", "run", "300", "ok", "cold", "wt"],
+            ["2026-12-19T03:00:00Z", "static", "run", "5", "failed", "warm", "wt"],
+            ["2026-12-19T04:00:00Z", "check", "run", "7", "ok", "warm", "wt"],
+        ]
+        self.assertEqual(
+            feed.static_series(rows),
+            {"static-warm": [["2026-12-19T01:00:00Z", 21]], "static-cold": [["2026-12-19T02:00:00Z", 300]]},
+        )
+        self.assertTrue({"static-warm", "static-cold"} <= set(feed.SERIES_IDS))
+        self.assertEqual(feed.describe("static-cold"), ("Make static, cold", "local log"))
+        self.assertEqual(feed.describe("panels-warm"), ("Make panels, warm", "local log"))
+
     def test_a_github_failure_leaves_the_ci_series_empty(self) -> None:
         def broken(args: list[str]) -> object:
             raise RuntimeError("no network")
