@@ -71,12 +71,16 @@ SAMPLE_CARDS = (
     ' options: ["First", "Second"], card: {}}]'
 )
 PAINT_LAMPS = {
+    "/admin/index.html": f"hartPaintLamps({{ok: true, data: {{lamps: {LAMPS}}}}})",
+    "/admin/signals/": f"hartPaintNetwork({{ok: true, data: {{now: {{jmri_up: true}}}}}}, {{ok: true, data: {{lamps: {LAMPS}}}}})",
+}
+
+# why: sample cards for a page that reads a feed; apart from PAINT_LAMPS, which the lamp test sweeps across palettes
+PAINT_SAMPLES = {
     "/admin/decisions/": (
         f"HARTDecisions.paintWaiting({SAMPLE_CARDS}, Date.now()); HARTDecisions.paintHistory({{ok: true, body: {{answers: "
         '[{id: "D1", pick: "A", option: "First", question: "Sample?", note: "Sample note", where: "chat", at: new Date().toISOString()}]}})'
     ),
-    "/admin/index.html": f"hartPaintLamps({{ok: true, data: {{lamps: {LAMPS}}}}})",
-    "/admin/signals/": f"hartPaintNetwork({{ok: true, data: {{now: {{jmri_up: true}}}}}}, {{ok: true, data: {{lamps: {LAMPS}}}}})",
 }
 
 
@@ -119,8 +123,9 @@ def sweep_page(
     base, path = page
     tab.goto(f"{base}{path}{'&' if '?' in path else '?'}theme={theme}")
     time.sleep(0.6)
-    if path in PAINT_LAMPS:
-        tab.eval(f"(() => {{ try {{ {PAINT_LAMPS[path]}; }} catch (e) {{}} }})()")
+    paint = PAINT_LAMPS.get(path) or PAINT_SAMPLES.get(path)
+    if paint:
+        tab.eval(f"(() => {{ try {{ {paint}; }} catch (e) {{}} }})()")
     listed = tab.eval(LIST_PALETTES)
     default = listed["chosen"]
     if only == ["default"]:
