@@ -324,6 +324,19 @@ def find_red(repo: Path, view: PrView, say: Callable[[str], None], deps: Deps) -
     return red
 
 
+def pending(repo: Path, view: PrView | None, deps: Deps | None = None) -> str:
+    # why: lane ready-failures; a start refusal also says which tests the gate would run once the others are fixed
+    if view is None or view.state != "OPEN" or view.check.upper() not in RED or not view.oid:
+        return ""
+    red = find_red(repo, view, lambda _line: None, deps or Deps())
+    if red is None:
+        return ""
+    return (
+        f"{GATE}: not run yet; PR #{view.number}'s last check failed {len(red.tests)} test(s) it will rerun: "
+        + ", ".join(t.label for t in red.tests)
+    )
+
+
 def gate(repo: Path, view: PrView | None, branch: str, say: Callable[[str], None], deps: Deps | None = None) -> None:
     deps = deps or Deps()
     if view is None or view.state != "OPEN":
