@@ -5,8 +5,10 @@
    reduced to one of the State picker's words by stateOf(). Colours come from the page's own tokens. */
 (function () {
 "use strict";
-const STATES = [["all", "All states"], ["running", "Running"], ["review", "Review"], ["landing", "Landing"], ["queued", "Queued"], ["merged", "Merged today"]];
-const SORTS = [["priority", "Priority"], ["eta", "ETA"], ["project", "Project"]];
+const STATES = "all running review landing queued merged".split(" ");
+const SORTS = "priority eta project".split(" ");
+/** A picker word as the page shows it. */
+const label = v => ({ all: "All states", merged: "Merged today", eta: "ETA" })[v] || v[0].toUpperCase() + v.slice(1);
 const STORE = "hart-filters:";
 const bars = new Map();  // key -> every bar mounted with it
 
@@ -25,8 +27,8 @@ function load(key) {
   try { got = JSON.parse(localStorage.getItem(STORE + key)) || {}; } catch (e) { got = {}; }
   return {
     project: typeof got.project === "string" && got.project ? got.project : "all",
-    state: STATES.some(s => s[0] === got.state) ? got.state : "all",
-    sort: SORTS.some(s => s[0] === got.sort) ? got.sort : "priority",
+    state: STATES.includes(got.state) ? got.state : "all",
+    sort: SORTS.includes(got.sort) ? got.sort : "priority",
   };
 }
 function save(key, choice) {
@@ -75,8 +77,8 @@ function mount(host, key, onChange) {
   const uid = key + "-" + (bars.get(key) || []).length;
   const pick = el("select", { id: "f-project-" + uid });
   const state = el("select", { id: "f-state-" + uid });
-  STATES.forEach(([v, t]) => state.append(el("option", { value: v }, t)));
-  const buttons = SORTS.map(([v, t]) => { const b = el("button", { type: "button", "data-sort": v }, t); return b; });
+  STATES.forEach(v => state.append(el("option", { value: v }, label(v))));
+  const buttons = SORTS.map(v => el("button", { type: "button", "data-sort": v }, label(v)));
   const sort = el("span", { class: "fsort", role: "group", "aria-label": "Sort by" }, "Sort ", ...buttons);
   const tally = el("span", { class: "fcount", "aria-live": "polite" });
   const bar = el("div", { class: "fbar", role: "group", "aria-label": "Filters" },
