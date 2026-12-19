@@ -22,7 +22,7 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 |---|---|---|---|---|---|
 | L1 | Pool tag at launch ([detail](#l1)) | process-engineer | | | Queued |
 | L2 | Real API spend ([detail](#l2)) | process-engineer | L1 | | Queued |
-| L3 | Plan % check-in ([detail](#l3)) | process-engineer | L2 | | Queued |
+| L3 | Plan % from the statusline ([detail](#l3)) | process-engineer | L2 | PR pending | Built, awaiting review |
 | L4 | Pace guard ([detail](#l4)) | process-engineer | L1, L2 | | Queued |
 | L5 | Forecast ([detail](#l5)) | process-engineer | L1 | | In review |
 
@@ -38,8 +38,11 @@ Owner: the owner approved lanes L1 to L5 on 2026-12-19 at 00:52. Each lane is bu
 
 ## L3
 
-- Each morning and evening the desk asks the owner for the plan % in one line.
-- The answer is recorded against the 12%-a-day line.
+Re-specified by the owner on 2026-12-19 at 10:33: no check-in question, no typed percentage.
+
+- The statusline already receives `rate_limits.five_hour` and `rate_limits.seven_day` (used percentage and reset time) from Claude Code. On every refresh `statusline_context.py` saves both, with the time seen and the session, to `~/.cache/hart/statusline/plan-usage.json` (private, not published).
+- `make usage` prints the 5-hour and weekly use, their resets, how long ago they were seen, and the pace line: 12% a day from the week start (the reset minus 7 days, week resets Thu 2026-12-24 19:00), capped at 80% so 20% is kept. It says "stale" when the reading is older than 30 minutes or no session has reported.
+- The Dispatcher runs `make usage` instead of asking the owner. No `/usage` scraping, no new API calls. Plan pool only.
 
 ## L4
 

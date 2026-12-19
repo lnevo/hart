@@ -1,6 +1,6 @@
 # Who works on what and how the repo is doing: orient, inflight, capacity, housekeeping, measures.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: status-preview capacity orient inflight whois skill-usage launch-log budget-forecast
+.PHONY: status-preview capacity orient inflight whois skill-usage launch-log budget-forecast usage
 
 .PHONY: housekeeping housekeeping-install session-watch inbox-wait handoff-send handoff-status
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. The launchd agent runs it hourly
@@ -40,6 +40,9 @@ launch-log:  ## The launch log (wiki/projects/budget-controls.md, L1; ~/.cache/h
 
 budget-forecast:  ## API spend rate against the $8 a day target, the projected end balance and the day it runs out, plan-pool launches and caps (wiki/projects/budget-controls.md, L5); reads the launch log; BALANCE=<dollars> AT=<ISO local time> rebase it on a new balance reading
 	@$(PY) factory/agent/budget_forecast.py $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT))
+
+usage:  ## The plan's 5-hour and weekly use as the last statusline refresh saw it, with the 12%-a-day pace line (wiki/projects/budget-controls.md, L3; ~/.cache/hart/statusline/plan-usage.json, private); says stale when older than 30 minutes or no session has reported
+	@$(PY) factory/agent/plan_usage.py
 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
 	@$(PY) factory/agent/inflight.py show $(if $(value OFFLINE),--offline)
