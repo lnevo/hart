@@ -1,8 +1,8 @@
 # Admin pages polish
 
 Status: active (2026-12-18)
-Lead: gm-pages lead, since 2026-12-18 23:00
-Goal: Polishes the admin pages under `www/admin/` after the admin pages bundle (#2763). Each owner item becomes a lane here, and lane L1, the Gantt and duty board follow-up, is running.
+Lead: Dispatcher desk, since 2026-12-19 08:50
+Goal: Polishes the admin pages under `www/admin/` after the admin pages bundle (#2763). Each owner item becomes a lane here. Lanes L1 to L7 are merged, L8 was cancelled, and L9, the GM page ticket cell, is running.
 
 Owner: the owner. There is no separate lead: the Dispatcher desk runs the lanes and the Superintendent brings the owner's items. Further owner requests about the admin pages become lanes here.
 
@@ -10,9 +10,17 @@ Owner: the owner. There is no separate lead: the Dispatcher desk runs the lanes 
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| L1 | GM page: Gantt height, duty board colours, duty board pop-out ([detail](#l1)). Owner order 2026-12-18 22:37 | claude | | | Running |
-| L2 | Signals page: Wi-Fi channels under the Mesh tab, one Open Tickets panel ([detail](#l2)). Owner order 22:42 | claude | L1 | | Queued |
-| L3 | Tools page: a Quick links table on top ([detail](#l3)). Owner order 22:48; may share one job and PR with L2 (cap $2) | claude | | | Queued |
+| L1 | GM page: Gantt height, duty board colours, duty board pop-out ([detail](#l1)). Owner order 2026-12-18 22:37 | claude | | #2771 | Merged |
+| L2 | Signals page: Wi-Fi channels under the Mesh tab, one Open Tickets panel ([detail](#l2)). Owner order 22:42 | claude | L1 | #2772 | Merged |
+| L3 | Tools page: a Quick links table on top ([detail](#l3)). Owner order 22:48; shared one job and PR with L2 | claude | | #2772 | Merged |
+| L4 | Stringline | claude | | #2781 | Merged |
+| L5 | Timing feed: one measured build-times feed | claude | | #2789 | Merged |
+| L6 | Themes | claude | | #2781 | Merged |
+| L7 | Report cards on the Superintendent page | claude | | #2781, #2788 | Merged |
+| L8 | Cancelled, never launched | | | | Cancelled |
+| L9 | GM page: ticket cell on one line, send beside the input (owner ticket T1218-fa0689) | site-builder | | | Running |
+
+L4, L6 and L7 also carried the send box (#2781, #2788).
 
 ## L1
 

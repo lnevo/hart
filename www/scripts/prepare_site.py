@@ -197,6 +197,9 @@ def _strip_local_only(text: str) -> str:
 
 def _strip_local_only_pages(dest_root: Path) -> None:
     for page in dest_root.rglob("*.html"):
+        # why: admin/ is signed-in only, so its local links stay
+        if page.relative_to(dest_root).parts[0] == "admin":
+            continue
         text = page.read_text(encoding="utf-8")
         if "data-local-only" in text:
             page.write_text(_strip_local_only(text), encoding="utf-8")

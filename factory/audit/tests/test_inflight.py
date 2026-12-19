@@ -219,7 +219,14 @@ class MakeTargets(unittest.TestCase):
             )
             calls = ran.read_text(encoding="utf-8").splitlines() if ran.is_file() else []
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual(["factory/repo/orient.py", "factory/agent/inflight.py refresh --quiet"], calls)
+        self.assertEqual(
+            [
+                "factory/repo/orient.py",
+                "factory/agent/inflight.py refresh --quiet",
+                "factory/agent/launch_log.py totals --quiet",
+            ],
+            calls,
+        )
         self.assertIn("inflight.py show --offline", self.dry("inflight", "OFFLINE=1"))
 
 

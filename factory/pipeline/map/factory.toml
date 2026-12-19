@@ -1414,6 +1414,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/launch_log.py"
+label = "launch_log.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/launch_log.py"
+desc = "Lane L1 of wiki/projects/budget-controls.md. The launch log: an append-only, tab-separated file, ~/.cache/hart/launch-log.tsv (HART_CACHE moves the folder, HART_LAUNCH_LOG names the file). make launch-log POOL= NAME= [CAP=] [BRIEF=] appends one line per launch: time (ISO, local with offset), pool (plan, api, cloud, codex or grok), cap (dollars, required for api), brief id, name; a value not given is written as -. make launch-log with no POOL, and make orient, print launches and cap sums by pool for the last 7 days; headquarters.py publishes only those counts and sums. Local file only; no network."
+links = [
+  { to = "factory/status/headquarters.py", label = "launches and caps by pool" },
+  { to = "factory/repo/orient.py", label = "make orient line" },
+]
+
+[[node]]
 id = ".claude/hooks/eta_nudge.py"
 label = "eta_nudge.py"
 kind = "generator"
@@ -2513,7 +2525,7 @@ label = "status headquarters.py"
 kind = "generator"
 status = "live"
 path = "factory/status/headquarters.py"
-desc = "Aggregates local backup ages from git and kept Pi Stores, rule coverage from the ruling and check manifests, the operating flag, the Claude weekly allowance, the Grok included percent, the Codex weekly percent and this week's API spend against the locked cap. Only timestamps, ages, rule IDs, flag state and allowance figures go to the portal."
+desc = "Aggregates local backup ages from git and kept Pi Stores, rule coverage from the ruling and check manifests, the operating flag, the Claude weekly allowance, the Grok included percent, the Codex weekly percent, this week's API spend against the locked cap and launches by pool from the launch log. Only timestamps, ages, rule IDs, flag state, allowance figures and launch counts and cap sums by pool go to the portal."
 links = [
   { to = "factory/status/build.py", label = "data/headquarters.json" },
 ]
