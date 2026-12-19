@@ -40,6 +40,9 @@ h3{font-size:1em}
 .stat:last-child{border:0}
 .metric{justify-content:space-between;gap:.4em;margin:.35em 0 .2em}
 .metric strong{font:500 1.86em var(--mono);letter-spacing:-.05em;white-space:nowrap}
+/* a message in the figure place (sign in, missing) is small text that wraps inside its tile */
+.metric strong.msg{font-size:1em;white-space:normal;overflow-wrap:anywhere;line-height:1.25;letter-spacing:0}
+.stats{align-items:start}
 .metric span{font-size:.55em;letter-spacing:0;color:var(--dim)}
 .metric svg{width:47%;height:2.2em;overflow:visible}
 .stat p{font:.82em var(--mono)}
@@ -703,14 +706,16 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 </div></section>
 <section class="panel pad" id="tools"><h2>Tools and monitors</h2>
 <div class="frame" id="quicklinks"><h3 class="subh">Quick links</h3><div class="scroll"><table><thead><tr><th>Link</th><th>Opens</th><th>From</th></tr></thead><tbody>
-<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/">JMRI web server</a></td><td>JMRI home page on the Pi</td><td>House network or train Wi-Fi</td></tr>
-<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/panel/">Panels</a></td><td>JMRI panels in the browser</td><td>House network or train Wi-Fi</td></tr>
-<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/operations/">Operations</a></td><td>Operations Pro: trains, cars, locations</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/">JMRI web server (home)</a></td><td>JMRI home page on the Pi</td><td>House network or train Wi-Fi</td></tr>
 <tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/webThrottle.html">webThrottle</a></td><td>Throttle in the browser</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/CamerawebThrottle.html">Camera webThrottle</a></td><td>Throttle with the camera view</td><td>House network or train Wi-Fi</td></tr>
 <tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/mimic/">LCOS Mimic</a></td><td>Fake LCOS feedback with live signal heads</td><td>House network or train Wi-Fi</td></tr>
 <tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/web/speedmatch/">Speed-match live</a></td><td>The speed-matching run as it happens</td><td>House network or train Wi-Fi</td></tr>
-<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:8980/sts/">STS</a></td><td>Shipper-driven Traffic Simulator</td><td>House network or train Wi-Fi</td></tr>
 <tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/json">JSON Console</a></td><td>WebSocket console for JSON commands</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/simple">Simple Console</a></td><td>Plain-text console for JMRI commands</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/panel/">Panels</a></td><td>JMRI panels in the browser</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:12080/operations/">Operations</a></td><td>Operations Pro: trains, cars, locations</td><td>House network or train Wi-Fi</td></tr>
+<tr data-local-only><td><a class="gold" href="http://RPi-JMRI.local:8980/sts/">STS</a></td><td>Shipper-driven Traffic Simulator</td><td>House network or train Wi-Fi</td></tr>
 <tr data-local-only><td><a class="gold" href="http://orbilogin.com/">Orbi admin</a></td><td>Orbi router login page</td><td>House network</td></tr>
 <tr data-local-only><td><a class="gold" href="http://console.gl-inet.com/">MT3000 admin</a></td><td>GL.iNet MT3000 login page</td><td>Train Wi-Fi</td></tr>
 <tr><td><a class="gold" href="https://auth.hartrailroad.com/">Pocket ID admin</a></td><td>Sign-in and accounts</td><td>Anywhere</td></tr>
@@ -1188,8 +1193,10 @@ function hartPaintNetwork(net, layout) {
     if (box && typeof box === "object" && !Array.isArray(box)) {
       const up = HART_LAMPS.filter(pair => box[pair[0]] === "on").length;
       strong.replaceChildren(document.createTextNode(up + "/4 "), hartEl("span", "up"));
+      strong.classList.remove("msg");
     } else {
       strong.replaceChildren(document.createTextNode(layout.ok ? "Missing" : (layout.error || "Missing")));
+      strong.classList.add("msg");
     }
   }
 }
@@ -1374,6 +1381,7 @@ function hartFillStat(anchor, name, n, unit, sub, series) {
   if (!small || !strong || !note) return;
   small.textContent = name;
   strong.replaceChildren(document.createTextNode(n + " "), hartEl("span", unit));
+  strong.classList.toggle("msg", !/^[\d.,-]/.test(String(n)));
   const svg = anchor.querySelector("svg");
   if (svg) hartSpark(svg, series);
   note.textContent = sub;
