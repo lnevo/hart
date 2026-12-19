@@ -328,6 +328,32 @@ html.night .hart-site .nav-panel a:hover,html[data-theme=dark] .hart-site .nav-p
 #projects.spread>.full{grid-column:1/-1}
 #projects.spread>.box{margin-bottom:0}
 }
+/* Executive summary: report-card chips, the attention band, the session context bars */
+#projects{--red:var(--hq-a63232);--s1:var(--hq-146377);--s2:var(--hq-7a5500);--s3:var(--hq-5c448a);--s4:var(--hq-2d6a4f);--s5:var(--hq-c87e4b);--s6:var(--hq-528391)}
+html.night #projects,html[data-theme=dark] #projects{--red:var(--hq-ff948e);--s1:var(--hq-80c6e2);--s2:var(--hq-f0c055);--s3:var(--hq-eae3f5);--s4:var(--hq-5dbb8a);--s5:var(--hq-e89b48);--s6:var(--hq-8aabba)}
+.count{margin-left:auto;border:1px solid currentColor;padding:3px 10px;border-radius:3px}
+.count.busy{background:var(--hq-ffdb95);color:var(--hq-211b15)}
+.band{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:6px 14px;background:var(--sheet);border:1px solid var(--line);font-size:.92rem}
+.band.busy{background:color-mix(in srgb,var(--gold) 19%,var(--sheet));border-left:5px solid var(--gold)}
+.cards{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;overflow:auto;padding:8px 10px;background:var(--sheet);border:1px solid var(--line)}
+.cards>*{white-space:nowrap}
+.cards a{flex:auto;text-align:center;background:var(--cell);border:1px solid color-mix(in srgb,var(--line) 56%,transparent);padding:4px 8px;border-radius:3px}
+.cards b{margin-left:.5em;color:var(--ink);font-size:1.08em}
+.cards a:hover,.cards a:focus-visible{background:var(--wash)}
+#ctx-box small{float:right;font-weight:400}
+.session{display:grid;grid-template-columns:154px 96px 1fr 90px 72px;align-items:center;gap:10px;padding:5px 0;font:.82rem/1.55 ui-monospace,Menlo,monospace;color:var(--mute)}
+.session strong{font:600 .95rem system-ui;color:var(--ink)}.session b,.session time{text-align:right}.session>*{white-space:nowrap;min-width:0}.session strong{overflow:hidden;text-overflow:ellipsis}
+.blocks{display:grid;grid-template-columns:repeat(20,1fr);gap:3px}
+.blocks i{height:17px;background:var(--paper);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 39%,transparent);position:relative}
+.blocks .used{background:var(--c);box-shadow:none}
+.blocks .tint{background:color-mix(in srgb,var(--c) 62%,var(--paper))}
+.blocks .hot{box-shadow:inset 0 0 0 2px var(--red)}
+.blocks .tick:after{content:"";position:absolute;right:-2px;top:-3px;height:7px;border-right:2px solid var(--ink)}
+.blocks .missing{background:none;box-shadow:none;border:1px dashed var(--mute)}
+.blocks .last{opacity:.45}
+.legend{display:flex;flex-wrap:wrap;gap:5px 20px;border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font:.82rem/1.55 ui-monospace,Menlo,monospace;color:var(--mute)}
+@media(max-width:920px){.session{grid-template-columns:1fr auto auto auto}.session .blocks{grid-column:1/-1;grid-row:2}}
+@media(max-width:580px){.session{font-size:11px;gap:6px;grid-template-columns:minmax(0,1fr) auto auto}.session>span,.session time{display:none}.session strong{font-size:13px}.blocks{gap:2px}.count{margin:0}}
 /* Masthead alert bell & popover */
 .alert-bell-wrap{position:relative;flex:none}
 body .mast .alert-bell-btn{display:inline-flex;align-items:center;gap:.36rem;height:2.25rem;padding:0 .58rem;border:1px solid var(--edge);border-radius:4px;background:transparent;color:var(--nav-ink);cursor:pointer;font:600 13px/1 system-ui,sans-serif;vertical-align:middle}
@@ -644,14 +670,16 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 </script>
 <main>
 <div class=switch role="navigation" aria-label="Office reports"><a href="#projects">Projects</a><a href="#cards">Report cards</a><a href="#news">News</a><a href="#activity">Activity</a><a href="#prs">Pull requests</a><a href="#sessions">Sessions</a><a href="#lanes">Lanes</a><a href="#hostload">Host load</a><a href="#deploys">Deploys</a><a href="#breaks">Process breaks</a><a href="#events">Events</a></div>
-<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><a class="rtile" id="ribbon-merges" href="#activity">…</a><a class="rtile" id="ribbon-clean" href="#activity">…</a><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a></div>
-<section class="box "><h2>Needs attention</h2><div id="owner-wait"><p>…</p></div></section>
-<section class="box "><h2>Report cards</h2>
-<div class=row><span><a href="#card-overall">Overall</a></span><b>…</b></div>
-<div class=row><span><a href="#card-agent">Agent experience</a></span><b>…</b></div>
-<div class=row><span><a href="#card-code">Code quality</a></span><b>…</b></div>
-<div class=row><span><a href="#card-data">Data</a></span><b>…</b></div>
-<div class=row><span><a href="#card-ux">Website UX</a></span><b>…</b></div></section>
+<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><a class="rtile" id="ribbon-merges" href="#activity">…</a><a class="rtile" id="ribbon-clean" href="#activity">…</a><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a><strong class="count" id="ribbon-wait">…</strong></div>
+<div class="band busy full" id="owner-wait" hidden></div>
+<div class="full cards" id="report-cards"><span class=cap>Report cards</span>
+<a href="#card-overall">Overall <b>…</b></a>
+<a href="#card-agent">Agent experience <b>…</b></a>
+<a href="#card-code">Code quality <b>…</b></a>
+<a href="#card-data">Data <b>…</b></a>
+<a href="#card-ux">Website UX <b>…</b></a></div>
+<section class="full box" id="ctx-box"><h2>Session context <small id="ctx-sub"></small></h2><div id="ctx-rows"><p>…</p></div>
+<div class=legend id="ctx-legend"></div></section>
 <section class="box "><h2>Active projects</h2><div class="scroll">
 <table><thead>
 <tr><th>Project</th><th>Status</th><th>Lanes</th><th>Lead context</th><th>Next / end</th></tr></thead><tbody id="active-body">
@@ -1039,10 +1067,10 @@ function hartPaintLetterNode(node, got, id) {
 }
 
 function hartPaintSuperLetters(got) {
-  document.querySelectorAll("#projects .row a[href^='#card-']").forEach(link => {
+  // The chips in #report-cards are links holding one <b>; keep this selector in step with that markup.
+  document.querySelectorAll("#report-cards a[href^='#card-']").forEach(link => {
     const id = HART_HREF[link.getAttribute("href")];
-    const row = link.closest(".row");
-    const mark = row && row.querySelector("b");
+    const mark = link.querySelector("b");
     if (id && mark) hartPaintLetterNode(mark, got, id);
   });
   document.querySelectorAll(".tiles a[href^='#card-']").forEach(link => {
@@ -1249,17 +1277,67 @@ function hartPaintSuperWork(got, summary, now) {
 }
 
 function hartPaintOwner(got) {
-  const slot = document.getElementById("owner-wait");
-  slot.replaceChildren();
-  if (!got.ok) { slot.append(hartEl("p", got.error)); return; }
-  const list = got.data.decisions;
-  if (!Array.isArray(list)) { slot.append(hartEl("p", "Missing decisions")); return; }
-  if (!list.length) { slot.append(hartEmpty()); return; }
-  list.forEach(item => {
-    const row = hartEl("div", null, { class: "row" });
-    row.append(hartEl("a", hartField(item, "text"), { href: "/admin/#decisions" }));
-    slot.append(row);
+  const band = document.getElementById("owner-wait");
+  const chip = document.getElementById("ribbon-wait");
+  band.replaceChildren();
+  band.hidden = true;
+  chip.classList.remove("busy");
+  const list = got.ok ? got.data.decisions : null;
+  if (!got.ok || !Array.isArray(list)) {
+    chip.textContent = got.ok ? "Missing decisions" : got.error;
+    return;
+  }
+  if (!list.length) { chip.textContent = "Nothing waiting"; return; }
+  chip.textContent = list.length + " waiting";
+  chip.classList.add("busy");
+  band.hidden = false;
+  band.append(hartEl("b", "Needs attention"));
+  list.forEach((item, i) => band.append(hartEl("a", (i + 1) + ". " + hartField(item, "text"), { href: "/admin/#decisions" })));
+}
+
+// Session context: one 20-block bar per open session, 5% a block. The ladder is factory/agent/context_monitor.py MILESTONE, NAME_HANDOFF and HANDOFF.
+const HQ_LADDER = [[30, "Milestone, may clear"], [50, "Name the hand-off point"], [70, "Hand off now, launch nothing new"]];
+function hqPaintContext(work, now) {
+  const rows = document.getElementById("ctx-rows");
+  const sub = document.getElementById("ctx-sub");
+  const legend = document.getElementById("ctx-legend");
+  rows.replaceChildren();
+  legend.replaceChildren();
+  if (!work || !work.ok || !Array.isArray(work.data.sessions)) {
+    sub.textContent = "";
+    rows.append(hartEl("p", work && !work.ok ? work.error : "Missing sessions"));
+    return;
+  }
+  const list = work.data.sessions;
+  const read = list.filter(s => typeof s.context === "number").length;
+  sub.textContent = list.length + " open · " + read + " readings · 5% per block";
+  if (!list.length) rows.append(hartEl("p", "No open sessions"));
+  list.forEach((s, n) => {
+    const name = s.name || HQ_NR;
+    const pct = typeof s.context === "number" ? s.context : null;
+    const row = hartEl("div", null, { class: "session" });
+    const bar = hartEl("div", null, { class: "blocks", role: "img", "aria-label": name + (pct == null ? " no reading" : " " + pct + "% of context") });
+    bar.style.setProperty("--c", "var(--s" + (n % 6 + 1) + ")");
+    for (let i = 1; i <= 20; i++) {
+      const cell = hartEl("i", null, { title: name + " · " + i * 5 + "% block" });
+      if (pct == null) cell.className = "missing";
+      else if (i <= Math.ceil(pct / 5)) cell.className = "used" + (i * 5 > 50 && pct > 50 ? " tint" : "") + (i * 5 > 70 && pct > 70 ? " hot" : "");
+      if (HQ_LADDER.some(r => r[0] === i * 5)) cell.classList.add("tick");
+      bar.append(cell);
+    }
+    const when = hartEl("time", pct == null ? "" : hqWhen(s.at, now));
+    row.append(hartEl("strong", name), hartEl("span", s.model || ""), bar, hartEl("b", pct == null ? "no reading" : pct + "%"), when);
+    rows.append(row);
   });
+  const under = hartEl("span", null);
+  under.append(hartEl("b", "Under " + HQ_LADDER[0][0] + "%"), " · Continue");
+  legend.append(under);
+  HQ_LADDER.forEach(([at, text]) => {
+    const item = hartEl("span", null);
+    item.append(hartEl("b", at + "%"), " · " + text);
+    legend.append(item);
+  });
+  legend.append(hartEl("span", "Tint past 50%, red outline past 70%"));
 }
 
 function hartPaintFeed(got) {
@@ -1947,6 +2025,7 @@ function hartRefresh() {
       hartPaintOwner(summary);
       hartPaintFeed(news);
       hqPaintOffice(work, news);
+      hqPaintContext(work, now);
       hqPaintCards(cardsFeed, cardsDetail);
     }
     hartPaintTaken(isos, !summary.ok || !work.ok || !news.ok);
