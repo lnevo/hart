@@ -996,16 +996,28 @@ accepted = "owner decisions 13:41, 2026-12-18: R77 as in the second pass, the Su
 id = "R78"
 date = "2026-12-18"
 kind = "owner"
-text = "Pi and Windows deploys run as needed through the defined deploy process, with no owner go per deploy; the operating flag is the owner's stop. The owner is asked only where that process itself stops for the owner, or for anything outside it."
+text = "Pi, Windows and website deploys run as needed through the defined deploy process, with no owner go per deploy; the operating flag is the owner's stop. The owner is asked only where that process itself stops for the owner, or for anything outside it."
 scope = ["tools/hosts/**"]
 enforcer = [
   "tool:tools/hosts/operating.sh",
   "test:tools/hosts/tests/test_deploy_gates_ship.py::OperatingFlagRefusal",
 ]
 motive = "owner"
-gap = "the deploy refuses while the operating flag is set; whether a step lies outside the defined process is a judgment"
-reviewed = "Fable (advisor), rulings review 2026-12-18, second pass 13:35 (jobs/rulings-review-1218/FABLE.md)"
-accepted = "owner decisions 13:41, 2026-12-18: R78 as in the second pass (jobs/rulings-review-1218/FABLE.md)"
+gap = "the Pi and Windows deploys refuse while the operating flag is set; the website deploy (www/scripts/deploy_hartrailroad.sh, make deploy-site) reads no flag, so holding it back while the owner has deploys stopped is a judgment; whether a step lies outside the defined process is also a judgment"
+reviewed = "code-review high of the lessons-1219 PR, recorded in its Reviewed: line"
+accepted = "owner 17:00, 2026-12-19, via the Superintendent: the operating flag is the go for deploys, the website deploy included (jobs/lessons-1219/brief.md)"
+
+[[ruling]]
+id = "R79"
+date = "2026-12-19"
+kind = "owner"
+text = "An API or outside-crew job expected to cost more than two dollars is asked about through the desk before it launches."
+scope = ["tools/api-jobs/**"]
+enforcer = ["judgment"]
+why = "the L4 pace guard (factory/agent/api_pace.py) refuses by the daily and total caps and by one job at a time; it does not hold a single job over two dollars for an owner pick, so the desk asks"
+motive = "owner"
+reviewed = "code-review high of the lessons-1219 PR, recorded in its Reviewed: line"
+accepted = "owner 16:30, 2026-12-19, via the Superintendent: bulletin 7's two-dollar rule becomes standing (jobs/lessons-1219/brief.md)"
 
 [[withdrawn]]
 id = "R2"
