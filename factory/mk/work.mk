@@ -22,7 +22,7 @@ close-project:  ## Close a finished project, in a worktree: make close-project P
 home-projects:  ## Write wiki/home.md's Active projects line from the wiki/projects pages whose Status is active (oldest title date first); make static fails when it is out of date; make takeover and make close-project run it
 	@$(PY) factory/agent/home_projects.py
 
-lane-end:  ## End a lane that has no PR (a measure, a decision, a host job), so its ETA leaves orient and the portal: make lane-end PROJECT=<slug> LANE=<id> [NOTE="..."]; PROJECT=unowned takes LANE=U-<worktree folder>
+lane-end:  ## End a lane that has no PR (a measure, a decision, a host job), so its ETA leaves orient and the portal: make lane-end PROJECT=<slug> LANE=<id> [NOTE="..."]; PROJECT=unowned takes LANE=U-<worktree folder> or the id orient prints
 	@$(PY) factory/agent/lane_end.py "$$PROJECT" "$$LANE" --note="$$NOTE"
 
 clear-ready:  ## Proof of concept (D1214-a2b3): the session to be cleared confirms: make clear-ready HANDOVER=<file> TASKS=closed checks the handover (## Goal, ## Decisions, ## Open PRs, ## Next step; written in the last 10 minutes) and that nothing of this session runs, then marks it ready for 10 minutes
