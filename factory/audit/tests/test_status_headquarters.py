@@ -153,6 +153,18 @@ class LocalData(unittest.TestCase):
         self.assertEqual(data["backup_ages"]["roster"]["age_seconds"], 5)
         self.assertFalse(any(headquarters.BACKUPS["sts"] in a for a in asked))
 
+    def test_a_missing_pulled_folder_is_a_failed_read_not_none_pulled(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_PULLED_DIR": f"{tmp}/gone"}):
+            data, warns = headquarters.build(
+                NOW,
+                "HEAD",
+                lambda *a: str(int(NOW.timestamp()) - 5),
+                lambda p: {headquarters.RULINGS: RULINGS, headquarters.CHECKS: MANIFEST, **SOURCES}[p],
+                lambda p: True,
+            )
+        self.assertIsNone(data["backup_ages"]["pi_tables"])
+        self.assertIn("headquarters.json: Pi tables backup age unavailable", warns)
+
     def test_a_failed_pulled_folder_read_keeps_the_warning_not_the_none_pulled_state(self):
         def git(*args):
             if args[0] == "rev-parse":

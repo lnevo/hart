@@ -37,7 +37,7 @@ def age(epoch: float, now: datetime) -> dict[str, Any] | None:
 
 def pi_tables(folder: Path, now: datetime) -> dict[str, Any] | None:
     times = []
-    for path in folder.glob("pi-*.xml"):
+    for path in folder.iterdir():
         if not STORE.fullmatch(path.name) or path.is_symlink():
             continue
         try:
@@ -46,7 +46,7 @@ def pi_tables(folder: Path, now: datetime) -> dict[str, Any] | None:
             continue
         if stat.S_ISREG(info.st_mode) and info.st_size and path.with_suffix(".xml.base").is_file():
             times.append(info.st_mtime)
-    return age(max(times), now) if times else {"none": True}  # why: none pulled is not a failed read
+    return age(max(times), now) if times else {"none": True}  # why: iterdir raises if folder missing
 
 
 def operating_flag(path: Path) -> str | None:
