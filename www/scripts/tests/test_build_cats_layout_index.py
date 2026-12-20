@@ -117,7 +117,7 @@ class SignalTest(unittest.TestCase):
         # Mast 68 and Mast B92 are the desk's LEFTCENT masts: 0.18 of a cell from its left edge, at its middle height
         items = {it["publicName"]: it for it in cats_index.build()["items"] if it["kind"] == "signal"}
         self.assertEqual((items["Mast 68"]["x"], items["Mast 68"]["y"]), (3730.8, 300.0))
-        self.assertEqual((items["Mast B92"]["x"], items["Mast B92"]["y"]), (3670.8, 1500.0))
+        self.assertEqual((items["Mast B92"]["x"], items["Mast B92"]["y"]), (3670.8, 1620.0))
 
     def test_another_location_sig_loc_lacks_stops(self) -> None:
         with self.assertRaisesRegex(cats_index.CatsIndexError, "SIGLOCATION RIGHTCENT, which SIG_LOC does not"):

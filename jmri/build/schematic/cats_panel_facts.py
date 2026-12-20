@@ -43,8 +43,9 @@ class StagingTracks:
     """The staging tracks between switches and ends, each with its blocks in order: staging_device_map.staging_chains
     (ends by switches.csv le_ident)."""
 
-    def __init__(self, chains: list[StagingChain]) -> None:
+    def __init__(self, chains: list[StagingChain], parts: frozenset[str] = frozenset()) -> None:
         self.chains = chains
+        self.parts = parts
 
     def block_between(self, a: str, b: str, what: str) -> str:
         """The block of the one staging track from turnout `a` to `b`: its only block. Stops when there is no such
@@ -61,7 +62,7 @@ class StagingTracks:
                 "in the staging device map; cannot tell which block it is part of"
             )
         blocks = found[0]["blocks"]
-        if len(blocks) == 2 and len(set(blocks)) == 2:
+        if len(blocks) == 2 and len(set(blocks)) == 2 and set(blocks) <= self.parts:
             return blocks[0]
         if len(set(blocks)) != 1:
             raise CatsPanelError(
@@ -134,7 +135,7 @@ def load_facts(rr: railroad.Railroad | None = None) -> Facts:
             turnout_io=tio.load_turnouts(t.root, rr.switches),
             occupancy=le.load_occupancy(t.root, rr.sources.devices),
             discipline=le.load_disciplines(rr.sources.devices),
-            layout=StagingTracks(staging_tracks()),
+            layout=StagingTracks(staging_tracks(), frozenset(sdm.staging_parts())),
             templates=mast_templates(systems=t.masts),
             masts=set(t.masts),
             device=rr.device_map,

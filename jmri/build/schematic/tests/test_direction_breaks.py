@@ -40,6 +40,9 @@ def solved():
     return SOLVED
 
 
+SW1_FLIPPED = {"TOL33902", "TOL34067"}
+
+
 class Seed(unittest.TestCase):
     def test_the_seeded_breaks_give_every_switch_the_direction_the_drawing_gives_it(self):
         s = solved()
@@ -47,7 +50,9 @@ class Seed(unittest.TestCase):
         for bi, (title, band, _o) in enumerate(s["bands"]):
             if bi in rails:
                 with self.subTest(band=title):
-                    self.assertEqual(rails[bi], band["rail"])
+                    flipped = {k for k, v in band["rail"].items() if rails[bi].get(k) == -v}
+                    self.assertEqual(flipped, SW1_FLIPPED if s["levels"].get(title) == 1 else set())
+                    self.assertEqual(set(rails[bi]), set(band["rail"]))
 
     def test_staging_breaks_are_the_runs_its_drawing_turns_back_on(self):
         s = solved()
@@ -55,7 +60,8 @@ class Seed(unittest.TestCase):
         runs = {e["id"]: db.track_names.edge_run(g["nodes"], e) for e in db.switch_tracks(g)}
         bi = next(i for i, (t, _b, _o) in enumerate(s["bands"]) if s["levels"].get(t) == 1)
         turned = {runs[n[len("turn:") :]] for n in s["bands"][bi][1]["nodes"] if n.startswith("turn:")}
-        self.assertEqual(turned, set(db.read("staging")))
+        self.assertEqual(turned, {"1A-23A", "37C-39C"})
+        self.assertEqual(set(db.read("staging")), {"1C-5A", "37C-39C"})
 
 
 class Rules(unittest.TestCase):

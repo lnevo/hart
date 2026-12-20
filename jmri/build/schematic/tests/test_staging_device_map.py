@@ -418,12 +418,12 @@ class Files(unittest.TestCase):
         sid = next(s for s, (piece, _rev) in sdm.piece_refs(self.band).items() if piece == "35B-37A")
         self.assertEqual(self.names["blocks"][sid], ["Track 35-37"])
         both = next(s for s, (p, _r) in sdm.piece_refs(self.band).items() if p == "1B-3A")
-        self.assertEqual(self.names["blocks"][both], ["Track 1-3 at 3", "Track 1-3 at 1"])
+        self.assertEqual(self.names["blocks"][both], ["Track 1-3 at 1", "Track 1-3 at 3"])
         parts = sdm.staging_parts()
         self.assertEqual(len(parts), 14)  # the halves of 35-39 stay inside their OS blocks (inside yes)
         layer = sdm.os_layer(self.names, parts)
         self.assertEqual(
-            (layer["blocks"][sid], layer["blocks"][both]), (["OS Switch 35a"], ["OS Switch 3", "OS Switch 1"])
+            (layer["blocks"][sid], layer["blocks"][both]), (["OS Switch 35a"], ["OS Switch 1", "OS Switch 3"])
         )
 
     def test_a_piece_on_no_row_stops(self):

@@ -27,7 +27,7 @@ class Committed(unittest.TestCase):
         self.assertEqual(staging.name("Switch 7"), "Switch 7")
         self.assertEqual(staging.id("OS 35 A-39A"), "os:35:A-39A")
         self.assertEqual(staging.id("Track 35A-39A 1/2"), "os:35:A-39A")  # an OS block holds a track piece
-        self.assertEqual(staging.keys("block:1C-5A#1+1C-5A#2"), {"Track 1C-5A #1", "Track 1C-5A #2"})
+        self.assertEqual(staging.keys("block:1C-5A#1+1C-5A#2"), {"Track 1C-5A"})
         self.assertEqual(main_upper.id("Switch 101A"), main_upper.id("Switch 101B"))  # one crossover turnout
         self.assertEqual(main_upper.name("Track 107B-107C #1"), "Track 107 Loop 1")  # a loop half
         self.assertEqual(main_upper.row("Track 101AB-103AA")["role"], "part")

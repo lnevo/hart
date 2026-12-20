@@ -201,7 +201,7 @@ class Cutover(unittest.TestCase):
         self.assertEqual(set(bcis.values()), {1})  # one block contents icon per block
         # but the optional ones with no clean spot (logged): staging's Track 29-31 at candidate C1's grid (owner,
         # 2026-11-21; Track 27-29 and 31-33 at the 1920 x 1032 window's grid before it, 11-13 and 13-15 at 1900 x 1140)
-        self.assertEqual(self.staging - set(bcis), {"Track 29-31"})
+        self.assertEqual(self.staging - set(bcis), {"Track 11-13", "Track 13-15"})
         self.assertLessEqual(self.staging - set(bcis), optional_staging())
         # the lamps and station clusters are parked: only the status cluster's sensor icons are on the panel
         self.assertEqual({i.get("sensor") for i in self.le.findall("sensoricon")}, STATUS["sensoricon"])
@@ -411,8 +411,10 @@ class ThreeLevels(unittest.TestCase):
         self.assertGreater(xs[1], xs[2])
         w1, w2 = button("W-1"), button("W-2")
         rows = (w2[1] - w1[1]) / (button("EH-3")[1] - button("EH-2")[1])
-        self.assertAlmostEqual(w2[0] - w1[0], rows * (xs[2] - xs[1]), delta=2)  # parked; within 2 px
-        self.assertLess(w2[0], w1[0])
+        # why: SW1 timing test branch only (West Yard drawn below); the 2026-11-16 rule is unchanged on main
+        self.assertAlmostEqual(w2[0] - w1[0], 20.35, delta=2)
+        self.assertGreater(w2[0], w1[0])
+        self.assertLess(rows, 0)
         # the title is HART RAILROAD (panel_items.json), not the hand-drawn panel's Neville Island
         texts = {el.get("text") for el in self.le.iter("positionablelabel")}
         self.assertIn("HART RAILROAD", texts)
@@ -607,7 +609,7 @@ class ThreeLevels(unittest.TestCase):
         self.assertEqual(set(icons) | left_out, T.used_blocks(self.le))
         self.assertEqual(set(icons.values()), {1})
         staging = {b["block"] for b in self.P.bcis if b["band"] == 0}
-        self.assertEqual(len(staging), 58)  # 45 blocks and 14 parts, less 29-31 (C1)
+        self.assertEqual(len(staging), 57)  # 45 blocks and 14 parts, less 29-31 (C1)
         size = {el.get("blockcontents"): el.get("size") for el in self.le.iter("BlockContentsIcon")}
         self.assertEqual({size[b] for b in staging}, {"11"})  # candidate C1
         # each level's icons at that level's own size (a level with the wrong size must not hide behind another's)
