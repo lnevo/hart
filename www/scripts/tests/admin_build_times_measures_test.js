@@ -90,6 +90,14 @@ BT.ready.then(() => {
   assert.strictEqual(BT.wall(45), "45 s");
   assert.strictEqual(BT.wall(300), "5 min");
 
+  // line(): the headquarters rows. Not enough says so; an enough measure reads "median · p90" with the arrow on the median.
+  const ln = {};
+  BT.measures(NOW).forEach(x => { ln[x.id] = BT.line(x); });
+  assert.deepStrictEqual(ln.land, { label: "Time to land", value: "not enough", arrow: "" });
+  assert.deepStrictEqual(ln.first, { label: "First-try pass rate", value: "60 %", arrow: "▲" });
+  assert.deepStrictEqual(ln.checks, { label: "PR checks", value: "6 min · p90 10 min", arrow: "▲" });
+  assert.strictEqual(ln.golden.value, "40 % built");
+
   // recorded(): series with a point in the range against those with none (the one "Not recorded yet" line).
   const r = BT.recorded(["ci-pr-wall", "panels-cold", "static-warm"], "30d", NOW);
   assert.deepStrictEqual(r.have, ["ci-pr-wall"]);
