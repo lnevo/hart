@@ -81,6 +81,13 @@ name = "source"
 paths = ["site/agents/**", "site/option/**"]
 source = ["www/agents/**", "www/option/**"]
 
+# source: one light/dark pref for the whole site (owner ruling, 2026-12-19): js/theme.js lost its dark-page case and the
+# two LCOS sheets lost data-theme-default, so each may differ only when the PR's diff touches its own source.
+[[kind]]
+name = "source"
+paths = ["site/js/theme.js", "site/library/lcos-sheets.html", "site/library/lcos-differences.html"]
+source = ["www/js/theme.js", "www/library/lcos-sheets.html", "www/library/lcos-differences.html"]
+
 # source: the agents page lists the rulings, so it may differ only when the PR's diff touches the page or
 # wiki/rulings.toml (R52 reword, 2026-12-18).
 [[kind]]
