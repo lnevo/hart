@@ -56,13 +56,22 @@ def close(p: ProjectLike, open_pr: Collection[str] = ()) -> None:
         return
     if p.status == "done":
         p.coordinator, p.eta, p.eta_at = "", "", ""
+    shut = set()
     for ln in p.lanes:
         if ln.status not in KEEPS and ln.id not in open_pr:  # why: a blocked lane with an open PR waits for it too
             ln.status, ln.eta, ln.eta_at = to, "", ""
+            shut.add(ln.id)
             if to == "closed":
                 ln.blocker = ""
-    if to == "closed":  # why: a lane row logged queued never ran; its lane shows closed, so its row says closed too
-        p.timeline = [e | {"status": "closed"} if e.get("status") == "queued" else e for e in p.timeline]
+    last = {e["lane"]: e for e in p.timeline if e.get("lane")}
+    # why: a lane's last row logged queued never ran; its lane shows closed, so its row says closed too
+    if to == "closed":
+        p.timeline = [
+            e | {"status": "closed"}
+            if e.get("status") == "queued" and e.get("lane") in shut and last[e["lane"]] is e
+            else e
+            for e in p.timeline
+        ]
 
 
 def event_lane(lid: str) -> bool:

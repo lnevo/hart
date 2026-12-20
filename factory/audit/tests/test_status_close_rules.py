@@ -89,6 +89,27 @@ class ItemOneDone(unittest.TestCase):
         (p,) = work.build_projects(evs, [], {"p": page("paused (2026-12-07)")})
         self.assertEqual([e["status"] for e in p.timeline], ["queued", "running"])
 
+    def test_only_the_last_row_of_a_closed_lane_is_rewritten(self) -> None:
+        evs = [
+            lane_ev("08:00", "L1", "queued"),
+            lane_ev("08:01", "L1", "running"),
+            lane_ev("08:02", "L1", "merged"),
+            lane_ev("08:03", "L2", "queued"),
+            lane_ev("08:04", "L3", "queued", branch="b3"),
+            {"at": at("08:05"), "kind": "project", "project": "p", "status": "queued", "text": "x"},
+        ]
+        (p,) = work.build_projects(evs, [pr(3, "b3")], {"p": page("done (2026-12-07)")})
+        got = [(e.get("lane"), e["status"]) for e in p.timeline]
+        want = [
+            ("L1", "queued"),
+            ("L1", "running"),
+            ("L1", "merged"),
+            ("L2", "closed"),
+            ("L3", "queued"),
+            (None, "queued"),
+        ]
+        self.assertEqual(got, want)
+
     def test_a_blocked_lane_with_an_open_pr_keeps_its_state_on_a_done_or_paused_page(self) -> None:
         evs = [
             lane_ev("08:00", "L1", "running", branch="b1"),
