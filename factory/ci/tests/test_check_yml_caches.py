@@ -256,7 +256,7 @@ class DocsLightJob(unittest.TestCase):
         self.assertIn("docs-light", [n.strip() for n in needs.group(1).split(",")])
         self.assertIn("    if: always()\n", check)
         self.assertIn("DOCS_LIGHT: ${{ needs.docs-light.result }}", check)
-        self.assertIn('full:success:success:skipped)', check)
+        self.assertIn("full:success:success:skipped)", check)
         self.assertIn("docs:success:skipped:success|light:success:skipped:success)", check)
         self.assertNotIn("docs_checks.sh", check)
         self.assertNotIn("light_checks.sh", check)
